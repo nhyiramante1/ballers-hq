@@ -1,5 +1,5 @@
 import { TIMEZONE } from '@campus-ball/shared/config';
-import type { MatchDetail, MatchPlayer, MatchSummary } from '@campus-ball/shared/contract';
+import type { MatchDetail, MatchPlayer, MatchRole, MatchSummary } from '@campus-ball/shared/contract';
 
 /**
  * Offset of `timeZone` from UTC at a given instant, in milliseconds.
@@ -101,6 +101,10 @@ export function separateRoster(players: MatchPlayer[]) {
 export function requiredRoleBlocker(match: Pick<MatchDetail, 'roles'>): string | null {
   const missing = match.roles.filter((role) => role.isRequired && role.claimedBy === null).map((role) => role.kind);
   return missing.length === 0 ? null : `${missing.join(', ')} required before lock`;
+}
+
+export function viewerOwnsRole(role: MatchRole, viewerId: string | null): boolean {
+  return viewerId !== null && role.claimedBy?.id === viewerId;
 }
 
 export function kickoffIso(dateText: string, timeText: string): string | null {

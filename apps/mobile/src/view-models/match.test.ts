@@ -3,7 +3,7 @@ import type { MatchStatus } from '@campus-ball/shared';
 import { createMockApi } from '@campus-ball/shared/mock';
 import { describe, expect, it } from 'vitest';
 
-import { countdownLabel, kickoffIso, orderMatches, requiredRoleBlocker, rsvpCopy, separateRoster, statusLabel } from './match';
+import { countdownLabel, kickoffIso, orderMatches, requiredRoleBlocker, rsvpCopy, separateRoster, statusLabel, viewerOwnsRole } from './match';
 
 async function fixtures(): Promise<{ summaries: MatchSummary[]; detail: MatchDetail }> {
   const api = createMockApi();
@@ -63,5 +63,12 @@ describe('match view model', () => {
   it('rejects impossible or malformed kickoff values', () => {
     expect(kickoffIso('2026-02-30', '4:00 PM')).toBeNull();
     expect(kickoffIso('2026-08-22', '16:00')).toBeNull();
+  });
+
+  it('uses stable player identity for role ownership', () => {
+    const role = { kind: 'ball' as const, isRequired: true, claimedBy: { id: '10000000-0000-4000-8000-000000000001', displayName: 'Same Name' } };
+    expect(viewerOwnsRole(role, '10000000-0000-4000-8000-000000000001')).toBe(true);
+    expect(viewerOwnsRole(role, '10000000-0000-4000-8000-000000000002')).toBe(false);
+    expect(viewerOwnsRole(role, null)).toBe(false);
   });
 });
