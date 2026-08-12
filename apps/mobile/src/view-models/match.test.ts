@@ -46,9 +46,18 @@ describe('match view model', () => {
     ]);
   });
 
-  it('converts a local date and time to the API timestamp', () => {
-    expect(kickoffIso('2026-08-22', '4:30 PM')).toBe('2026-08-22T16:30:00.000Z');
-    expect(kickoffIso('2026-08-22', '12:05 AM')).toBe('2026-08-22T00:05:00.000Z');
+  it('converts wall-clock time in the squad timezone to UTC', () => {
+    // 22 Aug is EDT (UTC-4), so 4:30 PM local is 20:30Z. The old implementation
+    // returned 16:30Z by treating local time as UTC, which was only ever right
+    // because the previous timezone was UTC+0.
+    expect(kickoffIso('2026-08-22', '4:30 PM')).toBe('2026-08-22T20:30:00.000Z');
+    expect(kickoffIso('2026-08-22', '12:05 AM')).toBe('2026-08-22T04:05:00.000Z');
+  });
+
+  it('respects daylight saving — the same wall time maps to different instants', () => {
+    // January is EST (UTC-5), July is EDT (UTC-4). A fixed offset would get one wrong.
+    expect(kickoffIso('2026-01-15', '4:00 PM')).toBe('2026-01-15T21:00:00.000Z');
+    expect(kickoffIso('2026-07-15', '4:00 PM')).toBe('2026-07-15T20:00:00.000Z');
   });
 
   it('rejects impossible or malformed kickoff values', () => {
