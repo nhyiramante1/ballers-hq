@@ -71,7 +71,7 @@ export function punctualityMinutes(history: MatchOutcome[]): number | null {
 export function reliabilityBadge(
   rate: number,
   matchesPlayed: number,
-): "new" | "always" | "usually" | "flaky" {
+): ReliabilityBadge {
   if (matchesPlayed < 3) {
     return "new";
   }
@@ -86,3 +86,4 @@ export function reliabilityBadge(
 
   return "flaky";
 }
+import type { ReliabilityBadge } from "../types";

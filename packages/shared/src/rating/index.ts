@@ -1,9 +1,11 @@
-const MIN_RATING = 50;
-const MAX_RATING = 99;
-const PROVISIONAL_MATCH_LIMIT = 5;
-const MIN_RATERS = 3;
+import {
+  MAX_RATING,
+  MIN_RATERS_TO_APPLY,
+  MIN_RATING,
+  PROVISIONAL_MATCHES,
+} from "../types";
 
-type RatingResult = {
+export type RatingResult = {
   rating: number;
   delta: number;
   applied: boolean;
@@ -34,12 +36,12 @@ export function applyMatchRatings(
     assertRating(rating, "received rating");
   }
 
-  if (received.length < MIN_RATERS) {
+  if (received.length < MIN_RATERS_TO_APPLY) {
     return { rating: currentRating, delta: 0, applied: false };
   }
 
   const matchScore = received.reduce((sum, rating) => sum + rating, 0) / received.length;
-  const isProvisional = matchesPlayed < PROVISIONAL_MATCH_LIMIT;
+  const isProvisional = matchesPlayed < PROVISIONAL_MATCHES;
   const kFactor = isProvisional ? 0.25 : 0.1;
   const deltaCap = isProvisional ? 6 : 3;
   const requestedDelta = clamp(kFactor * (matchScore - currentRating), -deltaCap, deltaCap);
