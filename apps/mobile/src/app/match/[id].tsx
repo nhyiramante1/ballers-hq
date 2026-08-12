@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { RoleRow } from '@/components/match/role-row';
 import { RosterRow } from '@/components/match/roster-row';
 import { RsvpControl } from '@/components/match/rsvp-control';
+import { ShareMatchButton } from '@/components/match/share-match-button';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { CountStrip } from '@/components/ui/count-strip';
@@ -11,6 +12,7 @@ import { Screen } from '@/components/ui/screen';
 import { StatusPill } from '@/components/ui/status-pill';
 import { Spacing } from '@/constants/theme';
 import { useMatch } from '@/hooks/use-match';
+import { canShareMatch } from '@/lib/share-match';
 import { countdownLabel, separateRoster } from '@/view-models/match';
 
 export default function MatchDetailScreen() {
@@ -27,6 +29,7 @@ export default function MatchDetailScreen() {
       <ActionButton label="Back" tone="secondary" onPress={() => router.back()} />
       <View style={styles.heading}><StatusPill status={match.status} /><ThemedText type="title">{match.venue.name}</ThemedText><ThemedText themeColor="textSecondary">{countdownLabel(match.kickoffAt)}</ThemedText></View>
       <CountStrip counts={match.counts} />
+      {canShareMatch(match.status) && <ShareMatchButton match={match} />}
       {match.notes && <ThemedText>{match.notes}</ThemedText>}
       {error && <View style={styles.error}><ThemedText type="label" themeColor="warning">{error.code}</ThemedText><ThemedText>{error.message}</ThemedText><ActionButton label="Reload" tone="secondary" onPress={refresh} /></View>}
       <ThemedText type="section">Your RSVP</ThemedText>

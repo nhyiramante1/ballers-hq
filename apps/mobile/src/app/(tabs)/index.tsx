@@ -2,11 +2,13 @@ import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { ShareMatchButton } from '@/components/match/share-match-button';
 import { ActionButton } from '@/components/ui/action-button';
 import { MatchCard } from '@/components/ui/match-card';
 import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { useMatches } from '@/hooks/use-matches';
+import { canShareMatch } from '@/lib/share-match';
 import { orderMatches, statusLabel } from '@/view-models/match';
 
 export default function HomeScreen() {
@@ -32,6 +34,7 @@ export default function HomeScreen() {
           <ThemedText type="label" themeColor={next.status === 'at_risk' ? 'warning' : 'primary'}>{statusLabel(next.status)}</ThemedText>
           <MatchCard match={next} onPress={() => router.push(`/match/${next.id}` as never)} />
           <ActionButton label="View match" onPress={() => router.push(`/match/${next.id}` as never)} />
+          {canShareMatch(next.status) && <ShareMatchButton match={next} />}
           <ActionButton label="Call for ball" tone="secondary" onPress={() => router.push('/create' as never)} />
         </View>
       )}
