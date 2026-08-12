@@ -1,6 +1,12 @@
 packages:
   - "apps/*"
   - "packages/*"
+
+# Metro cannot resolve several Expo/React Native transitive modules through
+# pnpm's isolated Windows junction layout. Expo recommends hoisting when an
+# isolated monorepo install produces these resolution errors.
+nodeLinker: hoisted
+
 allowBuilds:
   # drizzle-kit needs esbuild's postinstall to fetch its platform binary
   esbuild: true

@@ -1,0 +1,47 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
+
+import { RoleRow } from '@/components/match/role-row';
+import { RosterRow } from '@/components/match/roster-row';
+import { RsvpControl } from '@/components/match/rsvp-control';
+import { ThemedText } from '@/components/themed-text';
+import { ActionButton } from '@/components/ui/action-button';
+import { CountStrip } from '@/components/ui/count-strip';
+import { Screen } from '@/components/ui/screen';
+import { StatusPill } from '@/components/ui/status-pill';
+import { Spacing } from '@/constants/theme';
+import { useMatch } from '@/hooks/use-match';
+import { countdownLabel, separateRoster } from '@/view-models/match';
+
+export default function MatchDetailScreen() {
+  const params = useLocalSearchParams<{ id: string }>();
+  const matchId = typeof params.id === 'string' ? params.id : '';
+  const { match, loading, pending, error, refresh, setRsvp, claimRole, releaseRole } = useMatch(matchId);
+
+  if (loading) return <Screen><ThemedText>Loading match…</ThemedText></Screen>;
+  if (!match) return <Screen><ThemedText type="section">Match unavailable</ThemedText><ThemedText themeColor="textSecondary">{error?.message ?? 'This match could not be found.'}</ThemedText><ActionButton label="Back home" onPress={() => router.replace('/')} /></Screen>;
+
+  const roster = separateRoster(match.players);
+  const viewerName = match.viewer.isHost ? match.players.find((player) => player.userId === match.hostId)?.displayName ?? null : null;
+  return (
+    <Screen>
+      <ActionButton label="Back" tone="secondary" onPress={() => router.back()} />
+      <View style={styles.heading}><StatusPill status={match.status} /><ThemedText type="title">{match.venue.name}</ThemedText><ThemedText themeColor="textSecondary">{countdownLabel(match.kickoffAt)}</ThemedText></View>
+      <CountStrip counts={match.counts} />
+      {match.notes && <ThemedText>{match.notes}</ThemedText>}
+      {error && <View style={styles.error}><ThemedText type="label" themeColor="warning">{error.code}</ThemedText><ThemedText>{error.message}</ThemedText><ActionButton label="Reload" tone="secondary" onPress={refresh} /></View>}
+      <ThemedText type="section">Your RSVP</ThemedText>
+      <RsvpControl value={match.viewer.rsvp} disabled={pending} onChange={setRsvp} />
+      <ThemedText type="section">Match roles</ThemedText>
+      {match.roles.map((role) => <RoleRow key={role.kind} role={role} viewerName={viewerName} disabled={pending} onClaim={() => claimRole({ kind: role.kind })} onRelease={() => releaseRole({ kind: role.kind })} />)}
+      <ThemedText type="section">Verified squad · {roster.verified.length}</ThemedText>
+      {roster.verified.map((player) => <RosterRow key={player.id} player={player} />)}
+      {roster.pendingGuests.length > 0 && <><ThemedText type="section">Pending guests · {roster.pendingGuests.length}</ThemedText>{roster.pendingGuests.map((player) => <RosterRow key={player.id} player={player} />)}</>}
+      <ThemedText type="section">Check-in</ThemedText>
+      <ThemedText themeColor="textSecondary">{match.viewer.hasCheckedIn ? 'You are checked in.' : match.viewer.canCheckIn ? 'Check-in is open.' : 'Check-in opens 30 minutes before kickoff.'}</ThemedText>
+      <ActionButton label={match.viewer.hasCheckedIn ? 'Checked in' : 'Open check-in'} disabled={!match.viewer.canCheckIn || match.viewer.hasCheckedIn} />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({ heading: { gap: Spacing.two }, error: { gap: Spacing.two } });
