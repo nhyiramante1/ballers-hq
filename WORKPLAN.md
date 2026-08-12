@@ -149,7 +149,35 @@ for a month of real matches.
 
 ## 7. Codex briefs — ready to paste
 
-These three need only task 0.1 and can all run simultaneously.
+### 7.0 Environment as built — read this before any brief
+
+The scaffold is committed and the gate is **open**. Reality differs from what the briefs
+originally assumed, so:
+
+- **The repo is `campus-ball/` itself**, initialised standalone. (`Experiments/.git` was an
+  empty directory, not a repository — that project folder was never version controlled.)
+  No remote yet, so Codex works from the local repo.
+- **Toolchain:** pnpm 11.21, **TypeScript 7** (the native compiler), **Vitest 4**,
+  **Zod 4**, Node 24, Drizzle ORM 0.45.
+- **Zod 4 syntax**, which differs from v3 — top-level string formats: `z.uuid()` and
+  `z.iso.datetime()`, *not* `z.string().uuid()` / `z.string().datetime()`.
+- **`noUncheckedIndexedAccess` is on, deliberately.** `arr[0]` is `T | undefined` and the
+  compiler will make you handle it. Since `!` and `any` are both banned, handle the empty
+  case honestly — for the rating and reliability math those empty cases *are* the spec.
+- Imports use explicit `.js` extensions (`./types.js`), matching the existing files.
+- Constants live in `packages/shared/src/types.ts`: `MIN_RATING`, `MAX_RATING`,
+  `START_RATING`, `MIN_RATERS_TO_APPLY`, `PROVISIONAL_MATCHES`. **Import them; do not
+  re-declare the numbers.** The briefs below spell out the values so the spec is
+  self-contained, but `types.ts` is the source of truth.
+- `packages/shared/src/contract.ts` and `types.ts`, plus all of `packages/db`, are frozen.
+
+Setup for a Codex worktree:
+
+```bash
+git worktree add ../campus-ball-codex -b codex/work
+```
+
+These three briefs can all run simultaneously.
 
 ---
 
@@ -159,8 +187,8 @@ These three need only task 0.1 and can all run simultaneously.
 > **Scope:** create `packages/shared/src/rating/index.ts` and
 > `packages/shared/src/rating/index.test.ts`. Edit nothing else.
 >
-> Implement a pure rating engine for a football app. No I/O, no DB, no imports outside the
-> standard library.
+> Implement a pure rating engine for a football app. No I/O, no DB. The only import
+> permitted is the constants from `../types.js`.
 >
 > ```ts
 > export function applyMatchRatings(
@@ -200,7 +228,8 @@ These three need only task 0.1 and can all run simultaneously.
 > **Scope:** create `packages/shared/src/reliability/index.ts` and its `.test.ts`. Edit
 > nothing else.
 >
-> Pure functions, no I/O.
+> Pure functions, no I/O. Import the `ReliabilityBadge` type from `../types.js` rather
+> than re-declaring the union.
 >
 > ```ts
 > type MatchOutcome = {
