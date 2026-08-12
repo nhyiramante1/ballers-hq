@@ -3,7 +3,7 @@ import type { MatchStatus } from '@campus-ball/shared';
 import { createMockApi } from '@campus-ball/shared/mock';
 import { describe, expect, it } from 'vitest';
 
-import { countdownLabel, orderMatches, requiredRoleBlocker, rsvpCopy, separateRoster, statusLabel } from './match';
+import { countdownLabel, kickoffIso, orderMatches, requiredRoleBlocker, rsvpCopy, separateRoster, statusLabel } from './match';
 
 async function fixtures(): Promise<{ summaries: MatchSummary[]; detail: MatchDetail }> {
   const api = createMockApi();
@@ -44,5 +44,15 @@ describe('match view model', () => {
     expect(statuses.map(statusLabel)).toEqual([
       'DRAFT', 'FILLING', 'MATCH IS ON', 'AT RISK', 'LIVE', 'COMPLETED', 'SETTLED', 'CANCELLED',
     ]);
+  });
+
+  it('converts a normal Ghana date and time to the API timestamp', () => {
+    expect(kickoffIso('2026-08-22', '4:30 PM')).toBe('2026-08-22T16:30:00.000Z');
+    expect(kickoffIso('2026-08-22', '12:05 AM')).toBe('2026-08-22T00:05:00.000Z');
+  });
+
+  it('rejects impossible or malformed kickoff values', () => {
+    expect(kickoffIso('2026-02-30', '4:00 PM')).toBeNull();
+    expect(kickoffIso('2026-08-22', '16:00')).toBeNull();
   });
 });

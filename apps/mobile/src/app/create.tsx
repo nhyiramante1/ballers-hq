@@ -11,6 +11,7 @@ import { Screen } from '@/components/ui/screen';
 import { Radius, Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
+import { kickoffIso } from '@/view-models/match';
 
 const venueId = '30000000-0000-4000-8000-000000000001';
 const roleOptions: RoleKind[] = ['ball', 'cones', 'bibs'];
@@ -18,7 +19,8 @@ const roleOptions: RoleKind[] = ['ball', 'cones', 'bibs'];
 export default function CreateMatchScreen() {
   const api = useMatchApi();
   const theme = useTheme();
-  const [kickoffAt, setKickoffAt] = useState('2026-08-22T16:00:00.000Z');
+  const [kickoffDate, setKickoffDate] = useState('2026-08-22');
+  const [kickoffTime, setKickoffTime] = useState('4:00 PM');
   const [minPlayers, setMinPlayers] = useState('10');
   const [maxPlayers, setMaxPlayers] = useState('14');
   const [teamMode, setTeamMode] = useState<TeamMode>('none');
@@ -33,7 +35,18 @@ export default function CreateMatchScreen() {
 
   async function submit() {
     setServerError(null);
-    const parsed = createMatchInput.safeParse({ venueId, kickoffAt, durationMin: 90, minPlayers: Number(minPlayers), maxPlayers: maxPlayers.trim() === '' ? null : Number(maxPlayers), teamMode, requiredRoles, notes: notes.trim() === '' ? null : notes.trim() });
+    const kickoffAt = kickoffIso(kickoffDate, kickoffTime);
+    if (!kickoffAt) {
+      setIssues({ kickoffAt: 'Use a real date and a time like 4:00 PM.' });
+      return;
+    }
+    const maximum = maxPlayers.trim() === '' ? null : Number(maxPlayers);
+    const minimum = Number(minPlayers);
+    if (maximum !== null && maximum < minimum) {
+      setIssues({ maxPlayers: 'Maximum players cannot be lower than players to lock.' });
+      return;
+    }
+    const parsed = createMatchInput.safeParse({ venueId, kickoffAt, durationMin: 90, minPlayers: minimum, maxPlayers: maximum, teamMode, requiredRoles, notes: notes.trim() === '' ? null : notes.trim() });
     if (!parsed.success) {
       const nextIssues: Record<string, string> = {};
       for (const issue of parsed.error.issues) {
@@ -61,7 +74,11 @@ export default function CreateMatchScreen() {
       <ThemedText type="caption" themeColor="primary">CALL A BALL</ThemedText>
       <ThemedText type="title">New match</ThemedText>
       <Field label="Venue" error={issues.venueId}><ThemedText>Sarbah Field · Legon Campus</ThemedText></Field>
-      <Field label="Kickoff (ISO time)" error={issues.kickoffAt}><TextInput accessibilityLabel="Kickoff time" autoCapitalize="none" value={kickoffAt} onChangeText={setKickoffAt} style={fieldStyle} placeholderTextColor={theme.textSecondary} /></Field>
+      <View style={styles.twoColumns}>
+        <Field label="Kickoff date" error={issues.kickoffAt}><TextInput accessibilityLabel="Kickoff date" autoCapitalize="none" value={kickoffDate} onChangeText={setKickoffDate} style={fieldStyle} placeholder="YYYY-MM-DD" placeholderTextColor={theme.textSecondary} /></Field>
+        <Field label="Kickoff time" error={issues.kickoffAt}><TextInput accessibilityLabel="Kickoff time" autoCapitalize="characters" value={kickoffTime} onChangeText={setKickoffTime} style={fieldStyle} placeholder="4:00 PM" placeholderTextColor={theme.textSecondary} /></Field>
+      </View>
+      <ThemedText type="caption" themeColor="textSecondary">Ghana time</ThemedText>
       <View style={styles.twoColumns}><Field label="Players to lock" error={issues.minPlayers}><TextInput accessibilityLabel="Players to lock" keyboardType="number-pad" value={minPlayers} onChangeText={setMinPlayers} style={fieldStyle} /></Field><Field label="Maximum (optional)" error={issues.maxPlayers}><TextInput accessibilityLabel="Maximum players" keyboardType="number-pad" value={maxPlayers} onChangeText={setMaxPlayers} style={fieldStyle} /></Field></View>
       <Field label="Teams" error={issues.teamMode}><View style={styles.options}>{(['none', 'draft', 'auto'] as TeamMode[]).map((mode) => <Choice key={mode} label={mode} selected={teamMode === mode} onPress={() => setTeamMode(mode)} />)}</View></Field>
       <Field label="Required roles" error={issues.requiredRoles}><View style={styles.options}>{roleOptions.map((role) => <Choice key={role} label={role} selected={requiredRoles.includes(role)} onPress={() => toggleRole(role)} />)}</View></Field>

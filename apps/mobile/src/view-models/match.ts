@@ -46,3 +46,30 @@ export function requiredRoleBlocker(match: Pick<MatchDetail, 'roles'>): string |
   const missing = match.roles.filter((role) => role.isRequired && role.claimedBy === null).map((role) => role.kind);
   return missing.length === 0 ? null : `${missing.join(', ')} required before lock`;
 }
+
+export function kickoffIso(dateText: string, timeText: string): string | null {
+  const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateText.trim());
+  const timeMatch = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(timeText.trim());
+  if (!dateMatch || !timeMatch) return null;
+
+  const [, yearText, monthText, dayText] = dateMatch;
+  const [, hourText, minuteText, meridiemText] = timeMatch;
+  if (!yearText || !monthText || !dayText || !hourText || !minuteText || !meridiemText) return null;
+
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  const hour12 = Number(hourText);
+  const minute = Number(minuteText);
+  if (hour12 < 1 || hour12 > 12 || minute < 0 || minute > 59) return null;
+
+  const hour = hour12 % 12 + (meridiemText.toUpperCase() === 'PM' ? 12 : 0);
+  const value = new Date(Date.UTC(year, month - 1, day, hour, minute));
+  if (
+    value.getUTCFullYear() !== year ||
+    value.getUTCMonth() !== month - 1 ||
+    value.getUTCDate() !== day
+  ) return null;
+
+  return value.toISOString();
+}
