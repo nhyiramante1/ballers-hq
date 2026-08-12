@@ -73,12 +73,12 @@ export default function CreateMatchScreen() {
       <ActionButton label="Cancel" tone="secondary" onPress={() => router.back()} />
       <ThemedText type="caption" themeColor="primary">CALL A BALL</ThemedText>
       <ThemedText type="title">New match</ThemedText>
-      <Field label="Venue" error={issues.venueId}><ThemedText>Sarbah Field · Legon Campus</ThemedText></Field>
+      <Field label="Venue" error={issues.venueId}><ThemedText>Sarbah Field</ThemedText></Field>
       <View style={styles.twoColumns}>
         <Field label="Kickoff date" error={issues.kickoffAt}><TextInput accessibilityLabel="Kickoff date" autoCapitalize="none" value={kickoffDate} onChangeText={setKickoffDate} style={fieldStyle} placeholder="YYYY-MM-DD" placeholderTextColor={theme.textSecondary} /></Field>
         <Field label="Kickoff time" error={issues.kickoffAt}><TextInput accessibilityLabel="Kickoff time" autoCapitalize="characters" value={kickoffTime} onChangeText={setKickoffTime} style={fieldStyle} placeholder="4:00 PM" placeholderTextColor={theme.textSecondary} /></Field>
       </View>
-      <ThemedText type="caption" themeColor="textSecondary">Ghana time</ThemedText>
+      <ThemedText type="caption" themeColor="textSecondary">Local time</ThemedText>
       <View style={styles.twoColumns}><Field label="Players to lock" error={issues.minPlayers}><TextInput accessibilityLabel="Players to lock" keyboardType="number-pad" value={minPlayers} onChangeText={setMinPlayers} style={fieldStyle} /></Field><Field label="Maximum (optional)" error={issues.maxPlayers}><TextInput accessibilityLabel="Maximum players" keyboardType="number-pad" value={maxPlayers} onChangeText={setMaxPlayers} style={fieldStyle} /></Field></View>
       <Field label="Teams" error={issues.teamMode}><View style={styles.options}>{(['none', 'draft', 'auto'] as TeamMode[]).map((mode) => <Choice key={mode} label={mode} selected={teamMode === mode} onPress={() => setTeamMode(mode)} />)}</View></Field>
       <Field label="Required roles" error={issues.requiredRoles}><View style={styles.options}>{roleOptions.map((role) => <Choice key={role} label={role} selected={requiredRoles.includes(role)} onPress={() => toggleRole(role)} />)}</View></Field>

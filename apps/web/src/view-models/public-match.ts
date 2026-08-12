@@ -1,14 +1,15 @@
+import { LOCALE, TIMEZONE } from "@campus-ball/shared/config";
 import type { PublicMatch } from "@campus-ball/shared/contract";
 
-export function ghanaKickoff(value: string): string {
-  return new Intl.DateTimeFormat("en-GH", {
+export function formatKickoff(value: string): string {
+  return new Intl.DateTimeFormat(LOCALE, {
     weekday: "long",
     day: "numeric",
     month: "long",
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
-    timeZone: "Africa/Accra",
+    timeZone: TIMEZONE,
   }).format(new Date(value));
 }
 

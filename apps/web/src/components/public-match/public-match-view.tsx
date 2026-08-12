@@ -6,7 +6,7 @@ import { Panel, StatusPill, Stat } from "@/components/ui/surfaces";
 import { Button } from "@/components/ui/button";
 import { BallMark } from "@/components/brand/ball-mark";
 import {
-  ghanaKickoff,
+  formatKickoff,
   publicCountCopy,
   publicRoleBlocker,
   publicRosters,
@@ -31,7 +31,7 @@ export function PublicMatchView({ match }: { match: PublicMatch }) {
               {match.venueName}
             </h1>
             <p className="text-foreground-muted">
-              {match.venueArea} · {ghanaKickoff(match.kickoffAt)} GMT
+              {match.venueArea} · {formatKickoff(match.kickoffAt)}
             </p>
           </div>
           <StatusPill status={match.status} />

@@ -32,3 +32,17 @@ export const APP_SCHEME = "calvinballers";
 
 /** Public origin. Public match pages live at `${SITE_URL}/m/[slug]`. */
 export const SITE_URL = "https://nhyiramante.com";
+
+/**
+ * Where the squad actually plays. Every kickoff time is formatted in this zone.
+ *
+ * ⚠️ CONFIRM THIS. An earlier version of the codebase had "Africa/Accra" hardcoded in
+ * five separate files because the location was inferred rather than asked. It is a
+ * single constant now precisely so that being wrong costs one line instead of a sweep
+ * through both front ends, the share card and the fixtures.
+ *
+ * Set for Calvin University, Grand Rapids, Michigan. If the squad is somewhere else,
+ * change these two values and nothing else.
+ */
+export const TIMEZONE = "America/Detroit";
+export const LOCALE = "en-US";

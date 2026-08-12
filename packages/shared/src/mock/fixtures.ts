@@ -31,13 +31,15 @@ const matchIds = Array.from(
 const venue: Venue = {
   id: "30000000-0000-4000-8000-000000000001",
   name: "Sarbah Field",
-  area: "Legon Campus",
+  area: "Main Campus",
   lat: 5.6509,
   lng: -0.187,
   checkinRadiusM: 250,
 };
 
-const baseKickoff = new Date("2026-08-15T16:00:00.000Z");
+// 20:00Z is 4:00 PM in America/Detroit. Kickoffs must read as a plausible local
+// evening, not noon.
+const baseKickoff = new Date("2026-08-15T20:00:00.000Z");
 
 function fixtureId(group: number, item: number): string {
   return `${group}0000000-0000-4000-8000-${String(item).padStart(12, "0")}`;
@@ -57,20 +59,20 @@ function history(showPattern: boolean[]): MatchOutcome[] {
 }
 
 const playerSpecs = [
-  ["Kwame Mensah", "kwamem", ["mid"], 8, "always", [true, true, true, true, true, true]],
-  ["Kojo Asante", "kojoa", ["fwd"], 9, "always", [true, true, true, true, true]],
-  ["Kofi Owusu", "kofi10", ["mid", "fwd"], 10, "always", [true, true, true, true]],
-  ["Yaw Boateng", "yawb", ["def"], 4, "always", [true, true, true, true, true, true]],
-  ["Nana Osei", "nanaosei", ["gk"], 1, "usually", [true, true, false, true, true]],
-  ["Fiifi Addo", "fiifi", ["def", "mid"], 6, "usually", [true, false, true, true]],
-  ["Elorm Tetteh", "elormt", ["fwd"], 11, "always", [true, true, true, true]],
-  ["Kobby Badu", "kobbyb", ["def"], 3, "usually", [true, true, false, true]],
-  ["Richmond Quaye", "richq", ["mid"], 7, "always", [true, true, true]],
-  ["Sena Agbeko", "senaa", ["def", "mid"], 5, "usually", [true, false, true]],
-  ["Ishmael Lamptey", "ishlamp", ["fwd"], 14, "flaky", [false, true, false, false]],
-  ["Daniel Agyeman", "danagy", ["def"], 2, "always", [true, true, true]],
-  ["Kelvin Amoah", "kelamoah", ["mid"], 18, "new", []],
-  ["Prince Annan", "princea", ["fwd"], 21, "new", []],
+  ["Marcus Hale", "marcush", ["mid"], 8, "always", [true, true, true, true, true, true]],
+  ["Danny Okafor", "dannyo", ["fwd"], 9, "always", [true, true, true, true, true]],
+  ["Theo Brandt", "theob", ["mid", "fwd"], 10, "always", [true, true, true, true]],
+  ["Sam Whitaker", "samw", ["def"], 4, "always", [true, true, true, true, true, true]],
+  ["Ellis Park", "ellisp", ["gk"], 1, "usually", [true, true, false, true, true]],
+  ["Jonah Reyes", "jonahr", ["def", "mid"], 6, "usually", [true, false, true, true]],
+  ["Caleb Nwosu", "calebn", ["fwd"], 11, "always", [true, true, true, true]],
+  ["Isaac Lindqvist", "isaacl", ["def"], 3, "usually", [true, true, false, true]],
+  ["Owen Delgado", "owend", ["mid"], 7, "always", [true, true, true]],
+  ["Tobias Meyer", "tobiasm", ["def", "mid"], 5, "usually", [true, false, true]],
+  ["Riley Chen", "rileyc", ["fwd"], 14, "flaky", [false, true, false, false]],
+  ["Andre Boone", "andreb", ["def"], 2, "always", [true, true, true]],
+  ["Miles Ferreira", "milesf", ["mid"], 18, "new", []],
+  ["Gabe Vandermolen", "gabev", ["fwd"], 21, "new", []],
 ] as const;
 
 function makePlayers(): MockPlayerFixture[] {
@@ -147,7 +149,7 @@ function makeMatch(
     roster.push({
       id: "50000000-0000-4000-8000-000000000001",
       userId: null,
-      displayName: "Abdul Rahman",
+      displayName: "Trevor Bosch",
       avatarUrl: null,
       rsvp: "in",
       rsvpAt: "2026-08-12T13:00:00.000Z",

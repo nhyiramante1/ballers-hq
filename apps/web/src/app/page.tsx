@@ -125,7 +125,7 @@ export default function Home() {
 
       <footer className="mx-auto w-full max-w-5xl border-t border-divider px-6 py-6">
         <p className="text-xs text-foreground-muted">
-          {APP_NAME} · built for Legon campus football
+          {APP_NAME} · campus football, organised
         </p>
       </footer>
     </div>

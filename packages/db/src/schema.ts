@@ -9,7 +9,7 @@
  * - All ids are UUIDs, including Better Auth's. Better Auth is configured with
  *   `advanced.database.generateId = crypto.randomUUID` so its tables match ours and
  *   the API contract's `z.uuid()` holds everywhere.
- * - All timestamps are `timestamptz`. The squad is in Ghana (UTC+0) but storing
+ * - All timestamps are `timestamptz`. Kickoff times are displayed in TIMEZONE from shared/config; storing
  *   offset-aware costs nothing and removes a whole category of bug.
  * - Status/enum-ish columns are `text` narrowed with `$type<...>()` rather than pgEnum:
  *   adding a value to a Postgres enum is a migration ordeal, adding one to a union is not.

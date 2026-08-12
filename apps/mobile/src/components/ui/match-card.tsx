@@ -1,3 +1,4 @@
+import { LOCALE, TIMEZONE } from '@campus-ball/shared/config';
 import type { MatchDetail } from '@campus-ball/shared/contract';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -8,14 +9,14 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 function kickoffLabel(value: string): string {
-  return new Intl.DateTimeFormat('en-GB', {
+  return new Intl.DateTimeFormat(LOCALE, {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
     hour: 'numeric',
     minute: '2-digit',
     hour12: true,
-    timeZone: 'Africa/Accra',
+    timeZone: TIMEZONE,
   }).format(new Date(value));
 }
 

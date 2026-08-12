@@ -1,5 +1,5 @@
 import { publicMatchSchema, routes, type PublicMatch } from "@campus-ball/shared/contract";
-import { APP_NAME } from "@campus-ball/shared/config";
+import { APP_NAME, LOCALE, TIMEZONE } from "@campus-ball/shared/config";
 import { ImageResponse } from "next/og";
 
 import {
@@ -15,17 +15,17 @@ const cardRoles = ["ball", "cones", "bibs"] as const;
 
 function formatKickoff(kickoffAt: string): Pick<MatchCardProps, "dayLabel" | "kickoffTime"> {
   const date = new Date(kickoffAt);
-  const dayLabel = new Intl.DateTimeFormat("en-GB", {
+  const dayLabel = new Intl.DateTimeFormat(LOCALE, {
     weekday: "short",
     day: "numeric",
     month: "short",
-    timeZone: "Africa/Accra",
+    timeZone: TIMEZONE,
   }).format(date);
-  const kickoffTime = new Intl.DateTimeFormat("en-GB", {
+  const kickoffTime = new Intl.DateTimeFormat(LOCALE, {
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
-    timeZone: "Africa/Accra",
+    timeZone: TIMEZONE,
   }).format(date);
 
   return { dayLabel, kickoffTime };

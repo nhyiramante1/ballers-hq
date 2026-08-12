@@ -46,7 +46,7 @@ describe('match view model', () => {
     ]);
   });
 
-  it('converts a normal Ghana date and time to the API timestamp', () => {
+  it('converts a local date and time to the API timestamp', () => {
     expect(kickoffIso('2026-08-22', '4:30 PM')).toBe('2026-08-22T16:30:00.000Z');
     expect(kickoffIso('2026-08-22', '12:05 AM')).toBe('2026-08-22T00:05:00.000Z');
   });
