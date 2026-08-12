@@ -1,4 +1,5 @@
 import { publicMatchSchema, routes, type PublicMatch } from "@campus-ball/shared/contract";
+import { APP_NAME } from "@campus-ball/shared/config";
 import { ImageResponse } from "next/og";
 
 import {
@@ -50,13 +51,12 @@ function cardProps(match: PublicMatch): MatchCardProps {
   }));
 
   return {
-    competition: "Campus Ball",
+    competition: APP_NAME,
     venueName: match.venueName,
     ...formatKickoff(match.kickoffAt),
     confirmedCount: match.counts.confirmed,
     state: cardState(match),
     playersNeeded,
-    droppedCount: playersNeeded,
     roles,
   };
 }

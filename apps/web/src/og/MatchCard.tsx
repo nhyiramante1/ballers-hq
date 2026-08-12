@@ -1,3 +1,7 @@
+// The `/config` subpath, not the package barrel: the barrel re-exports the zod
+// contract, and ImageResponse has a 500KB budget covering JSX, CSS and fonts.
+import { APP_NAME, SITE_URL } from "@campus-ball/shared/config";
+
 export type MatchCardState = "filling" | "locked" | "at_risk";
 
 export type MatchCardRole = {
@@ -13,21 +17,26 @@ export type MatchCardProps = {
   confirmedCount: number;
   state: MatchCardState;
   playersNeeded: number;
-  droppedCount?: number;
   roles: MatchCardRole[];
 };
 
+/**
+ * The at-risk line deliberately does NOT name a number of people who dropped.
+ * PublicMatch carries no such field, and the earlier version substituted
+ * `playersNeeded` for it — so a match where 3 dropped and 2 are still needed would
+ * have announced "2 DROPPED". This card is the thing people trust instead of the
+ * group chat; it states only what we actually know.
+ */
 function statusText({
   state,
   playersNeeded,
-  droppedCount,
-}: Pick<MatchCardProps, "state" | "playersNeeded" | "droppedCount">): string {
+}: Pick<MatchCardProps, "state" | "playersNeeded">): string {
   if (state === "locked") {
     return "MATCH IS ON";
   }
 
   if (state === "at_risk") {
-    return `${droppedCount ?? playersNeeded} DROPPED — NEED ${playersNeeded}`;
+    return `AT RISK — NEED ${playersNeeded} MORE`;
   }
 
   return `${playersNeeded} MORE TO LOCK`;
@@ -94,7 +103,7 @@ export function MatchCard(props: MatchCardProps) {
             letterSpacing: 3,
           }}
         >
-          NHYIRAMANTE.COM
+          {new URL(SITE_URL).host.toUpperCase()}
         </div>
       </div>
 

@@ -1,7 +1,8 @@
+import { APP_NAME } from "@campus-ball/shared/config";
 import { MatchCard, type MatchCardProps } from "@/og/MatchCard";
 
 const sharedFixture = {
-  competition: "Campus Ball",
+  competition: APP_NAME,
   venueName: "Sarbah Field",
   dayLabel: "Sat 15 Aug",
   kickoffTime: "4:00 PM",
@@ -41,7 +42,6 @@ const fixtures: Array<{ label: string; card: MatchCardProps }> = [
       confirmedCount: 8,
       state: "at_risk",
       playersNeeded: 2,
-      droppedCount: 2,
     },
   },
 ];

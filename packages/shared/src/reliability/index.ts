@@ -1,3 +1,5 @@
+import type { ReliabilityBadge } from "../types";
+
 const HISTORY_LIMIT = 20;
 const RECENCY_FACTOR = 0.95;
 const PRIOR_SHOW_RATE = 0.8;
@@ -86,4 +88,3 @@ export function reliabilityBadge(
 
   return "flaky";
 }
-import type { ReliabilityBadge } from "../types";
