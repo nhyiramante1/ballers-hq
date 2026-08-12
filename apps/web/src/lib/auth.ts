@@ -9,7 +9,9 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { getDb, schema } from "@campus-ball/db";
-import { env } from "./env";
+import { assertAuthProvidersConfigured, env } from "./env";
+
+assertAuthProvidersConfigured();
 
 export const auth = betterAuth({
   secret: env.authSecret,
@@ -25,10 +27,11 @@ export const auth = betterAuth({
     },
   }),
 
+  // Spread so an unconfigured provider is absent rather than present-and-undefined.
   socialProviders: {
-    google: env.google,
-    github: env.github,
-    apple: env.apple,
+    ...(env.google ? { google: env.google } : {}),
+    ...(env.github ? { github: env.github } : {}),
+    ...(env.apple ? { apple: env.apple } : {}),
   },
 
   advanced: {
