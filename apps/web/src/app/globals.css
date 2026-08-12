@@ -1,59 +1,141 @@
 @import "tailwindcss";
-@import "./schemes.css";
 
 /*
- * Web theme. Raw palette values mirror packages/shared/src/theme.ts, which the native
- * app consumes — keep the hexes in step, but the semantic layer below is web-only.
+ * Floodlit — the chosen scheme. Night football under lights: a neutral, near-black
+ * ground with green demoted to an accent rather than being the whole room.
  *
- * The rule that was missing before: every bright accent needs DARK text on it.
- * Measured contrast against the cream foreground:
- *   cream on lime   1.06  unreadable
- *   cream on amber  1.55  unreadable
- *   cream on danger 2.47  fails
- * versus pitch on those same accents: 14.78 / 10.10 / 6.33. So each accent ships with
- * an explicit `--color-on-*` partner, and nothing paints foreground onto an accent.
+ * Authored in OKLCH because it is perceptually uniform — two colours at the same L
+ * read as equally bright, so the scheme can be retuned by moving one number without
+ * everything else drifting, and "same hue, less shout" is a single edit. The previous
+ * lime sat near chroma 0.29; nothing here passes 0.16.
+ *
+ * This file is canonical. packages/shared/src/theme.ts carries the sRGB hex
+ * equivalents because React Native cannot parse oklch(); if you retune here, re-derive
+ * there rather than nudging hex by eye. The contrast rules are enforced by
+ * packages/shared/src/theme.test.ts, which fails on a broken pairing.
+ *
+ * Every accent has a mandatory on-colour. Without that discipline the old palette
+ * painted cream on lime at 1.06:1.
  */
 
 :root {
-  /* Raw palette — mirrors packages/shared/src/theme.ts */
-  --pitch: #061c14;
-  --surface: #0d3526;
-  --elevated: #143d2c;
-  --line: #2b5a45;
-  --lime: #b8ff5c;
-  --cream: #f5f1df;
-  --muted: #8fb39f;
-  --amber: #ffb547;
-  --danger: #ff6b57;
+  color-scheme: light;
 
-  /* Surfaces, darkest to lightest */
-  --color-background: var(--pitch);
-  --color-panel: var(--surface);
-  --color-panel-raised: var(--elevated);
+  --color-background: oklch(0.95 0.008 160);
+  --color-panel: oklch(1 0 0);
+  --color-panel-raised: oklch(0.925 0.01 160);
 
-  /* Text */
-  --color-foreground: var(--cream);
-  --color-foreground-muted: var(--muted);
+  --color-foreground: oklch(0.24 0.02 165);
+  --color-foreground-muted: oklch(0.5 0.02 165);
 
-  /* Borders. The base line colour only reaches 2.24:1 on pitch, which is fine for
-     decorative dividers but invisible as a component edge, so structural borders use
-     a lighter step that clears the 3:1 guidance for non-text UI. */
-  --color-divider: var(--line);
-  --color-border: #3f7259;
+  --color-divider: oklch(0.24 0.02 165 / 12%);
+  --color-border: oklch(0.24 0.02 165 / 34%);
 
-  /* Accents, each with its mandatory on-colour */
-  --color-primary: var(--lime);
-  --color-on-primary: var(--pitch);
-  --color-primary-hover: #c8ff7d;
-  --color-primary-active: #a5f043;
+  --color-primary: oklch(0.5 0.13 148);
+  --color-on-primary: oklch(0.99 0.004 160);
+  --color-primary-hover: oklch(0.45 0.13 148);
+  --color-primary-active: oklch(0.4 0.13 148);
 
-  --color-warning: var(--amber);
-  --color-on-warning: var(--pitch);
+  --color-warning: oklch(0.52 0.13 70);
+  --color-on-warning: oklch(0.99 0.004 60);
 
-  --color-danger: var(--danger);
-  --color-on-danger: var(--pitch);
+  --color-danger: oklch(0.52 0.17 25);
+  --color-on-danger: oklch(0.99 0.004 60);
 
-  --color-focus: var(--lime);
+  --color-focus: oklch(0.5 0.13 148);
+
+  /* One radius, scaled — a single knob for how soft the whole product feels. */
+  --radius: 0.75rem;
+}
+
+/*
+ * Dark is the default look, but only as a system preference: an explicit choice must
+ * be able to win in both directions, which is why the toggle selector is separate
+ * rather than folded into the media query.
+ */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode="light"]) {
+    color-scheme: dark;
+
+    --color-background: oklch(0.19 0.012 165);
+    --color-panel: oklch(0.29 0.016 165);
+    --color-panel-raised: oklch(0.36 0.018 165);
+
+    --color-foreground: oklch(0.96 0.006 160);
+    --color-foreground-muted: oklch(0.72 0.018 160);
+
+    --color-divider: oklch(0.96 0.006 160 / 12%);
+    --color-border: oklch(0.96 0.006 160 / 22%);
+
+    --color-primary: oklch(0.8 0.145 148);
+    --color-on-primary: oklch(0.19 0.012 165);
+    --color-primary-hover: oklch(0.85 0.145 148);
+    --color-primary-active: oklch(0.74 0.145 148);
+
+    --color-warning: oklch(0.82 0.14 75);
+    --color-on-warning: oklch(0.19 0.012 165);
+
+    --color-danger: oklch(0.68 0.16 25);
+    --color-on-danger: oklch(0.19 0.012 165);
+
+    --color-focus: oklch(0.8 0.145 148);
+  }
+}
+
+[data-mode="dark"] {
+  color-scheme: dark;
+
+  --color-background: oklch(0.19 0.012 165);
+  --color-panel: oklch(0.29 0.016 165);
+  --color-panel-raised: oklch(0.36 0.018 165);
+
+  --color-foreground: oklch(0.96 0.006 160);
+  --color-foreground-muted: oklch(0.72 0.018 160);
+
+  --color-divider: oklch(0.96 0.006 160 / 12%);
+  --color-border: oklch(0.96 0.006 160 / 22%);
+
+  --color-primary: oklch(0.8 0.145 148);
+  --color-on-primary: oklch(0.19 0.012 165);
+  --color-primary-hover: oklch(0.85 0.145 148);
+  --color-primary-active: oklch(0.74 0.145 148);
+
+  --color-warning: oklch(0.82 0.14 75);
+  --color-on-warning: oklch(0.19 0.012 165);
+
+  --color-danger: oklch(0.68 0.16 25);
+  --color-on-danger: oklch(0.19 0.012 165);
+
+  --color-focus: oklch(0.8 0.145 148);
+}
+
+/* An explicit light choice must beat a dark system preference. */
+[data-mode="light"] {
+  color-scheme: light;
+
+  --color-background: oklch(0.95 0.008 160);
+  --color-panel: oklch(1 0 0);
+  --color-panel-raised: oklch(0.925 0.01 160);
+  --color-foreground: oklch(0.24 0.02 165);
+  --color-foreground-muted: oklch(0.5 0.02 165);
+  --color-divider: oklch(0.24 0.02 165 / 12%);
+  --color-border: oklch(0.24 0.02 165 / 34%);
+  --color-primary: oklch(0.5 0.13 148);
+  --color-on-primary: oklch(0.99 0.004 160);
+  --color-primary-hover: oklch(0.45 0.13 148);
+  --color-primary-active: oklch(0.4 0.13 148);
+  --color-warning: oklch(0.52 0.13 70);
+  --color-on-warning: oklch(0.99 0.004 60);
+  --color-danger: oklch(0.52 0.17 25);
+  --color-on-danger: oklch(0.99 0.004 60);
+  --color-focus: oklch(0.5 0.13 148);
+}
+
+/* A mode wrapper below the root must paint its own ground, or the page background
+   shows through and the specimen is judged against the wrong backdrop. */
+[data-mode] {
+  background-color: var(--color-background);
+  color: var(--color-foreground);
 }
 
 @theme inline {
@@ -72,6 +154,12 @@
   --color-on-warning: var(--color-on-warning);
   --color-danger: var(--color-danger);
   --color-on-danger: var(--color-on-danger);
+
+  --radius-md: calc(var(--radius) * 0.7);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.35);
+  --radius-2xl: calc(var(--radius) * 1.8);
+
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
@@ -80,28 +168,15 @@ body {
   background-color: var(--color-background);
   color: var(--color-foreground);
   font-family: var(--font-geist-sans), system-ui, sans-serif;
-
-  /* Pitch markings themselves come from <PitchBackdrop/>, which draws them to real
-     proportions. This is just the light bloom behind the top of the page so the
-     header doesn't sit on flat black-green. */
-  background-image: radial-gradient(
-    ellipse 90% 55% at 50% 0%,
-    color-mix(in srgb, var(--surface) 75%, transparent),
-    transparent 70%
-  );
-  background-repeat: no-repeat;
-  background-attachment: fixed;
 }
 
-/* Counts change constantly — "8 confirmed" ticking to "9" must not shift the layout,
-   so every figure is tabular. */
+/* Counts change constantly — 9 ticking to 10 must not shift the layout. */
 .tabular {
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum";
 }
 
-/* Scoreboard treatment: the small wide-tracked uppercase labels that make the whole
-   thing read as football rather than as a generic dashboard. */
+/* The wide-tracked caps that make this read as football rather than as a dashboard. */
 .label-caps {
   text-transform: uppercase;
   letter-spacing: 0.18em;

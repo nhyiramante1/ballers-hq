@@ -5,31 +5,44 @@
 
 import '@/global.css';
 
-import { palette, radii, semanticColors, spacing, typography } from '@campus-ball/shared/theme';
+import { floodlit, radii, spacing, typography } from '@campus-ball/shared/theme';
 import { Platform } from 'react-native';
 
+/**
+ * Screen colours, mapped from the shared Floodlit tokens so native and web cannot
+ * drift apart. The on* partners come along with each accent — see theme.ts for why
+ * that pairing is mandatory rather than a convention.
+ */
 export const Colors = {
   light: {
-    text: palette.pitch,
-    background: palette.cream,
-    backgroundElement: '#e4e7d8',
-    backgroundSelected: '#d6ddc4',
-    textSecondary: '#486455',
-    primary: '#397113',
-    border: palette.border,
-    warning: '#8a4d00',
-    danger: '#a32f27',
+    text: floodlit.light.foreground,
+    background: floodlit.light.background,
+    backgroundElement: floodlit.light.panel,
+    backgroundSelected: floodlit.light.panelRaised,
+    textSecondary: floodlit.light.foregroundMuted,
+    primary: floodlit.light.primary,
+    onPrimary: floodlit.light.onPrimary,
+    border: floodlit.light.border,
+    divider: floodlit.light.divider,
+    warning: floodlit.light.warning,
+    onWarning: floodlit.light.onWarning,
+    danger: floodlit.light.danger,
+    onDanger: floodlit.light.onDanger,
   },
   dark: {
-    text: semanticColors.foreground,
-    background: semanticColors.background,
-    backgroundElement: semanticColors.panel,
-    backgroundSelected: semanticColors.panelRaised,
-    textSecondary: semanticColors.secondaryText,
-    primary: semanticColors.primary,
-    border: semanticColors.outline,
-    warning: semanticColors.warning,
-    danger: semanticColors.destructive,
+    text: floodlit.dark.foreground,
+    background: floodlit.dark.background,
+    backgroundElement: floodlit.dark.panel,
+    backgroundSelected: floodlit.dark.panelRaised,
+    textSecondary: floodlit.dark.foregroundMuted,
+    primary: floodlit.dark.primary,
+    onPrimary: floodlit.dark.onPrimary,
+    border: floodlit.dark.border,
+    divider: floodlit.dark.divider,
+    warning: floodlit.dark.warning,
+    onWarning: floodlit.dark.onWarning,
+    danger: floodlit.dark.danger,
+    onDanger: floodlit.dark.onDanger,
   },
 } as const;
 
@@ -74,7 +87,7 @@ export const Spacing = {
 
 export const Radius = radii;
 export const TypeScale = typography;
-export { palette };
+export { floodlit };
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 // Phone-shaped. At 800 the app rendered as a stretched web page on desktop, which

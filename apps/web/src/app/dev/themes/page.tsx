@@ -15,19 +15,7 @@ const SCHEMES = [
     id: "floodlit",
     name: "Floodlit",
     pitch:
-      "Neutral near-black ground; green demoted to an accent. Night football under lights.",
-  },
-  {
-    id: "matchday",
-    name: "Matchday",
-    pitch:
-      "Warm paper and ink with one strong red. A printed programme — terrace culture, not software.",
-  },
-  {
-    id: "turf",
-    name: "Turf",
-    pitch:
-      "Green stays the ground, at about half the chroma we have now. The restrained version of today.",
+      "The chosen scheme. Neutral near-black ground, green demoted to an accent. Shown in both modes — a scheme that only works in one of them is not finished.",
   },
 ] as const;
 
@@ -82,12 +70,13 @@ export default function ThemesPage() {
       <header className="flex flex-col gap-2">
         <p className="label-caps text-primary">Dev / scheme explorer</p>
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-          Pick a direction
+          Floodlit
         </h1>
         <p className="max-w-2xl text-foreground-muted">
-          Three candidates, each in both modes. All written in OKLCH and kept under
-          chroma 0.16 — the current lime sits near 0.29, which is most of why it
-          shouts. Tell me which one to build out and I&rsquo;ll delete the other two.
+          The chosen scheme, in both modes. Kept under chroma 0.16 throughout — the
+          lime it replaced sat near 0.29, which was most of why it shouted. Contrast
+          rules are enforced in <span className="font-mono text-sm">theme.test.ts</span>,
+          so a broken pairing fails the build rather than shipping.
         </p>
       </header>
 
@@ -104,7 +93,6 @@ export default function ThemesPage() {
             {MODES.map((mode) => (
               <div
                 key={mode}
-                data-scheme={scheme.id}
                 data-mode={mode}
                 className="overflow-hidden rounded-2xl border border-divider"
               >

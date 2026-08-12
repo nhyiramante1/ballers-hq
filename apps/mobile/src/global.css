@@ -1,14 +1,14 @@
 :root {
   color-scheme: dark;
-  --calvin-pitch: #061c14;
-  --calvin-surface: #0d3526;
-  --calvin-elevated: #143d2c;
-  --calvin-border: #2b5a45;
-  --calvin-lime: #b8ff5c;
-  --calvin-cream: #f5f1df;
-  --calvin-muted: #8fb39f;
-  --calvin-amber: #ffb547;
-  --calvin-danger: #ff6b57;
+  --calvin-pitch: #0f1612;
+  --calvin-surface: #242e29;
+  --calvin-elevated: #35403b;
+  --calvin-border: #404743;
+  --calvin-lime: #77d787;
+  --calvin-cream: #eef3f0;
+  --calvin-muted: #9ba8a1;
+  --calvin-amber: #f9b64f;
+  --calvin-danger: #ea6a64;
   --font-display:
     Spline Sans, Inter, ui-sans-serif, system-ui, sans-serif, Apple Color Emoji, Segoe UI Emoji,
     Segoe UI Symbol, Noto Color Emoji;

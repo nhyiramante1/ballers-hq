@@ -1,15 +1,77 @@
-/** Platform-neutral design tokens shared by the native and web surfaces. */
-export const palette = {
-  pitch: "#061c14",
-  surface: "#0d3526",
-  elevated: "#143d2c",
-  border: "#2b5a45",
-  lime: "#b8ff5c",
-  cream: "#f5f1df",
-  muted: "#8fb39f",
-  amber: "#ffb547",
-  danger: "#ff6b57",
-} as const;
+/**
+ * Design tokens — the Floodlit scheme.
+ *
+ * Night football under lights: a neutral, near-black ground with green demoted to an
+ * accent rather than being the entire room. The previous palette used a very saturated
+ * lime (chroma ~0.29) as both ground and accent, which is what made it shout.
+ *
+ * Colours are authored in OKLCH — see apps/web/src/app/globals.css, which is the
+ * canonical source and uses them natively. The hex values below are the sRGB
+ * equivalents, computed once, because **React Native cannot parse `oklch()`**: RN
+ * style colours must be hex/rgb/hsl. Keep the two in step; if you retune a colour,
+ * retune it in OKLCH and re-derive the hex rather than nudging hex by eye.
+ *
+ * Every accent ships with its `on*` partner. That pairing is not decorative — the
+ * original palette had no on-colours, so anything painting the default foreground
+ * onto an accent produced 1.06:1 text. The test file asserts the pairings hold.
+ */
+
+export type ThemeMode = "light" | "dark";
+
+export type ThemeColors = {
+  /** Page ground. */
+  background: string;
+  /** Cards and raised sections. */
+  panel: string;
+  panelRaised: string;
+  /** Body text. */
+  foreground: string;
+  /** Secondary text — captions, labels, metadata. */
+  foregroundMuted: string;
+  /** Hairline separators. Decorative; not held to text contrast. */
+  divider: string;
+  /** Component edges. Held to 3:1 against the ground. */
+  border: string;
+  primary: string;
+  onPrimary: string;
+  warning: string;
+  onWarning: string;
+  danger: string;
+  onDanger: string;
+};
+
+export const floodlit: Record<ThemeMode, ThemeColors> = {
+  dark: {
+    background: "#0f1612",
+    panel: "#242e29",
+    panelRaised: "#35403b",
+    foreground: "#eef3f0",
+    foregroundMuted: "#9ba8a1",
+    divider: "#2a312d",
+    border: "#404743",
+    primary: "#77d787",
+    onPrimary: "#0f1612",
+    warning: "#f9b64f",
+    onWarning: "#0f1612",
+    danger: "#ea6a64",
+    onDanger: "#0f1612",
+  },
+  light: {
+    background: "#eaf0ed",
+    panel: "#ffffff",
+    panelRaised: "#e1e8e4",
+    foreground: "#16221d",
+    foregroundMuted: "#596760",
+    divider: "#d9dedb",
+    border: "#a0a8a4",
+    primary: "#1d7635",
+    onPrimary: "#fafdfb",
+    warning: "#975800",
+    onWarning: "#fefbf9",
+    danger: "#b63132",
+    onDanger: "#fefbf9",
+  },
+};
 
 export const spacing = {
   xs: 4,
@@ -38,17 +100,27 @@ export const typography = {
   caption: 11,
 } as const;
 
-export const semanticColors = {
-  background: palette.pitch,
-  foreground: palette.cream,
-  panel: palette.surface,
-  panelRaised: palette.elevated,
-  outline: palette.border,
-  primary: palette.lime,
-  secondaryText: palette.muted,
-  warning: palette.amber,
-  destructive: palette.danger,
-} as const;
+/* ------------------------------------------------------------------ *
+ * Contrast helpers — exported so the tests, and any future palette
+ * work, measure rather than eyeball.
+ * ------------------------------------------------------------------ */
 
-export type PaletteColor = keyof typeof palette;
-export type SemanticColor = keyof typeof semanticColors;
+function channel(hex: string, index: number): number {
+  return Number.parseInt(hex.slice(1 + index * 2, 3 + index * 2), 16);
+}
+
+function relativeLuminance(hex: string): number {
+  const linear = [0, 1, 2].map((i) => {
+    const c = channel(hex, i) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+}
+
+/** WCAG contrast ratio between two hex colours, 1–21. */
+export function contrastRatio(a: string, b: string): number {
+  const [hi, lo] = [relativeLuminance(a), relativeLuminance(b)].sort(
+    (x, y) => y - x,
+  ) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+}

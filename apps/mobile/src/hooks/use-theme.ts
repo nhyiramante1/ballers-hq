@@ -1,16 +1,16 @@
 import { Colors } from '@/constants/theme';
 
 /**
- * Dark only, deliberately.
+ * Still dark-only, but for a different reason than before.
  *
- * The identity is a floodlit pitch — deep green ground, lime accent, cream type — and
- * the light variant was an auto-generated approximation of it that nobody designed.
- * Following the system scheme meant anyone on a light-mode device saw a washed-out
- * version of the app and reasonably concluded it was unstyled.
+ * Previously there was no designed light theme, only an auto-derived approximation,
+ * so following the system scheme showed people a washed-out product. There is now a
+ * real Floodlit light palette with its contrast rules enforced in theme.test.ts.
  *
- * Colors.light is kept in constants/theme.ts rather than deleted, so a proper light
- * theme can be designed later if it earns its place. Until then one theme done well
- * beats two done by accident.
+ * What is missing is the *preference*: a persisted, user-overridable choice rather
+ * than a media query, so someone on a light-mode phone can still pick dark. That is
+ * brief F-3 in WORKPLAN.md. Until it lands this returns dark, because a half-wired
+ * toggle is worse than none.
  */
 export function useTheme() {
   return Colors.dark;
