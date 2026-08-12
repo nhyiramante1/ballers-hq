@@ -69,11 +69,21 @@ function playerRate(player: MockPlayerFixture | undefined): number {
   return showRate(player?.history ?? []);
 }
 
-function recompute(match: MatchDetail, players: MockPlayerFixture[], currentUserId: string): MatchDetail {
+function recompute(
+  match: MatchDetail,
+  players: MockPlayerFixture[],
+  currentUserId: string,
+  now: Date,
+): MatchDetail {
   const confirmedPlayers = match.players.filter(
     (player) => player.isVerified && (player.rsvp === "in" || player.rsvp === "conditional"),
   );
   const currentPlayer = match.players.find((player) => player.userId === currentUserId);
+  const kickoff = new Date(match.kickoffAt);
+  const checkInOpens = new Date(kickoff.getTime() - 30 * 60_000);
+  const checkInCloses = new Date(kickoff.getTime() + match.durationMin * 60_000);
+  const canCheckInStatus = !["draft", "completed", "settled", "cancelled"].includes(match.status);
+  const hasConfirmedRsvp = currentPlayer?.rsvp === "in" || currentPlayer?.rsvp === "conditional";
   const rates = confirmedPlayers.map((entry) =>
     playerRate(players.find((player) => player.id === entry.userId)),
   );
@@ -92,6 +102,12 @@ function recompute(match: MatchDetail, players: MockPlayerFixture[], currentUser
       ...match.viewer,
       isHost: match.hostId === currentUserId,
       rsvp: currentPlayer?.rsvp ?? null,
+      canCheckIn:
+        canCheckInStatus &&
+        hasConfirmedRsvp &&
+        currentPlayer?.checkedInAt === null &&
+        now >= checkInOpens &&
+        now <= checkInCloses,
       hasCheckedIn: currentPlayer?.checkedInAt !== null && currentPlayer !== undefined,
     },
   };
@@ -160,7 +176,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
   }
 
   function updated(match: MatchDetail): MatchDetail {
-    const result = recompute(match, state.players, state.currentUserId);
+    const result = recompute(match, state.players, state.currentUserId, state.now);
     const index = state.matches.findIndex((candidate) => candidate.id === match.id);
     state.matches[index] = result;
     return copy(result);
@@ -176,15 +192,21 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
     },
 
     async listMatches() {
-      return copy(state.matches.map((match) => summary(recompute(match, state.players, state.currentUserId))));
+      return copy(
+        state.matches.map((match) =>
+          summary(recompute(match, state.players, state.currentUserId, state.now)),
+        ),
+      );
     },
 
     async getMatch(matchId) {
-      return copy(recompute(findMatch(matchId), state.players, state.currentUserId));
+      return copy(recompute(findMatch(matchId), state.players, state.currentUserId, state.now));
     },
 
     async getPublicMatch(slug) {
-      return copy(publicMatch(recompute(findBySlug(slug), state.players, state.currentUserId)));
+      return copy(
+        publicMatch(recompute(findBySlug(slug), state.players, state.currentUserId, state.now)),
+      );
     },
 
     async createMatch(input) {
@@ -230,7 +252,8 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       const alreadyConfirmed =
         rosterPlayer?.isVerified === true &&
         (rosterPlayer.rsvp === "in" || rosterPlayer.rsvp === "conditional");
-      const confirmed = recompute(match, state.players, state.currentUserId).counts.confirmed;
+      const confirmed = recompute(match, state.players, state.currentUserId, state.now).counts
+        .confirmed;
       if (
         (input.rsvp === "in" || input.rsvp === "conditional") &&
         !alreadyConfirmed &&

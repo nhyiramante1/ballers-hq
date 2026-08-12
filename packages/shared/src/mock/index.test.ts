@@ -100,6 +100,17 @@ describe("mock match API", () => {
     expect((await api.getMatch(match.id)).viewer.rsvp).toBe("conditional");
   });
 
+  it("uses advanceTo to expose the check-in window through viewer state", async () => {
+    const api = createMockApi();
+    const match = (await api.listMatches())[0];
+    if (!match) throw new Error("Missing fixture match");
+
+    expect((await api.getMatch(match.id)).viewer.canCheckIn).toBe(false);
+
+    api.advanceTo(new Date(new Date(match.kickoffAt).getTime() - 10 * 60_000));
+    expect((await api.getMatch(match.id)).viewer.canCheckIn).toBe(true);
+  });
+
   it("does not share state between mock instances", async () => {
     const firstState = createFixtureState();
     const match = firstState.matches[0];
