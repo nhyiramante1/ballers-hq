@@ -197,8 +197,11 @@ git worktree add ../campus-ball-codex -b codex/work
 | C-2 reliability math | ✅ merged — same |
 | C-3 share card | ✅ merged — fabricated "dropped" count corrected on merge |
 | C-4 constants dedup | ✅ merged |
-| 1.8 mock API layer | 🟢 **open** — full brief below |
-| 1.9 Expo screens | 🟢 open once 1.8 lands — `apps/mobile` is scaffolded |
+| 1.8 mock API layer | 🟡 **complete on `codex/p1-mock-api`** — commit `11e1006`, awaiting review/merge |
+| 1.9 Expo screens | 🟢 ready after 1.8 + D-1 land — `apps/mobile` is scaffolded |
+| 1.10 public match page | 🟢 ready after D-1 lands |
+| 1.11 guest tap-in form | 🟢 ready after 1.10 lands |
+| 1.12 share integration | 🟢 ready after 1.9a lands |
 
 ### Brief C-4 — De-duplicate constants
 
@@ -293,7 +296,302 @@ git worktree add ../campus-ball-codex -b codex/work
 >
 > **Do not** build any UI, and do not add an HTTP implementation — that half is mine.
 
-These briefs can all run simultaneously.
+### Phase 1 Codex batch — run in this order
+
+The briefs below are deliberately self-contained so Codex can continue while the backend
+track is unavailable. Each task gets its own branch and local commit. Do not merge one task
+into the next task's branch: every branch starts from the latest reviewed `main`, so one
+rejected UI task cannot poison the rest.
+
+```text
+1.8 mock API (complete, review needed)
+    └── D-1 visual system
+          ├── 1.9a mobile core loop
+          │     ├── 1.9b mobile squad + profile
+          │     └── 1.12 share integration
+          └── 1.10 public match page
+                └── 1.11 guest tap-in form
+```
+
+Tasks on separate branches at the same indentation may run independently. A dependent task
+must start from `main` only after its prerequisite is reviewed and merged.
+
+#### Additional frozen scope for this batch
+
+The global frozen list in §2 still applies. For every UI task below, also treat these as
+Claude/backend-owned and never edit them:
+
+```text
+packages/shared/src/contract.ts
+packages/shared/src/types.ts
+packages/shared/src/config.ts
+packages/db/**
+apps/web/src/lib/**
+apps/web/src/server/**
+apps/web/src/app/api/**
+apps/mobile/app.config.ts
+.env*  eas.json  vercel.json
+```
+
+Lockfiles and package manifests are frozen unless a brief explicitly grants one exact edit.
+Do not create route handlers, database calls, auth/session code, push services, QStash code,
+or guest/check-in server logic. UI may call the `MatchApi` seam or the frozen contract routes;
+it may not implement the server behind them.
+
+#### Blocked-task fallback
+
+If a brief conflicts with the current scaffold or needs a frozen-file change, do not guess
+and do not work around the contract. Leave the task branch otherwise unchanged, append one
+short entry to root `QUESTIONS.md` containing the task, blocking file, and exact decision
+needed, then move to the next independent brief. `QUESTIONS.md` is the only standing scope
+exception and must not contain speculative redesigns.
+
+### Brief D-1 — Shared visual system and component previews
+
+> **Branch:** `codex/p1-design-system`
+>
+> **Depends on:** reviewed 1.8, because previews use its fixtures.
+>
+> **Scope — create or edit only:**
+> - `packages/shared/src/theme.ts`
+> - `packages/shared/src/theme.test.ts`
+> - `packages/shared/package.json` — add only `"./theme": "./src/theme.ts"` if absent
+> - `apps/mobile/src/constants/theme.ts`
+> - `apps/mobile/src/hooks/use-theme.ts`
+> - `apps/mobile/src/components/themed-text.tsx`
+> - `apps/mobile/src/components/themed-view.tsx`
+> - `apps/mobile/src/components/ui/screen.tsx`
+> - `apps/mobile/src/components/ui/status-pill.tsx`
+> - `apps/mobile/src/components/ui/count-strip.tsx`
+> - `apps/mobile/src/components/ui/reliability-badge.tsx`
+> - `apps/mobile/src/components/ui/action-button.tsx`
+> - `apps/mobile/src/components/ui/match-card.tsx`
+> - `apps/mobile/src/app/dev/design-system.tsx`
+> - `apps/mobile/src/global.css`
+> - `apps/web/src/app/globals.css`
+>
+> **Do not** change routing, tabs, production screens, dependencies, or lockfiles.
+>
+> **Canonical tokens.** Export an import-free `theme.ts` with typed, platform-neutral
+> values. It must not import React, React Native, CSS, or another shared file. Use this
+> palette: pitch `#061c14`, surface `#0d3526`, elevated `#143d2c`, border `#2b5a45`,
+> lime `#b8ff5c`, cream `#f5f1df`, muted `#8fb39f`, amber `#ffb547`, danger `#ff6b57`.
+> Also export spacing (4/8/12/16/24/32/48/64), radii (8/12/18/999), and typography sizes
+> for scoreboard 64, title 36, section 24, body 16, label 13, caption 11. Mobile imports
+> these tokens; Tailwind 4 mirrors them as CSS-first `@theme` variables in `globals.css`.
+>
+> Preserve the existing `Colors`, `Fonts`, `Spacing`, `ThemeColor`, `BottomTabInset`, and
+> `MaxContentWidth` exports so scaffold consumers still compile. Extend them rather than
+> replacing their public shape. V1 is dark pitch-green by design; light mode may use a
+> warm cream background, but status colors and contrast must remain recognizable.
+>
+> **Components.** Components accept data/handlers through props, contain no API calls, and
+> expose accessibility labels. The match card must show venue, kickoff, status, confirmed,
+> likely turnout when non-null, guests pending when nonzero, required-role state, and the
+> viewer's RSVP. Never fold guests into confirmed. Status pill supports `filling`, `locked`,
+> `at_risk`, `live`, `completed`, and `cancelled` without inventing new contract states.
+>
+> **Preview.** `/dev/design-system` renders every primitive plus fixture match cards for
+> filling, locked, and at-risk states. It is a review surface, not a production tab.
+>
+> **Tests and verification.** Test exact canonical token values and that semantic aliases
+> resolve to canonical values. Run `pnpm typecheck`, `pnpm test`, mobile lint, and Expo web.
+> Visually inspect the preview at a phone viewport and a desktop viewport. No clipped count,
+> role, or action text; confirmed count remains the strongest element; amber is reserved for
+> risk/missing-role states, not decoration.
+
+### Brief 1.9a — Mobile shell and core match loop
+
+> **Branch:** `codex/p1-mobile-core`
+>
+> **Depends on:** reviewed 1.8 and D-1.
+>
+> **Scope — create, edit, move, or delete only:**
+> - `apps/mobile/src/app/_layout.tsx`
+> - `apps/mobile/src/app/index.tsx` — delete after route-group migration
+> - `apps/mobile/src/app/explore.tsx` — delete starter screen
+> - `apps/mobile/src/app/(tabs)/_layout.tsx`
+> - `apps/mobile/src/app/(tabs)/index.tsx`
+> - `apps/mobile/src/app/(tabs)/squad.tsx` — shell/empty state only; 1.9b fills it
+> - `apps/mobile/src/app/(tabs)/profile.tsx` — shell/empty state only; 1.9b fills it
+> - `apps/mobile/src/app/match/[id].tsx`
+> - `apps/mobile/src/app/create.tsx`
+> - `apps/mobile/src/components/app-tabs.tsx`
+> - `apps/mobile/src/components/app-tabs.web.tsx`
+> - `apps/mobile/src/components/match/role-row.tsx`
+> - `apps/mobile/src/components/match/rsvp-control.tsx`
+> - `apps/mobile/src/components/match/roster-row.tsx`
+> - `apps/mobile/src/providers/match-api-provider.tsx`
+> - `apps/mobile/src/hooks/use-match-api.ts`
+> - `apps/mobile/src/hooks/use-match.ts`
+> - `apps/mobile/src/hooks/use-matches.ts`
+> - `apps/mobile/src/view-models/match.ts`
+> - `apps/mobile/src/view-models/match.test.ts`
+>
+> **Router.** Root layout becomes a `Stack`; `(tabs)` contains Home, Squad, and Profile.
+> Match detail and Create Ball are stack routes, not tabs. Follow the bundled Expo Router
+> SDK 57 types and docs. Do not keep the Expo starter's Explore/Docs UI or branding.
+>
+> **Provider.** Create exactly one mock instance per provider mount with `createMockApi()`.
+> Screens consume only `MatchApi`; they must not import fixtures directly. Mutations replace
+> the screen's whole returned `MatchDetail`, matching the seam. Include explicit loading,
+> empty, and `ApiClientError` states. No auth/session assumptions yet.
+>
+> **Home.** Next relevant match dominates: status, venue/time, truthful count strip, role
+> blocker, viewer RSVP, and buttons to view or call a ball. Remaining matches appear below
+> as compact cards. Locked reads “MATCH IS ON”; at-risk is amber and action-forward.
+>
+> **Match detail.** Render countdown label, count strip, RSVP choices (`in`, `conditional`,
+> `out`), verified roster separately from pending guests, roles with claim/release actions,
+> and disabled check-in entry until the contract's viewer state permits it. Never derive
+> permissions the contract already supplies in `viewer`.
+>
+> **Create Ball.** Controlled form for fixture venue, ISO kickoff, threshold, optional max,
+> team mode, required roles, and notes. Validate client-side using `createMatchInput`; show
+> field-level issues and submit through `MatchApi.createMatch`. Success replaces into the
+> new match detail route. No map picker and no real venue creation.
+>
+> **Tests and verification.** Pure view-model tests cover match ordering, countdown labels,
+> conditional RSVP copy, guest separation, required-role blocker, and every status label.
+> Run workspace tests/typecheck, mobile lint, and Expo web. Visually verify Home, Create,
+> filling detail, locked detail, and at-risk detail at a phone viewport. No dependency or
+> package-manifest changes.
+
+### Brief 1.9b — Mobile check-in, squad, and profile
+
+> **Branch:** `codex/p1-mobile-secondary`
+>
+> **Depends on:** reviewed 1.9a.
+>
+> **Scope — create or edit only:**
+> - `apps/mobile/src/app/check-in/[id].tsx`
+> - `apps/mobile/src/app/(tabs)/squad.tsx`
+> - `apps/mobile/src/app/(tabs)/profile.tsx`
+> - `apps/mobile/src/components/player/player-row.tsx`
+> - `apps/mobile/src/components/player/profile-header.tsx`
+> - `apps/mobile/src/components/player/stat-tile.tsx`
+> - `apps/mobile/src/components/match/check-in-panel.tsx`
+> - `apps/mobile/src/view-models/player.ts`
+> - `apps/mobile/src/view-models/player.test.ts`
+>
+> **Check-in.** UI only. It accepts coordinates through an explicit form/dev control and
+> calls `MatchApi.checkIn`; do not add `expo-location` or permission prompts in this task.
+> Explain the 30-minute opening window, show venue, handle `outside_checkin_window`,
+> `outside_checkin_radius`, and `already_checked_in`, and distinguish present from late in
+> the success state. Never implement radius/window logic in the UI.
+>
+> **Squad.** List all players from `listPlayers`, sorted by badge reliability then display
+> name. Show rating with provisional marker, positions, jersey number, and badge. New players
+> with null history must say “New” rather than `0%`. No leaderboards or filters yet.
+>
+> **Profile.** Use `me()`. Show display name, Snap handle, positions, jersey, rounded rating,
+> provisional state, show rate, and punctuality. Null punctuality is “No timing history”;
+> negative values read as usually early, positive as usually late. Do not invent streaks or
+> match history fields absent from the contract.
+>
+> **Tests and verification.** Test player sorting, null-history copy, provisional copy,
+> show-rate formatting, and negative/positive punctuality formatting. Run workspace
+> tests/typecheck, mobile lint, and visually inspect all three screens on Expo web.
+
+### Brief 1.10 — Public match page
+
+> **Branch:** `codex/p1-public-match-page`
+>
+> **Depends on:** reviewed 1.8 and D-1. Independent of mobile work.
+>
+> **Scope — create or edit only:**
+> - `apps/web/src/app/m/[slug]/page.tsx`
+> - `apps/web/src/app/m/[slug]/loading.tsx`
+> - `apps/web/src/app/m/[slug]/not-found.tsx`
+> - `apps/web/src/components/public-match/public-match-view.tsx`
+> - `apps/web/src/components/public-match/public-player-row.tsx`
+> - `apps/web/src/components/public-match/public-role-row.tsx`
+> - `apps/web/src/components/public-match/public-match-view.test.tsx`
+> - `apps/web/src/view-models/public-match.ts`
+> - `apps/web/src/view-models/public-match.test.ts`
+>
+> **Data boundary.** The server page uses `createMockApi().getPublicMatch(slug)` for the
+> current pre-server demo and passes only `PublicMatch` to the view. Keep that call isolated
+> to the page so the backend owner later swaps it for HTTP in one place. A missing slug calls
+> `notFound()`. Do not add/edit an API route, server module, or web `lib` file.
+>
+> **Page.** Server-rendered, mobile-first, no login. Show status, venue/area, Ghana-time
+> kickoff/countdown, confirmed and likely turnout, pending guests separately, verified
+> roster, guest-pending roster, required roles, and install/open-app CTA. Reuse the OG route
+> in metadata: `/api/og/match/[slug]`. Never expose user IDs, Snap handles, viewer state, or
+> private `MatchDetail` fields.
+>
+> **Visual direction.** Same dark pitch/scoreboard language as D-1 and the share card.
+> The page should still communicate status and count at 320px width and without images.
+> Locked is celebratory lime; at-risk and missing required roles are amber, not red.
+>
+> **Tests and verification.** View-model tests cover truthful count copy, null turnout,
+> guest separation, role blocker, and Ghana-time formatting. Render the view with React's
+> server renderer for filling/locked/at-risk fixtures and assert public-only content. Run
+> workspace tests/typecheck, scoped web lint, production build with safe placeholder env,
+> and browser visual checks at phone and desktop widths. No new dependencies.
+
+### Brief 1.11 — Public guest tap-in form
+
+> **Branch:** `codex/p1-guest-tap-in-ui`
+>
+> **Depends on:** reviewed 1.10.
+>
+> **Scope — create or edit only:**
+> - `apps/web/src/app/m/[slug]/page.tsx` — render the form, no other data-boundary change
+> - `apps/web/src/components/public-match/guest-tap-in-form.tsx`
+> - `apps/web/src/components/public-match/guest-tap-in-form.test.tsx`
+> - `apps/web/src/view-models/guest-tap-in.ts`
+> - `apps/web/src/view-models/guest-tap-in.test.ts`
+>
+> Client component with name and Snap handle. Validate using `guestTapInInput`; post JSON to
+> `routes.guestTapIn(slug)` with `Content-Type: application/json`; parse success with
+> `publicMatchSchema`. Do not implement or edit the endpoint. Expose an optional injected
+> submit function for deterministic component tests, defaulting to `fetch` in production.
+>
+> Pending, success, validation, rate-limited, not-found, and generic server-error states must
+> be distinct. Success says the guest is pending host approval and updates the visible
+> pending-guest count without increasing confirmed. Prevent double submission and preserve
+> entered values on failure. Do not claim that tapping in guarantees a place.
+>
+> Tests cover Zod field errors, exact endpoint/payload, double-submit guard, each mapped API
+> error, success copy, and the invariant that confirmed is unchanged while guestsPending
+> increments. Run workspace tests/typecheck, scoped lint, production build, and browser-check
+> the keyboard/focus/error/success states. No new dependencies.
+
+### Brief 1.12 — Native share-card integration
+
+> **Branch:** `codex/p1-share-integration`
+>
+> **Depends on:** reviewed 1.9a and C-3.
+>
+> **Scope — create or edit only:**
+> - `apps/mobile/src/lib/share-match.ts`
+> - `apps/mobile/src/lib/share-match.test.ts`
+> - `apps/mobile/src/components/match/share-match-button.tsx`
+> - `apps/mobile/src/app/(tabs)/index.tsx` — add share action only
+> - `apps/mobile/src/app/match/[id].tsx` — add share action only
+> - `apps/mobile/package.json` — only SDK-compatible sharing/filesystem dependencies
+> - root `pnpm-lock.yaml` — generated dependency changes only
+>
+> Before coding, read the exact Expo SDK 57 filesystem and sharing docs. Use `expo install`
+> so versions match SDK 57. Download `routes.ogCard(slug)` to a cache file, share that image
+> where native sharing supports it, and include `${SITE_URL}/m/${slug}` in the share message.
+> Clean up temporary files when the SDK supports safe cleanup. On web or when image sharing
+> is unavailable, fall back to the platform share sheet with link + text; never silently do
+> nothing.
+>
+> Copy varies only from contract truth: filling says how many more are needed, locked says
+> “MATCH IS ON”, at-risk says how many are currently needed. Do **not** state how many players
+> dropped because the contract does not carry that history. Expose share actions at ball
+> called/filling, locked, and at-risk states; no automatic pop-up.
+>
+> Pure tests cover OG/public URLs, status copy, zero-needed locked behavior, at-risk wording,
+> and unsupported-sharing fallback. Typecheck/lint all workspaces and manually invoke the web
+> fallback. Native image attachment remains a device/TestFlight acceptance check; document
+> that limitation in the branch handoff rather than claiming simulator proof.
+
+Follow the dependency tree above; only sibling branches are independent.
 
 ---
 
