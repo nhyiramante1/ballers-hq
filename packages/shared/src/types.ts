@@ -1,0 +1,64 @@
+/**
+ * Domain vocabulary. Single source of truth for every enum-ish value in the system —
+ * the DB schema, the API contract, and both front ends all import from here.
+ *
+ * FROZEN FILE. Codex must not edit this; ask instead.
+ */
+
+export const MATCH_STATUS = [
+  "draft",
+  "filling",
+  "locked",
+  "at_risk",
+  "live",
+  "completed",
+  "settled",
+  "cancelled",
+] as const;
+export type MatchStatus = (typeof MATCH_STATUS)[number];
+
+/**
+ * `conditional` is the assurance-contract pledge — "I'm in if we hit the threshold".
+ * It counts toward the threshold and auto-converts to `in` the moment the match locks.
+ */
+export const RSVP = ["in", "conditional", "out", "waitlist"] as const;
+export type Rsvp = (typeof RSVP)[number];
+
+/** `late` still counts as showing up. Only `no_show` hurts a player's show rate. */
+export const ATTENDANCE = ["unknown", "present", "late", "no_show"] as const;
+export type Attendance = (typeof ATTENDANCE)[number];
+
+export const PLAYER_SOURCE = ["app", "web_guest", "host_added"] as const;
+export type PlayerSource = (typeof PLAYER_SOURCE)[number];
+
+export const ROLE_KIND = ["ball", "cones", "bibs", "pump", "keeper"] as const;
+export type RoleKind = (typeof ROLE_KIND)[number];
+
+export const REPORT_KIND = ["flag", "vouch"] as const;
+export type ReportKind = (typeof REPORT_KIND)[number];
+
+export const TEAM_MODE = ["auto", "draft", "none"] as const;
+export type TeamMode = (typeof TEAM_MODE)[number];
+
+export const TEAM = ["a", "b"] as const;
+export type Team = (typeof TEAM)[number];
+
+export const POSITION = ["gk", "def", "mid", "fwd"] as const;
+export type Position = (typeof POSITION)[number];
+
+export const RELIABILITY_BADGE = ["new", "always", "usually", "flaky"] as const;
+export type ReliabilityBadge = (typeof RELIABILITY_BADGE)[number];
+
+/** Rating bounds. Everyone starts at START_RATING; no seeding. */
+export const MIN_RATING = 50;
+export const MAX_RATING = 99;
+export const START_RATING = 80;
+
+/** A match only moves ratings if at least this many people rated you. */
+export const MIN_RATERS_TO_APPLY = 3;
+
+/** Below this many completed matches a player's rating is provisional. */
+export const PROVISIONAL_MATCHES = 5;
+
+/** Check-in opens this long before kickoff and stays open until the match ends. */
+export const CHECKIN_OPENS_MINUTES_BEFORE = 30;

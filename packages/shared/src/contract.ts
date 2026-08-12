@@ -1,0 +1,277 @@
+/**
+ * API contract — the single interface both front ends and the server code against.
+ *
+ * FROZEN FILE. Codex must not edit this. If a screen needs a field that isn't here,
+ * stop and ask rather than inventing one or widening a type to make it compile.
+ *
+ * Wire format note: all timestamps cross the wire as ISO-8601 strings, never Date
+ * objects. Parse at the boundary. (The pure functions in `@campus-ball/shared/reliability`
+ * take real `Date`s — convert when you call them.)
+ */
+
+import { z } from "zod";
+import {
+  ATTENDANCE,
+  MATCH_STATUS,
+  POSITION,
+  RELIABILITY_BADGE,
+  ROLE_KIND,
+  RSVP,
+  PLAYER_SOURCE,
+  TEAM,
+  TEAM_MODE,
+} from "./types.js";
+
+const id = z.uuid();
+const isoDateTime = z.iso.datetime();
+
+/* ------------------------------------------------------------------ *
+ * Entities
+ * ------------------------------------------------------------------ */
+
+export const venueSchema = z.object({
+  id,
+  name: z.string(),
+  area: z.string(),
+  lat: z.number(),
+  lng: z.number(),
+  checkinRadiusM: z.number().int().positive(),
+});
+export type Venue = z.infer<typeof venueSchema>;
+
+export const playerSummarySchema = z.object({
+  id,
+  displayName: z.string(),
+  avatarUrl: z.string().nullable(),
+  snapHandle: z.string().nullable(),
+  positions: z.array(z.enum(POSITION)),
+  jerseyNo: z.number().int().nullable(),
+  /** Rounded for display. Null until the viewer is allowed to see it. */
+  rating: z.number().int().nullable(),
+  isProvisional: z.boolean(),
+  matchesPlayed: z.number().int().nonnegative(),
+  badge: z.enum(RELIABILITY_BADGE),
+  /** 0–1. Null for players with no completed matches yet. */
+  showRate: z.number().nullable(),
+  /** Median minutes relative to kickoff; negative is early. Null with no data. */
+  punctualityMinutes: z.number().nullable(),
+});
+export type PlayerSummary = z.infer<typeof playerSummarySchema>;
+
+export const matchPlayerSchema = z.object({
+  id,
+  /** Null for guests and host-added players who have no account yet. */
+  userId: id.nullable(),
+  displayName: z.string(),
+  avatarUrl: z.string().nullable(),
+  rsvp: z.enum(RSVP),
+  rsvpAt: isoDateTime,
+  source: z.enum(PLAYER_SOURCE),
+  /** False until a host approves a web guest. Unverified never count as confirmed. */
+  isVerified: z.boolean(),
+  checkedInAt: isoDateTime.nullable(),
+  attendance: z.enum(ATTENDANCE),
+  team: z.enum(TEAM).nullable(),
+  badge: z.enum(RELIABILITY_BADGE),
+});
+export type MatchPlayer = z.infer<typeof matchPlayerSchema>;
+
+export const matchRoleSchema = z.object({
+  kind: z.enum(ROLE_KIND),
+  /** A match cannot lock while a required role is unclaimed. */
+  isRequired: z.boolean(),
+  claimedBy: z
+    .object({ id, displayName: z.string() })
+    .nullable(),
+});
+export type MatchRole = z.infer<typeof matchRoleSchema>;
+
+export const matchCountsSchema = z.object({
+  /** Verified players with rsvp `in` or `conditional`. This is the headline number. */
+  confirmed: z.number().int().nonnegative(),
+  /** Web guests awaiting host approval. Displayed separately, never folded in. */
+  guestsPending: z.number().int().nonnegative(),
+  /** Sum of individual show rates over confirmed players. Null before any history. */
+  expectedTurnout: z.number().nullable(),
+  checkedIn: z.number().int().nonnegative(),
+});
+export type MatchCounts = z.infer<typeof matchCountsSchema>;
+
+export const matchSummarySchema = z.object({
+  id,
+  slug: z.string(),
+  status: z.enum(MATCH_STATUS),
+  hostId: id,
+  venue: venueSchema,
+  kickoffAt: isoDateTime,
+  durationMin: z.number().int().positive(),
+  minPlayers: z.number().int().positive(),
+  maxPlayers: z.number().int().positive().nullable(),
+  lockedAt: isoDateTime.nullable(),
+  teamMode: z.enum(TEAM_MODE),
+  notes: z.string().nullable(),
+  counts: matchCountsSchema,
+});
+export type MatchSummary = z.infer<typeof matchSummarySchema>;
+
+/** Viewer-relative state. Lets the UI render without re-deriving permissions. */
+export const matchViewerSchema = z.object({
+  isHost: z.boolean(),
+  rsvp: z.enum(RSVP).nullable(),
+  canCheckIn: z.boolean(),
+  hasCheckedIn: z.boolean(),
+  canRate: z.boolean(),
+});
+export type MatchViewer = z.infer<typeof matchViewerSchema>;
+
+export const matchDetailSchema = matchSummarySchema.extend({
+  players: z.array(matchPlayerSchema),
+  roles: z.array(matchRoleSchema),
+  viewer: matchViewerSchema,
+});
+export type MatchDetail = z.infer<typeof matchDetailSchema>;
+
+/**
+ * Public, unauthenticated view for /m/[slug]. Deliberately narrower than MatchDetail:
+ * display names and badges only, no user ids, no viewer block.
+ */
+export const publicMatchSchema = z.object({
+  slug: z.string(),
+  status: z.enum(MATCH_STATUS),
+  venueName: z.string(),
+  venueArea: z.string(),
+  kickoffAt: isoDateTime,
+  minPlayers: z.number().int().positive(),
+  counts: matchCountsSchema,
+  players: z.array(
+    z.object({
+      displayName: z.string(),
+      badge: z.enum(RELIABILITY_BADGE),
+      isVerified: z.boolean(),
+    }),
+  ),
+  roles: z.array(
+    z.object({
+      kind: z.enum(ROLE_KIND),
+      isRequired: z.boolean(),
+      claimedByName: z.string().nullable(),
+    }),
+  ),
+});
+export type PublicMatch = z.infer<typeof publicMatchSchema>;
+
+/* ------------------------------------------------------------------ *
+ * Requests
+ * ------------------------------------------------------------------ */
+
+export const createMatchInput = z.object({
+  venueId: id,
+  kickoffAt: isoDateTime,
+  durationMin: z.number().int().positive().default(90),
+  minPlayers: z.number().int().min(2).max(30),
+  maxPlayers: z.number().int().min(2).max(40).nullable().default(null),
+  teamMode: z.enum(TEAM_MODE).default("none"),
+  requiredRoles: z.array(z.enum(ROLE_KIND)).default(["ball"]),
+  notes: z.string().max(500).nullable().default(null),
+});
+export type CreateMatchInput = z.infer<typeof createMatchInput>;
+
+/** `waitlist` is server-assigned only — a client may not request it. */
+export const rsvpInput = z.object({
+  rsvp: z.enum(["in", "conditional", "out"]),
+});
+export type RsvpInput = z.infer<typeof rsvpInput>;
+
+export const claimRoleInput = z.object({
+  kind: z.enum(ROLE_KIND),
+});
+export type ClaimRoleInput = z.infer<typeof claimRoleInput>;
+
+export const checkInInput = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  accuracyM: z.number().positive().nullable().default(null),
+});
+export type CheckInInput = z.infer<typeof checkInInput>;
+
+/** Public endpoint — no auth. Creates a shadow profile pending host approval. */
+export const guestTapInInput = z.object({
+  name: z.string().min(2).max(40),
+  snapHandle: z.string().min(2).max(40),
+});
+export type GuestTapInInput = z.infer<typeof guestTapInInput>;
+
+export const addPlayerInput = z.object({
+  name: z.string().min(2).max(40),
+});
+export type AddPlayerInput = z.infer<typeof addPlayerInput>;
+
+export const updateProfileInput = z.object({
+  displayName: z.string().min(2).max(40).optional(),
+  snapHandle: z.string().min(2).max(40).nullable().optional(),
+  positions: z.array(z.enum(POSITION)).max(4).optional(),
+  jerseyNo: z.number().int().min(1).max(99).nullable().optional(),
+});
+export type UpdateProfileInput = z.infer<typeof updateProfileInput>;
+
+export const registerPushTokenInput = z.object({
+  token: z.string().min(1),
+  platform: z.enum(["ios", "android"]),
+});
+export type RegisterPushTokenInput = z.infer<typeof registerPushTokenInput>;
+
+/* ------------------------------------------------------------------ *
+ * Errors
+ * ------------------------------------------------------------------ */
+
+export const API_ERROR = [
+  "unauthorized",
+  "forbidden",
+  "not_found",
+  "validation_failed",
+  "match_full",
+  "match_cancelled",
+  "rsvp_closed",
+  "outside_checkin_window",
+  "outside_checkin_radius",
+  "already_checked_in",
+  "role_already_claimed",
+  "rate_limited",
+] as const;
+export type ApiErrorCode = (typeof API_ERROR)[number];
+
+export const apiErrorSchema = z.object({
+  error: z.enum(API_ERROR),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+export type ApiError = z.infer<typeof apiErrorSchema>;
+
+/* ------------------------------------------------------------------ *
+ * Routes
+ * ------------------------------------------------------------------ */
+
+export const routes = {
+  me: "/api/me",
+  players: "/api/players",
+  player: (playerId: string) => `/api/players/${playerId}`,
+  venues: "/api/venues",
+
+  matches: "/api/matches",
+  match: (matchId: string) => `/api/matches/${matchId}`,
+  publish: (matchId: string) => `/api/matches/${matchId}/publish`,
+  cancel: (matchId: string) => `/api/matches/${matchId}/cancel`,
+  rsvp: (matchId: string) => `/api/matches/${matchId}/rsvp`,
+  claimRole: (matchId: string) => `/api/matches/${matchId}/roles/claim`,
+  releaseRole: (matchId: string) => `/api/matches/${matchId}/roles/release`,
+  checkIn: (matchId: string) => `/api/matches/${matchId}/checkin`,
+  addPlayer: (matchId: string) => `/api/matches/${matchId}/players`,
+  approveGuest: (matchId: string, playerId: string) =>
+    `/api/matches/${matchId}/guests/${playerId}/approve`,
+
+  publicMatch: (slug: string) => `/api/public/matches/${slug}`,
+  guestTapIn: (slug: string) => `/api/public/matches/${slug}/tap-in`,
+  ogCard: (slug: string) => `/api/og/match/${slug}`,
+
+  registerPushToken: "/api/push/register",
+} as const;

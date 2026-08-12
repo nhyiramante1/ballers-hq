@@ -1,0 +1,288 @@
+# Campus Ball — Execution Plan & Work Split
+
+Companion to [PLAN.md](./PLAN.md). This is *who builds what, in what order, and how the two
+agents stay out of each other's way.*
+
+---
+
+## 1. The split, in one rule
+
+> **I own the contracts and the correctness-critical paths. Codex owns everything that can
+> be verified against a contract.**
+
+| | Claude (me) | Codex |
+|---|---|---|
+| **Owns** | DB schema, migrations, API contract, auth, transactional state changes, scheduling/push infra, **review of everything Codex ships** | Pure logic modules with tests, all UI, mock/fixture layers, static pages |
+| **Why** | These are the places where a plausible-looking wrong answer is expensive and silent — a race on the threshold lock, a session bug, a bad migration | These are the places where "wrong" shows up immediately in a test or on screen |
+
+The reason this split works is that Codex's work is **checkable without trusting it**: a
+rating engine either satisfies its spec's edge cases or it doesn't, and a screen either
+renders the fixture or it doesn't. The work I keep is the work where review is harder than
+authorship.
+
+---
+
+## 2. Collision protocol
+
+Two agents editing one working tree is the fastest way to lose an afternoon. Setup:
+
+```bash
+git worktree add ../campus-ball-codex -b codex/work
+```
+
+Codex runs in `campus-ball-codex/`, I run in `campus-ball/`. Same repo, separate trees, no
+stomping.
+
+**Rules for every Codex task:**
+
+1. **One task, one branch** — `codex/<phase>-<slug>`, e.g. `codex/p1-match-ui`.
+2. **Declared file scope.** Each brief lists the files Codex may create or edit. Anything
+   outside that list is out of bounds — including "while I was in there" fixes.
+3. **Frozen files — never edit, ever:**
+   ```
+   packages/db/src/schema.ts
+   packages/db/migrations/**
+   packages/shared/src/contract.ts
+   apps/web/src/lib/auth.ts
+   .env*  eas.json  vercel.json
+   ```
+   If a task seems to need a change in one of these, **stop and ask** rather than working
+   around it. A workaround here is how the schema quietly forks.
+4. **No drive-by refactors.** No renaming, no reformatting untouched files, no dependency
+   additions without saying so.
+5. **Definition of done:** `pnpm typecheck` clean, `pnpm test` green, no `any`, no
+   non-null assertions (`!`), no `@ts-ignore`, no edits outside declared scope.
+
+**My review gate before any merge**, in this order:
+
+- Diff touched only the declared scope? (fastest disqualifier, check first)
+- Are the tests *behavioural*, or tautologies that restate the implementation?
+- Do the spec's edge cases have explicit test cases — or were they quietly skipped?
+- Any fields invented that aren't in `contract.ts`?
+- Any types loosened to make something compile?
+
+Then `/code-review high` on the branch, then merge.
+
+---
+
+## 3. Phase 0 — Foundations *(sequential gate, ~1–2 days, me)*
+
+**Do not parallelise this.** Until the schema and API contract exist, any UI work is
+guessing at field names, and reconciling those guesses costs more than the gate saves.
+
+| # | Task | Notes |
+|---|---|---|
+| 0.1 | Monorepo scaffold — pnpm workspaces, `apps/web`, `apps/mobile`, `packages/shared`, `packages/db`, base tsconfig, vitest, lint | Commit + push before Codex starts anything |
+| 0.2 | Drizzle schema, all tables from PLAN.md §2, first migration | Frozen file thereafter |
+| 0.3 | `packages/shared/src/contract.ts` — zod schema per endpoint, request + response | The single source of truth both agents code against |
+| 0.4 | Neon project, connection pooling, env wiring | |
+| 0.5 | Better Auth: Google + GitHub + **Apple**, Expo plugin, session on both surfaces | Apple is mandatory for App Store review |
+| 0.6 | **Apple Developer Program enrolment** | ⏰ **Start day 1** — enrolment can take days and blocks all device push testing |
+| 0.7 | EAS project, first TestFlight build reaching a real iPhone | Prove the pipeline before there's an app to ship through it |
+
+**Gate: 0.1 + 0.3 pushed = Codex can start.** Everything in §4 below unblocks at that
+moment; the rest of Phase 0 continues in parallel.
+
+Codex has three tasks that need only 0.1 — briefs in §7, ready to paste.
+
+---
+
+## 4. Phase 1 — The loop *(the MVP; ship at the end of this)*
+
+Create ball → RSVP incl. conditional → threshold → lock → push → share card → public page →
+guest tap-in → check-in → attendance recorded.
+
+**The parallelism trick:** Codex builds every screen against a **mock API layer** that
+implements `contract.ts` with fixtures. I build the real implementation behind the same
+contract. They meet at the interface and the swap is a one-line provider change.
+
+| # | Task | Owner | Depends on |
+|---|---|---|---|
+| 1.1 | Match state machine — transitions, guards, `LOCKED` requires threshold **and** required roles | me | 0.2 |
+| 1.2 | RSVP write path, conditional→`in` conversion on lock, waitlist promotion | me | 1.1 |
+| 1.3 | Threshold evaluation **in a transaction** — the concurrent-tap race is the one real correctness hazard here | me | 1.1 |
+| 1.4 | Push infra — token registration, Expo send service, delivery logging | me | 0.5 |
+| 1.5 | QStash scheduling — register T-2h/T-20m at create, cancel on cancellation, webhook handlers | me | 1.1 |
+| 1.6 | Check-in endpoint — radius + window validation, late vs present classification | me | 1.1 |
+| 1.7 | Guest tap-in + shadow profile + host approval | me | 1.2 |
+| **1.8** | **Mock API layer + fixtures** implementing `contract.ts` | **Codex** | 0.3 |
+| **1.9** | **Expo screens** — home, match detail, create ball, check-in, profile | **Codex** | 1.8 |
+| **1.10** | **Public match page** `/m/[slug]` — server-rendered, read-only, live count | **Codex** | 0.3 |
+| **1.11** | **Guest tap-in form** (UI only, posts to contract endpoint) | **Codex** | 1.10 |
+| **1.12** | **Share sheet integration** — card image + link, three trigger points | **Codex** | C-3 |
+
+Codex's 1.8–1.12 run start-to-finish without waiting on my 1.1–1.7.
+
+---
+
+## 5. Phase 2 — Trust
+
+| # | Task | Owner |
+|---|---|---|
+| 2.1 | Append-only `events` pipeline — every RSVP, check-in, attendance outcome | me |
+| 2.2 | Reliability recompute job, wired to C-2's pure functions | me |
+| 2.3 | Flag/vouch adjudication — 2 independent flags, no vouch → `no_show`; rate limits | me |
+| 2.4 | Host transfer + auto-pass to most reliable confirmed player | me |
+| 2.5 | Badge components + thresholds, reliability display on confirmed list | Codex |
+| 2.6 | Profile stats screen — show rate, punctuality, streaks, history | Codex |
+| 2.7 | Flag/vouch UI incl. rate-limit states | Codex |
+| 2.8 | Expected-turnout display (`10 confirmed · ~8 likely · 2 guests`) | Codex |
+
+---
+
+## 6. Phase 3 — Ratings & teams
+
+| # | Task | Owner |
+|---|---|---|
+| 3.1 | Rating write path, ≥3-rater gate, engine wired to C-1 | me |
+| 3.2 | Reveal window job — hold until close, then reveal atomically + notify | me |
+| 3.3 | Auto-balance algorithm — rating + position, two sides | me |
+| 3.4 | Rating flow UI — skippable, no nag | Codex |
+| 3.5 | Reveal screen — attributed, who gave what, notes | Codex |
+| 3.6 | Lineup / formation view | Codex |
+| 3.7 | Team drag-to-adjust + captain draft UI | Codex |
+
+**Phase 4** (seasons, stats, leaderboards) and fantasy stay unplanned until Phase 1 has run
+for a month of real matches.
+
+---
+
+## 7. Codex briefs — ready to paste
+
+These three need only task 0.1 and can all run simultaneously.
+
+---
+
+### Brief C-1 — Rating engine
+
+> **Branch:** `codex/p0-rating-engine`
+> **Scope:** create `packages/shared/src/rating/index.ts` and
+> `packages/shared/src/rating/index.test.ts`. Edit nothing else.
+>
+> Implement a pure rating engine for a football app. No I/O, no DB, no imports outside the
+> standard library.
+>
+> ```ts
+> export function applyMatchRatings(
+>   currentRating: number,      // 50–99, everyone starts at 80
+>   matchesPlayed: number,      // completed matches, maintained elsewhere
+>   received: number[],         // ratings received this match, each 50–99
+> ): { rating: number; delta: number; applied: boolean }
+> ```
+>
+> Rules:
+> - If `received.length < 3`, make no change: return the current rating, `delta: 0`,
+>   `applied: false`.
+> - `matchScore` = arithmetic mean of `received`.
+> - `delta = K * (matchScore - currentRating)`.
+> - **Provisional** (`matchesPlayed < 5`): `K = 0.25`, delta clamped to ±6.
+> - **Settled** (`matchesPlayed >= 5`): `K = 0.10`, delta clamped to ±3.
+> - Clamp the delta to the cap **first**, then clamp the resulting rating to [50, 99].
+> - **The rating is a float internally.** Do not round to an integer — a small delta that
+>   rounds to zero would freeze a player's rating permanently. Rounding is a display
+>   concern only.
+> - Throw on invalid input: any element of `received` outside 50–99, `currentRating`
+>   outside 50–99, negative `matchesPlayed`.
+>
+> Also export `displayRating(r: number): number` returning `Math.round(r)`.
+>
+> Tests must cover, each as its own case: fewer than 3 raters; exactly 3 raters; the
+> provisional/settled boundary at `matchesPlayed === 5`; delta clamping in both directions;
+> the [50, 99] clamp at both ends; a sub-0.5 delta still moving the stored value; each
+> throw condition; and a 10-match convergence sequence showing a player at 80 rated
+> consistently at 90 approaches but does not overshoot 90.
+
+---
+
+### Brief C-2 — Reliability math
+
+> **Branch:** `codex/p0-reliability`
+> **Scope:** create `packages/shared/src/reliability/index.ts` and its `.test.ts`. Edit
+> nothing else.
+>
+> Pure functions, no I/O.
+>
+> ```ts
+> type MatchOutcome = {
+>   kickoffAt: Date;
+>   attendance: 'present' | 'late' | 'no_show';
+>   checkedInAt: Date | null;
+> };
+> ```
+>
+> `showRate(history: MatchOutcome[]): number`
+> - Most recent 20 outcomes only, **most recent first** in the input.
+> - Exponential recency weights: `w_i = 0.95 ** i`, `i = 0` for the most recent.
+> - `showed` = attendance is `present` or `late`.
+> - `showsW = Σ w_i * (showed ? 1 : 0)`, `confW = Σ w_i`.
+> - Bayesian smoothing toward a 0.8 prior: `(showsW + 3 * 0.8) / (confW + 3)`.
+> - Empty history returns exactly `0.8`.
+>
+> `expectedTurnout(rates: number[]): number` — sum of the given show rates. (Callers pass
+> only verified confirmed players; guests are excluded upstream.)
+>
+> `punctualityMinutes(history: MatchOutcome[]): number | null`
+> - Median of `checkedInAt - kickoffAt` in minutes, over outcomes where the player showed
+>   and `checkedInAt` is non-null. Negative means early. Returns `null` with no data.
+> - Even-length input takes the mean of the two middle values.
+>
+> `reliabilityBadge(rate: number, matchesPlayed: number): 'new' | 'always' | 'usually' | 'flaky'`
+> - `matchesPlayed < 3` → `'new'` regardless of rate.
+> - `rate >= 0.9` → `'always'`; `rate >= 0.7` → `'usually'`; else `'flaky'`.
+>
+> Tests must cover: empty history returning the 0.8 prior; a single no-show not crushing a
+> new player's rate below the badge floor; recency weighting demonstrably favouring recent
+> outcomes (same counts, different order → different result); truncation at exactly 20;
+> `late` counting as showing up; even- and odd-length punctuality medians; negative
+> punctuality; every badge boundary tested at its exact threshold value.
+
+---
+
+### Brief C-3 — Share card image
+
+> **Branch:** `codex/p0-share-card`
+> **Scope:** create `apps/web/src/app/api/og/match/[slug]/route.tsx` and a
+> `apps/web/src/og/MatchCard.tsx` component. Edit nothing else.
+>
+> Generate the shareable match card with `next/og` `ImageResponse`, 1200×630.
+>
+> Content, from props: competition-style header, venue name, day + kickoff time, a large
+> confirmed count, a status line that varies by state — `2 MORE TO LOCK` / `MATCH IS ON` /
+> `2 DROPPED — NEED 2` — and the claimed-roles row (ball / cones / bibs).
+>
+> Visual direction: dark pitch-green, scoreboard typography, high contrast, readable as a
+> thumbnail in a chat list. This gets posted to Snapchat, so it must carry the message with
+> no link preview text at all.
+>
+> **Satori constraints — these are hard limits, not style advice:** flexbox only (no CSS
+> grid, no `float`), every element needs an explicit `display`, no external stylesheets, no
+> web fonts unless embedded as a buffer in the route, a narrow subset of CSS properties.
+> Build the component so it renders from props alone.
+>
+> Build a `/dev/og-preview` page rendering the card in all three states with mock props, so
+> the design is reviewable without a live match.
+
+---
+
+## 8. My concurrent track
+
+While Codex runs C-1 through C-3, I complete Phase 0 (0.2–0.7), starting the Apple
+enrolment first since it's the only item with an external clock on it. Then I take 1.1–1.7
+while Codex moves onto 1.8–1.12.
+
+Review cadence: I check each Codex branch on completion rather than at the end of a phase —
+a wrong assumption in C-1 that reaches Phase 3 has by then been built on.
+
+---
+
+## 9. What "done" looks like for the MVP
+
+One real match, organised end to end in the app:
+
+1. You call a ball, share the card to the Snapchat group.
+2. Someone not on the app opens the link, taps in as a guest, you approve them.
+3. The 10th person taps in; everyone gets **MATCH IS ON**.
+4. T-2h re-confirm goes out; one person drops; the at-risk push fires.
+5. People check in at the pitch, two of them late, and the app knows the difference.
+
+If that runs once without you touching the group chat to chase anybody, the thing works.
