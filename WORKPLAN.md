@@ -742,3 +742,57 @@ One real match, organised end to end in the app:
 5. People check in at the pitch, two of them late, and the app knows the difference.
 
 If that runs once without you touching the group chat to chase anybody, the thing works.
+
+---
+
+## 10. Codex queue — functional work (Claude is on design)
+
+Split going forward: **Claude takes layout, colour and visual system. Codex takes
+functional correctness.** Same collision rules as §2.
+
+### Brief F-1 — Seed the real venues
+
+> **Branch:** `codex/p1-venues`
+> **Scope:** `packages/shared/src/mock/fixtures.ts`, plus a new
+> `packages/db/src/seed-venues.ts` (data only — do NOT touch `schema.ts` or migrations).
+>
+> Three real pitches replace the "Commons Field" placeholder:
+>
+> | Name | Where |
+> |---|---|
+> | Phi Chi | Calvin University — the main pitch, used most weeks |
+> | Grandville High School | Grandville, MI |
+> | DeVos Field | behind the DeVos business building, Calvin University |
+>
+> **Coordinates are unknown and must not be invented.** Check-in is geofenced on a
+> 250 m radius, so a wrong pin silently blocks people from checking in — the exact
+> failure the app exists to prevent. Add each venue with `lat`/`lng` set to `null` and a
+> `TODO: confirm on site` comment, and make the seed script refuse to insert a venue
+> without coordinates. Ask before guessing.
+>
+> Distribute the fixture matches across all three venues so the UI is exercised with
+> more than one ground.
+
+### Brief F-2 — Match screen interaction fixes
+
+> **Branch:** `codex/p1-match-ux`
+> **Scope:** `apps/mobile/src/app/match/[id].tsx`, `apps/mobile/src/app/(tabs)/index.tsx`,
+> and the components those two use. No shared-package edits.
+>
+> 1. **"Call another ball" → "Call for ball"** everywhere it appears.
+> 2. **Check-in button.** It currently renders greyed out with "Check-in opens 30
+>    minutes before kickoff." A permanently disabled control reads as a broken one.
+>    Show the countdown as plain text while check-in is closed, and render the button
+>    only once it is actually pressable.
+> 3. **RSVP selection is unreadable.** "I'm in", "In if it locks" and "I'm out" don't
+>    make it obvious which is currently selected — that is the single most important
+>    piece of state on the screen, since it's the user's own commitment. The selected
+>    option needs a clearly distinct treatment from the two unselected ones, and
+>    "selected" must not rely on colour alone. Add a test asserting the selected state
+>    is derivable from the rendered output.
+
+### Brief F-3 — Light/dark plumbing *(blocked until the scheme is chosen)*
+
+> Persisted preference, class-based like `nhyira-os` — provider + `localStorage`, not a
+> media query, so the user can override the system. `useTheme` currently hard-returns
+> dark; that stays until the palette lands, then becomes the toggle.

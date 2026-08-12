@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./schemes.css";
 
 /*
  * Web theme. Raw palette values mirror packages/shared/src/theme.ts, which the native
