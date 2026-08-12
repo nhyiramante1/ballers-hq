@@ -1,69 +1,110 @@
-import Image from "next/image";
+import { APP_NAME, APP_TAGLINE } from "@campus-ball/shared/config";
+import { Button } from "@/components/ui/button";
+import { Panel, StatusPill, Stat } from "@/components/ui/surfaces";
 
+/**
+ * Landing page. The example match below is explicitly labelled as an example — this
+ * app's whole premise is that the numbers it shows are true, so a fake count presented
+ * as real would undercut the thing being sold.
+ */
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="flex flex-1 flex-col">
+      <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-6 py-6">
+        <div className="flex items-center gap-2.5">
+          <span
+            aria-hidden
+            className="size-3 rounded-full bg-primary ring-4 ring-divider"
+          />
+          <span className="text-sm font-bold uppercase tracking-[0.2em]">
+            {APP_NAME}
+          </span>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+        <Button variant="ghost" size="sm">
+          Sign in
+        </Button>
+      </header>
+
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-14 px-6 pb-24 pt-10 sm:pt-16">
+        <div className="flex flex-col gap-6">
+          <p className="label-caps">Campus football</p>
+          <h1 className="max-w-3xl text-4xl font-bold leading-[1.05] tracking-tight sm:text-6xl">
+            {APP_TAGLINE}
+          </h1>
+          <p className="max-w-xl text-lg leading-relaxed text-foreground-muted">
+            Ball gets called in the group and nobody commits, because nobody can
+            tell if anyone else will. So it dies — even when enough people wanted
+            to play. This is the phone round, automated.
+          </p>
+          <div className="flex flex-col gap-3 pt-2 sm:flex-row">
+            <Button size="lg">Call a ball</Button>
+            <Button variant="secondary" size="lg">
+              How it works
+            </Button>
+          </div>
+        </div>
+
+        <Panel accent className="p-6 sm:p-8">
+          <div className="flex flex-wrap items-start justify-between gap-6">
+            <div className="flex flex-col gap-1.5">
+              <span className="label-caps">Example match</span>
+              <h2 className="text-2xl font-semibold tracking-tight">
+                Sarbah Field
+              </h2>
+              <p className="text-sm text-foreground-muted">
+                Saturday · 4:00 PM · 90 minutes
+              </p>
+            </div>
+            <StatusPill status="locked" />
+          </div>
+
+          <div className="mt-8 flex flex-wrap items-end gap-10 sm:gap-14">
+            <Stat value={10} label="Confirmed" emphasis tone="primary" />
+            <Stat value="~8" label="Likely to show" tone="muted" />
+            <Stat value={2} label="Guests pending" tone="muted" />
+          </div>
+
+          <p className="mt-7 max-w-lg border-t border-divider pt-5 text-sm leading-relaxed text-foreground-muted">
+            <span className="font-semibold text-foreground">
+              Likely to show
+            </span>{" "}
+            is the sum of each player&rsquo;s real attendance history, not the raw
+            count. It says out loud what everyone already quietly suspects.
+          </p>
+        </Panel>
+
+        <div className="grid gap-4 sm:grid-cols-3">
+          {[
+            {
+              title: "Tap in conditionally",
+              body: "“I’m in if we hit 10.” Nobody has to be the one who commits first and turns up alone.",
+            },
+            {
+              title: "No ball, no lock",
+              body: "A match can’t go on without someone bringing one. Equipment is a blocker, not a nice-to-have.",
+            },
+            {
+              title: "Late isn’t a no-show",
+              body: "Check in whenever you arrive. Turning up late is a running joke; saying you’ll come and vanishing is the problem.",
+            },
+          ].map((card) => (
+            <Panel key={card.title} className="p-5">
+              <h3 className="text-base font-semibold tracking-tight">
+                {card.title}
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-foreground-muted">
+                {card.body}
+              </p>
+            </Panel>
+          ))}
         </div>
       </main>
+
+      <footer className="mx-auto w-full max-w-5xl border-t border-divider px-6 py-6">
+        <p className="text-xs text-foreground-muted">
+          {APP_NAME} · built for Legon campus football
+        </p>
+      </footer>
     </div>
   );
 }

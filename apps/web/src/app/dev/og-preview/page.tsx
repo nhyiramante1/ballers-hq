@@ -48,36 +48,27 @@ const fixtures: Array<{ label: string; card: MatchCardProps }> = [
 
 export default function OgPreviewPage() {
   return (
-    <main
-      style={{
-        minHeight: "100vh",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        gap: 48,
-        backgroundColor: "#020b08",
-        color: "#f5f1df",
-        padding: "48px 24px 80px",
-        fontFamily: "var(--font-geist-sans), sans-serif",
-      }}
-    >
-      <header style={{ width: 1200, display: "flex", flexDirection: "column", gap: 8 }}>
-        <p style={{ margin: 0, color: "#b8ff5c", fontSize: 14, letterSpacing: 3 }}>
-          DEV / OG PREVIEW
-        </p>
-        <h1 style={{ margin: 0, fontSize: 36 }}>Campus Ball share cards</h1>
-        <p style={{ margin: 0, color: "#8fb39f", fontSize: 17 }}>
-          Production dimensions: 1200 × 630
+    <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-12 px-6 pb-24 pt-12">
+      <header className="flex flex-col gap-2">
+        <p className="label-caps text-primary">Dev / OG preview</p>
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+          {APP_NAME} share cards
+        </h1>
+        <p className="text-foreground-muted">
+          Rendered at production dimensions, 1200 × 630. These are what land in the
+          Snapchat group.
         </p>
       </header>
 
       {fixtures.map(({ label, card }) => (
-        <section key={label} style={{ width: 1200, display: "flex", flexDirection: "column", gap: 12 }}>
-          <h2 style={{ margin: 0, color: "#c8d8ce", fontSize: 18, letterSpacing: 2 }}>
-            {label.toUpperCase()}
-          </h2>
-          <div style={{ width: 1200, height: 630, display: "flex" }}>
-            <MatchCard {...card} />
+        <section key={label} className="flex flex-col gap-3">
+          <h2 className="label-caps">{label}</h2>
+          {/* The card is a fixed 1200px artefact; scroll it inside its own box rather
+              than letting the page scroll sideways. */}
+          <div className="overflow-x-auto rounded-2xl border border-divider bg-panel/50 p-3">
+            <div className="flex h-[630px] w-[1200px]">
+              <MatchCard {...card} />
+            </div>
           </div>
         </section>
       ))}

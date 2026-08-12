@@ -1,33 +1,147 @@
 @import "tailwindcss";
 
+/*
+ * Web theme. Raw palette values mirror packages/shared/src/theme.ts, which the native
+ * app consumes — keep the hexes in step, but the semantic layer below is web-only.
+ *
+ * The rule that was missing before: every bright accent needs DARK text on it.
+ * Measured contrast against the cream foreground:
+ *   cream on lime   1.06  unreadable
+ *   cream on amber  1.55  unreadable
+ *   cream on danger 2.47  fails
+ * versus pitch on those same accents: 14.78 / 10.10 / 6.33. So each accent ships with
+ * an explicit `--color-on-*` partner, and nothing paints foreground onto an accent.
+ */
+
 :root {
-  --background: #061c14;
-  --foreground: #f5f1df;
+  /* Raw palette — mirrors packages/shared/src/theme.ts */
+  --pitch: #061c14;
   --surface: #0d3526;
   --elevated: #143d2c;
-  --border: #2b5a45;
-  --primary: #b8ff5c;
+  --line: #2b5a45;
+  --lime: #b8ff5c;
+  --cream: #f5f1df;
   --muted: #8fb39f;
-  --warning: #ffb547;
+  --amber: #ffb547;
   --danger: #ff6b57;
+
+  /* Surfaces, darkest to lightest */
+  --color-background: var(--pitch);
+  --color-panel: var(--surface);
+  --color-panel-raised: var(--elevated);
+
+  /* Text */
+  --color-foreground: var(--cream);
+  --color-foreground-muted: var(--muted);
+
+  /* Borders. The base line colour only reaches 2.24:1 on pitch, which is fine for
+     decorative dividers but invisible as a component edge, so structural borders use
+     a lighter step that clears the 3:1 guidance for non-text UI. */
+  --color-divider: var(--line);
+  --color-border: #3f7259;
+
+  /* Accents, each with its mandatory on-colour */
+  --color-primary: var(--lime);
+  --color-on-primary: var(--pitch);
+  --color-primary-hover: #c8ff7d;
+  --color-primary-active: #a5f043;
+
+  --color-warning: var(--amber);
+  --color-on-warning: var(--pitch);
+
+  --color-danger: var(--danger);
+  --color-on-danger: var(--pitch);
+
+  --color-focus: var(--lime);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-surface: var(--surface);
-  --color-elevated: var(--elevated);
-  --color-pitch-border: var(--border);
-  --color-primary: var(--primary);
-  --color-muted: var(--muted);
-  --color-warning: var(--warning);
-  --color-danger: var(--danger);
+  --color-background: var(--color-background);
+  --color-panel: var(--color-panel);
+  --color-panel-raised: var(--color-panel-raised);
+  --color-foreground: var(--color-foreground);
+  --color-foreground-muted: var(--color-foreground-muted);
+  --color-divider: var(--color-divider);
+  --color-border: var(--color-border);
+  --color-primary: var(--color-primary);
+  --color-on-primary: var(--color-on-primary);
+  --color-primary-hover: var(--color-primary-hover);
+  --color-primary-active: var(--color-primary-active);
+  --color-warning: var(--color-warning);
+  --color-on-warning: var(--color-on-warning);
+  --color-danger: var(--color-danger);
+  --color-on-danger: var(--color-on-danger);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+
+  /* Faint pitch markings: a halfway line and centre circle. Low enough contrast to
+     read as texture rather than decoration, and it keeps large dark areas from
+     looking like an unstyled page. */
+  background-image:
+    radial-gradient(
+      circle at 50% 42%,
+      transparent 0,
+      transparent 178px,
+      color-mix(in srgb, var(--line) 34%, transparent) 178px,
+      color-mix(in srgb, var(--line) 34%, transparent) 180px,
+      transparent 181px
+    ),
+    linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 42%,
+      color-mix(in srgb, var(--line) 26%, transparent) 42%,
+      color-mix(in srgb, var(--line) 26%, transparent) calc(42% + 1px),
+      transparent calc(42% + 1px)
+    ),
+    radial-gradient(
+      ellipse 90% 60% at 50% 0%,
+      color-mix(in srgb, var(--surface) 70%, transparent),
+      transparent 70%
+    );
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+/* Counts change constantly — "8 confirmed" ticking to "9" must not shift the layout,
+   so every figure is tabular. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+/* Scoreboard treatment: the small wide-tracked uppercase labels that make the whole
+   thing read as football rather than as a generic dashboard. */
+.label-caps {
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  font-weight: 700;
+  font-size: 0.6875rem;
+  color: var(--color-foreground-muted);
+}
+
+::selection {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
