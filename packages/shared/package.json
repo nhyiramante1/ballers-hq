@@ -7,6 +7,7 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./config": "./src/config.ts",
     "./contract": "./src/contract.ts",
     "./rating": "./src/rating/index.ts",
     "./reliability": "./src/reliability/index.ts"

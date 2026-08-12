@@ -170,6 +170,13 @@ originally assumed, so:
   `tsc` does, so a `.js` specifier typechecks fine and then fails at runtime. (An earlier
   revision of this document said the opposite. It was wrong, and only running the dev
   server caught it.)
+- **The one exception, and why it exists.** Node's own ESM loader wants the opposite —
+  it *requires* extensions. Expo evaluates `apps/mobile/app.config.ts` through Node, so
+  that file cannot import the package barrel; it imports the `@campus-ball/shared/config`
+  subpath instead, which works because `config.ts` has no relative imports of its own.
+  **Keep `config.ts` import-free.** Adding a relative import to it breaks the native
+  build while every typecheck and test stays green — the same failure mode as above.
+  Anything Node-evaluated that needs shared values should get its own leaf subpath.
 - Constants live in `packages/shared/src/types.ts`: `MIN_RATING`, `MAX_RATING`,
   `START_RATING`, `MIN_RATERS_TO_APPLY`, `PROVISIONAL_MATCHES`. **Import them; do not
   re-declare the numbers.** The briefs below spell out the values so the spec is
