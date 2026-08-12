@@ -24,7 +24,7 @@ export default function HomeScreen() {
         <View style={styles.empty}>
           <ThemedText type="section">No ball called yet</ThemedText>
           <ThemedText themeColor="textSecondary">Set a venue, time, and threshold to get the squad moving.</ThemedText>
-          <ActionButton label="Call a ball" onPress={() => router.push('/create' as never)} />
+          <ActionButton label="Call for ball" onPress={() => router.push('/create' as never)} />
         </View>
       )}
       {next && (
@@ -32,7 +32,7 @@ export default function HomeScreen() {
           <ThemedText type="label" themeColor={next.status === 'at_risk' ? 'warning' : 'primary'}>{statusLabel(next.status)}</ThemedText>
           <MatchCard match={next} onPress={() => router.push(`/match/${next.id}` as never)} />
           <ActionButton label="View match" onPress={() => router.push(`/match/${next.id}` as never)} />
-          <ActionButton label="Call another ball" tone="secondary" onPress={() => router.push('/create' as never)} />
+          <ActionButton label="Call for ball" tone="secondary" onPress={() => router.push('/create' as never)} />
         </View>
       )}
       {ordered.length > 1 && <ThemedText type="section">Also coming up</ThemedText>}
