@@ -4,3 +4,5 @@ packages:
 allowBuilds:
   # drizzle-kit needs esbuild's postinstall to fetch its platform binary
   esbuild: true
+  # eslint's resolver ships a native binary fetched in postinstall
+  unrs-resolver: true
