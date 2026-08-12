@@ -164,7 +164,12 @@ originally assumed, so:
 - **`noUncheckedIndexedAccess` is on, deliberately.** `arr[0]` is `T | undefined` and the
   compiler will make you handle it. Since `!` and `any` are both banned, handle the empty
   case honestly — for the rating and reliability math those empty cases *are* the spec.
-- Imports use explicit `.js` extensions (`./types.js`), matching the existing files.
+- **Relative imports inside `packages/*` are extensionless** — `from "../types"`, *not*
+  `"../types.js"`. The workspace packages ship raw TypeScript and Next compiles them via
+  `transpilePackages`; Turbopack does not rewrite `.js` → `.ts` for those sources the way
+  `tsc` does, so a `.js` specifier typechecks fine and then fails at runtime. (An earlier
+  revision of this document said the opposite. It was wrong, and only running the dev
+  server caught it.)
 - Constants live in `packages/shared/src/types.ts`: `MIN_RATING`, `MAX_RATING`,
   `START_RATING`, `MIN_RATERS_TO_APPLY`, `PROVISIONAL_MATCHES`. **Import them; do not
   re-declare the numbers.** The briefs below spell out the values so the spec is
@@ -177,7 +182,41 @@ Setup for a Codex worktree:
 git worktree add ../campus-ball-codex -b codex/work
 ```
 
-These three briefs can all run simultaneously.
+### 7.0.1 Status
+
+| Task | State |
+|---|---|
+| C-1 rating engine | ✅ merged — every spec edge case has a real test |
+| C-2 reliability math | ✅ merged — same |
+| C-3 share card | 🟢 **unblocked** — `apps/web` scaffolded, scope corrected below |
+| C-4 constants dedup | 🟢 open, small — see brief |
+| 1.8 mock API layer | 🟢 open once C-3 is done |
+| 1.9 Expo screens | 🔴 blocked — `apps/mobile` not scaffolded yet (mine) |
+
+### Brief C-4 — De-duplicate constants
+
+> **Branch:** `codex/p0-constants-dedup`
+> **Scope:** `packages/shared/src/rating/index.ts` and
+> `packages/shared/src/reliability/index.ts` only. Do not change any behaviour, and do
+> not change the tests — they must pass untouched, which is the point.
+>
+> Both modules re-declare values that already exist in `packages/shared/src/types.ts`
+> (this was correct under the original briefs, which predated the amendment). Replace the
+> local declarations with imports from `../types`:
+>
+> - rating: `MIN_RATING`, `MAX_RATING`, `MIN_RATERS` → `MIN_RATERS_TO_APPLY`,
+>   `PROVISIONAL_MATCH_LIMIT` → `PROVISIONAL_MATCHES`
+> - reliability: the inline `"new" | "always" | "usually" | "flaky"` return type →
+>   the `ReliabilityBadge` type
+>
+> Also export the `RatingResult` type, which is currently unexported and so unusable by
+> name at call sites.
+>
+> `MIN_RATERS_TO_APPLY` is 3 and `PROVISIONAL_MATCHES` is 5, matching the current local
+> values, so nothing should move. Two sources of truth for the same number is the defect
+> being fixed — the risk is that one gets tuned later and the other silently doesn't.
+
+These briefs can all run simultaneously.
 
 ---
 
@@ -188,7 +227,7 @@ These three briefs can all run simultaneously.
 > `packages/shared/src/rating/index.test.ts`. Edit nothing else.
 >
 > Implement a pure rating engine for a football app. No I/O, no DB. The only import
-> permitted is the constants from `../types.js`.
+> permitted is the constants from `../types`.
 >
 > ```ts
 > export function applyMatchRatings(
@@ -228,7 +267,7 @@ These three briefs can all run simultaneously.
 > **Scope:** create `packages/shared/src/reliability/index.ts` and its `.test.ts`. Edit
 > nothing else.
 >
-> Pure functions, no I/O. Import the `ReliabilityBadge` type from `../types.js` rather
+> Pure functions, no I/O. Import the `ReliabilityBadge` type from `../types` rather
 > than re-declaring the union.
 >
 > ```ts
@@ -270,8 +309,21 @@ These three briefs can all run simultaneously.
 ### Brief C-3 — Share card image
 
 > **Branch:** `codex/p0-share-card`
-> **Scope:** create `apps/web/src/app/api/og/match/[slug]/route.tsx` and a
-> `apps/web/src/og/MatchCard.tsx` component. Edit nothing else.
+> **Scope — create these three files, edit nothing else:**
+> - `apps/web/src/app/api/og/match/[slug]/route.tsx`
+> - `apps/web/src/og/MatchCard.tsx`
+> - `apps/web/src/app/dev/og-preview/page.tsx`
+>
+> **Next 16 specifics — verified against the bundled docs in
+> `apps/web/node_modules/next/dist/docs`, not from memory:**
+> - Route handler `params` is a **Promise** and must be awaited:
+>   `{ params }: { params: Promise<{ slug: string }> }`. This changed in Next 15; older
+>   examples that destructure `params` directly are wrong.
+> - `import { ImageResponse } from "next/og"`.
+> - Fonts must be `ttf`/`otf`/`woff`, passed as an ArrayBuffer in the `fonts` option.
+>   Total bundle ceiling is 500KB including JSX, CSS and fonts.
+> - `apps/web` does **not** have `noUncheckedIndexedAccess` on, unlike the packages —
+>   Next's own tsconfig governs there.
 >
 > Generate the shareable match card with `next/og` `ImageResponse`, 1200×630.
 >

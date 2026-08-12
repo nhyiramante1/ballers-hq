@@ -20,7 +20,7 @@ import {
   PLAYER_SOURCE,
   TEAM,
   TEAM_MODE,
-} from "./types.js";
+} from "./types";
 
 const id = z.uuid();
 const isoDateTime = z.iso.datetime();

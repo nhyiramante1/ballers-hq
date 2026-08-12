@@ -6,3 +6,5 @@ allowBuilds:
   esbuild: true
   # eslint's resolver ships a native binary fetched in postinstall
   unrs-resolver: true
+  # Next's optional image-optimisation binary; we don't serve optimised images
+  sharp: false
