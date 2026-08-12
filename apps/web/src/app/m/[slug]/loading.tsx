@@ -1,3 +1,7 @@
 export default function LoadingPublicMatch() {
-  return <main className="mx-auto min-h-screen w-full max-w-2xl px-4 py-12"><p className="text-muted">Loading match…</p></main>;
+  return (
+    <main className="mx-auto w-full max-w-2xl px-5 py-14 sm:px-8">
+      <p className="text-foreground-muted">Loading match…</p>
+    </main>
+  );
 }

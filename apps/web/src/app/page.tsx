@@ -1,31 +1,37 @@
+import Link from "next/link";
 import { APP_NAME, APP_TAGLINE } from "@campus-ball/shared/config";
 import { Button } from "@/components/ui/button";
 import { Panel, StatusPill, Stat } from "@/components/ui/surfaces";
+import { PitchBackdrop } from "@/components/brand/pitch-backdrop";
+import { BallMark } from "@/components/brand/ball-mark";
 
 /**
- * Landing page. The example match below is explicitly labelled as an example — this
- * app's whole premise is that the numbers it shows are true, so a fake count presented
- * as real would undercut the thing being sold.
+ * Landing page.
+ *
+ * Every control here goes somewhere real. A button that does nothing when clicked is
+ * worse than no button — and on a product whose entire pitch is "the information here
+ * is true", a dead call-to-action undercuts the argument on the first tap.
  */
 export default function Home() {
   return (
-    <div className="flex flex-1 flex-col">
+    <div className="relative flex flex-1 flex-col">
+      <PitchBackdrop className="pointer-events-none fixed inset-0 -z-10 h-full w-full text-[color:var(--line)] opacity-[0.55]" />
+
       <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-6 py-6">
-        <div className="flex items-center gap-2.5">
-          <span
-            aria-hidden
-            className="size-3 rounded-full bg-primary ring-4 ring-divider"
-          />
+        <Link href="/" className="flex items-center gap-2.5">
+          <BallMark size={26} className="text-primary" />
           <span className="text-sm font-bold uppercase tracking-[0.2em]">
             {APP_NAME}
           </span>
-        </div>
-        <Button variant="ghost" size="sm">
-          Sign in
-        </Button>
+        </Link>
+        <Link href="/m/match-on">
+          <Button variant="ghost" size="sm">
+            See a live match
+          </Button>
+        </Link>
       </header>
 
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-14 px-6 pb-24 pt-10 sm:pt-16">
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-16 px-6 pb-24 pt-10 sm:pt-16">
         <div className="flex flex-col gap-6">
           <p className="label-caps">Campus football</p>
           <h1 className="max-w-3xl text-4xl font-bold leading-[1.05] tracking-tight sm:text-6xl">
@@ -37,10 +43,16 @@ export default function Home() {
             to play. This is the phone round, automated.
           </p>
           <div className="flex flex-col gap-3 pt-2 sm:flex-row">
-            <Button size="lg">Call a ball</Button>
-            <Button variant="secondary" size="lg">
-              How it works
-            </Button>
+            <Link href="/m/match-on">
+              <Button size="lg" className="w-full sm:w-auto">
+                See a live match
+              </Button>
+            </Link>
+            <a href="#how-it-works">
+              <Button variant="secondary" size="lg" className="w-full sm:w-auto">
+                How it works
+              </Button>
+            </a>
           </div>
         </div>
 
@@ -73,31 +85,42 @@ export default function Home() {
           </p>
         </Panel>
 
-        <div className="grid gap-4 sm:grid-cols-3">
-          {[
-            {
-              title: "Tap in conditionally",
-              body: "“I’m in if we hit 10.” Nobody has to be the one who commits first and turns up alone.",
-            },
-            {
-              title: "No ball, no lock",
-              body: "A match can’t go on without someone bringing one. Equipment is a blocker, not a nice-to-have.",
-            },
-            {
-              title: "Late isn’t a no-show",
-              body: "Check in whenever you arrive. Turning up late is a running joke; saying you’ll come and vanishing is the problem.",
-            },
-          ].map((card) => (
-            <Panel key={card.title} className="p-5">
-              <h3 className="text-base font-semibold tracking-tight">
-                {card.title}
-              </h3>
-              <p className="mt-2 text-sm leading-relaxed text-foreground-muted">
-                {card.body}
-              </p>
-            </Panel>
-          ))}
-        </div>
+        <section id="how-it-works" className="flex scroll-mt-8 flex-col gap-6">
+          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+            How it works
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-3">
+            {[
+              {
+                step: "01",
+                title: "Tap in conditionally",
+                body: "“I’m in if we hit 10.” Nobody has to be the one who commits first and turns up alone.",
+              },
+              {
+                step: "02",
+                title: "No ball, no lock",
+                body: "A match can’t go on without someone bringing one. Equipment is a blocker, not a nice-to-have.",
+              },
+              {
+                step: "03",
+                title: "Late isn’t a no-show",
+                body: "Check in whenever you arrive. Turning up late is a running joke; saying you’ll come and vanishing is the problem.",
+              },
+            ].map((card) => (
+              <Panel key={card.step} className="p-5">
+                <span className="font-mono text-xs font-bold text-primary">
+                  {card.step}
+                </span>
+                <h3 className="mt-2 text-base font-semibold tracking-tight">
+                  {card.title}
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-foreground-muted">
+                  {card.body}
+                </p>
+              </Panel>
+            ))}
+          </div>
+        </section>
       </main>
 
       <footer className="mx-auto w-full max-w-5xl border-t border-divider px-6 py-6">

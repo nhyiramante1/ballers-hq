@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ApiClientError, createMockApi } from "@campus-ball/shared/mock";
@@ -6,14 +7,20 @@ import { PublicMatchView } from "@/components/public-match/public-match-view";
 
 type Props = { params: Promise<{ slug: string }> };
 
-async function getMatch(slug: string) {
+/**
+ * Wrapped in `cache` because Next calls this twice per request — once for
+ * generateMetadata and once for the page body. Un-cached that is two lookups on the
+ * most-shared page in the product, which is the one posted into the group chat.
+ * The cache is per-request, so counts stay live between requests.
+ */
+const getMatch = cache(async (slug: string) => {
   try {
     return await createMockApi().getPublicMatch(slug);
   } catch (cause) {
     if (cause instanceof ApiClientError && cause.code === "not_found") notFound();
     throw cause;
   }
-}
+});
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;

@@ -80,31 +80,14 @@ body {
   color: var(--color-foreground);
   font-family: var(--font-geist-sans), system-ui, sans-serif;
 
-  /* Faint pitch markings: a halfway line and centre circle. Low enough contrast to
-     read as texture rather than decoration, and it keeps large dark areas from
-     looking like an unstyled page. */
-  background-image:
-    radial-gradient(
-      circle at 50% 42%,
-      transparent 0,
-      transparent 178px,
-      color-mix(in srgb, var(--line) 34%, transparent) 178px,
-      color-mix(in srgb, var(--line) 34%, transparent) 180px,
-      transparent 181px
-    ),
-    linear-gradient(
-      to bottom,
-      transparent 0,
-      transparent 42%,
-      color-mix(in srgb, var(--line) 26%, transparent) 42%,
-      color-mix(in srgb, var(--line) 26%, transparent) calc(42% + 1px),
-      transparent calc(42% + 1px)
-    ),
-    radial-gradient(
-      ellipse 90% 60% at 50% 0%,
-      color-mix(in srgb, var(--surface) 70%, transparent),
-      transparent 70%
-    );
+  /* Pitch markings themselves come from <PitchBackdrop/>, which draws them to real
+     proportions. This is just the light bloom behind the top of the page so the
+     header doesn't sit on flat black-green. */
+  background-image: radial-gradient(
+    ellipse 90% 55% at 50% 0%,
+    color-mix(in srgb, var(--surface) 75%, transparent),
+    transparent 70%
+  );
   background-repeat: no-repeat;
   background-attachment: fixed;
 }
