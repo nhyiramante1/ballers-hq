@@ -1,0 +1,403 @@
+/**
+ * Database schema.
+ *
+ * FROZEN FILE. Codex must not edit this, and must not add migrations. If something
+ * appears to need a schema change, stop and ask — a workaround here is how the schema
+ * quietly forks between two agents.
+ *
+ * Conventions:
+ * - All ids are UUIDs, including Better Auth's. Better Auth is configured with
+ *   `advanced.database.generateId = crypto.randomUUID` so its tables match ours and
+ *   the API contract's `z.uuid()` holds everywhere.
+ * - All timestamps are `timestamptz`. The squad is in Ghana (UTC+0) but storing
+ *   offset-aware costs nothing and removes a whole category of bug.
+ * - Status/enum-ish columns are `text` narrowed with `$type<...>()` rather than pgEnum:
+ *   adding a value to a Postgres enum is a migration ordeal, adding one to a union is not.
+ */
+
+import {
+  boolean,
+  doublePrecision,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import type {
+  Attendance,
+  MatchStatus,
+  PlayerSource,
+  Position,
+  ReportKind,
+  RoleKind,
+  Rsvp,
+  Team,
+  TeamMode,
+} from "@campus-ball/shared";
+
+const createdAt = timestamp("created_at", { withTimezone: true })
+  .notNull()
+  .defaultNow();
+const updatedAt = timestamp("updated_at", { withTimezone: true })
+  .notNull()
+  .defaultNow();
+
+/* ------------------------------------------------------------------ *
+ * Better Auth core tables
+ * ------------------------------------------------------------------ */
+
+export const users = pgTable("users", {
+  id: uuid("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  emailVerified: boolean("email_verified").notNull().default(false),
+  image: text("image"),
+  createdAt,
+  updatedAt,
+});
+
+export const sessions = pgTable(
+  "sessions",
+  {
+    id: uuid("id").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    token: text("token").notNull().unique(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [index("sessions_user_idx").on(t.userId)],
+);
+
+export const accounts = pgTable(
+  "accounts",
+  {
+    id: uuid("id").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    accountId: text("account_id").notNull(),
+    providerId: text("provider_id").notNull(),
+    accessToken: text("access_token"),
+    refreshToken: text("refresh_token"),
+    idToken: text("id_token"),
+    accessTokenExpiresAt: timestamp("access_token_expires_at", {
+      withTimezone: true,
+    }),
+    refreshTokenExpiresAt: timestamp("refresh_token_expires_at", {
+      withTimezone: true,
+    }),
+    scope: text("scope"),
+    password: text("password"),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    uniqueIndex("accounts_provider_account_idx").on(t.providerId, t.accountId),
+  ],
+);
+
+export const verifications = pgTable("verifications", {
+  id: uuid("id").primaryKey(),
+  identifier: text("identifier").notNull(),
+  value: text("value").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt,
+  updatedAt,
+});
+
+/* ------------------------------------------------------------------ *
+ * Players
+ * ------------------------------------------------------------------ */
+
+export const profiles = pgTable("profiles", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  displayName: text("display_name").notNull(),
+  snapHandle: text("snap_handle"),
+  positions: jsonb("positions").$type<Position[]>().notNull().default([]),
+  jerseyNo: integer("jersey_no"),
+
+  /**
+   * Stored as a float on purpose. Rounding to an integer would let a sub-0.5 delta
+   * round to zero every match and freeze a player's rating permanently. Rounding is
+   * a display concern only — see displayRating() in @campus-ball/shared/rating.
+   */
+  rating: doublePrecision("rating").notNull().default(80),
+  /** Completed matches attended. Drives the provisional flag; maintained by attendance. */
+  matchesPlayed: integer("matches_played").notNull().default(0),
+
+  /**
+   * Set when a web guest later signs up and claims their shadow profile, inheriting
+   * that shadow's history.
+   */
+  claimedShadowAt: timestamp("claimed_shadow_at", { withTimezone: true }),
+  createdAt,
+  updatedAt,
+});
+
+/* ------------------------------------------------------------------ *
+ * Venues and matches
+ * ------------------------------------------------------------------ */
+
+export const venues = pgTable("venues", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  area: text("area").notNull(),
+  lat: doublePrecision("lat").notNull(),
+  lng: doublePrecision("lng").notNull(),
+  checkinRadiusM: integer("checkin_radius_m").notNull().default(250),
+  notes: text("notes"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt,
+});
+
+export const matches = pgTable(
+  "matches",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Public share slug used in /m/[slug]. Short and unguessable. */
+    slug: text("slug").notNull().unique(),
+    hostId: uuid("host_id")
+      .notNull()
+      .references(() => users.id),
+    venueId: uuid("venue_id")
+      .notNull()
+      .references(() => venues.id),
+
+    kickoffAt: timestamp("kickoff_at", { withTimezone: true }).notNull(),
+    durationMin: integer("duration_min").notNull().default(90),
+
+    /** The assurance-contract threshold. The match locks at this many confirmed. */
+    minPlayers: integer("min_players").notNull(),
+    maxPlayers: integer("max_players"),
+
+    status: text("status").$type<MatchStatus>().notNull().default("draft"),
+    teamMode: text("team_mode").$type<TeamMode>().notNull().default("none"),
+    notes: text("notes"),
+
+    lockedAt: timestamp("locked_at", { withTimezone: true }),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    /** Ratings stay hidden until this passes — the double-blind reveal. */
+    ratingsRevealAt: timestamp("ratings_reveal_at", { withTimezone: true }),
+    ratingsRevealedAt: timestamp("ratings_revealed_at", { withTimezone: true }),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    index("matches_kickoff_idx").on(t.kickoffAt),
+    index("matches_status_idx").on(t.status),
+  ],
+);
+
+export const matchPlayers = pgTable(
+  "match_players",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    matchId: uuid("match_id")
+      .notNull()
+      .references(() => matches.id, { onDelete: "cascade" }),
+    /** Null for web guests and host-added players with no account. */
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    guestName: text("guest_name"),
+    guestSnap: text("guest_snap"),
+    /** Who brought them, for guests attached to a confirmed player. */
+    invitedBy: uuid("invited_by").references(() => users.id),
+
+    rsvp: text("rsvp").$type<Rsvp>().notNull(),
+    rsvpAt: timestamp("rsvp_at", { withTimezone: true }).notNull().defaultNow(),
+    source: text("source").$type<PlayerSource>().notNull().default("app"),
+    /**
+     * Web guests start false and need host approval. Unverified players are counted
+     * and displayed separately — they never inflate the headline confirmed number.
+     */
+    isVerified: boolean("is_verified").notNull().default(true),
+
+    checkedInAt: timestamp("checked_in_at", { withTimezone: true }),
+    attendance: text("attendance").$type<Attendance>().notNull().default("unknown"),
+    team: text("team").$type<Team>(),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    // A user appears at most once per match. Guests (null user_id) are exempt —
+    // Postgres treats NULLs as distinct in a unique index, which is what we want.
+    uniqueIndex("match_players_match_user_idx").on(t.matchId, t.userId),
+    index("match_players_match_idx").on(t.matchId),
+    index("match_players_user_idx").on(t.userId),
+  ],
+);
+
+export const matchRoles = pgTable(
+  "match_roles",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    matchId: uuid("match_id")
+      .notNull()
+      .references(() => matches.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<RoleKind>().notNull(),
+    /** A match cannot reach `locked` while a required role is unclaimed. */
+    isRequired: boolean("is_required").notNull().default(false),
+    claimedBy: uuid("claimed_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    claimedAt: timestamp("claimed_at", { withTimezone: true }),
+    createdAt,
+  },
+  (t) => [uniqueIndex("match_roles_match_kind_idx").on(t.matchId, t.kind)],
+);
+
+/* ------------------------------------------------------------------ *
+ * Ratings
+ * ------------------------------------------------------------------ */
+
+export const ratings = pgTable(
+  "ratings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    matchId: uuid("match_id")
+      .notNull()
+      .references(() => matches.id, { onDelete: "cascade" }),
+    raterId: uuid("rater_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    rateeId: uuid("ratee_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+
+    overall: integer("overall").notNull(),
+    note: text("note"),
+
+    // Reserved for a possible future split into attributes if single-number ratings
+    // compress toward 80. Unused in v1 — see PLAN.md §8.
+    pace: integer("pace"),
+    shooting: integer("shooting"),
+    passing: integer("passing"),
+    defending: integer("defending"),
+    physical: integer("physical"),
+    gk: integer("gk"),
+
+    createdAt,
+    /** Null until the double-blind window closes and everything opens at once. */
+    revealedAt: timestamp("revealed_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("ratings_match_rater_ratee_idx").on(
+      t.matchId,
+      t.raterId,
+      t.rateeId,
+    ),
+    index("ratings_ratee_idx").on(t.rateeId),
+  ],
+);
+
+/** Audit trail of every rating movement, so a player can see why their number moved. */
+export const ratingHistory = pgTable(
+  "rating_history",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    matchId: uuid("match_id")
+      .notNull()
+      .references(() => matches.id, { onDelete: "cascade" }),
+    before: doublePrecision("before").notNull(),
+    after: doublePrecision("after").notNull(),
+    matchScore: doublePrecision("match_score").notNull(),
+    raterCount: integer("rater_count").notNull(),
+    /**
+     * Spread of the ratings given in this match. Watch this over time: if it collapses,
+     * transparency is compressing everyone toward 80 and it's time to split into
+     * attributes. See PLAN.md §8.
+     */
+    ratingsStdDev: doublePrecision("ratings_std_dev"),
+    createdAt,
+  },
+  (t) => [uniqueIndex("rating_history_user_match_idx").on(t.userId, t.matchId)],
+);
+
+/* ------------------------------------------------------------------ *
+ * Trust
+ * ------------------------------------------------------------------ */
+
+export const attendanceReports = pgTable(
+  "attendance_reports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    matchId: uuid("match_id")
+      .notNull()
+      .references(() => matches.id, { onDelete: "cascade" }),
+    subjectId: uuid("subject_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    reporterId: uuid("reporter_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<ReportKind>().notNull(),
+    createdAt,
+  },
+  (t) => [
+    // One report per reporter per subject per match — you may flag or vouch, not both,
+    // and not twice.
+    uniqueIndex("attendance_reports_unique_idx").on(
+      t.matchId,
+      t.subjectId,
+      t.reporterId,
+    ),
+    index("attendance_reports_subject_idx").on(t.subjectId),
+  ],
+);
+
+/**
+ * Append-only event log. Reliability is always *derived* from this, never stored as an
+ * editable number — that keeps it recomputable, auditable and impossible to fudge.
+ */
+export const events = pgTable(
+  "events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kind: text("kind").notNull(),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    matchId: uuid("match_id").references(() => matches.id, {
+      onDelete: "cascade",
+    }),
+    payload: jsonb("payload"),
+    createdAt,
+  },
+  (t) => [
+    index("events_user_idx").on(t.userId),
+    index("events_match_idx").on(t.matchId),
+    index("events_kind_idx").on(t.kind),
+  ],
+);
+
+/* ------------------------------------------------------------------ *
+ * Push
+ * ------------------------------------------------------------------ */
+
+export const pushTokens = pgTable(
+  "push_tokens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    token: text("token").notNull().unique(),
+    platform: text("platform").$type<"ios" | "android">().notNull(),
+    createdAt,
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index("push_tokens_user_idx").on(t.userId)],
+);

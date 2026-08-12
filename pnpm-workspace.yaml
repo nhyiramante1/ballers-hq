@@ -1,3 +1,6 @@
 packages:
   - "apps/*"
   - "packages/*"
+allowBuilds:
+  # drizzle-kit needs esbuild's postinstall to fetch its platform binary
+  esbuild: true

@@ -1,0 +1,7 @@
+# Two agents on Windows editing one repo: normalise line endings so we don't
+# generate phantom whole-file diffs and fake merge conflicts.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+pnpm-lock.yaml -diff
