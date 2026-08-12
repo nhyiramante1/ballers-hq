@@ -30,7 +30,8 @@ const matchIds = Array.from(
 
 const venue: Venue = {
   id: "30000000-0000-4000-8000-000000000001",
-  name: "Sarbah Field",
+  // PLACEHOLDER: real pitch names still needed from the squad.
+  name: "Commons Field",
   area: "Main Campus",
   lat: 5.6509,
   lng: -0.187,

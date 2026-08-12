@@ -3,7 +3,7 @@ import { MatchCard, type MatchCardProps } from "@/og/MatchCard";
 
 const sharedFixture = {
   competition: APP_NAME,
-  venueName: "Sarbah Field",
+  venueName: "Commons Field",
   dayLabel: "Sat 15 Aug",
   kickoffTime: "4:00 PM",
   roles: [

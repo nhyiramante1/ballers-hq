@@ -77,4 +77,6 @@ export const TypeScale = typography;
 export { palette };
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
-export const MaxContentWidth = 800;
+// Phone-shaped. At 800 the app rendered as a stretched web page on desktop, which
+// read as unstyled rather than as an app.
+export const MaxContentWidth = 460;

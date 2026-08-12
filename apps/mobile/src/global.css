@@ -17,3 +17,16 @@
   --font-rounded: 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, 'MS PGothic', sans-serif;
   --font-serif: Georgia, 'Times New Roman', serif;
 }
+
+/*
+ * Paint the canvas. The app column is capped at MaxContentWidth, so on any screen
+ * wider than a phone everything outside it was falling through to the browser's
+ * default black — which read as "half-finished page" rather than "app". The web
+ * build is a development and preview surface; on device this is a no-op.
+ */
+html,
+body,
+#root {
+  background-color: var(--calvin-pitch);
+  min-height: 100%;
+}
