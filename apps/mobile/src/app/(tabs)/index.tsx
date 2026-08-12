@@ -1,0 +1,46 @@
+import { router } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
+
+import { ThemedText } from '@/components/themed-text';
+import { ActionButton } from '@/components/ui/action-button';
+import { MatchCard } from '@/components/ui/match-card';
+import { Screen } from '@/components/ui/screen';
+import { Spacing } from '@/constants/theme';
+import { useMatches } from '@/hooks/use-matches';
+import { orderMatches, statusLabel } from '@/view-models/match';
+
+export default function HomeScreen() {
+  const { matches, loading, error, refresh } = useMatches();
+  const ordered = orderMatches(matches);
+  const next = ordered[0];
+
+  return (
+    <Screen>
+      <ThemedText type="caption" themeColor="primary">CALVIN BALLERS</ThemedText>
+      <ThemedText type="title">Next ball</ThemedText>
+      {loading && <ThemedText themeColor="textSecondary">Loading matches…</ThemedText>}
+      {error && <ActionButton label="Try again" tone="warning" onPress={refresh} />}
+      {!loading && !error && !next && (
+        <View style={styles.empty}>
+          <ThemedText type="section">No ball called yet</ThemedText>
+          <ThemedText themeColor="textSecondary">Set a venue, time, and threshold to get the squad moving.</ThemedText>
+          <ActionButton label="Call a ball" onPress={() => router.push('/create' as never)} />
+        </View>
+      )}
+      {next && (
+        <View style={styles.hero}>
+          <ThemedText type="label" themeColor={next.status === 'at_risk' ? 'warning' : 'primary'}>{statusLabel(next.status)}</ThemedText>
+          <MatchCard match={next} onPress={() => router.push(`/match/${next.id}` as never)} />
+          <ActionButton label="View match" onPress={() => router.push(`/match/${next.id}` as never)} />
+          <ActionButton label="Call another ball" tone="secondary" onPress={() => router.push('/create' as never)} />
+        </View>
+      )}
+      {ordered.length > 1 && <ThemedText type="section">Also coming up</ThemedText>}
+      {ordered.slice(1).map((match) => (
+        <MatchCard key={match.id} match={match} onPress={() => router.push(`/match/${match.id}` as never)} />
+      ))}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({ hero: { gap: Spacing.three }, empty: { gap: Spacing.three } });
