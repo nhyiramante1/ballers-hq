@@ -195,10 +195,10 @@ git worktree add ../campus-ball-codex -b codex/work
 |---|---|
 | C-1 rating engine | ✅ merged — every spec edge case has a real test |
 | C-2 reliability math | ✅ merged — same |
-| C-3 share card | 🟢 **unblocked** — `apps/web` scaffolded, scope corrected below |
-| C-4 constants dedup | 🟢 open, small — see brief |
-| 1.8 mock API layer | 🟢 open once C-3 is done |
-| 1.9 Expo screens | 🔴 blocked — `apps/mobile` not scaffolded yet (mine) |
+| C-3 share card | ✅ merged — fabricated "dropped" count corrected on merge |
+| C-4 constants dedup | ✅ merged |
+| 1.8 mock API layer | 🟢 **open** — full brief below |
+| 1.9 Expo screens | 🟢 open once 1.8 lands — `apps/mobile` is scaffolded |
 
 ### Brief C-4 — De-duplicate constants
 
@@ -222,6 +222,76 @@ git worktree add ../campus-ball-codex -b codex/work
 > `MIN_RATERS_TO_APPLY` is 3 and `PROVISIONAL_MATCHES` is 5, matching the current local
 > values, so nothing should move. Two sources of truth for the same number is the defect
 > being fixed — the risk is that one gets tuned later and the other silently doesn't.
+
+### Brief 1.8 — Mock API layer and fixtures
+
+> **Branch:** `codex/p1-mock-api`
+> **Scope — create these files, edit nothing else:**
+> - `packages/shared/src/mock/index.ts` — the client interface and mock implementation
+> - `packages/shared/src/mock/fixtures.ts` — the squad and match fixtures
+> - `packages/shared/src/mock/index.test.ts`
+>
+> Also add `"./mock": "./src/mock/index.ts"` to the `exports` map in
+> `packages/shared/package.json`. That file is otherwise off-limits — this one key is
+> the only permitted edit, and it must not touch any other field.
+>
+> **Purpose.** Both front ends are built before the server exists. This is the seam:
+> Codex builds every screen against `MatchApi`, Claude implements the same interface
+> over HTTP, and swapping them is a one-line provider change. So the interface matters
+> more than the mock behind it.
+>
+> **The interface.** Define and export:
+>
+> ```ts
+> export interface MatchApi {
+>   listMatches(): Promise<MatchSummary[]>;
+>   getMatch(matchId: string): Promise<MatchDetail>;
+>   getPublicMatch(slug: string): Promise<PublicMatch>;
+>   createMatch(input: CreateMatchInput): Promise<MatchDetail>;
+>   setRsvp(matchId: string, input: RsvpInput): Promise<MatchDetail>;
+>   claimRole(matchId: string, input: ClaimRoleInput): Promise<MatchDetail>;
+>   releaseRole(matchId: string, input: ClaimRoleInput): Promise<MatchDetail>;
+>   checkIn(matchId: string, input: CheckInInput): Promise<MatchDetail>;
+>   tapInAsGuest(slug: string, input: GuestTapInInput): Promise<PublicMatch>;
+>   me(): Promise<PlayerSummary>;
+>   listPlayers(): Promise<PlayerSummary[]>;
+> }
+> ```
+>
+> Every type comes from `../contract` — import them, do not restate them. Mutating
+> calls return the **whole updated `MatchDetail`** rather than a fragment, so a screen
+> never has to merge partial state.
+>
+> **Errors.** On failure, throw an error carrying an `ApiErrorCode` from the contract —
+> export a small `ApiClientError` class with a `code: ApiErrorCode` field. The mock must
+> throw the right code for the obvious cases: RSVP on a cancelled match
+> (`match_cancelled`), a full match (`match_full`), claiming a taken role
+> (`role_already_claimed`), check-in outside the window (`outside_checkin_window`),
+> check-in twice (`already_checked_in`).
+>
+> **Mock behaviour.** `createMockApi(seed?: MockState): MatchApi` returns an in-memory
+> implementation. It must be *stateful within an instance* — setting an RSVP then
+> reading the match back reflects the change — and each call to `createMockApi` starts
+> clean, so tests and screens don't leak into each other. Recompute `counts` on every
+> mutation rather than storing them; the confirmed count must always equal the number of
+> verified players with rsvp `in` or `conditional`, and guests must be counted only in
+> `guestsPending`. Use `showRate`/`expectedTurnout` from `@campus-ball/shared/reliability`
+> rather than inventing numbers. Add an `advanceTo(date: Date)` escape hatch so screens
+> can be demoed at any point in a match's life.
+>
+> **Fixtures.** One squad of ~14 players with a believable spread — some `always`, a
+> couple `usually`, one `flaky`, two `new` with no history. Give them Ghanaian names,
+> since this is a Legon campus squad and placeholder "John Doe" fixtures make the UI
+> read wrong. Provide at least four matches covering: `filling` below threshold,
+> `filling` one short, `locked`, and `at_risk` after someone dropped. One match must
+> have an unclaimed required `ball` role, because "cannot lock without a ball" is a rule
+> the UI has to show.
+>
+> **Tests.** Cover: the confirmed count excluding unverified guests; a conditional RSVP
+> counting toward the threshold; every error code above being thrown by the right call;
+> and two `createMockApi()` instances not sharing state.
+>
+> **Do not** build any UI, and do not add an HTTP implementation — that half is mine.
 
 These briefs can all run simultaneously.
 
