@@ -5,22 +5,31 @@
 
 import '@/global.css';
 
+import { palette, radii, semanticColors, spacing, typography } from '@campus-ball/shared/theme';
 import { Platform } from 'react-native';
 
 export const Colors = {
   light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
+    text: palette.pitch,
+    background: palette.cream,
+    backgroundElement: '#e4e7d8',
+    backgroundSelected: '#d6ddc4',
+    textSecondary: '#486455',
+    primary: '#397113',
+    border: palette.border,
+    warning: '#8a4d00',
+    danger: '#a32f27',
   },
   dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
+    text: semanticColors.foreground,
+    background: semanticColors.background,
+    backgroundElement: semanticColors.panel,
+    backgroundSelected: semanticColors.panelRaised,
+    textSecondary: semanticColors.secondaryText,
+    primary: semanticColors.primary,
+    border: semanticColors.outline,
+    warning: semanticColors.warning,
+    danger: semanticColors.destructive,
   },
 } as const;
 
@@ -53,13 +62,19 @@ export const Fonts = Platform.select({
 
 export const Spacing = {
   half: 2,
-  one: 4,
-  two: 8,
-  three: 16,
-  four: 24,
-  five: 32,
-  six: 64,
+  one: spacing.xs,
+  two: spacing.sm,
+  compact: spacing.md,
+  three: spacing.lg,
+  four: spacing.xl,
+  five: spacing['2xl'],
+  roomy: spacing['3xl'],
+  six: spacing['4xl'],
 } as const;
+
+export const Radius = radii;
+export const TypeScale = typography;
+export { palette };
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;

@@ -1,10 +1,22 @@
 import { Platform, StyleSheet, Text, type TextProps } from 'react-native';
 
-import { Fonts, ThemeColor } from '@/constants/theme';
+import { Fonts, ThemeColor, TypeScale } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 export type ThemedTextProps = TextProps & {
-  type?: 'default' | 'title' | 'small' | 'smallBold' | 'subtitle' | 'link' | 'linkPrimary' | 'code';
+  type?:
+    | 'default'
+    | 'title'
+    | 'scoreboard'
+    | 'section'
+    | 'label'
+    | 'caption'
+    | 'small'
+    | 'smallBold'
+    | 'subtitle'
+    | 'link'
+    | 'linkPrimary'
+    | 'code';
   themeColor?: ThemeColor;
 };
 
@@ -17,6 +29,10 @@ export function ThemedText({ style, type = 'default', themeColor, ...rest }: The
         { color: theme[themeColor ?? 'text'] },
         type === 'default' && styles.default,
         type === 'title' && styles.title,
+        type === 'scoreboard' && styles.scoreboard,
+        type === 'section' && styles.section,
+        type === 'label' && styles.label,
+        type === 'caption' && styles.caption,
         type === 'small' && styles.small,
         type === 'smallBold' && styles.smallBold,
         type === 'subtitle' && styles.subtitle,
@@ -42,14 +58,40 @@ const styles = StyleSheet.create({
     fontWeight: 700,
   },
   default: {
-    fontSize: 16,
+    fontSize: TypeScale.body,
     lineHeight: 24,
     fontWeight: 500,
   },
   title: {
-    fontSize: 48,
-    fontWeight: 600,
-    lineHeight: 52,
+    fontSize: TypeScale.title,
+    fontWeight: 800,
+    lineHeight: 42,
+  },
+  scoreboard: {
+    fontFamily: Fonts.mono,
+    fontSize: TypeScale.scoreboard,
+    fontWeight: 900,
+    lineHeight: 68,
+    letterSpacing: -3,
+  },
+  section: {
+    fontSize: TypeScale.section,
+    lineHeight: 30,
+    fontWeight: 800,
+  },
+  label: {
+    fontSize: TypeScale.label,
+    lineHeight: 18,
+    fontWeight: 800,
+    letterSpacing: 1.4,
+    textTransform: 'uppercase',
+  },
+  caption: {
+    fontSize: TypeScale.caption,
+    lineHeight: 15,
+    fontWeight: 700,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
   },
   subtitle: {
     fontSize: 32,
