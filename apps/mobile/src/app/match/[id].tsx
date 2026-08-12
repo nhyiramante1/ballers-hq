@@ -16,13 +16,12 @@ import { countdownLabel, separateRoster } from '@/view-models/match';
 export default function MatchDetailScreen() {
   const params = useLocalSearchParams<{ id: string }>();
   const matchId = typeof params.id === 'string' ? params.id : '';
-  const { match, loading, pending, error, refresh, setRsvp, claimRole, releaseRole } = useMatch(matchId);
+  const { match, viewerId, loading, pending, error, refresh, setRsvp, claimRole, releaseRole } = useMatch(matchId);
 
   if (loading) return <Screen><ThemedText>Loading match…</ThemedText></Screen>;
   if (!match) return <Screen><ThemedText type="section">Match unavailable</ThemedText><ThemedText themeColor="textSecondary">{error?.message ?? 'This match could not be found.'}</ThemedText><ActionButton label="Back home" onPress={() => router.replace('/')} /></Screen>;
 
   const roster = separateRoster(match.players);
-  const viewerName = match.viewer.isHost ? match.players.find((player) => player.userId === match.hostId)?.displayName ?? null : null;
   return (
     <Screen>
       <ActionButton label="Back" tone="secondary" onPress={() => router.back()} />
@@ -33,7 +32,7 @@ export default function MatchDetailScreen() {
       <ThemedText type="section">Your RSVP</ThemedText>
       <RsvpControl value={match.viewer.rsvp} disabled={pending} onChange={setRsvp} />
       <ThemedText type="section">Match roles</ThemedText>
-      {match.roles.map((role) => <RoleRow key={role.kind} role={role} viewerName={viewerName} disabled={pending} onClaim={() => claimRole({ kind: role.kind })} onRelease={() => releaseRole({ kind: role.kind })} />)}
+      {match.roles.map((role) => <RoleRow key={role.kind} role={role} viewerId={viewerId} disabled={pending} onClaim={() => claimRole({ kind: role.kind })} onRelease={() => releaseRole({ kind: role.kind })} />)}
       <ThemedText type="section">Verified squad · {roster.verified.length}</ThemedText>
       {roster.verified.map((player) => <RosterRow key={player.id} player={player} />)}
       {roster.pendingGuests.length > 0 && <><ThemedText type="section">Pending guests · {roster.pendingGuests.length}</ThemedText>{roster.pendingGuests.map((player) => <RosterRow key={player.id} player={player} />)}</>}

@@ -7,6 +7,7 @@ import { useMatchApi } from '@/hooks/use-match-api';
 export function useMatch(matchId: string) {
   const api = useMatchApi();
   const [match, setMatch] = useState<MatchDetail | null>(null);
+  const [viewerId, setViewerId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<ApiClientError | null>(null);
@@ -15,7 +16,9 @@ export function useMatch(matchId: string) {
     setLoading(true);
     setError(null);
     try {
-      setMatch(await api.getMatch(matchId));
+      const [loadedMatch, viewer] = await Promise.all([api.getMatch(matchId), api.me()]);
+      setMatch(loadedMatch);
+      setViewerId(viewer.id);
     } catch (cause) {
       setError(cause instanceof ApiClientError ? cause : new ApiClientError('not_found', 'Could not load match'));
     } finally {
@@ -43,6 +46,7 @@ export function useMatch(matchId: string) {
 
   return {
     match,
+    viewerId,
     loading,
     pending,
     error,

@@ -5,10 +5,11 @@ import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { viewerOwnsRole } from '@/view-models/match';
 
-export function RoleRow({ role, viewerName, disabled, onClaim, onRelease }: { role: MatchRole; viewerName: string | null; disabled: boolean; onClaim: () => void; onRelease: () => void }) {
+export function RoleRow({ role, viewerId, disabled, onClaim, onRelease }: { role: MatchRole; viewerId: string | null; disabled: boolean; onClaim: () => void; onRelease: () => void }) {
   const theme = useTheme();
-  const isViewer = role.claimedBy?.displayName === viewerName;
+  const isViewer = viewerOwnsRole(role, viewerId);
   const missing = role.isRequired && !role.claimedBy;
   return (
     <View style={[styles.row, { borderColor: missing ? theme.warning : theme.border }]} accessibilityLabel={`${role.kind}: ${role.claimedBy?.displayName ?? 'unclaimed'}`}>
