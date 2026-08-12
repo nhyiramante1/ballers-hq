@@ -38,8 +38,16 @@ export default function MatchDetailScreen() {
       {roster.verified.map((player) => <RosterRow key={player.id} player={player} />)}
       {roster.pendingGuests.length > 0 && <><ThemedText type="section">Pending guests · {roster.pendingGuests.length}</ThemedText>{roster.pendingGuests.map((player) => <RosterRow key={player.id} player={player} />)}</>}
       <ThemedText type="section">Check-in</ThemedText>
-      <ThemedText themeColor="textSecondary">{match.viewer.hasCheckedIn ? 'You are checked in.' : match.viewer.canCheckIn ? 'Check-in is open.' : 'Check-in opens 30 minutes before kickoff.'}</ThemedText>
-      <ActionButton label={match.viewer.hasCheckedIn ? 'Checked in' : 'Open check-in'} disabled={!match.viewer.canCheckIn || match.viewer.hasCheckedIn} onPress={() => router.push(`/check-in/${match.id}` as never)} />
+      {match.viewer.hasCheckedIn ? (
+        <ThemedText themeColor="textSecondary">You are checked in.</ThemedText>
+      ) : match.viewer.canCheckIn ? (
+        <>
+          <ThemedText themeColor="textSecondary">Check-in is open.</ThemedText>
+          <ActionButton label="Open check-in" onPress={() => router.push(`/check-in/${match.id}` as never)} />
+        </>
+      ) : (
+        <ThemedText themeColor="textSecondary">Check-in opens 30 minutes before kickoff.</ThemedText>
+      )}
     </Screen>
   );
 }
