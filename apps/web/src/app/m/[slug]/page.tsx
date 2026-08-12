@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ApiClientError, createMockApi } from "@campus-ball/shared/mock";
 
 import { PublicMatchView } from "@/components/public-match/public-match-view";
+import { GuestTapInForm } from "@/components/public-match/guest-tap-in-form";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -32,5 +33,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function PublicMatchPage({ params }: Props) {
   const { slug } = await params;
-  return <PublicMatchView match={await getMatch(slug)} />;
+  const match = await getMatch(slug);
+  return (
+    <>
+      <PublicMatchView match={match} />
+      <div className="mx-auto w-full max-w-2xl px-5 pb-12 sm:px-8">
+        <GuestTapInForm match={match} />
+      </div>
+    </>
+  );
 }
