@@ -1,0 +1,360 @@
+import type {
+  ApiErrorCode,
+  CheckInInput,
+  ClaimRoleInput,
+  CreateMatchInput,
+  GuestTapInInput,
+  MatchDetail,
+  MatchPlayer,
+  MatchSummary,
+  PlayerSummary,
+  PublicMatch,
+  RsvpInput,
+} from "../contract";
+import { expectedTurnout, showRate } from "@campus-ball/shared/reliability";
+import { createFixtureState, type MockPlayerFixture, type MockState } from "./fixtures";
+
+export type { MockState } from "./fixtures";
+export { createFixtureState } from "./fixtures";
+
+export interface MatchApi {
+  listMatches(): Promise<MatchSummary[]>;
+  getMatch(matchId: string): Promise<MatchDetail>;
+  getPublicMatch(slug: string): Promise<PublicMatch>;
+  createMatch(input: CreateMatchInput): Promise<MatchDetail>;
+  setRsvp(matchId: string, input: RsvpInput): Promise<MatchDetail>;
+  claimRole(matchId: string, input: ClaimRoleInput): Promise<MatchDetail>;
+  releaseRole(matchId: string, input: ClaimRoleInput): Promise<MatchDetail>;
+  checkIn(matchId: string, input: CheckInInput): Promise<MatchDetail>;
+  tapInAsGuest(slug: string, input: GuestTapInInput): Promise<PublicMatch>;
+  me(): Promise<PlayerSummary>;
+  listPlayers(): Promise<PlayerSummary[]>;
+}
+
+export interface MockMatchApi extends MatchApi {
+  advanceTo(date: Date): void;
+}
+
+export class ApiClientError extends Error {
+  constructor(
+    public readonly code: ApiErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ApiClientError";
+  }
+}
+
+function copy<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+function cloneState(seed: MockState): MockState {
+  return {
+    currentUserId: seed.currentUserId,
+    now: new Date(seed.now),
+    players: seed.players.map((player) => ({
+      ...copy(player),
+      history: player.history.map((outcome) => ({
+        ...outcome,
+        kickoffAt: new Date(outcome.kickoffAt),
+        checkedInAt: outcome.checkedInAt ? new Date(outcome.checkedInAt) : null,
+      })),
+    })),
+    matches: copy(seed.matches),
+  };
+}
+
+function playerRate(player: MockPlayerFixture | undefined): number {
+  return showRate(player?.history ?? []);
+}
+
+function recompute(match: MatchDetail, players: MockPlayerFixture[], currentUserId: string): MatchDetail {
+  const confirmedPlayers = match.players.filter(
+    (player) => player.isVerified && (player.rsvp === "in" || player.rsvp === "conditional"),
+  );
+  const currentPlayer = match.players.find((player) => player.userId === currentUserId);
+  const rates = confirmedPlayers.map((entry) =>
+    playerRate(players.find((player) => player.id === entry.userId)),
+  );
+
+  return {
+    ...match,
+    counts: {
+      confirmed: confirmedPlayers.length,
+      guestsPending: match.players.filter(
+        (player) => player.source === "web_guest" && !player.isVerified,
+      ).length,
+      expectedTurnout: rates.length === 0 ? null : expectedTurnout(rates),
+      checkedIn: match.players.filter((player) => player.checkedInAt !== null).length,
+    },
+    viewer: {
+      ...match.viewer,
+      isHost: match.hostId === currentUserId,
+      rsvp: currentPlayer?.rsvp ?? null,
+      hasCheckedIn: currentPlayer?.checkedInAt !== null && currentPlayer !== undefined,
+    },
+  };
+}
+
+function summary(match: MatchDetail): MatchSummary {
+  const { players: _players, roles: _roles, viewer: _viewer, ...matchSummary } = match;
+  return matchSummary;
+}
+
+function publicMatch(match: MatchDetail): PublicMatch {
+  return {
+    slug: match.slug,
+    status: match.status,
+    venueName: match.venue.name,
+    venueArea: match.venue.area,
+    kickoffAt: match.kickoffAt,
+    minPlayers: match.minPlayers,
+    counts: match.counts,
+    players: match.players.map((player) => ({
+      displayName: player.displayName,
+      badge: player.badge,
+      isVerified: player.isVerified,
+    })),
+    roles: match.roles.map((matchRole) => ({
+      kind: matchRole.kind,
+      isRequired: matchRole.isRequired,
+      claimedByName: matchRole.claimedBy?.displayName ?? null,
+    })),
+  };
+}
+
+function distanceMetres(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const radians = Math.PI / 180;
+  const latDelta = (lat2 - lat1) * radians;
+  const lngDelta = (lng2 - lng1) * radians;
+  const value =
+    Math.sin(latDelta / 2) ** 2 +
+    Math.cos(lat1 * radians) * Math.cos(lat2 * radians) * Math.sin(lngDelta / 2) ** 2;
+  return 6_371_000 * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
+}
+
+export function createMockApi(seed: MockState = createFixtureState()): MockMatchApi {
+  const state = cloneState(seed);
+  let idCounter = 0;
+
+  function createId(): string {
+    idCounter += 1;
+    return `90000000-0000-4000-8000-${String(idCounter).padStart(12, "0")}`;
+  }
+
+  function findMatch(matchId: string): MatchDetail {
+    const match = state.matches.find((candidate) => candidate.id === matchId);
+    if (!match) {
+      throw new ApiClientError("not_found", "Match not found");
+    }
+    return match;
+  }
+
+  function findBySlug(slug: string): MatchDetail {
+    const match = state.matches.find((candidate) => candidate.slug === slug);
+    if (!match) {
+      throw new ApiClientError("not_found", "Match not found");
+    }
+    return match;
+  }
+
+  function updated(match: MatchDetail): MatchDetail {
+    const result = recompute(match, state.players, state.currentUserId);
+    const index = state.matches.findIndex((candidate) => candidate.id === match.id);
+    state.matches[index] = result;
+    return copy(result);
+  }
+
+  function currentRosterPlayer(match: MatchDetail): MatchPlayer | undefined {
+    return match.players.find((player) => player.userId === state.currentUserId);
+  }
+
+  return {
+    advanceTo(date) {
+      state.now = new Date(date);
+    },
+
+    async listMatches() {
+      return copy(state.matches.map((match) => summary(recompute(match, state.players, state.currentUserId))));
+    },
+
+    async getMatch(matchId) {
+      return copy(recompute(findMatch(matchId), state.players, state.currentUserId));
+    },
+
+    async getPublicMatch(slug) {
+      return copy(publicMatch(recompute(findBySlug(slug), state.players, state.currentUserId)));
+    },
+
+    async createMatch(input) {
+      const host = state.players.find((player) => player.id === state.currentUserId);
+      const selectedVenue = state.matches[0]?.venue;
+      if (!host || !selectedVenue || input.venueId !== selectedVenue.id) {
+        throw new ApiClientError("validation_failed", "Unknown venue");
+      }
+
+      const id = createId();
+      const match: MatchDetail = {
+        id,
+        slug: id.slice(0, 8),
+        status: "draft",
+        hostId: host.id,
+        venue: selectedVenue,
+        kickoffAt: input.kickoffAt,
+        durationMin: input.durationMin,
+        minPlayers: input.minPlayers,
+        maxPlayers: input.maxPlayers,
+        lockedAt: null,
+        teamMode: input.teamMode,
+        notes: input.notes,
+        counts: { confirmed: 0, guestsPending: 0, expectedTurnout: null, checkedIn: 0 },
+        players: [],
+        roles: input.requiredRoles.map((kind) => ({ kind, isRequired: true, claimedBy: null })),
+        viewer: { isHost: true, rsvp: null, canCheckIn: false, hasCheckedIn: false, canRate: false },
+      };
+      state.matches.push(match);
+      return copy(match);
+    },
+
+    async setRsvp(matchId, input) {
+      const match = findMatch(matchId);
+      if (match.status === "cancelled") {
+        throw new ApiClientError("match_cancelled", "This match was cancelled");
+      }
+      if (["live", "completed", "settled"].includes(match.status)) {
+        throw new ApiClientError("rsvp_closed", "RSVPs are closed");
+      }
+
+      let rosterPlayer = currentRosterPlayer(match);
+      const alreadyConfirmed =
+        rosterPlayer?.isVerified === true &&
+        (rosterPlayer.rsvp === "in" || rosterPlayer.rsvp === "conditional");
+      const confirmed = recompute(match, state.players, state.currentUserId).counts.confirmed;
+      if (
+        (input.rsvp === "in" || input.rsvp === "conditional") &&
+        !alreadyConfirmed &&
+        match.maxPlayers !== null &&
+        confirmed >= match.maxPlayers
+      ) {
+        throw new ApiClientError("match_full", "This match is full");
+      }
+
+      if (!rosterPlayer) {
+        const player = state.players.find((candidate) => candidate.id === state.currentUserId);
+        if (!player) {
+          throw new ApiClientError("unauthorized", "No signed-in player");
+        }
+        rosterPlayer = {
+          id: createId(),
+          userId: player.id,
+          displayName: player.displayName,
+          avatarUrl: player.avatarUrl,
+          rsvp: input.rsvp,
+          rsvpAt: state.now.toISOString(),
+          source: "app",
+          isVerified: true,
+          checkedInAt: null,
+          attendance: "unknown",
+          team: null,
+          badge: player.badge,
+        };
+        match.players.push(rosterPlayer);
+      } else {
+        rosterPlayer.rsvp = input.rsvp;
+        rosterPlayer.rsvpAt = state.now.toISOString();
+      }
+      return updated(match);
+    },
+
+    async claimRole(matchId, input) {
+      const match = findMatch(matchId);
+      const matchRole = match.roles.find((candidate) => candidate.kind === input.kind);
+      if (!matchRole) {
+        throw new ApiClientError("not_found", "Role not found");
+      }
+      if (matchRole.claimedBy) {
+        throw new ApiClientError("role_already_claimed", "Role is already claimed");
+      }
+      const player = state.players.find((candidate) => candidate.id === state.currentUserId);
+      if (!player) {
+        throw new ApiClientError("unauthorized", "No signed-in player");
+      }
+      matchRole.claimedBy = { id: player.id, displayName: player.displayName };
+      return updated(match);
+    },
+
+    async releaseRole(matchId, input) {
+      const match = findMatch(matchId);
+      const matchRole = match.roles.find((candidate) => candidate.kind === input.kind);
+      if (!matchRole) {
+        throw new ApiClientError("not_found", "Role not found");
+      }
+      if (matchRole.claimedBy?.id !== state.currentUserId) {
+        throw new ApiClientError("forbidden", "Only the claimant can release this role");
+      }
+      matchRole.claimedBy = null;
+      return updated(match);
+    },
+
+    async checkIn(matchId, input) {
+      const match = findMatch(matchId);
+      const rosterPlayer = currentRosterPlayer(match);
+      if (!rosterPlayer) {
+        throw new ApiClientError("forbidden", "RSVP before checking in");
+      }
+      if (rosterPlayer.checkedInAt) {
+        throw new ApiClientError("already_checked_in", "Already checked in");
+      }
+      const kickoff = new Date(match.kickoffAt);
+      const opensAt = new Date(kickoff.getTime() - 30 * 60_000);
+      const closesAt = new Date(kickoff.getTime() + match.durationMin * 60_000);
+      if (state.now < opensAt || state.now > closesAt) {
+        throw new ApiClientError("outside_checkin_window", "Check-in is not open");
+      }
+      if (
+        distanceMetres(input.lat, input.lng, match.venue.lat, match.venue.lng) >
+        match.venue.checkinRadiusM
+      ) {
+        throw new ApiClientError("outside_checkin_radius", "Too far from the venue");
+      }
+      rosterPlayer.checkedInAt = state.now.toISOString();
+      rosterPlayer.attendance = state.now <= kickoff ? "present" : "late";
+      return updated(match);
+    },
+
+    async tapInAsGuest(slug, input) {
+      const match = findBySlug(slug);
+      match.players.push({
+        id: createId(),
+        userId: null,
+        displayName: input.name,
+        avatarUrl: null,
+        rsvp: "in",
+        rsvpAt: state.now.toISOString(),
+        source: "web_guest",
+        isVerified: false,
+        checkedInAt: null,
+        attendance: "unknown",
+        team: null,
+        badge: "new",
+      });
+      return copy(publicMatch(updated(match)));
+    },
+
+    async me() {
+      const player = state.players.find((candidate) => candidate.id === state.currentUserId);
+      if (!player) {
+        throw new ApiClientError("unauthorized", "No signed-in player");
+      }
+      const { history: _history, ...summaryPlayer } = player;
+      return copy(summaryPlayer);
+    },
+
+    async listPlayers() {
+      return copy(
+        state.players.map(({ history: _history, ...player }) => player),
+      );
+    },
+  };
+}
