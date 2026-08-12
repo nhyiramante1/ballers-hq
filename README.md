@@ -5,6 +5,10 @@
 A campus football app for organising ball — and, more to the point, for making people
 **believe** the ball is actually happening.
 
+Design work starts with [DESIGN_DIRECTION.md](DESIGN_DIRECTION.md). It records the
+locked Floodlit visual language separately from the screen-layout decisions that are
+still open.
+
 ---
 
 ## The problem this exists to solve

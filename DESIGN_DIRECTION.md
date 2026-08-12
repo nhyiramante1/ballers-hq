@@ -1,0 +1,243 @@
+# Design direction: Floodlit
+
+> Cold-start handoff for future design agents. Read this before changing either
+> frontend. This document distinguishes settled direction from decisions that are
+> still open; do not treat the current screen layouts as approved design.
+
+## Status
+
+- **Visual direction:** locked
+- **Palette:** locked for both light and dark modes
+- **Current screen composition:** provisional and due for a full overhaul
+- **Product behavior and data semantics:** preserve while redesigning
+- **Primary locale:** Calvin University, Grand Rapids, Michigan
+- **Display timezone:** `America/Detroit`
+- **Display locale:** `en-US`
+
+The existing UI was useful for proving the functional flows, but it is not the
+quality bar. The owner described it as an eyesore and did not complete a thorough
+visual testing pass. A future Claude design pass should freely rethink hierarchy,
+composition, spacing, and interaction presentation while retaining the working
+behavior and the constraints below.
+
+## The product truth
+
+This is not primarily a scheduling app. It is a trust and credible-commitment tool
+for pickup football. The core promise is:
+
+> **The count must be true.**
+
+The loop is: call a ball, collect honest RSVPs, cross the threshold, announce
+**MATCH IS ON**, then share and check in. The UI should make the answer to “is this
+actually happening?” obvious at a glance.
+
+Product hierarchy:
+
+1. Confirmed players are the strongest signal.
+2. Guests are shown separately; they must not silently inflate verified commitment.
+3. Likely turnout is secondary evidence, not the headline count.
+4. Conditional RSVPs are first-class information, not an awkward edge case.
+5. Required roles and missing equipment can prevent a match from being truly ready.
+6. Late is not the same as a no-show.
+7. Reliability and player traits should feel like football banter or a player card,
+   not workplace surveillance or punishment.
+
+Copy should be direct football language. Avoid generic SaaS language such as
+“events,” “users,” “workflow,” or “dashboard” when a natural football term exists.
+
+## Locked visual concept
+
+The chosen scheme is **Floodlit**: night football under lights.
+
+- The room is a neutral near-black or cool pale neutral, not a wall of pitch green.
+- Green is the live/action accent. It should feel illuminated, not fluorescent.
+- Amber communicates risk, incompleteness, or a meaningful warning.
+- Red is reserved for danger, cancellation, or destructive actions.
+- Surfaces separate mainly through lightness steps. Borders remain deliberately
+  subtle and should not turn every element into a chunky outlined box.
+- The interface should feel specific to people who play football, not like a generic
+  app with a ball icon added afterward.
+- Scoreboard-scale numbers, jersey-number cues, accurate pitch geometry, and
+  kit-patch-like badges are appropriate. Decorative sports clichés are not.
+
+The earlier saturated lime/pitch-green direction is rejected. Do not revive it as
+the dominant background or hand-tune a second palette.
+
+## Token ownership
+
+The canonical web colors are authored in OKLCH in
+`apps/web/src/app/globals.css`. React Native cannot parse OKLCH, so
+`packages/shared/src/theme.ts` contains computed sRGB hex equivalents.
+
+**Rule:** tune a color in the canonical OKLCH source, then rederive its mobile hex.
+Never hand-nudge the web and mobile values independently.
+
+### Dark
+
+| Role | Hex |
+| --- | --- |
+| Ground | `#0f1612` |
+| Panel | `#242e29` |
+| Raised panel | `#35403b` |
+| Foreground | `#eef3f0` |
+| Muted foreground | `#9ba8a1` |
+| Divider | `#2a312d` |
+| Border | `#404743` |
+| Primary | `#77d787` |
+| On primary | `#0f1612` |
+| Warning | `#f9b64f` |
+| On warning | `#0f1612` |
+| Danger | `#ea6a64` |
+| On danger | `#0f1612` |
+
+### Light
+
+| Role | Hex |
+| --- | --- |
+| Ground | `#eaf0ed` |
+| Panel | `#ffffff` |
+| Raised panel | `#e1e8e4` |
+| Foreground | `#16221d` |
+| Muted foreground | `#596760` |
+| Divider | `#d9dedb` |
+| Border | `#a0a8a4` |
+| Primary | `#1d7635` |
+| On primary | `#fafdfb` |
+| Warning | `#975800` |
+| On warning | `#fefbf9` |
+| Danger | `#b63132` |
+| On danger | `#fefbf9` |
+
+Both modes are designed. Light mode is not an auto-generated afterthought.
+
+## Accessibility invariants
+
+`packages/shared/src/theme.test.ts` is the contract, not a snapshot of arbitrary
+values. Any palette adjustment must leave these tests intact:
+
+- body text reaches at least 7:1 on ground, panel, and raised surfaces;
+- muted text reaches at least 4.5:1;
+- every accent has a mandatory `on*` partner reaching at least 4.5:1;
+- ground, panel, and raised panel remain visibly distinct by their own values;
+- status is always communicated by a word as well as a hue;
+- keyboard focus remains clearly visible;
+- reduced-motion preferences are respected.
+
+Subtle borders around 1.9:1 are intentional. Do not force border contrast upward
+until every panel resembles a wireframe; the surface step carries the boundary.
+
+## Type, spacing, and shape
+
+Shared primitives live in `packages/shared/src/theme.ts`.
+
+- Spacing scale: 4, 8, 12, 16, 24, 32, 48, 64
+- Radius scale: 8, 12, 18, pill
+- Type scale: scoreboard 64, title 36, section 24, body 16, label 13,
+  caption 11
+- Counts, scores, and changing numeric values use tabular figures.
+- Small labels may be uppercase and widely tracked, but paragraphs should not be.
+- Restraint matters: avoid excessive pills, gradients, glass, shadows, and motion.
+
+Mobile web content is intentionally phone-shaped and capped at 460 px. An 800 px
+wide stretched phone layout reads as unfinished. Native and web should share the
+same language without pretending they are the same platform.
+
+## Existing identity components worth preserving
+
+- `apps/web/src/components/brand/ball-mark.tsx` is a minimal football mark that
+  survives small sizes. It is not a generic circle.
+- `apps/web/src/components/brand/pitch-backdrop.tsx` uses regulation pitch
+  proportions. Keep football geometry credible; players notice incorrect markings.
+- `apps/web/src/components/ui/surfaces.tsx` establishes the surface, status, and
+  count semantics. Its current layout is not sacred, but those semantics are.
+- `apps/web/src/components/ui/button.tsx` pairs every action color with its tested
+  on-color.
+- `/dev/themes` on web and `/dev/design-system` on mobile are the current specimen
+  routes. Use them to inspect tokens and primitives, not as proof that application
+  screens are finished.
+
+## Content and display rules
+
+- Never expose raw ISO timestamps to a person. Show ordinary local time such as
+  `Thursday, 7:00 PM` or `Aug 13 at 7:00 PM`, formatted in `America/Detroit` with
+  `en-US`. ISO remains appropriate only in APIs, storage, and diagnostics.
+- The strongest match state should be plain language: **MATCH IS ON**.
+- A count must say what it counts. Do not visually merge verified players, guests,
+  and predicted attendance into one authoritative number.
+- Do not use color alone to communicate locked, at-risk, cancelled, missing, late,
+  or confirmed states.
+- Do not invent player, venue, or attendance data merely to fill a layout.
+- The Snapchat group remains a major acquisition/distribution surface. Share output
+  should be image-first, glanceable, and useful outside the app.
+
+## Explicitly not approved
+
+The following qualities in the current or earlier UI are not design constraints:
+
+- a conventional card-list/dashboard composition;
+- plain-HTML-looking stacks with weak hierarchy;
+- every section boxed and bordered;
+- large empty areas without deliberate rhythm;
+- an entire interface washed in green;
+- decorative amber where nothing is at risk;
+- generic football imagery or inaccurate pitch markings;
+- tiny ISO-like date/time strings;
+- color-only statuses;
+- desktop layouts that are simply a stretched mobile column.
+
+## Open decisions for the next Claude design lead
+
+These are deliberately **not locked**. Resolve them through a coherent layout pass
+and document the decision here afterward.
+
+1. **Home composition:** should the next match be one dominant, near-full-bleed
+   object, or should home remain a list of match cards? The product usually has one
+   immediate question, so a dominant next match is promising, but it has not been
+   approved.
+2. **Match composition:** should the screen be one continuous scroll, or should its
+   status/count remain pinned while roster, roles, RSVP, sharing, and check-in move
+   beneath it?
+3. **Theme control:** both palettes exist, but mobile currently returns dark mode
+   intentionally. Add a persisted, user-overridable preference before exposing a
+   toggle. Web already supports `data-mode`; do not rely only on the system media
+   query. A half-wired toggle is worse than no toggle.
+4. **Desktop web composition:** decide whether public match pages should remain a
+   focused poster-like column or use the extra width for a purposeful secondary
+   region. Do not broaden the layout just because space exists.
+
+## Brief for a cold design agent
+
+1. Read this file, `PLAN.md`, and the relevant task in `WORKPLAN.md`.
+2. Inspect both modes on `/dev/themes` and the primitives on `/dev/design-system`.
+3. Do not reopen palette selection unless the owner explicitly asks. The next job is
+   hierarchy, layout, interaction presentation, and polish.
+4. Inventory every working action before redesigning a screen. Preserve navigation,
+   loading, empty, error, disabled, RSVP, role, share, guest, and check-in behavior.
+5. Design the home and match screens as a system, decide the two structural questions
+   above, and record the rationale in this document.
+6. Verify at a phone viewport and a desktop viewport, in dark and light, with long
+   names, empty states, error states, and a nearly-full roster.
+7. Run typechecks and tests. A prettier flow that breaks product semantics is not a
+   completed design pass.
+
+## Two-Claude coordination
+
+If two Claude subscriptions work concurrently, do not ask both agents to “overhaul
+the UI.” Give each a named branch and non-overlapping ownership before either edits:
+
+- **Design lead:** screen architecture, hierarchy, shared visual grammar, and the
+  open decisions above.
+- **Implementation/review agent:** a declared set of screens after the architecture
+  lands, or visual/accessibility QA without editing the lead's active files.
+
+Keep a short ownership table in `WORKPLAN.md` while both are active. Shared token and
+primitive files should have one owner at a time. Merge the foundation before splitting
+screen implementation; otherwise two attractive but incompatible systems will emerge.
+
+## Implementation snapshot (2026-08-12)
+
+Floodlit was selected and implemented in commits `4855dba` and `d7c56d0`, followed
+by identity and token repairs in `e1807ff` and locale/time fixes in `80900a0` and
+`8b80074`. Functional work continued afterward. Treat commit IDs as provenance, not
+as a request to restore those exact screen layouts.
+
