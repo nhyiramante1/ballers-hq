@@ -35,7 +35,7 @@ export function verifyQStashSignature(args: {
   const now = Math.floor((args.now ?? new Date()).getTime() / 1000);
   const bodyHash = createHash("sha256").update(args.body).digest("base64url");
   if (claims.iss !== "Upstash" || claims.sub !== args.url ||
-      typeof claims.exp !== "number" || now > claims.exp ||
+      typeof claims.exp !== "number" || now >= claims.exp ||
       typeof claims.nbf !== "number" || now < claims.nbf ||
       typeof claims.body !== "string" || claims.body.replace(/=+$/, "") !== bodyHash) {
     throw new Error("Invalid QStash claims");

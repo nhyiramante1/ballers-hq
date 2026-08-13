@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { matchPlayers, matches } from "@campus-ball/db";
+import { matchPlayers, matchRoles, matches } from "@campus-ball/db";
 import type { Db } from "@campus-ball/db";
 import type { MatchStatus, Rsvp } from "@campus-ball/shared";
 import { ApiError } from "../errors";
@@ -22,6 +22,17 @@ export type SetRsvpResult = {
   effects: MatchEffect[];
   promotedPlayerIds: string[];
 };
+
+export function shouldReleaseRoles(rsvp: Rsvp): boolean {
+  return rsvp === "out" || rsvp === "waitlist";
+}
+
+export function isEligibleForWaitlistPromotion(player: {
+  rsvp: Rsvp;
+  isVerified: boolean;
+}): boolean {
+  return player.rsvp === "waitlist" && player.isVerified;
+}
 
 /**
  * The RSVP write path.
@@ -77,6 +88,25 @@ export async function setRsvp(
         source: "app",
         isVerified: true,
       });
+    }
+
+    if (shouldReleaseRoles(decision.rsvp)) {
+      const releasedRoles = await tx
+        .update(matchRoles)
+        .set({ claimedBy: null, claimedAt: null })
+        .where(and(
+          eq(matchRoles.matchId, args.matchId),
+          eq(matchRoles.claimedBy, args.userId),
+        ))
+        .returning({ kind: matchRoles.kind });
+      for (const role of releasedRoles) {
+        await recordEvent(tx, {
+          kind: "role.released",
+          matchId: args.matchId,
+          userId: args.userId,
+          payload: { kind: role.kind, reason: `rsvp.${decision.rsvp}` },
+        });
+      }
     }
 
     await recordEvent(tx, {
@@ -148,7 +178,7 @@ export async function setRsvp(
  * that sits waiting for a reply is a spot that goes unfilled, and the person already
  * said they wanted in. They can drop out again if they've changed their mind.
  */
-async function promoteFromWaitlist(
+export async function promoteFromWaitlist(
   tx: DbLike,
   matchId: string,
   now: Date,
@@ -162,7 +192,7 @@ async function promoteFromWaitlist(
   if (free <= 0) return [];
 
   const waiting = loaded.players
-    .filter((p) => p.rsvp === "waitlist")
+    .filter(isEligibleForWaitlistPromotion)
     .sort((a, b) => a.rsvpAt.getTime() - b.rsvpAt.getTime());
 
   const promoted: string[] = [];

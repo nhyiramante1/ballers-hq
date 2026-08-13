@@ -37,7 +37,7 @@ export function decideCheckIn(args: {
 }): CheckInDecision {
   const opensAt = new Date(args.kickoffAt.getTime() - CHECKIN_LEAD_MS);
   const closesAt = new Date(args.kickoffAt.getTime() + args.durationMin * 60_000);
-  if (args.now < opensAt || args.now > closesAt) {
+  if (args.now < opensAt || args.now >= closesAt) {
     throw new ApiError("outside_checkin_window", "Check-in is not open");
   }
 

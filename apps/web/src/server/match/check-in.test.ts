@@ -20,13 +20,14 @@ function decide(overrides: Partial<Parameters<typeof decideCheckIn>[0]> = {}) {
 }
 
 describe("check-in rules", () => {
-  it("opens exactly 30 minutes before kickoff and closes at the match end", () => {
+  it("opens exactly 30 minutes before kickoff and remains open until the match end", () => {
     expect(decide({ now: new Date(kickoffAt.getTime() - 30 * 60_000) }).attendance).toBe("present");
-    expect(decide({ now: new Date(kickoffAt.getTime() + 90 * 60_000) }).attendance).toBe("late");
+    expect(decide({ now: new Date(kickoffAt.getTime() + 90 * 60_000 - 1) }).attendance).toBe("late");
   });
 
   it.each([
     ["before opening", new Date(kickoffAt.getTime() - 30 * 60_000 - 1)],
+    ["at the match end", new Date(kickoffAt.getTime() + 90 * 60_000)],
     ["after the match", new Date(kickoffAt.getTime() + 90 * 60_000 + 1)],
   ])("refuses check-in %s", (_label, now) => {
     expect(() => decide({ now })).toThrowError(

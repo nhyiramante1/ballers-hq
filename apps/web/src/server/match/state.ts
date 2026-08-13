@@ -135,6 +135,7 @@ export function decideRsvp(
   now: Date,
   opts: { isExistingConfirmed: boolean },
 ): RsvpDecision {
+  if (!match.publishedAt) return { allowed: false, reason: "rsvp_closed" };
   if (match.cancelledAt) return { allowed: false, reason: "match_cancelled" };
   if (now >= matchEndsAt(match)) {
     return { allowed: false, reason: "rsvp_closed" };

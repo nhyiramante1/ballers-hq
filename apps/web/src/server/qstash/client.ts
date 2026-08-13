@@ -38,6 +38,7 @@ export function createQStashClient(args: {
             "Upstash-Retries": "3",
           },
           body: message.body,
+          signal: AbortSignal.timeout(10_000),
         },
       );
       if (!response.ok) throw new Error(`QStash publish failed with ${response.status}`);
@@ -52,6 +53,7 @@ export function createQStashClient(args: {
       const response = await fetcher(`${baseUrl}/v2/messages/${encodeURIComponent(messageId)}`, {
         method: "DELETE",
         headers: { Authorization: `Bearer ${args.token}` },
+        signal: AbortSignal.timeout(10_000),
       });
       if (!response.ok && response.status !== 404) {
         throw new Error(`QStash cancellation failed with ${response.status}`);
