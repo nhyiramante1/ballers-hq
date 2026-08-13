@@ -1,4 +1,5 @@
 import type { PublicMatch } from "@campus-ball/shared/contract";
+import type { ReactNode } from "react";
 
 import { PublicPlayerRow } from "./public-player-row";
 import { PublicRoleRow } from "./public-role-row";
@@ -29,8 +30,21 @@ import {
  * The previous version was a flat stack of equal-weight sections with the status in a
  * small pill and the action buried under the roster, which answered question 5 first
  * and question 1 barely at all.
+ *
+ * `guestAction` is a slot rather than an import so this component stays a server
+ * component while the form inside it is a client one. It is not optional in spirit:
+ * question 4 has two answers, and for most of this page's audience the app link is the
+ * wrong one. Previously the guest form was appended *after* this component, which put
+ * the only action a person without the app can take outside the `main` landmark
+ * entirely — invisible to landmark navigation and dropped by reader modes.
  */
-export function PublicMatchView({ match }: { match: PublicMatch }) {
+export function PublicMatchView({
+  match,
+  guestAction,
+}: {
+  match: PublicMatch;
+  guestAction?: ReactNode;
+}) {
   const rosters = publicRosters(match);
   const blocker = publicRoleBlocker(match);
   const slots = thresholdSlots(match);
@@ -108,7 +122,10 @@ export function PublicMatchView({ match }: { match: PublicMatch }) {
         </p>
       ) : null}
 
-      {/* Question 4 — above the fold, not after the roster. */}
+      {/* Question 4 — above the fold, not after the roster. Two answers, because this
+          page is opened by both kinds of reader: the app link for people who already
+          have it, the guest form for the majority who do not. They sit together, since
+          a visitor resolves "how do I get in" once rather than in two places. */}
       <a href="calvinballers://" className="mt-8 block">
         <Button size="lg" className="w-full">
           Open in Calvin Ballers
@@ -118,6 +135,8 @@ export function PublicMatchView({ match }: { match: PublicMatch }) {
         Pickup football at Calvin. Everyone counted above tapped in themselves —
         that&rsquo;s the whole point.
       </p>
+
+      {guestAction}
 
       {/* Question 5 onward: evidence, deliberately below the decision. */}
       <section className="mt-12 flex flex-col gap-3 border-t border-divider pt-8">

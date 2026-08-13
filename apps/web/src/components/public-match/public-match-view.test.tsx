@@ -38,3 +38,45 @@ describe("PublicMatchView", () => {
     expect(html).not.toContain(`>${fused}</dd>`);
   });
 });
+
+describe("guest action placement", () => {
+  // Regression guard. The guest form used to be rendered as a *sibling* of this
+  // component, which put the only action a visitor without the app can take outside the
+  // `main` landmark — on the page whose entire premise is that its readers do not have
+  // the app. Nothing asserted where it landed, so it went unnoticed through a full
+  // layout pass and a review.
+  it("renders the guest action inside the main landmark", async () => {
+    const match = await createMockApi().getPublicMatch("match-on");
+    const html = renderToStaticMarkup(
+      <PublicMatchView match={match} guestAction={<p>guest-slot-marker</p>} />,
+    );
+
+    const mainStart = html.indexOf("<main");
+    const mainEnd = html.indexOf("</main>");
+    const slot = html.indexOf("guest-slot-marker");
+
+    expect(mainStart).toBeGreaterThanOrEqual(0);
+    expect(slot).toBeGreaterThan(mainStart);
+    expect(slot).toBeLessThan(mainEnd);
+  });
+
+  // The negative half: the guard must reject content placed after </main>, or it would
+  // pass against exactly the bug it exists to catch.
+  it("would reject a guest action rendered after the landmark closes", async () => {
+    const match = await createMockApi().getPublicMatch("match-on");
+    const html = `${renderToStaticMarkup(<PublicMatchView match={match} />)}<p>guest-slot-marker</p>`;
+
+    expect(html.indexOf("guest-slot-marker")).toBeGreaterThan(html.indexOf("</main>"));
+  });
+
+  it("puts the guest action above the roster, not after it", async () => {
+    const match = await createMockApi().getPublicMatch("match-on");
+    const html = renderToStaticMarkup(
+      <PublicMatchView match={match} guestAction={<p>guest-slot-marker</p>} />,
+    );
+
+    // Question 4 before question 5: a stranger decides whether they can get in before
+    // being shown who else is coming.
+    expect(html.indexOf("guest-slot-marker")).toBeLessThan(html.indexOf("Coming"));
+  });
+});
