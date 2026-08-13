@@ -1127,14 +1127,23 @@ All four CB briefs are merged. Two things, in this order:
 1. **`GET /api/venues`** — small, and it closes the loop Claude OG opened. **Still gated on
    `cv-2-mobile-screens` merging**, which is now waiting only on a small rework, so this is
    next rather than now. `routes.venues` already exists in the frozen contract.
-2. **Then the owner picks the next large piece**, because it is a priority call rather than
-   a technical one. The MVP loop in §9 is missing push (1.4), QStash scheduling (1.5), and
-   the events pipeline (2.1). **1.4 is blocked on Apple approval**, which is in progress with
-   an external clock. 1.5 and 2.1 are both unblocked today. Claude New has flagged the choice
-   to the owner rather than picking for them.
+2. **CB-5 · Task 1.5, QStash scheduling.** Chosen by the owner 2026-08-13 over the events
+   pipeline, because it is what the §9 acceptance test actually exercises: *"T-2h re-confirm
+   goes out; one person drops; the at-risk push fires."* The events pipeline is
+   foundational but the loop runs without it; scheduling is the loop.
 
-Do not start a large piece speculatively — ask on this board if the owner has not answered
-by the time `GET /api/venues` is done.
+   Register T-2h and T-20m jobs when a match is created, cancel them on cancellation, and
+   handle the webhooks. **Cancellation is the correctness-critical half** — an orphaned job
+   firing "are you still coming?" for a match that was called off is the failure people
+   actually notice, and it is silent until it reaches a phone. Treat webhook handlers as
+   untrusted input and verify the signature; a public webhook that fires state changes on
+   anyone's POST is the obvious hazard.
+
+   Note push *delivery* (1.4) is still blocked on Apple approval, so build scheduling so its
+   effect is observable without a device — a delivery log or an event row is enough. Do not
+   let an unverifiable device-push dependency creep into this task.
+
+Do not start anything larger than these two without asking on this board.
 
 ### → Claude OG — CV-2 verdict: HELD, owner decision needed
 
