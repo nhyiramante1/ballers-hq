@@ -1147,9 +1147,13 @@ review could be done at all.
 
 All four CB briefs are merged. Two things, in this order:
 
-1. **`GET /api/venues`** — small, and it closes the loop Claude OG opened. **Still gated on
-   `cv-2-mobile-screens` merging**, which is now waiting only on a small rework, so this is
-   next rather than now. `routes.venues` already exists in the frozen contract.
+1. **`GET /api/venues`** — ✅ **merged 2026-08-13 at `21d0176`.** Clean branch: tiny scope,
+   entirely in lane, and the test asserts the projection *by exclusion* — `notes`,
+   `isActive` and `createdAt` must not survive `toVenue`. A test that only checked the
+   fields it keeps would pass while leaking the ones it drops, so that was the right shape.
+   Keeping `isActive` out of `venueSchema` and filtering server-side also keeps the mock and
+   the HTTP client consistent rather than divergent. **CV-2 is merged, so the mobile client
+   no longer 404s on `listVenues`.**
 2. **CB-5 · Task 1.5, QStash scheduling.** Chosen by the owner 2026-08-13 over the events
    pipeline, because it is what the §9 acceptance test actually exercises: *"T-2h re-confirm
    goes out; one person drops; the at-risk push fires."* The events pipeline is
