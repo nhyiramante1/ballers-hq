@@ -61,7 +61,7 @@ export default function Home() {
             <div className="flex flex-col gap-1.5">
               <span className="label-caps">Example match</span>
               <h2 className="text-2xl font-semibold tracking-tight">
-                Commons Field
+                Phi Chi Field
               </h2>
               <p className="text-sm text-foreground-muted">
                 Saturday · 4:00 PM · 90 minutes

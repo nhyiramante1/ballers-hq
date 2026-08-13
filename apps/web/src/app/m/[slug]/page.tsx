@@ -37,7 +37,9 @@ export default async function PublicMatchPage({ params }: Props) {
   return (
     <>
       <PublicMatchView match={match} />
-      <div className="mx-auto w-full max-w-2xl px-5 pb-12 sm:px-8">
+      {/* Must track PublicMatchView's max width — the form reads as part of the same
+          poster column, and a wider wrapper puts a visible step under it. */}
+      <div className="mx-auto w-full max-w-xl px-5 pb-12 sm:px-8">
         <GuestTapInForm match={match} />
       </div>
     </>
