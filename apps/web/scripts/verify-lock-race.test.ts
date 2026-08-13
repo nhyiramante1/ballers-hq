@@ -56,8 +56,8 @@ it("locks exactly once when several people tap in simultaneously", async () => {
     id: venueId,
     name: "Race Test Pitch",
     area: "Test",
-    lat: 5.65,
-    lng: -0.187,
+    lat: 42.928627,
+    lng: -85.58033,
   });
 
   await db.insert(matches).values({
