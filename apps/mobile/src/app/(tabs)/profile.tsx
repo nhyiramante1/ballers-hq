@@ -3,15 +3,28 @@ import { ApiClientError } from '@campus-ball/shared/mock';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { ProfileHeader } from '@/components/player/profile-header';
+import { RatingCrest } from '@/components/player/rating-crest';
 import { StatTile } from '@/components/player/stat-tile';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
+import { ReliabilityBadge } from '@/components/ui/reliability-badge';
 import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
-import { punctualityCopy, ratingCopy, showRateCopy } from '@/view-models/player';
+import { badgeLabel, punctualityCopy, showRateCopy } from '@/view-models/player';
 
+/**
+ * The player card.
+ *
+ * One dominant object — the rating — with everything else annotating it. Previously the
+ * rating sat in a tile identical to "Matches", so the screen had four equal things and
+ * therefore no subject.
+ *
+ * Reliability is deliberately *not* a rating-like number. It is the trait the whole
+ * product turns on, but framing it as a score invites reading it as a grade; the badge
+ * plus a plain sentence keeps it as football banter rather than a performance review,
+ * which DESIGN_DIRECTION calls for explicitly.
+ */
 export default function ProfileScreen() {
   const api = useMatchApi();
   const [player, setPlayer] = useState<PlayerSummary | null>(null);
@@ -32,7 +45,42 @@ export default function ProfileScreen() {
 
   useEffect(() => void load(), [load]);
 
-  return <Screen><ThemedText type="caption" themeColor="primary">PLAYER CARD</ThemedText>{loading && <ThemedText themeColor="textSecondary">Loading profile…</ThemedText>}{error && <><ThemedText themeColor="warning">{error}</ThemedText><ActionButton label="Try again" onPress={load} /></>}{player && <><ProfileHeader player={player} /><View style={styles.stats}><StatTile label="Rating" value={ratingCopy(player)} /><StatTile label="Reliability" value={showRateCopy(player.showRate)} /><StatTile label="Timing" value={punctualityCopy(player.punctualityMinutes)} /><StatTile label="Matches" value={String(player.matchesPlayed)} /></View></>}</Screen>;
+  return (
+    <Screen>
+      <ThemedText type="caption" themeColor="primary">
+        PLAYER CARD
+      </ThemedText>
+
+      {loading && <ThemedText themeColor="textSecondary">Loading profile…</ThemedText>}
+
+      {error && (
+        <>
+          <ThemedText themeColor="warning">{error}</ThemedText>
+          <ActionButton label="Try again" onPress={load} />
+        </>
+      )}
+
+      {player && (
+        <>
+          <RatingCrest player={player} />
+
+          <View style={styles.reliability}>
+            <ReliabilityBadge badge={player.badge} />
+            <ThemedText themeColor="textSecondary">{badgeLabel(player.badge)}</ThemedText>
+          </View>
+
+          <View style={styles.stats}>
+            <StatTile label="Turning up" value={showRateCopy(player.showRate)} />
+            <StatTile label="Timing" value={punctualityCopy(player.punctualityMinutes)} />
+            <StatTile label="Matches played" value={String(player.matchesPlayed)} />
+          </View>
+        </>
+      )}
+    </Screen>
+  );
 }
 
-const styles = StyleSheet.create({ stats: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two } });
+const styles = StyleSheet.create({
+  reliability: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+});
