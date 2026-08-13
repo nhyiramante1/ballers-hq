@@ -18,8 +18,23 @@ describe("PublicMatchView", () => {
   }
 
   it("does not fold a pending guest into confirmed", async () => {
-    const html = renderToStaticMarkup(<PublicMatchView match={await createMockApi().getPublicMatch("friday-fill")} />);
-    expect(html).toContain(">6</p>");
-    expect(html).toContain("1 guest pending");
+    const match = await createMockApi().getPublicMatch("friday-fill");
+    const html = renderToStaticMarkup(<PublicMatchView match={match} />);
+
+    // Asserted through the accessible name rather than the markup shape. The previous
+    // version pinned `>6</p>`, which broke the moment the counts became a <dl> — and
+    // because this file never ran, the CV-1 redesign broke it silently. The product
+    // invariant is what matters: the two figures must stay distinguishable, and the
+    // confirmed count must never absorb the guest.
+    expect(match.counts.guestsPending).toBeGreaterThan(0);
+    expect(html).toContain(
+      `aria-label="${match.counts.confirmed} of ${match.minPlayers} places filled"`,
+    );
+    expect(html).toContain("Guests pending");
+    expect(html).toContain("Not counted as confirmed until the host approves them.");
+
+    // The fused number is the specific thing that must not appear anywhere.
+    const fused = match.counts.confirmed + match.counts.guestsPending;
+    expect(html).not.toContain(`>${fused}</dd>`);
   });
 });
