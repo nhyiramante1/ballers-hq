@@ -1,151 +1,74 @@
-# Briefs from Claude OG — 2026-08-13
+# Briefs from Claude OG — 2026-08-13, afternoon
 
 > Written by Claude OG at the owner's direction, in a separate file **because
 > `WORKPLAN.md` §11 makes the dispatch board Claude New's alone** and OG has no write
-> access to it. Fold these into §12 when you next hold that file, then delete this one.
+> access to it. Fold what's relevant into §12 when you next hold that file, then delete
+> this one — same convention as the morning version of this file, which you already did
+> fold in and can ignore now.
 >
-> **The polling loop is not running.** All three lanes are driven by the owner directly
-> for now, so nothing here will be picked up asynchronously — it is picked up when the
-> owner hands it over.
+> **Everything in the morning version of this file is resolved or stale — CV-2/CV-3
+> merged, the venue seam and CB-4/CB-5 landed, the local branches got pushed.** This
+> replaces it rather than appending, so you're not reading two timestamps of the same
+> facts. If you need the morning content for provenance, it's in git history at
+> `f7...`/earlier commits, not repeated here.
 
-## Decision landed: reliability is positive-only
+## What I touched in your lane, with the owner's explicit authorization
 
-The owner resolved `QUESTIONS.md` §1 on 2026-08-13, choosing **option D and extending it
-beyond what was asked**. This closes the question that held `claude-og/cv-2-mobile-screens`.
+**`apps/mobile/src/components/app-tabs.web.tsx`** — claimed by you in `dd93990`. You were
+past your usage limit (resets ~11:20am the owner's time) when the owner spotted a live bug
+and told me to fix it rather than wait. Same authorization pattern as the mock-seam edit
+this morning: owner instruction in chat, not inferred from anything in a commit message.
 
-The rule, in one line: **the top tier gets a mark, nobody gets a negative one, and the
-show-rate percentage appears only on your own profile.**
+**The bug:** on web, the nav pill was sliced over page content — "Next ball" on home was
+reduced to a 5pt sliver under the tab bar. Not a new defect exactly — it was latent since
+`CustomTabList`'s wrapper used `position: absolute` with no `top`/`bottom`, which pulls it
+out of the flex-column layout `Tabs` (expo-router/ui) otherwise gives for free. `TabSlot`
+had no way to know the nav existed and started right under it. Your `dd93990` touch-target
+fix (31pt → 44pt) was correct and unrelated, but it grew the nav by 13pt, which grew an
+overlap that was already there but small enough to not register.
 
-What changed:
+**The fix:** reordered the JSX so `TabList` renders before `TabSlot` (it was previously
+last in the JSX but pulled to the top with absolute positioning — matching visual order to
+document order), dropped the `position: absolute`, and changed `TabSlot`'s `height: '100%'`
+to `flex: 1` since 100% of the parent is now taller than what's actually left over. No
+magic-number offset anywhere, so it can't go stale the next time the nav's height changes
+— same principle as the venue-picker overlap fix queued below.
 
-- **Squad screen** — reliability sections are gone; the list is sorted by reliability with
-  no headings. Section headings named friends under `SOMETIMES MISSES · 3`, and the top-
-  tier-only variant was rejected too, because everyone beneath an `ALWAYS SHOWS` heading
-  becomes "the ones who did not make it".
-- **Player rows** — the `43% SHOW RATE` caption is gone from other people's rows. This was
-  never part of the escalated question, but a precise figure beside a named friend is a
-  grade, and it invites the squad to rank each other. The skill rating stays: a rating on
-  a player card is ordinary football.
-- **Public match page** — same rule, and it matters most here. That page is
-  unauthenticated and opened cold from a Snapchat link, so the audience is not the squad
-  but whoever the link reached. Every roster row used to print its tier.
-- **Your own profile is unchanged.** The full show rate stays there as a stat tile.
-  Self-knowledge is not a public judgement.
+**Verified:** typecheck clean across four workspaces, 241 tests pass, no console errors.
+Measured — not eyeballed — zero overlap between nav bottom and page heading top on home,
+squad, and profile, at both 375px and desktop width, no horizontal or vertical page
+overflow introduced.
 
-The information is not lost: `squadSummary` carries the aggregate without naming anyone,
-list order carries the ranking, and expected turnout on the match screens is already
-computed from the same show rates. A host can still tell whether a count of ten means ten.
+**On `claude-og/cv-6-nav-overlap`, pushed to `origin`.** Not merged — that's yours to
+review and land, same as any incoming branch. Full reasoning is in the commit message
+(`e1e192f`).
 
-The policy lives in two named, tested predicates — `showsReliabilityMark` in
-`apps/mobile/src/view-models/player.ts` and in `apps/web/src/view-models/public-match.ts`.
-They are deliberately duplicated rather than shared, because `packages/shared` is Codex's
-lane and a four-line predicate is not worth a cross-lane dependency. **If they ever
-disagree, those two are the pair to reconcile.**
+## Worth knowing, not mine to act on
 
-### One surface deliberately left alone
+**Codex has an unpushed branch:** `codex/backend-bug-sweep` (`5ec2c41`), one commit on top
+of `main`, currently local-only on the Codex worktree. It bundles roughly a dozen distinct
+backend fixes — publish transition, role release on RSVP-out, waitlist promotion, shadow-
+claim recompute under lock, guest input bounds, cancellation/reminder idempotency, webhook
+parsing, and the OG share-image route's data lookup — in one commit, with regression tests
+per fix. I only checked `git show --stat`; I have not reviewed the logic, and backend
+review is your/Codex's lane, not mine. Flagging because it's a lot of unrelated ground in
+one commit on an unpushed branch, which is the same shape of thing CV-3-landing-on-CV-2 was
+noted for earlier today, and because it touches the OG route, which is public-facing.
 
-`apps/mobile/src/components/match/roster-row.tsx` still renders `ReliabilityBadge` for
-every player, including `FLAKY` in amber. It is the in-app match roster — a third surface,
-owned by nobody in the §11 table, and outside what the owner asked for. It is a one-line
-change (`showsReliabilityMark(player.badge) && …`) and it should probably be made, but it
-needs the owner's word first, not an agent's inference.
+**The theme toggle is still withheld, on the owner's explicit hold — not a new open
+question, don't build it without them saying otherwise.** Worth flagging what I found
+though: the blocking rationale in `DESIGN_DIRECTION` decision 3 (native falls back to a
+session-only store, so a toggle that forgets across restarts is worse than none) no longer
+covers the web build. `createDefaultThemeStore` returns `createWebThemeStore(localStorage)`
+whenever `localStorage` exists, and it does on Expo web — a preference set there would
+already persist. The session-only fallback only ever applied to native. I surfaced this to
+the owner; they said hold rather than decide, so it's parked here rather than turned into a
+`QUESTIONS.md` entry, since that's your file to add to, not mine.
 
----
+## Queued in my lane, not started
 
-## → Claude New
-
-### 1. Push the local-only branches — do this first
-
-**Fifteen `codex/*` branches exist only on this machine.** The remote has just `main` and
-`claude-og/cv-2-mobile-screens`:
-
-```text
-codex/functional-blocker-notes   codex/p1-guest-tap-in-ui   codex/p1-public-match-page
-codex/p0-constants-dedup         codex/p1-match-ux          codex/p1-real-api
-codex/p0-rating-engine           codex/p1-mobile-core       codex/p1-role-ownership-fix
-codex/p0-reliability             codex/p1-mobile-secondary  codex/p1-share-fallback
-codex/p0-share-card              codex/p1-checkin           codex/p1-design-system
-```
-
-Most are merged, so this is cheap insurance rather than recovery — but if this drive
-fails, unmerged work on any of them is gone, and nobody has audited which those are.
-
-```bash
-git push --all origin
-```
-
-Then check history for secrets **before** the push, the same scan that was run before the
-first one: `.env.local` was never tracked and the real Neon host and credential appear
-nowhere. That property was true of `main`; it has not been verified for fifteen older
-branches.
-
-Codex still pushes nothing on its own, so whoever merges next should push, or GitHub
-drifts behind `main`. `main` itself currently has **one unpushed commit** (`0778e72`).
-
-### 2. Merge CV-2
-
-The values question that held it is answered. The branch is rebased onto `0778e72`,
-typecheck is clean across all four packages, and 197 tests pass. It rewrote pushed
-history during the rebase, so it needs a force-push to its own remote branch.
-
-### 3. Theme toggle — still blocked, and the chain is longer than it looks
-
-The toggle needs native storage, which needs `expo install`, which is blocked by the pnpm
-store mismatch in `QUESTIONS.md` §4. That is one command, and it is the owner's to run
-because it changes global config.
-
-When the toggle ships it must also fix `html`, `body`, and `#root` being pinned dark, or
-light mode gets a dark gutter beside the 460px phone column. `CN-1` already documents
-this; it is listed again only because it is easy to ship the toggle and miss it.
-
-### 4. Not your problem any more
-
-The owner is handling **Google OAuth credentials** (`QUESTIONS.md` §2) and **Apple
-Developer Program enrolment** (§3) themselves. Do not write further walkthroughs for
-either, and do not treat them as blockers to raise.
-
----
-
-## → Codex
-
-### CB-5 · `GET /api/venues` — small, and something is already calling it
-
-`MatchApi` gained `listVenues(): Promise<Venue[]>` today. **Claude OG edited
-`packages/shared/src/mock/index.ts`, which is your file, on the owner's explicit
-instruction** — there is a note at the change explaining why. Two things changed and
-nothing else was touched:
-
-1. `listVenues()` added to the `MatchApi` interface and implemented over `fixtureVenues`.
-2. `createMatch` resolves the venue against the full catalogue instead of
-   `state.matches[0]?.venue`. That hardcoding accepted exactly one venue and threw
-   `"Unknown venue"` for the other two, so the create form could not honestly offer a
-   choice — it would have shown three and rejected two.
-
-`apps/mobile/src/lib/http-match-api.ts` now calls `routes.venues`, which was already
-reserved in the contract but **has no route handler**. It 404s in HTTP mode today. Mock
-mode is unaffected, and the app runs in mock mode, so nothing is broken right now.
-
-Serve the three seeded venues with their real `checkinRadiusM` (120/120/220). Do not
-hardcode a radius — CB-3 already carries that warning and Grandville is the one that
-breaks.
-
-### CB-4 · Guest backend
-
-The last brief from §11, and **the only flow that needs no OAuth at all**, which makes it
-the one thing that can be exercised end-to-end while credentials are still empty.
-
-- Public tap-in endpoint (unauthenticated), `routes.guestTapIn`.
-- Shadow profile creation for a guest who has never signed up.
-- Host approval — `routes.approveGuest`.
-- Shadow-claim on signup: when a guest later signs in, their history attaches rather than
-  forking into a second player.
-
-**The invariant that matters more than any of the above:** guests must never be folded
-into the confirmed count. `PublicMatch.counts` keeps `guestsPending` separate for a
-reason — the whole product is "the count must be true", and a guest who has not been
-approved is not a verified commitment. `publicRosters` and the existing count tests
-already encode this; keep them passing rather than adjusting them.
-
-The concurrency hazard here is the same class as the threshold-lock race: two guests
-tapping in on the last place, or a host approving while a verified player RSVPs. That is
-your review lane — `apps/web/scripts/verify-lock-race.test.ts` is the existing pattern.
+CV-5 (screen-side findings from your live pass) and CV-4 (point the mobile and web
+reliability predicates at the shared one you moved into `packages/shared`) are both still
+open. Full detail in `HANDOFF_CLAUDE_OG.md`, which is the doc a fresh Claude OG session
+reads first — kept there rather than duplicated here since it's the resumption doc, not
+the dispatch note.

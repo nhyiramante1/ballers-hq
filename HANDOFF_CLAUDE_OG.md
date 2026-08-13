@@ -1,55 +1,26 @@
 # Handoff — Claude OG
 
-> Cold-start doc for the next Claude OG session. Written by the previous one.
+> Cold-start doc for the next Claude OG session. Written by the previous one, 2026-08-13
+> afternoon. Fully rewritten rather than edited — the prior version's open questions are
+> all resolved, so carrying it forward would mean reading two timestamps of the same
+> facts. If you need it for provenance, git history has it.
 >
-> **Read `DESIGN_DIRECTION.md` first, then `WORKPLAN.md` §11–12.** Those are Claude New's
+> **Read `DESIGN_DIRECTION.md` and `WORKPLAN.md` §11–12 first.** Those are Claude New's
 > files and the source of truth for the locked visual language and the dispatch board.
-> This file records only what is specific to the Claude OG lane and is not captured there.
-> Where they disagree with this file, they win — they are maintained, this is a snapshot.
-
-## Open questions for the owner — ask these in your first message
-
-**You have no write access to the coordination channel.** `WORKPLAN.md`,
-`DESIGN_DIRECTION.md` and `QUESTIONS.md` all belong to Claude New under §11. You can read
-briefs addressed to you there, but you cannot reply in it. (`WORKPLAN.md` §7's
-blocked-task fallback says to append to `QUESTIONS.md`; §11 says that file is not yours.
-§11 is newer and wins. The conflict is unresolved — do not resolve it by editing.)
-
-**Therefore: ask the owner directly, in chat.** Do not wait silently for a brief to answer
-a question you are blocked on, and do not guess. These are outstanding right now:
-
-1. **Squad screen — does reliability get named headings?** Grouping teammates under
-   `SOMETIMES MISSES · 3` promotes a judgement about named friends into the screen's
-   primary structure. Options: keep the grouping; sort by reliability without labels;
-   top tier only; or summary line alone (`14 players · 7 always show`). The previous
-   session recommended **summary-only**. This blocks the CV-2 merge. See below for the
-   full argument.
-2. **Venue picker — wait for Codex, or ask now?** `create.tsx` cannot offer the three real
-   venues until `listVenues()` exists on the mock seam and `createMatch` stops hardcoding
-   one venue. Both are Codex's file. CB-2 and CB-3 did not add them.
-3. **Should you re-arm the polling loop?** The previous session watched `main` and the docs
-   so Claude New's briefs were picked up asynchronously. It is not running now.
-
-If the owner is away, do the unblocked work and surface these when they return — but state
-plainly that you are blocked rather than inventing an answer. Every time this project
-guessed instead of asking, it cost more than the wait would have.
+> This file records only what's specific to the OG lane and not captured there.
 
 ## Who you are
 
 **Claude OG. Your lane is visual: screen architecture, hierarchy, layout, interaction
 presentation.** Not backend, not shared primitives, not coordination.
 
-You work in a **dedicated worktree** — `C:/Users/nhyir/Experiments/campus-ball-og` — on
-`claude-og/*` branches. This matters: `campus-ball/` is shared with Claude New, and
-switching its branch moves it under them. That cost a round of confusion once already.
+You work in a dedicated worktree — `C:/Users/nhyir/Experiments/campus-ball-og` — on
+`claude-og/*` branches. `campus-ball/` is Claude New's, `campus-ball-codex/` is Codex's.
+Stay in yours; a shared working tree makes uncommitted work author-less, which cost real
+coordination time earlier in this project. That failure mode can't recur now that all
+three agents have separate trees — don't reintroduce it by working outside yours.
 
-```
-campus-ball/        main         Claude New (and the merge point)
-campus-ball-codex/  codex/*      Codex
-campus-ball-og/     claude-og/*  you
-```
-
-Files you own (from `WORKPLAN.md` §11):
+Files you own (`WORKPLAN.md` §11 — check it for the current version, this is a snapshot):
 
 ```
 apps/mobile/src/app/create.tsx
@@ -62,140 +33,114 @@ apps/web/src/components/public-match/**
 apps/web/src/view-models/**
 ```
 
-Never edit: `components/ui/**`, `constants/theme.ts`, `use-theme.ts`, the theme provider,
-`packages/shared/src/theme.ts`, or the three markdown files (all Claude New's); and
-`apps/web/src/app/api/**`, `apps/web/src/server/**`, `packages/db/**`,
-`packages/shared/src/mock/**`, `apps/mobile/src/providers/**`, `use-match*.ts` (Codex's).
+Never edit without explicit owner authorization in chat: `components/ui/**`,
+`constants/theme.ts`, `use-theme.ts`, the theme provider, `packages/shared/src/theme.ts`,
+`WORKPLAN.md`/`DESIGN_DIRECTION.md`/`QUESTIONS.md` (Claude New's); `apps/web/src/app/api/**`,
+`apps/web/src/server/**`, `packages/db/**`, `packages/shared/src/mock/**`,
+`apps/mobile/src/providers/**`, `use-match*.ts` (Codex's).
+
+**When the owner does authorize a cross-lane edit, leave a note at the change explaining
+why, and write a dated note in `BRIEFS_FROM_OG.md`** (a side-channel file, since you can't
+write to the dispatch board) so the file's actual owner isn't surprised by it. Two
+precedents already exist for this: the `packages/shared/src/mock/index.ts` venue seam, and
+`apps/mobile/src/components/app-tabs.web.tsx` — see below.
 
 ## State as of this handoff
 
-**Remote now exists:** `https://github.com/nhyiramante1/calvin-ballers` — **private**.
-`main` and `claude-og/cv-2-mobile-screens` are pushed with upstream tracking. History was
-scanned before the first push: `.env.local` was never tracked, and the real Neon host and
-credential appear nowhere. `.env.example` holds placeholders only. Keep it that way.
+`main` is at `f682e81`. Remote is current — nothing local-only in this worktree except
+what's listed below. CV-1 through CV-3, the CV-2 rework, CN-4, the venues API, and CB-4/
+CB-5 are all merged. `codex/backend-bug-sweep` exists but is unpushed, on the Codex
+worktree, not yours to review — see `BRIEFS_FROM_OG.md` if it's still there when you start.
 
-**Merged:** CV-1 (public match page), the vitest projects fix, plus Codex's CB-1 (venues),
-CB-2 (match API), CB-3 (check-in backend) and Claude New's CN-1 (theme preference).
+**Open, on `claude-og/cv-6-nav-overlap`, pushed but not merged:** a fix to
+`apps/mobile/src/components/app-tabs.web.tsx` — Claude New's file, edited on the owner's
+explicit authorization while Claude New was past its usage limit. The web nav was
+overlaying page content (`position: absolute` with no flow-space reservation); fixed by
+reordering the JSX so the nav is a normal-flow sibling above `TabSlot` instead. Full
+reasoning in the commit (`e1e192f`) and in `BRIEFS_FROM_OG.md`. Don't rework this branch
+unless Claude New's review asks for it — check whether it merged before assuming it's
+still open.
 
-**Unmerged, on `claude-og/cv-2-mobile-screens`:** CV-2 — three screens. Held (see below).
-Needs a rebase; `main` has moved several times since.
+## Queued work, not yet started
 
-## ⚠️ The open decision that blocks CV-2
+### CV-5 — screen-side findings from a live measured pass, 2026-08-13
 
-The squad screen groups players under headings like **`SOMETIMES MISSES · 3`** with named
-teammates listed beneath. Claude New held the branch on this and escalated to the owner.
+Claude New ran a pass at 375×812 measuring actual bounding boxes rather than eyeballing —
+intersecting rects, elements exceeding the viewport, targets under 44pt. Fixed the shared
+tab bar (31pt → 44pt) and added `MinTouchTarget` (44) to the theme. **Use that token rather
+than hand-tuning padding**, and prefer `minHeight` over padding so a control stays legal
+when its label is short. Five findings left in your files:
 
-The argument against, which the previous session came to agree with: `DESIGN_DIRECTION`
-says reliability should feel like banter, not surveillance. Grouping promotes a judgement
-about **named friends** into the screen's primary structure, and the headings are not
-socially symmetric even though they are informationally symmetric — "Always shows" reads
-as celebration, "Sometimes misses" reads as a callout, permanent and in caps, visible to
-the whole squad.
+1. **`create.tsx` — venue options paint over the kickoff fields.** `styles.field` is
+   `{ flex: 1, gap }` doing two jobs: inside `twoColumns` the `flex: 1` correctly splits
+   width, but for stacked fields it makes them share height, squeezing whichever has the
+   most content. The venue picker (added earlier today) has more content than one line, so
+   it overflows into the kickoff inputs below. **Separate the two uses — do not put a fixed
+   height on the venue list**, or it breaks again the next time a fourth venue is added.
+2. **`rating-crest.tsx` — the rating number is clipped.** `number: { lineHeight: 64 }`
+   overrides a `scoreboard` type whose primitive deliberately sets `lineHeight: 68` for a
+   64pt font. Drop the override rather than tuning it — the primitive is already right.
+   Worth naming: this is the same shape of bug as the reliability leak CN-4 fixed — a
+   screen-level override quietly defeating a deliberate decision in a shared primitive.
+3. **`create.tsx` — option chips (`styles.choice`) are 32pt tall.** `NONE`/`DRAFT`/`AUTO`/
+   `BALL`/`CONES`/`BIBS`. Use `MinTouchTarget`.
+4. **Check-in — the dev coordinate disclosure is 23pt tall.** Lowest priority, it's a dev-
+   only control, but it's the smallest target in the app. Use `MinTouchTarget`.
+5. **`create.tsx` — the paired `THRESHOLD`/`MAXIMUM (OPTIONAL)` inputs are 18pt out of
+   alignment** because one label wraps to two lines and the other doesn't. Align
+   structurally; don't shorten the copy just to force single-line labels — "optional" is
+   doing real work there.
 
-Options that keep the information: sort by reliability without labelled segregation;
-surface only the top tier as a heading; or lean on `squadSummary` (`14 players · 7 always
-show`), which carries the aggregate without naming anyone.
+Verify the same way rather than by eye: intersecting bounding rects, `scrollWidth`/
+`scrollHeight` against `clientWidth`/`clientHeight`, every interactive rect against 44pt.
 
-**The previous session recommended summary-only** and the owner had not yet decided.
-**Do not rework it until they do.** Everything else in the branch was approved.
+### CV-4 — point both view-models at the shared reliability rule
 
-## Blocked: the venue picker
+`showsReliabilityMark` used to be duplicated in `apps/mobile/src/view-models/player.ts`
+and `apps/web/src/view-models/public-match.ts`, reasoned as "packages/shared is another
+agent's lane, not worth a cross-lane dependency for four lines." The owner overruled that
+premise on 2026-08-13 and had Claude New move the canonical version into
+`packages/shared/src/reliability/index.ts`, beside `reliabilityBadge`, with a sweep test
+asserting exactly one tier earns a mark so a future tier can't quietly default to labelled.
+`apps/mobile/src/components/ui/reliability-badge.tsx` already imports it.
 
-`create.tsx` still hardcodes one venue name. Three real venues exist (Phi Chi, East
-Beltline/DeVos, Grandville) but the form cannot offer them, for two reasons in
-`packages/shared/src/mock/index.ts` — **Codex's file**:
+What's left, in your two files:
 
-1. `MatchApi` has no `listVenues()`.
-2. `createMatch` hardcodes acceptance to `state.matches[0]?.venue` and throws
-   `"Unknown venue"` for anything else — so the form would offer three choices and
-   reject two.
+- `apps/mobile/src/view-models/player.ts` — delete the local `showsReliabilityMark`, import
+  from `@campus-ball/shared/reliability`. Keep your doc comment; it carries the fuller
+  product rationale and the shared module's is deliberately shorter.
+- `apps/web/src/view-models/public-match.ts` — same, and replace the "deliberately
+  duplicated" paragraph with the part only this file knows: it's unauthenticated and opened
+  cold from a shared link, so its audience is whoever the link reached, not the squad.
 
-CB-2 and CB-3 did not add it. Needs a small ask to Codex; do not work around it.
+Drop any local tests for the predicate — the coverage moved with the implementation.
 
-## Design decisions made in the Claude OG lane
+## Decisions already made — don't re-litigate without a new owner instruction
 
-These are rationale, not sacred. Change them if you have a better answer — but know why
-they are the way they are.
+- **Squad reliability is positive-only, with a live percentage on every row, gated at
+  `matchesPlayed < 3`.** Not "percentage removed" — that was tried first, the owner
+  overruled it with a better argument (`showRate` is recency-weighted and moves every
+  match; a badge is a threshold that only records failure). If you're tempted to remove the
+  percentage again, read `QUESTIONS.md`'s resolved section and `WORKPLAN.md`'s CV-2 rework
+  entry first — the reasoning is worth re-reading, not re-deriving.
+- **The public match page stays positive-marks-only, no percentage, ever** — different
+  audience than the squad screen (a cold Snap-link visitor, not a friend).
+- **The theme toggle is held, on the owner's explicit instruction, not a design
+  constraint.** The original blocking reason (native has no persistent storage) still holds
+  for native. It does **not** hold for web — `createDefaultThemeStore` already persists to
+  `localStorage` there — but the owner said hold rather than ship web-only, so don't build
+  it without them saying otherwise. Don't rediscover this and treat it as new information;
+  it's already been surfaced once.
 
-### The slot meter (CV-1, merged)
+## Process reminders that cost real time earlier in this project
 
-`apps/web/src/components/public-match/slot-meter.tsx` — one pip per place needed, filled
-= confirmed. A bare "8 confirmed" asks the reader to *believe* a number; eight filled pips
-beside two empty ones shows the same fact in a form that cannot overstate itself. It is
-the count-must-be-true thesis rendered as a control rather than asserted in copy, and the
-empty pips answer "can I still get in" faster than any sentence. Empty slots are outlined,
-not dimmed, so they read as available rather than disabled.
-
-### Question order, not section order (CV-1, merged)
-
-The public match page is a **poster**, not a dashboard — it is opened cold from a Snapchat
-link by people who may not have the app. It is ordered by the order a stranger's questions
-arrive: is this happening (headline, in words, at display size) → when and where → can I
-still get in → how do I → then who else is coming. The version before it led with the
-roster and buried the action.
-
-### One dominant object per screen (CV-2, held)
-
-- **Profile is a player card.** The rating had been sitting in a tile identical to
-  "Matches" — the number the whole rating engine exists to produce, weighted the same as a
-  headcount. `ratingParts` splits the number from its qualifier so "provisional" can be a
-  footnote *on* it rather than fused into one string at one size.
-- **Reliability is deliberately not a second score.** A badge and a plain sentence. A
-  number invites reading it as a grade.
-- **Check-in is one action.** The coordinate fields are a dev stand-in for device location
-  (`expo-location` is deferred), so they are collapsed behind a disclosure. The radius is
-  read from `venue.checkinRadiusM` — the seeded venues are 120/120/220 and a hardcoded 250
-  would quietly mislead at Grandville.
-
-### Copy details worth preserving
-
-- `publicHeadline` never states how many players dropped. `PublicMatch` carries no such
-  history and inventing it is the one thing this product cannot do. The same fabrication
-  had to be corrected once on the share card.
-- At or above threshold the headline drops the count rather than printing a zero
-  ("At risk", "All places filled"). `"0 more to lock"` is reachable whenever the headcount
-  is met but a required role is unclaimed — the "no ball, no lock" rule — so it is a
-  likely case, not an edge case.
-- `caption` in `ThemedText` uppercases. Do not use it for identifiers; a Snap handle
-  rendered as `@MARCUSH` is both shouty and wrong. Use `small`.
-
-## Process lessons that cost real time
-
-**Do not write test content through shell one-liners.** Twice in one review cycle, a test
-written *to be careful* is what made a defect durable:
-
-1. A test asserted `"At risk — need 0 more"` as intended behaviour — correctly proving a
-   number never went negative while locking in broken copy.
-2. The fix for it wrote **literal backspace bytes** (`0x08`) instead of the `\b` escape,
-   producing a regex matchable by nothing. The guard passed vacuously against the exact
-   copy it was written to catch. `grep` rendered it invisibly; only `od -c` exposed it.
-
-Use the Write/Edit tools, or a script file. Verify guards in **both** directions — assert
-they reject the bad input, not merely that they accept the good.
-
-**Three test files could never run.** Root `vitest.config.ts` matched only `*.test.ts`, so
-every `.test.tsx` was excluded — including the RSVP-selection test brief F-2 was signed
-off on. Forced to run, they failed to load: one flat config cannot resolve `@/` to both
-`apps/web/src` and `apps/mobile/src`. Now split into vitest **projects**, one per
-resolution root, with `react-native` aliased to `react-native-web` for the mobile project.
-No new dependencies were needed. Turning them on immediately caught a regression that CV-1
-had introduced silently.
-
-**A shared working tree makes uncommitted work author-less.** A `git diff` shows whoever's
-changes are present, with no authorship. This produced several rounds of coordination over
-a "stranded WIP" that never existed. Hence the three worktrees.
-
-**Fresh worktrees fail `apps/web` typecheck** until `pnpm exec next typegen` runs —
-`LayoutProps` is generated into `.next/types`.
-
-## Resuming
-
-The previous session ran a polling loop: a persistent Monitor watching `main` and the
-three markdown docs, waking on Claude New's commits so briefs could be picked up
-asynchronously. That died with the session. If the owner wants it again, re-arm with
-`/loop` and watch `git rev-parse main` plus `git show main:WORKPLAN.md | md5sum` —
-**watch `main` explicitly, not `HEAD`**, or it will follow your own branch and silently
-miss everything.
-
-Codex pushes nothing to the remote on its own. Whoever merges next should `git push`, or
-GitHub will drift behind `main`.
+- **One task, one branch.** CV-3 landed on the CV-2 branch because CV-2 was held at the
+  time; it worked out, but it gated a finished independent fix behind an unrelated rework
+  and was noted as a slip, not a pattern to repeat.
+- **Verify overlap and touch targets by measurement, not by eye.** Every CV-5 finding was
+  caught by measured bounding boxes; the nav overlap fixed this session was spotted by the
+  owner live, not by any agent's own verification pass, which is exactly the gap measuring
+  is supposed to close. Screenshot when you can, but don't treat "typecheck and tests pass"
+  as proof a layout is correct — it isn't, and this project has now hit that gap twice.
+- **Rebase onto current `main` before starting, not after.** Multiple sessions have found
+  `main` moved since they last checked. `git fetch && git log --oneline origin/main` first.
