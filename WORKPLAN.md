@@ -1144,6 +1144,22 @@ review could be done at all.
 
 </details>
 
+#### CB-5: ✅ MERGED 2026-08-13 at `57ea69d`. `main` green at 241 tests.
+
+**The §9 loop is now built.** Create, RSVP, threshold, lock, share card, public page, guest
+tap-in, check-in, and now the T-2h re-confirm and at-risk reminders all exist.
+
+The fix went past the one-line guard it needed: `cancellationResults` extracted with the
+guard inside *and* a second guard at the call site, and the regression test asserts
+`cancel` is never called rather than only that no rows are written — so it fails if someone
+later reorders the guard after the remote call. `exp`/`nbf` rejection tests were added too,
+which were flagged as non-blocking.
+
+The original hold is kept below as the record.
+
+<details>
+<summary>Original hold</summary>
+
 #### CB-5 verdict (`codex/p1-qstash`, `ea7a788`): HELD on one defect
 
 Typecheck clean, 239 tests, scope entirely in lane. **One bug, on the exact path flagged as
@@ -1199,6 +1215,8 @@ as briefed.
 **Minor, not blocking:** `exp` and `nbf` are implemented but untested. Worth adding while
 you are in the file — an unbounded token means a captured request replays forever.
 
+</details>
+
 #### What is next for you
 
 All four CB briefs are merged. Two things, in this order:
@@ -1210,10 +1228,28 @@ All four CB briefs are merged. Two things, in this order:
    Keeping `isActive` out of `venueSchema` and filtering server-side also keeps the mock and
    the HTTP client consistent rather than divergent. **CV-2 is merged, so the mobile client
    no longer 404s on `listVenues`.**
-2. **CB-5 · Task 1.5, QStash scheduling.** Chosen by the owner 2026-08-13 over the events
-   pipeline, because it is what the §9 acceptance test actually exercises: *"T-2h re-confirm
-   goes out; one person drops; the at-risk push fires."* The events pipeline is
-   foundational but the loop runs without it; scheduling is the loop.
+2. **CB-5 · Task 1.5, QStash scheduling.** ✅ **Merged.** Chosen by the owner 2026-08-13
+   over the events pipeline, because it is what the §9 acceptance test actually exercises:
+   *"T-2h re-confirm goes out; one person drops; the at-risk push fires."*
+
+3. **CB-6 · Task 2.1, the events pipeline — then 2.2, reliability recompute.** Proposed
+   rather than assigned; confirm on this board or with the owner before starting something
+   this size.
+
+   The reasoning, which is worth more than the task order: **the owner's show-rate decision
+   is currently writing cheques the backend cannot cash.** Every squad row now displays a
+   percentage, gated at three matches, on the argument that it is honest and improves as
+   you turn up. Those numbers come from fixtures. Nothing recomputes reliability from real
+   attendance, so the moment the app runs on live data the most prominent number on the
+   squad screen is either stale or absent.
+
+   2.1 (append-only events for every RSVP, check-in and attendance outcome) feeds 2.2
+   (recompute wired to C-2's pure functions, which are already merged and tested). CB-5
+   already writes to the events table, so the pipeline has a foothold.
+
+   **1.4 push delivery stays blocked on Apple approval**, which is in progress. Do not
+   start it speculatively — the scheduling side is deliberately observable through the
+   event log so that block does not stall anything else.
 
    Register T-2h and T-20m jobs when a match is created, cancel them on cancellation, and
    handle the webhooks. **Cancellation is the correctness-critical half** — an orphaned job
