@@ -100,6 +100,21 @@ export const typography = {
   caption: 11,
 } as const;
 
+/**
+ * The smallest a tappable control may be, in points, on either axis.
+ *
+ * 44 is the figure both Apple and Android's guidance land on, and it exists here as a
+ * token because a live pass on 2026-08-13 found every screen picking its own padding
+ * instead: the tab bar came out 31pt tall, the create-form option chips 32, and a
+ * check-in disclosure 23. None of that is visible in a screenshot — it shows up as a
+ * control that takes two attempts on a real phone, outdoors, in a hurry, which is the
+ * only condition this app is ever used in.
+ *
+ * Apply it as `minHeight`/`minWidth` rather than by tuning padding, so a control stays
+ * legal when its label is short.
+ */
+export const minTouchTarget = 44;
+
 /* ------------------------------------------------------------------ *
  * Contrast helpers — exported so the tests, and any future palette
  * work, measure rather than eyeball.

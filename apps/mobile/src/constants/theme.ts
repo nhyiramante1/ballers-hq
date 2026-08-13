@@ -5,7 +5,7 @@
 
 import '@/global.css';
 
-import { floodlit, radii, spacing, typography } from '@campus-ball/shared/theme';
+import { floodlit, minTouchTarget, radii, spacing, typography } from '@campus-ball/shared/theme';
 import { Platform } from 'react-native';
 
 /**
@@ -87,6 +87,8 @@ export const Spacing = {
 
 export const Radius = radii;
 export const TypeScale = typography;
+/** Smallest legal tappable size on either axis. See the token for why it exists. */
+export const MinTouchTarget = minTouchTarget;
 export { floodlit };
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;

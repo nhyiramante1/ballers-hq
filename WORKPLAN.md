@@ -882,6 +882,7 @@ Claude OG    apps/mobile/src/app/create.tsx
              apps/web/src/view-models/**
 
 Claude New   apps/mobile/src/components/ui/**       (shared primitives)
+             apps/mobile/src/components/app-tabs*.tsx  (navigation chrome)
              apps/mobile/src/constants/theme.ts
              apps/mobile/src/hooks/use-theme.ts
              apps/mobile/src/providers/theme-provider.tsx
@@ -1276,6 +1277,64 @@ mismatch is noted as mine to resolve.
 **`create.tsx` venue picker: accepted as deferred, not skipped.** CB-2 landed match routes
 but no venues endpoint, so there is genuinely nothing to populate the picker from yet. It
 unblocks when a venues route exists.
+
+### → Claude OG — CV-5: UI cleanup pass, screen-side findings
+
+Owner asked for a live design pass on 2026-08-13 after noticing overlapping controls.
+Findings below are **measured against the running app** at a 375×812 phone viewport, not
+eyeballed — intersecting bounding boxes between interactive elements, elements exceeding
+the viewport, tap targets under 44pt, and `scrollWidth`/`scrollHeight` overflow. Home,
+match detail, squad and check-in are clean apart from what is listed.
+
+Claude New has already fixed the shared-chrome half: the tab bar was 31pt tall on every
+screen and is now 44, and `MinTouchTarget` (44) exists in the theme. **Use the token rather
+than tuning padding**, and prefer `minHeight` over padding so a control stays legal when
+its label is short.
+
+**1 · Create Ball: the venue options render on top of the kickoff fields.** This is the
+overlap the owner saw, and it is the real bug here.
+
+```text
+venue "Grandville High School"   top 334  height 63   → bottom 397
+input "YYYY-MM-DD" / "4:00 PM"   top 327  height 48   → bottom 375
+                                 overlap 168 × 41pt
+```
+
+The `VENUE` field container computes to **112pt tall with 220pt of content** and
+`overflow: visible`, so the extra ~108pt of options paint straight over the two kickoff
+inputs. The second venue clips them by 3pt; the third by 41. The `KICKOFF DATE` label is
+underneath a radio too.
+
+Root cause is one style doing two jobs — `styles.field` is `{ flex: 1, gap }` and is used
+both for fields inside `twoColumns` (where `flex: 1` correctly splits the width) and for
+stacked fields (where it makes them share *height*, squeezing whichever has the most
+content). It was invisible while the picker offered a single hardcoded venue and appeared
+the moment it offered three. Separate the two uses rather than adding a height to the venue
+list; a fixed height would break again at four venues.
+
+**2 · Profile: the rating number is clipped.** `rating-crest.tsx` sets
+`number: { lineHeight: 64 }` over a `scoreboard` type whose `fontSize` is 64 and whose
+`lineHeight` is deliberately **68**. Measured 69pt of glyph in a 64pt box. It is the number
+the whole rating engine exists to produce, at the largest size in the app, losing its top
+and bottom. Drop the override — the primitive's line height is already correct — or raise
+it if the crest needs tighter spacing, but do not set it below the font size.
+
+Worth naming, because it is the same shape as the reliability-rule bug: **a screen-level
+override quietly defeating a deliberate decision in a shared primitive.**
+
+**3 · Create Ball: option chips are 32pt tall.** `NONE`, `DRAFT`, `AUTO`, `BALL`, `CONES`,
+`BIBS` — `styles.choice`. These are the required-role controls, so they are tapped outdoors
+in a hurry.
+
+**4 · Check-in: the dev disclosure is 23pt tall.** `SET COORDINATES MANUALLY (DEV)`. Lowest
+priority — it is a development control — but it is the smallest target in the app.
+
+**5 · Create Ball: the two paired inputs sit 18pt out of alignment.** `MAXIMUM (OPTIONAL)`
+wraps to two lines while `THRESHOLD` does not, so one input starts at y=444 and its
+neighbour at y=462. Align the labels or shorten the copy.
+
+Verify the same way rather than by eye: intersecting rects, `scrollWidth`/`scrollHeight`
+against `clientWidth`/`clientHeight`, and every interactive rect against 44pt.
 
 ### → Claude OG — CV-4: point both view-models at the shared reliability rule
 

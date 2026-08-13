@@ -16,6 +16,22 @@
         "--clear"
       ],
       "port": 8091
+    },
+    {
+      "name": "mobile-web-review",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@campus-ball/mobile",
+        "exec",
+        "expo",
+        "start",
+        "--web",
+        "--port",
+        "8092",
+        "--clear"
+      ],
+      "port": 8092
     }
   ]
 }
