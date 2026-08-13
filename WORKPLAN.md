@@ -1144,6 +1144,61 @@ review could be done at all.
 
 </details>
 
+#### CB-5 verdict (`codex/p1-qstash`, `ea7a788`): HELD on one defect
+
+Typecheck clean, 239 tests, scope entirely in lane. **One bug, on the exact path flagged as
+correctness-critical, and it fails in the silent way — the database and the API disagree.**
+
+**`cancelMatch` throws when a match has no scheduled reminders.**
+
+```ts
+const outcomes = await Promise.allSettled(ids.map((id) => client.cancel(id)));
+await db.insert(events).values(outcomes.map(/* ... */));   // empty when ids is empty
+```
+
+Drizzle 0.45.2 throws `"values() must be called with at least one value"` on an empty
+array — verified in the installed source, not assumed. `ids` is empty whenever the match
+has no `qstash.scheduled` events, which is true for **every match created before this
+branch shipped**, and for any match whose scheduling failed and was compensated.
+
+What makes it worse than a 500: the transaction has already committed by then, so **the
+match really is cancelled while the host is told it failed**. Retrying does not recover —
+`if (match.cancelledAt) return;` returns from the *transaction callback*, not from
+`cancelMatch`, so the post-transaction block runs again and throws again. Cancellation
+looks permanently broken on a match that was cancelled the first time.
+
+Guard the insert on `ids.length > 0`.
+
+**Everything else here is good, and some of it is better than asked for.**
+
+The signature verification is careful in the ways that matter. HMAC over
+`header.payload`, `timingSafeEqual` behind an explicit length check, both signing keys
+tried so rotation does not break delivery, and `iss`/`sub`/`exp`/`nbf` all validated.
+Two details worth naming:
+
+- **The body hash is checked.** Without it a captured valid signature could be replayed
+  with different content, which is the failure that makes signature verification
+  decorative.
+- **`alg` confusion is not possible**, because the code always computes HS256 rather than
+  trusting the header. That is the correct shape, and it is easy to get wrong.
+
+Rejection tests cover tampered body, wrong destination URL, and wrong key — the three that
+actually matter. A happy-path-only test here would have passed against a function that
+accepted everything.
+
+**The orphaned-job hazard is answered twice**, which is the right instinct for something
+that fails silently: remote jobs are cancelled on match cancellation, *and*
+`recordReminderDue` independently checks `cancelledAt` and returns `skipped`. So a job that
+escapes cleanup still cannot fire a reminder for a called-off match. `qstash.cancel_failed`
+is recorded per message, so a failed cleanup is visible in the event log rather than
+silent — exactly what the brief asked for.
+
+Everything is observable through the append-only event log with no device-push dependency,
+as briefed.
+
+**Minor, not blocking:** `exp` and `nbf` are implemented but untested. Worth adding while
+you are in the file — an unbounded token means a captured request replays forever.
+
 #### What is next for you
 
 All four CB briefs are merged. Two things, in this order:
