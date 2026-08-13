@@ -964,8 +964,29 @@ than loudly.
   move the Codex worktree onto current `main`.
 - **CN-3 · Review gate.** Every incoming branch: scope check first, then typecheck, tests,
   and the §2 review questions.
-- **CN-4 · Make `ReliabilityBadge` hold the positive-only policy.** Found while reviewing
-  CV-2, 2026-08-13. **The owner's decision does not fully land without this.**
+- **CN-4 · Make `ReliabilityBadge` hold the positive-only policy.** ✅ **Done 2026-08-13.**
+  The component now returns `null` for every tier but `always`, so no screen can
+  reintroduce a negative label by forgetting to guard. `showsReliabilityBadge` is exported
+  as the rendering policy and unit-tested, including a sweep asserting exactly one tier out
+  of every tier the contract defines earns a mark — so a tier added later cannot quietly
+  default to being labelled. 20 test files, 227 tests, typecheck clean.
+
+  **Follow-up this exposed, needing a decision rather than a fix:** the same rule is now
+  declared in three places — `showsReliabilityBadge` here, `showsReliabilityMark` in
+  `apps/mobile/src/view-models/player.ts`, and another `showsReliabilityMark` in
+  `apps/web/src/view-models/public-match.ts`. They agree today. Three declarations of one
+  product rule is the same defect class as the constants C-4 de-duplicated, and the moment
+  one is tuned the surfaces disagree silently. The primitive is the *enforcement* point, so
+  nothing can render wrongly, but the view-models still decide layout from their own copies.
+  The right home is probably `packages/shared`, which spans both surfaces — that crosses
+  lanes, so it needs the owner's call rather than an agent picking. **Not urgent; it is
+  correct today.**
+
+  <details>
+  <summary>Original brief, for the record</summary>
+
+  Found while reviewing CV-2, 2026-08-13. **The owner's decision does not fully land
+  without this.**
 
   CV-2 makes reliability positive-only on the squad screen and the public page. But
   `ReliabilityBadge` is rendered unconditionally in **`components/match/roster-row.tsx`**,
@@ -983,6 +1004,8 @@ than loudly.
   Sequenced **after** CV-2 merges, to avoid two agents editing overlapping behaviour at
   once. The wording mismatch Claude OG flagged (`FLAKY` vs "Sometimes misses") is resolved
   by the same change: the negative wording stops existing rather than getting softened.
+
+  </details>
 
 ---
 
