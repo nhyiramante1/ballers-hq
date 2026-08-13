@@ -239,8 +239,8 @@ fight it.
 
 ### The share card
 
-`next/og` generates a pitch-green match card image — **`SAT 4PM · SARBAH FIELD · 8
-CONFIRMED · 2 MORE TO LOCK`** — sent via the iOS share sheet. Snapchat is image-first; a
+`next/og` generates a match card image in the **Floodlit** scheme — **`SAT 4PM · PHI CHI
+FIELD · 8 CONFIRMED · 2 MORE TO LOCK`** — sent via the iOS share sheet. Snapchat is image-first; a
 bare link is weak there, but an image with a link attached is a native-feeling post that
 carries the trust signal even to people who never tap.
 
@@ -274,7 +274,7 @@ Universal links: tapping the page opens the app if installed, falls back to web 
 
 | Trigger | Message |
 |---|---|
-| Ball called | *Ball at Sarbah, Sat 4pm. 10 needed.* |
+| Ball called | *Ball at Phi Chi, Sat 4pm. 10 needed.* |
 | Threshold met | ⚽ *MATCH IS ON — 10 confirmed* |
 | Dropped below | ⚠️ *2 dropped — 2 more needed* |
 | Required role unclaimed, T-6h | *Nobody has the ball yet* |
@@ -310,9 +310,17 @@ cancellation.
 - `/api/og/match/[slug]` — generated share card
 - `/` — landing / install
 
-**Visual direction:** dark pitch-green, scoreboard typography, jersey numbers, formation
-view for the lineup, squad cards that read FIFA. The reliability badges should feel like
-kit patches, not warnings.
+**Visual direction:** see `DESIGN_DIRECTION.md`, which is the authority and supersedes this
+section. The locked scheme is **Floodlit** — night football under lights: a neutral
+near-black room, green as the illuminated live/action accent, amber for risk, red reserved
+for danger. Scoreboard typography, jersey numbers, formation view for the lineup, squad
+cards that read FIFA, and reliability badges that feel like kit patches rather than
+warnings all still hold.
+
+> ⚠️ This section previously specified "dark pitch-green" as both the visual direction and
+> the share-card background. `DESIGN_DIRECTION.md` explicitly rejects that — "the earlier
+> saturated lime/pitch-green direction is rejected" — and anyone building the share card
+> from the old text would have built the rejected design. Corrected 2026-08-13.
 
 ---
 
