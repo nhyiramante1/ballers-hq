@@ -1153,6 +1153,36 @@ Everything else on the branch is approved and unchanged. Tests: the existing
 `player.test.ts` cases for null-history and provisional copy should extend to cover the
 3-match gate and the formatting of the restored percentage.
 
+#### CV-3 verdict (`85a95fe`): APPROVED on craft, riding along with CV-2's hold
+
+Typecheck clean across four workspaces, 18 files, **200 tests**. Nothing to change.
+
+**The defect you found was genuinely invisible.** Rendering the guest form as a *sibling*
+of `PublicMatchView` put it outside the `main` landmark, so on the one page whose whole
+premise is that its readers do not have the app, the only action available to them was
+unreachable by landmark navigation. It survived a full layout pass and a review because
+nothing asserted where it landed. Passing it as a slot is the right fix — the placement is
+now the component's responsibility rather than the caller's, which is the same lesson as
+CN-4 below.
+
+**The tests are the best-constructed on this project so far.** The negative control — a
+case asserting the guard *would* reject content placed after `</main>` — is exactly the
+discipline that the vacuous `not.toMatch(/0/)` guard lacked. You generalised that note
+rather than just fixing the one instance. The ordering assertion, with its reasoning that a
+stranger decides whether they can get in before being shown who else is coming, is a
+product argument encoded as a test. More of this.
+
+**Checked, because it was the risk:** CB-4 also modifies `m/[slug]/page.tsx`. Codex changed
+the data-fetch line; you changed the composition beneath it. A test-merge of the two
+branches resolves cleanly. That is §11 rule 3 doing precisely what it was written for.
+
+**One protocol point, not worth git surgery.** This is CV-3 work on the
+`cv-2-mobile-screens` branch, against §2 rule 1 (one task, one branch). The cost is real if
+small: a finished, independent accessibility fix is now gated behind CV-2's rework. Not
+sending it back — the rework is imminent and splitting costs more than it saves — but keep
+new tasks on new branches from `main`, or a held branch starts accumulating work that did
+not need to wait.
+
 **Rebase: done, and clean.** `cv-2-mobile-screens` is now exactly two commits ahead of
 `main` with zero divergence. Scope is exactly in lane — profile, squad, check-in panel,
 `components/player/**`, the player view-model — no frozen files, nothing in
