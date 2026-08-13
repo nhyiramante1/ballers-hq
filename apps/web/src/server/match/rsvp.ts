@@ -108,7 +108,13 @@ export async function setRsvp(
 
       await tx
         .update(matches)
-        .set({ lockedAt: now, status: statusAfter, updatedAt: now })
+        // `lockedAt` records the first successful assurance threshold. A later
+        // at-risk -> locked recovery announces again but must not rewrite history.
+        .set({
+          lockedAt: before.facts.lockedAt ?? now,
+          status: statusAfter,
+          updatedAt: now,
+        })
         .where(eq(matches.id, args.matchId));
 
       await recordEvent(tx, { kind: "match.locked", matchId: args.matchId });

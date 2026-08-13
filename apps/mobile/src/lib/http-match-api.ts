@@ -1,0 +1,82 @@
+import {
+  apiErrorSchema,
+  matchDetailSchema,
+  matchSummarySchema,
+  playerSummarySchema,
+  publicMatchSchema,
+  routes,
+  type CheckInInput,
+  type ClaimRoleInput,
+  type CreateMatchInput,
+  type GuestTapInInput,
+  type RsvpInput,
+} from '@campus-ball/shared/contract';
+import { ApiClientError, type MatchApi } from '@campus-ball/shared/mock';
+import type { ZodType } from 'zod';
+
+type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
+
+export type HttpMatchApiOptions = {
+  baseUrl: string;
+  fetcher?: Fetcher;
+};
+
+function endpoint(baseUrl: string, path: string): string {
+  return `${baseUrl.replace(/\/$/, '')}${path}`;
+}
+
+export function createHttpMatchApi({ baseUrl, fetcher = fetch }: HttpMatchApiOptions): MatchApi {
+  async function request<T>(path: string, schema: ZodType<T>, init?: RequestInit): Promise<T> {
+    let response: Response;
+    try {
+      response = await fetcher(endpoint(baseUrl, path), {
+        ...init,
+        credentials: 'include',
+        headers: {
+          ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+          ...init?.headers,
+        },
+      });
+    } catch {
+      throw new ApiClientError('not_found', 'Could not reach the match server');
+    }
+
+    const body: unknown = await response.json().catch(() => null);
+    if (!response.ok) {
+      const parsed = apiErrorSchema.safeParse(body);
+      if (parsed.success) {
+        throw new ApiClientError(parsed.data.error, parsed.data.message);
+      }
+      throw new ApiClientError('validation_failed', 'The match server returned an invalid error');
+    }
+
+    const parsed = schema.safeParse(body);
+    if (!parsed.success) {
+      throw new ApiClientError('validation_failed', 'The match server returned invalid data');
+    }
+    return parsed.data;
+  }
+
+  function post<TInput, TOutput>(path: string, input: TInput, schema: ZodType<TOutput>) {
+    return request(path, schema, { method: 'POST', body: JSON.stringify(input) });
+  }
+
+  return {
+    listMatches: () => request(routes.matches, matchSummarySchema.array()),
+    getMatch: (matchId) => request(routes.match(encodeURIComponent(matchId)), matchDetailSchema),
+    getPublicMatch: (slug) => request(routes.publicMatch(encodeURIComponent(slug)), publicMatchSchema),
+    createMatch: (input: CreateMatchInput) => post(routes.matches, input, matchDetailSchema),
+    setRsvp: (matchId, input: RsvpInput) =>
+      post(routes.rsvp(encodeURIComponent(matchId)), input, matchDetailSchema),
+    claimRole: (matchId, input: ClaimRoleInput) =>
+      post(routes.claimRole(encodeURIComponent(matchId)), input, matchDetailSchema),
+    releaseRole: (matchId, input: ClaimRoleInput) =>
+      post(routes.releaseRole(encodeURIComponent(matchId)), input, matchDetailSchema),
+    checkIn: (matchId, input: CheckInInput) =>
+      post(routes.checkIn(encodeURIComponent(matchId)), input, matchDetailSchema),
+    tapInAsGuest: (slug, input: GuestTapInInput) =>
+      post(routes.guestTapIn(encodeURIComponent(slug)), input, publicMatchSchema),
+    me: () => request(routes.me, playerSummarySchema),
+    listPlayers: () => request(routes.players, playerSummarySchema.array()),
+  };
+}
