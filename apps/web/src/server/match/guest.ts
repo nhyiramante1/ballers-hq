@@ -8,7 +8,7 @@ import {
   venues,
 } from "@campus-ball/db";
 import type { Db } from "@campus-ball/db";
-import type { GuestTapInInput, PublicMatch } from "@campus-ball/shared";
+import type { GuestTapInInput, MatchStatus, PublicMatch } from "@campus-ball/shared";
 import {
   expectedTurnout,
   reliabilityBadge,
@@ -26,6 +26,77 @@ import {
 
 export function normalizeSnapHandle(value: string): string {
   return value.trim().replace(/^@+/, "").toLocaleLowerCase("en-US");
+}
+
+export function assertGuestTapInAllowed(status: MatchStatus): void {
+  if (["draft", "cancelled", "completed", "settled"].includes(status)) {
+    throw new ApiError("not_found", "Match is not open for guest tap-in");
+  }
+}
+
+export function assertUniqueGuestTapIn(isDuplicate: boolean): void {
+  if (isDuplicate) {
+    throw new ApiError("rate_limited", "This Snap handle already tapped in");
+  }
+}
+
+type ApprovalGuest = { isVerified: boolean } | null;
+
+export function decideGuestApproval(args: {
+  isHost: boolean;
+  status: MatchStatus;
+  guest: ApprovalGuest;
+  isFull: boolean;
+}): "approve" | "already_approved" {
+  if (!args.isHost) throw new ApiError("forbidden", "Only the host can approve guests");
+  if (args.status === "cancelled") throw new ApiError("match_cancelled", "This match was cancelled");
+  if (args.status === "completed" || args.status === "settled") {
+    throw new ApiError("rsvp_closed", "Guest approval is closed");
+  }
+  if (!args.guest) throw new ApiError("not_found", "Pending guest not found");
+  if (args.guest.isVerified) return "already_approved";
+  if (args.isFull) throw new ApiError("match_full", "This match is full");
+  return "approve";
+}
+
+type ClaimPlayer = Pick<
+  typeof matchPlayers.$inferSelect,
+  "id" | "isVerified" | "checkedInAt" | "attendance"
+>;
+
+export type ShadowClaimPlan =
+  | {
+      kind: "merge";
+      memberId: string;
+      shadowId: string;
+      patch: Pick<ClaimPlayer, "isVerified" | "checkedInAt" | "attendance"> & { updatedAt: Date };
+    }
+  | {
+      kind: "attach";
+      shadowId: string;
+      patch: { userId: string; updatedAt: Date };
+    };
+
+export function planShadowClaim(
+  shadow: ClaimPlayer,
+  member: ClaimPlayer | undefined,
+  userId: string,
+  now: Date,
+): ShadowClaimPlan {
+  if (!member) {
+    return { kind: "attach", shadowId: shadow.id, patch: { userId, updatedAt: now } };
+  }
+  return {
+    kind: "merge",
+    memberId: member.id,
+    shadowId: shadow.id,
+    patch: {
+      isVerified: member.isVerified || shadow.isVerified,
+      checkedInAt: member.checkedInAt ?? shadow.checkedInAt,
+      attendance: member.attendance === "unknown" ? shadow.attendance : member.attendance,
+      updatedAt: now,
+    },
+  };
 }
 
 function publicStatusAllowed(status: string): boolean {
@@ -164,9 +235,7 @@ export async function tapInAsGuest(
     if (!match) throw new ApiError("not_found", "Match not found");
     const loaded = await loadMatchForUpdate(tx, match.id);
     const status = deriveStatus(loaded.facts, loaded.players, loaded.roles, new Date());
-    if (status === "draft" || status === "cancelled" || status === "completed" || status === "settled") {
-      throw new ApiError("not_found", "Match is not open for guest tap-in");
-    }
+    assertGuestTapInAllowed(status);
 
     const [duplicate] = await tx
       .select({ id: matchPlayers.id })
@@ -176,9 +245,7 @@ export async function tapInAsGuest(
         eq(matchPlayers.source, "web_guest"),
         eq(matchPlayers.guestSnap, snapHandle),
       ));
-    if (duplicate) {
-      throw new ApiError("rate_limited", "This Snap handle already tapped in");
-    }
+    assertUniqueGuestTapIn(Boolean(duplicate));
 
     const playerId = crypto.randomUUID();
     await tx.insert(matchPlayers).values({
@@ -212,24 +279,21 @@ export async function approveGuest(
       .from(matches)
       .where(eq(matches.id, args.matchId));
     if (!match) throw new ApiError("not_found", "Match not found");
-    if (match.hostId !== args.hostId) throw new ApiError("forbidden", "Only the host can approve guests");
-
     const statusBefore = deriveStatus(loaded.facts, loaded.players, loaded.roles, now);
-    if (statusBefore === "cancelled") throw new ApiError("match_cancelled", "This match was cancelled");
-    if (statusBefore === "completed" || statusBefore === "settled") {
-      throw new ApiError("rsvp_closed", "Guest approval is closed");
-    }
     const [guest] = await tx.select().from(matchPlayers).where(and(
       eq(matchPlayers.id, args.playerId),
       eq(matchPlayers.matchId, args.matchId),
       eq(matchPlayers.source, "web_guest"),
     ));
-    if (!guest) throw new ApiError("not_found", "Pending guest not found");
-    if (guest.isVerified) return;
-
     const full = loaded.facts.maxPlayers !== null &&
       loaded.players.filter(countsAsConfirmed).length >= loaded.facts.maxPlayers;
-    if (full) throw new ApiError("match_full", "This match is full");
+    const decision = decideGuestApproval({
+      isHost: match.hostId === args.hostId,
+      status: statusBefore,
+      guest: guest ?? null,
+      isFull: full,
+    });
+    if (decision === "already_approved") return;
 
     await tx.update(matchPlayers).set({ isVerified: true, updatedAt: now }).where(
       and(eq(matchPlayers.id, args.playerId), eq(matchPlayers.matchId, args.matchId)),
@@ -285,19 +349,12 @@ export async function claimShadowProfiles(
 
     for (const shadow of shadows) {
       const member = existingByMatch.get(shadow.matchId);
-      if (member) {
-        await tx.update(matchPlayers).set({
-          isVerified: member.isVerified || shadow.isVerified,
-          checkedInAt: member.checkedInAt ?? shadow.checkedInAt,
-          attendance: member.attendance === "unknown" ? shadow.attendance : member.attendance,
-          updatedAt: now,
-        }).where(eq(matchPlayers.id, member.id));
-        await tx.delete(matchPlayers).where(eq(matchPlayers.id, shadow.id));
+      const plan = planShadowClaim(shadow, member, args.userId, now);
+      if (plan.kind === "merge") {
+        await tx.update(matchPlayers).set(plan.patch).where(eq(matchPlayers.id, plan.memberId));
+        await tx.delete(matchPlayers).where(eq(matchPlayers.id, plan.shadowId));
       } else {
-        await tx.update(matchPlayers).set({
-          userId: args.userId,
-          updatedAt: now,
-        }).where(eq(matchPlayers.id, shadow.id));
+        await tx.update(matchPlayers).set(plan.patch).where(eq(matchPlayers.id, plan.shadowId));
       }
       await recordEvent(tx, {
         kind: "guest.shadow_claimed",
