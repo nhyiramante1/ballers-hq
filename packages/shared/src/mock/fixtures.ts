@@ -28,15 +28,49 @@ const matchIds = Array.from(
   (_, index) => `20000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
 );
 
-const venue: Venue = {
+const phiChiField: Venue = {
   id: "30000000-0000-4000-8000-000000000001",
-  // PLACEHOLDER: real pitch names still needed from the squad.
-  name: "Commons Field",
-  area: "Main Campus",
-  lat: 5.6509,
-  lng: -0.187,
-  checkinRadiusM: 250,
+  name: "Phi Chi Field",
+  area: "Calvin University",
+  lat: 42.928627,
+  lng: -85.58033,
+  checkinRadiusM: 120,
 };
+
+const eastBeltlineField: Venue = {
+  id: "30000000-0000-4000-8000-000000000002",
+  name: "East Beltline Field (DeVos)",
+  area: "Calvin University",
+  lat: 42.930847,
+  lng: -85.5826,
+  checkinRadiusM: 120,
+};
+
+const grandvilleHighSchool: Venue = {
+  id: "30000000-0000-4000-8000-000000000003",
+  name: "Grandville High School",
+  area: "Grandville, MI",
+  lat: 42.878647,
+  lng: -85.767301,
+  checkinRadiusM: 220,
+};
+
+export const fixtureVenues = [
+  phiChiField,
+  eastBeltlineField,
+  grandvilleHighSchool,
+] as const satisfies readonly Venue[];
+
+function fixtureVenue(matchIndex: number): Venue {
+  switch (matchIndex % fixtureVenues.length) {
+    case 0:
+      return phiChiField;
+    case 1:
+      return eastBeltlineField;
+    default:
+      return grandvilleHighSchool;
+  }
+}
 
 // 20:00Z is 4:00 PM in America/Detroit. Kickoffs must read as a plausible local
 // evening, not noon.
@@ -168,7 +202,7 @@ function makeMatch(
     slug: ["friday-fill", "one-more", "match-on", "need-two"][index] ?? `match-${index}`,
     status,
     hostId: players[0]?.id ?? fixtureId(1, 1),
-    venue,
+    venue: fixtureVenue(index),
     kickoffAt: new Date(baseKickoff.getTime() + index * 24 * 60 * 60 * 1_000).toISOString(),
     durationMin: 90,
     minPlayers,
