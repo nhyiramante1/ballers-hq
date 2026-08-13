@@ -71,7 +71,14 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.mono,
     fontSize: TypeScale.scoreboard,
     fontWeight: 900,
-    lineHeight: 68,
+    // 72, not 68. At weight 900 the mono face reports 71pt of line content for a 64pt
+    // size, so 68 clipped the digits by 3 — measured on the running app, where the
+    // confirmed count and the rating are the largest things the app ever draws and the
+    // whole point of a scoreboard number is that it reads at a glance.
+    //
+    // CV-5 removed a screen-level override of this value, which took the clip from 5pt
+    // to 3. The remaining 3 was this number being tight rather than the screen's fault.
+    lineHeight: 72,
     letterSpacing: -3,
   },
   section: {
