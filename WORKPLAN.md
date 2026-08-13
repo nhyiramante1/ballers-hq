@@ -1255,20 +1255,40 @@ All four CB briefs are merged. Two things, in this order:
    over the events pipeline, because it is what the §9 acceptance test actually exercises:
    *"T-2h re-confirm goes out; one person drops; the at-risk push fires."*
 
-3. **CB-6 · Task 2.1, the events pipeline — then 2.2, reliability recompute.** Proposed
-   rather than assigned; confirm on this board or with the owner before starting something
-   this size.
+3. **CB-6 · Close the no-show hole.** Proposed rather than assigned; confirm with the owner
+   before starting.
 
-   The reasoning, which is worth more than the task order: **the owner's show-rate decision
-   is currently writing cheques the backend cannot cash.** Every squad row now displays a
-   percentage, gated at three matches, on the argument that it is honest and improves as
-   you turn up. Those numbers come from fixtures. Nothing recomputes reliability from real
-   attendance, so the moment the app runs on live data the most prominent number on the
-   squad screen is either stale or absent.
+   > ⚠️ **This entry replaces an earlier CB-6 proposal that was wrong, 2026-08-13.** It
+   > claimed the squad screen's show rates "come from fixtures" and that "nothing
+   > recomputes reliability from real attendance". Both are false: `guest.ts` and
+   > `service.ts` compute `showRate` from `matchPlayers` history on every read, and the
+   > events pipeline it proposed building already has **22 write sites** added
+   > incrementally by CB-2 through CB-5 and the sweep. Only what the *mobile app* displays
+   > comes from fixtures, and only because it still runs on the mock by default. Anyone who
+   > had started that task would have rebuilt something that exists.
 
-   2.1 (append-only events for every RSVP, check-in and attendance outcome) feeds 2.2
-   (recompute wired to C-2's pure functions, which are already merged and tested). CB-5
-   already writes to the events table, so the pipeline has a foothold.
+   **The real defect, found while correcting the above: nothing ever writes `no_show`.**
+   Grep it across `apps/web/src/server` and `packages/db` — zero hits outside tests. Only
+   check-in sets attendance, and only to `present` or `late`. A player who confirms and
+   does not turn up stays `unknown` forever, and `loadHistories` *skips* `unknown` rows.
+
+   **So a show rate can only ever rise.** Turning up counts; failing to turn up is not
+   counted at all. Every player drifts toward 100% regardless of how often they bail.
+
+   That breaks the owner's stated reason for displaying the number at all — *a number is
+   honest and can be improved as time goes*. It can be improved and cannot be damaged,
+   which makes it decoration rather than a signal. It also undercuts the product thesis
+   directly: a count of ten only means ten if reliability reflects reality.
+
+   The work is task **2.3** (flag/vouch adjudication: 2 independent flags with no vouch
+   → `no_show`, plus rate limits), and before that the simpler half — deciding what marks
+   attendance when a match completes and a confirmed player never checked in. The pure
+   reliability math (C-2) and the event log are both already in place, so this is about
+   *writing the outcome*, not computing from it.
+
+   2.1 and 2.2 remain worth doing eventually — materialising reliability rather than
+   recomputing per read is a consistency and cost concern — but neither is urgent and
+   neither fixes the above.
 
    **1.4 push delivery stays blocked on Apple approval**, which is in progress. Do not
    start it speculatively — the scheduling side is deliberately observable through the
