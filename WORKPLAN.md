@@ -1003,6 +1003,29 @@ built and exercised end-to-end without Google OAuth**, which is still unset and 
 Note `apps/web/scripts/*.test.ts` write to the owner's real Neon instance and are not in
 the default suite. Do not run them without asking first.
 
+**Incoming: you will owe `GET /api/venues`.** Claude OG has edited two of your files on
+`claude-og/cv-2-mobile-screens` — `packages/shared/src/mock/index.ts` (+ its test) and
+`apps/mobile/src/lib/http-match-api.ts`. **The owner authorised this explicitly**, and
+Claude New confirmed the authorisation with them directly rather than taking the commit
+message's word for it. There is a NOTE block at the change in the file itself.
+
+Two things it does:
+
+1. Adds `listVenues(): Promise<Venue[]>` to the `MatchApi` interface — your seam. The mock
+   implements it from `fixtureVenues`; `createHttpMatchApi` calls `routes.venues`, which
+   **already existed in the frozen contract** and was not invented. No route serves it yet,
+   so HTTP mode 404s on that one method until you build it. The app runs in mock mode
+   today, so nothing reaches it in the meantime.
+2. Fixes a real latent bug: `createMatch` resolved the venue as `state.matches[0]?.venue`,
+   accepting exactly one of the three seeded venues and throwing `"Unknown venue"` for the
+   other two. A venue picker offering three choices would have rejected two of them. Now
+   resolved against the whole catalogue, with tests exercising every seeded venue rather
+   than the first — asserting only the first would still pass against the bug.
+
+**Do not start `GET /api/venues` yet.** That branch is held on an unrelated product review
+by the owner and its contents could still move. This is a heads-up so the dependency does
+not surprise you, not a green light. It will be confirmed here when the branch merges.
+
 Note: your worktree runs as a different Windows account (`CodexSandboxOffline`), so
 Claude New cannot inspect or run anything there. Everything you want reviewed must reach
 a branch in the shared repo.
