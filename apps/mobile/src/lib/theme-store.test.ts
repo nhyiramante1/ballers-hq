@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createMemoryThemeStore,
   createWebThemeStore,
+  nextThemePreference,
   isThemePreference,
   resolveThemeMode,
   THEME_PREFERENCE_KEY,
@@ -107,5 +108,35 @@ describe('createMemoryThemeStore', () => {
     await first.write('light');
 
     await expect(createMemoryThemeStore().read()).resolves.toBeNull();
+  });
+});
+
+describe('nextThemePreference', () => {
+  it('cycles dark to light to following the device and back', () => {
+    expect(nextThemePreference('dark')).toBe('light');
+    expect(nextThemePreference('light')).toBe('system');
+    expect(nextThemePreference('system')).toBe('dark');
+  });
+
+  // Three presses must land where they started, or the control drifts and someone can
+  // never get back to the option they began on.
+  it('returns to the starting preference after a full cycle', () => {
+    for (const start of ['dark', 'light', 'system'] as const) {
+      expect(nextThemePreference(nextThemePreference(nextThemePreference(start)))).toBe(start);
+    }
+  });
+
+  it('reaches every preference from any starting point', () => {
+    const seen = new Set(['dark', nextThemePreference('dark'), nextThemePreference(nextThemePreference('dark'))]);
+    expect([...seen].sort()).toEqual(['dark', 'light', 'system']);
+  });
+});
+
+describe('store persistence reporting', () => {
+  // The toggle hides itself on a store that cannot persist, so these flags are the
+  // difference between offering a control and withholding it.
+  it('reports web storage as persistent and the memory fallback as not', () => {
+    expect(createWebThemeStore(fakeStorage()).persists).toBe(true);
+    expect(createMemoryThemeStore().persists).toBe(false);
   });
 });

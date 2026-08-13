@@ -27,6 +27,24 @@
 html,
 body,
 #root {
-  background-color: var(--calvin-pitch);
+  background-color: var(--calvin-canvas, var(--calvin-pitch));
   min-height: 100%;
+}
+
+/*
+ * The canvas follows the *resolved* theme, which ThemePreferenceProvider mirrors onto
+ * the document element as `data-theme`. Deliberately not `prefers-color-scheme`: the
+ * point of the preference is that someone can override the OS, and keying the canvas off
+ * the media query would leave a light-mode phone showing a light page behind a dark app
+ * the moment they chose dark. Default stays dark, so nothing changes until a choice is
+ * made or the OS is followed explicitly.
+ */
+:root[data-theme='light'] {
+  color-scheme: light;
+  --calvin-canvas: #eaf0ed;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --calvin-canvas: #0f1612;
 }

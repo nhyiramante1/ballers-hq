@@ -26,6 +26,15 @@ export function isThemePreference(value: unknown): value is ThemePreference {
 export interface ThemeStore {
   read(): Promise<ThemePreference | null>;
   write(preference: ThemePreference): Promise<void>;
+  /**
+   * Whether a written preference survives a restart.
+   *
+   * The toggle reads this rather than branching on platform. `DESIGN_DIRECTION.md`'s rule
+   * is that a control which silently forgets is worse than no control, so the control is
+   * only offered where the answer is true. When a native storage package lands, that
+   * adapter reports `true` and the toggle appears on device with no other change.
+   */
+  readonly persists: boolean;
 }
 
 /**
@@ -43,6 +52,25 @@ export function resolveThemeMode(
   return systemScheme === 'light' ? 'light' : 'dark';
 }
 
+/** The order the toggle cycles through. `system` last, so the two explicit choices come first. */
+const PREFERENCE_CYCLE: readonly ThemePreference[] = ['dark', 'light', 'system'];
+
+/**
+ * The next preference when the control is activated.
+ *
+ * A cycling control rather than a two-state switch because the preference has three
+ * values, and `system` is the only one that keeps following the OS after the user has
+ * expressed an opinion. A two-state switch would have to either drop it — stranding
+ * anyone who wants the app to track their phone — or hide it behind a second control.
+ *
+ * Pure and exported so the cycle is tested without a renderer, and so the label a screen
+ * reader announces is derived from the same function that performs the change.
+ */
+export function nextThemePreference(current: ThemePreference): ThemePreference {
+  const index = PREFERENCE_CYCLE.indexOf(current);
+  return PREFERENCE_CYCLE[(index + 1) % PREFERENCE_CYCLE.length] ?? 'dark';
+}
+
 /** The minimum of the Web Storage API this needs — injectable so tests need no DOM. */
 export type WebStorageLike = {
   getItem(key: string): string | null;
@@ -57,6 +85,7 @@ export type WebStorageLike = {
  */
 export function createWebThemeStore(storage: WebStorageLike): ThemeStore {
   return {
+    persists: true,
     async read() {
       try {
         const raw = storage.getItem(THEME_PREFERENCE_KEY);
@@ -85,6 +114,7 @@ export function createWebThemeStore(storage: WebStorageLike): ThemeStore {
 export function createMemoryThemeStore(initial: ThemePreference | null = null): ThemeStore {
   let current = initial;
   return {
+    persists: false,
     async read() {
       return current;
     },

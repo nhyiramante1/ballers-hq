@@ -26,8 +26,10 @@ type ThemePreferenceValue = {
   preference: ThemePreference;
   /** What should actually render right now. */
   mode: ThemeMode;
-  /** False until the stored preference has been read; lets a future toggle avoid flicker. */
+  /** False until the stored preference has been read; lets the toggle avoid flicker. */
   ready: boolean;
+  /** Whether a choice survives a restart. The toggle hides itself when this is false. */
+  persists: boolean;
   setPreference: (preference: ThemePreference) => void;
 };
 
@@ -44,6 +46,7 @@ const ThemePreferenceContext = createContext<ThemePreferenceValue>({
   preference: DEFAULT_PREFERENCE,
   mode: DEFAULT_PREFERENCE,
   ready: false,
+  persists: false,
   setPreference: () => {},
 });
 
@@ -86,14 +89,42 @@ export function ThemePreferenceProvider({
     void storeRef.current?.write(next);
   }, []);
 
+  const mode = resolveThemeMode(
+    preference,
+    systemScheme === 'light' ? 'light' : systemScheme === 'dark' ? 'dark' : null,
+  );
+
+  /**
+   * Mirror the resolved mode onto the document element, for web only.
+   *
+   * CN-1 shipped the palette but left `html`/`body`/`#root` painted from a fixed dark
+   * token, and flagged that as the thing to fix "as part of the toggle, not before,
+   * since it needs a decision about how the document background follows the theme".
+   * This is that decision: the document follows the *resolved* mode, not
+   * `prefers-color-scheme`.
+   *
+   * That distinction is the whole point of the preference. Keying the canvas off the
+   * media query would leave a light-mode phone with a light page behind a dark app the
+   * moment someone chose dark explicitly — the app column and the space beside it
+   * disagreeing, which is exactly the seam CN-1 described.
+   *
+   * `colorScheme` is set alongside so form controls and scrollbars follow too.
+   */
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.documentElement.dataset.theme = mode;
+    document.documentElement.style.colorScheme = mode;
+  }, [mode]);
+
   const value = useMemo<ThemePreferenceValue>(
     () => ({
       preference,
-      mode: resolveThemeMode(preference, systemScheme === 'light' ? 'light' : systemScheme === 'dark' ? 'dark' : null),
+      mode,
       ready,
+      persists: storeRef.current?.persists ?? false,
       setPreference,
     }),
-    [preference, systemScheme, ready, setPreference],
+    [preference, mode, ready, setPreference],
   );
 
   return <ThemePreferenceContext.Provider value={value}>{children}</ThemePreferenceContext.Provider>;

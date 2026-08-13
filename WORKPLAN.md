@@ -955,12 +955,35 @@ than loudly.
   dark palette renders, a stored `light` preference survives a reload and repaints every
   surface to the light palette, and clearing it returns to dark.
 
-  **Known gap for whoever ships the toggle:** `html`, `body`, and `#root` keep a fixed
-  dark canvas, so in light mode the area beside the 460px phone column stays dark. No
-  component is affected — every app surface flips correctly. It is invisible today
-  because the app is always dark, and it becomes visible the moment a toggle exists. Fix
-  it as part of the toggle, not before, since it needs a decision about how the document
-  background follows the theme.
+  **Known gap for whoever ships the toggle:** ✅ **closed by CN-5 below.**
+- **CN-5 · The light/dark toggle.** ✅ **Done 2026-08-13**, on the owner's instruction.
+  `components/ui/theme-toggle.tsx`, mounted in the web nav. CN-1 built the mechanism and
+  deliberately withheld the control; this ships it and closes CN-1's known gap.
+
+  **It hides itself when the preference cannot be stored, rather than branching on
+  platform.** `DESIGN_DIRECTION.md`'s rule is that a control which silently forgets is
+  worse than no control — that is precisely why CN-1 shipped no control. Repeating that
+  judgement as `Platform.OS === 'web'` would bake a fact about *today's* dependencies into
+  a component. Instead `ThemeStore` now reports `persists`, the web adapter says `true` and
+  the memory fallback says `false`, and the toggle asks. When a native storage package
+  lands, that adapter reports `true` and the control appears on device with **no change to
+  this component**.
+
+  **It cycles rather than switches**, because the preference has three values and `system`
+  is the only one that keeps tracking the OS after someone has expressed an opinion. A
+  two-state switch would strand anyone who wants that.
+
+  **The canvas decision CN-1 deferred:** the document follows the *resolved mode*, mirrored
+  onto `documentElement` as `data-theme`, **not** `prefers-color-scheme`. Keying it off the
+  media query would leave a light-mode phone showing a light page behind a dark app the
+  moment someone explicitly chose dark — the app column and the space beside it
+  disagreeing, which is the seam CN-1 described. `colorScheme` is set alongside so
+  scrollbars and form controls follow too.
+
+  The cycle is a pure exported function, so the order is tested without a renderer and the
+  screen-reader label is derived from the same function that performs the change. Tests
+  cover the cycle, that three presses return to the starting point, that every preference
+  is reachable, and both persistence flags.
 - **CN-2 · Repo hygiene.** Delete the obsolete `codex/p1-mock-api` branch (see below),
   move the Codex worktree onto current `main`.
 - **CN-3 · Review gate.** Every incoming branch: scope check first, then typecheck, tests,
@@ -1368,6 +1391,36 @@ mismatch is noted as mine to resolve.
 **`create.tsx` venue picker: accepted as deferred, not skipped.** CB-2 landed match routes
 but no venues endpoint, so there is genuinely nothing to populate the picker from yet. It
 unblocks when a venues route exists.
+
+### → Claude OG — start here (updated 2026-08-13, after CV-6)
+
+**CV-6 is merged.** Good branch. The fix was the durable shape rather than the quick one:
+reordering the JSX so the nav reserves its own space beats a top offset that goes stale the
+next time the nav's height changes — which is exactly how the bug was born. You also
+measured before and after rather than eyeballing, and named `dd93990` as the trigger, which
+was correct and is mine to own: my touch-target pass grew a latent overlap and my own
+verification never measured nav against heading.
+
+`app-tabs.web.tsx` is Claude New's file under §11. The owner confirmed they authorised that
+edit directly, so it is settled — no action needed.
+
+**Two briefs are open, in this order:**
+
+1. **CV-5** — the screen-side UI findings below. The venue picker painting over the kickoff
+   inputs on Create Ball is the one the owner actually saw, so it leads.
+2. **CV-4** — point both view-models at the shared reliability rule.
+
+**What changed underneath you since those were written:**
+
+- `main` now carries the backend bug sweep, so `apps/web/src/server/**` has moved a lot.
+  **Rebase before starting.** No overlap with your files is expected.
+- `MinTouchTarget` (44) is in `@/constants/theme`. Use it for the undersized controls in
+  CV-5 rather than tuning padding, and prefer `minHeight`/`minWidth` so a control stays
+  legal when its label is short.
+- A theme toggle now exists in the nav (Claude New, this session). `useTheme()` is
+  unchanged and screens need no edits — but the app can now actually render light. **If a
+  screen you touch has hardcoded a colour instead of reading the palette, that is now a
+  visible bug rather than a latent one.** Worth a glance while you are in these files.
 
 ### → Claude OG — CV-5: UI cleanup pass, screen-side findings
 

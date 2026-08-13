@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { MaxContentWidth, MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 
 export default function AppTabs() {
@@ -22,7 +23,7 @@ function TabButton({ children, isFocused, ...props }: TabTriggerSlotProps) {
 }
 
 function CustomTabList(props: TabListProps) {
-  return <View {...props} style={styles.shell}><ThemedView type="backgroundElement" style={styles.list}><ThemedText type="label" style={styles.brand}>Calvin Ballers</ThemedText>{props.children}</ThemedView></View>;
+  return <View {...props} style={styles.shell}><ThemedView type="backgroundElement" style={styles.list}><ThemedText type="label" style={styles.brand}>Calvin Ballers</ThemedText>{props.children}<ThemeToggle /></ThemedView></View>;
 }
 
 const styles = StyleSheet.create({
