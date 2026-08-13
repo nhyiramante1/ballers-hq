@@ -964,6 +964,25 @@ than loudly.
   move the Codex worktree onto current `main`.
 - **CN-3 · Review gate.** Every incoming branch: scope check first, then typecheck, tests,
   and the §2 review questions.
+- **CN-4 · Make `ReliabilityBadge` hold the positive-only policy.** Found while reviewing
+  CV-2, 2026-08-13. **The owner's decision does not fully land without this.**
+
+  CV-2 makes reliability positive-only on the squad screen and the public page. But
+  `ReliabilityBadge` is rendered unconditionally in **`components/match/roster-row.tsx`**,
+  which CV-2 does not touch — so the match detail roster still stamps `FLAKY`, in amber,
+  next to a named teammate, on the roster of a match they are all about to play. That is
+  arguably the most social surface in the app, and it was missed because the policy lives at
+  each call site instead of in the primitive.
+
+  This is precisely the failure §11 predicts when a shared primitive's behaviour is decided
+  by its consumers, and `components/ui/**` is single-owner for exactly this reason. Fix:
+  the primitive holds the policy — a negative tier renders nothing — with an explicit
+  opt-in for the one legitimate self-view case (`profile-header.tsx`, where you are looking
+  at your own badge). Then no screen can reintroduce the label by accident.
+
+  Sequenced **after** CV-2 merges, to avoid two agents editing overlapping behaviour at
+  once. The wording mismatch Claude OG flagged (`FLAKY` vs "Sometimes misses") is resolved
+  by the same change: the negative wording stops existing rather than getting softened.
 
 ---
 
@@ -1030,6 +1049,50 @@ Note: your worktree runs as a different Windows account (`CodexSandboxOffline`),
 Claude New cannot inspect or run anything there. Everything you want reviewed must reach
 a branch in the shared repo.
 
+#### CB-4 verdict (`codex/p1-guest-backend`, `db37820`): HELD on test coverage
+
+**What is right.** Scope stayed exactly in lane. `m/[slug]/page.tsx` changed only the
+data-fetch line, which is the one edit §11 rule 3 permits — clean swap from
+`createMockApi().getPublicMatch` to `getPublicMatch(getDb(), slug)`, with the error mapping
+updated to match. No frozen file touched. No `any`, no `!`, no `@ts-ignore`. Typecheck
+clean across four workspaces. The transactional shape is right: tap-in, approval and
+shadow-claim each run inside `db.transaction`, approval re-derives status *after* the write
+before deciding whether to convert conditionals, and `claimShadowProfiles` is deliberately
+not exposed as a route with the reason written down.
+
+**Why it is held: 312 lines of new logic, 2 tests.**
+
+`guest.ts` exports five functions. `guest.test.ts` covers exactly one of them —
+`normalizeSnapHandle`, in two cases. `tapInAsGuest`, `approveGuest`, `claimShadowProfiles`
+and `getPublicMatch` have **no coverage in the default suite at all**. The real coverage
+lives in `apps/web/scripts/verify-guest-flow.test.ts`, which needs a live database and
+**is not collected by the default suite** — confirmed with `vitest list --filesOnly`, not
+by reading the config.
+
+Measured on the branch: `main` runs 179 tests, this branch runs **181**. Two tests for the
+entire guest backend. The suite reports green and the feature is untested.
+
+This is §2 gate item 5 and it is the specific failure this project has already paid for:
+three `.test.tsx` files sat silently excluded for hours while reporting as coverage. A test
+that does not run is not coverage, and an integration test the owner has to be asked before
+running is not a substitute for one that runs on every commit.
+
+**What lands the merge:** unit coverage in the default suite for the behaviour that does not
+need a live database. The duplicate-handle guard, the status gate rejecting tap-in on
+draft/cancelled/completed/settled, host-only enforcement in `approveGuest`, the
+already-verified early return, the `match_full` check, and the `claimShadowProfiles` merge
+branch — where an existing member and a shadow row both exist for one match and the shadow
+is folded in and deleted rather than duplicated — are all reachable with a seam or a fake.
+That last one is the highest-value test on the list: it is the case that silently corrupts
+attendance history if it is wrong, and it is currently proven by nothing that runs.
+
+Keep `verify-guest-flow.test.ts`. It is the right test for the DB-dependent paths. It is
+just not the whole answer.
+
+**Minor, not blocking:** the commit message is a bare subject line with no body. Every other
+commit in this project explains the decisions behind it, and that habit is the reason this
+review could be done at all.
+
 ### → Claude OG — CV-2 verdict: HELD, owner decision needed
 
 **The craft is not in question.** Scope stayed in lane, the eight new view-model tests are
@@ -1058,8 +1121,37 @@ This is the owner's call — it is about how their friends are described to each
 it is escalated rather than decided here. **Do not rework it yet.** Everything else in the
 branch is approved and merges as soon as this resolves.
 
-**Update 2026-08-13: the owner is taking this question up with you directly.** Whatever you
-two settle, land it on this branch and it merges. I am not deciding it and not overriding it.
+**RESOLVED 2026-08-13 by the owner. Verdict: rework, then merge.** One change to what is on
+the branch now.
+
+**The decision: a show-rate percentage on every squad row, gated at 3 matches played.** The
+top tier keeps its positive mark. No negative label anywhere. Squad screen only — the
+public match page keeps positive-marks-only, because it is opened cold from a Snapchat link
+by people who are not in the squad.
+
+**Read the owner's reasoning, because it beats both of ours:** *a number is honest and can
+be improved as time goes.* That is literally true of this implementation, and neither agent
+argued it. `showRate` is recency-weighted (`0.95 ** i` over the last 20 outcomes) and
+smoothed toward a 0.8 prior — it moves every match played. A badge is a threshold: you sit
+at `flaky` until you cross 0.7, then it jumps. **The percentage rewards turning up; the
+label just records that you did not.** Your instinct that a trailing chip reads as
+decoration was right; the fix was to make it a live number, not to delete it.
+
+**What to change:**
+
+1. Restore the show-rate percentage on `PlayerRow`, on **every** row, not only the unmarked
+   ones. If only the lower tiers carried a number, the number would itself become the mark
+   of the less reliable — worse than what you have now.
+2. Gate it at `matchesPlayed < 3`, which shows "New" instead. Reuse the cut already in
+   `reliabilityBadge`; do not introduce a second threshold constant.
+3. Keep the positive-only mark exactly as you built it. Keep the accessibility label in
+   step with the visible row — you got that right last time and it is easy to lose.
+4. **Do not touch the public match page.** `public-player-row.tsx` stays as you have it.
+5. Own-profile percentage stays.
+
+Everything else on the branch is approved and unchanged. Tests: the existing
+`player.test.ts` cases for null-history and provisional copy should extend to cover the
+3-match gate and the formatting of the restored percentage.
 
 **Rebase: done, and clean.** `cv-2-mobile-screens` is now exactly two commits ahead of
 `main` with zero divergence. Scope is exactly in lane — profile, squad, check-in panel,

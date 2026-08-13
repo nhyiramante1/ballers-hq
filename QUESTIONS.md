@@ -7,41 +7,7 @@
 
 ---
 
-## 1. CV-2 squad screen — how should teammates be labelled to each other?
-
-**Status:** blocking a merge. `claude-og/cv-2-mobile-screens` is approved on craft and
-held only on this.
-
-Claude OG rebuilt the squad tab to group players by reliability tier, rendering section
-headings like `SOMETIMES MISSES · 3` with named teammates listed beneath, and suppressing
-the per-row badge because the heading states it.
-
-**The argument for it:** reliability *is* the squad screen's subject — it is how you judge
-whether a count of ten means ten — and as a small chip on each row it reads as decoration.
-
-**The argument against:** `DESIGN_DIRECTION.md` says reliability should feel like "football
-banter or a player card, not workplace surveillance or punishment." The two headings are
-not socially symmetric even though they are informationally symmetric — "Always shows"
-reads as celebration, "Sometimes misses" reads as a callout, permanent and in caps, about
-real friends who will all see it.
-
-**Options:**
-
-| | Approach | Trade-off |
-|---|---|---|
-| A | Keep the grouping as built | Clearest answer to "who can I count on"; most pointed socially |
-| B | Sort by reliability, no section headings | Keeps the ordering signal, drops the labelled segregation |
-| C | Heading for the top tier only, rest listed plainly | Celebrates without calling anyone out |
-| D | Lean on `squadSummary` alone ("11 players · 6 always show") | Aggregate truth, nobody named |
-
-**Recommendation:** B or C. Both keep the information and drop the naming.
-
-**This was escalated rather than decided because it is about your friends.** No agent
-should settle it.
-
----
-
-## 2. Google OAuth credentials — still empty
+## 1. Google OAuth credentials — still empty
 
 **Status:** blocks all end-to-end use. Deferred from 2026-08-12 to "tomorrow", which is now.
 
@@ -66,7 +32,7 @@ until a provider exists. The backend is built and cannot be exercised by a human
 
 ---
 
-## 3. Apple Developer Program enrolment — you planned this for today
+## 2. Apple Developer Program enrolment — you planned this for today
 
 **Status:** has an external clock; enrolment takes days and blocks device push, TestFlight,
 and Sign in with Apple. Production refuses to boot without Apple configured
@@ -85,7 +51,7 @@ The $99 is auto-renewing by default and can be turned off in account settings.
 
 ---
 
-## 4. Venue field acceptance check — needs physical presence
+## 3. Venue field acceptance check — needs physical presence
 
 **Status:** not blocking development. The coordinates and radii are confirmed and merged.
 
@@ -111,6 +77,27 @@ count, which is the one thing this product cannot get wrong. Verified by arithme
 - **Desktop web composition** — ✅ 2026-08-12. Public match page stays a focused column.
 - **Theme control sequencing** — ✅ 2026-08-12. Persistence built, toggle deliberately
   withheld until native storage can persist.
+- **CV-2 squad screen — how teammates are labelled** — ✅ 2026-08-13, by the owner, after
+  working the question through with Claude OG directly. **A show-rate percentage on every
+  row, gated at 3 matches played; the top tier also keeps its positive mark; no negative
+  label anywhere; in-app only, the public page stays positive-marks-only.**
+
+  The owner's reasoning, which is better than either agent's: *a number is honest and can
+  be improved as time goes.* That is literally true of this implementation and was the
+  argument nobody made. `showRate` is recency-weighted (`0.95 ** i` over the last 20
+  outcomes) and smoothed toward a 0.8 prior, so it moves every match played. A badge is a
+  threshold — you sit at `flaky` until you cross 0.7 and then it jumps. The percentage
+  rewards turning up immediately; the label does not.
+
+  The 3-match gate reuses the cut that already exists in `reliabilityBadge`
+  (`matchesPlayed < 3 → "new"`), so it is a reuse rather than a new rule. Note it is not
+  load-bearing for fairness — the Bayesian smoothing already means one no-show shows ~65%,
+  not 0%, and C-2 has an explicit test for that. It earns its place because "94%" off two
+  matches implies a precision that is not there.
+
+  Percentages on every row rather than only the unmarked remainder: if only the lower tiers
+  carried a number, the number would itself become the mark of the less reliable. Full
+  brief on the dispatch board, `WORKPLAN.md` §12.
 - **pnpm store mismatch** — ✅ 2026-08-13. **Never was an owner action item.** The owner's
   terminal has always resolved the real store; only agent sessions differ, because they run
   with `LOCALAPPDATA` redirected. The command parked here was also wrong — pnpm appends the
