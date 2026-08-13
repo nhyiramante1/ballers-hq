@@ -2,14 +2,14 @@ import { createHash, createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { verifyQStashSignature } from "./signature";
 
-function token(args: { key: string; body: string; url: string; now: Date }) {
+function token(args: { key: string; body: string; url: string; now: Date; nbf?: number; exp?: number }) {
   const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
   const seconds = Math.floor(args.now.getTime() / 1000);
   const payload = Buffer.from(JSON.stringify({
     iss: "Upstash",
     sub: args.url,
-    nbf: seconds - 1,
-    exp: seconds + 60,
+    nbf: args.nbf ?? seconds - 1,
+    exp: args.exp ?? seconds + 60,
     body: createHash("sha256").update(args.body).digest("base64url"),
   })).toString("base64url");
   const signature = createHmac("sha256", args.key).update(`${header}.${payload}`).digest("base64url");
@@ -39,5 +39,18 @@ describe("verifyQStashSignature", () => {
       signature: token({ key: "current", body, url, now }), body, url, now,
       currentSigningKey: "current", nextSigningKey: "next", ...change,
     })).toThrow();
+  });
+
+  it("rejects expired and not-yet-valid tokens", () => {
+    const seconds = Math.floor(now.getTime() / 1000);
+    for (const signature of [
+      token({ key: "current", body, url, now, exp: seconds - 1 }),
+      token({ key: "current", body, url, now, nbf: seconds + 1 }),
+    ]) {
+      expect(() => verifyQStashSignature({
+        signature, body, url, now,
+        currentSigningKey: "current", nextSigningKey: "next",
+      })).toThrow();
+    }
   });
 });

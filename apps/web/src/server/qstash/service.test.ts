@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import type { QStashClient } from "./client";
-import { parseReminderBody, publishReminderPair, reminderDisposition } from "./service";
+import {
+  cancellationResults,
+  parseReminderBody,
+  publishReminderPair,
+  reminderDisposition,
+} from "./service";
 
 describe("publishReminderPair", () => {
   it("compensates by cancelling the first job if the second publish fails", async () => {
@@ -42,5 +47,13 @@ describe("reminderDisposition", () => {
   it("skips an orphaned callback after its match has been cancelled", () => {
     expect(reminderDisposition(new Date())).toBe("skipped");
     expect(reminderDisposition(null)).toBe("due");
+  });
+});
+
+describe("cancellationResults", () => {
+  it("produces no event rows when a legacy match has no scheduled message ids", async () => {
+    const cancel = vi.fn<QStashClient["cancel"]>();
+    await expect(cancellationResults(cancel, [])).resolves.toEqual([]);
+    expect(cancel).not.toHaveBeenCalled();
   });
 });

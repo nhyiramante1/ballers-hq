@@ -54,6 +54,18 @@ function scheduledMessageId(payload: unknown): string | null {
   return typeof payload.messageId === "string" ? payload.messageId : null;
 }
 
+export async function cancellationResults(
+  cancel: QStashClient["cancel"],
+  messageIds: string[],
+): Promise<{ kind: "qstash.cancelled" | "qstash.cancel_failed"; messageId: string }[]> {
+  if (messageIds.length === 0) return [];
+  const outcomes = await Promise.allSettled(messageIds.map((id) => cancel(id)));
+  return outcomes.map((outcome, index) => ({
+    kind: outcome.status === "fulfilled" ? "qstash.cancelled" : "qstash.cancel_failed",
+    messageId: messageIds[index] ?? "unknown",
+  }));
+}
+
 export async function cancelMatch(db: Db, client: QStashClient | null, args: {
   matchId: string;
   hostId: string;
@@ -78,11 +90,12 @@ export async function cancelMatch(db: Db, client: QStashClient | null, args: {
     const id = scheduledMessageId(row.payload);
     return id ? [id] : [];
   });
-  const outcomes = await Promise.allSettled(ids.map((id) => client.cancel(id)));
-  await db.insert(events).values(outcomes.map((outcome, index) => ({
-    kind: outcome.status === "fulfilled" ? "qstash.cancelled" : "qstash.cancel_failed",
+  const results = await cancellationResults(client.cancel, ids);
+  if (results.length === 0) return;
+  await db.insert(events).values(results.map((result) => ({
+    kind: result.kind,
     matchId: args.matchId,
-    payload: { messageId: ids[index] },
+    payload: { messageId: result.messageId },
   })));
 }
 
