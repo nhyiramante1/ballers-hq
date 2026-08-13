@@ -62,8 +62,20 @@ export function publicHeadline(
     case "at_risk":
       // Deliberately does not say how many dropped — PublicMatch carries no such
       // history, and inventing it is the one thing this product cannot do.
-      return { headline: `At risk — need ${needed} more`, tone: "warning" };
+      //
+      // At or above threshold the count is dropped entirely rather than printed as a
+      // zero. "Need 0 more" is nonsense on the one surface cold visitors see, and
+      // publicRoleBlocker already renders separately to explain why a full match has
+      // not locked, so the headline does not need to carry that.
+      return {
+        headline: needed === 0 ? "At risk" : `At risk — need ${needed} more`,
+        tone: "warning",
+      };
     case "filling":
+      // Reachable precisely when the threshold is met but a required role is
+      // unclaimed — the "cannot lock without a ball" rule this product is built
+      // around — so this is the likelier of the two zero cases, not an edge case.
+      if (needed === 0) return { headline: "All places filled", tone: "muted" };
       return {
         headline: needed === 1 ? "1 more to lock" : `${needed} more to lock`,
         tone: "muted",
