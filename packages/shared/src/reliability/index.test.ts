@@ -5,6 +5,7 @@ import {
   punctualityMinutes,
   reliabilityBadge,
   showRate,
+  showsReliabilityMark,
   type MatchOutcome,
 } from "./index.js";
 
@@ -112,5 +113,31 @@ describe("reliabilityBadge", () => {
 
   it("uses flaky below the usually threshold", () => {
     expect(reliabilityBadge(0.6999, 3)).toBe("flaky");
+  });
+});
+
+describe("showsReliabilityMark", () => {
+  it("marks the top tier", () => {
+    expect(showsReliabilityMark("always")).toBe(true);
+  });
+
+  // The regression this guards. `flaky` once rendered as "Flaky" in amber beside a named
+  // teammate on the match detail roster, while the squad screen and the public page had
+  // already been made positive-only. The rule was declared per call site, so one surface
+  // kept the label.
+  it.each(["new", "usually", "flaky"] as const)("renders no mark for %s", (badge) => {
+    expect(showsReliabilityMark(badge)).toBe(false);
+  });
+
+  // Swept rather than enumerated, so a tier added to the badge union later cannot quietly
+  // default to being labelled.
+  it("marks exactly one of every tier reliabilityBadge can return", () => {
+    const tiers = [
+      reliabilityBadge(0.95, 3),
+      reliabilityBadge(0.8, 3),
+      reliabilityBadge(0.5, 3),
+      reliabilityBadge(1, 0),
+    ];
+    expect(tiers.filter(showsReliabilityMark)).toEqual(["always"]);
   });
 });

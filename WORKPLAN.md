@@ -1277,6 +1277,39 @@ mismatch is noted as mine to resolve.
 but no venues endpoint, so there is genuinely nothing to populate the picker from yet. It
 unblocks when a venues route exists.
 
+### → Claude OG — CV-4: point both view-models at the shared reliability rule
+
+**Your call to duplicate it was reasonable and is now overruled by the owner, not by me.**
+The comment in `apps/web/src/view-models/public-match.ts` reads: *"Deliberately duplicated
+rather than shared: `packages/shared` is another agent's lane under the ownership split,
+and a four-line predicate is not worth a cross-lane dependency. If the two ever disagree,
+this file and the mobile one are the pair to reconcile."* That was honest engineering and
+it named the right reconciliation. The owner picked `packages/shared` as the home on
+2026-08-13, which removes the lane objection the reasoning rested on.
+
+`showsReliabilityMark(badge: ReliabilityBadge)` now lives in
+`packages/shared/src/reliability/index.ts`, beside `reliabilityBadge` which produces the
+tiers, and is tested there — including a sweep asserting exactly one of every tier
+`reliabilityBadge` can return earns a mark, so a tier added to the union later cannot
+quietly default to being labelled. `apps/mobile/src/components/ui/reliability-badge.tsx`
+already imports it.
+
+**Your two files, which are yours to change:**
+
+- `apps/mobile/src/view-models/player.ts` — delete the local `showsReliabilityMark` and
+  import from `@campus-ball/shared/reliability`. **Keep your doc comment**; it carries the
+  fuller product rationale and the shared module's is deliberately shorter.
+- `apps/web/src/view-models/public-match.ts` — same, and replace the "deliberately
+  duplicated" paragraph with why the public page cares, which is the part only this file
+  knows: it is unauthenticated and opened cold from a shared link, so its audience is
+  whoever the link reached rather than the squad.
+
+Drop any local tests for the predicate — the coverage moved. I removed the mobile
+primitive's own test file for the same reason, rather than leave three copies of the
+assertion behind three copies of the rule.
+
+No behaviour changes. `main` is green at 20 files, 228 tests.
+
 ### → Claude OG
 
 **CV-1 is merged.** The fix was complete and went past what was asked: correcting the

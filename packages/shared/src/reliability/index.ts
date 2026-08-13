@@ -70,6 +70,28 @@ export function punctualityMinutes(history: MatchOutcome[]): number | null {
   return (lower + upper) / 2;
 }
 
+/**
+ * Whether a reliability tier earns a visible mark beside someone else's name.
+ *
+ * Only the top tier does. Settled by the owner on 2026-08-13: the top tier gets a mark,
+ * nobody gets a negative one, and the honest number — the show rate — carries the rest.
+ * A label is a threshold that sticks until you cross it; a percentage moves every match
+ * played, so it rewards turning up rather than recording that you did not.
+ *
+ * This governs how a player appears to *other people*. Your own profile still shows your
+ * full show rate, because self-knowledge is not a public judgement.
+ *
+ * It lives here, beside `reliabilityBadge` which produces the tiers, because the rule
+ * spans both surfaces: the mobile squad screen, the shared badge primitive, and the
+ * public match page — which is unauthenticated and opened cold from a shared link, so
+ * its audience is not the squad but whoever the link reached. It was previously declared
+ * three times; they agreed, but one of them being tuned would have made the surfaces
+ * disagree silently.
+ */
+export function showsReliabilityMark(badge: ReliabilityBadge): boolean {
+  return badge === "always";
+}
+
 export function reliabilityBadge(
   rate: number,
   matchesPlayed: number,

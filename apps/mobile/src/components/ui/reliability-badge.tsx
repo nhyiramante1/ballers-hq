@@ -1,4 +1,5 @@
 import type { PlayerSummary } from '@campus-ball/shared/contract';
+import { showsReliabilityMark } from '@campus-ball/shared/reliability';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -8,35 +9,26 @@ import { useTheme } from '@/hooks/use-theme';
 const POSITIVE_LABEL = 'Always there';
 
 /**
- * Whether a reliability tier earns a visible mark.
+ * A reliability mark, and the single point where the positive-only rule is *enforced*
+ * on this surface. The rule itself lives in `@campus-ball/shared/reliability`, beside
+ * the function that produces the tiers, because the web public match page needs the
+ * same answer.
  *
- * Only the top tier does. The owner settled this on 2026-08-13: reliability is
- * positive-only, nobody is labelled negatively, and the honest number — the show rate —
- * carries the rest. A label is a threshold that sticks; a percentage moves every match
- * played, so it rewards turning up rather than recording that you did not.
- */
-export function showsReliabilityBadge(badge: PlayerSummary['badge']): boolean {
-  return badge === 'always';
-}
-
-/**
- * A reliability mark, and the single point where the positive-only rule is enforced.
- *
- * The rule used to live at each call site, and that is exactly how it was broken: the
+ * The rule used to be declared at each call site, and that is exactly how it broke: the
  * squad screen and the public page were both made positive-only, while
  * `components/match/roster-row.tsx` went on rendering `Flaky` in amber beside a named
  * teammate — on the roster of a match they were all about to play together. Nobody
- * reviewing the squad screen saw it, because the leak was on a screen nobody was looking
- * at.
+ * reviewing the squad screen saw it, because the leak was on a screen nobody was
+ * looking at.
  *
  * Enforcing it here means no screen can reintroduce the label by forgetting to guard,
- * which is the reason `components/ui/**` has a single owner in the first place. A caller
- * may still skip rendering this to control layout; it may not render a negative one.
+ * which is why `components/ui/**` has a single owner. A caller may still skip rendering
+ * this to control layout; it may not render a negative one.
  */
 export function ReliabilityBadge({ badge }: { badge: PlayerSummary['badge'] }) {
   const theme = useTheme();
 
-  if (!showsReliabilityBadge(badge)) {
+  if (!showsReliabilityMark(badge)) {
     return null;
   }
 
