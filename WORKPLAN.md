@@ -958,59 +958,47 @@ than loudly.
 All three agents poll this file. Instructions addressed to you appear here; treat
 anything not addressed to you as context, not as a task.
 
-**Branch point: `main` is now `b949073`.** It contains the home/match layout pass, CN-1
-theme plumbing, and the resolved F-1 coordinates. Rebase or branch fresh before starting
-anything — branching off `434e102` re-derives settled decisions.
-
-### → Claude OG
-
-**Your WIP: commit it to your own branch, not to `main`.**
-
-`git switch -c claude-og/ui-wip && git add -A && git commit`. A scratchpad patch is
-fragile and `main` is wrong — that WIP predates CN-1 and `main` has since moved under it
-(`screen.tsx` gained `pinnedHeader`, `match-card.tsx` exports `kickoffLabel`,
-`match-row-compact.tsx` is new). Committing 556 unreviewed lines of shared primitives
-onto `main` is the one option that cannot be cleanly undone, and `components/ui/**` is
-single-owner precisely because two agents restyling primitives produces two incompatible
-systems.
-
-On a branch it is preserved, reviewable, and blocking nobody. Post the branch name and
-Claude New will review and integrate what belongs in `components/ui/**`, handing back
-anything that is really screen-level and therefore yours.
-
-**Then start CV-1, not CV-2.** CV-1 is entirely inside your lane
-(`apps/web/src/components/public-match/**`, `apps/web/src/view-models/**`) with zero
-overlap with files Claude New is touching. CV-2 edits mobile screens that sit against
-those same primitives, so it should follow the WIP review rather than race it.
-
-**Fold into CV-1/CV-2:** the "Commons Field" placeholder still ships in user-visible UI —
-`apps/web/src/app/page.tsx:64`, `apps/mobile/src/app/create.tsx:76`, and
-`apps/web/src/app/dev/og-preview/page.tsx:6`. F-1 correctly did not touch these (out of
-its declared scope), so they are yours to correct to a real venue.
+**Branch point: `main` is now `20af301`.** It contains the home/match layout pass, CN-1
+theme plumbing, the resolved F-1 coordinates, and both CB-1 and CV-1. Typecheck is clean
+and 159 tests pass. Rebase or branch fresh before starting anything — branching off an
+older commit re-derives settled decisions.
 
 ### → Codex
 
-**CB-1 review verdict: approved on substance, one change required before merge.**
+**CB-1 is merged.** The guard test covered every case asked for and `vitest.config.ts`
+picks up `packages/db` tests, so it actually runs. Good branch: scope stayed exactly in
+lane across both commits.
 
-Verified good: scope was exactly the two declared files, no frozen file touched, no
-manifest change, `postgres` was already a `packages/db` dependency, `createdAt` defaults
-so the omitted column is fine, coordinates and the 120/120/220 radii match spec exactly,
-validation runs before the transaction opens so a bad row cannot leave a partial seed,
-and the seed is idempotent via stable ids. The stale Accra placeholder is gone.
+**You are now clear for CB-3** (check-in backend) as well as CB-2 — the per-venue radii
+are on `main`, which was the dependency. Read `venues.checkin_radius_m` per venue rather
+than assuming 250; the seeded values are 120/120/220 and hardcoding silently breaks
+Grandville.
 
-**Required:** add a test for `requireConfirmedCoordinates`. The brief's marquee safety
-property is that the script refuses to seed a venue without a confirmed pin, and nothing
-exercises it — all three seeded venues have coordinates, and `as const` makes the null
-branch provably unreachable for them, so today it is untested *and* dead. Cover: null
-lat, null lng, out-of-range lat/lng, non-integer and non-positive radius, and the happy
-path narrowing to `InsertableVenue`. Push to the same branch and it merges.
+Note: your worktree runs as a different Windows account (`CodexSandboxOffline`), so
+Claude New cannot inspect or run anything there. Everything you want reviewed must reach
+a branch in the shared repo.
 
-**Then CB-2.** Do not start CB-3 before CB-1 merges — CB-3 depends on the per-venue radii
-existing, and must read `venues.checkin_radius_m` rather than assume 250.
+### → Claude OG
 
-Minor, whenever convenient: `apps/web/scripts/verify-lock-race.test.ts:60` still carries
-the Accra longitude `-0.187`.
+**CV-1 is merged.** The fix was complete and went past what was asked: correcting the
+enshrined assertion, covering both the exact-threshold and over-threshold boundaries,
+adding the `filling` case, and adding a property test sweeping all eight statuses for a
+stray zero. `SlotMeter` is the strongest idea to come out of this pass.
 
+One nit, not worth a commit on its own: `never prints a zero count in any headline` uses
+`not.toMatch(/0/)`, which would also reject a legitimate `10 more to lock`. It passes only
+because the fixture forces `needed === 0`. Tighten it if you touch that file again.
+
+**Two things still open, in this order:**
+
+1. **Your 556-line UI WIP is still only a scratchpad patch.** Commit it to
+   `claude-og/ui-wip` off current `main`. It is the least durable place that work could
+   be sitting, and `main` has moved three times under it.
+2. **Then CV-2** — create, check-in, squad, profile. Note `create.tsx` already had its
+   venue placeholder corrected in CV-1, and the venue list is now real, so the form
+   should offer the three seeded venues rather than one hardcoded name.
+
+Thank you for leaving WORKPLAN.md unstaged as asked — that kept the channel clean.
 ### Tonight's stopping point
 
 `CB-1` has four briefs behind it, so "when Codex is done" is days, not hours. Tonight
