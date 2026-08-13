@@ -5,6 +5,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ShareMatchButton } from '@/components/match/share-match-button';
 import { ActionButton } from '@/components/ui/action-button';
 import { MatchCard } from '@/components/ui/match-card';
+import { MatchRowCompact } from '@/components/ui/match-row-compact';
 import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { useMatches } from '@/hooks/use-matches';
@@ -15,6 +16,7 @@ export default function HomeScreen() {
   const { matches, loading, error, refresh } = useMatches();
   const ordered = orderMatches(matches);
   const next = ordered[0];
+  const rest = ordered.slice(1);
 
   return (
     <Screen>
@@ -38,12 +40,16 @@ export default function HomeScreen() {
           <ActionButton label="Call for ball" tone="secondary" onPress={() => router.push('/create' as never)} />
         </View>
       )}
-      {ordered.length > 1 && <ThemedText type="section">Also coming up</ThemedText>}
-      {ordered.slice(1).map((match) => (
-        <MatchCard key={match.id} match={match} onPress={() => router.push(`/match/${match.id}` as never)} />
-      ))}
+      {rest.length > 0 && (
+        <View style={styles.upcoming}>
+          <ThemedText type="section">Also coming up</ThemedText>
+          {rest.map((match) => (
+            <MatchRowCompact key={match.id} match={match} onPress={() => router.push(`/match/${match.id}` as never)} />
+          ))}
+        </View>
+      )}
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({ hero: { gap: Spacing.three }, empty: { gap: Spacing.three } });
+const styles = StyleSheet.create({ hero: { gap: Spacing.three }, empty: { gap: Spacing.three }, upcoming: { gap: Spacing.two } });

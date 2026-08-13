@@ -8,7 +8,7 @@ import { StatusPill } from '@/components/ui/status-pill';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-function kickoffLabel(value: string): string {
+export function kickoffLabel(value: string): string {
   return new Intl.DateTimeFormat(LOCALE, {
     weekday: 'short',
     day: 'numeric',

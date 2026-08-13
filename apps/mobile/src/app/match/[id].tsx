@@ -24,11 +24,18 @@ export default function MatchDetailScreen() {
   if (!match) return <Screen><ThemedText type="section">Match unavailable</ThemedText><ThemedText themeColor="textSecondary">{error?.message ?? 'This match could not be found.'}</ThemedText><ActionButton label="Back home" onPress={() => router.replace('/')} /></Screen>;
 
   const roster = separateRoster(match.players);
-  return (
-    <Screen>
-      <ActionButton label="Back" tone="secondary" onPress={() => router.back()} />
-      <View style={styles.heading}><StatusPill status={match.status} /><ThemedText type="title">{match.venue.name}</ThemedText><ThemedText themeColor="textSecondary">{countdownLabel(match.kickoffAt)}</ThemedText></View>
+  const pinnedHeader = (
+    <>
+      <View style={styles.pinnedRow}>
+        <ActionButton label="Back" tone="secondary" onPress={() => router.back()} />
+        <StatusPill status={match.status} />
+      </View>
       <CountStrip counts={match.counts} />
+    </>
+  );
+  return (
+    <Screen pinnedHeader={pinnedHeader}>
+      <View style={styles.heading}><ThemedText type="title">{match.venue.name}</ThemedText><ThemedText themeColor="textSecondary">{countdownLabel(match.kickoffAt)}</ThemedText></View>
       {canShareMatch(match.status) && <ShareMatchButton match={match} />}
       {match.notes && <ThemedText>{match.notes}</ThemedText>}
       {error && <View style={styles.error}><ThemedText type="label" themeColor="warning">{error.code}</ThemedText><ThemedText>{error.message}</ThemedText><ActionButton label="Reload" tone="secondary" onPress={refresh} /></View>}
@@ -54,4 +61,8 @@ export default function MatchDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({ heading: { gap: Spacing.two }, error: { gap: Spacing.two } });
+const styles = StyleSheet.create({
+  heading: { gap: Spacing.two },
+  error: { gap: Spacing.two },
+  pinnedRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+});
