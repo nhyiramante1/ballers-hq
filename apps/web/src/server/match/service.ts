@@ -27,6 +27,8 @@ import {
   type MatchOutcome,
 } from "@campus-ball/shared/reliability";
 import { ApiError } from "../errors";
+import { qstashClientFromEnv } from "../qstash/client";
+import { scheduleMatchReminders } from "../qstash/service";
 import { loadMatchForUpdate, recordEvent } from "./repository";
 import {
   countsAsConfirmed,
@@ -407,6 +409,20 @@ export function createMatchService(db: Db = getDb()): MatchService {
         }
         await recordEvent(tx, { kind: "match.created", matchId: id, userId });
       });
+      const qstash = qstashClientFromEnv();
+      if (qstash) {
+        try {
+          await scheduleMatchReminders(db, qstash, {
+            matchId: id,
+            kickoffAt: new Date(input.kickoffAt),
+          });
+        } catch (error) {
+          // Creating a match is one user action. Do not leave an invisible draft behind
+          // when its mandatory reminder pair could not be registered.
+          await db.delete(matches).where(eq(matches.id, id));
+          throw error;
+        }
+      }
       return loadDetail(db, id, userId);
     },
 
