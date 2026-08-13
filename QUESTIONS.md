@@ -80,19 +80,47 @@ You asked to be walked through this when the day came. It has.
 
 ---
 
-## 4. pnpm store mismatch — optional now, one command
+## 4. pnpm store mismatch — nothing is needed on the owner's machine
 
-**Status:** downgraded. It no longer blocks coordination — all three agents have their own
-worktrees — but it still blocks `expo install`, and therefore task 1.12 (native share-card
-image attachment).
+**Status:** investigated 2026-08-13. **No owner action required.** The earlier entry here
+proposed a command that would have made things worse; details below so nobody re-derives it.
 
-```bash
-pnpm config set store-dir "C:\Users\nhyir\AppData\Local\pnpm\store\v11" --global
+**Root cause.** Agent sessions run with `LOCALAPPDATA` redirected into a sandbox profile
+(`...\claude-split\profiles\new\local`), and pnpm derives its default store location from
+`LOCALAPPDATA` on Windows. So an agent session resolves
+`...\profiles\new\local\pnpm\store\v11` while a normal terminal resolves
+`C:\Users\nhyir\AppData\Local\pnpm\store\v11`. Two populated stores, same packages.
+
+**The owner's own terminal has always been correct** — it has the real `LOCALAPPDATA` and
+already resolves the real store. The mismatch exists only inside agent sessions, so it is
+not the owner's to fix.
+
+**The previously documented command was wrong.** `pnpm` appends the store version itself:
+
+```text
+--store-dir "...\pnpm\store\v11"  →  ...\pnpm\store\v11\v11   (fresh empty store)
+--store-dir "...\pnpm\store"      →  ...\pnpm\store\v11        (correct)
 ```
 
-`node_modules` is linked from that store while this session's pnpm resolves its default
-elsewhere. Pinning avoids re-downloading anything. It is a global config change affecting
-other projects, which is why no agent ran it for you.
+Running the old command would have created a nested empty store and re-downloaded
+everything — the precise outcome it claimed to avoid. The correct value is the **parent**
+directory; pnpm supplies the `v11`.
+
+**Two routes that do not work in pnpm 11, verified rather than assumed:**
+
+- A repo-local `.npmrc` is ignored. pnpm 11 moved its own settings into
+  `pnpm-workspace.yaml` (which is why `nodeLinker` and `allowBuilds` live there in
+  camelCase). `pnpm config get store-dir` still reports `undefined` with the key set.
+- `npm_config_store_dir` and `PNPM_STORE_DIR` environment variables are both ignored.
+
+That leaves `pnpm-workspace.yaml` (tracked, so a machine-specific absolute path would
+become a public-repo liability and a cleanup the owner has to remember) or a global config
+written inside the sandbox profile (invisible to the repo and to the owner's machine).
+
+**Impact of leaving it alone:** duplicate disk usage in agent sessions, and `expo install`
+may misbehave there — **note that the `expo install` breakage is inherited from the
+original entry and has never been reproduced.** Confirm it before treating it as blocking
+task 1.12.
 
 ---
 
