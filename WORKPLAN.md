@@ -7,6 +7,14 @@ agents stay out of each other's way.*
 
 ## 1. The split, in one rule
 
+> ⚠️ **Superseded 2026-08-12.** Codex is now the **backend owner**, including the
+> correctness-critical transactional paths this section originally reserved for Claude.
+> Claude's lane is design: screen architecture, hierarchy, layout, and the visual system.
+> The frozen-file list in §2 still binds **both** agents — a change there needs the
+> owner's explicit decision, not a workaround. Read the rest of this section as the
+> reasoning behind the original split, which still explains *where the hazards are*,
+> not as the current assignment.
+
 > **I own the contracts and the correctness-critical paths. Codex owns everything that can
 > be verified against a contract.**
 
@@ -756,22 +764,40 @@ functional correctness.** Same collision rules as §2.
 > **Scope:** `packages/shared/src/mock/fixtures.ts`, plus a new
 > `packages/db/src/seed-venues.ts` (data only — do NOT touch `schema.ts` or migrations).
 >
-> Three real pitches replace the "Commons Field" placeholder:
+> Three real pitches replace the "Commons Field" placeholder. **Coordinates confirmed by
+> the owner 2026-08-12** — no contract or schema change is needed, `lat`/`lng` stay
+> non-null as the frozen schema already requires:
 >
-> | Name | Where |
-> |---|---|
-> | Phi Chi | Calvin University — the main pitch, used most weeks |
-> | Grandville High School | Grandville, MI |
-> | DeVos Field | behind the DeVos business building, Calvin University |
+> | Name | Area | lat | lng | `checkin_radius_m` |
+> |---|---|---|---|---|
+> | Phi Chi Field | Calvin University | `42.928627` | `-85.58033` | `120` |
+> | East Beltline Field (DeVos) | Calvin University | `42.930847` | `-85.5826` | `120` |
+> | Grandville High School | Grandville, MI | `42.878647` | `-85.767301` | `220` |
 >
-> **Coordinates are unknown and must not be invented.** Check-in is geofenced on a
-> 250 m radius, so a wrong pin silently blocks people from checking in — the exact
-> failure the app exists to prevent. Add each venue with `lat`/`lng` set to `null` and a
-> `TODO: confirm on site` comment, and make the seed script refuse to insert a venue
-> without coordinates. Ask before guessing.
+> **Do not use the 250 m default for the Calvin pair.** Phi Chi and East Beltline sit
+> ~309 m apart, so two 250 m circles overlap heavily and a player at one pitch can
+> satisfy the geofence for a match at the other — a false "present", which is the
+> precise failure the count-must-be-true thesis exists to prevent. At 120 m the circles
+> clear each other by ~69 m while still covering a full pitch (59 m centre-to-corner)
+> with room for GPS drift.
+>
+> **Grandville is deliberately one venue, not two.** The site has both a soccer stadium
+> and a football stadium ~117 m apart; at any useful radius their circles are
+> indistinguishable, so modelling them separately would be false precision and would
+> force the host to pick a field the squad settles on arrival. The anchor above is the
+> soccer stadium centre, and 220 m reaches the far corner of the football field
+> (~117 m + ~60 m) with drift margin. The wider radius is safe here only because no
+> second venue is nearby.
+>
+> Keep the seed script's refusal to insert a venue without coordinates — it is still the
+> right guard for venues added later.
 >
 > Distribute the fixture matches across all three venues so the UI is exercised with
 > more than one ground.
+>
+> **Field acceptance check (not simulator-provable):** stand at the far corner of the
+> Grandville football field and confirm check-in succeeds; stand at Phi Chi and confirm
+> a DeVos match *rejects* the check-in. Document the result rather than assuming it.
 
 ### Brief F-2 — Match screen interaction fixes
 
@@ -791,8 +817,143 @@ functional correctness.** Same collision rules as §2.
 >    "selected" must not rely on colour alone. Add a test asserting the selected state
 >    is derivable from the rendered output.
 
-### Brief F-3 — Light/dark plumbing *(blocked until the scheme is chosen)*
+### Brief F-3 — Light/dark plumbing *(superseded — see CN-1 in §11)*
 
 > Persisted preference, class-based like `nhyira-os` — provider + `localStorage`, not a
 > media query, so the user can override the system. `useTheme` currently hard-returns
 > dark; that stays until the palette lands, then becomes the toggle.
+
+---
+
+## 11. Three-agent split (2026-08-12)
+
+Three agents now run concurrently. **Read §2's collision protocol first — it still binds
+all three.** The frozen-file list applies to everyone.
+
+### Where the project actually is
+
+Be clear about this before planning around it: **no match, RSVP, check-in, or guest API
+route exists.** `apps/web/src/app/api/` contains only auth and the OG card. Both front
+ends run entirely on the in-memory mock. The app has never talked to the database.
+
+Deployment, TestFlight, and live push are therefore *far* off. "Blocked on Apple" names
+what gates a specific late-stage activity — it is **not** a claim that everything before
+it is done.
+
+### Roles
+
+| Agent | Lane | Rationale |
+|---|---|---|
+| **Codex** | Heavy backend lifting; review of error-prone/concurrent code | Backend owner. The work is large, spec-checkable, and the hazards are in transactions. |
+| **Claude OG** | Visuals — screens not yet through a layout pass | Bounded, well-specified surfaces; needs no accumulated context beyond `DESIGN_DIRECTION.md`. |
+| **Claude New** | Scaffolding, shared primitives, docs, review of incoming branches | Holds the design decisions and brief history; coordinates and watches for finished work. |
+
+### File ownership — one owner per path, no exceptions
+
+```text
+Codex        apps/web/src/app/api/**
+             apps/web/src/server/**
+             packages/db/**            (data/seed only — schema + migrations stay frozen)
+             packages/shared/src/mock/**
+             apps/mobile/src/providers/**
+             apps/mobile/src/hooks/use-match*.ts
+
+Claude OG    apps/mobile/src/app/create.tsx
+             apps/mobile/src/app/check-in/[id].tsx
+             apps/mobile/src/app/(tabs)/squad.tsx
+             apps/mobile/src/app/(tabs)/profile.tsx
+             apps/mobile/src/components/player/**
+             apps/mobile/src/components/match/check-in-panel.tsx
+             apps/web/src/components/public-match/**
+             apps/web/src/view-models/**
+
+Claude New   apps/mobile/src/components/ui/**       (shared primitives)
+             apps/mobile/src/constants/theme.ts
+             apps/mobile/src/hooks/use-theme.ts
+             apps/mobile/src/providers/theme-provider.tsx
+             packages/shared/src/theme.ts
+             WORKPLAN.md  DESIGN_DIRECTION.md  QUESTIONS.md
+```
+
+**The two seams that will otherwise cause a collision:**
+
+1. **Theme.** Claude New owns the *mechanism* (`use-theme.ts`, provider, storage).
+   Claude OG *consumes* it via `useTheme()` and must not edit those files. A screen that
+   needs a new token asks rather than adding one.
+2. **Shared UI primitives.** `components/ui/**` has one owner (Claude New) because two
+   agents restyling the same primitives produces two incompatible systems — the exact
+   failure §2 warns about. Claude OG owns screens and screen-specific components only.
+3. **`m/[slug]/page.tsx`.** Codex may change *only* the data-fetch line when swapping the
+   mock for HTTP; Claude OG owns everything rendered beneath it. Brief 1.10 already
+   isolated the fetch to the page for this reason.
+
+### Codex briefs — in order
+
+- **CB-1 · F-1 venue seeding.** Already written in §10. Small; do it first because CB-3
+  depends on the per-venue radii existing.
+- **CB-2 · Real API vertical slice.** Route handlers for match list/detail/create, RSVP,
+  claim/release roles, over the existing `apps/web/src/server/match/` logic. Then replace
+  the mobile mock provider with an HTTP client **while keeping mock mode selectable for
+  development** — the seam is the point, do not delete it. Integration-testable now;
+  browser sign-in verification waits on Google OAuth.
+- **CB-3 · Check-in backend.** Window validation, radius validation reading
+  `venues.checkin_radius_m` **per venue** (do not hardcode 250 — the seeded values are
+  120/120/220 and hardcoding silently breaks Grandville), present vs late, duplicate guard.
+- **CB-4 · Guest backend.** Public tap-in endpoint, shadow profile creation, host
+  approval, shadow-claim on signup. The public tap-in path is unauthenticated, so it is
+  the one flow that needs no OAuth at all.
+
+**Codex also owns review of concurrency-sensitive code.** `apps/web/scripts/verify-lock-race.test.ts`
+already exists; the threshold-lock race is the one defect here that fails silently rather
+than loudly.
+
+### Claude OG briefs
+
+- **CV-1 · Web public match page.** The Snapchat landing surface — seen cold, by people
+  who do not have the app. Highest-value surface no layout pass has touched. Keep it a
+  focused poster-like column on desktop (locked decision #4). Must read at 320px and
+  without images.
+- **CV-2 · Remaining mobile screens** — create, check-in, squad, profile. Apply the
+  grammar established on home and match: one dominant object per screen, truthful counts
+  never merged, status never by colour alone. Read `DESIGN_DIRECTION.md` first; the
+  palette is locked and is not to be reopened.
+
+### Claude New briefs
+
+- **CN-1 · Theme plumbing behind a storage seam.** ✅ **Done 2026-08-12.**
+  `apps/mobile/src/lib/theme-store.ts` (async `ThemeStore` interface + web/memory
+  adapters + pure `resolveThemeMode`), `theme-store.test.ts` (11 tests),
+  `providers/theme-preference-provider.tsx`, and `use-theme.ts` rewritten to read the
+  preference while keeping its exact return shape so every screen stays a drop-in.
+  Mounted in `_layout.tsx`. Supersedes F-3.
+
+  The interface is **async on purpose**: `AsyncStorage`/`expo-secure-store` are
+  promise-based, so a sync interface would have fit `localStorage` today and forced a
+  rewrite of every caller the day the native package installs. Swapping the fallback in
+  `createDefaultThemeStore` is now the whole native migration.
+
+  Default preference is `dark`, preserving current behaviour exactly — defaulting to
+  `system` would silently flip every light-mode phone. **No toggle is exposed**, because
+  native still falls back to a session-only store.
+
+  Verified: workspace typecheck clean, 140 tests pass, and on Expo web the full Floodlit
+  dark palette renders, a stored `light` preference survives a reload and repaints every
+  surface to the light palette, and clearing it returns to dark.
+
+  **Known gap for whoever ships the toggle:** `html`, `body`, and `#root` keep a fixed
+  dark canvas, so in light mode the area beside the 460px phone column stays dark. No
+  component is affected — every app surface flips correctly. It is invisible today
+  because the app is always dark, and it becomes visible the moment a toggle exists. Fix
+  it as part of the toggle, not before, since it needs a decision about how the document
+  background follows the theme.
+- **CN-2 · Repo hygiene.** Delete the obsolete `codex/p1-mock-api` branch (see below),
+  move the Codex worktree onto current `main`.
+- **CN-3 · Review gate.** Every incoming branch: scope check first, then typecheck, tests,
+  and the §2 review questions.
+
+### Branch state — do not blanket-merge
+
+12 of 13 `codex/*` branches are **already merged** into `main`. The 13th,
+`codex/p1-mock-api`, is a pre-history branch whose diff against `main` is 4228 deletions:
+merging it would revert most of the project. Its mock-API content reached `main` by
+another path already. **Delete it; do not reconcile it.**

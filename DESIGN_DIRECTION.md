@@ -8,7 +8,8 @@
 
 - **Visual direction:** locked
 - **Palette:** locked for both light and dark modes
-- **Current screen composition:** provisional and due for a full overhaul
+- **Current screen composition:** mobile home and match detail are laid out per the
+  resolved structural decisions below; every other screen is still provisional
 - **Product behavior and data semantics:** preserve while redesigning
 - **Primary locale:** Calvin University, Grand Rapids, Michigan
 - **Display timezone:** `America/Detroit`
@@ -185,25 +186,47 @@ The following qualities in the current or earlier UI are not design constraints:
 - color-only statuses;
 - desktop layouts that are simply a stretched mobile column.
 
-## Open decisions for the next Claude design lead
+## Structural decisions (resolved 2026-08-12)
 
-These are deliberately **not locked**. Resolve them through a coherent layout pass
-and document the decision here afterward.
+1. **Home composition — dominant hero, resolved.** The next match owns the screen:
+   full status, venue, scoreboard-scale count, required-role blocker, and the primary
+   actions. Every other match demotes to a single-line compact row (venue, kickoff,
+   confirmed count, status pill) under "Also coming up" — same information class as
+   the hero, deliberately less visual weight, because the product only ever has one
+   immediate question. Implemented on mobile home
+   (`apps/mobile/src/app/(tabs)/index.tsx`) via a new
+   `apps/mobile/src/components/ui/match-row-compact.tsx`, which shares the hero's
+   `kickoffLabel` formatter rather than re-deriving it.
+2. **Match composition — pinned header, resolved.** Status pill and the count strip
+   stay on screen; venue name, countdown, RSVP, roles, roster, and check-in scroll
+   beneath. The pinned block is kept deliberately small — just the pill, a back
+   control, and counts — because every pinned pixel is vertical space every screen
+   pays permanently. `apps/mobile/src/components/ui/screen.tsx` gained a
+   `pinnedHeader` prop that renders as a sibling of the `ScrollView`, not inside it,
+   so it is structurally fixed rather than merely styled to look that way. Wired into
+   `apps/mobile/src/app/match/[id].tsx`.
+3. **Theme control — mechanism built, toggle deliberately withheld.** The persisted,
+   user-overridable preference now exists: `apps/mobile/src/lib/theme-store.ts` defines
+   an async `ThemeStore` seam, `providers/theme-preference-provider.tsx` resolves
+   preference + OS scheme into a mode, and `use-theme.ts` reads it instead of
+   hard-returning dark. Default is still `dark`, so behaviour is unchanged.
 
-1. **Home composition:** should the next match be one dominant, near-full-bleed
-   object, or should home remain a list of match cards? The product usually has one
-   immediate question, so a dominant next match is promising, but it has not been
-   approved.
-2. **Match composition:** should the screen be one continuous scroll, or should its
-   status/count remain pinned while roster, roles, RSVP, sharing, and check-in move
-   beneath it?
-3. **Theme control:** both palettes exist, but mobile currently returns dark mode
-   intentionally. Add a persisted, user-overridable preference before exposing a
-   toggle. Web already supports `data-mode`; do not rely only on the system media
-   query. A half-wired toggle is worse than no toggle.
-4. **Desktop web composition:** decide whether public match pages should remain a
-   focused poster-like column or use the extra width for a purposeful secondary
-   region. Do not broaden the layout just because space exists.
+   **No toggle is exposed yet**, because native has no storage package installed and
+   falls back to a session-only store — a control that forgets across restarts is the
+   half-wired toggle this document already rules out. When native storage installs,
+   swap the fallback in `createDefaultThemeStore` and the toggle becomes a UI task.
+
+   Whoever ships that toggle must also flip the document canvas: `html`/`body`/`#root`
+   are pinned dark, which is invisible while the app is dark-only and becomes a
+   dark gutter beside the phone column the moment light mode is reachable.
+4. **Desktop web composition — confirmed, no change needed.** Public match pages stay
+   a focused poster-like column; the public match page is a cold Snap-link landing
+   surface, not a place extra desktop width earns its keep. `apps/web/src/app/page.tsx`
+   and `apps/web/src/app/m/[slug]/page.tsx` already match this and were left as-is.
+
+Not yet touched by this pass: mobile create/check-in/squad/profile screens, and the
+web public match page's internal hierarchy. Same open-decision process applies before
+reworking those.
 
 ## Brief for a cold design agent
 
@@ -240,4 +263,12 @@ Floodlit was selected and implemented in commits `4855dba` and `d7c56d0`, follow
 by identity and token repairs in `e1807ff` and locale/time fixes in `80900a0` and
 `8b80074`. Functional work continued afterward. Treat commit IDs as provenance, not
 as a request to restore those exact screen layouts.
+
+The first layout pass against the structural decisions above (dominant home hero,
+pinned match header) landed the same day: `apps/mobile/src/components/ui/screen.tsx`
+gained `pinnedHeader`, `apps/mobile/src/components/ui/match-row-compact.tsx` is new,
+and `(tabs)/index.tsx` / `match/[id].tsx` were restructured to use them. `pnpm test`
+(129 tests) and workspace typecheck are clean; verified via Expo web at a 375×812
+viewport. Mobile lint could not run in that environment due to a pre-existing pnpm
+store mismatch unrelated to this change.
 

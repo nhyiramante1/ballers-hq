@@ -1,10 +1,15 @@
 # Open implementation questions
 
-## F-1 — venue coordinates and nullable contract
+## F-1 — venue coordinates and nullable contract — ✅ RESOLVED 2026-08-12
 
-- Blocking files: `packages/shared/src/contract.ts` and `packages/db/src/schema.ts` are frozen and both require numeric `lat`/`lng`, while F-1 requires fixture venues with `null` coordinates.
-- Decision needed: provide verified coordinates for Phi Chi, Grandville High School, and DeVos Field, or explicitly authorize a nullable-coordinate contract/schema change and define how check-in behaves until a venue is verified.
-- No coordinates will be guessed; the 250 m geofence makes an approximate pin unsafe.
+- The owner confirmed coordinates for all three venues, so the nullable-coordinate
+  question is moot: `lat`/`lng` stay non-null and neither `contract.ts` nor `schema.ts`
+  needs to change. Frozen files stay frozen.
+- Coordinates and per-venue `checkin_radius_m` values are in the F-1 brief in
+  `WORKPLAN.md` §10. The radii deliberately differ from the 250 m schema default —
+  120 m at Calvin because two pitches sit ~309 m apart, 220 m at Grandville because it
+  is one site containing two fields.
+- Remaining work is a field acceptance check, not a decision.
 
 ## 1.12 — native image sharing
 
