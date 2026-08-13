@@ -52,24 +52,25 @@ export function badgeLabel(badge: PlayerSummary['badge']): string {
 }
 
 /**
- * Whether a player's row carries a reliability mark when *someone else* is reading it.
+ * Re-exported from `@campus-ball/shared/reliability`, which is now canonical — it sits
+ * beside `reliabilityBadge`, the function that decides the tiers, with a sweep test
+ * asserting exactly one tier earns a mark so a new tier cannot quietly default to
+ * labelled.
  *
- * Positive-only, by owner decision (2026-08-13). Reliability is real information and
- * the product turns on it, but there is a difference between the app helping you judge
- * a count and the app publishing a verdict on a named friend. The top tier gets a
- * mark; nobody gets a negative one.
+ * The product rationale is kept here because it is screen-level and the shared module's
+ * comment is deliberately shorter. Positive-only, by owner decision (2026-08-13):
+ * reliability is real information and the product turns on it, but there is a difference
+ * between the app helping you judge a count and the app publishing a verdict on a named
+ * friend. The top tier gets a mark; nobody gets a negative one.
  *
  * The signal is not lost — it moves to where it does its work without naming anyone:
  * `squadSummary` carries the aggregate, list order carries the ranking, and expected
- * turnout on the match screens is already computed from the same show rates. A host
- * can still tell whether a count of ten means ten.
+ * turnout on the match screens is computed from the same show rates.
  *
  * This governs other people's rows only. Your own profile shows your full show rate,
  * because self-knowledge is not a public judgement.
  */
-export function showsReliabilityMark(badge: PlayerSummary['badge']): boolean {
-  return badge === 'always';
-}
+export { showsReliabilityMark } from '@campus-ball/shared/reliability';
 
 /**
  * The show rate as it appears on someone else's row in the squad list.

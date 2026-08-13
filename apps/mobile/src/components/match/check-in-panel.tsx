@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
-import { Radius, Spacing } from '@/constants/theme';
+import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
@@ -111,7 +111,8 @@ export function CheckInPanel({
 const styles = StyleSheet.create({
   panel: { gap: Spacing.three },
   heading: { gap: Spacing.one },
-  disclosure: { paddingVertical: Spacing.one },
+  // Dev-only, but it was the smallest target in the app at 23pt.
+  disclosure: { minHeight: MinTouchTarget, justifyContent: 'center' },
   coordinates: { flexDirection: 'row', gap: Spacing.two },
   field: { flex: 1, gap: Spacing.one },
   input: {

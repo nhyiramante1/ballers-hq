@@ -33,10 +33,6 @@ describe('player card and squad presentation', () => {
     expect(ratingParts({ rating: null, isProvisional: false })).toEqual({ value: null, qualifier: 'Rating hidden' });
   });
 
-  it('marks the top tier', () => {
-    expect(showsReliabilityMark('always')).toBe(true);
-  });
-
   it('shows a percentage on every tier, not only the unmarked ones', () => {
     // The point of putting it on every row: a number that appeared only on the lower
     // tiers would itself become the mark of the less reliable, which is the exact thing
@@ -59,15 +55,6 @@ describe('player card and squad presentation', () => {
   });
 
   // Asserted exhaustively and negatively on purpose. The value of a positive-only
-  // policy is entirely in what it refuses to print, so a test that only checked the
-  // "always" case would pass against a function that marked everyone.
-  it.each<PlayerSummary['badge']>(['usually', 'flaky', 'new'])(
-    'never marks %s, so no row carries a negative verdict',
-    (badge) => {
-      expect(showsReliabilityMark(badge)).toBe(false);
-    },
-  );
-
   it('summarises dependable players, not just headcount', () => {
     const values = [player('Ama', 'always'), player('Kojo', 'always'), player('Kofi', 'flaky')];
     expect(squadSummary(values)).toBe('3 players · 2 always show');

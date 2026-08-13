@@ -94,20 +94,6 @@ describe("thresholdSlots", () => {
 });
 
 describe("showsReliabilityMark", () => {
-  it("marks the top tier", () => {
-    expect(showsReliabilityMark("always")).toBe(true);
-  });
-
-  // Negative and exhaustive on purpose: a positive-only policy is defined entirely by
-  // what it refuses to print, so a test covering only "always" would pass against a
-  // function that marked every player — which is the behaviour being removed.
-  it.each(["usually", "flaky", "new"] as const)(
-    "never marks %s on a page anyone with the link can open",
-    (badge) => {
-      expect(showsReliabilityMark(badge)).toBe(false);
-    },
-  );
-
   it("leaves no tier wording on the rendered roster except the top tier", async () => {
     const match = await createMockApi().getPublicMatch("match-on");
     const marked = match.players.filter((player) => showsReliabilityMark(player.badge));
