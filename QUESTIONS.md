@@ -72,59 +72,20 @@ until a provider exists. The backend is built and cannot be exercised by a human
 and Sign in with Apple. Production refuses to boot without Apple configured
 (`env.ts` asserts it), so this gates any real release.
 
-**Have ready:** an Apple ID with 2FA, a payment method for $99/yr, and a decision on
-**Individual vs Organization** — Organization needs a D-U-N-S number and takes considerably
-longer, so Individual is the fast path unless you want the company name on the listing.
+**Update 2026-08-13 — in progress, in the owner's hands.** Entity type decided:
+**Individual**, owner is comfortable with their legal name as the public seller name. Owner
+reached the payment step. Nothing is blocked on an agent here.
 
-You asked to be walked through this when the day came. It has.
+**What to expect next:** approval for Individual is typically 24–48 hours, occasionally
+same-day. If Apple mails asking for government-ID verification, it stalls until answered.
+The $99 is auto-renewing by default and can be turned off in account settings.
 
----
-
-## 4. pnpm store mismatch — nothing is needed on the owner's machine
-
-**Status:** investigated 2026-08-13. **No owner action required.** The earlier entry here
-proposed a command that would have made things worse; details below so nobody re-derives it.
-
-**Root cause.** Agent sessions run with `LOCALAPPDATA` redirected into a sandbox profile
-(`...\claude-split\profiles\new\local`), and pnpm derives its default store location from
-`LOCALAPPDATA` on Windows. So an agent session resolves
-`...\profiles\new\local\pnpm\store\v11` while a normal terminal resolves
-`C:\Users\nhyir\AppData\Local\pnpm\store\v11`. Two populated stores, same packages.
-
-**The owner's own terminal has always been correct** — it has the real `LOCALAPPDATA` and
-already resolves the real store. The mismatch exists only inside agent sessions, so it is
-not the owner's to fix.
-
-**The previously documented command was wrong.** `pnpm` appends the store version itself:
-
-```text
---store-dir "...\pnpm\store\v11"  →  ...\pnpm\store\v11\v11   (fresh empty store)
---store-dir "...\pnpm\store"      →  ...\pnpm\store\v11        (correct)
-```
-
-Running the old command would have created a nested empty store and re-downloaded
-everything — the precise outcome it claimed to avoid. The correct value is the **parent**
-directory; pnpm supplies the `v11`.
-
-**Two routes that do not work in pnpm 11, verified rather than assumed:**
-
-- A repo-local `.npmrc` is ignored. pnpm 11 moved its own settings into
-  `pnpm-workspace.yaml` (which is why `nodeLinker` and `allowBuilds` live there in
-  camelCase). `pnpm config get store-dir` still reports `undefined` with the key set.
-- `npm_config_store_dir` and `PNPM_STORE_DIR` environment variables are both ignored.
-
-That leaves `pnpm-workspace.yaml` (tracked, so a machine-specific absolute path would
-become a public-repo liability and a cleanup the owner has to remember) or a global config
-written inside the sandbox profile (invisible to the repo and to the owner's machine).
-
-**Impact of leaving it alone:** duplicate disk usage in agent sessions, and `expo install`
-may misbehave there — **note that the `expo install` breakage is inherited from the
-original entry and has never been reproduced.** Confirm it before treating it as blocking
-task 1.12.
+**What unblocks on approval:** App Store Connect and TestFlight, the APNs key for task 1.4
+(push infra), Sign in with Apple for 0.5, and bundle-identifier registration.
 
 ---
 
-## 5. Venue field acceptance check — needs physical presence
+## 4. Venue field acceptance check — needs physical presence
 
 **Status:** not blocking development. The coordinates and radii are confirmed and merged.
 
@@ -150,3 +111,9 @@ count, which is the one thing this product cannot get wrong. Verified by arithme
 - **Desktop web composition** — ✅ 2026-08-12. Public match page stays a focused column.
 - **Theme control sequencing** — ✅ 2026-08-12. Persistence built, toggle deliberately
   withheld until native storage can persist.
+- **pnpm store mismatch** — ✅ 2026-08-13. **Never was an owner action item.** The owner's
+  terminal has always resolved the real store; only agent sessions differ, because they run
+  with `LOCALAPPDATA` redirected. The command parked here was also wrong — pnpm appends the
+  store version, so it would have built a nested empty store and re-downloaded everything.
+  Findings moved to `WORKPLAN.md` §7.0, where they belong as environment facts. The
+  `expo install` breakage this entry claimed has never been reproduced.
