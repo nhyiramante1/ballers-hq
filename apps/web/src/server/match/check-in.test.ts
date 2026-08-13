@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import { decideCheckIn, distanceMetres } from "./check-in";
+
+const kickoffAt = new Date("2026-08-15T20:00:00.000Z");
+const phiChi = {
+  lat: 42.928627,
+  lng: -85.58033,
+  checkinRadiusM: 120,
+};
+
+function decide(overrides: Partial<Parameters<typeof decideCheckIn>[0]> = {}) {
+  return decideCheckIn({
+    now: kickoffAt,
+    kickoffAt,
+    durationMin: 90,
+    submitted: { lat: phiChi.lat, lng: phiChi.lng, accuracyM: null },
+    venue: phiChi,
+    ...overrides,
+  });
+}
+
+describe("check-in rules", () => {
+  it("opens exactly 30 minutes before kickoff and closes at the match end", () => {
+    expect(decide({ now: new Date(kickoffAt.getTime() - 30 * 60_000) }).attendance).toBe("present");
+    expect(decide({ now: new Date(kickoffAt.getTime() + 90 * 60_000) }).attendance).toBe("late");
+  });
+
+  it.each([
+    ["before opening", new Date(kickoffAt.getTime() - 30 * 60_000 - 1)],
+    ["after the match", new Date(kickoffAt.getTime() + 90 * 60_000 + 1)],
+  ])("refuses check-in %s", (_label, now) => {
+    expect(() => decide({ now })).toThrowError(
+      expect.objectContaining({ code: "outside_checkin_window" }),
+    );
+  });
+
+  it("classifies kickoff itself as present and any later arrival as late", () => {
+    expect(decide({ now: kickoffAt }).attendance).toBe("present");
+    expect(decide({ now: new Date(kickoffAt.getTime() + 1) }).attendance).toBe("late");
+  });
+
+  it("uses the venue's own radius rather than a global default", () => {
+    // Roughly 150 m north: outside either Calvin field's 120 m circle, but inside
+    // Grandville's deliberate 220 m multi-field circle.
+    const submitted = { lat: phiChi.lat + 0.00135, lng: phiChi.lng, accuracyM: 8 };
+    const distance = distanceMetres(submitted, phiChi);
+    expect(distance).toBeGreaterThan(120);
+    expect(distance).toBeLessThan(220);
+    expect(() => decide({ submitted })).toThrowError(
+      expect.objectContaining({ code: "outside_checkin_radius" }),
+    );
+    expect(decide({
+      submitted,
+      venue: { ...phiChi, checkinRadiusM: 220 },
+    }).distanceM).toBeCloseTo(distance);
+  });
+
+  it("accepts a position exactly at the venue pin", () => {
+    expect(decide().distanceM).toBe(0);
+  });
+});
