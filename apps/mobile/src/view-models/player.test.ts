@@ -1,7 +1,7 @@
 import type { PlayerSummary } from '@campus-ball/shared/contract';
 import { describe, expect, it } from 'vitest';
 
-import { punctualityCopy, ratingCopy, showRateCopy, sortPlayers, ratingParts, showsReliabilityMark, squadSummary, badgeLabel } from './player';
+import { punctualityCopy, ratingCopy, showRateCopy, sortPlayers, ratingParts, showsReliabilityMark, squadShowRateCopy, squadSummary, badgeLabel } from './player';
 
 function player(displayName: string, badge: PlayerSummary['badge']): PlayerSummary {
   return { id: crypto.randomUUID(), displayName, avatarUrl: null, snapHandle: null, positions: [], jerseyNo: null, rating: 80, isProvisional: false, matchesPlayed: 5, badge, showRate: 0.8, punctualityMinutes: 0 };
@@ -35,6 +35,27 @@ describe('player card and squad presentation', () => {
 
   it('marks the top tier', () => {
     expect(showsReliabilityMark('always')).toBe(true);
+  });
+
+  it('shows a percentage on every tier, not only the unmarked ones', () => {
+    // The point of putting it on every row: a number that appeared only on the lower
+    // tiers would itself become the mark of the less reliable, which is the exact thing
+    // the positive-only rule exists to prevent.
+    for (const badge of ['always', 'usually', 'flaky'] as const) {
+      expect(squadShowRateCopy({ badge, showRate: 0.846 })).toBe('85% show rate');
+    }
+  });
+
+  it('withholds the percentage until three matches are played', () => {
+    // `new` is what reliabilityBadge returns exactly when matchesPlayed < 3, so this
+    // reuses that cut rather than restating the threshold. A rate derived from one or
+    // two outcomes is mostly the smoothing prior.
+    expect(squadShowRateCopy({ badge: 'new', showRate: 0.5 })).toBe('New');
+    expect(squadShowRateCopy({ badge: 'new', showRate: 1 })).toBe('New');
+  });
+
+  it('does not fabricate a rate for a player with no history at all', () => {
+    expect(squadShowRateCopy({ badge: 'usually', showRate: null })).toBe('New');
   });
 
   // Asserted exhaustively and negatively on purpose. The value of a positive-only

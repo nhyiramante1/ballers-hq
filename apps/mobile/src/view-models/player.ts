@@ -72,6 +72,30 @@ export function showsReliabilityMark(badge: PlayerSummary['badge']): boolean {
 }
 
 /**
+ * The show rate as it appears on someone else's row in the squad list.
+ *
+ * An earlier pass removed this entirely, on the reasoning that a precise figure beside a
+ * named friend is a grade. The owner overruled it on 2026-08-13 with a better argument:
+ * **a number is honest and can be improved as time goes.** That is literally true of this
+ * implementation — `showRate` is recency-weighted and smoothed toward a prior, so it moves
+ * every match played. A badge is a threshold: you sit at `flaky` until you cross 0.7 and
+ * then it jumps. The percentage rewards turning up; the label only records that you did
+ * not.
+ *
+ * It appears on **every** row, including the marked ones. If only the unmarked rows
+ * carried a number, the number would itself become the mark of the less reliable — the
+ * exact thing the positive-only rule exists to prevent.
+ *
+ * The `new` badge is returned by `reliabilityBadge` precisely when `matchesPlayed < 3`, so
+ * reading the badge reuses that cut rather than restating the threshold here. A percentage
+ * derived from one or two outcomes is mostly the smoothing prior, and printing it would
+ * put a confident-looking number on the player who has earned the least of it.
+ */
+export function squadShowRateCopy(player: Pick<PlayerSummary, 'badge' | 'showRate'>): string {
+  return player.badge === 'new' ? 'New' : showRateCopy(player.showRate);
+}
+
+/**
  * One line for the top of the squad screen. Counts the players you can actually rely
  * on rather than just the headcount, which is the same distinction the match screens
  * make between "confirmed" and "likely".

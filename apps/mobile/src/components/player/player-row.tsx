@@ -5,30 +5,28 @@ import { ThemedText } from '@/components/themed-text';
 import { ReliabilityBadge } from '@/components/ui/reliability-badge';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { ratingCopy, showsReliabilityMark } from '@/view-models/player';
+import { ratingCopy, showsReliabilityMark, squadShowRateCopy } from '@/view-models/player';
 
 /**
  * A teammate as seen by someone else.
  *
- * Two things are deliberately absent. The show-rate percentage is gone: a precise
- * figure beside a named friend is a grade, and it invites the squad to rank each
- * other by it. And the reliability mark is positive-only — `showsReliabilityMark`
- * holds that policy and explains it.
+ * The row carries a live show-rate percentage and, for the top tier only, a positive
+ * mark. `squadShowRateCopy` holds why the number is here and why it is gated;
+ * `showsReliabilityMark` holds why the mark is positive-only. No row ever carries a
+ * negative label.
  *
- * The skill rating stays. A rating on a player card is ordinary football; a published
- * attendance score about a person is not, which is the distinction the whole decision
- * turned on.
- *
- * The accessibility label follows the same rule rather than leaking the percentage to
- * screen-reader users, who would otherwise get the version sighted users no longer do.
+ * The accessibility label is assembled from the same values the row renders, so a
+ * screen-reader user gets what a sighted user gets — not the previous version of it.
+ * That is easy to lose whenever this row changes, and it has to be checked each time.
  */
 export function PlayerRow({ player }: { player: PlayerSummary }) {
   const theme = useTheme();
   const positions = player.positions.length > 0 ? player.positions.join(' · ').toUpperCase() : 'No position set';
+  const showRate = squadShowRateCopy(player);
   return (
     <View
       style={[styles.row, { borderColor: theme.border }]}
-      accessibilityLabel={`${player.displayName}, ${positions}, ${ratingCopy(player)}`}>
+      accessibilityLabel={`${player.displayName}, ${positions}, ${ratingCopy(player)}, ${showRate}`}>
       <View style={styles.copy}>
         <ThemedText type="section">
           {player.displayName}
@@ -36,7 +34,7 @@ export function PlayerRow({ player }: { player: PlayerSummary }) {
         </ThemedText>
         <ThemedText themeColor="textSecondary">{positions}</ThemedText>
         <ThemedText type="caption" themeColor="textSecondary">
-          {ratingCopy(player)}
+          {ratingCopy(player)} · {showRate}
         </ThemedText>
       </View>
       {showsReliabilityMark(player.badge) && <ReliabilityBadge badge={player.badge} />}
