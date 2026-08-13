@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { QStashClient } from "./client";
 import {
   cancellationResults,
+  assertCancellationAllowed,
   parseReminderBody,
   publishReminderPair,
   reminderDisposition,
@@ -40,13 +41,29 @@ describe("parseReminderBody", () => {
     expect(() => parseReminderBody('{"matchId":"m","kind":"cancel"}')).toThrowError(
       expect.objectContaining({ code: "validation_failed" }),
     );
+    expect(() => parseReminderBody("{")).toThrowError(
+      expect.objectContaining({ code: "validation_failed" }),
+    );
   });
 });
 
 describe("reminderDisposition", () => {
-  it("skips an orphaned callback after its match has been cancelled", () => {
-    expect(reminderDisposition(new Date())).toBe("skipped");
-    expect(reminderDisposition(null)).toBe("due");
+  it("fires only for published matches before kickoff", () => {
+    expect(["filling", "locked", "at_risk"].map(reminderDisposition)).toEqual(["due", "due", "due"]);
+    expect(["draft", "live", "completed", "settled", "cancelled"].map(reminderDisposition))
+      .toEqual(["skipped", "skipped", "skipped", "skipped", "skipped"]);
+  });
+});
+
+describe("cancellation lifecycle guard", () => {
+  it.each(["draft", "live", "completed", "settled"])("rejects cancellation in %s", (status) => {
+    expect(() => assertCancellationAllowed(status)).toThrowError(
+      expect.objectContaining({ code: "rsvp_closed" }),
+    );
+  });
+
+  it.each(["filling", "locked", "at_risk"])("allows cancellation in %s", (status) => {
+    expect(() => assertCancellationAllowed(status)).not.toThrow();
   });
 });
 

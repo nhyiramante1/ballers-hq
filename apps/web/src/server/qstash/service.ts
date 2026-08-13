@@ -1,8 +1,9 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { events, matches, type Db } from "@campus-ball/db";
 import { ApiError } from "../errors";
 import { recordEvent } from "../match/repository";
 import { loadMatchForUpdate } from "../match/repository";
+import { deriveStatus } from "../match/state";
 import { qstashCallbackUrl, reminderTimes, type QStashClient, type ReminderKind } from "./client";
 
 type Scheduled = { kind: ReminderKind; messageId: string; notBefore: string };
@@ -66,6 +67,13 @@ export async function cancellationResults(
   }));
 }
 
+export function assertCancellationAllowed(status: string): void {
+  if (status === "draft") throw new ApiError("rsvp_closed", "Discard unpublished drafts instead of cancelling them");
+  if (status === "live" || status === "completed" || status === "settled") {
+    throw new ApiError("rsvp_closed", "This match can no longer be cancelled");
+  }
+}
+
 export async function cancelMatch(db: Db, client: QStashClient | null, args: {
   matchId: string;
   hostId: string;
@@ -73,11 +81,13 @@ export async function cancelMatch(db: Db, client: QStashClient | null, args: {
 }): Promise<void> {
   const now = args.now ?? new Date();
   await db.transaction(async (tx) => {
-    await loadMatchForUpdate(tx, args.matchId);
+    const loaded = await loadMatchForUpdate(tx, args.matchId);
     const [match] = await tx.select().from(matches).where(eq(matches.id, args.matchId));
     if (!match) throw new ApiError("not_found", "Match not found");
     if (match.hostId !== args.hostId) throw new ApiError("forbidden", "Only the host can cancel this match");
     if (match.cancelledAt) return;
+    const status = deriveStatus(loaded.facts, loaded.players, loaded.roles, now);
+    assertCancellationAllowed(status);
     await tx.update(matches).set({ status: "cancelled", cancelledAt: now, updatedAt: now })
       .where(eq(matches.id, args.matchId));
     await recordEvent(tx, { kind: "match.cancelled", matchId: args.matchId, userId: args.hostId });
@@ -90,7 +100,14 @@ export async function cancelMatch(db: Db, client: QStashClient | null, args: {
     const id = scheduledMessageId(row.payload);
     return id ? [id] : [];
   });
-  const results = await cancellationResults(client.cancel, ids);
+  const cancellationRows = await db.select({ payload: events.payload }).from(events).where(and(
+    eq(events.matchId, args.matchId), eq(events.kind, "qstash.cancelled"),
+  ));
+  const alreadyCancelled = new Set(cancellationRows.flatMap((row) => {
+    const id = scheduledMessageId(row.payload);
+    return id ? [id] : [];
+  }));
+  const results = await cancellationResults(client.cancel, ids.filter((id) => !alreadyCancelled.has(id)));
   if (results.length === 0) return;
   await db.insert(events).values(results.map((result) => ({
     kind: result.kind,
@@ -100,7 +117,12 @@ export async function cancelMatch(db: Db, client: QStashClient | null, args: {
 }
 
 export function parseReminderBody(body: string): { matchId: string; kind: ReminderKind } {
-  const value: unknown = JSON.parse(body);
+  let value: unknown;
+  try {
+    value = JSON.parse(body);
+  } catch {
+    throw new ApiError("validation_failed", "Invalid reminder payload");
+  }
   if (!value || typeof value !== "object" || !("matchId" in value) || !("kind" in value) ||
       typeof value.matchId !== "string" ||
       (value.kind !== "reconfirm_2h" && value.kind !== "final_20m")) {
@@ -109,18 +131,26 @@ export function parseReminderBody(body: string): { matchId: string; kind: Remind
   return { matchId: value.matchId, kind: value.kind };
 }
 
-export function reminderDisposition(cancelledAt: Date | null): "due" | "skipped" {
-  return cancelledAt === null ? "due" : "skipped";
+export function reminderDisposition(status: string): "due" | "skipped" {
+  return status === "filling" || status === "locked" || status === "at_risk" ? "due" : "skipped";
 }
 
 export async function recordReminderDue(db: Db, reminder: { matchId: string; kind: ReminderKind }): Promise<"due" | "skipped"> {
-  const [match] = await db.select({ cancelledAt: matches.cancelledAt }).from(matches)
-    .where(eq(matches.id, reminder.matchId));
-  if (!match) throw new ApiError("not_found", "Match not found");
-  const disposition = reminderDisposition(match.cancelledAt);
-  await db.insert(events).values({
-    kind: disposition === "skipped" ? "reminder.skipped_cancelled" : `reminder.${reminder.kind}.due`,
-    matchId: reminder.matchId,
+  return db.transaction(async (tx) => {
+    const loaded = await loadMatchForUpdate(tx, reminder.matchId);
+    const status = deriveStatus(loaded.facts, loaded.players, loaded.roles, new Date());
+    const disposition = reminderDisposition(status);
+    const dueKind = `reminder.${reminder.kind}.due`;
+    const skippedKind = `reminder.${reminder.kind}.skipped`;
+    const [existing] = await tx.select({ kind: events.kind }).from(events).where(and(
+      eq(events.matchId, reminder.matchId), inArray(events.kind, [dueKind, skippedKind]),
+    ));
+    if (existing) return existing.kind === dueKind ? "due" : "skipped";
+    await tx.insert(events).values({
+      kind: disposition === "due" ? dueKind : skippedKind,
+      matchId: reminder.matchId,
+      payload: disposition === "skipped" ? { status } : null,
+    });
+    return disposition;
   });
-  return disposition;
 }

@@ -4,6 +4,9 @@ import {
   assertGuestTapInAllowed,
   assertUniqueGuestTapIn,
   decideGuestApproval,
+  assertPendingGuestCapacity,
+  isPublicRosterPlayer,
+  normalizeGuestName,
   normalizeSnapHandle,
   planShadowClaim,
 } from "./guest";
@@ -19,6 +22,24 @@ describe("normalizeSnapHandle", () => {
 });
 
 describe("guest tap-in guards", () => {
+  it("rejects a name that becomes too short after trimming", () => {
+    expect(() => normalizeGuestName("  ")).toThrowError(expect.objectContaining({ code: "validation_failed" }));
+    expect(() => normalizeGuestName(" x ")).toThrowError(expect.objectContaining({ code: "validation_failed" }));
+    expect(normalizeGuestName("  Alex  ")).toBe("Alex");
+  });
+
+  it("keeps out and waitlisted players off the public coming roster", () => {
+    expect(["in", "conditional", "out", "waitlist"].filter((rsvp) =>
+      isPublicRosterPlayer({ rsvp }),
+    )).toEqual(["in", "conditional"]);
+  });
+
+  it("caps pending guests even when attackers rotate handles", () => {
+    expect(() => assertPendingGuestCapacity(39, 40)).not.toThrow();
+    expect(() => assertPendingGuestCapacity(40, 40)).toThrowError(
+      expect.objectContaining({ code: "rate_limited" }),
+    );
+  });
   it.each(["draft", "cancelled", "completed", "settled"] satisfies MatchStatus[])(
     "rejects %s matches",
     (status) => {
@@ -92,8 +113,8 @@ describe("shadow claim planning", () => {
 
   it("folds a shadow into an existing member and schedules the shadow for deletion", () => {
     const plan = planShadowClaim(
-      { id: "shadow", isVerified: true, checkedInAt: now, attendance: "late" },
-      { id: "member", isVerified: false, checkedInAt: null, attendance: "unknown" },
+      { id: "shadow", rsvp: "in", isVerified: true, checkedInAt: now, attendance: "late" },
+      { id: "member", rsvp: "out", isVerified: false, checkedInAt: null, attendance: "unknown" },
       "user-id",
       now,
     );
@@ -107,7 +128,7 @@ describe("shadow claim planning", () => {
 
   it("attaches an unmatched shadow without changing its web-guest origin", () => {
     expect(planShadowClaim(
-      { id: "shadow", isVerified: false, checkedInAt: null, attendance: "unknown" },
+      { id: "shadow", rsvp: "in", isVerified: false, checkedInAt: null, attendance: "unknown" },
       undefined,
       "user-id",
       now,

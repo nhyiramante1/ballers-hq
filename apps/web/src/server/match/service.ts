@@ -48,9 +48,30 @@ export type MatchService = {
   list(userId: string): Promise<MatchSummary[]>;
   get(matchId: string, userId: string): Promise<MatchDetail>;
   create(input: CreateMatchInput, userId: string): Promise<MatchDetail>;
+  publish(matchId: string, userId: string): Promise<MatchDetail>;
   claimRole(matchId: string, input: ClaimRoleInput, userId: string): Promise<MatchDetail>;
   releaseRole(matchId: string, input: ClaimRoleInput, userId: string): Promise<MatchDetail>;
 };
+
+export function assertCreateTiming(kickoffAt: Date, now: Date): void {
+  if (kickoffAt <= now) {
+    throw new ApiError("validation_failed", "Kickoff must be in the future");
+  }
+}
+
+export function assertPublishAllowed(args: {
+  isHost: boolean;
+  status: string;
+  kickoffAt: Date;
+  now: Date;
+}): "publish" | "already_published" {
+  if (!args.isHost) throw new ApiError("not_found", "Match not found");
+  if (args.status !== "draft") return "already_published";
+  if (args.kickoffAt <= args.now) {
+    throw new ApiError("rsvp_closed", "A match cannot be published after kickoff");
+  }
+  return "publish";
+}
 
 function isConfirmed(rsvp: string, isVerified: boolean): boolean {
   return isVerified && (rsvp === "in" || rsvp === "conditional");
@@ -93,6 +114,7 @@ function playerSummary(
 async function loadHistories(
   db: Db,
   userIds: string[],
+  now: Date,
 ): Promise<Map<string, MatchOutcome[]>> {
   const result = new Map<string, MatchOutcome[]>();
   if (userIds.length === 0) return result;
@@ -103,6 +125,7 @@ async function loadHistories(
       attendance: matchPlayers.attendance,
       checkedInAt: matchPlayers.checkedInAt,
       kickoffAt: matches.kickoffAt,
+      durationMin: matches.durationMin,
     })
     .from(matchPlayers)
     .innerJoin(matches, eq(matches.id, matchPlayers.matchId))
@@ -116,6 +139,7 @@ async function loadHistories(
 
   for (const row of rows) {
     if (!row.userId || row.attendance === "unknown") continue;
+    if (row.kickoffAt.getTime() + row.durationMin * 60_000 > now.getTime()) continue;
     const history = result.get(row.userId) ?? [];
     history.push({
       kickoffAt: row.kickoffAt,
@@ -186,7 +210,7 @@ async function loadDetail(
     .orderBy(asc(matchPlayers.rsvpAt));
 
   const userIds = playerRows.flatMap((row) => row.matchPlayer.userId ? [row.matchPlayer.userId] : []);
-  const histories = await loadHistories(db, userIds);
+  const histories = await loadHistories(db, userIds, now);
   const summaries = new Map<string, PlayerSummary>();
   for (const view of playerRows) {
     const summary = playerSummary(view, histories);
@@ -272,7 +296,7 @@ async function loadDetail(
         Boolean(viewerPlayer && isConfirmed(viewerPlayer.rsvp, viewerPlayer.isVerified)) &&
         viewerPlayer?.checkedInAt === null &&
         now >= checkinOpens &&
-        now <= checkinCloses,
+        now < checkinCloses,
       hasCheckedIn: viewerPlayer?.checkedInAt !== null && viewerPlayer !== undefined,
       canRate: false,
     },
@@ -305,6 +329,9 @@ async function roleWrite(
     const before = await loadMatchForUpdate(tx, args.matchId);
     const now = new Date();
     const statusBefore = deriveStatus(before.facts, before.players, before.roles, now);
+    if (statusBefore === "draft") {
+      throw new ApiError("rsvp_closed", "Publish the match before changing roles");
+    }
     if (statusBefore === "cancelled") {
       throw new ApiError("match_cancelled", "This match was cancelled");
     }
@@ -383,6 +410,8 @@ export function createMatchService(db: Db = getDb()): MatchService {
       if (input.maxPlayers !== null && input.maxPlayers < input.minPlayers) {
         throw new ApiError("validation_failed", "Maximum players cannot be below the lock threshold");
       }
+      const kickoffAt = new Date(input.kickoffAt);
+      assertCreateTiming(kickoffAt, new Date());
       const [venue] = await db.select({ id: venues.id }).from(venues).where(
         and(eq(venues.id, input.venueId), eq(venues.isActive, true)),
       );
@@ -394,7 +423,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
           slug: crypto.randomUUID().replaceAll("-", "").slice(0, 12),
           hostId: userId,
           venueId: input.venueId,
-          kickoffAt: new Date(input.kickoffAt),
+          kickoffAt,
           durationMin: input.durationMin,
           minPlayers: input.minPlayers,
           maxPlayers: input.maxPlayers,
@@ -414,7 +443,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
         try {
           await scheduleMatchReminders(db, qstash, {
             matchId: id,
-            kickoffAt: new Date(input.kickoffAt),
+            kickoffAt,
           });
         } catch (error) {
           // Creating a match is one user action. Do not leave an invisible draft behind
@@ -424,6 +453,26 @@ export function createMatchService(db: Db = getDb()): MatchService {
         }
       }
       return loadDetail(db, id, userId);
+    },
+
+    async publish(matchId, userId) {
+      await db.transaction(async (tx) => {
+        const loaded = await loadMatchForUpdate(tx, matchId);
+        const [match] = await tx.select().from(matches).where(eq(matches.id, matchId));
+        if (!match) throw new ApiError("not_found", "Match not found");
+        const now = new Date();
+        const decision = assertPublishAllowed({
+          isHost: match.hostId === userId,
+          status: match.status,
+          kickoffAt: loaded.facts.kickoffAt,
+          now,
+        });
+        if (decision === "already_published") return;
+        await tx.update(matches).set({ status: "filling", updatedAt: now })
+          .where(eq(matches.id, matchId));
+        await recordEvent(tx, { kind: "match.published", matchId, userId });
+      });
+      return loadDetail(db, matchId, userId);
     },
 
     async claimRole(matchId, input, userId) {

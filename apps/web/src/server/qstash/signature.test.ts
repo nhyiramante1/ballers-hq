@@ -45,6 +45,7 @@ describe("verifyQStashSignature", () => {
     const seconds = Math.floor(now.getTime() / 1000);
     for (const signature of [
       token({ key: "current", body, url, now, exp: seconds - 1 }),
+      token({ key: "current", body, url, now, exp: seconds }),
       token({ key: "current", body, url, now, nbf: seconds + 1 }),
     ]) {
       expect(() => verifyQStashSignature({

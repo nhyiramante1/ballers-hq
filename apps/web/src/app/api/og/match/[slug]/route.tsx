@@ -1,4 +1,5 @@
-import { publicMatchSchema, routes, type PublicMatch } from "@campus-ball/shared/contract";
+import { getDb } from "@campus-ball/db";
+import { publicMatchSchema, type PublicMatch } from "@campus-ball/shared/contract";
 import { APP_NAME, LOCALE, TIMEZONE } from "@campus-ball/shared/config";
 import { ImageResponse } from "next/og";
 
@@ -8,6 +9,8 @@ import {
   type MatchCardRole,
   type MatchCardState,
 } from "@/og/MatchCard";
+import { ApiError } from "@/server/errors";
+import { getPublicMatch } from "@/server/match/guest";
 
 export const runtime = "nodejs";
 
@@ -62,24 +65,25 @@ function cardProps(match: PublicMatch): MatchCardProps {
 }
 
 export async function GET(
-  request: Request,
+  _request: Request,
   { params }: { params: Promise<{ slug: string }> },
 ): Promise<Response> {
   const { slug } = await params;
-  const publicMatchUrl = new URL(routes.publicMatch(encodeURIComponent(slug)), request.url);
-  const response = await fetch(publicMatchUrl, { cache: "no-store" });
-
-  if (!response.ok) {
-    return new Response("Match not found", { status: response.status });
+  let match: PublicMatch;
+  try {
+    const parsedMatch = publicMatchSchema.safeParse(await getPublicMatch(getDb(), slug));
+    if (!parsedMatch.success) {
+      return new Response("Invalid match data", { status: 502 });
+    }
+    match = parsedMatch.data;
+  } catch (error) {
+    if (error instanceof ApiError && error.code === "not_found") {
+      return new Response("Match not found", { status: 404 });
+    }
+    throw error;
   }
 
-  const parsedMatch = publicMatchSchema.safeParse(await response.json());
-
-  if (!parsedMatch.success) {
-    return new Response("Invalid match data", { status: 502 });
-  }
-
-  return new ImageResponse(<MatchCard {...cardProps(parsedMatch.data)} />, {
+  return new ImageResponse(<MatchCard {...cardProps(match)} />, {
     width: 1200,
     height: 630,
     headers: {

@@ -3,6 +3,7 @@ import {
   matchPlayers,
   matchRoles,
   matches,
+  events,
   profiles,
   users,
   venues,
@@ -17,6 +18,7 @@ import {
 } from "@campus-ball/shared/reliability";
 import { ApiError } from "../errors";
 import { loadMatchForUpdate, recordEvent } from "./repository";
+import { promoteFromWaitlist } from "./rsvp";
 import {
   countsAsConfirmed,
   deriveStatus,
@@ -26,6 +28,22 @@ import {
 
 export function normalizeSnapHandle(value: string): string {
   return value.trim().replace(/^@+/, "").toLocaleLowerCase("en-US");
+}
+
+export function normalizeGuestName(value: string): string {
+  const name = value.trim();
+  if (name.length < 2) throw new ApiError("validation_failed", "Name must contain at least two characters");
+  return name;
+}
+
+export function isPublicRosterPlayer(player: { rsvp: string }): boolean {
+  return player.rsvp === "in" || player.rsvp === "conditional";
+}
+
+export function assertPendingGuestCapacity(pending: number, limit: number): void {
+  if (pending >= limit) {
+    throw new ApiError("rate_limited", "This match has reached its pending guest limit");
+  }
 }
 
 export function assertGuestTapInAllowed(status: MatchStatus): void {
@@ -61,7 +79,7 @@ export function decideGuestApproval(args: {
 
 type ClaimPlayer = Pick<
   typeof matchPlayers.$inferSelect,
-  "id" | "isVerified" | "checkedInAt" | "attendance"
+  "id" | "rsvp" | "isVerified" | "checkedInAt" | "attendance"
 >;
 
 export type ShadowClaimPlan =
@@ -103,7 +121,7 @@ function publicStatusAllowed(status: string): boolean {
   return status !== "draft";
 }
 
-async function loadHistories(db: Db, userIds: string[]): Promise<Map<string, MatchOutcome[]>> {
+async function loadHistories(db: Db, userIds: string[], now: Date): Promise<Map<string, MatchOutcome[]>> {
   const histories = new Map<string, MatchOutcome[]>();
   if (userIds.length === 0) return histories;
   const rows = await db
@@ -112,6 +130,7 @@ async function loadHistories(db: Db, userIds: string[]): Promise<Map<string, Mat
       attendance: matchPlayers.attendance,
       checkedInAt: matchPlayers.checkedInAt,
       kickoffAt: matches.kickoffAt,
+      durationMin: matches.durationMin,
     })
     .from(matchPlayers)
     .innerJoin(matches, eq(matches.id, matchPlayers.matchId))
@@ -119,6 +138,7 @@ async function loadHistories(db: Db, userIds: string[]): Promise<Map<string, Mat
     .orderBy(desc(matches.kickoffAt));
   for (const row of rows) {
     if (!row.userId || row.attendance === "unknown") continue;
+    if (row.kickoffAt.getTime() + row.durationMin * 60_000 > now.getTime()) continue;
     const history = histories.get(row.userId) ?? [];
     history.push({ kickoffAt: row.kickoffAt, attendance: row.attendance, checkedInAt: row.checkedInAt });
     histories.set(row.userId, history);
@@ -127,6 +147,7 @@ async function loadHistories(db: Db, userIds: string[]): Promise<Map<string, Mat
 }
 
 export async function getPublicMatch(db: Db, slug: string): Promise<PublicMatch> {
+  const now = new Date();
   const [base] = await db
     .select({ match: matches, venue: venues })
     .from(matches)
@@ -134,6 +155,12 @@ export async function getPublicMatch(db: Db, slug: string): Promise<PublicMatch>
     .where(eq(matches.slug, slug));
   if (!base || !publicStatusAllowed(base.match.status)) {
     throw new ApiError("not_found", "Match not found");
+  }
+  if (base.match.cancelledAt) {
+    const [published] = await db.select({ id: events.id }).from(events).where(and(
+      eq(events.matchId, base.match.id), eq(events.kind, "match.published"),
+    ));
+    if (!published) throw new ApiError("not_found", "Match not found");
   }
 
   const playerRows = await db
@@ -154,10 +181,11 @@ export async function getPublicMatch(db: Db, slug: string): Promise<PublicMatch>
     .leftJoin(users, eq(users.id, matchRoles.claimedBy))
     .leftJoin(profiles, eq(profiles.userId, matchRoles.claimedBy))
     .where(eq(matchRoles.matchId, base.match.id));
-  const userIds = playerRows.flatMap((row) => row.player.userId ? [row.player.userId] : []);
-  const histories = await loadHistories(db, userIds);
+  const visiblePlayerRows = playerRows.filter((row) => isPublicRosterPlayer(row.player));
+  const userIds = visiblePlayerRows.flatMap((row) => row.player.userId ? [row.player.userId] : []);
+  const histories = await loadHistories(db, userIds, now);
 
-  const playerFacts = playerRows.map((row) => ({
+  const playerFacts = visiblePlayerRows.map((row) => ({
     rsvp: row.player.rsvp,
     isVerified: row.player.isVerified,
   }));
@@ -175,9 +203,9 @@ export async function getPublicMatch(db: Db, slug: string): Promise<PublicMatch>
     minPlayers: base.match.minPlayers,
     maxPlayers: base.match.maxPlayers,
     ratingsRevealedAt: base.match.ratingsRevealedAt,
-  }, playerFacts, roleFacts, new Date());
+  }, playerFacts, roleFacts, now);
   const confirmed = playerFacts.filter(countsAsConfirmed).length;
-  const confirmedRows = playerRows.filter((row) => countsAsConfirmed(row.player));
+  const confirmedRows = visiblePlayerRows.filter((row) => countsAsConfirmed(row.player));
   const hasHistoricalRate = confirmedRows.some((row) => {
     if (!row.player.userId) return false;
     return (histories.get(row.player.userId)?.length ?? 0) > 0;
@@ -199,9 +227,9 @@ export async function getPublicMatch(db: Db, slug: string): Promise<PublicMatch>
       confirmed,
       guestsPending: guestsPendingCount(playerFacts),
       expectedTurnout: rates.length === 0 ? null : expectedTurnout(rates),
-      checkedIn: playerRows.filter((row) => row.player.checkedInAt !== null).length,
+      checkedIn: visiblePlayerRows.filter((row) => row.player.checkedInAt !== null).length,
     },
-    players: playerRows.map((row) => {
+    players: visiblePlayerRows.map((row) => {
       const history = row.player.userId ? histories.get(row.player.userId) ?? [] : [];
       const matchesPlayed = row.matchesPlayed ?? history.length;
       return {
@@ -224,6 +252,7 @@ export async function tapInAsGuest(
   input: GuestTapInInput,
 ): Promise<PublicMatch> {
   const snapHandle = normalizeSnapHandle(input.snapHandle);
+  const guestName = normalizeGuestName(input.name);
   if (snapHandle.length < 2) {
     throw new ApiError("validation_failed", "Snap handle must contain at least two characters");
   }
@@ -246,12 +275,17 @@ export async function tapInAsGuest(
         eq(matchPlayers.guestSnap, snapHandle),
       ));
     assertUniqueGuestTapIn(Boolean(duplicate));
+    const pendingGuests = loaded.players.filter((player) =>
+      !player.isVerified && (player.rsvp === "in" || player.rsvp === "conditional")
+    ).length;
+    const pendingLimit = loaded.facts.maxPlayers ?? 40;
+    assertPendingGuestCapacity(pendingGuests, pendingLimit);
 
     const playerId = crypto.randomUUID();
     await tx.insert(matchPlayers).values({
       id: playerId,
       matchId: match.id,
-      guestName: input.name.trim(),
+      guestName,
       guestSnap: snapHandle,
       rsvp: "in",
       source: "web_guest",
@@ -338,17 +372,16 @@ export async function claimShadowProfiles(
     const shadows = await tx.select().from(matchPlayers).where(and(
       eq(matchPlayers.source, "web_guest"),
       eq(matchPlayers.guestSnap, snapHandle),
-    ));
+    )).orderBy(asc(matchPlayers.matchId));
     if (shadows.length === 0) return 0;
 
-    const existing = await tx.select().from(matchPlayers).where(and(
-      inArray(matchPlayers.matchId, shadows.map((shadow) => shadow.matchId)),
-      eq(matchPlayers.userId, args.userId),
-    ));
-    const existingByMatch = new Map(existing.map((row) => [row.matchId, row]));
-
     for (const shadow of shadows) {
-      const member = existingByMatch.get(shadow.matchId);
+      const before = await loadMatchForUpdate(tx, shadow.matchId);
+      const statusBefore = deriveStatus(before.facts, before.players, before.roles, now);
+      const [member] = await tx.select().from(matchPlayers).where(and(
+        eq(matchPlayers.matchId, shadow.matchId),
+        eq(matchPlayers.userId, args.userId),
+      ));
       const plan = planShadowClaim(shadow, member, args.userId, now);
       if (plan.kind === "merge") {
         await tx.update(matchPlayers).set(plan.patch).where(eq(matchPlayers.id, plan.memberId));
@@ -362,6 +395,14 @@ export async function claimShadowProfiles(
         userId: args.userId,
         payload: { shadowPlayerId: shadow.id },
       });
+      await promoteFromWaitlist(tx, shadow.matchId, now);
+      const after = await loadMatchForUpdate(tx, shadow.matchId);
+      const statusAfter = deriveStatus(after.facts, after.players, after.roles, now);
+      await tx.update(matches).set({ status: statusAfter, updatedAt: now })
+        .where(eq(matches.id, shadow.matchId));
+      if (statusAfter === "at_risk" && statusBefore !== "at_risk") {
+        await recordEvent(tx, { kind: "match.at_risk", matchId: shadow.matchId });
+      }
     }
     await tx.update(profiles).set({ claimedShadowAt: now, updatedAt: now }).where(eq(profiles.userId, args.userId));
     return shadows.length;

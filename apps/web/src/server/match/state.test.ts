@@ -158,6 +158,13 @@ describe("decideRsvp", () => {
     expect(result).toEqual({ allowed: false, reason: "match_cancelled" });
   });
 
+  it("refuses an RSVP on an unpublished draft", () => {
+    expect(decideRsvp(match({ publishedAt: null }), [], "in", BEFORE, opts)).toEqual({
+      allowed: false,
+      reason: "rsvp_closed",
+    });
+  });
+
   it("refuses once the match is over", () => {
     const result = decideRsvp(match(), players(4), "in", AFTER, opts);
     expect(result).toEqual({ allowed: false, reason: "rsvp_closed" });
