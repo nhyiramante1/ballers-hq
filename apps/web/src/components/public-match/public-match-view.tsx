@@ -2,69 +2,126 @@ import type { PublicMatch } from "@campus-ball/shared/contract";
 
 import { PublicPlayerRow } from "./public-player-row";
 import { PublicRoleRow } from "./public-role-row";
-import { Panel, StatusPill, Stat } from "@/components/ui/surfaces";
+import { SlotMeter } from "./slot-meter";
 import { Button } from "@/components/ui/button";
 import { BallMark } from "@/components/brand/ball-mark";
 import {
   formatKickoff,
-  publicCountCopy,
+  publicHeadline,
   publicRoleBlocker,
   publicRosters,
+  thresholdSlots,
 } from "@/view-models/public-match";
 
+/**
+ * The cold-open surface.
+ *
+ * This is reached from a Snapchat link by people who may not have the app and may not
+ * know what it is. It is not a dashboard for someone already invested — it is a poster.
+ * So the order is the order a stranger's questions actually arrive in:
+ *
+ *   1. Is this happening?      → the headline, in words, at display size
+ *   2. When and where?         → immediately under it
+ *   3. Can I still get in?     → the slot meter; empty pips are the spaces left
+ *   4. How do I?               → the action, before any scrolling
+ *   5. Who else is coming?     → supporting evidence, below
+ *
+ * The previous version was a flat stack of equal-weight sections with the status in a
+ * small pill and the action buried under the roster, which answered question 5 first
+ * and question 1 barely at all.
+ */
 export function PublicMatchView({ match }: { match: PublicMatch }) {
-  const counts = publicCountCopy(match);
   const rosters = publicRosters(match);
   const blocker = publicRoleBlocker(match);
-  const needed = Math.max(0, match.minPlayers - match.counts.confirmed);
+  const slots = thresholdSlots(match);
+  const { headline, tone } = publicHeadline(match);
+
+  const headlineTone =
+    tone === "primary"
+      ? "text-primary"
+      : tone === "warning"
+        ? "text-warning"
+        : "text-foreground";
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-5 py-10 sm:px-8 sm:py-14">
-      <header className="flex flex-col gap-4">
-        <div className="flex items-center gap-2">
-          <BallMark size={20} className="text-primary" />
-          <span className="label-caps">Calvin Ballers</span>
-        </div>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex flex-col gap-1.5">
-            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-              {match.venueName}
-            </h1>
-            <p className="text-foreground-muted">
-              {match.venueArea} · {formatKickoff(match.kickoffAt)}
-            </p>
-          </div>
-          <StatusPill status={match.status} />
-        </div>
-      </header>
+    <main className="mx-auto flex w-full max-w-xl flex-col px-5 py-8 sm:px-8 sm:py-12">
+      <div className="flex items-center gap-2">
+        <BallMark size={18} className="text-primary" />
+        <span className="label-caps">Calvin Ballers</span>
+      </div>
 
-      <Panel accent={match.status === "locked"} className="p-6">
-        <div className="flex flex-wrap items-end gap-10">
-          <Stat value={match.counts.confirmed} label="Confirmed" emphasis tone="primary" />
-          {counts.likely ? (
-            <Stat value={counts.likely} label="Likely to show" tone="muted" />
-          ) : null}
-          {counts.guests ? (
-            <Stat value={counts.guests} label="Guests pending" tone="muted" />
-          ) : null}
+      {/* Question 1 and 2. Status is the headline, in words — never colour alone. */}
+      <h1
+        className={`mt-7 text-balance text-4xl font-bold leading-[1.05] tracking-tight sm:text-5xl ${headlineTone}`}
+      >
+        {headline}
+      </h1>
+      <p className="mt-3 text-lg text-foreground">
+        {match.venueName}
+        <span className="text-foreground-muted"> · {match.venueArea}</span>
+      </p>
+      <p className="text-lg text-foreground-muted">
+        {formatKickoff(match.kickoffAt)}
+      </p>
+
+      {/* Question 3. */}
+      <div className="mt-8">
+        <SlotMeter
+          filled={slots.filled}
+          total={slots.total}
+          surplus={slots.surplus}
+          tone={tone === "warning" ? "warning" : "primary"}
+        />
+      </div>
+
+      {/* The three numbers stay visually separate. Merging verified players, guests and
+          a prediction into one figure is the specific dishonesty this product exists to
+          avoid, so they never share a container. */}
+      <dl className="mt-5 flex flex-wrap items-baseline gap-x-7 gap-y-2">
+        <div className="flex items-baseline gap-2">
+          <dd className="tabular font-mono text-3xl font-bold leading-none">
+            {match.counts.confirmed}
+          </dd>
+          <dt className="label-caps">Confirmed</dt>
         </div>
-        <p className="mt-6 border-t border-divider pt-4 text-sm text-foreground-muted">
-          {needed > 0
-            ? `${needed} more needed to lock this match.`
-            : "Threshold met — this match is on."}
-        </p>
-      </Panel>
+        {match.counts.expectedTurnout !== null ? (
+          <div className="flex items-baseline gap-2">
+            <dd className="tabular font-mono text-xl font-semibold leading-none text-foreground-muted">
+              ~{Math.round(match.counts.expectedTurnout)}
+            </dd>
+            <dt className="label-caps">Likely</dt>
+          </div>
+        ) : null}
+        {match.counts.guestsPending > 0 ? (
+          <div className="flex items-baseline gap-2">
+            <dd className="tabular font-mono text-xl font-semibold leading-none text-foreground-muted">
+              {match.counts.guestsPending}
+            </dd>
+            <dt className="label-caps">Guests pending</dt>
+          </div>
+        ) : null}
+      </dl>
 
       {blocker ? (
-        <p className="rounded-xl border border-warning/60 bg-warning/10 px-4 py-3 text-sm font-semibold text-warning">
+        <p className="mt-6 rounded-xl border border-warning/50 bg-warning/10 px-4 py-3 text-sm font-semibold text-warning">
           {blocker}
         </p>
       ) : null}
 
-      <section className="flex flex-col gap-3">
-        <h2 className="label-caps">
-          Confirmed squad · {rosters.verified.length}
-        </h2>
+      {/* Question 4 — above the fold, not after the roster. */}
+      <a href="calvinballers://" className="mt-8 block">
+        <Button size="lg" className="w-full">
+          Open in Calvin Ballers
+        </Button>
+      </a>
+      <p className="mt-3 text-center text-sm leading-relaxed text-foreground-muted">
+        Pickup football at Calvin. Everyone counted above tapped in themselves —
+        that&rsquo;s the whole point.
+      </p>
+
+      {/* Question 5 onward: evidence, deliberately below the decision. */}
+      <section className="mt-12 flex flex-col gap-3 border-t border-divider pt-8">
+        <h2 className="label-caps">Coming · {rosters.verified.length}</h2>
         <ul className="flex flex-col">
           {rosters.verified.map((player, i) => (
             // Display names are not unique — two Kofis would collide on name alone.
@@ -74,10 +131,13 @@ export function PublicMatchView({ match }: { match: PublicMatch }) {
       </section>
 
       {rosters.pendingGuests.length > 0 ? (
-        <section className="flex flex-col gap-3">
+        <section className="mt-8 flex flex-col gap-3">
           <h2 className="label-caps">
-            Guests pending approval · {rosters.pendingGuests.length}
+            Guests · {rosters.pendingGuests.length} awaiting approval
           </h2>
+          <p className="text-sm text-foreground-muted">
+            Not counted as confirmed until the host approves them.
+          </p>
           <ul className="flex flex-col">
             {rosters.pendingGuests.map((player, i) => (
               <PublicPlayerRow key={`${player.displayName}-${i}`} player={player} />
@@ -86,20 +146,14 @@ export function PublicMatchView({ match }: { match: PublicMatch }) {
         </section>
       ) : null}
 
-      <section className="flex flex-col gap-3">
-        <h2 className="label-caps">Match roles</h2>
+      <section className="mt-8 flex flex-col gap-3">
+        <h2 className="label-caps">Kit</h2>
         <ul className="grid gap-2 sm:grid-cols-2">
           {match.roles.map((role) => (
             <PublicRoleRow key={role.kind} role={role} />
           ))}
         </ul>
       </section>
-
-      <a href="calvinballers://" className="mt-2">
-        <Button size="lg" className="w-full">
-          Open in Calvin Ballers
-        </Button>
-      </a>
     </main>
   );
 }

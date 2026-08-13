@@ -40,3 +40,62 @@ export function publicRoleBlocker(match: Pick<PublicMatch, "roles">): string | n
 export function publicStatusCopy(status: PublicMatch["status"]): string {
   return ({ draft: "DRAFT", filling: "FILLING", locked: "MATCH IS ON", at_risk: "AT RISK", live: "LIVE", completed: "COMPLETED", settled: "SETTLED", cancelled: "CANCELLED" })[status];
 }
+
+/**
+ * The one sentence a cold visitor needs.
+ *
+ * This page is opened from a Snapchat link by people who do not have the app and may
+ * not know what it is. The first question is never "who is on the roster" — it is
+ * "is this actually happening, and can I still get in". So status becomes the headline
+ * rather than a pill in the corner, and it is phrased as an answer, not a label.
+ */
+export function publicHeadline(
+  match: Pick<PublicMatch, "status" | "counts" | "minPlayers">,
+): { headline: string; tone: "primary" | "warning" | "muted" } {
+  const needed = Math.max(0, match.minPlayers - match.counts.confirmed);
+
+  switch (match.status) {
+    case "locked":
+      return { headline: "Match is on", tone: "primary" };
+    case "live":
+      return { headline: "Playing now", tone: "primary" };
+    case "at_risk":
+      // Deliberately does not say how many dropped — PublicMatch carries no such
+      // history, and inventing it is the one thing this product cannot do.
+      return { headline: `At risk — need ${needed} more`, tone: "warning" };
+    case "filling":
+      return {
+        headline: needed === 1 ? "1 more to lock" : `${needed} more to lock`,
+        tone: "muted",
+      };
+    case "cancelled":
+      return { headline: "Match cancelled", tone: "warning" };
+    case "completed":
+    case "settled":
+      return { headline: "Match finished", tone: "muted" };
+    case "draft":
+      return { headline: "Not published yet", tone: "muted" };
+  }
+}
+
+/**
+ * One slot per place needed, so the count can be *counted* rather than taken on trust.
+ *
+ * A bare "8 confirmed" asks the reader to believe a number. Eight filled pips next to
+ * two empty ones shows the same fact in a form that cannot overstate itself — which is
+ * the entire thesis of the product rendered as a control.
+ *
+ * Confirmed can exceed the threshold once a match locks and more people tap in; the
+ * meter caps at the threshold rather than growing, and `surplus` carries the rest.
+ */
+export function thresholdSlots(
+  match: Pick<PublicMatch, "counts" | "minPlayers">,
+): { filled: number; total: number; surplus: number } {
+  const total = Math.max(0, match.minPlayers);
+  const confirmed = Math.max(0, match.counts.confirmed);
+  return {
+    filled: Math.min(confirmed, total),
+    total,
+    surplus: Math.max(0, confirmed - total),
+  };
+}

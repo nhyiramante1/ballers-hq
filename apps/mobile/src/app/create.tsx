@@ -73,7 +73,7 @@ export default function CreateMatchScreen() {
       <ActionButton label="Cancel" tone="secondary" onPress={() => router.back()} />
       <ThemedText type="caption" themeColor="primary">CALL A BALL</ThemedText>
       <ThemedText type="title">New match</ThemedText>
-      <Field label="Venue" error={issues.venueId}><ThemedText>Commons Field</ThemedText></Field>
+      <Field label="Venue" error={issues.venueId}><ThemedText>Phi Chi Field</ThemedText></Field>
       <View style={styles.twoColumns}>
         <Field label="Kickoff date" error={issues.kickoffAt}><TextInput accessibilityLabel="Kickoff date" autoCapitalize="none" value={kickoffDate} onChangeText={setKickoffDate} style={fieldStyle} placeholder="YYYY-MM-DD" placeholderTextColor={theme.textSecondary} /></Field>
         <Field label="Kickoff time" error={issues.kickoffAt}><TextInput accessibilityLabel="Kickoff time" autoCapitalize="characters" value={kickoffTime} onChangeText={setKickoffTime} style={fieldStyle} placeholder="4:00 PM" placeholderTextColor={theme.textSecondary} /></Field>
