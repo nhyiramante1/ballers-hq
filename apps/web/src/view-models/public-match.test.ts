@@ -59,11 +59,18 @@ describe("publicHeadline", () => {
     expect(publicHeadline(full).headline).toBe("All places filled");
   });
 
+  it("accepts a legitimate count containing a zero digit", () => {
+    // Guards the guard. An unbounded /0/ would reject this, and a regex built from
+    // literal control characters — which is what was here — would accept anything.
+    const empty = { counts: { confirmed: 0, expectedTurnout: null, guestsPending: 0, checkedIn: 0 }, minPlayers: 10, status: "filling" as const };
+    expect(publicHeadline(empty).headline).toBe("10 more to lock");
+  });
+
   it("never prints a zero count in any headline", () => {
     const statuses = ["filling", "at_risk", "locked", "live", "cancelled", "completed", "settled", "draft"] as const;
     for (const status of statuses) {
       const full = { counts: { confirmed: 12, expectedTurnout: null, guestsPending: 0, checkedIn: 0 }, minPlayers: 10, status };
-      expect(publicHeadline(full).headline).not.toMatch(/0/);
+      expect(publicHeadline(full).headline).not.toMatch(/\b0\b/);
     }
   });
 });
