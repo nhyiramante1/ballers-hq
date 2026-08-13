@@ -36,14 +36,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function PublicMatchPage({ params }: Props) {
   const { slug } = await params;
   const match = await getMatch(slug);
-  return (
-    <>
-      <PublicMatchView match={match} />
-      {/* Must track PublicMatchView's max width — the form reads as part of the same
-          poster column, and a wider wrapper puts a visible step under it. */}
-      <div className="mx-auto w-full max-w-xl px-5 pb-12 sm:px-8">
-        <GuestTapInForm match={match} />
-      </div>
-    </>
-  );
+  // Passed as a slot rather than rendered beside the view. As a sibling it sat outside
+  // the `main` landmark, so the one action a visitor without the app can take was
+  // unreachable by landmark navigation — on the page whose entire premise is that its
+  // readers do not have the app.
+  return <PublicMatchView match={match} guestAction={<GuestTapInForm match={match} />} />;
 }

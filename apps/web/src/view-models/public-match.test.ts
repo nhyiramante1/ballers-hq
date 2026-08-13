@@ -1,7 +1,7 @@
 import { createMockApi } from "@campus-ball/shared/mock";
 import { describe, expect, it } from "vitest";
 
-import { formatKickoff, publicCountCopy, publicHeadline, publicRoleBlocker, publicRosters, thresholdSlots } from "./public-match";
+import { formatKickoff, publicCountCopy, publicHeadline, publicRoleBlocker, publicRosters, showsReliabilityMark, thresholdSlots } from "./public-match";
 
 describe("public match view model", () => {
   it("keeps confirmed and guests separate", async () => {
@@ -59,11 +59,18 @@ describe("publicHeadline", () => {
     expect(publicHeadline(full).headline).toBe("All places filled");
   });
 
+  it("accepts a legitimate count containing a zero digit", () => {
+    // Guards the guard. An unbounded /0/ would reject this, and a regex built from
+    // literal control characters — which is what was here — would accept anything.
+    const empty = { counts: { confirmed: 0, expectedTurnout: null, guestsPending: 0, checkedIn: 0 }, minPlayers: 10, status: "filling" as const };
+    expect(publicHeadline(empty).headline).toBe("10 more to lock");
+  });
+
   it("never prints a zero count in any headline", () => {
     const statuses = ["filling", "at_risk", "locked", "live", "cancelled", "completed", "settled", "draft"] as const;
     for (const status of statuses) {
       const full = { counts: { confirmed: 12, expectedTurnout: null, guestsPending: 0, checkedIn: 0 }, minPlayers: 10, status };
-      expect(publicHeadline(full).headline).not.toMatch(/0/);
+      expect(publicHeadline(full).headline).not.toMatch(/\b0\b/);
     }
   });
 });
@@ -83,5 +90,28 @@ describe("thresholdSlots", () => {
   it("handles an empty match without producing negative slots", () => {
     expect(thresholdSlots({ counts: { confirmed: 0, expectedTurnout: null, guestsPending: 0, checkedIn: 0 }, minPlayers: 10 }))
       .toEqual({ filled: 0, total: 10, surplus: 0 });
+  });
+});
+
+describe("showsReliabilityMark", () => {
+  it("marks the top tier", () => {
+    expect(showsReliabilityMark("always")).toBe(true);
+  });
+
+  // Negative and exhaustive on purpose: a positive-only policy is defined entirely by
+  // what it refuses to print, so a test covering only "always" would pass against a
+  // function that marked every player — which is the behaviour being removed.
+  it.each(["usually", "flaky", "new"] as const)(
+    "never marks %s on a page anyone with the link can open",
+    (badge) => {
+      expect(showsReliabilityMark(badge)).toBe(false);
+    },
+  );
+
+  it("leaves no tier wording on the rendered roster except the top tier", async () => {
+    const match = await createMockApi().getPublicMatch("match-on");
+    const marked = match.players.filter((player) => showsReliabilityMark(player.badge));
+    expect(marked.length).toBeGreaterThan(0);
+    expect(marked.every((player) => player.badge === "always")).toBe(true);
   });
 });

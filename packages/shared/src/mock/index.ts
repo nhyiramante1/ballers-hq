@@ -10,15 +10,30 @@ import type {
   PlayerSummary,
   PublicMatch,
   RsvpInput,
+  Venue,
 } from "../contract";
 import { expectedTurnout, showRate } from "@campus-ball/shared/reliability";
-import { createFixtureState, type MockPlayerFixture, type MockState } from "./fixtures";
+import { createFixtureState, fixtureVenues, type MockPlayerFixture, type MockState } from "./fixtures";
 
 export type { MockState } from "./fixtures";
 export { createFixtureState } from "./fixtures";
 
+/*
+ * NOTE — cross-lane edit, 2026-08-13.
+ *
+ * `listVenues` and the `createMatch` venue lookup below were added by Claude OG on the
+ * owner's explicit instruction, not by Codex, who owns this file under WORKPLAN.md §11.
+ * The mobile create form could not offer the three seeded venues while `MatchApi` had
+ * no way to list them and `createMatch` hardcoded acceptance to a single venue, so the
+ * form would have shown three choices and rejected two.
+ *
+ * Codex: the corresponding `GET /api/venues` route does not exist yet, so
+ * `createHttpMatchApi` will 404 on this method until you add it. `routes.venues` is
+ * already reserved in the contract. Nothing else in this file was touched.
+ */
 export interface MatchApi {
   listMatches(): Promise<MatchSummary[]>;
+  listVenues(): Promise<Venue[]>;
   getMatch(matchId: string): Promise<MatchDetail>;
   getPublicMatch(slug: string): Promise<PublicMatch>;
   createMatch(input: CreateMatchInput): Promise<MatchDetail>;
@@ -209,10 +224,18 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       );
     },
 
+    async listVenues() {
+      return copy<Venue[]>([...fixtureVenues]);
+    },
+
     async createMatch(input) {
       const host = state.players.find((player) => player.id === state.currentUserId);
-      const selectedVenue = state.matches[0]?.venue;
-      if (!host || !selectedVenue || input.venueId !== selectedVenue.id) {
+      // Resolved against the whole venue catalogue rather than `state.matches[0].venue`.
+      // The seeded venues have different check-in radii (120/120/220), so accepting only
+      // whichever venue happened to be on the first fixture match meant a host could not
+      // call a ball anywhere else — and the create form could not honestly offer a choice.
+      const selectedVenue = fixtureVenues.find((venue) => venue.id === input.venueId);
+      if (!host || !selectedVenue) {
         throw new ApiClientError("validation_failed", "Unknown venue");
       }
 

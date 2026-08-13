@@ -5,11 +5,41 @@ import { ThemedText } from '@/components/themed-text';
 import { ReliabilityBadge } from '@/components/ui/reliability-badge';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { ratingCopy, showRateCopy } from '@/view-models/player';
+import { ratingCopy, showsReliabilityMark, squadShowRateCopy } from '@/view-models/player';
 
+/**
+ * A teammate as seen by someone else.
+ *
+ * The row carries a live show-rate percentage and, for the top tier only, a positive
+ * mark. `squadShowRateCopy` holds why the number is here and why it is gated;
+ * `showsReliabilityMark` holds why the mark is positive-only. No row ever carries a
+ * negative label.
+ *
+ * The accessibility label is assembled from the same values the row renders, so a
+ * screen-reader user gets what a sighted user gets — not the previous version of it.
+ * That is easy to lose whenever this row changes, and it has to be checked each time.
+ */
 export function PlayerRow({ player }: { player: PlayerSummary }) {
   const theme = useTheme();
-  return <View style={[styles.row, { borderColor: theme.border }]} accessibilityLabel={`${player.displayName}, ${ratingCopy(player)}, ${showRateCopy(player.showRate)}`}><View style={styles.copy}><ThemedText type="section">{player.displayName}{player.jerseyNo === null ? '' : ` #${player.jerseyNo}`}</ThemedText><ThemedText themeColor="textSecondary">{player.positions.length > 0 ? player.positions.join(' · ').toUpperCase() : 'No position set'}</ThemedText><ThemedText type="caption" themeColor="textSecondary">{ratingCopy(player)} · {showRateCopy(player.showRate)}</ThemedText></View><ReliabilityBadge badge={player.badge} /></View>;
+  const positions = player.positions.length > 0 ? player.positions.join(' · ').toUpperCase() : 'No position set';
+  const showRate = squadShowRateCopy(player);
+  return (
+    <View
+      style={[styles.row, { borderColor: theme.border }]}
+      accessibilityLabel={`${player.displayName}, ${positions}, ${ratingCopy(player)}, ${showRate}`}>
+      <View style={styles.copy}>
+        <ThemedText type="section">
+          {player.displayName}
+          {player.jerseyNo === null ? '' : ` #${player.jerseyNo}`}
+        </ThemedText>
+        <ThemedText themeColor="textSecondary">{positions}</ThemedText>
+        <ThemedText type="caption" themeColor="textSecondary">
+          {ratingCopy(player)} · {showRate}
+        </ThemedText>
+      </View>
+      {showsReliabilityMark(player.badge) && <ReliabilityBadge badge={player.badge} />}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({ row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderBottomWidth: 1, paddingVertical: Spacing.compact }, copy: { flex: 1, gap: Spacing.one } });

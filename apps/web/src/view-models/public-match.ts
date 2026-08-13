@@ -25,6 +25,28 @@ export function publicCountCopy(match: Pick<PublicMatch, "counts" | "minPlayers"
   };
 }
 
+/**
+ * Whether a roster row on the public page carries a reliability mark.
+ *
+ * Positive-only, by owner decision (2026-08-13) — the same rule as the mobile squad
+ * screen's `showsReliabilityMark`, which carries the fuller rationale. The short
+ * version: the top tier gets a mark, nobody gets a negative one, and the show-rate
+ * percentage appears only on your own profile.
+ *
+ * It matters more here than anywhere else in the product. This page is unauthenticated
+ * and opened cold from a Snapchat link, so the audience is not the squad — it is
+ * whoever the link reached. A verdict on a named person in front of that audience is a
+ * different act from the same words among friends.
+ *
+ * Deliberately duplicated rather than shared: `packages/shared` is another agent's lane
+ * under the ownership split, and a four-line predicate is not worth a cross-lane
+ * dependency. If the two ever disagree, this file and the mobile one are the pair to
+ * reconcile.
+ */
+export function showsReliabilityMark(badge: PublicMatch["players"][number]["badge"]): boolean {
+  return badge === "always";
+}
+
 export function publicRosters(match: Pick<PublicMatch, "players">) {
   return {
     verified: match.players.filter((player) => player.isVerified),

@@ -1,7 +1,7 @@
 import type { PlayerSummary } from '@campus-ball/shared/contract';
 import { describe, expect, it } from 'vitest';
 
-import { punctualityCopy, ratingCopy, showRateCopy, sortPlayers } from './player';
+import { punctualityCopy, ratingCopy, showRateCopy, sortPlayers, ratingParts, showsReliabilityMark, squadShowRateCopy, squadSummary, badgeLabel } from './player';
 
 function player(displayName: string, badge: PlayerSummary['badge']): PlayerSummary {
   return { id: crypto.randomUUID(), displayName, avatarUrl: null, snapHandle: null, positions: [], jerseyNo: null, rating: 80, isProvisional: false, matchesPlayed: 5, badge, showRate: 0.8, punctualityMinutes: 0 };
@@ -20,5 +20,66 @@ describe('player view model', () => {
     expect(punctualityCopy(-4)).toBe('Usually 4 min early');
     expect(punctualityCopy(9)).toBe('Usually 9 min late');
     expect(punctualityCopy(null)).toBe('No timing history');
+  });
+});
+
+describe('player card and squad presentation', () => {
+  it('separates the rating number from its qualifier so they can be sized apart', () => {
+    expect(ratingParts({ rating: 81.4, isProvisional: true })).toEqual({ value: '81', qualifier: 'Provisional' });
+    expect(ratingParts({ rating: 81.4, isProvisional: false })).toEqual({ value: '81', qualifier: null });
+  });
+
+  it('reports a hidden rating without inventing a number', () => {
+    expect(ratingParts({ rating: null, isProvisional: false })).toEqual({ value: null, qualifier: 'Rating hidden' });
+  });
+
+  it('marks the top tier', () => {
+    expect(showsReliabilityMark('always')).toBe(true);
+  });
+
+  it('shows a percentage on every tier, not only the unmarked ones', () => {
+    // The point of putting it on every row: a number that appeared only on the lower
+    // tiers would itself become the mark of the less reliable, which is the exact thing
+    // the positive-only rule exists to prevent.
+    for (const badge of ['always', 'usually', 'flaky'] as const) {
+      expect(squadShowRateCopy({ badge, showRate: 0.846 })).toBe('85% show rate');
+    }
+  });
+
+  it('withholds the percentage until three matches are played', () => {
+    // `new` is what reliabilityBadge returns exactly when matchesPlayed < 3, so this
+    // reuses that cut rather than restating the threshold. A rate derived from one or
+    // two outcomes is mostly the smoothing prior.
+    expect(squadShowRateCopy({ badge: 'new', showRate: 0.5 })).toBe('New');
+    expect(squadShowRateCopy({ badge: 'new', showRate: 1 })).toBe('New');
+  });
+
+  it('does not fabricate a rate for a player with no history at all', () => {
+    expect(squadShowRateCopy({ badge: 'usually', showRate: null })).toBe('New');
+  });
+
+  // Asserted exhaustively and negatively on purpose. The value of a positive-only
+  // policy is entirely in what it refuses to print, so a test that only checked the
+  // "always" case would pass against a function that marked everyone.
+  it.each<PlayerSummary['badge']>(['usually', 'flaky', 'new'])(
+    'never marks %s, so no row carries a negative verdict',
+    (badge) => {
+      expect(showsReliabilityMark(badge)).toBe(false);
+    },
+  );
+
+  it('summarises dependable players, not just headcount', () => {
+    const values = [player('Ama', 'always'), player('Kojo', 'always'), player('Kofi', 'flaky')];
+    expect(squadSummary(values)).toBe('3 players · 2 always show');
+  });
+
+  it('handles an empty squad and a single player without broken grammar', () => {
+    expect(squadSummary([])).toBe('No players yet');
+    expect(squadSummary([player('Ama', 'flaky')])).toBe('1 player · 0 always show');
+  });
+
+  it('labels a new player as having no history rather than being unreliable', () => {
+    expect(badgeLabel('new')).toBe('New — no history yet');
+    expect(badgeLabel('flaky')).toBe('Sometimes misses');
   });
 });

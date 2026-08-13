@@ -1,8 +1,9 @@
 import type { RoleKind, TeamMode } from '@campus-ball/shared';
+import type { Venue } from '@campus-ball/shared/contract';
 import { createMatchInput } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -13,12 +14,14 @@ import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
 import { kickoffIso } from '@/view-models/match';
 
-const venueId = '30000000-0000-4000-8000-000000000001';
 const roleOptions: RoleKind[] = ['ball', 'cones', 'bibs'];
 
 export default function CreateMatchScreen() {
   const api = useMatchApi();
   const theme = useTheme();
+  const [venues, setVenues] = useState<Venue[]>([]);
+  const [venueId, setVenueId] = useState<string | null>(null);
+  const [venuesFailed, setVenuesFailed] = useState(false);
   const [kickoffDate, setKickoffDate] = useState('2026-08-22');
   const [kickoffTime, setKickoffTime] = useState('4:00 PM');
   const [minPlayers, setMinPlayers] = useState('10');
@@ -33,8 +36,24 @@ export default function CreateMatchScreen() {
   const fieldStyle = [styles.input, { color: theme.text, borderColor: theme.border, backgroundColor: theme.backgroundElement }];
   const toggleRole = (role: RoleKind) => setRequiredRoles((current) => current.includes(role) ? current.filter((item) => item !== role) : [...current, role]);
 
+  // No default is pre-selected. The venue decides where people physically go and which
+  // check-in radius applies, and the three sit 300m to several miles apart — a silently
+  // pre-filled one is the field a host is most likely to skim past and get wrong.
+  useEffect(() => {
+    let active = true;
+    api.listVenues().then(
+      (result) => { if (active) setVenues(result); },
+      () => { if (active) setVenuesFailed(true); },
+    );
+    return () => { active = false; };
+  }, [api]);
+
   async function submit() {
     setServerError(null);
+    if (venueId === null) {
+      setIssues({ venueId: 'Pick where you are playing.' });
+      return;
+    }
     const kickoffAt = kickoffIso(kickoffDate, kickoffTime);
     if (!kickoffAt) {
       setIssues({ kickoffAt: 'Use a real date and a time like 4:00 PM.' });
@@ -73,7 +92,24 @@ export default function CreateMatchScreen() {
       <ActionButton label="Cancel" tone="secondary" onPress={() => router.back()} />
       <ThemedText type="caption" themeColor="primary">CALL A BALL</ThemedText>
       <ThemedText type="title">New match</ThemedText>
-      <Field label="Venue" error={issues.venueId}><ThemedText>Phi Chi Field</ThemedText></Field>
+      <Field label="Venue" error={issues.venueId}>
+        {venuesFailed ? (
+          <ThemedText themeColor="warning">Could not load the venues. Try again in a moment.</ThemedText>
+        ) : venues.length === 0 ? (
+          <ThemedText themeColor="textSecondary">Loading venues…</ThemedText>
+        ) : (
+          <View accessibilityRole="radiogroup" style={styles.venues}>
+            {venues.map((venue) => (
+              <VenueChoice
+                key={venue.id}
+                venue={venue}
+                selected={venue.id === venueId}
+                onPress={() => setVenueId(venue.id)}
+              />
+            ))}
+          </View>
+        )}
+      </Field>
       <View style={styles.twoColumns}>
         <Field label="Kickoff date" error={issues.kickoffAt}><TextInput accessibilityLabel="Kickoff date" autoCapitalize="none" value={kickoffDate} onChangeText={setKickoffDate} style={fieldStyle} placeholder="YYYY-MM-DD" placeholderTextColor={theme.textSecondary} /></Field>
         <Field label="Kickoff time" error={issues.kickoffAt}><TextInput accessibilityLabel="Kickoff time" autoCapitalize="characters" value={kickoffTime} onChangeText={setKickoffTime} style={fieldStyle} placeholder="4:00 PM" placeholderTextColor={theme.textSecondary} /></Field>
@@ -93,9 +129,37 @@ function Field({ label, error, children }: { label: string; error?: string; chil
   return <View style={styles.field}><ThemedText type="label">{label}</ThemedText>{children}{error && <ThemedText type="caption" themeColor="warning">{error}</ThemedText>}</View>;
 }
 
+/**
+ * Venues get full-width rows rather than the pill treatment the other options use.
+ *
+ * A venue is not the same class of choice as "draft teams" or "bring bibs" — it is the
+ * one field that sends people to a physical place, and picking the wrong one sends the
+ * squad to the wrong side of Grand Rapids. So it gets the area line beneath the name,
+ * and the name is set at body size rather than in `caption`, which uppercases: a pitch
+ * has a proper name and `PHI CHI FIELD` shouts it.
+ */
+function VenueChoice({ venue, selected, onPress }: { venue: Venue; selected: boolean; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      // Both spellings on purpose. Native reads `accessibilityState.checked`; on web,
+      // react-native-web did not emit an aria attribute from it, which left the radios
+      // with no announced selection at all — the one thing a radio has to convey.
+      accessibilityState={{ checked: selected }}
+      aria-checked={selected}
+      accessibilityLabel={`${venue.name}, ${venue.area}`}
+      onPress={onPress}
+      style={[styles.venue, { borderColor: selected ? theme.primary : theme.border, backgroundColor: theme.backgroundElement }]}>
+      <ThemedText themeColor={selected ? 'primary' : 'text'}>{venue.name}</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">{venue.area}</ThemedText>
+    </Pressable>
+  );
+}
+
 function Choice({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
   const theme = useTheme();
   return <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={[styles.choice, { borderColor: selected ? theme.primary : theme.border, backgroundColor: theme.backgroundElement }]}><ThemedText type="caption" themeColor={selected ? 'primary' : 'textSecondary'}>{label}</ThemedText></Pressable>;
 }
 
-const styles = StyleSheet.create({ field: { flex: 1, gap: Spacing.one }, input: { minHeight: 48, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.compact, fontSize: 16 }, notes: { minHeight: 96, paddingVertical: Spacing.compact, textAlignVertical: 'top' }, twoColumns: { flexDirection: 'row', gap: Spacing.two }, options: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two }, choice: { borderWidth: 1, borderRadius: Radius.pill, paddingHorizontal: Spacing.compact, paddingVertical: Spacing.two } });
+const styles = StyleSheet.create({ field: { flex: 1, gap: Spacing.one }, input: { minHeight: 48, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.compact, fontSize: 16 }, notes: { minHeight: 96, paddingVertical: Spacing.compact, textAlignVertical: 'top' }, twoColumns: { flexDirection: 'row', gap: Spacing.two }, options: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two }, venues: { gap: Spacing.one }, venue: { gap: 2, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.compact, paddingVertical: Spacing.two }, choice: { borderWidth: 1, borderRadius: Radius.pill, paddingHorizontal: Spacing.compact, paddingVertical: Spacing.two } });

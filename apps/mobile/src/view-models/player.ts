@@ -22,6 +22,91 @@ export function showRateCopy(rate: number | null): string {
   return rate === null ? 'New' : `${Math.round(rate * 100)}% show rate`;
 }
 
+/**
+ * Rating split into the number and its qualifier.
+ *
+ * `ratingCopy` fuses them into "80 · provisional", which forces both to the same type
+ * size. On the player card the number is the dominant object — it is what the whole
+ * rating engine exists to produce — and "provisional" is a footnote on it, so they
+ * have to be renderable at different weights.
+ */
+export function ratingParts(
+  player: Pick<PlayerSummary, 'rating' | 'isProvisional'>,
+): { value: string | null; qualifier: string | null } {
+  if (player.rating === null) return { value: null, qualifier: 'Rating hidden' };
+  return {
+    value: String(Math.round(player.rating)),
+    qualifier: player.isProvisional ? 'Provisional' : null,
+  };
+}
+
+const badgeLabels: Record<PlayerSummary['badge'], string> = {
+  always: 'Always shows',
+  usually: 'Usually shows',
+  flaky: 'Sometimes misses',
+  new: 'New — no history yet',
+};
+
+export function badgeLabel(badge: PlayerSummary['badge']): string {
+  return badgeLabels[badge];
+}
+
+/**
+ * Whether a player's row carries a reliability mark when *someone else* is reading it.
+ *
+ * Positive-only, by owner decision (2026-08-13). Reliability is real information and
+ * the product turns on it, but there is a difference between the app helping you judge
+ * a count and the app publishing a verdict on a named friend. The top tier gets a
+ * mark; nobody gets a negative one.
+ *
+ * The signal is not lost — it moves to where it does its work without naming anyone:
+ * `squadSummary` carries the aggregate, list order carries the ranking, and expected
+ * turnout on the match screens is already computed from the same show rates. A host
+ * can still tell whether a count of ten means ten.
+ *
+ * This governs other people's rows only. Your own profile shows your full show rate,
+ * because self-knowledge is not a public judgement.
+ */
+export function showsReliabilityMark(badge: PlayerSummary['badge']): boolean {
+  return badge === 'always';
+}
+
+/**
+ * The show rate as it appears on someone else's row in the squad list.
+ *
+ * An earlier pass removed this entirely, on the reasoning that a precise figure beside a
+ * named friend is a grade. The owner overruled it on 2026-08-13 with a better argument:
+ * **a number is honest and can be improved as time goes.** That is literally true of this
+ * implementation — `showRate` is recency-weighted and smoothed toward a prior, so it moves
+ * every match played. A badge is a threshold: you sit at `flaky` until you cross 0.7 and
+ * then it jumps. The percentage rewards turning up; the label only records that you did
+ * not.
+ *
+ * It appears on **every** row, including the marked ones. If only the unmarked rows
+ * carried a number, the number would itself become the mark of the less reliable — the
+ * exact thing the positive-only rule exists to prevent.
+ *
+ * The `new` badge is returned by `reliabilityBadge` precisely when `matchesPlayed < 3`, so
+ * reading the badge reuses that cut rather than restating the threshold here. A percentage
+ * derived from one or two outcomes is mostly the smoothing prior, and printing it would
+ * put a confident-looking number on the player who has earned the least of it.
+ */
+export function squadShowRateCopy(player: Pick<PlayerSummary, 'badge' | 'showRate'>): string {
+  return player.badge === 'new' ? 'New' : showRateCopy(player.showRate);
+}
+
+/**
+ * One line for the top of the squad screen. Counts the players you can actually rely
+ * on rather than just the headcount, which is the same distinction the match screens
+ * make between "confirmed" and "likely".
+ */
+export function squadSummary(players: PlayerSummary[]): string {
+  if (players.length === 0) return 'No players yet';
+  const dependable = players.filter((player) => player.badge === 'always').length;
+  const noun = players.length === 1 ? 'player' : 'players';
+  return `${players.length} ${noun} · ${dependable} always show`;
+}
+
 export function punctualityCopy(minutes: number | null): string {
   if (minutes === null) return 'No timing history';
   const rounded = Math.round(Math.abs(minutes));
