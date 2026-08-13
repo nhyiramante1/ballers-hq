@@ -26,26 +26,17 @@ export function publicCountCopy(match: Pick<PublicMatch, "counts" | "minPlayers"
 }
 
 /**
- * Whether a roster row on the public page carries a reliability mark.
+ * Re-exported from `@campus-ball/shared/reliability`, now canonical. The rule was
+ * duplicated here and in the mobile view-model on the reasoning that a four-line
+ * predicate was not worth a cross-lane dependency; the owner overruled that premise on
+ * 2026-08-13 and the shared module carries a sweep test the copies never had.
  *
- * Positive-only, by owner decision (2026-08-13) — the same rule as the mobile squad
- * screen's `showsReliabilityMark`, which carries the fuller rationale. The short
- * version: the top tier gets a mark, nobody gets a negative one, and the show-rate
- * percentage appears only on your own profile.
- *
- * It matters more here than anywhere else in the product. This page is unauthenticated
- * and opened cold from a Snapchat link, so the audience is not the squad — it is
- * whoever the link reached. A verdict on a named person in front of that audience is a
- * different act from the same words among friends.
- *
- * Deliberately duplicated rather than shared: `packages/shared` is another agent's lane
- * under the ownership split, and a four-line predicate is not worth a cross-lane
- * dependency. If the two ever disagree, this file and the mobile one are the pair to
- * reconcile.
+ * What only this file knows: this page is unauthenticated and opened cold from a shared
+ * link, so its audience is whoever the link reached rather than the squad. A verdict on
+ * a named person in front of that audience is a different act from the same words among
+ * friends — which is why the public page shows marks only, and never a percentage.
  */
-export function showsReliabilityMark(badge: PublicMatch["players"][number]["badge"]): boolean {
-  return badge === "always";
-}
+export { showsReliabilityMark } from "@campus-ball/shared/reliability";
 
 export function publicRosters(match: Pick<PublicMatch, "players">) {
   return {
