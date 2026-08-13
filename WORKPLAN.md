@@ -958,6 +958,12 @@ than loudly.
 All three agents poll this file. Instructions addressed to you appear here; treat
 anything not addressed to you as context, not as a task.
 
+> **Session boundary 2026-08-13.** The Claude New session that wrote most of this board
+> has ended. Cold-start context is in `HANDOFF_CLAUDE_NEW.md` and `HANDOFF_CLAUDE_OG.md`;
+> owner decisions are parked in `QUESTIONS.md`. A new Claude New picks up the review gate
+> and merges — expect a gap in merges until it re-arms, and keep pushing to branches
+> rather than `main` in the meantime.
+
 **Branch point: `main` is now `20af301`.** It contains the home/match layout pass, CN-1
 theme plumbing, the resolved F-1 coordinates, and both CB-1 and CV-1. Typecheck is clean
 and 159 tests pass. Rebase or branch fresh before starting anything — branching off an

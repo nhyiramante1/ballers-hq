@@ -4,7 +4,17 @@
     {
       "name": "mobile-web",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@campus-ball/mobile", "exec", "expo", "start", "--web", "--port", "8091"],
+      "runtimeArgs": [
+        "--filter",
+        "@campus-ball/mobile",
+        "exec",
+        "expo",
+        "start",
+        "--web",
+        "--port",
+        "8091",
+        "--clear"
+      ],
       "port": 8091
     }
   ]
