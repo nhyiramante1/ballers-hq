@@ -1,4 +1,5 @@
 import type { RoleKind, TeamMode } from '@campus-ball/shared';
+import { LOCALE, TIMEZONE } from '@campus-ball/shared/config';
 import type { Venue } from '@campus-ball/shared/contract';
 import { createMatchInput } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
@@ -16,6 +17,26 @@ import { kickoffIso } from '@/view-models/match';
 
 const roleOptions: RoleKind[] = ['ball', 'cones', 'bibs'];
 
+/**
+ * "Ends around 5:30 PM", or an empty string when the inputs are not yet a real time.
+ *
+ * Deliberately silent rather than showing an error: the kickoff fields have their own
+ * validation, and a second complaint about the same half-typed input is noise.
+ */
+function matchEndsLabel(dateText: string, timeText: string, durationText: string): string {
+  const kickoffAt = kickoffIso(dateText, timeText);
+  const minutes = Number(durationText);
+  if (kickoffAt === null || !Number.isInteger(minutes) || minutes <= 0) return '';
+  const ends = new Date(new Date(kickoffAt).getTime() + minutes * 60_000);
+  const time = new Intl.DateTimeFormat(LOCALE, {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+    timeZone: TIMEZONE,
+  }).format(ends);
+  return `Ends around ${time} · check-in closes then`;
+}
+
 export default function CreateMatchScreen() {
   const api = useMatchApi();
   const theme = useTheme();
@@ -24,6 +45,7 @@ export default function CreateMatchScreen() {
   const [venuesFailed, setVenuesFailed] = useState(false);
   const [kickoffDate, setKickoffDate] = useState('2026-08-22');
   const [kickoffTime, setKickoffTime] = useState('4:00 PM');
+  const [durationMin, setDurationMin] = useState('90');
   const [minPlayers, setMinPlayers] = useState('10');
   const [maxPlayers, setMaxPlayers] = useState('14');
   const [teamMode, setTeamMode] = useState<TeamMode>('none');
@@ -34,6 +56,12 @@ export default function CreateMatchScreen() {
   const [serverError, setServerError] = useState<string | null>(null);
 
   const fieldStyle = [styles.input, { color: theme.text, borderColor: theme.border, backgroundColor: theme.backgroundElement }];
+  // Shown under the duration field. Check-in closes at kickoff + this, and CB-6 marks a
+  // confirmed player who never checked in as no_show at the same moment — so a wrong
+  // duration does not just mislabel the match, it marks people absent who were still
+  // playing. Showing the resulting end time makes that consequence visible up front.
+  const endsAtLabel = matchEndsLabel(kickoffDate, kickoffTime, durationMin);
+
   const toggleRole = (role: RoleKind) => setRequiredRoles((current) => current.includes(role) ? current.filter((item) => item !== role) : [...current, role]);
 
   // No default is pre-selected. The venue decides where people physically go and which
@@ -59,13 +87,18 @@ export default function CreateMatchScreen() {
       setIssues({ kickoffAt: 'Use a real date and a time like 4:00 PM.' });
       return;
     }
+    const duration = Number(durationMin);
+    if (!Number.isInteger(duration) || duration <= 0) {
+      setIssues({ durationMin: 'Match length must be a whole number of minutes.' });
+      return;
+    }
     const maximum = maxPlayers.trim() === '' ? null : Number(maxPlayers);
     const minimum = Number(minPlayers);
     if (maximum !== null && maximum < minimum) {
       setIssues({ maxPlayers: 'Maximum players cannot be lower than players to lock.' });
       return;
     }
-    const parsed = createMatchInput.safeParse({ venueId, kickoffAt, durationMin: 90, minPlayers: minimum, maxPlayers: maximum, teamMode, requiredRoles, notes: notes.trim() === '' ? null : notes.trim() });
+    const parsed = createMatchInput.safeParse({ venueId, kickoffAt, durationMin: duration, minPlayers: minimum, maxPlayers: maximum, teamMode, requiredRoles, notes: notes.trim() === '' ? null : notes.trim() });
     if (!parsed.success) {
       const nextIssues: Record<string, string> = {};
       for (const issue of parsed.error.issues) {
@@ -115,6 +148,10 @@ export default function CreateMatchScreen() {
         <Field label="Kickoff time" side error={issues.kickoffAt}><TextInput accessibilityLabel="Kickoff time" autoCapitalize="characters" value={kickoffTime} onChangeText={setKickoffTime} style={fieldStyle} placeholder="4:00 PM" placeholderTextColor={theme.textSecondary} /></Field>
       </View>
       <ThemedText type="caption" themeColor="textSecondary">Local time</ThemedText>
+      <Field label="Match length (minutes)" error={issues.durationMin}>
+        <TextInput accessibilityLabel="Match length in minutes" keyboardType="number-pad" value={durationMin} onChangeText={setDurationMin} style={fieldStyle} />
+        <ThemedText type="caption" themeColor="textSecondary">{endsAtLabel}</ThemedText>
+      </Field>
       <View style={styles.twoColumns}><Field label="Players to lock" side error={issues.minPlayers}><TextInput accessibilityLabel="Players to lock" keyboardType="number-pad" value={minPlayers} onChangeText={setMinPlayers} style={fieldStyle} /></Field><Field label="Maximum (optional)" side error={issues.maxPlayers}><TextInput accessibilityLabel="Maximum players" keyboardType="number-pad" value={maxPlayers} onChangeText={setMaxPlayers} style={fieldStyle} /></Field></View>
       <Field label="Teams" error={issues.teamMode}><View style={styles.options}>{(['none', 'draft', 'auto'] as TeamMode[]).map((mode) => <Choice key={mode} label={mode} selected={teamMode === mode} onPress={() => setTeamMode(mode)} />)}</View></Field>
       <Field label="Required roles" error={issues.requiredRoles}><View style={styles.options}>{roleOptions.map((role) => <Choice key={role} label={role} selected={requiredRoles.includes(role)} onPress={() => toggleRole(role)} />)}</View></Field>
