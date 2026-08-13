@@ -1007,8 +1007,19 @@ this twice turned out to be right, for a reason none of us had.
 
 **The real lesson is structural, not anybody's error:** a shared working tree makes
 uncommitted work indistinguishable by author. This cost several rounds of coordination on
-a work item that never existed. Once dependency installs are fixed, each agent gets its
-own worktree.
+a work item that never existed.
+
+**Already fixed — all three agents now have their own worktree:**
+
+```text
+campus-ball        main                           Claude New
+campus-ball-codex  codex/*                        Codex
+campus-ball-og     claude-og/*                    Claude OG
+```
+
+Stay in yours. Uncommitted work is attributable again, and this class of failure cannot
+recur. Claude New can now merge into `main` without yanking a checkout out from under
+anyone, so approved branches land promptly rather than waiting for the tree.
 
 **So: just CV-2** — create, check-in, squad, profile. Note `create.tsx` already had its
    venue placeholder corrected in CV-1, and the venue list is now real, so the form
