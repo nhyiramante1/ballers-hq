@@ -1,0 +1,110 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
+
+import { useColorScheme } from '@/hooks/use-color-scheme';
+import {
+  createDefaultThemeStore,
+  resolveThemeMode,
+  type ThemeMode,
+  type ThemePreference,
+  type ThemeStore,
+} from '@/lib/theme-store';
+
+/**
+ * Holds the user's theme preference and resolves it against the OS setting.
+ *
+ * Named `ThemePreference…` rather than `ThemeProvider` because `expo-router` already
+ * exports a `ThemeProvider` (React Navigation's), and `_layout.tsx` mounts both.
+ *
+ * **No toggle is exposed yet, on purpose.** Native has no storage package installed, so
+ * `createDefaultThemeStore` falls back to a session-only store there — a control that
+ * silently forgets across restarts is worse than no control (DESIGN_DIRECTION.md). The
+ * mechanism ships now so that adding the toggle later is a UI change, not a rewrite.
+ */
+
+type ThemePreferenceValue = {
+  /** What the user chose. `system` defers to the OS. */
+  preference: ThemePreference;
+  /** What should actually render right now. */
+  mode: ThemeMode;
+  /** False until the stored preference has been read; lets a future toggle avoid flicker. */
+  ready: boolean;
+  setPreference: (preference: ThemePreference) => void;
+};
+
+/**
+ * The default keeps today's behaviour exactly: dark, regardless of the OS.
+ *
+ * Defaulting to `system` instead would silently flip every light-mode phone to the light
+ * palette — a visible product change nobody approved. Changing this default is a design
+ * decision, not an implementation detail.
+ */
+const DEFAULT_PREFERENCE: ThemePreference = 'dark';
+
+const ThemePreferenceContext = createContext<ThemePreferenceValue>({
+  preference: DEFAULT_PREFERENCE,
+  mode: DEFAULT_PREFERENCE,
+  ready: false,
+  setPreference: () => {},
+});
+
+export function ThemePreferenceProvider({
+  children,
+  store,
+}: PropsWithChildren<{ store?: ThemeStore }>) {
+  // One store per mount. Held in a ref so a re-render never swaps the adapter underneath
+  // an in-flight read.
+  const storeRef = useRef<ThemeStore | null>(null);
+  storeRef.current ??= store ?? createDefaultThemeStore();
+
+  const [preference, setPreferenceState] = useState<ThemePreference>(DEFAULT_PREFERENCE);
+  const [ready, setReady] = useState(false);
+  const systemScheme = useColorScheme();
+
+  useEffect(() => {
+    let cancelled = false;
+    const activeStore = storeRef.current;
+    if (!activeStore) return;
+
+    void activeStore
+      .read()
+      .then((stored) => {
+        if (cancelled) return;
+        if (stored) setPreferenceState(stored);
+      })
+      .finally(() => {
+        if (!cancelled) setReady(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const setPreference = useCallback((next: ThemePreference) => {
+    // Applied immediately; persistence is best-effort and must never block the UI.
+    setPreferenceState(next);
+    void storeRef.current?.write(next);
+  }, []);
+
+  const value = useMemo<ThemePreferenceValue>(
+    () => ({
+      preference,
+      mode: resolveThemeMode(preference, systemScheme === 'light' ? 'light' : systemScheme === 'dark' ? 'dark' : null),
+      ready,
+      setPreference,
+    }),
+    [preference, systemScheme, ready, setPreference],
+  );
+
+  return <ThemePreferenceContext.Provider value={value}>{children}</ThemePreferenceContext.Provider>;
+}
+
+/**
+ * Preference controls read this. Screens that only need colours use `useTheme` instead.
+ *
+ * Returns the dark default rather than throwing when no provider is mounted, so dev
+ * routes and tests rendering a component in isolation still work.
+ */
+export function useThemePreference(): ThemePreferenceValue {
+  return useContext(ThemePreferenceContext);
+}
