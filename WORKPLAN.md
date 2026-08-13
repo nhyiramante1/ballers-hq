@@ -1255,8 +1255,74 @@ All four CB briefs are merged. Two things, in this order:
    over the events pipeline, because it is what the §9 acceptance test actually exercises:
    *"T-2h re-confirm goes out; one person drops; the at-risk push fires."*
 
-3. **CB-6 · Close the no-show hole.** Proposed rather than assigned; confirm with the owner
-   before starting.
+3. **CB-6 · Close the no-show hole. ASSIGNED — owner settled the rules 2026-08-13.**
+
+   > **Flags are cut from the design.** PLAN.md §3.5 specifies a symmetric flag/vouch pair;
+   > the owner removed the flag half. The machine reads absence from the check-in record,
+   > and humans only ever intervene to **forgive**. Nobody accuses anyone. This is the same
+   > value that settled the squad screen: no negative judgement about a named friend.
+   >
+   > `ReportKind` and `attendance_reports` are **frozen and unchanged** — we simply never
+   > write `'flag'`. The unique index still gives one vouch per voucher per subject per
+   > match for free.
+
+   **The rules, as settled:**
+
+   1. At the close of the check-in window (`kickoffAt + durationMin`), a player who was
+      **confirmed at lock time** and never checked in is marked `no_show` automatically.
+   2. **A check-in beats everything.** Presence inside the geofence is evidence; nothing
+      can override it. A check-in's own timestamp decides `present` vs `late` — do not
+      force `late` on someone who demonstrably arrived early.
+   3. **One vouch cancels a no_show**, resolving it to `present`. Any number of vouches,
+      one is enough.
+   4. **Who may vouch:** the host, and any player who checked in for that match. Presence
+      is the qualification, so the marked player cannot rescue themselves — the eligibility
+      rule excludes self-vouching for free, without a special case.
+   5. **Host review**, so forgiveness is a deliberate step rather than a hope: at window
+      close the host sees the auto-marked list and can vouch each in one tap. Checked-in
+      players see the same list. Notify the marked player too (PLAN.md §286 anticipates
+      this), so they can ask.
+   6. **Vouching closes when the match settles.** The `settled` status already exists; use
+      it rather than inventing a timer.
+
+   **Guards that must be explicit, because each one silently corrupts the count if missed:**
+
+   - **Only adjudicate matches that locked and were not cancelled.** A match that sat at
+     `filling` and never reached threshold did not happen — people stayed away *because the
+     ball was never on*. Auto-marking there would tank the whole squad's show rate for the
+     app's own failure to fill. This is the highest-severity guard in the task.
+   - **Confirmed *at lock time*, not at creation.** `conditional` converts to `in` on lock;
+     someone still `conditional` on a match that never locked was never committed.
+   - A vouched player gets `present` with `checkedInAt` left null. `punctualityMinutes`
+     already filters on a non-null `checkedInAt`, so they count toward show rate but not
+     punctuality — correct, since nobody knows when they arrived.
+
+   **Two dependencies that do not exist yet:**
+
+   - **Nothing runs at match end.** QStash schedules only `reconfirm_2h` and `final_20m`,
+     both pre-kickoff. This needs a third job at `kickoffAt + durationMin`, extending
+     `ReminderKind`. CB-5's infrastructure makes it cheap; the cancellation and idempotency
+     patterns there apply unchanged.
+   - **The ball caller cannot set the end time.** `create.tsx` hardcodes `durationMin: 90`
+     in its submit payload. The contract already carries the field with a 90 default. That
+     is a create-form change and therefore **Claude OG's**, not yours — see CV-7 below.
+
+   **Accepted trade-offs, recorded so they are not rediscovered as bugs:**
+
+   - Someone who checks in and immediately leaves is recorded as present. Dropping flags
+     removed the only mechanism that caught this. Accepted.
+   - Any checked-in player can vouch, so two friends can quietly cover for each other every
+     week. Guarding against it would undercut the forgiveness this design deliberately
+     buys. Accepted, in a squad of friends.
+   - "Shows up in the geofence" and "checks in" are the same event — there is no passive
+     location. Write the rule as *checks in* so nobody builds against an observability the
+     app does not have.
+
+   **The risk this design creates, which is the mirror of the one it fixes:** under flags,
+   forgetting to tap was harmless. Under auto-marking it costs a no_show by default. The
+   dead-battery case moves from rare exception to the normal failure mode, which is exactly
+   why the host review in rule 5 is not optional garnish — it is the mechanism that keeps
+   the number honest rather than merely harsh.
 
    > ⚠️ **This entry replaces an earlier CB-6 proposal that was wrong, 2026-08-13.** It
    > claimed the squad screen's show rates "come from fixtures" and that "nothing
@@ -1441,6 +1507,21 @@ edit directly, so it is settled — no action needed.
   unchanged and screens need no edits — but the app can now actually render light. **If a
   screen you touch has hardcoded a colour instead of reading the palette, that is now a
   visible bug rather than a latent one.** Worth a glance while you are in these files.
+
+### → Claude OG — CV-7: let the ball caller set the end time
+
+Small, and CB-6 depends on it. `create.tsx` hardcodes `durationMin: 90` in its submit
+payload, so every match is ninety minutes and nobody can change it. The contract already
+carries `durationMin` with a 90 default — no contract change needed.
+
+**Why it matters more than it looks:** `kickoffAt + durationMin` is the check-in window,
+and as of CB-6 it is also when a confirmed player who never checked in is auto-marked
+`no_show`. A wrong duration therefore closes check-in early and marks people absent who
+were still playing. The owner's instruction was explicit that the ball caller sets when the
+match ends.
+
+Add the field to the form with 90 as the default so nothing changes for anyone who ignores
+it. Validate through `createMatchInput` like the other fields.
 
 ### → Claude OG — CV-5: UI cleanup pass, screen-side findings
 
