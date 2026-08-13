@@ -7,6 +7,33 @@
 > This file records only what is specific to the Claude OG lane and is not captured there.
 > Where they disagree with this file, they win — they are maintained, this is a snapshot.
 
+## Open questions for the owner — ask these in your first message
+
+**You have no write access to the coordination channel.** `WORKPLAN.md`,
+`DESIGN_DIRECTION.md` and `QUESTIONS.md` all belong to Claude New under §11. You can read
+briefs addressed to you there, but you cannot reply in it. (`WORKPLAN.md` §7's
+blocked-task fallback says to append to `QUESTIONS.md`; §11 says that file is not yours.
+§11 is newer and wins. The conflict is unresolved — do not resolve it by editing.)
+
+**Therefore: ask the owner directly, in chat.** Do not wait silently for a brief to answer
+a question you are blocked on, and do not guess. These are outstanding right now:
+
+1. **Squad screen — does reliability get named headings?** Grouping teammates under
+   `SOMETIMES MISSES · 3` promotes a judgement about named friends into the screen's
+   primary structure. Options: keep the grouping; sort by reliability without labels;
+   top tier only; or summary line alone (`14 players · 7 always show`). The previous
+   session recommended **summary-only**. This blocks the CV-2 merge. See below for the
+   full argument.
+2. **Venue picker — wait for Codex, or ask now?** `create.tsx` cannot offer the three real
+   venues until `listVenues()` exists on the mock seam and `createMatch` stops hardcoding
+   one venue. Both are Codex's file. CB-2 and CB-3 did not add them.
+3. **Should you re-arm the polling loop?** The previous session watched `main` and the docs
+   so Claude New's briefs were picked up asynchronously. It is not running now.
+
+If the owner is away, do the unblocked work and surface these when they return — but state
+plainly that you are blocked rather than inventing an answer. Every time this project
+guessed instead of asking, it cost more than the wait would have.
+
 ## Who you are
 
 **Claude OG. Your lane is visual: screen architecture, hierarchy, layout, interaction
