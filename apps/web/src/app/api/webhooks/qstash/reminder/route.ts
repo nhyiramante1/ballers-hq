@@ -1,0 +1,31 @@
+import { getDb } from "@campus-ball/db";
+import { ApiError } from "@/server/errors";
+import { apiResponse } from "@/server/http";
+import { parseReminderBody, recordReminderDue } from "@/server/qstash/service";
+import { verifyQStashSignature } from "@/server/qstash/signature";
+
+function required(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} is required`);
+  return value;
+}
+
+export async function POST(request: Request) {
+  return apiResponse(async () => {
+    const body = await request.text();
+    const signature = request.headers.get("upstash-signature");
+    if (!signature) throw new ApiError("unauthorized", "Missing QStash signature");
+    try {
+      verifyQStashSignature({
+        signature,
+        body,
+        url: request.url,
+        currentSigningKey: required("QSTASH_CURRENT_SIGNING_KEY"),
+        nextSigningKey: required("QSTASH_NEXT_SIGNING_KEY"),
+      });
+    } catch {
+      throw new ApiError("unauthorized", "Invalid QStash signature");
+    }
+    return { status: await recordReminderDue(getDb(), parseReminderBody(body)) };
+  });
+}
