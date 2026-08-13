@@ -1,10 +1,12 @@
 import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { ApiClientError, createMockApi } from "@campus-ball/shared/mock";
+import { getDb } from "@campus-ball/db";
 
 import { PublicMatchView } from "@/components/public-match/public-match-view";
 import { GuestTapInForm } from "@/components/public-match/guest-tap-in-form";
+import { ApiError } from "@/server/errors";
+import { getPublicMatch } from "@/server/match/guest";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -16,9 +18,9 @@ type Props = { params: Promise<{ slug: string }> };
  */
 const getMatch = cache(async (slug: string) => {
   try {
-    return await createMockApi().getPublicMatch(slug);
+    return await getPublicMatch(getDb(), slug);
   } catch (cause) {
-    if (cause instanceof ApiClientError && cause.code === "not_found") notFound();
+    if (cause instanceof ApiError && cause.code === "not_found") notFound();
     throw cause;
   }
 });

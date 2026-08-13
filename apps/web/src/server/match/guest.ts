@@ -1,0 +1,312 @@
+import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
+import {
+  matchPlayers,
+  matchRoles,
+  matches,
+  profiles,
+  users,
+  venues,
+} from "@campus-ball/db";
+import type { Db } from "@campus-ball/db";
+import type { GuestTapInInput, PublicMatch } from "@campus-ball/shared";
+import {
+  expectedTurnout,
+  reliabilityBadge,
+  showRate,
+  type MatchOutcome,
+} from "@campus-ball/shared/reliability";
+import { ApiError } from "../errors";
+import { loadMatchForUpdate, recordEvent } from "./repository";
+import {
+  countsAsConfirmed,
+  deriveStatus,
+  guestsPendingCount,
+  shouldConvertConditionals,
+} from "./state";
+
+export function normalizeSnapHandle(value: string): string {
+  return value.trim().replace(/^@+/, "").toLocaleLowerCase("en-US");
+}
+
+function publicStatusAllowed(status: string): boolean {
+  return status !== "draft";
+}
+
+async function loadHistories(db: Db, userIds: string[]): Promise<Map<string, MatchOutcome[]>> {
+  const histories = new Map<string, MatchOutcome[]>();
+  if (userIds.length === 0) return histories;
+  const rows = await db
+    .select({
+      userId: matchPlayers.userId,
+      attendance: matchPlayers.attendance,
+      checkedInAt: matchPlayers.checkedInAt,
+      kickoffAt: matches.kickoffAt,
+    })
+    .from(matchPlayers)
+    .innerJoin(matches, eq(matches.id, matchPlayers.matchId))
+    .where(and(inArray(matchPlayers.userId, userIds), ne(matchPlayers.attendance, "unknown")))
+    .orderBy(desc(matches.kickoffAt));
+  for (const row of rows) {
+    if (!row.userId || row.attendance === "unknown") continue;
+    const history = histories.get(row.userId) ?? [];
+    history.push({ kickoffAt: row.kickoffAt, attendance: row.attendance, checkedInAt: row.checkedInAt });
+    histories.set(row.userId, history);
+  }
+  return histories;
+}
+
+export async function getPublicMatch(db: Db, slug: string): Promise<PublicMatch> {
+  const [base] = await db
+    .select({ match: matches, venue: venues })
+    .from(matches)
+    .innerJoin(venues, eq(venues.id, matches.venueId))
+    .where(eq(matches.slug, slug));
+  if (!base || !publicStatusAllowed(base.match.status)) {
+    throw new ApiError("not_found", "Match not found");
+  }
+
+  const playerRows = await db
+    .select({
+      player: matchPlayers,
+      userName: users.name,
+      profileName: profiles.displayName,
+      matchesPlayed: profiles.matchesPlayed,
+    })
+    .from(matchPlayers)
+    .leftJoin(users, eq(users.id, matchPlayers.userId))
+    .leftJoin(profiles, eq(profiles.userId, matchPlayers.userId))
+    .where(eq(matchPlayers.matchId, base.match.id))
+    .orderBy(asc(matchPlayers.rsvpAt));
+  const roleRows = await db
+    .select({ role: matchRoles, userName: users.name, profileName: profiles.displayName })
+    .from(matchRoles)
+    .leftJoin(users, eq(users.id, matchRoles.claimedBy))
+    .leftJoin(profiles, eq(profiles.userId, matchRoles.claimedBy))
+    .where(eq(matchRoles.matchId, base.match.id));
+  const userIds = playerRows.flatMap((row) => row.player.userId ? [row.player.userId] : []);
+  const histories = await loadHistories(db, userIds);
+
+  const playerFacts = playerRows.map((row) => ({
+    rsvp: row.player.rsvp,
+    isVerified: row.player.isVerified,
+  }));
+  const roleFacts = roleRows.map((row) => ({
+    kind: row.role.kind,
+    isRequired: row.role.isRequired,
+    claimedBy: row.role.claimedBy,
+  }));
+  const status = deriveStatus({
+    publishedAt: base.match.createdAt,
+    cancelledAt: base.match.cancelledAt,
+    lockedAt: base.match.lockedAt,
+    kickoffAt: base.match.kickoffAt,
+    durationMin: base.match.durationMin,
+    minPlayers: base.match.minPlayers,
+    maxPlayers: base.match.maxPlayers,
+    ratingsRevealedAt: base.match.ratingsRevealedAt,
+  }, playerFacts, roleFacts, new Date());
+  const confirmed = playerFacts.filter(countsAsConfirmed).length;
+  const confirmedRows = playerRows.filter((row) => countsAsConfirmed(row.player));
+  const hasHistoricalRate = confirmedRows.some((row) => {
+    if (!row.player.userId) return false;
+    return (histories.get(row.player.userId)?.length ?? 0) > 0;
+  });
+  const rates = hasHistoricalRate ? confirmedRows.map((row) => {
+    if (!row.player.userId) return 0.8;
+    const history = histories.get(row.player.userId) ?? [];
+    return history.length === 0 ? 0.8 : showRate(history);
+  }) : [];
+
+  return {
+    slug: base.match.slug,
+    status,
+    venueName: base.venue.name,
+    venueArea: base.venue.area,
+    kickoffAt: base.match.kickoffAt.toISOString(),
+    minPlayers: base.match.minPlayers,
+    counts: {
+      confirmed,
+      guestsPending: guestsPendingCount(playerFacts),
+      expectedTurnout: rates.length === 0 ? null : expectedTurnout(rates),
+      checkedIn: playerRows.filter((row) => row.player.checkedInAt !== null).length,
+    },
+    players: playerRows.map((row) => {
+      const history = row.player.userId ? histories.get(row.player.userId) ?? [] : [];
+      const matchesPlayed = row.matchesPlayed ?? history.length;
+      return {
+        displayName: row.profileName ?? row.userName ?? row.player.guestName ?? "Guest",
+        badge: reliabilityBadge(history.length === 0 ? 0.8 : showRate(history), matchesPlayed),
+        isVerified: row.player.isVerified,
+      };
+    }),
+    roles: roleRows.map((row) => ({
+      kind: row.role.kind,
+      isRequired: row.role.isRequired,
+      claimedByName: row.role.claimedBy ? row.profileName ?? row.userName ?? "Player" : null,
+    })),
+  };
+}
+
+export async function tapInAsGuest(
+  db: Db,
+  slug: string,
+  input: GuestTapInInput,
+): Promise<PublicMatch> {
+  const snapHandle = normalizeSnapHandle(input.snapHandle);
+  if (snapHandle.length < 2) {
+    throw new ApiError("validation_failed", "Snap handle must contain at least two characters");
+  }
+  await db.transaction(async (tx) => {
+    const [match] = await tx
+      .select({ id: matches.id })
+      .from(matches)
+      .where(eq(matches.slug, slug));
+    if (!match) throw new ApiError("not_found", "Match not found");
+    const loaded = await loadMatchForUpdate(tx, match.id);
+    const status = deriveStatus(loaded.facts, loaded.players, loaded.roles, new Date());
+    if (status === "draft" || status === "cancelled" || status === "completed" || status === "settled") {
+      throw new ApiError("not_found", "Match is not open for guest tap-in");
+    }
+
+    const [duplicate] = await tx
+      .select({ id: matchPlayers.id })
+      .from(matchPlayers)
+      .where(and(
+        eq(matchPlayers.matchId, match.id),
+        eq(matchPlayers.source, "web_guest"),
+        eq(matchPlayers.guestSnap, snapHandle),
+      ));
+    if (duplicate) {
+      throw new ApiError("rate_limited", "This Snap handle already tapped in");
+    }
+
+    const playerId = crypto.randomUUID();
+    await tx.insert(matchPlayers).values({
+      id: playerId,
+      matchId: match.id,
+      guestName: input.name.trim(),
+      guestSnap: snapHandle,
+      rsvp: "in",
+      source: "web_guest",
+      isVerified: false,
+    });
+    await recordEvent(tx, {
+      kind: "guest.tapped_in",
+      matchId: match.id,
+      payload: { playerId },
+    });
+  });
+
+  return getPublicMatch(db, slug);
+}
+
+export async function approveGuest(
+  db: Db,
+  args: { matchId: string; playerId: string; hostId: string; now?: Date },
+): Promise<void> {
+  const now = args.now ?? new Date();
+  await db.transaction(async (tx) => {
+    const loaded = await loadMatchForUpdate(tx, args.matchId);
+    const [match] = await tx
+      .select({ hostId: matches.hostId })
+      .from(matches)
+      .where(eq(matches.id, args.matchId));
+    if (!match) throw new ApiError("not_found", "Match not found");
+    if (match.hostId !== args.hostId) throw new ApiError("forbidden", "Only the host can approve guests");
+
+    const statusBefore = deriveStatus(loaded.facts, loaded.players, loaded.roles, now);
+    if (statusBefore === "cancelled") throw new ApiError("match_cancelled", "This match was cancelled");
+    if (statusBefore === "completed" || statusBefore === "settled") {
+      throw new ApiError("rsvp_closed", "Guest approval is closed");
+    }
+    const [guest] = await tx.select().from(matchPlayers).where(and(
+      eq(matchPlayers.id, args.playerId),
+      eq(matchPlayers.matchId, args.matchId),
+      eq(matchPlayers.source, "web_guest"),
+    ));
+    if (!guest) throw new ApiError("not_found", "Pending guest not found");
+    if (guest.isVerified) return;
+
+    const full = loaded.facts.maxPlayers !== null &&
+      loaded.players.filter(countsAsConfirmed).length >= loaded.facts.maxPlayers;
+    if (full) throw new ApiError("match_full", "This match is full");
+
+    await tx.update(matchPlayers).set({ isVerified: true, updatedAt: now }).where(
+      and(eq(matchPlayers.id, args.playerId), eq(matchPlayers.matchId, args.matchId)),
+    );
+    await recordEvent(tx, {
+      kind: "guest.approved",
+      matchId: args.matchId,
+      userId: args.hostId,
+      payload: { playerId: args.playerId },
+    });
+
+    const after = await loadMatchForUpdate(tx, args.matchId);
+    const statusAfter = deriveStatus(after.facts, after.players, after.roles, now);
+    if (shouldConvertConditionals(statusBefore, statusAfter)) {
+      await tx.update(matchPlayers).set({ rsvp: "in", updatedAt: now }).where(
+        and(eq(matchPlayers.matchId, args.matchId), eq(matchPlayers.rsvp, "conditional")),
+      );
+      await tx.update(matches).set({
+        status: statusAfter,
+        lockedAt: loaded.facts.lockedAt ?? now,
+        updatedAt: now,
+      }).where(eq(matches.id, args.matchId));
+      await recordEvent(tx, { kind: "match.locked", matchId: args.matchId });
+    } else {
+      await tx.update(matches).set({ status: statusAfter, updatedAt: now }).where(eq(matches.id, args.matchId));
+    }
+  });
+}
+
+/**
+ * Attaches approved and pending shadow history only after the caller has verified
+ * ownership of the Snap handle. This is intentionally not exposed as an HTTP route:
+ * the frozen contract has no claim endpoint and ordinary profile text is not proof.
+ */
+export async function claimShadowProfiles(
+  db: Db,
+  args: { userId: string; verifiedSnapHandle: string; now?: Date },
+): Promise<number> {
+  const snapHandle = normalizeSnapHandle(args.verifiedSnapHandle);
+  const now = args.now ?? new Date();
+  return db.transaction(async (tx) => {
+    const shadows = await tx.select().from(matchPlayers).where(and(
+      eq(matchPlayers.source, "web_guest"),
+      eq(matchPlayers.guestSnap, snapHandle),
+    ));
+    if (shadows.length === 0) return 0;
+
+    const existing = await tx.select().from(matchPlayers).where(and(
+      inArray(matchPlayers.matchId, shadows.map((shadow) => shadow.matchId)),
+      eq(matchPlayers.userId, args.userId),
+    ));
+    const existingByMatch = new Map(existing.map((row) => [row.matchId, row]));
+
+    for (const shadow of shadows) {
+      const member = existingByMatch.get(shadow.matchId);
+      if (member) {
+        await tx.update(matchPlayers).set({
+          isVerified: member.isVerified || shadow.isVerified,
+          checkedInAt: member.checkedInAt ?? shadow.checkedInAt,
+          attendance: member.attendance === "unknown" ? shadow.attendance : member.attendance,
+          updatedAt: now,
+        }).where(eq(matchPlayers.id, member.id));
+        await tx.delete(matchPlayers).where(eq(matchPlayers.id, shadow.id));
+      } else {
+        await tx.update(matchPlayers).set({
+          userId: args.userId,
+          updatedAt: now,
+        }).where(eq(matchPlayers.id, shadow.id));
+      }
+      await recordEvent(tx, {
+        kind: "guest.shadow_claimed",
+        matchId: shadow.matchId,
+        userId: args.userId,
+        payload: { shadowPlayerId: shadow.id },
+      });
+    }
+    await tx.update(profiles).set({ claimedShadowAt: now, updatedAt: now }).where(eq(profiles.userId, args.userId));
+    return shadows.length;
+  });
+}
