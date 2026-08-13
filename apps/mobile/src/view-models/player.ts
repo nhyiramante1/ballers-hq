@@ -52,25 +52,23 @@ export function badgeLabel(badge: PlayerSummary['badge']): string {
 }
 
 /**
- * Groups the squad by reliability rather than listing it flat.
+ * Whether a player's row carries a reliability mark when *someone else* is reading it.
  *
- * Reliability is the squad screen's actual subject — it is how you decide whether a
- * count of ten means ten. As a trailing chip on every row it reads as decoration; as
- * the structure of the list it answers "who can I count on" at a glance.
+ * Positive-only, by owner decision (2026-08-13). Reliability is real information and
+ * the product turns on it, but there is a difference between the app helping you judge
+ * a count and the app publishing a verdict on a named friend. The top tier gets a
+ * mark; nobody gets a negative one.
  *
- * Empty tiers are dropped so a squad with nobody flaky does not advertise the absence.
+ * The signal is not lost — it moves to where it does its work without naming anyone:
+ * `squadSummary` carries the aggregate, list order carries the ranking, and expected
+ * turnout on the match screens is already computed from the same show rates. A host
+ * can still tell whether a count of ten means ten.
+ *
+ * This governs other people's rows only. Your own profile shows your full show rate,
+ * because self-knowledge is not a public judgement.
  */
-export function groupPlayersByBadge(
-  players: PlayerSummary[],
-): Array<{ badge: PlayerSummary['badge']; label: string; players: PlayerSummary[] }> {
-  const order: PlayerSummary['badge'][] = ['always', 'usually', 'flaky', 'new'];
-  return order
-    .map((badge) => ({
-      badge,
-      label: badgeLabels[badge],
-      players: sortPlayers(players.filter((player) => player.badge === badge)),
-    }))
-    .filter((group) => group.players.length > 0);
+export function showsReliabilityMark(badge: PlayerSummary['badge']): boolean {
+  return badge === 'always';
 }
 
 /**

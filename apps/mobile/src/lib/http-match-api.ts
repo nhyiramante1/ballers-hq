@@ -5,6 +5,7 @@ import {
   playerSummarySchema,
   publicMatchSchema,
   routes,
+  venueSchema,
   type CheckInInput,
   type ClaimRoleInput,
   type CreateMatchInput,
@@ -63,6 +64,10 @@ export function createHttpMatchApi({ baseUrl, fetcher = fetch }: HttpMatchApiOpt
 
   return {
     listMatches: () => request(routes.matches, matchSummarySchema.array()),
+    // Added alongside the mock's `listVenues` so both implementations satisfy MatchApi.
+    // `GET /api/venues` is not built yet, so this 404s in HTTP mode until Codex adds it;
+    // the app runs in mock mode today, so nothing reaches it in the meantime.
+    listVenues: () => request(routes.venues, venueSchema.array()),
     getMatch: (matchId) => request(routes.match(encodeURIComponent(matchId)), matchDetailSchema),
     getPublicMatch: (slug) => request(routes.publicMatch(encodeURIComponent(slug)), publicMatchSchema),
     createMatch: (input: CreateMatchInput) => post(routes.matches, input, matchDetailSchema),

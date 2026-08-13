@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { matchDetailSchema, playerSummarySchema, publicMatchSchema } from "../contract";
+import { matchDetailSchema, playerSummarySchema, publicMatchSchema, venueSchema } from "../contract";
 import { ApiClientError, createFixtureState, createMockApi } from "./index";
 
 async function expectCode(promise: Promise<unknown>, code: ApiClientError["code"]): Promise<void> {
@@ -123,5 +123,57 @@ describe("mock match API", () => {
 
     expect((await first.getMatch(match.id)).counts.confirmed).toBe(7);
     expect((await second.getMatch(match.id)).counts.confirmed).toBe(6);
+  });
+});
+
+describe("venue catalogue", () => {
+  it("lists every seeded venue against the frozen schema", async () => {
+    const venues = await createMockApi().listVenues();
+    expect(venues.length).toBeGreaterThan(1);
+    for (const venue of venues) {
+      expect(venueSchema.safeParse(venue).success).toBe(true);
+    }
+  });
+
+  // The defect this replaces: createMatch resolved the venue as state.matches[0].venue,
+  // so exactly one venue was accepted and every other seeded venue threw "Unknown venue".
+  // A create form offering three choices would have rejected two of them. Asserting only
+  // the first venue would still pass against that bug, so every venue is exercised.
+  it("accepts a match at any seeded venue, not just the first", async () => {
+    const api = createMockApi();
+    const venues = await api.listVenues();
+
+    for (const venue of venues) {
+      const match = await api.createMatch({
+        venueId: venue.id,
+        kickoffAt: "2026-09-01T20:00:00.000Z",
+        durationMin: 90,
+        minPlayers: 10,
+        maxPlayers: 14,
+        teamMode: "none",
+        requiredRoles: ["ball"],
+        notes: null,
+      });
+      expect(match.venue.id).toBe(venue.id);
+      // The radii differ (120/120/220); carrying the wrong venue through would make
+      // check-in validate against the wrong distance.
+      expect(match.venue.checkinRadiusM).toBe(venue.checkinRadiusM);
+    }
+  });
+
+  it("still rejects a venue that does not exist", async () => {
+    await expectCode(
+      createMockApi().createMatch({
+        venueId: "30000000-0000-4000-8000-000000000999",
+        kickoffAt: "2026-09-01T20:00:00.000Z",
+        durationMin: 90,
+        minPlayers: 10,
+        maxPlayers: 14,
+        teamMode: "none",
+        requiredRoles: ["ball"],
+        notes: null,
+      }),
+      "validation_failed",
+    );
   });
 });

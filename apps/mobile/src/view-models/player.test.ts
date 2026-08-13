@@ -1,7 +1,7 @@
 import type { PlayerSummary } from '@campus-ball/shared/contract';
 import { describe, expect, it } from 'vitest';
 
-import { punctualityCopy, ratingCopy, showRateCopy, sortPlayers, ratingParts, groupPlayersByBadge, squadSummary, badgeLabel } from './player';
+import { punctualityCopy, ratingCopy, showRateCopy, sortPlayers, ratingParts, showsReliabilityMark, squadSummary, badgeLabel } from './player';
 
 function player(displayName: string, badge: PlayerSummary['badge']): PlayerSummary {
   return { id: crypto.randomUUID(), displayName, avatarUrl: null, snapHandle: null, positions: [], jerseyNo: null, rating: 80, isProvisional: false, matchesPlayed: 5, badge, showRate: 0.8, punctualityMinutes: 0 };
@@ -23,7 +23,7 @@ describe('player view model', () => {
   });
 });
 
-describe('player card and squad grouping', () => {
+describe('player card and squad presentation', () => {
   it('separates the rating number from its qualifier so they can be sized apart', () => {
     expect(ratingParts({ rating: 81.4, isProvisional: true })).toEqual({ value: '81', qualifier: 'Provisional' });
     expect(ratingParts({ rating: 81.4, isProvisional: false })).toEqual({ value: '81', qualifier: null });
@@ -33,22 +33,19 @@ describe('player card and squad grouping', () => {
     expect(ratingParts({ rating: null, isProvisional: false })).toEqual({ value: null, qualifier: 'Rating hidden' });
   });
 
-  it('groups the squad by reliability in descending dependability', () => {
-    const values = [player('Yaw', 'new'), player('Kojo', 'usually'), player('Ama', 'always'), player('Kofi', 'flaky')];
-    expect(groupPlayersByBadge(values).map((group) => group.badge)).toEqual(['always', 'usually', 'flaky', 'new']);
+  it('marks the top tier', () => {
+    expect(showsReliabilityMark('always')).toBe(true);
   });
 
-  it('drops empty tiers rather than advertising an absence', () => {
-    const values = [player('Ama', 'always'), player('Kojo', 'always')];
-    const groups = groupPlayersByBadge(values);
-    expect(groups).toHaveLength(1);
-    expect(groups[0]?.players.map((p) => p.displayName)).toEqual(['Ama', 'Kojo']);
-  });
-
-  it('keeps name sorting inside each tier', () => {
-    const values = [player('Zoe', 'usually'), player('Abena', 'usually')];
-    expect(groupPlayersByBadge(values)[0]?.players.map((p) => p.displayName)).toEqual(['Abena', 'Zoe']);
-  });
+  // Asserted exhaustively and negatively on purpose. The value of a positive-only
+  // policy is entirely in what it refuses to print, so a test that only checked the
+  // "always" case would pass against a function that marked everyone.
+  it.each<PlayerSummary['badge']>(['usually', 'flaky', 'new'])(
+    'never marks %s, so no row carries a negative verdict',
+    (badge) => {
+      expect(showsReliabilityMark(badge)).toBe(false);
+    },
+  );
 
   it('summarises dependable players, not just headcount', () => {
     const values = [player('Ama', 'always'), player('Kojo', 'always'), player('Kofi', 'flaky')];

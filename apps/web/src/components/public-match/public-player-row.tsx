@@ -1,22 +1,29 @@
 import type { PublicMatch } from "@campus-ball/shared/contract";
 
+import { showsReliabilityMark } from "@/view-models/public-match";
+
 type PublicPlayer = PublicMatch["players"][number];
 
-/** Badge wording is deliberately soft — a reliability signal, not a public telling-off. */
-const badgeCopy: Record<PublicPlayer["badge"], string> = {
-  new: "New",
-  always: "Always shows",
-  usually: "Usually shows",
-  flaky: "Sometimes misses",
-};
-
+/**
+ * A name on the poster.
+ *
+ * Every row used to carry its tier — "Always shows", "Usually shows", "Sometimes
+ * misses" — on a page that anyone with the link can open. That is now positive-only
+ * (see `showsReliabilityMark`), so the mark reads as a nod to the people who always
+ * turn up rather than as a public assessment of everyone else.
+ *
+ * A row with no mark is just a name, which is what the roster is for: the question
+ * this section answers is "who is coming", and the names answer it.
+ */
 export function PublicPlayerRow({ player }: { player: PublicPlayer }) {
   return (
     <li className="flex items-center justify-between gap-4 border-b border-divider py-3 last:border-b-0">
       <span className="font-medium">{player.displayName}</span>
-      <span className="text-[0.6875rem] font-bold uppercase tracking-[0.12em] text-foreground-muted">
-        {badgeCopy[player.badge]}
-      </span>
+      {showsReliabilityMark(player.badge) ? (
+        <span className="text-[0.6875rem] font-bold uppercase tracking-[0.12em] text-foreground-muted">
+          Always shows
+        </span>
+      ) : null}
     </li>
   );
 }

@@ -9,18 +9,26 @@ import { ActionButton } from '@/components/ui/action-button';
 import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
-import { groupPlayersByBadge, squadSummary } from '@/view-models/player';
+import { sortPlayers, squadSummary } from '@/view-models/player';
 
 /**
  * The team sheet.
  *
- * Reliability is the squad screen's actual subject — it is how you judge whether a
- * count of ten means ten. As a trailing chip on every row it read as decoration, so it
- * is now the structure of the list: grouped by tier, most dependable first.
+ * Reliability is the squad screen's subject, but it is carried by *order* rather than
+ * by labelled sections. An earlier pass grouped players under headings like
+ * "SOMETIMES MISSES · 3"; the owner ruled against it on 2026-08-13. Informationally
+ * the two headings were symmetric, socially they were not — "always shows" reads as
+ * celebration and "sometimes misses" reads as a callout, permanent, in caps, about
+ * real friends who all see this screen.
+ *
+ * Order is the softer carrier of the same fact: legible to anyone looking for it,
+ * invisible to anyone who is not, and there is no line to point at. A heading for the
+ * top tier alone was rejected for the same reason — everyone beneath it becomes "the
+ * ones who did not make it", which is a callout by omission.
  *
  * The summary line counts who always shows rather than just the headcount, mirroring
- * the confirmed-versus-likely distinction the match screens make. Empty tiers are
- * dropped so a squad with nobody flaky does not advertise the absence.
+ * the confirmed-versus-likely distinction the match screens make. It is where the
+ * aggregate now lives, and it names nobody.
  */
 export default function SquadScreen() {
   const api = useMatchApi();
@@ -42,7 +50,7 @@ export default function SquadScreen() {
 
   useEffect(() => void load(), [load]);
 
-  const groups = groupPlayersByBadge(players);
+  const roster = sortPlayers(players);
 
   return (
     <Screen>
@@ -70,21 +78,17 @@ export default function SquadScreen() {
         </ThemedText>
       )}
 
-      {groups.map((group) => (
-        <View key={group.badge} style={styles.group}>
-          <ThemedText type="label" themeColor="textSecondary">
-            {group.label.toUpperCase()} · {group.players.length}
-          </ThemedText>
-          {group.players.map((player) => (
-            // Badge suppressed: the group heading above already states it.
-            <PlayerRow key={player.id} player={player} showBadge={false} />
+      {roster.length > 0 && (
+        <View style={styles.roster}>
+          {roster.map((player) => (
+            <PlayerRow key={player.id} player={player} />
           ))}
         </View>
-      ))}
+      )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  group: { gap: Spacing.one, marginTop: Spacing.two },
+  roster: { gap: Spacing.one, marginTop: Spacing.two },
 });
