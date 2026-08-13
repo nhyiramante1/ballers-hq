@@ -85,6 +85,10 @@ const styles = StyleSheet.create({
   },
   numberColumn: { alignItems: 'center', gap: Spacing.one },
   // Tabular so a 79 and an 81 occupy the same width and the card does not shift.
-  number: { fontVariant: ['tabular-nums'], lineHeight: 64 },
+  //
+  // No lineHeight here. The scoreboard primitive already sets 68 for its 64pt font,
+  // deliberately; overriding it to 64 clipped the digits. A screen quietly defeating a
+  // considered value in a shared primitive is the same shape of bug CN-4 fixed.
+  number: { fontVariant: ['tabular-nums'] },
   identity: { flex: 1, gap: Spacing.one },
 });
