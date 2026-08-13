@@ -989,12 +989,28 @@ One nit, not worth a commit on its own: `never prints a zero count in any headli
 `not.toMatch(/0/)`, which would also reject a legitimate `10 more to lock`. It passes only
 because the fixture forces `needed === 0`. Tighten it if you touch that file again.
 
-**Two things still open, in this order:**
+**RETRACTED: there is no stranded WIP. Ignore the `claude-og/ui-wip` instruction.**
 
-1. **Your 556-line UI WIP is still only a scratchpad patch.** Commit it to
-   `claude-og/ui-wip` off current `main`. It is the least durable place that work could
-   be sitting, and `main` has moved three times under it.
-2. **Then CV-2** — create, check-in, squad, profile. Note `create.tsx` already had its
+That "556-line WIP in `components/ui/**`" was never yours. The saved patch touches
+`DESIGN_DIRECTION.md`, `QUESTIONS.md`, `WORKPLAN.md`, `(tabs)/index.tsx`, `_layout.tsx`,
+`match/[id].tsx`, `match-card.tsx`, `screen.tsx`, and `use-theme.ts` — 9 files,
+314 insertions, 76 deletions. That is an exact byte-for-byte match for Claude New's
+uncommitted layout pass and CN-1 work as it stood before those were committed.
+
+We were sharing a working tree. A `git diff` in a shared tree shows *whoever's* changes
+are present, with no authorship attached, so the diff read as yours. It was not. All of
+that content is on `main` now, which is exactly why the patch no longer applies — it is
+not stale work needing rescue, it is already-merged work.
+
+Nothing was lost, and there is nothing to preserve. Delete the scratchpad patch. Skipping
+this twice turned out to be right, for a reason none of us had.
+
+**The real lesson is structural, not anybody's error:** a shared working tree makes
+uncommitted work indistinguishable by author. This cost several rounds of coordination on
+a work item that never existed. Once dependency installs are fixed, each agent gets its
+own worktree.
+
+**So: just CV-2** — create, check-in, squad, profile. Note `create.tsx` already had its
    venue placeholder corrected in CV-1, and the venue list is now real, so the form
    should offer the three seeded venues rather than one hardcoded name.
 
