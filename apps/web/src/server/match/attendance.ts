@@ -1,15 +1,18 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { attendanceReports, events, matchPlayers, matches, type Db } from "@campus-ball/db";
-import type { Attendance, MatchStatus } from "@campus-ball/shared";
+import type { Attendance, MatchStatus, Rsvp } from "@campus-ball/shared";
 import { ApiError } from "../errors";
+import { reminderTimes } from "../qstash/client";
 import { loadMatchForUpdate, recordEvent } from "./repository";
 import { deriveStatus, matchEndsAt } from "./state";
 
 type AttendancePlayer = {
   id: string;
   userId: string | null;
+  rsvp: Rsvp;
   checkedInAt: Date | null;
   attendance: Attendance;
+  lastRsvpOutAt: Date | null;
 };
 
 export function lockSnapshotPayload(playerIds: readonly string[]): { confirmedPlayerIds: string[] } {
@@ -37,11 +40,18 @@ function adjudicatedPlayerIds(payload: unknown): string[] | null {
 export function selectNoShowCandidates(
   snapshotPlayerIds: readonly string[],
   players: readonly AttendancePlayer[],
+  reconfirmAt: Date,
 ): string[] {
   const snapshot = new Set(snapshotPlayerIds);
   return players
     .filter((player) =>
-      snapshot.has(player.id) && player.checkedInAt === null && player.attendance === "unknown")
+      snapshot.has(player.id) &&
+      player.checkedInAt === null &&
+      player.attendance === "unknown" &&
+      player.rsvp !== "waitlist" &&
+      (player.rsvp !== "out" ||
+        player.lastRsvpOutAt === null ||
+        player.lastRsvpOutAt >= reconfirmAt))
     .map((player) => player.id);
 }
 
@@ -134,16 +144,33 @@ export async function adjudicateNoShows(
     });
     const snapshotPlayerIds = resolvedSnapshotPlayerIds(rawSnapshotPlayerIds, claims);
 
-    const players = snapshotPlayerIds.length === 0 ? [] : await tx.select({
+    const playerRows = snapshotPlayerIds.length === 0 ? [] : await tx.select({
       id: matchPlayers.id,
       userId: matchPlayers.userId,
+      rsvp: matchPlayers.rsvp,
       checkedInAt: matchPlayers.checkedInAt,
       attendance: matchPlayers.attendance,
     }).from(matchPlayers).where(and(
       eq(matchPlayers.matchId, args.matchId),
       inArray(matchPlayers.id, snapshotPlayerIds),
     ));
-    const candidateIds = selectNoShowCandidates(snapshotPlayerIds, players);
+    const outEvents = await tx.select({
+      userId: events.userId,
+      createdAt: events.createdAt,
+    }).from(events).where(and(
+      eq(events.matchId, args.matchId),
+      eq(events.kind, "rsvp.out"),
+    )).orderBy(asc(events.createdAt));
+    const lastOutByUser = new Map<string, Date>();
+    for (const event of outEvents) {
+      if (event.userId) lastOutByUser.set(event.userId, event.createdAt);
+    }
+    const players = playerRows.map((player) => ({
+      ...player,
+      lastRsvpOutAt: player.userId ? lastOutByUser.get(player.userId) ?? null : null,
+    }));
+    const reconfirmAt = reminderTimes(loaded.facts.kickoffAt, loaded.facts.durationMin).reconfirm_2h;
+    const candidateIds = selectNoShowCandidates(snapshotPlayerIds, players, reconfirmAt);
     const marked = candidateIds.length === 0 ? [] : await tx.update(matchPlayers).set({
       attendance: "no_show",
       updatedAt: now,

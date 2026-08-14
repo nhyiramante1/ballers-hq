@@ -18,12 +18,40 @@ describe("lock attendance snapshot", () => {
 
   it("marks only snapshotted players who never checked in", () => {
     const checkedInAt = new Date("2026-08-15T20:00:00Z");
+    const reconfirmAt = new Date("2026-08-15T18:00:00Z");
     expect(selectNoShowCandidates(["absent", "checked", "late-change"], [
-      { id: "absent", userId: "u1", checkedInAt: null, attendance: "unknown" },
-      { id: "checked", userId: "u2", checkedInAt, attendance: "present" },
-      { id: "late-change", userId: "u3", checkedInAt: null, attendance: "present" },
-      { id: "joined-later", userId: "u4", checkedInAt: null, attendance: "unknown" },
-    ])).toEqual(["absent"]);
+      {
+        id: "absent", userId: "u1", rsvp: "in", checkedInAt: null,
+        attendance: "unknown", lastRsvpOutAt: null,
+      },
+      {
+        id: "checked", userId: "u2", rsvp: "in", checkedInAt,
+        attendance: "present", lastRsvpOutAt: null,
+      },
+      {
+        id: "late-change", userId: "u3", rsvp: "conditional", checkedInAt: null,
+        attendance: "present", lastRsvpOutAt: null,
+      },
+      {
+        id: "joined-later", userId: "u4", rsvp: "in", checkedInAt: null,
+        attendance: "unknown", lastRsvpOutAt: null,
+      },
+    ], reconfirmAt)).toEqual(["absent"]);
+  });
+
+  it("forgives an out RSVP before reconfirm and marks one at the boundary or later", () => {
+    const reconfirmAt = new Date("2026-08-15T18:00:00Z");
+    const player = {
+      userId: "user", rsvp: "out" as const, checkedInAt: null,
+      attendance: "unknown" as const,
+    };
+    expect(selectNoShowCandidates(["early", "boundary", "late", "missing", "waitlisted"], [
+      { ...player, id: "early", lastRsvpOutAt: new Date(reconfirmAt.getTime() - 1) },
+      { ...player, id: "boundary", lastRsvpOutAt: reconfirmAt },
+      { ...player, id: "late", lastRsvpOutAt: new Date(reconfirmAt.getTime() + 1) },
+      { ...player, id: "missing", lastRsvpOutAt: null },
+      { ...player, id: "waitlisted", rsvp: "waitlist", lastRsvpOutAt: null },
+    ], reconfirmAt)).toEqual(["boundary", "late", "missing"]);
   });
 
   it("follows a snapshotted guest into the surviving member row after a merge", () => {
