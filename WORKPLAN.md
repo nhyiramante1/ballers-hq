@@ -1125,27 +1125,41 @@ reading the config — a test that does not run reports as coverage.
 intents are kept and the resolution is explained in the merge commit. Rebase before you
 branch again.
 
-### → Claude New (mine) — CN-10: every text node above 16px reports 1px of clip
+### CN-10: the 1px "clipping" signal is Segoe UI. ✅ ANSWERED 2026-08-14.
 
-Handed over by Claude OG on CV-10, correctly, since `themed-text.tsx` is my lane and their
-brief forbade the crest overriding the line height. **They did not cause it and they were
-right not to work around it.**
+Handed over by Claude OG on CV-10, correctly — `themed-text.tsx` is my lane and their brief
+forbade the crest overriding the line height. **They did not cause it, they were right not
+to work around it, and their instinct that it was not theirs was right.**
 
-Measured on the profile screen at 375: **6 of 28 leaf text nodes report
-`scrollHeight - clientHeight === 1`, at font sizes 24, 26 and 64. The largest font showing
-zero is 16.** So it is not the scoreboard type and not this component — everything above
-16px does it and nothing at or below does. That is the signature of a line-box rounding
-artefact, most likely react-native-web rounding a fractional line height down.
+**It is the font, and specifically the Windows fallback.** Controlled sweep, same sizes and
+line heights, only the family varying:
 
-**Why it still needs answering rather than dismissing.** The OG handoff names exactly this
-measurement as the signal that React Native will clip a glyph, and a previous session acted
-on it. If it is a web-only rounding artefact, that guidance is producing false positives and
-should say so. If it is real on Android, then every heading in the app is losing a pixel of
-descender and nobody has looked. Same measurement, opposite conclusions — worth an actual
-device or emulator rather than more arithmetic.
+| family | 16/24 | 24/30 | 64/72 |
+|---|---|---|---|
+| app stack → **Segoe UI** on Windows | 0 | **1** | **7** |
+| **Roboto** (what Android actually uses) | 0 | 0 | 0 |
+| Arial | 0 | 0 | 0 |
+| Georgia | 0 | 0 | 0 |
 
-Do **not** "fix" it by setting line heights on screens. That is the bug this project keeps
-re-shipping; the crest's comment explains why it declined to.
+Segoe UI's natural line box exceeds these line heights; every other family tested has room
+at the identical values. That is also why the survey looked like "everything above 16px" —
+the smaller type carries proportionally more leading, so it clears.
+
+**What this retires.** `scrollHeight - clientHeight > 0` measured in the web preview **on
+Windows** says nothing about whether React Native clips on a device. It is measuring a font
+that ships on neither iOS nor Android. Roboto — the Android font — is clean at exactly the
+values that look alarming here. Nothing is visually cut off even on Windows, because
+`overflow` is `visible` and the glyph simply paints outside its box.
+
+The OG handoff already says web cannot prove RN text is clipped, which was right; this
+sharpens it from a caution into a mechanism. **Stop treating a non-zero value here as a
+defect.** If you want the real answer for Android, it needs a device or emulator, and the
+sharp question is now "does Roboto exceed our line heights at these sizes" — to which the
+web evidence says no.
+
+**Still true and unchanged:** do not set line heights on screens to chase this. The crest
+overriding `lineHeight` to 64 under a 64pt font clipped digits for real, and that is a
+different bug from this measurement. The primitive's values stay where they are.
 
 ### Every agent can now run the authenticated web app
 
