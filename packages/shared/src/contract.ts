@@ -97,6 +97,16 @@ export const matchCountsSchema = z.object({
 });
 export type MatchCounts = z.infer<typeof matchCountsSchema>;
 
+/** Viewer-relative state. Lets the UI render without re-deriving permissions. */
+export const matchViewerSchema = z.object({
+  isHost: z.boolean(),
+  rsvp: z.enum(RSVP).nullable(),
+  canCheckIn: z.boolean(),
+  hasCheckedIn: z.boolean(),
+  canRate: z.boolean(),
+});
+export type MatchViewer = z.infer<typeof matchViewerSchema>;
+
 export const matchSummarySchema = z.object({
   id,
   slug: z.string(),
@@ -111,23 +121,13 @@ export const matchSummarySchema = z.object({
   teamMode: z.enum(TEAM_MODE),
   notes: z.string().nullable(),
   counts: matchCountsSchema,
+  viewer: matchViewerSchema,
 });
 export type MatchSummary = z.infer<typeof matchSummarySchema>;
-
-/** Viewer-relative state. Lets the UI render without re-deriving permissions. */
-export const matchViewerSchema = z.object({
-  isHost: z.boolean(),
-  rsvp: z.enum(RSVP).nullable(),
-  canCheckIn: z.boolean(),
-  hasCheckedIn: z.boolean(),
-  canRate: z.boolean(),
-});
-export type MatchViewer = z.infer<typeof matchViewerSchema>;
 
 export const matchDetailSchema = matchSummarySchema.extend({
   players: z.array(matchPlayerSchema),
   roles: z.array(matchRoleSchema),
-  viewer: matchViewerSchema,
 });
 export type MatchDetail = z.infer<typeof matchDetailSchema>;
 

@@ -59,7 +59,7 @@ export function MatchRow({
         </div>
         {showAnswer ? (
           <p className="mt-3 border-t border-divider pt-3 text-sm font-medium text-foreground">
-            {viewerRsvpCopy(match.viewerRsvp)}
+            {viewerRsvpCopy(match.viewer.rsvp)}
           </p>
         ) : null}
       </Panel>

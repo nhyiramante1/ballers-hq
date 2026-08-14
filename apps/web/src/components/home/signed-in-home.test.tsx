@@ -28,12 +28,22 @@ vi.mock("next/link", () => ({
  * so a browser pass would prove nothing about the markup here. Same reasoning that put
  * `SessionNavView` behind `renderToStaticMarkup`.
  */
-function match(overrides: Partial<HomeMatch> & { id: string }): HomeMatch {
+function match(
+  overrides: Partial<HomeMatch> & { id: string; viewerRsvp?: HomeMatch["viewer"]["rsvp"] },
+): HomeMatch {
+  const { viewerRsvp = null, ...matchOverrides } = overrides;
   return {
     slug: `slug-${overrides.id}`,
     status: "filling",
     hostId: "user-host",
-    venue: { id: "venue-1", name: "Phi Chi Field", address: null, lat: null, lng: null },
+    venue: {
+      id: "venue-1",
+      name: "Phi Chi Field",
+      area: "Calvin University",
+      lat: 42.928627,
+      lng: -85.58033,
+      checkinRadiusM: 120,
+    },
     kickoffAt: "2026-08-15T20:00:00.000Z",
     durationMin: 90,
     minPlayers: 10,
@@ -42,9 +52,15 @@ function match(overrides: Partial<HomeMatch> & { id: string }): HomeMatch {
     teamMode: "none",
     notes: null,
     counts: { confirmed: 6, guestsPending: 0, expectedTurnout: null, checkedIn: 0 },
-    viewerRsvp: null,
-    ...overrides,
-  } as HomeMatch;
+    viewer: {
+      isHost: false,
+      rsvp: viewerRsvp,
+      canCheckIn: false,
+      hasCheckedIn: false,
+      canRate: false,
+    },
+    ...matchOverrides,
+  };
 }
 
 describe("SignedInHome", () => {

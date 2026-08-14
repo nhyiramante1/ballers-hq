@@ -319,6 +319,7 @@ function summary(detail: MatchDetail): MatchSummary {
     teamMode: detail.teamMode,
     notes: detail.notes,
     counts: detail.counts,
+    viewer: detail.viewer,
   };
 }
 

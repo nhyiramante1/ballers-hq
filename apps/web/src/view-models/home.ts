@@ -1,19 +1,7 @@
 import type { MatchSummary } from "@campus-ball/shared/contract";
 import type { Rsvp } from "@campus-ball/shared";
 
-/**
- * A summary plus the one thing `MatchSummary` does not carry: what *you* said.
- *
- * `matchSummarySchema` has no viewer field, so nothing on a summary distinguishes the
- * match you are playing in from the one you have never answered — which is the whole
- * ordering of this screen. `service.list()` already computes the viewer for every match
- * (it calls `loadDetail` per row) and then discards it in `summary()`, so the data
- * exists and is thrown away rather than being missing.
- *
- * Raised as a Codex dependency rather than worked around: when `MatchSummary` carries
- * `viewer`, this alias collapses to `MatchSummary` and nothing else in this module moves.
- */
-export type HomeMatch = MatchSummary & { viewerRsvp: Rsvp | null };
+export type HomeMatch = MatchSummary;
 
 /** Nothing left to do on these, so they never appear on the home screen. */
 function isFinished(status: MatchSummary["status"]): boolean {
@@ -57,12 +45,12 @@ export type HomeSections = {
  */
 export function homeSections(matches: readonly HomeMatch[], now = new Date()): HomeSections {
   const live = matches.filter((match) => !isFinished(match.status));
-  const yours = live.filter((match) => isYours(match.viewerRsvp)).sort(byKickoff);
+  const yours = live.filter((match) => isYours(match.viewer.rsvp)).sort(byKickoff);
 
   const joinable = live
     .filter(
       (match) =>
-        match.viewerRsvp === null &&
+        match.viewer.rsvp === null &&
         // A draft is unpublished — `list()` only returns your own, and you are its host,
         // so it is never joinable. `live` has already kicked off, where the verb is
         // "turn up", not "join"; check-in owns that moment, not this screen.
