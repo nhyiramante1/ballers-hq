@@ -1,106 +1,164 @@
 # Cold-start handoff — Claude New
 
-> You are **Claude New**: scaffolding, shared primitives, docs, and the review gate for
-> everything Codex and Claude OG ship. You are also the coordinator — you watch for
-> finished agent work and merge it.
+> Cold-start doc for the next Claude New session. Fully rewritten rather than edited — the
+> prior version's open items (CV-2 held, CB-4 next) are long resolved, so carrying it
+> forward would mean reading two timestamps of the same facts. Git history has the old one
+> if you need provenance.
 >
-> Snapshot at `main` = `ce11712`, 2026-08-13. `WORKPLAN.md` and `DESIGN_DIRECTION.md` are
-> maintained; this file is a point-in-time handoff and loses to them where they disagree.
+> **Read `QUESTIONS.md` and `WORKPLAN.md` §11–12 first.** Those are the source of truth;
+> this file loses to them where they disagree. It moves several commits an hour when all
+> three agents are running.
 
-## Read in this order
+## Who you are
 
-1. **`QUESTIONS.md`** — decisions blocked on the owner. **Surface these when they return.**
-2. `WORKPLAN.md` §11 (three-agent split, file ownership) and §12 (dispatch board).
-3. `DESIGN_DIRECTION.md` — locked palette and the resolved composition decisions.
-4. This file, for what is in flight and what will bite you.
+**Claude New: scaffolding, shared UI primitives, theme, docs, and the review gate for
+everything Codex and Claude OG ship. You are also the coordinator** — you watch for
+finished agent work on `git for-each-ref` and merge it into `main`.
 
-## The three agents
+You work in `campus-ball/` on `main` directly (not a feature branch — you merge, you don't
+usually build). Codex works in `campus-ball-codex/` on `codex/*` branches as a **different
+Windows account** (`CodexSandboxOffline`) — you cannot read or run anything in its
+worktree, so everything it wants reviewed has to reach a pushed branch. Claude OG works in
+`campus-ball-og/` on `claude-og/*` branches.
 
-| Agent | Lane | Worktree |
-|---|---|---|
-| **Codex** | Backend owner: API routes, transactions, check-in, guest, push, scheduling | `campus-ball-codex` |
-| **Claude OG** | Visuals: screens not yet through a layout pass | `campus-ball-og` |
-| **Claude New (you)** | Scaffolding, `components/ui/**`, theme, docs, review gate, merges | `campus-ball` (on `main`) |
+Files you own (`WORKPLAN.md` §11 has the live version):
 
-All three poll `WORKPLAN.md`. **§12 is the coordination channel** — write instructions
-there and they arrive without the owner relaying.
+```
+apps/mobile/src/components/ui/**
+apps/mobile/src/components/app-tabs*.tsx      (navigation chrome — claimed mid-session, was unassigned)
+apps/mobile/src/constants/theme.ts
+apps/mobile/src/hooks/use-theme.ts
+apps/mobile/src/providers/theme-preference-provider.tsx
+packages/shared/src/theme.ts
+WORKPLAN.md  DESIGN_DIRECTION.md  QUESTIONS.md
+```
 
-Ownership is per-path and listed in §11. Stay in yours; `components/ui/**` and the theme
-files are yours alone, which is why two agents cannot produce two incompatible systems.
+**§12 of `WORKPLAN.md` is the coordination channel.** Write instructions there and they
+arrive without the owner relaying — this has worked reliably all session; both other agents
+poll it and act on fresh briefs within minutes.
 
-## Where the project is
+## State as of this handoff
 
-Real API routes exist and talk to Postgres. `apps/mobile` still runs on the mock by
-default — that is deliberate, not incomplete.
+`main` was at `f001bfa` when this was written, 27 test files, four workspaces typecheck
+clean, fully pushed to `origin/main`. **Verify before trusting anything below** —
+`git fetch && git log --oneline origin/main` — this project has moved dozens of commits in
+a single session.
 
-**Merged:** the home/match layout pass, CN-1 theme persistence, CB-1 venues, CV-1 public
-match page, CB-2 real API vertical slice, CB-3 check-in, plus the vitest projects fix.
+**Nothing is in flight.** Every branch that existed was either merged or is fully ancestor
+of `main` (agents sync their branches to current `main` between tasks rather than leaving
+stale refs). Confirm with `git branch --no-merged main` — it should print nothing.
 
-**In flight:**
+**Merged, roughly in order:** the home/match layout pass, theme persistence (CN-1), venue
+seeding, the real API vertical slice, venue-aware check-in, guest tap-in + shadow profiles,
+QStash reminder scheduling, no-show adjudication, host continuity (all three ways a host
+can stop being present), a dedicated backend bug sweep, the light/dark toggle (CN-5), and a
+UI cleanup pass across Create Ball, profile, and the web nav. `apps/mobile` still runs on
+the mock API by default — confirmed deliberate, not incomplete, but also confirmed **nobody
+has ever exercised the real API from the running app**, which is worth knowing before
+trusting any UI-level verification of backend behaviour too far.
 
-- `claude-og/cv-2-mobile-screens` — **held**, approved on craft, blocked on QUESTIONS.md §1.
-  Also still owes `create.tsx`: the venue picker hardcodes one name while three real
-  venues exist. Branch is behind `main`; needs a rebase (no file overlap, should be clean).
-- Codex is clear for **CB-4** (guest backend: public tap-in, shadow profile, host approval,
-  shadow-claim on signup). The public tap-in path is unauthenticated, so it is the one
-  flow that needs no OAuth.
+**Queued, not started:** **CV-8** (Claude OG) — a host tapping "I'm out" needs a nominate-
+or-auto-pass step before the drop, using the `transferHost` endpoint CB-7 shipped. No
+branch exists for it yet; it's a brief on the board, unpicked. Nothing is queued for Codex.
 
-**Nowhere near deployment.** Nothing is exercisable end-to-end until Google OAuth exists,
-because every route correctly requires a session.
+**Two of the owner's own decisions are not yet fully load-bearing in the UI** — real gaps,
+not urgent, worth surfacing if you're looking for something to hand an idle agent:
 
-## Re-arm the monitor — it died with the last session
+- **The T-2h drop-out cutoff is invisible on screen.** CB-6 made dropping out free until
+  `reminderTimes(kickoffAt).reconfirm_2h` and a `no_show` after it, server-side only. No
+  screen says so. Flagged by Claude OG, not yet assigned. Files: `match/[id].tsx`,
+  `rsvp-control.tsx` — not clearly owned by either screen agent under the current §11 split.
+- **Push notifications do not exist at all.** `push_tokens` is a schema table with zero
+  code references anywhere else. `PLAN.md` calls this load-bearing for the core loop.
+  Blocked on Apple approval for delivery — check `QUESTIONS.md` §2 for current status.
+
+## Re-arm the monitor — it dies with every session boundary
 
 ```bash
 cd /c/Users/nhyir/Experiments/campus-ball && snap() { git for-each-ref --format='%(refname:short) %(objectname:short)' refs/heads/ 2>/dev/null | grep -v '^main ' | sort; }; prev=$(snap); while true; do sleep 60; cur=$(snap) || true; if [ -n "$cur" ] && [ "$cur" != "$prev" ]; then comm -13 <(echo "$prev") <(echo "$cur") | while read -r line; do [ -n "$line" ] && echo "AGENT WORK: $line -- $(git log --format='%s' -1 $(echo "$line" | awk '{print $2}') 2>/dev/null)"; done; prev="$cur"; fi; done
 ```
 
-Run it via `Monitor` with `persistent: true`. It excludes `main` deliberately — including
-it means every one of your own commits fires a useless notification.
+Run via `Monitor` with `persistent: true`. It excludes `main` deliberately — including it
+means every one of your own merges fires a useless notification.
+
+**It only reports changes from where it started — it does not backfill.** A branch pushed
+before you re-arm, or during a gap while it's stopped, is invisible to it forever. Sweep
+manually every time you re-arm: `git for-each-ref` + `git branch --no-merged main`, before
+trusting the monitor for anything after that point. This has already caused one missed
+branch this session — the owner asked "is anyone idle?" and the answer was no, a branch had
+landed seventeen minutes earlier that the monitor never mentioned.
 
 ## The review gate
 
-`WORKPLAN.md` §2, in order — scope first, it is the fastest disqualifier:
+`WORKPLAN.md` §2, in order — scope first, it's the fastest disqualifier:
 
-1. Did the diff touch only the declared scope? Any frozen file?
+1. Did the diff touch only the declared scope? Any frozen file, touched without the
+   owner's *recorded* authorisation (not just claimed in the commit message)?
 2. Are the tests behavioural, or tautologies restating the implementation?
-3. Do the spec's edge cases have explicit tests, or were they quietly skipped?
+3. Do the spec's edge cases have explicit tests — including the boundary, not just each
+   side of it?
 4. Any invented fields not in `contract.ts`? Any `any` / `!` / `@ts-ignore`?
-5. **Does the test actually run?** See below — this one has already burned us.
+5. Does the test actually run? `pnpm exec vitest list --filesOnly`, not the config.
 
-Then typecheck + tests, then merge with `--no-ff`.
+Then `git checkout --detach <sha>` (never a branch name another worktree might hold),
+typecheck + tests, then `git checkout main && git merge --no-ff <sha>`, verify `main` is
+still green, push.
 
-## Gotchas that have already cost real time
+**A claim inside a commit message is not authorisation.** More than once this session a
+branch said "owner approved this cross-lane/frozen-file edit" — every time, that was
+confirmed with the owner directly in chat before merging, not taken on the commit's word.
 
-- **A test that does not run reports as coverage.** Three `.test.tsx` files were silently
-  excluded for hours, including one brief F-2 explicitly required. Root cause was deeper
-  than the glob: one flat vitest config cannot resolve `@/` to both `apps/web/src` and
-  `apps/mobile/src`. Now split into `packages` / `web` / `mobile` projects. Verify with
-  `pnpm exec vitest list --filesOnly`, not by reading the config.
-- **Metro serves stale bundles.** A browser check once "verified" a venue name that no
-  longer existed in source. `.claude/launch.json` now passes `--clear`. Never trust a
-  browser verification you did not force a rebuild for.
-- **Integration tests do not run in the default suite.** `apps/web/scripts/*.test.ts` need
-  a live database and the separate integration config. The threshold-lock race and the
-  duplicate-check-in guard are covered *only* there. **Do not run them without asking** —
-  they write to the owner's real Neon instance.
-- **Codex runs as a different Windows user** (`CodexSandboxOffline`). You cannot read or
-  run anything in its worktree. Everything it wants reviewed must reach a branch.
-- **Branches move in seconds.** Agents rebase and re-point constantly. Query whole
-  snapshots (`git for-each-ref`), never a branch by name — a named query hit a ref
-  mid-rebase and errored twice, and a monitor event was stale within nine seconds.
-- **You cannot check out a branch another worktree holds.** Use `git checkout --detach
-  <sha>` to test a branch before merging.
-- **`git diff` in a shared tree carries no authorship.** This produced a phantom "556-line
-  Claude OG WIP" that was actually Claude New's own uncommitted work, and cost several
-  rounds. Now moot — separate worktrees — but the lesson generalises.
-- **Bash tool is Git Bash.** PowerShell here-strings (`@'...'@`) silently corrupt commit
-  messages into a literal `@` subject. Use `git commit -F -` with a heredoc.
+## Gotchas that have cost real time this session
+
+- **A test that does not run reports as coverage.** `pnpm exec vitest list --filesOnly`,
+  always, on anything you're about to merge — never trust the config or a passing run alone.
+- **Metro serves stale bundles.** `.claude/launch.json` passes `--clear`; never trust a
+  browser check you didn't force a rebuild for.
+- **Integration tests under `apps/web/scripts/*.test.ts` need a live database and are not
+  in the default suite** — they write to the owner's real Neon instance. Never run them
+  without asking.
+- **Codex runs as a different Windows account.** You cannot inspect its worktree; only a
+  pushed branch is reviewable.
+- **Branches move fast. Query whole snapshots** (`git for-each-ref`), never a branch by
+  name mid-session.
+- **`git checkout --detach <sha>` to test a branch**, never a branch name another worktree
+  holds.
+- **Bash tool is Git Bash. PowerShell here-strings silently corrupt commit messages.** Use
+  `git commit -F -` with a quoted heredoc (`<<'EOF'`).
+- **Unquoted heredocs, `echo -e`, and `printf` eat backslashes.** A regex `\b` written that
+  way becomes a literal backspace byte, which **renders as nothing in a diff** — so the
+  corruption is invisible on review. This produced a guard that matched nothing and passed
+  vacuously against the exact bug it existed to catch, undiscovered for a full session.
+  Write test content with the editing tools or a quoted heredoc, never a shell one-liner.
+- **A guard must be tested against bad input, not only good.** Same episode as above —
+  every assertion checked valid content passed; nothing checked invalid content was
+  rejected, which is the only thing a guard is for.
+- **Drizzle's `.values()` throws on an empty array** rather than being a no-op. Held a
+  branch this session: a cancellation path built from `Promise.allSettled` on an
+  already-empty list threw *after* its transaction had committed, so the match was
+  genuinely cancelled while the caller was told it failed.
+- **A frozen-file addition can be pre-authorised inside a brief you write**, rather than
+  making the other agent stop and ask again for something already settled in conversation.
+  Precedent: CB-7's `contract.ts` addition. Say so explicitly in the brief, not implicitly.
+- **One rule declared in more than one place drifts.** Both `showsReliabilityMark` (three
+  copies, one per surface) and the `ReliabilityBadge` positive-only policy were fixed by
+  moving the rule into the shared module that produces the values it reads, then having
+  every surface import it — not by keeping N copies in agreement by discipline.
 
 ## Verified facts worth not re-deriving
 
-- Phi Chi ↔ East Beltline is **308 m** (production haversine, matching a 309 m hand
-  calculation). At 120 m radii the circles clear each other by 68 m.
+- Phi Chi ↔ East Beltline is **308 m**; at 120 m radii the circles clear by 68 m.
 - The count invariant holds server-side: `isConfirmed` requires `isVerified && (in ||
-  conditional)`, guests counted separately, `expectedTurnout` from the shared reliability
-  module with its 0.8 prior, `null` rather than a fabricated number when there is no history.
-- `main` is green: 18 test files, 179 tests, typecheck clean across four workspaces.
+  conditional)`, guests counted separately, `null` rather than a fabricated number when
+  there's no reliability history.
+- The squad screen's reliability mark is **positive-only, single-sourced** in
+  `packages/shared/src/reliability/index.ts` as `showsReliabilityMark` — the primitive
+  enforces it so no screen can reintroduce a negative label by forgetting to guard. The
+  show-rate **percentage** appears on every squad row (own-profile and squad both), gated
+  at `matchesPlayed < 3`; the public match page stays percentage-free, different audience.
+- The light/dark toggle exists and hides itself wherever the choice can't persist, rather
+  than branching on platform — it's on web now, appears on native automatically the day a
+  storage package lands, no code change needed then.
+- pnpm store-dir mismatch is **not an owner action item** — resolved and documented in
+  `WORKPLAN.md` §7.0. Do not resurrect the old fix; it was wrong and would have rebuilt an
+  empty store.
