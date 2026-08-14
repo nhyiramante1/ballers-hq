@@ -32,6 +32,18 @@ function provider(
   return { clientId, clientSecret };
 }
 
+function privateKeyFromBase64(encoded: string): string {
+  const privateKey = Buffer.from(encoded, "base64").toString("utf8");
+  if (!privateKey.includes("-----BEGIN PRIVATE KEY-----") ||
+      !privateKey.includes("-----END PRIVATE KEY-----")) {
+    throw new Error(
+      "APNS_PRIVATE_KEY_BASE64 must be the base64-encoded contents of the APNs .p8 file. " +
+        "See .env.example.",
+    );
+  }
+  return privateKey;
+}
+
 export const isProduction = process.env["NODE_ENV"] === "production";
 
 export const env = {
@@ -62,6 +74,18 @@ export const env = {
     const appBundleIdentifier = optional("APPLE_APP_BUNDLE_IDENTIFIER");
     return appBundleIdentifier ? { ...base, appBundleIdentifier } : base;
   },
+  /**
+   * APNs signing material is base64-encoded so a multi-line PEM survives environment
+   * variable parsers unchanged. Like OAuth providers, a partial configuration is absent
+   * in development and rejected by the production startup assertion below.
+   */
+  get apns() {
+    const privateKeyBase64 = optional("APNS_PRIVATE_KEY_BASE64");
+    const keyId = optional("APNS_KEY_ID");
+    const teamId = optional("APNS_TEAM_ID");
+    if (!privateKeyBase64 || !keyId || !teamId) return undefined;
+    return { privateKey: privateKeyFromBase64(privateKeyBase64), keyId, teamId };
+  },
 } as const;
 
 /**
@@ -79,6 +103,12 @@ export function assertAuthProvidersConfigured(): void {
     throw new Error(
       "APPLE_CLIENT_ID/APPLE_CLIENT_SECRET are required in production: the App " +
         "Store rejects apps offering third-party sign-in without Sign in with Apple.",
+    );
+  }
+  if (isProduction && !env.apns) {
+    throw new Error(
+      "APNS_PRIVATE_KEY_BASE64/APNS_KEY_ID/APNS_TEAM_ID are required in production. " +
+        "See .env.example.",
     );
   }
 }
