@@ -74,7 +74,42 @@ The $99 is auto-renewing by default and can be turned off in account settings.
 
 ---
 
-## 3. Should the public match page show people's photos? — new 2026-08-14
+## 3. Should the theme control have three states? — new 2026-08-14
+
+**Status:** not blocking. It works; the question is whether it should work this way.
+
+You have now read this control as broken twice — *"the button for dark mode seems to have
+three states, that was the issue from before"* — and both times the underlying behaviour was
+correct. That is the signal worth acting on: **a control whose correctness has to be explained
+twice is a design question, not a defect.**
+
+What it does: cycles dark → light → follow device. Verified end to end in the browser — the
+preference, the document attribute and the repaint all follow, and three presses return to
+where you started.
+
+**Why three.** `system` is the only value that keeps tracking your phone after you have
+expressed an opinion. A two-state switch permanently opts you out of that the first time you
+touch it, with no way back. That was the reasoning in CN-5 and it is still true — but it is a
+reason to *offer* the third state, not necessarily to put it in a rotation you have to click
+through blind.
+
+Options, if you want it changed:
+
+- **Keep the cycle.** Nothing to do. The icons are now drawn rather than font glyphs, so at
+  least the ambiguity that made it *look* broken is gone.
+- **Two states, dark ⇄ light**, and drop "follow device" entirely. Simplest. Costs anyone who
+  wants the app to track their phone at dusk — possibly nobody but you.
+- **Two states plus a way back.** The switch flips dark/light; following the device becomes a
+  long-press, or lives in a settings screen that does not exist yet.
+
+Related: the icon meaning "you are in light mode" was a filled disc, which on a light
+background read as a dark blob — so it looked like a button *offering* dark mode, and tapping
+it advanced to auto instead. Fixed (it is a sun now), but that inversion is probably most of
+why the control felt wrong.
+
+---
+
+## 4. Should the public match page show people's photos? — new 2026-08-14
 
 **Status:** not blocking. Initials ship today; this decides whether photos ever join them.
 
@@ -100,7 +135,7 @@ The in-app surfaces are not affected either way — those are already people you
 
 ---
 
-## 4. Venue field acceptance check — needs physical presence
+## 5. Venue field acceptance check — needs physical presence
 
 **Status:** not blocking development. The coordinates and radii are confirmed and merged.
 

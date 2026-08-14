@@ -1975,6 +1975,51 @@ rather than leaving it ambiguous for the next task.
 
 ---
 
+### → Claude OG — CV-10: the player card wastes its best real estate. ASSIGNED 2026-08-14.
+
+**Owner brief, in their words:** *"the picture placement and the current rating placement
+could be designed better — the picture should be a little more prominent and the rating
+should be just as prominent in size. Let's make better use of the real estate."*
+
+**Take this after CV-9 merges.** It touches `rating-crest.tsx`, which is yours.
+
+**Where it stands.** `RatingCrest` is a row: a 64pt rating number, then name, positions,
+jersey and Snap handle. CN-9 added an avatar to it at the default 40pt — a minimum-viable
+placement, not a designed one, which is exactly what the owner is reacting to. The rating
+already got its scale from CV-2's own reasoning (*"on a squad card the rating is the object;
+everything else annotates it"*), and now there are two objects competing at very different
+weights.
+
+**What the owner is asking for is that both be primary** — the face and the number — with the
+annotations arranged around them. That is a genuine composition problem rather than a size
+tweak, so treat it as one.
+
+**Constraints that bind, all learned the hard way:**
+
+- **Do not override the scoreboard type's `lineHeight`.** It is deliberately 68 for a 64pt
+  font; a screen-level override clipped the digits once already and the note is in the file.
+  If the crest needs tighter spacing, change the layout, not the primitive's line height.
+- **Design for initials, not for a photo.** `avatarUrl` is null for every guest, every
+  host-added player and every mock fixture, and is only set when a provider supplied one. The
+  monogram is what this renders most of the time — a composition that only looks right with a
+  photograph is wrong.
+- `Avatar` takes `size="sm" | "md" | "lg"` (28/40/72). If you need a size outside that set,
+  ask rather than inlining one — `components/ui/**` is Claude New's and the point of the
+  scale is that it stays a scale.
+- Own-profile keeps its show-rate percentage and the positive-only mark. Settled by the owner
+  on 2026-08-13; not reopened by this.
+
+**Also in scope, because it is the same file's neighbourhood:** `profile-header.tsx` is
+**dead code**. CV-2 replaced it with the crest and nothing renders it — a CN-9 edit to it did
+nothing at all, which is how it was found. Delete it as part of this, or say why it should
+stay.
+
+**Verify the way you verified CV-8:** measure at 375, check the rating is not clipped, and
+check the layout holds with a long name, no jersey number and no Snap handle — the fixtures
+are flattering and real accounts will not be.
+
+---
+
 #### CV-9 addendum — read this before you finish. Owner finding, 2026-08-14.
 
 **You are mid-branch (`claude-og/cv-9-signed-in-home`, `7c9455e`) and this affects what you
