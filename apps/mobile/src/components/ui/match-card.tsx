@@ -89,7 +89,19 @@ const styles = StyleSheet.create({
   content: { padding: Spacing.three, gap: Spacing.three },
   topLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   heading: { gap: Spacing.one },
-  roles: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  role: { minWidth: 90, flexGrow: 1, borderWidth: 1, borderRadius: Radius.sm, padding: Spacing.two, gap: Spacing.one },
+  roles: { flexDirection: 'row', gap: Spacing.two },
+  // One row, equal columns, no wrapping.
+  //
+  // These were `minWidth: 90, flexGrow: 1` with `flexWrap`. At 375 the three chips no
+  // longer fit, so the last one wrapped — and because `flexGrow` stretches whatever
+  // ends up on a line, it then spanned the full width while its two siblings shared the
+  // row above. Three equal things rendered as two-plus-one, which reads as a layout
+  // failure rather than a roster.
+  //
+  // `flexBasis: 0` with `minWidth: 0` divides the row evenly and lets each chip shrink
+  // below its content width instead of forcing a wrap; the names inside wrap to a second
+  // line if they must, and the row keeps equal heights for free. The roles are a fixed
+  // set of three short kinds, so there is no case where this needs to wrap at all.
+  role: { flexBasis: 0, flexGrow: 1, minWidth: 0, borderWidth: 1, borderRadius: Radius.sm, padding: Spacing.two, gap: Spacing.one },
   pressed: { opacity: 0.78 },
 });

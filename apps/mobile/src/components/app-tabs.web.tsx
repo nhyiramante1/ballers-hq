@@ -23,7 +23,14 @@ function TabButton({ children, isFocused, ...props }: TabTriggerSlotProps) {
 }
 
 function CustomTabList(props: TabListProps) {
-  return <View {...props} style={styles.shell}><ThemedView type="backgroundElement" style={styles.list}><ThemedText type="label" style={styles.brand}>Calvin Ballers</ThemedText>{props.children}<ThemeToggle /></ThemedView></View>;
+  // The tabs and the theme control live in their own non-wrapping row, so when the bar
+  // runs out of width they move to a second line *together* rather than the wrap point
+  // falling wherever the tab labels happen to end. The first attempt let the list wrap
+  // directly and produced "brand, Home, Squad" over "Profile, Dark" — the navigation
+  // split across two rows at an arbitrary place. Grouping them makes the only possible
+  // break the one between identity and controls, which is the meaningful seam, and it
+  // needs no width threshold to go stale.
+  return <View {...props} style={styles.shell}><ThemedView type="backgroundElement" style={styles.list}><ThemedText type="label" style={styles.brand}>Calvin Ballers</ThemedText><View style={styles.controls}>{props.children}<ThemeToggle /></View></ThemedView></View>;
 }
 
 const styles = StyleSheet.create({
@@ -32,7 +39,15 @@ const styles = StyleSheet.create({
   // pushing the page past the viewport. flex: 1 fills whatever remains.
   slot: { flex: 1 },
   shell: { width: '100%', padding: Spacing.three, alignItems: 'center' },
-  list: { width: '100%', maxWidth: MaxContentWidth, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, padding: Spacing.two, borderRadius: Radius.lg }, brand: { marginRight: 'auto' },
+  // `flexWrap` and a non-shrinking toggle. The row is brand + three tabs + the theme
+  // control, and at 375 their combined min-content width exceeds the bar. Without wrap
+  // the overflow lands on the last child, so the toggle was sliced in half at the right
+  // edge — visible as a stray bracket rather than as anything a reader could identify.
+  // Wrapping lets the tabs drop to a second line when they must, which is self-adjusting
+  // for whatever the labels become later, rather than a breakpoint that goes stale.
+  list: { width: '100%', maxWidth: MaxContentWidth, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two, padding: Spacing.two, borderRadius: Radius.lg },
+  brand: { marginRight: 'auto' },
+  controls: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   // minHeight rather than more padding: the three labels are different lengths, and
   // padding alone left these 31pt tall — every tab in the app under the 44pt floor.
   button: { minHeight: MinTouchTarget, justifyContent: 'center', paddingVertical: Spacing.two, paddingHorizontal: Spacing.compact, borderRadius: Radius.md },
