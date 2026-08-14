@@ -1265,6 +1265,39 @@ All four CB briefs are merged. Two things, in this order:
    over the events pipeline, because it is what the §9 acceptance test actually exercises:
    *"T-2h re-confirm goes out; one person drops; the at-risk push fires."*
 
+#### CB-6 verdict (`codex/cb-6-no-show`, `3df15c1`): HELD on one predicate
+
+**Almost everything is right, and the snapshot idea is better than what the brief asked
+for.** Capturing the confirmed roster at lock as an event payload gets a point-in-time
+roster with no schema change, and `resolvedSnapshotPlayerIds` correctly follows a guest
+through `claimShadowProfiles` so a shadow that later becomes a real account still resolves.
+The guards are right — cancelled or never-locked matches are skipped, adjudication refuses
+to run before the match ends, and `adjudicatedPlayerIds` makes a re-fire idempotent.
+`decideVouch` matches the settled rules exactly: host or checked-in player, never self,
+open only while `completed`, closed at `settled`, resolving to `present` with a null
+`checkedInAt`.
+
+**The defect: you branched at `fdd2367`, one commit before `f77d8da` corrected the
+predicate.** So `selectNoShowCandidates` marks anyone in the lock snapshot who never
+checked in — which includes **a player who tapped `out` before the match**. That is exactly
+the case the correction removed, and it contradicts a decision already in the RSVP path,
+which allows dropping out until match end because it "frees a waitlist spot and is far
+better than the silence that reads as a no-show".
+
+Note the window is wider than it looks: a match can lock days ahead, so someone in the
+snapshot may have dropped out long before kickoff and would still be marked.
+
+**The amendment** — small, given the snapshot machinery already exists. A snapshot member
+who never checked in is marked **unless** their current RSVP is `out` *and* they last
+became `out` before `reminderTimes(kickoffAt).reconfirm_2h`. Read that timestamp from the
+`rsvp.out` event; use `reminderTimes` rather than subtracting two hours again, so the
+cutoff cannot drift from the reminder it is named after. Owner's rule: free until the
+re-confirm reminder, counted after it.
+
+Add a test for the drop-out that is forgiven and one for the drop-out that is not — the
+boundary is the whole point, and a test that only covers a player who never responded
+would pass against the current code.
+
 3. **CB-6 · Close the no-show hole. ASSIGNED — owner settled the rules 2026-08-13.**
 
    > **Flags are cut from the design.** PLAN.md §3.5 specifies a symmetric flag/vouch pair;
