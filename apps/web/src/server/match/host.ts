@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { matchPlayers, matches } from "@campus-ball/db";
 import { showRate, type MatchOutcome } from "@campus-ball/shared/reliability";
 import type { Rsvp } from "@campus-ball/shared";
+import { excludeDemoMatches } from "../demo-match/config";
 import { recordEvent, type DbLike } from "./repository";
 
 export type HostCandidate = {
@@ -78,11 +79,12 @@ async function reliabilityByUser(
     checkedInAt: matchPlayers.checkedInAt,
     kickoffAt: matches.kickoffAt,
     durationMin: matches.durationMin,
+    hostId: matches.hostId,
   }).from(matchPlayers).innerJoin(matches, eq(matches.id, matchPlayers.matchId)).where(and(
     inArray(matchPlayers.userId, userIds),
     ne(matchPlayers.attendance, "unknown"),
   )).orderBy(desc(matches.kickoffAt));
-  for (const row of rows) {
+  for (const row of excludeDemoMatches(rows)) {
     if (!row.userId || row.attendance === "unknown" ||
         row.kickoffAt.getTime() + row.durationMin * 60_000 > now.getTime()) continue;
     const history = result.get(row.userId) ?? [];

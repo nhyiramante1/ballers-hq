@@ -3,6 +3,7 @@ import { attendanceReports, events, matchPlayers, matches, type Db } from "@camp
 import type { Attendance, MatchStatus, Rsvp } from "@campus-ball/shared";
 import { dropOutCountsAsNoShow } from "@campus-ball/shared/reminders";
 import { ApiError } from "../errors";
+import { demoAttendanceExclusionReason } from "../demo-match/config";
 import { shouldTransferAtAttendanceClose, transferHostLocked } from "./host";
 import { loadMatchForUpdate, recordEvent } from "./repository";
 import { deriveStatus, matchEndsAt } from "./state";
@@ -109,6 +110,18 @@ export async function adjudicateNoShows(
     if (existing?.kind === "attendance.close.skipped") return [];
     const existingIds = adjudicatedPlayerIds(existing?.payload);
     if (existingIds) return existingIds;
+
+    const [matchIdentity] = await tx.select({ hostId: matches.hostId }).from(matches)
+      .where(eq(matches.id, args.matchId));
+    const demoExclusion = demoAttendanceExclusionReason(matchIdentity?.hostId ?? null);
+    if (demoExclusion) {
+      await recordEvent(tx, {
+        kind: "attendance.close.skipped",
+        matchId: args.matchId,
+        payload: { reason: demoExclusion },
+      });
+      return [];
+    }
 
     if (loaded.facts.cancelledAt || loaded.facts.lockedAt === null) {
       await recordEvent(tx, {

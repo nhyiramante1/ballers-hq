@@ -5,6 +5,25 @@ export const DEMO_MATCH_ID = "40000000-0000-4000-8000-000000000001";
 export const DEMO_MATCH_SLUG = "match-on";
 export const DEMO_MATCH_HREF = `/m/${DEMO_MATCH_SLUG}`;
 export const DEMO_VENUE_ID = "30000000-0000-4000-8000-000000000001";
+export const DEMO_HOST_ID = "50000000-0000-4000-8000-000000000001";
+export const DEMO_HOST_EMAIL = "demo-host@campus-ball.invalid";
+export const DEMO_HOST_NAME = "Campus Ball Demo";
+
+export function isDemoMatchSlug(slug: string): boolean {
+  return slug === DEMO_MATCH_SLUG;
+}
+
+export function isDemoHost(userId: string | null): boolean {
+  return userId === DEMO_HOST_ID;
+}
+
+export function excludeDemoMatches<T extends { hostId: string }>(rows: readonly T[]): T[] {
+  return rows.filter((row) => !isDemoHost(row.hostId));
+}
+
+export function demoAttendanceExclusionReason(hostId: string | null): "demo_match" | null {
+  return isDemoHost(hostId) ? "demo_match" : null;
+}
 
 const LANDING_STATUSES = new Set<MatchStatus>([
   "filling",
@@ -16,9 +35,9 @@ export function demoMatchHrefFor(
   match: { slug: string; status: MatchStatus; kickoffAt: Date } | null,
   now = new Date(),
 ): string | null {
-  return match?.slug === DEMO_MATCH_SLUG &&
-    LANDING_STATUSES.has(match.status) &&
-    match.kickoffAt.getTime() > now.getTime()
+  if (!match || !isDemoMatchSlug(match.slug)) return null;
+
+  return LANDING_STATUSES.has(match.status) && match.kickoffAt.getTime() > now.getTime()
     ? DEMO_MATCH_HREF
     : null;
 }

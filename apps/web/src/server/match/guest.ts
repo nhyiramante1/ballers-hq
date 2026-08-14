@@ -21,6 +21,7 @@ import { lockSnapshotPayload } from "./attendance";
 import { loadMatchForUpdate, recordEvent } from "./repository";
 import { promoteFromWaitlist } from "./rsvp";
 import { profileSeed } from "../profile/model";
+import { excludeDemoMatches, isDemoMatchSlug } from "../demo-match/config";
 import {
   countsAsConfirmed,
   deriveStatus,
@@ -49,6 +50,12 @@ export function isPublicRosterPlayer(player: { rsvp: string }): boolean {
 export function assertPendingGuestCapacity(pending: number, limit: number): void {
   if (pending >= limit) {
     throw new ApiError("rate_limited", "This match has reached its pending guest limit");
+  }
+}
+
+export function assertPublicMatchWritable(slug: string): void {
+  if (isDemoMatchSlug(slug)) {
+    throw new ApiError("rsvp_closed", "The demo match is read-only");
   }
 }
 
@@ -137,12 +144,13 @@ async function loadHistories(db: Db, userIds: string[], now: Date): Promise<Map<
       checkedInAt: matchPlayers.checkedInAt,
       kickoffAt: matches.kickoffAt,
       durationMin: matches.durationMin,
+      hostId: matches.hostId,
     })
     .from(matchPlayers)
     .innerJoin(matches, eq(matches.id, matchPlayers.matchId))
     .where(and(inArray(matchPlayers.userId, userIds), ne(matchPlayers.attendance, "unknown")))
     .orderBy(desc(matches.kickoffAt));
-  for (const row of rows) {
+  for (const row of excludeDemoMatches(rows)) {
     if (!row.userId || row.attendance === "unknown") continue;
     if (row.kickoffAt.getTime() + row.durationMin * 60_000 > now.getTime()) continue;
     const history = histories.get(row.userId) ?? [];
@@ -257,6 +265,7 @@ export async function tapInAsGuest(
   slug: string,
   input: GuestTapInInput,
 ): Promise<PublicMatch> {
+  assertPublicMatchWritable(slug);
   const snapHandle = normalizeSnapHandle(input.snapHandle);
   const guestName = normalizeGuestName(input.name);
   if (snapHandle.length < 2) {
