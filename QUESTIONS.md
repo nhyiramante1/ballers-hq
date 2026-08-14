@@ -268,7 +268,39 @@ the standard, which is a real cost but a survivable one.
 
 ---
 
-## 7. Venue field acceptance check — needs physical presence
+## 7. The demo match goes dark on Saturday unless it is re-seeded — new 2026-08-14
+
+**Status:** has a clock. It stops looking right on **Saturday 2026-08-15, ~4 PM Detroit.**
+
+CB-10 fixed the dishonesty: the landing CTA is now gated on kickoff being in the future, so
+once Saturday's match passes the button **disappears** instead of pointing at a match in the
+past. That is the correct failure. It is not a complete answer, because `nextDemoKickoff`
+runs in the **seed script, not at read time** — the row in your database still says
+2026-08-15 and does not advance on its own.
+
+So from Saturday afternoon the landing page has no primary call to action at all; the only
+remaining button is "How it works". For a page whose whole job is "see that this is real",
+that is a real loss, just a quieter one than a broken link.
+
+Three ways out, and it is your call because two of them touch your live database:
+
+- **Re-run the seed when you want a fresh demo.** Zero new code — CB-10 already rolls the
+  kickoff to the next Saturday. Manual, and it is a write to your real database, so I will
+  ask each time rather than assume.
+- **Schedule it.** A weekly job runs the seed. Set-and-forget, and it means something
+  writes to production on a timer, which is worth deciding deliberately rather than drifting
+  into.
+- **Roll forward at read time.** The landing page computes the next Saturday rather than
+  reading a stored kickoff. No writes at all and it can never go stale — but the demo match
+  then shows a kickoff that does not match its own database row, which is exactly the kind
+  of quiet inconsistency this product exists to argue against. I would not pick this one.
+
+My recommendation is the first until the demo matters to someone other than you, then the
+second. Nothing is blocked in the meantime.
+
+---
+
+## 8. Venue field acceptance check — needs physical presence
 
 **Status:** not blocking development. The coordinates and radii are confirmed and merged.
 
