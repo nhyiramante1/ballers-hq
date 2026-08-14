@@ -11,6 +11,7 @@ import {
   type CreateMatchInput,
   type GuestTapInInput,
   type RsvpInput,
+  type TransferHostInput,
 } from '@campus-ball/shared/contract';
 import { ApiClientError, type MatchApi } from '@campus-ball/shared/mock';
 import type { ZodType } from 'zod';
@@ -73,6 +74,8 @@ export function createHttpMatchApi({ baseUrl, fetcher = fetch }: HttpMatchApiOpt
     createMatch: (input: CreateMatchInput) => post(routes.matches, input, matchDetailSchema),
     setRsvp: (matchId, input: RsvpInput) =>
       post(routes.rsvp(encodeURIComponent(matchId)), input, matchDetailSchema),
+    transferHost: (matchId, input: TransferHostInput) =>
+      post(routes.transferHost(encodeURIComponent(matchId)), input, matchDetailSchema),
     claimRole: (matchId, input: ClaimRoleInput) =>
       post(routes.claimRole(encodeURIComponent(matchId)), input, matchDetailSchema),
     releaseRole: (matchId, input: ClaimRoleInput) =>

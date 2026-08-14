@@ -1,8 +1,9 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 import { attendanceReports, events, matchPlayers, matches, type Db } from "@campus-ball/db";
 import type { Attendance, MatchStatus, Rsvp } from "@campus-ball/shared";
 import { ApiError } from "../errors";
 import { reminderTimes } from "../qstash/client";
+import { shouldTransferAtAttendanceClose, transferHostLocked } from "./host";
 import { loadMatchForUpdate, recordEvent } from "./repository";
 import { deriveStatus, matchEndsAt } from "./state";
 
@@ -191,11 +192,54 @@ export async function adjudicateNoShows(
     const markedIds = marked.map((player) => player.id);
     const [match] = await tx.select({ hostId: matches.hostId }).from(matches)
       .where(eq(matches.id, args.matchId));
-    if (match && markedIds.length > 0) {
+    let reviewHostId = match?.hostId ?? null;
+    if (match) {
+      const hostWasMarked = marked.some((player) => player.userId === match.hostId);
+      const [hostPlayer] = await tx.select({
+        rsvp: matchPlayers.rsvp,
+        isVerified: matchPlayers.isVerified,
+        checkedInAt: matchPlayers.checkedInAt,
+      }).from(matchPlayers).where(and(
+        eq(matchPlayers.matchId, args.matchId),
+        eq(matchPlayers.userId, match.hostId),
+      ));
+      const hostWasEverConfirmed = players.some((player) => player.userId === match.hostId) ||
+        Boolean(hostPlayer?.checkedInAt);
+      const hostIsCurrentlyConfirmed = Boolean(hostPlayer && hostPlayer.isVerified &&
+        (hostPlayer.rsvp === "in" || hostPlayer.rsvp === "conditional"));
+      if (shouldTransferAtAttendanceClose({
+        wasMarked: hostWasMarked,
+        wasEverConfirmed: hostWasEverConfirmed,
+        isCurrentlyConfirmed: hostIsCurrentlyConfirmed,
+        checkedIn: hostPlayer?.checkedInAt !== null && hostPlayer !== undefined,
+      })) {
+        const checkedInCandidates = await tx.select({
+          userId: matchPlayers.userId,
+          rsvp: matchPlayers.rsvp,
+          isVerified: matchPlayers.isVerified,
+          rsvpAt: matchPlayers.rsvpAt,
+          checkedInAt: matchPlayers.checkedInAt,
+        }).from(matchPlayers).where(and(
+          eq(matchPlayers.matchId, args.matchId),
+          isNotNull(matchPlayers.checkedInAt),
+        ));
+        reviewHostId = await transferHostLocked(tx, {
+          matchId: args.matchId,
+          currentHostId: match.hostId,
+          candidates: checkedInCandidates,
+          nomineeId: null,
+          confirmedOnly: false,
+          checkedInOnly: true,
+          trigger: "no_show",
+          now,
+        }) ?? match.hostId;
+      }
+    }
+    if (reviewHostId && markedIds.length > 0) {
       await recordEvent(tx, {
         kind: "attendance.review_due",
         matchId: args.matchId,
-        userId: match.hostId,
+        userId: reviewHostId,
         payload: { playerIds: markedIds },
       });
     }

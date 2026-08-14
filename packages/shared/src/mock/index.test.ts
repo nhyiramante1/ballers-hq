@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { matchDetailSchema, playerSummarySchema, publicMatchSchema, venueSchema } from "../contract";
+import {
+  matchDetailSchema,
+  playerSummarySchema,
+  publicMatchSchema,
+  transferHostInput,
+  venueSchema,
+} from "../contract";
 import { ApiClientError, createFixtureState, createMockApi } from "./index";
 
 async function expectCode(promise: Promise<unknown>, code: ApiClientError["code"]): Promise<void> {
@@ -158,6 +164,10 @@ describe("venue catalogue", () => {
       // The radii differ (120/120/220); carrying the wrong venue through would make
       // check-in validate against the wrong distance.
       expect(match.venue.checkinRadiusM).toBe(venue.checkinRadiusM);
+      expect(match.players).toEqual(expect.arrayContaining([
+        expect.objectContaining({ userId: match.hostId, rsvp: "in", isVerified: true }),
+      ]));
+      expect(match.viewer).toMatchObject({ isHost: true, rsvp: "in" });
     }
   });
 
@@ -175,5 +185,49 @@ describe("venue catalogue", () => {
       }),
       "validation_failed",
     );
+  });
+});
+
+describe("host continuity", () => {
+  it("defaults an omitted nominee to automatic selection", () => {
+    expect(transferHostInput.parse({})).toEqual({ nomineeId: null });
+    expect(transferHostInput.safeParse({ nomineeId: "not-a-user-id" }).success).toBe(false);
+  });
+
+  it("drops and passes to an explicit confirmed nominee in one operation", async () => {
+    const state = createFixtureState();
+    const match = state.matches[0];
+    if (!match) throw new Error("Missing fixture match");
+    state.currentUserId = match.hostId;
+    const nominee = match.players.find((player) =>
+      player.userId !== null && player.userId !== match.hostId && player.isVerified && player.rsvp === "in");
+    if (!nominee?.userId) throw new Error("Missing nominee fixture");
+    const updated = await createMockApi(state).transferHost(match.id, { nomineeId: nominee.userId });
+    expect(updated.hostId).toBe(nominee.userId);
+    expect(updated.players.find((player) => player.userId === match.hostId)?.rsvp).toBe("out");
+    expect(updated.viewer).toMatchObject({ isHost: false, rsvp: "out" });
+  });
+
+  it("auto-passes when a host uses the ordinary RSVP-out path", async () => {
+    const state = createFixtureState();
+    const match = state.matches[0];
+    if (!match) throw new Error("Missing fixture match");
+    state.currentUserId = match.hostId;
+    const updated = await createMockApi(state).setRsvp(match.id, { rsvp: "out" });
+    expect(updated.hostId).not.toBe(match.hostId);
+    expect(updated.viewer.isHost).toBe(false);
+  });
+
+  it("leaves the old host assigned when nobody else qualifies", async () => {
+    const state = createFixtureState();
+    const match = state.matches[0];
+    if (!match) throw new Error("Missing fixture match");
+    state.currentUserId = match.hostId;
+    for (const player of match.players) {
+      if (player.userId !== match.hostId) player.rsvp = "out";
+    }
+    const updated = await createMockApi(state).transferHost(match.id, { nomineeId: null });
+    expect(updated.hostId).toBe(match.hostId);
+    expect(updated.viewer).toMatchObject({ isHost: true, rsvp: "out" });
   });
 });

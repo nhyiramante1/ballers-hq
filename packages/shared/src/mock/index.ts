@@ -10,6 +10,7 @@ import type {
   PlayerSummary,
   PublicMatch,
   RsvpInput,
+  TransferHostInput,
   Venue,
 } from "../contract";
 import { expectedTurnout, showRate } from "@campus-ball/shared/reliability";
@@ -38,6 +39,7 @@ export interface MatchApi {
   getPublicMatch(slug: string): Promise<PublicMatch>;
   createMatch(input: CreateMatchInput): Promise<MatchDetail>;
   setRsvp(matchId: string, input: RsvpInput): Promise<MatchDetail>;
+  transferHost(matchId: string, input: TransferHostInput): Promise<MatchDetail>;
   claimRole(matchId: string, input: ClaimRoleInput): Promise<MatchDetail>;
   releaseRole(matchId: string, input: ClaimRoleInput): Promise<MatchDetail>;
   checkIn(matchId: string, input: CheckInInput): Promise<MatchDetail>;
@@ -201,6 +203,28 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
     return match.players.find((player) => player.userId === state.currentUserId);
   }
 
+  function passHost(match: MatchDetail, nomineeId: string | null): void {
+    const candidates = match.players.filter((player) =>
+      player.userId !== null &&
+      player.userId !== match.hostId &&
+      player.isVerified &&
+      (player.rsvp === "in" || player.rsvp === "conditional"));
+    const explicit = nomineeId
+      ? candidates.find((player) => player.userId === nomineeId)
+      : undefined;
+    const automatic = [...candidates].sort((left, right) => {
+      const rateDifference = playerRate(state.players.find((player) => player.id === right.userId)) -
+        playerRate(state.players.find((player) => player.id === left.userId));
+      if (rateDifference !== 0) return rateDifference;
+      const rsvpDifference = new Date(left.rsvpAt).getTime() - new Date(right.rsvpAt).getTime();
+      return rsvpDifference !== 0
+        ? rsvpDifference
+        : (left.userId ?? "").localeCompare(right.userId ?? "");
+    })[0];
+    const nextHostId = explicit?.userId ?? automatic?.userId ?? null;
+    if (nextHostId) match.hostId = nextHostId;
+  }
+
   return {
     advanceTo(date) {
       state.now = new Date(date);
@@ -253,10 +277,23 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
         lockedAt: null,
         teamMode: input.teamMode,
         notes: input.notes,
-        counts: { confirmed: 0, guestsPending: 0, expectedTurnout: null, checkedIn: 0 },
-        players: [],
+        counts: { confirmed: 1, guestsPending: 0, expectedTurnout: null, checkedIn: 0 },
+        players: [{
+          id: createId(),
+          userId: host.id,
+          displayName: host.displayName,
+          avatarUrl: host.avatarUrl,
+          rsvp: "in",
+          rsvpAt: state.now.toISOString(),
+          source: "app",
+          isVerified: true,
+          checkedInAt: null,
+          attendance: "unknown",
+          team: null,
+          badge: host.badge,
+        }],
         roles: input.requiredRoles.map((kind) => ({ kind, isRequired: true, claimedBy: null })),
-        viewer: { isHost: true, rsvp: null, canCheckIn: false, hasCheckedIn: false, canRate: false },
+        viewer: { isHost: true, rsvp: "in", canCheckIn: false, hasCheckedIn: false, canRate: false },
       };
       state.matches.push(match);
       return copy(match);
@@ -310,6 +347,21 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
         rosterPlayer.rsvp = input.rsvp;
         rosterPlayer.rsvpAt = state.now.toISOString();
       }
+      if (input.rsvp === "out" && match.hostId === state.currentUserId) passHost(match, null);
+      return updated(match);
+    },
+
+    async transferHost(matchId, input) {
+      const match = findMatch(matchId);
+      if (match.hostId !== state.currentUserId) {
+        throw new ApiClientError("forbidden", "Only the current host can transfer this match");
+      }
+      const rosterPlayer = currentRosterPlayer(match);
+      if (rosterPlayer) {
+        rosterPlayer.rsvp = "out";
+        rosterPlayer.rsvpAt = state.now.toISOString();
+      }
+      passHost(match, input.nomineeId);
       return updated(match);
     },
 
