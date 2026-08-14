@@ -2,6 +2,7 @@ import type { PlayerSummary } from '@campus-ball/shared/contract';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { Avatar } from '@/components/ui/avatar';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { ratingParts } from '@/view-models/player';
@@ -54,6 +55,8 @@ export function RatingCrest({ player }: { player: PlayerSummary }) {
           </ThemedText>
         )}
       </View>
+
+      <Avatar displayName={player.displayName} avatarUrl={player.avatarUrl} />
 
       <View style={styles.identity}>
         <ThemedText type="section">{player.displayName}</ThemedText>

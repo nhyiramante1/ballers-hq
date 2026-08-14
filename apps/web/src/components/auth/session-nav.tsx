@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { sessionSummary, type SessionSummary } from "@/lib/session-summary";
 import type { Session } from "@/lib/auth";
@@ -44,7 +45,15 @@ export function SessionNavView({
     );
   }
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-2.5">
+      <Avatar
+        displayName={summary.displayName}
+        avatarUrl={summary.avatarUrl}
+        size="sm"
+        // The name is hidden below the `sm` breakpoint, so on a phone this circle is the
+        // only thing saying who you are and has to announce itself.
+        nameIsVisible={false}
+      />
       {/* The email is the identity that matters for "am I on the right account?", but it
           is long and not what you want to read every time, so the name leads and the
           email is the accessible detail. */}

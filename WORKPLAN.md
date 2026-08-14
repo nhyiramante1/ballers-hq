@@ -1640,6 +1640,31 @@ duplication before anyone builds on the wrong copy.
 
 </details>
 
+#### CB-10 · The landing page's main call-to-action is dead. Small, take it with CB-9.
+
+Found while verifying avatars against the running app on 2026-08-14. **`/m/match-on` returns
+"Match not found".**
+
+`page.tsx` links to it twice — the header and the hero — and `match-on` is a **mock fixture
+slug**. It worked while `m/[slug]` read the mock. CB-4 swapped that line to
+`getPublicMatch(getDb(), slug)`, which was correct and in scope, and from that moment the
+landing page's primary button went nowhere, because the real database has venues seeded and
+**no matches at all**.
+
+Worth quoting the comment sitting directly above it, which is now false:
+
+> *Every control here goes somewhere real. A button that does nothing when clicked is worse
+> than no button — and on a product whose entire pitch is "the information here is true", a
+> dead call-to-action undercuts the argument on the first tap.*
+
+**Two halves, and the second is the real one:**
+
+1. Seed at least one demo match so `/m/match-on` resolves — venues are already seeded, so
+   this is the same shape of task as CB-1. **Ask the owner before writing to Neon.**
+2. **Nothing anywhere fails when a linked match does not exist**, which is why this survived
+   a swap, a review and a merge. The page renders its `not-found` and everything reports
+   green. A seeded row fixes today; it does not stop the next slug from rotting silently.
+
 #### CB-9 · Nobody who signs in has a profile. ASSIGNED 2026-08-14, take this first.
 
 **Google OAuth is live and the owner has signed in for real** (`QUESTIONS.md` §1). That

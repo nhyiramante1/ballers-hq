@@ -18,7 +18,7 @@ describe("SessionNavView", () => {
   it("shows who you are signed in as", () => {
     const html = renderToStaticMarkup(
       <SessionNavView
-        summary={{ signedIn: true, displayName: "Nhyira", email: "player@calvin.edu", actionLabel: "Sign out" }}
+        summary={{ signedIn: true, displayName: "Nhyira", email: "player@calvin.edu", avatarUrl: null, actionLabel: "Sign out" }}
         signOut={signOutStub}
       />,
     );
@@ -31,11 +31,33 @@ describe("SessionNavView", () => {
     // as "your session is broken" on the one surface whose job is to say who you are.
     const html = renderToStaticMarkup(
       <SessionNavView
-        summary={{ signedIn: true, displayName: "Nhyira", email: "player@calvin.edu", actionLabel: "Sign out" }}
+        summary={{ signedIn: true, displayName: "Nhyira", email: "player@calvin.edu", avatarUrl: null, actionLabel: "Sign out" }}
         signOut={signOutStub}
       />,
     );
     expect(html).not.toContain('href="/sign-in"');
+  });
+
+  it("shows the provider photo when there is one", () => {
+    const html = renderToStaticMarkup(
+      <SessionNavView
+        summary={{ signedIn: true, displayName: "Nhyira", email: "player@calvin.edu", avatarUrl: "https://lh3.example/photo", actionLabel: "Sign out" }}
+        signOut={signOutStub}
+      />,
+    );
+    expect(html).toContain("https://lh3.example/photo");
+  });
+
+  it("falls back to initials when the provider gave no photo", () => {
+    // The common case even for signed-in accounts: Apple usually supplies no picture.
+    const html = renderToStaticMarkup(
+      <SessionNavView
+        summary={{ signedIn: true, displayName: "Nhyira Mante", email: "player@calvin.edu", avatarUrl: null, actionLabel: "Sign out" }}
+        signOut={signOutStub}
+      />,
+    );
+    expect(html).toContain("NM");
+    expect(html).not.toContain("<img");
   });
 
   it("never renders an email while signed out", () => {

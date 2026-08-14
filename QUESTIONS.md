@@ -74,7 +74,33 @@ The $99 is auto-renewing by default and can be turned off in account settings.
 
 ---
 
-## 3. Venue field acceptance check — needs physical presence
+## 3. Should the public match page show people's photos? — new 2026-08-14
+
+**Status:** not blocking. Initials ship today; this decides whether photos ever join them.
+
+Avatars now appear beside every name (CN-9). Where a photo exists it is shown; everywhere
+else the person's initials are, in a neutral circle.
+
+**On the public page — `/m/[slug]`, the Snapchat landing surface — it is initials only, and
+that is a deliberate hold rather than an oversight.** `publicMatchSchema` carries
+`displayName`, `badge` and `isVerified` and no `avatarUrl`; its comment says *"display names
+and badges only, no user ids, no viewer block."* Adding one is a two-line contract change and
+would publish every player's Google profile photo to **whoever the link reached** — a group
+that by design includes people who do not have the app and never signed anything.
+
+That is a privacy decision about your friends' faces, so it is yours, not an agent's.
+
+- **Keep initials.** Nothing changes. The page still reads as a real roster.
+- **Show photos.** Warmer and more conventional, and it does leak faces from a shared link
+  to strangers.
+- **Middle:** photos for verified members, initials for guests. More code, and it makes the
+  distinction visible to strangers, which may be worse than either.
+
+The in-app surfaces are not affected either way — those are already people you play with.
+
+---
+
+## 4. Venue field acceptance check — needs physical presence
 
 **Status:** not blocking development. The coordinates and radii are confirmed and merged.
 

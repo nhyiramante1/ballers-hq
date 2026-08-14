@@ -12,11 +12,11 @@ import type { Session } from "./auth";
 
 export type SessionSummary =
   | { signedIn: false; actionLabel: string }
-  | { signedIn: true; displayName: string; email: string; actionLabel: string };
+  | { signedIn: true; displayName: string; email: string; avatarUrl: string | null; actionLabel: string };
 
 export function sessionSummary(session: Session | null): SessionSummary {
   if (!session) return { signedIn: false, actionLabel: "Sign in" };
-  const { name, email } = session.user;
+  const { name, email, image } = session.user;
   // `name` is nullable in the schema and Google does not guarantee it. Trimmed before
   // the check because whitespace is not null: a `name ?? fallback` would render a blank
   // label and look broken rather than falling back.
@@ -25,6 +25,10 @@ export function sessionSummary(session: Session | null): SessionSummary {
     signedIn: true,
     displayName: name?.trim() ? name.trim() : fallback,
     email,
+    // Better Auth stores Google's `picture` claim here. Nullable because a provider is
+    // not obliged to supply one and Apple usually does not — so the initials placeholder
+    // stays the common path even for signed-in accounts.
+    avatarUrl: image?.trim() ? image.trim() : null,
     actionLabel: "Sign out",
   };
 }

@@ -1,5 +1,6 @@
 import type { PublicMatch } from "@campus-ball/shared/contract";
 
+import { Avatar } from "@/components/ui/avatar";
 import { showsReliabilityMark } from "@/view-models/public-match";
 
 type PublicPlayer = PublicMatch["players"][number];
@@ -18,7 +19,14 @@ type PublicPlayer = PublicMatch["players"][number];
 export function PublicPlayerRow({ player }: { player: PublicPlayer }) {
   return (
     <li className="flex items-center justify-between gap-4 border-b border-divider py-3 last:border-b-0">
-      <span className="font-medium">{player.displayName}</span>
+      <span className="flex min-w-0 items-center gap-3">
+        {/* Initials, never a photo: `publicMatchSchema` carries no `avatarUrl` on purpose —
+            this page is opened by whoever the link reached. Widening it would publish
+            everyone's provider photo to strangers, which is the owner's call, not a
+            styling decision. See the note on the board. */}
+        <Avatar displayName={player.displayName} avatarUrl={null} size="sm" />
+        <span className="truncate font-medium">{player.displayName}</span>
+      </span>
       {showsReliabilityMark(player.badge) ? (
         <span className="text-[0.6875rem] font-bold uppercase tracking-[0.12em] text-foreground-muted">
           Always shows

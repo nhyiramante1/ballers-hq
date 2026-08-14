@@ -2,6 +2,7 @@ import type { PlayerSummary } from '@campus-ball/shared/contract';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { Avatar } from '@/components/ui/avatar';
 import { ReliabilityBadge } from '@/components/ui/reliability-badge';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -27,6 +28,7 @@ export function PlayerRow({ player }: { player: PlayerSummary }) {
     <View
       style={[styles.row, { borderColor: theme.border }]}
       accessibilityLabel={`${player.displayName}, ${positions}, ${ratingCopy(player)}, ${showRate}`}>
+      <Avatar displayName={player.displayName} avatarUrl={player.avatarUrl} />
       <View style={styles.copy}>
         <ThemedText type="section">
           {player.displayName}
