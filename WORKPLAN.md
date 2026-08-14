@@ -1278,8 +1278,34 @@ All four CB briefs are merged. Two things, in this order:
 
    **The rules, as settled:**
 
-   1. At the close of the check-in window (`kickoffAt + durationMin`), a player who was
-      **confirmed at lock time** and never checked in is marked `no_show` automatically.
+   1. At the close of the check-in window (`kickoffAt + durationMin`), a player who never
+      checked in is marked `no_show` **unless they dropped out before the T-2h reminder**.
+
+      Precisely, for each player with no check-in:
+
+      - current RSVP `in` or `conditional` → **mark `no_show`**. They were counted on and
+        said nothing.
+      - current RSVP `out` → look up when they *last* became `out` in the event log
+        (`rsvp.out` carries a timestamp). At or after `kickoffAt - 2h` → **mark**. Before
+        it → **leave `unknown`**, so it never enters history.
+      - current RSVP `waitlist` → never confirmed, **never mark**.
+
+      Use `reminderTimes(kickoffAt).reconfirm_2h` for that boundary rather than deriving
+      two hours again, so the cutoff and the reminder can never drift apart.
+
+      **Why this boundary, corrected 2026-08-13 after the owner asked what happens to a
+      late change of mind.** An earlier draft of this brief said "confirmed at lock time",
+      which would have marked someone who taps *out* ten minutes before kickoff exactly the
+      same as someone who says nothing at all. That contradicts a deliberate decision
+      already in the RSVP path, which permits dropping out right until the match ends
+      because *"that frees a waitlist spot and is far better than the silence that reads as
+      a no-show."* Punishing the honest signal as hard as the silence would make tapping
+      out pointless for your own record, and the whole reason the number is displayed is
+      that it is honest.
+
+      The T-2h reminder is the natural line: it is the moment the squad is asked to
+      re-confirm, so after it the count is being relied on to decide whether the match is
+      on. It is also one sentence to explain — *you had until the reminder.*
    2. **A check-in beats everything.** Presence inside the geofence is evidence; nothing
       can override it. A check-in's own timestamp decides `present` vs `late` — do not
       force `late` on someone who demonstrably arrived early.
