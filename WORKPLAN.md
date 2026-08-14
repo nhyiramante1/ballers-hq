@@ -1181,6 +1181,13 @@ the exact bug it existed to catch, that check is now routine. Keep writing them 
 Verified in a browser, not just in tests: the landing CTA appears, `/m/match-on` serves
 200, and the roster renders. That is the `/m/match-on` 404 closed end to end.
 
+**On the CB-10 number, so the record does not confuse a later session.** CB-10 used to mean
+*"seed the demo match, needs owner OK"*. That task is **subsumed and closed** — CB-9 shipped
+the seed and the owner authorised the write. Codex has since taken `codex/cb-10-demo-time`
+for the first follow-up below, which is the right instinct: it is the same subject. **CB-10
+now means the demo-match staleness fix.** Any older reference to CB-10 as a seeding task is
+stale and should not be revived.
+
 **Two follow-ups, neither blocking, both yours:**
 
 - **The demo match expires and the CTA does not notice.** `DEMO_KICKOFF` is hardcoded to
