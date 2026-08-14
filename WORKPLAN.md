@@ -1215,12 +1215,50 @@ Worth knowing before starting: the identifier is registered at **developer.apple
 Certificates, Identifiers & Profiles — not in App Store Connect, which is the console the
 owner is looking at. Two different sites, and confusing them is the usual first hour lost.
 
+### Apple artefacts that now exist — 2026-08-14, owner's own console session
+
+```
+App ID       com.nhyiramante.realballers        Push Notifications + Sign in with Apple
+Services ID  com.nhyiramante.realballers.web    this is APPLE_CLIENT_ID
+Team ID      D26WGBJ7D3
+```
+
+Team ID is recorded here because config needs it and it is **not a credential** — it appears
+in the metadata of every shipped app. Key IDs are deliberately *not* recorded; they live
+with the keys, and there is no reason for the repo to carry both halves of a pair.
+
+**Two separate `.p8` keys, not one carrying both services**, which is the right call: a
+combined key means the push sender and the web auth layer each hold a secret that unlocks
+the other, and revoking either revokes both. They live in different systems, so they are
+different keys.
+
+**The APNs key is `Sandbox & Production` and `Team Scoped (All Topics)`, and both of those
+are irreversible.** Apple's default offering was `Sandbox` alone — which would have worked
+in every test and failed on the day of a production ship. Changed before saving.
+
+Both `.p8` files are stored with Key ID, Team ID and purpose recorded beside each, because a
+`.p8` carries no identifier in its contents: two of them are indistinguishable once renamed,
+and the metadata is what tells you which credential is wrong when something breaks.
+
 ### → Codex — CB-14: push infrastructure (task 1.4)
 
-**Blocked on the APNs key**, a `.p8` the owner generates at developer.apple.com → Keys.
-**It downloads exactly once and can never be re-downloaded** — if it is lost the key is
-revoked and reissued. Do not start until it exists and is in the environment; a push path
-built against a placeholder key is a path nobody has run.
+**Its blocker is smaller than this brief originally said, and the correction is Claude
+OG's.** I wrote "do not start until it exists and is in the environment", which folded two
+different gates into one. The key now exists — it is in the owner's password manager and in
+**no environment at all** — so:
+
+- **The server side is one short owner step from unblocked.** Getting the APNs key into the
+  local `.env` is all it needs. Do not treat this as blocked on Apple; it is not.
+- **The delivery path is genuinely still blocked**, and on something Apple cannot supply:
+  `apps/mobile` has zero `expo-notifications` references and no dev build. A device token
+  has nowhere to come from yet. The original warning holds here and only here — a push path
+  built against a placeholder is a path nobody has run.
+
+So this splits. Build and test the send path against the real key once it is in the
+environment; do not fake a device token to get the rest compiling.
+
+**The `.p8` downloads exactly once and can never be re-downloaded.** If it is lost the key
+must be revoked and every consumer reissued.
 
 This is the first thing in the project that sends something to a person's device rather than
 returning it to a caller, so the failure modes are new: a send that fails silently, a token

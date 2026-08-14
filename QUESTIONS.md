@@ -294,9 +294,27 @@ the standard, which is a real cost but a survivable one.
 
 ---
 
-## 6b. Deploy the web app, and two Apple keys — new 2026-08-14
+## 6b. Deploy the web app — new 2026-08-14, and now the single gate
 
-**Status:** the deployment is now the single biggest unblocker in the project.
+**Status: the keys are done.** Both `.p8` files exist, the App ID and Services ID are
+registered, and the APNs key was correctly set to `Sandbox & Production` / `Team Scoped`
+rather than Apple's `Sandbox`-only default — which would have passed every test and failed
+on production ship day. Nothing else in Apple's console moves anything forward.
+
+**What is left is one step, and it gates more than the Apple work:** deploying `apps/web` to
+`ball.nhyiramante.com`. A Vercel project plus one Cloudflare CNAME.
+
+- **Sign in with Apple** needs a domain Apple can verify, by fetching
+  `/.well-known/apple-developer-domain-association.txt` from the real origin. It will not
+  take `localhost`, and a `*.vercel.app` host is not reliably accepted either.
+- **`BETTER_AUTH_URL`** can stop being `localhost`.
+- **A signed-in screen could be checked in a browser** — which no agent has ever been able
+  to do. It is the one gap left in CV-12.
+
+**One smaller step, unrelated to the deployment:** the APNs key is in your password manager
+and in no environment. Putting it into the local `.env` unblocks the *server* half of CB-14
+today. The device half needs `expo-notifications` and a dev build, which is our work, not
+yours.
 
 **1. Deploy `apps/web` to `ball.nhyiramante.com`.** A Vercel project plus one Cloudflare
 CNAME. This unblocks more than anything else outstanding: Apple's Sign in with Apple domain

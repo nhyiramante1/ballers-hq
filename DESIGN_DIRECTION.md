@@ -294,3 +294,19 @@ The cost is asymmetric, which is why this is a rule rather than a preference. A 
 in a test fails loudly. A missed copy in `.env.example` tells a human to register a
 permanent identifier under the wrong name, and nothing imports that file, so nothing ever
 goes red.
+
+## Check what the project asserts before answering from general knowledge (2026-08-14)
+
+Claude OG told the owner that a `*.vercel.app` URL "works fine" for Apple's domain
+association, with more confidence than the claim deserved — Apple verifies by fetching from
+the domain and public-suffix hosts are not reliably accepted. It stopped mattering only
+because `SITE_URL` already declared `nhyiramante.com`, which had not been read at the time.
+
+**The answer was in the repository and the question was answered from general knowledge
+instead.** They raised it themselves, which is why it is here rather than lost.
+
+The rule that generalises: when an infrastructure or configuration question comes up, read
+what the project already asserts before reaching for what is usually true. This codebase has
+now been bitten from both directions — a value duplicated because nobody grepped for it, and
+a value ignored because nobody read it. Both cost the same thing, which is a decision made
+against a fact that was already written down.
