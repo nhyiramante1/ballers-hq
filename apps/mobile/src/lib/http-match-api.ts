@@ -21,21 +21,30 @@ type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
 export type HttpMatchApiOptions = {
   baseUrl: string;
   fetcher?: Fetcher;
+  getCookie?: () => string | null | Promise<string | null>;
 };
 
 function endpoint(baseUrl: string, path: string): string {
   return `${baseUrl.replace(/\/$/, '')}${path}`;
 }
 
-export function createHttpMatchApi({ baseUrl, fetcher = fetch }: HttpMatchApiOptions): MatchApi {
+export function createHttpMatchApi({
+  baseUrl,
+  fetcher = fetch,
+  getCookie,
+}: HttpMatchApiOptions): MatchApi {
   async function request<T>(path: string, schema: ZodType<T>, init?: RequestInit): Promise<T> {
     let response: Response;
     try {
+      const cookie = (await getCookie?.()) || null;
       response = await fetcher(endpoint(baseUrl, path), {
         ...init,
-        credentials: 'include',
+        // Native requests carry the SecureStore cookie explicitly. Browsers keep using
+        // their HttpOnly cookie jar, where credentials: include is the correct path.
+        credentials: cookie ? 'omit' : 'include',
         headers: {
           ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+          ...(cookie ? { Cookie: cookie } : {}),
           ...init?.headers,
         },
       });
