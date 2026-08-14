@@ -1,4 +1,4 @@
-import type { ClaimRoleInput, MatchDetail, RsvpInput } from '@campus-ball/shared/contract';
+import type { ClaimRoleInput, MatchDetail, RsvpInput, TransferHostInput } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -52,6 +52,7 @@ export function useMatch(matchId: string) {
     error,
     refresh,
     setRsvp: (input: RsvpInput) => mutate(() => api.setRsvp(matchId, input)),
+    transferHost: (input: TransferHostInput) => mutate(() => api.transferHost(matchId, input)),
     claimRole: (input: ClaimRoleInput) => mutate(() => api.claimRole(matchId, input)),
     releaseRole: (input: ClaimRoleInput) => mutate(() => api.releaseRole(matchId, input)),
   };

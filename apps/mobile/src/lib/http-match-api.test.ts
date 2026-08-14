@@ -34,6 +34,23 @@ describe('createHttpMatchApi', () => {
     );
   });
 
+  it('posts an atomic host drop-and-transfer to the contract route', async () => {
+    const match = createFixtureState().matches[0];
+    if (!match) throw new Error('Missing match fixture');
+    const fetcher = vi.fn(async () => Response.json(match));
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+
+    await api.transferHost(match.id, { nomineeId: null });
+
+    expect(fetcher).toHaveBeenCalledWith(
+      `https://ball.example/api/matches/${match.id}/host/transfer`,
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ nomineeId: null }),
+      }),
+    );
+  });
+
   it('preserves a contract error code from a failed response', async () => {
     const fetcher = vi.fn(async () => Response.json(
       { error: 'match_cancelled', message: 'This match was cancelled' },

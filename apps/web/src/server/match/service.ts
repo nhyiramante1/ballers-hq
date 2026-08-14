@@ -436,12 +436,25 @@ export function createMatchService(db: Db = getDb()): MatchService {
           notes: input.notes,
           status: "draft",
         });
+        await tx.insert(matchPlayers).values({
+          matchId: id,
+          userId,
+          rsvp: "in",
+          source: "app",
+          isVerified: true,
+        });
         if (input.requiredRoles.length > 0) {
           await tx.insert(matchRoles).values(
             [...new Set(input.requiredRoles)].map((kind) => ({ matchId: id, kind, isRequired: true })),
           );
         }
         await recordEvent(tx, { kind: "match.created", matchId: id, userId });
+        await recordEvent(tx, {
+          kind: "rsvp.in",
+          matchId: id,
+          userId,
+          payload: { requested: "in", granted: "in", reason: "host_created_match" },
+        });
       });
       const qstash = qstashClientFromEnv();
       if (qstash) {

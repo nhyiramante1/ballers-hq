@@ -4,6 +4,7 @@ import type { Db } from "@campus-ball/db";
 import type { MatchStatus, Rsvp } from "@campus-ball/shared";
 import { ApiError } from "../errors";
 import { lockSnapshotPayload } from "./attendance";
+import { transferHostLocked } from "./host";
 import { loadMatchForUpdate, recordEvent, type DbLike } from "./repository";
 import {
   countsAsConfirmed,
@@ -22,6 +23,7 @@ export type SetRsvpResult = {
   /** Side effects to act on *after* the transaction commits: pushes, mostly. */
   effects: MatchEffect[];
   promotedPlayerIds: string[];
+  hostTransferredTo: string | null;
 };
 
 export function shouldReleaseRoles(rsvp: Rsvp): boolean {
@@ -53,6 +55,8 @@ export async function setRsvp(
     matchId: string;
     userId: string;
     requested: Extract<Rsvp, "in" | "conditional" | "out">;
+    transferNomineeId?: string | null;
+    mustBeHost?: boolean;
     now?: Date;
   },
 ): Promise<SetRsvpResult> {
@@ -60,6 +64,12 @@ export async function setRsvp(
 
   return db.transaction(async (tx) => {
     const before = await loadMatchForUpdate(tx, args.matchId);
+    const [match] = await tx.select({ hostId: matches.hostId }).from(matches)
+      .where(eq(matches.id, args.matchId));
+    if (!match) throw new ApiError("not_found", "Match not found");
+    if (args.mustBeHost && match.hostId !== args.userId) {
+      throw new ApiError("forbidden", "Only the current host can transfer this match");
+    }
     const statusBefore = deriveStatus(before.facts, before.players, before.roles, now);
 
     const existing = before.players.find((p) => p.userId === args.userId);
@@ -124,6 +134,18 @@ export async function setRsvp(
     // structure exists to prevent.
     const after = await loadMatchForUpdate(tx, args.matchId);
     const statusAfter = deriveStatus(after.facts, after.players, after.roles, now);
+    const hostTransferredTo = decision.rsvp === "out" && match.hostId === args.userId
+      ? await transferHostLocked(tx, {
+          matchId: args.matchId,
+          currentHostId: args.userId,
+          candidates: after.players,
+          nomineeId: args.transferNomineeId ?? null,
+          confirmedOnly: true,
+          checkedInOnly: false,
+          trigger: "rsvp_out",
+          now,
+        })
+      : null;
 
     if (shouldConvertConditionals(statusBefore, statusAfter)) {
       // The moment "I'm in if we hit 10" is answered: enough others did.
@@ -172,7 +194,22 @@ export async function setRsvp(
       rsvp: decision.rsvp,
       effects: effectsOfTransition(statusBefore, statusAfter),
       promotedPlayerIds,
+      hostTransferredTo,
     };
+  });
+}
+
+export function dropHostAndTransfer(
+  db: Db,
+  args: { matchId: string; hostId: string; nomineeId: string | null; now?: Date },
+): Promise<SetRsvpResult> {
+  return setRsvp(db, {
+    matchId: args.matchId,
+    userId: args.hostId,
+    requested: "out",
+    transferNomineeId: args.nomineeId,
+    mustBeHost: true,
+    now: args.now,
   });
 }
 

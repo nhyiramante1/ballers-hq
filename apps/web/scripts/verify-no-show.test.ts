@@ -103,6 +103,8 @@ it("marks only the locked roster and lets a qualified witness forgive a no-show"
   expect(roster.find((player) => player.id === absentPlayerId)?.attendance).toBe("no_show");
   expect(roster.find((player) => player.id === witnessPlayerId)?.attendance).toBe("present");
   expect(roster.find((player) => player.id === joinedLaterPlayerId)?.attendance).toBe("unknown");
+  const [transferredMatch] = await db.select().from(matches).where(eq(matches.id, matchId));
+  expect(transferredMatch?.hostId).toBe(witnessId);
 
   await expect(vouchAttendance(db, {
     matchId, playerId: absentPlayerId, reporterId: outsiderId,
@@ -118,9 +120,11 @@ it("marks only the locked roster and lets a qualified witness forgive a no-show"
   expect(forgiven).toMatchObject({ attendance: "present", checkedInAt: null });
   const recorded = await db.select().from(events).where(eq(events.matchId, matchId));
   expect(recorded.map((event) => event.kind)).toEqual(expect.arrayContaining([
+    "match.host_transferred",
     "attendance.no_show",
     "attendance.review_due",
     "attendance.close.adjudicated",
     "attendance.vouched",
   ]));
+  expect(recorded.find((event) => event.kind === "attendance.review_due")?.userId).toBe(witnessId);
 });

@@ -182,6 +182,12 @@ export const rsvpInput = z.object({
 });
 export type RsvpInput = z.infer<typeof rsvpInput>;
 
+/** Drops the current host out and passes ownership atomically. Null auto-picks. */
+export const transferHostInput = z.object({
+  nomineeId: id.nullable().default(null),
+});
+export type TransferHostInput = z.infer<typeof transferHostInput>;
+
 export const claimRoleInput = z.object({
   kind: z.enum(ROLE_KIND),
 });
@@ -262,6 +268,7 @@ export const routes = {
   publish: (matchId: string) => `/api/matches/${matchId}/publish`,
   cancel: (matchId: string) => `/api/matches/${matchId}/cancel`,
   rsvp: (matchId: string) => `/api/matches/${matchId}/rsvp`,
+  transferHost: (matchId: string) => `/api/matches/${matchId}/host/transfer`,
   claimRole: (matchId: string) => `/api/matches/${matchId}/roles/claim`,
   releaseRole: (matchId: string) => `/api/matches/${matchId}/roles/release`,
   checkIn: (matchId: string) => `/api/matches/${matchId}/checkin`,

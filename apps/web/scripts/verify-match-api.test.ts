@@ -20,7 +20,7 @@ const {
   venues,
 } = await import("@campus-ball/db");
 const { createMatchService } = await import("../src/server/match/service");
-const { setRsvp } = await import("../src/server/match/rsvp");
+const { dropHostAndTransfer, setRsvp } = await import("../src/server/match/rsvp");
 
 const db = getDb();
 const service = createMatchService(db);
@@ -72,6 +72,10 @@ it("creates, reads, lists, RSVPs, claims a role, and locks through the real serv
   matchId = created.id;
   expect(created.status).toBe("draft");
   expect(created.venue.checkinRadiusM).toBe(120);
+  expect(created.players).toEqual(expect.arrayContaining([
+    expect.objectContaining({ userId: hostId, rsvp: "in", isVerified: true }),
+  ]));
+  expect(created.viewer).toMatchObject({ isHost: true, rsvp: "in" });
 
   // Publishing is a later route; set the cached projection here so this test can
   // exercise the Phase 1 assurance transition behind CB-2.
@@ -91,7 +95,17 @@ it("creates, reads, lists, RSVPs, claims a role, and locks through the real serv
   const relocked = await service.claimRole(created.id, { kind: "ball" }, hostId);
   expect(relocked.status).toBe("locked");
   expect(relocked.lockedAt).toBe(locked.lockedAt);
+  await dropHostAndTransfer(db, {
+    matchId: created.id,
+    hostId,
+    nomineeId: playerId,
+  });
+  const transferred = await service.get(created.id, hostId);
+  expect(transferred.hostId).toBe(playerId);
+  expect(transferred.players.find((player) => player.userId === hostId)?.rsvp).toBe("out");
+  expect(transferred.viewer.isHost).toBe(false);
   const recorded = await db.select().from(events).where(eq(events.matchId, created.id));
   expect(recorded.some((event) => event.kind === "match.at_risk")).toBe(true);
+  expect(recorded.some((event) => event.kind === "match.host_transferred")).toBe(true);
   expect((await service.list(hostId)).some((match) => match.id === created.id)).toBe(true);
 });
