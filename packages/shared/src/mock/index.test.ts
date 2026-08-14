@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   matchDetailSchema,
+  matchSummarySchema,
   playerSummarySchema,
   publicMatchSchema,
   transferHostInput,
@@ -23,9 +24,19 @@ describe("mock match API", () => {
       expect(playerSummarySchema.safeParse(player).success).toBe(true);
     }
     for (const match of summaries) {
+      expect(matchSummarySchema.safeParse(match).success).toBe(true);
       expect(matchDetailSchema.safeParse(await api.getMatch(match.id)).success).toBe(true);
       expect(publicMatchSchema.safeParse(await api.getPublicMatch(match.slug)).success).toBe(true);
     }
+  });
+
+  it("keeps viewer-relative state on summaries instead of throwing it away", async () => {
+    const api = createMockApi();
+    const summary = (await api.listMatches())[0];
+    if (!summary) throw new Error("Missing fixture match");
+    const detail = await api.getMatch(summary.id);
+
+    expect(matchSummarySchema.parse(summary).viewer).toEqual(detail.viewer);
   });
 
   it("excludes unverified guests from confirmed while listing them as pending", async () => {

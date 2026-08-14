@@ -131,7 +131,7 @@ function recompute(
 }
 
 function summary(match: MatchDetail): MatchSummary {
-  const { players: _players, roles: _roles, viewer: _viewer, ...matchSummary } = match;
+  const { players: _players, roles: _roles, ...matchSummary } = match;
   return matchSummary;
 }
 

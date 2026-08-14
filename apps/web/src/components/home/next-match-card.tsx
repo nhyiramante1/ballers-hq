@@ -54,7 +54,7 @@ export function NextMatchCard({ match }: { match: HomeMatch }) {
         <div className="flex flex-col items-start gap-2 sm:items-end">
           <StatusPill status={match.status} />
           <span className="text-sm font-semibold text-foreground">
-            {viewerRsvpCopy(match.viewerRsvp)}
+            {viewerRsvpCopy(match.viewer.rsvp)}
           </span>
         </div>
       </div>
