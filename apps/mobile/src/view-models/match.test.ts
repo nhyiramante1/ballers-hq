@@ -9,7 +9,9 @@ import { countdownLabel, dropOutNotice, hostHandoffCandidates, kickoffIso, order
 /** Kickoff 4:30 PM EDT, so the T-2h drop-out cutoff falls at 2:30 PM local / 18:30Z. */
 const KICKOFF = '2026-08-22T20:30:00.000Z';
 const CUTOFF = '2026-08-22T18:30:00.000Z';
-const lockedMatch = { status: 'locked' as const, lockedAt: '2026-08-22T12:00:00.000Z', kickoffAt: KICKOFF };
+const viewer = (rsvp: MatchDetail['viewer']['rsvp']): MatchDetail['viewer'] =>
+  ({ isHost: false, rsvp, canCheckIn: false, hasCheckedIn: false, canRate: false });
+const lockedMatch = { status: 'locked' as const, lockedAt: '2026-08-22T12:00:00.000Z', kickoffAt: KICKOFF, viewer: viewer('in') };
 
 function player(overrides: Partial<MatchPlayer> = {}): MatchPlayer {
   return {
@@ -116,7 +118,7 @@ describe('match view model', () => {
   it('promises no consequence on a match that never locked', () => {
     // `attendance.ts` returns early when `lockedAt` is null, and only members of the lock
     // snapshot are ever marked — so naming a deadline here would invent one.
-    const notice = dropOutNotice({ status: 'filling', lockedAt: null, kickoffAt: KICKOFF }, new Date(CUTOFF));
+    const notice = dropOutNotice({ status: 'filling', lockedAt: null, kickoffAt: KICKOFF, viewer: viewer('in') }, new Date(CUTOFF));
     expect(notice?.tone).toBe('secondary');
     expect(notice?.text).not.toContain('no-show');
   });
@@ -125,6 +127,22 @@ describe('match view model', () => {
     for (const status of ['cancelled', 'completed', 'settled'] as const) {
       expect(dropOutNotice({ ...lockedMatch, status }, new Date(CUTOFF))).toBeNull();
     }
+  });
+
+  it('says nothing to a viewer the server can never mark', () => {
+    // Adjudication walks the lock snapshot, which is filtered by `countsAsConfirmed`, so a
+    // waitlisted viewer is not a candidate and CB-6's rules say never mark. Telling them a
+    // drop costs a no-show is the brief's own defect pointed the other way: the app
+    // promising a consequence the server will not apply. Past the cutoff on a locked match
+    // is the exact case that rendered the false line.
+    expect(dropOutNotice({ ...lockedMatch, viewer: viewer('waitlist') }, new Date('2026-08-22T19:30:00.000Z'))).toBeNull();
+    expect(dropOutNotice({ ...lockedMatch, viewer: viewer(null) }, new Date('2026-08-22T19:30:00.000Z'))).toBeNull();
+    // Already out: no drop left to make, and the post-cutoff copy would read as a verdict
+    // on a drop that may well have beaten the deadline.
+    expect(dropOutNotice({ ...lockedMatch, viewer: viewer('out') }, new Date('2026-08-22T19:30:00.000Z'))).toBeNull();
+    // A conditional pledge counts toward the threshold, so it is snapshot-eligible and
+    // must still be told.
+    expect(dropOutNotice({ ...lockedMatch, viewer: viewer('conditional') }, new Date(CUTOFF))?.tone).toBe('warning');
   });
 
   it('offers only confirmed team-mates as successors, keyed by userId', () => {

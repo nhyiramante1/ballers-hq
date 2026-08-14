@@ -120,15 +120,31 @@ export type DropOutNotice = { tone: 'secondary' | 'warning'; text: string };
  *
  * Never phrased as a warning against dropping out. The honest signal frees a waitlist
  * spot and beats the silence that reads the same as a no-show.
+ *
+ * Silent for any viewer who cannot be marked in the first place. Adjudication walks the
+ * lock snapshot, which is `players.filter(countsAsConfirmed)` captured at lock, so a
+ * waitlisted viewer — or one who has not RSVP'd — is never a candidate, and telling them
+ * a drop would cost a no-show states a consequence the server will not apply. Also silent
+ * once the viewer is already `out`: they have no drop left to make, and past the cutoff
+ * the copy would read as a verdict on the drop they *did* make, which may well have been
+ * in time. Confirming that they made it is a fair thing to show, but it is different copy
+ * and belongs in its own change rather than smuggled in here.
+ *
+ * `viewer.rsvp` is a **proxy** for snapshot membership, not the real predicate — the
+ * snapshot is not on `MatchDetail` and the client cannot see it. It is still wrong for
+ * someone who confirmed *after* lock, who is also never marked. That residual is much
+ * smaller than showing the line to everyone; do not add a contract field to close it
+ * without asking first.
  */
 export function dropOutNotice(
-  match: Pick<MatchDetail, 'status' | 'lockedAt' | 'kickoffAt'>,
+  match: Pick<MatchDetail, 'status' | 'lockedAt' | 'kickoffAt' | 'viewer'>,
   now = new Date(),
 ): DropOutNotice | null {
   // Adjudication has already run or will never run; there is no consequence to describe.
   if (match.status === 'cancelled' || match.status === 'completed' || match.status === 'settled') {
     return null;
   }
+  if (match.viewer.rsvp !== 'in' && match.viewer.rsvp !== 'conditional') return null;
   if (match.lockedAt === null) {
     return { tone: 'secondary', text: 'Nothing counts until this ball locks — drop out now and it leaves no mark.' };
   }
