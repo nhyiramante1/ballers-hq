@@ -12,6 +12,7 @@
     "./mock": "./src/mock/index.ts",
     "./rating": "./src/rating/index.ts",
     "./reliability": "./src/reliability/index.ts",
+    "./reminders": "./src/reminders/index.ts",
     "./theme": "./src/theme.ts"
   },
   "scripts": {

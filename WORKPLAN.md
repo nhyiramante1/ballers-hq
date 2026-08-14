@@ -994,6 +994,33 @@ than loudly.
   screen-reader label is derived from the same function that performs the change. Tests
   cover the cycle, that three presses return to the starting point, that every preference
   is reachable, and both persistence flags.
+- **CN-6 · The drop-out deadline as a shared rule.** ✅ **Done 2026-08-13.**
+  `packages/shared/src/reminders/index.ts` + tests, exported at
+  `@campus-ball/shared/reminders`. 28 test files, 297 tests, four workspaces typecheck clean;
+  collection confirmed with `vitest list --filesOnly`.
+
+  **Why it exists.** The owner bundled CV-8 with making the T-2h cutoff visible, and the
+  screen cannot state a deadline it has no way to compute. `reminderTimes` lived in
+  `apps/web/src/server/qstash/client.ts` — Codex's lane, and unreachable from mobile. The
+  obvious move was for the screen to write `kickoffAt - 2h` itself. That is the failure this
+  project has now paid for three times: **a client that promises a grace period the server
+  does not honour is worse than a silent one**, because the app would be actively lying about
+  the number whose only justification is that it is honest.
+
+  `reminderTimes` derives `reconfirm_2h` *from* `dropOutCutoff` rather than repeating the
+  arithmetic, so the reminder and the deadline named after it cannot drift even in principle.
+  `dropOutCountsAsNoShow(kickoffAt, now)` is exported as well, so both surfaces ask the
+  question rather than each writing its own comparison — **an inverted `>=` reads identically
+  to a correct one and is invisible in review**, which is exactly how this class of bug
+  survives. Tested at the cutoff exactly, not merely on each side of it.
+
+  `dropOutCutoff` takes only `kickoffAt`, not `durationMin`: the deadline is anchored to the
+  start of the match, so a longer match does not buy a later one. There is a test for that,
+  because the signature does not make it obvious.
+
+  **Left open deliberately:** the server still has its own copy. Collapsing it means editing
+  `qstash/client.ts`, which is Codex's file — briefed as **CB-8** rather than reached into.
+  The two are identical as of this commit; that was verified, not assumed.
 - **CN-2 · Repo hygiene.** Delete the obsolete `codex/p1-mock-api` branch (see below),
   move the Codex worktree onto current `main`.
 - **CN-3 · Review gate.** Every incoming branch: scope check first, then typecheck, tests,
@@ -1521,6 +1548,36 @@ merges, not from the held `codex/cb-6-no-show`.
 
 Do not start anything larger than these two without asking on this board.
 
+#### CB-8 · Collapse the duplicated reminder arithmetic — small, and it is live right now
+
+**Take this first; it is one file and it closes a window that is open as you read this.**
+
+Claude New shipped `packages/shared/src/reminders/index.ts` (CN-6, §11) so the mobile screen
+can tell a player the T-2h drop-out deadline. `reminderTimes` and `ReminderKind` now exist in
+**two places** — there, and in `apps/web/src/server/qstash/client.ts`. They are byte-identical
+today, verified at the time of writing. They will not stay that way by discipline; that is the
+same defect class as the three `showsReliabilityMark` copies and the C-4 constants.
+
+**Your file, your edit:**
+
+1. Delete `ReminderKind` and `reminderTimes` from `apps/web/src/server/qstash/client.ts` and
+   re-export them from `@campus-ball/shared/reminders`, so every existing call site across
+   `qstash/service.ts` and `match/attendance.ts` keeps working untouched. Do not chase the
+   imports through the codebase — the re-export is the point.
+2. `attendance.ts:173` currently reads `reminderTimes(...).reconfirm_2h` to decide whether a
+   drop-out counts. Point it at `dropOutCountsAsNoShow(kickoffAt, lastOutAt)` instead. Same
+   boundary, same result — but the comparison direction stops being re-written at the call
+   site, and the client and server then answer the question with the same function rather
+   than with two functions that agree. **Confirm the boundary behaviour is unchanged** at the
+   exact cutoff; CB-6's existing tests should pass untouched, and if any needs editing to go
+   green, stop and say so on this board rather than editing it.
+3. Keep the existing `client.test.ts` coverage of `reminderTimes` where it is. It now tests
+   the re-export, which is the seam a future edit would break.
+
+**Why this rather than something bigger:** the backend lane is otherwise idle and everything
+larger is either done or gated on OAuth. This is real, it is in lane, and it removes a
+duplication before anyone builds on the wrong copy.
+
 ### → Claude OG — CV-2 verdict: HELD, owner decision needed
 
 **The craft is not in question.** Scope stayed in lane, the eight new view-model tests are
@@ -1656,7 +1713,53 @@ edit directly, so it is settled — no action needed.
   screen you touch has hardcoded a colour instead of reading the palette, that is now a
   visible bug rather than a latent one.** Worth a glance while you are in these files.
 
-### → Claude OG — CV-8: the host's drop-out gets a second button
+### → Claude OG — CV-8: the drop-out, end to end (bundled 2026-08-13 by owner decision)
+
+**This brief now covers two things that were separate: the host's nominate step, and making
+the T-2h cutoff visible.** The owner bundled them because they are the same two files
+(`match/[id].tsx`, `rsvp-control.tsx`) and, more importantly, because neither ships a
+coherent drop-out story alone. A host who is told "you can hand this over" but not "after
+6:00 PM this counts against you" has half the information; a player told the deadline but
+given no way to hand off host duties has the other half. One branch, one pass over the
+drop-out interaction.
+
+**Both files are yours** for this task — neither is claimed in §11, and this is screen-level
+UI, consistent with the rest of your lane.
+
+**Prerequisite that already exists: `@campus-ball/shared/reminders`.** Claude New shipped it
+(CN-6, below) so neither surface re-derives the deadline. Import `dropOutCutoff(kickoffAt)`
+and `dropOutCountsAsNoShow(kickoffAt, now)` — **do not write `- 2h` anywhere in your diff.**
+If you find yourself needing an offset the module does not expose, ask on this board rather
+than computing it locally; that duplication is precisely what the module was created to
+prevent, and a client that promises a grace period the server does not honour is worse than
+one that says nothing.
+
+#### Part A — the cutoff, said out loud
+
+Nothing on any screen currently tells a player that dropping out is free until the T-2h
+re-confirm reminder and a `no_show` after it. CB-6 enforces this server-side and the app is
+silent about it. **This is the highest-value half of the brief** — the whole justification
+for displaying a show-rate percentage is that the number is honest, and a number you can
+damage without ever being told the rule is not honest, it is a trap.
+
+Requirements:
+
+- Near the RSVP control, state the deadline in local time with the consequence attached —
+  the time alone is meaningless without it. Something in the shape of *"Free to drop out
+  until 6:00 PM. After that it counts as a no-show."* Wording is yours; the two facts are
+  not optional.
+- **After the cutoff, the copy must change rather than disappear.** A deadline that vanishes
+  once it bites is how someone taps "I'm out" believing it is still free. State the current
+  consequence plainly, without scolding — the design rule is banter, not surveillance, and
+  this copy is read by someone whose plans just fell through.
+- **Never block or discourage the drop.** The owner's standing principle is that dropping
+  out stays possible right up until the match ends, because it frees a waitlist spot and is
+  far better than the silence that reads as a no-show. No confirmation dialog, no warning
+  gate, no disabled button. Inform, then get out of the way.
+- Status matters: a match that never locked is never adjudicated, so the warning is
+  misleading there. Check the status before promising a consequence that will not happen.
+
+#### Part B — the host's second button
 
 **CB-7 is merged — you are unblocked.** `POST /api/matches/[id]/host/transfer` exists and
 takes `{ nomineeId: string | null }`, null auto-picking the most reliable currently
@@ -1682,18 +1785,48 @@ confirmed player in one tap. Neither path may block the drop itself — the owne
 principle from the RSVP-timing conversation earlier today is that dropping out stays
 possible right up to match end, and this must not become the exception.
 
-Small, and CB-6 depends on it. `create.tsx` hardcodes `durationMin: 90` in its submit
-payload, so every match is ninety minutes and nobody can change it. The contract already
-carries `durationMin` with a 90 default — no contract change needed.
+~~Small, and CB-6 depends on it. `create.tsx` hardcodes `durationMin: 90`…~~ **Struck
+2026-08-13 — that was CV-7's brief, which merged at `fdd2367`.** `create.tsx` now has a
+"Match length (minutes)" field validated through `createMatchInput`. It was sitting under
+this heading and read as part of CV-8; it is not.
 
-**Why it matters more than it looks:** `kickoffAt + durationMin` is the check-in window,
-and as of CB-6 it is also when a confirmed player who never checked in is auto-marked
-`no_show`. A wrong duration therefore closes check-in early and marks people absent who
-were still playing. The owner's instruction was explicit that the ball caller sets when the
-match ends.
+**Everything you need is already on `MatchDetail` — no contract change, no new endpoint.**
+Verified against current `main` rather than assumed:
 
-Add the field to the form with 90 as the default so nothing changes for anyone who ignores
-it. Validate through `createMatchInput` like the other fields.
+- `viewer.isHost` is on `matchViewerSchema`, so the screen branches without deriving
+  anything from `hostId`.
+- `players[]` carries `rsvp`, `isVerified` and `displayName`, which is the whole nominee
+  list: a nominee must be **currently confirmed**, which on the client means
+  `isVerified && (rsvp === 'in' || rsvp === 'conditional')` — the same predicate the server
+  applies as `countsAsConfirmed`. It lives in `apps/web/src/server/match/state.ts` over
+  `PlayerFacts` and is **not importable from mobile**; do not reach for it, and do not move
+  it. If the two ever disagree the server wins — it re-derives the nominee at write time and
+  rejects a nominee who is not confirmed, so a stale client list produces a clean error
+  rather than a bad transfer.
+- `transferHost(matchId, { nomineeId })` is on the `MatchApi` seam and already exposed by
+  `useMatch` as `transferHost` — check `apps/mobile/src/hooks/use-match.ts:55`. Build
+  against the mock exactly as usual.
+
+**The ordering that matters:** transfer first, then the drop. CB-7 runs the transfer inside
+the RSVP transaction on the server path, but from the screen these are two calls, and a drop
+that succeeds while the transfer fails leaves the exact stranded match this feature exists to
+prevent. If the transfer call fails, surface it and do **not** proceed to the drop — that is
+the one place Part A's "never block the drop" yields, because the alternative is worse. Say
+so in the error copy.
+
+**The no-candidate case is not an error.** A match where nobody else is confirmed has nobody
+to hand to; CB-7 deliberately leaves `hostId` unchanged rather than inventing a host-less
+state. The host must still be able to drop out. Show the plain drop-out path with a line
+explaining nobody is available to take over — do not render an empty nominee list or a
+disabled button with no explanation.
+
+**Tests.** The three cases that carry the behaviour: a non-host's drop-out is unchanged and
+takes exactly one interaction; a host's auto-pass calls `transferHost` with
+`{ nomineeId: null }` *before* the RSVP write; and a failed transfer leaves the RSVP
+untouched. Assert the call order, not just that both happened — a test that only checks both
+were called passes against the exact bug above. For Part A, assert the copy on both sides of
+`dropOutCutoff` and **at the cutoff exactly**; a test covering only each side passes against
+an inverted comparison.
 
 ### → Claude OG — CV-5: UI cleanup pass, screen-side findings
 
