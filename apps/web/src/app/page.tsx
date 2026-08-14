@@ -5,17 +5,47 @@ import { Panel, StatusPill, Stat } from "@/components/ui/surfaces";
 import { PitchBackdrop } from "@/components/brand/pitch-backdrop";
 import { BallMark } from "@/components/brand/ball-mark";
 import { SessionNav } from "@/components/auth/session-nav";
+import { SignedInHome } from "@/components/home/signed-in-home";
 import { getSession } from "@/lib/session";
+import { sessionSummary } from "@/lib/session-summary";
+import { loadHomeMatches } from "@/lib/home-matches";
 
 /**
- * Landing page.
+ * Landing page, and — once you are signed in — the home screen.
  *
  * Every control here goes somewhere real. A button that does nothing when clicked is
  * worse than no button — and on a product whose entire pitch is "the information here
  * is true", a dead call-to-action undercuts the argument on the first tap.
+ *
+ * Signing in used to change only the name in the corner: you landed back on copy that
+ * pitched the product to you as a stranger. The marketing page below is still exactly
+ * right for someone who has not signed in, and wrong for everyone who has.
  */
 export default async function Home() {
   const session = await getSession();
+  const summary = sessionSummary(session);
+
+  if (summary.signedIn && session) {
+    return (
+      <div className="relative flex flex-1 flex-col">
+        <PitchBackdrop className="pointer-events-none fixed inset-0 -z-10 h-full w-full text-[color:var(--line)] opacity-[0.55]" />
+        <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-6 py-6">
+          <Link href="/" className="flex items-center gap-2.5">
+            <BallMark size={26} className="text-primary" />
+            <span className="text-sm font-bold uppercase tracking-[0.2em]">
+              {APP_NAME}
+            </span>
+          </Link>
+          <SessionNav session={session} />
+        </header>
+        <SignedInHome
+          displayName={summary.displayName}
+          matches={await loadHomeMatches(session.user.id)}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="relative flex flex-1 flex-col">
       <PitchBackdrop className="pointer-events-none fixed inset-0 -z-10 h-full w-full text-[color:var(--line)] opacity-[0.55]" />
