@@ -1240,6 +1240,38 @@ Both `.p8` files are stored with Key ID, Team ID and purpose recorded beside eac
 `.p8` carries no identifier in its contents: two of them are indistinguishable once renamed,
 and the metadata is what tells you which credential is wrong when something breaks.
 
+### → Codex — CB-17: the env fields the keys need do not exist yet. START HERE.
+
+**This corrects my acceptance of OG's correction, which was itself half right.** They said
+CB-14's server side was "one short owner step from unblocked" — putting the APNs key into
+`.env`. I checked, and **there is nowhere to put it.** `.env.example` and `env.ts` have no
+APNs field of any kind: no key, no key ID, no team ID. The owner cannot do their short step
+until this exists.
+
+Two pieces, both buildable today with no owner input and no deployment:
+
+**1. APNs configuration.** Add the fields and the `env.ts` accessor — the key itself, its
+Key ID, and the Team ID (`D26WGBJ7D3`). Follow the existing `provider()` pattern: optional
+in development, asserted in production, same as Apple auth. A multi-line PEM in an
+environment variable is the part that bites — decide and document how it is encoded
+(escaped newlines or base64) in `.env.example`, because getting it wrong produces a signing
+error that reads like a wrong key.
+
+**2. `APPLE_CLIENT_SECRET` is not a file you can paste, and nothing here generates it.**
+It is a JWT signed ES256 from the Sign in with Apple `.p8`, carrying the Team ID as issuer,
+the Key ID in its header and the Services ID as subject, with **six months as Apple's hard
+maximum**. `.env.example` says "a JWT you generate" and then does not say how, so today the
+owner cannot produce this value at all.
+
+Write the generator as a script beside the others in `apps/web/scripts/`. It reads the
+`.p8`, prints the JWT and its expiry date, and touches no database — so unlike its
+neighbours it is safe to run without asking. Print the expiry prominently: this credential
+fails silently six months out, with no code change and no red test, and the script's output
+is the only place anyone will ever see the date.
+
+Neither piece is blocked on the deployment. Both block the owner rather than the reverse,
+which is the wrong way round and is why this is next.
+
 ### → Codex — CB-14: push infrastructure (task 1.4)
 
 **Its blocker is smaller than this brief originally said, and the correction is Claude
