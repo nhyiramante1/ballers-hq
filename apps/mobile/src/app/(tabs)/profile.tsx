@@ -1,5 +1,6 @@
 import type { PlayerSummary } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -30,14 +31,30 @@ export default function ProfileScreen() {
   const [player, setPlayer] = useState<PlayerSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [signedOut, setSignedOut] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setSignedOut(false);
     try {
       setPlayer(await api.me());
     } catch (cause) {
-      setError(cause instanceof ApiClientError ? cause.message : 'Could not load your profile.');
+      // `unauthorized` is separated from every other failure because retrying it cannot
+      // work. The generic path offers "Try again", which against a 401 is a control that
+      // will fail identically forever — the dead-control shape this codebase has rejected
+      // repeatedly. Here it is worse than dead: it hides the fact that the answer is to
+      // sign in.
+      //
+      // This is also what lets the screen stay correct on the mock, which has no session
+      // concept and whose `me()` simply succeeds. The API says whether authentication is
+      // in play, so nothing here re-derives the provider's mock-or-real decision — that
+      // logic has three conditions and a second copy of it would drift.
+      if (cause instanceof ApiClientError && cause.code === 'unauthorized') {
+        setSignedOut(true);
+      } else {
+        setError(cause instanceof ApiClientError ? cause.message : 'Could not load your profile.');
+      }
     } finally {
       setLoading(false);
     }
@@ -52,6 +69,17 @@ export default function ProfileScreen() {
       </ThemedText>
 
       {loading && <ThemedText themeColor="textSecondary">Loading profile…</ThemedText>}
+
+      {signedOut && (
+        <>
+          <ThemedText type="section">You&rsquo;re signed out</ThemedText>
+          <ThemedText themeColor="textSecondary">
+            This card is your record — who you played with, and how often you actually turned
+            up. It needs an account to be yours.
+          </ThemedText>
+          <ActionButton label="Sign in" onPress={() => router.push('/sign-in')} />
+        </>
+      )}
 
       {error && (
         <>

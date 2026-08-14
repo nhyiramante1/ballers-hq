@@ -1,0 +1,85 @@
+import { APP_NAME } from '@campus-ball/shared/config';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { ThemedText } from '@/components/themed-text';
+import { ActionButton } from '@/components/ui/action-button';
+import { Screen } from '@/components/ui/screen';
+import { Spacing } from '@/constants/theme';
+import { useAuthClient } from '@/providers/auth-session-provider';
+import { startGoogleSignIn } from '@/view-models/sign-in';
+
+/**
+ * Signing in, on the phone.
+ *
+ * The web sign-in page is the precedent for what this has to achieve and not for how it
+ * looks. That one is a card centred in a viewport with a header above it; a phone screen
+ * is the whole surface, so the argument for having an account gets room to be read rather
+ * than being compressed into a panel.
+ *
+ * **The pending state behaves differently here than on web, and the difference is real.**
+ * On web the happy path ends in a full-page navigation to Google, so that button leaves
+ * `pending` true deliberately — re-enabling it would flash it live for the instant before
+ * the page is replaced. On native the browser opens *over* a still-mounted app and comes
+ * back through the `realballers://` scheme, and the most likely way it comes back is the
+ * user dismissing it. Leaving the button disabled would strand them on a screen whose only
+ * control is dead. So `pending` clears on every path.
+ */
+export default function SignInScreen() {
+  const authClient = useAuthClient();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function signIn() {
+    setPending(true);
+    setError(null);
+    const outcome = await startGoogleSignIn(authClient.signIn.social);
+    if (!outcome.ok) setError(outcome.message);
+    setPending(false);
+  }
+
+  return (
+    <Screen>
+      <ThemedText type="caption" themeColor="primary">
+        {APP_NAME.toUpperCase()}
+      </ThemedText>
+
+      <View style={styles.heading}>
+        <ThemedText type="title">Sign in</ThemedText>
+        {/* The same argument the web page makes, because it is the true one: the account
+            exists so the count means something, not to gate a feature. */}
+        <ThemedText themeColor="textSecondary">
+          Your account is how the count stays honest. Turning up and dropping out are both
+          recorded against you, and neither means anything if anybody can be anyone.
+        </ThemedText>
+      </View>
+
+      <ActionButton
+        label={pending ? 'Opening Google…' : 'Continue with Google'}
+        disabled={pending}
+        onPress={signIn}
+      />
+
+      {error && (
+        <ThemedText accessibilityRole="alert" themeColor="warning">
+          {error}
+        </ThemedText>
+      )}
+
+      <View style={styles.footnote}>
+        <ThemedText type="small" themeColor="textSecondary">
+          Only here to see a match someone shared? You do not need an account — open their
+          link and tap in as a guest.
+        </ThemedText>
+      </View>
+
+      <ActionButton label="Not now" tone="secondary" onPress={() => router.back()} />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  heading: { gap: Spacing.two },
+  footnote: { paddingTop: Spacing.two },
+});

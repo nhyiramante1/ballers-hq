@@ -1,0 +1,49 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import { startGoogleSignIn } from './sign-in';
+
+describe('sign-in view model', () => {
+  it('starts a real sign-in with the provider the button names', async () => {
+    const social = vi.fn(async () => ({ error: null }));
+
+    const outcome = await startGoogleSignIn(social);
+
+    // CV-13's hard requirement is that nothing here is simulated. This asserts the call
+    // actually reaches the client, with the provider the screen claims — a screen that
+    // appears to sign you in and does not is the dead-control failure this codebase has
+    // now rejected four times.
+    expect(social).toHaveBeenCalledTimes(1);
+    expect(social).toHaveBeenCalledWith({ provider: 'google', callbackURL: '/' });
+    expect(outcome).toEqual({ ok: true });
+  });
+
+  it('surfaces a real provider error in words', async () => {
+    const social = vi.fn(async () => ({ error: { message: 'Google is unavailable' } }));
+
+    expect(await startGoogleSignIn(social)).toEqual({
+      ok: false,
+      message: 'Google is unavailable',
+    });
+  });
+
+  it('falls back to its own copy when the provider gives no message', async () => {
+    const social = vi.fn(async () => ({ error: {} }));
+    const outcome = await startGoogleSignIn(social);
+
+    // An empty error rendered as an empty warning line looks like a rendering bug rather
+    // than a failure, so there is always something to read.
+    expect(outcome.ok).toBe(false);
+    expect(outcome.ok === false && outcome.message).toBeTruthy();
+  });
+
+  it('says nothing when the person simply closed the browser', async () => {
+    const social = vi.fn(async () => {
+      throw new Error('dismissed');
+    });
+
+    // The common unsuccessful path on native, because the OAuth browser opens over a
+    // still-mounted app. Cancelling is a normal act; a red alert for it would be the
+    // screen's own small dishonesty. `null` means failed-but-silent, not success.
+    expect(await startGoogleSignIn(social)).toEqual({ ok: false, message: null });
+  });
+});
