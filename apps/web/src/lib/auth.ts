@@ -6,9 +6,9 @@
  */
 
 import { betterAuth } from "better-auth";
-import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
-import { getDb, schema } from "@campus-ball/db";
+import { getDb } from "@campus-ball/db";
+import { profileAwareDrizzleAdapter } from "@/server/profile/bootstrap";
 import { assertAuthProvidersConfigured, env } from "./env";
 
 assertAuthProvidersConfigured();
@@ -17,15 +17,7 @@ export const auth = betterAuth({
   secret: env.authSecret,
   baseURL: env.authUrl,
 
-  database: drizzleAdapter(getDb(), {
-    provider: "pg",
-    schema: {
-      user: schema.users,
-      session: schema.sessions,
-      account: schema.accounts,
-      verification: schema.verifications,
-    },
-  }),
+  database: profileAwareDrizzleAdapter(getDb()),
 
   // Spread so an unconfigured provider is absent rather than present-and-undefined.
   socialProviders: {
