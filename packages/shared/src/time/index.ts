@@ -105,6 +105,42 @@ export function zonedWallTimeToUtc(
 }
 
 /**
+ * The next occurrence of a weekday at a given hour, on the wall in `timeZone`.
+ *
+ * Today counts if that hour has not passed yet, which is the behaviour you want for
+ * "when does the squad next play" — at 2 PM on a Saturday the answer is today, not next
+ * week. `weekday` is 0-indexed from Sunday, matching `Date.getUTCDay`.
+ *
+ * Lives here rather than beside the demo seed that first needed it: `apps/web` computes
+ * this for the seeded match and `apps/mobile` computes it for the in-app example, and
+ * those are two packages that cannot import each other. It is also the fourth thing in
+ * this file that only exists because the same rule was written twice.
+ */
+export function nextZonedWeekdayAt(
+  weekday: number,
+  hour: number,
+  now: Date = new Date(),
+  timeZone: string = TIMEZONE,
+): Date {
+  const local = zonedParts(now, timeZone);
+  // Walk the calendar in UTC purely as arithmetic on Y/M/D — the zone is reapplied at the
+  // end. Doing the day maths on a zoned instant instead would drift across a DST switch.
+  const calendar = new Date(Date.UTC(local.year, local.month - 1, local.day));
+  let days = (weekday - calendar.getUTCDay() + 7) % 7;
+  if (days === 0 && local.hour >= hour) days = 7;
+  calendar.setUTCDate(calendar.getUTCDate() + days);
+  return zonedWallTimeToUtc(
+    {
+      year: calendar.getUTCFullYear(),
+      month: calendar.getUTCMonth() + 1,
+      day: calendar.getUTCDate(),
+      hour,
+    },
+    timeZone,
+  );
+}
+
+/**
  * `YYYY-MM-DD` for an instant, as read in `timeZone`.
  *
  * Not the browser's date: near midnight those are different days, and every date field in

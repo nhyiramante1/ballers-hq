@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { ShareMatchButton } from '@/components/match/share-match-button';
 import { ActionButton } from '@/components/ui/action-button';
+import { ExampleMatch } from '@/components/ui/example-match';
 import { MatchCard } from '@/components/ui/match-card';
 import { MatchRowCompact } from '@/components/ui/match-row-compact';
 import { CornerActionButton } from '@/components/ui/corner-action-button';
@@ -47,6 +48,13 @@ export default function HomeScreen() {
           <ThemedText type="section">No ball called yet</ThemedText>
           <ThemedText themeColor="textSecondary">Set a venue, time, and threshold to get the squad moving.</ThemedText>
           <ActionButton label="Call for ball" onPress={() => router.push('/create' as never)} />
+          {/*
+            Below the action, never above it. Someone who already knows what this app does
+            wants the button, and an example pushed ahead of it would make them scroll past
+            an explanation they did not ask for every time the squad is between matches.
+            It earns its place on the first run and gets out of the way after.
+          */}
+          <ExampleMatch />
         </View>
       )}
       {next && (

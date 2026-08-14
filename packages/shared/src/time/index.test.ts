@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { tzOffsetMs, zonedDateText, zonedParts, zonedWallTimeToUtc } from './index';
+import { nextZonedWeekdayAt, tzOffsetMs, zonedDateText, zonedParts, zonedWallTimeToUtc } from './index';
 
 /**
  * The cases that matter are the DST ones. A single-pass conversion passes every test in
@@ -82,6 +82,47 @@ describe('tzOffsetMs', () => {
   it('is -4 hours in eastern summer and -5 in eastern winter', () => {
     expect(tzOffsetMs(new Date('2026-08-15T20:00:00.000Z'))).toBe(-4 * 60 * 60_000);
     expect(tzOffsetMs(new Date('2027-01-09T21:00:00.000Z'))).toBe(-5 * 60 * 60_000);
+  });
+});
+
+describe('nextZonedWeekdayAt', () => {
+  const SATURDAY = 6;
+
+  it('finds the coming Saturday from midweek', () => {
+    // 2026-08-14T12:00Z is a Friday morning in Detroit.
+    expect(nextZonedWeekdayAt(SATURDAY, 16, new Date('2026-08-14T12:00:00.000Z')).toISOString())
+      .toBe('2026-08-15T20:00:00.000Z');
+  });
+
+  it('counts today while the hour is still ahead, and rolls over once it is not', () => {
+    // 19:59Z is 15:59 local on the Saturday — still today.
+    expect(nextZonedWeekdayAt(SATURDAY, 16, new Date('2026-08-15T19:59:00.000Z')).toISOString())
+      .toBe('2026-08-15T20:00:00.000Z');
+    // 20:00Z is exactly 16:00 local, so the hour has arrived and the answer is next week.
+    expect(nextZonedWeekdayAt(SATURDAY, 16, new Date('2026-08-15T20:00:00.000Z')).toISOString())
+      .toBe('2026-08-22T20:00:00.000Z');
+  });
+
+  it('applies the winter offset in winter', () => {
+    expect(nextZonedWeekdayAt(SATURDAY, 16, new Date('2027-01-08T12:00:00.000Z')).toISOString())
+      .toBe('2027-01-09T21:00:00.000Z');
+  });
+
+  it('always lands on the requested weekday at the requested hour, all year', () => {
+    // The arithmetic walks a UTC calendar and reapplies the zone; this is the sweep that
+    // catches it drifting a day either side of a DST switch.
+    const wrong: string[] = [];
+    for (let i = 0; i < 400; i += 1) {
+      const now = new Date(Date.UTC(2026, 0, 1, 9, 0, 0) + i * 86400000);
+      const result = nextZonedWeekdayAt(SATURDAY, 16, now);
+      const parts = zonedParts(result);
+      const asUtcDay = new Date(Date.UTC(parts.year, parts.month - 1, parts.day)).getUTCDay();
+      if (asUtcDay !== SATURDAY || parts.hour !== 16 || parts.minute !== 0) {
+        wrong.push(`${now.toISOString()} -> ${result.toISOString()} (day ${asUtcDay}, ${parts.hour}:${parts.minute})`);
+      }
+      if (result.getTime() <= now.getTime()) wrong.push(`not future: ${now.toISOString()}`);
+    }
+    expect(wrong.slice(0, 5)).toEqual([]);
   });
 });
 
