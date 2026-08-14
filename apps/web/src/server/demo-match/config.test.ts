@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
   DEMO_MATCH_HREF,
+  DEMO_HOST_EMAIL,
+  DEMO_HOST_ID,
+  DEMO_HOST_NAME,
   DEMO_MATCH_ID,
   DEMO_MATCH_SLUG,
   demoMatchHrefFor,
+  demoAttendanceExclusionReason,
   demoSchedule,
   demoPlayerSeeds,
+  excludeDemoMatches,
+  isDemoMatchSlug,
   nextDemoKickoff,
 } from "./config";
 
@@ -54,5 +60,30 @@ describe("demo match seed", () => {
     const schedule = demoSchedule(seededAt);
     expect(schedule.lockedAt).toEqual(seededAt);
     expect(schedule.lockedAt.getTime()).toBeLessThan(schedule.kickoffAt.getTime());
+  });
+
+  it("uses a stable non-human host that cannot be mistaken for the oldest real user", () => {
+    expect(DEMO_HOST_NAME).toContain("Demo");
+    expect(DEMO_HOST_EMAIL.endsWith(".invalid")).toBe(true);
+    expect(demoPlayerSeeds(DEMO_HOST_ID)[0]?.userId).toBe(DEMO_HOST_ID);
+  });
+
+  it("identifies only the stable public demo slug as read-only", () => {
+    expect(isDemoMatchSlug(DEMO_MATCH_SLUG)).toBe(true);
+    expect(isDemoMatchSlug("real-match")).toBe(false);
+  });
+
+  it("excludes demo-hosted rows from authenticated lists and player histories", () => {
+    const realHostId = "10000000-0000-4000-8000-000000000001";
+    const rows = [
+      { id: "real", hostId: realHostId },
+      { id: "demo", hostId: DEMO_HOST_ID },
+    ];
+    expect(excludeDemoMatches(rows)).toEqual([{ id: "real", hostId: realHostId }]);
+  });
+
+  it("marks demo attendance close for exclusion rather than adjudication", () => {
+    expect(demoAttendanceExclusionReason(DEMO_HOST_ID)).toBe("demo_match");
+    expect(demoAttendanceExclusionReason("10000000-0000-4000-8000-000000000001")).toBeNull();
   });
 });

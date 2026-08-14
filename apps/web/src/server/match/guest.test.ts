@@ -6,6 +6,7 @@ import {
   assertUniqueGuestTapIn,
   decideGuestApproval,
   assertPendingGuestCapacity,
+  assertPublicMatchWritable,
   isPublicRosterPlayer,
   normalizeGuestName,
   normalizeSnapHandle,
@@ -23,6 +24,12 @@ describe("normalizeSnapHandle", () => {
 });
 
 describe("guest tap-in guards", () => {
+  it("keeps the public demo read-only so real guests cannot enter fabricated history", () => {
+    expect(() => assertPublicMatchWritable("match-on")).toThrowError(
+      expect.objectContaining({ code: "rsvp_closed" }),
+    );
+    expect(() => assertPublicMatchWritable("real-match")).not.toThrow();
+  });
   it("rejects a name that becomes too short after trimming", () => {
     expect(() => normalizeGuestName("  ")).toThrowError(expect.objectContaining({ code: "validation_failed" }));
     expect(() => normalizeGuestName(" x ")).toThrowError(expect.objectContaining({ code: "validation_failed" }));

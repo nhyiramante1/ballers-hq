@@ -28,6 +28,7 @@ import {
 } from "@campus-ball/shared/reliability";
 import { ApiError } from "../errors";
 import { qstashClientFromEnv } from "../qstash/client";
+import { excludeDemoMatches } from "../demo-match/config";
 import { scheduleMatchReminders } from "../qstash/service";
 import { lockSnapshotPayload } from "./attendance";
 import { loadMatchForUpdate, recordEvent } from "./repository";
@@ -127,6 +128,7 @@ async function loadHistories(
       checkedInAt: matchPlayers.checkedInAt,
       kickoffAt: matches.kickoffAt,
       durationMin: matches.durationMin,
+      hostId: matches.hostId,
     })
     .from(matchPlayers)
     .innerJoin(matches, eq(matches.id, matchPlayers.matchId))
@@ -138,7 +140,7 @@ async function loadHistories(
     )
     .orderBy(desc(matches.kickoffAt));
 
-  for (const row of rows) {
+  for (const row of excludeDemoMatches(rows)) {
     if (!row.userId || row.attendance === "unknown") continue;
     if (row.kickoffAt.getTime() + row.durationMin * 60_000 > now.getTime()) continue;
     const history = result.get(row.userId) ?? [];
@@ -396,7 +398,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
   return {
     async list(userId) {
       const rows = await db
-        .select({ id: matches.id })
+        .select({ id: matches.id, hostId: matches.hostId })
         .from(matches)
         .where(ne(matches.status, "draft"))
         .orderBy(asc(matches.kickoffAt));
@@ -405,7 +407,9 @@ export function createMatchService(db: Db = getDb()): MatchService {
         .from(matches)
         .where(and(eq(matches.status, "draft"), eq(matches.hostId, userId)))
         .orderBy(asc(matches.kickoffAt));
-      return Promise.all([...hostedDrafts, ...rows].map(async (row) => summary(await loadDetail(db, row.id, userId))));
+      const visibleRows = excludeDemoMatches(rows);
+      return Promise.all([...hostedDrafts, ...visibleRows]
+        .map(async (row) => summary(await loadDetail(db, row.id, userId))));
     },
 
     get(matchId, userId) {

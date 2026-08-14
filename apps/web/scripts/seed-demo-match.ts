@@ -1,11 +1,15 @@
 import { pathToFileURL } from "node:url";
-import { asc, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import {
+  attendanceReports,
+  events,
   getDb,
   matchPlayers,
   matchRoles,
   matches,
   profiles,
+  ratingHistory,
+  ratings,
   users,
   venues,
 } from "@campus-ball/db";
@@ -13,6 +17,9 @@ import {
   DEMO_MATCH_ID,
   DEMO_MATCH_SLUG,
   DEMO_VENUE_ID,
+  DEMO_HOST_EMAIL,
+  DEMO_HOST_ID,
+  DEMO_HOST_NAME,
   demoSchedule,
   demoPlayerSeeds,
 } from "../src/server/demo-match/config";
@@ -23,9 +30,23 @@ export async function seedDemoMatch(): Promise<void> {
   const seededAt = new Date();
   const { kickoffAt, lockedAt } = demoSchedule(seededAt);
   await db.transaction(async (tx) => {
-    const [host] = await tx.select({ id: users.id, name: users.name, email: users.email })
-      .from(users).orderBy(asc(users.createdAt)).limit(1);
-    if (!host) throw new Error("Refusing to seed the demo match before an owner has signed in");
+    const [host] = await tx.insert(users).values({
+      id: DEMO_HOST_ID,
+      name: DEMO_HOST_NAME,
+      email: DEMO_HOST_EMAIL,
+      emailVerified: false,
+      image: null,
+    }).onConflictDoUpdate({
+      target: users.id,
+      set: {
+        name: DEMO_HOST_NAME,
+        email: DEMO_HOST_EMAIL,
+        emailVerified: false,
+        image: null,
+        updatedAt: seededAt,
+      },
+    }).returning({ id: users.id, name: users.name, email: users.email });
+    if (!host) throw new Error("Demo host upsert did not return a row");
 
     const [venue] = await tx.select({ id: venues.id }).from(venues)
       .where(eq(venues.id, DEMO_VENUE_ID));
@@ -67,19 +88,17 @@ export async function seedDemoMatch(): Promise<void> {
       throw new Error("The match-on slug is already owned by a different match");
     }
 
+    // The row used to belong to the oldest real user. Remove any derived/audit data
+    // from that fabricated history before assigning the stable demo roster again.
+    await tx.delete(attendanceReports).where(eq(attendanceReports.matchId, DEMO_MATCH_ID));
+    await tx.delete(ratingHistory).where(eq(ratingHistory.matchId, DEMO_MATCH_ID));
+    await tx.delete(ratings).where(eq(ratings.matchId, DEMO_MATCH_ID));
+    await tx.delete(events).where(eq(events.matchId, DEMO_MATCH_ID));
+    await tx.delete(matchRoles).where(eq(matchRoles.matchId, DEMO_MATCH_ID));
+    await tx.delete(matchPlayers).where(eq(matchPlayers.matchId, DEMO_MATCH_ID));
+
     for (const player of demoPlayerSeeds(host.id)) {
-      await tx.insert(matchPlayers).values(player).onConflictDoUpdate({
-        target: matchPlayers.id,
-        set: {
-          userId: player.userId ?? null,
-          guestName: player.guestName ?? null,
-          guestSnap: player.guestSnap ?? null,
-          rsvp: player.rsvp,
-          source: player.source,
-          isVerified: player.isVerified,
-          updatedAt: seededAt,
-        },
-      });
+      await tx.insert(matchPlayers).values(player);
     }
 
     await tx.insert(matchRoles).values({
@@ -89,9 +108,6 @@ export async function seedDemoMatch(): Promise<void> {
       isRequired: true,
       claimedBy: host.id,
       claimedAt: seededAt,
-    }).onConflictDoUpdate({
-      target: [matchRoles.matchId, matchRoles.kind],
-      set: { isRequired: true, claimedBy: host.id, claimedAt: seededAt },
     });
   });
 }
