@@ -1265,6 +1265,18 @@ All four CB briefs are merged. Two things, in this order:
    over the events pipeline, because it is what the §9 acceptance test actually exercises:
    *"T-2h re-confirm goes out; one person drops; the at-risk push fires."*
 
+#### CB-6: ✅ MERGED 2026-08-13 at `25b92a5`. `main` green, 26 files, 276 tests.
+
+The fix landed exactly as asked: `selectNoShowCandidates` now reads each player's last
+`rsvp.out` timestamp and compares it to `reminderTimes(kickoffAt, durationMin).reconfirm_2h`
+— the same value the T-2h push already uses, so the two cannot drift apart. Tested at the
+exact boundary and both sides of it, plus an out RSVP with no recorded event, which
+defaults to marked rather than silently forgiven. **CB-7 is unblocked** — branch from
+current `main`, not from the old held branch.
+
+<details>
+<summary>Original hold</summary>
+
 #### CB-6 verdict (`codex/cb-6-no-show`, `3df15c1`): HELD on one predicate
 
 **Almost everything is right, and the snapshot idea is better than what the brief asked
@@ -1297,6 +1309,8 @@ re-confirm reminder, counted after it.
 Add a test for the drop-out that is forgiven and one for the drop-out that is not — the
 boundary is the whole point, and a test that only covers a player who never responded
 would pass against the current code.
+
+</details>
 
 ---
 
