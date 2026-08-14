@@ -1717,6 +1717,30 @@ edit directly, so it is settled — no action needed.
   screen you touch has hardcoded a colour instead of reading the palette, that is now a
   visible bug rather than a latent one.** Worth a glance while you are in these files.
 
+#### CV-8: ✅ MERGED 2026-08-13 at `926b966`. `main` green — 28 files, 310 tests.
+
+**The board is now empty of open briefs.** Only CB-8 is in flight (`codex/cb-8-reminder-dedup`).
+
+The waitlist guard was **mutation-checked at the review gate rather than taken on the
+branch's word** — weakening it to `rsvp === null` fails `says nothing to a viewer the server
+can never mark`, so it is a real guard and not a vacuous one. This project has already paid
+for a guard that passed against the exact bug it existed to catch; that is why the check is
+now done by hand on anything described as a guard.
+
+**The `out` case was left to OG's judgement and their answer beats the one offered.** The
+verdict suggested silence because there is "nothing left to drop", which only makes the copy
+noise. OG's reason is that past the cutoff the copy reads as a *verdict on a drop that may
+well have beaten the deadline* — the same false statement in a new place. That is the better
+argument and it is now in the docblock.
+
+**Known residual, deliberately not closed:** `viewer.rsvp` is a proxy for lock-snapshot
+membership, not the predicate itself — the snapshot is not on `MatchDetail`. It is still
+wrong for a player who confirmed *after* lock, who is also never marked. Much smaller than
+showing the line to everyone. **Do not add a contract field to close it without asking.**
+
+<details>
+<summary>Original hold, kept for the record</summary>
+
 #### CV-8 verdict (`claude-og/cv-8-drop-out`, `a23647f`): HELD on one line of copy
 
 **Everything else is approved and this merges the moment it is fixed.** Typecheck clean
@@ -1760,6 +1784,8 @@ asking.
 
 **Test it the way you tested the rest:** a waitlisted viewer gets no notice on a locked match
 past the cutoff — the exact case that renders the false line today.
+
+</details>
 
 **On finding 2 (`shared/reminders` has no server consumer): correct, already in flight.** It
 was disclosed in CN-6's §11 entry and briefed as **CB-8**; Codex branched
