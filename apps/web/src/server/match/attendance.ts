@@ -1,0 +1,239 @@
+import { and, asc, eq, inArray } from "drizzle-orm";
+import { attendanceReports, events, matchPlayers, matches, type Db } from "@campus-ball/db";
+import type { Attendance, MatchStatus } from "@campus-ball/shared";
+import { ApiError } from "../errors";
+import { loadMatchForUpdate, recordEvent } from "./repository";
+import { deriveStatus, matchEndsAt } from "./state";
+
+type AttendancePlayer = {
+  id: string;
+  userId: string | null;
+  checkedInAt: Date | null;
+  attendance: Attendance;
+};
+
+export function lockSnapshotPayload(playerIds: readonly string[]): { confirmedPlayerIds: string[] } {
+  return { confirmedPlayerIds: [...playerIds] };
+}
+
+export function lockedSnapshotPlayerIds(payload: unknown): string[] | null {
+  if (!payload || typeof payload !== "object" || !("confirmedPlayerIds" in payload) ||
+      !Array.isArray(payload.confirmedPlayerIds) ||
+      !payload.confirmedPlayerIds.every((value) => typeof value === "string")) {
+    return null;
+  }
+  return payload.confirmedPlayerIds;
+}
+
+function adjudicatedPlayerIds(payload: unknown): string[] | null {
+  if (!payload || typeof payload !== "object" || !("markedPlayerIds" in payload) ||
+      !Array.isArray(payload.markedPlayerIds) ||
+      !payload.markedPlayerIds.every((value) => typeof value === "string")) {
+    return null;
+  }
+  return payload.markedPlayerIds;
+}
+
+export function selectNoShowCandidates(
+  snapshotPlayerIds: readonly string[],
+  players: readonly AttendancePlayer[],
+): string[] {
+  const snapshot = new Set(snapshotPlayerIds);
+  return players
+    .filter((player) =>
+      snapshot.has(player.id) && player.checkedInAt === null && player.attendance === "unknown")
+    .map((player) => player.id);
+}
+
+export function resolvedSnapshotPlayerIds(
+  snapshotPlayerIds: readonly string[],
+  claims: readonly { shadowPlayerId: string; resolvedPlayerId: string }[],
+): string[] {
+  const resolved = new Map(claims.map((claim) => [claim.shadowPlayerId, claim.resolvedPlayerId]));
+  return [...new Set(snapshotPlayerIds.map((id) => resolved.get(id) ?? id))];
+}
+
+function shadowClaim(payload: unknown): { shadowPlayerId: string; resolvedPlayerId: string } | null {
+  if (!payload || typeof payload !== "object" ||
+      !("shadowPlayerId" in payload) || typeof payload.shadowPlayerId !== "string" ||
+      !("resolvedPlayerId" in payload) || typeof payload.resolvedPlayerId !== "string") {
+    return null;
+  }
+  return { shadowPlayerId: payload.shadowPlayerId, resolvedPlayerId: payload.resolvedPlayerId };
+}
+
+export type VouchDecision = "vouch" | "already_resolved";
+
+export function decideVouch(args: {
+  status: MatchStatus;
+  isHost: boolean;
+  isSelf: boolean;
+  reporterCheckedIn: boolean;
+  subjectAttendance: Attendance;
+}): VouchDecision {
+  if (args.status === "settled") throw new ApiError("rsvp_closed", "Attendance review has closed");
+  if (args.status !== "completed") throw new ApiError("rsvp_closed", "Attendance review is not open");
+  if (args.isSelf || (!args.isHost && !args.reporterCheckedIn)) {
+    throw new ApiError("forbidden", "Only the host or a checked-in player may vouch");
+  }
+  if (args.subjectAttendance !== "no_show") return "already_resolved";
+  return "vouch";
+}
+
+export async function adjudicateNoShows(
+  db: Db,
+  args: { matchId: string; now?: Date },
+): Promise<string[]> {
+  const now = args.now ?? new Date();
+  return db.transaction(async (tx) => {
+    const loaded = await loadMatchForUpdate(tx, args.matchId);
+    if (now < matchEndsAt(loaded.facts)) {
+      throw new ApiError("rsvp_closed", "Attendance cannot close before the match ends");
+    }
+
+    const [existing] = await tx.select({ kind: events.kind, payload: events.payload }).from(events).where(and(
+      eq(events.matchId, args.matchId),
+      inArray(events.kind, ["attendance.close.adjudicated", "attendance.close.skipped"]),
+    ));
+    if (existing?.kind === "attendance.close.skipped") return [];
+    const existingIds = adjudicatedPlayerIds(existing?.payload);
+    if (existingIds) return existingIds;
+
+    if (loaded.facts.cancelledAt || loaded.facts.lockedAt === null) {
+      await recordEvent(tx, {
+        kind: "attendance.close.skipped",
+        matchId: args.matchId,
+        payload: { reason: loaded.facts.cancelledAt ? "cancelled" : "never_locked" },
+      });
+      return [];
+    }
+
+    const [lockedEvent] = await tx.select({ payload: events.payload }).from(events).where(and(
+      eq(events.matchId, args.matchId),
+      eq(events.kind, "match.locked"),
+    )).orderBy(asc(events.createdAt));
+    const rawSnapshotPlayerIds = lockedSnapshotPlayerIds(lockedEvent?.payload);
+    if (!rawSnapshotPlayerIds) {
+      // Old lock events did not preserve the roster. Guessing from today's RSVP would
+      // punish people incorrectly after later RSVP changes, so legacy matches are left alone.
+      await recordEvent(tx, {
+        kind: "attendance.close.skipped",
+        matchId: args.matchId,
+        payload: { reason: "missing_lock_snapshot" },
+      });
+      return [];
+    }
+
+    const claimRows = await tx.select({ payload: events.payload }).from(events).where(and(
+      eq(events.matchId, args.matchId),
+      eq(events.kind, "guest.shadow_claimed"),
+    ));
+    const claims = claimRows.flatMap((row) => {
+      const claim = shadowClaim(row.payload);
+      return claim ? [claim] : [];
+    });
+    const snapshotPlayerIds = resolvedSnapshotPlayerIds(rawSnapshotPlayerIds, claims);
+
+    const players = snapshotPlayerIds.length === 0 ? [] : await tx.select({
+      id: matchPlayers.id,
+      userId: matchPlayers.userId,
+      checkedInAt: matchPlayers.checkedInAt,
+      attendance: matchPlayers.attendance,
+    }).from(matchPlayers).where(and(
+      eq(matchPlayers.matchId, args.matchId),
+      inArray(matchPlayers.id, snapshotPlayerIds),
+    ));
+    const candidateIds = selectNoShowCandidates(snapshotPlayerIds, players);
+    const marked = candidateIds.length === 0 ? [] : await tx.update(matchPlayers).set({
+      attendance: "no_show",
+      updatedAt: now,
+    }).where(and(
+      eq(matchPlayers.matchId, args.matchId),
+      inArray(matchPlayers.id, candidateIds),
+      eq(matchPlayers.attendance, "unknown"),
+    )).returning({ id: matchPlayers.id, userId: matchPlayers.userId });
+
+    for (const player of marked) {
+      await recordEvent(tx, {
+        kind: "attendance.no_show",
+        matchId: args.matchId,
+        userId: player.userId,
+        payload: { playerId: player.id },
+      });
+    }
+    const markedIds = marked.map((player) => player.id);
+    const [match] = await tx.select({ hostId: matches.hostId }).from(matches)
+      .where(eq(matches.id, args.matchId));
+    if (match && markedIds.length > 0) {
+      await recordEvent(tx, {
+        kind: "attendance.review_due",
+        matchId: args.matchId,
+        userId: match.hostId,
+        payload: { playerIds: markedIds },
+      });
+    }
+    await recordEvent(tx, {
+      kind: "attendance.close.adjudicated",
+      matchId: args.matchId,
+      payload: { markedPlayerIds: markedIds },
+    });
+    return markedIds;
+  });
+}
+
+export async function vouchAttendance(
+  db: Db,
+  args: { matchId: string; playerId: string; reporterId: string; now?: Date },
+): Promise<VouchDecision> {
+  const now = args.now ?? new Date();
+  return db.transaction(async (tx) => {
+    const loaded = await loadMatchForUpdate(tx, args.matchId);
+    const status = deriveStatus(loaded.facts, loaded.players, loaded.roles, now);
+    const [match] = await tx.select({ hostId: matches.hostId }).from(matches)
+      .where(eq(matches.id, args.matchId));
+    const [subject] = await tx.select({
+      userId: matchPlayers.userId,
+      attendance: matchPlayers.attendance,
+    }).from(matchPlayers).where(and(
+      eq(matchPlayers.matchId, args.matchId),
+      eq(matchPlayers.id, args.playerId),
+    ));
+    if (!match || !subject) {
+      throw new ApiError("not_found", "Player not found");
+    }
+    const [reporter] = await tx.select({ checkedInAt: matchPlayers.checkedInAt })
+      .from(matchPlayers).where(and(
+        eq(matchPlayers.matchId, args.matchId),
+        eq(matchPlayers.userId, args.reporterId),
+      ));
+    const decision = decideVouch({
+      status,
+      isHost: match.hostId === args.reporterId,
+      isSelf: subject.userId === args.reporterId,
+      reporterCheckedIn: reporter?.checkedInAt !== null && reporter !== undefined,
+      subjectAttendance: subject.attendance,
+    });
+    if (decision === "already_resolved") return decision;
+
+    const inserted = subject.userId ? await tx.insert(attendanceReports).values({
+      matchId: args.matchId,
+      subjectId: subject.userId,
+      reporterId: args.reporterId,
+      kind: "vouch",
+    }).onConflictDoNothing().returning({ id: attendanceReports.id }) : [{ id: args.playerId }];
+    await tx.update(matchPlayers).set({ attendance: "present", updatedAt: now }).where(and(
+      eq(matchPlayers.matchId, args.matchId),
+      eq(matchPlayers.id, args.playerId),
+      eq(matchPlayers.attendance, "no_show"),
+    ));
+    if (inserted.length > 0) {
+      await recordEvent(tx, {
+        kind: "attendance.vouched",
+        matchId: args.matchId,
+        userId: subject.userId,
+        payload: { playerId: args.playerId, reporterId: args.reporterId },
+      });
+    }
+    return decision;
+  });
+}

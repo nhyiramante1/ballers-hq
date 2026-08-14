@@ -29,6 +29,7 @@ import {
 import { ApiError } from "../errors";
 import { qstashClientFromEnv } from "../qstash/client";
 import { scheduleMatchReminders } from "../qstash/service";
+import { lockSnapshotPayload } from "./attendance";
 import { loadMatchForUpdate, recordEvent } from "./repository";
 import {
   countsAsConfirmed,
@@ -93,7 +94,7 @@ function playerSummary(
   const profile = view.profile;
   const history = historyFor(userId, histories);
   const rate = history.length === 0 ? null : showRate(history);
-  const matchesPlayed = profile?.matchesPlayed ?? history.length;
+  const matchesPlayed = Math.max(profile?.matchesPlayed ?? 0, history.length);
 
   return {
     id: userId,
@@ -370,7 +371,11 @@ async function roleWrite(
         lockedAt: before.facts.lockedAt ?? now,
         updatedAt: now,
       }).where(eq(matches.id, args.matchId));
-      await recordEvent(tx, { kind: "match.locked", matchId: args.matchId });
+      await recordEvent(tx, {
+        kind: "match.locked",
+        matchId: args.matchId,
+        payload: lockSnapshotPayload(after.players.filter(countsAsConfirmed).map((player) => player.id)),
+      });
     } else {
       await tx.update(matches).set({ status: statusAfter, updatedAt: now }).where(eq(matches.id, args.matchId));
     }
@@ -444,6 +449,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
           await scheduleMatchReminders(db, qstash, {
             matchId: id,
             kickoffAt,
+            durationMin: input.durationMin,
           });
         } catch (error) {
           // Creating a match is one user action. Do not leave an invisible draft behind

@@ -3,6 +3,7 @@ import { matchPlayers, matchRoles, matches } from "@campus-ball/db";
 import type { Db } from "@campus-ball/db";
 import type { MatchStatus, Rsvp } from "@campus-ball/shared";
 import { ApiError } from "../errors";
+import { lockSnapshotPayload } from "./attendance";
 import { loadMatchForUpdate, recordEvent, type DbLike } from "./repository";
 import {
   countsAsConfirmed,
@@ -147,7 +148,11 @@ export async function setRsvp(
         })
         .where(eq(matches.id, args.matchId));
 
-      await recordEvent(tx, { kind: "match.locked", matchId: args.matchId });
+      await recordEvent(tx, {
+        kind: "match.locked",
+        matchId: args.matchId,
+        payload: lockSnapshotPayload(after.players.filter(countsAsConfirmed).map((player) => player.id)),
+      });
     } else {
       await tx
         .update(matches)

@@ -17,6 +17,7 @@ import {
   type MatchOutcome,
 } from "@campus-ball/shared/reliability";
 import { ApiError } from "../errors";
+import { lockSnapshotPayload } from "./attendance";
 import { loadMatchForUpdate, recordEvent } from "./repository";
 import { promoteFromWaitlist } from "./rsvp";
 import {
@@ -231,7 +232,7 @@ export async function getPublicMatch(db: Db, slug: string): Promise<PublicMatch>
     },
     players: visiblePlayerRows.map((row) => {
       const history = row.player.userId ? histories.get(row.player.userId) ?? [] : [];
-      const matchesPlayed = row.matchesPlayed ?? history.length;
+      const matchesPlayed = Math.max(row.matchesPlayed ?? 0, history.length);
       return {
         displayName: row.profileName ?? row.userName ?? row.player.guestName ?? "Guest",
         badge: reliabilityBadge(history.length === 0 ? 0.8 : showRate(history), matchesPlayed),
@@ -350,7 +351,11 @@ export async function approveGuest(
         lockedAt: loaded.facts.lockedAt ?? now,
         updatedAt: now,
       }).where(eq(matches.id, args.matchId));
-      await recordEvent(tx, { kind: "match.locked", matchId: args.matchId });
+      await recordEvent(tx, {
+        kind: "match.locked",
+        matchId: args.matchId,
+        payload: lockSnapshotPayload(after.players.filter(countsAsConfirmed).map((player) => player.id)),
+      });
     } else {
       await tx.update(matches).set({ status: statusAfter, updatedAt: now }).where(eq(matches.id, args.matchId));
     }
@@ -393,7 +398,10 @@ export async function claimShadowProfiles(
         kind: "guest.shadow_claimed",
         matchId: shadow.matchId,
         userId: args.userId,
-        payload: { shadowPlayerId: shadow.id },
+        payload: {
+          shadowPlayerId: shadow.id,
+          resolvedPlayerId: plan.kind === "merge" ? plan.memberId : plan.shadowId,
+        },
       });
       await promoteFromWaitlist(tx, shadow.matchId, now);
       const after = await loadMatchForUpdate(tx, shadow.matchId);
