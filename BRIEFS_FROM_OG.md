@@ -43,6 +43,20 @@ zoned time conversion in three copies, now the URL scheme. Worth a process note 
 source of truth needs a grep for its literal value, not just for its name.** Every one of
 these was found by looking for the value, and none by looking for the identifier.
 
+**And a second stale copy, caught only because the owner was mid-form in Apple's console.**
+`.env.example` documented the Services ID to register as
+`com.nhyiramante.calvinballers.web` and set `APPLE_APP_BUNDLE_IDENTIFIER` to the old bundle
+id. That file is instructions for a human typing permanent identifiers into Apple, so a
+stale value there is worse than a stale value in code — nothing would have failed, and the
+wrong identifier would have been registered. Both fixed.
+
+Worth naming *how* it was missed, because it is the same mistake twice in one task: my
+first sweep filtered to `--include=*.ts,*.tsx,*.json`, so a dotfile with no matching
+extension was invisible, and an earlier `grep -v "config.ts:"` had already hidden
+`app.config.ts` by accident. **Scope a rename sweep to the repository, not to the file types
+you expect to find it in.** The two places that mattered most here were a `.tsx` literal and
+a dotfile, and neither was where the constant lives.
+
 ## Left alone, and it is a real decision rather than an oversight
 
 `apps/mobile/app.config.ts:16` still reads `slug: "calvin-ballers"`. It is the Expo project
