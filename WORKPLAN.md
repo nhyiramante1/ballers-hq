@@ -1148,6 +1148,32 @@ which makes the requirement not apply. A Calvin campus football app gains nothin
 distribution. Territory availability is set on the app record, so this is not actionable
 until one exists. `QUESTIONS.md` §2.
 
+### → Codex — CB-16: `adjudicateNoShows` has no tests, and it marks real people absent
+
+Found while gating CB-13, and it is bigger than the thing that found it.
+
+**Nothing exercises `adjudicateNoShows`.** `attendance.test.ts` covers the lock snapshot and
+the vouch guard and stops there. The function that decides who is recorded as a no-show —
+shipped in CB-6, and the single most consequential write in the product, because it puts a
+mark against a real person's name — has no coverage at all.
+
+How it surfaced: CB-13's demo exclusion is correctly wired *and* its pure function is
+tested, but the wiring between them is not. Disabling `if (demoExclusion)` at the call site
+passes all 204 web tests, while neutering `demoAttendanceExclusionReason` fails one. That is
+the "extract, test the extract, leave the caller unverified" shape — a milder version of
+what CB-4 explicitly avoided, and the reason to fix the harness rather than bolt one test on.
+
+**So the task is the harness, not the assertion.** `adjudicateNoShows` runs inside
+`db.transaction` and there is no established way to drive it. CB-4's pattern is the model
+that already worked here: extract the decisions, call them from inside the transaction, and
+test the decisions — but this time also assert the transaction reaches them, or the next
+guard will be exactly as unverifiable as this one.
+
+Cases that carry the behaviour, in priority order: a confirmed player who never checked in
+is marked; one who did is not; the idempotency short-circuit means running twice does not
+double-adjudicate; and a demo-hosted match is skipped with the event recorded. **The last is
+the smallest of the four.** Do not build the harness only for it.
+
 ### → Claude New (mine) — CN-13: app identity and capabilities
 
 **Blocked on the owner choosing a bundle identifier**, which is the one decision here that
