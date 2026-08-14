@@ -1987,10 +1987,19 @@ set, and the odd one out was the only control that left the screen's subject. St
 was worse than it looked: the button was nested inside the `hero` container whose entire
 subject is `next`, so the container's scope and its last child's scope disagreed.
 
-Fixed on mobile in `5270acb` — lifted out of the hero, placed below everything the screen is
-about, behind a rule, and **rendered only when a next ball exists**, because the empty state
-already offers it as its primary action. Same label in both places would put it on screen
-twice with two different weights.
+**The fix changed once, and the second version is the one to copy.** First attempt (`5270acb`)
+lifted it out of the hero and put it below everything, behind a rule. The owner proposed a
+round button in the header instead, to the right of the screen title, and that is better for
+a reason worth carrying: **a bottom-of-screen control moves as the content above it grows**,
+so its position encodes how many matches you happen to have. In the corner it is in the same
+place in every state, and it is permanently outside the hero's stack rather than merely below
+it. Shipped that way — `RoundActionButton` in `components/ui/`, 44pt via `MinTouchTarget`.
+
+**Rendered only when a next ball exists.** The empty state keeps the full labelled button as
+its primary action, which matters more than it looks: an icon-only `+` is legible to someone
+who has used the app and not to someone opening it for the first time — and the empty state
+is exactly the screen a first-timer sees. Do not delete that button on the grounds that the
+corner one exists.
 
 **Apply the same rule on the web home, and take the general form of it rather than the
 specific fix:** a control that changes what the screen is *about* does not belong in a group
