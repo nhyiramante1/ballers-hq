@@ -26,9 +26,22 @@ export const APP_TAGLINE = "Know who's actually coming.";
  *
  * Both are intentionally not derived from APP_NAME, so renaming the app later
  * doesn't silently orphan installs and links.
+ *
+ * **Deliberately de-branded from "calvin" on 2026-08-14, at the owner's decision, while
+ * both values are still free to change** — nothing exists in App Store Connect yet, so
+ * this cost one line today and would have cost a new listing and every install later. The
+ * display name stays `Calvin Ballers`; that one is mutable and is not what this block is
+ * protecting. If the squad ever outgrows one campus, the permanent strings already do not
+ * say otherwise.
+ *
+ * The claim above only holds if every consumer reads these constants. When this changed,
+ * `public-match-view.tsx` was found hardcoding `calvinballers://` in the "open in app"
+ * link — the one control on the page a stranger taps — so the single source of truth had
+ * a silent second copy in the highest-traffic place it could have had one. Fixed in the
+ * same commit. Grep both values before assuming a rename is a one-line change.
  */
-export const BUNDLE_ID = "com.nhyiramante.calvinballers";
-export const APP_SCHEME = "calvinballers";
+export const BUNDLE_ID = "com.nhyiramante.realballers";
+export const APP_SCHEME = "realballers";
 
 /** Public origin. Public match pages live at `${SITE_URL}/m/[slug]`. */
 export const SITE_URL = "https://nhyiramante.com";
