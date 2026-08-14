@@ -12,11 +12,11 @@
  * `reminderTimes` derives `reconfirm_2h` *from* `dropOutCutoff` rather than repeating the
  * arithmetic, so the two cannot disagree even in principle.
  *
- * **Not yet the single source of truth.** `apps/web/src/server/qstash/client.ts` still
- * declares its own `reminderTimes`, and CB-6's adjudication imports *that* one. The copies
- * are identical, so nothing renders wrong — but the guarantee above does not hold across
- * the server until CB-8 collapses them. Collapsing it means editing another agent's file,
- * which is why it is a brief rather than part of this commit.
+ * **This is now the only declaration** (CB-8, 2026-08-13). `qstash/client.ts` re-exports
+ * from here and CB-6's adjudication calls `dropOutCountsAsNoShow` rather than comparing
+ * timestamps itself. Verified by mutation, not by reading: flipping the `>=` below fails
+ * tests in all three vitest projects at once. If a change here fails only `packages`, the
+ * server has grown its own copy again.
  */
 
 export type ReminderKind = "reconfirm_2h" | "final_20m" | "attendance_close";
