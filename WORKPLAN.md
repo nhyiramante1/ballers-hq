@@ -1314,6 +1314,18 @@ would pass against the current code.
 
 ---
 
+#### CB-7: ✅ MERGED 2026-08-13 at `07c601e`. `main` green, 289 tests. CV-8 is unblocked.
+
+All three triggers landed. The guard specifically asked for — no transfer when nobody
+qualifies — is directly tested (`"leaves ownership unchanged when nobody qualifies"`), and
+the transfer write is race-safe: its `UPDATE` carries `hostId = currentHostId` in the
+`WHERE` clause, so a concurrent change makes it a no-op rather than corrupting state. The
+contract addition is exactly the authorised surface — one input type, one route.
+`transferHost(matchId, input)` is on the `MatchApi` seam in both the mock and HTTP clients.
+
+<details>
+<summary>Original brief, for the record</summary>
+
 #### CB-7 · Host continuity — new, owner settled the rules 2026-08-13
 
 **Why this exists.** The owner asked what happens when the host drops out. Answer as of
@@ -1362,6 +1374,8 @@ worse than doing nothing.
 **Depends on CB-6's corrected predicate landing first** (the T-2h fix above), since trigger
 3 reads the same lock snapshot and adjudication timing. Branch from `main` after that
 merges, not from the held `codex/cb-6-no-show`.
+
+</details>
 
 3. **CB-6 · Close the no-show hole. ASSIGNED — owner settled the rules 2026-08-13.**
 
@@ -1644,6 +1658,12 @@ edit directly, so it is settled — no action needed.
 
 ### → Claude OG — CV-8: the host's drop-out gets a second button
 
+**CB-7 is merged — you are unblocked.** `POST /api/matches/[id]/host/transfer` exists and
+takes `{ nomineeId: string | null }`, null auto-picking the most reliable currently
+confirmed player. It is on the `MatchApi` seam as `transferHost(matchId, input)` in both
+the mock and HTTP clients, so the screen can build against the mock exactly as usual.
+Branch from current `main`, which already has it.
+
 New, owner settled 2026-08-13, pairs with Codex's CB-7. Read CB-7 above for the full
 reasoning — short version: nothing today stops a host RSVPing `out` and keeping every
 host-only power over a match they've left, which strands guest approvals and leaves the
@@ -1661,9 +1681,6 @@ confirmed roster, or a second button that drops and auto-passes to the most reli
 confirmed player in one tap. Neither path may block the drop itself — the owner's standing
 principle from the RSVP-timing conversation earlier today is that dropping out stays
 possible right up to match end, and this must not become the exception.
-
-**Depends on CB-7's `transferHost` contract addition landing first** — there is no
-endpoint to call until that merges. Branch after, not before.
 
 Small, and CB-6 depends on it. `create.tsx` hardcodes `durationMin: 90` in its submit
 payload, so every match is ninety minutes and nobody can change it. The contract already
