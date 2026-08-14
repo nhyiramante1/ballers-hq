@@ -17,6 +17,13 @@ function optional(name: string): string | undefined {
   return process.env[name] || undefined;
 }
 
+function explicitBoolean(name: string): boolean {
+  const value = optional(name);
+  if (!value || value === "false") return false;
+  if (value === "true") return true;
+  throw new Error(`${name} must be either \"true\" or \"false\". See .env.example.`);
+}
+
 /**
  * A social provider is configured only if both halves are present. Half-configured is
  * treated as absent — an OAuth provider with an id and no secret fails at the callback,
@@ -44,9 +51,68 @@ function privateKeyFromBase64(encoded: string): string {
   return privateKey;
 }
 
+const APPLE_MAX_CLIENT_SECRET_SECONDS = 15_777_000;
+
+function jwtObject(segment: string, label: string): Record<string, unknown> {
+  try {
+    const parsed: unknown = JSON.parse(Buffer.from(segment, "base64url").toString("utf8"));
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+  } catch {
+    // The targeted error below is more useful than leaking JSON/base64 implementation detail.
+  }
+  throw new Error(`APPLE_CLIENT_SECRET has an invalid JWT ${label}. See .env.example.`);
+}
+
+/**
+ * Catches placeholders, expired credentials and the common wrong-ID/key mistakes. The
+ * signature itself is verified by Apple; without the public key this startup guard can
+ * validate its ES256 shape but must not pretend to authenticate it locally.
+ */
+export function assertAppleClientSecretUsable(
+  clientId: string,
+  clientSecret: string,
+  now = new Date(),
+): void {
+  const segments = clientSecret.split(".");
+  if (segments.length !== 3) {
+    throw new Error("APPLE_CLIENT_SECRET must be an ES256 JWT, not a placeholder. See .env.example.");
+  }
+  const [headerSegment, payloadSegment, signatureSegment] = segments;
+  if (!headerSegment || !payloadSegment || !signatureSegment) {
+    throw new Error("APPLE_CLIENT_SECRET must be a complete ES256 JWT. See .env.example.");
+  }
+  const header = jwtObject(headerSegment, "header");
+  const payload = jwtObject(payloadSegment, "payload");
+  if (header["alg"] !== "ES256" || typeof header["kid"] !== "string" || !header["kid"]) {
+    throw new Error("APPLE_CLIENT_SECRET must use ES256 and include the Apple Key ID.");
+  }
+  if (Buffer.from(signatureSegment, "base64url").length !== 64) {
+    throw new Error("APPLE_CLIENT_SECRET does not contain an ES256 signature.");
+  }
+  const issuedAt = payload["iat"];
+  const expiresAt = payload["exp"];
+  if (payload["aud"] !== "https://appleid.apple.com" || payload["sub"] !== clientId ||
+      typeof payload["iss"] !== "string" || !payload["iss"] ||
+      typeof issuedAt !== "number" || typeof expiresAt !== "number") {
+    throw new Error("APPLE_CLIENT_SECRET claims do not match the configured Apple Services ID.");
+  }
+  const nowSeconds = Math.floor(now.getTime() / 1000);
+  if (expiresAt <= nowSeconds) {
+    throw new Error("APPLE_CLIENT_SECRET has expired. Generate a replacement; see .env.example.");
+  }
+  if (expiresAt <= issuedAt || expiresAt - issuedAt > APPLE_MAX_CLIENT_SECRET_SECONDS) {
+    throw new Error("APPLE_CLIENT_SECRET expiry exceeds Apple's six-month maximum.");
+  }
+}
+
 export const isProduction = process.env["NODE_ENV"] === "production";
 
 export const env = {
+  get appStoreRelease() {
+    return explicitBoolean("APP_STORE_RELEASE");
+  },
   get databaseUrl() {
     return required("DATABASE_URL");
   },
@@ -99,15 +165,18 @@ export function assertAuthProvidersConfigured(): void {
         "GOOGLE_*, GITHUB_* or APPLE_* variable pairs. See .env.example.",
     );
   }
-  if (isProduction && !env.apple) {
+  if (env.appStoreRelease && !env.apple) {
     throw new Error(
-      "APPLE_CLIENT_ID/APPLE_CLIENT_SECRET are required in production: the App " +
+      "APPLE_CLIENT_ID/APPLE_CLIENT_SECRET are required for an App Store release: the App " +
         "Store rejects apps offering third-party sign-in without Sign in with Apple.",
     );
   }
-  if (isProduction && !env.apns) {
+  if (env.appStoreRelease && env.apple) {
+    assertAppleClientSecretUsable(env.apple.clientId, env.apple.clientSecret);
+  }
+  if (env.appStoreRelease && !env.apns) {
     throw new Error(
-      "APNS_PRIVATE_KEY_BASE64/APNS_KEY_ID/APNS_TEAM_ID are required in production. " +
+      "APNS_PRIVATE_KEY_BASE64/APNS_KEY_ID/APNS_TEAM_ID are required for an App Store release. " +
         "See .env.example.",
     );
   }
