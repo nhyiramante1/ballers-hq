@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { RoleRow } from '@/components/match/role-row';
@@ -13,17 +14,21 @@ import { StatusPill } from '@/components/ui/status-pill';
 import { Spacing } from '@/constants/theme';
 import { useMatch } from '@/hooks/use-match';
 import { canShareMatch } from '@/lib/share-match';
-import { countdownLabel, separateRoster } from '@/view-models/match';
+import { countdownLabel, dropOutNotice, hostHandoffCandidates, separateRoster } from '@/view-models/match';
 
 export default function MatchDetailScreen() {
   const params = useLocalSearchParams<{ id: string }>();
   const matchId = typeof params.id === 'string' ? params.id : '';
-  const { match, viewerId, loading, pending, error, refresh, setRsvp, claimRole, releaseRole } = useMatch(matchId);
+  const { match, viewerId, loading, pending, error, refresh, setRsvp, transferHost, claimRole, releaseRole } = useMatch(matchId);
+  // Held here rather than in RsvpControl so that control stays a pure function of props —
+  // the mobile test project has no renderer. Declared above the early returns; it is a hook.
+  const [handingOff, setHandingOff] = useState(false);
 
   if (loading) return <Screen><ThemedText>Loading match…</ThemedText></Screen>;
   if (!match) return <Screen><ThemedText type="section">Match unavailable</ThemedText><ThemedText themeColor="textSecondary">{error?.message ?? 'This match could not be found.'}</ThemedText><ActionButton label="Back home" onPress={() => router.replace('/')} /></Screen>;
 
   const roster = separateRoster(match.players);
+  const dropOutTerms = dropOutNotice(match);
   const pinnedHeader = (
     <>
       <View style={styles.pinnedRow}>
@@ -40,7 +45,22 @@ export default function MatchDetailScreen() {
       {match.notes && <ThemedText>{match.notes}</ThemedText>}
       {error && <View style={styles.error}><ThemedText type="label" themeColor="warning">{error.code}</ThemedText><ThemedText>{error.message}</ThemedText><ActionButton label="Reload" tone="secondary" onPress={refresh} /></View>}
       <ThemedText type="section">Your RSVP</ThemedText>
-      <RsvpControl value={match.viewer.rsvp} disabled={pending} onChange={setRsvp} />
+      {dropOutTerms && <ThemedText themeColor={dropOutTerms.tone === 'warning' ? 'warning' : 'textSecondary'}>{dropOutTerms.text}</ThemedText>}
+      <RsvpControl
+        value={match.viewer.rsvp}
+        disabled={pending}
+        onChange={setRsvp}
+        host={match.viewer.isHost ? {
+          choosing: handingOff,
+          candidates: hostHandoffCandidates(match, viewerId),
+          onStart: () => setHandingOff(true),
+          onCancel: () => setHandingOff(false),
+          // One call, not two: the transfer endpoint writes the host's `out` RSVP and
+          // passes the ball in the same transaction, so there is no window in which the
+          // host has left a match they still own.
+          onHandOff: (nomineeId) => { setHandingOff(false); void transferHost({ nomineeId }); },
+        } : null}
+      />
       <ThemedText type="section">Match roles</ThemedText>
       {match.roles.map((role) => <RoleRow key={role.kind} role={role} viewerId={viewerId} disabled={pending} onClaim={() => claimRole({ kind: role.kind })} onRelease={() => releaseRole({ kind: role.kind })} />)}
       <ThemedText type="section">Verified squad · {roster.verified.length}</ThemedText>

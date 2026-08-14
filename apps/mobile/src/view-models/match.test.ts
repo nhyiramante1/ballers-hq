@@ -3,7 +3,31 @@ import type { MatchStatus } from '@campus-ball/shared';
 import { createMockApi } from '@campus-ball/shared/mock';
 import { describe, expect, it } from 'vitest';
 
-import { countdownLabel, kickoffIso, orderMatches, requiredRoleBlocker, rsvpCopy, separateRoster, statusLabel, viewerOwnsRole } from './match';
+import type { MatchPlayer } from '@campus-ball/shared/contract';
+import { countdownLabel, dropOutNotice, hostHandoffCandidates, kickoffIso, orderMatches, requiredRoleBlocker, rsvpCopy, separateRoster, statusLabel, viewerOwnsRole } from './match';
+
+/** Kickoff 4:30 PM EDT, so the T-2h drop-out cutoff falls at 2:30 PM local / 18:30Z. */
+const KICKOFF = '2026-08-22T20:30:00.000Z';
+const CUTOFF = '2026-08-22T18:30:00.000Z';
+const lockedMatch = { status: 'locked' as const, lockedAt: '2026-08-22T12:00:00.000Z', kickoffAt: KICKOFF };
+
+function player(overrides: Partial<MatchPlayer> = {}): MatchPlayer {
+  return {
+    id: 'row-1',
+    userId: 'user-1',
+    displayName: 'Ama',
+    avatarUrl: null,
+    rsvp: 'in',
+    rsvpAt: '2026-08-22T10:00:00.000Z',
+    source: 'app',
+    isVerified: true,
+    checkedInAt: null,
+    attendance: 'unknown',
+    team: null,
+    badge: 'usually',
+    ...overrides,
+  };
+}
 
 async function fixtures(): Promise<{ summaries: MatchSummary[]; detail: MatchDetail }> {
   const api = createMockApi();
@@ -63,6 +87,61 @@ describe('match view model', () => {
   it('rejects impossible or malformed kickoff values', () => {
     expect(kickoffIso('2026-02-30', '4:00 PM')).toBeNull();
     expect(kickoffIso('2026-08-22', '16:00')).toBeNull();
+  });
+
+  it('names the drop-out deadline in local time before the cutoff', () => {
+    const notice = dropOutNotice(lockedMatch, new Date('2026-08-22T18:29:59.999Z'));
+    expect(notice).toEqual({
+      tone: 'secondary',
+      text: 'Free to drop out until 2:30 PM. After that it counts as a no-show.',
+    });
+  });
+
+  it('counts the drop-out at the cutoff exactly, matching the server boundary', () => {
+    // CB-6 marks a player whose last `out` was at *or after* the reconfirm time, so the
+    // instant itself is on the costly side. A test of only 18:29 and 18:31 passes against
+    // an off-by-one here, and against an inverted comparison it would fail both.
+    expect(dropOutNotice(lockedMatch, new Date(CUTOFF))?.tone).toBe('warning');
+    expect(dropOutNotice(lockedMatch, new Date('2026-08-22T18:30:00.001Z'))?.tone).toBe('warning');
+  });
+
+  it('changes the copy after the cutoff rather than dropping it', () => {
+    const notice = dropOutNotice(lockedMatch, new Date('2026-08-22T19:30:00.000Z'));
+    // A deadline that vanishes once it bites is how someone drops out believing it is
+    // still free. The consequence has to be stated, without discouraging the drop.
+    expect(notice?.text).toContain('counts as a no-show');
+    expect(notice?.text).toContain('frees your spot');
+  });
+
+  it('promises no consequence on a match that never locked', () => {
+    // `attendance.ts` returns early when `lockedAt` is null, and only members of the lock
+    // snapshot are ever marked — so naming a deadline here would invent one.
+    const notice = dropOutNotice({ status: 'filling', lockedAt: null, kickoffAt: KICKOFF }, new Date(CUTOFF));
+    expect(notice?.tone).toBe('secondary');
+    expect(notice?.text).not.toContain('no-show');
+  });
+
+  it('says nothing once the match is settled or off', () => {
+    for (const status of ['cancelled', 'completed', 'settled'] as const) {
+      expect(dropOutNotice({ ...lockedMatch, status }, new Date(CUTOFF))).toBeNull();
+    }
+  });
+
+  it('offers only confirmed team-mates as successors, keyed by userId', () => {
+    const candidates = hostHandoffCandidates({
+      players: [
+        player({ id: 'row-host', userId: 'user-host' }),
+        player({ id: 'row-ama', userId: 'user-ama', displayName: 'Ama', rsvp: 'conditional' }),
+        player({ id: 'row-kojo', userId: 'user-kojo', displayName: 'Kojo', rsvp: 'out' }),
+        player({ id: 'row-guest', userId: 'user-guest', displayName: 'Guest', isVerified: false }),
+        player({ id: 'row-wait', userId: 'user-wait', displayName: 'Waiting', rsvp: 'waitlist' }),
+        player({ id: 'row-shadow', userId: null, displayName: 'No account' }),
+      ],
+    }, 'user-host');
+
+    // The roster-row id and the account id differ; the transfer endpoint matches on the
+    // account id, so handing it the wrong one would silently fall back to the auto-pick.
+    expect(candidates).toEqual([{ userId: 'user-ama', displayName: 'Ama' }]);
   });
 
   it('uses stable player identity for role ownership', () => {
