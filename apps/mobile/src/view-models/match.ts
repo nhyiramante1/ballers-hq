@@ -1,61 +1,8 @@
 import { LOCALE, TIMEZONE } from '@campus-ball/shared/config';
 import type { MatchDetail, MatchPlayer, MatchRole, MatchSummary } from '@campus-ball/shared/contract';
 import { dropOutCountsAsNoShow, dropOutCutoff } from '@campus-ball/shared/reminders';
+import { zonedWallTimeToUtc } from '@campus-ball/shared/time';
 
-/**
- * Offset of `timeZone` from UTC at a given instant, in milliseconds.
- *
- * Intl is the only thing in the platform that knows the DST rules, so we ask it what
- * the instant looks like on the wall in that zone, read that back as if it were UTC,
- * and the difference is the offset.
- */
-function tzOffsetMs(instant: Date, timeZone: string): number {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    hour12: false,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  }).formatToParts(instant);
-  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
-  // Some engines render midnight as hour 24; normalise before reconstructing.
-  const asUtc = Date.UTC(
-    get('year'),
-    get('month') - 1,
-    get('day'),
-    get('hour') % 24,
-    get('minute'),
-    get('second'),
-  );
-  return asUtc - instant.getTime();
-}
-
-/**
- * Turns wall-clock time in the squad's timezone into a real UTC instant.
- *
- * The previous version treated "4:30 PM" as 16:30Z, which was only ever correct
- * because Accra is UTC+0. On Eastern time that stored every match four or five hours
- * wrong — and a football app that lies about kickoff is worse than no app.
- *
- * Two passes: the first offset is looked up at the wrong instant (we don't know the
- * real one yet), so the second pass re-reads it at the corrected instant. That is what
- * makes the hour either side of a DST switch come out right.
- */
-function zonedWallTimeToUtc(
-  year: number,
-  month: number,
-  day: number,
-  hour: number,
-  minute: number,
-): Date {
-  const wallAsUtc = Date.UTC(year, month - 1, day, hour, minute);
-  const firstPass = wallAsUtc - tzOffsetMs(new Date(wallAsUtc), TIMEZONE);
-  const secondPass = wallAsUtc - tzOffsetMs(new Date(firstPass), TIMEZONE);
-  return new Date(secondPass);
-}
 
 const statusPriority: Record<MatchSummary['status'], number> = {
   live: 0,
@@ -225,7 +172,7 @@ export function kickoffIso(dateText: string, timeText: string): string | null {
     probe.getUTCDate() !== day
   ) return null;
 
-  const value = zonedWallTimeToUtc(year, month, day, hour, minute);
+  const value = zonedWallTimeToUtc({ year, month, day, hour, minute });
 
   return value.toISOString();
 }

@@ -1125,6 +1125,38 @@ reading the config — a test that does not run reports as coverage.
 intents are kept and the resolution is explained in the merge commit. Rebase before you
 branch again.
 
+### CN-11: zoned wall-time conversion is one module now. ✅ DONE 2026-08-14.
+
+**Three copies existed, written the same day by two agents who could not see each other's
+work.** `apps/mobile/src/view-models/match.ts`, `apps/web/src/server/demo-match/config.ts`
+(CB-10) and `apps/web/src/view-models/create-match.ts` (CV-12). Claude OG flagged theirs as
+the second and correctly declined to fix it — `packages/shared` is my lane — and could not
+have known CB-10 had landed a third hours earlier.
+
+Now `@campus-ball/shared/time`: `zonedParts`, `tzOffsetMs`, `zonedWallTimeToUtc`,
+`zonedDateText`. 12 tests, including both DST transitions and an every-hour round-trip
+across both transition days — the property a single-pass implementation breaks.
+
+**Nothing changed behaviourally, and the proof is that every existing test still passes**:
+CB-10's `nextDemoKickoff` cases including the January one, CV-12's `defaultKickoffDate` and
+`kickoffIso`, and the mobile match view-model. 39 files, 386 tests, typecheck clean.
+Verified in the running mobile app too, because Metro resolving a new subpath export is the
+kind of thing that passes CI and fails on a device: the create screen renders and computes
+its end time through the shared path.
+
+**Import it rather than writing a fourth.** The two-pass structure is the part a
+re-implementation drops, and it is wrong only in the hour either side of a DST switch,
+which is when nobody is looking.
+
+### → Claude OG — small follow-up on mobile's create screen
+
+Noticed while verifying CN-11, and it is your file. `apps/mobile/src/app/create.tsx`
+defaults the kickoff date to the literal `2026-08-22`. CV-12 made the web default computed
+for exactly this reason: a hardcoded date is a fixed instant quietly ageing into the past,
+and a default that becomes invalid on its own is worse than a blank field. Web now has
+`defaultKickoffDate`; mobile should have the equivalent. Small, and not urgent until the
+date passes.
+
 ### CN-10: the 1px "clipping" signal is Segoe UI. ✅ ANSWERED 2026-08-14.
 
 Handed over by Claude OG on CV-10, correctly — `themed-text.tsx` is my lane and their brief
