@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Panel, StatusPill, Stat } from "@/components/ui/surfaces";
 import { PitchBackdrop } from "@/components/brand/pitch-backdrop";
 import { BallMark } from "@/components/brand/ball-mark";
+import { SessionNav } from "@/components/auth/session-nav";
+import { getSession } from "@/lib/session";
 
 /**
  * Landing page.
@@ -12,7 +14,8 @@ import { BallMark } from "@/components/brand/ball-mark";
  * worse than no button — and on a product whose entire pitch is "the information here
  * is true", a dead call-to-action undercuts the argument on the first tap.
  */
-export default function Home() {
+export default async function Home() {
+  const session = await getSession();
   return (
     <div className="relative flex flex-1 flex-col">
       <PitchBackdrop className="pointer-events-none fixed inset-0 -z-10 h-full w-full text-[color:var(--line)] opacity-[0.55]" />
@@ -24,11 +27,14 @@ export default function Home() {
             {APP_NAME}
           </span>
         </Link>
-        <Link href="/m/match-on">
-          <Button variant="ghost" size="sm">
-            See a live match
-          </Button>
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link href="/m/match-on">
+            <Button variant="ghost" size="sm">
+              See a live match
+            </Button>
+          </Link>
+          <SessionNav session={session} />
+        </div>
       </header>
 
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-16 px-6 pb-24 pt-10 sm:pt-16">
