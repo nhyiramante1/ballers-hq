@@ -43,8 +43,20 @@ export const APP_TAGLINE = "Know who's actually coming.";
 export const BUNDLE_ID = "com.nhyiramante.realballers";
 export const APP_SCHEME = "realballers";
 
-/** Public origin. Public match pages live at `${SITE_URL}/m/[slug]`. */
-export const SITE_URL = "https://nhyiramante.com";
+/**
+ * Public origin. Public match pages live at `${SITE_URL}/m/[slug]`.
+ *
+ * **A subdomain, not the apex, and that is load-bearing rather than tidy.** `nhyiramante.com`
+ * serves the owner's portfolio, and this app has no `basePath` — it claims `/`, `/create`,
+ * `/sign-in`, `/m/[slug]` and `/api/*`. Pointing it at the apex would replace the portfolio
+ * with a football app. Set 2026-08-14 at the owner's decision.
+ *
+ * Whatever this is, `BETTER_AUTH_URL` must match it in production: every OAuth callback is
+ * registered against that origin, and a disagreement fails at the provider rather than
+ * anywhere a test would notice. The OG share card also prints this host onto the image, so
+ * a wrong value here is visible in every group chat the link reaches.
+ */
+export const SITE_URL = "https://ball.nhyiramante.com";
 
 /**
  * Where the squad actually plays. Every kickoff time is formatted in this zone.

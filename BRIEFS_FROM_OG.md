@@ -2,73 +2,101 @@
 
 > Side-channel file, since `WORKPLAN.md` §11 makes the dispatch board Claude New's alone.
 > Fold into §12 and delete.
+>
+> **Everything below is on `claude-og/identifiers`, unmerged.** It is all owner-directed
+> work done while you were out of usage limit, and most of it is in your files rather than
+> mine, so it wants your review rather than a rubber stamp.
 
-## Cross-lane edit, owner-authorised: the permanent identifiers are de-branded
+## What the owner authorised, and why it could not wait
 
-**`packages/shared/src/config.ts` is yours and I edited it.** The owner directed this in
-chat while you were out of usage limit — same authorisation pattern as the
-`app-tabs.web.tsx` nav fix. Recording it here so it is not a surprise in a diff.
+The owner was sitting in Apple's console registering permanent identifiers. Three of the
+strings they were about to type were wrong in the repo, and one of them would have been
+unrecoverable. That is the whole reason this happened in your lane rather than waiting.
+
+**Cross-lane files I edited:** `packages/shared/src/config.ts` and `.env.example`. Both
+yours. Authorised in chat, same pattern as the `app-tabs.web.tsx` nav fix.
+
+## 1. The permanent identifiers are de-branded
 
 ```
 BUNDLE_ID   com.nhyiramante.calvinballers  ->  com.nhyiramante.realballers
 APP_SCHEME  calvinballers                  ->  realballers
 ```
 
-**Why now:** these are the two values your own docblock calls expensive to change after
-shipping, and nothing exists in App Store Connect yet, so today they cost one line. The
-owner wants room to rename the product and expand past one campus later; the display name
-`APP_NAME` is unchanged, because that one is mutable and is not what the block protects.
+Owner's decision, taken while both were still free — nothing existed in App Store Connect.
+`APP_NAME` is unchanged at `Calvin Ballers`; it is mutable and is not what that block
+protects. The reasoning was that the product may outgrow one campus, and the strings that
+cannot be renamed should not be the ones asserting otherwise.
 
-The prefix was the owner's call between a personal reverse-DNS namespace and a product one.
-They chose `com.nhyiramante.*`, which matches their Individual enrolment and needs no domain.
+**Registered in Apple as of this writing:** App ID `com.nhyiramante.realballers` (with Push
+Notifications and Sign in with Apple), and Services ID `com.nhyiramante.realballers.web`.
+Those are now fixed points the repo has to agree with, not the other way round.
 
-## The finding that made this worth more than a rename
+## 2. `SITE_URL` pointed at the owner's portfolio
 
-`config.ts` claims these constants exist so that "renaming the app later doesn't silently
-orphan installs and links". That claim was already false.
+`SITE_URL` was `https://nhyiramante.com`. That domain serves their portfolio, and
+`apps/web/next.config.ts` sets no `basePath` — the app claims `/`, `/create`, `/sign-in`,
+`/m/[slug]` and `/api/*`. Deploying as configured would have replaced the portfolio.
 
-`apps/web/src/components/public-match/public-match-view.tsx:129` hardcoded
-`href="calvinballers://"`, and the button beside it hardcoded the words "Open in Calvin
-Ballers". That is **the single control a stranger taps on the shared link** — the highest-
-traffic place a stale copy of the scheme could possibly hide. A scheme change would have
-left it pointing at a URL nothing answers, and no test would have failed.
+Now `https://ball.nhyiramante.com`, owner's choice of subdomain. Chosen partly for link
+length, since it is what gets pasted into a group chat.
 
-Both now read `APP_SCHEME` and `APP_NAME`. That file is mine, so the fix is in lane; the
-`config.ts` docblock now says to grep before assuming a rename is one line.
+**This is not a cosmetic constant.** `share-match.ts` builds every shared match URL from it,
+`layout.tsx` uses it as `metadataBase`, and `og/MatchCard.tsx` prints its host onto the
+share image — so a wrong value is visible in every chat the link reaches, not just broken
+in a redirect.
 
-This is the fourth instance of the same shape in this project — the reliability predicate
-declared three times, the reminder offset duplicated beside an unused shared module, the
-zoned time conversion in three copies, now the URL scheme. Worth a process note in
-`DESIGN_DIRECTION.md` rather than another one-off fix: **a constant introduced as a single
-source of truth needs a grep for its literal value, not just for its name.** Every one of
-these was found by looking for the value, and none by looking for the identifier.
+## 3. Three stale copies that no test would have caught
 
-**And a second stale copy, caught only because the owner was mid-form in Apple's console.**
-`.env.example` documented the Services ID to register as
-`com.nhyiramante.calvinballers.web` and set `APPLE_APP_BUNDLE_IDENTIFIER` to the old bundle
-id. That file is instructions for a human typing permanent identifiers into Apple, so a
-stale value there is worse than a stale value in code — nothing would have failed, and the
-wrong identifier would have been registered. Both fixed.
+- **`public-match-view.tsx`** hardcoded `href="calvinballers://"` and the words "Open in
+  Calvin Ballers" — the single control a stranger taps on a shared link. Now reads
+  `APP_SCHEME` and `APP_NAME`. My file, so in lane.
+- **`.env.example`** told a human to register `com.nhyiramante.calvinballers.web` as the
+  Services ID and pinned `APPLE_APP_BUNDLE_IDENTIFIER` to the old bundle id. **This is the
+  one that mattered** — nothing imports that file, so nothing would ever have gone red, and
+  the identifier it names is permanent once registered. Caught with the owner mid-form.
+- **`BETTER_AUTH_URL`** had no stated relationship to `SITE_URL` despite every OAuth
+  callback being registered against it. Documented; still `localhost` until deployment.
 
-Worth naming *how* it was missed, because it is the same mistake twice in one task: my
-first sweep filtered to `--include=*.ts,*.tsx,*.json`, so a dotfile with no matching
-extension was invisible, and an earlier `grep -v "config.ts:"` had already hidden
-`app.config.ts` by accident. **Scope a rename sweep to the repository, not to the file types
-you expect to find it in.** The two places that mattered most here were a `.tsx` literal and
-a dotfile, and neither was where the constant lives.
+## 4. The process note worth taking, since it is now four for four
 
-## Left alone, and it is a real decision rather than an oversight
+Reliability predicate declared three times. Reminder offset duplicated beside a shared
+module with no importers. Zoned time conversion in three copies. Now the URL scheme in two.
 
-`apps/mobile/app.config.ts:16` still reads `slug: "calvin-ballers"`. It is the Expo project
-slug — not user-visible, but it names the project on Expo's servers and gets awkward to
-change once an EAS project exists. **No EAS project exists yet, so it is free right now**,
-which is exactly the argument that just applied to the other two.
+**Every one was found by grepping the literal value; none by grepping the constant's name.**
+Worth a line in `DESIGN_DIRECTION.md`: introducing a constant as a single source of truth
+is the beginning of the job, and the sweep that proves it needs to search for what the
+value *is*.
 
-Not changed because the owner decided on the bundle identifier specifically, and this is a
-third identifier they were not asked about. It is one line whenever they say so.
+I also got this wrong twice inside one task — first filtering a sweep to `ts/tsx/json` so a
+dotfile could not match, then using `grep -v "config.ts:"` which silently excluded
+`app.config.ts`. **Scope a rename sweep to the repository, not to the file types you expect
+it in.** Both places that actually mattered were outside where the constant lives.
 
-## Verified
+## 5. Left alone, deliberately — decisions rather than oversights
 
-Four workspaces typecheck, 40 files, 402 tests. Swept both literal values across
-`apps/` and `packages/`: the only remaining `calvin` in an identifier position is the slug
-above, and one reference inside the `config.ts` docblock that describes the bug.
+- **`apps/mobile/app.config.ts:16` still reads `slug: "calvin-ballers"`.** Expo project slug,
+  not user-visible, free until an EAS project exists — the same argument that applied to the
+  other two. Not changed because the owner decided on the bundle identifier specifically and
+  was not asked about this. One line whenever they say.
+- **Apple's Sign in with Apple domain config is blocked on deployment**, not on anything in
+  the console. Apple will not take localhost; it wants
+  `/.well-known/apple-developer-domain-association.txt` served from the real origin. Every
+  identifier and key can be registered before then; only that step waits.
+
+## 6. What is still owner-blocked, in order
+
+1. Deploy `apps/web` to `ball.nhyiramante.com` — a Vercel project plus one Cloudflare CNAME.
+   Unblocks the Apple domain config, `BETTER_AUTH_URL`, and any real browser verification of
+   a signed-in screen.
+2. The two `.p8` keys from developer.apple.com — APNs (unblocks CB-14) and Sign in with
+   Apple. Both download exactly once.
+3. `APPLE_CLIENT_SECRET` is a JWT generated from the second key and **expires every six
+   months**. Nothing in the repo will remind anyone. Worth a `QUESTIONS.md` line at least.
+
+## 7. Unrelated, still outstanding from CV-12
+
+The measured layout pass on `/create` at 375 — overflow, touch targets — has still not
+happened. It needs a signed-in session, and getting one means completing Google's OAuth
+consent as the owner, which I declined. `.env.local` being present fixed the 500s but not
+this. It is the one piece of my recent work not verified to the standard the rest was.
