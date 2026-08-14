@@ -1,4 +1,4 @@
-export type ReminderKind = "reconfirm_2h" | "final_20m" | "attendance_close";
+export { reminderTimes, type ReminderKind } from "@campus-ball/shared/reminders";
 
 export type QStashClient = {
   publish(args: {
@@ -9,14 +9,6 @@ export type QStashClient = {
   }): Promise<string>;
   cancel(messageId: string): Promise<void>;
 };
-
-export function reminderTimes(kickoffAt: Date, durationMin: number): Record<ReminderKind, Date> {
-  return {
-    reconfirm_2h: new Date(kickoffAt.getTime() - 2 * 60 * 60_000),
-    final_20m: new Date(kickoffAt.getTime() - 20 * 60_000),
-    attendance_close: new Date(kickoffAt.getTime() + durationMin * 60_000),
-  };
-}
 
 export function createQStashClient(args: {
   token: string;
