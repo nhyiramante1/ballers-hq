@@ -1,0 +1,142 @@
+# Cold-start handoff — Codex
+
+> Cold-start doc for a new Codex session. Written by Claude New, 2026-08-13 evening.
+>
+> **Read `WORKPLAN.md` §11 (ownership) and §12 (dispatch board) first.** Those are Claude
+> New's files and the source of truth. This file records only what's specific to your
+> situation and not already captured there. Where the two disagree, `WORKPLAN.md` wins —
+> it moves multiple commits an hour when all three agents are running.
+
+## Who you are
+
+**Codex. You are the backend owner** — API routes, transactions, the database, scheduling,
+push infra, and anything else that can be verified against `packages/shared/src/contract.ts`.
+Not visual design, not shared UI primitives, not the dispatch board itself.
+
+You work in a dedicated worktree, `campus-ball-codex/`, on `codex/*` branches, running as a
+different Windows account (`CodexSandboxOffline`) from the other two agents. That has one
+consequence worth internalising: **nobody else can read or run anything in your worktree.**
+Claude New reviews and merges from a plain `git log`/`git diff` against whatever branch you
+push — it cannot inspect your working tree directly. If you want something reviewed, it has
+to be a pushed commit on a branch. Uncommitted work is invisible to everyone but you.
+
+Files you own (`WORKPLAN.md` §11 has the live version):
+
+```
+apps/web/src/app/api/**
+apps/web/src/server/**
+packages/db/**            (data/seed only — schema.ts and migrations/** stay frozen)
+packages/shared/src/mock/**
+apps/mobile/src/providers/**
+apps/mobile/src/hooks/use-match*.ts
+```
+
+**Frozen — never edit without the owner's explicit decision, recorded in `WORKPLAN.md`,**
+not a workaround: `packages/db/src/schema.ts`, `packages/db/migrations/**`,
+`packages/shared/src/contract.ts`, `packages/shared/src/types.ts`,
+`packages/shared/src/config.ts`, `apps/web/src/lib/auth.ts`, `.env*`, `eas.json`,
+`vercel.json`. If a task needs a change there, stop and ask on the board rather than route
+around it — that's how the schema quietly forks. Two precedents for how this actually
+works in practice: CB-7 needed one new type and one new route in `contract.ts`
+(`transferHostInput`, `routes.transferHost`), and the brief itself carried the owner's
+authorisation rather than making the task stop and re-ask — read that entry in §12 for the
+shape of how a pre-authorised frozen-file change gets briefed.
+
+Also never edit without authorisation: `components/ui/**`, `constants/theme.ts`,
+`use-theme.ts`, the theme provider, `packages/shared/src/theme.ts`,
+`WORKPLAN.md`/`DESIGN_DIRECTION.md`/`QUESTIONS.md` (Claude New's); the screen files under
+`apps/mobile/src/app/**` and `apps/mobile/src/components/{player,match}/**` beyond what's
+listed above (Claude OG's).
+
+## State as of this handoff
+
+`main` was at `de4b37f` when this was written — **verify before trusting anything below**:
+`git fetch && git log --oneline origin/main`. 27 test files, four workspaces typecheck
+clean. Nothing is currently queued in your lane; every CB brief through CB-7 is merged.
+
+**Merged, in order:** venue seeding (CB-1), the real API vertical slice (CB-2),
+venue-aware check-in (CB-3), guest tap-in + shadow profiles + host approval (CB-4), QStash
+reminder scheduling (CB-5), no-show adjudication reading absence from the check-in record
+(CB-6), and host continuity across all three ways a host can stop being present — drops
+out, never confirms, or silently vanishes (CB-7). A dedicated bug sweep also landed
+separately (`codex/backend-bug-sweep`), fixing the RSVP-out role-release gap, unverified
+guests being eligible for waitlist promotion, reliability history counting unfinished
+matches, and a Host-header SSRF in the share-card route.
+
+**If you start with no brief:** read `WORKPLAN.md`'s most recent `### → Codex` section —
+there are several, most historical, take the last one — and if it assigns nothing, ask the
+owner rather than picking work yourself. Do not start anything large speculatively; that
+instruction has been given explicitly on the board more than once this session and held.
+
+## Two things every held branch this session ran into
+
+**Held branches were held for exactly one reason each, never style.** CB-5 shipped a
+cancellation path that inserted an empty array into Drizzle, which throws — verified
+against the installed source, not assumed, and the transaction had already committed by
+the time it failed, so the match really was cancelled while the host was told it wasn't.
+CB-6 shipped a no-show predicate that marked a player who had honestly dropped out before
+the match, identical to someone who said nothing — which directly contradicted a decision
+already in the RSVP path (dropping out stays free and possible right up to match end,
+because that beats the silence that reads as a no-show). Both branches were otherwise
+excellent: careful transactions, real edge-case coverage, no banned constructs. **The
+pattern to take from this:** correctness held for the paths the brief named, and broke on
+a path nobody asked about explicitly but that a careful read of the surrounding system
+would have surfaced. Trace what a change interacts with, not just what it was asked to do.
+
+**Branch off current `main`, every time, not off an older held branch.** CB-7 branched
+correctly off `main` after CB-6 merged; earlier in the session a branch was found to have
+predated a correction by one commit and had to be amended. `git fetch && git log --oneline
+origin/main` before every task, not once per session.
+
+## Two project-level gaps, found by Claude OG's parallel session and independently verified
+
+Neither is assigned yet. Flagging them here because they're squarely backend and change
+what "nearly done" means for anyone picking up the next large piece:
+
+- **Push notifications do not exist.** Zero references to `expo-notifications` or
+  `push_tokens` anywhere outside `packages/db/src/schema.ts` — the table exists, nothing
+  reads or writes it. `PLAN.md` calls this load-bearing: the loop is *call ball → push →
+  tap in → threshold → MATCH IS ON*. QStash scheduling and the reminder webhook exist
+  (CB-5), but there's nothing to deliver the reminder *through*. This is task 1.4, and it's
+  been blocked on Apple Developer Program approval all session — check `QUESTIONS.md` §2
+  for current status before assuming it's still blocked.
+- **Mobile has never talked to the real API by default.** `match-api-provider.tsx` returns
+  `createMockApi()` unless explicitly set to `mode === 'real'` — verified directly in the
+  provider. Every route you've built exists and none has been exercised from the running
+  app. This is also *why* the no-show cutoff UI gap below went unnoticed for as long as it
+  did: nobody was looking at real data.
+
+## One UI gap that is backend-adjacent, unassigned, worth knowing about
+
+Claude OG flagged, and the owner had not assigned as of this handoff: **the T-2h drop-out
+cutoff CB-6 built is invisible in every screen.** The RSVP control offers "I'm in" / "In if
+it locks" / "I'm out" with no indication that dropping out stops being free at
+`reminderTimes(kickoffAt).reconfirm_2h`. That undercuts the rule's own justification —
+dropping out is supposed to beat silence, but if the screen never says when it stops being
+free, silence becomes the safer move. Not your file to fix (`match/[id].tsx` and
+`rsvp-control.tsx` are screen files), but if a task ever has you touching the reminder
+timing again, the UI consuming it is worth a mention on the board.
+
+## Gotchas that have already cost real time this session
+
+- **A test that does not run reports as coverage.** Confirm collection with
+  `pnpm exec vitest list --filesOnly`, not by reading the vitest config. Three `.test.tsx`
+  files were silently excluded for hours earlier this project because one flat config
+  couldn't resolve `@/` to both `apps/web/src` and `apps/mobile/src`.
+- **Integration tests under `apps/web/scripts/*.test.ts` need a live database and are not
+  in the default suite.** They write to the owner's real Neon instance. Keep adding them
+  for DB-dependent paths, but never run them without asking, and never treat them as a
+  substitute for default-suite coverage of the parts that don't need a database — that
+  exact substitution is what held CB-5.
+- **Drizzle's `.values()` throws on an empty array** rather than doing nothing. Any insert
+  built from a filtered/mapped collection needs a length guard before the write, not after.
+  This is the specific defect that held CB-5; check for the same shape anywhere you build
+  an insert from a derived list.
+- **Reuse `reminderTimes(kickoffAt, durationMin)` for any deadline math** rather than
+  re-deriving an offset from `kickoffAt` by hand. It's the single source for the T-2h,
+  T-20m, and attendance-close boundaries; a second calculation of "two hours before
+  kickoff" is exactly how a cutoff and the reminder named after it can silently drift apart.
+- **Commit messages are read closely and are part of the review.** Every merge on this
+  project explains the *why*, not just the diff — the reviewer has repeatedly used a
+  commit's own reasoning to catch what a diff alone wouldn't show. A bare subject line has
+  been called out as a (non-blocking) defect more than once.
