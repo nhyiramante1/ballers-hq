@@ -129,8 +129,8 @@ Codex's 1.8–1.12 run start-to-finish without waiting on my 1.1–1.7.
 |---|---|---|
 | 2.1 | Append-only `events` pipeline — every RSVP, check-in, attendance outcome | me |
 | 2.2 | Reliability recompute job, wired to C-2's pure functions | me |
-| 2.3 | Flag/vouch adjudication — 2 independent flags, no vouch → `no_show`; rate limits | me |
-| 2.4 | Host transfer + auto-pass to most reliable confirmed player | me |
+| 2.3 | ~~Flag/vouch adjudication — 2 independent flags, no vouch → `no_show`; rate limits~~ — **superseded, see CB-6 in §12.** Owner cut flags entirely 2026-08-13; adjudication now reads absence from the check-in record and forgiveness is vouch-only. | me |
+| 2.4 | Host transfer + auto-pass to most reliable confirmed player — **see CB-7 / CV-8 in §12** for the settled rules | me |
 | 2.5 | Badge components + thresholds, reliability display on confirmed list | Codex |
 | 2.6 | Profile stats screen — show rate, punctuality, streaks, history | Codex |
 | 2.7 | Flag/vouch UI incl. rate-limit states | Codex |
@@ -1298,6 +1298,57 @@ Add a test for the drop-out that is forgiven and one for the drop-out that is no
 boundary is the whole point, and a test that only covers a player who never responded
 would pass against the current code.
 
+---
+
+#### CB-7 · Host continuity — new, owner settled the rules 2026-08-13
+
+**Why this exists.** The owner asked what happens when the host drops out. Answer as of
+today: `hostId` is set at creation and **never updated anywhere in the codebase** — grepped
+every write path, confirmed zero. A host can RSVP `out` and keep every host-only power:
+approving pending guests, cancelling the match, and, as of CB-6, reviewing and vouching for
+the no-shows it marks. An absent host reviewing no-shows is not a review; a match a departed
+host can't cancel can't be called off; a public guest link with nobody approving it strands
+whoever taps in. This closes that.
+
+**Three triggers, one transfer operation:**
+
+1. **Host calls a ball and is not enrolled as a player in it.** `createMatch` never inserts
+   a `matchPlayers` row for the host — you can organise a match and not be counted in it,
+   which is backwards for pickup football where the caller is almost always playing. Fix:
+   auto-RSVP the host `in` at creation, same transaction, same event pattern already used
+   for `match.created`. They can still drop out afterwards like anyone — this only fixes
+   the starting state.
+
+2. **Host explicitly drops out (RSVP → `out`).** Needs a `transferHost` operation taking
+   either an explicit nominee (must be currently confirmed) or no nominee, meaning
+   auto-pick the most reliable currently-confirmed player — same `countsAsConfirmed`
+   predicate and the same reliability ordering CB-6 already reads for review-queue display.
+   Run in the same transaction as the RSVP write, so a match is never briefly hostless.
+
+3. **Host never drops, simply never shows — settled 2026-08-13, no UI trigger, this is the
+   important one because nobody chose anything.** Hook it into CB-6's adjudication job.
+   When the lock snapshot is walked at window close: if the host is among the players
+   marked absent (or was never confirmed at all), auto-pass to the most reliable player who
+   **did** check in for that match. Do this **before** generating the review queue, so the
+   no-show review has an actual host to hand it to — an absent original host reviewing
+   no-shows was the failure that motivated this task in the first place.
+
+**Contract addition needed.** `packages/shared/src/contract.ts` has no transfer-host type
+or route today. This is a frozen file requiring the owner's explicit decision before any
+agent edits it (§2 rule 3) — **that decision is this entry**: the owner approved the whole
+host-continuity feature on 2026-08-13, and the contract addition is a direct, necessary
+consequence of that approval. Add the minimal surface (a request type and a route) rather
+than re-litigating on the board; nothing else in the file should move.
+
+**Guard to get right:** a match with nobody else confirmed has nobody to transfer to.
+Leave `hostId` unchanged in that case rather than transferring to an empty state — there is
+no failure mode to fix if there is no candidate, and inventing one (host-less match?) is
+worse than doing nothing.
+
+**Depends on CB-6's corrected predicate landing first** (the T-2h fix above), since trigger
+3 reads the same lock snapshot and adjudication timing. Branch from `main` after that
+merges, not from the held `codex/cb-6-no-show`.
+
 3. **CB-6 · Close the no-show hole. ASSIGNED — owner settled the rules 2026-08-13.**
 
    > **Flags are cut from the design.** PLAN.md §3.5 specifies a symmetric flag/vouch pair;
@@ -1577,7 +1628,28 @@ edit directly, so it is settled — no action needed.
   screen you touch has hardcoded a colour instead of reading the palette, that is now a
   visible bug rather than a latent one.** Worth a glance while you are in these files.
 
-### → Claude OG — CV-7: let the ball caller set the end time
+### → Claude OG — CV-8: the host's drop-out gets a second button
+
+New, owner settled 2026-08-13, pairs with Codex's CB-7. Read CB-7 above for the full
+reasoning — short version: nothing today stops a host RSVPing `out` and keeping every
+host-only power over a match they've left, which strands guest approvals and leaves the
+match uncancellable. CB-7 builds the transfer; this is where a human sets it in motion.
+
+**Where:** wherever RSVP `out` is triggered for the current viewer — looks like
+`apps/mobile/src/app/match/[id].tsx` and `apps/mobile/src/components/match/rsvp-control.tsx`
+today, but confirm against current `main` since CB-2 through the sweep moved a lot under
+these. Neither file is claimed elsewhere in §11; treated as yours since it's screen-level
+UI, consistent with everything else in your lane this session.
+
+**The behaviour.** A non-host tapping "I'm out" is unchanged — one action, immediate. A
+**host** tapping it gets one extra step: nominate a specific successor from the currently
+confirmed roster, or a second button that drops and auto-passes to the most reliable
+confirmed player in one tap. Neither path may block the drop itself — the owner's standing
+principle from the RSVP-timing conversation earlier today is that dropping out stays
+possible right up to match end, and this must not become the exception.
+
+**Depends on CB-7's `transferHost` contract addition landing first** — there is no
+endpoint to call until that merges. Branch after, not before.
 
 Small, and CB-6 depends on it. `create.tsx` hardcodes `durationMin: 90` in its submit
 payload, so every match is ninety minutes and nobody can change it. The contract already
