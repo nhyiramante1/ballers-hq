@@ -7,7 +7,28 @@
 
 ---
 
-## 1. Google OAuth credentials — still empty
+## 1. Google OAuth — ✅ RESOLVED 2026-08-14. Sign-in works end to end.
+
+Credentials are in `apps/web/.env.local`, the owner completed a real Google sign-in, and
+`get-session` returned their user. First authenticated request this project has ever served.
+
+**This entry was wrong about the blocker, and the correction is the useful part.** It said
+missing credentials blocked all end-to-end use. They were necessary but not sufficient:
+**nothing in either app ever called Better Auth.** No sign-in page, no button — the only
+`signIn` references in the repo were a comment and a test. With credentials in place the
+first sign-in still had to be driven by pasting a `fetch` into a devtools console.
+
+The gap survived because the missing thing was a thing nobody had written down. Every
+document tracked what was *blocked* on OAuth; none tracked that the entrance itself did not
+exist. Shipped as CN-7 (`e88b58a`) — `/sign-in`, a Google button, a session indicator with
+sign-out, and the server-side session read.
+
+**Still open, and now the honest version of the old claim:** `apps/mobile` runs on the mock
+API by default and has no sign-in of any kind. The web app can be signed into; the phone app
+cannot. See CN-8 on the board.
+
+<details>
+<summary>Original entry</summary>
 
 **Status:** blocks all end-to-end use. Deferred from 2026-08-12 to "tomorrow", which is now.
 
@@ -29,6 +50,8 @@ until a provider exists. The backend is built and cannot be exercised by a human
   trailing slash; a mismatch gives `redirect_uri_mismatch` with no other hint
 - Copy the client secret **immediately** — new clients show it once
 - Paste both into `apps/web/.env.local`, restart the dev server (env reads at boot)
+
+</details>
 
 ---
 

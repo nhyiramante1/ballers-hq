@@ -1025,6 +1025,31 @@ than loudly.
   **Left open deliberately:** the server still has its own copy. Collapsing it means editing
   `qstash/client.ts`, which is Codex's file — briefed as **CB-8** rather than reached into.
   The two are identical as of this commit; that was verified, not assumed.
+- **CN-7 · Give the app a way in.** ✅ **Done 2026-08-14** (`e88b58a`). `/sign-in`, the Google
+  button, the session indicator with sign-out, and the server-side session read. 30 test
+  files, 320 tests, four workspaces clean; verified in the running app.
+
+  **Why it existed at all:** nothing in either app had ever called Better Auth. The routes,
+  the adapter and the session table were all built; no button was. `QUESTIONS.md` §1 blamed
+  the missing credentials for the backend being unexercisable — necessary but not sufficient,
+  and the missing half went unnoticed for weeks because **every document tracked what was
+  blocked on OAuth and none tracked that the entrance did not exist.**
+
+  Two structural decisions, both forced by a test failing rather than chosen up front:
+  `sessionSummary` is a separate module from `session.ts` because the latter imports
+  `auth.ts`, which asserts the OAuth env at import time — otherwise a pure string rule could
+  only be tested by a process holding real Google credentials. And `SessionNavView` takes the
+  sign-out control as a **slot** (CV-3's shape), because it is a Client Component calling
+  `useRouter` and embedding it made the header unrenderable outside a Next router — which
+  would have left the two things worth asserting untested: that it never shows both states at
+  once, and that it never leaks an email into signed-out markup.
+- **CN-8 · Mobile has no way in either. NEXT, mine.** `apps/mobile` runs the mock by default
+  and has no sign-in of any kind. The seam exists — `match-api-provider.tsx` selects mock vs
+  HTTP from an env var — and `http-match-api.ts` already sends `credentials: 'include'`,
+  which is enough on Expo web and **not** enough on native, where there is no cookie jar.
+  That needs Better Auth's Expo client and a secure-store adapter, which is plumbing and
+  therefore mine. The screen on top of it is Claude OG's and will be briefed as CV-10 once
+  the seam lands — same sequencing as CN-6 → CV-8, which worked.
 - **CN-2 · Repo hygiene.** Delete the obsolete `codex/p1-mock-api` branch (see below),
   move the Codex worktree onto current `main`.
 - **CN-3 · Review gate.** Every incoming branch: scope check first, then typecheck, tests,
@@ -1615,9 +1640,52 @@ duplication before anyone builds on the wrong copy.
 
 </details>
 
-**Nothing is queued for you.** Every CB brief is merged and the board is empty. The next
-backend work is gated on Google OAuth, which is in the owner's hands — see `QUESTIONS.md` §1.
-Do not start anything larger without asking here first.
+#### CB-9 · Nobody who signs in has a profile. ASSIGNED 2026-08-14, take this first.
+
+**Google OAuth is live and the owner has signed in for real** (`QUESTIONS.md` §1). That
+immediately exposed something no test could have caught, because every test builds its own
+fixtures:
+
+**No application code ever inserts a `profiles` row.** Grep `insert(profiles)` across the
+repo — two hits, both in `apps/web/scripts/*.test.ts` fixtures. Nothing in `src/` creates
+one, not on sign-up and not on guest tap-in.
+
+So the owner right now has a `users` row and no `profiles` row, and so will every player who
+ever signs in. **This fails silently rather than loudly**, which is why it survived: every
+read is a `leftJoin` (`service.ts:209`, `guest.ts:176`) and the type is honestly
+`profiles.$inferSelect | null`, so nothing throws. It degrades instead —
+
+- `rating` never exists, so the rating engine's `UPDATE profiles SET rating` **matches zero
+  rows and reports success**. Ratings can never move for a real account.
+- `matchesPlayed` never increments, so `reliabilityBadge` pins everyone at `new` forever and
+  the 3-match gate never opens — the show-rate percentage the owner chose the whole squad
+  screen around can never appear for a real user.
+- `displayName`, `snapHandle`, `positions`, `jerseyNo` have nowhere to live.
+
+That is the product's central claim — *the count is honest because attendance is recorded* —
+quietly unable to function for anyone who signs in the normal way.
+
+**The work:** create a profile when an account is created, in the same transaction that
+creates the user, defaulting `displayName` from `users.name` and falling back to the email
+local-part when Google returns no name (it is not guaranteed — `session-summary.ts` handles
+the same case and has tests for it). Better Auth supports database hooks for exactly this;
+prefer that over a lazy get-or-create scattered across read paths, which puts the same rule
+in N places — the defect class this project has now paid for three times.
+
+**Then check the adjacent question rather than assuming:** does the rating write path handle
+a missing profile at all, and does `claimShadowProfiles` (`guest.ts:415`, an `UPDATE`) assume
+a row that may not exist? A shadow claim that updates zero rows is the same silent failure
+one layer along.
+
+**Backfill matters here.** The owner's account already exists without a profile, so a hook
+alone leaves them permanently broken. Include a safe idempotent backfill for existing users.
+
+**Test in the default suite, not only against Neon.** The status-gate sweep you wrote for
+CB-4 is the model — the interesting cases (no name, name present, profile already exists and
+must not be duplicated) are all reachable with a seam.
+
+**After this, nothing is queued.** Push infra (1.4) stays blocked on Apple, which is the
+owner's only remaining external dependency. Do not start it speculatively.
 
 ### → Claude OG — CV-2 verdict: HELD, owner decision needed
 
@@ -1835,6 +1903,58 @@ there.** §11 is silent on the mobile view-models and CV-4 already had you in
 logic inside a component with `useState` is untestable — and holding `choosing` on the screen
 to keep `RsvpControl` a pure function of props is the correct shape. §11 updated to say so
 rather than leaving it ambiguous for the next task.
+
+---
+
+### → Claude OG — CV-9: there is nothing behind the door. ASSIGNED 2026-08-14.
+
+**Sign-in works now** — `/sign-in`, a Google button, and a session indicator shipped as CN-7
+(`e88b58a`), and the owner has signed in for real. Which exposed the next thing: **you sign
+in and land back on the marketing page.** Your name appears in the corner and that is the
+entire difference. The landing copy still pitches the product to you as a stranger.
+
+**Build the signed-in web home.** Same route (`/`), different content when a session exists.
+
+**What it must answer, in this order** — this is the ordering argument, not a layout
+preference. Someone opening this has one question and it is *is there a ball on*:
+
+1. **The next match you are in**, if there is one — venue, kickoff, the confirmed count, and
+   your own RSVP state. This is the dominant object; everything else is secondary.
+2. **Matches you could join** that you have not answered.
+3. **Call a ball**, if neither of the above applies. An empty state on this screen is the
+   most important state it has, because it is what a new account sees first and the product
+   is worthless until someone calls a match.
+
+**Reuse rather than rebuild.** `SlotMeter`, `StatusPill`, `Stat` and `Panel` all exist and
+carry the grammar CV-1 established. `matchSummarySchema` already has `counts`, `status`,
+`kickoffAt` and `venue` — everything above is on it. **Do not invent contract fields**; if
+something genuinely is not on the summary, say so here rather than adding it.
+
+**The count rules are not negotiable and are already settled:** confirmed and guests-pending
+are never merged, `expectedTurnout` is null rather than fabricated when there is no history,
+and status is never carried by colour alone. `DESIGN_DIRECTION.md` binds this screen as it
+binds the others.
+
+**Reliability display on this surface is the interesting call, and it is yours to make with
+reasons.** The squad screen shows show-rate percentages; the public page stays
+positive-marks-only because it is opened cold by strangers. This screen is neither — it is
+your own signed-in view of your own squad. Argue it on the board rather than copying either
+by default.
+
+**Data:** you need a "matches for this viewer" read. `createMatchService(db).list(...)`
+exists — check what it actually returns against current `main` before designing around it,
+and if the shape is wrong, that is a Codex dependency to raise here, not something to work
+around in a view-model.
+
+**Where the session comes from:** `getSession()` in `@/lib/session`, already used by
+`page.tsx`. It is `cache`-wrapped, so calling it again costs nothing. Do not read
+`headers()` yourself and do not import `@/lib/auth` into a Client Component — it carries the
+server secret and the Drizzle adapter. `@/lib/session-summary` holds the pure part if you
+need to render identity.
+
+**Scope note:** `apps/web/src/app/page.tsx` is currently unclaimed and CN-7 touched it to add
+the header. Taking it for this task; `components/auth/**` and `lib/session*` stay Claude
+New's, so ask rather than edit those.
 
 ---
 
