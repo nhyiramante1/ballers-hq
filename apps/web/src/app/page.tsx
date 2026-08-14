@@ -6,6 +6,8 @@ import { PitchBackdrop } from "@/components/brand/pitch-backdrop";
 import { BallMark } from "@/components/brand/ball-mark";
 import { SessionNav } from "@/components/auth/session-nav";
 import { getSession } from "@/lib/session";
+import { getDb } from "@campus-ball/db";
+import { getDemoMatchHref } from "@/server/demo-match/service";
 
 /**
  * Landing page.
@@ -15,7 +17,10 @@ import { getSession } from "@/lib/session";
  * is true", a dead call-to-action undercuts the argument on the first tap.
  */
 export default async function Home() {
-  const session = await getSession();
+  const [session, demoMatchHref] = await Promise.all([
+    getSession(),
+    getDemoMatchHref(getDb()),
+  ]);
   return (
     <div className="relative flex flex-1 flex-col">
       <PitchBackdrop className="pointer-events-none fixed inset-0 -z-10 h-full w-full text-[color:var(--line)] opacity-[0.55]" />
@@ -28,11 +33,13 @@ export default async function Home() {
           </span>
         </Link>
         <div className="flex items-center gap-2">
-          <Link href="/m/match-on">
-            <Button variant="ghost" size="sm">
-              See a live match
-            </Button>
-          </Link>
+          {demoMatchHref ? (
+            <Link href={demoMatchHref}>
+              <Button variant="ghost" size="sm">
+                See a live match
+              </Button>
+            </Link>
+          ) : null}
           <SessionNav session={session} />
         </div>
       </header>
@@ -49,11 +56,13 @@ export default async function Home() {
             to play. This is the phone round, automated.
           </p>
           <div className="flex flex-col gap-3 pt-2 sm:flex-row">
-            <Link href="/m/match-on">
-              <Button size="lg" className="w-full sm:w-auto">
-                See a live match
-              </Button>
-            </Link>
+            {demoMatchHref ? (
+              <Link href={demoMatchHref}>
+                <Button size="lg" className="w-full sm:w-auto">
+                  See a live match
+                </Button>
+              </Link>
+            ) : null}
             <a href="#how-it-works">
               <Button variant="secondary" size="lg" className="w-full sm:w-auto">
                 How it works

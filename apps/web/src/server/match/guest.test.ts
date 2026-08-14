@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { MatchStatus } from "@campus-ball/shared";
 import {
   assertGuestTapInAllowed,
+  assertProfileUpdateCount,
   assertUniqueGuestTapIn,
   decideGuestApproval,
   assertPendingGuestCapacity,
@@ -137,5 +138,10 @@ describe("shadow claim planning", () => {
       shadowId: "shadow",
       patch: { userId: "user-id", updatedAt: now },
     });
+  });
+
+  it("rejects the silent zero-row profile update that used to lose claim metadata", () => {
+    expect(() => assertProfileUpdateCount(0)).toThrow("exactly one profile");
+    expect(() => assertProfileUpdateCount(1)).not.toThrow();
   });
 });

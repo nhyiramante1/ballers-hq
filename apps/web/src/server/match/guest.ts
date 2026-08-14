@@ -20,6 +20,7 @@ import { ApiError } from "../errors";
 import { lockSnapshotPayload } from "./attendance";
 import { loadMatchForUpdate, recordEvent } from "./repository";
 import { promoteFromWaitlist } from "./rsvp";
+import { profileSeed } from "../profile/model";
 import {
   countsAsConfirmed,
   deriveStatus,
@@ -35,6 +36,10 @@ export function normalizeGuestName(value: string): string {
   const name = value.trim();
   if (name.length < 2) throw new ApiError("validation_failed", "Name must contain at least two characters");
   return name;
+}
+
+export function assertProfileUpdateCount(updated: number): void {
+  if (updated !== 1) throw new Error("Shadow claim did not update exactly one profile");
 }
 
 export function isPublicRosterPlayer(player: { rsvp: string }): boolean {
@@ -380,6 +385,11 @@ export async function claimShadowProfiles(
     )).orderBy(asc(matchPlayers.matchId));
     if (shadows.length === 0) return 0;
 
+    const [user] = await tx.select({ id: users.id, email: users.email, name: users.name })
+      .from(users).where(eq(users.id, args.userId));
+    if (!user) throw new ApiError("not_found", "User not found");
+    await tx.insert(profiles).values(profileSeed(user)).onConflictDoNothing();
+
     for (const shadow of shadows) {
       const before = await loadMatchForUpdate(tx, shadow.matchId);
       const statusBefore = deriveStatus(before.facts, before.players, before.roles, now);
@@ -412,7 +422,9 @@ export async function claimShadowProfiles(
         await recordEvent(tx, { kind: "match.at_risk", matchId: shadow.matchId });
       }
     }
-    await tx.update(profiles).set({ claimedShadowAt: now, updatedAt: now }).where(eq(profiles.userId, args.userId));
+    const updatedProfiles = await tx.update(profiles).set({ claimedShadowAt: now, updatedAt: now })
+      .where(eq(profiles.userId, args.userId)).returning({ userId: profiles.userId });
+    assertProfileUpdateCount(updatedProfiles.length);
     return shadows.length;
   });
 }
