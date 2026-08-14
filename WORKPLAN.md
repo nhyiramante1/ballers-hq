@@ -1367,6 +1367,41 @@ that has gone stale because the app was reinstalled, and a retry that turns one 
 five. CB-8's reminder dedup is the existing prior art and should be reused rather than
 reinvented.
 
+### → Codex — CB-20: the squad and profile tabs have no backend. LOST IN A RENUMBERING.
+
+**These routes were briefed as CB-11 and never built.** Codex used the `cb-11` number for
+the `MatchSummary.viewer` work instead — reasonable at the time, nobody noticed, and the
+original brief quietly stopped existing. Renumbered to CB-20 so it cannot happen twice.
+
+`packages/shared/src/contract.ts` declares them and `apps/web/src/app/api/` has none of them:
+
+```
+/api/me                 MISSING
+/api/players            MISSING
+/api/players/[id]       MISSING
+/api/push/register      MISSING   (CB-14's, not this task)
+```
+
+**Two of the four mobile tabs are built entirely on fixtures with nothing behind them.** The
+moment CB-19 lands and the app points at the real API, squad and profile break. That makes
+this a hard blocker on anyone installing the app, not a nice-to-have.
+
+CB-9 already did the hard part — `profiles` rows now exist for every account, so `rating`
+and `matchesPlayed` finally have somewhere to resolve from. That was the stated reason CB-9
+came first.
+
+**Reuse rather than rebuild.** `showRate` and `reliabilityBadge` live in
+`@campus-ball/shared/reliability` and are already used by the match service; the squad list
+is the same computation over a different set of people. `service.loadHistories` is the
+existing shape for pulling attendance per user — and note it now filters demo-hosted matches
+via `excludeDemoMatches`, which the player routes must do too, or the seeded demo pollutes
+everyone's stats. **Test that exclusion**; CB-13 shipped it and its call site went unverified
+until CB-16.
+
+The owner's CV-2 decision binds here: **show rate is a live percentage gated at
+`matchesPlayed < 3`, positive marks only, no negative labels.** That is settled and is not
+yours to revisit.
+
 ### → Codex + Claude OG — CB-19 / CV-13: the phone app cannot sign in. THIS IS THE GAP.
 
 **Both agents are idle and this is the largest hole in the product**, so it goes ahead of
