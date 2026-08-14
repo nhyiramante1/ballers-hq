@@ -1,5 +1,6 @@
-import { TIMEZONE } from '@campus-ball/shared/config';
+import { LOCALE, TIMEZONE } from '@campus-ball/shared/config';
 import type { MatchDetail, MatchPlayer, MatchRole, MatchSummary } from '@campus-ball/shared/contract';
+import { dropOutCountsAsNoShow, dropOutCutoff } from '@campus-ball/shared/reminders';
 
 /**
  * Offset of `timeZone` from UTC at a given instant, in milliseconds.
@@ -89,6 +90,96 @@ export function statusLabel(status: MatchSummary['status']): string {
 
 export function rsvpCopy(value: MatchDetail['viewer']['rsvp']): string {
   return value === 'conditional' ? 'In if it locks' : value === 'in' ? "You're in" : value === 'out' ? "You're out" : value === 'waitlist' ? 'Waitlisted' : 'No RSVP yet';
+}
+
+/** The wall-clock time, in the squad's zone, after which a drop-out is recorded. */
+export function dropOutDeadlineLabel(kickoffAt: string): string {
+  return new Intl.DateTimeFormat(LOCALE, {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+    timeZone: TIMEZONE,
+  }).format(dropOutCutoff(new Date(kickoffAt)));
+}
+
+export type DropOutNotice = { tone: 'secondary' | 'warning'; text: string };
+
+/**
+ * What tapping "I'm out" will actually cost, in words.
+ *
+ * CB-6 enforces the T-2h rule server-side and every screen was silent about it, which
+ * makes the show-rate percentage a number you can damage without ever being told the
+ * rule. Three states rather than two:
+ *
+ * - **Not locked.** `attendance.ts` returns early on `lockedAt === null`, and only members
+ *   of the lock snapshot are ever marked, so a player who drops while the ball is filling
+ *   cannot be recorded at all. Naming a deadline here would invent a consequence.
+ * - **Locked, before the cutoff.** The deadline is real and worth planning around.
+ * - **Locked, after it.** The copy *changes* rather than disappearing — a deadline that
+ *   vanishes once it bites is how someone taps "I'm out" believing it is still free.
+ *
+ * Never phrased as a warning against dropping out. The honest signal frees a waitlist
+ * spot and beats the silence that reads the same as a no-show.
+ *
+ * Silent for any viewer who cannot be marked in the first place. Adjudication walks the
+ * lock snapshot, which is `players.filter(countsAsConfirmed)` captured at lock, so a
+ * waitlisted viewer — or one who has not RSVP'd — is never a candidate, and telling them
+ * a drop would cost a no-show states a consequence the server will not apply. Also silent
+ * once the viewer is already `out`: they have no drop left to make, and past the cutoff
+ * the copy would read as a verdict on the drop they *did* make, which may well have been
+ * in time. Confirming that they made it is a fair thing to show, but it is different copy
+ * and belongs in its own change rather than smuggled in here.
+ *
+ * `viewer.rsvp` is a **proxy** for snapshot membership, not the real predicate — the
+ * snapshot is not on `MatchDetail` and the client cannot see it. It is still wrong for
+ * someone who confirmed *after* lock, who is also never marked. That residual is much
+ * smaller than showing the line to everyone; do not add a contract field to close it
+ * without asking first.
+ */
+export function dropOutNotice(
+  match: Pick<MatchDetail, 'status' | 'lockedAt' | 'kickoffAt' | 'viewer'>,
+  now = new Date(),
+): DropOutNotice | null {
+  // Adjudication has already run or will never run; there is no consequence to describe.
+  if (match.status === 'cancelled' || match.status === 'completed' || match.status === 'settled') {
+    return null;
+  }
+  if (match.viewer.rsvp !== 'in' && match.viewer.rsvp !== 'conditional') return null;
+  if (match.lockedAt === null) {
+    return { tone: 'secondary', text: 'Nothing counts until this ball locks — drop out now and it leaves no mark.' };
+  }
+  if (dropOutCountsAsNoShow(new Date(match.kickoffAt), now)) {
+    return { tone: 'warning', text: 'Dropping out now counts as a no-show. Still worth doing — it frees your spot for the waitlist.' };
+  }
+  return {
+    tone: 'secondary',
+    text: `Free to drop out until ${dropOutDeadlineLabel(match.kickoffAt)}. After that it counts as a no-show.`,
+  };
+}
+
+/**
+ * Who the host can hand the ball to.
+ *
+ * Mirrors the server's `countsAsConfirmed` — verified, and `in` or `conditional` — but is
+ * a separate declaration because that predicate lives in `apps/web/src/server/match/state.ts`
+ * over `PlayerFacts` and is not importable from mobile. The server re-derives the nominee
+ * at write time and falls back to its own automatic choice if this list is stale, so a
+ * disagreement yields a different-but-valid successor rather than a bad transfer.
+ *
+ * Keyed by `userId` rather than the roster-row `id`: the transfer endpoint matches a
+ * nominee on `userId`, and for the same player those are two different values.
+ */
+export function hostHandoffCandidates(
+  match: Pick<MatchDetail, 'players'>,
+  viewerId: string | null,
+): Array<{ userId: string; displayName: string }> {
+  return match.players.flatMap((player) =>
+    player.userId !== null &&
+    player.userId !== viewerId &&
+    player.isVerified &&
+    (player.rsvp === 'in' || player.rsvp === 'conditional')
+      ? [{ userId: player.userId, displayName: player.displayName }]
+      : []);
 }
 
 export function separateRoster(players: MatchPlayer[]) {
