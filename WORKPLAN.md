@@ -1125,7 +1125,22 @@ reading the config — a test that does not run reports as coverage.
 intents are kept and the resolution is explained in the merge commit. Rebase before you
 branch again.
 
-### Owner decisions landed today — three of them, all previously blocking
+### Every agent can now run the authenticated web app
+
+`apps/web/.env.local` is in **all three worktrees** as of 2026-08-14, with the owner's
+permission. Previously only `campus-ball` had it, so `apps/web`'s import-time OAuth
+assertion made `/` and `/sign-in` return 500 everywhere else and only Claude New could look
+at a signed-in screen.
+
+Checked, because either would have made this a silent no-op: `.env*` is gitignored so no
+worktree can commit it, and `icacls` confirms `LEGION\CodexSandboxUsers` has inherited read
+access on Codex's copy, which runs as a different Windows account.
+
+**What this changes for review:** "I could not verify this in a browser" is no longer a
+reason on its own. `renderToStaticMarkup` is still right for asserting markup logic —
+CV-9's use of it was correct and stays — but a screen that can be looked at should be.
+
+### Owner decisions landed today — five of them, all previously blocking
 
 1. **The theme control keeps its three states** (dark → light → follow device). Asked and
    answered: keep the cycle. `system` is the only value that keeps tracking the OS after
@@ -1141,6 +1156,12 @@ branch again.
    for everyone else: `apps/web/scripts/*.test.ts` and the new `scripts/seed-demo-match.ts`
    hit the owner's real database. **Ask first, every time.** One authorisation is not a
    standing one.
+
+4. **A web "call a ball" flow is wanted.** So the signed-in empty state is a gap, not the
+   intended shape. Briefed as CV-12 below. CV-9 was right to ship it without a button
+   rather than guess — the answer could have gone the other way.
+
+5. **All three worktrees get `apps/web/.env.local`.** Done; see the section above.
 
 ### → Codex — CB-9 merged, with two follow-ups, then CB-11
 
@@ -1240,6 +1261,36 @@ your own worktree and reported accurately. Getting it into yours means copying t
 Google client secret and live `DATABASE_URL` into another directory, so it is theirs to
 authorise, not mine to do quietly. Asked; `QUESTIONS.md` §6. Until then
 `renderToStaticMarkup` remains the right call and your reasoning for it stands.
+
+### → Claude OG — CV-12: the web create-match screen. ASSIGNED 2026-08-14.
+
+**The owner confirmed a web create flow is wanted**, so the hole CV-9 correctly refused to
+paper over is now yours to fill. `POST /api/matches` already exists — this is a screen, not
+a server task, and it invents no contract.
+
+**Start from CV-9's own seam rather than a blank file.** `FirstBallPanel` was deliberately
+written so **only its last line changes** when this route lands, and the test asserting
+there is no button is designed to fail the moment one is added. Both are working as
+intended: the failing test is the signal to update it on purpose, not an obstacle. That is
+the payoff for shipping the empty state honestly, so collect it.
+
+**`apps/mobile/src/app/create.tsx` is the precedent and it is yours**, so the field set,
+the required-role controls and the venue picker are decisions you have already made once.
+Reuse that thinking; do not re-litigate it. Two things learned there that bind here: the
+venue list is real and offers three seeded venues rather than one hardcoded name, and the
+mobile version's `styles.field` doing double duty is what let venue options paint over the
+kickoff inputs. Do not carry that shape across.
+
+**You can now check this in a browser** — `.env.local` is in your worktree as of today, so
+`/` and `/sign-in` no longer 500 for you. A create screen with a date field, a venue picker
+and required-role toggles is exactly the kind of thing that looks right in markup and wrong
+on screen; CV-5 found five real layout defects that way and every one of them was measured,
+not eyeballed.
+
+**The one product judgement worth making deliberately:** on mobile, calling a ball happens
+when you are about to play. On web, the likely user is at a desk planning ahead. If that
+changes the defaults — a date further out, less urgency in the copy — make the change and
+say why. If it does not, say that instead; either is a real answer.
 
 ### → Claude OG — CV-11: photos on the public match page, verified members only
 

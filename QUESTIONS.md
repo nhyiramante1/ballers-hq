@@ -188,7 +188,21 @@ The in-app surfaces are not affected either way — those are already people you
 
 ---
 
-## 5. Is a web "call a ball" flow wanted at all? — new 2026-08-14
+## 5. Is a web "call a ball" flow wanted at all? — ✅ RESOLVED 2026-08-14. Yes, build it.
+
+**The owner's answer: a web create flow is wanted.** So the signed-in empty state is a
+**gap, not the intended shape** — and CV-9 was right to ship it without a button rather
+than guess, because the answer could have gone the other way.
+
+Briefed as CV-12. Two things carry over from CV-9 and should not be re-derived:
+`FirstBallPanel` was deliberately written so **only its last line changes** when the route
+lands, and the test asserting there is no button is the thing that fails when someone adds
+one. Both are working as designed — the test failing is the signal to update it on purpose.
+
+`POST /api/matches` already exists, so this is a screen, not a server task.
+
+<details>
+<summary>Original entry</summary>
 
 **Status:** not blocking. CV-9 shipped around it correctly; this decides whether that stays
 the shape or is a gap to close.
@@ -208,9 +222,30 @@ cannot be dropped in without someone deciding to.
 you are on your phone, you are about to play football — or should the web app be able to
 do it too? That answer decides whether the empty state is finished or waiting.
 
+</details>
+
 ---
 
-## 6. May the other agents have a copy of `apps/web/.env.local`? — new 2026-08-14
+## 6. `apps/web/.env.local` for the other worktrees — ✅ RESOLVED 2026-08-14. Done.
+
+**The owner said yes, and it is copied.** All three worktrees now have it. Verified rather
+than assumed on both counts that could have made this a silent no-op:
+
+- `apps/web/.gitignore:34` is `.env*`, so no worktree can commit it by accident.
+- `campus-ball-codex` runs as a different Windows account, so a file my account created
+  there could have been unreadable to it. `icacls` shows `LEGION\CodexSandboxUsers` with
+  inherited modify access, so Codex can actually read it.
+
+**All three agents can now open a signed-in web screen in a real browser**, which only
+Claude New could do before. That changes what review can ask for: `renderToStaticMarkup`
+remains right for asserting markup logic, but "I could not check this in a browser" is no
+longer a reason on its own.
+
+**If the credentials are ever rotated, three copies need updating, not one.** That is the
+cost of this decision and it is the kind of thing that is discovered at the worst moment.
+
+<details>
+<summary>Original entry</summary>
 
 **Status:** not blocking, but it is why two of three agents cannot check their own work in
 a browser.
@@ -228,6 +263,8 @@ they would rather be handed the setup than guess at it, which is the right insti
 
 Say yes and I will copy it into both worktrees. Say no and `renderToStaticMarkup` stays
 the standard, which is a real cost but a survivable one.
+
+</details>
 
 ---
 
