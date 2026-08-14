@@ -13,7 +13,7 @@ import { APP_NAME, APP_SCHEME, BUNDLE_ID } from "@campus-ball/shared/config";
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: APP_NAME,
-  slug: "calvin-ballers",
+  slug: "real-ballers",
   scheme: APP_SCHEME,
   ios: {
     ...config.ios,

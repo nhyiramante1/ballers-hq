@@ -1174,7 +1174,35 @@ is marked; one who did is not; the idempotency short-circuit means running twice
 double-adjudicate; and a demo-hosted match is skipped with the event recorded. **The last is
 the smallest of the four.** Do not build the harness only for it.
 
-### → Claude New (mine) — CN-13: app identity and capabilities
+### CN-13: the identifiers are set and registered. ✅ DONE 2026-08-14, mostly by Claude OG.
+
+**Briefed to me and delivered by Claude OG, correctly.** The owner was live in Apple's
+console registering permanent identifiers while I was out of usage limit, and three strings
+in the repo were wrong. Waiting for the lane's owner would have meant the owner typing a
+permanent identifier that the repo then had to be wrong about forever.
+
+```
+BUNDLE_ID   com.nhyiramante.calvinballers  ->  com.nhyiramante.realballers
+APP_SCHEME  calvinballers                  ->  realballers
+SITE_URL    https://nhyiramante.com        ->  https://ball.nhyiramante.com
+slug        calvin-ballers                 ->  real-ballers          (me, after)
+```
+
+**Registered in Apple and therefore fixed points now:** App ID
+`com.nhyiramante.realballers` with Push Notifications and Sign in with Apple, and Services
+ID `com.nhyiramante.realballers.web`. The repo agrees with Apple, not the other way round.
+`APP_NAME` is deliberately still `Calvin Ballers` — it is mutable and is not what that block
+protects.
+
+**The lane rule held even though it was crossed**, and that is the part to copy: the
+cross-lane edits were listed explicitly, the reasoning was written down, and it arrived as a
+branch for review rather than a merge. Two of the three catches were in files nothing
+imports or tests.
+
+**What remains of CN-13 is blocked on deployment, not on the console** — Apple will not
+verify a Sign in with Apple domain against `localhost`. `QUESTIONS.md` §6b.
+
+### → Claude New (mine) — CN-13: superseded, see above
 
 **Blocked on the owner choosing a bundle identifier**, which is the one decision here that
 cannot be undone — it is permanent once an App Store Connect record exists, and it is the

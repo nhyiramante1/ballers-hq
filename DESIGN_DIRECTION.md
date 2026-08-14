@@ -272,3 +272,25 @@ and `(tabs)/index.tsx` / `match/[id].tsx` were restructured to use them. `pnpm t
 viewport. Mobile lint could not run in that environment due to a pre-existing pnpm
 store mismatch unrelated to this change.
 
+
+## Single sources of truth: grep the value, not the name (2026-08-14)
+
+Four times now this project has shipped a rule that existed in one place and *also* in
+two or three others: the reliability predicate declared three times, the reminder offset
+written out beside a shared module with no importers, the zoned wall-time conversion in
+three copies, and the URL scheme hardcoded in the one control a stranger taps.
+
+**Every one was found by grepping the literal value. None was found by grepping the
+constant's name** — by definition, the copies do not mention it.
+
+So: introducing a constant as a single source of truth is the *beginning* of the job, not
+the end. The sweep that proves it has to search for what the value **is**, across the whole
+repository rather than the file types you expect it in. Claude OG got this wrong twice
+inside a single task — first restricting a sweep to `ts/tsx/json`, so a dotfile could not
+match, then excluding `config.ts:` to cut noise, which silently swallowed `app.config.ts`.
+Both places that actually mattered were outside where the constant lives.
+
+The cost is asymmetric, which is why this is a rule rather than a preference. A missed copy
+in a test fails loudly. A missed copy in `.env.example` tells a human to register a
+permanent identifier under the wrong name, and nothing imports that file, so nothing ever
+goes red.

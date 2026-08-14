@@ -294,6 +294,32 @@ the standard, which is a real cost but a survivable one.
 
 ---
 
+## 6b. Deploy the web app, and two Apple keys — new 2026-08-14
+
+**Status:** the deployment is now the single biggest unblocker in the project.
+
+**1. Deploy `apps/web` to `ball.nhyiramante.com`.** A Vercel project plus one Cloudflare
+CNAME. This unblocks more than anything else outstanding: Apple's Sign in with Apple domain
+verification (it will not accept `localhost` — it wants
+`/.well-known/apple-developer-domain-association.txt` served from the real origin), a real
+`BETTER_AUTH_URL`, and browser verification of any signed-in screen, which no agent has ever
+been able to do.
+
+Note `SITE_URL` moved to the `ball.` subdomain precisely so this does **not** evict your
+portfolio at the apex — `next.config.ts` sets no `basePath`, so the app claims `/`.
+
+**2. Two `.p8` keys from developer.apple.com**, both of which download exactly once: the
+APNs key (unblocks CB-14, push) and the Sign in with Apple key.
+
+**3. `APPLE_CLIENT_SECRET` expires every six months, and nothing will remind you.** It is
+not a static secret — it is a JWT generated from the Sign in with Apple key, and Apple caps
+its lifetime at six months. When it lapses, Apple sign-in stops working for everyone with no
+code change and no failing test to point at. Found by Claude OG while wiring the config.
+Worth a calendar reminder the day it is first generated, because the repo cannot give you
+one.
+
+---
+
 ## 7. The demo match — ✅ RESOLVED 2026-08-14. Split in two.
 
 **The owner took the recommendation.** Two surfaces, two mechanisms, and the point of the
