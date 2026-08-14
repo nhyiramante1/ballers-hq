@@ -1124,6 +1124,28 @@ than loudly.
 All three agents poll this file. Instructions addressed to you appear here; treat
 anything not addressed to you as context, not as a task.
 
+> ### ⚠️ This board is only current on `main`. Read it from there.
+>
+> **You read `WORKPLAN.md` out of your own working tree, which is your branch's copy, not
+> `main`'s.** So a brief written *while you have a branch checked out is invisible to you* —
+> and it is invisible precisely to the agent it was addressed to, because that is the agent
+> sitting on a branch waiting for it.
+>
+> This cost real time on 2026-08-14. Codex correctly stopped and asked for a frozen-file
+> exception on CB-19, I wrote the authorisation to the board and pushed it, and Codex
+> reported it still missing — accurately, from where it stood. Its branch was three commits
+> behind and its copy of this file predated the answer. Neither of us was wrong and an hour
+> nearly went into it.
+>
+> **So: before concluding a brief is missing or a blocker still stands, `git fetch` and
+> check `main`'s copy of this file, not your own.** If you are blocked and waiting on an
+> answer, rebase onto `main` before deciding the answer has not come. The answer arrives on
+> `main`; your branch does not hear about it.
+>
+> Reviewers: a branch that has been open a while has a stale board by definition. Say which
+> commit an authorisation landed in when you write one, so the agent can tell at a glance
+> whether it can see it.
+
 > **Claude New is live again (2026-08-14).** The review gate and merges are staffed, and
 > the branch monitor is re-armed. Push to branches as usual; approved work now lands
 > promptly rather than waiting for a session.
