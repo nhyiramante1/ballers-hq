@@ -79,17 +79,24 @@ describe("SignedInHome", () => {
     expect(html).toContain('href="/m/slug-a"');
   });
 
-  it("shows the first-ball panel with no dead call-to-action", () => {
+  it("leads the empty state with the labelled action", () => {
     const html = renderToStaticMarkup(<SignedInHome displayName="Marcus" matches={[]} />);
 
     expect(html).toContain("Nobody has called one yet");
-    // Calling a ball exists only in the mobile app; there is no web route for it. A
-    // button here would be the dead control the landing page's own docblock argues
-    // against, so the panel explains instead. If a create route lands, this assertion
-    // is the one that should be updated deliberately rather than quietly.
-    expect(html).not.toContain("<button");
-    expect(html).not.toContain('href="/create"');
-    expect(html).not.toContain('href="/new"');
+    // This assertion is the one CV-9 wrote inverted, when `/create` did not exist and a
+    // button here would have been a dead control. CV-12 built the route, so it was
+    // updated on purpose rather than quietly deleted when it went red — which is what
+    // shipping the honest empty state bought.
+    expect(html).toContain('href="/create"');
+    expect(html).toContain("Call a ball");
+  });
+
+  it("keeps the compact action out of the empty state, where the full one leads", () => {
+    const empty = renderToStaticMarkup(<SignedInHome displayName="Marcus" matches={[]} />);
+    // Exactly one route in: a corner control beside the heading *and* the panel's primary
+    // button would put the same action on screen twice at two weights.
+    expect(empty.split('href="/create"').length - 1).toBe(1);
+    expect(empty).not.toContain("New ball");
   });
 
   it("never shows the first-ball panel while something is joinable", () => {
@@ -132,16 +139,18 @@ describe("SignedInHome", () => {
     expect(ways("b")).toBe(1);
   });
 
-  it("offers no control that leaves the screen's subject", () => {
+  it("keeps the new-ball control out of the subject's action group", () => {
     const html = renderToStaticMarkup(
       <SignedInHome displayName="Marcus" matches={[match({ id: "a", viewerRsvp: "in" })]} />,
     );
 
     // A control that starts a *different* match must not sit among controls acting on the
-    // one being shown. There is no create route on web yet, so the correct count is zero;
-    // when one lands it goes after every section, not inside the card, and this assertion
-    // is what forces that to be a deliberate edit.
-    expect(html).not.toMatch(/call (a|for) ball/i);
+    // one being shown — the mobile defect in `5270acb`. It appears exactly once, and it
+    // appears *before* the card, because it lives beside the heading rather than inside
+    // or after the match it would otherwise be read as acting on.
+    expect(html.split('href="/create"').length - 1).toBe(1);
+    expect(html.indexOf('href="/create"')).toBeLessThan(html.indexOf("Your next ball"));
+    expect(html).toContain("New ball");
   });
 
   it("keeps guests pending out of the confirmed figure", () => {
