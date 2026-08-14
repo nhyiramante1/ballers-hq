@@ -1,8 +1,8 @@
 import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 import { attendanceReports, events, matchPlayers, matches, type Db } from "@campus-ball/db";
 import type { Attendance, MatchStatus, Rsvp } from "@campus-ball/shared";
+import { dropOutCountsAsNoShow } from "@campus-ball/shared/reminders";
 import { ApiError } from "../errors";
-import { reminderTimes } from "../qstash/client";
 import { shouldTransferAtAttendanceClose, transferHostLocked } from "./host";
 import { loadMatchForUpdate, recordEvent } from "./repository";
 import { deriveStatus, matchEndsAt } from "./state";
@@ -41,7 +41,7 @@ function adjudicatedPlayerIds(payload: unknown): string[] | null {
 export function selectNoShowCandidates(
   snapshotPlayerIds: readonly string[],
   players: readonly AttendancePlayer[],
-  reconfirmAt: Date,
+  kickoffAt: Date,
 ): string[] {
   const snapshot = new Set(snapshotPlayerIds);
   return players
@@ -52,7 +52,7 @@ export function selectNoShowCandidates(
       player.rsvp !== "waitlist" &&
       (player.rsvp !== "out" ||
         player.lastRsvpOutAt === null ||
-        player.lastRsvpOutAt >= reconfirmAt))
+        dropOutCountsAsNoShow(kickoffAt, player.lastRsvpOutAt)))
     .map((player) => player.id);
 }
 
@@ -170,8 +170,7 @@ export async function adjudicateNoShows(
       ...player,
       lastRsvpOutAt: player.userId ? lastOutByUser.get(player.userId) ?? null : null,
     }));
-    const reconfirmAt = reminderTimes(loaded.facts.kickoffAt, loaded.facts.durationMin).reconfirm_2h;
-    const candidateIds = selectNoShowCandidates(snapshotPlayerIds, players, reconfirmAt);
+    const candidateIds = selectNoShowCandidates(snapshotPlayerIds, players, loaded.facts.kickoffAt);
     const marked = candidateIds.length === 0 ? [] : await tx.update(matchPlayers).set({
       attendance: "no_show",
       updatedAt: now,

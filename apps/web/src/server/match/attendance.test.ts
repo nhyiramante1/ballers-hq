@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { dropOutCutoff } from "@campus-ball/shared/reminders";
 import {
   decideVouch,
   lockedSnapshotPlayerIds,
@@ -18,7 +19,7 @@ describe("lock attendance snapshot", () => {
 
   it("marks only snapshotted players who never checked in", () => {
     const checkedInAt = new Date("2026-08-15T20:00:00Z");
-    const reconfirmAt = new Date("2026-08-15T18:00:00Z");
+    const kickoffAt = new Date("2026-08-15T20:00:00Z");
     expect(selectNoShowCandidates(["absent", "checked", "late-change"], [
       {
         id: "absent", userId: "u1", rsvp: "in", checkedInAt: null,
@@ -36,11 +37,12 @@ describe("lock attendance snapshot", () => {
         id: "joined-later", userId: "u4", rsvp: "in", checkedInAt: null,
         attendance: "unknown", lastRsvpOutAt: null,
       },
-    ], reconfirmAt)).toEqual(["absent"]);
+    ], kickoffAt)).toEqual(["absent"]);
   });
 
   it("forgives an out RSVP before reconfirm and marks one at the boundary or later", () => {
-    const reconfirmAt = new Date("2026-08-15T18:00:00Z");
+    const kickoffAt = new Date("2026-08-15T20:00:00Z");
+    const reconfirmAt = dropOutCutoff(kickoffAt);
     const player = {
       userId: "user", rsvp: "out" as const, checkedInAt: null,
       attendance: "unknown" as const,
@@ -51,7 +53,7 @@ describe("lock attendance snapshot", () => {
       { ...player, id: "late", lastRsvpOutAt: new Date(reconfirmAt.getTime() + 1) },
       { ...player, id: "missing", lastRsvpOutAt: null },
       { ...player, id: "waitlisted", rsvp: "waitlist", lastRsvpOutAt: null },
-    ], reconfirmAt)).toEqual(["boundary", "late", "missing"]);
+    ], kickoffAt)).toEqual(["boundary", "late", "missing"]);
   });
 
   it("follows a snapshotted guest into the surviving member row after a merge", () => {
