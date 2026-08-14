@@ -11,6 +11,16 @@ coverage/
 .env.*
 !.env.example
 
+# Apple signing material. `apps/mobile/.gitignore` already covered these, but only there —
+# a key saved at the root, or under apps/web, was committable. Worth the belt and braces
+# because the failure is not recoverable by editing: a .p8 downloads exactly once and can
+# never be re-downloaded, so a leaked one has to be revoked and every consumer reissued,
+# and a committed one stays in history after the file is deleted.
+*.p8
+*.p12
+*.mobileprovision
+*.certSigningRequest
+
 *.log
 npm-debug.log*
 pnpm-debug.log*
