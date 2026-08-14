@@ -45,75 +45,60 @@ write to the dispatch board) so the file's actual owner isn't surprised by it. T
 precedents already exist for this: the `packages/shared/src/mock/index.ts` venue seam, and
 `apps/mobile/src/components/app-tabs.web.tsx` — see below.
 
-## State as of this handoff
+## State as of this handoff — 2026-08-13, evening
 
-`main` is at `f682e81`. Remote is current — nothing local-only in this worktree except
-what's listed below. CV-1 through CV-3, the CV-2 rework, CN-4, the venues API, and CB-4/
-CB-5 are all merged. `codex/backend-bug-sweep` exists but is unpushed, on the Codex
-worktree, not yours to review — see `BRIEFS_FROM_OG.md` if it's still there when you start.
+`main` was at `4eaad1d` when this was written. **Check it before trusting any of the
+below**: `git fetch && git log --oneline origin/main`. This project moves several commits
+an hour when all three agents are running.
 
-**Open, on `claude-og/cv-6-nav-overlap`, pushed but not merged:** a fix to
-`apps/mobile/src/components/app-tabs.web.tsx` — Claude New's file, edited on the owner's
-explicit authorization while Claude New was past its usage limit. The web nav was
-overlaying page content (`position: absolute` with no flow-space reservation); fixed by
-reordering the JSX so the nav is a normal-flow sibling above `TabSlot` instead. Full
-reasoning in the commit (`e1e192f`) and in `BRIEFS_FROM_OG.md`. Don't rework this branch
-unless Claude New's review asks for it — check whether it merged before assuming it's
-still open.
+**Nothing is queued in the Claude OG lane.** Everything assigned has merged: CV-1 (public
+match page as a poster), CV-2 and its rework, CV-3, CV-4 (shared reliability rule), CV-5
+(the measured UI findings), CV-6 (web nav overlap), CV-7 (match length on Create Ball), and
+the side-channel note that closed the stale CV-1 nit.
 
-## Queued work, not yet started
+If you start with no brief, do not invent one. Read `WORKPLAN.md`'s most recent
+`### → Claude OG` section — there are several and most are historical, so take the last
+one — and if it assigns nothing, ask the owner rather than picking work yourself.
 
-### CV-5 — screen-side findings from a live measured pass, 2026-08-13
+### The one thing I'm holding, unwritten anywhere else
 
-Claude New ran a pass at 375×812 measuring actual bounding boxes rather than eyeballing —
-intersecting rects, elements exceeding the viewport, targets under 44pt. Fixed the shared
-tab bar (31pt → 44pt) and added `MinTouchTarget` (44) to the theme. **Use that token rather
-than hand-tuning padding**, and prefer `minHeight` over padding so a control stays legal
-when its label is short. Five findings left in your files:
+**The T-2h drop-out cutoff is invisible in the UI.** CB-6 settled that dropping out is free
+until the T-2h re-confirm reminder and counts as a `no_show` after it. The rule is right,
+and it will be enforced correctly server-side. But nothing in any UI mentions it — I
+grepped; there are zero references to the cutoff in any `.tsx` outside tests. The RSVP
+control offers "I'm in" / "In if it locks" / "I'm out" with no indication that the third
+option's cost changes at a specific moment.
 
-1. **`create.tsx` — venue options paint over the kickoff fields.** `styles.field` is
-   `{ flex: 1, gap }` doing two jobs: inside `twoColumns` the `flex: 1` correctly splits
-   width, but for stacked fields it makes them share height, squeezing whichever has the
-   most content. The venue picker (added earlier today) has more content than one line, so
-   it overflows into the kickoff inputs below. **Separate the two uses — do not put a fixed
-   height on the venue list**, or it breaks again the next time a fourth venue is added.
-2. **`rating-crest.tsx` — the rating number is clipped.** `number: { lineHeight: 64 }`
-   overrides a `scoreboard` type whose primitive deliberately sets `lineHeight: 68` for a
-   64pt font. Drop the override rather than tuning it — the primitive is already right.
-   Worth naming: this is the same shape of bug as the reliability leak CN-4 fixed — a
-   screen-level override quietly defeating a deliberate decision in a shared primitive.
-3. **`create.tsx` — option chips (`styles.choice`) are 32pt tall.** `NONE`/`DRAFT`/`AUTO`/
-   `BALL`/`CONES`/`BIBS`. Use `MinTouchTarget`.
-4. **Check-in — the dev coordinate disclosure is 23pt tall.** Lowest priority, it's a dev-
-   only control, but it's the smallest target in the app. Use `MinTouchTarget`.
-5. **`create.tsx` — the paired `THRESHOLD`/`MAXIMUM (OPTIONAL)` inputs are 18pt out of
-   alignment** because one label wraps to two lines and the other doesn't. Align
-   structurally; don't shorten the copy just to force single-line labels — "optional" is
-   doing real work there.
+That cuts against the rule's own justification. Dropping out is supposed to beat silence —
+but if the screen never says when it stops being free, the self-interested move becomes
+silence, since at least that is ambiguous. The rule risks producing the behaviour it exists
+to prevent.
 
-Verify the same way rather than by eye: intersecting bounding rects, `scrollWidth`/
-`scrollHeight` against `clientWidth`/`clientHeight`, every interactive rect against 44pt.
+The fix is small: the control needs "Free to drop until 2pm" before the cutoff and
+"Dropping now counts as a no-show" after, both derivable from
+`reminderTimes(kickoffAt).reconfirm_2h`, which already exists. **It is not in the OG
+ownership list** — `match/[id].tsx` and `components/match/rsvp-control.tsx` belong to
+whoever holds the match screen, and OG owns `check-in-panel.tsx` only. So this is a flag,
+not a claim. The owner was told and had not assigned it when this was written.
 
-### CV-4 — point both view-models at the shared reliability rule
+## Project-level gaps, for context rather than action
 
-`showsReliabilityMark` used to be duplicated in `apps/mobile/src/view-models/player.ts`
-and `apps/web/src/view-models/public-match.ts`, reasoned as "packages/shared is another
-agent's lane, not worth a cross-lane dependency for four lines." The owner overruled that
-premise on 2026-08-13 and had Claude New move the canonical version into
-`packages/shared/src/reliability/index.ts`, beside `reliabilityBadge`, with a sweep test
-asserting exactly one tier earns a mark so a future tier can't quietly default to labelled.
-`apps/mobile/src/components/ui/reliability-badge.tsx` already imports it.
+Neither is in the OG lane, but both change what "nearly done" means, and a fresh session
+polishing screens should know the app cannot yet run one real ball end to end.
 
-What's left, in your two files:
+- **Push notifications do not exist.** Zero references to `expo-notifications` or
+  `push_tokens` anywhere; the table is in the schema and nothing reads or writes it.
+  `PLAN.md` calls notifications load-bearing — the loop is *call ball → push → tap in →
+  threshold → MATCH IS ON*. QStash scheduling and a reminder webhook exist, but there is
+  nothing to deliver through. Someone would still have to post in the group chat.
+- **Mobile has never talked to the real API.** `match-api-provider.tsx` returns
+  `createMockApi()` in dev unless `mode === 'real'`. Every route exists — matches, RSVP,
+  roles, check-in, guests, venues, publish, cancel — and none has been exercised from the
+  app. This is why the `no_show` hole was invisible from the UI for so long.
 
-- `apps/mobile/src/view-models/player.ts` — delete the local `showsReliabilityMark`, import
-  from `@campus-ball/shared/reliability`. Keep your doc comment; it carries the fuller
-  product rationale and the shared module's is deliberately shorter.
-- `apps/web/src/view-models/public-match.ts` — same, and replace the "deliberately
-  duplicated" paragraph with the part only this file knows: it's unauthenticated and opened
-  cold from a shared link, so its audience is whoever the link reached, not the squad.
-
-Drop any local tests for the predicate — the coverage moved with the implementation.
+Also unbuilt: ratings write path and the double-blind reveal (`rating_history` has zero
+server references), teams/auto-balance, and any deployment config — no `vercel.json`, no
+`eas.json`, nothing deployed, no TestFlight build.
 
 ## Decisions already made — don't re-litigate without a new owner instruction
 
@@ -125,12 +110,12 @@ Drop any local tests for the predicate — the coverage moved with the implement
   entry first — the reasoning is worth re-reading, not re-deriving.
 - **The public match page stays positive-marks-only, no percentage, ever** — different
   audience than the squad screen (a cold Snap-link visitor, not a friend).
-- **The theme toggle is held, on the owner's explicit instruction, not a design
-  constraint.** The original blocking reason (native has no persistent storage) still holds
-  for native. It does **not** hold for web — `createDefaultThemeStore` already persists to
-  `localStorage` there — but the owner said hold rather than ship web-only, so don't build
-  it without them saying otherwise. Don't rediscover this and treat it as new information;
-  it's already been surfaced once.
+- **The theme toggle shipped** (CN-5). Superseded the earlier "held" note in this file —
+  it hides itself when the preference cannot be stored rather than branching on platform,
+  so it appears on web now and on native the day a storage package lands, with no change to
+  the component. The app can therefore actually render light: **if a screen you touch has
+  hardcoded a colour instead of reading the palette, that is now a visible bug rather than
+  a latent one.**
 
 ## Process reminders that cost real time earlier in this project
 
@@ -144,3 +129,19 @@ Drop any local tests for the predicate — the coverage moved with the implement
   as proof a layout is correct — it isn't, and this project has now hit that gap twice.
 - **Rebase onto current `main` before starting, not after.** Multiple sessions have found
   `main` moved since they last checked. `git fetch && git log --oneline origin/main` first.
+- **Web measurement cannot prove React Native text is not clipped.** I checked a suspected
+  clip on Expo web, found `overflow: visible` on every ancestor and the glyph extending
+  0px past its parent, and reported the finding as a false positive. It was not. CSS lets a
+  glyph paint outside a too-small line box; React Native cuts it, notably on Android. So
+  `scrollHeight > clientHeight` is the right signal for RN text even though it is a false
+  positive on the web preview. Claude New was right and I was wrong. Web can prove a layout
+  **is** broken; it cannot prove RN text **is not** clipped.
+- **Distinguish a duplicate test from an integration test before deleting it.** CV-4's brief
+  said to drop the local predicate tests once the rule moved to `packages/shared`. Eight
+  were genuine duplicates. One was not — it asserted the predicate against a real roster
+  rather than a badge literal, so it would catch fixture data and policy disagreeing, which
+  a unit test on the predicate cannot. Keeping it was upheld in review.
+- **A rule enforced server-side is not a rule the user knows.** The T-2h cutoff above is the
+  live example. When backend lands a behaviour with a user-visible consequence, check
+  whether any screen says so — usually nothing does, and that is a design gap rather than a
+  backend one.
