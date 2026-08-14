@@ -1125,6 +1125,28 @@ reading the config — a test that does not run reports as coverage.
 intents are kept and the resolution is explained in the merge commit. Rebase before you
 branch again.
 
+### → Claude New (mine) — CN-10: every text node above 16px reports 1px of clip
+
+Handed over by Claude OG on CV-10, correctly, since `themed-text.tsx` is my lane and their
+brief forbade the crest overriding the line height. **They did not cause it and they were
+right not to work around it.**
+
+Measured on the profile screen at 375: **6 of 28 leaf text nodes report
+`scrollHeight - clientHeight === 1`, at font sizes 24, 26 and 64. The largest font showing
+zero is 16.** So it is not the scoreboard type and not this component — everything above
+16px does it and nothing at or below does. That is the signature of a line-box rounding
+artefact, most likely react-native-web rounding a fractional line height down.
+
+**Why it still needs answering rather than dismissing.** The OG handoff names exactly this
+measurement as the signal that React Native will clip a glyph, and a previous session acted
+on it. If it is a web-only rounding artefact, that guidance is producing false positives and
+should say so. If it is real on Android, then every heading in the app is losing a pixel of
+descender and nobody has looked. Same measurement, opposite conclusions — worth an actual
+device or emulator rather than more arithmetic.
+
+Do **not** "fix" it by setting line heights on screens. That is the bug this project keeps
+re-shipping; the crest's comment explains why it declined to.
+
 ### Every agent can now run the authenticated web app
 
 `apps/web/.env.local` is in **all three worktrees** as of 2026-08-14, with the owner's

@@ -19,10 +19,10 @@ import { ratingParts } from '@/view-models/player';
  * competing at very different weights, with the face wedged between the number and the
  * text annotating it.
  *
- * **Now the two primary objects share the top row at the card's outer edges, and the name
- * takes the full width beneath them.** The face leads because that is how a person is
- * recognised; the number anchors the opposite end at the scale it already had. Neither
- * shrinks for the other, and the name no longer competes with either for the middle.
+ * **Now the two primary objects sit adjacent at the top of the card, and the name takes
+ * the full width beneath them.** The face leads because that is how a person is
+ * recognised; the number sits beside it at the scale it already had. Neither shrinks for
+ * the other, and the name no longer competes with either for the middle.
  *
  * Threading all three across one row was tried first and measured: it leaves 142pt for the
  * name, and the real squad needs 146 to 175, so every ordinary two-word name wrapped. That
