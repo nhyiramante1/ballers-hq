@@ -3,7 +3,7 @@
 > **New session: surface this file first.** Everything here is blocked on a human and
 > cannot be resolved by any agent. Ordered by what unblocks the most.
 >
-> Last updated 2026-08-13 by Claude New.
+> Last updated 2026-08-14 by Claude New.
 
 ---
 
@@ -55,11 +55,18 @@ until a provider exists. The backend is built and cannot be exercised by a human
 
 ---
 
-## 2. Apple Developer Program enrolment — you planned this for today
+## 2. Apple Developer Program enrolment — still holding, and now the only external blocker
 
 **Status:** has an external clock; enrolment takes days and blocks device push, TestFlight,
 and Sign in with Apple. Production refuses to boot without Apple configured
 (`env.ts` asserts it), so this gates any real release.
+
+**Update 2026-08-14 — confirmed by the owner: still holding, no response from Apple.**
+Nothing is blocked on an agent, and nothing else in this file is waiting on an outside
+party. Individual enrolments are typically 24–48 hours; submitted 2026-08-13, so this is
+inside the normal window as of today but worth chasing from 2026-08-15 if it is still
+silent. Check the enrolment email for an ID-verification request — that is the usual cause
+of a stall, and it waits on a reply rather than resolving itself.
 
 **Update 2026-08-13 — in progress, in the owner's hands.** Entity type decided:
 **Individual**, owner is comfortable with their legal name as the public seller name. Owner
@@ -74,7 +81,26 @@ The $99 is auto-renewing by default and can be turned off in account settings.
 
 ---
 
-## 3. Should the theme control have three states? — new 2026-08-14
+## 3. Should the theme control have three states? — ✅ RESOLVED 2026-08-14. Keep all three.
+
+**The owner's answer: "keep the three."** So the cycle stays exactly as it is —
+dark → light → follow device — and this is now a decision on the record rather than an
+unexamined default.
+
+**Why writing it down matters more than the answer.** This control has read as broken to
+its user twice, and both times it was working correctly. The next agent to see it will
+have the same reaction, and without this entry would "fix" it into a two-state switch.
+It has now been deliberately kept twice; that is the thing to know.
+
+What survives from the original reasoning, which the owner agreed with: `system` is the
+only value that keeps tracking the OS after someone has expressed a preference, and a
+two-state switch permanently opts you out of that the first time you touch it. The icon
+inversion that caused most of the confusion — a filled disc for "you are in light mode",
+which on a light background read as a button *offering* dark mode — is separately fixed;
+it draws a sun now. That was the actual defect, and it is gone.
+
+<details>
+<summary>Original entry, kept for the reasoning</summary>
 
 **Status:** not blocking. It works; the question is whether it should work this way.
 
@@ -107,9 +133,34 @@ background read as a dark blob — so it looked like a button *offering* dark mo
 it advanced to auto instead. Fixed (it is a sun now), but that inversion is probably most of
 why the control felt wrong.
 
+</details>
+
 ---
 
-## 4. Should the public match page show people's photos? — new 2026-08-14
+## 4. Photos on the public match page — ✅ RESOLVED 2026-08-14. Verified members only.
+
+**The owner's answer: photos for verified members, initials for guests.** Chosen after the
+cost was put to them explicitly, so it is a decision and not a default.
+
+**The cost they accepted, restated here so nobody later discovers it and assumes it was
+missed:** showing photos only to members makes the member/guest distinction *visible to
+strangers who opened the link*. A guest becomes identifiable as a guest by anyone the link
+reached. The owner weighed that against warmth and picked warmth for the people who signed
+up.
+
+**The rule that keeps this honest — a rule, not an implementation note:** a photo is
+published only where `isVerified` is true, and the field is nulled **at the query, not at
+the view**. A guest who signs up later must not retroactively put a face onto a link that
+was already shared. If the view is the only thing filtering, the next caller of
+`publicMatchSchema` publishes faces by default.
+
+Briefed as CB-12 (contract + server) and CV-11 (the design, blocked on CB-12).
+`publicMatchSchema`'s comment — *"display names and badges only"* — changes with the
+schema rather than being left to contradict it. In-app surfaces are unaffected; those are
+already people you play with.
+
+<details>
+<summary>Original entry</summary>
 
 **Status:** not blocking. Initials ship today; this decides whether photos ever join them.
 
@@ -133,9 +184,54 @@ That is a privacy decision about your friends' faces, so it is yours, not an age
 
 The in-app surfaces are not affected either way — those are already people you play with.
 
+</details>
+
 ---
 
-## 5. Venue field acceptance check — needs physical presence
+## 5. Is a web "call a ball" flow wanted at all? — new 2026-08-14
+
+**Status:** not blocking. CV-9 shipped around it correctly; this decides whether that stays
+the shape or is a gap to close.
+
+Raised by Claude OG while building the signed-in web home. `POST /api/matches` exists, but
+**there is no web page to create a match** — the routes are `/`, `/sign-in`, `/m/[slug]`
+and two `/dev/*` pages. So the home screen's empty state, which is what a brand-new account
+sees first, ships with **no button**.
+
+That was the right call rather than a compromise: `page.tsx`'s own docblock opens by saying
+a dead call-to-action is worse than no button on a product whose pitch is that what it
+tells you is true. The panel explains where calling a ball happens instead, is written so
+only its last line changes when a route lands, and a test asserts the absence so a control
+cannot be dropped in without someone deciding to.
+
+**The question is product, not engineering:** is calling a ball mobile-only by design —
+you are on your phone, you are about to play football — or should the web app be able to
+do it too? That answer decides whether the empty state is finished or waiting.
+
+---
+
+## 6. May the other agents have a copy of `apps/web/.env.local`? — new 2026-08-14
+
+**Status:** not blocking, but it is why two of three agents cannot check their own work in
+a browser.
+
+`apps/web/.env.local` exists in `campus-ball` (mine) and in **neither** `campus-ball-og`
+nor `campus-ball-codex`. `apps/web` asserts the OAuth env at import, so in their worktrees
+`/` and `/sign-in` return 500 and only `/m/[slug]` serves. Claude OG hit this on CV-9 and
+covered the screen with `renderToStaticMarkup` instead — a good fallback, and it did catch
+real things, but nobody except me can look at a signed-in screen in a real browser.
+
+It is a copy of a gitignored file between two folders on your own machine, so the risk is
+low — but it is **your Google client secret and your live `DATABASE_URL`**, and copying
+credentials around is not something I will do without you saying so. OG's words were that
+they would rather be handed the setup than guess at it, which is the right instinct.
+
+Say yes and I will copy it into both worktrees. Say no and `renderToStaticMarkup` stays
+the standard, which is a real cost but a survivable one.
+
+---
+
+## 7. Venue field acceptance check — needs physical presence
 
 **Status:** not blocking development. The coordinates and radii are confirmed and merged.
 

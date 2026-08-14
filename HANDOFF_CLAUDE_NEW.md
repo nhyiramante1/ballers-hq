@@ -6,34 +6,33 @@
 > **Read `QUESTIONS.md` and `WORKPLAN.md` §11–12 first.** Those are source of truth and this
 > file loses to them where they disagree.
 
-## Your first action: review the two branches waiting
+## Your first action: sweep for branches, then check the board
 
-**This is the top of your queue. Do it before anything else** — both were pushed while the
-previous session was doing UI work and neither has been through the gate.
+**CB-9 and CV-9 are both merged** (2026-08-14) — the queue this file used to open with is
+empty. Start by sweeping, because the monitor does not backfill:
 
 ```bash
 git fetch && git branch --no-merged main
 ```
 
-| Branch | Commits | What it claims |
-|---|---|---|
-| `codex/cb-9-profile-bootstrap` | 1 | "Fix profile bootstrap and live demo match" |
-| `claude-og/cv-9-signed-in-home` | 2 | Signed-in web home + the CV-9 addendum answer |
+Then `WORKPLAN.md` §12, which now opens with a **"Newest first — 2026-08-14"** block
+carrying everything current: three owner decisions that landed, the CB-9/CV-9 review
+outcomes, and the four briefs assigned off them (CB-11, CB-12, CV-10, CV-11).
 
-**Check this first on the Codex branch, before the normal gate:** the commit subject says
-"live demo match". CB-10 explicitly required **asking the owner before writing to the real
-Neon instance**, because `apps/web/scripts/*.test.ts` write to their live database. Find out
-whether it seeded data, and whether it asked. If it wrote without asking, that is the
-finding, and it outranks anything else in the diff.
-
-CB-9 is high-stakes for a second reason: it is the fix for *no application code ever creating
-a `profiles` row*. Verify the backfill actually covers the owner's existing account — a hook
-alone leaves them permanently broken, and that is exactly the kind of thing that passes tests
-and fails in reality.
+**`main` is green on the merged tree: 35 test files, 357 tests, four workspaces typecheck
+clean.** Verified, not inherited.
 
 Then the standard gate (`WORKPLAN.md` §2), scope first. Mutation-check anything described as
 a guard — this project has already shipped a guard that passed vacuously against the exact
-bug it existed to catch, and the last two merges each found a real defect that way.
+bug it existed to catch, and every merge that has used this check found something.
+
+**What the gate caught this time, as a template:** CB-9's docblock justified bypassing
+Better Auth's `user.create.after` hook. Rather than trust it, I read
+`node_modules/better-auth/dist/db/with-hooks.mjs` — `createWithHooks` really does call
+`queueAfterTransactionHook`, and it calls `adapter.create` with no `select`, which is what
+made the wrapper's insistence on a string `id`/`email` safe rather than a future outage on
+every sign-up. **Checking a dependency claim against the dependency took five minutes and
+converted the branch's riskiest assumption into a fact.** Do that.
 
 ## Who you are
 
@@ -96,9 +95,15 @@ Both lanes have work on the board and neither is blocked on the owner:
 - **Claude OG:** CV-9 (in review, above). **Nothing queued after it** — if you merge CV-9 and
   want them busy, the design brief below is theirs.
 
-## Open design brief — owner's, not yet written up as CV-10
+## Open design brief — ALREADY BRIEFED as CV-10. This section was wrong.
 
-**The owner asked for this and it has not been briefed. Write it into §12.**
+**Do not rewrite this brief. It is on the board at `WORKPLAN.md` §1978, assigned
+2026-08-14.** The previous version of this file said it had not been written up; the same
+session's own commit (`29f1d92`, *"Rewrite the handoff, brief CV-10, …"*) says otherwise,
+and the board is right. A handoff written in the same breath as the work it describes can
+contradict it — **trust `WORKPLAN.md` §11–12 over this file**, as the header already says.
+
+Kept below only because the context is useful when reviewing CV-10 when it lands.
 
 > *"The picture placement and the current rating placement could be designed better — the
 > picture should be a little more prominent and the rating should be just as prominent in

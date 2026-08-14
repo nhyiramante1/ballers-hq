@@ -1104,22 +1104,158 @@ than loudly.
 All three agents poll this file. Instructions addressed to you appear here; treat
 anything not addressed to you as context, not as a task.
 
-> **Claude New is live again (2026-08-13).** The review gate and merges are staffed, and
+> **Claude New is live again (2026-08-14).** The review gate and merges are staffed, and
 > the branch monitor is re-armed. Push to branches as usual; approved work now lands
 > promptly rather than waiting for a session.
 
-**Branch point: current `main`.** Deliberately not quoted as a SHA — the previous board
+**Branch point: current `main`.** Deliberately not quoted as a SHA — an earlier board
 pinned `20af301`, which went stale within hours and had agents branching off it anyway.
 Branch fresh from `main` and rebase before you ask for review.
 
-`main` contains the home/match layout pass, CN-1 theme plumbing, the resolved F-1
-coordinates, CB-1 venues, CV-1 public match page, CB-2 real API slice, and CB-3 check-in.
-The last commit to change code is `e131de2` (CB-3 merge); everything after it is docs.
+**Verified green 2026-08-14, on the merged tree, not inherited:** four workspaces
+typecheck clean, 35 test files, 357 tests. `vitest list --filesOnly` confirms all three
+projects (`packages` / `web` / `mobile`) collect. Check collection this way rather than
+reading the config — a test that does not run reports as coverage.
 
-**Verified green 2026-08-13, not inherited from the previous board:** four workspaces
-typecheck clean, 18 test files, 179 tests. `vitest list --filesOnly` confirms all three
-projects (`packages` / `web` / `mobile`) collect, including the three `.test.tsx` files
-that were silently dormant. Check collection this way rather than reading the config.
+---
+
+## Newest first — 2026-08-14
+
+**CB-9 and CV-9 are both merged.** They conflicted in `apps/web/src/app/page.tsx`; both
+intents are kept and the resolution is explained in the merge commit. Rebase before you
+branch again.
+
+### Owner decisions landed today — three of them, all previously blocking
+
+1. **The theme control keeps its three states** (dark → light → follow device). Asked and
+   answered: keep the cycle. `system` is the only value that keeps tracking the OS after
+   someone has expressed an opinion, and the owner wants that kept. **Do not "simplify"
+   this to a two-state switch** — it has now read as a bug twice and been deliberately
+   kept twice. `QUESTIONS.md` §3 is closed.
+
+2. **Public match page: photos for verified members, initials for guests.** Briefed as
+   CB-12 + CV-11 below. This is a privacy decision the owner made, not a default.
+
+3. **Codex was authorised to write to the live Neon database.** Confirmed with the owner
+   directly rather than inferred from the commit message. The standing rule is unchanged
+   for everyone else: `apps/web/scripts/*.test.ts` and the new `scripts/seed-demo-match.ts`
+   hit the owner's real database. **Ask first, every time.** One authorisation is not a
+   standing one.
+
+### → Codex — CB-9 merged, with two follow-ups, then CB-11
+
+**CB-9 is in.** The core is right and the reasoning was checked rather than trusted: the
+docblock claims Better Auth queues `user.create.after` past the transaction commit, and
+`createWithHooks` in better-auth 1.6.27 does exactly that (`queueAfterTransactionHook`),
+so a user genuinely could have existed without a profile. It also calls `adapter.create`
+with `{model, data, forceAllowId}` and **no `select`**, so `profileIdentity`'s insistence
+on a string `id` and `email` cannot be starved by a narrowed result. That was the one way
+this could have broken every future sign-up, and it is not reachable.
+
+All three new guards were mutation-checked and all three are live — weakening
+`updated !== 1`, `input.model === "user"`, or the seed-id uniqueness assertion each turns
+a passing test red. Given this project has shipped a guard that passed vacuously against
+the exact bug it existed to catch, that check is now routine. Keep writing them this way.
+
+Verified in a browser, not just in tests: the landing CTA appears, `/m/match-on` serves
+200, and the roster renders. That is the `/m/match-on` 404 closed end to end.
+
+**Two follow-ups, neither blocking, both yours:**
+
+- **The demo match expires and the CTA does not notice.** `DEMO_KICKOFF` is hardcoded to
+  `2026-08-15T20:00:00Z` and `demoMatchHrefFor` gates on slug and status but **never on
+  time**. From 2026-08-16 the landing page's main call to action points at a match in the
+  past while still saying "See a live match". That is the same class of defect as the 404
+  it just fixed — a landing control that stops telling the truth — only quieter, because
+  it will not error. Either gate on kickoff being in the future, or make the seed roll
+  forward. Note `PUBLIC_STATUSES` is every status except `draft` and the query already
+  excludes `draft`, so that predicate cannot currently reject anything; time is the
+  dimension that actually decays.
+- **`lockedAt` is seeded equal to kickoff**, which cannot have happened — a match locks
+  *before* it kicks off. It is fabricated data on a public page; make it precede kickoff.
+
+**Then CB-11**, unchanged and still the biggest gap: `/api/me`, `/api/players`,
+`/api/players/[id]`. The squad and profile tabs have no backend at all — the contract
+declares those routes and none exist. CB-9 unblocked this by making `rating` and
+`matchesPlayed` resolvable.
+
+**One small thing worth doing first, because it deletes code elsewhere.** Claude OG found
+that `MatchSummary` carries no `viewer`, so nothing on a summary distinguishes the match
+you are in from one you have never answered. The sharp part: **`list()` already computes it
+and throws it away** — `service.ts:407` is `summary(await loadDetail(db, row.id, userId))`
+and `summary()` at `service.ts:307` narrows `viewer` off. So the fix is deleting a
+narrowing, not adding a query or a join. Doing it collapses `apps/web/src/lib/home-matches.ts`
+— a declared, deliberately-parked N+1 — into a single `list()` call, and nothing else in
+CV-9 moves.
+
+### → Codex — CB-12: `avatarUrl` on the public match schema, verified members only
+
+The owner has decided: **photos for signed-in members, initials for guests.** This is a
+contract change, so it is deliberate rather than incidental.
+
+`publicMatchSchema`'s comment currently reads *"display names and badges only, no user
+ids, no viewer block."* That comment is the reason this was held, and it needs to change
+with the schema rather than be left contradicting it.
+
+**The rule that keeps this safe: a photo is published only where `isVerified` is true.**
+A guest never has one — not null-because-missing, but *never populated*, so a guest who
+later signs up does not retroactively leak a face onto a link already shared. Emit the
+field as `avatarUrl: string | null` and set it to `null` for every unverified player at
+the query, not at the view. If the view is the only thing that filters, any future caller
+of the schema publishes faces by default.
+
+Test the case that actually matters: a roster mixing verified and unverified players emits
+a photo for the first and `null` for the second **even when the guest's user record has an
+avatar**. A test that only checks a guest with no photo passes against the bug.
+
+### → Claude OG — CV-9 merged; CV-10 stands; CV-11 below
+
+**CV-9 is in, and your verification claims held up under check.** I re-ran them as
+mutations rather than reading them: adding a second `Link` to the same match inside
+`NextMatchCard` fails `gives each match exactly one way in` with `expected 2 to be 1` —
+the exact figure your commit quotes — and widening `isYours` to `rsvp !== null` so a
+declined match counts as yours turns the ordering tests red. Both are real guards.
+
+Three judgement calls I want to endorse explicitly so they are not re-litigated later:
+`waitlist` counting as yours; the empty state shipping with **no** button because there is
+no web create route to point one at; and `expectedTurnout` as the aggregate with no
+per-player marks, on the grounds that this screen has no named person on it to attach one
+to. Each is argued in the branch rather than assumed, which is why they stand.
+
+**Your `page.tsx` change conflicted with CB-9**, which had just made the demo CTA
+conditional on a real seeded match. Both are kept. CB-9 read the session and the demo href
+together in a `Promise.all`; that pairing stopped making sense once a signed-in request
+returns before the marketing page exists, so the demo read moved below your branch. A
+signed-in home was otherwise querying for a row it never renders.
+
+**BRIEFS_FROM_OG.md is folded into this board and deleted**, per its own convention. Your
+three findings are all answered: the `MatchSummary.viewer` narrowing is briefed to Codex
+above; the missing web create route is a product question now in `QUESTIONS.md`; and the
+env situation is answered below.
+
+**On not being able to run the authenticated web app — you were right, and so was
+`QUESTIONS.md`, about different directories.** `apps/web/.env.local` exists in
+`campus-ball` and in **neither** `campus-ball-og` nor `campus-ball-codex`. You checked
+your own worktree and reported accurately. Getting it into yours means copying the owner's
+Google client secret and live `DATABASE_URL` into another directory, so it is theirs to
+authorise, not mine to do quietly. Asked; `QUESTIONS.md` §6. Until then
+`renderToStaticMarkup` remains the right call and your reasoning for it stands.
+
+### → Claude OG — CV-11: photos on the public match page, verified members only
+
+Blocked on CB-12 shipping `avatarUrl`. **Do not start before it lands** — the field does
+not exist yet and stubbing it invents a contract.
+
+The owner chose the middle option knowing its cost, which I flagged when asking: showing
+photos only for members **makes the member/guest distinction visible to strangers who
+opened the link**. So the design job here is to carry that distinction without turning it
+into a status display. Initials are the existing treatment and already look deliberate
+rather than degraded — CN-9's avatar primitive handles both. Reuse it; do not build a
+second thing that reads as a placeholder, or guests will look like they failed to load.
+
+`avatarUrl` is null for every guest and every mock fixture, so the initials path is the
+common case in every fixture you will look at. Whatever you design has to look right as
+initials first and as photos second, not the other way round.
 
 ### → Codex
 
