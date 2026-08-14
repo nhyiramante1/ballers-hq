@@ -6,7 +6,7 @@ import { ShareMatchButton } from '@/components/match/share-match-button';
 import { ActionButton } from '@/components/ui/action-button';
 import { MatchCard } from '@/components/ui/match-card';
 import { MatchRowCompact } from '@/components/ui/match-row-compact';
-import { RoundActionButton } from '@/components/ui/round-action-button';
+import { CornerActionButton } from '@/components/ui/corner-action-button';
 import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { useMatches } from '@/hooks/use-matches';
@@ -32,9 +32,10 @@ export default function HomeScreen() {
           since it moved as the content above it grew.
         */}
         {next && (
-          <RoundActionButton
+          <CornerActionButton
             glyph="+"
-            label="Call for ball"
+            label="NEW BALL"
+            accessibleLabel="Call for a new ball"
             onPress={() => router.push('/create' as never)}
           />
         )}
