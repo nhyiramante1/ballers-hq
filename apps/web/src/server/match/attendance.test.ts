@@ -1,12 +1,130 @@
 import { describe, expect, it } from "vitest";
+import type { Db } from "@campus-ball/db";
 import { dropOutCutoff } from "@campus-ball/shared/reminders";
+import { DEMO_HOST_ID } from "../demo-match/config";
 import {
+  adjudicateNoShows,
   decideVouch,
   lockedSnapshotPlayerIds,
   lockSnapshotPayload,
   resolvedSnapshotPlayerIds,
   selectNoShowCandidates,
 } from "./attendance";
+
+type DeferredResult = unknown | (() => unknown);
+
+type ScriptedTransaction = {
+  selectResults: DeferredResult[];
+  updateResults?: DeferredResult[];
+};
+
+type RecordedWrite = Record<string, unknown>;
+
+interface FluentQuery extends PromiseLike<unknown> {
+  from(table: unknown): FluentQuery;
+  where(condition: unknown): FluentQuery;
+  orderBy(...columns: unknown[]): FluentQuery;
+  for(mode: unknown): FluentQuery;
+  set(values: RecordedWrite): FluentQuery;
+  values(values: RecordedWrite): FluentQuery;
+  returning(selection: unknown): FluentQuery;
+}
+
+function fluentQuery(result: DeferredResult, onValues?: (values: RecordedWrite) => void): FluentQuery {
+  const query: FluentQuery = {
+    from: () => query,
+    where: () => query,
+    orderBy: () => query,
+    for: () => query,
+    set: () => query,
+    values: (values) => {
+      onValues?.(values);
+      return query;
+    },
+    returning: () => query,
+    then: (onfulfilled, onrejected) => {
+      const resolved = typeof result === "function" ? result() : result;
+      return Promise.resolve(resolved).then(onfulfilled, onrejected);
+    },
+  };
+  return query;
+}
+
+function scriptedAdjudicationDb(scripts: ScriptedTransaction[]) {
+  const inserted: RecordedWrite[] = [];
+  let updateCount = 0;
+  let transactionCount = 0;
+  const db = {
+    transaction: async (callback: (tx: unknown) => Promise<unknown>) => {
+      const script = scripts[transactionCount];
+      transactionCount += 1;
+      if (!script) throw new Error("Unexpected transaction");
+      let selectIndex = 0;
+      let updateIndex = 0;
+      const tx = {
+        select: () => {
+          const result = script.selectResults[selectIndex];
+          selectIndex += 1;
+          if (result === undefined) throw new Error(`Unexpected select ${selectIndex}`);
+          return fluentQuery(result);
+        },
+        update: () => {
+          updateCount += 1;
+          const result = script.updateResults?.[updateIndex] ?? [];
+          updateIndex += 1;
+          return fluentQuery(result);
+        },
+        insert: () => fluentQuery([], (values) => inserted.push(values)),
+      };
+      return callback(tx);
+    },
+  } as unknown as Db;
+  return {
+    db,
+    inserted,
+    get updateCount() { return updateCount; },
+    get transactionCount() { return transactionCount; },
+  };
+}
+
+const MATCH_ID = "10000000-0000-4000-8000-000000000001";
+const HOST_ID = "20000000-0000-4000-8000-000000000001";
+const KICKOFF_AT = new Date("2026-08-15T20:00:00Z");
+const CLOSED_AT = new Date("2026-08-15T22:00:00Z");
+
+const matchRow = {
+  id: MATCH_ID,
+  hostId: HOST_ID,
+  status: "locked",
+  createdAt: new Date("2026-08-14T20:00:00Z"),
+  cancelledAt: null,
+  lockedAt: new Date("2026-08-15T18:00:00Z"),
+  kickoffAt: KICKOFF_AT,
+  durationMin: 60,
+  minPlayers: 2,
+  maxPlayers: 12,
+  ratingsRevealedAt: null,
+};
+
+const absentPlayer = {
+  id: "30000000-0000-4000-8000-000000000001",
+  userId: "40000000-0000-4000-8000-000000000001",
+  rsvp: "in",
+  isVerified: true,
+  rsvpAt: new Date("2026-08-14T21:00:00Z"),
+  checkedInAt: null,
+  attendance: "unknown",
+};
+
+const checkedPlayer = {
+  id: "30000000-0000-4000-8000-000000000002",
+  userId: HOST_ID,
+  rsvp: "in",
+  isVerified: true,
+  rsvpAt: new Date("2026-08-14T21:01:00Z"),
+  checkedInAt: new Date("2026-08-15T19:55:00Z"),
+  attendance: "present",
+};
 
 describe("lock attendance snapshot", () => {
   it("round-trips the exact confirmed roster", () => {
@@ -63,6 +181,117 @@ describe("lock attendance snapshot", () => {
     expect(resolvedSnapshotPlayerIds(["shadow", "member"], [
       { shadowPlayerId: "shadow", resolvedPlayerId: "member" },
     ])).toEqual(["member"]);
+  });
+});
+
+describe("no-show adjudication transaction", () => {
+  it("marks a confirmed absence while leaving a checked-in player alone", async () => {
+    const harness = scriptedAdjudicationDb([{
+      selectResults: [
+        [matchRow],
+        [absentPlayer, checkedPlayer],
+        [],
+        [],
+        [{ hostId: HOST_ID }],
+        [{ payload: lockSnapshotPayload([absentPlayer.id, checkedPlayer.id]) }],
+        [],
+        [absentPlayer, checkedPlayer],
+        [],
+        [{ hostId: HOST_ID }],
+        [{ rsvp: "in", isVerified: true, checkedInAt: checkedPlayer.checkedInAt }],
+      ],
+      updateResults: [[{ id: absentPlayer.id, userId: absentPlayer.userId }]],
+    }]);
+
+    await expect(adjudicateNoShows(harness.db, { matchId: MATCH_ID, now: CLOSED_AT }))
+      .resolves.toEqual([absentPlayer.id]);
+    expect(harness.transactionCount).toBe(1);
+    expect(harness.updateCount).toBe(1);
+    expect(harness.inserted).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        kind: "attendance.no_show",
+        userId: absentPlayer.userId,
+        payload: { playerId: absentPlayer.id },
+      }),
+      expect.objectContaining({
+        kind: "attendance.close.adjudicated",
+        payload: { markedPlayerIds: [absentPlayer.id] },
+      }),
+    ]));
+    expect(harness.inserted).not.toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        kind: "attendance.no_show",
+        userId: checkedPlayer.userId,
+      }),
+    ]));
+  });
+
+  it("returns the first result on a repeat without updating or double-adjudicating", async () => {
+    const firstCloseEvent = () => harness.inserted.find(
+      (event) => event.kind === "attendance.close.adjudicated",
+    );
+    const normalSelects: DeferredResult[] = [
+      [matchRow],
+      [absentPlayer, checkedPlayer],
+      [],
+      [],
+      [{ hostId: HOST_ID }],
+      [{ payload: lockSnapshotPayload([absentPlayer.id, checkedPlayer.id]) }],
+      [],
+      [absentPlayer, checkedPlayer],
+      [],
+      [{ hostId: HOST_ID }],
+      [{ rsvp: "in", isVerified: true, checkedInAt: checkedPlayer.checkedInAt }],
+    ];
+    const harness = scriptedAdjudicationDb([
+      {
+        selectResults: normalSelects,
+        updateResults: [[{ id: absentPlayer.id, userId: absentPlayer.userId }]],
+      },
+      {
+        selectResults: [
+          [matchRow],
+          [absentPlayer, checkedPlayer],
+          [],
+          () => {
+            const event = firstCloseEvent();
+            return event ? [{ kind: event.kind, payload: event.payload }] : [];
+          },
+        ],
+      },
+    ]);
+
+    const first = await adjudicateNoShows(harness.db, { matchId: MATCH_ID, now: CLOSED_AT });
+    const second = await adjudicateNoShows(harness.db, { matchId: MATCH_ID, now: CLOSED_AT });
+
+    expect(first).toEqual([absentPlayer.id]);
+    expect(second).toEqual(first);
+    expect(harness.transactionCount).toBe(2);
+    expect(harness.updateCount).toBe(1);
+    expect(harness.inserted.filter((event) => event.kind === "attendance.no_show")).toHaveLength(1);
+    expect(harness.inserted.filter((event) => event.kind === "attendance.close.adjudicated"))
+      .toHaveLength(1);
+  });
+
+  it("skips a demo-hosted match inside the transaction and records why", async () => {
+    const harness = scriptedAdjudicationDb([{
+      selectResults: [
+        [{ ...matchRow, hostId: DEMO_HOST_ID }],
+        [absentPlayer],
+        [],
+        [],
+        [{ hostId: DEMO_HOST_ID }],
+      ],
+    }]);
+
+    await expect(adjudicateNoShows(harness.db, { matchId: MATCH_ID, now: CLOSED_AT }))
+      .resolves.toEqual([]);
+    expect(harness.transactionCount).toBe(1);
+    expect(harness.updateCount).toBe(0);
+    expect(harness.inserted).toContainEqual(expect.objectContaining({
+      kind: "attendance.close.skipped",
+      payload: { reason: "demo_match" },
+    }));
   });
 });
 
