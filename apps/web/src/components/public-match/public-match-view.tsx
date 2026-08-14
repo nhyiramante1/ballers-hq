@@ -1,3 +1,4 @@
+import { APP_NAME, APP_SCHEME } from "@campus-ball/shared/config";
 import type { PublicMatch } from "@campus-ball/shared/contract";
 import type { ReactNode } from "react";
 
@@ -126,9 +127,13 @@ export function PublicMatchView({
           page is opened by both kinds of reader: the app link for people who already
           have it, the guest form for the majority who do not. They sit together, since
           a visitor resolves "how do I get in" once rather than in two places. */}
-      <a href="calvinballers://" className="mt-8 block">
+      {/* Both strings come from config rather than being written here. The scheme is one
+          of the two values that are expensive to change after shipping, and its whole
+          reason for living in `config.ts` is that a rename should not have to find every
+          literal — which it did not, because this was one. */}
+      <a href={`${APP_SCHEME}://`} className="mt-8 block">
         <Button size="lg" className="w-full">
-          Open in Calvin Ballers
+          Open in {APP_NAME}
         </Button>
       </a>
       <p className="mt-3 text-center text-sm leading-relaxed text-foreground-muted">
