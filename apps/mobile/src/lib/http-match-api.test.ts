@@ -16,6 +16,51 @@ describe('createHttpMatchApi', () => {
     );
   });
 
+  it('attaches the persisted server cookie on native requests', async () => {
+    const match = createFixtureState().matches[0];
+    if (!match) throw new Error('Missing match fixture');
+    const fetcher = vi.fn(async () => Response.json(match));
+    const getCookie = vi.fn(() => 'better-auth.session_token=server-issued-token');
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher, getCookie });
+
+    await api.getMatch(match.id);
+
+    expect(getCookie).toHaveBeenCalledOnce();
+    expect(fetcher).toHaveBeenCalledWith(
+      `https://ball.example/api/matches/${match.id}`,
+      expect.objectContaining({
+        credentials: 'omit',
+        headers: { Cookie: 'better-auth.session_token=server-issued-token' },
+      }),
+    );
+  });
+
+  it('reads the latest persisted cookie for every request', async () => {
+    const match = createFixtureState().matches[0];
+    if (!match) throw new Error('Missing match fixture');
+    const fetcher = vi.fn(async () => Response.json(match));
+    const getCookie = vi
+      .fn<() => string>()
+      .mockReturnValueOnce('better-auth.session_token=first')
+      .mockReturnValueOnce('better-auth.session_token=refreshed');
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher, getCookie });
+
+    await api.getMatch(match.id);
+    await api.getMatch(match.id);
+
+    expect(getCookie).toHaveBeenCalledTimes(2);
+    expect(fetcher).toHaveBeenNthCalledWith(
+      1,
+      `https://ball.example/api/matches/${match.id}`,
+      expect.objectContaining({ headers: { Cookie: 'better-auth.session_token=first' } }),
+    );
+    expect(fetcher).toHaveBeenNthCalledWith(
+      2,
+      `https://ball.example/api/matches/${match.id}`,
+      expect.objectContaining({ headers: { Cookie: 'better-auth.session_token=refreshed' } }),
+    );
+  });
+
   it('posts JSON mutations to the contract route', async () => {
     const match = createFixtureState().matches[0];
     if (!match) throw new Error('Missing match fixture');

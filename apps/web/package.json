@@ -11,6 +11,7 @@
     "test:integration": "vitest run --config vitest.integration.config.mts"
   },
   "dependencies": {
+    "@better-auth/expo": "1.6.27",
     "@campus-ball/db": "workspace:*",
     "@campus-ball/shared": "workspace:*",
     "better-auth": "^1.6.27",

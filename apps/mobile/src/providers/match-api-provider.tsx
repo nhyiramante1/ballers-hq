@@ -3,6 +3,7 @@ import { createContext, type PropsWithChildren, useRef } from 'react';
 import { Platform } from 'react-native';
 
 import { createHttpMatchApi } from '@/lib/http-match-api';
+import { AuthSessionProvider, getAuthCookie } from '@/providers/auth-session-provider';
 
 export const MatchApiContext = createContext<MatchApi | null>(null);
 
@@ -17,12 +18,16 @@ function configuredApi(): MatchApi {
   if (baseUrl === null) {
     throw new Error('EXPO_PUBLIC_API_URL is required for the native real API');
   }
-  return createHttpMatchApi({ baseUrl });
+  return createHttpMatchApi({ baseUrl, getCookie: getAuthCookie });
 }
 
 export function MatchApiProvider({ children }: PropsWithChildren) {
   const apiRef = useRef<MatchApi | null>(null);
   apiRef.current ??= configuredApi();
 
-  return <MatchApiContext.Provider value={apiRef.current}>{children}</MatchApiContext.Provider>;
+  return (
+    <AuthSessionProvider>
+      <MatchApiContext.Provider value={apiRef.current}>{children}</MatchApiContext.Provider>
+    </AuthSessionProvider>
+  );
 }

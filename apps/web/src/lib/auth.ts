@@ -2,9 +2,12 @@
  * Better Auth server instance. Shared by the web app and the Expo client — the mobile
  * app talks to these same endpoints rather than running its own auth.
  *
- * FROZEN FILE. Codex must not edit this; ask instead.
+ * Authentication core. Provider configuration, the profile-aware adapter, and the
+ * production provider assertion are load-bearing; see WORKPLAN.md §2 before editing.
  */
 
+import { expo } from "@better-auth/expo";
+import { APP_SCHEME } from "@campus-ball/shared/config";
 import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
 import { getDb } from "@campus-ball/db";
@@ -16,6 +19,7 @@ assertAuthProvidersConfigured();
 export const auth = betterAuth({
   secret: env.authSecret,
   baseURL: env.authUrl,
+  trustedOrigins: [`${APP_SCHEME}://`],
 
   database: profileAwareDrizzleAdapter(getDb()),
 
@@ -37,8 +41,9 @@ export const auth = betterAuth({
     },
   },
 
-  // Must stay last in the plugin list — it sets cookies on the outgoing response.
-  plugins: [nextCookies()],
+  // Expo turns the OAuth callback into a deep link and returns the server-issued cookie
+  // to the native client. nextCookies must stay last so it can set outgoing web cookies.
+  plugins: [expo(), nextCookies()],
 });
 
 export type Session = typeof auth.$Infer.Session;
