@@ -34,6 +34,10 @@ const SPOKEN: Record<ThemePreference, string> = {
  * two-state switch would strand anyone who wants that.
  */
 const MARK = 16;
+const RAY = 2;
+const SUN_CORE = MARK * 0.58;
+/** Four bars crossing the centre give eight visible tips. */
+const SUN_RAY_ANGLES = [0, 45, 90, 135];
 
 /**
  * The theme mark, drawn rather than typed.
@@ -58,7 +62,17 @@ function ThemeMark({ preference, color, cutout }: {
   cutout: string;
 }) {
   if (preference === 'light') {
-    return <View style={[styles.mark, { backgroundColor: color }]} />;
+    // A bare filled disc was the bug the owner hit: on a light background it reads as a
+    // dark blob, i.e. as "dark mode", so tapping it to get dark left them in light. The
+    // mark names the state you are *in*, and a disc names nothing. Rays make it a sun.
+    return (
+      <View style={styles.markBox}>
+        {SUN_RAY_ANGLES.map((deg) => (
+          <View key={deg} style={[styles.ray, { backgroundColor: color, transform: [{ rotate: `${deg}deg` }] }]} />
+        ))}
+        <View style={[styles.sunCore, { backgroundColor: color }]} />
+      </View>
+    );
   }
   if (preference === 'dark') {
     return (
@@ -107,6 +121,9 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: 0.7 },
   mark: { width: MARK, height: MARK, borderRadius: MARK / 2 },
+  markBox: { width: MARK, height: MARK, alignItems: 'center', justifyContent: 'center' },
+  ray: { position: 'absolute', width: MARK, height: RAY, borderRadius: RAY / 2 },
+  sunCore: { width: SUN_CORE, height: SUN_CORE, borderRadius: SUN_CORE / 2 },
   clip: { overflow: 'hidden' },
   // Offset up and right so the bite is taken out of one side rather than centred, which
   // would read as a ring.

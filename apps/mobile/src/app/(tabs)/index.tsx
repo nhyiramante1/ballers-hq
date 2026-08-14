@@ -51,7 +51,12 @@ export default function HomeScreen() {
       )}
       {next && (
         <View style={styles.hero}>
-          <ThemedText type="label" themeColor={next.status === 'at_risk' ? 'warning' : 'primary'}>{statusLabel(next.status)}</ThemedText>
+          {/*
+            No status line here. `MatchCard` renders a `StatusPill` from the same value,
+            so this printed "AT RISK" immediately above a card already saying "AT RISK" —
+            twice, in two weights, for one fact. The pill is the right home: it sits with
+            the match it describes rather than floating above the card as a second voice.
+          */}
           <MatchCard match={next} onPress={() => router.push(`/match/${next.id}` as never)} />
           <ActionButton label="View match" onPress={() => router.push(`/match/${next.id}` as never)} />
           {canShareMatch(next.status) && <ShareMatchButton match={next} />}
