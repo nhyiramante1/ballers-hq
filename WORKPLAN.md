@@ -1325,6 +1325,50 @@ that has gone stale because the app was reinstalled, and a retry that turns one 
 five. CB-8's reminder dedup is the existing prior art and should be reused rather than
 reinvented.
 
+### → Codex + Claude OG — CB-19 / CV-13: the phone app cannot sign in. THIS IS THE GAP.
+
+**Both agents are idle and this is the largest hole in the product**, so it goes ahead of
+the polish. Everything else on this board is refinement of things that already work; this
+is the thing that does not exist.
+
+`apps/mobile` has **zero** sign-in of any kind. The only `signIn` match in the whole tree is
+a false positive inside a comment. `match-api-provider.tsx` therefore defaults to
+`createMockApi()` in development, and the `EXPO_PUBLIC_MATCH_API=real` seam that Codex built
+leads straight to 401 on every authenticated route, because nothing can authenticate.
+
+**So every mobile screen shipped so far — the home hero, the match detail, the squad, the
+profile, CV-10's crest, CN-12's example — has only ever rendered fixtures.** The web app can
+be signed into and the phone app cannot, and the phone app is the product. Fixing this is
+what turns two demos into one application.
+
+**It is unblocked by the deployment.** `EXPO_PUBLIC_API_URL` finally has somewhere real to
+point once `ball.nhyiramante.com` is live, and `APP_SCHEME` is now `realballers`, registered.
+
+**Codex — CB-19: the session, not the screen.** The auth client, wherever the session is
+persisted, and attaching credentials to `createHttpMatchApi`. `apps/mobile/src/providers/**`
+is yours.
+
+Two hazards worth deciding deliberately rather than discovering:
+
+- **Better Auth's web flow is cookie-based, and React Native's `fetch` does not carry
+  cookies the way a browser does.** Decide between a cookie-capable store and bearer
+  tokens, and write down why — this is the decision the rest of the mobile app inherits.
+- **The OAuth redirect has to come back into the app**, which is what `APP_SCHEME` exists
+  for. It was de-branded to `realballers` today; use the constant, never the literal. The
+  public match page already got caught hardcoding the old one.
+
+Do not fake a session to get the rest compiling. A signed-in state that no server issued is
+the same class of thing as a placeholder credential, and this project has now rejected that
+twice in one day.
+
+**Claude OG — CV-13: the screen.** A sign-in screen for mobile, and the signed-out state
+that sends someone to it. `apps/web/src/app/sign-in` is the precedent for what it has to
+achieve, not for how it should look — the phone is not a narrow browser.
+
+**Blocked on CB-19 landing.** Do not stub an auth call; a button that appears to sign you in
+and does not is worse than no button, which is the argument this codebase has made about
+dead controls three times now.
+
 ### → Codex + Claude New — CB-15 / CN-14: Sign in with Apple (task 0.5)
 
 **Blocked on CN-13**, since the capability hangs off the bundle identifier.
