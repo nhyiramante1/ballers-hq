@@ -121,4 +121,47 @@ describe("APNs environment", () => {
 
     expect(() => assertAuthProvidersConfigured()).toThrowError(/has expired/);
   });
+
+  it("rejects a DER-encoded signature, which is what Node produces by default", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("APP_STORE_RELEASE", "true");
+    // The whole point of the length check, and it was previously unguarded: every fixture
+    // signed a valid 64-byte P1363 signature, so deleting the check broke no test. A DER
+    // signature is longer and variable, which is exactly what `sign()` returns without
+    // `dsaEncoding: "ieee-p1363"` — the mistake the generator exists to avoid.
+    const der = appleClientSecret(new Date(Date.now() + 60_000))
+      .replace(/\.[^.]+$/, `.${Buffer.alloc(70, 1).toString("base64url")}`);
+    stubAppleAndApns(der);
+    const { assertAuthProvidersConfigured } = await import("./env");
+
+    expect(() => assertAuthProvidersConfigured()).toThrowError(/does not contain an ES256 signature/);
+  });
+});
+
+describe("APP_STORE_RELEASE", () => {
+  it("leaves the Apple requirements off when explicitly false", async () => {
+    // `.env.example` ships `APP_STORE_RELEASE="false"`, so this literal is the value the
+    // owner actually pastes into a deployment — and it was the one path no test covered.
+    // This is the case that has to keep working for the domain-verification deploy Apple
+    // requires before it will issue the credentials the guard asks for.
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("APP_STORE_RELEASE", "false");
+    vi.stubEnv("GOOGLE_CLIENT_ID", "google-id");
+    vi.stubEnv("GOOGLE_CLIENT_SECRET", "google-secret");
+    const { assertAuthProvidersConfigured } = await import("./env");
+
+    expect(() => assertAuthProvidersConfigured()).not.toThrow();
+  });
+
+  it("refuses a value that is neither true nor false rather than guessing", async () => {
+    // A flag that gates an App Store rule must not be satisfiable by "yes", "1" or "TRUE".
+    // Silent truthiness here would mean someone believing the guard was on while it was
+    // off, which is worse than the guard not existing.
+    vi.stubEnv("APP_STORE_RELEASE", "yes");
+    vi.stubEnv("GOOGLE_CLIENT_ID", "google-id");
+    vi.stubEnv("GOOGLE_CLIENT_SECRET", "google-secret");
+    const { assertAuthProvidersConfigured } = await import("./env");
+
+    expect(() => assertAuthProvidersConfigured()).toThrowError(/must be either/);
+  });
 });
