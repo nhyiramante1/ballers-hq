@@ -1240,6 +1240,33 @@ Both `.p8` files are stored with Key ID, Team ID and purpose recorded beside eac
 `.p8` carries no identifier in its contents: two of them are indistinguishable once renamed,
 and the metadata is what tells you which credential is wrong when something breaks.
 
+### → Codex — CB-18: the production assertion makes the first deploy impossible. URGENT.
+
+**Found while the owner was mid-deploy, 2026-08-14.** Vercel sets `NODE_ENV=production`, so
+`assertAuthProvidersConfigured()` throws at module load unless `APPLE_CLIENT_ID` *and*
+`APPLE_CLIENT_SECRET` are both set. `auth.ts` calls it at import, so every page 500s.
+
+**The dependency is circular, and that is the actual defect.** Apple will not verify Sign in
+with Apple without a live domain serving
+`/.well-known/apple-developer-domain-association.txt`. Our guard will not let the app go
+live without Sign in with Apple already configured. Neither can go first.
+
+**The guard is not wrong, it is aimed at the wrong thing.** Its own message says the App
+Store rejects apps offering third-party sign-in without Sign in with Apple — that is a
+constraint on submitting the *mobile app*, not on serving the *web app*. It is enforcing an
+App Store rule at the wrong boundary, and the cost is that the deployment Apple's own
+verification depends on cannot happen.
+
+Fix it so the first deploy is possible without weakening what the guard is for. The shape
+that seems right: keep the assertion, and gate it on actually shipping to the App Store
+rather than on `NODE_ENV` — an explicit flag, or the mobile build, or a check that runs at
+submission time rather than at web boot. **Do not simply delete it**, and do not let a
+placeholder `APPLE_CLIENT_SECRET` become the answer; a guard that is satisfied by a fake
+value is worse than no guard, and this project has shipped that shape before.
+
+Whatever you choose, the test is the one that already matters: production with no Apple
+config must still refuse *something*, or the guard has been removed rather than moved.
+
 ### → Codex — CB-17: the env fields the keys need do not exist yet. START HERE.
 
 **This corrects my acceptance of OG's correction, which was itself half right.** They said
