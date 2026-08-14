@@ -10,6 +10,30 @@ import { homeSections, isFirstBallState, type HomeMatch } from "@/view-models/ho
  * match you are already in leads, what you could join follows, and the first-ball panel
  * is what remains when neither exists. The signed-out marketing page still pitches the
  * product to a stranger; there is no reason to pitch it to someone already inside it.
+ *
+ * **Where "call a ball" goes when it exists.** A control that changes what the screen is
+ * *about* must not sit in a group with controls acting on the screen's subject. On web the
+ * question is currently moot in the most literal way — there is no create route, so there
+ * is no such control on this page — but the placement is settled so nobody has to
+ * rediscover it.
+ *
+ * It belongs beside the heading above, not after the sections. Mobile tried below-
+ * everything first (`5270acb`) and replaced it (`e00a662`) for a reason that carries
+ * straight over: **a control at the end of the page moves as the content above it grows,
+ * so its position quietly encodes how many matches you happen to have.** Beside the title
+ * it is in the same place in every state, and it is permanently outside the subject's
+ * action stack rather than merely below it.
+ *
+ * Rendered only when `next` exists; `FirstBallPanel` keeps its own action when it does not,
+ * and that is not redundancy to tidy up later. Whatever the corner control ends up saying,
+ * it is secondary by construction, and the empty state is the first screen a new account
+ * sees. Mobile is worth copying on the wording too: a bare `+` said something would be
+ * created without saying what, and beside a title about the *next* ball the noun a reader
+ * supplies is the wrong one — so it reads "new" rather than repeating the title's own word
+ * (`31868f6`). The distinction to carry is new versus next.
+ *
+ * Deliberately not stubbed in. A disabled or dead control parked "ready" for a route that
+ * may never be built is the failure this page's own docblock opens by warning against.
  */
 export function SignedInHome({
   displayName,

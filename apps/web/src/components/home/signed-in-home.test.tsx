@@ -96,6 +96,38 @@ describe("SignedInHome", () => {
     expect(html).toContain("2 balls you haven&#x27;t answered");
   });
 
+  it("gives each match exactly one way in", () => {
+    const html = renderToStaticMarkup(
+      <SignedInHome
+        displayName="Marcus"
+        matches={[
+          match({ id: "a", viewerRsvp: "in" }),
+          match({ id: "b", kickoffAt: "2026-08-16T20:00:00.000Z" }),
+        ]}
+      />,
+    );
+
+    // The mobile hero grew a pressable card *and* a button to the same destination. The
+    // dominant card names its action with a button and is not itself a link; the rows are
+    // whole-row links with no button. Two controls pointing at one match is the defect
+    // this counts — and on web it would also nest an anchor inside an anchor.
+    const ways = (id: string) => html.split(`href="/m/slug-${id}"`).length - 1;
+    expect(ways("a")).toBe(1);
+    expect(ways("b")).toBe(1);
+  });
+
+  it("offers no control that leaves the screen's subject", () => {
+    const html = renderToStaticMarkup(
+      <SignedInHome displayName="Marcus" matches={[match({ id: "a", viewerRsvp: "in" })]} />,
+    );
+
+    // A control that starts a *different* match must not sit among controls acting on the
+    // one being shown. There is no create route on web yet, so the correct count is zero;
+    // when one lands it goes after every section, not inside the card, and this assertion
+    // is what forces that to be a deliberate edit.
+    expect(html).not.toMatch(/call (a|for) ball/i);
+  });
+
   it("keeps guests pending out of the confirmed figure", () => {
     const html = renderToStaticMarkup(
       <SignedInHome
