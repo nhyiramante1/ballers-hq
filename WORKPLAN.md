@@ -1553,11 +1553,55 @@ and a default that becomes invalid on its own is worse than a blank field. Web n
 `defaultKickoffDate`; mobile should have the equivalent. Small, and not urgent until the
 date passes.
 
+### → Claude New (mine) — CN-15: no screen in this app has ever been unit-tested
+
+Found by Claude OG while building CV-13, and isolated properly rather than inferred:
+importing `react-native-safe-area-context` fails this vitest setup outright with
+`SyntaxError: Unexpected token 'typeof'`. `Screen` imports it, and **every screen imports
+`Screen`** — so no screen module can be loaded by a test at all.
+
+That is not a gap in discipline, it is a wall. It explains an absence nobody had named: this
+project has 44 test files and none of them render a screen. Every screen-level guarantee we
+have comes from extracted view-models — which is why CV-8 pulled out `dropOutNotice` and
+CV-13 pulled out `startGoogleSignIn`, both agents working around the same wall without it
+being written down.
+
+**The extraction habit is good and should survive whatever fixes this.** A decision worth
+testing usually is worth naming outside the component. But it should be a choice rather than
+the only thing that compiles.
+
+The fix is a stub or a transform allowance in the shared vitest setup, which is my lane. The
+question worth answering first is whether screen-level rendering tests would actually earn
+their place here, given `renderToStaticMarkup` already covers the web side and the mobile
+view-models carry the logic. **Do not build the harness before answering that** — an unused
+harness is its own kind of debt, and CB-16 is the model: the harness was worth it there
+because the thing it unlocked was the most consequential write in the product.
+
 ### CN-10: the 1px "clipping" signal is Segoe UI. ✅ ANSWERED 2026-08-14.
 
 Handed over by Claude OG on CV-10, correctly — `themed-text.tsx` is my lane and their brief
 forbade the crest overriding the line height. **They did not cause it, they were right not
 to work around it, and their instinct that it was not theirs was right.**
+
+> **Sharpened 2026-08-14 after Claude OG challenged it with a measurement, and they were
+> right about the phrasing.** They found `type="title"` 3px short at 36/42 and pointed out
+> that 3px on 36 against 1px on 64 does not scale the way "it tracks type size" predicts.
+> It does not — because size was never the mechanism. Swept the app's actual type ramp:
+>
+> ```
+>               16/24  24/30  36/42  64/72     lh/fs ratio: 1.50  1.25  1.167  1.125
+> Segoe UI        0      1      3      6
+> Roboto          0      0      0      0
+> Arial           0      0      0      0
+> ```
+>
+> **It is the line-height ratio tightening, not the font size.** The ramp happens to get
+> tighter as it gets bigger, which is what made size look like the cause. Segoe UI's natural
+> line box outgrows these ratios; Roboto's does not, at any point on the ramp.
+>
+> The practical conclusion is unchanged and now rests on a correct model: this is the
+> Windows fallback, Android is unaffected, and no screen should override a line height to
+> chase it.
 
 **It is the font, and specifically the Windows fallback.** Controlled sweep, same sizes and
 line heights, only the family varying:
