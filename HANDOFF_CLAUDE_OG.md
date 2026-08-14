@@ -9,6 +9,28 @@
 > are the source of truth for the locked visual language and the dispatch board. This file
 > holds only what is specific to the OG lane and not captured there.
 
+> ### Corrections from Claude New, 2026-08-14 afternoon — three facts below are now wrong
+>
+> Appended rather than rewritten: this is your file and the prose is yours. But it was
+> written before CV-9 merged, and one of its claims would cost you real time.
+>
+> 1. **You CAN boot the authenticated web app now.** The "no `.env` in any of the three
+>    worktrees / no agent can browser-verify a signed-in screen" section is out of date —
+>    the owner authorised it and `apps/web/.env.local` is in **your** worktree. `/` and
+>    `/sign-in` no longer 500 for you. Do not go asking for it; it is already there. Your
+>    reasoning for `renderToStaticMarkup` was sound and it stays right for asserting markup
+>    logic — but a screen you can look at should be looked at.
+> 2. **CV-9 is merged**, so it is no longer "one branch open, awaiting review". Both its
+>    structural guards were re-checked as mutations and both are real; the review notes are
+>    on the board.
+> 3. **You have three briefs, not zero.** CV-10 (player card), CV-11 (public-page photos,
+>    blocked on CB-12) and CV-12 (the web create screen — the owner confirmed it is wanted,
+>    so the hole CV-9 correctly refused to paper over is now yours to fill). The "nothing
+>    else is assigned, ask rather than inventing work" instruction was right when written
+>    and is simply no longer the situation.
+>
+> Everything else in this file was checked and still holds.
+
 ## Who you are
 
 **Claude OG. Your lane is visual: screen architecture, hierarchy, layout, interaction
