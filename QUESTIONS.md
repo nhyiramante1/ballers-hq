@@ -294,6 +294,28 @@ the standard, which is a real cost but a survivable one.
 
 ---
 
+## 6a. Apple console work — ✅ DONE 2026-08-14. Stop asking about these.
+
+Recorded so no agent re-raises them. All confirmed by the owner in Apple's console:
+
+- **Free Apps Agreement: Active**, Aug 14 2026 – Aug 14 2027, all 175 countries. This is the
+  one that silently blocks TestFlight and distribution, and it is done. **The Paid Apps
+  Agreement showing "New" is correct and needs no action** — it is only required to charge
+  money, and this app is free.
+- **App ID** `com.nhyiramante.realballers`, with Push Notifications and Sign in with Apple.
+- **Services ID** `com.nhyiramante.realballers.web`.
+- **Both `.p8` keys** generated and stored — APNs (`Sandbox & Production`, `Team Scoped`) and
+  Sign in with Apple.
+- **`APPLE_CLIENT_SECRET` generated** from the Sign in with Apple key, and the APNs key
+  base64-encoded into the environment.
+- **Google OAuth credentials** registered for the production origin.
+
+**The only Apple item left is domain verification**, and it is not a console task — it needs
+`ball.nhyiramante.com` serving `/.well-known/apple-developer-domain-association.txt`. See
+§6b.
+
+---
+
 ## 6b. Deploy the web app — new 2026-08-14, and now the single gate
 
 **Status: the keys are done.** Both `.p8` files exist, the App ID and Services ID are
