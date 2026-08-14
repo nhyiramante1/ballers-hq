@@ -51,11 +51,31 @@ stomping.
    packages/db/src/schema.ts
    packages/db/migrations/**
    packages/shared/src/contract.ts
-   apps/web/src/lib/auth.ts
    .env*  eas.json  vercel.json
    ```
    If a task seems to need a change in one of these, **stop and ask** rather than working
    around it. A workaround here is how the schema quietly forks.
+
+   **`apps/web/src/lib/auth.ts` was on this list and came off it on 2026-08-14.** It had
+   legitimately needed changing twice in three days — CB-9 to make profile creation atomic
+   with user creation, CB-19 to let a native client hold a session — and both were correct
+   and unavoidable. **A frozen file that keeps genuinely needing changes is a wrong freeze,
+   not a run of exceptions**, and pretending otherwise means the rule gets quietly ignored
+   rather than fixed. (CB-9's edit went through my gate unflagged, which is exactly how that
+   erosion starts.)
+
+   It is not open season. The rule that replaces the freeze:
+
+   - **The provider block, `assertAuthProvidersConfigured`, and the
+     `profileAwareDrizzleAdapter` wiring are load-bearing.** Do not touch them in passing.
+     The adapter in particular exists because Better Auth queues its `create.after` hooks
+     past the transaction commit; "simplifying" it back to `drizzleAdapter` reintroduces
+     users without profiles.
+   - **Anything read from configuration comes from `packages/shared/src/config.ts`**, never
+     written out. Four duplication bugs in this repo were found by grepping a literal value,
+     and one of them was the URL scheme hardcoded in the single control a stranger taps.
+   - Say in the commit message what you changed there and why. It is a file worth reading
+     the history of.
 4. **No drive-by refactors.** No renaming, no reformatting untouched files, no dependency
    additions without saying so.
 5. **Definition of done:** `pnpm typecheck` clean, `pnpm test` green, no `any`, no
@@ -1343,6 +1363,22 @@ what turns two demos into one application.
 
 **It is unblocked by the deployment.** `EXPO_PUBLIC_API_URL` finally has somewhere real to
 point once `ball.nhyiramante.com` is live, and `APP_SCHEME` is now `realballers`, registered.
+
+> **AUTHORISED 2026-08-14 — Codex asked before editing a frozen file and was right to.**
+> `apps/web/src/lib/auth.ts`, `apps/web/package.json`, `apps/mobile/package.json` and
+> `pnpm-lock.yaml` are all in scope for CB-19. `auth.ts` has come off the frozen list
+> entirely; see §2 rule 3 for the rule that replaces it.
+>
+> **Still frozen, and not covered by this:** `.env*`. All three worktrees now have a
+> complete `.env.local` including the APNs trio. If the native client needs a new
+> `EXPO_PUBLIC_*` variable, name it and stop — the owner sets those.
+>
+> **`EXPO_PUBLIC_API_URL` finally has an answer: `https://ball.nhyiramante.com`.** It went
+> live minutes ago and serves the real database — `/m/match-on` renders the seeded roster
+> from Neon. This is the first time the mobile app has had a real API to point at.
+>
+> Dependency additions are rule 4 territory: name them in the commit message rather than
+> letting the lockfile speak for you.
 
 **Codex — CB-19: the session, not the screen.** The auth client, wherever the session is
 persisted, and attaching credentials to `createHttpMatchApi`. `apps/mobile/src/providers/**`
