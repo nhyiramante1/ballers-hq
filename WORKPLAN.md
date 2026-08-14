@@ -167,6 +167,16 @@ originally assumed, so:
   No remote yet, so Codex works from the local repo.
 - **Toolchain:** pnpm 11.21, **TypeScript 7** (the native compiler), **Vitest 4**,
   **Zod 4**, Node 24, Drizzle ORM 0.45.
+- **Do not write test content through shell one-liners.** A regex `\b` reached
+  `public-match.test.ts` as a **literal backspace byte**, so the guard matched nothing and
+  passed vacuously against the exact bug it existed to catch. It survived a review because
+  the source *looks* right in a diff — a backspace renders as nothing. Write test files
+  with the editing tools, or with a quoted heredoc (`<<'EOF'`) which performs no escape
+  interpretation. Unquoted heredocs, `echo -e`, and `printf` all eat backslashes.
+- **A guard must be tested against bad input, not only good.** The same episode: every
+  assertion checked that valid content passes. Nothing checked that invalid content is
+  rejected, which is the only thing a guard is for. CV-3 later added exactly this as a
+  negative control and it is the pattern to copy.
 - **pnpm settings do not live in `.npmrc`.** pnpm 11 moved its own settings into
   `pnpm-workspace.yaml` in camelCase — which is why `nodeLinker` and `allowBuilds` are
   there. A `store-dir` key in a repo `.npmrc` is silently ignored, and so are the
@@ -1621,9 +1631,17 @@ enshrined assertion, covering both the exact-threshold and over-threshold bounda
 adding the `filling` case, and adding a property test sweeping all eight statuses for a
 stray zero. `SlotMeter` is the strongest idea to come out of this pass.
 
-One nit, not worth a commit on its own: `never prints a zero count in any headline` uses
+~~One nit, not worth a commit on its own: `never prints a zero count in any headline` uses
 `not.toMatch(/0/)`, which would also reject a legitimate `10 more to lock`. It passes only
-because the fixture forces `needed === 0`. Tighten it if you touch that file again.
+because the fixture forces `needed === 0`. Tighten it if you touch that file again.~~
+
+**✅ Fixed in `66695ef`, and the diagnosis above was wrong — corrected 2026-08-13.** The
+pattern was not an over-broad `/0/`. It contained **literal backspace bytes** where the
+source needed `\b`, so it matched nothing and passed vacuously against the exact copy it
+existed to reject. That is the worse failure of the two: an over-broad guard fails loudly
+the first time a legitimate `10` appears, while an inert one passes forever. Claude OG
+caught the mis-diagnosis and recorded it; it now reads `not.toMatch(/\b0\b/)`, and a sweep
+confirms no literal backspace bytes remain in any test source in the repo.
 
 **RETRACTED: there is no stranded WIP. Ignore the `claude-og/ui-wip` instruction.**
 
