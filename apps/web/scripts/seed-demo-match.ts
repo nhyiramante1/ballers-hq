@@ -10,16 +10,18 @@ import {
   venues,
 } from "@campus-ball/db";
 import {
-  DEMO_KICKOFF,
   DEMO_MATCH_ID,
   DEMO_MATCH_SLUG,
   DEMO_VENUE_ID,
+  demoSchedule,
   demoPlayerSeeds,
 } from "../src/server/demo-match/config";
 import { profileSeed } from "../src/server/profile/model";
 
 export async function seedDemoMatch(): Promise<void> {
   const db = getDb();
+  const seededAt = new Date();
+  const { kickoffAt, lockedAt } = demoSchedule(seededAt);
   await db.transaction(async (tx) => {
     const [host] = await tx.select({ id: users.id, name: users.name, email: users.email })
       .from(users).orderBy(asc(users.createdAt)).limit(1);
@@ -35,29 +37,29 @@ export async function seedDemoMatch(): Promise<void> {
       slug: DEMO_MATCH_SLUG,
       hostId: host.id,
       venueId: venue.id,
-      kickoffAt: DEMO_KICKOFF,
+      kickoffAt,
       durationMin: 90,
       minPlayers: 10,
       maxPlayers: 16,
       status: "locked",
       teamMode: "none",
       notes: "A seeded public demo of the match assurance flow.",
-      lockedAt: DEMO_KICKOFF,
+      lockedAt,
     }).onConflictDoUpdate({
       target: matches.slug,
       set: {
         hostId: host.id,
         venueId: venue.id,
-        kickoffAt: DEMO_KICKOFF,
+        kickoffAt,
         durationMin: 90,
         minPlayers: 10,
         maxPlayers: 16,
         status: "locked",
         teamMode: "none",
         notes: "A seeded public demo of the match assurance flow.",
-        lockedAt: DEMO_KICKOFF,
+        lockedAt,
         cancelledAt: null,
-        updatedAt: new Date(),
+        updatedAt: seededAt,
       },
     }).returning({ id: matches.id });
     if (!match) throw new Error("Demo match upsert did not return a row");
@@ -75,7 +77,7 @@ export async function seedDemoMatch(): Promise<void> {
           rsvp: player.rsvp,
           source: player.source,
           isVerified: player.isVerified,
-          updatedAt: new Date(),
+          updatedAt: seededAt,
         },
       });
     }
@@ -86,10 +88,10 @@ export async function seedDemoMatch(): Promise<void> {
       kind: "ball",
       isRequired: true,
       claimedBy: host.id,
-      claimedAt: new Date(),
+      claimedAt: seededAt,
     }).onConflictDoUpdate({
       target: [matchRoles.matchId, matchRoles.kind],
-      set: { isRequired: true, claimedBy: host.id, claimedAt: new Date() },
+      set: { isRequired: true, claimedBy: host.id, claimedAt: seededAt },
     });
   });
 }
