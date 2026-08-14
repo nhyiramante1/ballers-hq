@@ -20,6 +20,14 @@ coverage/
 *.p12
 *.mobileprovision
 *.certSigningRequest
+# `*.key` was named in the commit that added the block above as one of the two patterns
+# `apps/mobile/.gitignore` already carried, and then did not make it to the root — so the
+# gap being closed was still open one extension wide. `.pem`, `.keystore` and `.jks` join
+# it for Android signing and for the generic PEM form these keys are often converted to.
+*.key
+*.pem
+*.keystore
+*.jks
 
 *.log
 npm-debug.log*
