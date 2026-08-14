@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/surfaces";
 
 /**
@@ -5,15 +7,16 @@ import { Panel } from "@/components/ui/surfaces";
  * because it is what a new account sees first and the product is worth nothing until
  * somebody calls a match.
  *
- * **There is no button here, and that is a finding rather than a design choice.** Calling
- * a ball exists only in the mobile app: the web routes are `/`, `/sign-in` and
- * `/m/[slug]`, and there is no create page — verified against current `main`, not assumed.
- * The API route (`POST /api/matches`) does exist, so the gap is the screen, not the
- * server. Until that page exists a "Call a ball" control would go nowhere, and this
- * file's sibling landing page opens by saying that a dead call-to-action is worse than no
- * button on a product whose whole pitch is that what it tells you is true. Raised on the
- * board; the button lands the day the route does, and this panel is written so that only
- * the last line changes.
+ * **The button is here now, and for one commit it deliberately was not.** CV-9 shipped this
+ * panel with the action described in words but no control, because `/create` did not exist
+ * and the landing page opens by arguing that a dead call-to-action is worse than no button
+ * on a product whose pitch is that what it tells you is true. The route landed in CV-12 and
+ * only this file's last block changed, which is what that shape was for.
+ *
+ * It keeps the full labelled action even though the home screen also carries a compact one
+ * beside its heading. That is not redundancy to tidy up: a corner control is secondary by
+ * construction, and this is the screen a brand-new account sees first — the one place the
+ * primary action should be unmissable.
  */
 export function FirstBallPanel() {
   return (
@@ -27,11 +30,17 @@ export function FirstBallPanel() {
         time, and everyone else answers it. Until then there is nothing for anyone to
         commit to, which is the exact problem this is here to fix.
       </p>
-      <p className="mt-5 border-t border-divider pt-5 text-sm leading-relaxed text-foreground-muted">
-        <span className="font-semibold text-foreground">Call one in the app.</span>{" "}
-        Pick the pitch, the time and how many you need — everyone gets asked at once, and
-        this page fills in as they answer.
-      </p>
+      <div className="mt-5 flex flex-col gap-4 border-t border-divider pt-5">
+        <p className="text-sm leading-relaxed text-foreground-muted">
+          Pick the pitch, the time and how many you need — everyone gets asked at once, and
+          this page fills in as they answer.
+        </p>
+        <div>
+          <Link href="/create">
+            <Button size="lg">Call a ball</Button>
+          </Link>
+        </div>
+      </div>
     </Panel>
   );
 }

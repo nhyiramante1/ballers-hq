@@ -1,0 +1,334 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import type { RoleKind, TeamMode } from "@campus-ball/shared";
+import { createMatchInput } from "@campus-ball/shared/contract";
+import type { Venue } from "@campus-ball/shared/contract";
+import { Button } from "@/components/ui/button";
+import { Panel } from "@/components/ui/surfaces";
+import {
+  DEFAULT_KICKOFF_TIME,
+  defaultKickoffDate,
+  kickoffIso,
+  matchEndsLabel,
+} from "@/view-models/create-match";
+
+const ROLE_OPTIONS: RoleKind[] = ["ball", "cones", "bibs"];
+const TEAM_OPTIONS: TeamMode[] = ["none", "draft", "auto"];
+
+const TEAM_LABELS: Record<TeamMode, string> = {
+  none: "Sort it on the day",
+  draft: "Captains pick",
+  auto: "Auto-balance",
+};
+
+/**
+ * Calling a ball, from a desk.
+ *
+ * The field set is `apps/mobile/src/app/create.tsx`'s, deliberately — those decisions were
+ * made once and are not reopened here. What changes is what the platform gives you: native
+ * `date` and `time` inputs replace the mobile screen's free-text `YYYY-MM-DD` and
+ * `4:00 PM` fields, so there is no format to mistype and no parser to disagree with.
+ *
+ * One layout lesson is carried across rather than the layout itself. On mobile a single
+ * `field` style did double duty and made the venue list — the only field taller than a
+ * line — squeeze the kickoff inputs beneath it. Here every field is a plain block and the
+ * two-column pairs are their own grid, so no rule has to mean two things at once.
+ */
+export function CreateMatchForm() {
+  const router = useRouter();
+  const [venues, setVenues] = useState<Venue[] | null>(null);
+  const [venuesFailed, setVenuesFailed] = useState(false);
+  const [venueId, setVenueId] = useState<string | null>(null);
+  const [kickoffDate, setKickoffDate] = useState(defaultKickoffDate);
+  const [kickoffTime, setKickoffTime] = useState(DEFAULT_KICKOFF_TIME);
+  const [durationMin, setDurationMin] = useState("90");
+  const [minPlayers, setMinPlayers] = useState("10");
+  const [maxPlayers, setMaxPlayers] = useState("14");
+  const [teamMode, setTeamMode] = useState<TeamMode>("none");
+  const [requiredRoles, setRequiredRoles] = useState<RoleKind[]>(["ball"]);
+  const [notes, setNotes] = useState("");
+  const [issues, setIssues] = useState<Record<string, string>>({});
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  // No venue is pre-selected. It decides where people physically go and which check-in
+  // radius applies, and the seeded three sit from 300m to several miles apart — a quietly
+  // pre-filled one is the field a host is most likely to skim past and get wrong.
+  useEffect(() => {
+    let active = true;
+    fetch("/api/venues")
+      .then((response) => (response.ok ? response.json() : Promise.reject(new Error("venues"))))
+      // `apiResponse` returns the payload directly — there is no `data` envelope to unwrap.
+      .then((body: Venue[]) => active && setVenues(body))
+      .catch(() => active && setVenuesFailed(true));
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const kickoffAt = kickoffIso(kickoffDate, kickoffTime);
+  const endsAt = matchEndsLabel(kickoffAt, durationMin);
+
+  const toggleRole = (role: RoleKind) =>
+    setRequiredRoles((current) =>
+      current.includes(role) ? current.filter((item) => item !== role) : [...current, role],
+    );
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setServerError(null);
+
+    if (venueId === null) {
+      setIssues({ venueId: "Pick where you are playing." });
+      return;
+    }
+    if (kickoffAt === null) {
+      setIssues({ kickoffAt: "Pick a real date and time." });
+      return;
+    }
+    const duration = Number(durationMin);
+    if (!Number.isInteger(duration) || duration <= 0) {
+      setIssues({ durationMin: "Match length must be a whole number of minutes." });
+      return;
+    }
+    const maximum = maxPlayers.trim() === "" ? null : Number(maxPlayers);
+    const minimum = Number(minPlayers);
+    if (maximum !== null && maximum < minimum) {
+      setIssues({ maxPlayers: "Maximum players cannot be lower than players to lock." });
+      return;
+    }
+
+    const parsed = createMatchInput.safeParse({
+      venueId,
+      kickoffAt,
+      durationMin: duration,
+      minPlayers: minimum,
+      maxPlayers: maximum,
+      teamMode,
+      requiredRoles,
+      notes: notes.trim() === "" ? null : notes.trim(),
+    });
+    if (!parsed.success) {
+      const next: Record<string, string> = {};
+      for (const issue of parsed.error.issues) {
+        const key = String(issue.path[0] ?? "form");
+        next[key] ??= issue.message;
+      }
+      setIssues(next);
+      return;
+    }
+
+    setIssues({});
+    setPending(true);
+    try {
+      const response = await fetch("/api/matches", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(parsed.data),
+      });
+      if (!response.ok) {
+        // Errors are `{ error, message }`; the server's own message is more specific than
+        // anything this screen could invent, so it is shown rather than replaced.
+        const body: { message?: string } | null = await response.json().catch(() => null);
+        throw new Error(body?.message ?? "Could not call this ball.");
+      }
+      const created: { slug?: string } = await response.json();
+      // Straight to the match rather than back to the home screen: the host's next act is
+      // to share it, and the poster page is the thing they share.
+      router.push(created.slug ? `/m/${created.slug}` : "/");
+      router.refresh();
+    } catch (cause) {
+      setServerError(cause instanceof Error ? cause.message : "Could not call this ball.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-8" noValidate>
+      <Field label="Where" error={issues.venueId}>
+        {venuesFailed ? (
+          <p className="text-sm text-warning">Could not load the pitches. Try again in a moment.</p>
+        ) : venues === null ? (
+          <p className="text-sm text-foreground-muted">Loading pitches…</p>
+        ) : (
+          <div role="radiogroup" aria-label="Venue" className="flex flex-col gap-2">
+            {venues.map((venue) => (
+              <button
+                type="button"
+                key={venue.id}
+                role="radio"
+                aria-checked={venue.id === venueId}
+                onClick={() => setVenueId(venue.id)}
+                className={[
+                  "flex flex-col items-start gap-0.5 rounded-xl border px-4 py-3 text-left transition-colors",
+                  venue.id === venueId
+                    ? "border-primary bg-panel-raised"
+                    : "border-border bg-panel hover:border-primary/60",
+                ].join(" ")}
+              >
+                {/* Body size, not the uppercase label style the pills use: a pitch has a
+                    proper name and PHI CHI FIELD shouts it. */}
+                <span className="text-[0.9375rem] font-semibold">{venue.name}</span>
+                <span className="text-sm text-foreground-muted">{venue.area}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </Field>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Date" error={issues.kickoffAt}>
+          <input
+            type="date"
+            value={kickoffDate}
+            onChange={(e) => setKickoffDate(e.target.value)}
+            className={inputClass}
+          />
+        </Field>
+        <Field label="Kickoff" error={issues.kickoffAt}>
+          <input
+            type="time"
+            value={kickoffTime}
+            onChange={(e) => setKickoffTime(e.target.value)}
+            className={inputClass}
+          />
+        </Field>
+      </div>
+
+      <Field label="How long (minutes)" error={issues.durationMin} hint={endsAt}>
+        <input
+          inputMode="numeric"
+          value={durationMin}
+          onChange={(e) => setDurationMin(e.target.value)}
+          className={inputClass}
+        />
+      </Field>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Players to lock" error={issues.minPlayers}>
+          <input
+            inputMode="numeric"
+            value={minPlayers}
+            onChange={(e) => setMinPlayers(e.target.value)}
+            className={inputClass}
+          />
+        </Field>
+        <Field label="Maximum (optional)" error={issues.maxPlayers}>
+          <input
+            inputMode="numeric"
+            value={maxPlayers}
+            onChange={(e) => setMaxPlayers(e.target.value)}
+            className={inputClass}
+          />
+        </Field>
+      </div>
+
+      <Field label="Teams" error={issues.teamMode}>
+        <div className="flex flex-wrap gap-2">
+          {TEAM_OPTIONS.map((mode) => (
+            <Chip
+              key={mode}
+              label={TEAM_LABELS[mode]}
+              selected={teamMode === mode}
+              onClick={() => setTeamMode(mode)}
+            />
+          ))}
+        </div>
+      </Field>
+
+      <Field
+        label="Someone has to bring"
+        error={issues.requiredRoles}
+        hint="A match cannot lock until every one of these is claimed."
+      >
+        <div className="flex flex-wrap gap-2">
+          {ROLE_OPTIONS.map((role) => (
+            <Chip
+              key={role}
+              label={role}
+              selected={requiredRoles.includes(role)}
+              onClick={() => toggleRole(role)}
+            />
+          ))}
+        </div>
+      </Field>
+
+      <Field label="Notes (optional)" error={issues.notes}>
+        <textarea
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          rows={3}
+          className={`${inputClass} h-auto py-3`}
+        />
+      </Field>
+
+      {serverError ? (
+        <Panel className="border-warning/40 p-4">
+          <p className="text-sm text-warning">{serverError}</p>
+        </Panel>
+      ) : null}
+
+      <div>
+        <Button type="submit" size="lg" disabled={pending}>
+          {pending ? "Calling ball…" : "Call the ball"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+const inputClass =
+  "h-11 w-full rounded-xl border border-border bg-panel px-4 text-[0.9375rem] text-foreground " +
+  "outline-none transition-colors focus:border-primary";
+
+function Field({
+  label,
+  error,
+  hint,
+  children,
+}: {
+  label: string;
+  error?: string;
+  hint?: string | null;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className="flex flex-col gap-2">
+      <span className="label-caps">{label}</span>
+      {children}
+      {hint ? <span className="text-sm text-foreground-muted">{hint}</span> : null}
+      {error ? <span className="text-sm text-warning">{error}</span> : null}
+    </label>
+  );
+}
+
+function Chip({
+  label,
+  selected,
+  onClick,
+}: {
+  label: string;
+  selected: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={onClick}
+      className={[
+        // Height, not padding: a chip whose label is one short word still has to be a
+        // legal target, and padding alone is how the mobile tab bar ended up at 31pt.
+        "h-11 rounded-full border px-4 text-sm capitalize transition-colors",
+        selected
+          ? "border-primary bg-panel-raised text-primary"
+          : "border-border bg-panel text-foreground-muted hover:border-primary/60",
+      ].join(" ")}
+    >
+      {label}
+    </button>
+  );
+}
