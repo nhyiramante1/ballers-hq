@@ -55,7 +55,31 @@ until a provider exists. The backend is built and cannot be exercised by a human
 
 ---
 
-## 2. Apple Developer Program enrolment — still holding, and now the only external blocker
+## 2. Apple Developer Program enrolment — ✅ RESOLVED 2026-08-14. Approved.
+
+**App Store Connect is live**, under the account holder's name, with app creation available
+and no apps created yet. Submitted 2026-08-13 and approved inside about a day — the fast
+end of the usual 24–48 hours for an Individual.
+
+**What this unblocks**, all of it previously deferred with "blocked on Apple" attached: the
+APNs key and therefore task 1.4 (push infrastructure); TestFlight, and with it the first
+build anyone other than the owner can run; Sign in with Apple (task 0.5); and
+bundle-identifier registration. It also clears the reason this gated *any* release rather
+than only the iOS parts — `env.ts` asserts Apple config in production.
+
+**One new owner action arrived with it, and it is not optional: EU trader status.** Apple's
+banner states that trader status must be provided to submit new apps or updates for EU
+distribution, and that apps without it are removed from the EU App Store. It is
+Admin/Account-Holder level, so **no agent can do it.** Worth doing before the first
+submission rather than with it — this is exactly the kind of requirement that turns into a
+delay when discovered at the door.
+
+Lower priority, same screen: Apple wants answers to new social-media questions in the
+age-ratings section under App Information. That applies when the app record is created, not
+before.
+
+<details>
+<summary>Original entry and its updates</summary>
 
 **Status:** has an external clock; enrolment takes days and blocks device push, TestFlight,
 and Sign in with Apple. Production refuses to boot without Apple configured
@@ -78,6 +102,8 @@ The $99 is auto-renewing by default and can be turned off in account settings.
 
 **What unblocks on approval:** App Store Connect and TestFlight, the APNs key for task 1.4
 (push infra), Sign in with Apple for 0.5, and bundle-identifier registration.
+
+</details>
 
 ---
 
@@ -268,7 +294,42 @@ the standard, which is a real cost but a survivable one.
 
 ---
 
-## 7. The demo match goes dark on Saturday unless it is re-seeded — new 2026-08-14
+## 7. The demo match — ✅ RESOLVED 2026-08-14. Split in two.
+
+**The owner took the recommendation.** Two surfaces, two mechanisms, and the point of the
+split is that they have almost nothing in common:
+
+1. **In-app "how it works" example: bundled, computed dates, no database.** This is what
+   ships to the App Store. It uses the mock fixtures that already exist, computes its
+   kickoff at read time, and therefore cannot go stale, cannot write anything, works
+   offline and works before sign-in. Briefed as CN-12.
+2. **Public landing demo (`/m/match-on`): keeps its database row, but moves off the
+   owner's personal account.** Briefed as CB-13.
+
+**Why (2) keeps a real row rather than also being faked:** it is the only thing exercising
+the real public read path end to end. That is a smoke test, not just marketing, and it has
+already earned its keep — it is how the `/m/match-on` 404 was found and confirmed fixed.
+
+**Why it must move off the owner's account, which is the part that matters most.** Today the
+seed makes the owner the host of a `locked` match with eleven fabricated players, nine of
+them `isVerified: true`. Once the app is live that is not merely untidy: it appears in the
+owner's own match list; those rows are real to anything that aggregates ratings or
+reliability; and the attendance path treats a locked match nobody checks into as a set of
+no-shows. A weekly demo would quietly generate weekly no-shows against invented people, and
+notify the owner about a match that does not exist.
+
+Re-seeding stays **manual for now** — the owner runs it when they want a fresh demo, and an
+agent asks first every time. A scheduled job is the right answer later, once the demo
+matters to someone other than the owner; putting a timed writer against production before
+then is a liability without a payoff.
+
+**The read-time roll-forward was considered and rejected**, and the reasoning generalises:
+it would show a kickoff that disagrees with the row it came from. A product whose entire
+pitch is that what it tells you is true cannot have its showcase page lie about its own
+data, however harmlessly.
+
+<details>
+<summary>Original entry</summary>
 
 **Status:** has a clock. It stops looking right on **Saturday 2026-08-15, ~4 PM Detroit.**
 
@@ -297,6 +358,8 @@ Three ways out, and it is your call because two of them touch your live database
 
 My recommendation is the first until the demo matters to someone other than you, then the
 second. Nothing is blocked in the meantime.
+
+</details>
 
 ---
 

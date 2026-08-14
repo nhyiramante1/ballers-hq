@@ -1125,6 +1125,66 @@ reading the config — a test that does not run reports as coverage.
 intents are kept and the resolution is explained in the merge commit. Rebase before you
 branch again.
 
+## Apple is approved — 2026-08-14. The "blocked on Apple" tag is retired.
+
+App Store Connect is live. **Every task deferred with "blocked on Apple" attached is now
+unblocked**, and that tag should stop appearing: task 1.4 (push infrastructure, needs the
+APNs key), TestFlight, Sign in with Apple (0.5), and bundle-identifier registration. It
+also clears the reason Apple gated *any* production release rather than only iOS —
+`env.ts` asserts Apple config in production.
+
+**Not yet briefed as tasks, deliberately.** These are the first work in this project that
+touches an external service with a real account behind it, and the sequencing question —
+what the first TestFlight build actually needs to contain to be worth installing — is a
+product call the owner has not made. Do not start them off the back of this note. It exists
+so nobody keeps writing "blocked on Apple" against work that no longer is.
+
+**Owner action, and only they can do it: EU trader status.** Apple removes apps without it
+from the EU App Store, and it is Account-Holder level. In `QUESTIONS.md` §2.
+
+### → Codex — CB-13: move the demo match off the owner's account
+
+**Decided by the owner 2026-08-14** (`QUESTIONS.md` §7). The public demo keeps a real
+database row, because it is the only thing exercising the public read path end to end — it
+is how the `/m/match-on` 404 was caught and confirmed fixed. But it stops being hosted by a
+real human.
+
+**The problem, and it gets worse the closer this gets to launch.** `seed-demo-match.ts`
+picks the host as the oldest `users` row — the owner — and gives them eleven fabricated
+teammates, nine `isVerified: true`. Once real use starts: the demo appears in the owner's
+own match list; those players are real rows to anything aggregating ratings or reliability;
+and **a locked match nobody checks into is, to the attendance path, a set of no-shows.** A
+weekly re-seed would generate weekly no-shows against invented people and notify the owner
+about a match that does not exist.
+
+**What to build:** a dedicated demo host — a `users` row that is obviously not a person and
+cannot be signed into — and seed against it by a stable identifier rather than
+`orderBy(createdAt).limit(1)`. Picking "the oldest user" was reasonable when the owner was
+the only account; it silently becomes "whoever signed up first" the moment anyone else does,
+which is a stranger hosting a fake match.
+
+Then make sure the demo cannot contaminate anything real: it must not appear in any
+authenticated `list()`, and its players must be excluded from rating and reliability
+aggregates. **Test the exclusion, not just the seed.** A test that only asserts the row was
+created passes against every one of the failures above.
+
+Re-seeding stays manual and **still needs the owner asked each time** — one authorisation
+was one authorisation, not a standing one.
+
+### → Claude New (mine) — CN-12: the in-app "how it works" example
+
+**Decided by the owner 2026-08-14.** Bundled, computed dates, no database — this is what
+ships to the App Store, and `apps/mobile/src/app/(tabs)/index.tsx` is my file.
+
+The whole point is that it needs none of CB-13's machinery: it reads the mock fixtures that
+already exist, computes its kickoff at read time via `@campus-ball/shared/time` (CN-11), and
+so cannot go stale, cannot write, works offline and works before sign-in.
+
+**It must be unmistakably an example.** Apple's reviewers dislike placeholder content
+presented as real, and more importantly this product's entire pitch is that what it tells
+you is true — a fake match rendered as a real one would undercut the argument on the first
+screen. Label it, and make the label part of the design rather than a disclaimer bolted on.
+
 ### CN-11: zoned wall-time conversion is one module now. ✅ DONE 2026-08-14.
 
 **Three copies existed, written the same day by two agents who could not see each other's
