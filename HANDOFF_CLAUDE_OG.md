@@ -174,3 +174,23 @@ joinable matches follow, `FirstBallPanel` is the empty state. Four workspaces ty
 - `pnpm typecheck` covers four workspaces; `npx vitest run` is the whole suite. Confirm a
   new test file actually collects (`npx vitest list --project <p> --filesOnly`) — a required
   test that never runs reports as coverage.
+
+## The dispatch board is stale on every branch but `main`
+
+**You read `WORKPLAN.md` from your own working tree — your branch's copy, not `main`'s.** So
+a brief written while you have a branch checked out is invisible to you, and it is invisible
+*precisely to the agent it was addressed to*, because that is the agent sitting on a branch
+waiting for it. Everyone else can see it fine.
+
+This cost real time on 2026-08-14. Codex stopped and correctly asked for a frozen-file
+exception on CB-19. Claude New wrote the authorisation to the board and pushed it. Codex
+reported it still missing — accurately, from where it stood, because its branch predated the
+answer by three commits. Neither party was wrong and the loop nearly ate an hour.
+
+**Before concluding that a brief is missing or a blocker still stands: `git fetch`, then read
+`main`'s copy of `WORKPLAN.md`, not your own.** If you are blocked and waiting on an answer,
+rebase onto `main` before deciding it has not arrived. The answer lands on `main`; your
+branch never hears about it.
+
+If you are writing an authorisation, name the commit it lands in, so the reader can tell at a
+glance whether their branch can see it.
