@@ -3,7 +3,7 @@
  * for adjudication, when dropping out stops being free.
  *
  * This lives in `packages/shared` rather than beside the QStash client because two surfaces
- * now read it. The server schedules jobs from these times and CB-6 decides `no_show` from
+ * need it. The server schedules jobs from these times and CB-6 decides `no_show` from
  * `reconfirm_2h`; the mobile match screen has to tell the player that same deadline in
  * words. A second `- 2h` written on the client would drift from the reminder it is named
  * after, and the screen would then promise a grace period the server does not honour —
@@ -11,6 +11,12 @@
  *
  * `reminderTimes` derives `reconfirm_2h` *from* `dropOutCutoff` rather than repeating the
  * arithmetic, so the two cannot disagree even in principle.
+ *
+ * **Not yet the single source of truth.** `apps/web/src/server/qstash/client.ts` still
+ * declares its own `reminderTimes`, and CB-6's adjudication imports *that* one. The copies
+ * are identical, so nothing renders wrong — but the guarantee above does not hold across
+ * the server until CB-8 collapses them. Collapsing it means editing another agent's file,
+ * which is why it is a brief rather than part of this commit.
  */
 
 export type ReminderKind = "reconfirm_2h" | "final_20m" | "attendance_close";

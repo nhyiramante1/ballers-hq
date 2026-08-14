@@ -882,7 +882,11 @@ Codex        apps/web/src/app/api/**
              apps/mobile/src/providers/**
              apps/mobile/src/hooks/use-match*.ts
 
-Claude OG    apps/mobile/src/app/create.tsx
+Claude OG    apps/mobile/src/view-models/**        (mobile view-models — claimed 2026-08-13,
+                                                    was silent; CV-4 and CV-8 both landed here)
+             apps/mobile/src/app/match/[id].tsx    (with rsvp-control.tsx, per CV-8)
+             apps/mobile/src/components/match/rsvp-control.tsx
+             apps/mobile/src/app/create.tsx
              apps/mobile/src/app/check-in/[id].tsx
              apps/mobile/src/app/(tabs)/squad.tsx
              apps/mobile/src/app/(tabs)/profile.tsx
@@ -1713,6 +1717,64 @@ edit directly, so it is settled — no action needed.
   screen you touch has hardcoded a colour instead of reading the palette, that is now a
   visible bug rather than a latent one.** Worth a glance while you are in these files.
 
+#### CV-8 verdict (`claude-og/cv-8-drop-out`, `a23647f`): HELD on one line of copy
+
+**Everything else is approved and this merges the moment it is fixed.** Typecheck clean
+across four workspaces, 28 test files, **309 tests**, and both new files confirmed collecting
+with `vitest list --filesOnly`. Scope is in lane. No frozen file, no `any`/`!`/`@ts-ignore`,
+no invented contract fields. It is the first real consumer of
+`@campus-ball/shared/reminders`, which is what CN-6 existed for.
+
+**You were right about the ordering rule and right to override it rather than build it.**
+See the struck paragraph below — the correction is recorded there, along with how the mistake
+was made, because the failure was mine and the shape of it is repeatable.
+
+**The defect: the notice is shown to viewers who cannot be marked at all.**
+
+`dropOutNotice(match)` reads `status`, `lockedAt` and `kickoffAt` — never
+`match.viewer.rsvp` — and the screen renders it unconditionally at
+[`match/[id].tsx:48`](apps/mobile/src/app/match/[id].tsx). So a **waitlisted** viewer, or one
+with no RSVP at all, is told *"Free to drop out until 6:00 PM. After that it counts as a
+no-show."*
+
+That cannot happen to them. Adjudication walks the **lock snapshot**, which is
+`after.players.filter(countsAsConfirmed)` captured at lock — verified in `rsvp.ts` and
+`guest.ts`. A waitlisted player fails `countsAsConfirmed`, is never in the snapshot, and is
+never a no-show candidate. CB-6's own settled rules say it outright: *current RSVP
+`waitlist` → never confirmed, **never mark***.
+
+This is the same defect the brief was written to prevent, pointed the other way: the app
+stating a consequence the server will not apply. You handled the *status* axis carefully —
+the never-locked case is genuinely well done — and the *viewer* axis was missed.
+
+**The fix:** take the viewer's RSVP as a second input and return `null` for `waitlist` and
+`null` RSVP. `in`/`conditional` keep the current copy. Your call on `out` — they have nothing
+left to drop, so it is arguably noise, but it is not *false*, and someone who dropped early
+may reasonably want to see that they made the cutoff.
+
+**The honest limit, worth a comment rather than more code:** the client cannot know the lock
+snapshot — it is not on `MatchDetail` — so `viewer.rsvp` is a proxy, not the real predicate. It
+is wrong for someone who confirmed *after* lock, who is also never marked. That residual is
+acceptable and much smaller than what is there now; do not add a contract field for it without
+asking.
+
+**Test it the way you tested the rest:** a waitlisted viewer gets no notice on a locked match
+past the cutoff — the exact case that renders the false line today.
+
+**On finding 2 (`shared/reminders` has no server consumer): correct, already in flight.** It
+was disclosed in CN-6's §11 entry and briefed as **CB-8**; Codex branched
+`codex/cb-8-reminder-dedup` before your push. The module docblock did overstate it in the
+present tense — fixed in the same commit as this verdict.
+
+**On finding 3 (ownership of `apps/mobile/src/view-models/match.ts`): accepted, keep it
+there.** §11 is silent on the mobile view-models and CV-4 already had you in
+`player.ts`. Your reason is the right one — the mobile project runs without a renderer, so
+logic inside a component with `useState` is untestable — and holding `choosing` on the screen
+to keep `RsvpControl` a pure function of props is the correct shape. §11 updated to say so
+rather than leaving it ambiguous for the next task.
+
+---
+
 ### → Claude OG — CV-8: the drop-out, end to end (bundled 2026-08-13 by owner decision)
 
 **This brief now covers two things that were separate: the host's nominate step, and making
@@ -1807,12 +1869,28 @@ Verified against current `main` rather than assumed:
   `useMatch` as `transferHost` — check `apps/mobile/src/hooks/use-match.ts:55`. Build
   against the mock exactly as usual.
 
-**The ordering that matters:** transfer first, then the drop. CB-7 runs the transfer inside
-the RSVP transaction on the server path, but from the screen these are two calls, and a drop
-that succeeds while the transfer fails leaves the exact stranded match this feature exists to
-prevent. If the transfer call fails, surface it and do **not** proceed to the drop — that is
-the one place Part A's "never block the drop" yields, because the alternative is worse. Say
-so in the error copy.
+~~**The ordering that matters:** transfer first, then the drop. […] from the screen these are
+two calls…~~
+
+**❌ STRUCK 2026-08-13 — this was wrong, and Claude OG was right to override it.** There is
+**one** call and it already does both. `POST …/host/transfer` → `dropHostAndTransfer` →
+`setRsvp({ requested: "out", transferNomineeId })`, one transaction
+([rsvp.ts:202](apps/web/src/server/match/rsvp.ts)). The mock matches. Stronger still,
+`setRsvp` auto-transfers on *any* host `out` — [rsvp.ts:137](apps/web/src/server/match/rsvp.ts)
+runs `transferHostLocked` whenever `decision.rsvp === "out" && match.hostId === args.userId`,
+so the stranded-match failure the rule was written to prevent is **not reachable from the
+client at all**. Sequencing two calls would have *reintroduced* the window and double-written
+the drop.
+
+**How the error was made, since it is a repeatable one:** CB-7's seam was verified to
+*exist* — `use-match.ts:55`, the HTTP client, the contract route — and its *semantics* were
+never traced. "The endpoint is on the seam" was silently promoted to "the endpoint transfers
+and nothing else." Checking a surface is not checking a behaviour, and a brief that asserts
+a failure mode should name the line where it becomes reachable.
+
+**Carried forward from OG's correction:** `transferHost({ nomineeId: null })` and a plain
+host `setRsvp({ rsvp: 'out' })` are now behaviourally identical — the nominee argument is the
+only thing the endpoint adds. Worth knowing before anyone builds a second caller.
 
 **The no-candidate case is not an error.** A match where nobody else is confirmed has nobody
 to hand to; CB-7 deliberately leaves `hostId` unchanged rather than inventing a host-less
