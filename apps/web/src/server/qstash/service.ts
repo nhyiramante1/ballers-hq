@@ -11,12 +11,13 @@ type Scheduled = { kind: ReminderKind; messageId: string; notBefore: string };
 export async function publishReminderPair(client: QStashClient, args: {
   matchId: string;
   kickoffAt: Date;
+  durationMin: number;
   destination: string;
 }): Promise<Scheduled[]> {
-  const times = reminderTimes(args.kickoffAt);
+  const times = reminderTimes(args.kickoffAt, args.durationMin);
   const scheduled: Scheduled[] = [];
   try {
-    for (const kind of ["reconfirm_2h", "final_20m"] as const) {
+    for (const kind of ["reconfirm_2h", "final_20m", "attendance_close"] as const) {
       const body = JSON.stringify({ matchId: args.matchId, kind });
       const messageId = await client.publish({
         destination: args.destination,
@@ -36,6 +37,7 @@ export async function publishReminderPair(client: QStashClient, args: {
 export async function scheduleMatchReminders(db: Db, client: QStashClient, args: {
   matchId: string;
   kickoffAt: Date;
+  durationMin: number;
 }): Promise<void> {
   const scheduled = await publishReminderPair(client, { ...args, destination: qstashCallbackUrl() });
   try {
@@ -125,13 +127,16 @@ export function parseReminderBody(body: string): { matchId: string; kind: Remind
   }
   if (!value || typeof value !== "object" || !("matchId" in value) || !("kind" in value) ||
       typeof value.matchId !== "string" ||
-      (value.kind !== "reconfirm_2h" && value.kind !== "final_20m")) {
+      (value.kind !== "reconfirm_2h" && value.kind !== "final_20m" && value.kind !== "attendance_close")) {
     throw new ApiError("validation_failed", "Invalid reminder payload");
   }
   return { matchId: value.matchId, kind: value.kind };
 }
 
-export function reminderDisposition(status: string): "due" | "skipped" {
+export function reminderDisposition(kind: ReminderKind, status: string): "due" | "skipped" {
+  if (kind === "attendance_close") {
+    return status === "completed" || status === "settled" ? "due" : "skipped";
+  }
   return status === "filling" || status === "locked" || status === "at_risk" ? "due" : "skipped";
 }
 
@@ -139,7 +144,7 @@ export async function recordReminderDue(db: Db, reminder: { matchId: string; kin
   return db.transaction(async (tx) => {
     const loaded = await loadMatchForUpdate(tx, reminder.matchId);
     const status = deriveStatus(loaded.facts, loaded.players, loaded.roles, new Date());
-    const disposition = reminderDisposition(status);
+    const disposition = reminderDisposition(reminder.kind, status);
     const dueKind = `reminder.${reminder.kind}.due`;
     const skippedKind = `reminder.${reminder.kind}.skipped`;
     const [existing] = await tx.select({ kind: events.kind }).from(events).where(and(

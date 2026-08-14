@@ -1,4 +1,4 @@
-export type ReminderKind = "reconfirm_2h" | "final_20m";
+export type ReminderKind = "reconfirm_2h" | "final_20m" | "attendance_close";
 
 export type QStashClient = {
   publish(args: {
@@ -10,10 +10,11 @@ export type QStashClient = {
   cancel(messageId: string): Promise<void>;
 };
 
-export function reminderTimes(kickoffAt: Date): Record<ReminderKind, Date> {
+export function reminderTimes(kickoffAt: Date, durationMin: number): Record<ReminderKind, Date> {
   return {
     reconfirm_2h: new Date(kickoffAt.getTime() - 2 * 60 * 60_000),
     final_20m: new Date(kickoffAt.getTime() - 20 * 60_000),
+    attendance_close: new Date(kickoffAt.getTime() + durationMin * 60_000),
   };
 }
 
@@ -33,7 +34,9 @@ export function createQStashClient(args: {
           headers: {
             Authorization: `Bearer ${args.token}`,
             "Content-Type": "application/json",
-            "Upstash-Not-Before": String(Math.floor(message.notBefore.getTime() / 1000)),
+            // QStash accepts whole seconds. Rounding up prevents an end-of-match job
+            // with millisecond precision from being delivered just before check-in closes.
+            "Upstash-Not-Before": String(Math.ceil(message.notBefore.getTime() / 1000)),
             "Upstash-Deduplication-Id": message.deduplicationId,
             "Upstash-Retries": "3",
           },

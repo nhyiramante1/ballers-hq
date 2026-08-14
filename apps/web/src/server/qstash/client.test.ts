@@ -2,10 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import { createQStashClient, reminderTimes } from "./client";
 
 describe("QStash client", () => {
-  it("calculates both reminder deadlines from kickoff", () => {
-    expect(reminderTimes(new Date("2026-08-14T20:00:00Z"))).toEqual({
+  it("calculates the two reminders and attendance close from kickoff", () => {
+    expect(reminderTimes(new Date("2026-08-14T20:00:00Z"), 75)).toEqual({
       reconfirm_2h: new Date("2026-08-14T18:00:00Z"),
       final_20m: new Date("2026-08-14T19:40:00Z"),
+      attendance_close: new Date("2026-08-14T21:15:00Z"),
     });
   });
 

@@ -1,6 +1,7 @@
 import { getDb } from "@campus-ball/db";
 import { ApiError } from "@/server/errors";
 import { apiResponse } from "@/server/http";
+import { adjudicateNoShows } from "@/server/match/attendance";
 import { parseReminderBody, recordReminderDue } from "@/server/qstash/service";
 import { verifyQStashSignature } from "@/server/qstash/signature";
 
@@ -26,6 +27,12 @@ export async function POST(request: Request) {
     } catch {
       throw new ApiError("unauthorized", "Invalid QStash signature");
     }
-    return { status: await recordReminderDue(getDb(), parseReminderBody(body)) };
+    const reminder = parseReminderBody(body);
+    const db = getDb();
+    const status = await recordReminderDue(db, reminder);
+    if (status === "due" && reminder.kind === "attendance_close") {
+      await adjudicateNoShows(db, { matchId: reminder.matchId });
+    }
+    return { status };
   });
 }
