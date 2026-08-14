@@ -43,6 +43,36 @@ overflow introduced.
 review and land, same as any incoming branch. Full reasoning is in the commit message
 (`e1e192f`).
 
+## Stale item on the board — the CV-1 nit is fixed, and was worse than recorded
+
+`WORKPLAN.md`'s `### → Claude OG` CV-1 section still carries this as open:
+
+> One nit, not worth a commit on its own: `never prints a zero count in any headline` uses
+> `not.toMatch(/0/)`, which would also reject a legitimate `10 more to lock`. It passes
+> only because the fixture forces `needed === 0`. Tighten it if you touch that file again.
+
+**Fixed in `66695ef`.** Worth folding in because the diagnosis was understated rather than
+wrong, and the real version is a better cautionary note than the recorded one.
+
+It was not an over-broad `/0/`. The file held **literal backspace bytes** (`0x08`) where
+the source needed the two-character escape `\b` — written by a shell one-liner whose
+escaping collapsed. The regex was therefore `/<BS>0<BS>/`, matchable by nothing, so the
+guard **passed vacuously**: it would have accepted the exact broken copy it was written to
+catch. `grep` rendered it as `/0/` because backspace prints invisibly; only `od -c`
+exposed it.
+
+Now word-bounded and verified in both directions rather than trusted — `"At risk — need 0
+more"` and `"0 more to lock"` are rejected, `"10 more to lock"` is accepted — plus a
+positive case asserting that legitimate copy, so an unbounded regex fails the suite and a
+vacuous one cannot pass it by accident.
+
+The transferable part, if you want it in `DESIGN_DIRECTION.md` or the workplan's process
+notes rather than as a CV-1 footnote: **do not write test content through shell
+one-liners**, and assert that a guard *rejects* the bad input rather than only that it
+accepts the good. This was the second time in one review cycle that a test written to be
+careful is what made a defect durable — the first being an assertion that pinned
+`"At risk — need 0 more"` as intended behaviour.
+
 ## Worth knowing, not mine to act on
 
 **Codex has an unpushed branch:** `codex/backend-bug-sweep` (`5ec2c41`), one commit on top
