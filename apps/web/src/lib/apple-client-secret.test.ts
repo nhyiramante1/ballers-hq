@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   APPLE_CLIENT_SECRET_LIFETIME_SECONDS,
   generateAppleClientSecret,
-} from "./generate-apple-client-secret";
+} from "./apple-client-secret";
 
 function decodeJson(segment: string): Record<string, unknown> {
   const parsed: unknown = JSON.parse(Buffer.from(segment, "base64url").toString("utf8"));

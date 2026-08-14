@@ -1,64 +1,19 @@
 import { readFile } from "node:fs/promises";
-import { sign } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+import {
+  APPLE_SERVICES_ID,
+  APPLE_TEAM_ID,
+  generateAppleClientSecret,
+} from "../src/lib/apple-client-secret";
 
-export const APPLE_TEAM_ID = "D26WGBJ7D3";
-export const APPLE_SERVICES_ID = "com.nhyiramante.realballers.web";
-export const APPLE_CLIENT_SECRET_LIFETIME_SECONDS = 180 * 24 * 60 * 60;
-
-type AppleClientSecretInput = {
-  privateKey: string;
-  keyId: string;
-  teamId: string;
-  clientId: string;
-  now?: Date;
-};
-
-export type AppleClientSecret = {
-  token: string;
-  issuedAt: Date;
-  expiresAt: Date;
-};
-
-function jsonSegment(value: object): string {
-  return Buffer.from(JSON.stringify(value)).toString("base64url");
-}
-
-function requiredValue(value: string, name: string): string {
-  const trimmed = value.trim();
-  if (!trimmed) throw new Error(`${name} must not be empty`);
-  return trimmed;
-}
-
-/** Generates Apple's ES256 client-secret JWT with a conservative 180-day lifetime. */
-export function generateAppleClientSecret(input: AppleClientSecretInput): AppleClientSecret {
-  const keyId = requiredValue(input.keyId, "Key ID");
-  const teamId = requiredValue(input.teamId, "Team ID");
-  const clientId = requiredValue(input.clientId, "Services ID");
-  const issuedAtSeconds = Math.floor((input.now ?? new Date()).getTime() / 1000);
-  const expiresAtSeconds = issuedAtSeconds + APPLE_CLIENT_SECRET_LIFETIME_SECONDS;
-  const header = jsonSegment({ alg: "ES256", kid: keyId, typ: "JWT" });
-  const payload = jsonSegment({
-    iss: teamId,
-    iat: issuedAtSeconds,
-    exp: expiresAtSeconds,
-    aud: "https://appleid.apple.com",
-    sub: clientId,
-  });
-  const signingInput = `${header}.${payload}`;
-  const signature = sign("sha256", Buffer.from(signingInput), {
-    key: input.privateKey,
-    dsaEncoding: "ieee-p1363",
-  }).toString("base64url");
-
-  return {
-    token: `${signingInput}.${signature}`,
-    issuedAt: new Date(issuedAtSeconds * 1000),
-    expiresAt: new Date(expiresAtSeconds * 1000),
-  };
-}
-
+/**
+ * CLI wrapper only. The signing itself lives in `src/lib/apple-client-secret.ts` so it can
+ * be tested — this directory is excluded from the default suite because its other tests
+ * write to the owner's live database.
+ *
+ * Unlike its neighbours, this script touches no database and is safe to run without asking.
+ */
 async function main(argv: string[]): Promise<void> {
   const { values } = parseArgs({
     args: argv,
@@ -89,7 +44,7 @@ async function main(argv: string[]): Promise<void> {
 
   process.stdout.write([
     "APPLE_CLIENT_SECRET (copy the value inside the quotes):",
-    `APPLE_CLIENT_SECRET=\"${generated.token}\"`,
+    `APPLE_CLIENT_SECRET="${generated.token}"`,
     "",
     `EXPIRES - RENEW BEFORE: ${generated.expiresAt.toISOString()}`,
     "Apple sign-in will stop when this JWT expires; schedule renewal now.",
