@@ -1640,6 +1640,50 @@ duplication before anyone builds on the wrong copy.
 
 </details>
 
+#### CB-11 · Two of the three mobile tabs have no backend. After CB-9.
+
+Found 2026-08-14 while tracing whether avatars survive on real data. **`routes` in the frozen
+contract declares five endpoints that do not exist.** Compare it against
+`apps/web/src/app/api/**`:
+
+```text
+me                 /api/me                        ✗ no route
+players            /api/players                   ✗ no route
+player(id)         /api/players/[id]              ✗ no route
+addPlayer(id)      /api/matches/[id]/players      ✗ no route
+registerPushToken  /api/push/register             ✗ no route  (Apple-blocked, leave it)
+```
+
+`playerSummarySchema` has **zero references anywhere in `apps/web/src`** — it is a contract
+type the server never produces.
+
+**So the squad tab and the profile tab have no server behind them at all.** They work today
+only because `apps/mobile` still defaults to the mock. Flip `MatchApiProvider` to real mode
+and two of three tabs break — the same shape as the `listVenues` gap CV-2 surfaced, which is
+why that one is worth remembering: it was found by a screen needing data, not by a test.
+
+**Build `/api/me`, `/api/players` and `/api/players/[playerId]`.** `service.ts` already has
+the hard part — `toPlayerSummary` (around line 95) computes `showRate`, `reliabilityBadge`,
+`matchesPlayed` and `displayRating` from real history. This is largely exposing what exists.
+
+**Depends on CB-9 and the dependency is the interesting part.** `toPlayerSummary` reads
+`profile?.rating` and returns `rating: null` when there is no profile, and `matchesPlayed`
+falls back to history length. Ship these routes before CB-9 and every real account returns
+`rating: null` and `matchesPlayed: 0`, so the squad screen renders "Rating hidden" and "New"
+for everybody — which looks like a working screen with disappointing data rather than a
+missing profile row. **Do CB-9 first.**
+
+**One thing already verified, so you do not need to re-derive it:** `avatarUrl` comes from
+`view.userImage` (`service.ts:102`), i.e. `users.image`, not from `profiles`. Avatars survive
+the missing-profile bug. `displayName` also falls back through `profile?.displayName ??
+view.userName ?? "Player"`. Those two degrade gracefully; `rating` and `matchesPlayed` do not.
+
+**Scope guard:** `/api/players` returns the viewer's squad, which needs a definition of
+"squad" that does not exist yet — probably players sharing a recent match. **Do not invent
+one silently.** Propose it here with your reasoning before building, or implement the
+narrowest defensible version and say plainly on the board what you chose and what it
+excludes.
+
 #### CB-10 · The landing page's main call-to-action is dead. Small, take it with CB-9.
 
 Found while verifying avatars against the running app on 2026-08-14. **`/m/match-on` returns
@@ -1928,6 +1972,38 @@ there.** §11 is silent on the mobile view-models and CV-4 already had you in
 logic inside a component with `useState` is untestable — and holding `choosing` on the screen
 to keep `RsvpControl` a pure function of props is the correct shape. §11 updated to say so
 rather than leaving it ambiguous for the next task.
+
+---
+
+#### CV-9 addendum — read this before you finish. Owner finding, 2026-08-14.
+
+**You are mid-branch (`claude-og/cv-9-signed-in-home`, `7c9455e`) and this affects what you
+are building right now**, which is why it is here rather than in a review afterwards.
+
+**The owner caught the mobile home doing this and the web home is about to inherit it.**
+`Call for ball` sat as the third of three equal-width buttons under the next match. The other
+two act on *that* match; this one creates a different one. Stacked identically they read as a
+set, and the odd one out was the only control that left the screen's subject. Structurally it
+was worse than it looked: the button was nested inside the `hero` container whose entire
+subject is `next`, so the container's scope and its last child's scope disagreed.
+
+Fixed on mobile in `5270acb` — lifted out of the hero, placed below everything the screen is
+about, behind a rule, and **rendered only when a next ball exists**, because the empty state
+already offers it as its primary action. Same label in both places would put it on screen
+twice with two different weights.
+
+**Apply the same rule on the web home, and take the general form of it rather than the
+specific fix:** a control that changes what the screen is *about* does not belong in a group
+with controls that act on the screen's subject. Your CV-9 brief already asks for "call a
+ball" as the empty state's primary action — that part is right and unchanged. This is about
+where it goes when there *is* a match.
+
+**Related, and yours to judge rather than mine to prescribe:** on mobile, `MatchCard` is
+already pressable to the same destination as the `View match` button — two controls, one
+destination, adjacent. I left it alone because removing the button depends on whether the
+card reads as tappable, which wants a measurement rather than an opinion. If your web
+composition has the same shape, you are better placed to settle it than I am, since you did
+the layout passes. Say what you decided and why.
 
 ---
 
