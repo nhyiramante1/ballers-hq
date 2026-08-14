@@ -1133,14 +1133,62 @@ APNs key), TestFlight, Sign in with Apple (0.5), and bundle-identifier registrat
 also clears the reason Apple gated *any* production release rather than only iOS —
 `env.ts` asserts Apple config in production.
 
-**Not yet briefed as tasks, deliberately.** These are the first work in this project that
-touches an external service with a real account behind it, and the sequencing question —
-what the first TestFlight build actually needs to contain to be worth installing — is a
-product call the owner has not made. Do not start them off the back of this note. It exists
-so nobody keeps writing "blocked on Apple" against work that no longer is.
+**Briefed below as CN-13, CB-14 and CB-15/CN-14.** All three are blocked on an artefact only
+the owner can produce from Apple's console, and each brief names which one. **Do not start
+one before its artefact exists** — the whole point of these tasks is talking to a real
+service, and stubbing that out produces code nobody has run.
 
-**Owner action, and only they can do it: EU trader status.** Apple removes apps without it
-from the EU App Store, and it is Account-Holder level. In `QUESTIONS.md` §2.
+**Owner action, and only they can do it: EU trader status — or, more likely, avoiding it.**
+Apple removes apps without a trader declaration from the EU App Store. The requirement keys
+off *where the app is distributed*, not where the developer lives, and the App Store
+defaults to all territories. Two ways out, and the second is probably right here: declare
+trader status, which for an Individual enrolment **publishes the owner's legal name, address
+and phone number** on the EU listing; or drop the EU from the app's territory availability,
+which makes the requirement not apply. A Calvin campus football app gains nothing from EU
+distribution. Territory availability is set on the app record, so this is not actionable
+until one exists. `QUESTIONS.md` §2.
+
+### → Claude New (mine) — CN-13: app identity and capabilities
+
+**Blocked on the owner choosing a bundle identifier**, which is the one decision here that
+cannot be undone — it is permanent once an App Store Connect record exists, and it is the
+name every other Apple artefact hangs off.
+
+Then: set it in the Expo app config, and declare the two capabilities the roadmap already
+depends on, Push Notifications and Sign in with Apple. `apps/mobile` config is mine.
+
+Worth knowing before starting: the identifier is registered at **developer.apple.com** under
+Certificates, Identifiers & Profiles — not in App Store Connect, which is the console the
+owner is looking at. Two different sites, and confusing them is the usual first hour lost.
+
+### → Codex — CB-14: push infrastructure (task 1.4)
+
+**Blocked on the APNs key**, a `.p8` the owner generates at developer.apple.com → Keys.
+**It downloads exactly once and can never be re-downloaded** — if it is lost the key is
+revoked and reissued. Do not start until it exists and is in the environment; a push path
+built against a placeholder key is a path nobody has run.
+
+This is the first thing in the project that sends something to a person's device rather than
+returning it to a caller, so the failure modes are new: a send that fails silently, a token
+that has gone stale because the app was reinstalled, and a retry that turns one reminder into
+five. CB-8's reminder dedup is the existing prior art and should be reused rather than
+reinvented.
+
+### → Codex + Claude New — CB-15 / CN-14: Sign in with Apple (task 0.5)
+
+**Blocked on CN-13**, since the capability hangs off the bundle identifier.
+
+Split along the existing lanes. Codex owns the provider configuration and the server side —
+`env.ts` already anticipates Apple and asserts it in production. I own the button, since
+`apps/web/src/components/auth/**` is mine, and mobile has no sign-in of any kind yet (CN-8),
+which is the larger gap this eventually closes.
+
+**Apple's sign-in has a wrinkle Google's does not, and it is worth knowing before design
+rather than after:** the user can withhold their real email, in which case Apple sends a
+relay address, and the display name arrives **only on the very first authorisation** and
+never again. CB-9's `profileDisplayName` falls back to the email local-part, which for a
+relay address is a meaningless string of digits. That fallback needs a better answer here
+than it needs for Google.
 
 ### → Codex — CB-13: move the demo match off the owner's account
 
