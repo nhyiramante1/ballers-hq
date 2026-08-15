@@ -146,6 +146,13 @@ export const publicMatchSchema = z.object({
   players: z.array(
     z.object({
       displayName: z.string(),
+      /**
+       * Null for every guest, and not by a policy branch: a photo can only come from a
+       * `users` row, and a guest has none. `isVerified` is host *approval* of a tap-in,
+       * not membership — an approved guest is still accountless — so keying the photo off
+       * the account is what actually carries the owner's "members only" decision.
+       */
+      avatarUrl: z.string().nullable(),
       badge: z.enum(RELIABILITY_BADGE),
       isVerified: z.boolean(),
     }),

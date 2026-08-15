@@ -181,6 +181,7 @@ export async function getPublicMatch(db: Db, slug: string): Promise<PublicMatch>
     .select({
       player: matchPlayers,
       userName: users.name,
+      userImage: users.image,
       profileName: profiles.displayName,
       matchesPlayed: profiles.matchesPlayed,
     })
@@ -248,6 +249,9 @@ export async function getPublicMatch(db: Db, slug: string): Promise<PublicMatch>
       const matchesPlayed = Math.max(row.matchesPlayed ?? 0, history.length);
       return {
         displayName: row.profileName ?? row.userName ?? row.player.guestName ?? "Guest",
+        // Comes from the joined `users` row, so it is null for a guest without a branch
+        // saying so. See the note on `publicMatchSchema`.
+        avatarUrl: row.userImage ?? null,
         badge: reliabilityBadge(history.length === 0 ? 0.8 : showRate(history), matchesPlayed),
         isVerified: row.player.isVerified,
       };
