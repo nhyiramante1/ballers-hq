@@ -10,11 +10,25 @@ import { APP_NAME, APP_SCHEME, BUNDLE_ID } from "@campus-ball/shared/config";
  * app name is a one-line change in packages/shared/src/config.ts rather than a
  * find-and-replace across both front ends and the store listing.
  */
+/**
+ * EAS identity. Written here rather than in `app.json` because `eas init` can only
+ * auto-write a static config — with a dynamic one it prints the id and expects you to
+ * place it, which is where it usually ends up in the wrong file or not at all.
+ *
+ * `owner` is the Expo account the project belongs to; `projectId` is what associates this
+ * source tree with builds, credentials and registered devices on that account. A wrong or
+ * missing `projectId` produces a new empty project rather than an error.
+ */
+const EXPO_OWNER = "nhyiramante1";
+const EAS_PROJECT_ID = "6060896f-7791-46df-aa93-c51ef1d05818";
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: APP_NAME,
   slug: "real-ballers",
   scheme: APP_SCHEME,
+  owner: EXPO_OWNER,
+  extra: { ...config.extra, eas: { projectId: EAS_PROJECT_ID } },
   ios: {
     ...config.ios,
     bundleIdentifier: BUNDLE_ID,
