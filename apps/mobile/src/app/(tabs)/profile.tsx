@@ -137,6 +137,16 @@ export default function ProfileScreen() {
             <StatTile label="Timing" value={punctualityCopy(player.punctualityMinutes)} />
             <StatTile label="Matches played" value={String(player.matchesPlayed)} />
           </View>
+
+          {/* Below the card, not beside it. This tab's subject is how you are doing;
+              account settings are a different thing that happens to belong to the same
+              person, and putting them at the end keeps the screen's one dominant object
+              intact. */}
+          <ActionButton
+            label="Account"
+            tone="secondary"
+            onPress={() => router.push('/account')}
+          />
         </>
       )}
     </Screen>
