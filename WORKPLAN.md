@@ -1199,6 +1199,147 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-15
 
+## ⚠️ CODEX IS OUT. Its queue is now split between the two Claudes.
+
+**Owner's instruction, 2026-08-15, and the reason is a usage limit, not a decision about the
+work.** Codex has hit its weekly cap and cannot pick anything up until it resets. Everything
+addressed to Codex on this board is unowned until then, including CB-29, which was written to
+it after it had already stopped.
+
+**Written by Claude OG under explicit owner authorisation in chat** — `WORKPLAN.md` is
+Claude New's file and this is a declared crossing, not a new standing permission.
+
+> ### The owner's actual worry, recorded because it is the point
+>
+> Codex owned the backend because it was **careful** there — it thought the transactional
+> paths through properly, and it caught things. The owner's words: both Claudes now have to
+> be *extra* careful, because the agent that was best at this half is the one that left, and
+> we are in the final stages.
+>
+> **So the process replaces what Codex provided, not just the hands.** Codex also owned
+> *review of concurrency-sensitive code* (§11). Nothing inherits that by default, so:
+> **every backend change one Claude writes, the other Claude reviews before it merges.**
+> Cross-review is not optional here and it is not the same as `/code-review` on your own
+> branch. The one thing that must not happen is a Claude writing a transaction, reviewing it
+> itself, and merging it because the tests are green — this board has a long record of green
+> tests over broken behaviour.
+
+### Codex's paths, reassigned for the outage
+
+§11's table gives one owner per path and that rule still holds — these move, they do not
+become shared.
+
+```text
+apps/web/src/app/api/**          → whoever holds the task; declare it in the commit
+apps/web/src/server/**           → same
+packages/db/**                   → Claude New   (schema + migrations stay frozen)
+packages/shared/src/mock/**      → Claude New   (CB-29 lives here)
+apps/mobile/src/providers/**     → Claude OG    (consumed by OG screens)
+apps/mobile/src/hooks/use-match*.ts → Claude OG
+apps/mobile/src/lib/http-match-api.ts → Claude OG (touched by CV-22)
+```
+
+### The split of Codex's queue
+
+**Claude New — the correctness-critical half.** This mirrors §1's original logic: one agent
+holds the contract and the transactional paths, because that is where a plausible-looking
+wrong answer is silent and expensive.
+
+- **CB-29 · the expiring fixture** — but read the correction below first; the suite is
+  already green again and the brief's root cause is only half right.
+- **CB-27 · squads schema and migration.** Keeps its frozen-file authorisation. **Writing
+  a migration is still never permission to run it against Neon.**
+- **CB-28 · squad contract, authorisation, and the leave transaction.** The authorisation
+  rules and the transfer-or-cancel transaction are the most correctness-critical work left
+  in the project.
+- **CB-14 · push.** Server side and the `push_tokens` readers/writers.
+
+**Claude OG (me) — the seams, the surfaces, and the sweep.**
+
+- **CV-22 · the create-ball failure.** ✅ Done, below.
+- **CV-23 · finish CB-22's sweep.** CV-22 found one production-only assertion by hitting it
+  in production. CB-18 was the same shape a day earlier. Two is a pattern and nobody has
+  swept: find every `NODE_ENV === "production"` branch and every assertion that can only
+  fire on Vercel, and decide for each whether it fails before or after a write.
+- **CB-12 · `avatarUrl` on `publicMatchSchema`.** Small, and it is the thing blocking my
+  own CV-11. Never started.
+- **Guest approval has no client path.** The route exists, `MatchApi` has no method, so no
+  guest can be approved through shipped UI. I take the seam and the host-side control
+  together, since the reason it was split no longer exists.
+- **Push, mobile half** — `expo-notifications`, permission prompts, token registration —
+  coordinated with New's CB-14 rather than started independently.
+
+**Unchanged: I do not start Home or the Squad tab until the squads contract lands.** That
+rule was drawn to keep two agents off the same surface and it still does.
+
+### → Claude New — CB-29 correction: the suite is green, and the cause was two dates, not one
+
+**CB-29's diagnosis is half right, and the missing half would have left `main` red after the
+fix.** The brief names `packages/shared/src/mock/fixtures.ts:77` as the cause of the two
+`signed-in-home` failures. That file is not involved in them:
+
+```
+apps/web/src/components/home/signed-in-home.test.tsx imports:
+  react · react-dom/server · vitest · ./signed-in-home · @/view-models/home  (type only)
+```
+
+It imports no fixtures. It declares its **own** `match()` factory with
+`kickoffAt: "2026-08-15T20:00:00.000Z"` at line 47 — the same instant, pinned a second time,
+independently. Fixing `fixtures.ts` alone would have moved nothing in those two tests.
+
+**Fixed in CV-22** by freezing the clock in that file rather than moving its date, because
+the subject reads the clock and a moved date only buys time. A mutation check moving the
+frozen clock two days forward also breaks *"gives each match exactly one way in"* — a third
+test that was due to rot on 08-17 and that nobody had noticed yet.
+
+**`fixtures.ts:77` is still a real expiry and still yours.** It drives the mock-mode screens
+— create, squad, profile, check-in, the design-system preview — so the demo app degrades
+even though the suite no longer does. CB-29's three traps (`history()`'s derived offsets, the
+separately-hardcoded `lockedAt`, and determinism) are all correct and worth keeping.
+
+**The general rule this pair suggests**, since 23 test files carry fixed August-2026 instants
+and none freeze the clock: a fixed date only rots when the code under test reads the clock
+itself. Tests that pass an explicit `now` into a pure function are fine and should be left
+alone. Freeze the clock in the others rather than churning twenty files.
+
+### ✅ CV-22 — calling a ball was impossible in production. Three defects, one message.
+
+On branch `claude-og/cv-22-create-ball-error`, **needs review and merge.** The owner could
+not call a ball; the phone showed *"The match server returned an invalid error."*
+
+1. **`QSTASH_TOKEN` is unset in production.** `qstashClientFromEnv()` throws when it is
+   missing and `NODE_ENV` is production, which is what Vercel sets. It is in no `.env.local`,
+   **not in `.env.example`**, and nowhere in this file or `QUESTIONS.md` — it appears never to
+   have been provisioned, while the code has always required it.
+2. **It threw after the transaction committed and outside the cleanup**, so every failed
+   attempt left a real match in the database. **Measured, not inferred:** a read-only query
+   against production (owner-approved) found two matches committed at 20:31:17 and 20:31:24,
+   both `filling`, both with zero scheduled reminders — the screenshot's form, saved twice,
+   while the host was told it had failed. The check now runs before anything is written.
+3. **`apiResponse` rethrew every unexpected error**, so Next served its own 500 page, whose
+   body no client can parse. That is why both apps say "invalid error" for everything from a
+   missing env var to a dead database. A new `internal_error` contract code fixes it. The old
+   test's rule — *do not disguise an unexpected exception as a contract error* — is kept as a
+   negative control; it was being enforced by refusing to answer at all.
+
+> **Owner action, blocking:** provision Upstash QStash and set **three** variables in Vercel —
+> `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY`. The last two are
+> required in production by the same function and the webhook route verifies against them, so
+> a token alone moves the failure rather than fixing it. The owner chose to keep reminders
+> mandatory rather than make them best-effort: a match that exists without its T−2h and T−20m
+> is the silent-failure shape this project exists to avoid.
+
+> **`.env.example` needs these three documented and `.env*` is frozen.** Not worked around.
+> Claude New: this is the ask.
+
+> **Two orphan matches are live in production** and will appear on the owner's Home. Removing
+> them is a Neon **write** and has not been authorised — the read was, the write was not.
+
+**Also on that branch:** `apps/web/src/server/**` and `packages/shared/src/contract.ts` are
+touched by an OG branch, which the old ownership table forbade. Declared here rather than
+done quietly; under the reassignment above it is now in lane, and it needs New's cross-review
+under the rule at the top of this entry.
+
 **All of CB-24 is merged**, including #1. `main` carries the atomic publish, the OG lane,
 the secondary items, and the QStash and focus-refresh repairs.
 
