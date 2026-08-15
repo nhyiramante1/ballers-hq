@@ -360,6 +360,18 @@ export function createMatchService(db: Db = getDb()): MatchService {
         and(eq(venues.id, input.venueId), eq(venues.isActive, true)),
       );
       if (!venue) throw new ApiError("validation_failed", "Venue is not available");
+      /**
+       * Resolved before anything is written, because it throws when the reminder
+       * transport is misconfigured and it used to be called *after* the transaction
+       * committed — outside the try/catch below that deletes a half-made match.
+       *
+       * That cost real rows. On 2026-08-15 `QSTASH_TOKEN` was unset in production, so
+       * two matches were committed, the config assertion threw on the next line, no
+       * cleanup ran, and the host was told creation had failed while both matches sat
+       * in the database. Reminders are mandatory, so refusing is right; refusing after
+       * writing is not.
+       */
+      const qstash = qstashClientFromEnv();
       const id = crypto.randomUUID();
       await db.transaction(async (tx) => {
         await tx.insert(matches).values({
@@ -399,7 +411,6 @@ export function createMatchService(db: Db = getDb()): MatchService {
         });
         await recordEvent(tx, { kind: "match.published", matchId: id, userId });
       });
-      const qstash = qstashClientFromEnv();
       if (qstash) {
         try {
           await scheduleMatchReminders(db, qstash, {

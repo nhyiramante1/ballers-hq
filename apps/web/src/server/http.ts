@@ -44,11 +44,30 @@ export async function apiResponse<T>(work: () => Promise<T>): Promise<Response> 
       );
     }
     if (error instanceof ZodError) {
+      console.error("[api] response violated the API contract", error);
       return Response.json(
-        { error: "validation_failed", message: "Server response violated the API contract" },
+        { error: "internal_error", message: "The match server returned data it should not have" },
         { status: 500 },
       );
     }
-    throw error;
+
+    /**
+     * Anything else is our fault and the client still deserves a parseable answer.
+     *
+     * This used to rethrow, so Next served its own 500 page and every client fell back
+     * to "the match server returned an invalid error" — a message that cannot tell a
+     * missing environment variable from a dead database. It hid a real production
+     * outage: `QSTASH_TOKEN` was unset on Vercel, so every attempt to call a ball threw
+     * here, and the only thing anyone could see was that something, somewhere, failed.
+     *
+     * The old test's principle is kept: an unexpected exception must not be disguised as
+     * a domain failure. `internal_error` claims nothing about the request. The cause is
+     * logged rather than returned, because the message may name internals.
+     */
+    console.error("[api] unhandled exception", error);
+    return Response.json(
+      { error: "internal_error", message: "Something went wrong on the match server" },
+      { status: httpStatusFor.internal_error },
+    );
   }
 }
