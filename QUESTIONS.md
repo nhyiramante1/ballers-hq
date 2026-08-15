@@ -32,6 +32,23 @@ decisions and device findings to pick up before assigning the next mobile work:
   set a player’s football positions. Treat both as real backlog items rather than assuming
   the Expo dev-client gear is an app settings surface.
 
+### Follow-up product decisions — 2026-08-15
+
+- **Positions:** players may select up to two positions: a primary and a secondary. The
+  available choices are Goalkeeper, Defender, Midfielder, and Forward. Position data is a
+  preference for a future automatic team balancer, not a constraint that can prevent a
+  balanced lineup from being made.
+- **Post-match ratings:** only the aggregate is visible. After a 24-hour rating window, a
+  player sees the average score and the names of everyone who rated them, but never learns
+  which score came from which person. This keeps feedback accountable without turning a
+  single low score into a one-to-one dispute.
+- **Notification controls:** v1 has one match-notifications switch. Per-notification
+  controls are explicitly deferred until after v1.
+
+**Still deliberately open:** whether rating notes ship in the first version, and if so
+whether their authors are disclosed. The numeric-rating decision above does not imply an
+answer for notes.
+
 ---
 
 ## 1. Google OAuth — ✅ RESOLVED 2026-08-14. Sign-in works end to end.
