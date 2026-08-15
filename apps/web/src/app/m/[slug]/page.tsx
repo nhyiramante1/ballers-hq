@@ -5,6 +5,7 @@ import { getDb } from "@campus-ball/db";
 
 import { PublicMatchView } from "@/components/public-match/public-match-view";
 import { GuestTapInForm } from "@/components/public-match/guest-tap-in-form";
+import { acceptsGuestTapIn } from "@/view-models/public-match";
 import { ApiError } from "@/server/errors";
 import { getPublicMatch } from "@/server/match/guest";
 
@@ -40,5 +41,13 @@ export default async function PublicMatchPage({ params }: Props) {
   // the `main` landmark, so the one action a visitor without the app can take was
   // unreachable by landmark navigation — on the page whose entire premise is that its
   // readers do not have the app.
-  return <PublicMatchView match={match} guestAction={<GuestTapInForm match={match} />} />;
+  // ...and withheld entirely once the server would refuse it. A cancelled match still
+  // gets opened from a link someone shared days ago, and offering a stranger a form to
+  // join something that is not happening is worse than offering nothing.
+  return (
+    <PublicMatchView
+      match={match}
+      guestAction={acceptsGuestTapIn(match.status) ? <GuestTapInForm match={match} /> : undefined}
+    />
+  );
 }

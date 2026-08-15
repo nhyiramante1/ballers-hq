@@ -4,7 +4,7 @@ import { createMockApi } from '@campus-ball/shared/mock';
 import { describe, expect, it } from 'vitest';
 
 import type { MatchPlayer } from '@campus-ball/shared/contract';
-import { countdownLabel, defaultKickoffDate, dropOutNotice, hostHandoffCandidates, kickoffIso, orderMatches, requiredRoleBlocker, rsvpCopy, separateRoster, statusLabel, viewerOwnsRole } from './match';
+import { acceptsActions, closedCopy, countdownLabel, defaultKickoffDate, dropOutNotice, hostHandoffCandidates, kickoffIso, orderMatches, requiredRoleBlocker, rsvpCopy, separateRoster, statusLabel, viewerOwnsRole } from './match';
 
 /** Kickoff 4:30 PM EDT, so the T-2h drop-out cutoff falls at 2:30 PM local / 18:30Z. */
 const KICKOFF = '2026-08-22T20:30:00.000Z';
@@ -61,6 +61,33 @@ describe('match view model', () => {
     ]);
 
     expect(ordered.map((match) => match.id)).toEqual(['filling']);
+  });
+
+  it('accepts actions on exactly the statuses the server accepts', () => {
+    // Mirrors three server rules that agree: `decideRsvp` refuses unpublished and
+    // cancelled matches, role claims refuse draft/cancelled/completed/settled, and
+    // `assertGuestTapInAllowed` refuses the same four. Rendering the controls anyway
+    // meant offering a button whose only outcome was an error.
+    for (const status of ['filling', 'at_risk', 'locked', 'live'] as const) {
+      expect(acceptsActions(status)).toBe(true);
+    }
+    for (const status of ['draft', 'cancelled', 'completed', 'settled'] as const) {
+      expect(acceptsActions(status)).toBe(false);
+    }
+  });
+
+  it('keeps `live` open, because the server does', () => {
+    // The server allows an RSVP right up to `matchEndsAt` — someone realising at kickoff
+    // that they cannot make it should still be able to say so, which is the whole reason
+    // dropping out stays possible. The mock disagrees and rejects `live`; the server is
+    // the truth and the disagreement is flagged for CB-22.
+    expect(acceptsActions('live')).toBe(true);
+  });
+
+  it('says why the controls are gone, for every closed status', () => {
+    for (const status of ['draft', 'cancelled', 'completed', 'settled'] as const) {
+      expect(closedCopy(status).length).toBeGreaterThan(0);
+    }
   });
 
   it('formats countdowns without negative time', () => {

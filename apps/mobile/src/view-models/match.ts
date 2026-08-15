@@ -21,6 +21,48 @@ export function isFinished(status: MatchSummary['status']): boolean {
 }
 
 /**
+ * Whether the server will accept an action on this match at all.
+ *
+ * Mirrors three server rules that happen to agree: `decideRsvp` refuses an unpublished or
+ * cancelled match and anything past its end; role claims refuse `draft`, `cancelled`,
+ * `completed` and `settled`; and `assertGuestTapInAllowed` refuses the same four. So one
+ * predicate covers RSVP, roles and guest tap-in rather than three near-copies.
+ *
+ * The screens used to render those controls regardless, which meant offering a button
+ * whose only possible outcome was an error the reader could not have predicted. Showing a
+ * control that cannot work is the dead-control failure this codebase keeps rejecting; the
+ * new part here is that the control *looks* live rather than merely doing nothing.
+ *
+ * **A near-copy of this exists in `apps/web/src/view-models/public-match.ts`** because the
+ * poster needs the same answer and cannot import from here. Named identically on purpose.
+ * Consolidating both into `packages/shared` is the right end state and is raised on the
+ * board rather than taken unilaterally — that package is not mine.
+ *
+ * `live` is deliberately *open*. The server allows an RSVP right up to `matchEndsAt`,
+ * because someone realising at kickoff that they cannot make it should still be able to
+ * say so. Note the mock disagrees and rejects `live`; the server is the truth and the
+ * disagreement is flagged for CB-22.
+ */
+export function acceptsActions(status: MatchSummary['status']): boolean {
+  return !isFinished(status) && status !== 'draft';
+}
+
+/** Why the controls are gone, in the reader's terms rather than the server's. */
+export function closedCopy(status: MatchSummary['status']): string {
+  switch (status) {
+    case 'cancelled':
+      return 'This match was called off. Nothing more to answer.';
+    case 'completed':
+    case 'settled':
+      return 'This match is over. What happened is recorded above.';
+    case 'draft':
+      return 'This ball has not been called yet, so nobody can answer it.';
+    default:
+      return '';
+  }
+}
+
+/**
  * Upcoming matches, soonest-and-most-urgent first.
  *
  * **Terminal statuses are filtered out, not merely sorted last.** Ordering them to the

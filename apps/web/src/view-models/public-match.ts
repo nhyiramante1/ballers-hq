@@ -38,6 +38,24 @@ export function publicCountCopy(match: Pick<PublicMatch, "counts" | "minPlayers"
  */
 export { showsReliabilityMark } from "@campus-ball/shared/reliability";
 
+/**
+ * Whether a stranger can still tap in on this poster.
+ *
+ * Mirrors `assertGuestTapInAllowed`, which refuses `draft`, `cancelled`, `completed` and
+ * `settled`. The form rendered regardless, so a link shared on Saturday still offered a
+ * "tap in" on a match that had been called off — a stranger filling in their name and Snap
+ * handle to join something that is not happening. On the one surface this product shows
+ * people who do not have the app, that is the worst place to be wrong.
+ *
+ * **A near-copy lives in `apps/mobile/src/view-models/match.ts` as `acceptsActions`**,
+ * because both surfaces need the same answer and neither can import the server rule.
+ * Named to be findable; consolidating into `packages/shared` is raised on the board rather
+ * than done here, since that package is not mine.
+ */
+export function acceptsGuestTapIn(status: PublicMatch["status"]): boolean {
+  return !["draft", "cancelled", "completed", "settled"].includes(status);
+}
+
 export function publicRosters(match: Pick<PublicMatch, "players">) {
   return {
     verified: match.players.filter((player) => player.isVerified),

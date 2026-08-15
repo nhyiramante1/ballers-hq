@@ -4,7 +4,7 @@ import type { Venue } from '@campus-ball/shared/contract';
 import { createMatchInput } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -14,6 +14,7 @@ import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
 import { DEFAULT_KICKOFF_TIME, defaultKickoffDate, kickoffIso } from '@/view-models/match';
+import { isSignedOut } from '@/view-models/sign-in';
 
 const roleOptions: RoleKind[] = ['ball', 'cones', 'bibs'];
 
@@ -43,6 +44,7 @@ export default function CreateMatchScreen() {
   const [venues, setVenues] = useState<Venue[]>([]);
   const [venueId, setVenueId] = useState<string | null>(null);
   const [venuesFailed, setVenuesFailed] = useState(false);
+  const [venuesLoading, setVenuesLoading] = useState(true);
   const [kickoffDate, setKickoffDate] = useState(defaultKickoffDate);
   const [kickoffTime, setKickoffTime] = useState(DEFAULT_KICKOFF_TIME);
   const [durationMin, setDurationMin] = useState('90');
@@ -54,6 +56,7 @@ export default function CreateMatchScreen() {
   const [issues, setIssues] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [signedOut, setSignedOut] = useState(false);
 
   const fieldStyle = [styles.input, { color: theme.text, borderColor: theme.border, backgroundColor: theme.backgroundElement }];
   // Shown under the duration field. Check-in closes at kickoff + this, and CB-6 marks a
@@ -67,14 +70,16 @@ export default function CreateMatchScreen() {
   // No default is pre-selected. The venue decides where people physically go and which
   // check-in radius applies, and the three sit 300m to several miles apart — a silently
   // pre-filled one is the field a host is most likely to skim past and get wrong.
-  useEffect(() => {
-    let active = true;
+  const loadVenues = useCallback(() => {
+    setVenuesLoading(true);
+    setVenuesFailed(false);
     api.listVenues().then(
-      (result) => { if (active) setVenues(result); },
-      () => { if (active) setVenuesFailed(true); },
+      (result) => { setVenues(result); setVenuesLoading(false); },
+      () => { setVenuesFailed(true); setVenuesLoading(false); },
     );
-    return () => { active = false; };
   }, [api]);
+
+  useEffect(() => loadVenues(), [loadVenues]);
 
   async function submit() {
     setServerError(null);
@@ -114,7 +119,11 @@ export default function CreateMatchScreen() {
       const match = await api.createMatch(parsed.data);
       router.replace(`/match/${match.id}` as never);
     } catch (cause) {
-      setServerError(cause instanceof ApiClientError ? cause.message : 'Could not create this match.');
+      // A session can expire while a long form is being filled in, and "Could not create
+      // this match" plus a button that submits it again is a loop with no exit. Signing
+      // in is the only thing that changes the outcome, so it is what gets offered.
+      if (isSignedOut(cause)) setSignedOut(true);
+      else setServerError(cause instanceof ApiClientError ? cause.message : 'Could not create this match.');
     } finally {
       setPending(false);
     }
@@ -127,9 +136,21 @@ export default function CreateMatchScreen() {
       <ThemedText type="title">New match</ThemedText>
       <Field label="Venue" error={issues.venueId}>
         {venuesFailed ? (
-          <ThemedText themeColor="warning">Could not load the venues. Try again in a moment.</ThemedText>
+          // Was a sentence saying "try again in a moment" with nothing to try it with —
+          // and the venue is required, so the whole form was unusable from there.
+          <>
+            <ThemedText themeColor="warning">Could not load the pitches.</ThemedText>
+            <ActionButton label="Try again" tone="secondary" onPress={loadVenues} />
+          </>
+        ) : venuesLoading ? (
+          <ThemedText themeColor="textSecondary">Loading pitches…</ThemedText>
         ) : venues.length === 0 ? (
-          <ThemedText themeColor="textSecondary">Loading venues…</ThemedText>
+          // Distinguished from loading, which it used to be indistinguishable from: an
+          // empty successful response rendered "Loading venues…" forever, so a real
+          // configuration problem looked like a slow network.
+          <ThemedText themeColor="warning">
+            No pitches are set up yet, so there is nowhere to call a ball.
+          </ThemedText>
         ) : (
           <View accessibilityRole="radiogroup" style={styles.venues}>
             {venues.map((venue) => (
@@ -156,6 +177,14 @@ export default function CreateMatchScreen() {
       <Field label="Teams" error={issues.teamMode}><View style={styles.options}>{(['none', 'draft', 'auto'] as TeamMode[]).map((mode) => <Choice key={mode} label={mode} selected={teamMode === mode} onPress={() => setTeamMode(mode)} />)}</View></Field>
       <Field label="Required roles" error={issues.requiredRoles}><View style={styles.options}>{roleOptions.map((role) => <Choice key={role} label={role} selected={requiredRoles.includes(role)} onPress={() => toggleRole(role)} />)}</View></Field>
       <Field label="Notes (optional)" error={issues.notes}><TextInput accessibilityLabel="Match notes" multiline value={notes} onChangeText={setNotes} style={[fieldStyle, styles.notes]} /></Field>
+      {signedOut && (
+        <>
+          <ThemedText themeColor="textSecondary">
+            Your session ended while you were filling this in. Sign in and the ball is one tap away.
+          </ThemedText>
+          <ActionButton label="Sign in" onPress={() => router.push('/sign-in')} />
+        </>
+      )}
       {serverError && <ThemedText themeColor="warning">{serverError}</ThemedText>}
       <ActionButton label={pending ? 'Calling ball…' : 'Call the ball'} disabled={pending} onPress={submit} />
     </Screen>
