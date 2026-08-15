@@ -1367,6 +1367,48 @@ that has gone stale because the app was reinstalled, and a retry that turns one 
 five. CB-8's reminder dedup is the existing prior art and should be reused rather than
 reinvented.
 
+### CB-23: ✅ FIXED 2026-08-15 by Codex. Read this before touching pnpm again.
+
+**Only one thing repairs a gutted virtual store, and it is not any of the obvious ones.**
+
+```
+pnpm install                      "Already up to date" in 338ms
+pnpm install --force              "Already up to date"
+rm node_modules/.modules.yaml     "Already up to date"
+removing the 4 workspace dirs     "Already up to date"
+```
+
+**What worked:** rename the entire **root** `node_modules`, reinstall from the frozen
+lockfile, with Metro stopped. Nothing short of that made pnpm re-link.
+
+**Cause, both times:** `pnpm store prune` removed the packages every workspace junction
+pointed at, while `node_modules` still referenced them. pnpm's up-to-date check reads
+`.modules.yaml` and the lockfile hash — it never verifies a link resolves — so every
+subsequent install skipped the repair.
+
+**Do not run `pnpm store prune` on this repo.** It has now caused two multi-hour outages and
+solved nothing either time. Stop Metro and Expo before any dependency rebuild.
+
+**Why it hid for so long:** root `node_modules` holds real directories, so root resolution
+kept working. All 445 tests and all four typechecks stayed green throughout. **Green tests
+were never evidence the tree was healthy** — they only ever exercised root resolution, and I
+said the tree was functionally correct on that basis. It was not.
+
+**My acceptance test in the original brief was wrong and Codex corrected it.** I asked for
+`apps/mobile/node_modules/expo/bin` to list `cli`. Under the deliberate hoisted layout
+`expo` lives at the root and is not expected there at all. The valid test is functional:
+
+```powershell
+pnpm --filter @campus-ball/mobile exec expo start --dev-client
+```
+
+Asserting a filesystem path instead of a behaviour is the same mistake as testing that a
+guard exists rather than that it fires — which this board has caught in code repeatedly.
+Worth noticing it is just as easy to make about an environment.
+
+<details>
+<summary>Original brief, kept for the evidence it gathered</summary>
+
 ### → Codex — CB-23: the workspace link layer is dead. OWNER IS WALKING THROUGH THIS WITH YOU.
 
 **Interactive, not fire-and-forget.** The owner is at the terminal and wants to work through
@@ -1433,6 +1475,8 @@ pnpm --filter @campus-ball/mobile exec expo start --dev-client
 and all four workspaces still typecheck with 47 files / 445 tests green. **Report what
 actually fixed it**, because this is the second instance and the third would be worth
 preventing rather than diagnosing again.
+
+</details>
 
 ### → Codex — CB-22: answer the question CB-21 was actually for
 
