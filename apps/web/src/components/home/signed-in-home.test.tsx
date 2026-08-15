@@ -6,18 +6,23 @@ import { SignedInHome } from "./signed-in-home";
 import type { HomeMatch } from "@/view-models/home";
 
 /**
- * The clock is frozen because these fixtures are fixed instants and this component asks
- * whether a kickoff is still ahead.
+ * The clock is frozen because this component reads the real one and these fixtures are
+ * fixed instants.
  *
- * Without it the file rots on a schedule. Two of these tests went red on 2026-08-15 at
- * 20:00Z against an untouched `main` — the fixture kickoff below is that exact instant,
- * so the matches stopped being joinable mid-afternoon and the suite started failing for
- * a reason with nothing to do with the code. `main` was correctly verified green that
- * morning; the verification simply expired.
+ * Without it the file rots on a schedule. Two tests here went red on 2026-08-15 at 20:00Z
+ * against an untouched `main` — the fixture kickoff below is that exact instant, so the
+ * matches stopped being joinable mid-afternoon and the suite began failing for a reason
+ * with nothing to do with the code. `main` was correctly verified green that morning; the
+ * verification simply expired.
  *
- * Note what does *not* need this: most fixed-date tests in this repo pass an explicit
- * `now` into a pure function, and those cannot rot. A test only needs a frozen clock
- * when the code under test reads the clock itself.
+ * Frozen rather than made relative (`now + 8h`), because a fixture that moves every run
+ * hides the off-by-one at the boundary that a fixed instant would catch.
+ *
+ * Note what does *not* need this: most fixed-date tests in this repo pass an explicit `now`
+ * into a pure function, and those cannot rot. A test only needs a frozen clock when the code
+ * under test reads the clock itself — `SignedInHome` calls `homeSections(matches)` without a
+ * `now`, deliberately, since threading one through as a prop would be reshaping the
+ * component to suit the harness.
  */
 const NOW = new Date("2026-08-15T12:00:00.000Z");
 beforeEach(() => {
