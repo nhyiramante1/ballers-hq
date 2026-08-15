@@ -1,7 +1,7 @@
 import type { PlayerSummary } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
-import { router } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { PlayerRow } from '@/components/player/player-row';
@@ -59,7 +59,10 @@ export default function SquadScreen() {
     }
   }, [api]);
 
-  useEffect(() => void load(), [load]);
+  // On focus, not on mount — see the note in `profile.tsx`. This tab is still mounted
+  // behind the sign-in screen it sent someone to, so a mount effect never runs again and
+  // the "Sign in" state persists after they have.
+  useFocusEffect(useCallback(() => void load(), [load]));
 
   const roster = sortPlayers(players);
 

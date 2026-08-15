@@ -8,7 +8,7 @@ import { ActionButton } from '@/components/ui/action-button';
 import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { useAuthClient } from '@/providers/auth-session-provider';
-import { startGoogleSignIn } from '@/view-models/sign-in';
+import { signInLanding, startGoogleSignIn } from '@/view-models/sign-in';
 
 /**
  * Signing in, on the phone.
@@ -35,8 +35,18 @@ export default function SignInScreen() {
     setPending(true);
     setError(null);
     const outcome = await startGoogleSignIn(authClient.signIn.social);
-    if (!outcome.ok) setError(outcome.message);
-    setPending(false);
+    if (!outcome.ok) {
+      setError(outcome.message);
+      setPending(false);
+      return;
+    }
+    // The path CV-13 never wrote. Everything in that branch reasoned about failure —
+    // clearing pending, staying silent on cancellation, not stranding anyone — and left
+    // the case where it works doing nothing at all, which is what the owner hit on the
+    // first real device sign-in.
+    const landing = signInLanding(router.canGoBack());
+    if (landing.action === 'back') router.back();
+    else router.replace(landing.href);
   }
 
   return (

@@ -2,7 +2,21 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ApiClientError } from '@campus-ball/shared/mock';
 
-import { isSignedOut, startGoogleSignIn } from './sign-in';
+import { isSignedOut, signInLanding, startGoogleSignIn } from './sign-in';
+
+describe('signInLanding', () => {
+  it('returns you to whatever sent you here', () => {
+    // The profile or squad tab bounced you; going back is what you were trying to do.
+    expect(signInLanding(true)).toEqual({ action: 'back' });
+  });
+
+  it('goes home on a cold start, where there is nothing behind this screen', () => {
+    // CV-15 was shipped with no success path at all, so the app sat on the sign-in screen
+    // after a successful sign-in. A bare `back()` here would be the same bug in a new
+    // costume: nothing to return to, so nothing visibly happens.
+    expect(signInLanding(false)).toEqual({ action: 'replace', href: '/' });
+  });
+});
 
 describe('isSignedOut', () => {
   it('is true only for the failure that a retry cannot fix', () => {

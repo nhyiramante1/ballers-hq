@@ -29,6 +29,24 @@ export function isSignedOut(cause: unknown): boolean {
   return cause instanceof ApiClientError && cause.code === 'unauthorized';
 }
 
+export type SignInLanding = { action: 'back' } | { action: 'replace'; href: '/' };
+
+/**
+ * Where a successful sign-in puts you.
+ *
+ * A pure decision rather than two lines inside the screen, because CV-15 exists precisely
+ * because the success path was never thought about — it deserves somewhere it can be
+ * stated and checked rather than being an implicit consequence of navigation calls.
+ *
+ * Going back is right whenever something sent you here: the profile tab bounced you, and
+ * returning to it is what you were trying to do. It is wrong on a cold start, where there
+ * is nothing behind this screen and `back()` either does nothing or leaves the app on a
+ * dead end — which is the same shape as the bug this replaces.
+ */
+export function signInLanding(canGoBack: boolean): SignInLanding {
+  return canGoBack ? { action: 'back' } : { action: 'replace', href: '/' };
+}
+
 /** The shape this needs from Better Auth's client. Structural, so the real client fits. */
 export type SocialSignIn = (input: {
   provider: string;
