@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { AppleSignInButton } from '@/components/auth/apple-sign-in-button';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { Screen } from '@/components/ui/screen';
@@ -77,23 +78,21 @@ export default function SignInScreen() {
         </ThemedText>
       </View>
 
-      {/* **Apple first, and equal in every visible respect.** Apple's review rules require
-          their button to be no smaller and no less prominent than any other provider's, and
-          that is enforced at submission rather than advised. Same component, same tone, same
-          full-width size as Google — the ordering is the one remaining axis of prominence,
-          and giving it to Apple costs nothing.
+      {/* **Apple first, and no longer sharing our button.** CV-19 matched the app's visual
+          system and flagged that Apple's guidelines govern the mark; CV-21 is the owner
+          ruling that the review rule wins. Apple's button is drawn by Apple on iOS, so it
+          looks like theirs and not like ours — deliberately.
 
-          Both disable while either is in flight. Two concurrent OAuth flows overwrite each
-          other's `state`, which the web button already learned; here it would also mean two
-          browsers opening over the app. */}
-      {(['apple', 'google'] as const).map((provider) => (
-        <ActionButton
-          key={provider}
-          label={pending === provider ? 'Opening…' : PROVIDER_LABEL[provider]}
-          disabled={pending !== null}
-          onPress={() => signIn(provider)}
-        />
-      ))}
+          Prominence parity still holds and still matters: both are full width and 48 tall,
+          and Apple renders first. Both disable while either is in flight, because two
+          concurrent OAuth flows overwrite each other's `state` and would open two browsers
+          over the app. */}
+      <AppleSignInButton disabled={pending !== null} onPress={() => signIn('apple')} />
+      <ActionButton
+        label={pending === 'google' ? 'Opening…' : PROVIDER_LABEL.google}
+        disabled={pending !== null}
+        onPress={() => signIn('google')}
+      />
 
       {error && (
         <ThemedText accessibilityRole="alert" themeColor="warning">
