@@ -7,6 +7,33 @@
 
 ---
 
+## Remote owner update — 2026-08-15
+
+The owner is remote and can currently communicate only through Codex. These are explicit
+decisions and device findings to pick up before assigning the next mobile work:
+
+- **Approved:** replace the generic text-only Apple sign-in control with an Apple-compliant
+  branded button. The App Store rule takes precedence over matching the existing visual
+  system exactly.
+- **APNs environment:** Codex checked `apps/web/.env.local` by variable presence only;
+  `APNS_PRIVATE_KEY_BASE64`, `APNS_KEY_ID`, and `APNS_TEAM_ID` are all present and non-empty.
+  No credential value was displayed, logged, decoded, or copied. CB-14 is not waiting on an
+  owner environment step.
+- **Current installed iOS development build fails to resolve `expo-web-browser`.** The
+  package is declared in the workspace, but it is not bundled into that already-installed
+  client. This leaves the sign-in screen at “OPENING GOOGLE…” and crashes the trace route.
+  Rebuild the development client before treating the browser return path as diagnosed.
+- **After web sign-in, “Open in Calvin Ballers” followed by mobile sign-in left the owner
+  stuck on the opening state.** Re-test the deep-link and OAuth return path after the rebuilt
+  client exists; preserve the original shared-match destination when it succeeds.
+- **The trace completed browser sign-in but did not return to the app.** This is a report, not
+  yet a root cause: repeat it after the rebuilt client removes the missing-module failure.
+- **Product gaps reported by the owner:** mobile has no sign-out method, and there is no UI to
+  set a player’s football positions. Treat both as real backlog items rather than assuming
+  the Expo dev-client gear is an app settings surface.
+
+---
+
 ## 1. Google OAuth — ✅ RESOLVED 2026-08-14. Sign-in works end to end.
 
 Credentials are in `apps/web/.env.local`, the owner completed a real Google sign-in, and
