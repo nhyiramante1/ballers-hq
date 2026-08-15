@@ -19,7 +19,10 @@ import { APP_NAME, APP_SCHEME, BUNDLE_ID } from "@campus-ball/shared/config";
  * source tree with builds, credentials and registered devices on that account. A wrong or
  * missing `projectId` produces a new empty project rather than an error.
  */
-const EXPO_OWNER = "nhyiramante1";
+// The Expo *account* that owns the project, which is not the username you log in with —
+// `eas init` rejected `nhyiramante1` and named `nhyiramante1s-team`, Expo's default team
+// for a personal account. Getting this wrong fails loudly at init, which is the good case.
+const EXPO_OWNER = "nhyiramante1s-team";
 const EAS_PROJECT_ID = "6060896f-7791-46df-aa93-c51ef1d05818";
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
