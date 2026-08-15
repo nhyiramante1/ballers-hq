@@ -1,7 +1,7 @@
 import type { PlayerSummary } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { PlayerRow } from '@/components/player/player-row';
@@ -10,6 +10,7 @@ import { ActionButton } from '@/components/ui/action-button';
 import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
+import { createRefreshTracker } from '@/hooks/use-match-refresh';
 import { sortPlayers, squadSummary } from '@/view-models/player';
 import { isSignedOut } from '@/view-models/sign-in';
 
@@ -38,14 +39,40 @@ export default function SquadScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [signedOut, setSignedOut] = useState(false);
+  /**
+   * **Decided, not overlooked: a quiet refresh renders nothing.** CV-17 asked for this call
+   * and it is mine.
+   *
+   * The point of CB-26 was that a refresh must not disturb content that is already correct.
+   * A spinner on every tab focus reintroduces the disturbance in a smaller form — it fires
+   * constantly, usually resolves in milliseconds, and usually changes nothing, so it would
+   * train the reader to ignore it. Failure stays visible: an error still renders, and a
+   * `401` still routes to sign-in.
+   *
+   * Tracked anyway, rather than dropped, so this screen keeps the exact shape of
+   * `use-matches` — the brief asked for the shared convention, not a local variant of it,
+   * and rendering an indicator later becomes one line in a known place.
+   */
+  const [refreshing, setRefreshing] = useState(false);
+
+  const refreshTracker = useRef(createRefreshTracker());
 
   const load = useCallback(async () => {
-    setLoading(true);
+    // CB-26's tracker rather than a second convention of my own. `useFocusEffect` alone
+    // fixed staleness and introduced a flicker: every return to this tab set `loading`
+    // and cleared a roster that was already correct on screen. Blocking only until the
+    // first load succeeds; every later pass is quiet.
+    const token = refreshTracker.current.begin();
+    setLoading(token.initial);
+    setRefreshing(!token.initial);
     setError(null);
     setSignedOut(false);
     try {
-      setPlayers(await api.listPlayers());
+      const loaded = await api.listPlayers();
+      if (!refreshTracker.current.markLoaded(token)) return;
+      setPlayers(loaded);
     } catch (cause) {
+      if (!refreshTracker.current.isCurrent(token)) return;
       // Separated from every other failure because retrying it cannot work. CB-21 caught
       // that CV-13 answered this for the profile tab and left this screen offering a
       // control that fails identically forever — the shape that commit argued against.
@@ -55,14 +82,21 @@ export default function SquadScreen() {
         setError(cause instanceof ApiClientError ? cause.message : 'Could not load the squad.');
       }
     } finally {
-      setLoading(false);
+      if (refreshTracker.current.isCurrent(token)) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, [api]);
 
   // On focus, not on mount — see the note in `profile.tsx`. This tab is still mounted
   // behind the sign-in screen it sent someone to, so a mount effect never runs again and
-  // the "Sign in" state persists after they have.
-  useFocusEffect(useCallback(() => void load(), [load]));
+  // the "Sign in" state persists after they have. Leaving invalidates work in flight, so
+  // a slow response cannot land on a screen the reader has already left.
+  useFocusEffect(useCallback(() => {
+    void load();
+    return () => refreshTracker.current.invalidate();
+  }, [load]));
 
   const roster = sortPlayers(players);
 

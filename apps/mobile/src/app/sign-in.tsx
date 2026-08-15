@@ -34,8 +34,17 @@ export default function SignInScreen() {
   async function signIn() {
     setPending(true);
     setError(null);
-    const outcome = await startGoogleSignIn(authClient.signIn.social, () =>
-      authClient.getSession(),
+    // Both wrapped, and the asymmetry that used to be here is settled rather than tidied.
+    // CB-24 asked whether passing `signIn.social` detached loses its receiver. It does
+    // not: Better Auth resolves it through `createDynamicPathProxy`, whose apply trap is
+    // `async (_, __, args)` — it ignores the target *and* `thisArg`, closing over the
+    // route path and the fetch client lexically (`better-auth/dist/client/proxy.mjs:31`).
+    // So detaching was safe; it just did not match the call beside it, and one of the two
+    // forms had to be wrong to read. Arrows for both, because a reader should not have to
+    // open the proxy source to know why one argument looked different from the other.
+    const outcome = await startGoogleSignIn(
+      (input) => authClient.signIn.social(input),
+      () => authClient.getSession(),
     );
     if (!outcome.ok) {
       setError(outcome.message);
