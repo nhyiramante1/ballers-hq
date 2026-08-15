@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
+import { and, asc, eq, ne } from "drizzle-orm";
 import {
   getDb,
   matchPlayers,
@@ -18,18 +18,15 @@ import type {
   MatchSummary,
   PlayerSummary,
 } from "@campus-ball/shared";
-import { displayRating } from "@campus-ball/shared/rating";
 import {
   expectedTurnout,
-  punctualityMinutes,
-  reliabilityBadge,
-  showRate,
   type MatchOutcome,
 } from "@campus-ball/shared/reliability";
 import { ApiError } from "../errors";
 import { qstashClientFromEnv } from "../qstash/client";
 import { excludeDemoMatches } from "../demo-match/config";
 import { scheduleMatchReminders } from "../qstash/service";
+import { loadHistories, toPlayerSummary } from "../player/service";
 import { lockSnapshotPayload } from "./attendance";
 import { loadMatchForUpdate, recordEvent } from "./repository";
 import {
@@ -79,79 +76,16 @@ function isConfirmed(rsvp: string, isVerified: boolean): boolean {
   return isVerified && (rsvp === "in" || rsvp === "conditional");
 }
 
-function historyFor(
-  userId: string,
-  histories: ReadonlyMap<string, MatchOutcome[]>,
-): MatchOutcome[] {
-  return histories.get(userId) ?? [];
-}
-
 function playerSummary(
   view: PlayerView,
   histories: ReadonlyMap<string, MatchOutcome[]>,
 ): PlayerSummary | null {
-  const userId = view.matchPlayer.userId;
-  if (!userId) return null;
-  const profile = view.profile;
-  const history = historyFor(userId, histories);
-  const rate = history.length === 0 ? null : showRate(history);
-  const matchesPlayed = Math.max(profile?.matchesPlayed ?? 0, history.length);
-
-  return {
-    id: userId,
-    displayName: profile?.displayName ?? view.userName ?? "Player",
-    avatarUrl: view.userImage,
-    snapHandle: profile?.snapHandle ?? null,
-    positions: profile?.positions ?? [],
-    jerseyNo: profile?.jerseyNo ?? null,
-    rating: profile ? displayRating(profile.rating) : null,
-    isProvisional: matchesPlayed < 5,
-    matchesPlayed,
-    badge: reliabilityBadge(rate ?? 0.8, matchesPlayed),
-    showRate: rate,
-    punctualityMinutes: punctualityMinutes(history),
-  };
-}
-
-async function loadHistories(
-  db: Db,
-  userIds: string[],
-  now: Date,
-): Promise<Map<string, MatchOutcome[]>> {
-  const result = new Map<string, MatchOutcome[]>();
-  if (userIds.length === 0) return result;
-
-  const rows = await db
-    .select({
-      userId: matchPlayers.userId,
-      attendance: matchPlayers.attendance,
-      checkedInAt: matchPlayers.checkedInAt,
-      kickoffAt: matches.kickoffAt,
-      durationMin: matches.durationMin,
-      hostId: matches.hostId,
-    })
-    .from(matchPlayers)
-    .innerJoin(matches, eq(matches.id, matchPlayers.matchId))
-    .where(
-      and(
-        inArray(matchPlayers.userId, userIds),
-        ne(matchPlayers.attendance, "unknown"),
-      ),
-    )
-    .orderBy(desc(matches.kickoffAt));
-
-  for (const row of excludeDemoMatches(rows)) {
-    if (!row.userId || row.attendance === "unknown") continue;
-    if (row.kickoffAt.getTime() + row.durationMin * 60_000 > now.getTime()) continue;
-    const history = result.get(row.userId) ?? [];
-    history.push({
-      kickoffAt: row.kickoffAt,
-      attendance: row.attendance,
-      checkedInAt: row.checkedInAt,
-    });
-    result.set(row.userId, history);
-  }
-  return result;
+  return toPlayerSummary({
+    userId: view.matchPlayer.userId,
+    userName: view.userName,
+    userImage: view.userImage,
+    profile: view.profile,
+  }, histories);
 }
 
 function toMatchPlayer(
