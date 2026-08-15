@@ -1367,7 +1367,39 @@ that has gone stale because the app was reinstalled, and a retry that turns one 
 five. CB-8's reminder dedup is the existing prior art and should be reused rather than
 reinvented.
 
-### → Codex — CB-21: point the phone app at the real API
+### → Codex — CB-22: answer the question CB-21 was actually for
+
+**CB-21's code is merged and correct. Its investigation did not happen, and that was the
+task.** The brief said the list of predicted mock/real disagreements was a starting point
+and that the point was finding out what else is wrong. Reopening it as its own task so
+"CB-21 done" does not stand in for a discovery that was never made.
+
+**First, and it gates everything else: can Expo Go receive `realballers://`?** Expo Go
+registers its own scheme, so a custom one generally does not reach it. If it cannot, then
+signing in on a phone is not exercisable until an EAS development build exists — nobody has
+made one — and that moves the build from "later" to "required next", which is a decision the
+owner needs to make. **Report the answer either way. A negative answer is a result, not a
+failure**, and it is more useful today than any amount of code.
+
+Then, with real mode actually pointed at `ball.nhyiramante.com`, find what breaks. Known
+starting points, all of them still unchecked:
+
+- **Ids.** Fixtures use readable strings; the database issues UUIDs. Anything that assumed
+  the fixture shape breaks quietly.
+- **Loading states.** The mock resolves instantly, so every spinner and skeleton in this app
+  is unexercised. A real network makes them visible for the first time.
+- **Empty and error states against real data**, which is a different population from the
+  fixtures — the seeded database has three venues, one demo match and one real account.
+
+**Write down what you find even where you do not fix it.** A list of eleven small
+disagreements is a better outcome here than three of them silently repaired, because the
+owner is about to decide whether to build for a device and needs to know what is waiting.
+
+**Commit messages: explain the decision, not the change.** CB-21 landed as a bare subject
+and the board carries the same note against CB-4. Removing a guard in favour of a default is
+a judgement worth a paragraph.
+
+### → Codex — CB-21: ✅ code merged 2026-08-14. Investigation reopened as CB-22.
 
 **The owner has asked for this and it is unblocked.** CB-19 gave mobile a session, CV-13 a
 way to start one, CB-20 the last two missing routes. `https://ball.nhyiramante.com` is live
