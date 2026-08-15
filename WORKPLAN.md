@@ -1189,6 +1189,75 @@ side-channel is no longer needed — the gate is staffed.
 > and it was scoped to that branch rather than standing. Anyone claiming broader
 > authority from it is over-reading it.
 
+## ✅ SIGN-IN WORKS ON THE PHONE — 2026-08-15. The largest hole in the product is closed.
+
+**Confirmed by the owner on a real device.** The Squad tab renders their real account from
+the real API — name, avatar, `80 · PROVISIONAL · NEW` — which means a session was
+established, stored, attached to a request, and read back. Every mobile screen before today
+had only ever rendered fixtures.
+
+**The diagnosis this board carried was probably wrong, and that is worth more than the
+fix.** CV-15 was corrected to say "the cookie is not being written", and everything
+downstream — CB-25's server branch, the trusted-origin theory, the two silent returns in
+`signIn.social` — was built on that. Nothing was changed on the server. What changed was:
+
+1. `startGoogleSignIn` now calls `getSession()` and requires real data (CV-17's half of
+   CB-24 #2), and
+2. the tabs re-fetch on focus instead of on mount (CV-15, CB-26, CV-17).
+
+**If the cookie had genuinely never been written, neither of those could have helped.** So
+the likeliest reading is that the cookie was being stored all along and *nothing ever
+looked* — the tabs fetched on mount, behind a sign-in screen that never unmounted them.
+That is CV-15's second question, the one filed as the smaller half.
+
+**Stated as the likeliest reading rather than a conclusion**, because it was not measured:
+the trace exists and has not been run, and a single run would settle it. The pattern is the
+one this project keeps catching in itself — a cause inferred from one signal that could not
+distinguish the states it was asked about. It was inferred twice here, and the second
+inference was mine.
+
+**Cleanup owed:** `apps/mobile/src/app/sign-in-trace.tsx` and the `__DEV__` button in
+`sign-in.tsx` were explicitly temporary and come out together. Worth one run first if
+anyone wants the above settled rather than assumed.
+
+### → Claude OG — CV-18: there is no way to sign out. Never built, not broken.
+
+**Found by the owner within minutes of the first successful sign-in**, which is exactly when
+it could first be found — until today nobody could get *in* on a phone, so nothing could
+reveal there was no way out.
+
+```
+grep -rn "signOut|sign-out|Sign out" apps/mobile/src   ->   zero matches
+```
+
+Not a defect in an existing control. **There is no control.** `profile.tsx`'s only actions
+are "Sign in" when signed out and "Try again" on failure. The web app has had this since
+CN-7 (`session-nav`); the phone app never got it. Same shape as CV-13's finding that the
+only `signIn` in the tree was a false positive in a comment — a missing thing nobody had
+written down, surviving because every document tracked what was *blocked* rather than what
+did not exist.
+
+The mechanism is small: `authClient.signOut()`, and `@better-auth/expo` clears its
+SecureStore entry as part of it. **The screen it lives on is the real question**, and it is
+bigger than sign-out:
+
+**There is no settings surface in this app.** The gear in the owner's screenshot is Expo's
+dev-client menu, not ours. Sign-out needs somewhere to live, and so does **in-app account
+deletion**, which is now fully specified in `QUESTIONS.md` §5b and is an Apple review
+requirement. Design the surface once for both rather than bolting a sign-out button onto the
+profile tab and then rediscovering the problem when deletion lands.
+
+Worth deciding deliberately and stating in the commit: where a signed-out person lands, and
+whether anything is confirmed before signing out. Do **not** reuse the deletion confirmation
+pattern here — signing out is reversible and should not be dressed as though it were not.
+
+### CB-25 — stood down. See the sign-in entry above.
+
+The server branch was assigned against a diagnosis that no longer looks right, and nothing
+on the server was changed to make sign-in work. **Do not start it.** If the trace is ever
+run and shows the redirect carried no cookie, this comes back; until then it is a fix for a
+problem with no evidence behind it.
+
 ### → Claude OG **and** Codex — CV-16 / CB-25: sign-in. Both branches pre-assigned.
 
 **The instrument exists. `apps/mobile/src/app/sign-in-trace.tsx`, reachable from the

@@ -44,13 +44,23 @@ fixtures.
 
 **`main` is green: 47 test files, 445 tests, four workspaces typecheck clean.**
 
-### The one thing standing in the way
+### ✅ Mobile sign-in works — 2026-08-15
 
-**Mobile sign-in does not establish a session.** Google consent completes, the browser closes
-itself, and Squad and Home still show signed out. Ruled out already, so do not re-derive:
-the server sends the correct `redirect_uri`; the deep link fires; the storage *read* is
-character-for-character what `@better-auth/expo@1.6.27` does internally; all four peer
-dependencies are present. **The cookie is not being written.** CV-15 has the detail.
+**Confirmed on the owner's device.** The Squad tab renders their real account from the real
+API. A session is established, stored, attached and read back. This was the largest hole in
+the product and it is closed.
+
+**Do not trust the old diagnosis if you find it quoted anywhere.** This file and the board
+both said "the cookie is not being written." Nothing on the server was changed. What changed
+is that `startGoogleSignIn` now requires a real `getSession()`, and the tabs re-fetch on
+focus rather than on mount — neither of which could have helped if the cookie had genuinely
+never been written. The likeliest reading is that it was always stored and nothing ever
+looked. **Likeliest, not measured**: `sign-in-trace.tsx` would settle it in one run and has
+not been run.
+
+**Next on the same surface: there is no way to sign out.** Zero `signOut` references in
+`apps/mobile` — never built, not broken. Briefed as CV-18, together with the observation
+that this app has no settings surface at all, and account deletion will need the same one.
 
 **CB-22's gating question is answered, affirmatively: Expo development builds do receive a
 custom scheme.** That uncertainty is gone.

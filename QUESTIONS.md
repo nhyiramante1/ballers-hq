@@ -473,10 +473,19 @@ already made once.**
 live database. If migrations have drifted, confirm with `\d+ matches` against Neon before
 anyone writes code against it.
 
-**Nothing here is assigned yet.** Account deletion is fully specified and unbuilt; it wants
-a brief on the dispatch board once the sign-in work clears, and it spans both lanes — the
-route and the anonymisation are Codex's, the confirmation screen and the `Former player`
-rendering are Claude OG's.
+**Sequencing decided by the owner, 2026-08-15: build deletion *after* CB-14.** So the
+notification requirement in sub-decision 1 is satisfied properly rather than deferred to an
+in-app fallback. That settles the fork this entry left open — the fallback stays documented
+as a floor, and is not what we are aiming at.
+
+**Not assigned yet, deliberately**, since CB-14 comes first. When it is briefed it spans
+both lanes: the route and the anonymisation are Codex's, the confirmation screen and the
+`Former player` rendering are Claude OG's.
+
+**One surface note that will otherwise be discovered late.** There is no settings screen in
+`apps/mobile` — the gear in a dev build is Expo's own menu. Account deletion has to live
+somewhere, and so does sign-out (CV-18, also missing). **Both want the same surface**, so it
+should be designed once rather than twice.
 
 ---
 
