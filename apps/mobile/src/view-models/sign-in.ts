@@ -63,6 +63,24 @@ export type GetSession = () => Promise<{ data?: unknown } | null | undefined>;
 export type SignInOutcome = { ok: true } | { ok: false; message: string | null };
 
 /**
+ * The providers this app offers.
+ *
+ * Apple is not a product choice: the App Store rejects any app that offers third-party
+ * sign-in without also offering Sign in with Apple, so this list is a review requirement.
+ *
+ * Generalised from `startGoogleSignIn` rather than gaining a near-copy beside it — the two
+ * would have differed only in a string literal, and this project has spent four separate
+ * tasks consolidating exactly that shape.
+ */
+export type SocialProvider = 'google' | 'apple';
+
+/** What each button says. Both forms are permitted by Apple's guidelines. */
+export const PROVIDER_LABEL: Record<SocialProvider, string> = {
+  apple: 'Continue with Apple',
+  google: 'Continue with Google',
+};
+
+/**
  * `null` message means "failed, say nothing" — which is the cancellation path.
  *
  * On native the OAuth browser opens over a still-mounted app, so the overwhelmingly common
@@ -70,14 +88,15 @@ export type SignInOutcome = { ok: true } | { ok: false; message: string | null }
  * and an alarming red message for it would be its own small dishonesty on a screen whose
  * whole argument is that the app tells the truth. A real provider error still surfaces.
  */
-export async function startGoogleSignIn(
+export async function startSocialSignIn(
+  provider: SocialProvider,
   socialSignIn: SocialSignIn,
   getSession: GetSession,
   callbackURL = '/',
 ): Promise<SignInOutcome> {
   let response: Awaited<ReturnType<SocialSignIn>>;
   try {
-    response = await socialSignIn({ provider: 'google', callbackURL });
+    response = await socialSignIn({ provider, callbackURL });
   } catch {
     // A dismissed browser can reject rather than resolving with an `error` field.
     return { ok: false, message: null };
