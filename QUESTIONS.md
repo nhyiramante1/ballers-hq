@@ -42,11 +42,18 @@ decisions and device findings to pick up before assigning the next mobile work:
   single low score into a one-to-one dispute.
 - **Notification controls:** v1 has one match-notifications switch. Per-notification
   controls are explicitly deferred until after v1.
+- **Account surface:** Profile opens an Account screen rather than adding a settings bottom
+  tab. It contains sign-out and the match-notifications switch. Sign-out is immediate and
+  returns to signed-out Home.
+- **Position balancing:** positions are soft preferences. A future balancer should try to
+  spread them but still make teams when the roster is uneven.
+- **Rating notes:** do not ship notes in v1.
+- **Multi-squad direction:** `SQUADS_BRIEF.md` records the owner-approved design: separate
+  selected-squad views, a combined **Your matches** feed, globally searchable immediate
+  joining, and automatic host transfer-or-cancel when someone leaves.
 
-**Still deliberately open:** whether positions are hard constraints or soft preferences for
-future auto-balancing; whether rating notes ship in the first version, and if so whether
-their authors are disclosed. The numeric-rating decision above does not imply an answer for
-notes.
+**No product decision remains open in this group.** The implementation details are frozen in
+the squad brief unless the owner deliberately revisits them.
 
 ---
 
