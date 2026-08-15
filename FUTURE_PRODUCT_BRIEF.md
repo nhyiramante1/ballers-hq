@@ -41,6 +41,26 @@ itself permission to migrate Neon, publish, or change any remote service.
 - With fewer than three ratings, reveal **“Not enough ratings to update yet”** rather than
   manufacturing an unstable change. Do not show an individual-score breakdown.
 
+> **Corrected 2026-08-15 by the owner, after a hole was found in the rule above.**
+>
+> **Below three raters, hide the aggregate and the rater names as well** — show only
+> "Not enough ratings to update yet". Nothing else.
+>
+> **Why the original wording did not hold.** "Aggregate plus rater names, never a
+> name-to-score mapping" produces a name-to-score mapping on its own arithmetic whenever the
+> rater count is small: with one rater the average *is* their score beside their name, and
+> with two it is bounded to a narrow pair. The three-rating rule was about whether the
+> **stored** rating changes, which is a different question from what is **displayed**, and
+> the two were being asked to do each other's job.
+>
+> So the promise broke exactly where the group was smallest — a new squad's first match,
+> which is when trust in it is being established. The gate is now the same number for both,
+> which also makes it one rule to explain rather than two.
+>
+> **Test it as a privacy rule, not a display rule.** One rater and two raters must reveal
+> nothing about who gave what, including through the aggregate. That is the assertion; a
+> test that only checks the copy string would pass while the leak was live.
+
 ## Auto-balanced teams
 
 - V1 makes two teams only.

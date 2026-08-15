@@ -48,13 +48,37 @@ stomping.
    outside that list is out of bounds — including "while I was in there" fixes.
 3. **Frozen files — never edit, ever:**
    ```
-   packages/db/src/schema.ts
-   packages/db/migrations/**
-   packages/shared/src/contract.ts
+   packages/db/src/schema.ts        authorised per brief — see below
+   packages/db/migrations/**        authorised per brief — see below
    .env*  eas.json  vercel.json
    ```
    If a task seems to need a change in one of these, **stop and ask** rather than working
    around it. A workaround here is how the schema quietly forks.
+
+   > **`packages/shared/src/contract.ts` came off this list on 2026-08-15, by the owner.**
+   > It hit the same test `auth.ts` did: the multi-squad brief needs seven operations,
+   > positions need a profile update that does not exist (`me()` is read-only and there is
+   > no `PATCH /api/me`), and `getMatchBySlug` needs one more. That is not a run of
+   > exceptions, it is a wrong freeze — the same reasoning recorded above for `auth.ts`.
+   >
+   > **The rule that replaces it:**
+   >
+   > - **The contract is the seam between three implementations** — the HTTP routes, the
+   >   mock, and both clients. Change it and the mock in the same commit, never separately.
+   >   CB-22 exists because mock and server drifted; every future drift starts here.
+   > - **Adding is cheaper than changing.** A new optional field or operation is safe. A
+   >   changed shape breaks a client you are not looking at, so say in the commit which
+   >   callers you checked.
+   > - **Privacy shapes are load-bearing, not conventions.** `publicMatchSchema` is served
+   >   to strangers. Widening it is a product decision, not a contract edit — §4 and CB-12
+   >   both turn on that one schema.
+   > - Say in the commit message what you changed and why.
+   >
+   > **`schema.ts` and `migrations/**` stay frozen and are authorised brief by brief.** The
+   > owner's reason: a migration against live Neon with real rows should stay a deliberate
+   > decision rather than landing on ordinary review. **Authorisation to write a migration
+   > is never authorisation to run it against Neon** — that needs fresh approval, every
+   > time, per the squads brief's own opening line.
 
    **`apps/web/src/lib/auth.ts` was on this list and came off it on 2026-08-14.** It had
    legitimately needed changing twice in three days — CB-9 to make profile creation atomic
@@ -1251,7 +1275,115 @@ Worth deciding deliberately and stating in the commit: where a signed-out person
 whether anything is confirmed before signing out. Do **not** reuse the deletion confirmation
 pattern here — signing out is reversible and should not be dressed as though it were not.
 
-## Next steps after sign-in — assigned 2026-08-15, ordered by what gates the App Store
+## Two parallel lanes — assigned 2026-08-15 after the owner's remote session with Codex
+
+**The owner chose parallel: Codex on squads and backend, Claude OG on the App Store review
+gates.** I flagged that those two collide on Home and the Squad tab, because the squads brief
+redesigns both. **The split below is drawn so they do not.** OG's gate work — icon, Apple
+button, Account screen — touches neither surface. That is not an accident, it is the reason
+these particular tasks were chosen for this window.
+
+> ### The one rule that keeps the lanes apart
+>
+> **Claude OG does not start Home or the Squad tab until the squads contract has landed and
+> been merged.** Every other gate task is free. If you run out of gate work before then, say
+> so on the board rather than starting the squad UI early — a redesign built against a
+> contract that is still moving is the collision this split exists to avoid.
+
+> ### Frozen-file status changed with these assignments
+>
+> **`packages/shared/src/contract.ts` is no longer frozen** — see §2 rule 3 for the rule that
+> replaces it. **`schema.ts` and `migrations/**` stay frozen and are authorised brief by
+> brief**; CB-27 below carries that authorisation and nothing else does. **Writing a
+> migration is never permission to run it against Neon.**
+
+### → Codex — lane order, and why it is not the order you might expect
+
+**CB-14 (push) goes first, ahead of squads.** Squads is the larger and more interesting
+piece, but it gates nothing on the submission path, and push gates two things: the
+transactional loop the product exists for, and **account deletion**, which the owner
+sequenced behind CB-14 and which Apple requires before submission. Its old blocker is gone
+and its env step is done — the owner's remote session confirmed
+`APNS_PRIVATE_KEY_BASE64`, `APNS_KEY_ID` and `APNS_TEAM_ID` are all present and non-empty in
+`apps/web/.env.local`, checked by variable presence without displaying any value.
+
+Scope it to the toggle-covered set in `FUTURE_PRODUCT_BRIEF.md` — reconfirm at T−2h, T−20m,
+lock or cancel, host transfer *including why*, and the two guest-approval events. Nothing
+promotional. **Your own CB-24 finding is load-bearing here:** `recordReminderDue` returns the
+same `"due"` for a first delivery and a retry, so attaching push to that branch sends
+duplicates, and a duplicated reminder is the failure people actually notice.
+
+### → Codex — CB-27: squads schema and migration. **Authorised, and stops before Neon.**
+
+The first of the squads slice, and the only task carrying frozen-file authorisation for
+`schema.ts` and `migrations/**`. Tables and the `matches.squad_id` column per
+`SQUADS_BRIEF.md`, plus the legacy backfill to one canonical **Calvin Ballers** squad.
+
+**Sequence the column in three steps, not one.** Add `squad_id` nullable, backfill, then set
+`NOT NULL`. The brief says "required after backfill" and that ordering is the whole content
+of the sentence — a single `NOT NULL` add against a live table with real rows fails on the
+first existing match.
+
+**Write it, test it, and stop.** Running it against Neon needs fresh owner approval, every
+time, and the brief says so in its own opening line. The migration must be idempotent enough
+for a controlled retry, and demo isolation must survive it — `excludeDemoMatches` already
+filters demo-hosted matches out of everyone's stats and the backfill must not undo that.
+
+### → Codex — CB-28: squad contract, authorisation, and the leave transaction
+
+The seven operations in the brief plus `getMatchBySlug`, **with the mock moved in the same
+commit** — that is now a written rule in §2 rule 3, and CB-22 exists because it was not one.
+
+**The authorisation rules are the task; the CRUD is the easy half.** A normal RSVP requires
+current membership, enforced server-side — hiding a button is not authorization, and this
+board has caught that shape before. A non-member must not be able to enumerate or read squad
+matches through authenticated routes, while the public poster route keeps its own separately
+shaped, privacy-filtered path and must not become a way to read a squad.
+
+**Build the leave transaction once, because two features need it.** Leaving a squad and
+deleting an account both transfer each future hosted match to the most reliable confirmed
+member and cancel it when there is no candidate. `host.ts`'s `chooseTransferTarget` already
+exists and already returns `null` with `hostId` untouched when nobody is eligible — which is
+correct for a drop-out and wrong for both of these, since `hostId` is `notNull`. One
+mechanism, two triggers. Do not let account deletion grow a second copy later.
+
+Until push exists, **persist the human-readable reason on the match and return it from
+`leaveSquad`** so the client can explain it immediately. Do not record that a notification
+was sent.
+
+> **`getMatchBySlug` closes a known limitation rather than adding a feature.**
+> `apps/mobile/src/app/m/[slug].tsx` currently resolves a shared link by scanning
+> `listMatches`, so it only ever finds matches already in the viewer's list — a stranger
+> following a shared poster, which is the poster's whole audience, lands on a dead end. The
+> screen's copy is honest about it; this is the fix.
+
+### → Claude OG — the review gates, in this order
+
+None of these touch Home or the Squad tab, which is why they are this window's work.
+
+1. **CV-21: the Apple-compliant branded button. Owner-approved, and it supersedes CV-19's
+   caveat.** CV-19 shipped the app's standard action button with text only and flagged that
+   Apple's guidelines govern the mark and the black/white/outlined styles. **The owner has
+   ruled that the App Store rule takes precedence over matching our visual system exactly** —
+   so build Apple's button as Apple specifies it, and let it look like Apple's button.
+   Prominence parity is already measured and holds; this is about the mark and the style.
+2. **CV-20: the app icon.** Still the Expo scaffold, a hard gate, and it has no dependencies
+   of any kind — which is what makes it worth finishing before anything that waits on
+   someone else. It must read at 1024px and at 40px; the crest that works in the app may not
+   survive the small end.
+3. **CV-18 revised — Account screen, sign-out only for now.** The owner settled the shape:
+   **Profile opens an Account screen; no new bottom tab.** Sign-out is immediate, no
+   confirmation, and returns to signed-out Home — do not dress a reversible action as though
+   it were not. **Ship it without the match-notifications toggle**, which needs a stored
+   preference that does not exist in `schema.ts` yet; leave the screen able to grow one
+   rather than building a control with nowhere to save to.
+
+**Positions UI is real and is deliberately not yet assigned.** `profiles.positions` already
+exists as an ordered `jsonb` array and `POSITION` is already `["gk","def","mid","fwd"]`, so
+primary/secondary is just array order and no schema work is needed — but it needs a
+profile-update operation that does not exist. It unblocks the moment CB-28 lands.
+
+## Superseded — the previous batch, kept for the parts still true
 
 Sign-in was the last thing gating *everything*. What is left sorts cleanly into hard review
 gates and product work, and the cheapest hard gate turns out to be nearly free.
