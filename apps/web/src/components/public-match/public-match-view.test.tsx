@@ -1,4 +1,5 @@
 import { createMockApi } from "@campus-ball/shared/mock";
+import { APP_SCHEME } from "@campus-ball/shared/config";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
@@ -16,6 +17,14 @@ describe("PublicMatchView", () => {
       expect(html).not.toContain("viewer");
     });
   }
+
+  it("carries the referenced match into the app link", async () => {
+    const match = await createMockApi().getPublicMatch("match-on");
+    const html = renderToStaticMarkup(<PublicMatchView match={match} />);
+
+    expect(html).toContain(`href="${APP_SCHEME}://m/${match.slug}"`);
+    expect(html).not.toContain(`href="${APP_SCHEME}://"`);
+  });
 
   it("does not fold a pending guest into confirmed", async () => {
     const match = await createMockApi().getPublicMatch("friday-fill");

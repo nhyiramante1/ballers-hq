@@ -75,12 +75,18 @@ export async function startGoogleSignIn(
   getSession: GetSession,
   callbackURL = '/',
 ): Promise<SignInOutcome> {
+  let response: Awaited<ReturnType<SocialSignIn>>;
   try {
-    const { error } = await socialSignIn({ provider: 'google', callbackURL });
-    if (error) {
-      return { ok: false, message: error.message ?? 'Sign-in could not be started. Try again.' };
-    }
+    response = await socialSignIn({ provider: 'google', callbackURL });
+  } catch {
+    // A dismissed browser can reject rather than resolving with an `error` field.
+    return { ok: false, message: null };
+  }
+  if (response.error) {
+    return { ok: false, message: response.error.message ?? 'Sign-in could not be started. Try again.' };
+  }
 
+  try {
     // **The absence of an error is not a session.** This returned `{ ok: true }` here, and
     // the screen navigated on it — so on a real device the app left the sign-in screen
     // having authenticated nobody. The Expo plugin resolves without an error after the
@@ -98,7 +104,8 @@ export async function startGoogleSignIn(
     }
     return { ok: true };
   } catch {
-    // A dismissed browser can reject rather than resolving with an `error` field.
-    return { ok: false, message: null };
+    // The browser completed, so a failure here is not cancellation. Hiding it would put
+    // the user back on the same screen with no explanation and no evidence of a session.
+    return { ok: false, message: 'Could not confirm sign-in. Check your connection and try again.' };
   }
 }

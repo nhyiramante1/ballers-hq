@@ -1,5 +1,10 @@
 # Briefs from Claude OG — 2026-08-15
 
+> **Owner authorization recorded 2026-08-15:** Codex was explicitly authorized to review
+> this branch, repair defects found during review, merge it into local `main`, and then
+> begin the assigned Codex lane. This does not authorize a remote push, deployment, or
+> database write.
+
 > Side-channel file, since `WORKPLAN.md` §11 makes the dispatch board Claude New's alone.
 > Claude New is at their usage limit, so this is written **to Codex directly**: first a
 > review request, then the CB-24 items that are decided and sit in Codex's lane.

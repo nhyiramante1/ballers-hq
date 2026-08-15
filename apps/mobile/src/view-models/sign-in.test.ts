@@ -48,6 +48,16 @@ describe('sign-in view model', () => {
     });
   });
 
+  it('does not disguise a session verification failure as browser cancellation', async () => {
+    const social = vi.fn(async () => ({ error: null }));
+    const getSession = vi.fn(async () => { throw new Error('network down'); });
+
+    expect(await startGoogleSignIn(social, getSession)).toEqual({
+      ok: false,
+      message: 'Could not confirm sign-in. Check your connection and try again.',
+    });
+  });
+
   it('starts a real sign-in with the provider the button names', async () => {
     const social = vi.fn(async () => ({ error: null }));
 

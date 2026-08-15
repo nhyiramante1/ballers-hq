@@ -1,6 +1,5 @@
-import { ApiClientError } from '@campus-ball/shared/mock';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
@@ -32,25 +31,32 @@ export default function MatchBySlugScreen() {
   const slug = typeof params.slug === 'string' ? params.slug : '';
   const api = useMatchApi();
   const [state, setState] = useState<'loading' | 'missing' | 'signedOut' | 'failed'>('loading');
+  const requestGeneration = useRef(0);
 
   const resolve = useCallback(async () => {
+    const generation = ++requestGeneration.current;
     setState('loading');
     try {
       const match = (await api.listMatches()).find((candidate) => candidate.slug === slug);
+      if (generation !== requestGeneration.current) return;
       if (!match) {
         setState('missing');
         return;
       }
       router.replace(`/match/${match.id}` as never);
     } catch (cause) {
+      if (generation !== requestGeneration.current) return;
       // Someone can follow a shared link without an account — that is the whole point of
       // the poster — so arriving here signed out is an ordinary path, not an error.
       if (isSignedOut(cause)) setState('signedOut');
-      else setState(cause instanceof ApiClientError ? 'failed' : 'failed');
+      else setState('failed');
     }
   }, [api, slug]);
 
-  useEffect(() => void resolve(), [resolve]);
+  useFocusEffect(useCallback(() => {
+    void resolve();
+    return () => { requestGeneration.current += 1; };
+  }, [resolve]));
 
   return (
     <Screen>
@@ -63,7 +69,10 @@ export default function MatchBySlugScreen() {
             You can still see it on the web link that brought you here — an account is for
             tapping in yourself.
           </ThemedText>
-          <ActionButton label="Sign in" onPress={() => router.replace('/sign-in')} />
+          {/* Keep this resolver underneath sign-in. On success, sign-in goes back here;
+              the focus effect then retries with the newly stored session. Replacing this
+              route destroyed the slug and sent the user home after authentication. */}
+          <ActionButton label="Sign in" onPress={() => router.push('/sign-in')} />
         </>
       )}
 

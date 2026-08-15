@@ -1,9 +1,18 @@
 import { createMockApi } from "@campus-ball/shared/mock";
 import { describe, expect, it } from "vitest";
 
-import { formatKickoff, publicCountCopy, publicHeadline, publicRoleBlocker, publicRosters, showsReliabilityMark, thresholdSlots } from "./public-match";
+import { acceptsGuestTapIn, formatKickoff, publicCountCopy, publicHeadline, publicRoleBlocker, publicRosters, showsReliabilityMark, thresholdSlots } from "./public-match";
 
 describe("public match view model", () => {
+  it("offers guest tap-in on exactly the statuses accepted by the server", () => {
+    for (const status of ["filling", "at_risk", "locked", "live"] as const) {
+      expect(acceptsGuestTapIn(status)).toBe(true);
+    }
+    for (const status of ["draft", "cancelled", "completed", "settled"] as const) {
+      expect(acceptsGuestTapIn(status)).toBe(false);
+    }
+  });
+
   it("keeps confirmed and guests separate", async () => {
     const match = await createMockApi().getPublicMatch("friday-fill");
     expect(publicCountCopy(match)).toEqual({ headline: "6 confirmed", likely: "~5 likely", guests: "1 guest pending" });

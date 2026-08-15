@@ -4,7 +4,7 @@ import type { Venue } from '@campus-ball/shared/contract';
 import { createMatchInput } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -57,6 +57,7 @@ export default function CreateMatchScreen() {
   const [pending, setPending] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [signedOut, setSignedOut] = useState(false);
+  const venueRequestGeneration = useRef(0);
 
   const fieldStyle = [styles.input, { color: theme.text, borderColor: theme.border, backgroundColor: theme.backgroundElement }];
   // Shown under the duration field. Check-in closes at kickoff + this, and CB-6 marks a
@@ -71,18 +72,31 @@ export default function CreateMatchScreen() {
   // check-in radius applies, and the three sit 300m to several miles apart — a silently
   // pre-filled one is the field a host is most likely to skim past and get wrong.
   const loadVenues = useCallback(() => {
+    const generation = ++venueRequestGeneration.current;
     setVenuesLoading(true);
     setVenuesFailed(false);
     api.listVenues().then(
-      (result) => { setVenues(result); setVenuesLoading(false); },
-      () => { setVenuesFailed(true); setVenuesLoading(false); },
+      (result) => {
+        if (generation !== venueRequestGeneration.current) return;
+        setVenues(result);
+        setVenuesLoading(false);
+      },
+      () => {
+        if (generation !== venueRequestGeneration.current) return;
+        setVenuesFailed(true);
+        setVenuesLoading(false);
+      },
     );
   }, [api]);
 
-  useEffect(() => loadVenues(), [loadVenues]);
+  useEffect(() => {
+    loadVenues();
+    return () => { venueRequestGeneration.current += 1; };
+  }, [loadVenues]);
 
   async function submit() {
     setServerError(null);
+    setSignedOut(false);
     if (venueId === null) {
       setIssues({ venueId: 'Pick where you are playing.' });
       return;
