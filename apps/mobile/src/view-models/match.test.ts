@@ -45,6 +45,24 @@ describe('match view model', () => {
     expect(orderMatches(summaries).map((match) => match.status)).toEqual(['at_risk', 'locked', 'filling', 'filling']);
   });
 
+  it('drops finished and cancelled matches rather than sorting them last', () => {
+    const base = { kickoffAt: '2026-08-22T20:00:00.000Z' } as Partial<MatchSummary>;
+    const of = (id: string, status: MatchStatus) =>
+      ({ ...base, id, status, slug: id } as unknown as MatchSummary);
+
+    // Sorting terminal statuses to the bottom only disguises this: the server lists every
+    // non-draft match indefinitely, so once the live ones age out a *cancelled* match
+    // becomes "Next ball" on a screen whose only job is answering "is there a ball on".
+    const ordered = orderMatches([
+      of('cancelled', 'cancelled'),
+      of('completed', 'completed'),
+      of('settled', 'settled'),
+      of('filling', 'filling'),
+    ]);
+
+    expect(ordered.map((match) => match.id)).toEqual(['filling']);
+  });
+
   it('formats countdowns without negative time', () => {
     const now = new Date('2026-08-15T14:30:00.000Z');
     expect(countdownLabel('2026-08-15T16:00:00.000Z', now)).toBe('Starts in 1h 30m');

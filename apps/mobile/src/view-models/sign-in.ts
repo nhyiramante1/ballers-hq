@@ -53,6 +53,13 @@ export type SocialSignIn = (input: {
   callbackURL: string;
 }) => Promise<{ error?: { message?: string } | null }>;
 
+/**
+ * Asking the client whether a session actually exists. Structural so the real
+ * `authClient.getSession` fits, and loose about the payload because only its presence
+ * matters here.
+ */
+export type GetSession = () => Promise<{ data?: unknown } | null | undefined>;
+
 export type SignInOutcome = { ok: true } | { ok: false; message: string | null };
 
 /**
@@ -65,6 +72,7 @@ export type SignInOutcome = { ok: true } | { ok: false; message: string | null }
  */
 export async function startGoogleSignIn(
   socialSignIn: SocialSignIn,
+  getSession: GetSession,
   callbackURL = '/',
 ): Promise<SignInOutcome> {
   try {
@@ -72,9 +80,25 @@ export async function startGoogleSignIn(
     if (error) {
       return { ok: false, message: error.message ?? 'Sign-in could not be started. Try again.' };
     }
+
+    // **The absence of an error is not a session.** This returned `{ ok: true }` here, and
+    // the screen navigated on it — so on a real device the app left the sign-in screen
+    // having authenticated nobody. The Expo plugin resolves without an error after the
+    // browser is dismissed, and the plugin only writes the cookie when a response carries
+    // one, so "no error" covers at least two states in which you are still signed out.
+    // The only acceptance condition that means what the screen implies is a session that
+    // exists when asked for.
+    const session = await getSession();
+    if (!session?.data) {
+      // Cancellation and a failed cookie write are indistinguishable from here, and the
+      // message has to serve both. Deliberately mild rather than silent: silence is what
+      // let the live defect sit unnoticed, and "didn't complete" is true of a dismissal
+      // without accusing anyone of anything.
+      return { ok: false, message: 'Sign-in did not complete. Try again.' };
+    }
     return { ok: true };
   } catch {
-    // A dismissed browser rejects rather than resolving with an `error` field.
+    // A dismissed browser can reject rather than resolving with an `error` field.
     return { ok: false, message: null };
   }
 }

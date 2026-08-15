@@ -15,11 +15,32 @@ const statusPriority: Record<MatchSummary['status'], number> = {
   cancelled: 7,
 };
 
+/** Nothing left to do on these, so they are not "upcoming" in any sense. */
+export function isFinished(status: MatchSummary['status']): boolean {
+  return status === 'completed' || status === 'settled' || status === 'cancelled';
+}
+
+/**
+ * Upcoming matches, soonest-and-most-urgent first.
+ *
+ * **Terminal statuses are filtered out, not merely sorted last.** Ordering them to the
+ * bottom is only a disguise: the server lists every non-draft match indefinitely, so once
+ * the live ones age out a *cancelled* match becomes the home screen's "Next ball". A
+ * screen whose whole job is answering "is there a ball on" would then answer with a match
+ * that was called off.
+ *
+ * The same rule already existed on the web home as `homeSections`' `isFinished` filter,
+ * written with a test, while this — the same concept in my own file — sorted and shipped
+ * them. Fixing the surface in the brief and not its sibling is the mistake; the shared
+ * name here is so the next person sees there are two.
+ */
 export function orderMatches<T extends MatchSummary>(matches: T[]): T[] {
-  return [...matches].sort((a, b) =>
-    statusPriority[a.status] - statusPriority[b.status] ||
-    new Date(a.kickoffAt).getTime() - new Date(b.kickoffAt).getTime(),
-  );
+  return matches
+    .filter((match) => !isFinished(match.status))
+    .sort((a, b) =>
+      statusPriority[a.status] - statusPriority[b.status] ||
+      new Date(a.kickoffAt).getTime() - new Date(b.kickoffAt).getTime(),
+    );
 }
 
 export function countdownLabel(kickoffAt: string, now = new Date()): string {

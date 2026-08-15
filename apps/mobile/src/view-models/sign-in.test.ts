@@ -32,10 +32,26 @@ describe('isSignedOut', () => {
 });
 
 describe('sign-in view model', () => {
+  const withSession = () => Promise.resolve({ data: { user: { id: 'user-1' } } });
+  const withoutSession = () => Promise.resolve({ data: null });
+
+  it('only succeeds once a session actually exists', async () => {
+    const social = vi.fn(async () => ({ error: null }));
+
+    // The defect this replaces: `{ error: null }` was treated as authenticated, so the
+    // app navigated away having signed nobody in. The Expo plugin returns no error after
+    // a dismissed browser, and writes its cookie only from a response that carries one —
+    // so "no error" covers at least two signed-out states.
+    expect(await startGoogleSignIn(social, withoutSession)).toEqual({
+      ok: false,
+      message: 'Sign-in did not complete. Try again.',
+    });
+  });
+
   it('starts a real sign-in with the provider the button names', async () => {
     const social = vi.fn(async () => ({ error: null }));
 
-    const outcome = await startGoogleSignIn(social);
+    const outcome = await startGoogleSignIn(social, withSession);
 
     // CV-13's hard requirement is that nothing here is simulated. This asserts the call
     // actually reaches the client, with the provider the screen claims — a screen that
@@ -49,7 +65,7 @@ describe('sign-in view model', () => {
   it('surfaces a real provider error in words', async () => {
     const social = vi.fn(async () => ({ error: { message: 'Google is unavailable' } }));
 
-    expect(await startGoogleSignIn(social)).toEqual({
+    expect(await startGoogleSignIn(social, withSession)).toEqual({
       ok: false,
       message: 'Google is unavailable',
     });
@@ -57,7 +73,7 @@ describe('sign-in view model', () => {
 
   it('falls back to its own copy when the provider gives no message', async () => {
     const social = vi.fn(async () => ({ error: {} }));
-    const outcome = await startGoogleSignIn(social);
+    const outcome = await startGoogleSignIn(social, withSession);
 
     // An empty error rendered as an empty warning line looks like a rendering bug rather
     // than a failure, so there is always something to read.
@@ -73,6 +89,6 @@ describe('sign-in view model', () => {
     // The common unsuccessful path on native, because the OAuth browser opens over a
     // still-mounted app. Cancelling is a normal act; a red alert for it would be the
     // screen's own small dishonesty. `null` means failed-but-silent, not success.
-    expect(await startGoogleSignIn(social)).toEqual({ ok: false, message: null });
+    expect(await startGoogleSignIn(social, withSession)).toEqual({ ok: false, message: null });
   });
 });

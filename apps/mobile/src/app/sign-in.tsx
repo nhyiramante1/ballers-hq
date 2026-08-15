@@ -34,7 +34,9 @@ export default function SignInScreen() {
   async function signIn() {
     setPending(true);
     setError(null);
-    const outcome = await startGoogleSignIn(authClient.signIn.social);
+    const outcome = await startGoogleSignIn(authClient.signIn.social, () =>
+      authClient.getSession(),
+    );
     if (!outcome.ok) {
       setError(outcome.message);
       setPending(false);

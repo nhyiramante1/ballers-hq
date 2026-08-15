@@ -131,7 +131,11 @@ export function PublicMatchView({
           of the two values that are expensive to change after shipping, and its whole
           reason for living in `config.ts` is that a rename should not have to find every
           literal — which it did not, because this was one. */}
-      <a href={`${APP_SCHEME}://`} className="mt-8 block">
+      {/* Carries the slug. The bare scheme opened the app on its home screen, throwing
+          away the one fact this whole link exists to deliver — the reader tapped *this*
+          match, and arrived somewhere that did not know it. `m/<slug>` mirrors this page's
+          own URL, and the app resolves it to the real match screen. */}
+      <a href={`${APP_SCHEME}://m/${match.slug}`} className="mt-8 block">
         <Button size="lg" className="w-full">
           Open in {APP_NAME}
         </Button>
