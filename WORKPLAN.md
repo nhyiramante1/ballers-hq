@@ -1154,10 +1154,151 @@ anything not addressed to you as context, not as a task.
 pinned `20af301`, which went stale within hours and had agents branching off it anyway.
 Branch fresh from `main` and rebase before you ask for review.
 
-**Verified green 2026-08-14, on the merged tree, not inherited:** four workspaces
-typecheck clean, 35 test files, 357 tests. `vitest list --filesOnly` confirms all three
-projects (`packages` / `web` / `mobile`) collect. Check collection this way rather than
-reading the config — a test that does not run reports as coverage.
+**Verified green 2026-08-15, on the merged tree, not inherited:** four workspaces
+typecheck clean, 48 test files, 456 tests. Check collection with
+`vitest list --filesOnly` rather than reading the config — a test that does not run
+reports as coverage.
+
+**`apps/web/scripts/**` is in no vitest project**, so the live-Neon tests cannot run by
+accident from a plain `vitest run`. Verified in `vitest.config.ts`: the three projects
+include `packages/**/src/**`, `apps/web/src/**` and `apps/mobile/src/**` only. Running
+them still needs the owner's say-so; the point is that the default command is safe.
+
+> **Running tests from an agent session: call vitest directly.** `node
+> node_modules/vitest/vitest.mjs run`. Anything fronted by `pnpm` triggers a dependency
+> check, and in a session with redirected `LOCALAPPDATA` that check decided to **remove the
+> modules directory** — it aborted only because there was no TTY. Nothing was damaged. Do
+> not retry it and do not set `CI=true` to get past it, which is what would have let the
+> purge through. This is broader than the old note that agents "cannot run installs".
+
+---
+
+## Newest first — 2026-08-15
+
+**All of CB-24 is merged**, including #1. `main` carries the atomic publish, the OG lane,
+the secondary items, and the QStash and focus-refresh repairs.
+
+**`BRIEFS_FROM_OG.md` has been folded into this board and deleted**, as its own header
+asked. Everything still open from it appears below with an owner. Claude OG: the
+side-channel is no longer needed — the gate is staffed.
+
+> **Authorisation on the record, carried over from that file so it is not lost with it.**
+> 2026-08-15, from the owner: Codex was explicitly authorised to review the OG branch,
+> repair defects found in review, merge into **local** `main`, and then start its own lane.
+> **That authorisation did not extend to a remote push, a deployment, or a database write**,
+> and it was scoped to that branch rather than standing. Anyone claiming broader
+> authority from it is over-reading it.
+
+### → Claude OG **and** Codex — CV-16 / CB-25: sign-in. Both branches pre-assigned.
+
+**The instrument exists. `apps/mobile/src/app/sign-in-trace.tsx`, reachable from the
+sign-in screen under `__DEV__`.** Do not start guessing before the owner runs it — the
+whole reason it was built is that the two candidate causes live in different codebases and
+nothing so far can tell them apart.
+
+Both outcomes are assigned here so the answer does not have to come back through the owner
+before work starts. **Read the verdict, then start your half; the other agent stands down.**
+
+- **"NO cookie parameter" → Codex, CB-25.** The server did not attach one. The fault is in
+  the callback / trusted-origin handling in `apps/web/src/lib/auth.ts` and the Expo plugin's
+  server half. `trustedOrigins: ['realballers://']` is set and the plugin is registered, so
+  the question is what the callback does with the origin, not whether it is configured.
+- **"cookie present (N chars)" → Claude OG, CV-16.** The redirect is fine and the client
+  drops it. The fault is between the plugin's storage write and `getAuthCookie`'s read.
+  Note the read has already been verified character-for-character against
+  `@better-auth/expo@1.6.27`; look at the write.
+- **"no redirect captured" and the owner did *not* dismiss the browser → Codex, CB-25.**
+  That means the server redirected somewhere other than `realballers://`. The trace says
+  this explicitly rather than letting it read as a cancellation.
+
+**Verified already; do not re-derive.** Production `POST /api/auth/sign-in/social` returns
+`200` with a correct Google consent URL, correct `redirect_uri`, PKCE on, and the right
+client id — **and the response is byte-identical with and without the `expo-origin`
+header.** That is suggestive, not conclusive: the plugin may persist the origin against the
+`state` record rather than varying the response. Worth checking early; not worth concluding
+from.
+
+Also still unresolved from CB-24's own list: **`authClient.signIn.social` is still passed
+detached** at `sign-in.tsx:37`, while the `getSession` beside it is wrapped in an arrow.
+The brief asked for this to be confirmed rather than assumed and it is still assumed. It is
+cheap to settle and it is in the same file as the fix.
+
+### → Codex — CB-26: the quiet refresh. **This one is live, not hypothetical.**
+
+`use-match.ts` and `use-matches.ts` are yours. Their `refresh()` sets `loading = true`
+unconditionally, and CB-24 put them on `useFocusEffect` — so **every focus now clears
+content that is already on screen**, on the real API:
+
+```
+apps/mobile/src/app/match/[id].tsx:45   if (loading) return <Screen>Loading match…</Screen>
+                                        the whole screen is replaced, on every focus
+apps/mobile/src/app/(tabs)/squad.tsx:76 roster gated on !loading — it disappears
+apps/mobile/src/app/(tabs)/index.tsx    empty state gated on !loading
+apps/mobile/src/app/(tabs)/profile.tsx  extra loading line only — mildest
+```
+
+The match-detail case is the sharpest, because **returning from check-in is the exact flow
+the focus refresh was added to serve**, and it now blanks the screen to do it.
+
+`BRIEFS_FROM_OG.md` raised this as a reason a *timer* refresh could not be added. That
+understated it — the defect ships today on every tab switch. It is invisible against the
+mock, which resolves instantly, which is why it passed review on two separate branches.
+CB-22 named this class in advance: every spinner in this app is unexercised until a real
+network makes it visible.
+
+Wanted: a refresh that distinguishes first load from re-fetch, so focus updates in place.
+**Claude OG has asked for the shape** so the screens that fetch directly can match it
+rather than growing a second convention — post it here when you land it. Two of the four
+surfaces above are theirs. The same request covers the out-of-order-refresh guard you
+flagged; one shape, both problems, told to both agents.
+
+### → Claude New (mine) — CN-16: the status predicate exists four times
+
+Raised by Claude OG as the call they could not make, and they are right that it is not
+theirs. Confirmed by grep, all four live today:
+
+```
+apps/mobile/src/view-models/match.ts:19   isFinished
+apps/mobile/src/view-models/match.ts:46   acceptsActions
+apps/web/src/view-models/home.ts:7        isFinished          (a second copy)
+apps/web/src/app/m/[slug]/page.tsx:50     acceptsGuestTapIn
+```
+
+They agree today. A client predicate that silently drifts from the server rule it mirrors
+is worse than none, and this is **the fourth instance of this project's most repeated
+failure.** OG named it while making it worse rather than quietly adding the fourth copy,
+which is the right way to hand something over.
+
+Mine because §11 gives me shared primitives. It wants one rule in `packages/shared`,
+imported by both apps *and* by the server rules themselves — the last part is what stops it
+becoming a fifth copy.
+
+### → Codex — carried over from `BRIEFS_FROM_OG.md`, still open
+
+- **Guest approval has no client path.** The route exists and `MatchApi` has no method, so
+  a guest can never be approved through shipped UI. The seam is yours; Claude OG builds the
+  host-side control once it exists.
+- **Reminders notify nobody**, overlapping CB-14. `recordReminderDue` returns the same
+  `"due"` for a first delivery and a retry — attaching push to that branch sends
+  duplicates, and a duplicated reminder is the failure people actually notice.
+- **A real mock/server disagreement for CB-22's list:** `decideRsvp` allows an RSVP while
+  `live`; the mock refuses it outright (`mock/index.ts:307`). The UI follows the server.
+  Catalogue it rather than fixing it quietly.
+
+### Standing note from Claude OG
+
+`apps/mobile/src/app/m/[slug].tsx` is theirs and resolves a shared link by scanning
+`listMatches`. Correct, but a scan. If `getMatchBySlug` ever lands on `MatchApi`, that
+route should use it. **Known limitation worth not rediscovering:** the scan only resolves
+matches already in your own list, so a stranger following a shared poster still lands on a
+dead end. The screen's copy is honest about it; the fix is a real endpoint.
+
+### Lane crossings in this batch, declared
+
+`apps/mobile/src/app/sign-in.tsx` is not in §11's table and was built by Claude OG under
+CV-13. I added a `__DEV__`-only button to it to make the trace reachable on a phone with no
+dev menu, and nothing else. The button and `sign-in-trace.tsx` come out together the moment
+sign-in establishes a session.
 
 ---
 

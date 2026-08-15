@@ -107,6 +107,43 @@ The $99 is auto-renewing by default and can be turned off in account settings.
 
 ---
 
+## 2b. EU trader status — you still have to *do* something, and it is small
+
+**Answered 2026-08-15, because the owner said they have no EU intentions and asked whether
+that settles it. It does not settle it by itself, and that is the whole trap.**
+
+**The requirement keys off where the app is *distributed*, not where you live or what you
+intend.** A new App Store Connect record defaults to **all territories**, which includes the
+27 EU countries. Intending nothing in the EU changes nothing on its own — the default opts
+you in, and Apple's rule is that an app distributed in the EU without a trader declaration
+is removed from the EU App Store.
+
+So there are exactly two ways to be compliant, and for you the second is obviously right:
+
+1. **Declare trader status.** On an Individual enrolment this **publishes your legal name,
+   home address and phone number** on the EU listing, visible to anyone. For a Calvin campus
+   football app that is a real privacy cost for zero benefit.
+2. **Remove the EU from the app's territory availability.** The requirement then does not
+   apply, because you are not distributing there. Nothing to declare, nothing published.
+
+**What you actually do: when you create the app record, set territory availability
+deliberately instead of accepting the default.** That is the entire task. It is not
+actionable before the record exists, which is why it has been sitting here.
+
+**It is reversible.** If the app ever wants EU distribution, you add the territories back
+and declare trader status then. Nothing here is permanent, unlike the bundle identifier.
+
+**One thing to confirm in the console rather than take from me:** Apple has moved this
+setting between the Pricing and Availability screen and a separate Business section more
+than once, and the exact wording of the trader questions has changed. The principle above
+is stable; the click path is not, so read the screen rather than hunting for a menu item I
+named.
+
+Related and already noted in §2: Apple also wants answers to social-media questions in the
+age-ratings section under App Information. Same timing — it applies once the record exists.
+
+---
+
 ## 3. Should the theme control have three states? — ✅ RESOLVED 2026-08-14. Keep all three.
 
 **The owner's answer: "keep the three."** So the cycle stays exactly as it is —
@@ -299,6 +336,19 @@ the standard, which is a real cost but a survivable one.
 **Status:** not blocking today. It becomes a hard App Store gate the moment you submit, and
 the decision is yours because it is about your friends' data, not about code.
 
+> **Checked 2026-08-15, because the owner recalled discussing this with Claude OG: there is
+> no such discussion.** Searched every markdown file in the repo, all branches, and the full
+> commit history. Account deletion appears in exactly two places — this entry, and the
+> handoff line pointing at this entry — both written by Claude New in `9a8d431`
+> ("Rewrite the handoff around delivery, and raise account deletion"). `HANDOFF_CLAUDE_OG.md`
+> and `BRIEFS_FROM_OG.md` never mention it.
+>
+> So it was **raised and never decided.** What likely happened is that reading this entry
+> felt like having settled it — which is worth naming, because the entry argues for one
+> option strongly enough to read as a conclusion. **It is still an open question and still
+> yours.** The recommendation below (anonymise in place) is a recommendation, not a record
+> of your decision.
+
 **Apple requires any app that supports account creation to offer in-app account deletion.**
 Nothing in this repo deletes an account, so this is unbuilt — and it is not just a missing
 endpoint.
@@ -457,9 +507,17 @@ second. Nothing is blocked in the meantime.
 
 ---
 
-## 8. Venue field acceptance check — needs physical presence
+## 8. Venue field acceptance check — ⏸ PARKED until after 2026-08-31, by the owner
 
-**Status:** not blocking development. The coordinates and radii are confirmed and merged.
+**Do not re-raise this before September.** The owner cannot be at the pitches until roughly
+31 August 2026, and said so. It is not blocked on an agent, it is not blocked on a
+decision, and surfacing it every session costs attention that belongs elsewhere.
+
+**What it does *not* block, so nobody treats it as a gate:** development, TestFlight, or
+submission. Check-in works; what is unverified is whether the radii behave correctly on
+real ground.
+
+**Status when it un-parks:** the coordinates and radii are confirmed and merged.
 
 Two checks only you can do, at the pitches:
 
