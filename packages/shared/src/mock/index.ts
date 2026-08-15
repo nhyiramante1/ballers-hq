@@ -267,7 +267,9 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       const match: MatchDetail = {
         id,
         slug: id.slice(0, 8),
-        status: "draft",
+        // The real create endpoint publishes in the same transaction. Keeping the mock
+        // aligned prevents UI work from succeeding against an unreachable draft state.
+        status: "filling",
         hostId: host.id,
         venue: selectedVenue,
         kickoffAt: input.kickoffAt,

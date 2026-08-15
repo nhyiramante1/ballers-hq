@@ -70,16 +70,13 @@ it("creates, reads, lists, RSVPs, claims a role, and locks through the real serv
     notes: null,
   }, hostId);
   matchId = created.id;
-  expect(created.status).toBe("draft");
+  expect(created.status).toBe("filling");
   expect(created.venue.checkinRadiusM).toBe(120);
   expect(created.players).toEqual(expect.arrayContaining([
     expect.objectContaining({ userId: hostId, rsvp: "in", isVerified: true }),
   ]));
   expect(created.viewer).toMatchObject({ isHost: true, rsvp: "in" });
 
-  // Publishing is a later route; set the cached projection here so this test can
-  // exercise the Phase 1 assurance transition behind CB-2.
-  await db.update(matches).set({ status: "filling" }).where(eq(matches.id, created.id));
   await setRsvp(db, { matchId: created.id, userId: hostId, requested: "conditional" });
   const roleClaimed = await service.claimRole(created.id, { kind: "ball" }, hostId);
   expect(roleClaimed.status).toBe("filling");
@@ -105,6 +102,7 @@ it("creates, reads, lists, RSVPs, claims a role, and locks through the real serv
   expect(transferred.players.find((player) => player.userId === hostId)?.rsvp).toBe("out");
   expect(transferred.viewer.isHost).toBe(false);
   const recorded = await db.select().from(events).where(eq(events.matchId, created.id));
+  expect(recorded.some((event) => event.kind === "match.published")).toBe(true);
   expect(recorded.some((event) => event.kind === "match.at_risk")).toBe(true);
   expect(recorded.some((event) => event.kind === "match.host_transferred")).toBe(true);
   expect((await service.list(hostId)).some((match) => match.id === created.id)).toBe(true);
