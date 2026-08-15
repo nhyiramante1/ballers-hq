@@ -8,7 +8,7 @@ import { ActionButton } from '@/components/ui/action-button';
 import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { useAuthClient } from '@/providers/auth-session-provider';
-import { signInLanding, startGoogleSignIn } from '@/view-models/sign-in';
+import { PROVIDER_LABEL, signInLanding, startSocialSignIn, type SocialProvider } from '@/view-models/sign-in';
 
 /**
  * Signing in, on the phone.
@@ -28,11 +28,11 @@ import { signInLanding, startGoogleSignIn } from '@/view-models/sign-in';
  */
 export default function SignInScreen() {
   const authClient = useAuthClient();
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = useState<SocialProvider | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function signIn() {
-    setPending(true);
+  async function signIn(provider: SocialProvider) {
+    setPending(provider);
     setError(null);
     // Both wrapped, and the asymmetry that used to be here is settled rather than tidied.
     // CB-24 asked whether passing `signIn.social` detached loses its receiver. It does
@@ -42,13 +42,14 @@ export default function SignInScreen() {
     // So detaching was safe; it just did not match the call beside it, and one of the two
     // forms had to be wrong to read. Arrows for both, because a reader should not have to
     // open the proxy source to know why one argument looked different from the other.
-    const outcome = await startGoogleSignIn(
+    const outcome = await startSocialSignIn(
+      provider,
       (input) => authClient.signIn.social(input),
       () => authClient.getSession(),
     );
     if (!outcome.ok) {
       setError(outcome.message);
-      setPending(false);
+      setPending(null);
       return;
     }
     // The path CV-13 never wrote. Everything in that branch reasoned about failure —
@@ -76,11 +77,23 @@ export default function SignInScreen() {
         </ThemedText>
       </View>
 
-      <ActionButton
-        label={pending ? 'Opening Google…' : 'Continue with Google'}
-        disabled={pending}
-        onPress={signIn}
-      />
+      {/* **Apple first, and equal in every visible respect.** Apple's review rules require
+          their button to be no smaller and no less prominent than any other provider's, and
+          that is enforced at submission rather than advised. Same component, same tone, same
+          full-width size as Google — the ordering is the one remaining axis of prominence,
+          and giving it to Apple costs nothing.
+
+          Both disable while either is in flight. Two concurrent OAuth flows overwrite each
+          other's `state`, which the web button already learned; here it would also mean two
+          browsers opening over the app. */}
+      {(['apple', 'google'] as const).map((provider) => (
+        <ActionButton
+          key={provider}
+          label={pending === provider ? 'Opening…' : PROVIDER_LABEL[provider]}
+          disabled={pending !== null}
+          onPress={() => signIn(provider)}
+        />
+      ))}
 
       {error && (
         <ThemedText accessibilityRole="alert" themeColor="warning">

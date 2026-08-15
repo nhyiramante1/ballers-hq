@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ApiClientError } from '@campus-ball/shared/mock';
 
-import { isSignedOut, signInLanding, startGoogleSignIn } from './sign-in';
+import { isSignedOut, signInLanding, startSocialSignIn } from './sign-in';
 
 describe('signInLanding', () => {
   it('returns you to whatever sent you here', () => {
@@ -35,6 +35,20 @@ describe('sign-in view model', () => {
   const withSession = () => Promise.resolve({ data: { user: { id: 'user-1' } } });
   const withoutSession = () => Promise.resolve({ data: null });
 
+  it('passes the provider through rather than hardcoding one', async () => {
+    const social = vi.fn(async () => ({ error: null }));
+
+    // Apple is a review requirement, not a product choice — the App Store rejects an app
+    // offering third-party sign-in without it. This guards the generalisation: the
+    // function was named for Google and passed `provider: 'google'` internally, so a
+    // second provider would have meant a near-copy differing by a string.
+    await startSocialSignIn('apple', social, withSession);
+    expect(social).toHaveBeenCalledWith({ provider: 'apple', callbackURL: '/' });
+
+    await startSocialSignIn('google', social, withSession);
+    expect(social).toHaveBeenLastCalledWith({ provider: 'google', callbackURL: '/' });
+  });
+
   it('only succeeds once a session actually exists', async () => {
     const social = vi.fn(async () => ({ error: null }));
 
@@ -42,7 +56,7 @@ describe('sign-in view model', () => {
     // app navigated away having signed nobody in. The Expo plugin returns no error after
     // a dismissed browser, and writes its cookie only from a response that carries one —
     // so "no error" covers at least two signed-out states.
-    expect(await startGoogleSignIn(social, withoutSession)).toEqual({
+    expect(await startSocialSignIn('google', social, withoutSession)).toEqual({
       ok: false,
       message: 'Sign-in did not complete. Try again.',
     });
@@ -52,7 +66,7 @@ describe('sign-in view model', () => {
     const social = vi.fn(async () => ({ error: null }));
     const getSession = vi.fn(async () => { throw new Error('network down'); });
 
-    expect(await startGoogleSignIn(social, getSession)).toEqual({
+    expect(await startSocialSignIn('google', social, getSession)).toEqual({
       ok: false,
       message: 'Could not confirm sign-in. Check your connection and try again.',
     });
@@ -61,7 +75,7 @@ describe('sign-in view model', () => {
   it('starts a real sign-in with the provider the button names', async () => {
     const social = vi.fn(async () => ({ error: null }));
 
-    const outcome = await startGoogleSignIn(social, withSession);
+    const outcome = await startSocialSignIn('google', social, withSession);
 
     // CV-13's hard requirement is that nothing here is simulated. This asserts the call
     // actually reaches the client, with the provider the screen claims — a screen that
@@ -75,7 +89,7 @@ describe('sign-in view model', () => {
   it('surfaces a real provider error in words', async () => {
     const social = vi.fn(async () => ({ error: { message: 'Google is unavailable' } }));
 
-    expect(await startGoogleSignIn(social, withSession)).toEqual({
+    expect(await startSocialSignIn('google', social, withSession)).toEqual({
       ok: false,
       message: 'Google is unavailable',
     });
@@ -83,7 +97,7 @@ describe('sign-in view model', () => {
 
   it('falls back to its own copy when the provider gives no message', async () => {
     const social = vi.fn(async () => ({ error: {} }));
-    const outcome = await startGoogleSignIn(social, withSession);
+    const outcome = await startSocialSignIn('google', social, withSession);
 
     // An empty error rendered as an empty warning line looks like a rendering bug rather
     // than a failure, so there is always something to read.
@@ -99,6 +113,6 @@ describe('sign-in view model', () => {
     // The common unsuccessful path on native, because the OAuth browser opens over a
     // still-mounted app. Cancelling is a normal act; a red alert for it would be the
     // screen's own small dishonesty. `null` means failed-but-silent, not success.
-    expect(await startGoogleSignIn(social, withSession)).toEqual({ ok: false, message: null });
+    expect(await startSocialSignIn('google', social, withSession)).toEqual({ ok: false, message: null });
   });
 });
