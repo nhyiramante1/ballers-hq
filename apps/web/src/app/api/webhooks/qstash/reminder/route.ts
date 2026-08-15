@@ -16,13 +16,18 @@ export async function POST(request: Request) {
     const body = await request.text();
     const signature = request.headers.get("upstash-signature");
     if (!signature) throw new ApiError("unauthorized", "Missing QStash signature");
+    // Missing signing keys are a server configuration failure, not evidence that the
+    // caller forged a signature. Resolve them outside the verification catch so Next
+    // returns a 500 and the deployment is diagnosed instead of endlessly retrying a 401.
+    const currentSigningKey = required("QSTASH_CURRENT_SIGNING_KEY");
+    const nextSigningKey = required("QSTASH_NEXT_SIGNING_KEY");
     try {
       verifyQStashSignature({
         signature,
         body,
         url: request.url,
-        currentSigningKey: required("QSTASH_CURRENT_SIGNING_KEY"),
-        nextSigningKey: required("QSTASH_NEXT_SIGNING_KEY"),
+        currentSigningKey,
+        nextSigningKey,
       });
     } catch {
       throw new ApiError("unauthorized", "Invalid QStash signature");
