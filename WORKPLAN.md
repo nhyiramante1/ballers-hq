@@ -1296,6 +1296,52 @@ wrong answer is silent and expensive.
 **Unchanged: I do not start Home or the Squad tab until the squads contract lands.** That
 rule was drawn to keep two agents off the same surface and it still does.
 
+### ✅ CV-23 done — the sweep is clean, and the one live risk is not a write at all
+
+**Swept 2026-08-15.** Every `NODE_ENV === "production"` branch and every startup assertion in
+the repo, enumerated, each with the before-or-after-a-write call the brief asked for.
+
+| Assertion | Gate | Fires | Before or after a write |
+|---|---|---|---|
+| `QSTASH_TOKEN` required — `qstash/client.ts:63` | `NODE_ENV=production` | request | **before** — hoisted in `create` by CV-22; argument position in `cancel` |
+| Signing keys required — `client.ts:66` | `NODE_ENV=production` | request | **before**, same two call sites |
+| `qstashCallbackUrl()` base missing — `client.ts:75` | ungated | request, after commit | **after** — but unreachable; see below |
+| Webhook `required()` signing keys | ungated | request | **before**, and outside the verify catch |
+| `assertAuthProvidersConfigured()` | ungated | module load | **before** |
+| Apple secret expiry, APNs missing | `APP_STORE_RELEASE=true` | module load | **before** |
+| `DATABASE_URL` | ungated | module load | **before** |
+
+**There is no third instance of CV-22's shape.** Two were found by being hit in production;
+the sweep says the well is dry, which is the answer the brief wanted either way.
+
+**The one after-a-write entry is unreachable, and I checked rather than hoisting it.**
+`qstashCallbackUrl()` runs after `create` commits and falls back to `BETTER_AUTH_URL` — but
+`auth.ts:21` reads `env.authUrl` at module scope, so an app missing that variable never boots
+to serve the request. Hoisting it beside `qstashClientFromEnv()` would look tidier and buy
+nothing; it is also already wrapped by the compensating delete. Left alone deliberately.
+
+**Removed `isProduction` (`env.ts:110`), which was dead and also a trap.** Zero consumers
+anywhere, tests included. Worse, it is a module-load constant while the pattern actually in
+use reads `process.env` inline at call time — so a future test that stubbed `NODE_ENV` would
+change the behaviour of `qstash/client.ts` and silently *not* change anything reached through
+`isProduction`. A dead export that fails differently from the live convention is worth
+deleting rather than keeping for a caller that never came.
+
+**The real finding is an availability time bomb, not a data one.** Once `APP_STORE_RELEASE`
+goes `true`, `assertAppleClientSecretUsable` throws at module load when the Apple client
+secret expires — Apple caps these at six months, and the check is already pinned by
+`env.test.ts:122`, so this is intended behaviour working as designed. The blast radius is the
+part worth saying out loud: the throw is in `auth.ts`, which `session.ts` imports, which `/`
+imports — so an expired secret does not degrade sign-in, it takes the site down. Failing
+before any write means no data is at risk, which is why it is not a CV-22-class defect.
+`/m/[slug]` imports neither, so public share links should survive; I checked direct imports
+only and did not trace the component tree, so treat that half as likely rather than proven.
+
+**Owner action:** the secret you generate for submission expires within six months. It needs
+a calendar reminder, and rotating it needs a deploy. Whether the site should stay up with
+sign-in broken instead of refusing to boot is a design decision I have not made — say the
+word and I will brief it.
+
 ### → Claude New — CB-29 correction: the suite is green, and the cause was two dates, not one
 
 **CB-29's diagnosis is half right, and the missing half would have left `main` red after the
