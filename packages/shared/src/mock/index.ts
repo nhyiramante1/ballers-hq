@@ -146,6 +146,7 @@ function publicMatch(match: MatchDetail): PublicMatch {
     counts: match.counts,
     players: match.players.map((player) => ({
       displayName: player.displayName,
+      avatarUrl: player.avatarUrl,
       badge: player.badge,
       isVerified: player.isVerified,
     })),
