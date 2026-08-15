@@ -404,7 +404,43 @@ here so the next agent trusts this file over anyone's recollection, mine include
 where the Google `sub` lives, as `accountId` + `providerId`, so it is what actually severs
 the identity — and `sessions` and `pushTokens` cascade away for free. No migration.
 
-### Still open — four sub-decisions, recommended but not answered
+### ✅ All four sub-decisions answered by the owner, 2026-08-15
+
+**Recorded the same day they were made**, which is the thing this entry got wrong once
+already. The recommendations below were all taken, and one was extended.
+
+1. **Upcoming match hosted by the deleting person: transfer if there is a candidate, cancel
+   if there is not — and tell people either way.** The owner added the second half, and it
+   is not a detail: *"notification to registered players if there are any so they know and
+   understand what happened, and even with transfer the [new host] should receive the
+   notification of why."*
+
+   So a silent transfer is not acceptable. Someone who wakes up hosting a match must be told
+   why they are hosting it, and a cancellation caused by a deletion must reach the people
+   who had said they were coming. **Both are consequences of someone else's private
+   decision, which is exactly the kind of change this product cannot make quietly.**
+
+   > **This has a dependency and it is unbuilt.** `apps/mobile` has zero
+   > `expo-notifications`, `push_tokens` has no readers or writers, and CB-14 is not
+   > started — so **there is no way to notify anyone today.** Do not let that block the
+   > deletion work, and do not fake it either. Two honest options, and the second is the
+   > floor rather than the answer: build deletion after CB-14, or ship deletion with the
+   > reason recorded and rendered **in-app** on the match itself, so the information exists
+   > and reaches people the next time they look. What must not happen is a transfer or a
+   > cancellation that never explains itself.
+2. **Tombstone reads `Former player`**, on in-app rosters and on the public `/m/[slug]`
+   page alike.
+3. **Immediate, with a confirmation screen that names the consequences.** No grace period.
+4. **The re-signup reset is accepted.** Anonymising severs the OAuth subject, so returning
+   creates a genuinely new person with zero matches — and therefore **deletion is a way to
+   reset a bad reliability number.** The owner accepted this knowingly: the reset costs
+   them their rating and history too, and it is self-announcing, since they come back
+   reading "New" on a screen their friends can see. Detecting a return would mean retaining
+   something derived from the OAuth subject, which caveats the deletion promise for a
+   threat the social layer already handles.
+
+<details>
+<summary>The four as originally put, with the recommendations that were taken</summary>
 
 These were put to the owner on 2026-08-15 and the conversation moved on before they were
 answered. **Do not read the recommendations as decisions; that is the mistake this entry
@@ -431,9 +467,16 @@ already made once.**
    for a threat the social layer already handles.* Adding that later is an additive column,
    so deciding it late is cheap in a way the hard-delete question is not.
 
+</details>
+
 **One caveat on all of the above:** the FK behaviour was read from `schema.ts`, not from the
 live database. If migrations have drifted, confirm with `\d+ matches` against Neon before
 anyone writes code against it.
+
+**Nothing here is assigned yet.** Account deletion is fully specified and unbuilt; it wants
+a brief on the dispatch board once the sign-in work clears, and it spans both lanes — the
+route and the anonymisation are Codex's, the confirmation screen and the `Former player`
+rendering are Claude OG's.
 
 ---
 
