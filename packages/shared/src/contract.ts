@@ -243,6 +243,23 @@ export const API_ERROR = [
   "already_checked_in",
   "role_already_claimed",
   "rate_limited",
+  /**
+   * The server failed in a way no domain rule describes — a missing environment
+   * variable, an unreachable database, a bug.
+   *
+   * Added 2026-08-15 because its absence had a measured cost. Every unexpected
+   * exception used to escape the route handler as Next's own 500 page, whose body no
+   * client can parse, so both apps rendered "the match server returned an invalid
+   * error" for every server-side fault. That message cannot distinguish a missing
+   * config value from a dead database, and an afternoon went into a diagnosis the
+   * server already knew.
+   *
+   * It is deliberately its own code rather than a reused domain one. `http.test.ts`
+   * has always asserted that an unexpected exception must not be disguised as a
+   * contract error, and that principle stands: this code claims nothing about the
+   * request, it says only that the failure was ours.
+   */
+  "internal_error",
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR)[number];
 

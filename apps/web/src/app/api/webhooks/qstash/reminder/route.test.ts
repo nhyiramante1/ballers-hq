@@ -16,6 +16,18 @@ describe("QStash reminder route", () => {
       }),
     });
 
-    await expect(POST(request)).rejects.toThrow("QSTASH_CURRENT_SIGNING_KEY is required");
+    // The rule this test has always enforced: our own missing configuration must never
+    // be reported as the caller's bad signature. It used to enforce that by asserting
+    // the route threw — which stopped being the behaviour once `apiResponse` began
+    // answering unexpected failures instead of rethrowing them into Next's 500 page.
+    // The blame boundary is what matters and it is unchanged: 500 and ours, not 401
+    // and theirs.
+    const response = await POST(request);
+    const body = await response.json() as { error: string };
+
+    expect(response.status).toBe(500);
+    expect(body.error).toBe("internal_error");
+    expect(body.error).not.toBe("unauthorized");
+    expect(body.error).not.toBe("forbidden");
   });
 });

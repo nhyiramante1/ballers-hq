@@ -27,4 +27,5 @@ export const httpStatusFor: Record<ApiErrorCode, number> = {
   already_checked_in: 409,
   role_already_claimed: 409,
   rate_limited: 429,
+  internal_error: 500,
 };

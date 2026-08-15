@@ -1,9 +1,30 @@
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SignedInHome } from "./signed-in-home";
 import type { HomeMatch } from "@/view-models/home";
+
+/**
+ * The clock is frozen because these fixtures are fixed instants and this component asks
+ * whether a kickoff is still ahead.
+ *
+ * Without it the file rots on a schedule. Two of these tests went red on 2026-08-15 at
+ * 20:00Z against an untouched `main` — the fixture kickoff below is that exact instant,
+ * so the matches stopped being joinable mid-afternoon and the suite started failing for
+ * a reason with nothing to do with the code. `main` was correctly verified green that
+ * morning; the verification simply expired.
+ *
+ * Note what does *not* need this: most fixed-date tests in this repo pass an explicit
+ * `now` into a pure function, and those cannot rot. A test only needs a frozen clock
+ * when the code under test reads the clock itself.
+ */
+const NOW = new Date("2026-08-15T12:00:00.000Z");
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(NOW);
+});
+afterEach(() => vi.useRealTimers());
 
 /**
  * `next/link` reads router context, which this renderer has not got — the same wall
