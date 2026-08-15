@@ -1,0 +1,74 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const USER_ID = "10000000-0000-4000-8000-000000000001";
+const PLAYER_ID = "10000000-0000-4000-8000-000000000002";
+const player = {
+  id: PLAYER_ID,
+  displayName: "Ada",
+  avatarUrl: null,
+  snapHandle: null,
+  positions: [],
+  jerseyNo: null,
+  rating: 80,
+  isProvisional: true,
+  matchesPlayed: 0,
+  badge: "new" as const,
+  showRate: null,
+  punctualityMinutes: null,
+};
+
+const mocks = vi.hoisted(() => ({
+  requireUserId: vi.fn<() => Promise<string>>(),
+  parseId: vi.fn<(value: string) => string>(),
+  get: vi.fn<(playerId: string) => Promise<typeof player>>(),
+  list: vi.fn<() => Promise<(typeof player)[]>>(),
+}));
+
+vi.mock("@/server/http", () => ({
+  apiResponse: async (work: () => Promise<unknown>) => Response.json(await work()),
+  requireUserId: mocks.requireUserId,
+  parseId: mocks.parseId,
+}));
+vi.mock("@/server/player/service", () => ({
+  createPlayerService: () => ({ get: mocks.get, list: mocks.list }),
+}));
+
+import { GET as getMe } from "../me/route";
+import { GET as getPlayer } from "./[id]/route";
+import { GET as listPlayers } from "./route";
+
+describe("player routes", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.requireUserId.mockResolvedValue(USER_ID);
+    mocks.parseId.mockImplementation((value) => value);
+    mocks.get.mockResolvedValue(player);
+    mocks.list.mockResolvedValue([player]);
+  });
+
+  it("loads the signed-in player's own profile", async () => {
+    const response = await getMe(new Request("https://ball.example/api/me"));
+
+    expect(mocks.get).toHaveBeenCalledWith(USER_ID);
+    await expect(response.json()).resolves.toEqual(player);
+  });
+
+  it("lists registered profiles only after authentication", async () => {
+    const request = new Request("https://ball.example/api/players");
+    const response = await listPlayers(request);
+
+    expect(mocks.requireUserId).toHaveBeenCalledWith(request);
+    expect(mocks.list).toHaveBeenCalledOnce();
+    await expect(response.json()).resolves.toEqual([player]);
+  });
+
+  it("validates a player id before loading its detail", async () => {
+    const request = new Request(`https://ball.example/api/players/${PLAYER_ID}`);
+    const response = await getPlayer(request, { params: Promise.resolve({ id: PLAYER_ID }) });
+
+    expect(mocks.requireUserId).toHaveBeenCalledWith(request);
+    expect(mocks.parseId).toHaveBeenCalledWith(PLAYER_ID);
+    expect(mocks.get).toHaveBeenCalledWith(PLAYER_ID);
+    await expect(response.json()).resolves.toEqual(player);
+  });
+});

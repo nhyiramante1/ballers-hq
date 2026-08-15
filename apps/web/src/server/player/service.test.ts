@@ -1,0 +1,120 @@
+import { describe, expect, it } from "vitest";
+import { DEMO_HOST_ID } from "../demo-match/config";
+import {
+  assertVisiblePlayerId,
+  historiesFromRows,
+  toPlayerSummaries,
+  toPlayerSummary,
+  type PlayerHistoryRow,
+} from "./service";
+
+const USER_ID = "10000000-0000-4000-8000-000000000001";
+const NOW = new Date("2026-08-15T22:00:00.000Z");
+
+function historyRow(overrides: Partial<PlayerHistoryRow> = {}): PlayerHistoryRow {
+  return {
+    userId: USER_ID,
+    attendance: "present",
+    checkedInAt: new Date("2026-08-15T19:55:00.000Z"),
+    kickoffAt: new Date("2026-08-15T20:00:00.000Z"),
+    durationMin: 90,
+    hostId: "20000000-0000-4000-8000-000000000001",
+    ...overrides,
+  };
+}
+
+describe("player history", () => {
+  it("excludes demo-hosted attendance from player reliability", () => {
+    const histories = historiesFromRows([
+      historyRow({ attendance: "late" }),
+      historyRow({ attendance: "no_show", hostId: DEMO_HOST_ID }),
+    ], NOW);
+
+    expect(histories.get(USER_ID)?.map((outcome) => outcome.attendance)).toEqual(["late"]);
+  });
+
+  it("ignores matches that have not finished and unknown attendance", () => {
+    const histories = historiesFromRows([
+      historyRow({ kickoffAt: new Date("2026-08-15T21:00:00.000Z") }),
+      historyRow({ attendance: "unknown" }),
+    ], NOW);
+
+    expect(histories).toEqual(new Map());
+  });
+});
+
+describe("player projection", () => {
+  it("projects profile identity and computes live reliability from real history", () => {
+    const profile = {
+      userId: USER_ID,
+      displayName: "Nhyira",
+      snapHandle: "nhyira",
+      positions: ["mid" as const],
+      jerseyNo: 8,
+      rating: 82.6,
+      matchesPlayed: 3,
+      claimedShadowAt: null,
+      createdAt: NOW,
+      updatedAt: NOW,
+    };
+    const histories = historiesFromRows([
+      historyRow({ attendance: "present" }),
+      historyRow({
+        attendance: "late",
+        kickoffAt: new Date("2026-08-08T20:00:00.000Z"),
+        checkedInAt: new Date("2026-08-08T20:05:00.000Z"),
+      }),
+      historyRow({
+        attendance: "no_show",
+        kickoffAt: new Date("2026-08-01T20:00:00.000Z"),
+        checkedInAt: null,
+      }),
+    ], NOW);
+
+    const summary = toPlayerSummary({
+      userId: USER_ID,
+      userName: "OAuth fallback",
+      userImage: "https://example.com/avatar.png",
+      profile,
+    }, histories);
+
+    expect(summary).toMatchObject({
+      id: USER_ID,
+      displayName: "Nhyira",
+      avatarUrl: "https://example.com/avatar.png",
+      rating: 83,
+      isProvisional: true,
+      matchesPlayed: 3,
+      badge: "usually",
+    });
+    expect(summary?.showRate).toBeGreaterThan(0);
+    expect(summary?.punctualityMinutes).toBe(0);
+  });
+
+  it("keeps a player with no completed history new instead of showing zero percent", () => {
+    const summary = toPlayerSummary({
+      userId: USER_ID,
+      userName: "New player",
+      userImage: null,
+      profile: null,
+    }, new Map());
+
+    expect(summary).toMatchObject({ badge: "new", showRate: null, matchesPlayed: 0 });
+  });
+
+  it("excludes the synthetic demo account from the registered squad", () => {
+    const views = [
+      { userId: USER_ID, userName: "Real player", userImage: null, profile: null },
+      { userId: DEMO_HOST_ID, userName: "Campus Ball Demo", userImage: null, profile: null },
+    ];
+
+    expect(toPlayerSummaries(views, new Map()).map((player) => player.id)).toEqual([USER_ID]);
+  });
+
+  it("does not expose the synthetic demo account through player detail", () => {
+    expect(() => assertVisiblePlayerId(DEMO_HOST_ID)).toThrowError(
+      expect.objectContaining({ code: "not_found" }),
+    );
+    expect(() => assertVisiblePlayerId(USER_ID)).not.toThrow();
+  });
+});
