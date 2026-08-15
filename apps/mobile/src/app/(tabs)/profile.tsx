@@ -1,7 +1,7 @@
 import type { PlayerSummary } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { RatingCrest } from '@/components/player/rating-crest';
@@ -12,6 +12,7 @@ import { ReliabilityBadge } from '@/components/ui/reliability-badge';
 import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
+import { createRefreshTracker } from '@/hooks/use-match-refresh';
 import { badgeLabel, punctualityCopy, showRateCopy } from '@/view-models/player';
 import { isSignedOut } from '@/view-models/sign-in';
 
@@ -33,14 +34,26 @@ export default function ProfileScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [signedOut, setSignedOut] = useState(false);
+  // Tracked and deliberately not rendered — the reasoning is in `squad.tsx`, where the
+  // same decision is written out once rather than twice.
+  const [refreshing, setRefreshing] = useState(false);
+
+  const refreshTracker = useRef(createRefreshTracker());
 
   const load = useCallback(async () => {
-    setLoading(true);
+    // CB-26's tracker, not a second convention. Returning to this tab used to clear a
+    // card that was already right and re-render it identically a moment later.
+    const token = refreshTracker.current.begin();
+    setLoading(token.initial);
+    setRefreshing(!token.initial);
     setError(null);
     setSignedOut(false);
     try {
-      setPlayer(await api.me());
+      const loaded = await api.me();
+      if (!refreshTracker.current.markLoaded(token)) return;
+      setPlayer(loaded);
     } catch (cause) {
+      if (!refreshTracker.current.isCurrent(token)) return;
       // `unauthorized` is separated from every other failure because retrying it cannot
       // work. The generic path offers "Try again", which against a 401 is a control that
       // will fail identically forever — the dead-control shape this codebase has rejected
@@ -57,7 +70,10 @@ export default function ProfileScreen() {
         setError(cause instanceof ApiClientError ? cause.message : 'Could not load your profile.');
       }
     } finally {
-      setLoading(false);
+      if (refreshTracker.current.isCurrent(token)) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, [api]);
 
@@ -72,8 +88,14 @@ export default function ProfileScreen() {
    * query with a failed request on every screen. And it fixes staleness generally rather
    * than only for sign-in: RSVP on the match screen and come back here, and the numbers
    * are current for the same reason.
+   *
+   * Leaving invalidates a request still in flight, so a slow response cannot land on a
+   * screen the reader has already walked away from.
    */
-  useFocusEffect(useCallback(() => void load(), [load]));
+  useFocusEffect(useCallback(() => {
+    void load();
+    return () => refreshTracker.current.invalidate();
+  }, [load]));
 
   return (
     <Screen>
