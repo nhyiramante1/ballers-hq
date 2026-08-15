@@ -4,7 +4,7 @@ import { createMockApi } from '@campus-ball/shared/mock';
 import { describe, expect, it } from 'vitest';
 
 import type { MatchPlayer } from '@campus-ball/shared/contract';
-import { countdownLabel, dropOutNotice, hostHandoffCandidates, kickoffIso, orderMatches, requiredRoleBlocker, rsvpCopy, separateRoster, statusLabel, viewerOwnsRole } from './match';
+import { countdownLabel, defaultKickoffDate, dropOutNotice, hostHandoffCandidates, kickoffIso, orderMatches, requiredRoleBlocker, rsvpCopy, separateRoster, statusLabel, viewerOwnsRole } from './match';
 
 /** Kickoff 4:30 PM EDT, so the T-2h drop-out cutoff falls at 2:30 PM local / 18:30Z. */
 const KICKOFF = '2026-08-22T20:30:00.000Z';
@@ -84,6 +84,31 @@ describe('match view model', () => {
     // January is EST (UTC-5), July is EDT (UTC-4). A fixed offset would get one wrong.
     expect(kickoffIso('2026-01-15', '4:00 PM')).toBe('2026-01-15T21:00:00.000Z');
     expect(kickoffIso('2026-07-15', '4:00 PM')).toBe('2026-07-15T20:00:00.000Z');
+  });
+
+  it('starts the kickoff date on today while today is still ahead', () => {
+    // 2pm EDT on 22 Aug: the 4pm slot has not gone, so the phone defaults to today —
+    // deliberately unlike web's week-out default, because on a phone you call a ball when
+    // you are about to play.
+    expect(defaultKickoffDate(new Date('2026-08-22T18:00:00.000Z'))).toBe('2026-08-22');
+  });
+
+  it('rolls to tomorrow once today\'s slot has passed', () => {
+    // 6pm EDT, past 4pm. `assertCreateTiming` rejects a kickoff at or before now, so
+    // defaulting to today would open the form already invalid — the stale-literal failure
+    // arriving daily instead of once.
+    expect(defaultKickoffDate(new Date('2026-08-22T22:00:00.000Z'))).toBe('2026-08-23');
+  });
+
+  it('rolls the month and the year, not just the day', () => {
+    expect(defaultKickoffDate(new Date('2026-08-31T22:00:00.000Z'))).toBe('2026-09-01');
+    expect(defaultKickoffDate(new Date('2026-12-31T22:00:00.000Z'))).toBe('2027-01-01');
+  });
+
+  it('reads the date in the squad zone, not the device zone', () => {
+    // 02:00Z on the 23rd is still 10pm on the 22nd in Detroit. A device-local read would
+    // name a day the field is not labelled with, and the 4pm slot it implies has gone.
+    expect(defaultKickoffDate(new Date('2026-08-23T02:00:00.000Z'))).toBe('2026-08-23');
   });
 
   it('rejects impossible or malformed kickoff values', () => {
