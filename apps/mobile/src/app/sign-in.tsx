@@ -97,10 +97,10 @@ export default function SignInScreen() {
 
       <ActionButton label="Not now" tone="secondary" onPress={() => router.back()} />
 
-      {/* Temporary CV-15 diagnostic, and the only reason this screen knows about it: the
-          trace has to be reachable from a phone with no dev menu and no Metro console.
-          Development builds only, so it cannot ship. Remove both this block and
-          `sign-in-trace.tsx` once sign-in establishes a session. */}
+      {/* The OAuth round-trip diagnostic, kept after CV-15 rather than removed with it —
+          `APPLE_CLIENT_SECRET` expires every six months with no failing test, and the
+          symptom will look exactly like CV-15 did. Development builds only, so it cannot
+          ship, and it has to be reachable from a phone with no Metro console. */}
       {__DEV__ && (
         <ActionButton
           label="Trace sign-in (dev)"

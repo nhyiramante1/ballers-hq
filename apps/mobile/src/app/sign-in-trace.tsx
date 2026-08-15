@@ -11,9 +11,19 @@ import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 
 /**
- * A throwaway diagnostic for CV-15. **Delete this file once sign-in works.**
+ * A diagnostic for the OAuth round trip. **Kept deliberately after CV-15 was resolved.**
  *
- * Sign-in fails silently and the silence is the problem. `@better-auth/expo`'s
+ * The original header said to delete this once sign-in worked. The owner's call was to keep
+ * anything that could serve a later debug, and this earns it on three counts: it cannot
+ * ship (`__DEV__` only), nothing imports it, and **the question it answers recurs.**
+ * `APPLE_CLIENT_SECRET` expires every six months with no failing test and no code change —
+ * when it lapses, Apple sign-in stops for everyone and the symptom will look exactly like
+ * CV-15 did. Sign in with Apple is also still unbuilt in the UI.
+ *
+ * **It is written for Google specifically** — `provider: 'google'` is hard-coded. If it is
+ * ever pointed at Apple, change that rather than reading a Google result as an Apple one.
+ *
+ * Sign-in failed silently and the silence was the problem. `@better-auth/expo`'s
  * `signIn.social` ends in two bare `return`s — one when `openAuthSessionAsync` does not
  * resolve `success`, one when the returned URL carries no `cookie` parameter — and neither
  * throws, logs, or is observable from our code. So the app can only report "no session"
@@ -115,8 +125,13 @@ export default function SignInTraceScreen() {
       say('');
       if (cookieLength > 0) {
         say(`VERDICT: the server DID attach a cookie (${cookieLength} chars, value not shown).`);
-        say('The redirect is fine. The fault is in how the client stores or reads it —');
-        say('look at the storage write, not at the server.');
+        say('The redirect is fine, so the server is not at fault.');
+        say('');
+        say('Check in this order, which is the order 2026-08-15 taught:');
+        say('1. Does anything ASK for the session after sign-in, and does any mounted');
+        say('   screen re-read it? A screen behind sign-in never remounts, and that alone');
+        say('   produced a signed-out app for a session that existed the whole time.');
+        say('2. Only then look at the storage write.');
       } else {
         say('VERDICT: the redirect came back with NO cookie parameter.');
         say('The server did not attach one. The fault is in the callback / trusted-origin');

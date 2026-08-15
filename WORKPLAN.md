@@ -1251,6 +1251,91 @@ Worth deciding deliberately and stating in the commit: where a signed-out person
 whether anything is confirmed before signing out. Do **not** reuse the deletion confirmation
 pattern here — signing out is reversible and should not be dressed as though it were not.
 
+## Next steps after sign-in — assigned 2026-08-15, ordered by what gates the App Store
+
+Sign-in was the last thing gating *everything*. What is left sorts cleanly into hard review
+gates and product work, and the cheapest hard gate turns out to be nearly free.
+
+### → Claude OG — CV-19: Sign in with Apple. **The server half is already done.**
+
+**Apple rejects apps that offer third-party sign-in without offering Sign in with Apple.**
+This is a hard rejection criterion, not a recommendation, and it has been carried as a
+"blocked on credentials" item since before enrolment.
+
+**It is not blocked. It is UI-only, and this was verified today rather than assumed:**
+
+```
+POST https://ball.nhyiramante.com/api/auth/sign-in/social  {"provider":"apple"}
+-> 200, https://appleid.apple.com/auth/authorize?...
+   client_id=com.nhyiramante.realballers.web
+   redirect_uri=https://ball.nhyiramante.com/api/auth/callback/apple
+```
+
+Production already issues a correct Apple authorize URL with the right Services ID. `auth.ts`
+spreads Apple into `socialProviders` whenever `APPLE_CLIENT_ID`/`APPLE_CLIENT_SECRET` are
+set, and they are. **So this is a second button on `sign-in.tsx` and the view-model behind
+it.** Google's path is now proven end to end on a device, and Apple returns through the same
+Expo plugin.
+
+`startGoogleSignIn` is named for one provider and takes `provider: 'google'` internally —
+generalising it is part of this, and it is the kind of rename that wants doing once rather
+than growing a near-copy beside it.
+
+**Apple has presentation rules and they are enforced at review.** Their button must not be
+smaller or less prominent than the other providers'. Worth reading Apple's current
+guidelines rather than styling it to match ours and finding out at submission.
+
+> **`APPLE_CLIENT_SECRET` expires every six months and nothing will warn you.** It is a JWT,
+> not a static secret. When it lapses Apple sign-in stops for everyone, with no code change
+> and no failing test — and the symptom will look exactly like CV-15. `sign-in-trace.tsx` is
+> kept for precisely this.
+
+### → Claude OG — CV-20: the app icon is still the Expo scaffold
+
+A hard gate for review, pure design, and it has **no dependencies at all** — no server, no
+decision, no owner artefact. It is the only remaining review requirement that nothing blocks,
+which is why it is worth doing before the ones that need someone else.
+
+`DESIGN_DIRECTION.md` holds the visual language. Note the icon has to work at 1024px and at
+40px, and the crest that reads well in the app may not survive the small end.
+
+### → Codex — CB-14: push. **Its stated blocker no longer exists.**
+
+**Read this before the older CB-14 brief further down, which is now wrong.** That brief said
+the delivery path was "genuinely still blocked" because `apps/mobile` had no dev build and
+"a device token has nowhere to come from yet." **Both facts have changed:** an EAS
+development build is installed on the owner's phone, and as of today it holds a real
+authenticated session. A device token now has somewhere to come from and a user to belong to.
+
+So CB-14 is unblocked except for one owner step: **the APNs key into `apps/web/.env.local`.**
+CB-17 added the fields, so there is somewhere to put it —
+`APNS_PRIVATE_KEY_BASE64` is single-line base64 of the whole `.p8`, with `APNS_KEY_ID` and
+`APNS_TEAM_ID` (`D26WGBJ7D3`) beside it. Build the send path against the real key; do not
+fake a device token to get the rest compiling.
+
+**This is now on the critical path for more than itself.** The owner sequenced account
+deletion *after* CB-14, because deletion must notify the players of a cancelled match and
+the incoming host of a transfer, and there is no notification path at all today. So CB-14
+gates an App Store requirement, not just a feature.
+
+Failure modes here are new to this project — a send that fails silently, a token stale
+because the app was reinstalled, a retry turning one reminder into five. **CB-8's reminder
+dedup is the prior art**, and your own CB-24 finding matters here more than it looked:
+`recordReminderDue` returns the same `"due"` for a first delivery and a retry, so attaching
+push to that branch sends duplicates.
+
+### → Codex — CB-12: `avatarUrl` on the public match, verified members only
+
+Never started, and it blocks CV-11. The owner's decision from `QUESTIONS.md` §4 binds and is
+not open: **photos for verified members, initials for guests.**
+
+**The rule that keeps it honest, restated because it is the whole task:** the field is
+nulled **at the query, not at the view**. A guest who signs up later must not retroactively
+put a face onto a link that was already shared, and if the view is the only filter then the
+next caller of `publicMatchSchema` publishes faces by default. `publicMatchSchema`'s comment
+— *"display names and badges only"* — changes with the schema rather than being left to
+contradict it.
+
 ### CB-25 — stood down. See the sign-in entry above.
 
 The server branch was assigned against a diagnosis that no longer looks right, and nothing
