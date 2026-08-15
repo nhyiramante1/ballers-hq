@@ -1478,7 +1478,62 @@ preventing rather than diagnosing again.
 
 </details>
 
-### → Claude OG — CV-15: sign-in succeeds and the screen never moves. BLOCKING THE OWNER.
+### → Codex — CB-24: sweep for paths that typecheck, pass, and cannot work
+
+**Asked for by the owner** after CV-15, and CV-15 is the specimen: an async call whose
+failure branch was reasoned about at length and whose success branch does nothing at all. It
+typechecks, passes 445 tests, and is only visible to someone using the app on a phone.
+
+**The shape to hunt, stated as a question rather than a pattern to grep:** *if this
+succeeded, would anything happen?* Places to start, drawn from where this codebase actually
+went wrong rather than from a generic list:
+
+- **`await` results that are checked only for failure.** `sign-in.tsx` is the known case;
+  look for `if (!ok) …` with no `else`, and promises whose resolved value is discarded.
+- **Detached method references passed as callbacks.** `startGoogleSignIn(authClient.signIn.social)`
+  passes a method without its object. It may be fine — most clients close over their config —
+  but it is worth confirming rather than assuming, and it is the kind of thing that fails
+  only at runtime.
+- **State that is written and never read**, or read and never rendered.
+- **Effects and fetches that cannot re-run** when the thing they depend on changes. Nothing
+  in this app subscribes to session state; the tabs happen to work because they fetch on
+  mount.
+- **Anything whose only test asserts a call was made rather than that an outcome followed.**
+
+**Report rather than repair, except where a fix is obvious and small.** A list is more
+useful right now — the owner is about to decide what stands between here and TestFlight, and
+"eleven things, three of them real" is a better input to that than three silent commits.
+
+**Do not add tests that would not have caught CV-15.** A unit test asserting
+`startGoogleSignIn` returns `{ ok: true }` passes today and catches nothing. The gap is
+between the view-model and the screen, and this project cannot test screens at all — see
+CN-15. Say so where that is the honest answer.
+
+### → Claude OG — CV-15: sign-in does not establish a session. CORRECTED — worse than briefed.
+
+> **The original brief below said the session works and only the redirect is missing. That
+> was wrong.** The owner reached the tabs via "Not now" and **Squad and Home both still show
+> signed out**, so no session is being established or sent. I inferred a working session
+> from the browser closing itself, and stated it with more confidence than the evidence
+> carried. The missing redirect is real but it is the smaller half.
+>
+> **Ruled out, so nobody re-derives it:**
+>
+> - **The server is correct.** Production returns
+>   `redirect_uri=https://ball.nhyiramante.com/api/auth/callback/google`, so `BETTER_AUTH_URL`
+>   and the Google client are right.
+> - **The deep link fires.** The browser closes itself, which it only does on the return.
+> - **The storage read is correct.** `getAuthCookie` does
+>   `storageAdapter(SecureStore).getItem(\`${APP_SCHEME}_cookie\`)`, which is
+>   character-for-character what `@better-auth/expo@1.6.27` does internally — same wrapper,
+>   same `${storagePrefix}_cookie` key, same `getCookie` parse. Verified against the
+>   published package.
+> - **Every peer dependency is present**: `expo-constants`, `expo-linking`, `expo-network`,
+>   `expo-web-browser`.
+>
+> **So the cookie is not being written.** That is where to look, not at the read.
+
+### Original CV-15 brief — premise now corrected above
 
 **Found on a real device, on the first working end-to-end sign-in this project has ever
 had.** The owner completed Google consent, the browser closed itself — so the
