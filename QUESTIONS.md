@@ -51,6 +51,9 @@ decisions and device findings to pick up before assigning the next mobile work:
 - **Multi-squad direction:** `SQUADS_BRIEF.md` records the owner-approved design: separate
   selected-squad views, a combined **Your matches** feed, globally searchable immediate
   joining, and automatic host transfer-or-cancel when someone leaves.
+- **Future-loop decisions:** `FUTURE_PRODUCT_BRIEF.md` records the settled five-star rating
+  input, two-team soft-position balancing, transactional push scope, squad ownership
+  lifecycle, and United States-only initial release/privacy policy.
 
 **No product decision remains open in this group.** The implementation details are frozen in
 the squad brief unless the owner deliberately revisits them.

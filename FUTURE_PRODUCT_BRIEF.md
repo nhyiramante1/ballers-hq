@@ -1,0 +1,101 @@
+# Future product brief — ratings, teams, notifications, and release policy
+
+**Status:** owner-approved product direction. Ready for future task briefs; it is not by
+itself permission to migrate Neon, publish, or change any remote service.
+
+## Rating flow
+
+### Who rates whom
+
+- Only players recorded as checked in to a completed match may submit ratings.
+- A player may rate every other checked-in player from that match.
+- Self-rating is prohibited.
+- Rating is optional and skippable. No nagging or penalty for declining to rate.
+
+### Input
+
+- The person rating uses a **1.0–5.0 star** scale.
+- A tap on a star is the fast path for whole stars. They may optionally specify a one-decimal
+  score such as `4.3` when they want to be precise.
+- Do not expose the app’s internal 50–99 player rating as the input control. It is a player
+  skill/ranking number, not a natural way to rate one performance.
+- Preserve the existing 50–99 rating engine by mapping the submitted star value to its input
+  range before applying it:
+
+  ```text
+  engineScore = round(50 + ((stars - 1) / 4) * 49)
+  ```
+
+  Thus 1.0 stars maps to 50 and 5.0 maps to 99. The stored/rating-engine score remains the
+  established 50–99 integer, so this change does not create a competing second skill rating.
+  The submitted star value may be retained only if future product work genuinely needs it;
+  V1’s revealed surface does not display individual scores.
+
+### Reveal and privacy
+
+- The window closes 24 hours after the match.
+- A player sees the aggregate average and the names of people who rated them, but never a
+  name-to-score mapping.
+- No rating notes in v1.
+- Three received ratings are required before the player’s stored skill rating changes.
+- With fewer than three ratings, reveal **“Not enough ratings to update yet”** rather than
+  manufacturing an unstable change. Do not show an individual-score breakdown.
+
+## Auto-balanced teams
+
+- V1 makes two teams only.
+- The host can request automatic balancing once the match is locked.
+- Balancing uses player rating plus the selected primary/secondary positions.
+- Positions are **soft preferences**: spread Goalkeeper, Defender, Midfielder, and Forward
+  where possible, but still form even teams from an uneven roster.
+- Everyone at the match may view the line-up. Only the host may drag players between sides
+  before kickoff.
+- Captain draft is a later alternative, not a V1 mode running beside auto-balance.
+
+## Notifications
+
+V1 has one match-notifications toggle. When enabled, it covers transactional match updates
+only:
+
+- T−2h reconfirm reminder
+- T−20m reminder
+- the match locking or being cancelled
+- host transfer (including why it happened)
+- guest request awaiting host approval, and guest approval outcome
+
+Do not send promotional, social, leaderboard, or marketing notifications in v1. A future
+granular notification-preferences screen can split these categories after the basic loop is
+proven.
+
+## Squad lifecycle
+
+- Squad membership is public and immediate: anyone can find a squad by name/handle and join
+  or leave without approval in v1.
+- The creator is the initial squad owner. The owner may rename or archive the squad; this is
+  maintenance authority, not permission to vet members.
+- If an owner leaves a non-empty squad, ownership transfers to the longest-standing remaining
+  member. If no members remain, archive the squad.
+- Archiving stops new joins and new Call Ball activity while retaining old matches and history.
+- Invite-only/private squads, kicking members, and moderation workflows are deliberate later
+  work, not silent V1 behaviour.
+
+## Privacy and release policy
+
+- Initial App Store availability: **United States only**. Do not opt into EU territories
+  unless the owner later chooses to provide Apple’s trader declaration.
+- The app makes no advertising or tracking use of location.
+- Location exists only to verify a check-in is within the venue radius. Request it only when
+  the player checks in; do not request background location.
+- First distribution sequence: owner test first, then a small selected TestFlight group.
+  A single shared feedback channel is sufficient for V1.
+
+## Deliberately later
+
+- Squad reporting/moderation and anti-name-squatting rules
+- Invite-only/private squads and join requests
+- Granular notification preferences
+- Captain draft, formations beyond two balanced sides, and hard position constraints
+- Rating notes, attribute-level ratings, and public leaderboards
+
+These are not blockers for the current build. They should be briefed separately if product
+use proves they are needed.
