@@ -373,7 +373,10 @@ export function createMatchService(db: Db = getDb()): MatchService {
           maxPlayers: input.maxPlayers,
           teamMode: input.teamMode,
           notes: input.notes,
-          status: "draft",
+          // Calling a ball is the publish action. Keep draft support for legacy rows and
+          // a possible future save-for-later flow, but never create an unreachable draft
+          // through today's one-step API.
+          status: "filling",
         });
         await tx.insert(matchPlayers).values({
           matchId: id,
@@ -394,6 +397,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
           userId,
           payload: { requested: "in", granted: "in", reason: "host_created_match" },
         });
+        await recordEvent(tx, { kind: "match.published", matchId: id, userId });
       });
       const qstash = qstashClientFromEnv();
       if (qstash) {
@@ -404,7 +408,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
             durationMin: input.durationMin,
           });
         } catch (error) {
-          // Creating a match is one user action. Do not leave an invisible draft behind
+          // Creating a match is one user action. Do not leave an unusable match behind
           // when its mandatory reminder pair could not be registered.
           await db.delete(matches).where(eq(matches.id, id));
           throw error;

@@ -172,6 +172,7 @@ describe("venue catalogue", () => {
         notes: null,
       });
       expect(match.venue.id).toBe(venue.id);
+      expect(match.status).toBe("filling");
       // The radii differ (120/120/220); carrying the wrong venue through would make
       // check-in validate against the wrong distance.
       expect(match.venue.checkinRadiusM).toBe(venue.checkinRadiusM);
