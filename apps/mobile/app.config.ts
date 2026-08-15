@@ -36,6 +36,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ...config.ios,
     bundleIdentifier: BUNDLE_ID,
     supportsTablet: false,
+    // Adds the `com.apple.developer.applesignin` entitlement, without which
+    // `expo-apple-authentication` cannot render Apple's button and the Apple flow is
+    // rejected on device. The App ID already has the capability enabled; this is the
+    // build's half of the same switch.
+    //
+    // **This is a native change: the installed development build predates it and will not
+    // pick it up.** A new EAS build is required before Apple sign-in can be tested on the
+    // phone — flagged rather than discovered.
+    usesAppleSignIn: true,
   },
   android: {
     ...config.android,
