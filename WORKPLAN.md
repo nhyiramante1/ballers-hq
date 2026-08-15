@@ -1367,6 +1367,41 @@ that has gone stale because the app was reinstalled, and a retry that turns one 
 five. CB-8's reminder dedup is the existing prior art and should be reused rather than
 reinvented.
 
+### → Codex — CB-21: point the phone app at the real API
+
+**The owner has asked for this and it is unblocked.** CB-19 gave mobile a session, CV-13 a
+way to start one, CB-20 the last two missing routes. `https://ball.nhyiramante.com` is live
+and serving the production database. Everything this was waiting on exists.
+
+`apps/mobile/src/providers/match-api-provider.tsx` is yours. Today it returns
+`createMockApi()` whenever `__DEV__` and the mode is not `real`.
+
+**Keep the mock as the development default.** No agent can sign in, so flipping the default
+would leave every agent staring at 401s and unable to see their own work. What this task
+does is make `real` a first-class, easy mode — not make it the default. CB-19 already gives
+`EXPO_PUBLIC_API_URL` a sensible fallback to `SITE_URL`, so pointing at production should
+need no configuration at all.
+
+**Expect the mock and the real API to disagree, and treat each disagreement as a finding
+rather than something to paper over.** Every mobile screen in this project has only ever
+rendered fixtures. The mock has no session concept — its `me()` simply succeeds — while the
+real API 401s; CV-13 handles that for the profile tab and **nothing handles it for home or
+squad**. Identifiers differ, because fixtures use readable ids and the database issues
+UUIDs. And the mock answers instantly, so every loading state in the app is currently
+unexercised.
+
+That list is a starting point, not a specification. **The point of this task is to find out
+what else is wrong**, which is the same thing the first real Google sign-in did to the web
+app — it exposed problems no test could, because every test builds its own fixtures.
+
+**One sequencing constraint worth knowing before you plan around it.** Signing in returns
+through a custom scheme, `realballers://`. Expo Go registers its own scheme and generally
+cannot receive a custom one — so the sign-in half of this may not be exercisable until the
+EAS development build exists, which nobody has made yet. **Verify that early rather than
+assuming either way**, because it decides whether this task can be finished now or only
+half-finished now. If it is blocked, say so and stop; do not simulate a session to get the
+rest working, which is the thing this project has refused three times.
+
 ### → Codex — CB-20: the squad and profile tabs have no backend. LOST IN A RENUMBERING.
 
 **These routes were briefed as CB-11 and never built.** Codex used the `cb-11` number for
