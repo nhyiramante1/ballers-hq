@@ -1367,6 +1367,73 @@ that has gone stale because the app was reinstalled, and a retry that turns one 
 five. CB-8's reminder dedup is the existing prior art and should be reused rather than
 reinvented.
 
+### → Codex — CB-23: the workspace link layer is dead. OWNER IS WALKING THROUGH THIS WITH YOU.
+
+**Interactive, not fire-and-forget.** The owner is at the terminal and wants to work through
+it with you. Explain what you are about to run before you run it — this environment has
+already been damaged twice by dependency operations, once by me.
+
+**You fixed the previous instance of this** — the stale Expo server on 8081 holding files in
+the hoisted tree — so you have the context and the account access. This is a different
+failure with the same origin.
+
+#### What is broken, measured rather than inferred
+
+```
+apps/mobile      22 dead of 22 junctions
+apps/web          7 dead of  7 junctions
+packages/shared   1 dead of  1 junctions
+packages/db       4 dead of  4 junctions
+```
+
+Every per-workspace junction pointed into `node_modules/.pnpm/<pkg>@<ver>_<hash>/…` and
+**those targets no longer exist**. `.pnpm` has no `expo@57*` entry at all.
+
+**Root `node_modules` is intact** — 616 real directories, not links. That is why
+`pnpm exec vitest run` and all four typechecks pass while anything workspace-scoped fails:
+root resolution works, per-workspace resolution does not. It also means green tests were
+never evidence the tree was healthy, and I wrongly said so.
+
+**Trigger:** `pnpm store prune` removed 730 files, 2.51 GB and 198 packages while
+`node_modules` still referenced them.
+
+#### What has been tried and what it did
+
+- `pnpm install` — **"Already up to date" in 338ms.** It never looks at the filesystem.
+- `pnpm store prune` then `pnpm install` — re-downloaded 2.5 GB, did not repair the links.
+- **I removed all four workspace `node_modules` directories** after verifying all 34
+  junctions were dead. `pnpm install` *still* reported up to date, which is the sharpest
+  clue: pnpm is deciding from `node_modules/.modules.yaml` (122 KB) plus the lockfile hash,
+  and neither knows the links are gone.
+
+**Untried, in the order I would try them:** `pnpm install --force`; then removing
+`node_modules/.modules.yaml` so there is no state to trust; then removing root
+`node_modules` entirely and reinstalling from the frozen lockfile.
+
+#### Constraints
+
+- **Stop Metro and Expo first.** That is what caused the original damage, and the owner has
+  a dev-client session they may restart between attempts.
+- **Do not touch the EAS build.** The owner has a working iOS development build installed on
+  their phone. It is unaffected by any of this and must not be rebuilt — a rebuild means
+  another queue.
+- **Claude New cannot run installs here.** This session's `LOCALAPPDATA` is redirected, so
+  pnpm wants a different store and installing from my side would relink the tree against the
+  wrong one. That is a large part of why this landed on you.
+- Do not "fix" this by switching `nodeLinker`. The hoisted layout is deliberate for React
+  Native.
+
+#### Done when
+
+```powershell
+Get-ChildItem apps\mobile\node_modules\expo\bin      # lists cli
+pnpm --filter @campus-ball/mobile exec expo start --dev-client
+```
+
+and all four workspaces still typecheck with 47 files / 445 tests green. **Report what
+actually fixed it**, because this is the second instance and the third would be worth
+preventing rather than diagnosing again.
+
 ### → Codex — CB-22: answer the question CB-21 was actually for
 
 **CB-21's code is merged and correct. Its investigation did not happen, and that was the
