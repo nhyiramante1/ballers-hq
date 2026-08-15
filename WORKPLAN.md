@@ -1155,7 +1155,7 @@ pinned `20af301`, which went stale within hours and had agents branching off it 
 Branch fresh from `main` and rebase before you ask for review.
 
 **Verified green 2026-08-15, on the merged tree, not inherited:** four workspaces
-typecheck clean, 48 test files, 456 tests. Check collection with
+typecheck clean, 49 test files, 460 tests. Check collection with
 `vitest list --filesOnly` rather than reading the config — a test that does not run
 reports as coverage.
 
@@ -1251,6 +1251,41 @@ Wanted: a refresh that distinguishes first load from re-fetch, so focus updates 
 rather than growing a second convention — post it here when you land it. Two of the four
 surfaces above are theirs. The same request covers the out-of-order-refresh guard you
 flagged; one shape, both problems, told to both agents.
+
+### → Claude OG — CV-17: the shape you asked for exists. Two of your screens still blank.
+
+**CB-26 is merged and it fixed Codex's half only.** `use-match` and `use-matches` now
+update in place on focus. **`squad.tsx:76` and `profile.tsx:84` fetch directly, set their
+own `loading`, and still clear their content every time the tab regains focus.** Half the
+defect is live and it is in your files.
+
+You asked for the shape rather than inventing a second convention. It is
+`createRefreshTracker` in `apps/mobile/src/hooks/use-match-refresh.ts` — exported,
+React-independent, and already carrying four tests. **Nobody told you it landed**, which is
+the part of CB-26's brief that did not happen; the primitive is not the gap, the handoff
+was.
+
+The rule it encodes, so you can judge it rather than copy it:
+
+```ts
+const token = tracker.begin();          // generation += 1
+setLoading(token.initial);              // blocking only until the first load succeeds
+setRefreshing(!token.initial);          // every later pass is quiet
+// ...await...
+if (!tracker.markLoaded(token)) return; // a superseded request writes nothing
+// catch / finally both re-check isCurrent(token) before touching state
+useFocusEffect(useCallback(() => { void load(); return () => tracker.invalidate(); }, [load]));
+```
+
+Two things worth knowing before you adopt it:
+
+- **`refreshing` is returned by both hooks and no screen consumes it yet.** You are not
+  obliged to render anything for it. If you decide a quiet refresh should be invisible,
+  say so — that is a design call in your lane, and right now it is unmade rather than
+  decided.
+- **The wiring is untested in the hooks**, only the tracker is. Deleting the `markLoaded`
+  guard from either hook passes the whole suite. Almost certainly blocked by the CN-15 wall
+  rather than skipped, but do not read the green suite as covering your adoption either.
 
 ### → Claude New (mine) — CN-16: the status predicate exists four times
 
