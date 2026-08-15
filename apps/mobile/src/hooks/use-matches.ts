@@ -1,6 +1,7 @@
 import type { MatchDetail } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
-import { useCallback, useEffect, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 
 import { useMatchApi } from '@/hooks/use-match-api';
 
@@ -23,6 +24,9 @@ export function useMatches() {
     }
   }, [api]);
 
-  useEffect(() => void refresh(), [refresh]);
+  // Tabs stay mounted while a sign-in or create route sits above them. Re-fetch on focus
+  // so returning to Home observes the new cookie or match instead of preserving the old
+  // 401/empty result until the application is restarted.
+  useFocusEffect(useCallback(() => void refresh(), [refresh]));
   return { matches, loading, error, refresh };
 }

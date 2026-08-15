@@ -1,6 +1,7 @@
 import type { ClaimRoleInput, MatchDetail, RsvpInput, TransferHostInput } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
-import { useCallback, useEffect, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 
 import { useMatchApi } from '@/hooks/use-match-api';
 
@@ -26,7 +27,10 @@ export function useMatch(matchId: string) {
     }
   }, [api, matchId]);
 
-  useEffect(() => void refresh(), [refresh]);
+  // Match screens remain mounted underneath check-in and sign-in routes. Refreshing on
+  // focus makes the detail reflect those completed actions when the user comes back;
+  // a mount-only effect left the old RSVP/check-in/session state on screen indefinitely.
+  useFocusEffect(useCallback(() => void refresh(), [refresh]));
 
   const mutate = useCallback(async (operation: () => Promise<MatchDetail>) => {
     setPending(true);
