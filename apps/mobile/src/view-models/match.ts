@@ -1,7 +1,7 @@
 import { LOCALE, TIMEZONE } from '@campus-ball/shared/config';
 import type { MatchDetail, MatchPlayer, MatchRole, MatchSummary } from '@campus-ball/shared/contract';
 import { dropOutCountsAsNoShow, dropOutCutoff } from '@campus-ball/shared/reminders';
-import { zonedWallTimeToUtc } from '@campus-ball/shared/time';
+import { zonedDateText, zonedWallTimeToUtc } from '@campus-ball/shared/time';
 
 
 const statusPriority: Record<MatchSummary['status'], number> = {
@@ -143,6 +143,40 @@ export function requiredRoleBlocker(match: Pick<MatchDetail, 'roles'>): string |
 
 export function viewerOwnsRole(role: MatchRole, viewerId: string | null): boolean {
   return viewerId !== null && role.claimedBy?.id === viewerId;
+}
+
+/** 4:00 PM in the squad's zone — after classes. Matches the web screen's hour. */
+export const DEFAULT_KICKOFF_TIME = '4:00 PM';
+
+/**
+ * What the kickoff date field starts on.
+ *
+ * Replaces a hard-coded `2026-08-22`, which is a fixed instant quietly ageing into the
+ * past — a default that becomes invalid on its own is worse than a blank field. CV-12 made
+ * the web equivalent computed for the same reason.
+ *
+ * **It deliberately does not match the web default, and the difference is the argument.**
+ * On a desk you are planning, so web starts a week out; on a phone you call a ball when you
+ * are about to play, so this starts today.
+ *
+ * Except when today has already gone. `assertCreateTiming` rejects a kickoff at or before
+ * now, so on any evening after 4pm a plain "today" would open the form already invalid —
+ * the same failure as the stale literal, arriving daily instead of once. So the default
+ * rolls to tomorrow once today's slot has passed.
+ *
+ * Tomorrow is computed as calendar arithmetic rather than by adding 24 hours, because a
+ * day is not always 24 hours long: across a DST change, adding a fixed span can land back
+ * on the same wall date or skip one. `Date.UTC` handles the month and year rollover.
+ */
+export function defaultKickoffDate(now = new Date()): string {
+  const today = zonedDateText(now);
+  const todayAt = kickoffIso(today, DEFAULT_KICKOFF_TIME);
+  if (todayAt !== null && new Date(todayAt).getTime() > now.getTime()) return today;
+
+  const [year, month, day] = today.split('-').map(Number);
+  const tomorrow = new Date(Date.UTC(year ?? 0, (month ?? 1) - 1, (day ?? 1) + 1));
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${tomorrow.getUTCFullYear()}-${pad(tomorrow.getUTCMonth() + 1)}-${pad(tomorrow.getUTCDate())}`;
 }
 
 export function kickoffIso(dateText: string, timeText: string): string | null {

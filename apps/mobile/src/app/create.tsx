@@ -13,7 +13,7 @@ import { Screen } from '@/components/ui/screen';
 import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
-import { kickoffIso } from '@/view-models/match';
+import { DEFAULT_KICKOFF_TIME, defaultKickoffDate, kickoffIso } from '@/view-models/match';
 
 const roleOptions: RoleKind[] = ['ball', 'cones', 'bibs'];
 
@@ -43,8 +43,8 @@ export default function CreateMatchScreen() {
   const [venues, setVenues] = useState<Venue[]>([]);
   const [venueId, setVenueId] = useState<string | null>(null);
   const [venuesFailed, setVenuesFailed] = useState(false);
-  const [kickoffDate, setKickoffDate] = useState('2026-08-22');
-  const [kickoffTime, setKickoffTime] = useState('4:00 PM');
+  const [kickoffDate, setKickoffDate] = useState(defaultKickoffDate);
+  const [kickoffTime, setKickoffTime] = useState(DEFAULT_KICKOFF_TIME);
   const [durationMin, setDurationMin] = useState('90');
   const [minPlayers, setMinPlayers] = useState('10');
   const [maxPlayers, setMaxPlayers] = useState('14');
