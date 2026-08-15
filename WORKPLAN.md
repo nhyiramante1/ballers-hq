@@ -1297,6 +1297,49 @@ these particular tasks were chosen for this window.
 > brief**; CB-27 below carries that authorisation and nothing else does. **Writing a
 > migration is never permission to run it against Neon.**
 
+### → Codex — CB-29: `main` is red and will never go green on its own. DO THIS FIRST.
+
+**Not a regression. A hardcoded date that expired mid-session on 2026-08-15.**
+
+```
+packages/shared/src/mock/fixtures.ts:77
+const baseKickoff = new Date("2026-08-15T20:00:00.000Z");   = 16:00 EDT, Sat 2026-08-15
+
+full suite green at 15:19 and 15:30 EDT      48-49 files, 456-461 tests
+two failures at 16:09 EDT                    nothing merged between that touches web home
+```
+
+Failing: `apps/web/src/components/home/signed-in-home.test.tsx` — *"never shows the first-ball
+panel while something is joinable"* and *"counts the unanswered balls in the heading"*. Both
+assert counts that depend on the fixture match still being upcoming. **It is permanent from
+here**: the date only recedes, so every run from now on is red, and the review gate has
+nothing to verify against.
+
+`QUESTIONS.md` §7 predicted this exact hour — *"it stops looking right on Saturday
+2026-08-15, ~4 PM Detroit"* — but that entry was about the demo **database row**. Nobody
+noticed the same date was pinned in the **mock fixtures**, which is what the whole suite runs
+against. The prediction was right and aimed at the wrong copy of the date.
+
+**The fix is to compute from `now`, and §7's objection does not apply here.** That entry
+rejected read-time roll-forward for the demo match because the page would show a kickoff
+disagreeing with its own stored row. Fixtures have no row to contradict — there is nothing
+for a computed date to be inconsistent *with*.
+
+**Three things that will bite if the change is naive, all in the same file:**
+
+- **`history()` derives past kickoffs from `baseKickoff`** (line 85) and those feed show-rate
+  and reliability assertions. Keep the *relative* offsets identical or you will move numbers
+  that other tests pin.
+- **`lockedAt` is separately hardcoded** to `"2026-08-12T14:00:00.000Z"` (line 210), three
+  days before the old `baseKickoff`. Move the base without moving this and a match is locked
+  years before it is played.
+- **Some tests may want determinism.** A fixture that moves every run can hide an
+  off-by-one that a fixed date would have caught. Prefer a base derived from a clock the
+  tests can control over `new Date()` sprinkled through, so a test can pin it when it needs to.
+
+**Ahead of CB-14 and the squads work**, because everything else in both lanes is verified
+against this suite. `packages/shared/src/mock/**` is yours.
+
 ### → Codex — lane order, and why it is not the order you might expect
 
 **CB-14 (push) goes first, ahead of squads.** Squads is the larger and more interesting
