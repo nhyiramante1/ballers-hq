@@ -1,7 +1,7 @@
 import type { PlayerSummary } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
-import { router } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { RatingCrest } from '@/components/player/rating-crest';
@@ -61,7 +61,19 @@ export default function ProfileScreen() {
     }
   }, [api]);
 
-  useEffect(() => void load(), [load]);
+  /**
+   * On focus rather than on mount. A tab that bounced someone to sign-in is still mounted
+   * behind it, so `useEffect` never runs again and the screen keeps showing "You're signed
+   * out" after they have signed in — CV-15's second half, and the reason navigating back
+   * only *appeared* to work.
+   *
+   * Chosen over subscribing to `authClient.useSession` for two reasons. It behaves the
+   * same against the mock, which has no auth endpoint to ask and would answer a session
+   * query with a failed request on every screen. And it fixes staleness generally rather
+   * than only for sign-in: RSVP on the match screen and come back here, and the numbers
+   * are current for the same reason.
+   */
+  useFocusEffect(useCallback(() => void load(), [load]));
 
   return (
     <Screen>
