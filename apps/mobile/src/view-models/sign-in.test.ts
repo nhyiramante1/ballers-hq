@@ -1,6 +1,21 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { startGoogleSignIn } from './sign-in';
+import { ApiClientError } from '@campus-ball/shared/mock';
+
+import { isSignedOut, startGoogleSignIn } from './sign-in';
+
+describe('isSignedOut', () => {
+  it('is true only for the failure that a retry cannot fix', () => {
+    expect(isSignedOut(new ApiClientError('unauthorized', 'Sign in required'))).toBe(true);
+
+    // Everything else keeps its retry: a blip or a server error genuinely can succeed on
+    // a second attempt, and only this one has a different answer to offer instead.
+    expect(isSignedOut(new ApiClientError('not_found', 'Could not reach the match server'))).toBe(false);
+    expect(isSignedOut(new ApiClientError('match_full', 'This match is full'))).toBe(false);
+    expect(isSignedOut(new Error('network down'))).toBe(false);
+    expect(isSignedOut(undefined)).toBe(false);
+  });
+});
 
 describe('sign-in view model', () => {
   it('starts a real sign-in with the provider the button names', async () => {

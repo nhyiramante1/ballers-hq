@@ -1,5 +1,6 @@
 import type { PlayerSummary } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -10,6 +11,7 @@ import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { sortPlayers, squadSummary } from '@/view-models/player';
+import { isSignedOut } from '@/view-models/sign-in';
 
 /**
  * The team sheet.
@@ -35,14 +37,23 @@ export default function SquadScreen() {
   const [players, setPlayers] = useState<PlayerSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [signedOut, setSignedOut] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setSignedOut(false);
     try {
       setPlayers(await api.listPlayers());
     } catch (cause) {
-      setError(cause instanceof ApiClientError ? cause.message : 'Could not load the squad.');
+      // Separated from every other failure because retrying it cannot work. CB-21 caught
+      // that CV-13 answered this for the profile tab and left this screen offering a
+      // control that fails identically forever — the shape that commit argued against.
+      if (isSignedOut(cause)) {
+        setSignedOut(true);
+      } else {
+        setError(cause instanceof ApiClientError ? cause.message : 'Could not load the squad.');
+      }
     } finally {
       setLoading(false);
     }
@@ -59,11 +70,20 @@ export default function SquadScreen() {
       </ThemedText>
       <ThemedText type="title">Squad</ThemedText>
 
-      {!loading && !error && (
+      {!loading && !error && !signedOut && (
         <ThemedText themeColor="textSecondary">{squadSummary(players)}</ThemedText>
       )}
 
       {loading && <ThemedText themeColor="textSecondary">Loading players…</ThemedText>}
+
+      {signedOut && (
+        <>
+          <ThemedText themeColor="textSecondary">
+            The squad is who you have actually played with. Sign in to see it.
+          </ThemedText>
+          <ActionButton label="Sign in" onPress={() => router.push('/sign-in')} />
+        </>
+      )}
 
       {error && (
         <>
@@ -72,7 +92,7 @@ export default function SquadScreen() {
         </>
       )}
 
-      {!loading && !error && players.length === 0 && (
+      {!loading && !error && !signedOut && players.length === 0 && (
         <ThemedText themeColor="textSecondary">
           Nobody has joined yet. Call a ball and the squad builds itself.
         </ThemedText>

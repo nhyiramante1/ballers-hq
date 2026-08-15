@@ -1,3 +1,5 @@
+import { ApiClientError } from '@campus-ball/shared/mock';
+
 /**
  * What happens when someone taps "Continue with Google", separated from the screen that
  * holds the pending flag.
@@ -7,6 +9,25 @@
  * a test. The decisions here — which provider, what counts as a failure worth showing —
  * are the parts worth asserting, and the `useState` around them is not.
  */
+
+/**
+ * Whether a failed request failed because nobody is signed in.
+ *
+ * Lives here rather than being re-checked at each call site because it is now asked by
+ * more than one screen, and CB-21 pointed out it needs asking by more still — CV-13
+ * answered it for the profile tab and left home and squad showing a retry control that
+ * cannot succeed. Two inline copies would have become four.
+ *
+ * Deliberately narrow. Every *other* failure keeps its retry, because a network blip or a
+ * server error genuinely can succeed on a second attempt; only this one cannot, and only
+ * this one has a different answer to offer.
+ *
+ * `unknown` rather than `ApiClientError` so callers can hand it whatever `catch` gave
+ * them without narrowing first, which is where a check like this usually gets skipped.
+ */
+export function isSignedOut(cause: unknown): boolean {
+  return cause instanceof ApiClientError && cause.code === 'unauthorized';
+}
 
 /** The shape this needs from Better Auth's client. Structural, so the real client fits. */
 export type SocialSignIn = (input: {

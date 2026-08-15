@@ -13,6 +13,7 @@ import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { badgeLabel, punctualityCopy, showRateCopy } from '@/view-models/player';
+import { isSignedOut } from '@/view-models/sign-in';
 
 /**
  * The player card.
@@ -50,7 +51,7 @@ export default function ProfileScreen() {
       // concept and whose `me()` simply succeeds. The API says whether authentication is
       // in play, so nothing here re-derives the provider's mock-or-real decision — that
       // logic has three conditions and a second copy of it would drift.
-      if (cause instanceof ApiClientError && cause.code === 'unauthorized') {
+      if (isSignedOut(cause)) {
         setSignedOut(true);
       } else {
         setError(cause instanceof ApiClientError ? cause.message : 'Could not load your profile.');
