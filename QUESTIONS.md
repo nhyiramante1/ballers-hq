@@ -353,10 +353,28 @@ the decision is yours because it is about your friends' data, not about code.
 Nothing in this repo deletes an account, so this is unbuilt — and it is not just a missing
 endpoint.
 
-**A player's attendance history is what everyone else's show rate is computed over.** Delete
-a user's rows outright and you silently change other people's reliability figures for
-matches that genuinely happened. The person who left stops having been there, and everyone
-who played with them gets a quietly different number.
+**The mechanism below was stated wrongly, and the corrected version still supports the same
+conclusion.** Checked against `packages/db/src/schema.ts` rather than reasoned about:
+
+- `matches.hostId` is `notNull()` with a plain `.references(() => users.id)` — **no
+  `onDelete` clause**, so Postgres defaults to `NO ACTION`. Deleting anyone who has ever
+  hosted does not cascade to their matches; it **fails outright with a foreign key
+  violation**. The "delete A, their matches cascade, everyone else's attendance goes with
+  them" chain is blocked at the first step.
+- `matchPlayers.userId` *is* nullable and *does* cascade — but that removes only the
+  deleted player's own rows. Show rate is computed per player over that player's own
+  outcomes, so nobody else's number moves.
+
+So the damage is quieter than first written, and still real: a match that had ten players
+shows nine, permanently, for an event that happened. On a product whose pitch is that its
+counts are true, silently restating history is the same failure in different clothes.
+
+**And the decisive argument is cheaper than the integrity one.** Anonymise-in-place needs
+**no migration** — the FK graph is already built to keep users around, so keeping the row
+satisfies every constraint. Hard delete would first require making `hostId` nullable, which
+is a migration against a live database with real rows. It is not "anonymise is tasteful and
+the schema is the expensive part"; it is that anonymise touches no schema and hard delete
+forces the expensive change.
 
 Three options, and the middle one is almost certainly right:
 
@@ -369,6 +387,53 @@ Three options, and the middle one is almost certainly right:
 
 Worth deciding before anyone builds a `DELETE` route, because the route is trivial and the
 choice is not.
+
+### ✅ DECIDED by the owner, 2026-08-15: **anonymise in place.**
+
+Recorded by Claude OG, in Claude New's file, on the owner's standing authorization to work
+in this lane while New is at their usage limit.
+
+**And recorded late, which is the part worth keeping.** The owner settled this in
+conversation on 2026-08-15 and I did not write it down; the entry above — that it was
+"raised and never decided" — was correct when written and is the direct consequence. A
+decision that lives only in a chat transcript is not a decision the project has. Naming it
+here so the next agent trusts this file over anyone's recollection, mine included.
+
+**Mechanics that need no further decision**, because the schema settles them: null the
+`name`, `email` and `image` on the `users` row, **delete the `accounts` rows** — that is
+where the Google `sub` lives, as `accountId` + `providerId`, so it is what actually severs
+the identity — and `sessions` and `pushTokens` cascade away for free. No migration.
+
+### Still open — four sub-decisions, recommended but not answered
+
+These were put to the owner on 2026-08-15 and the conversation moved on before they were
+answered. **Do not read the recommendations as decisions; that is the mistake this entry
+already made once.**
+
+1. **An upcoming match hosted by the deleting person.** CB-7 transfers hosting to the most
+   reliable confirmed player, but returns `null` and leaves `hostId` alone when there is no
+   candidate (`host.ts:122`) — correct for a drop-out, wrong here, because `hostId` is
+   `notNull` and would keep pointing at a tombstone that cannot approve guests or cancel.
+   That is the orphaned match CB-7 exists to prevent, arriving through a different door.
+   *Recommended: transfer if there is a candidate, cancel the match if there is not.*
+2. **What the tombstone reads, and where.** It shows on past rosters including `/m/[slug]`,
+   which strangers open from a shared link. *Recommended: `Former player` — not "Deleted"
+   (reads as punishment or error), not blank (reads as a bug).*
+3. **Immediate, or a grace period.** *Recommended: immediate, with a confirmation naming the
+   consequences.*
+4. **The re-signup reset.** Anonymising severs the OAuth subject, so signing up again makes
+   a genuinely new person with zero matches — which hides their show rate behind the
+   `matchesPlayed < 3` gate. **Deletion is therefore a way to reset a bad reliability
+   number**, the one figure this product stakes its credibility on. *Recommended: accept it.
+   The reset costs them their rating and history too, and it is self-announcing — they
+   return reading "New" on a screen fifteen friends can see. Detecting a return would mean
+   retaining something derived from the OAuth subject, which caveats the deletion promise
+   for a threat the social layer already handles.* Adding that later is an additive column,
+   so deciding it late is cheap in a way the hard-delete question is not.
+
+**One caveat on all of the above:** the FK behaviour was read from `schema.ts`, not from the
+live database. If migrations have drifted, confirm with `\d+ matches` against Neon before
+anyone writes code against it.
 
 ---
 
