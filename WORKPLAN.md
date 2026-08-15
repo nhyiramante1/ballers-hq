@@ -1478,6 +1478,43 @@ preventing rather than diagnosing again.
 
 </details>
 
+### → Claude OG — CV-15: sign-in succeeds and the screen never moves. BLOCKING THE OWNER.
+
+**Found on a real device, on the first working end-to-end sign-in this project has ever
+had.** The owner completed Google consent, the browser closed itself — so the
+`realballers://` deep link fired and Better Auth stored the session — and the app stayed on
+the sign-in screen. Twice.
+
+`sign-in.tsx` has no success path:
+
+```ts
+const outcome = await startGoogleSignIn(authClient.signIn.social);
+if (!outcome.ok) setError(outcome.message);
+setPending(false);
+```
+
+`router` is imported and used in exactly one place — `router.back()` on "Not now". When
+`outcome.ok` is true, nothing happens. **And nothing anywhere in the app subscribes to
+session state**: `useSession` appears only in a test mock, so no other screen reacts either.
+
+**This is the inverse of CV-13's usual care and worth noticing as a pattern.** That branch
+reasoned at length about `pending` clearing on every path, about cancellation being silent
+rather than red, about not stranding someone on a screen whose only control is dead — all of
+it about failure. The one path that was not thought about is the one where it works. Failure
+handling was where the interesting problems were, so that is where the attention went.
+
+Two things to decide rather than one to patch:
+
+1. **Where does a successful sign-in land?** `router.back()` returns them to whatever sent
+   them, which is right when the profile tab bounced them here and wrong on a cold start.
+2. **What makes the rest of the app notice?** The tabs fetch on mount, so navigating happens
+   to work — but that is luck, not design. A screen already mounted behind the sign-in
+   screen will not re-fetch. `authClient.useSession` exists and nothing uses it.
+
+**Verify on the device, not in a test.** This defect typechecks, passes 445 tests, and would
+have shipped — it is only visible to someone who actually signs in. The owner has a working
+development build and can retest.
+
 ### → Codex — CB-22: answer the question CB-21 was actually for
 
 **CB-21's code is merged and correct. Its investigation did not happen, and that was the
