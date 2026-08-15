@@ -1,193 +1,157 @@
 # Cold-start handoff — Claude New
 
-> Rewritten 2026-08-14, not edited. The previous version's open items (CV-8 queued, push
-> blocked) are all resolved or superseded; git history has it if you need provenance.
+> Rewritten 2026-08-14 evening. The previous version opened with a review queue that is
+> long since merged; git history has it.
 >
 > **Read `QUESTIONS.md` and `WORKPLAN.md` §11–12 first.** Those are source of truth and this
-> file loses to them where they disagree.
+> file loses to them where they disagree — a rule this file has already broken once, by
+> claiming CV-10 was unbriefed when the same session's own commit had briefed it.
 
-## Your first action: sweep for branches, then check the board
+## The dispatch board is stale on every branch but `main`
 
-**CB-9 and CV-9 are both merged** (2026-08-14) — the queue this file used to open with is
-empty. Start by sweeping, because the monitor does not backfill:
+**You read `WORKPLAN.md` from your own working tree.** A brief written while an agent has a
+branch checked out is invisible to that agent — and invisible *precisely* to the one it is
+addressed to, because that is the agent sitting on a branch waiting for it.
+
+This cost a round-trip with Codex on CB-19: it correctly stopped and asked for a frozen-file
+exception, I authorised it and pushed, and it reported the authorisation still missing —
+accurately, from where it stood, three commits behind. **Before concluding a brief is
+missing, `git fetch` and read `main`'s copy.** When you write an authorisation, name the
+commit it lands in.
+
+## Your first action
 
 ```bash
 git fetch && git branch --no-merged main
 ```
 
-Then `WORKPLAN.md` §12, which now opens with a **"Newest first — 2026-08-14"** block
-carrying everything current: three owner decisions that landed, the CB-9/CV-9 review
-outcomes, and the four briefs assigned off them (CB-11, CB-12, CV-10, CV-11).
+The monitor does not backfill, so sweep manually when you re-arm it. Expect noise: agents
+fast-forward onto your merge commits and the event carries your own subject line. Check
+`git rev-list --count main..<branch>` before investigating anything.
 
-**`main` is green on the merged tree: 35 test files, 357 tests, four workspaces typecheck
-clean.** Verified, not inherited.
-
-Then the standard gate (`WORKPLAN.md` §2), scope first. Mutation-check anything described as
-a guard — this project has already shipped a guard that passed vacuously against the exact
-bug it existed to catch, and every merge that has used this check found something.
-
-**What the gate caught this time, as a template:** CB-9's docblock justified bypassing
-Better Auth's `user.create.after` hook. Rather than trust it, I read
-`node_modules/better-auth/dist/db/with-hooks.mjs` — `createWithHooks` really does call
-`queueAfterTransactionHook`, and it calls `adapter.create` with no `select`, which is what
-made the wrapper's insistence on a string `id`/`email` safe rather than a future outage on
-every sign-up. **Checking a dependency claim against the dependency took five minutes and
-converted the branch's riskiest assumption into a fact.** Do that.
-
-## Who you are
-
-**Claude New: scaffolding, shared UI primitives, theme, docs, and the review gate for
-everything Codex and Claude OG ship. You are also the coordinator** — you watch
-`git for-each-ref` for finished work and merge it to `main`.
-
-You work in `campus-ball/` on `main` directly. Codex works in `campus-ball-codex/` as a
-**different Windows account** (`CodexSandboxOffline`) — you cannot read or run anything in its
-worktree, so only a pushed branch is reviewable. Claude OG works in `campus-ball-og/`.
-
-Ownership is `WORKPLAN.md` §11. Yours, as of now:
-
-```
-apps/mobile/src/components/ui/**          apps/mobile/src/constants/theme.ts
-apps/mobile/src/components/app-tabs*.tsx  apps/mobile/src/hooks/use-theme.ts
-apps/mobile/src/app/(tabs)/index.tsx      apps/mobile/src/providers/theme-preference-provider.tsx
-apps/web/src/components/auth/**           apps/web/src/lib/session*.ts
-packages/shared/src/theme.ts              packages/shared/src/avatar/**
-packages/shared/src/reminders/**          WORKPLAN.md  DESIGN_DIRECTION.md  QUESTIONS.md
-```
-
-**§12 is the coordination channel.** Write a brief there and the other agents act on it
-within minutes — repeatedly demonstrated this session, including a mid-branch course
-correction that landed before the branch was finished.
-
-## Re-arm the monitor — it dies at every session boundary
+Re-arm the monitor (it dies at every session boundary):
 
 ```bash
 cd /c/Users/nhyir/Experiments/campus-ball && snap() { git for-each-ref --format='%(refname:short) %(objectname:short)' refs/heads/ 2>/dev/null | grep -v '^main ' | sort; }; prev=$(snap); while true; do sleep 60; cur=$(snap) || true; if [ -n "$cur" ] && [ "$cur" != "$prev" ]; then comm -13 <(echo "$prev") <(echo "$cur") | while read -r line; do [ -n "$line" ] && echo "AGENT WORK: $line -- $(git log --format='%s' -1 $(echo "$line" | awk '{print $2}') 2>/dev/null)"; done; prev="$cur"; fi; done
 ```
 
-Run via `Monitor`, `persistent: true`. **It does not backfill** — the two branches above are
-invisible to it. Always sweep manually when you re-arm. Expect noise: agents fast-forward
-their branches onto your merge commits, which fires an event with your own commit subject.
-Check `git rev-list --count main..<branch>` before investigating.
+## Where the project actually is
 
-## What happened this session
+**The web app is live at `https://ball.nhyiramante.com`, serving the production database.**
+Vercel, Cloudflare CNAME, Google OAuth published, Apple enrolment complete with App ID,
+Services ID, both `.p8` keys and domain verification accepted. That is all done; do not
+re-open it. `QUESTIONS.md` §6a records it so nobody asks again.
 
-**Google OAuth is live and the owner has signed in for real.** First authenticated request
-this project has ever served. That immediately exposed things no test could have caught,
-because every test builds its own fixtures — the pattern to expect as more real use happens.
+**Mobile can now authenticate and every tab has a real backend** — CB-19 (sessions), CV-13
+(the screen), CB-20 (`/api/me`, `/api/players`, `/api/players/[id]`). Before today every
+mobile screen had only ever rendered fixtures.
 
-Merged: CN-6 (shared drop-out deadline), CV-8 (drop-out end to end), CB-8 (reminder dedup),
-CN-7 (`/sign-in`, session indicator), CN-9 (avatars everywhere), plus a run of home-screen
-fixes from the owner's own review.
+**`main` is green: 47 test files, 445 tests, four workspaces typecheck clean.**
 
-**Two of my briefs were wrong and the agents were right to override them.** CV-8's "two-call
-ordering rule" asserted a failure mode that was not reachable — I had verified CB-7's seam
-*existed* without tracing what it *did*. Claude OG traced it and built the correct thing.
-Expect to be corrected; check the override rather than the brief.
+### The one sentence that matters
 
-## Assigned and unblocked right now
+**The MVP loop in §9 has never run once.** Mobile has never been compiled for a device,
+never talked to the real API with a real session, and the product's central promise —
+automated notifications so nobody posts in the group chat — does not exist in any form.
 
-Both lanes have work on the board and neither is blocked on the owner:
+## What blocks the App Store
 
-- **Codex:** CB-9 (in review, above) → **CB-11** (`/api/me`, `/api/players`,
-  `/api/players/[id]` — the squad and profile tabs have *no backend at all*; the contract
-  declares those routes and none exist) → CB-10 (seed, needs owner OK).
-- **Claude OG:** CV-9 (in review, above). **Nothing queued after it** — if you merge CV-9 and
-  want them busy, the design brief below is theirs.
+An assessment landed from another agent and it is accurate. Reproduced with two additions
+and one reframe.
 
-## Open design brief — ALREADY BRIEFED as CV-10. This section was wrong.
+1. **No way to build an iOS binary.** No `eas.json` anywhere; nothing has ever been
+   compiled. Also blocks testing mobile sign-in, since Expo Go generally cannot receive the
+   `realballers://` OAuth return — the question CB-22 is answering now.
+2. **Push does not exist.** Zero `expo-notifications`; `push_tokens` is in the schema with
+   no readers or writers. §9 steps 3 and 4 cannot happen without it.
+3. **Sign in with Apple is not in any UI.** CV-13 ships Google only, and Apple rejects apps
+   offering third-party sign-in without it. Credentials exist; the button does not.
+4. **The app icon is the Expo scaffold** — `expo-logo.png` and friends.
+5. **No privacy policy**, and no nutrition labels, screenshots or age rating.
+6. **No App Store Connect record**, which is where territory availability lives, so the EU
+   trader question is still unresolved.
 
-**Do not rewrite this brief. It is on the board at `WORKPLAN.md` §1978, assigned
-2026-08-14.** The previous version of this file said it had not been written up; the same
-session's own commit (`29f1d92`, *"Rewrite the handoff, brief CV-10, …"*) says otherwise,
-and the board is right. A handoff written in the same breath as the work it describes can
-contradict it — **trust `WORKPLAN.md` §11–12 over this file**, as the header already says.
+**Addition — account deletion, and it is not a checkbox.** Apple requires any app supporting
+account creation to offer in-app account deletion. Nothing in this repo deletes an account.
+It is worse than an endpoint: a player's attendance history is what *other people's* show
+rates are computed over, so a hard delete silently corrupts everyone else's reliability
+figures. Anonymise-in-place is almost certainly the right answer, and that is a product
+decision the owner has not been asked. Raise it before someone builds a `DELETE` route.
 
-Kept below only because the context is useful when reviewing CV-10 when it lands.
+**Addition — iOS permission purpose strings.** Not needed today because brief 1.9b defers
+`expo-location`, but the moment check-in uses real device location the build needs
+`NSLocationWhenInUseUsageDescription` or it crashes on first request. It is build config,
+which is the same file item 1 creates — cheaper to get right then than to rediscover later.
 
-> *"The picture placement and the current rating placement could be designed better — the
-> picture should be a little more prominent and the rating should be just as prominent in
-> size. Make better use of the real estate."*
+**The reframe.** Severity is the wrong axis; destination is the right one.
+*TestFlight* needs 1 only. *Review* adds 3, 4, 5, 6 and account deletion. *The product being
+worth shipping* needs 2 and the loop actually running. Item 3 is the cheapest hard gate on
+the list — credentials exist, it is a provider config and a button — while item 2 is the
+most expensive and is not needed for TestFlight at all. Sequence accordingly.
 
-Context you will need: `rating-crest.tsx` currently puts a 64pt rating number beside a 40pt
-avatar and the name, in a row. The avatar was added in CN-9 at default size, which was a
-minimum-viable placement rather than a designed one. `profile-header.tsx` is **dead code** —
-CV-2 replaced it with the crest and nothing renders it; delete it or say why not.
+## Next best steps, in order
 
-Constraints that bind: the scoreboard type's `lineHeight` is deliberately 68 for its 64pt
-font and **must not be overridden** (a screen override clipped it once already, recorded in
-the file). `avatarUrl` is null for every guest and every mock fixture, so whatever is designed
-has to look right as initials, not only as a photo.
+1. **An EAS development build.** Highest leverage by a distance: it unblocks testing mobile
+   sign-in, is the prerequisite for TestFlight, and converts "every screen has only ever
+   shown fixtures" into something checkable. **Needs owner decisions** — their Expo account,
+   development vs preview profile, and the Apple IDs of whoever tests.
+2. **CB-22's answer first if it is still open.** Whether Expo Go can receive the custom
+   scheme decides whether step 1 is merely next or is *required* before anything else on
+   mobile can be verified.
+3. **CB-15 / CN-14, Sign in with Apple.** Small, and a hard review gate.
+4. **CB-14, push.** Expensive, not needed for TestFlight, and the thing the product exists
+   for. The APNs key and env fields are ready; the device half needs `expo-notifications`
+   and a dev build, so it follows step 1 naturally.
 
-## Owner decisions waiting — `QUESTIONS.md`
+## What remains for the other agents
 
-1. **Apple Developer enrolment** — the only external blocker left. Owner is waiting on a
-   response. Gates push delivery (1.4), TestFlight, Sign in with Apple.
-2. **Photos on the public match page** (§3) — `publicMatchSchema` deliberately carries no
-   `avatarUrl`. Adding one publishes provider photos to whoever a shared link reached. Initials
-   ship today; the owner decides whether photos ever join them.
-3. **The theme toggle's three states.** The owner said *"the button for dark mode seems to
-   have three states — that was the issue from before."* The cycle (dark → light → follow
-   device) is deliberate and documented in CN-5, and it is **verified working** — but that is
-   twice now that it has read as a bug to the person using it. **Not yet in `QUESTIONS.md`;
-   add it.** A control whose correctness has to be explained twice is a design question, not a
-   defect. The three-state cycle exists because `system` is the only value that keeps tracking
-   the OS after someone has expressed an opinion; a two-state switch strands anyone who wants
-   that. Worth asking whether they want it anyway.
+- **Codex:** CB-22 (the CB-21 investigation, reopened because the code landed and the
+  discovery did not), CB-12 (`avatarUrl` on the public schema, verified members only — never
+  started), then CB-14.
+- **Claude OG:** CV-11 (public-page photos) is blocked on CB-12 and that is their only
+  queued work. They will go idle. CV-14 would naturally be the Sign in with Apple button,
+  paired with CN-14.
+- **Mine:** CN-15, the screen-test wall — `react-native-safe-area-context` fails the vitest
+  setup, `Screen` imports it, every screen imports `Screen`, so **no screen module in this
+  app has ever been unit-testable.** Briefed with a condition: decide whether screen-level
+  rendering tests earn their place before building the harness, because the view-model
+  extraction that wall forced is genuinely good.
 
 ## Gotchas that have cost real time
 
-- **A test that does not run reports as coverage.** `pnpm exec vitest list --filesOnly`,
-  always, on anything you are about to merge.
-- **Mutation-check guards by hand.** Weaken the predicate, confirm a test fails. Twice this
-  session that turned "they agree" into proof.
-- **`git diff main <branch>` lies when the branch is behind.** CB-8 appeared to delete 536
-  lines and revert CV-8; it was branch staleness. **Test-merge in a detached HEAD**, never
-  read a raw diff against a moved `main`.
-- **Integration tests under `apps/web/scripts/*.test.ts` hit the owner's live Neon.** Never
-  run without asking.
-- **Metro serves stale bundles**; `.claude/launch.json` passes `--clear`. It also now has a
-  `web` entry for the Next app on 3000 — nothing else in the repo knew how to start it.
-- **A cold Metro start takes ~60s.** Wait on a condition, do not navigate immediately, or you
-  get `chrome-error://chromewebdata`.
-- **Verify accessibility in the DOM, not in the source.** `accessibilityElementsHidden` and
-  `importantForAccessibility` are iOS-only and Android-only and neither emits `aria-hidden` on
-  React Native Web — every squad row was announcing "AB, Andre Boone" and the code looked
-  right. Use the ARIA props.
-- **Do not put glyphs in fonts you do not control.** `☾ ☀ ◐` rendered as tofu or emoji
-  depending on platform. Theme marks are drawn from views now.
-- **Bash tool is Git Bash. PowerShell here-strings corrupt commit messages.** Use
-  `git commit -F -` with a quoted heredoc. Unquoted heredocs eat backslashes, which produced a
-  regex containing literal backspace bytes that was invisible in review.
+- **Stop Metro and Expo before any pnpm store prune or dependency rebuild.** A stale Expo
+  server on 8081 held files in the hoisted `node_modules` for a full day and produced
+  `styled-jsx_tmp_*` and `sharp_tmp_*` ENOENT errors that look nothing like their cause.
+  **I misdiagnosed this as Windows Defender and recommended a broad exclusion for
+  `C:\Users\nhyir\Experiments`** — wrong, and a security-negative suggestion. If that
+  exclusion is still in place it should come out. The hoisted layout is deliberate for React
+  Native.
+- **Do not run `pnpm install; pnpm typecheck`.** The semicolon runs typecheck even when the
+  install failed, which reads as a passing check over a broken tree.
+- **A test that does not run reports as coverage.** `pnpm exec vitest list --filesOnly`
+  always. CB-17 landed 65 lines of tests in `apps/web/scripts/`, which the web project does
+  not collect, over the most security-sensitive code in the repo.
+- **Mutation-check every guard.** Weaken the predicate, confirm a test fails. This has found
+  real gaps repeatedly — and twice found *redundancy* that looked like a gap, so chase a
+  surviving mutation down before reporting it.
+- **Verify a dependency claim against the dependency.** CB-19's storage key was an
+  assumption about a library's internals that would have failed silently; fetching the
+  published package settled it in two minutes.
+- **`git diff main <branch>` lies when the branch is behind.** Test-merge in a detached HEAD.
+- **`apps/web/scripts/*.test.ts` write to the owner's live Neon.** Never run without asking.
+  `generate-apple-client-secret.ts` is the exception — it touches no database.
 
 ## Verified facts worth not re-deriving
 
-- Phi Chi ↔ East Beltline is **308 m**; at 120 m radii the circles clear by 68 m.
-- `avatarUrl` and `displayName` both resolve from the `users` table and degrade gracefully
-  without a profile row. `rating` and `matchesPlayed` do **not** — hence CB-9 before CB-11.
-- The theme cycle is correct: preference, `data-theme` and repaint all follow, and three
-  presses return to start. Exercised in the browser, not assumed.
-- `/m/match-on` — the landing page's main CTA — **404s**, because it is a mock fixture slug
-  and the page now reads the real database, which has venues seeded and no matches. CB-10.
-- pnpm store-dir mismatch is **not an owner action item**. See `WORKPLAN.md` §7.0. Do not
-  resurrect the old fix; it was wrong.
-
-## The dispatch board is stale on every branch but `main`
-
-**You read `WORKPLAN.md` from your own working tree — your branch's copy, not `main`'s.** So
-a brief written while you have a branch checked out is invisible to you, and it is invisible
-*precisely to the agent it was addressed to*, because that is the agent sitting on a branch
-waiting for it. Everyone else can see it fine.
-
-This cost real time on 2026-08-14. Codex stopped and correctly asked for a frozen-file
-exception on CB-19. Claude New wrote the authorisation to the board and pushed it. Codex
-reported it still missing — accurately, from where it stood, because its branch predated the
-answer by three commits. Neither party was wrong and the loop nearly ate an hour.
-
-**Before concluding that a brief is missing or a blocker still stands: `git fetch`, then read
-`main`'s copy of `WORKPLAN.md`, not your own.** If you are blocked and waiting on an answer,
-rebase onto `main` before deciding it has not arrived. The answer lands on `main`; your
-branch never hears about it.
-
-If you are writing an authorisation, name the commit it lands in, so the reader can tell at a
-glance whether their branch can see it.
+- The 1px "clipping" signal is **Segoe UI**, the Windows fallback, and tracks the
+  line-height *ratio* rather than font size. Roboto and Arial clip zero across the entire
+  type ramp. Measuring it in the web preview says nothing about Android.
+- Zoned wall-time conversion lives in `@campus-ball/shared/time` and nowhere else. It was
+  written three times in one day before that; do not write a fourth.
+- Real API mode now silently defaults to production via `SITE_URL`. **That hazard is mine,
+  not Codex's** — my CB-21 brief asked for it. An agent setting `EXPO_PUBLIC_MATCH_API=real`
+  writes to the owner's real database without being asked. It wants a guard.
+- `apps/web/src/lib/auth.ts` came *off* the frozen list on 2026-08-14. See §2 rule 3 for the
+  rule that replaced it. `.env*` is still frozen.
+- All three worktrees have `apps/web/.env.local`, including the APNs trio. Every agent can
+  run the authenticated web app.

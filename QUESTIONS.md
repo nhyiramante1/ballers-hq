@@ -294,6 +294,34 @@ the standard, which is a real cost but a survivable one.
 
 ---
 
+## 5b. Deleting an account damages other people's stats — new 2026-08-14
+
+**Status:** not blocking today. It becomes a hard App Store gate the moment you submit, and
+the decision is yours because it is about your friends' data, not about code.
+
+**Apple requires any app that supports account creation to offer in-app account deletion.**
+Nothing in this repo deletes an account, so this is unbuilt — and it is not just a missing
+endpoint.
+
+**A player's attendance history is what everyone else's show rate is computed over.** Delete
+a user's rows outright and you silently change other people's reliability figures for
+matches that genuinely happened. The person who left stops having been there, and everyone
+who played with them gets a quietly different number.
+
+Three options, and the middle one is almost certainly right:
+
+- **Hard delete.** Cleanest promise to the person leaving, and it corrupts the shared record.
+- **Anonymise in place.** The account, name, email and photo go; the attendance rows stay,
+  attributed to nobody. Everyone else's history remains true, and the person is genuinely
+  gone from the product. More work, and it is what most apps with shared history do.
+- **Soft delete.** Simplest to build and the weakest promise — the data is still there, which
+  is not what someone asking to be deleted means.
+
+Worth deciding before anyone builds a `DELETE` route, because the route is trivial and the
+choice is not.
+
+---
+
 ## 6a. Apple console work — ✅ DONE 2026-08-14. Stop asking about these.
 
 Recorded so no agent re-raises them. All confirmed by the owner in Apple's console:
