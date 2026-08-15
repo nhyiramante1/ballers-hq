@@ -87,6 +87,18 @@ export default function SignInScreen() {
       </View>
 
       <ActionButton label="Not now" tone="secondary" onPress={() => router.back()} />
+
+      {/* Temporary CV-15 diagnostic, and the only reason this screen knows about it: the
+          trace has to be reachable from a phone with no dev menu and no Metro console.
+          Development builds only, so it cannot ship. Remove both this block and
+          `sign-in-trace.tsx` once sign-in establishes a session. */}
+      {__DEV__ && (
+        <ActionButton
+          label="Trace sign-in (dev)"
+          tone="secondary"
+          onPress={() => router.push('/sign-in-trace')}
+        />
+      )}
     </Screen>
   );
 }
