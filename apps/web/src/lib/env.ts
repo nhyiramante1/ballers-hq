@@ -107,8 +107,6 @@ export function assertAppleClientSecretUsable(
   }
 }
 
-export const isProduction = process.env["NODE_ENV"] === "production";
-
 export const env = {
   get appStoreRelease() {
     return explicitBoolean("APP_STORE_RELEASE");
