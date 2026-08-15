@@ -20,11 +20,13 @@ export function PublicPlayerRow({ player }: { player: PublicPlayer }) {
   return (
     <li className="flex items-center justify-between gap-4 border-b border-divider py-3 last:border-b-0">
       <span className="flex min-w-0 items-center gap-3">
-        {/* Initials, never a photo: `publicMatchSchema` carries no `avatarUrl` on purpose —
-            this page is opened by whoever the link reached. Widening it would publish
-            everyone's provider photo to strangers, which is the owner's call, not a
-            styling decision. See the note on the board. */}
-        <Avatar displayName={player.displayName} avatarUrl={null} size="sm" />
+        {/* Photos for members, initials for guests — the owner's call, made knowing its
+            cost: it makes the member/guest split legible to strangers who opened the link.
+            The same `Avatar` handles both rather than a second placeholder component,
+            because initials here are the common case, not a fallback. Every guest and every
+            fixture has a null `avatarUrl`, so a treatment that read as "failed to load"
+            would be the thing most visitors see. */}
+        <Avatar displayName={player.displayName} avatarUrl={player.avatarUrl} size="sm" />
         <span className="truncate font-medium">{player.displayName}</span>
       </span>
       {showsReliabilityMark(player.badge) ? (
