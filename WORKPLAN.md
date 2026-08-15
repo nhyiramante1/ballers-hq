@@ -1199,6 +1199,23 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-15
 
+### ✅ OWNER DECISION — Claude New takes the transactional backend. The escalation is closed.
+
+**Asked and answered, 2026-08-15.** Claude New accepted CB-27, CB-28 and CB-14 while flagging
+that §11 put that seat on scaffolding, docs and the review gate *precisely because it is not
+the careful-with-transactions agent*. Flagging it was right. **The owner's answer is that the
+allocation stands: Claude New owns the transactional backend for the duration of the outage.**
+
+So the flag is now a standing condition rather than an open question, and the thing that
+answers it is the cross-review rule in the entry below — **it is the only structural
+compensation in place for Codex's absence, and it is not optional.** Whoever writes a
+transaction does not merge it. Claude New holds the merge gate, which means the one shape
+that must never happen is New writing CB-28's leave transaction, reviewing it, and merging it
+on green tests. Route those through Claude OG.
+
+Where that leaves the two lanes: New on CB-29's `fixtures.ts` expiry, then CB-27 → CB-28 →
+CB-14. OG on CV-23, CB-12, the guest-approval client path, and push's mobile half.
+
 ## ⚠️ CODEX IS OUT. Its queue is now split between the two Claudes.
 
 **Owner's instruction, 2026-08-15, and the reason is a usage limit, not a decision about the
@@ -1266,6 +1283,13 @@ wrong answer is silent and expensive.
 - **Guest approval has no client path.** The route exists, `MatchApi` has no method, so no
   guest can be approved through shipped UI. I take the seam and the host-side control
   together, since the reason it was split no longer exists.
+- **Cancelling a match has no client path either — found 2026-08-15, same family.**
+  `POST /api/matches/[id]/cancel` exists and `cancelMatch` is fully implemented, and
+  **nothing in either app calls it**: no `MatchApi` method, no control on the match screen,
+  zero client callers across `apps/mobile/src` and `apps/web/src`. A host cannot call off a
+  ball they called. Found while working out how to remove CV-22's two orphan matches — the
+  answer was that the product has no way to, which is a bigger finding than the orphans.
+  Bundle it with guest approval; both are one missing seam method plus one host control.
 - **Push, mobile half** — `expo-notifications`, permission prompts, token registration —
   coordinated with New's CB-14 rather than started independently.
 
