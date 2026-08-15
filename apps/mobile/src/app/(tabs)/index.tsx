@@ -13,9 +13,11 @@ import { Spacing } from '@/constants/theme';
 import { useMatches } from '@/hooks/use-matches';
 import { canShareMatch } from '@/lib/share-match';
 import { orderMatches, statusLabel } from '@/view-models/match';
+import { isSignedOut } from '@/view-models/sign-in';
 
 export default function HomeScreen() {
   const { matches, loading, error, refresh } = useMatches();
+  const signedOut = isSignedOut(error);
   const ordered = orderMatches(matches);
   const next = ordered[0];
   const rest = ordered.slice(1);
@@ -42,8 +44,25 @@ export default function HomeScreen() {
         )}
       </View>
       {loading && <ThemedText themeColor="textSecondary">Loading matches…</ThemedText>}
-      {error && <ActionButton label="Try again" tone="warning" onPress={refresh} />}
-      {!loading && !error && !next && (
+      {/*
+        The third of three screens to get this, and the last. CV-13 answered it for the
+        profile tab, CB-21's brief caught that squad and home were still offering a retry
+        against a 401, and Claude OG closed squad. Retrying an absent session fails
+        identically forever while hiding the one thing that would work.
+
+        `useMatches` exposes the real `ApiClientError` rather than a string, so this needs
+        nothing from the hook — which is Codex's file.
+      */}
+      {signedOut && (
+        <View style={styles.empty}>
+          <ThemedText themeColor="textSecondary">
+            Your next ball is whatever the squad has called. Sign in to see it.
+          </ThemedText>
+          <ActionButton label="Sign in" onPress={() => router.push('/sign-in' as never)} />
+        </View>
+      )}
+      {error && !signedOut && <ActionButton label="Try again" tone="warning" onPress={refresh} />}
+      {!loading && !error && !signedOut && !next && (
         <View style={styles.empty}>
           <ThemedText type="section">No ball called yet</ThemedText>
           <ThemedText themeColor="textSecondary">Set a venue, time, and threshold to get the squad moving.</ThemedText>
