@@ -613,7 +613,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
         team: null,
         badge: "new",
       });
-      return copy(updated(match));
+      return updated(match);
     },
 
     async tapInAsGuest(slug, input) {
