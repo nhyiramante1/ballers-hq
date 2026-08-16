@@ -27,5 +27,15 @@ export const httpStatusFor: Record<ApiErrorCode, number> = {
   already_checked_in: 409,
   role_already_claimed: 409,
   rate_limited: 429,
+  // A squad nobody can see and a squad that does not exist are the same 404 on purpose:
+  // squads are globally searchable in v1, so there is nothing to conceal by distinguishing
+  // them, and 404 is the honest answer to "this handle resolves to nothing you can use".
+  squad_not_found: 404,
+  squad_archived: 409,
+  // 403 rather than 404: the viewer can see the squad exists — it is searchable — they
+  // simply are not in it. Pretending it is missing would contradict the search result they
+  // just tapped.
+  not_a_squad_member: 403,
+  squad_leave_blocked: 409,
   internal_error: 500,
 };

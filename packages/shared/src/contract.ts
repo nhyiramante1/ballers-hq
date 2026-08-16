@@ -168,6 +168,68 @@ export const publicMatchSchema = z.object({
 export type PublicMatch = z.infer<typeof publicMatchSchema>;
 
 /* ------------------------------------------------------------------ *
+ * Squads
+ * ------------------------------------------------------------------ */
+
+/**
+ * A squad as its own member sees it.
+ *
+ * `memberCount` and no roster: the selector and the search result need a size, and neither
+ * needs people. Whoever adds a roster here should have to decide to.
+ */
+export const squadSchema = z.object({
+  id,
+  name: z.string(),
+  handle: z.string(),
+  memberCount: z.number().int().nonnegative(),
+  isArchived: z.boolean(),
+});
+export type Squad = z.infer<typeof squadSchema>;
+
+/**
+ * What a stranger searching sees, and **deliberately narrower than `Squad`**.
+ *
+ * `SQUADS_BRIEF.md`: "Search results should show only safe discovery data: name/handle and
+ * member count, not match lists or member profiles." Search is unauthenticated discovery
+ * over every squad in the system, so this is the same category of decision as
+ * `publicMatchSchema` — widening it publishes something about a group to people outside it.
+ *
+ * It is a separate schema rather than a subset of `Squad` so that adding a field to the
+ * member view cannot silently add it to the stranger view. That is exactly how
+ * `publicMatchSchema` was nearly widened by accident in CB-12.
+ */
+export const squadSearchResultSchema = z.object({
+  id,
+  name: z.string(),
+  handle: z.string(),
+  memberCount: z.number().int().nonnegative(),
+});
+export type SquadSearchResult = z.infer<typeof squadSearchResultSchema>;
+
+export const createSquadInput = z.object({
+  name: z.string().min(2).max(40),
+});
+export type CreateSquadInput = z.infer<typeof createSquadInput>;
+
+/**
+ * What happened to the leaver's hosted matches, returned so the client can say so
+ * immediately.
+ *
+ * **This exists because there is no notification path yet.** The owner's rule is that a
+ * transfer or a cancellation caused by someone leaving must never be silent — and CB-14 is
+ * unbuilt, so until it lands the only way anyone learns is the screen in front of the person
+ * who caused it. Returning the outcome is what makes that possible; a bare success would
+ * make the honest version impossible to write.
+ */
+export const leaveSquadOutcomeSchema = z.object({
+  transferred: z.array(
+    z.object({ matchId: id, slug: z.string(), newHostName: z.string() }),
+  ),
+  cancelled: z.array(z.object({ matchId: id, slug: z.string(), reason: z.string() })),
+});
+export type LeaveSquadOutcome = z.infer<typeof leaveSquadOutcomeSchema>;
+
+/* ------------------------------------------------------------------ *
  * Requests
  * ------------------------------------------------------------------ */
 
@@ -269,6 +331,17 @@ export const API_ERROR = [
   "already_checked_in",
   "role_already_claimed",
   "rate_limited",
+  /**
+   * Squad rules, distinct from `forbidden` on purpose.
+   *
+   * `SQUADS_BRIEF.md` asks for stable codes for these specific refusals, because each has a
+   * different thing for a screen to say. Collapsing them into `forbidden` would leave the
+   * client guessing which of five situations it is in from a message string.
+   */
+  "squad_not_found",
+  "squad_archived",
+  "not_a_squad_member",
+  "squad_leave_blocked",
   /**
    * The server failed in a way no domain rule describes — a missing environment
    * variable, an unreachable database, a bug.
