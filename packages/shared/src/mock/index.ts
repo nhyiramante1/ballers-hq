@@ -83,6 +83,14 @@ export interface MatchApi {
    * protect it, which is why the insert should not have shipped without the removal.
    */
   removePlayer(matchId: string, playerId: string): Promise<MatchDetail>;
+  /**
+   * Vouching that somebody was there after adjudication marked them absent — CV-35.
+   *
+   * The correction path for an automatic no-show. Without it the product can damage a
+   * person's show rate and offer them no way to contest it, which is why the register ranks
+   * this the highest-impact of the missing surfaces.
+   */
+  vouchForPlayer(matchId: string, playerId: string): Promise<MatchDetail>;
   claimRole(matchId: string, input: ClaimRoleInput): Promise<MatchDetail>;
   releaseRole(matchId: string, input: ClaimRoleInput): Promise<MatchDetail>;
   checkIn(matchId: string, input: CheckInInput): Promise<MatchDetail>;
@@ -740,6 +748,44 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
 
       match.players = match.players.filter((player) => player.id !== playerId);
       return updated(match);
+    },
+
+    /**
+     * Vouching, mirroring `decideVouch` on the server.
+     *
+     * The refusal order matters and follows the server exactly: the window is checked before
+     * standing, so a player who is not entitled to vouch cannot learn from the difference
+     * between two errors whether attendance review is open on a match they are not in.
+     *
+     * An already-resolved attendance is **not** an error. `decideVouch` returns
+     * `already_resolved` and writes nothing, so a second tap on a player somebody else just
+     * vouched for is a no-op rather than a failure — the honest answer, since the thing the
+     * caller wanted is already true.
+     */
+    async vouchForPlayer(matchId, playerId) {
+      const match = findMatch(matchId);
+      if (match.status === "settled") {
+        throw new ApiClientError("rsvp_closed", "Attendance review has closed");
+      }
+      if (match.status !== "completed") {
+        throw new ApiClientError("rsvp_closed", "Attendance review is not open");
+      }
+
+      const subject = match.players.find((player) => player.id === playerId);
+      if (!subject) throw new ApiClientError("not_found", "Player not found");
+
+      const viewer = match.players.find((player) => player.userId === state.currentUserId);
+      const isHost = match.hostId === state.currentUserId;
+      const isSelf = subject.userId === state.currentUserId;
+      if (isSelf || (!isHost && viewer?.checkedInAt == null)) {
+        throw new ApiClientError("forbidden", "Only the host or a checked-in player may vouch");
+      }
+
+      // Already resolved: nothing to correct, and no error either.
+      if (subject.attendance !== "no_show") return copy(updated(match));
+
+      subject.attendance = "present";
+      return copy(updated(match));
     },
 
     async tapInAsGuest(slug, input) {

@@ -460,6 +460,18 @@ export const routes = {
     `/api/matches/${matchId}/players/${playerId}`,
   approveGuest: (matchId: string, playerId: string) =>
     `/api/matches/${matchId}/guests/${playerId}/approve`,
+  /**
+   * CV-35. **The route has existed and been tested since before anything could call it** —
+   * `vouchAttendance`, `decideVouch` and an entry in the frozen `REPORT_KIND` vocabulary all
+   * live, with no contract entry, no client method and no screen.
+   *
+   * It matters more than the other dead routes this board has found. `adjudicateNoShows`
+   * marks people as no-shows **automatically**, and vouching is the only way to correct a
+   * wrong one — so the product could damage somebody's show rate, which is the number the
+   * whole assurance model rests on, and offer them no way to contest it.
+   */
+  vouch: (matchId: string, playerId: string) =>
+    `/api/matches/${matchId}/players/${playerId}/vouch`,
 
   publicMatch: (slug: string) => `/api/public/matches/${slug}`,
   guestTapIn: (slug: string) => `/api/public/matches/${slug}/tap-in`,
