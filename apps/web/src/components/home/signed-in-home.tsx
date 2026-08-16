@@ -48,7 +48,16 @@ export function SignedInHome({
         <h1 className="text-sm font-semibold uppercase tracking-[0.14em] text-foreground-muted">
           {displayName}&rsquo;s ball
         </h1>
-        {sections.next ? (
+        {/* Shown whenever `FirstBallPanel` is not, rather than only when you already have a
+            next ball. The docblock above says the corner control and the panel are two
+            presentations of one action, and that the panel carries it in the empty state —
+            but the two conditions were `next` and `next === null && joinable.length === 0`,
+            which leaves a hole: **in nothing yourself, somebody else's ball open.** Neither
+            rendered, so the screen offered no way to call one.
+
+            That is not an edge case. It is what every account except the first host sees on
+            the day they join, and the owner hit it on a real second account. */}
+        {!isFirstBallState(sections) ? (
           <Link href="/create">
             <Button variant="secondary" size="sm">
               New ball

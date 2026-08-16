@@ -194,3 +194,28 @@ describe("SignedInHome", () => {
     expect(html).not.toContain("Likely to show");
   });
 });
+
+/**
+ * CV-31 — reported by the owner from a real second account: "I only see the called ball
+ * and can't do anything else."
+ *
+ * The two controls that offer calling a ball are gated on conditions with a hole between
+ * them. `New ball` renders only when `sections.next` exists — that is, when you are already
+ * *in* a match. `FirstBallPanel` renders only when `next` is null **and** nothing is
+ * joinable. So the state where you are in nothing and somebody else's ball is open falls
+ * between both, and the screen offers no way to call one.
+ *
+ * That state is not an edge case: it is what every account except the first host sees on the
+ * day they join.
+ */
+describe("SignedInHome — a member who has not answered anything", () => {
+  it("still offers a way to call a ball when someone else's is the only thing open", () => {
+    const html = renderToStaticMarkup(
+      <SignedInHome displayName="Nhyira" matches={[match({ id: "a" })]} />,
+    );
+
+    // Not asserting which control, because that is a design decision in OG's lane — only
+    // that the route out of this state is reachable at all.
+    expect(html).toContain('href="/create"');
+  });
+});
