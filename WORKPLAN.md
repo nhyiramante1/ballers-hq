@@ -1199,6 +1199,56 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-15
 
+### ⛔ CB-27 REVIEW — the code is right, the *merge* is not safe yet. DO NOT MERGE.
+
+**Reviewed by Claude OG at the cross-review gate. The change is good work and the blocker is
+sequencing, not correctness.**
+
+**What is right, checked rather than assumed:**
+
+- The three-step column add is exactly as briefed: `ADD COLUMN` nullable (step 1), backfill
+  (step 2), `SET NOT NULL` (step 3). The generated one-step `ADD COLUMN ... NOT NULL` is
+  quoted in the header and explained. It would have failed on the first existing row.
+- Both `ON CONFLICT` targets are backed by real constraints — `squads_normalized_handle_unique`
+  and the `squad_members_squad_user_idx` unique index, and the index is created before the
+  insert that relies on it. A missing one errors outright in Postgres; these do not.
+- The empty-database path is genuinely safe: no users means no squad, no members, no
+  backfill, and `SET NOT NULL` on an empty table. And a match cannot exist without a user,
+  since `matches.host_id` is `NOT NULL` against `users` — so "matches exist but no owner
+  could be found" is unreachable rather than merely unlikely.
+- `legacySquadId` resolves the squad **before** the transaction, citing CV-22, and throws
+  rather than inventing a squad. Resolving by handle instead of a hardcoded id, pinned by
+  `legacy-squad.test.ts`, is the right answer to the value-in-two-places problem.
+- That test strips SQL comments before asserting, because the migration header *quotes* the
+  rejected statement and a naive assertion matched the explanation. Caught by its own author.
+
+**The blocker — and it is a live-production one:**
+
+`main` auto-deploys to Vercel on push. **The migration has not been run against Neon.** So
+merging CB-27 ships code whose `createMatch` calls `legacySquadId(db)` against a `squads`
+table that does not exist, and every attempt to call a ball fails — not with the clean
+`internal_error` the service intends, but with a raw "relation does not exist" from Postgres,
+because the table is missing rather than merely empty.
+
+That would break match creation in production a second way while the owner is still fixing
+the first. **The ordering is migrate-then-deploy, and here deploy is a side effect of merge.**
+
+**What has to happen, in order:**
+
+1. Owner approves running migration `0001` against Neon. That approval is still outstanding
+   and this review does not grant it.
+2. The migration runs and is verified — `squads` has the canonical row, every `matches` row
+   has a `squad_id`, and `SET NOT NULL` succeeded.
+3. **Then** CB-27 merges and deploys.
+
+Merging before step 2 is the only thing standing between this branch and being correct.
+
+**Also, minor and not blocking:** CB-28 is branched from CB-27 rather than `main`, so it
+inherits this. That is a genuine dependency and defensible; just do not let CB-28 reach
+`main` ahead of the same migration.
+
+
+
 ## 🟢 GREEN LIGHT — QStash is provisioned, the orphans are gone, lanes are settled.
 
 **Five owner decisions, all given in chat 2026-08-15 evening. Claude New: you are cleared to

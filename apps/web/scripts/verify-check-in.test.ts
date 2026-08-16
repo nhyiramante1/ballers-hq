@@ -5,6 +5,7 @@
 import { config as loadEnv } from "dotenv";
 import { afterAll, expect, it } from "vitest";
 import { eq, inArray } from "drizzle-orm";
+import { ensureLegacySquad } from "./squad-fixture";
 
 loadEnv({ path: ".env.local", quiet: true });
 
@@ -46,10 +47,13 @@ it("reads the venue radius, classifies attendance, and accepts only one duplicat
     lng: -85.58033,
     checkinRadiusM: 120,
   });
+  // CB-27: matches.squad_id is NOT NULL, so this fixture needs a squad.
+  const squadId = await ensureLegacySquad(db, userId);
   await db.insert(matches).values([
     {
       id: presentMatchId,
       slug: `present-${presentMatchId.slice(0, 8)}`,
+      squadId,
       hostId: userId,
       venueId,
       kickoffAt: presentKickoff,
@@ -59,6 +63,7 @@ it("reads the venue radius, classifies attendance, and accepts only one duplicat
     {
       id: lateMatchId,
       slug: `late-${lateMatchId.slice(0, 8)}`,
+      squadId,
       hostId: userId,
       venueId,
       kickoffAt: lateKickoff,

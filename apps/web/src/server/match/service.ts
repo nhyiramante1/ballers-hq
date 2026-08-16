@@ -25,6 +25,7 @@ import {
 import { ApiError } from "../errors";
 import { qstashClientFromEnv } from "../qstash/client";
 import { excludeDemoMatches } from "../demo-match/config";
+import { legacySquadId } from "../squad/service";
 import { scheduleMatchReminders } from "../qstash/service";
 import { loadHistories, toPlayerSummary } from "../player/service";
 import { lockSnapshotPayload } from "./attendance";
@@ -372,11 +373,16 @@ export function createMatchService(db: Db = getDb()): MatchService {
        * writing is not.
        */
       const qstash = qstashClientFromEnv();
+      // Resolved before the transaction for the same reason as `qstashClientFromEnv` above:
+      // it can fail, and a failure after the write leaves a match behind. CV-22 cost two
+      // real rows to that ordering.
+      const squadId = await legacySquadId(db);
       const id = crypto.randomUUID();
       await db.transaction(async (tx) => {
         await tx.insert(matches).values({
           id,
           slug: crypto.randomUUID().replaceAll("-", "").slice(0, 12),
+          squadId,
           hostId: userId,
           venueId: input.venueId,
           kickoffAt,

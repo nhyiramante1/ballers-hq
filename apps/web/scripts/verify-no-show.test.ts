@@ -6,6 +6,7 @@
 import { config as loadEnv } from "dotenv";
 import { afterAll, expect, it } from "vitest";
 import { eq, inArray } from "drizzle-orm";
+import { ensureLegacySquad } from "./squad-fixture";
 
 loadEnv({ path: ".env.local", quiet: true });
 
@@ -49,10 +50,13 @@ it("marks only the locked roster and lets a qualified witness forgive a no-show"
     checkinRadiusM: 120,
   });
   const kickoffAt = new Date(Date.now() - 2 * 60 * 60_000);
+  // CB-27: matches.squad_id is NOT NULL, so this fixture needs a squad.
+  const squadId = await ensureLegacySquad(db, hostId);
   await db.insert(matches).values([
     {
       id: matchId,
       slug: `attendance-${matchId.slice(0, 8)}`,
+      squadId,
       hostId,
       venueId,
       kickoffAt,
@@ -64,6 +68,7 @@ it("marks only the locked roster and lets a qualified witness forgive a no-show"
     {
       id: neverLockedId,
       slug: `unlocked-${neverLockedId.slice(0, 8)}`,
+      squadId,
       hostId,
       venueId,
       kickoffAt,

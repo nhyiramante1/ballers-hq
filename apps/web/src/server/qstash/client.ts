@@ -10,6 +10,29 @@ export type QStashClient = {
   cancel(messageId: string): Promise<void>;
 };
 
+/**
+ * Turns a rejected publish into an error that says *why*.
+ *
+ * The status alone was all this threw, and it cost an evening: three failed attempts to
+ * call a ball produced `QStash publish failed with 400` and nothing else, so every theory
+ * about the cause — read-only token, wrong region, percent-encoded destination — had to be
+ * argued from the outside. QStash puts its reason in the response body and we discarded it.
+ * That is the same defect CV-22 fixed one layer up, in the layer that fix was diagnosing.
+ *
+ * **Nothing here may include the token.** The destination and base URL are safe and are the
+ * two values most likely to be wrong: a `BETTER_AUTH_URL` without a protocol, or a
+ * `QSTASH_URL` pointing at the wrong region, both produce a 400 that looks identical from
+ * the status code alone.
+ */
+async function publishFailure(response: Response, destination: string, baseUrl: string): Promise<Error> {
+  const detail = (await response.text().catch(() => "")).trim();
+  return new Error(
+    `QStash publish failed with ${response.status}` +
+      (detail === "" ? " (empty response body)" : `: ${detail.slice(0, 400)}`) +
+      ` [baseUrl=${baseUrl} destination=${destination}]`,
+  );
+}
+
 export function createQStashClient(args: {
   token: string;
   baseUrl?: string;
@@ -19,8 +42,26 @@ export function createQStashClient(args: {
   const fetcher = args.fetcher ?? fetch;
   return {
     async publish(message) {
+      /**
+       * The destination is appended **raw**, not percent-encoded.
+       *
+       * It was encoded, and that returned `400` from Upstash for every publish — the
+       * first three real attempts to call a ball in production, on 2026-08-15. QStash
+       * requires the destination to be "prefixed with a valid protocol", and
+       * `encodeURIComponent` turns `https://` into `https%3A%2F%2F`, which fails that
+       * check before anything else is looked at.
+       *
+       * Verified against Upstash's own SDK rather than reasoned about: `@upstash/qstash`
+       * builds the request as `new URL([baseUrl, ...path].join("/"))` with
+       * `path: ["v2", "publish", getRequestPath(request)]`, and `getRequestPath` returns
+       * `request.url` untouched. No encoding at any layer.
+       *
+       * This could not be caught by the existing test, which asserted the encoded string
+       * against a mocked fetcher — it restated the implementation rather than describing
+       * what QStash accepts, so it agreed with the bug. See the test for the replacement.
+       */
       const response = await fetcher(
-        `${baseUrl}/v2/publish/${encodeURIComponent(message.destination)}`,
+        `${baseUrl}/v2/publish/${message.destination}`,
         {
           method: "POST",
           headers: {
@@ -36,7 +77,7 @@ export function createQStashClient(args: {
           signal: AbortSignal.timeout(10_000),
         },
       );
-      if (!response.ok) throw new Error(`QStash publish failed with ${response.status}`);
+      if (!response.ok) throw await publishFailure(response, message.destination, baseUrl);
       const payload: unknown = await response.json();
       if (!payload || typeof payload !== "object" || !("messageId" in payload) ||
           typeof payload.messageId !== "string") {
@@ -51,7 +92,15 @@ export function createQStashClient(args: {
         signal: AbortSignal.timeout(10_000),
       });
       if (!response.ok && response.status !== 404) {
-        throw new Error(`QStash cancellation failed with ${response.status}`);
+        // Same reasoning as `publishFailure`: a cancellation that fails silently leaves
+        // reminders scheduled for a match nobody is playing, and the status alone would
+        // not say why. `cancellationResults` records the outcome per message, so this
+        // message is what a `qstash.cancel_failed` event is eventually explained by.
+        const detail = (await response.text().catch(() => "")).trim();
+        throw new Error(
+          `QStash cancellation failed with ${response.status}` +
+            (detail === "" ? " (empty response body)" : `: ${detail.slice(0, 400)}`),
+        );
       }
     },
   };
