@@ -1263,8 +1263,27 @@ it** — this is the request.
 and delivers the provider token, but says which *device* token `push_tokens.token` holds is
 OG's half — and that is the thing OG is blocked on. Say which one when the sender lands.
 
-**Verified:** 61 test files, 765 tests, four workspaces typecheck clean, `apps/web` lints
+**Verified:** 62 test files, 778 tests, four workspaces typecheck clean, `apps/web` lints
 clean apart from a pre-existing unused import in `src/og/MatchCard.tsx` that I did not touch.
+
+**Third commit, `d0ce121` — the demo reseed. Found by reading production.** The demo match
+had kicked off the previous afternoon, so `demoMatchHrefFor` returned null and **both "See a
+live match" buttons on the landing page, including the hero's primary CTA, had rendered
+nothing for about twenty hours.** It died every Saturday at 4pm and stayed dead until
+somebody re-ran the seed. A QStash cron now rolls it, `verifiedQStashBody` is extracted so
+the new webhook does not carry a second copy of the signature check, and
+`publishReminderPair` narrowed to `Pick<QStashClient, "publish" | "cancel">` so widening the
+client type did not break its fakes. **`apps/web/scripts/schedule-demo-reseed.ts` is
+owner-run once to register it** — until it runs, the schedule does not exist.
+
+**And the read-only production query the probe asked for came back.** Answers worth having
+on the board rather than in a session: `verifyQStashSignature` has **never** run against a
+real QStash request — 3 reminders scheduled, 0 ever delivered, because the first is not due
+until today at 18:00Z. So today is the first live exercise of the reminder webhook,
+`recordReminderDue` and its new three-way return. Predicted, so it can be checked rather
+than rationalised afterwards: `attendance_close` at 21:30Z runs `adjudicateNoShows` for the
+first time ever, on a match with `locked_at = null`, and should skip with `never_locked`.
+Anything else is a finding. `push_tokens` is still empty, as expected.
 
 ### ⛔ CB-28's leave transaction is blocked on ONE `pnpm add`, and only the owner can run it
 
