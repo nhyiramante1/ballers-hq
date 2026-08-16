@@ -71,6 +71,60 @@ describe("QStash client", () => {
     expect(() => new URL(suffix)).not.toThrow();
   });
 
+  /**
+   * The reason a rejected publish gives is the whole point of this test.
+   *
+   * Three production failures on 2026-08-15 threw `QStash publish failed with 400` and
+   * nothing else, so every theory about the cause had to be argued from outside the system
+   * while QStash was returning its reason in a body we discarded. The status is not a
+   * diagnosis; it cannot distinguish a malformed destination from a bad region.
+   */
+  it("carries QStash's own explanation, and the two values most likely to be wrong", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(
+      JSON.stringify({ error: "destination must be prefixed with a valid protocol" }),
+      { status: 400 },
+    ));
+
+    await expect(createQStashClient({ token: "secret", fetcher }).publish({
+      destination: "ball.example/api/reminder",
+      body: "{}",
+      notBefore: new Date("2026-08-14T18:00:00Z"),
+      deduplicationId: "match:reconfirm_2h",
+    })).rejects.toThrow(/destination must be prefixed with a valid protocol/);
+  });
+
+  it("never puts the token in a failure message", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response("nope", { status: 400 }));
+
+    // The error names the base URL and destination to make a misconfiguration visible.
+    // The token is the one value that must never travel with them into a log.
+    //
+    // Asserted against the caught message rather than through `rejects.toThrow`, because
+    // the first version of this test did the latter with an asymmetric matcher and passed
+    // even when the token *was* interpolated into the message. Mutation-checking found it.
+    // `toThrow` compares a string argument as a substring the message must CONTAIN, so a
+    // `not.stringContaining` matcher there asserts approximately nothing.
+    const error: unknown = await createQStashClient({ token: "super-secret-token", fetcher }).publish({
+      destination: "https://ball.example/api/reminder",
+      body: "{}",
+      notBefore: new Date("2026-08-14T18:00:00Z"),
+      deduplicationId: "match:reconfirm_2h",
+    }).then(() => null, (cause: unknown) => cause);
+
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).not.toContain("super-secret-token");
+    // Positive control: the message really is populated, so the check above is not passing
+    // because there was nothing to search.
+    expect((error as Error).message).toContain("https://ball.example/api/reminder");
+  });
+
+  it("explains a failed cancellation too, since a silent one leaves live reminders", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response("message is locked", { status: 409 }));
+
+    await expect(createQStashClient({ token: "secret", fetcher }).cancel("msg-1"))
+      .rejects.toThrow(/message is locked/);
+  });
+
   it("treats an already-absent message as successfully cancelled", async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 404 }));
     await expect(createQStashClient({ token: "secret", fetcher }).cancel("msg-1")).resolves.toBeUndefined();
