@@ -48,6 +48,8 @@ type PlayerView = {
 export type MatchService = {
   list(userId: string): Promise<MatchSummary[]>;
   get(matchId: string, userId: string): Promise<MatchDetail>;
+  /** CB-32: the same match, addressed by the slug a shared link carries. */
+  getBySlug(slug: string, userId: string): Promise<MatchDetail>;
   create(input: CreateMatchInput, userId: string): Promise<MatchDetail>;
   publish(matchId: string, userId: string): Promise<MatchDetail>;
   claimRole(matchId: string, input: ClaimRoleInput, userId: string): Promise<MatchDetail>;
@@ -369,6 +371,26 @@ export function createMatchService(db: Db = getDb()): MatchService {
 
     get(matchId, userId) {
       return loadDetail(db, matchId, userId);
+    },
+
+    /**
+     * **Resolves the slug to an id and then reuses `loadDetail`**, rather than growing a
+     * second loader that takes either. One code path builds a `MatchDetail`, so the
+     * visibility rule, the counts and the viewer block cannot drift between the two ways in —
+     * which is the drift this repo has spent the week removing everywhere else.
+     *
+     * A slug that matches nothing answers `not_found` from here; a draft the viewer does not
+     * host answers `not_found` from `loadDetail`. Same code either way, deliberately: telling
+     * somebody a match exists but is not theirs to see is information the public poster is
+     * built to withhold.
+     */
+    async getBySlug(slug, userId) {
+      const [match] = await db
+        .select({ id: matches.id })
+        .from(matches)
+        .where(eq(matches.slug, slug));
+      if (!match) throw new ApiError("not_found", "Match not found");
+      return loadDetail(db, match.id, userId);
     },
 
     async create(input, userId) {

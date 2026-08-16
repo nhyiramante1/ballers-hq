@@ -461,6 +461,20 @@ export const routes = {
   approveGuest: (matchId: string, playerId: string) =>
     `/api/matches/${matchId}/guests/${playerId}/approve`,
 
+  /**
+   * CB-32. The authenticated match, addressed by the slug a shared link carries.
+   *
+   * **A shared link only has a slug**: `publicMatchSchema` deliberately omits `id`, because
+   * the poster is served to strangers and should not hand out internal identifiers. So a
+   * member following a link into the app had no way to reach the real screen, and
+   * `m/[slug].tsx` resolved it by scanning `listMatches` for a matching slug.
+   *
+   * That works only while every match is visible to everybody. The squads brief requires the
+   * opposite — a non-member cannot enumerate a squad's matches — so the scan degrades into
+   * "not found" for exactly the person a link was shared with. A direct lookup asks the
+   * server the question instead of filtering an answer to a different one.
+   */
+  matchBySlug: (slug: string) => `/api/matches/by-slug/${slug}`,
   publicMatch: (slug: string) => `/api/public/matches/${slug}`,
   guestTapIn: (slug: string) => `/api/public/matches/${slug}/tap-in`,
   ogCard: (slug: string) => `/api/og/match/${slug}`,

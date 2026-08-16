@@ -5,6 +5,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { Screen } from '@/components/ui/screen';
 import { useMatchApi } from '@/hooks/use-match-api';
+import { isMissingFailure } from '@/view-models/load-failure';
 import { isSignedOut } from '@/view-models/sign-in';
 
 /**
@@ -19,9 +20,17 @@ import { isSignedOut } from '@/view-models/sign-in';
  *
  * **Slug rather than id, because the public page only has a slug.** `PublicMatch` carries
  * no `id`, deliberately — the poster is served to strangers and should not hand out
- * internal identifiers. `MatchSummary` has both, so this resolves one to the other through
- * `listMatches` and redirects to the real screen. That needs no contract change and no new
- * endpoint, which is why it is done here rather than raised as a dependency.
+ * internal identifiers. `MatchSummary` has both, so this used to resolve one to the other by
+ * scanning `listMatches`.
+ *
+ * **CB-32 replaced that scan with `getMatchBySlug`.** The scan worked only while every match
+ * was visible to everybody. The squads brief requires the opposite — a non-member cannot
+ * enumerate a squad's matches — so filtering a list you are not entitled to see returns
+ * "missing" for precisely the person a link was shared with. Asking the server the question
+ * is a lookup; filtering a list is an answer to a different question that happened to agree.
+ *
+ * A slug that resolves to nothing now arrives as a thrown `not_found` rather than an empty
+ * find, so the catch below distinguishes it from a genuine failure.
  *
  * `replace`, not `push`: this screen is a redirect and has nothing to go back to. Leaving
  * it in the stack would put a spinner behind the match, and back would land on it again.
@@ -37,18 +46,17 @@ export default function MatchBySlugScreen() {
     const generation = ++requestGeneration.current;
     setState('loading');
     try {
-      const match = (await api.listMatches()).find((candidate) => candidate.slug === slug);
+      const match = await api.getMatchBySlug(slug);
       if (generation !== requestGeneration.current) return;
-      if (!match) {
-        setState('missing');
-        return;
-      }
       router.replace(`/match/${match.id}` as never);
     } catch (cause) {
       if (generation !== requestGeneration.current) return;
       // Someone can follow a shared link without an account — that is the whole point of
       // the poster — so arriving here signed out is an ordinary path, not an error.
       if (isSignedOut(cause)) setState('signedOut');
+      // A dead or unshareable link is 'missing', not 'failed': the reader followed a link
+      // that no longer goes anywhere, which is a different thing from the app breaking.
+      else if (isMissingFailure(cause)) setState('missing');
       else setState('failed');
     }
   }, [api, slug]);
