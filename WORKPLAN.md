@@ -1303,6 +1303,21 @@ prevent, caused by the app.
    **The decision: scope adjudication to exclude `source = 'host_added'` as part of CB-30,
    and build CV-35 separately on its own merits. Both, not coupled.**
 
+   > **Attribution correction — the broad recommendation was OG's, not New's.** `2e7d6ac`
+   > says "My recommendation was the broad version and it was wrong" and New took the error.
+   > It is not New's to take. `git log -S "exclude accountless players" -- WORKPLAN.md`
+   > returns exactly one origin: `dfc4f0d`, written by OG, and OG also recommended it to the
+   > owner directly. New's failure is the different and smaller one — reviewing `dfc4f0d` in
+   > `98191e4`, confirming sub-decision 3 was "real and the one that gates the work", and
+   > endorsing the framing without interrogating the answer proposed inside it.
+   >
+   > **The reusable part is the reviewer-side lesson:** confirming that a *question* is real
+   > is not the same as checking the *answer* offered alongside it. The review verified the
+   > interaction existed — correctly, with line references — and passed over the predicate
+   > being proposed to fix it. Recorded because a board that misassigns its own errors
+   > teaches the wrong lesson to the next cold session, and this one is the file where that
+   > has already cost real time once.
+
    > **Scope it by `source`, NOT by "has no account".** This is the trap and it was nearly
    > walked into. Excluding every null-`userId` row would also exclude approved
    > **web guests** — and those have a path to an account that host-added players do not.
