@@ -13,9 +13,16 @@ import { Spacing } from '@/constants/theme';
  * props because the mobile test project has no renderer, so any logic placed here would
  * be unreachable to a test. Same reason `RsvpControl` takes `choosing` as a prop.
  */
-export function RosterRow({ player, onApprove, disabled = false }: {
+export function RosterRow({ player, onApprove, onRemove, disabled = false }: {
   player: MatchPlayer;
   onApprove?: (() => void) | undefined;
+  /**
+   * Passed only for a row the host may actually take back — `canRemovePlayer`, decided by
+   * the screen. Absent on every other row rather than present-and-disabled, because the
+   * server refuses those outright and a control that cannot work is the dead-control
+   * failure this codebase keeps rejecting.
+   */
+  onRemove?: (() => void) | undefined;
   disabled?: boolean;
 }) {
   return (
@@ -27,6 +34,12 @@ export function RosterRow({ player, onApprove, disabled = false }: {
       </View>
       <ReliabilityBadge badge={player.badge} />
       {onApprove && <ActionButton label="Approve" tone="secondary" disabled={disabled} onPress={onApprove} />}
+      {/* No confirmation step, deliberately, and the asymmetry with "call it off" is the
+          argument. Cancelling cannot be undone and changes the evening for people who are
+          not holding the phone. A host-added player is only a name — removing one is
+          recoverable by typing it again — and this control exists to undo a mis-tap, so
+          putting a second tap in front of it would defeat what it is for. */}
+      {onRemove && <ActionButton label="Remove" tone="secondary" disabled={disabled} onPress={onRemove} />}
     </View>
   );
 }
