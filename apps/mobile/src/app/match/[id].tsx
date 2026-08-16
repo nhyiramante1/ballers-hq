@@ -101,7 +101,7 @@ export default function MatchDetailScreen() {
       <ThemedText type="section">Verified squad · {roster.verified.length}</ThemedText>
       {roster.verified.map((player) => <RosterRow key={player.id} player={player} />)}
       {roster.pendingGuests.length > 0 && <><ThemedText type="section">Pending guests · {roster.pendingGuests.length}</ThemedText>{roster.pendingGuests.map((player) => <RosterRow key={player.id} player={player} disabled={pending}
-        onApprove={canApproveGuest(match.status, match.viewer.isHost, player) ? () => { void approveGuest(player.id); } : undefined} />)}</>}
+        onApprove={canApproveGuest(match.status, match.viewer.isHost, player, { maxPlayers: match.maxPlayers, confirmed: match.counts.confirmed }) ? () => { void approveGuest(player.id); } : undefined} />)}</>}
       <ThemedText type="section">Check-in</ThemedText>
       {match.viewer.hasCheckedIn ? (
         <ThemedText themeColor="textSecondary">You are checked in.</ThemedText>

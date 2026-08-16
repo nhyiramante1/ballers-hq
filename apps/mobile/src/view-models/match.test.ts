@@ -283,15 +283,18 @@ describe('cancelAvailability', () => {
   });
 });
 
+/** Well under any cap: these cases are about the other refusals, not fullness. */
+const ROOMY = { maxPlayers: 14, confirmed: 2 } as const;
+
 describe('canApproveGuest', () => {
   const pendingGuest = { source: 'web_guest', isVerified: false } as const;
 
   it('lets the host approve a pending guest', () => {
-    expect(canApproveGuest('filling', true, pendingGuest)).toBe(true);
+    expect(canApproveGuest('filling', true, pendingGuest, ROOMY)).toBe(true);
   });
 
   it('is hidden from everyone who is not the host', () => {
-    expect(canApproveGuest('filling', false, pendingGuest)).toBe(false);
+    expect(canApproveGuest('filling', false, pendingGuest, ROOMY)).toBe(false);
   });
 
   /**
@@ -300,19 +303,19 @@ describe('canApproveGuest', () => {
    * through this path would silently verify somebody the host never reviewed.
    */
   it('does not offer approval for a squad member', () => {
-    expect(canApproveGuest('filling', true, { source: 'app', isVerified: false })).toBe(false);
+    expect(canApproveGuest('filling', true, { source: 'app', isVerified: false }, ROOMY)).toBe(false);
   });
 
   it('does not offer approval for a guest who is already in', () => {
     // The server treats this as a no-op rather than an error, so the control would work
     // and change nothing.
-    expect(canApproveGuest('filling', true, { source: 'web_guest', isVerified: true })).toBe(false);
+    expect(canApproveGuest('filling', true, { source: 'web_guest', isVerified: true }, ROOMY)).toBe(false);
   });
 
   it.each(['cancelled', 'completed', 'settled'] as const)(
     'is hidden once the server would refuse it: %s',
     (status) => {
-      expect(canApproveGuest(status, true, pendingGuest)).toBe(false);
+      expect(canApproveGuest(status, true, pendingGuest, ROOMY)).toBe(false);
     },
   );
 
@@ -324,6 +327,40 @@ describe('canApproveGuest', () => {
    * control on it would be guessing — offering it and surfacing `match_full` is honest.
    */
   it.each(['locked', 'at_risk', 'live'] as const)('stays available while %s', (status) => {
-    expect(canApproveGuest(status, true, pendingGuest)).toBe(true);
+    expect(canApproveGuest(status, true, pendingGuest, ROOMY)).toBe(true);
+  });
+});
+
+/**
+ * CV-33 — review debt collected on CV-30, which merged unreviewed.
+ *
+ * `canApproveGuest` mirrors `decideGuestApproval`, and the mirror is missing a case. The
+ * server refuses approval on a full match with `match_full`:
+ *
+ *     const full = maxPlayers !== null && confirmed >= maxPlayers;   guest.ts:341
+ *     if (args.isFull) throw new ApiError("match_full", …)           guest.ts:89
+ *
+ * The client checks host, status, source and `isVerified` — and not fullness. So a host on a
+ * full match is shown an Approve button the server will refuse. That is precisely the drift
+ * CV-29's own board note warned about ("the screen offers a control the server refuses"),
+ * landing in the branch that had no note.
+ *
+ * Everything needed to close it is already on the screen: `maxPlayers` and
+ * `counts.confirmed` are both on `MatchSummary`.
+ */
+describe('canApproveGuest — fullness', () => {
+  const guest = { source: 'web_guest', isVerified: false } as const;
+
+  it('refuses when the match is already at its cap, as the server does', () => {
+    expect(canApproveGuest('filling', true, guest, { maxPlayers: 14, confirmed: 14 })).toBe(false);
+  });
+
+  it('still allows approval below the cap', () => {
+    expect(canApproveGuest('filling', true, guest, { maxPlayers: 14, confirmed: 13 })).toBe(true);
+  });
+
+  it('allows approval when there is no cap at all', () => {
+    // `maxPlayers` is nullable, and the server's `full` is false whenever it is null.
+    expect(canApproveGuest('filling', true, guest, { maxPlayers: null, confirmed: 99 })).toBe(true);
   });
 });
