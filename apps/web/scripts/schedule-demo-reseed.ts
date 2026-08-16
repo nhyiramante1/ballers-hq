@@ -12,6 +12,14 @@
  * Requires `QSTASH_TOKEN` and either `QSTASH_CALLBACK_BASE_URL` or `BETTER_AUTH_URL` to
  * point at the deployed site — a schedule registered against `localhost` is a job QStash
  * can never deliver.
+ *
+ * **Neither is true of a local checkout today, checked rather than assumed on 2026-08-16.**
+ * The four QStash variables live in Vercel and are in no local `.env.local`, and
+ * `BETTER_AUTH_URL` is `http://localhost:3000` there, which the guard below refuses. So
+ * this script runs only where the production environment is present. The one-time
+ * alternative is creating the schedule in the QStash console by hand — same destination,
+ * same cron, no credentials leaving Vercel — and `ensureDemoReseedSchedule` remains the
+ * tested description of what that schedule should be.
  */
 import { config as loadEnv } from "dotenv";
 
