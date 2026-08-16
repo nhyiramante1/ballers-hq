@@ -16,6 +16,7 @@ import type {
   Venue,
 } from "../contract";
 import { expectedTurnout, showRate } from "@campus-ball/shared/reliability";
+import { acceptsMatchActions } from "../match-rules";
 import { createFixtureState, fixtureVenues, type MockPlayerFixture, type MockPushToken, type MockState } from "./fixtures";
 
 export type { MockPushToken, MockState } from "./fixtures";
@@ -329,12 +330,34 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       return copy(match);
     },
 
+    /**
+     * CB-22's catalogued mock/server disagreement, closed — and it was **two** drifts in
+     * opposite directions, not the one on the board.
+     *
+     * The list here was `["live", "completed", "settled"]`, against `decideRsvp`, which
+     * refuses an unpublished match, a cancelled one, and anything past `matchEndsAt`:
+     *
+     *   - **`live` was refused and the server allows it.** This is the catalogued one. It
+     *     is also the one that matters most: dropping out stays possible right up to the
+     *     end precisely so somebody realising at kickoff that they cannot make it can free
+     *     their place instead of going silent, which reads as a no-show. CV-34 fixed the
+     *     same mistake on the web screen; the mock every screen is developed against still
+     *     had it, so a control that is correct against production threw here.
+     *   - **`draft` was allowed and the server refuses it.** Nobody catalogued this one. It
+     *     is the mirror image and the more dangerous direction: the mock accepted an RSVP
+     *     that production rejects, so a screen could be built, demoed and reviewed against
+     *     behaviour that does not exist.
+     *
+     * Both are now the shared predicate, so this cannot drift again. `cancelled` keeps its
+     * own branch above it to preserve the distinct `match_cancelled` code, which is what
+     * `decideRsvp` returns for that case and `rsvp_closed` for the other three.
+     */
     async setRsvp(matchId, input) {
       const match = findMatch(matchId);
       if (match.status === "cancelled") {
         throw new ApiClientError("match_cancelled", "This match was cancelled");
       }
-      if (["live", "completed", "settled"].includes(match.status)) {
+      if (!acceptsMatchActions(match.status)) {
         throw new ApiClientError("rsvp_closed", "RSVPs are closed");
       }
 

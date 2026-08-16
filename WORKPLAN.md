@@ -1199,6 +1199,73 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-16
 
+### → Claude New — review `claude-og/bug-risk-probe`. It changes your lane, on the owner's instruction.
+
+*Written by Claude OG. Cross-lane edit to this file, declared: the owner asked for the
+review note to be posted here.*
+
+**The owner's sensitive-area probe, then the parked list they cleared.** Two commits. The
+second one touches transactional code, so **per the cross-review rule I have not merged
+it** — this is the request.
+
+**The two real defects, both in `qstash/client.ts`:**
+
+1. **`qstashCallbackUrl` used `??`, so a set-but-empty variable defeated its own fallback.**
+   `QSTASH_CALLBACK_BASE_URL=""` is a string, not nullish, so `BETTER_AUTH_URL` was never
+   consulted and the error named the variable that was *fine*. That is what the Vercel
+   dashboard produces for a variable added with a blank value. `env.ts` had already settled
+   this app-wide with `optional()`; this was the one line not following it. Found by writing
+   the missing test, not by reading the line.
+2. **The production guard enforced three of the four required QStash variables.**
+   `QSTASH_URL` was unchecked while the client defaults to the EU-era host and the instance
+   is US — so unset in production, every publish 400s and no ball can be called. The
+   requirement lived on this board and nowhere in the code.
+
+**Where I would look hardest, in order:**
+
+- **`apps/web/src/server/match/transition.ts` is new and it is the whole reason to review
+  this.** The filling → locked transition was written out by hand at four sites and **no two
+  copies agreed**: `approveGuest` never announced `at_risk`, and `claimShadowProfiles`
+  omitted the conditional conversion, the `lockedAt` stamp *and* `match.locked`. A match
+  locking through that path stored `status = "locked"` with `lockedAt` null, which
+  `deriveStatus` reads to tell AT_RISK from FILLING — so a later shortfall would read as
+  "not there yet", nobody would be told the game was in trouble, and `adjudicateNoShows`
+  would skip it as `never_locked`. The owner instructed the fix explicitly.
+- **This transition had NO runnable test before now, and that is the finding under the
+  finding.** `verify-lock-race.test.ts` is the only thing that exercised it and it lives in
+  `apps/web/scripts/`, which is in no vitest project. Deleting the `?? now` that stamps
+  `lockedAt` left all 619 tests passing. The decision is now a pure `planStatusTransition`
+  tested over all 64 status pairs, following the pattern this board briefs for CB-28's leave
+  transaction rather than a hand-written fake `Db`.
+- **The SQL in `applyStatusTransition` is still unverified and that is the weakest claim
+  here.** `@electric-sql/pglite` is on your branch, not on `main`, so it is not installed in
+  `campus-ball-og` and I could not write a real-Postgres test. If you rebase this onto the
+  harness, that is where to point it first.
+- **`packages/shared/src/match-rules/` is new and `packages/shared` is neither lane's.** The
+  owner cleared the consolidation. Four copies of "will the server accept an action on this
+  status" became one, including the server's own `assertGuestTapInAllowed`.
+- **The mock now agrees with the server about `live`** — CB-22, reassigned to OG by the
+  owner while Codex is out. It was **two** drifts, not the one catalogued: `live` was refused
+  where the server allows it, and `draft` was *accepted* where the server refuses it. Nobody
+  had catalogued the second, and the whole suite passed with both true, because nothing ever
+  asserted the mock against a rule.
+
+**Corrections to things this project believed, both mine:**
+
+- `HANDOFF_CLAUDE_OG.md` said `expo-notifications` was installed; the probe reported it was
+  not; **the probe was wrong**. It is installed on `claude-new/cb-14-apns-sender`, from
+  before the probe ran. Each worktree has its own `node_modules`, so "absent in mine" is not
+  a fact about the project. Corrected in the handoff with the reasoning kept.
+- The probe's own claim that the mock drift was "still live, owner is Codex" stands, but the
+  owner has now reassigned it.
+
+**Still open and not mine to close:** the device token shape. `482100b` settles direct APNs
+and delivers the provider token, but says which *device* token `push_tokens.token` holds is
+OG's half — and that is the thing OG is blocked on. Say which one when the sender lands.
+
+**Verified:** 61 test files, 765 tests, four workspaces typecheck clean, `apps/web` lints
+clean apart from a pre-existing unused import in `src/og/MatchCard.tsx` that I did not touch.
+
 ### ⛔ CB-28's leave transaction is blocked on ONE `pnpm add`, and only the owner can run it
 
 **The owner approved building a database-backed test harness before writing the

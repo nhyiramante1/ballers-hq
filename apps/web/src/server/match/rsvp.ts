@@ -3,15 +3,14 @@ import { matchPlayers, matchRoles, matches } from "@campus-ball/db";
 import type { Db } from "@campus-ball/db";
 import type { MatchStatus, Rsvp } from "@campus-ball/shared";
 import { ApiError } from "../errors";
-import { lockSnapshotPayload } from "./attendance";
 import { transferHostLocked } from "./host";
 import { loadMatchForUpdate, recordEvent, type DbLike } from "./repository";
+import { applyStatusTransition } from "./transition";
 import {
   countsAsConfirmed,
   decideRsvp,
   deriveStatus,
   effectsOfTransition,
-  shouldConvertConditionals,
   type MatchEffect,
 } from "./state";
 
@@ -147,44 +146,14 @@ export async function setRsvp(
         })
       : null;
 
-    if (shouldConvertConditionals(statusBefore, statusAfter)) {
-      // The moment "I'm in if we hit 10" is answered: enough others did.
-      await tx
-        .update(matchPlayers)
-        .set({ rsvp: "in", updatedAt: now })
-        .where(
-          and(
-            eq(matchPlayers.matchId, args.matchId),
-            eq(matchPlayers.rsvp, "conditional"),
-          ),
-        );
-
-      await tx
-        .update(matches)
-        // `lockedAt` records the first successful assurance threshold. A later
-        // at-risk -> locked recovery announces again but must not rewrite history.
-        .set({
-          lockedAt: before.facts.lockedAt ?? now,
-          status: statusAfter,
-          updatedAt: now,
-        })
-        .where(eq(matches.id, args.matchId));
-
-      await recordEvent(tx, {
-        kind: "match.locked",
-        matchId: args.matchId,
-        payload: lockSnapshotPayload(after.players.filter(countsAsConfirmed).map((player) => player.id)),
-      });
-    } else {
-      await tx
-        .update(matches)
-        .set({ status: statusAfter, updatedAt: now })
-        .where(eq(matches.id, args.matchId));
-    }
-
-    if (statusAfter === "at_risk" && statusBefore !== "at_risk") {
-      await recordEvent(tx, { kind: "match.at_risk", matchId: args.matchId });
-    }
+    await applyStatusTransition(tx, {
+      matchId: args.matchId,
+      statusBefore,
+      lockedAtBefore: before.facts.lockedAt,
+      statusAfter,
+      after,
+      now,
+    });
 
     // Converting conditionals cannot change the derived status — a conditional pledge
     // already counted toward the threshold — so statusAfter stands.

@@ -1,25 +1,62 @@
-import { MATCH_STATUS } from "@campus-ball/shared";
+import { MATCH_STATUS, type MatchStatus } from "@campus-ball/shared";
 import { createMockApi } from "@campus-ball/shared/mock";
 import { describe, expect, it } from "vitest";
 
 import { assertGuestTapInAllowed } from "@/server/match/guest";
+import {
+  decideRsvp,
+  deriveStatus,
+  type MatchFacts,
+  type PlayerFacts,
+  type RoleFacts,
+} from "@/server/match/state";
 import { acceptsGuestTapIn, formatKickoff, publicCountCopy, publicHeadline, publicRoleBlocker, publicRosters, showsReliabilityMark, thresholdSlots } from "./public-match";
+
+const KICKOFF = new Date("2026-08-20T20:00:00.000Z");
+const DURATION_MIN = 90;
+const ENDS_AT = new Date(KICKOFF.getTime() + DURATION_MIN * 60_000);
+const BEFORE = new Date(KICKOFF.getTime() - 60 * 60_000);
+const DURING = new Date(KICKOFF.getTime() + 10 * 60_000);
+const AFTER = new Date(ENDS_AT.getTime() + 60 * 60_000);
+
+const facts = (overrides: Partial<MatchFacts> = {}): MatchFacts => ({
+  publishedAt: new Date("2026-08-18T12:00:00.000Z"),
+  cancelledAt: null,
+  lockedAt: null,
+  kickoffAt: KICKOFF,
+  durationMin: DURATION_MIN,
+  minPlayers: 2,
+  maxPlayers: null,
+  ratingsRevealedAt: null,
+  ...overrides,
+});
+
+const confirmed = (count: number): PlayerFacts[] =>
+  Array.from({ length: count }, () => ({ rsvp: "in" as const, isVerified: true }));
+
+/** One set of server facts per status, so the agreement below is about a real match. */
+const RSVP_SCENARIOS: Record<
+  MatchStatus,
+  { facts: MatchFacts; players: PlayerFacts[]; roles: RoleFacts[]; now: Date }
+> = {
+  draft: { facts: facts({ publishedAt: null }), players: [], roles: [], now: BEFORE },
+  filling: { facts: facts(), players: confirmed(1), roles: [], now: BEFORE },
+  locked: { facts: facts(), players: confirmed(2), roles: [], now: BEFORE },
+  at_risk: { facts: facts({ lockedAt: BEFORE }), players: confirmed(1), roles: [], now: BEFORE },
+  live: { facts: facts(), players: confirmed(2), roles: [], now: DURING },
+  completed: { facts: facts(), players: confirmed(2), roles: [], now: AFTER },
+  settled: { facts: facts({ ratingsRevealedAt: AFTER }), players: confirmed(2), roles: [], now: AFTER },
+  cancelled: { facts: facts({ cancelledAt: BEFORE }), players: confirmed(2), roles: [], now: BEFORE },
+};
 
 describe("public match view model", () => {
   /**
    * The poster and the server, asked the same question about the same status.
    *
-   * **Written as an agreement rather than a second list**, for the reason CV-34 paid for:
-   * a list can only ever restate what the implementation already believes, so it passes
-   * whichever way the rule drifts. `acceptsGuestTapIn` claims in its docblock to mirror
-   * `assertGuestTapInAllowed`, and until now the only thing checking that claim was two
-   * hardcoded arrays holding the same four names as the function under test.
-   *
-   * Iterated over `MATCH_STATUS` rather than a literal, so a status added to the domain
-   * vocabulary arrives here without anyone remembering to add it — which is the case a
-   * list cannot cover and the one most likely to be missed.
-   *
-   * The two are in agreement today; this binds them so they stay that way.
+   * **This used to be the interesting test and is now a formality**, which is the point:
+   * `acceptsGuestTapIn` and `assertGuestTapInAllowed` are the same declaration since the
+   * consolidation, so they cannot disagree. Kept as a regression guard on the wiring —
+   * if anybody re-inlines either side into its own list, this is what notices.
    */
   it.each(MATCH_STATUS)("agrees with the server about a guest tapping in on a %s match", (status) => {
     let serverAllows = true;
@@ -32,13 +69,29 @@ describe("public match view model", () => {
     expect(acceptsGuestTapIn(status)).toBe(serverAllows);
   });
 
-  it("offers guest tap-in on exactly the statuses accepted by the server", () => {
-    for (const status of ["filling", "at_risk", "locked", "live"] as const) {
-      expect(acceptsGuestTapIn(status)).toBe(true);
-    }
-    for (const status of ["draft", "cancelled", "completed", "settled"] as const) {
-      expect(acceptsGuestTapIn(status)).toBe(false);
-    }
+  /**
+   * The check that still has teeth, and the reason consolidation did not remove the need
+   * for a test here.
+   *
+   * `decideRsvp` decides over **facts** — published, cancelled, kickoff, duration — not
+   * over a status name, so it is a genuinely independent rule and the shared predicate can
+   * still drift from it. That is precisely how CV-34 happened: the screen's status list and
+   * the server's fact-based window disagreed about `live`, in the window where dropping out
+   * matters most.
+   *
+   * Each scenario asserts `deriveStatus` really produces the status it claims before the
+   * agreement is asserted, or the comparison would be about a match in some other state.
+   * Probed with `out`, the answer the server allows unconditionally inside the window.
+   */
+  it.each(MATCH_STATUS)("agrees with decideRsvp about answering a %s match", (status) => {
+    const scenario = RSVP_SCENARIOS[status];
+    expect(deriveStatus(scenario.facts, scenario.players, scenario.roles, scenario.now)).toBe(status);
+
+    const server = decideRsvp(scenario.facts, scenario.players, "out", scenario.now, {
+      isExistingConfirmed: false,
+    });
+
+    expect(acceptsGuestTapIn(status)).toBe(server.allowed);
   });
 
   it("keeps confirmed and guests separate", async () => {

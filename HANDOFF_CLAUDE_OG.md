@@ -135,13 +135,21 @@ when collected.
 
 **Open and yours:**
 
-1. **Push, mobile half.** ⚠️ **`expo-notifications` is NOT installed.** This document said
-   it was, on 2026-08-16, and that was wrong — checked on the probe pass: it is absent from
-   `apps/mobile/package.json`, absent from `node_modules`, and referenced nowhere in
-   `apps/`. `WORKPLAN.md` §12 has it right ("not in `apps/mobile/package.json` and cannot be
-   added from an agent session"); this file introduced the error when it was rewritten.
-   So there are **two** owner actions on this item, not one — the install, and the token
-   shape below. **Blocked on a decision New's sender makes:** direct APNs needs the *native*
+1. **Push, mobile half.** `expo-notifications ~57.0.11` is installed — **on
+   `claude-new/cb-14-apns-sender`, not on `main`**, so it is not in this worktree until
+   CB-14 merges. `@electric-sql/pglite` is in the same position.
+
+   > **The probe pass got this wrong and the mistake is the reusable part.** It reported
+   > the package "not installed" after checking `campus-ball-og/node_modules` and `main`,
+   > and stated a worktree-local absence as a fact about the project. The owner had run
+   > `npx expo install expo-notifications` in `campus-ball/apps/mobile` — New's worktree —
+   > before the probe started. **Each git worktree has its own `node_modules`**, so
+   > "absent here" never means "absent". This is §12's own banner — *you read the file out
+   > of your own working tree, which is your branch's copy, not `main`'s* — applied to
+   > `package.json` instead of to the board. Check `git show <branch>:<path>` across the
+   > other agents' branches before reporting a dependency missing.
+
+   **Blocked on a decision New's sender makes:** direct APNs needs the *native*
    device token from
    `getDevicePushTokenAsync()`, not the `ExponentPushToken[...]` from
    `getExpoPushTokenAsync()`. Register the wrong one and it stores fine, passes every test,

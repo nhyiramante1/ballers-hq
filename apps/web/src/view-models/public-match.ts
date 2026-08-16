@@ -41,20 +41,17 @@ export { showsReliabilityMark } from "@campus-ball/shared/reliability";
 /**
  * Whether a stranger can still tap in on this poster.
  *
- * Mirrors `assertGuestTapInAllowed`, which refuses `draft`, `cancelled`, `completed` and
- * `settled`. The form rendered regardless, so a link shared on Saturday still offered a
- * "tap in" on a match that had been called off — a stranger filling in their name and Snap
- * handle to join something that is not happening. On the one surface this product shows
- * people who do not have the app, that is the worst place to be wrong.
+ * The form rendered regardless, so a link shared on Saturday still offered a "tap in" on a
+ * match that had been called off — a stranger filling in their name and Snap handle to join
+ * something that is not happening. On the one surface this product shows people who do not
+ * have the app, that is the worst place to be wrong.
  *
- * **A near-copy lives in `apps/mobile/src/view-models/match.ts` as `acceptsActions`**,
- * because both surfaces need the same answer and neither can import the server rule.
- * Named to be findable; consolidating into `packages/shared` is raised on the board rather
- * than done here, since that package is not mine.
+ * **No longer a copy.** This was one of four hand-maintained lists of the same four status
+ * names; `assertGuestTapInAllowed` on the server now delegates to the same declaration, so
+ * the poster and the endpoint it posts to cannot disagree. The owner cleared the
+ * consolidation on 2026-08-16, which both this docblock and mobile's had asked for.
  */
-export function acceptsGuestTapIn(status: PublicMatch["status"]): boolean {
-  return !["draft", "cancelled", "completed", "settled"].includes(status);
-}
+export { acceptsMatchActions as acceptsGuestTapIn } from "@campus-ball/shared/match-rules";
 
 export function publicRosters(match: Pick<PublicMatch, "players">) {
   return {
