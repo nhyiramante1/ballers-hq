@@ -15,6 +15,7 @@ import { ApiError } from "../errors";
 import { loadMatchForUpdate, recordEvent } from "../match/repository";
 import { deriveStatus } from "../match/state";
 import { transferHostLocked, type HostCandidate } from "../match/host";
+import { assertCancellationAllowed } from "../qstash/service";
 
 /**
  * Leaving a squad, and what happens to the balls you were hosting.
@@ -60,6 +61,23 @@ export function squadHostCandidates(
  * affected did nothing and are owed an explanation. A function rather than a literal so the
  * wording lives in one place for the notification path CB-14 is building.
  */
+/**
+ * Whether a match may be called off, asked of the same function the direct cancel route uses.
+ *
+ * Wrapped as a predicate rather than reimplemented: `assertCancellationAllowed` throws, and a
+ * loop needs a boolean. Calling it and catching keeps **one** definition of when a match can
+ * be cancelled, which is the whole point — a second copy here is how the two paths would
+ * drift apart again the next time either changed.
+ */
+function canCancel(status: string): boolean {
+  try {
+    assertCancellationAllowed(status);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function squadLeaveCancellationReason(): string {
   return "The host left the squad and nobody else was confirmed to take it on.";
 }
@@ -177,6 +195,27 @@ export async function leaveSquad(
         });
         continue;
       }
+
+      /**
+       * **The direct cancel path's rule, consulted rather than re-derived.**
+       *
+       * `acceptsMatchActions` admits `live` — correctly, because the server still accepts an
+       * RSVP right up to `matchEndsAt`. Cancelling is a different question with a different
+       * answer: `assertCancellationAllowed` refuses `live` outright, because calling off a
+       * game while it is being played is not a thing a host may do. Without this check the
+       * leave path would cancel a match under the people playing it, while the same host
+       * pressing cancel a second earlier was refused — the same rule enforced in one path and
+       * not another, which is the shape this file's own docblocks warn about. Found by OG
+       * reviewing `fcce2ed` after I committed it ungated.
+       *
+       * A live match with no eligible heir is therefore **left alone**: it stays hosted by
+       * the person who left, and it finishes. That is the only honest option — the game is
+       * happening, somebody has to hold it until it ends, and the brief's concern is future
+       * matches rather than one already in progress. It appears in neither outcome list,
+       * because neither happened.
+       */
+
+      if (!canCancel(status)) continue;
 
       await tx.update(matches)
         .set({ status: "cancelled", cancelledAt: now, updatedAt: now })

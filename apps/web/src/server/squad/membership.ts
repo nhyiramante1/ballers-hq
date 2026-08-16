@@ -1,0 +1,187 @@
+import { and, eq, ilike, isNull, or, sql } from "drizzle-orm";
+import { squadMembers, squads, type Db } from "@campus-ball/db";
+import { normalizeSquadHandle } from "@campus-ball/shared/squad";
+import type { CreateSquadInput, Squad, SquadSearchResult } from "@campus-ball/shared";
+import { ApiError } from "../errors";
+
+/**
+ * Discovery and membership — CB-34, the server half of CB-28's four operations.
+ *
+ * **These landed in the contract, `MatchApi` and the http client with no routes behind
+ * them**, which OG filed as CB-34 at merge time rather than letting a sweep rediscover it
+ * later. That was the right call and this closes it: `listVenues` and `addPlayer` both sat in
+ * this state for months, and what made them dead rather than staged was that nothing but
+ * memory tracked the second half.
+ */
+
+/**
+ * `memberCount` is computed by the database rather than carried on the squad row.
+ *
+ * A stored counter is the CN-16 duplication with a clock attached: it is wrong the first time
+ * a join or a leave misses it, and nothing ever tells you. The mock derives it from
+ * `memberIds` for the same reason, so the two agree by construction rather than by upkeep.
+ */
+const memberCount = sql<number>`(
+  select count(*)::int from ${squadMembers} where ${squadMembers.squadId} = ${squads.id}
+)`;
+
+export async function listMySquads(db: Db, userId: string): Promise<Squad[]> {
+  const rows = await db
+    .select({
+      id: squads.id,
+      name: squads.name,
+      handle: squads.normalizedHandle,
+      createdBy: squads.createdBy,
+      archivedAt: squads.archivedAt,
+      memberCount,
+    })
+    .from(squads)
+    .innerJoin(squadMembers, eq(squadMembers.squadId, squads.id))
+    .where(eq(squadMembers.userId, userId))
+    .orderBy(squads.name);
+
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    handle: row.handle,
+    memberCount: row.memberCount,
+    isArchived: row.archivedAt !== null,
+    isOwner: row.createdBy === userId,
+  }));
+}
+
+/**
+ * Global search over name and handle.
+ *
+ * **Returns `SquadSearchResult`, never `Squad`.** This answers a stranger — the brief makes
+ * squads searchable so joining needs no invitation — so it carries a name, a handle and a
+ * size, and nothing about who is in it. The two are separate schemas rather than one being a
+ * subset of the other precisely so a field added to the member view cannot arrive here by
+ * accident, which is how `publicMatchSchema` was nearly widened in CB-12.
+ *
+ * **Archived squads are excluded**, because `joinSquad` refuses them — listing one offers a
+ * door that does not open.
+ *
+ * **An empty query returns nothing rather than everything.** "Show me every squad in the
+ * system" is not a question this screen asks, and answering it turns a search box into a
+ * directory of every group in the product.
+ */
+export async function searchSquads(db: Db, query: string): Promise<SquadSearchResult[]> {
+  const needle = query.trim();
+  if (needle === "") return [];
+
+  const pattern = `%${needle}%`;
+  const rows = await db
+    .select({
+      id: squads.id,
+      name: squads.name,
+      handle: squads.normalizedHandle,
+      memberCount,
+    })
+    .from(squads)
+    .where(and(
+      isNull(squads.archivedAt),
+      or(ilike(squads.name, pattern), ilike(squads.normalizedHandle, pattern)),
+    ))
+    .orderBy(squads.name)
+    .limit(20);
+
+  return rows;
+}
+
+/**
+ * Creates a squad and joins the creator to it, in one transaction.
+ *
+ * **The handle is derived, never supplied**, by the same `normalizeSquadHandle` migration
+ * 0001 used to backfill — so the server, the mock and the database cannot disagree about what
+ * a name normalises to.
+ *
+ * A colliding handle is `validation_failed` rather than a silent suffix: inventing
+ * `calvin-ballers-2` hands somebody a squad they did not ask to create and makes the two
+ * indistinguishable in search. Uniqueness sits on the handle rather than the name because the
+ * display name may change later while the join target must not.
+ *
+ * The membership insert shares the transaction because a squad with no members is a squad
+ * nobody can reach: its creator would have to find it through search and join their own
+ * squad, and until they did, `listMySquads` would not show it.
+ */
+export async function createSquad(
+  db: Db,
+  args: { userId: string; input: CreateSquadInput },
+): Promise<Squad> {
+  const handle = normalizeSquadHandle(args.input.name);
+  if (handle === "") {
+    throw new ApiError("validation_failed", "That name has no letters or numbers in it");
+  }
+
+  return db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select({ id: squads.id })
+      .from(squads)
+      .where(eq(squads.normalizedHandle, handle));
+    if (existing) {
+      throw new ApiError("validation_failed", "A squad with that name already exists");
+    }
+
+    const [squad] = await tx.insert(squads).values({
+      name: args.input.name,
+      normalizedHandle: handle,
+      createdBy: args.userId,
+    }).returning();
+    await tx.insert(squadMembers).values({ squadId: squad!.id, userId: args.userId });
+
+    return {
+      id: squad!.id,
+      name: squad!.name,
+      handle: squad!.normalizedHandle,
+      memberCount: 1,
+      isArchived: false,
+      isOwner: true,
+    };
+  });
+}
+
+/**
+ * Joining, which is immediate and needs nobody's permission — the brief's v1 decision.
+ *
+ * **Idempotent by conflict clause rather than by a read-then-write.** `schema.ts` declares a
+ * unique `(squad_id, user_id)` index, so `onConflictDoNothing` lets the database settle a
+ * double tap instead of a check that two simultaneous requests can both pass. The mock's
+ * `includes` guard is the same rule expressed the only way an array can express it.
+ */
+export async function joinSquad(
+  db: Db,
+  args: { squadId: string; userId: string },
+): Promise<Squad> {
+  return db.transaction(async (tx) => {
+    const [squad] = await tx.select().from(squads).where(eq(squads.id, args.squadId));
+    if (!squad) throw new ApiError("squad_not_found", "Squad not found");
+    if (squad.archivedAt !== null) {
+      throw new ApiError("squad_archived", "This squad has been archived");
+    }
+
+    await tx.insert(squadMembers)
+      .values({ squadId: args.squadId, userId: args.userId })
+      .onConflictDoNothing();
+
+    /**
+     * Counted straight off `squad_members` rather than through the correlated subquery used
+     * by the reads above. Selecting only that fragment, with no real column beside it,
+     * returned 0 here — caught by a database test rather than by reading, which is the whole
+     * argument for the harness. A direct count is also the more obvious thing at a write.
+     */
+    const [counted] = await tx
+      .select({ value: sql<number>`count(*)::int` })
+      .from(squadMembers)
+      .where(eq(squadMembers.squadId, args.squadId));
+
+    return {
+      id: squad.id,
+      name: squad.name,
+      handle: squad.normalizedHandle,
+      memberCount: counted?.value ?? 0,
+      isArchived: false,
+      isOwner: squad.createdBy === args.userId,
+    };
+  });
+}

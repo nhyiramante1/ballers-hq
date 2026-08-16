@@ -1,0 +1,214 @@
+import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
+import { squadMembers, squads, users } from "@campus-ball/db";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+
+import { createSquad, joinSquad, listMySquads, searchSquads } from "./membership";
+import { ApiError } from "../errors";
+
+/**
+ * CB-34's four operations, against real SQL.
+ *
+ * The mock's versions are tested in `packages/shared`, and that is not the same claim: the
+ * mock filters arrays while these run `ilike`, a correlated count subquery, a unique index
+ * and an `onConflictDoNothing`. Those are the parts that can be wrong in ways no array can
+ * reproduce.
+ */
+describe("squad membership against a real database", () => {
+  let harness: TestDatabase;
+
+  beforeEach(async () => {
+    harness ??= await createTestDatabase();
+    await harness.reset();
+  });
+
+  afterAll(async () => {
+    await harness?.close();
+  });
+
+  async function seedUser(name: string) {
+    const [user] = await harness.db.insert(users).values({
+      id: crypto.randomUUID(),
+      name,
+      email: `${name.toLowerCase()}-${crypto.randomUUID()}@example.com`,
+      emailVerified: false,
+    }).returning();
+    return user!;
+  }
+
+  describe("createSquad", () => {
+    it("creates the squad and joins the creator in one go", async () => {
+      const owner = await seedUser("Owner");
+
+      const squad = await createSquad(harness.db, { userId: owner.id, input: { name: "Monday 5v5s" } });
+
+      expect(squad).toMatchObject({
+        name: "Monday 5v5s", handle: "monday-5v5s", memberCount: 1, isOwner: true, isArchived: false,
+      });
+      // A squad whose creator is not a member is one they would have to find in search and
+      // join themselves, and `listMySquads` would not show it until they did.
+      await expect(listMySquads(harness.db, owner.id)).resolves.toHaveLength(1);
+    });
+
+    it("refuses a name that normalises onto an existing handle", async () => {
+      const owner = await seedUser("Owner");
+      await createSquad(harness.db, { userId: owner.id, input: { name: "Calvin Ballers" } });
+
+      await expect(
+        createSquad(harness.db, { userId: owner.id, input: { name: "calvin   ballers" } }),
+      ).rejects.toThrow(ApiError);
+    });
+
+    /**
+     * The transaction property: a refused create leaves no squad behind. Without it a
+     * collision could leave an orphan row that nobody is a member of and search would list.
+     */
+    it("writes nothing when the handle collides", async () => {
+      const owner = await seedUser("Owner");
+      await createSquad(harness.db, { userId: owner.id, input: { name: "Calvin Ballers" } });
+
+      await expect(
+        createSquad(harness.db, { userId: owner.id, input: { name: "CALVIN BALLERS" } }),
+      ).rejects.toThrow(ApiError);
+
+      const rows = await harness.db.select().from(squads);
+      expect(rows).toHaveLength(1);
+    });
+
+    it("refuses a name with nothing to build a handle from", async () => {
+      const owner = await seedUser("Owner");
+
+      await expect(
+        createSquad(harness.db, { userId: owner.id, input: { name: "!!!" } }),
+      ).rejects.toThrow(ApiError);
+    });
+  });
+
+  describe("listMySquads", () => {
+    it("counts members with the database rather than a stored number", async () => {
+      const owner = await seedUser("Owner");
+      const joiner = await seedUser("Joiner");
+      const squad = await createSquad(harness.db, { userId: owner.id, input: { name: "Calvin Ballers" } });
+
+      await joinSquad(harness.db, { squadId: squad.id, userId: joiner.id });
+
+      const [mine] = await listMySquads(harness.db, owner.id);
+      expect(mine!.memberCount).toBe(2);
+    });
+
+    it("omits squads the viewer is not in", async () => {
+      const owner = await seedUser("Owner");
+      const stranger = await seedUser("Stranger");
+      await createSquad(harness.db, { userId: owner.id, input: { name: "Calvin Ballers" } });
+
+      await expect(listMySquads(harness.db, stranger.id)).resolves.toEqual([]);
+    });
+
+    /** Viewer-relative, so the same row answers differently to two people. */
+    it("says isOwner only to the creator", async () => {
+      const owner = await seedUser("Owner");
+      const joiner = await seedUser("Joiner");
+      const squad = await createSquad(harness.db, { userId: owner.id, input: { name: "Calvin Ballers" } });
+      await joinSquad(harness.db, { squadId: squad.id, userId: joiner.id });
+
+      const [asOwner] = await listMySquads(harness.db, owner.id);
+      const [asJoiner] = await listMySquads(harness.db, joiner.id);
+
+      expect(asOwner!.isOwner).toBe(true);
+      expect(asJoiner!.isOwner).toBe(false);
+    });
+  });
+
+  describe("searchSquads", () => {
+    it("matches on name, case-insensitively", async () => {
+      const owner = await seedUser("Owner");
+      await createSquad(harness.db, { userId: owner.id, input: { name: "Calvin Ballers" } });
+
+      await expect(searchSquads(harness.db, "CALVIN")).resolves.toHaveLength(1);
+    });
+
+    it("matches on handle too", async () => {
+      const owner = await seedUser("Owner");
+      await createSquad(harness.db, { userId: owner.id, input: { name: "Monday 5v5s" } });
+
+      await expect(searchSquads(harness.db, "monday-5")).resolves.toHaveLength(1);
+    });
+
+    /**
+     * The privacy shape, asserted as an exact key set so widening it later has to be
+     * deliberate. Search answers a stranger: a name, a handle and a size, never a roster.
+     */
+    it("returns only safe discovery data", async () => {
+      const owner = await seedUser("Owner");
+      await createSquad(harness.db, { userId: owner.id, input: { name: "Calvin Ballers" } });
+
+      const [result] = await searchSquads(harness.db, "calvin");
+
+      expect(Object.keys(result!).sort()).toEqual(["handle", "id", "memberCount", "name"]);
+    });
+
+    it("returns nothing for an empty query rather than every squad", async () => {
+      const owner = await seedUser("Owner");
+      await createSquad(harness.db, { userId: owner.id, input: { name: "Calvin Ballers" } });
+
+      await expect(searchSquads(harness.db, "   ")).resolves.toEqual([]);
+    });
+
+    it("hides an archived squad, because joining one is refused", async () => {
+      const owner = await seedUser("Owner");
+      const squad = await createSquad(harness.db, { userId: owner.id, input: { name: "Calvin Ballers" } });
+      await harness.db.update(squads).set({ archivedAt: new Date() }).where(eq(squads.id, squad.id));
+
+      await expect(searchSquads(harness.db, "calvin")).resolves.toEqual([]);
+    });
+  });
+
+  describe("joinSquad", () => {
+    it("joins immediately, with nobody's permission", async () => {
+      const owner = await seedUser("Owner");
+      const joiner = await seedUser("Joiner");
+      const squad = await createSquad(harness.db, { userId: owner.id, input: { name: "Calvin Ballers" } });
+
+      const joined = await joinSquad(harness.db, { squadId: squad.id, userId: joiner.id });
+
+      expect(joined.memberCount).toBe(2);
+      expect(joined.isOwner).toBe(false);
+    });
+
+    /**
+     * **The case the database settles and an array cannot.** `schema.ts` declares a unique
+     * `(squad_id, user_id)` index and this relies on `onConflictDoNothing` rather than a
+     * read-then-write, because two simultaneous joins can both pass a read.
+     */
+    it("is idempotent, so joining twice is one membership row", async () => {
+      const owner = await seedUser("Owner");
+      const joiner = await seedUser("Joiner");
+      const squad = await createSquad(harness.db, { userId: owner.id, input: { name: "Calvin Ballers" } });
+
+      await joinSquad(harness.db, { squadId: squad.id, userId: joiner.id });
+      const second = await joinSquad(harness.db, { squadId: squad.id, userId: joiner.id });
+
+      expect(second.memberCount).toBe(2);
+      const rows = await harness.db.select().from(squadMembers).where(eq(squadMembers.squadId, squad.id));
+      expect(rows).toHaveLength(2);
+    });
+
+    it("refuses an archived squad", async () => {
+      const owner = await seedUser("Owner");
+      const joiner = await seedUser("Joiner");
+      const squad = await createSquad(harness.db, { userId: owner.id, input: { name: "Calvin Ballers" } });
+      await harness.db.update(squads).set({ archivedAt: new Date() }).where(eq(squads.id, squad.id));
+
+      await expect(joinSquad(harness.db, { squadId: squad.id, userId: joiner.id }))
+        .rejects.toThrow(ApiError);
+    });
+
+    it("says squad_not_found for an id that is not there", async () => {
+      const joiner = await seedUser("Joiner");
+
+      await expect(
+        joinSquad(harness.db, { squadId: "60000000-0000-4000-8000-000000000999", userId: joiner.id }),
+      ).rejects.toThrow(ApiError);
+    });
+  });
+});
