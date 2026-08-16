@@ -6,6 +6,7 @@
 import { config as loadEnv } from "dotenv";
 import { afterAll, expect, it } from "vitest";
 import { eq, inArray } from "drizzle-orm";
+import { ensureLegacySquad } from "./squad-fixture";
 
 loadEnv({ path: ".env.local", quiet: true });
 
@@ -52,9 +53,12 @@ it("keeps tap-ins pending, restricts approval to the host, and claims verified s
     lng: -85.58033,
     checkinRadiusM: 120,
   });
+  // CB-27: matches.squad_id is NOT NULL, so this fixture needs a squad.
+  const squadId = await ensureLegacySquad(db, hostId);
   await db.insert(matches).values({
     id: matchId,
     slug,
+    squadId,
     hostId,
     venueId,
     kickoffAt: new Date(Date.now() + 3 * 60 * 60_000),

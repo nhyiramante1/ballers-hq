@@ -14,6 +14,7 @@
 import { config as loadEnv } from "dotenv";
 import { afterAll, expect, it } from "vitest";
 import { eq, inArray } from "drizzle-orm";
+import { ensureLegacySquad } from "./squad-fixture";
 
 loadEnv({ path: ".env.local", quiet: true });
 
@@ -60,9 +61,12 @@ it("locks exactly once when several people tap in simultaneously", async () => {
     lng: -85.58033,
   });
 
+  // CB-27: matches.squad_id is NOT NULL, so this fixture needs a squad.
+  const squadId = await ensureLegacySquad(db, hostId);
   await db.insert(matches).values({
     id: matchId,
     slug: `race-${matchId.slice(0, 8)}`,
+    squadId,
     hostId,
     venueId,
     kickoffAt,
