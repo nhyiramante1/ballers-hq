@@ -23,6 +23,7 @@ import {
   expectedTurnout,
   type MatchOutcome,
 } from "@campus-ball/shared/reliability";
+import { latestSchedulableEnd, remindersAreSchedulable } from "@campus-ball/shared/reminders";
 import { ApiError } from "../errors";
 import { qstashClientFromEnv } from "../qstash/client";
 import { excludeDemoMatches } from "../demo-match/config";
@@ -53,9 +54,33 @@ export type MatchService = {
   releaseRole(matchId: string, input: ClaimRoleInput, userId: string): Promise<MatchDetail>;
 };
 
-export function assertCreateTiming(kickoffAt: Date, now: Date): void {
+/**
+ * Both ends of the window a match can be created in.
+ *
+ * **The far end was missing and it returned a 500 instead of a message.** Reminders are
+ * mandatory, so `create` deletes the match and rethrows when scheduling fails — and QStash
+ * refuses to hold a message longer than seven days. `attendance_close` is scheduled at
+ * kickoff *plus the duration*, so a kickoff seven days out breaches the limit by the length
+ * of the match. The web form defaulted to exactly seven days, which made the default path
+ * the failing path, and the host was told "Something went wrong on the match server".
+ *
+ * Checked against the match's **end** rather than its kickoff, because the end is what
+ * breaches: a guard written against kickoff alone would admit a match whose closing job
+ * cannot be registered, which is the original bug with a smaller number.
+ *
+ * A `validation_failed` with a date in it, rather than an unhandled throw — the caller can
+ * act on the first and can only stare at the second.
+ */
+export function assertCreateTiming(kickoffAt: Date, now: Date, durationMin: number): void {
   if (kickoffAt <= now) {
     throw new ApiError("validation_failed", "Kickoff must be in the future");
+  }
+  const endsAt = new Date(kickoffAt.getTime() + durationMin * 60_000);
+  if (!remindersAreSchedulable(endsAt, now)) {
+    throw new ApiError(
+      "validation_failed",
+      `Reminders can only be scheduled up to 7 days ahead, and this match ends after that. Pick a kickoff before ${latestSchedulableEnd(now).toISOString().slice(0, 10)}.`,
+    );
   }
 }
 
@@ -351,7 +376,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
         throw new ApiError("validation_failed", "Maximum players cannot be below the lock threshold");
       }
       const kickoffAt = new Date(input.kickoffAt);
-      assertCreateTiming(kickoffAt, new Date());
+      assertCreateTiming(kickoffAt, new Date(), input.durationMin);
       const [venue] = await db.select({ id: venues.id }).from(venues).where(
         and(eq(venues.id, input.venueId), eq(venues.isActive, true)),
       );

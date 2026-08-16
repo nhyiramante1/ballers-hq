@@ -195,28 +195,25 @@ export function qstashClientFromEnv(): QStashClient | null {
   }
   /**
    * **There is deliberately no `QSTASH_URL` guard here, and this comment is the tombstone
-   * for the one that was.**
+   * for the one that was — corrected once the real error was read.**
    *
-   * A guard was added on 2026-08-16 requiring `QSTASH_URL` in production, on the strength
-   * of a board note saying four variables were required because `us-east-1` is not the
-   * code's EU-era default. **It took production's match creation down**, because the
-   * variable is not in fact set on Vercel — `qstashClientFromEnv` is resolved at the top of
-   * `create`, so every attempt to call a ball threw before writing anything and surfaced as
-   * "Something went wrong on the match server".
+   * A guard was added on 2026-08-16 requiring `QSTASH_URL` in production. It was reverted
+   * during an incident on the theory that it was breaking match creation. **That theory was
+   * wrong, and so was the first version of this comment**, which asserted the variable was
+   * not set on Vercel. It is: the production log shows
+   * `baseUrl=https://qstash-us-east-1.upstash.io`. The absence was in a local `.env.local`,
+   * and a local absence was read as a fact about the deployment.
    *
-   * **And the requirement was not real.** The three reminders scheduled on 2026-08-16 at
-   * 01:47Z carry genuine Upstash message ids, published with `QSTASH_URL` unset — so the
-   * default `https://qstash.upstash.io` routes correctly for this account and the board's
-   * claim was, at minimum, not load-bearing.
+   * The actual failure was `412 quota maxDelay exceeded` — the web form defaulted to a
+   * kickoff seven days out and `attendance_close` fires after the final whistle, so it
+   * asked QStash to hold a message past its seven-day limit. Nothing to do with this
+   * variable.
    *
-   * The lesson is the one this seat has now repeated: **a check narrower than the claim
-   * made from it.** The board said "required"; that was never verified against the deployed
-   * environment; and it was then enforced as a hard failure on the product's central action.
-   * A production-only branch is exactly the kind that cannot be proven by the suite passing.
-   *
-   * If a region guard is ever wanted, it belongs where a wrong region is *observed* — the
-   * publish failure already names `baseUrl` in its message — not as a precondition asserted
-   * from a document.
+   * The guard is still not restored, on its own merits rather than the incident's: it
+   * asserted a precondition from a document, and a wrong region is better caught where it
+   * is *observed* — `publishFailure` already names `baseUrl`, which is precisely how the
+   * real bug was found. Restoring it would add a production-only branch that nothing can
+   * exercise before deploying, which is the class this repo has now been bitten by twice.
    */
   return createQStashClient({ token, baseUrl: process.env["QSTASH_URL"] });
 }
