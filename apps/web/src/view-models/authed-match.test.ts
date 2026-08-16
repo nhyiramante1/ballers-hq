@@ -2,6 +2,13 @@ import type { MatchDetail, MatchPlayer } from "@campus-ball/shared/contract";
 import { describe, expect, it } from "vitest";
 
 import { authedMatchSummary } from "./authed-match";
+import {
+  decideRsvp,
+  deriveStatus,
+  type MatchFacts,
+  type PlayerFacts,
+  type RoleFacts,
+} from "@/server/match/state";
 
 const player = (overrides: Partial<MatchPlayer> & { id: string }): MatchPlayer => ({
   userId: `user-${overrides.id}`,
@@ -38,12 +45,80 @@ const match = (overrides: Partial<MatchDetail> = {}): MatchDetail => ({
   ...overrides,
 });
 
+const KICKOFF = new Date("2026-08-20T20:00:00.000Z");
+const DURATION_MIN = 90;
+const ENDS_AT = new Date(KICKOFF.getTime() + DURATION_MIN * 60_000);
+const BEFORE = new Date(KICKOFF.getTime() - 60 * 60_000);
+const DURING = new Date(KICKOFF.getTime() + 10 * 60_000);
+const AFTER = new Date(ENDS_AT.getTime() + 60 * 60_000);
+
+const facts = (overrides: Partial<MatchFacts> = {}): MatchFacts => ({
+  publishedAt: new Date("2026-08-18T12:00:00.000Z"),
+  cancelledAt: null,
+  lockedAt: null,
+  kickoffAt: KICKOFF,
+  durationMin: DURATION_MIN,
+  minPlayers: 2,
+  maxPlayers: null,
+  ratingsRevealedAt: null,
+  ...overrides,
+});
+
+const confirmed = (count: number): PlayerFacts[] =>
+  Array.from({ length: count }, () => ({ rsvp: "in" as const, isVerified: true }));
+
+/** One set of server facts per status, so the agreement below is about a real match. */
+const SCENARIOS: Record<
+  MatchDetail["status"],
+  { facts: MatchFacts; players: PlayerFacts[]; roles: RoleFacts[]; now: Date }
+> = {
+  draft: { facts: facts({ publishedAt: null }), players: [], roles: [], now: BEFORE },
+  filling: { facts: facts(), players: confirmed(1), roles: [], now: BEFORE },
+  locked: { facts: facts(), players: confirmed(2), roles: [], now: BEFORE },
+  at_risk: { facts: facts({ lockedAt: BEFORE }), players: confirmed(1), roles: [], now: BEFORE },
+  live: { facts: facts(), players: confirmed(2), roles: [], now: DURING },
+  completed: { facts: facts(), players: confirmed(2), roles: [], now: AFTER },
+  settled: { facts: facts({ ratingsRevealedAt: AFTER }), players: confirmed(2), roles: [], now: AFTER },
+  cancelled: { facts: facts({ cancelledAt: BEFORE }), players: confirmed(2), roles: [], now: BEFORE },
+};
+
+const ALL_STATUSES = Object.keys(SCENARIOS) as MatchDetail["status"][];
+
 describe("authedMatchSummary", () => {
-  it.each(["filling", "locked", "at_risk"] as const)("lets you answer while %s", (status) => {
+  /**
+   * The screen and the server, asked the same question about the same match.
+   *
+   * **Written as an agreement rather than a second list of statuses**, because a list is
+   * how this drifted in the first place: `answerable` was `filling | locked | at_risk`
+   * while `decideRsvp` refuses nothing until `matchEndsAt`, so a `live` match was
+   * answerable on the server and closed on screen. A literal list can only ever restate
+   * whatever the implementation already believes; this fails the moment the two disagree,
+   * in either direction, including for a status added later.
+   *
+   * Probed with `out` deliberately. It is the answer the server allows unconditionally
+   * inside the window — `state.ts:147`, on the grounds that somebody realising at kickoff
+   * that they cannot make it should still be able to say so, because that frees a waitlist
+   * place instead of reading as a no-show. It is also the answer this route was silently
+   * refusing.
+   */
+  it.each(ALL_STATUSES)("agrees with the server about answering a %s match", (status) => {
+    const scenario = SCENARIOS[status];
+    // The scenario has to produce the status it claims, or the agreement below is being
+    // asserted about a match in some other state entirely.
+    expect(deriveStatus(scenario.facts, scenario.players, scenario.roles, scenario.now)).toBe(status);
+
+    const server = decideRsvp(scenario.facts, scenario.players, "out", scenario.now, {
+      isExistingConfirmed: false,
+    });
+
+    expect(authedMatchSummary(match({ status })).answerable).toBe(server.allowed);
+  });
+
+  it.each(["filling", "locked", "at_risk", "live"] as const)("lets you answer while %s", (status) => {
     expect(authedMatchSummary(match({ status })).answerable).toBe(true);
   });
 
-  it.each(["draft", "live", "completed", "settled", "cancelled"] as const)(
+  it.each(["draft", "completed", "settled", "cancelled"] as const)(
     "closes answering once the server would refuse it: %s",
     (status) => {
       const summary = authedMatchSummary(match({ status }));
