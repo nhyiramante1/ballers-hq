@@ -1223,6 +1223,7 @@ New may renumber, and should say so here if it does.
 | CB-22 | Mock/server drift catalogue | OG | 🟡 PARTIAL — the `live`/`draft` RSVP drift is closed (`4c8770f`); the sweep for others was never finished |
 | CB-14 | Push does not send | New (sender) + OG (mobile) | 🔴 OPEN — blocked on the device-token shape, and on TestFlight before any device can receive one |
 | CB-28 | Squads: `createMatchInput` has no `squadId` | New | 🔴 OPEN — deliberate, lands with the operations |
+| **CV-38** | **`applyStatusTransition`'s SQL is unverified.** The decision beneath it is tested over all 64 status pairs; the four DB writes are not | OG | 🟡 OPEN — unblocked once `@electric-sql/pglite` reaches `main` with CB-14 |
 
 ### CV-35 — vouching, and why it leads
 
@@ -1381,6 +1382,33 @@ inserts a `host_added` row that counts toward the threshold immediately.
 `/api/me` exports `GET` only. CV-18 shipped an Account screen, so a player can see their
 display name and avatar and change neither. Already named on this board as the missing
 `PATCH /api/me`; recorded here so it has a row rather than a mention.
+
+### CV-38 — the SQL under `applyStatusTransition` has never been executed against a database
+
+**This is OG's own weakest claim, given a row so it is not left in a commit message.** The
+probe extracted four hand-written copies of the filling → locked transition into one
+function and split the decision out as `planStatusTransition`, which is tested over all 64
+ordered status pairs. **What that does not cover is the four writes underneath it** — the
+conditional conversion, the `lockedAt` stamp, the `match.locked` event, and the
+`match.at_risk` event.
+
+It was unverifiable at the time for a specific reason: `@electric-sql/pglite` lived only on
+`claude-new/cb-14-apns-sender`, so no harness existed in the OG worktree, and a hand-written
+fake `Db` is the answer this board explicitly rejects — `qstash/**` had mocks that agreed
+with every mistake for months.
+
+**That reason expires when CB-14 merges.** The owner has now declared pglite in
+`packages/db`, where `packages/db/src/testing.ts` imports it, so the harness arrives on
+`main` with that branch. At that point this is straightforwardly testable and should be
+done rather than remembered.
+
+**What the test has to prove**, since the danger is a test that restates the implementation:
+a first lock stamps `lockedAt` and emits `match.locked` with a snapshot of
+`matchPlayers.id`; a recovery from `at_risk` announces again and **does not** rewrite
+`lockedAt`; conditionals actually become `in` in the table; and `match.at_risk` fires once
+on entry rather than on every subsequent write. Mutation-check each — deleting the `?? now`
+that stamps `lockedAt` passed 619 tests before `planStatusTransition` existed, and that is
+the single line the whole FILLING / AT_RISK distinction rests on.
 
 ### CV-37 — ratings
 
