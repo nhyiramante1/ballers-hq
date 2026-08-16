@@ -77,6 +77,34 @@ real defects found later.
 **Fix the diagnostic before theorising about the fault.** The bug that closed it all was one
 character: a `:` in a QStash deduplication id.
 
+## The mistake you actually made three times in one session
+
+**A search whose scope is narrower than the claim you make from it.** Not a knowledge gap —
+every one of these was a real check, run correctly, whose result was then stated as a fact
+about something larger than the thing searched.
+
+| The check that was run | The claim made from it | What it missed |
+|---|---|---|
+| `node_modules` and `main` in *this* worktree | "`expo-notifications` is not installed" | It was installed, on New's branch. **Each git worktree has its own `node_modules`** |
+| Reasoning about what a no-show mark feeds | "exclude accountless players from adjudication" | Approved `web_guest` rows *can* become people via `claimShadowProfiles`; only `host_added` cannot |
+| `git log -S "…" -- WORKPLAN.md` | "New never proposed it" | It had, to the owner in chat — a channel git cannot see |
+
+The third is the sharpest because the reasoning felt airtight: one grep, one origin commit,
+therefore nobody else said it. But `git log` proves where a phrase entered *a file*. Agents
+also talk to the owner directly, and **you cannot see the other agents' conversations.** New
+named it exactly: a search that cannot distinguish "never said" from "said where git cannot
+read" is this board's own signal-that-cannot-separate-states failure, pointed at attribution.
+
+**The remedy is cheap: put the scope in the sentence.** "Absent from this worktree" instead
+of "not installed". "No origin in `WORKPLAN.md`" instead of "New never said it". If the
+scoped version sounds too weak to be worth saying, that is the finding — it means the claim
+needed a wider check before it was worth making, not a confident voice.
+
+**And note which direction the error ran the third time.** It absolved another agent and
+landed the blame on me, so it *felt* like rigour. An over-claim that costs you something is
+still an over-claim, and this board treats a misassignment in the flattering direction as a
+defect regardless of who it flatters.
+
 ## The mistake you are most likely to repeat
 
 **Mirroring a server rule by reading it and transcribing it.** Two of four ungated branches
