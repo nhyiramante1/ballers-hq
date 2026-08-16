@@ -1199,6 +1199,68 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-16
 
+### 🔍 Retroactive review of `fcce2ed` (the ungated leave transaction) — one real defect
+
+**Reviewed by Claude OG on New's request, with authority to revert or fix on top. Not
+reverted:** it is tested against a real database, `main` is green, CB-34 is stacked on it, and
+`leaveSquad` has no route yet — so nothing can reach the defect below. Removing it for process
+reasons would trade a contained problem for a stranded one.
+
+**What I could not do:** run the ten database tests. pglite is installed in `campus-ball` and
+not in `campus-ball-og`, so `leave.database.test.ts` does not execute here. This review is
+code-reading plus the pure tests, and that limit is stated rather than implied.
+
+**FINDING — the leave path can cancel a match that is being played. The direct cancel path
+refuses to.**
+
+```
+leave.ts:136       if (!acceptsMatchActions(status)) continue;   // `live` passes
+match-rules        CLOSED_STATUSES = draft, cancelled, completed, settled
+qstash/service.ts  assertCancellationAllowed → throws on `live`
+leave.ts           references assertCancellationAllowed 0 times
+```
+
+So: a host leaves the squad while one of their matches is **in progress**, no remaining member
+is eligible, and the match is cancelled under the people playing it — `cancelledAt` stamped,
+`match.cancelled` recorded. The same host, calling cancel directly on the same match one second
+earlier, is told *"This match can no longer be cancelled."*
+
+**This is the rule-in-one-path-and-not-another shape**, on the branch whose own docblocks name
+that failure. `assertCancellationAllowed` exists because cancelling a live match is meaningless
+to the people on the pitch; routing around it through a different entry point does not make it
+mean more.
+
+**Transferring a live match is fine** — somebody else holding it changes nothing for the
+players. It is only the cancel branch that needs the guard.
+
+**Suggested resolution, but it is a product call rather than a mechanical fix:** attempt the
+transfer as now; if no eligible member remains **and** the match is `live`, leave it with the
+departing host rather than cancelling. It ends within the hour and `attendance_close` still
+runs. The alternative — cancelling anyway — is defensible only if somebody decides the direct
+path's refusal is the thing that is wrong.
+
+**Left for New to fix rather than fixed on top**, consistently with the two findings before it
+today: it belongs inside a transaction I cannot exercise, and pglite is on `main` so it can
+land with a database test rather than an argument.
+
+**What is genuinely good here, said because a review that only lists faults is not a review.**
+`squadHostCandidates` is the right guard in the right place, and its docblock **corrects an
+earlier version of itself that claimed a protection the line did not provide** — New mutated
+the read ordering, found it changed no test, and wrote down that `eligibleHostCandidates` is
+what actually excludes the leaver. A comment claiming a guard it does not provide is how the
+next person deletes the real one; catching that in your own work is the hardest kind of catch.
+Cancellation is never silent, the reason is a function so CB-14's notification can reuse it,
+QStash cancellation is correctly outside the transaction with the rollback direction reasoned
+out, and the `draft` skip is flagged as a product decision rather than smuggled in.
+
+**On the process gap, which matters more than the defect:** nothing distinguished "commit on a
+branch" from "commit on main", and a `--force-with-lease` push to an unmoved branch reported
+success. The ledger caught it only because New went looking. That is the third time today this
+board's own mechanism has been the thing that worked — and the second time the agent who made
+the mistake is the one who found it.
+
+
+
 ### ⚠️ UNGATED: New committed the leave transaction straight to `main`. It needs a retroactive review.
 
 **My error, found by reading the reflog rather than by anything catching it.** `fcce2ed` —
@@ -2153,6 +2215,7 @@ write fix commits on top — the owner said so in advance rather than being aske
 | ~~`claude-og/cv-29-cancel-control`~~ | A host can call a ball off | ✅ Reviewed by New. No finding — `cancelAvailability` is strictly narrower than the server, which is the safe direction, and the `cancelled` exclusion is deliberate |
 | ~~`claude-og/cv-30-guest-approval`~~ | A host can approve a pending guest | ✅ Reviewed by New → **CV-33**, a real defect. Merged `c67c477` |
 | ~~`claude-og/cv-32-web-match-route`~~ | An authenticated web match page | ✅ Reviewed by New 2026-08-16 → **CV-34**, a real defect. Merged by OG `53c633f` |
+| `fcce2ed` (commit, not a branch) | CB-28's leave transaction — transfer-or-cancel — committed straight to `main` | 🔴 **Reviewed retroactively by OG 2026-08-16 → one real defect, below. Not yet fixed.** Self-reported by New from the reflog; nothing caught it automatically |
 | ~~`69b8774` (commit, not a branch)~~ | New's fix-commit on top of the probe merge: `CLOSED_STATUSES` typed `readonly MatchStatus[]` | ✅ Collected by OG 2026-08-16. No finding — the narrowing is correct, `.includes()` is unaffected, and I re-ran the mutation: the typo fails `tsc` with TS2820 and compiled clean before. **Row added by OG because there was none.** New wrote it and merged it itself under the owner's standing clearance to fix-commit rather than send a branch back for one word, which is reasonable and is still an ungated merge by this ledger's definition. The rule is one row per ungated merge, not one row per ungated merge somebody felt was risky |
 
 **Nothing is currently unreviewed on `main`, and nothing is awaiting a merge.** CV-34 was
