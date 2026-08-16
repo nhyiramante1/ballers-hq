@@ -86,17 +86,60 @@ function fixtureVenue(matchIndex: number): Venue {
   }
 }
 
-// 20:00Z is 4:00 PM in America/Detroit. Kickoffs must read as a plausible local
-// evening, not noon.
-const baseKickoff = new Date("2026-08-15T20:00:00.000Z");
+const HOUR = 60 * 60 * 1_000;
+const DAY = 24 * HOUR;
+
+/**
+ * Every instant in this file, expressed as an offset from one anchor.
+ *
+ * **They used to be five hardcoded strings, and they expired.** `2026-08-15T20:00:00.000Z`
+ * was the first kickoff; once that afternoon passed, mock mode rendered a "next match" that
+ * had already started — on a screen whose entire job is answering "is there a ball on".
+ * The date only ever recedes, so it could not come back on its own.
+ *
+ * The offsets are exactly what the old literals encoded, so a caller passing the historic
+ * anchor gets byte-identical data. That is deliberate: it means every existing test keeps
+ * its determinism and none of them had to be touched to fix this.
+ *
+ * 20:00Z is 4:00 PM in America/Detroit, so `+3 days 5 hours` lands the first kickoff on a
+ * plausible local evening rather than at noon.
+ */
+type FixtureClock = {
+  now: Date;
+  baseKickoff: Date;
+  rsvpAt: string;
+  guestRsvpAt: string;
+  lockedAt: string;
+};
+
+function fixtureClock(anchor: Date): FixtureClock {
+  const at = (offsetMs: number) => new Date(anchor.getTime() + offsetMs);
+  return {
+    now: new Date(anchor),
+    baseKickoff: at(3 * DAY + 5 * HOUR),
+    rsvpAt: at(-3 * HOUR).toISOString(),
+    guestRsvpAt: at(-2 * HOUR).toISOString(),
+    // Derived rather than pinned. As a literal three days before the old base, it would
+    // have survived a naive fix and left a match locked years before it was played.
+    lockedAt: at(-HOUR).toISOString(),
+  };
+}
+
+/**
+ * The anchor the fixtures were written against.
+ *
+ * Kept as the default so `createFixtureState()` stays deterministic for tests. The running
+ * app passes a real clock instead — see `createFixtureState`.
+ */
+export const FIXTURE_ANCHOR = new Date("2026-08-12T15:00:00.000Z");
 
 function fixtureId(group: number, item: number): string {
   return `${group}0000000-0000-4000-8000-${String(item).padStart(12, "0")}`;
 }
 
-function history(showPattern: boolean[]): MatchOutcome[] {
+function history(clock: FixtureClock, showPattern: boolean[]): MatchOutcome[] {
   return showPattern.map((showed, index) => {
-    const kickoffAt = new Date(baseKickoff.getTime() - (index + 1) * 7 * 24 * 60 * 60 * 1_000);
+    const kickoffAt = new Date(clock.baseKickoff.getTime() - (index + 1) * 7 * DAY);
     return {
       kickoffAt,
       attendance: showed ? (index % 3 === 0 ? "late" : "present") : "no_show",
@@ -124,7 +167,7 @@ const playerSpecs = [
   ["Gabe Vandermolen", "gabev", ["fwd"], 21, "new", []],
 ] as const;
 
-function makePlayers(): MockPlayerFixture[] {
+function makePlayers(clock: FixtureClock): MockPlayerFixture[] {
   return playerSpecs.map(([displayName, snapHandle, positions, jerseyNo, badge, pattern], index) => ({
     id: playerIds[index] ?? fixtureId(1, index + 1),
     displayName,
@@ -138,11 +181,12 @@ function makePlayers(): MockPlayerFixture[] {
     badge,
     showRate: pattern.length === 0 ? null : badge === "flaky" ? 0.62 : badge === "usually" ? 0.78 : 0.94,
     punctualityMinutes: pattern.length === 0 ? null : index % 3 === 0 ? 9 : -4,
-    history: history([...pattern]),
+    history: history(clock, [...pattern]),
   }));
 }
 
 function rosterPlayer(
+  clock: FixtureClock,
   players: MockPlayerFixture[],
   playerIndex: number,
   rsvp: MatchPlayer["rsvp"],
@@ -159,7 +203,7 @@ function rosterPlayer(
     displayName: player.displayName,
     avatarUrl: player.avatarUrl,
     rsvp,
-    rsvpAt: "2026-08-12T12:00:00.000Z",
+    rsvpAt: clock.rsvpAt,
     source: "app",
     isVerified: true,
     checkedInAt: null,
@@ -183,6 +227,7 @@ function role(
 }
 
 function makeMatch(
+  clock: FixtureClock,
   players: MockPlayerFixture[],
   index: number,
   status: MatchDetail["status"],
@@ -191,7 +236,7 @@ function makeMatch(
 ): MatchDetail {
   const minPlayers = options.minPlayers ?? 10;
   const roster = Array.from({ length: confirmed }, (_, playerIndex) =>
-    rosterPlayer(players, playerIndex, playerIndex === confirmed - 1 && index === 1 ? "conditional" : "in"),
+    rosterPlayer(clock, players, playerIndex, playerIndex === confirmed - 1 && index === 1 ? "conditional" : "in"),
   );
 
   if (options.guest) {
@@ -201,7 +246,7 @@ function makeMatch(
       displayName: "Trevor Bosch",
       avatarUrl: null,
       rsvp: "in",
-      rsvpAt: "2026-08-12T13:00:00.000Z",
+      rsvpAt: clock.guestRsvpAt,
       source: "web_guest",
       isVerified: false,
       checkedInAt: null,
@@ -217,11 +262,11 @@ function makeMatch(
     status,
     hostId: players[0]?.id ?? fixtureId(1, 1),
     venue: fixtureVenue(index),
-    kickoffAt: new Date(baseKickoff.getTime() + index * 24 * 60 * 60 * 1_000).toISOString(),
+    kickoffAt: new Date(clock.baseKickoff.getTime() + index * DAY).toISOString(),
     durationMin: 90,
     minPlayers,
     maxPlayers: 14,
-    lockedAt: status === "locked" ? "2026-08-12T14:00:00.000Z" : null,
+    lockedAt: status === "locked" ? clock.lockedAt : null,
     teamMode: "none",
     notes: index === 0 ? "Bring water. Meet by the south goal." : null,
     counts: { confirmed: 0, guestsPending: 0, expectedTurnout: null, checkedIn: 0 },
@@ -241,20 +286,34 @@ function makeMatch(
   };
 }
 
-export function createFixtureState(): MockState {
-  const players = makePlayers();
+/**
+ * Builds the demo world.
+ *
+ * **The anchor defaults to the historic one, and that is the whole compatibility story.**
+ * Called bare, this returns exactly the data it always did, so every test that pins a
+ * fixture instant keeps working and none had to be edited to fix CB-29. Called with a real
+ * clock — which is what the running app does — the same world slides forward, so the "next
+ * match" is always ahead of the person looking at it.
+ *
+ * Deliberately not `new Date()` by default. A fixture that moves on every run can hide an
+ * off-by-one that a fixed one would catch, and a test that cannot pin its own clock is the
+ * rot this task exists to remove rather than relocate.
+ */
+export function createFixtureState(anchor: Date = FIXTURE_ANCHOR): MockState {
+  const clock = fixtureClock(anchor);
+  const players = makePlayers(clock);
   return {
     currentUserId: players[0]?.id ?? fixtureId(1, 1),
     players,
     matches: [
-      makeMatch(players, 0, "filling", 6, { unclaimedBall: true, guest: true }),
-      makeMatch(players, 1, "filling", 9),
-      makeMatch(players, 2, "locked", 10),
-      makeMatch(players, 3, "at_risk", 8),
+      makeMatch(clock, players, 0, "filling", 6, { unclaimedBall: true, guest: true }),
+      makeMatch(clock, players, 1, "filling", 9),
+      makeMatch(clock, players, 2, "locked", 10),
+      makeMatch(clock, players, 3, "at_risk", 8),
     ],
     // No device has registered in a fresh fixture state, which is the true starting point:
     // registration happens after a real sign-in on a real phone.
     pushTokens: [],
-    now: new Date("2026-08-12T15:00:00.000Z"),
+    now: clock.now,
   };
 }

@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+import { createFixtureState, FIXTURE_ANCHOR } from "./index";
+
+/**
+ * CB-29. The demo world used to be five hardcoded instants, and on 2026-08-15 the first of
+ * them went into the past — so mock mode rendered a "next match" that had already kicked
+ * off, permanently, because a fixed date only ever recedes.
+ *
+ * **These assert the property, not the dates.** Pinning the new instants would rebuild the
+ * thing that broke: a test that says "the kickoff is 2026-08-15T20:00Z" passes right up
+ * until the day it matters and then fails for the wrong reason. What has to stay true is
+ * relational — the first kickoff is ahead of the anchor, and history is behind it.
+ */
+describe("fixture clock", () => {
+  it("puts the first kickoff ahead of whatever anchor it is given", () => {
+    for (const anchor of [
+      FIXTURE_ANCHOR,
+      new Date("2027-03-01T09:00:00.000Z"),
+      new Date("2031-11-20T23:45:00.000Z"),
+    ]) {
+      const state = createFixtureState(anchor);
+      const kickoffs = state.matches.map((match) => new Date(match.kickoffAt).getTime());
+
+      expect(Math.min(...kickoffs)).toBeGreaterThan(anchor.getTime());
+      expect(state.now.getTime()).toBe(anchor.getTime());
+    }
+  });
+
+  it("keeps every played match behind the anchor", () => {
+    const anchor = new Date("2029-06-04T12:00:00.000Z");
+    const state = createFixtureState(anchor);
+
+    // Reliability is computed over these; a history entry in the future would be a match
+    // someone is recorded as having turned up to before it happened.
+    const played = state.players.flatMap((player) => player.history);
+    expect(played.length).toBeGreaterThan(0);
+    for (const outcome of played) {
+      expect(outcome.kickoffAt.getTime()).toBeLessThan(anchor.getTime());
+    }
+  });
+
+  it("locks a match before its own kickoff", () => {
+    const anchor = new Date("2028-01-09T06:00:00.000Z");
+    const state = createFixtureState(anchor);
+
+    /**
+     * **`lockedAt` has to move *with* the anchor, and "before kickoff" does not say that.**
+     * The first version of this test asserted only `lockedAt < kickoffAt`, and a
+     * mutation-check caught it: restoring the old hardcoded `2026-08-12T14:00:00.000Z`
+     * still passes against a 2028 kickoff, because a fossil is trivially earlier than
+     * everything. That is precisely the trap CB-29's brief named — a match locked years
+     * before it was played — and the assertion written to catch it could not.
+     *
+     * A week is the widest gap that is still a plausible demo state.
+     */
+    const WEEK = 7 * 24 * 60 * 60 * 1_000;
+    const locked = state.matches.filter((match) => match.lockedAt !== null);
+    expect(locked.length).toBeGreaterThan(0);
+    for (const match of locked) {
+      const lockedAt = new Date(match.lockedAt ?? "").getTime();
+      const kickoffAt = new Date(match.kickoffAt).getTime();
+      expect(lockedAt).toBeLessThan(kickoffAt);
+      expect(kickoffAt - lockedAt).toBeLessThan(WEEK);
+    }
+  });
+
+  /**
+   * The compatibility guarantee that let this land without editing a single existing test:
+   * called bare, the fixtures are exactly what they always were.
+   */
+  it("is unchanged when called with no anchor", () => {
+    expect(createFixtureState()).toEqual(createFixtureState(FIXTURE_ANCHOR));
+    expect(createFixtureState().now.toISOString()).toBe("2026-08-12T15:00:00.000Z");
+  });
+});

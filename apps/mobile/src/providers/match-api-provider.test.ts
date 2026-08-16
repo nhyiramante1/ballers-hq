@@ -3,11 +3,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   createMockApi: vi.fn(() => ({ kind: 'mock' })),
+  createFixtureState: vi.fn((anchor?: Date) => ({ kind: 'state', anchor })),
   createHttpMatchApi: vi.fn(() => ({ kind: 'http' })),
   getAuthCookie: vi.fn(() => null),
 }));
 
-vi.mock('@campus-ball/shared/mock', () => ({ createMockApi: mocks.createMockApi }));
+vi.mock('@campus-ball/shared/mock', () => ({
+  createMockApi: mocks.createMockApi,
+  createFixtureState: mocks.createFixtureState,
+}));
 vi.mock('@/lib/http-match-api', () => ({ createHttpMatchApi: mocks.createHttpMatchApi }));
 vi.mock('@/providers/auth-session-provider', () => ({
   AuthSessionProvider: ({ children }: { children: unknown }) => children,
@@ -28,6 +32,24 @@ describe('mobile match API selection', () => {
 
     expect(configuredApi()).toEqual({ kind: 'mock' });
     expect(mocks.createHttpMatchApi).not.toHaveBeenCalled();
+  });
+
+  /**
+   * CB-29. The fixtures default to a historic anchor so tests keep their determinism, which
+   * means the app has to opt into the real clock — and if it stops doing so, mock mode goes
+   * back to showing a "next match" that kicked off in 2026. Asserting the anchor is *recent*
+   * rather than a fixed value, because pinning a date here would rebuild the rot.
+   */
+  it('anchors the demo world to the real clock rather than the fixtures default', async () => {
+    const before = Date.now();
+    const { configuredApi } = await import('./match-api-provider');
+
+    configuredApi();
+
+    expect(mocks.createFixtureState).toHaveBeenCalledTimes(1);
+    const anchor = mocks.createFixtureState.mock.calls[0]?.[0];
+    expect(anchor).toBeInstanceOf(Date);
+    expect(anchor?.getTime()).toBeGreaterThanOrEqual(before);
   });
 
   it('uses the deployed API origin when real mode has no local configuration', async () => {
