@@ -221,6 +221,49 @@ describe("leaveSquad against a real database", () => {
     expect(event!.matchId).toBeNull();
   });
 
+  /**
+   * **OG's finding on the ungated commit, pinned so it cannot come back.**
+   *
+   * `acceptsMatchActions` admits `live` — the server still takes an RSVP until
+   * `matchEndsAt` — but `assertCancellationAllowed` refuses it, because calling a game off
+   * while it is being played is not something a host may do. Before the fix, leaving with no
+   * eligible member cancelled the match under the people playing it, while the same host
+   * pressing cancel a second earlier was told they could not. The same rule in one path and
+   * not another.
+   */
+  it("does not cancel a match that is being played", async () => {
+    const leaver = await seedUser("Leaver");
+    const squad = await seedSquadWith([leaver.id], leaver.id);
+    const match = await seedMatch(squad.id, leaver.id, [{ userId: leaver.id, rsvp: "in" }]);
+    // Kicked off thirty minutes ago and ninety minutes long: live, not finished.
+    await harness.db.update(matches)
+      .set({ kickoffAt: new Date(Date.now() - 30 * 60 * 1000) })
+      .where(eq(matches.id, match.id));
+
+    const outcome = await leaveSquad(harness.db, { squadId: squad.id, userId: leaver.id });
+
+    expect(outcome.cancelled).toEqual([]);
+    const [after] = await harness.db.select({ status: matches.status, cancelledAt: matches.cancelledAt })
+      .from(matches).where(eq(matches.id, match.id));
+    expect(after!.status).not.toBe("cancelled");
+    expect(after!.cancelledAt).toBeNull();
+  });
+
+  /** The membership still goes, even when the match it leaves behind cannot be resolved. */
+  it("still removes the membership when a live match cannot be cancelled", async () => {
+    const leaver = await seedUser("Leaver");
+    const squad = await seedSquadWith([leaver.id], leaver.id);
+    const match = await seedMatch(squad.id, leaver.id, [{ userId: leaver.id, rsvp: "in" }]);
+    await harness.db.update(matches)
+      .set({ kickoffAt: new Date(Date.now() - 30 * 60 * 1000) })
+      .where(eq(matches.id, match.id));
+
+    await leaveSquad(harness.db, { squadId: squad.id, userId: leaver.id });
+
+    const rows = await harness.db.select().from(squadMembers).where(eq(squadMembers.squadId, squad.id));
+    expect(rows).toEqual([]);
+  });
+
   it("refuses somebody who is not in the squad", async () => {
     const leaver = await seedUser("Leaver");
     const outsider = await seedUser("Outsider");
