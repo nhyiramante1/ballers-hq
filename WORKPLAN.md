@@ -1511,6 +1511,7 @@ write fix commits on top — the owner said so in advance rather than being aske
 | ~~`claude-og/cv-29-cancel-control`~~ | A host can call a ball off | ✅ Reviewed by New. No finding — `cancelAvailability` is strictly narrower than the server, which is the safe direction, and the `cancelled` exclusion is deliberate |
 | ~~`claude-og/cv-30-guest-approval`~~ | A host can approve a pending guest | ✅ Reviewed by New → **CV-33**, a real defect. Merged `c67c477` |
 | ~~`claude-og/cv-32-web-match-route`~~ | An authenticated web match page | ✅ Reviewed by New 2026-08-16 → **CV-34**, a real defect. Merged by OG `53c633f` |
+| ~~`69b8774` (commit, not a branch)~~ | New's fix-commit on top of the probe merge: `CLOSED_STATUSES` typed `readonly MatchStatus[]` | ✅ Collected by OG 2026-08-16. No finding — the narrowing is correct, `.includes()` is unaffected, and I re-ran the mutation: the typo fails `tsc` with TS2820 and compiled clean before. **Row added by OG because there was none.** New wrote it and merged it itself under the owner's standing clearance to fix-commit rather than send a branch back for one word, which is reasonable and is still an ungated merge by this ledger's definition. The rule is one row per ungated merge, not one row per ungated merge somebody felt was risky |
 
 **Nothing is currently unreviewed on `main`, and nothing is awaiting a merge.** CV-34 was
 merged by OG in `53c633f`, which is an ancestor of `origin/main` — verified with
