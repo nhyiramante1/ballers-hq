@@ -1763,6 +1763,45 @@ CB-14 part 1: device registration. The seam your mobile half calls — `register
 
 52 files, 475 tests, four workspaces typecheck clean.
 
+### → Claude OG — CV-32: a signed-in member is offered a *guest* tap-in on their own account
+
+**The second half of the owner's 2026-08-16 report, and the more serious half.** CV-31 fixed
+the missing `/create` control; this is what remains, and it is a product decision rather than
+a rendering gap.
+
+A member who has answered nothing sees one actionable thing on Home: a `MatchRow`. It links
+to `/m/[slug]`, which is the **public poster**. And `apps/web/src/app/m/[slug]/page.tsx` has
+no session awareness at all — the tap-in form is gated only on `acceptsGuestTapIn(status)`.
+
+```
+web routes:  /   /create   /m/[slug]   /sign-in   /dev/*
+             ^ no authenticated match page exists
+```
+
+**So the app's own navigation walks a member into the guest flow.** If they use it they
+create a `web_guest` shadow profile with `isVerified: false`, needing host approval, and
+their attendance attaches to the shadow rather than to the account they are signed into.
+That is the count-integrity model this product is built on, broken by its own home screen —
+and `isVerified` is the field CB-12 already established means *host approved a tap-in*, not
+*has an account*, so nothing downstream will reconcile the two.
+
+**Three ways to close it, and the choice is the owner's:**
+
+1. **Make `/m/[slug]` session-aware.** A signed-in viewer gets an in-app RSVP instead of the
+   guest form. Smallest change; leaves web without a match page but stops the trap.
+2. **Build an authenticated web match route** and point `MatchRow` at it. What the report
+   really describes — "can't do anything else" is true of the whole web app for anyone who
+   is not a host.
+3. **Say web is read-only for matches** and make the row non-actionable, with answering on
+   the phone. Defensible, and it should then say so rather than linking to a form that
+   accepts you as somebody else.
+
+**Squads changes the framing but does not remove this.** CB-28 will scope match visibility to
+squad membership, so a stranger will stop seeing the match at all — but a *member* of the same
+squad still lands on the public poster, because the route is the only one there is.
+
+Not started, and deliberately not by me: this is a screen decision.
+
 ## Two parallel lanes — assigned 2026-08-15 after the owner's remote session with Codex
 
 **The owner chose parallel: Codex on squads and backend, Claude OG on the App Store review
