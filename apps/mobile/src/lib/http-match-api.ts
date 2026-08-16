@@ -5,6 +5,7 @@ import {
   playerSummarySchema,
   publicMatchSchema,
   pushTokenRegistrationSchema,
+  leaveSquadOutcomeSchema,
   routes,
   squadSchema,
   squadSearchResultSchema,
@@ -138,5 +139,7 @@ export function createHttpMatchApi({
     createSquad: (input: CreateSquadInput) => post(routes.squads, input, squadSchema),
     joinSquad: (squadId: string) =>
       post(routes.joinSquad(encodeURIComponent(squadId)), {}, squadSchema),
+    leaveSquad: (squadId: string) =>
+      post(routes.leaveSquad(encodeURIComponent(squadId)), {}, leaveSquadOutcomeSchema),
   };
 }

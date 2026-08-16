@@ -206,3 +206,59 @@ describe("joinSquad", () => {
     );
   });
 });
+
+describe("leaveSquad", () => {
+  it("removes the membership", async () => {
+    const seed = createFixtureState();
+    const api = createMockApi(seed);
+
+    await api.leaveSquad(seed.squads[0]!.id);
+
+    await expect(api.listMySquads()).resolves.toEqual([]);
+  });
+
+  /**
+   * The rule that matters, mirrored from the server: a hosted match goes to a confirmed
+   * player **who is still in the squad**, so leaving does not kill the ball.
+   */
+  it("hands a hosted match to a confirmed member who stays", async () => {
+    const seed = createFixtureState();
+    const hosted = seed.matches.find((match) => match.hostId === seed.currentUserId)!;
+    const api = createMockApi(seed);
+
+    const outcome = await api.leaveSquad(seed.squads[0]!.id);
+
+    const entry = outcome.transferred.find((item) => item.matchId === hosted.id);
+    expect(entry).toBeDefined();
+    expect(entry!.newHostName).not.toMatch(/^[0-9a-f]{8}-/);
+    const after = await api.getMatch(hosted.id);
+    expect(after.hostId).not.toBe(seed.currentUserId);
+  });
+
+  /**
+   * And the other half: with nobody left who could take it, the ball is called off with a
+   * reason rather than left hosted by somebody who has gone.
+   */
+  it("cancels with a reason when nobody eligible remains", async () => {
+    const seed = createFixtureState();
+    const hosted = seed.matches.find((match) => match.hostId === seed.currentUserId)!;
+    // Only the leaver is left in the squad, so no heir can be in it.
+    seed.squads[0]!.memberIds = [seed.currentUserId];
+    const api = createMockApi(seed);
+
+    const outcome = await api.leaveSquad(seed.squads[0]!.id);
+
+    const entry = outcome.cancelled.find((item) => item.matchId === hosted.id);
+    expect(entry).toBeDefined();
+    expect(entry!.reason).toMatch(/host left the squad/i);
+    await expect(api.getMatch(hosted.id)).resolves.toMatchObject({ status: "cancelled" });
+  });
+
+  it("refuses somebody who is not in the squad", async () => {
+    const seed = createFixtureState();
+    seed.squads[0]!.memberIds = seed.squads[0]!.memberIds.filter((id) => id !== seed.currentUserId);
+    const api = createMockApi(seed);
+
+    await expectCode(api.leaveSquad(seed.squads[0]!.id), "not_a_squad_member");
+  });
+});

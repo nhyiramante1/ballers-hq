@@ -105,7 +105,8 @@ export async function transferHostLocked(tx: DbLike, args: {
   nomineeId: string | null;
   confirmedOnly: boolean;
   checkedInOnly: boolean;
-  trigger: "rsvp_out" | "no_show";
+  /** `squad_leave` added by CB-28: the same transfer, triggered by leaving rather than dropping out. */
+  trigger: "rsvp_out" | "no_show" | "squad_leave";
   now: Date;
 }): Promise<string | null> {
   const eligible = eligibleHostCandidates(

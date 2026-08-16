@@ -2,6 +2,7 @@ import type {
   AddPlayerInput,
   ApiErrorCode,
   CreateSquadInput,
+  LeaveSquadOutcome,
   Squad,
   SquadSearchResult,
   CheckInInput,
@@ -102,6 +103,15 @@ export interface MatchApi {
   createSquad(input: CreateSquadInput): Promise<Squad>;
   /** Immediate and unconditional in v1: no invitation, no approval, no permission. */
   joinSquad(squadId: string): Promise<Squad>;
+  /**
+   * Leaving, and what happened to the balls you were hosting.
+   *
+   * Returns the outcome rather than an acknowledgement **because there is no notification
+   * path yet**. A transfer or a cancellation caused by somebody leaving must never be
+   * silent, and until CB-14 lands the only way anyone learns is the screen in front of the
+   * person who caused it — so the outcome has to come back for that screen to say it.
+   */
+  leaveSquad(squadId: string): Promise<LeaveSquadOutcome>;
 }
 
 export interface MockMatchApi extends MatchApi {
@@ -882,6 +892,71 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
         squad.memberIds.push(state.currentUserId);
       }
       return toSquad(squad, state.currentUserId);
+    },
+
+    /**
+     * Leaving, with the same transfer-or-cancel rule the server applies.
+     *
+     * **Mirrors `leaveSquad` in `apps/web/src/server/squad/leave.ts`**, and the two agree on
+     * the case that matters: a match is handed to the most reliable confirmed player **who is
+     * still in the squad**, or called off. A mock that transferred to anybody confirmed would
+     * let a screen be built against behaviour production refuses — the `draft` drift CB-22
+     * found, in a more expensive place.
+     *
+     * Reliability is not modelled here; the mock picks the first eligible member. That is a
+     * declared difference rather than a disagreement: the *outcome shape* — transferred
+     * versus cancelled — is what a screen renders, and which of several eligible members
+     * inherits is not something any screen asserts.
+     *
+     * Drafts and finished matches are skipped, matching the server for the same two reasons:
+     * an unpublished draft has no audience, and a played match is history.
+     */
+    async leaveSquad(squadId) {
+      const squad = state.squads.find((candidate) => candidate.id === squadId);
+      if (!squad) throw new ApiClientError("squad_not_found", "Squad not found");
+      if (!squad.memberIds.includes(state.currentUserId)) {
+        throw new ApiClientError("not_a_squad_member", "You are not in this squad");
+      }
+
+      squad.memberIds = squad.memberIds.filter((id) => id !== state.currentUserId);
+      const remaining = new Set(squad.memberIds);
+
+      const transferred: LeaveSquadOutcome["transferred"] = [];
+      const cancelled: LeaveSquadOutcome["cancelled"] = [];
+
+      for (const match of state.matches) {
+        if (match.squad.id !== squadId) continue;
+        if (match.hostId !== state.currentUserId) continue;
+        if (!acceptsMatchActions(match.status)) continue;
+
+        const heir = match.players.find((player) =>
+          player.userId !== null &&
+          player.userId !== state.currentUserId &&
+          remaining.has(player.userId) &&
+          player.isVerified &&
+          (player.rsvp === "in" || player.rsvp === "conditional"));
+
+        if (heir?.userId) {
+          match.hostId = heir.userId;
+          transferred.push({
+            matchId: match.id,
+            slug: match.slug,
+            newHostName: heir.displayName,
+          });
+          updated(match);
+          continue;
+        }
+
+        match.status = "cancelled";
+        cancelled.push({
+          matchId: match.id,
+          slug: match.slug,
+          reason: "The host left the squad and nobody else was confirmed to take it on.",
+        });
+        updated(match);
+      }
+
+      return { transferred, cancelled };
     },
 
     listPushTokens() {
