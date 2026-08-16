@@ -8,6 +8,27 @@ import { qstashCallbackUrl, reminderTimes, type QStashClient, type ReminderKind 
 
 type Scheduled = { kind: ReminderKind; messageId: string; notBefore: string };
 
+/**
+ * The id QStash uses to refuse a duplicate of the same reminder.
+ *
+ * **It cannot contain a colon**, and it did. `${matchId}:${kind}` was rejected with
+ * `400 {"error":"DeduplicationId cannot contain ':'"}` — every attempt to call a ball in
+ * production on 2026-08-15 failed on this, and the separator was the only thing wrong.
+ * Underscore, because `_` already appears in every `ReminderKind` and is plainly accepted.
+ *
+ * **It must stay deterministic.** That is the entire point: a create that is retried, or
+ * two taps on a slow connection, must produce the same id so QStash collapses them into one
+ * message. A random or time-based id would schedule a second copy of a reminder people
+ * actually receive, and a duplicated reminder is the failure a squad notices.
+ *
+ * Nothing has ever published successfully, so there are no live ids in the old format to
+ * stay compatible with. Changing the separator costs nothing today and could not be done
+ * casually once reminders are in flight.
+ */
+export function reminderDeduplicationId(matchId: string, kind: ReminderKind): string {
+  return `${matchId}_${kind}`;
+}
+
 export async function publishReminderPair(client: QStashClient, args: {
   matchId: string;
   kickoffAt: Date;
@@ -23,7 +44,7 @@ export async function publishReminderPair(client: QStashClient, args: {
         destination: args.destination,
         body,
         notBefore: times[kind],
-        deduplicationId: `${args.matchId}:${kind}`,
+        deduplicationId: reminderDeduplicationId(args.matchId, kind),
       });
       scheduled.push({ kind, messageId, notBefore: times[kind].toISOString() });
     }
