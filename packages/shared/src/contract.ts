@@ -233,6 +233,25 @@ export const registerPushTokenInput = z.object({
 });
 export type RegisterPushTokenInput = z.infer<typeof registerPushTokenInput>;
 
+/**
+ * What the server recorded, echoed back.
+ *
+ * Registration could have returned nothing — it is an idempotent upsert and the client has
+ * no decision to make with the answer. It returns the stored row instead so that the thing
+ * a test asserts is an *outcome* rather than that a call was made, which is the distinction
+ * CB-24 was briefed to hunt and the one CB-16 had to build a harness to recover.
+ *
+ * `lastSeenAt` is the field worth having back: it is the server's clock, and a device whose
+ * registration silently stopped refreshing is the failure mode that makes push go quiet
+ * without any error anywhere.
+ */
+export const pushTokenRegistrationSchema = z.object({
+  token: z.string(),
+  platform: z.enum(["ios", "android"]),
+  lastSeenAt: z.string(),
+});
+export type PushTokenRegistration = z.infer<typeof pushTokenRegistrationSchema>;
+
 /* ------------------------------------------------------------------ *
  * Errors
  * ------------------------------------------------------------------ */

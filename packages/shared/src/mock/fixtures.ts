@@ -11,10 +11,24 @@ export type MockPlayerFixture = PlayerSummary & {
   history: MatchOutcome[];
 };
 
+/**
+ * A device registered for push, as the mock holds it.
+ *
+ * Keyed on `token` rather than `userId`, mirroring the unique index in `schema.ts`: a token
+ * belongs to a device, and the person signed in on that device can change.
+ */
+export type MockPushToken = {
+  token: string;
+  platform: "ios" | "android";
+  userId: string;
+  lastSeenAt: string;
+};
+
 export type MockState = {
   currentUserId: string;
   players: MockPlayerFixture[];
   matches: MatchDetail[];
+  pushTokens: MockPushToken[];
   now: Date;
 };
 
@@ -238,6 +252,9 @@ export function createFixtureState(): MockState {
       makeMatch(players, 2, "locked", 10),
       makeMatch(players, 3, "at_risk", 8),
     ],
+    // No device has registered in a fresh fixture state, which is the true starting point:
+    // registration happens after a real sign-in on a real phone.
+    pushTokens: [],
     now: new Date("2026-08-12T15:00:00.000Z"),
   };
 }

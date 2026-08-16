@@ -9,14 +9,16 @@ import type {
   MatchSummary,
   PlayerSummary,
   PublicMatch,
+  PushTokenRegistration,
+  RegisterPushTokenInput,
   RsvpInput,
   TransferHostInput,
   Venue,
 } from "../contract";
 import { expectedTurnout, showRate } from "@campus-ball/shared/reliability";
-import { createFixtureState, fixtureVenues, type MockPlayerFixture, type MockState } from "./fixtures";
+import { createFixtureState, fixtureVenues, type MockPlayerFixture, type MockPushToken, type MockState } from "./fixtures";
 
-export type { MockState } from "./fixtures";
+export type { MockPushToken, MockState } from "./fixtures";
 export { createFixtureState } from "./fixtures";
 
 /*
@@ -56,10 +58,21 @@ export interface MatchApi {
   tapInAsGuest(slug: string, input: GuestTapInInput): Promise<PublicMatch>;
   me(): Promise<PlayerSummary>;
   listPlayers(): Promise<PlayerSummary[]>;
+  registerPushToken(input: RegisterPushTokenInput): Promise<PushTokenRegistration>;
 }
 
 export interface MockMatchApi extends MatchApi {
   advanceTo(date: Date): void;
+  /**
+   * Mock-only, and here rather than on `MatchApi` deliberately.
+   *
+   * `registerPushToken` writes state that no contract operation reads back, which would
+   * make it unobservable — and unobservable state is the shape CB-24 was briefed to hunt.
+   * The real API has no reason to expose a person's device list, so the read lives on the
+   * mock-only interface beside `advanceTo` instead of being added to the contract to make
+   * a test possible.
+   */
+  listPushTokens(): MockPushToken[];
 }
 
 export class ApiClientError extends Error {
@@ -89,6 +102,10 @@ function cloneState(seed: MockState): MockState {
       })),
     })),
     matches: copy(seed.matches),
+    // Copied rather than shared: `registerPushToken` mutates these in place, and a seed
+    // reused across two `createMockApi` calls would otherwise carry one's registrations
+    // into the other.
+    pushTokens: copy(seed.pushTokens ?? []),
   };
 }
 
@@ -529,6 +546,42 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       return copy(
         state.players.map(({ history: _history, ...player }) => player),
       );
+    },
+
+    /**
+     * Registration is an upsert keyed on the **token**, not on the user, and the mock
+     * models that deliberately because it is the half that can leak.
+     *
+     * A device token outlives whoever is signed in on it. Sign out, hand the phone to a
+     * teammate, let them sign in, and the same token now belongs to a different person — so
+     * a row keyed on `userId` would leave the previous owner still attached and send their
+     * reminders to somebody else's lock screen. The server's unique index is on `token` for
+     * this reason, and the mock has to agree or the two disagree on the one case that
+     * matters. See `registerPushToken` in `apps/web/src/server/push/service.ts`.
+     */
+    async registerPushToken(input: RegisterPushTokenInput) {
+      if (!state.players.some((candidate) => candidate.id === state.currentUserId)) {
+        throw new ApiClientError("unauthorized", "No signed-in player");
+      }
+      const lastSeenAt = new Date(state.now).toISOString();
+      const existing = state.pushTokens.find((candidate) => candidate.token === input.token);
+      if (existing) {
+        existing.userId = state.currentUserId;
+        existing.platform = input.platform;
+        existing.lastSeenAt = lastSeenAt;
+      } else {
+        state.pushTokens.push({
+          token: input.token,
+          platform: input.platform,
+          userId: state.currentUserId,
+          lastSeenAt,
+        });
+      }
+      return { token: input.token, platform: input.platform, lastSeenAt };
+    },
+
+    listPushTokens() {
+      return copy(state.pushTokens);
     },
   };
 }

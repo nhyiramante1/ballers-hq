@@ -4,12 +4,14 @@ import {
   matchSummarySchema,
   playerSummarySchema,
   publicMatchSchema,
+  pushTokenRegistrationSchema,
   routes,
   venueSchema,
   type CheckInInput,
   type ClaimRoleInput,
   type CreateMatchInput,
   type GuestTapInInput,
+  type RegisterPushTokenInput,
   type RsvpInput,
   type TransferHostInput,
 } from '@campus-ball/shared/contract';
@@ -107,5 +109,7 @@ export function createHttpMatchApi({
       post(routes.guestTapIn(encodeURIComponent(slug)), input, publicMatchSchema),
     me: () => request(routes.me, playerSummarySchema),
     listPlayers: () => request(routes.players, playerSummarySchema.array()),
+    registerPushToken: (input: RegisterPushTokenInput) =>
+      post(routes.registerPushToken, input, pushTokenRegistrationSchema),
   };
 }
