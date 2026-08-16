@@ -35,7 +35,11 @@ export const httpStatusFor: Record<ApiErrorCode, number> = {
   // 403 rather than 404: the viewer can see the squad exists — it is searchable — they
   // simply are not in it. Pretending it is missing would contradict the search result they
   // just tapped.
+  //
+  // **This code is for squad actions only.** A non-member reading a *match* gets
+  // `not_found` instead: the brief's invariant is that they cannot enumerate or read a
+  // squad's matches, and 403 would confirm the id exists and which squad owns it. Owner's
+  // call, 2026-08-16.
   not_a_squad_member: 403,
-  squad_leave_blocked: 409,
   internal_error: 500,
 };

@@ -183,6 +183,20 @@ export const squadSchema = z.object({
   handle: z.string(),
   memberCount: z.number().int().nonnegative(),
   isArchived: z.boolean(),
+  /**
+   * Whether *this viewer* may rename or archive the squad.
+   *
+   * The brief makes the creator the owner for maintenance actions, and explicitly **not** an
+   * approval role — everyone still joins and leaves freely. Without this the client has no
+   * way to decide whether to draw those controls, and the only two options left are both
+   * ones this board has rejected: draw them for everyone and let the server refuse, or hide
+   * them from everyone and ship a maintenance action nobody can reach.
+   *
+   * Viewer-relative rather than an `ownerId` to compare against. Comparing ids client-side
+   * is a rule reimplemented per surface, which is how `canApproveGuest` drifted from
+   * `decideGuestApproval` in CV-30. This is the server's answer, carried.
+   */
+  isOwner: z.boolean(),
 });
 export type Squad = z.infer<typeof squadSchema>;
 
@@ -336,12 +350,27 @@ export const API_ERROR = [
    *
    * `SQUADS_BRIEF.md` asks for stable codes for these specific refusals, because each has a
    * different thing for a screen to say. Collapsing them into `forbidden` would leave the
-   * client guessing which of five situations it is in from a message string.
+   * client guessing which of several situations it is in from a message string.
+   *
+   * **`not_a_squad_member` refuses a squad action, never a match read.** The owner's call,
+   * 2026-08-16. It is a 403, which tells the viewer the squad exists and they are simply not
+   * in it — honest, because squads are globally searchable and they may have arrived from a
+   * search result. That argument does **not** carry to matches: the brief's invariant is that
+   * a non-member cannot enumerate *or read* a squad's matches, and a 403 there would confirm
+   * both that the id exists and which squad it belongs to. A non-member reading a match gets
+   * `not_found`, which reveals nothing. Same refusal, two codes, because the two leak
+   * differently.
+   *
+   * **There is deliberately no `squad_leave_blocked`.** It was drafted here and dropped by
+   * the owner on 2026-08-16, because nothing can throw it: leaving is self-service and the
+   * host case resolves by transfer-or-cancel rather than by refusal. A code with no rule
+   * behind it is the shape this board has now found four times — `updateProfileInput`,
+   * `registerPushToken`, the cancel route — and every one of them read as finished work
+   * that no caller could reach.
    */
   "squad_not_found",
   "squad_archived",
   "not_a_squad_member",
-  "squad_leave_blocked",
   /**
    * The server failed in a way no domain rule describes — a missing environment
    * variable, an unreachable database, a bug.
