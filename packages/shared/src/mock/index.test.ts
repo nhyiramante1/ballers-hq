@@ -227,6 +227,71 @@ describe("venue catalogue", () => {
   });
 });
 
+describe("a match belongs to a squad", () => {
+  const draft = (venueId: string) => ({
+    venueId,
+    kickoffAt: "2026-09-01T20:00:00.000Z",
+    durationMin: 90,
+    minPlayers: 10,
+    maxPlayers: 14,
+    teamMode: "none" as const,
+    requiredRoles: ["ball" as const],
+    notes: null,
+  });
+
+  /**
+   * The brief's Home is a combined feed across every squad the viewer belongs to, and it
+   * requires each card to name its own squad. A match that does not carry one makes that
+   * impossible, which is why `squad` is required on the summary rather than optional.
+   */
+  it("carries the squad the host called it in", async () => {
+    const seed = createFixtureState();
+    const api = createMockApi(seed);
+    const [venue] = await api.listVenues();
+
+    const match = await api.createMatch(draft(venue!.id));
+
+    const hostSquad = seed.squads.find((squad) => squad.memberIds.includes(seed.currentUserId));
+    expect(hostSquad).toBeDefined();
+    expect(match.squad).toEqual({ id: hostSquad!.id, name: hostSquad!.name });
+  });
+
+  it("gives every fixture match a squad that the state actually contains", async () => {
+    const seed = createFixtureState();
+    const api = createMockApi(seed);
+
+    const matches = await api.listMatches();
+
+    expect(matches.length).toBeGreaterThan(0);
+    for (const match of matches) {
+      // Not merely "has a squad": a match pointing at a squad this state does not hold is
+      // the dangling reference two independent literals would produce, and no type catches
+      // it because both halves are valid on their own.
+      expect(seed.squads.map((squad) => squad.id)).toContain(match.squad.id);
+    }
+  });
+
+  /**
+   * Refused rather than defaulted to the first squad.
+   *
+   * A match belongs to exactly one squad by the brief's invariant, and assigning one the
+   * host is not in would write a row that contradicts it. `not_a_squad_member` is the
+   * squad-action refusal; a *match read* by a non-member answers `not_found` instead, which
+   * is the owner's 2026-08-16 split.
+   */
+  it("refuses a host who belongs to no squad", async () => {
+    const seed = createFixtureState();
+    seed.squads = seed.squads.map((squad) => ({
+      ...squad,
+      memberIds: squad.memberIds.filter((id) => id !== seed.currentUserId),
+    }));
+    const api = createMockApi(seed);
+    const [venue] = await api.listVenues();
+
+    await expectCode(api.createMatch(draft(venue!.id)), "not_a_squad_member");
+  });
+});
+
 describe("host continuity", () => {
   it("defaults an omitted nominee to automatic selection", () => {
     expect(transferHostInput.parse({})).toEqual({ nomineeId: null });

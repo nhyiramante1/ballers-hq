@@ -5,6 +5,7 @@ import {
   matchRoles,
   matches,
   profiles,
+  squads,
   users,
   venues,
 } from "@campus-ball/db";
@@ -129,9 +130,14 @@ async function loadDetail(
   now = new Date(),
 ): Promise<MatchDetail> {
   const [base] = await db
-    .select({ match: matches, venue: venues })
+    // `innerJoin` on squads rather than `leftJoin`: `matches.squad_id` is non-null and
+    // foreign-keyed since migration 0001, so a match with no squad row cannot exist. A left
+    // join would compile, hand back a null name, and force a fallback that quietly invents
+    // a label for a state the database forbids.
+    .select({ match: matches, venue: venues, squad: squads })
     .from(matches)
     .innerJoin(venues, eq(venues.id, matches.venueId))
+    .innerJoin(squads, eq(squads.id, matches.squadId))
     .where(eq(matches.id, matchId));
   if (!base) throw new ApiError("not_found", "Match not found");
   if (base.match.status === "draft" && base.match.hostId !== userId) {
@@ -201,6 +207,7 @@ async function loadDetail(
     id: base.match.id,
     slug: base.match.slug,
     status,
+    squad: { id: base.squad.id, name: base.squad.name },
     hostId: base.match.hostId,
     venue: {
       id: base.venue.id,
@@ -245,6 +252,7 @@ function summary(detail: MatchDetail): MatchSummary {
     id: detail.id,
     slug: detail.slug,
     status: detail.status,
+    squad: detail.squad,
     hostId: detail.hostId,
     venue: detail.venue,
     kickoffAt: detail.kickoffAt,

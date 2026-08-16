@@ -107,10 +107,29 @@ export const matchViewerSchema = z.object({
 });
 export type MatchViewer = z.infer<typeof matchViewerSchema>;
 
+/**
+ * Which squad a match belongs to, carried on the match itself.
+ *
+ * Just enough to label a card. The brief's Home is a **combined** feed across every squad
+ * the viewer belongs to, and it requires that "every card identifies its squad, so a
+ * combined feed is never ambiguous" — which is impossible if the match does not say. The
+ * database has been ready for this since CB-27 made `matches.squad_id` non-null.
+ *
+ * A name and an id rather than the whole `Squad`: a card needs a label and a link target,
+ * and `memberCount`/`isOwner`/`isArchived` are answers to questions nobody asks while
+ * reading a list of matches. Whoever needs them here should have to decide to add them.
+ */
+export const squadRefSchema = z.object({
+  id,
+  name: z.string(),
+});
+export type SquadRef = z.infer<typeof squadRefSchema>;
+
 export const matchSummarySchema = z.object({
   id,
   slug: z.string(),
   status: z.enum(MATCH_STATUS),
+  squad: squadRefSchema,
   hostId: id,
   venue: venueSchema,
   kickoffAt: isoDateTime,
@@ -166,6 +185,82 @@ export const publicMatchSchema = z.object({
   ),
 });
 export type PublicMatch = z.infer<typeof publicMatchSchema>;
+
+/* ------------------------------------------------------------------ *
+ * Squads
+ * ------------------------------------------------------------------ */
+
+/**
+ * A squad as its own member sees it.
+ *
+ * `memberCount` and no roster: the selector and the search result need a size, and neither
+ * needs people. Whoever adds a roster here should have to decide to.
+ */
+export const squadSchema = z.object({
+  id,
+  name: z.string(),
+  handle: z.string(),
+  memberCount: z.number().int().nonnegative(),
+  isArchived: z.boolean(),
+  /**
+   * Whether *this viewer* may rename or archive the squad.
+   *
+   * The brief makes the creator the owner for maintenance actions, and explicitly **not** an
+   * approval role — everyone still joins and leaves freely. Without this the client has no
+   * way to decide whether to draw those controls, and the only two options left are both
+   * ones this board has rejected: draw them for everyone and let the server refuse, or hide
+   * them from everyone and ship a maintenance action nobody can reach.
+   *
+   * Viewer-relative rather than an `ownerId` to compare against. Comparing ids client-side
+   * is a rule reimplemented per surface, which is how `canApproveGuest` drifted from
+   * `decideGuestApproval` in CV-30. This is the server's answer, carried.
+   */
+  isOwner: z.boolean(),
+});
+export type Squad = z.infer<typeof squadSchema>;
+
+/**
+ * What a stranger searching sees, and **deliberately narrower than `Squad`**.
+ *
+ * `SQUADS_BRIEF.md`: "Search results should show only safe discovery data: name/handle and
+ * member count, not match lists or member profiles." Search is unauthenticated discovery
+ * over every squad in the system, so this is the same category of decision as
+ * `publicMatchSchema` — widening it publishes something about a group to people outside it.
+ *
+ * It is a separate schema rather than a subset of `Squad` so that adding a field to the
+ * member view cannot silently add it to the stranger view. That is exactly how
+ * `publicMatchSchema` was nearly widened by accident in CB-12.
+ */
+export const squadSearchResultSchema = z.object({
+  id,
+  name: z.string(),
+  handle: z.string(),
+  memberCount: z.number().int().nonnegative(),
+});
+export type SquadSearchResult = z.infer<typeof squadSearchResultSchema>;
+
+export const createSquadInput = z.object({
+  name: z.string().min(2).max(40),
+});
+export type CreateSquadInput = z.infer<typeof createSquadInput>;
+
+/**
+ * What happened to the leaver's hosted matches, returned so the client can say so
+ * immediately.
+ *
+ * **This exists because there is no notification path yet.** The owner's rule is that a
+ * transfer or a cancellation caused by someone leaving must never be silent — and CB-14 is
+ * unbuilt, so until it lands the only way anyone learns is the screen in front of the person
+ * who caused it. Returning the outcome is what makes that possible; a bare success would
+ * make the honest version impossible to write.
+ */
+export const leaveSquadOutcomeSchema = z.object({
+  transferred: z.array(
+    z.object({ matchId: id, slug: z.string(), newHostName: z.string() }),
+  ),
+  cancelled: z.array(z.object({ matchId: id, slug: z.string(), reason: z.string() })),
+});
+export type LeaveSquadOutcome = z.infer<typeof leaveSquadOutcomeSchema>;
 
 /* ------------------------------------------------------------------ *
  * Requests
@@ -270,6 +365,32 @@ export const API_ERROR = [
   "role_already_claimed",
   "rate_limited",
   /**
+   * Squad rules, distinct from `forbidden` on purpose.
+   *
+   * `SQUADS_BRIEF.md` asks for stable codes for these specific refusals, because each has a
+   * different thing for a screen to say. Collapsing them into `forbidden` would leave the
+   * client guessing which of several situations it is in from a message string.
+   *
+   * **`not_a_squad_member` refuses a squad action, never a match read.** The owner's call,
+   * 2026-08-16. It is a 403, which tells the viewer the squad exists and they are simply not
+   * in it — honest, because squads are globally searchable and they may have arrived from a
+   * search result. That argument does **not** carry to matches: the brief's invariant is that
+   * a non-member cannot enumerate *or read* a squad's matches, and a 403 there would confirm
+   * both that the id exists and which squad it belongs to. A non-member reading a match gets
+   * `not_found`, which reveals nothing. Same refusal, two codes, because the two leak
+   * differently.
+   *
+   * **There is deliberately no `squad_leave_blocked`.** It was drafted here and dropped by
+   * the owner on 2026-08-16, because nothing can throw it: leaving is self-service and the
+   * host case resolves by transfer-or-cancel rather than by refusal. A code with no rule
+   * behind it is the shape this board has now found four times — `updateProfileInput`,
+   * `registerPushToken`, the cancel route — and every one of them read as finished work
+   * that no caller could reach.
+   */
+  "squad_not_found",
+  "squad_archived",
+  "not_a_squad_member",
+  /**
    * The server failed in a way no domain rule describes — a missing environment
    * variable, an unreachable database, a bug.
    *
@@ -335,4 +456,18 @@ export const routes = {
   ogCard: (slug: string) => `/api/og/match/${slug}`,
 
   registerPushToken: "/api/push/register",
+
+  /* ---- Squads (CB-28) ---- */
+
+  /** `GET` lists the squads you belong to; `POST` creates one and joins you to it. */
+  squads: "/api/squads",
+  /**
+   * Global, and that is the product decision rather than an implementation detail: the brief
+   * makes squads searchable by anybody so joining needs no invitation. The response is
+   * `squadSearchResultSchema`, which is deliberately narrower than `Squad` — a stranger sees
+   * a name, a handle and a size, never a roster.
+   */
+  searchSquads: (query: string) => `/api/squads/search?q=${encodeURIComponent(query)}`,
+  joinSquad: (squadId: string) => `/api/squads/${squadId}/join`,
+  leaveSquad: (squadId: string) => `/api/squads/${squadId}/leave`,
 } as const;

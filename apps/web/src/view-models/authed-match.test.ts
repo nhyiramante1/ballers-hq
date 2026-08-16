@@ -29,6 +29,7 @@ const match = (overrides: Partial<MatchDetail> = {}): MatchDetail => ({
   id: "match-1",
   slug: "slug-1",
   status: "filling",
+  squad: { id: "squad-1", name: "Calvin Ballers" },
   hostId: "user-host",
   venue: { id: "v", name: "Phi Chi Field", area: "Calvin University", lat: 42.9, lng: -85.5, checkinRadiusM: 120 },
   kickoffAt: "2026-08-20T20:00:00.000Z",

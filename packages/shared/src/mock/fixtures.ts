@@ -6,6 +6,7 @@ import type {
   Venue,
 } from "../contract";
 import type { MatchOutcome } from "../reliability";
+import { LEGACY_SQUAD_HANDLE, LEGACY_SQUAD_NAME } from "../squad";
 
 export type MockPlayerFixture = PlayerSummary & {
   history: MatchOutcome[];
@@ -24,10 +25,33 @@ export type MockPushToken = {
   lastSeenAt: string;
 };
 
+/**
+ * A squad and its membership, as the mock holds them.
+ *
+ * Membership is a list of user ids rather than a join table because the mock has no
+ * relational layer to model one — what has to be faithful is the *rule*, not the storage.
+ * `schema.ts` uses a unique `(squad_id, user_id)` index; the mock's equivalent is that
+ * `memberIds` never contains a duplicate, which `joinSquad` guarantees.
+ */
+export type MockSquad = {
+  id: string;
+  name: string;
+  handle: string;
+  /**
+   * The creator, who is the squad owner for rename and archive — and explicitly *not* an
+   * approval role: everybody still joins and leaves freely. Held here because `Squad.isOwner`
+   * is viewer-relative on the wire, so the mock needs the fact to compute it from.
+   */
+  createdBy: string;
+  memberIds: string[];
+  archivedAt: string | null;
+};
+
 export type MockState = {
   currentUserId: string;
   players: MockPlayerFixture[];
   matches: MatchDetail[];
+  squads: MockSquad[];
   pushTokens: MockPushToken[];
   now: Date;
 };
@@ -136,6 +160,19 @@ export const FIXTURE_ANCHOR = new Date("2026-08-12T15:00:00.000Z");
 function fixtureId(group: number, item: number): string {
   return `${group}0000000-0000-4000-8000-${String(item).padStart(12, "0")}`;
 }
+
+/**
+ * The one squad every fixture match belongs to, declared once.
+ *
+ * Both the `squads` row and the `squad` on each `MatchDetail` are built from this. Writing
+ * the id and name twice is how a mock ends up with a match pointing at a squad the same
+ * state does not contain — a disagreement no type can catch, since both halves are valid on
+ * their own. That duplication is CN-16's open finding and it has cost this repo five
+ * instances already.
+ *
+ * Group 6 continues the file's convention: 1 is players, 2 is matches, 5 is the guest.
+ */
+const FIXTURE_SQUAD_REF = { id: fixtureId(6, 1), name: LEGACY_SQUAD_NAME } as const;
 
 function history(clock: FixtureClock, showPattern: boolean[]): MatchOutcome[] {
   return showPattern.map((showed, index) => {
@@ -260,6 +297,7 @@ function makeMatch(
     id: matchIds[index] ?? fixtureId(2, index + 1),
     slug: ["friday-fill", "one-more", "match-on", "need-two"][index] ?? `match-${index}`,
     status,
+    squad: FIXTURE_SQUAD_REF,
     hostId: players[0]?.id ?? fixtureId(1, 1),
     venue: fixtureVenue(index),
     kickoffAt: new Date(clock.baseKickoff.getTime() + index * DAY).toISOString(),
@@ -310,6 +348,26 @@ export function createFixtureState(anchor: Date = FIXTURE_ANCHOR): MockState {
       makeMatch(clock, players, 1, "filling", 9),
       makeMatch(clock, players, 2, "locked", 10),
       makeMatch(clock, players, 3, "at_risk", 8),
+    ],
+    /**
+     * One squad, holding everyone — the state migration `0001` leaves a real database in.
+     *
+     * Deliberately not two. A fixture with a second squad would make the multi-squad cases
+     * pass without anyone building the selector, and this file's job is to describe where
+     * the product *is*, not where it is going.
+     */
+    squads: [
+      {
+        // Same source as the `squad` on every fixture match, so the two cannot disagree.
+        id: FIXTURE_SQUAD_REF.id,
+        name: FIXTURE_SQUAD_REF.name,
+        handle: LEGACY_SQUAD_HANDLE,
+        // The first player, who is also `currentUserId` — the legacy squad predates the
+        // concept, so its owner is whoever the backfill attached it to.
+        createdBy: players[0]?.id ?? fixtureId(1, 1),
+        memberIds: players.map((player) => player.id),
+        archivedAt: null,
+      },
     ],
     // No device has registered in a fresh fixture state, which is the true starting point:
     // registration happens after a real sign-in on a real phone.

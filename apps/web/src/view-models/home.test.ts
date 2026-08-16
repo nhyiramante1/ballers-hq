@@ -17,6 +17,7 @@ function match(
   return {
     slug: `slug-${overrides.id}`,
     status: "filling" as MatchStatus,
+    squad: { id: "squad-1", name: "Calvin Ballers" },
     hostId: "user-host",
     venue: {
       id: "venue-1",

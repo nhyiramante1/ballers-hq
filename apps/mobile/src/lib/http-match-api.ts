@@ -6,11 +6,14 @@ import {
   publicMatchSchema,
   pushTokenRegistrationSchema,
   routes,
+  squadSchema,
+  squadSearchResultSchema,
   venueSchema,
   type CheckInInput,
   type AddPlayerInput,
   type ClaimRoleInput,
   type CreateMatchInput,
+  type CreateSquadInput,
   type GuestTapInInput,
   type RegisterPushTokenInput,
   type RsvpInput,
@@ -125,5 +128,15 @@ export function createHttpMatchApi({
     listPlayers: () => request(routes.players, playerSummarySchema.array()),
     registerPushToken: (input: RegisterPushTokenInput) =>
       post(routes.registerPushToken, input, pushTokenRegistrationSchema),
+
+    // CB-28. Cross-lane: this file is Claude OG's, and adding the squad methods to `MatchApi`
+    // forces every implementation to exist. The routes are not built yet, so these 404 in
+    // HTTP mode until the server half lands — the same state `listVenues` shipped in.
+    listMySquads: () => request(routes.squads, squadSchema.array()),
+    searchSquads: (query: string) =>
+      request(routes.searchSquads(query), squadSearchResultSchema.array()),
+    createSquad: (input: CreateSquadInput) => post(routes.squads, input, squadSchema),
+    joinSquad: (squadId: string) =>
+      post(routes.joinSquad(encodeURIComponent(squadId)), {}, squadSchema),
   };
 }
