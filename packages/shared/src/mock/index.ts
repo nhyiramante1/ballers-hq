@@ -1,4 +1,5 @@
 import type {
+  AddPlayerInput,
   ApiErrorCode,
   CheckInInput,
   ClaimRoleInput,
@@ -53,6 +54,19 @@ export interface MatchApi {
    * yes, and until this existed there was no shipped way for the host to say it.
    */
   approveGuest(matchId: string, playerId: string): Promise<MatchDetail>;
+  /**
+   * A host adding somebody who is not on the app.
+   *
+   * **`routes.addPlayer` and `addPlayerInput` have been in the contract since before
+   * anything could reach them** — the dead-contract shape this repo keeps finding. Approved
+   * to build by the owner on 2026-08-16, and it is not cosmetic: the only other path for a
+   * player without the app is the public poster, whose `guestTapInInput.snapHandle` is
+   * mandatory, and a guest does not count toward the threshold until the host approves them.
+   * So somebody certainly coming, with no app and no Snapchat, was uncountable — and a match
+   * failing to lock because real attendees could not be counted is the exact failure this
+   * product exists to prevent, caused by the product.
+   */
+  addPlayer(matchId: string, input: AddPlayerInput): Promise<MatchDetail>;
   claimRole(matchId: string, input: ClaimRoleInput): Promise<MatchDetail>;
   releaseRole(matchId: string, input: ClaimRoleInput): Promise<MatchDetail>;
   checkIn(matchId: string, input: CheckInInput): Promise<MatchDetail>;
@@ -535,6 +549,71 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       rosterPlayer.checkedInAt = state.now.toISOString();
       rosterPlayer.attendance = state.now <= kickoff ? "present" : "late";
       return updated(match);
+    },
+
+    /**
+     * The host adds somebody who is not on the app, and they count straight away.
+     *
+     * **`isVerified: true` at insert is the whole difference from a `web_guest`**, and it is
+     * sub-decision 1 on the board: a host adding a player *is* the vouching, so there is
+     * nobody left to approve them. A `host_added` row inserted unverified would reproduce
+     * exactly the problem this route exists to solve — a person certainly coming who does
+     * not count toward the threshold.
+     *
+     * **`source: "host_added"` matters beyond bookkeeping.** `adjudicateNoShows` will exclude
+     * this source specifically, because such a row has no `userId` and — unlike a
+     * `web_guest`, which `claimShadowProfiles` can attach to an account via its snap handle —
+     * `addPlayerInput` carries only a name, so it has no key to ever be claimed by. Marking
+     * one a no-show writes to nobody, and there is no way to contest it. Scoping that
+     * exclusion by "has no account" instead of by source would silently break the
+     * guest-to-account bridge.
+     *
+     * **A full match waitlists rather than refusing**, mirroring `decideRsvp` rather than
+     * inventing a second rule for capacity. The host still records the intent and the person
+     * is promoted when a place frees, which is closer to the truth than an error telling a
+     * host that somebody standing in front of them cannot be written down. Flagged on the
+     * board: this is the one behaviour here the owner has not explicitly decided.
+     */
+    async addPlayer(matchId, input) {
+      const match = findMatch(matchId);
+      if (match.hostId !== state.currentUserId) {
+        throw new ApiClientError("forbidden", "Only the host can add a player");
+      }
+      if (match.status === "cancelled") {
+        throw new ApiClientError("match_cancelled", "This match was cancelled");
+      }
+      if (!acceptsMatchActions(match.status)) {
+        throw new ApiClientError("rsvp_closed", "This match is no longer taking changes");
+      }
+
+      /**
+       * Counted from the roster, not from `match.counts`.
+       *
+       * `counts` is a cached projection that `recompute` refreshes on the way out, so
+       * reading it here asks a number that was true at the end of the *previous* call
+       * whether there is room now. My first version did exactly that and the fullness test
+       * failed against a stale value — the same class of mistake as trusting a stored
+       * `status` over the derived one, which is why `deriveStatus` exists on the server.
+       */
+      const confirmed = match.players.filter(
+        (player) => player.isVerified && (player.rsvp === "in" || player.rsvp === "conditional"),
+      ).length;
+      const full = match.maxPlayers !== null && confirmed >= match.maxPlayers;
+      match.players.push({
+        id: createId(),
+        userId: null,
+        displayName: input.name,
+        avatarUrl: null,
+        rsvp: full ? "waitlist" : "in",
+        rsvpAt: state.now.toISOString(),
+        source: "host_added",
+        isVerified: true,
+        checkedInAt: null,
+        attendance: "unknown",
+        team: null,
+        badge: "new",
+      });
+      return copy(updated(match));
     },
 
     async tapInAsGuest(slug, input) {

@@ -8,6 +8,7 @@ import {
   routes,
   venueSchema,
   type CheckInInput,
+  type AddPlayerInput,
   type ClaimRoleInput,
   type CreateMatchInput,
   type GuestTapInInput,
@@ -99,6 +100,11 @@ export function createHttpMatchApi({
         {},
         matchDetailSchema,
       ),
+    // CB-30. Cross-lane: this file is Claude OG's, and adding `addPlayer` to `MatchApi`
+    // forces every implementation of it to exist. Mirrors the methods around it exactly and
+    // nothing else here changed.
+    addPlayer: (matchId, input: AddPlayerInput) =>
+      post(routes.addPlayer(encodeURIComponent(matchId)), input, matchDetailSchema),
     claimRole: (matchId, input: ClaimRoleInput) =>
       post(routes.claimRole(encodeURIComponent(matchId)), input, matchDetailSchema),
     releaseRole: (matchId, input: ClaimRoleInput) =>
