@@ -194,26 +194,30 @@ export function qstashClientFromEnv(): QStashClient | null {
     throw new Error("QSTASH_CURRENT_SIGNING_KEY and QSTASH_NEXT_SIGNING_KEY are required in production");
   }
   /**
-   * The fourth required variable, which this guard was missing.
+   * **There is deliberately no `QSTASH_URL` guard here, and this comment is the tombstone
+   * for the one that was.**
    *
-   * `createQStashClient` falls back to `https://qstash.upstash.io`, and that default is
-   * wrong for this deployment: the QStash instance is provisioned in **US** region, and
-   * the default is the EU-era global host. `publishFailure` above already names
-   * "`QSTASH_URL` pointing at the wrong region" as one of the two values most likely to
-   * be behind an otherwise identical 400.
+   * A guard was added on 2026-08-16 requiring `QSTASH_URL` in production, on the strength
+   * of a board note saying four variables were required because `us-east-1` is not the
+   * code's EU-era default. **It took production's match creation down**, because the
+   * variable is not in fact set on Vercel — `qstashClientFromEnv` is resolved at the top of
+   * `create`, so every attempt to call a ball threw before writing anything and surfaced as
+   * "Something went wrong on the match server".
    *
-   * Unset in production, every publish fails — and it fails at match creation, where
-   * `create` deletes the half-made match and tells the host it did not work. So the
-   * symptom is "nobody can call a ball at all", discovered in production, which is
-   * exactly what the two guards above exist to prevent. Left out, the deployment fact
-   * that this variable is required lived only on the board.
+   * **And the requirement was not real.** The three reminders scheduled on 2026-08-16 at
+   * 01:47Z carry genuine Upstash message ids, published with `QSTASH_URL` unset — so the
+   * default `https://qstash.upstash.io` routes correctly for this account and the board's
+   * claim was, at minimum, not load-bearing.
    *
-   * Absent outside production for the same reason as the others: local development runs
-   * against whatever default is convenient and is never publishing for real.
+   * The lesson is the one this seat has now repeated: **a check narrower than the claim
+   * made from it.** The board said "required"; that was never verified against the deployed
+   * environment; and it was then enforced as a hard failure on the product's central action.
+   * A production-only branch is exactly the kind that cannot be proven by the suite passing.
+   *
+   * If a region guard is ever wanted, it belongs where a wrong region is *observed* — the
+   * publish failure already names `baseUrl` in its message — not as a precondition asserted
+   * from a document.
    */
-  if (process.env["NODE_ENV"] === "production" && !process.env["QSTASH_URL"]) {
-    throw new Error("QSTASH_URL is required in production");
-  }
   return createQStashClient({ token, baseUrl: process.env["QSTASH_URL"] });
 }
 

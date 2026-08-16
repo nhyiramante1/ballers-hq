@@ -181,14 +181,15 @@ describe("qstashClientFromEnv", () => {
   });
 
   /**
-   * The region variable. Without it the client falls back to the EU-era global host while
-   * the instance is provisioned in US, so every publish 400s and no ball can be called.
+   * The inverse of the guard that was here. It required `QSTASH_URL` in production and took
+   * match creation down, because the variable is not set on Vercel and the default host
+   * routes correctly anyway. Production must start *without* it.
    */
-  it("refuses production without an explicit region URL", () => {
+  it("does not require a region URL, which is not set in production and is not needed", () => {
     vi.stubEnv("NODE_ENV", "production");
     stub({ ...PRODUCTION, QSTASH_URL: "" });
 
-    expect(() => qstashClientFromEnv()).toThrowError(/QSTASH_URL is required in production/);
+    expect(qstashClientFromEnv()).not.toBeNull();
   });
 
   it("builds a client when production is fully configured", () => {
