@@ -64,3 +64,47 @@ export function acceptsMatchActions(status: MatchStatus): boolean {
  * be missed.
  */
 export const ALL_MATCH_STATUSES: readonly MatchStatus[] = MATCH_STATUS;
+
+export type AddPlayerAvailability = {
+  /**
+   * The server will record this add as `waitlist` rather than `in`, because the match is at
+   * its cap. Not a refusal — the intent is still recorded and the person is promoted
+   * automatically when a place frees — but the host is told, because a host who writes
+   * somebody down and is not told they are twelfth has been misled by silence.
+   */
+  willWaitlist: boolean;
+};
+
+/**
+ * Whether the host may add somebody who is not on the app, and what will happen if they do.
+ *
+ * **Lives here rather than in a view-model so it can be bound to the server rule instead of
+ * transcribed.** `decideAddPlayer` is in `apps/web/src/server/match/add-player.ts`, which
+ * mobile cannot import — the exact situation that produced CV-33 and CV-34, where a screen
+ * kept its own copy of a server rule and the two drifted in opposite directions. A test in
+ * `apps/web` asserts this agrees with `decideAddPlayer` across every status, in both
+ * directions, which a list of statuses could never do.
+ *
+ * **`null` means do not render the control at all**, matching `cancelAvailability`'s
+ * convention on mobile. A disabled control reads as broken — F-2 settled that here — and a
+ * host who is not the host has no use for the answer.
+ *
+ * **Fullness does not hide the control, and that is deliberate.** `decideAddPlayer`
+ * waitlists a full match rather than refusing it, so hiding the button would offer *less*
+ * than the server accepts — which is the CV-34 mistake pointing the other way. Compare
+ * `canApproveGuest`, which *does* check fullness, because there the server genuinely
+ * refuses with `match_full`. The two differ because the server rules differ, not because
+ * anybody was inconsistent.
+ */
+export function addPlayerAvailability(args: {
+  status: MatchStatus;
+  isHost: boolean;
+  maxPlayers: number | null;
+  confirmed: number;
+}): AddPlayerAvailability | null {
+  if (!args.isHost) return null;
+  if (!acceptsMatchActions(args.status)) return null;
+  return {
+    willWaitlist: args.maxPlayers !== null && args.confirmed >= args.maxPlayers,
+  };
+}
