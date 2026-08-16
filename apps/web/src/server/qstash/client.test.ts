@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { createQStashClient, reminderTimes } from "./client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createQStashClient, qstashCallbackUrl, qstashClientFromEnv, qstashDemoReseedUrl, reminderTimes } from "./client";
 
 describe("QStash client", () => {
   it("calculates the two reminders and attendance close from kickoff", () => {
@@ -128,5 +128,207 @@ describe("QStash client", () => {
   it("treats an already-absent message as successfully cancelled", async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 404 }));
     await expect(createQStashClient({ token: "secret", fetcher }).cancel("msg-1")).resolves.toBeUndefined();
+  });
+});
+
+/**
+ * The production-only branches, which had no test of any kind.
+ *
+ * These are the hardest guards in the repo to trust, because nothing but a deploy
+ * exercises them: they read `NODE_ENV` and every local run and every CI run takes the
+ * other branch. That is the shape CV-23 went looking for, and this module is where the
+ * well was not dry.
+ *
+ * They are also not hypothetical. The `QSTASH_TOKEN` guard exists *because* of a
+ * production incident on 2026-08-15 — the variable was unset, `create` committed two
+ * match rows, the config assertion threw on the next line, and the host was told creation
+ * had failed while both matches sat in the database. A guard written in response to a real
+ * incident and then never asserted is the vacuous-test problem with worse consequences.
+ *
+ * Every variable is stubbed explicitly rather than relying on the ambient environment, so
+ * these say the same thing on a machine with a populated `.env.local` as on a bare one.
+ */
+describe("qstashClientFromEnv", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  const stub = (vars: Record<string, string>) => {
+    for (const name of ["QSTASH_TOKEN", "QSTASH_URL", "QSTASH_CURRENT_SIGNING_KEY", "QSTASH_NEXT_SIGNING_KEY"]) {
+      vi.stubEnv(name, vars[name] ?? "");
+    }
+  };
+
+  const PRODUCTION = {
+    QSTASH_TOKEN: "token",
+    QSTASH_URL: "https://us1-example.upstash.io",
+    QSTASH_CURRENT_SIGNING_KEY: "sig-current",
+    QSTASH_NEXT_SIGNING_KEY: "sig-next",
+  };
+
+  it("refuses to start production without a token, rather than silently not scheduling", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    stub({ ...PRODUCTION, QSTASH_TOKEN: "" });
+
+    expect(() => qstashClientFromEnv()).toThrowError(/QSTASH_TOKEN is required in production/);
+  });
+
+  it("refuses production without the signing keys the webhook verifies against", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    stub({ ...PRODUCTION, QSTASH_NEXT_SIGNING_KEY: "" });
+
+    expect(() => qstashClientFromEnv()).toThrowError(/SIGNING_KEY.* required in production/);
+  });
+
+  /**
+   * The region variable. Without it the client falls back to the EU-era global host while
+   * the instance is provisioned in US, so every publish 400s and no ball can be called.
+   */
+  it("refuses production without an explicit region URL", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    stub({ ...PRODUCTION, QSTASH_URL: "" });
+
+    expect(() => qstashClientFromEnv()).toThrowError(/QSTASH_URL is required in production/);
+  });
+
+  it("builds a client when production is fully configured", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    stub(PRODUCTION);
+
+    expect(qstashClientFromEnv()).not.toBeNull();
+  });
+
+  /**
+   * The other side of the same branch, and the reason the guards above are conditional:
+   * a developer without QStash credentials gets a working app with no reminders, not a
+   * crash on the create screen.
+   */
+  it("returns no client outside production instead of throwing", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    stub({});
+
+    expect(qstashClientFromEnv()).toBeNull();
+  });
+
+  it("does not demand the production-only variables outside production", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    stub({ QSTASH_TOKEN: "token" });
+
+    expect(qstashClientFromEnv()).not.toBeNull();
+  });
+});
+
+describe("createSchedule / listSchedules", () => {
+  /**
+   * The destination is appended **raw**, and this is the assertion that says so.
+   *
+   * `publish` percent-encoded it once and every publish 400'd, because QStash requires a
+   * destination "prefixed with a valid protocol" and `https%3A%2F%2F` fails that check
+   * first. The schedules endpoint takes the destination in the path the same way, so it
+   * would fail the same way — and this is a job that fires unattended, where a 400 is a
+   * landing page quietly staying broken rather than somebody watching a request fail.
+   */
+  it("posts to the schedules endpoint with the cron header and an unencoded destination", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(
+      JSON.stringify({ scheduleId: "scd_1" }), { status: 200 },
+    ));
+
+    await expect(createQStashClient({ token: "secret", fetcher }).createSchedule({
+      destination: "https://ball.example/api/webhooks/qstash/demo-reseed",
+      body: "{}",
+      cron: "CRON_TZ=America/Detroit 0 18 * * *",
+    })).resolves.toBe("scd_1");
+
+    expect(fetcher).toHaveBeenCalledWith(
+      "https://qstash.upstash.io/v2/schedules/https://ball.example/api/webhooks/qstash/demo-reseed",
+      expect.objectContaining({
+        method: "POST",
+        headers: expect.objectContaining({
+          "Upstash-Cron": "CRON_TZ=America/Detroit 0 18 * * *",
+        }),
+      }),
+    );
+  });
+
+  it("explains a rejected schedule with the body rather than the status alone", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response("invalid cron expression", { status: 400 }),
+    );
+
+    await expect(createQStashClient({ token: "secret", fetcher }).createSchedule({
+      destination: "https://ball.example/x", body: "{}", cron: "not a cron",
+    })).rejects.toThrow(/invalid cron expression/);
+  });
+
+  it("refuses a success response that carries no schedule id", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response("{}", { status: 200 }));
+
+    await expect(createQStashClient({ token: "secret", fetcher }).createSchedule({
+      destination: "https://ball.example/x", body: "{}", cron: "0 18 * * *",
+    })).rejects.toThrow(/no schedule id/);
+  });
+
+  /**
+   * The listing carries a dozen operational fields we do not use. Reading defensively
+   * matters because the only consumer decides whether to *create another schedule* — a
+   * malformed entry silently treated as a match would leave the reseed unregistered, and
+   * one treated as garbage would register a duplicate that rolls the demo twice a day.
+   */
+  it("keeps well-formed schedules and drops entries missing the fields it matches on", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify([
+      { scheduleId: "scd_1", cron: "0 18 * * *", destination: "https://ball.example/a", isPaused: false },
+      { scheduleId: "scd_2", cron: "0 9 * * *" },
+      "not an object",
+    ]), { status: 200 }));
+
+    await expect(createQStashClient({ token: "secret", fetcher }).listSchedules()).resolves.toEqual([
+      { scheduleId: "scd_1", cron: "0 18 * * *", destination: "https://ball.example/a" },
+    ]);
+  });
+});
+
+describe("qstashDemoReseedUrl", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("shares a base with the reminder callback rather than keeping its own", () => {
+    vi.stubEnv("QSTASH_CALLBACK_BASE_URL", "");
+    vi.stubEnv("BETTER_AUTH_URL", "https://ball.example/");
+
+    expect(qstashDemoReseedUrl()).toBe("https://ball.example/api/webhooks/qstash/demo-reseed");
+    expect(qstashCallbackUrl()).toBe("https://ball.example/api/webhooks/qstash/reminder");
+  });
+});
+
+describe("qstashCallbackUrl", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("falls back to the auth URL and strips a trailing slash before appending the path", () => {
+    vi.stubEnv("QSTASH_CALLBACK_BASE_URL", "");
+    vi.stubEnv("BETTER_AUTH_URL", "https://ball.example/");
+
+    expect(qstashCallbackUrl()).toBe("https://ball.example/api/webhooks/qstash/reminder");
+  });
+
+  it("prefers an explicit callback base over the auth URL", () => {
+    vi.stubEnv("QSTASH_CALLBACK_BASE_URL", "https://callbacks.example");
+    vi.stubEnv("BETTER_AUTH_URL", "https://ball.example");
+
+    expect(qstashCallbackUrl()).toBe("https://callbacks.example/api/webhooks/qstash/reminder");
+  });
+
+  /**
+   * Named because the alternative is worse than a crash: a destination built from
+   * `undefined` is a string QStash rejects with a 400 that says nothing about which
+   * variable was missing — the exact diagnostic failure CV-26 spent an evening on.
+   */
+  it("says which variables are missing rather than publishing to an undefined host", () => {
+    vi.stubEnv("QSTASH_CALLBACK_BASE_URL", "");
+    vi.stubEnv("BETTER_AUTH_URL", "");
+
+    expect(() => qstashCallbackUrl()).toThrowError(/QSTASH_CALLBACK_BASE_URL or BETTER_AUTH_URL/);
   });
 });

@@ -2,13 +2,25 @@
  * Integration check for the threshold-lock race. Hits a REAL database and is therefore
  * excluded from `pnpm test` (which only picks up `src/**`). Run it deliberately:
  *
- *   pnpm --filter @campus-ball/web exec vitest run scripts/verify-lock-race.test.ts
+ *   pnpm --filter @campus-ball/web test:integration
+ *
+ * That is the repo's own entry point — `vitest.integration.config.mts` — and it is the
+ * one to use rather than aiming vitest at this path by hand. The config sets the 60s
+ * timeouts these tests need and turns *off* file parallelism, because every script in
+ * this directory writes shared rows to the same live database; an ad-hoc invocation
+ * silently opts out of both. **Owner-run only**, per the board: these write to live Neon,
+ * and the command is pnpm-fronted, which agent sessions must not run.
  *
  * What it proves: when several people tap in at the same instant on a match sitting one
  * short of its threshold, exactly one of them observes the filling -> locked transition.
  * Without the row lock in loadMatchForUpdate they would all read the same stale count,
  * all believe they tipped it over, and the squad would get several "MATCH IS ON" pushes
  * — or, worse, the lock would be announced twice and trusted less each time.
+ *
+ * What it does NOT prove, recorded so the next reader does not over-read it: it covers
+ * `setRsvp` only. Three other write paths perform the same filling -> locked transition
+ * — `roleWrite` (service.ts), `approveGuest` (guest.ts) and, partially,
+ * `claimShadowProfiles` (guest.ts) — and none of them is exercised here.
  */
 
 import { config as loadEnv } from "dotenv";

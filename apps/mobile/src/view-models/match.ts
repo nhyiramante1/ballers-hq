@@ -23,29 +23,21 @@ export function isFinished(status: MatchSummary['status']): boolean {
 /**
  * Whether the server will accept an action on this match at all.
  *
- * Mirrors three server rules that happen to agree: `decideRsvp` refuses an unpublished or
- * cancelled match and anything past its end; role claims refuse `draft`, `cancelled`,
- * `completed` and `settled`; and `assertGuestTapInAllowed` refuses the same four. So one
- * predicate covers RSVP, roles and guest tap-in rather than three near-copies.
+ * Covers RSVP, roles and guest tap-in with one predicate: `decideRsvp` refuses an
+ * unpublished or cancelled match and anything past its end, role claims refuse `draft`,
+ * `cancelled`, `completed` and `settled`, and `assertGuestTapInAllowed` refuses the same
+ * four. The screens used to render those controls regardless, which meant offering a
+ * button whose only possible outcome was an error the reader could not have predicted.
  *
- * The screens used to render those controls regardless, which meant offering a button
- * whose only possible outcome was an error the reader could not have predicted. Showing a
- * control that cannot work is the dead-control failure this codebase keeps rejecting; the
- * new part here is that the control *looks* live rather than merely doing nothing.
+ * **No longer a near-copy.** This and `acceptsGuestTapIn` on web were two hand-maintained
+ * lists of the same four names, and this docblock used to say consolidating them into
+ * `packages/shared` was the right end state but not mine to take. The owner cleared it on
+ * 2026-08-16 and the server's `assertGuestTapInAllowed` delegates to the same declaration.
  *
- * **A near-copy of this exists in `apps/web/src/view-models/public-match.ts`** because the
- * poster needs the same answer and cannot import from here. Named identically on purpose.
- * Consolidating both into `packages/shared` is the right end state and is raised on the
- * board rather than taken unilaterally — that package is not mine.
- *
- * `live` is deliberately *open*. The server allows an RSVP right up to `matchEndsAt`,
- * because someone realising at kickoff that they cannot make it should still be able to
- * say so. Note the mock disagrees and rejects `live`; the server is the truth and the
- * disagreement is flagged for CB-22.
+ * `live` is deliberately *open* — see the shared module for why. The mock's disagreement
+ * about `live` is fixed as of this change; it is no longer a live drift.
  */
-export function acceptsActions(status: MatchSummary['status']): boolean {
-  return !isFinished(status) && status !== 'draft';
-}
+export { acceptsMatchActions as acceptsActions } from '@campus-ball/shared/match-rules';
 
 /** Why the controls are gone, in the reader's terms rather than the server's. */
 export function closedCopy(status: MatchSummary['status']): string {

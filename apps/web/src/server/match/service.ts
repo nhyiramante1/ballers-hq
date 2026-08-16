@@ -28,13 +28,12 @@ import { excludeDemoMatches } from "../demo-match/config";
 import { legacySquadId } from "../squad/service";
 import { scheduleMatchReminders } from "../qstash/service";
 import { loadHistories, toPlayerSummary } from "../player/service";
-import { lockSnapshotPayload } from "./attendance";
 import { loadMatchForUpdate, recordEvent } from "./repository";
+import { applyStatusTransition } from "./transition";
 import {
   countsAsConfirmed,
   deriveStatus,
   guestsPendingCount,
-  shouldConvertConditionals,
 } from "./state";
 
 type PlayerView = {
@@ -300,26 +299,14 @@ async function roleWrite(
 
     const after = await loadMatchForUpdate(tx, args.matchId);
     const statusAfter = deriveStatus(after.facts, after.players, after.roles, now);
-    if (shouldConvertConditionals(statusBefore, statusAfter)) {
-      await tx.update(matchPlayers).set({ rsvp: "in", updatedAt: now }).where(
-        and(eq(matchPlayers.matchId, args.matchId), eq(matchPlayers.rsvp, "conditional")),
-      );
-      await tx.update(matches).set({
-        status: statusAfter,
-        lockedAt: before.facts.lockedAt ?? now,
-        updatedAt: now,
-      }).where(eq(matches.id, args.matchId));
-      await recordEvent(tx, {
-        kind: "match.locked",
-        matchId: args.matchId,
-        payload: lockSnapshotPayload(after.players.filter(countsAsConfirmed).map((player) => player.id)),
-      });
-    } else {
-      await tx.update(matches).set({ status: statusAfter, updatedAt: now }).where(eq(matches.id, args.matchId));
-    }
-    if (statusAfter === "at_risk" && statusBefore !== "at_risk") {
-      await recordEvent(tx, { kind: "match.at_risk", matchId: args.matchId });
-    }
+    await applyStatusTransition(tx, {
+      matchId: args.matchId,
+      statusBefore,
+      lockedAtBefore: before.facts.lockedAt,
+      statusAfter,
+      after,
+      now,
+    });
     await recordEvent(tx, {
       kind: `role.${args.action === "claim" ? "claimed" : "released"}`,
       matchId: args.matchId,

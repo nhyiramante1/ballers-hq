@@ -10,6 +10,7 @@ import {
 } from "@campus-ball/db";
 import type { Db } from "@campus-ball/db";
 import type { GuestTapInInput, MatchStatus, PublicMatch } from "@campus-ball/shared";
+import { acceptsMatchActions } from "@campus-ball/shared/match-rules";
 import {
   expectedTurnout,
   reliabilityBadge,
@@ -17,8 +18,8 @@ import {
   type MatchOutcome,
 } from "@campus-ball/shared/reliability";
 import { ApiError } from "../errors";
-import { lockSnapshotPayload } from "./attendance";
 import { loadMatchForUpdate, recordEvent } from "./repository";
+import { applyStatusTransition } from "./transition";
 import { promoteFromWaitlist } from "./rsvp";
 import { profileSeed } from "../profile/model";
 import { excludeDemoMatches, isDemoMatchSlug } from "../demo-match/config";
@@ -26,7 +27,6 @@ import {
   countsAsConfirmed,
   deriveStatus,
   guestsPendingCount,
-  shouldConvertConditionals,
 } from "./state";
 
 export function normalizeSnapHandle(value: string): string {
@@ -59,8 +59,15 @@ export function assertPublicMatchWritable(slug: string): void {
   }
 }
 
+/**
+ * Delegates to the shared predicate rather than keeping a fourth copy of the four status
+ * names. This function *was* the copy the two client mirrors were checked against, and the
+ * probe on 2026-08-16 showed that checking them against it was not enough: mutating this
+ * list left both clients' tests passing, because each was asserted against its own literal.
+ * Now there is one list, and there is nothing left to drift from.
+ */
 export function assertGuestTapInAllowed(status: MatchStatus): void {
-  if (["draft", "cancelled", "completed", "settled"].includes(status)) {
+  if (!acceptsMatchActions(status)) {
     throw new ApiError("not_found", "Match is not open for guest tap-in");
   }
 }
@@ -360,23 +367,17 @@ export async function approveGuest(
 
     const after = await loadMatchForUpdate(tx, args.matchId);
     const statusAfter = deriveStatus(after.facts, after.players, after.roles, now);
-    if (shouldConvertConditionals(statusBefore, statusAfter)) {
-      await tx.update(matchPlayers).set({ rsvp: "in", updatedAt: now }).where(
-        and(eq(matchPlayers.matchId, args.matchId), eq(matchPlayers.rsvp, "conditional")),
-      );
-      await tx.update(matches).set({
-        status: statusAfter,
-        lockedAt: loaded.facts.lockedAt ?? now,
-        updatedAt: now,
-      }).where(eq(matches.id, args.matchId));
-      await recordEvent(tx, {
-        kind: "match.locked",
-        matchId: args.matchId,
-        payload: lockSnapshotPayload(after.players.filter(countsAsConfirmed).map((player) => player.id)),
-      });
-    } else {
-      await tx.update(matches).set({ status: statusAfter, updatedAt: now }).where(eq(matches.id, args.matchId));
-    }
+    // Gains the `match.at_risk` announcement this copy was missing. Unreachable today —
+    // approving a guest can only raise the confirmed count, never drop it below the
+    // threshold — but it was a divergence, and divergences are what this extraction ends.
+    await applyStatusTransition(tx, {
+      matchId: args.matchId,
+      statusBefore,
+      lockedAtBefore: loaded.facts.lockedAt,
+      statusAfter,
+      after,
+      now,
+    });
   });
 }
 
@@ -429,11 +430,33 @@ export async function claimShadowProfiles(
       await promoteFromWaitlist(tx, shadow.matchId, now);
       const after = await loadMatchForUpdate(tx, shadow.matchId);
       const statusAfter = deriveStatus(after.facts, after.players, after.roles, now);
-      await tx.update(matches).set({ status: statusAfter, updatedAt: now })
-        .where(eq(matches.id, shadow.matchId));
-      if (statusAfter === "at_risk" && statusBefore !== "at_risk") {
-        await recordEvent(tx, { kind: "match.at_risk", matchId: shadow.matchId });
-      }
+      /**
+       * **The gap this fixes, on the owner's explicit instruction (2026-08-16).**
+       *
+       * This wrote `status` and announced `at_risk`, and did nothing else — no conditional
+       * conversion, no `lockedAt` stamp, no `match.locked`. A match that locked through a
+       * shadow claim therefore stored `status = "locked"` with `lockedAt` still null, and
+       * `deriveStatus` reads exactly that field to tell AT_RISK from FILLING. So the next
+       * drop below threshold would read as "not there yet" rather than "was on, now isn't",
+       * the squad would never be told the game was in trouble, and `adjudicateNoShows`
+       * would skip the match as `never_locked` — no attendance recorded for a ball that was
+       * really on.
+       *
+       * Reachability is narrow and was worth stating rather than assuming: the merge branch
+       * can only hold the confirmed count level or lower it, so the lock has to come from
+       * the `promoteFromWaitlist` call above, which can raise it. That is possible but not
+       * common, and the path is not currently exposed as an HTTP route. It is fixed anyway
+       * — a transaction that is wrong only when rarely reached is still wrong, and the next
+       * person to route it would inherit the bug rather than write it.
+       */
+      await applyStatusTransition(tx, {
+        matchId: shadow.matchId,
+        statusBefore,
+        lockedAtBefore: before.facts.lockedAt,
+        statusAfter,
+        after,
+        now,
+      });
     }
     const updatedProfiles = await tx.update(profiles).set({ claimedShadowAt: now, updatedAt: now })
       .where(eq(profiles.userId, args.userId)).returning({ userId: profiles.userId });

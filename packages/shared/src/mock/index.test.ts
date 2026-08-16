@@ -8,6 +8,8 @@ import {
   transferHostInput,
   venueSchema,
 } from "../contract";
+import { acceptsMatchActions } from "../match-rules";
+import { MATCH_STATUS } from "../types";
 import { ApiClientError, createFixtureState, createMockApi } from "./index";
 
 async function expectCode(promise: Promise<unknown>, code: ApiClientError["code"]): Promise<void> {
@@ -64,6 +66,31 @@ describe("mock match API", () => {
     match.status = "cancelled";
 
     await expectCode(createMockApi(state).setRsvp(match.id, { rsvp: "in" }), "match_cancelled");
+  });
+
+  /**
+   * The mock and the rule the server implements, over every status.
+   *
+   * **Nothing pinned this before, which is why it was wrong for months in two directions
+   * at once.** The mock refused `live`, catalogued as CB-22, and separately *accepted* a
+   * `draft` that `decideRsvp` refuses — and the whole test suite passed while both were
+   * true, because the mock was only ever asserted against the cases somebody had thought
+   * to write down. A module whose only counterparty is itself needs a rule to answer to.
+   *
+   * Iterated over the domain vocabulary rather than a list, so a status added later is
+   * covered here without anyone remembering.
+   */
+  it.each(MATCH_STATUS)("accepts an RSVP on a %s match exactly when the rule does", async (status) => {
+    const state = createFixtureState();
+    const match = state.matches[0];
+    if (!match) throw new Error("Missing fixture match");
+    match.status = status;
+    match.maxPlayers = null;
+
+    const result = await createMockApi(state).setRsvp(match.id, { rsvp: "out" })
+      .then(() => "allowed" as const, () => "refused" as const);
+
+    expect(result).toBe(acceptsMatchActions(status) ? "allowed" : "refused");
   });
 
   it("throws match_full when joining a full match", async () => {

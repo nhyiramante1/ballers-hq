@@ -1,4 +1,5 @@
 import type { MatchDetail, MatchPlayer } from "@campus-ball/shared/contract";
+import { acceptsMatchActions } from "@campus-ball/shared/match-rules";
 
 /**
  * What the authenticated match screen states, decided outside the component.
@@ -58,13 +59,15 @@ const CLOSED_REASON: Record<MatchDetail["status"], string> = {
  *
  * The test for this is an *agreement* with `decideRsvp` rather than a second list of
  * statuses, since a list is what drifted.
+ *
+ * **The list is now gone entirely.** `acceptsMatchActions` is the single declaration the
+ * mobile view-model and the server's `assertGuestTapInAllowed` also use, so the four-name
+ * list this function used to spell out cannot disagree with them any more. The agreement
+ * test below stays, because it binds to `decideRsvp` — which decides over *facts* rather
+ * than status and is therefore still an independent rule worth checking against.
  */
 export function authedMatchSummary(match: MatchDetail): AuthedMatchSummary {
-  const answerable =
-    match.status === "filling" ||
-    match.status === "locked" ||
-    match.status === "at_risk" ||
-    match.status === "live";
+  const answerable = acceptsMatchActions(match.status);
   return {
     statusLabel: STATUS_LABEL[match.status],
     answerable,
