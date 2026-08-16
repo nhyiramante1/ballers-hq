@@ -1210,6 +1210,8 @@ Nothing here was gated, and neither should be read as though it had been.
 |---|---|---|
 | `claude-og/cv-28-signed-out-states` | Hooks stopped rewriting the cause of their own failures | Signing out left Home showing a bare button with no text |
 | `claude-og/cv-29-cancel-control` | A host can call a ball off | A real match was on the pitch that afternoon with no way to cancel it |
+| `claude-og/cv-30-guest-approval` | A host can approve a pending guest | A guest was stuck at PENDING APPROVAL with nothing able to approve them |
+| `claude-og/cv-32-web-match-route` | An authenticated web match page | The owner chose it over the stopgap, so the guest-tap-in trap stayed open until it landed |
 
 ### CV-29 — where to look hardest
 
@@ -1223,6 +1225,28 @@ Nothing here was gated, and neither should be read as though it had been.
   cancelling cannot be undone and it changes the evening for people who are not holding the
   phone. If you disagree, that is a product call worth making explicitly rather than by
   editing it in passing.
+
+### CV-32 — where to look hardest
+
+- **The route is session-gated by `redirect`, and that is the whole security boundary.**
+  Verified in a browser that a signed-out visitor renders no match data, but that is one
+  observation, not a proof. `get` also throws `not_found` for a draft the viewer does not
+  host, which this route turns into `notFound()` — worth confirming that is the only
+  visibility rule in play and that nothing here re-derives one.
+- **`viewer.rsvp` can be `waitlist`,** which is assigned rather than chosen, so the control
+  displays a wider type than it offers. If that is wrong it is wrong quietly: a waitlisted
+  member would read as not having answered.
+- Two home tests pinned `href="/m/slug-a"` and were updated. One now asserts the poster link
+  is *absent*, which is the actual fix — if that assertion is ever deleted, the trap can
+  return without anything failing.
+
+### CV-30 — where to look hardest
+
+Already collected: **CV-33 found the missing fullness refusal and it was a real defect.**
+The finding stands and the correction is merged. My justification for omitting it did not
+survive contact — I argued the count could be stale, but `status` arrives in the same
+payload and is stale identically, and I used `status` to hide the control. Recorded because
+the reasoning error is more reusable than the fix.
 
 ### CV-28 — where to look hardest
 
