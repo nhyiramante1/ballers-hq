@@ -116,11 +116,50 @@ export function qstashClientFromEnv(): QStashClient | null {
       (!process.env["QSTASH_CURRENT_SIGNING_KEY"] || !process.env["QSTASH_NEXT_SIGNING_KEY"])) {
     throw new Error("QSTASH_CURRENT_SIGNING_KEY and QSTASH_NEXT_SIGNING_KEY are required in production");
   }
+  /**
+   * The fourth required variable, which this guard was missing.
+   *
+   * `createQStashClient` falls back to `https://qstash.upstash.io`, and that default is
+   * wrong for this deployment: the QStash instance is provisioned in **US** region, and
+   * the default is the EU-era global host. `publishFailure` above already names
+   * "`QSTASH_URL` pointing at the wrong region" as one of the two values most likely to
+   * be behind an otherwise identical 400.
+   *
+   * Unset in production, every publish fails — and it fails at match creation, where
+   * `create` deletes the half-made match and tells the host it did not work. So the
+   * symptom is "nobody can call a ball at all", discovered in production, which is
+   * exactly what the two guards above exist to prevent. Left out, the deployment fact
+   * that this variable is required lived only on the board.
+   *
+   * Absent outside production for the same reason as the others: local development runs
+   * against whatever default is convenient and is never publishing for real.
+   */
+  if (process.env["NODE_ENV"] === "production" && !process.env["QSTASH_URL"]) {
+    throw new Error("QSTASH_URL is required in production");
+  }
   return createQStashClient({ token, baseUrl: process.env["QSTASH_URL"] });
 }
 
+/**
+ * `||` rather than `??`, and the difference is a real failure rather than a style choice.
+ *
+ * `??` falls through only on `null`/`undefined`. An environment variable that is *defined
+ * and empty* is a string, so `QSTASH_CALLBACK_BASE_URL=""` was not nullish, the fallback
+ * to `BETTER_AUTH_URL` never ran, and this threw
+ * "QSTASH_CALLBACK_BASE_URL or BETTER_AUTH_URL is required" while `BETTER_AUTH_URL` was
+ * set correctly the whole time — a message naming the variable that was fine.
+ *
+ * Set-but-empty is not a contrived state: it is what the Vercel dashboard produces when a
+ * variable is added and its value left blank, and what `QSTASH_CALLBACK_BASE_URL=` in an
+ * env file means. `env.ts` already settled this for the rest of the app —
+ * `optional()` is `process.env[name] || undefined`, using `||` for exactly this reason —
+ * and this line was the one place that did not follow it.
+ *
+ * The consequence is not local: reminder scheduling is mandatory, so `create` deletes the
+ * half-made match and tells the host it failed. One blank field, and no ball can be called.
+ */
 export function qstashCallbackUrl(): string {
-  const base = process.env["QSTASH_CALLBACK_BASE_URL"] ?? process.env["BETTER_AUTH_URL"];
+  const base = process.env["QSTASH_CALLBACK_BASE_URL"] || process.env["BETTER_AUTH_URL"];
   if (!base) throw new Error("QSTASH_CALLBACK_BASE_URL or BETTER_AUTH_URL is required");
   return `${base.replace(/\/$/, "")}/api/webhooks/qstash/reminder`;
 }

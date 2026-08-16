@@ -63,16 +63,37 @@ describe('match view model', () => {
     expect(ordered.map((match) => match.id)).toEqual(['filling']);
   });
 
+  /**
+   * Mirrors three server rules that agree: `decideRsvp` refuses unpublished and
+   * cancelled matches, role claims refuse draft/cancelled/completed/settled, and
+   * `assertGuestTapInAllowed` refuses the same four. Rendering the controls anyway
+   * meant offering a button whose only outcome was an error.
+   *
+   * **This cannot be bound to the server rule the way `acceptsGuestTapIn` now is on web**,
+   * because the rules live in `apps/web/src/server/**` and the mobile vitest project has
+   * no path to them — which is the whole reason `acceptsActions` is a near-copy rather
+   * than an import. Consolidating the predicate into `packages/shared` is the fix and is
+   * a decision for the owner, since that package is not this lane's.
+   *
+   * What *is* available is exhaustiveness. Keyed as a `Record<MatchStatus, boolean>` over
+   * the frozen domain vocabulary rather than two literal arrays, so a status added to
+   * `MATCH_STATUS` fails the typecheck here until somebody states an answer for it. The
+   * previous form — two hardcoded arrays naming the same four statuses as the function
+   * under test — would have gone on passing while silently covering neither.
+   */
   it('accepts actions on exactly the statuses the server accepts', () => {
-    // Mirrors three server rules that agree: `decideRsvp` refuses unpublished and
-    // cancelled matches, role claims refuse draft/cancelled/completed/settled, and
-    // `assertGuestTapInAllowed` refuses the same four. Rendering the controls anyway
-    // meant offering a button whose only outcome was an error.
-    for (const status of ['filling', 'at_risk', 'locked', 'live'] as const) {
-      expect(acceptsActions(status)).toBe(true);
-    }
-    for (const status of ['draft', 'cancelled', 'completed', 'settled'] as const) {
-      expect(acceptsActions(status)).toBe(false);
+    const expected: Record<MatchStatus, boolean> = {
+      filling: true,
+      at_risk: true,
+      locked: true,
+      live: true,
+      draft: false,
+      cancelled: false,
+      completed: false,
+      settled: false,
+    };
+    for (const [status, accepted] of Object.entries(expected) as [MatchStatus, boolean][]) {
+      expect(acceptsActions(status)).toBe(accepted);
     }
   });
 

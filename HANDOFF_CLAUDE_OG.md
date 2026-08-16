@@ -135,8 +135,14 @@ when collected.
 
 **Open and yours:**
 
-1. **Push, mobile half.** `expo-notifications ~57.0.11` is installed. **Blocked on a
-   decision New's sender makes:** direct APNs needs the *native* device token from
+1. **Push, mobile half.** ⚠️ **`expo-notifications` is NOT installed.** This document said
+   it was, on 2026-08-16, and that was wrong — checked on the probe pass: it is absent from
+   `apps/mobile/package.json`, absent from `node_modules`, and referenced nowhere in
+   `apps/`. `WORKPLAN.md` §12 has it right ("not in `apps/mobile/package.json` and cannot be
+   added from an agent session"); this file introduced the error when it was rewritten.
+   So there are **two** owner actions on this item, not one — the install, and the token
+   shape below. **Blocked on a decision New's sender makes:** direct APNs needs the *native*
+   device token from
    `getDevicePushTokenAsync()`, not the `ExponentPushToken[...]` from
    `getExpoPushTokenAsync()`. Register the wrong one and it stores fine, passes every test,
    and silently never delivers. Also needs iOS permission purpose strings.

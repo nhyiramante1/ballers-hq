@@ -1,9 +1,37 @@
+import { MATCH_STATUS } from "@campus-ball/shared";
 import { createMockApi } from "@campus-ball/shared/mock";
 import { describe, expect, it } from "vitest";
 
+import { assertGuestTapInAllowed } from "@/server/match/guest";
 import { acceptsGuestTapIn, formatKickoff, publicCountCopy, publicHeadline, publicRoleBlocker, publicRosters, showsReliabilityMark, thresholdSlots } from "./public-match";
 
 describe("public match view model", () => {
+  /**
+   * The poster and the server, asked the same question about the same status.
+   *
+   * **Written as an agreement rather than a second list**, for the reason CV-34 paid for:
+   * a list can only ever restate what the implementation already believes, so it passes
+   * whichever way the rule drifts. `acceptsGuestTapIn` claims in its docblock to mirror
+   * `assertGuestTapInAllowed`, and until now the only thing checking that claim was two
+   * hardcoded arrays holding the same four names as the function under test.
+   *
+   * Iterated over `MATCH_STATUS` rather than a literal, so a status added to the domain
+   * vocabulary arrives here without anyone remembering to add it — which is the case a
+   * list cannot cover and the one most likely to be missed.
+   *
+   * The two are in agreement today; this binds them so they stay that way.
+   */
+  it.each(MATCH_STATUS)("agrees with the server about a guest tapping in on a %s match", (status) => {
+    let serverAllows = true;
+    try {
+      assertGuestTapInAllowed(status);
+    } catch {
+      serverAllows = false;
+    }
+
+    expect(acceptsGuestTapIn(status)).toBe(serverAllows);
+  });
+
   it("offers guest tap-in on exactly the statuses accepted by the server", () => {
     for (const status of ["filling", "at_risk", "locked", "live"] as const) {
       expect(acceptsGuestTapIn(status)).toBe(true);

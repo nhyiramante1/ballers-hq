@@ -22,6 +22,14 @@ export async function parseJson<T>(request: Request, schema: ZodType<T>): Promis
 
   const parsed = schema.safeParse(body);
   if (!parsed.success) {
+    /**
+     * Logged, not returned. The client message stays deliberately generic — schema shape
+     * is server internals — but throwing away *which field* failed left no record of it
+     * anywhere, and that is the CV-26 shape: a layer that knows the reason discarding it
+     * on the way up, so the next diagnosis has to be argued from the outside. `issues`
+     * names the path and the expected type, which is the whole answer.
+     */
+    console.error("[api] request body failed contract validation", parsed.error.issues);
     throw new ApiError("validation_failed", "Request body is invalid");
   }
   return parsed.data;
