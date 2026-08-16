@@ -191,3 +191,41 @@ export function canRemovePlayer(args: {
   if (!acceptsMatchActions(args.status)) return false;
   return args.source === "host_added";
 }
+
+/**
+ * Whether this viewer may vouch for this player's attendance — CV-35.
+ *
+ * **Mirrors `decideVouch` in `apps/web/src/server/match/attendance.ts`**, which mobile cannot
+ * import, and is bound to it by an agreement test in `apps/web` rather than transcribed. That
+ * binding is the lesson of CV-33 and CV-34, where a screen kept its own copy of a server rule
+ * and the two drifted in opposite directions.
+ *
+ * **Why this control matters more than most.** `adjudicateNoShows` marks people as no-shows
+ * automatically at attendance close. Vouching is the *only* correction path, so without a
+ * surface the product can damage somebody's show rate — the number the whole assurance model
+ * rests on — and offer them no way to contest it.
+ *
+ * The rules, each answering a different question:
+ *
+ * - **`completed` only.** Before that there is nothing to correct; `settled` has published
+ *   the ratings, so the window has closed.
+ * - **Never for yourself.** Vouching for your own attendance is just asserting it again, and
+ *   the mark exists precisely because the assertion was doubted.
+ * - **The host, or somebody who checked in.** Both were there. A player who did not check in
+ *   has no more standing than the record already has.
+ * - **Only a `no_show`.** Anything else is already resolved, and the server says so with
+ *   `already_resolved` rather than an error — offering the control there would invite a tap
+ *   that changes nothing.
+ */
+export function canVouchForPlayer(args: {
+  status: MatchStatus;
+  isHost: boolean;
+  isSelf: boolean;
+  reporterCheckedIn: boolean;
+  subjectAttendance: "unknown" | "present" | "late" | "no_show";
+}): boolean {
+  if (args.status !== "completed") return false;
+  if (args.isSelf) return false;
+  if (!args.isHost && !args.reporterCheckedIn) return false;
+  return args.subjectAttendance === "no_show";
+}
