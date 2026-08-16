@@ -19,8 +19,26 @@ export function createQStashClient(args: {
   const fetcher = args.fetcher ?? fetch;
   return {
     async publish(message) {
+      /**
+       * The destination is appended **raw**, not percent-encoded.
+       *
+       * It was encoded, and that returned `400` from Upstash for every publish — the
+       * first three real attempts to call a ball in production, on 2026-08-15. QStash
+       * requires the destination to be "prefixed with a valid protocol", and
+       * `encodeURIComponent` turns `https://` into `https%3A%2F%2F`, which fails that
+       * check before anything else is looked at.
+       *
+       * Verified against Upstash's own SDK rather than reasoned about: `@upstash/qstash`
+       * builds the request as `new URL([baseUrl, ...path].join("/"))` with
+       * `path: ["v2", "publish", getRequestPath(request)]`, and `getRequestPath` returns
+       * `request.url` untouched. No encoding at any layer.
+       *
+       * This could not be caught by the existing test, which asserted the encoded string
+       * against a mocked fetcher — it restated the implementation rather than describing
+       * what QStash accepts, so it agreed with the bug. See the test for the replacement.
+       */
       const response = await fetcher(
-        `${baseUrl}/v2/publish/${encodeURIComponent(message.destination)}`,
+        `${baseUrl}/v2/publish/${message.destination}`,
         {
           method: "POST",
           headers: {
