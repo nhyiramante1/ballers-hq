@@ -155,6 +155,19 @@ function fixtureId(group: number, item: number): string {
   return `${group}0000000-0000-4000-8000-${String(item).padStart(12, "0")}`;
 }
 
+/**
+ * The one squad every fixture match belongs to, declared once.
+ *
+ * Both the `squads` row and the `squad` on each `MatchDetail` are built from this. Writing
+ * the id and name twice is how a mock ends up with a match pointing at a squad the same
+ * state does not contain — a disagreement no type can catch, since both halves are valid on
+ * their own. That duplication is CN-16's open finding and it has cost this repo five
+ * instances already.
+ *
+ * Group 6 continues the file's convention: 1 is players, 2 is matches, 5 is the guest.
+ */
+const FIXTURE_SQUAD_REF = { id: fixtureId(6, 1), name: LEGACY_SQUAD_NAME } as const;
+
 function history(clock: FixtureClock, showPattern: boolean[]): MatchOutcome[] {
   return showPattern.map((showed, index) => {
     const kickoffAt = new Date(clock.baseKickoff.getTime() - (index + 1) * 7 * DAY);
@@ -278,6 +291,7 @@ function makeMatch(
     id: matchIds[index] ?? fixtureId(2, index + 1),
     slug: ["friday-fill", "one-more", "match-on", "need-two"][index] ?? `match-${index}`,
     status,
+    squad: FIXTURE_SQUAD_REF,
     hostId: players[0]?.id ?? fixtureId(1, 1),
     venue: fixtureVenue(index),
     kickoffAt: new Date(clock.baseKickoff.getTime() + index * DAY).toISOString(),
@@ -338,8 +352,9 @@ export function createFixtureState(anchor: Date = FIXTURE_ANCHOR): MockState {
      */
     squads: [
       {
-        id: fixtureId(6, 1),
-        name: LEGACY_SQUAD_NAME,
+        // Same source as the `squad` on every fixture match, so the two cannot disagree.
+        id: FIXTURE_SQUAD_REF.id,
+        name: FIXTURE_SQUAD_REF.name,
         handle: LEGACY_SQUAD_HANDLE,
         memberIds: players.map((player) => player.id),
         archivedAt: null,

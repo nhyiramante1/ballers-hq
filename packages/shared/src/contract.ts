@@ -107,10 +107,29 @@ export const matchViewerSchema = z.object({
 });
 export type MatchViewer = z.infer<typeof matchViewerSchema>;
 
+/**
+ * Which squad a match belongs to, carried on the match itself.
+ *
+ * Just enough to label a card. The brief's Home is a **combined** feed across every squad
+ * the viewer belongs to, and it requires that "every card identifies its squad, so a
+ * combined feed is never ambiguous" — which is impossible if the match does not say. The
+ * database has been ready for this since CB-27 made `matches.squad_id` non-null.
+ *
+ * A name and an id rather than the whole `Squad`: a card needs a label and a link target,
+ * and `memberCount`/`isOwner`/`isArchived` are answers to questions nobody asks while
+ * reading a list of matches. Whoever needs them here should have to decide to add them.
+ */
+export const squadRefSchema = z.object({
+  id,
+  name: z.string(),
+});
+export type SquadRef = z.infer<typeof squadRefSchema>;
+
 export const matchSummarySchema = z.object({
   id,
   slug: z.string(),
   status: z.enum(MATCH_STATUS),
+  squad: squadRefSchema,
   hostId: id,
   venue: venueSchema,
   kickoffAt: isoDateTime,

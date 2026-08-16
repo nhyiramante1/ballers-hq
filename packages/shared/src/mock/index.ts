@@ -313,6 +313,22 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
         throw new ApiClientError("validation_failed", "Unknown venue");
       }
 
+      /**
+       * The squad the ball is called in.
+       *
+       * Resolved from the host's membership because `createMatchInput` does not carry a
+       * `squadId` yet — the server does the same thing today via `legacySquadId(db)`, and
+       * both become `input.squadId` in the same commit that gives the create screens a way
+       * to choose. Refusing a host who belongs to no squad rather than defaulting to the
+       * first one: a match belongs to exactly one squad by the brief's own invariant, and
+       * picking a squad the host is not in would write that invariant a match it cannot
+       * satisfy.
+       */
+      const squad = state.squads.find((entry) => entry.memberIds.includes(host.id));
+      if (!squad) {
+        throw new ApiClientError("not_a_squad_member", "Join a squad before calling a ball");
+      }
+
       const id = createId();
       const match: MatchDetail = {
         id,
@@ -320,6 +336,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
         // The real create endpoint publishes in the same transaction. Keeping the mock
         // aligned prevents UI work from succeeding against an unreachable draft state.
         status: "filling",
+        squad: { id: squad.id, name: squad.name },
         hostId: host.id,
         venue: selectedVenue,
         kickoffAt: input.kickoffAt,
