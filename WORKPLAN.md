@@ -1361,6 +1361,7 @@ New may renumber, and should say so here if it does.
 | CB-22 | Mock/server drift catalogue | OG | 🟡 PARTIAL — the `live`/`draft` RSVP drift is closed (`4c8770f`); the sweep for others was never finished |
 | CB-14 | Push does not send | New (sender) + OG (mobile) | 🔴 OPEN — blocked on the device-token shape, and on TestFlight before any device can receive one |
 | CB-28 | Squads: `createMatchInput` has no `squadId` | New | 🔴 OPEN — deliberate, lands with the operations |
+| **CB-34** | **The four squad operations have no routes.** Contract, `MatchApi` and http client all landed; `find apps/web/src/app/api -ipath "*squad*"` returns nothing, so all four 404 | New | 🔴 OPEN — filed at merge time on purpose, see below |
 | **CB-33** | **A host-added player can never be removed.** No DELETE handler exists; `setRsvp` addresses players by `userId` and theirs is null | New (route + mock) + OG (control) | 🔴 **DECIDED — owner 2026-08-16: build the DELETE handler** |
 | **CV-39** | **DEFECT, live: a match you answered `out` vanishes from the web home with no route back.** Web only — mobile is fine | OG | 🔴 **OPEN — owner hit this in production 2026-08-16** |
 | **CV-40** | Home framing: "Upcoming matches" rather than "N balls you haven't answered", each carrying an RSVP badge, colour-coded to encourage locking in. Mirror on mobile | OG | 🟡 OPEN — owner's spec; two details still needed |
@@ -1631,6 +1632,30 @@ greeting", on the grounds that a large greeting pushes the answer the reader cam
 further down the page. That reasoning survives: "Dashboard" is a label, not a greeting, so
 it can be a proper heading without reintroducing the problem — but it should stay compact
 for exactly the reason the comment gives, rather than growing into a hero.
+
+### CB-34 — the squad operations exist in the contract and nowhere else
+
+**Filed at the moment CB-28 was merged, deliberately, rather than after somebody rediscovers
+it.** Four contract entries, four `MatchApi` methods and four http-client methods are on
+`main`; there is no `apps/web/src/app/api/**/squad*` route of any kind, so `listMySquads`,
+`searchSquads`, `createSquad` and `joinSquad` all 404 in HTTP mode.
+
+**This is the same state `addPlayer` sat in**, and that one was found by a sweep months
+later, filed as a dead contract route, and only built because the owner then approved CB-30.
+`listVenues` shipped this way too. The pattern is now three deep.
+
+**The distinction between *staged* and *dead* is not intent.** `addPlayer` was surely
+intended when it was added; what made it dead was that nothing tracked the second half.
+Being explicit about the sequencing in a commit message does not survive the commit being
+scrolled past — this row is the thing that survives.
+
+**So the rule this row proposes, for the owner or New to accept or reject:** a contract entry
+merged without its route gets a register row in the same change. It costs a line and it is
+the only mechanism that has actually caught this class. The alternative is a type system that
+believes a promise the product cannot keep.
+
+**Also still open from CB-28:** `leaveSquad`, correctly held back — its transfer-or-cancel
+decision is the correctness-critical part and now has pglite on `main` to be tested against.
 
 ### CB-33 — a host-added player is permanent, and that is a threshold hazard
 
