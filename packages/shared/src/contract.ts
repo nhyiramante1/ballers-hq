@@ -223,9 +223,19 @@ export type Squad = z.infer<typeof squadSchema>;
  * What a stranger searching sees, and **deliberately narrower than `Squad`**.
  *
  * `SQUADS_BRIEF.md`: "Search results should show only safe discovery data: name/handle and
- * member count, not match lists or member profiles." Search is unauthenticated discovery
- * over every squad in the system, so this is the same category of decision as
- * `publicMatchSchema` — widening it publishes something about a group to people outside it.
+ * member count, not match lists or member profiles." Search reaches **every squad in the
+ * system**, so this is the same category of decision as `publicMatchSchema` — widening it
+ * publishes something about a group to people outside it.
+ *
+ * **The route requires a session; this said "unauthenticated" and that was wrong.** Corrected
+ * because it is the same defect the leave transaction had one file away — a comment claiming
+ * a property the code does not have — and this one fails in the dangerous direction: a reader
+ * trusting it could drop `requireUserId` from the search route believing the shape was
+ * designed for anonymous callers.
+ *
+ * **Auth does not make the narrow shape unnecessary**, which is the point worth keeping. The
+ * threat is not anonymity, it is *distance*: a signed-in member of one squad is still a
+ * stranger to every other squad in the system, and search hands them a row about each one.
  *
  * It is a separate schema rather than a subset of `Squad` so that adding a field to the
  * member view cannot silently add it to the stranger view. That is exactly how
