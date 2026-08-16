@@ -1,6 +1,8 @@
 import type { MatchSummary } from "@campus-ball/shared/contract";
 import type { Rsvp } from "@campus-ball/shared";
 
+export { rsvpBadge, type RsvpBadge, type RsvpTone } from "@campus-ball/shared/match-rules";
+
 export type HomeMatch = MatchSummary;
 
 /** Nothing left to do on these, so they never appear on the home screen. */
@@ -130,54 +132,4 @@ export function homeCounts(match: Pick<HomeMatch, "counts">): {
     likely: expectedTurnout === null ? null : `~${Math.round(expectedTurnout)}`,
     guests: guestsPending === 0 ? null : `${guestsPending}`,
   };
-}
-
-export type RsvpTone = "in" | "conditional" | "waitlist" | "unanswered" | "out";
-
-export type RsvpBadge = {
-  label: string;
-  tone: RsvpTone;
-  /**
-   * The state the screen wants the reader to move toward. Exactly one tone carries it, and
-   * it is `unanswered` rather than `in`: a reader already in needs no encouragement, and
-   * joining is the single most important action in the product.
-   */
-  nudge: boolean;
-};
-
-/**
- * The viewer's own answer, as a badge on the card.
- *
- * **The badges exist because the section heading used to carry this meaning.** The screen
- * said "N balls you haven't answered" over a list that was unanswered by construction, so
- * the answer never had to appear on a card. A single upcoming list dissolves that heading,
- * and without a badge the state most worth acting on would become the only unlabelled one.
- *
- * **The tones are a ladder, not a palette.** The visual reward increases toward a firm
- * commitment, which is what "encourage people to lock in" has to mean if it is to mean
- * anything beyond a colour: `in` is the only filled badge, and `conditional` sits
- * deliberately adjacent to it as an outline, because a conditional pledge *is* one step
- * short of in rather than a different kind of thing.
- *
- * **`waitlist` is amber and never green.** The person tapped in on a full match, so the
- * intent is recorded but no place is held. Green would tell them they have a place they do
- * not, and manufactured confidence is the exact failure this product exists to remove.
- *
- * **`out` is muted, and that is a decision rather than a leftover.** Saying no is meant to
- * be a clean act — the drop-out rules exist to make it one — so the card states the answer
- * back and does not argue with it.
- */
-export function rsvpBadge(rsvp: Rsvp | null): RsvpBadge {
-  switch (rsvp) {
-    case "in":
-      return { label: "You're in", tone: "in", nudge: false };
-    case "conditional":
-      return { label: "In if it locks", tone: "conditional", nudge: false };
-    case "waitlist":
-      return { label: "Waitlisted", tone: "waitlist", nudge: false };
-    case "out":
-      return { label: "You're out", tone: "out", nudge: false };
-    case null:
-      return { label: "Not answered yet", tone: "unanswered", nudge: true };
-  }
 }

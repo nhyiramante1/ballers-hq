@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { CountStrip } from '@/components/ui/count-strip';
+import { RsvpBadge } from '@/components/ui/rsvp-badge';
 import { StatusPill } from '@/components/ui/status-pill';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -20,14 +21,6 @@ export function kickoffLabel(value: string): string {
   }).format(new Date(value));
 }
 
-function rsvpLabel(rsvp: MatchDetail['viewer']['rsvp']): string {
-  if (rsvp === 'in') return "You're in";
-  if (rsvp === 'conditional') return `In if it locks`;
-  if (rsvp === 'out') return `You're out`;
-  if (rsvp === 'waitlist') return 'Waitlisted';
-  return 'No RSVP yet';
-}
-
 export function MatchCard({ match, onPress }: { match: MatchDetail; onPress?: () => void }) {
   const theme = useTheme();
   const requiredMissing = match.roles.filter((role) => role.isRequired && role.claimedBy === null);
@@ -35,9 +28,11 @@ export function MatchCard({ match, onPress }: { match: MatchDetail; onPress?: ()
     <View style={styles.content}>
       <View style={styles.topLine}>
         <StatusPill status={match.status} />
-        <ThemedText type="caption" themeColor="textSecondary">
-          {rsvpLabel(match.viewer.rsvp)}
-        </ThemedText>
+        {/* CV-40. Was a private `rsvpLabel` in this file — a third copy of wording that
+            already existed in two view-models — rendered as plain muted caption text, so
+            every answer looked identical. The ladder is shared with the web now, and the
+            tone is the part that does the work. */}
+        <RsvpBadge rsvp={match.viewer.rsvp} />
       </View>
       <View style={styles.heading}>
         <ThemedText type="section">{match.venue.name}</ThemedText>
