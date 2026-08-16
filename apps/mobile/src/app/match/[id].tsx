@@ -16,13 +16,13 @@ import { Spacing } from '@/constants/theme';
 import { useMatch } from '@/hooks/use-match';
 import { canShareMatch } from '@/lib/share-match';
 import { loadFailureMessage } from '@/view-models/load-failure';
-import { addPlayerAvailability } from '@campus-ball/shared/match-rules';
+import { addPlayerAvailability, canRemovePlayer } from '@campus-ball/shared/match-rules';
 import { acceptsActions, canApproveGuest, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, separateRoster } from '@/view-models/match';
 
 export default function MatchDetailScreen() {
   const params = useLocalSearchParams<{ id: string }>();
   const matchId = typeof params.id === 'string' ? params.id : '';
-  const { match, viewerId, loading, pending, error, refresh, setRsvp, transferHost, claimRole, releaseRole, cancelMatch, approveGuest, addPlayer } = useMatch(matchId);
+  const { match, viewerId, loading, pending, error, refresh, setRsvp, transferHost, claimRole, releaseRole, cancelMatch, approveGuest, addPlayer, removePlayer } = useMatch(matchId);
   // Held here rather than in RsvpControl so that control stays a pure function of props —
   // the mobile test project has no renderer. Declared above the early returns; it is a hook.
   const [handingOff, setHandingOff] = useState(false);
@@ -114,7 +114,10 @@ export default function MatchDetailScreen() {
           the server refuses. */}
       {match.roles.map((role) => <RoleRow key={role.kind} role={role} viewerId={viewerId} disabled={pending || !open} onClaim={() => claimRole({ kind: role.kind })} onRelease={() => releaseRole({ kind: role.kind })} />)}
       <ThemedText type="section">Verified squad · {roster.verified.length}</ThemedText>
-      {roster.verified.map((player) => <RosterRow key={player.id} player={player} />)}
+      {roster.verified.map((player) => <RosterRow key={player.id} player={player} disabled={pending}
+        onRemove={canRemovePlayer({ status: match.status, isHost: match.viewer.isHost, source: player.source })
+          ? () => { void removePlayer(player.id); }
+          : undefined} />)}
       {roster.pendingGuests.length > 0 && <><ThemedText type="section">Pending guests · {roster.pendingGuests.length}</ThemedText>{roster.pendingGuests.map((player) => <RosterRow key={player.id} player={player} disabled={pending}
         onApprove={canApproveGuest(match.status, match.viewer.isHost, player, { maxPlayers: match.maxPlayers, confirmed: match.counts.confirmed }) ? () => { void approveGuest(player.id); } : undefined} />)}</>}
       <AddPlayerControl

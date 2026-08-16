@@ -164,3 +164,30 @@ export function rsvpBadge(rsvp: Rsvp | null): RsvpBadge {
       return { label: "Not answered yet", tone: "unanswered", nudge: true };
   }
 }
+
+/**
+ * Whether the host may take back a player they added.
+ *
+ * **Mirrors `decideRemovePlayer` and is bound to it by a test in `apps/web`**, which mobile
+ * cannot do for itself — the same arrangement as `addPlayerAvailability`, and for the same
+ * reason CV-33 and CV-34 exist.
+ *
+ * **`source` is the whole safety of this control.** Only a `host_added` row may go. A
+ * `web_guest` is somebody who asked to come, and declining them is a different act with a
+ * different meaning; a squad member removed silently would find out by noticing they were
+ * gone. The server refuses both, and offering a control the server refuses is the drift this
+ * project keeps closing — so the button simply does not exist on those rows.
+ *
+ * Closed once the match is over, matching the server: attendance and no-shows are derived
+ * from the roster, so removing a row afterwards would rewrite what happened rather than fix
+ * a mistake.
+ */
+export function canRemovePlayer(args: {
+  status: MatchStatus;
+  isHost: boolean;
+  source: string;
+}): boolean {
+  if (!args.isHost) return false;
+  if (!acceptsMatchActions(args.status)) return false;
+  return args.source === "host_added";
+}

@@ -84,5 +84,8 @@ export function useMatch(matchId: string) {
     // CB-30. Same `mutate` wrapper as every other write, so a failure lands in `error`
     // as its own cause rather than being relabelled — the shape CV-28 corrected.
     addPlayer: (input: AddPlayerInput) => mutate(() => api.addPlayer(matchId, input)),
+    // CB-33. The exit `addPlayer` shipped without: a host_added row cannot be set to
+    // `out` either, because `setRsvp` addresses players by `userId` and theirs is null.
+    removePlayer: (playerId: string) => mutate(() => api.removePlayer(matchId, playerId)),
   };
 }

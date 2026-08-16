@@ -1,8 +1,9 @@
-import { MATCH_STATUS } from "@campus-ball/shared";
-import { addPlayerAvailability } from "@campus-ball/shared/match-rules";
+import { MATCH_STATUS, PLAYER_SOURCE, type PlayerSource } from "@campus-ball/shared";
+import { addPlayerAvailability, canRemovePlayer } from "@campus-ball/shared/match-rules";
 import { describe, expect, it } from "vitest";
 
 import { decideAddPlayer } from "./add-player";
+import { decideRemovePlayer } from "./remove-player";
 
 /**
  * The control and the server, asked the same question about the same match.
@@ -79,5 +80,38 @@ describe("addPlayerAvailability agrees with decideAddPlayer", () => {
     expect(
       addPlayerAvailability({ status: "filling", isHost: true, maxPlayers: null, confirmed: 99 }),
     ).toEqual({ willWaitlist: false });
+  });
+});
+
+/**
+ * The remove control and its server rule, over every status and every player source.
+ *
+ * Two dimensions rather than one, because `decideRemovePlayer` refuses on *both* and a rule
+ * mirroring only the status half would agree on every status while still offering a button
+ * that deletes a squad member.
+ */
+describe("canRemovePlayer agrees with decideRemovePlayer", () => {
+  const serverAllows = (status: (typeof MATCH_STATUS)[number], isHost: boolean, source: PlayerSource) => {
+    try {
+      decideRemovePlayer({ isHost, status, source });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  it.each(MATCH_STATUS)("agrees about a host_added row on a %s match", (status) => {
+    expect(canRemovePlayer({ status, isHost: true, source: "host_added" }))
+      .toBe(serverAllows(status, true, "host_added"));
+  });
+
+  it.each(PLAYER_SOURCE)("agrees about a %s row, which is the safety of the control", (source) => {
+    expect(canRemovePlayer({ status: "filling", isHost: true, source }))
+      .toBe(serverAllows("filling", true, source));
+  });
+
+  it.each(MATCH_STATUS)("never offers removal to a non-host on a %s match", (status) => {
+    expect(canRemovePlayer({ status, isHost: false, source: "host_added" })).toBe(false);
+    expect(serverAllows(status, false, "host_added")).toBe(false);
   });
 });
