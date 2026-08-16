@@ -1288,6 +1288,7 @@ New may renumber, and should say so here if it does.
 | CB-22 | Mock/server drift catalogue | OG | 🟡 PARTIAL — the `live`/`draft` RSVP drift is closed (`4c8770f`); the sweep for others was never finished |
 | CB-14 | Push does not send | New (sender) + OG (mobile) | 🔴 OPEN — blocked on the device-token shape, and on TestFlight before any device can receive one |
 | CB-28 | Squads: `createMatchInput` has no `squadId` | New | 🔴 OPEN — deliberate, lands with the operations |
+| **CB-33** | **A host-added player can never be removed.** No DELETE handler exists; `setRsvp` addresses players by `userId` and theirs is null | New (route) + OG (control) | 🔴 **BLOCKS CB-30's UI — needs an owner decision** |
 | **CV-38** | **`applyStatusTransition`'s SQL is unverified.** The decision beneath it is tested over all 64 status pairs; the four DB writes are not | OG | 🟡 OPEN — unblocked once `@electric-sql/pglite` reaches `main` with CB-14 |
 
 ### CV-35 — vouching, and why it leads
@@ -1473,6 +1474,46 @@ inserts a `host_added` row that counts toward the threshold immediately.
 `/api/me` exports `GET` only. CV-18 shipped an Account screen, so a player can see their
 display name and avatar and change neither. Already named on this board as the missing
 `PATCH /api/me`; recorded here so it has a row rather than a mention.
+
+### CB-33 — a host-added player is permanent, and that is a threshold hazard
+
+**Found reviewing CB-30 piece 2. Recorded here because it lived only in two merge commit
+messages, which is the "stops being found" shape this register exists to prevent.**
+
+**Every path checked, not inferred:**
+
+- `setRsvp` addresses a player by `userId` (`rsvp.ts:74`); a `host_added` row has
+  `userId: null`, so the host cannot even set them to `out`.
+- The only `delete(matchPlayers)` in the tree is inside `claimShadowProfiles`, which is
+  unrouted and matches `source = "web_guest"` only.
+- **There is no DELETE handler anywhere under `apps/web/src/app/api`.**
+- There is no duplicate guard on the add, while `assertUniqueGuestTapIn` exists for the
+  guest path — so the same person can be added twice.
+
+**Why it matters rather than being untidy.** A mis-tap or double submit creates a row that
+counts toward the threshold permanently and cannot be corrected. If it crosses `minPlayers`
+the match locks, `match.locked` fires, conditional pledges convert to firm, and the squad is
+told the game is on — on a player who does not exist. That is the product's central promise
+inverted by the feature meant to protect it, and CB-30 exists precisely because
+*uncountable* real players break the same promise from the other side.
+
+**Currently unreachable, which is why the backend was merged anyway.** The hazard needs a
+host, and a host needs a screen. `MatchApi.addPlayer` exists and nothing calls it.
+
+**OG's CB-30 screen half is held until this is decided.** Options, owner's call:
+
+1. **Build removal** — `DELETE /api/matches/{id}/players/{playerId}`, host-only, scoped to
+   `source = 'host_added'`. OG's recommendation: an "add" with no "undo", on a row that moves
+   the threshold, is the kind of thing that looks small until the evening it fires.
+2. **Accept knowingly** — hosts are trusted, they can see the roster, a wrong count is
+   visible on screen. Legitimate, and it should be recorded here rather than implied.
+3. **Duplicate guard only** — mirror `assertUniqueGuestTapIn` on `(matchId, source,
+   guestName)`. Stops the double-submit case, which is the likely one, and does nothing for a
+   genuine mistake. A mitigation, not a fix.
+
+This is a strict superset of sub-decision 2 on CB-30, which asked only "can the host remove
+one". The answer today is no, and the consequence is what promotes it from a question to a
+blocker.
 
 ### CV-38 — the SQL under `applyStatusTransition` has never been executed against a database
 
