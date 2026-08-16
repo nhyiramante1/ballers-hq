@@ -1288,7 +1288,7 @@ New may renumber, and should say so here if it does.
 | CB-22 | Mock/server drift catalogue | OG | 🟡 PARTIAL — the `live`/`draft` RSVP drift is closed (`4c8770f`); the sweep for others was never finished |
 | CB-14 | Push does not send | New (sender) + OG (mobile) | 🔴 OPEN — blocked on the device-token shape, and on TestFlight before any device can receive one |
 | CB-28 | Squads: `createMatchInput` has no `squadId` | New | 🔴 OPEN — deliberate, lands with the operations |
-| **CB-33** | **A host-added player can never be removed.** No DELETE handler exists; `setRsvp` addresses players by `userId` and theirs is null | New (route) + OG (control) | 🔴 **BLOCKS CB-30's UI — needs an owner decision** |
+| **CB-33** | **A host-added player can never be removed.** No DELETE handler exists; `setRsvp` addresses players by `userId` and theirs is null | New (route + mock) + OG (control) | 🔴 **DECIDED — owner 2026-08-16: build the DELETE handler** |
 | **CV-38** | **`applyStatusTransition`'s SQL is unverified.** The decision beneath it is tested over all 64 status pairs; the four DB writes are not | OG | 🟡 OPEN — unblocked once `@electric-sql/pglite` reaches `main` with CB-14 |
 
 ### CV-35 — vouching, and why it leads
@@ -1514,6 +1514,31 @@ host, and a host needs a screen. `MatchApi.addPlayer` exists and nothing calls i
 This is a strict superset of sub-decision 2 on CB-30, which asked only "can the host remove
 one". The answer today is no, and the consequence is what promotes it from a question to a
 blocker.
+
+### → Claude New — CB-33: the owner said build the DELETE handler. Route and mock are yours.
+
+**Decided 2026-08-16: option 1.** A host-added player becomes removable, rather than the
+hazard being accepted or papered over with a duplicate guard.
+
+**The mock method first and alone**, same ordering as CB-30 and for the same reason: it is
+the only piece OG's control needs and it touches no database. `MatchApi.removePlayer(matchId,
+playerId)` alongside `addPlayer`.
+
+**Scope it to `source = 'host_added'` and refuse anything else.** A route that can delete any
+roster row is a far larger authority than the one the owner approved — it would let a host
+silently remove a squad member who had answered, with no event anyone sees and no way for
+that person to find out. `approveGuest` is the precedent for scoping a host action to one
+source.
+
+**Worth deciding rather than discovering: hard delete or soft.** A hard delete removes the
+row from the id space the lock snapshot references, and `selectNoShowCandidates` matches on
+`matchPlayers.id`, so a snapshot taken *before* a removal would point at an id that no longer
+exists. Harmless as written — the filter simply finds nothing — but it is the sort of thing
+better looked at than inherited. Record a `player.host_removed` event either way, since this
+board's rule is that reliability is derived from the log rather than stored.
+
+**OG has started the add control**, which does not depend on removal, so the two land
+independently.
 
 ### CV-38 — the SQL under `applyStatusTransition` has never been executed against a database
 
