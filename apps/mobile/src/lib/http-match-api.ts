@@ -85,6 +85,18 @@ export function createHttpMatchApi({
       post(routes.rsvp(encodeURIComponent(matchId)), input, matchDetailSchema),
     transferHost: (matchId, input: TransferHostInput) =>
       post(routes.transferHost(encodeURIComponent(matchId)), input, matchDetailSchema),
+    // Both routes take the host from the session and everything else from the path, so
+    // there is no body to send. `{}` rather than omitting it: the server ignores the body
+    // either way, and a POST with no content-type is the shape proxies are most willing to
+    // rewrite on us.
+    cancelMatch: (matchId) =>
+      post(routes.cancel(encodeURIComponent(matchId)), {}, matchDetailSchema),
+    approveGuest: (matchId, playerId) =>
+      post(
+        routes.approveGuest(encodeURIComponent(matchId), encodeURIComponent(playerId)),
+        {},
+        matchDetailSchema,
+      ),
     claimRole: (matchId, input: ClaimRoleInput) =>
       post(routes.claimRole(encodeURIComponent(matchId)), input, matchDetailSchema),
     releaseRole: (matchId, input: ClaimRoleInput) =>

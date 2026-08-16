@@ -40,6 +40,16 @@ export interface MatchApi {
   createMatch(input: CreateMatchInput): Promise<MatchDetail>;
   setRsvp(matchId: string, input: RsvpInput): Promise<MatchDetail>;
   transferHost(matchId: string, input: TransferHostInput): Promise<MatchDetail>;
+  /**
+   * Calling off a ball you called. No input: the route takes the host from the session and
+   * the match from the path, so there is nothing for a caller to get wrong.
+   */
+  cancelMatch(matchId: string): Promise<MatchDetail>;
+  /**
+   * The other half of `tapInAsGuest`. A guest who taps in is pending until the host says
+   * yes, and until this existed there was no shipped way for the host to say it.
+   */
+  approveGuest(matchId: string, playerId: string): Promise<MatchDetail>;
   claimRole(matchId: string, input: ClaimRoleInput): Promise<MatchDetail>;
   releaseRole(matchId: string, input: ClaimRoleInput): Promise<MatchDetail>;
   checkIn(matchId: string, input: CheckInInput): Promise<MatchDetail>;
@@ -365,6 +375,69 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
         rosterPlayer.rsvpAt = state.now.toISOString();
       }
       passHost(match, input.nomineeId);
+      return updated(match);
+    },
+
+    async cancelMatch(matchId) {
+      const match = findMatch(matchId);
+      if (match.hostId !== state.currentUserId) {
+        throw new ApiClientError("forbidden", "Only the host can cancel this match");
+      }
+      if (match.status === "cancelled") {
+        // Idempotent rather than an error: the host tapping twice on a slow connection
+        // has got what they wanted, and failing the second tap would say otherwise.
+        // Matches the server, which returns early on `cancelledAt` before its own guards.
+        return copy(match);
+      }
+      /**
+       * These two mirror `assertCancellationAllowed` in `apps/web/src/server/qstash/service.ts`
+       * and are not optional decoration.
+       *
+       * Without them the mock and the server disagree on the two states where a host is
+       * most likely to reach for cancel: a `draft`, which the server says to discard
+       * rather than cancel, and a `live` match, which it refuses outright. A screen built
+       * against a mock that allows both would offer a working-looking button and take a
+       * `rsvp_closed` it never planned a state for. That is the CB-22 shape — the board's
+       * catalogued instance is `decideRsvp` allowing an RSVP while `live` where the mock
+       * refused it, the same disagreement pointing the other way.
+       */
+      if (match.status === "draft") {
+        throw new ApiClientError("rsvp_closed", "Discard unpublished drafts instead of cancelling them");
+      }
+      if (match.status === "live" || match.status === "completed" || match.status === "settled") {
+        throw new ApiClientError("rsvp_closed", "This match can no longer be cancelled");
+      }
+      match.status = "cancelled";
+      return updated(match);
+    },
+
+    async approveGuest(matchId, playerId) {
+      const match = findMatch(matchId);
+      if (match.hostId !== state.currentUserId) {
+        throw new ApiClientError("forbidden", "Only the host can approve guests");
+      }
+      if (match.status === "cancelled") {
+        throw new ApiClientError("match_cancelled", "This match was cancelled");
+      }
+      if (match.status === "completed" || match.status === "settled") {
+        throw new ApiClientError("rsvp_closed", "Guest approval is closed");
+      }
+      // Scoped to `web_guest` like the server's query is: a member is not a pending guest,
+      // and approving one through this path would be a different thing wearing its name.
+      const guest = match.players.find(
+        (player) => player.id === playerId && player.source === "web_guest",
+      );
+      if (!guest) {
+        throw new ApiClientError("not_found", "Pending guest not found");
+      }
+      if (guest.isVerified) return copy(match);
+      const confirmed = match.players.filter(
+        (player) => player.isVerified && (player.rsvp === "in" || player.rsvp === "conditional"),
+      ).length;
+      if (match.maxPlayers !== null && confirmed >= match.maxPlayers) {
+        throw new ApiClientError("match_full", "This match is full");
+      }
+      guest.isVerified = true;
       return updated(match);
     },
 
