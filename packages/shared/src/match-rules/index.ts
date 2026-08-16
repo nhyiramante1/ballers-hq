@@ -37,7 +37,21 @@ import { MATCH_STATUS, type MatchStatus } from "../types";
  * still ask the server. A test in `apps/web` binds this to `decideRsvp` so the two cannot
  * drift, which is the check that survives a status being added later.
  */
-const CLOSED_STATUSES: readonly string[] = ["draft", "cancelled", "completed", "settled"];
+/**
+ * Typed as `MatchStatus[]` rather than `string[]` so a typo here is a compile error.
+ *
+ * As `readonly string[]` this list accepted any string, and every entry that does not
+ * match a real status silently *opens* that status: `"cancelledd"` would leave `cancelled`
+ * absent from the closed set, and a cancelled match would start accepting RSVPs, guest
+ * tap-ins and roles across every caller at once. That is the whole point of the
+ * consolidation working against it — one declaration now stands behind four client call
+ * sites, the server and the mock, so a single mistyped character reaches all of them
+ * rather than one.
+ *
+ * `.includes()` works exactly the same on the narrower type; nothing was bought by the
+ * wider one.
+ */
+const CLOSED_STATUSES: readonly MatchStatus[] = ["draft", "cancelled", "completed", "settled"];
 
 export function acceptsMatchActions(status: MatchStatus): boolean {
   return !CLOSED_STATUSES.includes(status);
