@@ -82,7 +82,7 @@ export function NextMatchCard({ match }: { match: HomeMatch }) {
       ) : null}
 
       <div className="mt-7 border-t border-divider pt-5">
-        <Link href={`/m/${match.slug}`}>
+        <Link href={`/matches/${match.id}`}>
           <Button size="lg">See the match</Button>
         </Link>
       </div>

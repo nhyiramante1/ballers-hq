@@ -24,7 +24,7 @@ export function MatchRow({
   const counts = homeCounts(match);
 
   return (
-    <Link href={`/m/${match.slug}`} className="block">
+    <Link href={`/matches/${match.id}`} className="block">
       <Panel className="p-4 transition-colors hover:border-border sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-col gap-1">

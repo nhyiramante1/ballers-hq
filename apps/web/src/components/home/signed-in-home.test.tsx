@@ -102,7 +102,11 @@ describe("SignedInHome", () => {
     expect(html).toContain("Phi Chi Field");
     expect(html).toContain("You&#x27;re in if it locks");
     expect(html).toContain("~6");
-    expect(html).toContain('href="/m/slug-a"');
+    // Points at the authenticated route, not the public poster. CV-32: the poster's only
+    // action is a *guest* tap-in, so sending a signed-in member there offered them a shadow
+    // profile on an account they already had.
+    expect(html).toContain('href="/matches/a"');
+    expect(html).not.toContain('href="/m/slug-a"');
   });
 
   it("leads the empty state with the labelled action", () => {
@@ -160,7 +164,7 @@ describe("SignedInHome", () => {
     // dominant card names its action with a button and is not itself a link; the rows are
     // whole-row links with no button. Two controls pointing at one match is the defect
     // this counts — and on web it would also nest an anchor inside an anchor.
-    const ways = (id: string) => html.split(`href="/m/slug-${id}"`).length - 1;
+    const ways = (id: string) => html.split(`href="/matches/${id}"`).length - 1;
     expect(ways("a")).toBe(1);
     expect(ways("b")).toBe(1);
   });
