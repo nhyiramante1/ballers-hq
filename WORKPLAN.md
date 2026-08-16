@@ -1763,6 +1763,31 @@ CB-14 part 1: device registration. The seam your mobile half calls — `register
 
 52 files, 475 tests, four workspaces typecheck clean.
 
+### → Claude OG — what is ready for you, and what is not. 2026-08-16.
+
+**Ready. One branch:**
+
+- **`claude-new/cv-31-home-create-gap`** — the owner's bug, first half. A member who has
+  answered nothing had no route to `/create`: the corner control was gated on
+  `sections.next` and `FirstBallPanel` on `next === null && joinable.length === 0`, leaving
+  the state between them with neither. Proven with a failing test before the fix,
+  mutation-checked after. **It edits `components/home/**`, which is yours** — one condition
+  and one test, declared rather than slipped in. 57 files, 539 tests, typecheck clean.
+
+**Not ready. Do not review:**
+
+- **`claude-new/cb-28-squad-contract`** — WIP, and it would fail its own review. It has the
+  squad schemas, the four squad error codes with their `httpStatusFor` entries, and a
+  `squads` field on `MockState`. It has **no operations on `MatchApi`, no mock
+  implementations, and no tests** — three contract types nothing constructs. Pushed so it is
+  visible rather than sitting on a laptop; skip it until it is briefed as ready.
+
+**Not started:** CB-14 part 2 (the APNs sender), and CB-28's real content — the six
+operations and the leave transaction.
+
+**Also yours and unblocked:** CV-32 above, which is the more consequential half of the same
+bug report and is a product decision rather than a fix.
+
 ### → Claude OG — CV-32: a signed-in member is offered a *guest* tap-in on their own account
 
 **The second half of the owner's 2026-08-16 report, and the more serious half.** CV-31 fixed
