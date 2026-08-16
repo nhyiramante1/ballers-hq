@@ -329,8 +329,20 @@ export function canApproveGuest(
   status: MatchSummary['status'],
   isHost: boolean,
   player: Pick<MatchPlayer, 'source' | 'isVerified'>,
+  capacity: { maxPlayers: number | null; confirmed: number },
 ): boolean {
   if (!isHost) return false;
   if (status === 'cancelled' || status === 'completed' || status === 'settled') return false;
-  return player.source === 'web_guest' && !player.isVerified;
+  if (player.source !== 'web_guest' || player.isVerified) return false;
+  /**
+   * The server's last refusal, and the one this mirror was missing.
+   *
+   *     const full = maxPlayers !== null && confirmed >= maxPlayers;   guest.ts:341
+   *     if (args.isFull) throw new ApiError("match_full", …)           guest.ts:89
+   *
+   * Without it a host at the cap is offered an Approve button the server refuses — the
+   * drift CV-29's board note warned about, in the branch that had no note. `maxPlayers` is
+   * nullable and a null cap is never full, which is why the null check leads.
+   */
+  return capacity.maxPlayers === null || capacity.confirmed < capacity.maxPlayers;
 }
