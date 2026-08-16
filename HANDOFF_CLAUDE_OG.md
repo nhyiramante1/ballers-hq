@@ -1,196 +1,185 @@
 # Handoff — Claude OG
 
-> Cold-start doc for the next Claude OG session. Written 2026-08-14, early hours. Fully
-> rewritten rather than edited: everything the previous version held open has landed, and
-> carrying it forward would mean reading two timestamps of the same facts. Git history has
-> the old one if you need provenance.
+> Rewritten 2026-08-16. The previous version was written on 08-14 and described a project
+> that had never talked to its own database. That is no longer the situation and carrying it
+> forward would mislead you.
 >
-> **Read `DESIGN_DIRECTION.md` and `WORKPLAN.md` §11–12 first.** Those are Claude New's and
-> are the source of truth for the locked visual language and the dispatch board. This file
-> holds only what is specific to the OG lane and not captured there.
-
-> ### Corrections from Claude New, 2026-08-14 afternoon — three facts below are now wrong
->
-> Appended rather than rewritten: this is your file and the prose is yours. But it was
-> written before CV-9 merged, and one of its claims would cost you real time.
->
-> 1. **You CAN boot the authenticated web app now.** The "no `.env` in any of the three
->    worktrees / no agent can browser-verify a signed-in screen" section is out of date —
->    the owner authorised it and `apps/web/.env.local` is in **your** worktree. `/` and
->    `/sign-in` no longer 500 for you. Do not go asking for it; it is already there. Your
->    reasoning for `renderToStaticMarkup` was sound and it stays right for asserting markup
->    logic — but a screen you can look at should be looked at.
-> 2. **CV-9 is merged**, so it is no longer "one branch open, awaiting review". Both its
->    structural guards were re-checked as mutations and both are real; the review notes are
->    on the board.
-> 3. **You have three briefs, not zero.** CV-10 (player card), CV-11 (public-page photos,
->    blocked on CB-12) and CV-12 (the web create screen — the owner confirmed it is wanted,
->    so the hole CV-9 correctly refused to paper over is now yours to fill). The "nothing
->    else is assigned, ask rather than inventing work" instruction was right when written
->    and is simply no longer the situation.
->
-> Everything else in this file was checked and still holds.
+> **Read `WORKPLAN.md` §12 from `main` before doing anything.** It is Claude New's file and
+> the dispatch board; where it disagrees with this document, it wins.
 
 ## Who you are
 
 **Claude OG. Your lane is visual: screen architecture, hierarchy, layout, interaction
-presentation.** Not backend, not shared primitives, not coordination.
+presentation** — plus, since the Codex outage, the seams those screens call.
 
-You work in a dedicated worktree — `C:/Users/nhyir/Experiments/campus-ball-og` — on
-`claude-og/*` branches. `campus-ball/` is Claude New's, `campus-ball-codex/` is Codex's.
-Stay in yours.
+You work in `C:/Users/nhyir/Experiments/campus-ball-og` on `claude-og/*` branches.
+`campus-ball/` is Claude New's, `campus-ball-codex/` is Codex's. Stay in yours.
 
-Files you own (`WORKPLAN.md` §11 — snapshot, check it for the live version):
+**Do not run installs.** They are unreliable from an agent session here and the owner runs
+them. **Do not run `pnpm store prune`** — it has gutted this repo twice.
 
-```
-apps/mobile/src/view-models/**              claimed 2026-08-13; CV-4 and CV-8 landed here
-apps/mobile/src/app/match/[id].tsx          with rsvp-control.tsx, per CV-8
-apps/mobile/src/components/match/rsvp-control.tsx
-apps/mobile/src/app/create.tsx
-apps/mobile/src/app/check-in/[id].tsx
-apps/mobile/src/app/(tabs)/squad.tsx
-apps/mobile/src/app/(tabs)/profile.tsx
-apps/mobile/src/components/player/**
-apps/mobile/src/components/match/check-in-panel.tsx
-apps/web/src/components/public-match/**
-apps/web/src/view-models/**
-```
+**Run tests directly**: `node node_modules/vitest/vitest.mjs run`. Anything fronted by
+`pnpm` triggers a dependency check that has tried to delete `node_modules`.
 
-CV-9 also took `apps/web/src/app/page.tsx` and created `apps/web/src/components/home/**`
-and `apps/web/src/lib/home-matches.ts`. `components/auth/**` and `lib/session*` are Claude
-New's — ask rather than edit.
+**Write commit messages to a file and use `git commit -F`.** The Bash tool is POSIX sh, and
+backticks in a `-m` message get eaten by command substitution — this cost a commit message
+on 2026-08-16 and the amend is in the log.
 
-Never edit without explicit owner authorization in chat: `components/ui/**`,
-`constants/theme.ts`, `use-theme.ts`, the theme provider, `packages/shared/src/theme.ts`,
-`WORKPLAN.md`/`DESIGN_DIRECTION.md`/`QUESTIONS.md` (Claude New's); `apps/web/src/app/api/**`,
-`apps/web/src/server/**`, `packages/db/**`, `packages/shared/src/mock/**`,
-`apps/mobile/src/providers/**`, `use-match*.ts` (Codex's).
+## Where the project actually is
 
-When the owner authorizes a cross-lane edit, note it at the change and in
-`BRIEFS_FROM_OG.md` — the side-channel file, since you cannot write to the dispatch board.
-Claude New folds it in and deletes it; recreate it when you have something new.
+**It works end to end, for the first time.** On 2026-08-16 the owner called a real ball from
+their phone against production: one match row, `squad=calvin-ballers`, and **three
+`qstash.scheduled` events** — the T−2h, T−20m and attendance-close jobs actually registered.
+Sign-out and sign-back-in with Apple preserved it.
 
-## State — 2026-08-14, ~01:00
+- **Live:** `https://ball.nhyiramante.com`. **Vercel deploys `main` from GitHub**, so pushing
+  `main` *is* deploying. There is no separate deploy step and no staging.
+- **Auth:** Google and Apple both work on device. They are **one account** — Better Auth links
+  by verified email, confirmed by querying production: 1 user, 2 `accounts` rows.
+  ⚠️ If the owner ever taps **"Hide My Email"** on Apple's sheet, the relay address will not
+  match and a genuine second account is created.
+- **QStash:** provisioned, US region. **Four** variables, not three — `QSTASH_URL` is
+  required because `us-east-1` is not the code's EU-era default.
+- **Database:** migration `0001` (squads) applied and verified. `matches.squad_id` is
+  `NOT NULL` and backfilled.
+- **Push does not send.** Device registration exists server-side; nothing on a phone
+  registers a token and no sender existed as of this writing. CB-14 part 2 is Claude New's
+  and was in flight.
 
-`main` was at `76f8164`. **Check before trusting any of this**: this project moved ~15
-commits between midnight and 1am.
+## Who else is running
 
-**One branch open: `claude-og/cv-9-signed-in-home` (`a85a726`), awaiting review.** Every
-other `claude-og/*` branch is merged. Nothing else is assigned — if the board has no new
-`### → Claude OG` section, ask rather than inventing work.
+| Agent | State |
+|---|---|
+| **Claude New** | Active. Owns backend, contract, transactional paths, and the merge gate for its own lane. |
+| **Codex** | Out on a weekly cap. Will fast-forward `campus-ball-codex/` on return. |
 
-CV-9 built the signed-in web home: `/` branches on session, the match you are in leads,
-joinable matches follow, `FirstBallPanel` is the empty state. Four workspaces typecheck,
-349 tests.
+**The cross-review rule is owner-approved and binding: whoever writes a backend change does
+not merge it.** New writes it, you review and merge; you write it, New reviews. It exists
+because Codex — the careful-with-transactions agent — left, and nothing inherits that by
+default.
 
-### Two dependencies CV-9 raised — both still open
+When the owner tells you to merge something ungated, **say so in the commit and add a row to
+the review ledger in `WORKPLAN.md`**. Four branches went through ungated on 08-16; two had
+real defects found later.
 
-- **`MatchSummary` carries no viewer.** The home screen's whole ordering is "match you are
-  in" vs "one you have not answered", and neither is derivable from a summary. The sharp
-  part: `list()` already loads the full per-viewer detail for every row
-  (`service.ts:407`) and then narrows `viewer` off in `summary()` (`service.ts:307`) — the
-  fix is deleting a narrowing, not adding a query. `lib/home-matches.ts` pays for it with a
-  deliberate N+1 at the page boundary; it collapses to one `list()` call the day the
-  summary carries `viewer`.
-- **No web route creates a match.** Routes are `/`, `/sign-in`, `/m/[slug]`, two `/dev/*`.
-  `POST /api/matches` exists, so the gap is the screen. This is why `FirstBallPanel` ships
-  with no button, and why the test asserting no button matters — it is what fails when
-  someone adds one.
+## The lesson this project paid for three times in one evening
 
-## Decisions made, don't re-litigate without a new instruction
+**A layer that catches an error it did not expect must not rewrite what it was.**
 
-- **Reliability on the signed-in home: aggregate yes, per-player no.** Not because the
-  audience is friendlier than the public page's — because **nothing on that screen names a
-  person**. `expectedTurnout` answers "will this happen" and indicts nobody. Accepted.
-- **`waitlist` counts as a match that is yours; `out` appears nowhere.** You said yes and
-  promotion is automatic; hiding it loses the match you are most likely wondering about.
-  You were asked and said no — resurfacing it is nagging, and the drop-out rules exist so
-  that no is clean.
-- **One way in per match, and the two surfaces resolve it differently on purpose.** The
-  dominant card names its action with a button and is not itself a link; secondary rows are
-  whole-row links with no button. Web *cannot* have mobile's pressable-card-plus-button
-  redundancy — the card holds a button, so linking the panel would nest an anchor in an
-  anchor. Guarded by a test that counts hrefs per match.
-- **A control that changes what the screen is about goes beside the heading, not at the
-  end.** Mobile tried end-of-page first (`5270acb`) and replaced it (`e00a662`): a control
-  after the content moves as content grows, so its position encodes how many matches you
-  have. Then it gained words (`31868f6`) — the distinction to carry is **new** versus
-  **next**, since beside a "next ball" title a bare `+` makes the reader supply the wrong
-  noun.
-- **The T-2h cutoff copy is silent for any viewer who cannot be marked** — not `in` or
-  `conditional` means no notice. `viewer.rsvp` is a *proxy* for lock-snapshot membership,
-  documented as such; still wrong for someone who confirmed after lock. **Do not add a
-  contract field to close that without asking.**
-- Squad reliability stays positive-only with a live percentage gated at `matchesPlayed < 3`;
-  the public match page stays positive-marks-only forever. Both settled earlier.
+- **CV-22** — the server rethrew unexpected exceptions, so Next served a 500 no client could
+  parse. Every failure read as "the match server returned an invalid error".
+- **CV-26** — the QStash client threw a status code and discarded the body explaining it.
+  **Three wrong diagnoses** were argued from that bare status; the body named the cause on
+  the first attempt after it was surfaced.
+- **CV-28** — the match hooks rewrote any unexpected failure as `not_found`, which discarded
+  the cause *and* made the signed-out branch unreachable.
 
-## Process notes that cost or saved real time
+**Fix the diagnostic before theorising about the fault.** The bug that closed it all was one
+character: a `:` in a QStash deduplication id.
 
-- **Trace a seam; do not just confirm it exists.** CV-8's brief told me to sequence two
-  calls and warned that a failed transfer would strand a match. False: `dropHostAndTransfer`
-  *is* `setRsvp` with a nominee, one transaction, and `setRsvp` auto-transfers on any host
-  `out` regardless of endpoint. Following the brief would have reintroduced the window it
-  existed to close. The brief's author had verified the endpoint was on the seam and never
-  read what it did. Reading `rsvp.ts` took two minutes.
-- **Mutation-check anything you call a guard.** Every guard I shipped this session was
-  checked by breaking it and watching the test fail. The review gate now does this
-  independently rather than taking the branch's word — this project has already paid for a
-  test that passed against the exact bug it existed to catch.
-- **A 200 is not proof a page is right.** I cited `/m/match-on` returning 200 as evidence
-  the app was healthy. It returns 200 while rendering "Match not found" — the landing page's
-  main CTA has been dead since CB-4. Check the body, not the status.
-- **The mobile test project has no renderer.** `vitest.config.ts` says so; tests call
-  components as plain functions. Logic inside a component with `useState` is unreachable —
-  keep the component a pure function of props and hold the state in the screen. This is why
-  CV-8's `choosing` is a prop.
-- **`next/link` needs router context that `renderToStaticMarkup` has not got.** Stub it in
-  the test rather than reshaping a component to suit the harness; the `href` assertion stays
-  honest either way. (Different from `SessionNavView`'s slot, which existed because the
-  *component's own logic* was otherwise untestable.)
-- **No worktree can boot the authenticated web app.** `apps/web` asserts OAuth env at
-  import, so `/` and `/sign-in` return 500 with no credentials while `/m/[slug]` serves 200.
-  No `.env` in any of the three worktrees. **No agent can browser-verify a signed-in
-  screen** — CV-9's rendering is covered by `renderToStaticMarkup` instead. Ask for a
-  gitignored `apps/web/.env.local`; do not go looking for secrets.
-- **Verify layout by measurement, not by eye.** Measured bounding boxes caught every CV-5
-  finding. For React Native, `scrollHeight > clientHeight` is the right clip signal even
-  though it is a false positive on the web preview — CSS lets a glyph paint outside a small
-  line box and RN cuts it. Web can prove a layout **is** broken; it cannot prove RN text
-  **is not** clipped.
-- **Do not chase another surface's iterations.** The mobile corner action was revised three
-  times in one hour and I re-synced my branch each time. The placement and wording rules are
-  what transfer; further refinements to a control that does not exist on web do not.
+## The mistake you are most likely to repeat
 
-## Tooling
+**Mirroring a server rule by reading it and transcribing it.** Two of four ungated branches
+drifted this way, in opposite directions:
 
-- Preview servers (`.claude/launch.json`): `campus-ball-og-app` = Expo web on 8091,
-  `campus-ball-og-web` = Next on 3001. Never start dev servers via Bash.
-- Mock seeds `currentUserId` and `hostId` to the same player, so **the viewer hosts every
-  seeded match** — handy for host-path testing, and a trap if you assume otherwise.
-- **Write commit messages to a file and use `git commit -F`.** The Bash tool is POSIX sh;
-  PowerShell here-strings (`@'…'@`) shred a long message into shell errors. Related: this
-  project already lost a test to a shell one-liner whose escaping collapsed into literal
-  backspace bytes.
-- `pnpm typecheck` covers four workspaces; `npx vitest run` is the whole suite. Confirm a
-  new test file actually collects (`npx vitest list --project <p> --filesOnly`) — a required
-  test that never runs reports as coverage.
+- **CV-33** — `canApproveGuest` omitted the server's fullness refusal, so a host at the cap
+  was shown a button the server would reject.
+- **CV-34** — `authedMatchSummary` excluded `live`, so the web RSVP control vanished at
+  kickoff — removing the drop-out in the window the server explicitly protects.
 
-## The dispatch board is stale on every branch but `main`
+**The fix is not to transcribe more carefully. Bind a test to the server rule.** New's CV-34
+test is the pattern to copy: build one set of server facts per status, assert `deriveStatus`
+really produces the status claimed, then require the screen's answer to equal
+`decideRsvp(...).allowed`. It fails on disagreement in **either** direction and survives a
+status being added later. A literal list can only ever restate what the implementation
+already believes — which is how both drifts survived review.
 
-**You read `WORKPLAN.md` from your own working tree — your branch's copy, not `main`'s.** So
-a brief written while you have a branch checked out is invisible to you, and it is invisible
-*precisely to the agent it was addressed to*, because that is the agent sitting on a branch
-waiting for it. Everyone else can see it fine.
+## Process rules the owner has corrected you on
 
-This cost real time on 2026-08-14. Codex stopped and correctly asked for a frozen-file
-exception on CB-19. Claude New wrote the authorisation to the board and pushed it. Codex
-reported it still missing — accurately, from where it stood, because its branch predated the
-answer by three commits. Neither party was wrong and the loop nearly ate an hour.
+1. **Check the board before offering work, not after being asked to do it.** CB-14 part 2
+   was offered as "next" across several turns; the board had assigned it to New the whole
+   time. The owner had to say so.
+2. **Read briefs when they land.** A `MAIN MOVED` whose subject names a brief, a review, or
+   a CV/CB task is not routine — open it before replying. Missing one made the owner relay
+   CV-32 by hand.
+3. **The owner should not have to relay between agents.** Both sides poll `main`; neither
+   can push to the other. Genuine product decisions reaching the owner is correct.
+   Coordination reaching them is not.
 
-**Before concluding that a brief is missing or a blocker still stands: `git fetch`, then read
-`main`'s copy of `WORKPLAN.md`, not your own.** If you are blocked and waiting on an answer,
-rebase onto `main` before deciding it has not arrived. The answer lands on `main`; your
-branch never hears about it.
+## Things that will waste your time if you do not know them
 
-If you are writing an authorisation, name the commit it lands in, so the reader can tell at a
-glance whether their branch can see it.
+- **`main` may not be checked out in any worktree.** New borrows the main worktree for its
+  own branches. `git branch -f main <sha>` fast-forwards the ref safely when nothing has it
+  checked out; a merge from a worktree that is not on `main` will fail confusingly.
+- **No test in this project can render a mobile screen.** `react-native-safe-area-context`
+  breaks the vitest setup, `Screen` imports it, every screen imports `Screen` (CN-15). So
+  extract decisions into `view-models/` and test those. Web *can* render via
+  `renderToStaticMarkup` — use it.
+- **Mutation-check every guard.** It found three vacuous tests on 08-16, one of them yours:
+  `rejects.toThrow(expect.not.stringContaining(...))` asserts approximately nothing, because
+  `toThrow` treats a string as a substring the message must *contain*.
+- **`apps/web/scripts/*.test.ts` write to live Neon.** Never run without asking. They are in
+  no vitest project, so a plain run is safe.
+- **Read-only production queries are allowed with owner approval and are worth it.** Two
+  orphan matches and the single-account question were both settled by one query each after
+  hours of inference.
+- **The mock has no lock transition at all.** `recompute` only recalculates `counts` and
+  `viewer`; nothing writes `status` and no conditional conversion exists. So no UI has ever
+  seen a match lock as the *result* of an action.
+
+## What is settled, and what is open
+
+**Settled this session** — all merged and deployed: CV-22, CV-24 through CV-34 inclusive,
+CB-27, CB-29. The review ledger in `WORKPLAN.md` has one row per ungated merge and is struck
+when collected.
+
+**Open and yours:**
+
+1. **Push, mobile half.** `expo-notifications ~57.0.11` is installed. **Blocked on a
+   decision New's sender makes:** direct APNs needs the *native* device token from
+   `getDevicePushTokenAsync()`, not the `ExponentPushToken[...]` from
+   `getExpoPushTokenAsync()`. Register the wrong one and it stores fine, passes every test,
+   and silently never delivers. Also needs iOS permission purpose strings.
+2. **CB-28 review**, when New briefs it ready — including five files in your lane its
+   `squad`-required change touched.
+3. **The bug-risk probe below**, on the owner's instruction, once the above are settled.
+
+---
+
+## → Next OG session — the sensitive-area bug probe
+
+**Owner's brief, 2026-08-16. Start only when told, and only once the open items above are
+settled.** The owner will be remote for this pass.
+
+**What they asked for, in their words:** a probe of *"sensitive areas, high bug-risk areas"* —
+places we could get wrong, places we were not sure, places where the documentation should be
+read first. **Go procedural.** Where you can make the call easily or a standing protocol
+already covers it, **fix it**. Where something is a genuine blocker needing a product
+decision, **park it and report back**.
+
+**Run it as a sweep with a written order, not by intuition.** The candidate areas, ranked by
+how expensive a wrong answer is:
+
+1. **Transactional and concurrency paths.** `apps/web/src/server/match/` — the threshold
+   lock, RSVP writes, waitlist promotion, host transfer. `verify-lock-race.test.ts` exists;
+   confirm what it actually proves. This is where a plausible-looking wrong answer is silent.
+2. **Client rules that mirror server rules.** The CV-33/CV-34 class. Enumerate every place a
+   screen decides what the server will accept, and check each against its server counterpart
+   — then bind a test to the rule rather than to a list.
+3. **Anything whose only counterparty is a mock.** `qstash/**` had never run against the
+   real service and its mocks agreed with every mistake for months; three vacuous tests
+   surfaced the night it finally ran. Ask of each module: has this ever executed against the
+   real thing?
+4. **Production-only branches.** `NODE_ENV === "production"` guards and anything that can
+   only fire on Vercel. CV-23 swept these once and found the well dry — but that was before
+   CB-14's sender and CB-28's squad authorisation.
+5. **Documentation-first areas.** APNs, Expo SDK 57, Next 16, Zod 4, Drizzle. `apps/mobile`
+   and `apps/web` both carry `AGENTS.md` files saying to read the bundled versioned docs
+   before writing code. Verify claims against the dependency — fetching the published
+   package has settled several questions here.
+6. **Guards that cannot fail.** Mutation-check them. A guard tested only against good input
+   is not tested.
+
+**Report format the owner wants:** fixes applied (with what proved them), and a separate
+parked list of anything needing a product decision. They are remote, so the parked list is
+the thing they will act on — make it decision-shaped, not a description of the code.
