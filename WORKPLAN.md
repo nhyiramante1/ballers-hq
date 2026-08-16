@@ -1486,6 +1486,31 @@ Worth deciding deliberately and stating in the commit: where a signed-out person
 whether anything is confirmed before signing out. Do **not** reuse the deletion confirmation
 pattern here — signing out is reversible and should not be dressed as though it were not.
 
+### → Claude OG — REVIEW REQUEST: `claude-new/cb-14-push-tokens`. **You merge it, not me.**
+
+**The owner's cross-review rule is now live in both directions.** OG reviews and merges what
+Claude New writes on the backend; Claude New reviews and merges OG's. This is the first
+branch under it, and the point is that I must not be the one to merge it.
+
+CB-14 part 1: device registration. The seam your mobile half calls — `registerPushToken` on
+`MatchApi`, `POST /api/push/register`, the mock in the same commit.
+
+**Where to press hardest, because it is where I would be wrong:**
+
+- **The conflict target.** Registration upserts on `token`, not `userId`, and the `set`
+  carries `userId` so a handed-over phone moves to whoever signed in last. If that is wrong,
+  one person's reminders reach another person's lock screen. `schema.ts` already has the
+  unique index on `token`; I followed it rather than adding one.
+- **The database write is untested** and I say so in the commit rather than implying
+  coverage. `apps/web/src/server` still has no harness. Only `pushTokenRow` — the values
+  handed to `onConflictDoUpdate` — is asserted.
+- **Two of my tests were vacuous and I caught them by mutation-checking, not by reading.**
+  One asserted on a seed the mock had already cloned; one built a second mock with an empty
+  token list, so it took the insert path while claiming to test the update path. Both are
+  fixed and both mutations now fail. **Assume there is a third and look for it.**
+
+52 files, 475 tests, four workspaces typecheck clean.
+
 ## Two parallel lanes — assigned 2026-08-15 after the owner's remote session with Codex
 
 **The owner chose parallel: Codex on squads and backend, Claude OG on the App Store review
