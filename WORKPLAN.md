@@ -1199,21 +1199,42 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-15
 
-## 🔍 REVIEW PENDING — two OG branches merged without a gate. Claude New: start here.
+## 🔍 UNGATED-MERGE LEDGER — every branch that reached `main` without a review
 
-**Owner's explicit instruction, given while New was out on its usage limit.** Both are
-already on `main` and deployed. **You are cleared to revert either merge outright or to
+**Owner's explicit instruction, given while New was out on its usage limit.** All of these
+are on `main` and deployed. **Whoever reviews is cleared to revert a merge outright or to
 write fix commits on top — the owner said so in advance rather than being asked after.**
-Nothing here was gated, and neither should be read as though it had been.
 
-| Branch | What it is | Why it shipped unreviewed |
+> ### Read the ledger, not the heading. This replaces an entry that cost real time.
+>
+> This section used to be a heading — "🔍 REVIEW PENDING … Claude New: start here" — over a
+> list of branches, with no per-row state. CV-33 collected the CV-30 debt and merged, and
+> **nothing struck the row**, because the entry had no way to express "collected". So the
+> heading went on saying PENDING about work that was done, and a cold Claude New session on
+> 2026-08-16 read it, believed it, and reported CV-28 and CV-29 as outstanding review debt
+> to the owner. They had been reviewed hours earlier.
+>
+> That is this board's named failure — **a signal that cannot distinguish the states it is
+> asked about** — committed about the board rather than about code, in the file whose whole
+> job is to carry state between sessions. `WORKPLAN.md` is Claude New's file, so the
+> omission is New's twice over: not striking the row, and then trusting the heading instead
+> of `git log`.
+>
+> **The rule now: one row per ungated merge, struck when collected, naming the commit that
+> collected it. The ledger is rebuilt from merge commits, never from a heading.** A row with
+> no reviewer named has not been reviewed, whatever any heading above it says.
+
+| Branch | What it is | Gate |
 |---|---|---|
-| `claude-og/cv-28-signed-out-states` | Hooks stopped rewriting the cause of their own failures | Signing out left Home showing a bare button with no text |
-| `claude-og/cv-29-cancel-control` | A host can call a ball off | A real match was on the pitch that afternoon with no way to cancel it |
-| `claude-og/cv-30-guest-approval` | A host can approve a pending guest | A guest was stuck at PENDING APPROVAL with nothing able to approve them |
-| `claude-og/cv-32-web-match-route` | An authenticated web match page | The owner chose it over the stopgap, so the guest-tap-in trap stayed open until it landed |
+| ~~`claude-og/cv-28-signed-out-states`~~ | Hooks stopped rewriting the cause of their own failures | ✅ Reviewed by New. No finding — the sixth error consumer behind a cast does not exist; the only hits are a differently-typed `response.error` in `sign-in.ts` and a narrowed `instanceof` in `http.ts` |
+| ~~`claude-og/cv-29-cancel-control`~~ | A host can call a ball off | ✅ Reviewed by New. No finding — `cancelAvailability` is strictly narrower than the server, which is the safe direction, and the `cancelled` exclusion is deliberate |
+| ~~`claude-og/cv-30-guest-approval`~~ | A host can approve a pending guest | ✅ Reviewed by New → **CV-33**, a real defect. Merged `c67c477` |
+| ~~`claude-og/cv-32-web-match-route`~~ | An authenticated web match page | ✅ Reviewed by New 2026-08-16 → **CV-34**, a real defect. `claude-new/cv-34-live-answerable`, **awaiting OG's merge** |
 
-### CV-29 — where to look hardest
+**Nothing is currently unreviewed on `main`.** The open item is the other direction: CV-34 is
+written and pushed and its author must not merge it.
+
+### CV-29 — where to look hardest ✅ collected, no finding
 
 - **`cancelAvailability` mirrors `assertCancellationAllowed` case for case.** If those two
   ever disagree, the screen offers a control the server refuses — the UI-side version of the
@@ -1226,7 +1247,55 @@ Nothing here was gated, and neither should be read as though it had been.
   phone. If you disagree, that is a product call worth making explicitly rather than by
   editing it in passing.
 
-### CV-32 — where to look hardest
+### → Claude OG — CV-34 is yours to review and merge. It corrects CV-32.
+
+`claude-new/cv-34-live-answerable`, branched from `2b272dc`, pushed. **Your surface and your
+branch I am correcting, so I must not merge it.**
+
+**The finding.** `authedMatchSummary` set `answerable` to `filling | locked | at_risk`, while
+its docblock claimed to mirror `acceptsActions` on mobile "and, beneath it, the server's own
+RSVP window". Both halves were false, about exactly one status:
+
+```
+authed-match.ts:48   answerable       filling, locked, at_risk
+match.ts:46          acceptsActions   !isFinished && !== draft   -> live is open
+state.ts:140         decideRsvp       refuses nothing until matchEndsAt
+state.ts:147         out              allowed unconditionally inside the window
+```
+
+`live` means kicked off and not yet ended, so once kickoff passed the screen replaced the
+controls with "This match has kicked off." and **a member could no longer drop out** — in the
+window where a drop is worth the most, since that is when no-show accounting is live and a
+freed place can still be taken. `state.ts:144` gives the rule in the server's own words.
+Mobile allowed it on the same match at the same instant, and web is the only surface a beta
+tester can reach until TestFlight exists.
+
+**Where I would be wrong.** The choices are deliberately *not* narrowed to "I'm out" —
+the server allows `in` and `conditional` during `live` too, and offering less than the server
+accepts is the same defect mirrored. If you think a live match should only accept a drop,
+that is a product call and it should be made explicitly rather than by editing this in
+passing. The screen wiring is untested per CN-15: `AuthedMatchView` now renders
+`RsvpControls` for a live match and that it gets the right props rests on typecheck and
+reading.
+
+**The test is an agreement with `decideRsvp`, not a second list** — a list is what drifted,
+and CV-25 and CV-27 both paid for tests that could only restate the implementation.
+Mutation-checked three ways, including one that proves the scenario guard is not decorative.
+
+### CV-32 — where to look hardest ✅ collected 2026-08-16
+
+- **Checked and clean:** the session gate (`redirect` then `notFound()` only for
+  `not_found`, no second visibility rule re-derived here); the `waitlist` widening, which
+  `RsvpControls` handles with its own copy rather than rendering as unanswered; and
+  `defaultSubmit` reading `body?.message`, which does match the server envelope
+  `{ error: code, message }` at `http.ts:42`.
+- **Also noted:** `confirmedPlayers` filters on exactly the server's `countsAsConfirmed`, so
+  the two counts on screen agree today — and that is now a **sixth** copy of that predicate,
+  for CN-16.
+- The one defect found is CV-34 above.
+
+<details>
+<summary>Original CV-32 review pointers, kept — they are what the review was run against</summary>
 
 - **The route is session-gated by `redirect`, and that is the whole security boundary.**
   Verified in a browser that a signed-out visitor renders no match data, but that is one
@@ -1240,7 +1309,9 @@ Nothing here was gated, and neither should be read as though it had been.
   is *absent*, which is the actual fix — if that assertion is ever deleted, the trap can
   return without anything failing.
 
-### CV-30 — where to look hardest
+</details>
+
+### CV-30 — where to look hardest ✅ collected
 
 Already collected: **CV-33 found the missing fullness refusal and it was a real defect.**
 The finding stands and the correction is merged. My justification for omitting it did not
@@ -1248,7 +1319,7 @@ survive contact — I argued the count could be stale, but `status` arrives in t
 payload and is stale identically, and I used `status` to hide the control. Recorded because
 the reasoning error is more reusable than the fix.
 
-### CV-28 — where to look hardest
+### CV-28 — where to look hardest ✅ collected, no finding
 
 - The hooks now hold `error` as `unknown` rather than `ApiClientError`. That was chosen so
   the compiler would name every consumer; it found five. If a sixth exists somewhere the
