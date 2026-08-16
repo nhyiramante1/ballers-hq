@@ -105,6 +105,14 @@ export function createHttpMatchApi({
     // nothing else here changed.
     addPlayer: (matchId, input: AddPlayerInput) =>
       post(routes.addPlayer(encodeURIComponent(matchId)), input, matchDetailSchema),
+    // CB-33, and the only method here that is not a GET or a POST. `request` takes the init,
+    // so the verb is the single difference rather than a new helper.
+    removePlayer: (matchId, playerId) =>
+      request(
+        routes.removePlayer(encodeURIComponent(matchId), encodeURIComponent(playerId)),
+        matchDetailSchema,
+        { method: 'DELETE' },
+      ),
     claimRole: (matchId, input: ClaimRoleInput) =>
       post(routes.claimRole(encodeURIComponent(matchId)), input, matchDetailSchema),
     releaseRole: (matchId, input: ClaimRoleInput) =>

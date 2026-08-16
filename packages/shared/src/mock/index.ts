@@ -67,6 +67,17 @@ export interface MatchApi {
    * product exists to prevent, caused by the product.
    */
   addPlayer(matchId: string, input: AddPlayerInput): Promise<MatchDetail>;
+  /**
+   * The exit from `addPlayer`, and it is not optional.
+   *
+   * **CB-33: without this, a mis-tap is permanent.** A `host_added` row cannot be removed,
+   * and cannot even be set to `out` — `setRsvp` addresses players by `userId` and theirs is
+   * null. So a double submit leaves a phantom counting toward the threshold, and if it
+   * crosses `minPlayers` the match locks and the squad is told the game is on for somebody
+   * who does not exist. That is this product's promise inverted by the feature meant to
+   * protect it, which is why the insert should not have shipped without the removal.
+   */
+  removePlayer(matchId: string, playerId: string): Promise<MatchDetail>;
   claimRole(matchId: string, input: ClaimRoleInput): Promise<MatchDetail>;
   releaseRole(matchId: string, input: ClaimRoleInput): Promise<MatchDetail>;
   checkIn(matchId: string, input: CheckInInput): Promise<MatchDetail>;
@@ -613,6 +624,50 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
         team: null,
         badge: "new",
       });
+      return updated(match);
+    },
+
+    /**
+     * Removing a player the host added.
+     *
+     * **Scoped to `host_added` and refusing everything else.** The brief flagged this and it
+     * is the whole safety of the route: a handler that deletes any roster row is a much
+     * larger authority than the one approved, and would let a host silently remove a member
+     * who had answered — no event they can see, no way to know. `approveGuest` is the
+     * precedent for scoping a host action to a single source.
+     *
+     * **A hard removal rather than a soft one, and the reason is the frozen schema.** There
+     * is no `removedAt` column and adding one is a migration, which needs the owner brief by
+     * brief; the alternative soft form — setting `rsvp` to `out` — leaves the phantom on the
+     * roster, which is the thing being removed. So the row goes, and a `player.host_removed`
+     * event carries the history, which is this board's rule anyway: reliability is derived
+     * from the log rather than stored.
+     *
+     * The lock snapshot holds `matchPlayers.id` and may already reference a removed row.
+     * That is harmless as written — `selectNoShowCandidates` iterates the *fetched* players
+     * and checks membership in the snapshot, so an id with no row simply never appears as a
+     * candidate — but it is stated here rather than left to be rediscovered, because the
+     * server half must keep that property.
+     */
+    async removePlayer(matchId, playerId) {
+      const match = findMatch(matchId);
+      if (match.hostId !== state.currentUserId) {
+        throw new ApiClientError("forbidden", "Only the host can remove a player");
+      }
+      if (match.status === "cancelled") {
+        throw new ApiClientError("match_cancelled", "This match was cancelled");
+      }
+      if (!acceptsMatchActions(match.status)) {
+        throw new ApiClientError("rsvp_closed", "This match is no longer taking changes");
+      }
+
+      const target = match.players.find((player) => player.id === playerId);
+      if (!target) throw new ApiClientError("not_found", "Player not found");
+      if (target.source !== "host_added") {
+        throw new ApiClientError("forbidden", "Only a player the host added can be removed");
+      }
+
+      match.players = match.players.filter((player) => player.id !== playerId);
       return updated(match);
     },
 
