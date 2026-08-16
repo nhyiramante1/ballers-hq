@@ -1,7 +1,7 @@
 import { ApiClientError } from '@campus-ball/shared/mock';
 import { describe, expect, it } from 'vitest';
 
-import { isSignedOutFailure, loadFailureMessage } from './load-failure';
+import { isMissingFailure, isSignedOutFailure, loadFailureMessage } from './load-failure';
 
 describe('isSignedOutFailure', () => {
   it('recognises the one failure whose only cure is signing in', () => {
@@ -53,5 +53,24 @@ describe('loadFailureMessage', () => {
     ['nothing at all', undefined],
   ])('falls back cleanly for %s rather than showing an empty parenthesis', (_label, cause) => {
     expect(loadFailureMessage(cause, 'Could not load matches')).toBe('Could not load matches');
+  });
+});
+
+describe("isMissingFailure", () => {
+  it("recognises the server's not_found", () => {
+    expect(isMissingFailure(new ApiClientError("not_found", "Match not found"))).toBe(true);
+  });
+
+  /**
+   * The negative control that makes the positive one mean something: `unauthorized` is the
+   * code CB-32's caller must treat differently, since a shared link followed while signed
+   * out is an ordinary path rather than a dead link.
+   */
+  it("does not treat a signed-out failure as missing", () => {
+    expect(isMissingFailure(new ApiClientError("unauthorized", "Sign in required"))).toBe(false);
+  });
+
+  it("does not treat an ordinary error as missing", () => {
+    expect(isMissingFailure(new Error("Network request failed"))).toBe(false);
   });
 });

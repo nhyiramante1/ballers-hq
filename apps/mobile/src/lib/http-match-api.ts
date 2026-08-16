@@ -86,6 +86,9 @@ export function createHttpMatchApi({
     // the app runs in mock mode today, so nothing reaches it in the meantime.
     listVenues: () => request(routes.venues, venueSchema.array()),
     getMatch: (matchId) => request(routes.match(encodeURIComponent(matchId)), matchDetailSchema),
+    // CB-32. Cross-lane, declared: forced by the new `MatchApi` method.
+    getMatchBySlug: (slug) =>
+      request(routes.matchBySlug(encodeURIComponent(slug)), matchDetailSchema),
     getPublicMatch: (slug) => request(routes.publicMatch(encodeURIComponent(slug)), publicMatchSchema),
     createMatch: (input: CreateMatchInput) => post(routes.matches, input, matchDetailSchema),
     setRsvp: (matchId, input: RsvpInput) =>

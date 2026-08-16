@@ -45,6 +45,11 @@ export interface MatchApi {
   listMatches(): Promise<MatchSummary[]>;
   listVenues(): Promise<Venue[]>;
   getMatch(matchId: string): Promise<MatchDetail>;
+  /**
+   * CB-32. The authenticated match by the slug a shared link carries, rather than by an id
+   * the link does not have.
+   */
+  getMatchBySlug(slug: string): Promise<MatchDetail>;
   getPublicMatch(slug: string): Promise<PublicMatch>;
   createMatch(input: CreateMatchInput): Promise<MatchDetail>;
   setRsvp(matchId: string, input: RsvpInput): Promise<MatchDetail>;
@@ -356,6 +361,23 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
 
     async getMatch(matchId) {
       return copy(recompute(findMatch(matchId), state.players, state.currentUserId, state.now));
+    },
+
+    /**
+     * Resolved by slug, with the same visibility rule `getMatch` applies to an id.
+     *
+     * A slug that does not exist and a draft the viewer does not host both answer
+     * `not_found`, which is the same refusal `findMatch` gives and the right one: telling a
+     * stranger that a match exists but is not for them is information the poster deliberately
+     * withholds.
+     */
+    async getMatchBySlug(slug) {
+      const match = state.matches.find((candidate) => candidate.slug === slug);
+      if (!match) throw new ApiClientError("not_found", "Match not found");
+      if (match.status === "draft" && match.hostId !== state.currentUserId) {
+        throw new ApiClientError("not_found", "Match not found");
+      }
+      return copy(updated(match));
     },
 
     async getPublicMatch(slug) {

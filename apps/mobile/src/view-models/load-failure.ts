@@ -46,3 +46,19 @@ export function loadFailureMessage(cause: unknown, fallback: string): string {
   }
   return fallback;
 }
+
+/**
+ * Whether the thing being asked for does not exist, or is not this viewer's to see.
+ *
+ * **Deliberately one predicate for both.** The server answers `not_found` for a match that
+ * is absent *and* for a draft the viewer does not host, because telling somebody a match
+ * exists but is not theirs is information the public poster is built to withhold. A client
+ * that split those apart would reintroduce the leak the server closed.
+ *
+ * Added for CB-32: resolving a shared link by slug now throws `not_found` where scanning a
+ * list used to return nothing, so the screen needs to tell that apart from a real failure —
+ * a dead link should say the match is gone, not that something went wrong.
+ */
+export function isMissingFailure(cause: unknown): boolean {
+  return cause instanceof ApiClientError && cause.code === "not_found";
+}

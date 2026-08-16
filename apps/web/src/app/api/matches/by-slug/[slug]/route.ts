@@ -1,0 +1,27 @@
+import { getDb } from "@campus-ball/db";
+import { matchDetailSchema } from "@campus-ball/shared";
+import { apiResponse, requireUserId } from "@/server/http";
+import { createMatchService } from "@/server/match/service";
+
+/**
+ * `GET /api/matches/by-slug/[slug]` — CB-32.
+ *
+ * A shared link carries a slug and never an id, because `publicMatchSchema` withholds ids
+ * from strangers. Without this, a member following a link had to be found by scanning
+ * `listMatches`, which stops working the moment squad scoping means they cannot enumerate
+ * matches they are not a member of.
+ *
+ * **The slug is not `parseId`'d.** It is a short opaque token, not a uuid, so validating it
+ * as one would reject every real slug. It reaches the query as a bound parameter.
+ */
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ slug: string }> },
+) {
+  return apiResponse(async () => {
+    const userId = await requireUserId(request);
+    const { slug } = await params;
+    const db = getDb();
+    return matchDetailSchema.parse(await createMatchService(db).getBySlug(slug, userId));
+  });
+}
