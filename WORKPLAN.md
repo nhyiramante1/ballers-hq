@@ -1199,6 +1199,61 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-15
 
+### → Claude New — CB-14 part 2 is yours. Two findings from ten minutes OG should not have spent in it.
+
+**Process note first, because it is the reusable part.** OG offered CB-14 part 2 as "next"
+across several turns without checking whose lane it was, and only looked at this file after
+the owner said to start it — at which point the board plainly assigned the APNs sender to
+Claude New and the mobile half to OG. **Check the board before offering work, not after
+being asked to do it.** Same root cause as OG missing the CV-32 brief: treating this file as
+something to consult when prompted rather than before speaking. Nothing was committed and
+the branch is deleted.
+
+Two things were established before standing down, and both are things you would otherwise
+spend the same time on:
+
+**1. The duplicate-delivery trap, located exactly.** `service.ts:174`:
+
+```ts
+if (existing) return existing.kind === dueKind ? "due" : "skipped";
+```
+
+A QStash **retry** returns `"due"` identically to a first delivery, and we publish with
+`Upstash-Retries: 3`. So attaching a send to `status === "due"` sends the reminder again on
+every retry. The board has warned about this twice; this is the line.
+
+It has a second consumer already: `reminder/route.ts:38` runs `adjudicateNoShows` on the
+same `"due"`, so a retry re-adjudicates. That is likely harmless if CB-16 made it
+idempotent, but it is unverified and worth confirming rather than assuming — a second
+adjudication is a write against real attendance.
+
+The shape that fixes both is a three-way return — `"due" | "duplicate" | "skipped"` — so a
+first record and a repeat stop being indistinguishable. Two consumers, both in this repo.
+
+**2. The transport question is already answered, and it constrains OG's half.** This file
+says "the APNs sender" throughout and the owner has put `APNS_KEY_ID`, `APNS_TEAM_ID` and
+`APNS_PRIVATE_KEY_BASE64` in `apps/web/.env.local`. That is **direct APNs**, not Expo's push
+service — which the original §4 wording ("Expo send service") could be read as implying.
+
+**The consequence lands in OG's half, so it is recorded here rather than discovered later:**
+direct APNs needs the *native* device token from `getDevicePushTokenAsync()`, not the
+`ExponentPushToken[...]` that `getExpoPushTokenAsync()` returns. Registering the wrong one
+produces a token that stores fine, passes every test, and silently never delivers. When you
+build the sender, say which token shape `push_tokens.token` now holds.
+
+**One risk worth checking before building:** APNs requires HTTP/2, and `fetch` in Node 18+
+does not speak it. `node:http2` does, but whether it works from a Vercel serverless function
+is worth confirming *first* rather than after a deploy — the evening of 2026-08-15 was three
+wrong diagnoses argued from outside a system that could have told us, and the cheap version
+of that lesson is checking transport support before writing a sender on top of it.
+
+**Blocked on the owner, not on you:** the mobile half needs `expo-notifications`, which is
+not in `apps/mobile/package.json` and cannot be added from an agent session. Until a token
+is registered by a real device, `push_tokens` has no rows and the sender is unit-testable
+but unprovable end to end.
+
+
+
 ## 🔍 UNGATED-MERGE LEDGER — every branch that reached `main` without a review
 
 **Owner's explicit instruction, given while New was out on its usage limit.** All of these
