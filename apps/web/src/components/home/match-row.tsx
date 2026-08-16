@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Panel, StatusPill } from "@/components/ui/surfaces";
 import { formatKickoff } from "@/view-models/public-match";
-import { homeCounts, viewerRsvpCopy, type HomeMatch } from "@/view-models/home";
+import { RsvpBadge } from "@/components/home/rsvp-badge";
+import { homeCounts, rsvpBadge, type HomeMatch } from "@/view-models/home";
 
 /**
  * A secondary match — one you could join, or another you are already in.
@@ -11,21 +12,30 @@ import { homeCounts, viewerRsvpCopy, type HomeMatch } from "@/view-models/home";
  * would compete with the card that is supposed to dominate. What survives the shrink is
  * what a reader scans for — where, when, how many, and whether it is on.
  *
- * `showAnswer` is off for the joinable list, where every row is unanswered by
- * construction and printing "You haven't answered" on each would be noise.
+ * **Every row now carries the viewer's answer as a badge.** `showAnswer` used to be off
+ * for the joinable list, because that list was unanswered by construction and the heading
+ * said so. One upcoming list has no such heading, so the card has to carry it — and an
+ * unanswered row is drawn to invite the tap rather than merely to report a gap.
  */
-export function MatchRow({
-  match,
-  showAnswer = false,
-}: {
-  match: HomeMatch;
-  showAnswer?: boolean;
-}) {
+export function MatchRow({ match }: { match: HomeMatch }) {
   const counts = homeCounts(match);
+  const badge = rsvpBadge(match.viewer.rsvp);
 
   return (
     <Link href={`/matches/${match.id}`} className="block">
-      <Panel className="p-4 transition-colors hover:border-border sm:p-5">
+      {/* The nudge, and the reason it is on the container rather than only the badge:
+          joining a ball is the most important action in this product, so an unanswered
+          match should read as an invitation from across the screen rather than as a row
+          you have to inspect. A ring instead of a heavier border so the card does not
+          jump size between states and reflow the list. */}
+      <Panel
+        className={[
+          "p-4 transition-colors sm:p-5",
+          badge.nudge
+            ? "border-primary/40 ring-1 ring-primary/25 hover:border-primary"
+            : "hover:border-border",
+        ].join(" ")}
+      >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-col gap-1">
             <h3 className="text-base font-semibold tracking-tight">
@@ -57,11 +67,14 @@ export function MatchRow({
             </p>
           </div>
         </div>
-        {showAnswer ? (
-          <p className="mt-3 border-t border-divider pt-3 text-sm font-medium text-foreground">
-            {viewerRsvpCopy(match.viewer.rsvp)}
-          </p>
-        ) : null}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-divider pt-3">
+          <RsvpBadge badge={badge} />
+          {/* Only on the state being encouraged. On any other row this would be a second
+              call to action competing with the one that matters. */}
+          {badge.nudge ? (
+            <span className="text-sm font-semibold text-primary">Answer this &rarr;</span>
+          ) : null}
+        </div>
       </Panel>
     </Link>
   );

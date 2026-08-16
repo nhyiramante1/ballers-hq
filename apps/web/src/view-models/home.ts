@@ -20,16 +20,33 @@ function isYours(rsvp: Rsvp | null): boolean {
   return rsvp === "in" || rsvp === "conditional" || rsvp === "waitlist";
 }
 
+/**
+ * No `now` parameter, deliberately. It existed to hide matches that had already kicked off,
+ * and that filter is gone: `decideRsvp` accepts an answer right up to `matchEndsAt`, so a
+ * live match is still answerable and hiding it removed the only route to it. Anything truly
+ * over is `completed` or `settled`, which `isFinished` already drops — the server derives
+ * that status at request time, so the client has nothing left to compute a clock against.
+ */
 const byKickoff = (a: HomeMatch, b: HomeMatch) =>
   new Date(a.kickoffAt).getTime() - new Date(b.kickoffAt).getTime();
 
 export type HomeSections = {
   /** The dominant object. Null when you are not in anything upcoming. */
   next: HomeMatch | null;
-  /** Everything else you are in, soonest first — secondary to `next`, never above it. */
-  alsoYours: HomeMatch[];
-  /** Open, unanswered, still joinable. */
-  joinable: HomeMatch[];
+  /**
+   * Every other upcoming match, **whatever the viewer answered**, soonest first.
+   *
+   * This replaces the old `alsoYours` / `joinable` split, and the change is a bug fix
+   * rather than a re-layout. Those two lists were `rsvp in {in, conditional, waitlist}`
+   * and `rsvp === null`, so a match answered `out` matched neither and **rendered
+   * nowhere**. The home screen is the only route to a match, so answering `out` did not
+   * merely stop the product nagging — it stranded the match, and the viewer could not
+   * change their mind. That is CV-34's mistake inverted: the server deliberately accepts
+   * an RSVP right up to `matchEndsAt` so somebody *can* come back, and the screen had
+   * bricked up the corridor to a window the server holds open. The owner hit it in
+   * production on 2026-08-16, on their own match, which a host cannot even re-reach.
+   */
+  upcoming: HomeMatch[];
 };
 
 /**
@@ -39,33 +56,26 @@ export type HomeSections = {
  * one question — *is there a ball on* — so the match they are already in dominates, what
  * they could join comes second, and calling one is what is left when neither applies.
  *
- * A match you answered `out` appears in neither list. You were asked and you said no;
- * surfacing it again reads as nagging, and the drop-out rules exist precisely so that
- * saying no is a clean act rather than one the product keeps relitigating.
+ * A match you answered `out` stays on the screen, carrying a muted badge. It is not a
+ * nag — the badge says the answer back rather than re-asking — and it is the only route
+ * back to a match the server would still let you rejoin.
  */
-export function homeSections(matches: readonly HomeMatch[], now = new Date()): HomeSections {
-  const live = matches.filter((match) => !isFinished(match.status));
-  const yours = live.filter((match) => isYours(match.viewer.rsvp)).sort(byKickoff);
+export function homeSections(matches: readonly HomeMatch[]): HomeSections {
+  const open = matches.filter((match) => !isFinished(match.status)).sort(byKickoff);
+  const yours = open.filter((match) => isYours(match.viewer.rsvp));
 
-  const joinable = live
-    .filter(
-      (match) =>
-        match.viewer.rsvp === null &&
-        // A draft is unpublished — `list()` only returns your own, and you are its host,
-        // so it is never joinable. `live` has already kicked off, where the verb is
-        // "turn up", not "join"; check-in owns that moment, not this screen.
-        (match.status === "filling" || match.status === "at_risk" || match.status === "locked") &&
-        new Date(match.kickoffAt).getTime() > now.getTime(),
-    )
-    .sort(byKickoff);
+  // `next` still dominates, because the ordering is an argument rather than a preference:
+  // somebody opening this has one question — *is there a ball on* — and the match they are
+  // already in answers it. What changed is only that nothing falls out of the screen.
+  const next = yours[0] ?? null;
+  const upcoming = open.filter((match) => match.id !== next?.id);
 
-  const [next = null, ...alsoYours] = yours;
-  return { next, alsoYours, joinable };
+  return { next, upcoming };
 }
 
 /** True when the screen's most important state is showing: a squad with no ball called. */
 export function isFirstBallState(sections: HomeSections): boolean {
-  return sections.next === null && sections.joinable.length === 0;
+  return sections.next === null && sections.upcoming.length === 0;
 }
 
 /**
@@ -120,4 +130,54 @@ export function homeCounts(match: Pick<HomeMatch, "counts">): {
     likely: expectedTurnout === null ? null : `~${Math.round(expectedTurnout)}`,
     guests: guestsPending === 0 ? null : `${guestsPending}`,
   };
+}
+
+export type RsvpTone = "in" | "conditional" | "waitlist" | "unanswered" | "out";
+
+export type RsvpBadge = {
+  label: string;
+  tone: RsvpTone;
+  /**
+   * The state the screen wants the reader to move toward. Exactly one tone carries it, and
+   * it is `unanswered` rather than `in`: a reader already in needs no encouragement, and
+   * joining is the single most important action in the product.
+   */
+  nudge: boolean;
+};
+
+/**
+ * The viewer's own answer, as a badge on the card.
+ *
+ * **The badges exist because the section heading used to carry this meaning.** The screen
+ * said "N balls you haven't answered" over a list that was unanswered by construction, so
+ * the answer never had to appear on a card. A single upcoming list dissolves that heading,
+ * and without a badge the state most worth acting on would become the only unlabelled one.
+ *
+ * **The tones are a ladder, not a palette.** The visual reward increases toward a firm
+ * commitment, which is what "encourage people to lock in" has to mean if it is to mean
+ * anything beyond a colour: `in` is the only filled badge, and `conditional` sits
+ * deliberately adjacent to it as an outline, because a conditional pledge *is* one step
+ * short of in rather than a different kind of thing.
+ *
+ * **`waitlist` is amber and never green.** The person tapped in on a full match, so the
+ * intent is recorded but no place is held. Green would tell them they have a place they do
+ * not, and manufactured confidence is the exact failure this product exists to remove.
+ *
+ * **`out` is muted, and that is a decision rather than a leftover.** Saying no is meant to
+ * be a clean act — the drop-out rules exist to make it one — so the card states the answer
+ * back and does not argue with it.
+ */
+export function rsvpBadge(rsvp: Rsvp | null): RsvpBadge {
+  switch (rsvp) {
+    case "in":
+      return { label: "You're in", tone: "in", nudge: false };
+    case "conditional":
+      return { label: "In if it locks", tone: "conditional", nudge: false };
+    case "waitlist":
+      return { label: "Waitlisted", tone: "waitlist", nudge: false };
+    case "out":
+      return { label: "You're out", tone: "out", nudge: false };
+    case null:
+      return { label: "Not answered yet", tone: "unanswered", nudge: true };
+  }
 }

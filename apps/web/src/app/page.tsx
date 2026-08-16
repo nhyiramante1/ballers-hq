@@ -41,7 +41,6 @@ export default async function Home() {
           <SessionNav session={session} />
         </header>
         <SignedInHome
-          displayName={summary.displayName}
           matches={await loadHomeMatches(session.user.id)}
         />
       </div>
