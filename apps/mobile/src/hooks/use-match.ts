@@ -1,4 +1,4 @@
-import type { ClaimRoleInput, MatchDetail, RsvpInput, TransferHostInput } from '@campus-ball/shared/contract';
+import type { AddPlayerInput, ClaimRoleInput, MatchDetail, RsvpInput, TransferHostInput } from '@campus-ball/shared/contract';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
@@ -81,5 +81,8 @@ export function useMatch(matchId: string) {
     releaseRole: (input: ClaimRoleInput) => mutate(() => api.releaseRole(matchId, input)),
     cancelMatch: () => mutate(() => api.cancelMatch(matchId)),
     approveGuest: (playerId: string) => mutate(() => api.approveGuest(matchId, playerId)),
+    // CB-30. Same `mutate` wrapper as every other write, so a failure lands in `error`
+    // as its own cause rather than being relabelled — the shape CV-28 corrected.
+    addPlayer: (input: AddPlayerInput) => mutate(() => api.addPlayer(matchId, input)),
   };
 }

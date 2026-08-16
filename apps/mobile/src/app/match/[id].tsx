@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { AddPlayerControl } from '@/components/match/add-player-control';
 import { RoleRow } from '@/components/match/role-row';
 import { RosterRow } from '@/components/match/roster-row';
 import { RsvpControl } from '@/components/match/rsvp-control';
@@ -15,12 +16,13 @@ import { Spacing } from '@/constants/theme';
 import { useMatch } from '@/hooks/use-match';
 import { canShareMatch } from '@/lib/share-match';
 import { loadFailureMessage } from '@/view-models/load-failure';
+import { addPlayerAvailability } from '@campus-ball/shared/match-rules';
 import { acceptsActions, canApproveGuest, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, separateRoster } from '@/view-models/match';
 
 export default function MatchDetailScreen() {
   const params = useLocalSearchParams<{ id: string }>();
   const matchId = typeof params.id === 'string' ? params.id : '';
-  const { match, viewerId, loading, pending, error, refresh, setRsvp, transferHost, claimRole, releaseRole, cancelMatch, approveGuest } = useMatch(matchId);
+  const { match, viewerId, loading, pending, error, refresh, setRsvp, transferHost, claimRole, releaseRole, cancelMatch, approveGuest, addPlayer } = useMatch(matchId);
   // Held here rather than in RsvpControl so that control stays a pure function of props —
   // the mobile test project has no renderer. Declared above the early returns; it is a hook.
   const [handingOff, setHandingOff] = useState(false);
@@ -28,6 +30,11 @@ export default function MatchDetailScreen() {
   // for people who are not holding this phone, so it is confirmed. Deliberately unlike
   // sign-out, which CV-18 ships without a confirmation precisely because it is reversible.
   const [confirmingCancel, setConfirmingCancel] = useState(false);
+  // Owned here rather than in AddPlayerControl for the reason the hand-off state is:
+  // that control stays a pure function of props, because the mobile test project has
+  // no renderer at all (CN-15) and props are the only thing a test can reason about.
+  const [addingPlayer, setAddingPlayer] = useState(false);
+  const [newPlayerName, setNewPlayerName] = useState('');
 
   /**
    * A clock, because this screen states two things that decay while it sits open: the
@@ -56,6 +63,14 @@ export default function MatchDetailScreen() {
   // `counts.confirmed` includes the host, and the rule uses that to avoid writing
   // "all 1 confirmed players" when nobody else has answered yet.
   const cancelOffer = cancelAvailability(match.status, match.viewer.isHost, match.counts.confirmed);
+  // Bound to `decideAddPlayer` by a test in `apps/web`, not transcribed from it — mobile
+  // cannot import the server, which is exactly the gap CV-33 and CV-34 both fell through.
+  const addOffer = addPlayerAvailability({
+    status: match.status,
+    isHost: match.viewer.isHost,
+    maxPlayers: match.maxPlayers,
+    confirmed: match.counts.confirmed,
+  });
   const pinnedHeader = (
     <>
       <View style={styles.pinnedRow}>
@@ -102,6 +117,21 @@ export default function MatchDetailScreen() {
       {roster.verified.map((player) => <RosterRow key={player.id} player={player} />)}
       {roster.pendingGuests.length > 0 && <><ThemedText type="section">Pending guests · {roster.pendingGuests.length}</ThemedText>{roster.pendingGuests.map((player) => <RosterRow key={player.id} player={player} disabled={pending}
         onApprove={canApproveGuest(match.status, match.viewer.isHost, player, { maxPlayers: match.maxPlayers, confirmed: match.counts.confirmed }) ? () => { void approveGuest(player.id); } : undefined} />)}</>}
+      <AddPlayerControl
+        availability={addOffer}
+        open={addingPlayer}
+        name={newPlayerName}
+        disabled={pending}
+        onOpen={() => setAddingPlayer(true)}
+        onCancel={() => { setAddingPlayer(false); setNewPlayerName(''); }}
+        onChangeName={setNewPlayerName}
+        onSubmit={() => {
+          const name = newPlayerName.trim();
+          setAddingPlayer(false);
+          setNewPlayerName('');
+          void addPlayer({ name });
+        }}
+      />
       <ThemedText type="section">Check-in</ThemedText>
       {match.viewer.hasCheckedIn ? (
         <ThemedText themeColor="textSecondary">You are checked in.</ThemedText>

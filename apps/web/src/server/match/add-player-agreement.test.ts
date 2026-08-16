@@ -1,0 +1,83 @@
+import { MATCH_STATUS } from "@campus-ball/shared";
+import { addPlayerAvailability } from "@campus-ball/shared/match-rules";
+import { describe, expect, it } from "vitest";
+
+import { decideAddPlayer } from "./add-player";
+
+/**
+ * The control and the server, asked the same question about the same match.
+ *
+ * **This file exists because a screen keeping its own copy of a server rule is how CV-33 and
+ * CV-34 both happened**, in opposite directions: one offered a control the server refused,
+ * the other hid one the server allowed. Both survived review, because each was tested
+ * against a literal list that could only ever restate what the implementation beside it
+ * already believed.
+ *
+ * So this is an agreement rather than a list. It fails the moment the two disagree, in
+ * either direction, and iterating `MATCH_STATUS` means a status added to the domain arrives
+ * here without anybody remembering to widen an array.
+ *
+ * `addPlayerAvailability` lives in `packages/shared` precisely so this test can exist:
+ * mobile cannot import `apps/web/src/server`, but `apps/web` can import both sides.
+ */
+const allows = (status: (typeof MATCH_STATUS)[number], isHost: boolean, isFull: boolean) => {
+  try {
+    return decideAddPlayer({ isHost, status, isFull });
+  } catch {
+    return null;
+  }
+};
+
+describe("addPlayerAvailability agrees with decideAddPlayer", () => {
+  it.each(MATCH_STATUS)("shows the control on a %s match exactly when the server allows it", (status) => {
+    const control = addPlayerAvailability({ status, isHost: true, maxPlayers: null, confirmed: 0 });
+
+    expect(control !== null).toBe(allows(status, true, false) !== null);
+  });
+
+  /**
+   * The non-host case is checked against the server too rather than assumed, because
+   * `decideAddPlayer` refuses a non-host *before* it looks at status — so a rule that only
+   * mirrored the status half would agree on every status while still being wrong for
+   * everybody who is not the host.
+   */
+  it.each(MATCH_STATUS)("hides the control from a non-host on a %s match, as the server does", (status) => {
+    expect(addPlayerAvailability({ status, isHost: false, maxPlayers: null, confirmed: 0 })).toBeNull();
+    expect(allows(status, false, false)).toBeNull();
+  });
+
+  /**
+   * The second dimension, and the one a status-only agreement would miss entirely.
+   * `decideAddPlayer` waitlists rather than refusing when full, so the control must stay
+   * visible *and* must say what will happen. Asserting `willWaitlist` against the server's
+   * own `rsvp` keeps the two from drifting apart on capacity.
+   */
+  it.each(MATCH_STATUS)("predicts the resulting rsvp on a full %s match", (status) => {
+    const control = addPlayerAvailability({ status, isHost: true, maxPlayers: 10, confirmed: 10 });
+    const server = allows(status, true, true);
+
+    if (server === null) {
+      expect(control).toBeNull();
+      return;
+    }
+    expect(control).not.toBeNull();
+    expect(control?.willWaitlist).toBe(server.rsvp === "waitlist");
+  });
+
+  it.each(MATCH_STATUS)("predicts the resulting rsvp on a %s match with room", (status) => {
+    const control = addPlayerAvailability({ status, isHost: true, maxPlayers: 10, confirmed: 3 });
+    const server = allows(status, true, false);
+
+    if (server === null) {
+      expect(control).toBeNull();
+      return;
+    }
+    expect(control?.willWaitlist).toBe(server.rsvp === "waitlist");
+  });
+
+  it("treats an absent cap as never full, which is what the server does", () => {
+    expect(
+      addPlayerAvailability({ status: "filling", isHost: true, maxPlayers: null, confirmed: 99 }),
+    ).toEqual({ willWaitlist: false });
+  });
+});
