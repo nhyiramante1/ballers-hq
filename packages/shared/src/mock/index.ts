@@ -121,6 +121,13 @@ function cloneState(seed: MockState): MockState {
     // reused across two `createMockApi` calls would otherwise carry one's registrations
     // into the other.
     pushTokens: copy(seed.pushTokens ?? []),
+    // Same reason, and `squads` is deliberately **required** on `MockState` rather than
+    // optional like `pushTokens` above. Optional is what would have let this line be
+    // forgotten silently: every `createMockApi(seed)` would have produced a state with no
+    // squads while the seed still had them, so a test would assert against an object the
+    // API never touched. That is exactly the unobservable-state bug that made two of
+    // CB-14's tests vacuous. Required, the compiler names the omission instead.
+    squads: copy(seed.squads),
   };
 }
 

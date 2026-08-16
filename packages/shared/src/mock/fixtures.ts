@@ -6,6 +6,7 @@ import type {
   Venue,
 } from "../contract";
 import type { MatchOutcome } from "../reliability";
+import { LEGACY_SQUAD_HANDLE, LEGACY_SQUAD_NAME } from "../squad";
 
 export type MockPlayerFixture = PlayerSummary & {
   history: MatchOutcome[];
