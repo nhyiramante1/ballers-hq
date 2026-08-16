@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { remindersAreSchedulable } from "@campus-ball/shared/reminders";
 import {
   DEFAULT_KICKOFF_TIME,
   defaultKickoffDate,
@@ -32,11 +33,37 @@ describe("create-match view model", () => {
     expect(kickoffIso("2026-08-22", "4:00 PM")).toBeNull();
   });
 
-  it("defaults a week out, in the squad's zone", () => {
-    expect(defaultKickoffDate(new Date("2026-08-14T12:00:00.000Z"))).toBe("2026-08-21");
+  it("defaults six days out, in the squad's zone", () => {
+    expect(defaultKickoffDate(new Date("2026-08-14T12:00:00.000Z"))).toBe("2026-08-20");
     // 03:00Z on the 15th is still the 14th in Detroit, so a browser-local read would land
     // a day late. The default is stated in the same zone the field is labelled with.
-    expect(defaultKickoffDate(new Date("2026-08-15T03:00:00.000Z"))).toBe("2026-08-21");
+    expect(defaultKickoffDate(new Date("2026-08-15T03:00:00.000Z"))).toBe("2026-08-20");
+  });
+
+  /**
+   * **The regression test for the incident, and it is a property rather than a date.**
+   *
+   * This asserted `2026-08-21` — seven days out — and passed for exactly as long as web
+   * creation was broken, because it restated the constant it was testing. QStash refuses a
+   * delay past seven days and `attendance_close` fires after the final whistle, so the
+   * default asked for seven days and ninety minutes and every web creation that accepted
+   * it failed.
+   *
+   * Asserted against `remindersAreSchedulable` so the default cannot drift back past the
+   * limit no matter what number somebody writes, and using the longest duration a host can
+   * pick rather than the common one — the default must be safe for the worst case it can
+   * be combined with, which is the exact interaction the original bug fell through.
+   */
+  it("never defaults to a date whose reminders cannot be scheduled", () => {
+    for (const now of [
+      new Date("2026-08-14T12:00:00.000Z"),
+      new Date("2026-08-15T03:00:00.000Z"),
+      new Date("2026-12-31T23:30:00.000Z"),
+    ]) {
+      const kickoff = new Date(`${defaultKickoffDate(now)}T20:00:00.000Z`);
+      const endsAt = new Date(kickoff.getTime() + 180 * 60_000);
+      expect(remindersAreSchedulable(endsAt, now)).toBe(true);
+    }
   });
 
   it("keeps the mobile kickoff default", () => {

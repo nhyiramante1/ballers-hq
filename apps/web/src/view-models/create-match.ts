@@ -51,7 +51,26 @@ export function kickoffIso(dateText: string, timeText: string): string | null {
 export function defaultKickoffDate(now = new Date()): string {
   // Read the date *in the squad's zone* rather than the browser's — near midnight those
   // are different days, and the field is labelled with the squad's local time.
-  return zonedDateText(new Date(now.getTime() + 7 * 24 * 60 * 60_000));
+  /**
+   * **Six days, not seven, and the missing day is a production incident.**
+   *
+   * This returned `now + 7 days`, and QStash refuses to hold a message longer than seven
+   * days — `412 quota maxDelay exceeded, current limit: 604800`. `attendance_close` is
+   * scheduled at kickoff *plus the duration*, so the default asked for seven days and
+   * ninety minutes. Every web creation that accepted the default failed, `create` deleted
+   * the half-made match, and the host was told "Something went wrong on the match server".
+   * **The default path was the failing path**, which is why it read as the feature being
+   * broken rather than one date being out of range.
+   *
+   * `assertCreateTiming` now refuses a far date properly, with a message naming a workable
+   * one. This line is about not walking the reader into that refusal on arrival: a default
+   * that is invalid the moment the form opens is the same failure as the stale literal this
+   * function was written to replace.
+   *
+   * Still a week-ish, because the reason for it stands — a desk reader is planning next
+   * week's game, not tonight's.
+   */
+  return zonedDateText(new Date(now.getTime() + 6 * 24 * 60 * 60_000));
 }
 
 /** 16:00 in the squad's zone — after classes, same as the mobile default. */

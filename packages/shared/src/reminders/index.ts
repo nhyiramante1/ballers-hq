@@ -56,3 +56,50 @@ export function reminderTimes(kickoffAt: Date, durationMin: number): Record<Remi
 export function dropOutCountsAsNoShow(kickoffAt: Date, now: Date): boolean {
   return now.getTime() >= dropOutCutoff(kickoffAt).getTime();
 }
+
+/**
+ * QStash refuses to hold a message longer than this, and it is the reason match creation
+ * from the web returned a 500 for anyone who accepted the default date.
+ *
+ * **The failure, in the words QStash used:**
+ *
+ *     412 {"error":"quota maxDelay exceeded, current limit: 604800"}
+ *
+ * 604800 seconds is seven days. `attendance_close` is scheduled at **kickoff plus the
+ * match duration**, so a kickoff exactly seven days out asks QStash to hold a message for
+ * seven days *and ninety minutes*. The web create form defaulted to exactly seven days, so
+ * the happy path was the failing path: the first two reminders published fine, the third
+ * was refused, `publishReminderPair` compensated by cancelling the first two, and `create`
+ * deleted the half-made match and surfaced "Something went wrong on the match server".
+ *
+ * Mobile never hit it because its default kickoff is today or tomorrow — which is why this
+ * looked like a web-only bug rather than the scheduling constraint it is.
+ *
+ * **A limit rather than a guess.** The number is quoted by the API in its own refusal, so
+ * it is checked against the real thing instead of read off documentation. It is an account
+ * limit, so a plan change could raise it; the constant is named for what it is so that a
+ * future reader knows what to re-check rather than assuming seven days is a law.
+ */
+export const QSTASH_MAX_DELAY_MS = 604_800 * 1000;
+
+/**
+ * The last instant this match's reminders can still be scheduled, given when it is now.
+ *
+ * Expressed as the *latest permissible end* rather than as a kickoff cap, because it is the
+ * end that breaches the limit: `attendance_close` is the last message and it fires after the
+ * final whistle, so a check written against kickoff alone would let a match through whose
+ * closing job cannot be scheduled — which is exactly the shape of the original bug.
+ */
+export function latestSchedulableEnd(now: Date): Date {
+  return new Date(now.getTime() + QSTASH_MAX_DELAY_MS);
+}
+
+/**
+ * Whether every reminder for this match can actually be registered.
+ *
+ * Takes the match's end rather than its kickoff for the reason above. Pure, so both the
+ * server guard and the create forms can ask the same question and cannot drift.
+ */
+export function remindersAreSchedulable(matchEndsAt: Date, now: Date): boolean {
+  return matchEndsAt.getTime() - now.getTime() <= QSTASH_MAX_DELAY_MS;
+}
