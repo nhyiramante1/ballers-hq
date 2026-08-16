@@ -1214,8 +1214,8 @@ New may renumber, and should say so here if it does.
 | ID | What | Lane | State |
 |---|---|---|---|
 | **CV-35** | **Vouching has no surface.** Server + HTTP route live; no contract entry, no mock, no screen | OG (screen) + New (contract & mock) | 🔴 OPEN — highest impact of these |
-| **CV-36** | **Team mode is a control that does nothing.** Offered on both create screens, stored, never consumed | OG | 🟡 OPEN — needs a product decision first |
-| **CB-30** | **`addPlayer` is a dead contract route.** Declared in `routes`, no implementation | New | 🟡 OPEN — needs a product decision first |
+| **CV-36** | **Team mode is a control that does nothing.** Offered on both create screens, stored, never consumed | OG | ⚪ DECIDED, DEFERRED — owner 2026-08-16: **keep the field, do not remove it.** Seam it when the backend lands |
+| **CB-30** | **`addPlayer` is a dead contract route.** Declared in `routes`, no implementation | New (route + mock) + OG (screen) | 🔴 APPROVED TO BUILD — owner 2026-08-16 |
 | **CB-31** | **No profile editing.** `/api/me` is `GET` only, and CV-18 ships an Account screen | New (route) + OG (screen) | 🔴 OPEN |
 | **CB-32** | **`getMatchBySlug` does not exist.** Mobile resolves a shared link by scanning `listMatches` | New | 🔴 OPEN — already recorded as a known limitation |
 | **CV-37** | **Ratings have no surface at all.** Engine, tables, `canRate` and `settled` all exist | OG | ⚪ Phase 3 — not expected yet, recorded so the gap is visible |
@@ -1251,10 +1251,25 @@ is validated, persisted and echoed back on `MatchDetail`. **Nothing consumes it*
 assignment logic, no team display, on either surface. A host picks "auto" and nothing ever
 happens.
 
-**Decision before code, and it is the owner's:** build assignment, or remove the field until
-Phase 3. A silently inert control is the dead-control failure this codebase keeps rejecting,
-and removing it is a small change. Recorded rather than edited away in passing, because
-which way it goes is a product call.
+**DECIDED — owner, 2026-08-16: keep the field. Do not remove it. Seam it when the backend
+is built.**
+
+Recorded loudly because this row will otherwise be re-found and re-flagged. A control that
+is offered, stored and consumed by nothing is exactly what a sweep is built to catch, and
+the next agent to notice it — including a future OG session — will file it again unless the
+decision is written where the finding is. **This is deferred, not open. Do not "fix" it by
+deleting the field.**
+
+The reasoning to carry forward: removing the chips would cost the host the ability to state
+an intention the app will honour later, and the field is already persisted correctly, so
+the only thing missing is the consumer. `matches.team_mode` and `matchPlayers.team` are both
+in the schema and `team` is already on the contract's player, so the seam is on the read
+side rather than a migration.
+
+**What "seam it" will mean when Phase 3 arrives:** `auto` needs a balancing rule — the
+rating engine in `packages/shared/src/rating/` is built and unused, which is CV-37 — plus
+somewhere to render a roster split by `team`. `draft` is a live multi-person flow and is
+substantially the larger of the two; it should not be assumed to land with `auto`.
 
 ### CB-30 — `addPlayer`, a dead contract route
 
@@ -1262,8 +1277,34 @@ which way it goes is a product call.
 route file behind it. `PLAYER_SOURCE` includes `host_added` and the demo seeds use it, so
 the model supports a host adding somebody who is not on the app and nothing can create one.
 
-**Decision:** implement it, or delete the route from the contract. This is precisely the
-dead-contract shape CB-28 deleted `squad_leave_blocked` for, and the same reasoning applies.
+**DECIDED — owner, 2026-08-16: implement it.**
+
+**Why it is not cosmetic.** The only path today for a player without the app is the public
+poster, and `guestTapInInput.snapHandle` is `z.string().min(2).max(40)` — mandatory, not
+nullable. A guest is also `isVerified: false` until the host approves them, so they do not
+count toward the threshold until then. Somebody who is certainly coming, has no app and no
+Snapchat, cannot be counted at all — and the threshold *is* the product. A match that fails
+to lock because real attendees were uncountable is the exact failure this app exists to
+prevent, caused by the app.
+
+**Sub-decisions that belong to whoever builds it, not to a later surprise:**
+
+1. **Does a host-added player count immediately?** Presumed yes — `isVerified: true` at
+   insert, since the host is vouching by adding them. That is the whole difference from a
+   `web_guest` and the reason the route is worth having.
+2. **Can the host remove one?** No contract route exists for it. If the answer is yes, it is
+   a second endpoint and should be decided now rather than discovered.
+3. **⚠️ The no-show interaction, which links to CV-35.** A host-added player has no
+   `userId`, but would be verified and `in`, so they land in the lock snapshot — and
+   `selectNoShowCandidates` matches on the roster row id, not the user id. So they could be
+   marked a no-show against a row belonging to nobody, with no profile and no way to
+   contest. Either exclude accountless players from adjudication, or build CV-35 alongside.
+   **Decide this before writing the insert, not after the first adjudication.**
+
+**Lane split:** the route and the mock method are New's; the host-only control on the match
+screen is OG's. No contract change is needed — `addPlayerInput` and `routes.addPlayer` are
+already there — so §2 rule 3 does not force a single commit, but the mock method should land
+with or before the screen or the screen has nothing to develop against.
 
 ### CB-31 — no profile editing
 
