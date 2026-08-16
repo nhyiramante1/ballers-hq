@@ -1,0 +1,205 @@
+import { describe, expect, it } from "vitest";
+import { createFixtureState, createMockApi } from "./index";
+import type { MockState } from "./fixtures";
+
+/**
+ * `cancelMatch` and `approveGuest` — the two operations CV-22 found had a complete, tested
+ * server path, a contract route, and no client able to reach either.
+ *
+ * **The mock is the specification the server has to agree with.** CB-22 exists because the
+ * two drifted once, and §2 rule 3 now requires them to move together. So these assert the
+ * mock against the server's own decision functions rather than against what felt right:
+ * `decideGuestApproval` in `apps/web/src/server/match/guest.ts` and
+ * `assertCancellationAllowed` in `apps/web/src/server/qstash/service.ts`. Where a case below
+ * looks arbitrary, it is copied from one of those.
+ */
+
+/** The fixtures seed `currentUserId` and `hostId` to the same player, so the viewer hosts. */
+function hostedState(): MockState {
+  const seed = createFixtureState();
+  for (const match of seed.matches) match.hostId = seed.currentUserId;
+  return seed;
+}
+
+function matchWithStatus(status: MockState["matches"][number]["status"]): MockState {
+  const seed = hostedState();
+  const match = seed.matches[0];
+  if (!match) throw new Error("fixtures have no matches");
+  match.status = status;
+  return seed;
+}
+
+function firstMatchId(seed: MockState): string {
+  const id = seed.matches[0]?.id;
+  if (id === undefined) throw new Error("fixtures have no matches");
+  return id;
+}
+
+describe("cancelMatch", () => {
+  it("cancels a filling match for its host", async () => {
+    const seed = matchWithStatus("filling");
+    const api = createMockApi(seed);
+
+    const result = await api.cancelMatch(firstMatchId(seed));
+
+    expect(result.status).toBe("cancelled");
+  });
+
+  it("refuses anyone who is not the host", async () => {
+    const seed = matchWithStatus("filling");
+    const match = seed.matches[0];
+    if (match) match.hostId = "somebody-else";
+    const api = createMockApi(seed);
+
+    await expect(api.cancelMatch(firstMatchId(seed))).rejects.toMatchObject({
+      code: "forbidden",
+    });
+  });
+
+  it("is idempotent, because a host on a slow connection taps twice", async () => {
+    const seed = matchWithStatus("filling");
+    const api = createMockApi(seed);
+    const id = firstMatchId(seed);
+
+    await api.cancelMatch(id);
+    const second = await api.cancelMatch(id);
+
+    // The server returns early on `cancelledAt` before its own guards, so the second call
+    // must not become `rsvp_closed` on the `cancelled` status the first call just set.
+    expect(second.status).toBe("cancelled");
+  });
+
+  /**
+   * The two cases the mock originally allowed and the server refuses.
+   *
+   * This is the whole reason the file exists. A host reaches for cancel precisely when a
+   * match is about to start or has just started, and a mock that says yes where the server
+   * says no puts a working-looking button in front of exactly that person.
+   */
+  it.each([
+    ["draft", "Discard unpublished drafts instead of cancelling them"],
+    ["live", "This match can no longer be cancelled"],
+    ["completed", "This match can no longer be cancelled"],
+    ["settled", "This match can no longer be cancelled"],
+  ] as const)("refuses to cancel a %s match, as assertCancellationAllowed does", async (status, message) => {
+    const seed = matchWithStatus(status);
+    const api = createMockApi(seed);
+
+    await expect(api.cancelMatch(firstMatchId(seed))).rejects.toMatchObject({
+      code: "rsvp_closed",
+      message,
+    });
+  });
+});
+
+describe("approveGuest", () => {
+  /** Adds a pending web guest and returns its roster id. */
+  function withPendingGuest(seed: MockState, overrides: { isVerified?: boolean } = {}): string {
+    const match = seed.matches[0];
+    if (!match) throw new Error("fixtures have no matches");
+    const id = "guest-row-1";
+    match.players.push({
+      id,
+      userId: null,
+      displayName: "Kwesi Boateng",
+      avatarUrl: null,
+      rsvp: "in",
+      rsvpAt: new Date(seed.now).toISOString(),
+      source: "web_guest",
+      isVerified: overrides.isVerified ?? false,
+      checkedInAt: null,
+      attendance: "unknown",
+      team: null,
+      badge: "new",
+    });
+    return id;
+  }
+
+  it("verifies a pending guest and moves them out of the pending count", async () => {
+    const seed = matchWithStatus("filling");
+    const guestId = withPendingGuest(seed);
+    const api = createMockApi(seed);
+    const before = await api.getMatch(firstMatchId(seed));
+    // Relative, not absolute: the fixture match already carries a pending guest of its own,
+    // and pinning the literal count would assert the fixture rather than the behaviour.
+    expect(before.counts.guestsPending).toBeGreaterThan(0);
+
+    const after = await api.approveGuest(firstMatchId(seed), guestId);
+
+    expect(after.players.find((player) => player.id === guestId)?.isVerified).toBe(true);
+    // The two counts that must move together, and the invariant the whole product rests on:
+    // an approved guest becomes confirmed, and is never counted in both.
+    expect(after.counts.guestsPending).toBe(before.counts.guestsPending - 1);
+    expect(after.counts.confirmed).toBe(before.counts.confirmed + 1);
+  });
+
+  it("refuses anyone who is not the host", async () => {
+    const seed = matchWithStatus("filling");
+    const guestId = withPendingGuest(seed);
+    const match = seed.matches[0];
+    if (match) match.hostId = "somebody-else";
+    const api = createMockApi(seed);
+
+    await expect(api.approveGuest(firstMatchId(seed), guestId)).rejects.toMatchObject({
+      code: "forbidden",
+    });
+  });
+
+  it("is idempotent for a guest who is already approved", async () => {
+    const seed = matchWithStatus("filling");
+    const guestId = withPendingGuest(seed, { isVerified: true });
+    const api = createMockApi(seed);
+
+    const result = await api.approveGuest(firstMatchId(seed), guestId);
+
+    // `decideGuestApproval` returns "already_approved" rather than throwing.
+    expect(result.players.find((player) => player.id === guestId)?.isVerified).toBe(true);
+  });
+
+  /**
+   * Scoped to `web_guest`, matching the server's query, which filters
+   * `eq(matchPlayers.source, "web_guest")` rather than looking up any roster row.
+   *
+   * A member is not a pending guest. Approving one through this path would be a different
+   * operation wearing this one's name, and it would silently verify somebody the host never
+   * reviewed.
+   */
+  it("will not approve a roster member who is not a web guest", async () => {
+    const seed = matchWithStatus("filling");
+    const member = seed.matches[0]?.players.find((player) => player.source === "app");
+    if (!member) throw new Error("fixtures have no app-sourced player");
+    const api = createMockApi(seed);
+
+    await expect(api.approveGuest(firstMatchId(seed), member.id)).rejects.toMatchObject({
+      code: "not_found",
+    });
+  });
+
+  it("refuses when the match is already full", async () => {
+    const seed = matchWithStatus("filling");
+    const guestId = withPendingGuest(seed);
+    const match = seed.matches[0];
+    if (match) {
+      match.maxPlayers = match.players.filter(
+        (player) => player.isVerified && (player.rsvp === "in" || player.rsvp === "conditional"),
+      ).length;
+    }
+    const api = createMockApi(seed);
+
+    await expect(api.approveGuest(firstMatchId(seed), guestId)).rejects.toMatchObject({
+      code: "match_full",
+    });
+  });
+
+  it.each([
+    ["cancelled", "match_cancelled"],
+    ["completed", "rsvp_closed"],
+    ["settled", "rsvp_closed"],
+  ] as const)("refuses approval on a %s match", async (status, code) => {
+    const seed = matchWithStatus(status);
+    const guestId = withPendingGuest(seed);
+    const api = createMockApi(seed);
+
+    await expect(api.approveGuest(firstMatchId(seed), guestId)).rejects.toMatchObject({ code });
+  });
+});
