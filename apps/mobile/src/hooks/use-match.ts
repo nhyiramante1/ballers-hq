@@ -79,5 +79,6 @@ export function useMatch(matchId: string) {
     transferHost: (input: TransferHostInput) => mutate(() => api.transferHost(matchId, input)),
     claimRole: (input: ClaimRoleInput) => mutate(() => api.claimRole(matchId, input)),
     releaseRole: (input: ClaimRoleInput) => mutate(() => api.releaseRole(matchId, input)),
+    cancelMatch: () => mutate(() => api.cancelMatch(matchId)),
   };
 }

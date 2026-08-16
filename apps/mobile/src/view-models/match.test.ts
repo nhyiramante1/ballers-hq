@@ -4,7 +4,7 @@ import { createMockApi } from '@campus-ball/shared/mock';
 import { describe, expect, it } from 'vitest';
 
 import type { MatchPlayer } from '@campus-ball/shared/contract';
-import { acceptsActions, closedCopy, countdownLabel, defaultKickoffDate, dropOutNotice, hostHandoffCandidates, kickoffIso, orderMatches, requiredRoleBlocker, rsvpCopy, separateRoster, statusLabel, viewerOwnsRole } from './match';
+import { acceptsActions, cancelAvailability, closedCopy, countdownLabel, defaultKickoffDate, dropOutNotice, hostHandoffCandidates, kickoffIso, orderMatches, requiredRoleBlocker, rsvpCopy, separateRoster, statusLabel, viewerOwnsRole } from './match';
 
 /** Kickoff 4:30 PM EDT, so the T-2h drop-out cutoff falls at 2:30 PM local / 18:30Z. */
 const KICKOFF = '2026-08-22T20:30:00.000Z';
@@ -237,5 +237,48 @@ describe('match view model', () => {
     expect(viewerOwnsRole(role, '10000000-0000-4000-8000-000000000001')).toBe(true);
     expect(viewerOwnsRole(role, '10000000-0000-4000-8000-000000000002')).toBe(false);
     expect(viewerOwnsRole(role, null)).toBe(false);
+  });
+});
+
+describe('cancelAvailability', () => {
+  it('offers cancellation to the host of a fillable match', () => {
+    expect(cancelAvailability('filling', true, 3)).not.toBeNull();
+  });
+
+  it.each(['filling', 'locked', 'at_risk'] as const)('is available while %s', (status) => {
+    expect(cancelAvailability(status, true, 3)).not.toBeNull();
+  });
+
+  it('is hidden from everyone who is not the host', () => {
+    expect(cancelAvailability('filling', false, 3)).toBeNull();
+  });
+
+  /**
+   * Mirrors `assertCancellationAllowed` on the server, case for case.
+   *
+   * `draft` is refused there with "discard unpublished drafts instead", and `live`,
+   * `completed` and `settled` with "this match can no longer be cancelled". Offering a
+   * control for any of them would put a button in front of a host that the server is about
+   * to reject — the UI-side version of the gap CV-24 closed in the mock.
+   *
+   * `cancelled` is absent for a different reason: the server accepts a repeat idempotently,
+   * so the control would work and accomplish nothing.
+   */
+  it.each(['draft', 'live', 'completed', 'settled', 'cancelled'] as const)(
+    'is hidden when the server would refuse or ignore it: %s',
+    (status) => {
+      expect(cancelAvailability(status, true, 3)).toBeNull();
+    },
+  );
+
+  it('names how many people it affects, because the host cannot see them from here', () => {
+    expect(cancelAvailability('locked', true, 10)?.warning).toContain('all 10 confirmed players');
+  });
+
+  it('drops the count when the host is the only one confirmed', () => {
+    // "all 1 confirmed players" is the kind of copy that tells a reader nobody checked.
+    const warning = cancelAvailability('filling', true, 1)?.warning ?? '';
+    expect(warning).not.toContain('1 confirmed players');
+    expect(warning).toContain('cannot be undone');
   });
 });

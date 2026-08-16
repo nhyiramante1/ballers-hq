@@ -273,3 +273,37 @@ export function kickoffIso(dateText: string, timeText: string): string | null {
 
   return value.toISOString();
 }
+
+/**
+ * Whether the host may still call this ball off, and what to warn them about.
+ *
+ * **Mirrors `assertCancellationAllowed` in `apps/web/src/server/qstash/service.ts` rather
+ * than inventing a parallel rule.** The server refuses a `draft` — telling you to discard it
+ * instead — and refuses `live`, `completed` and `settled` outright. CV-24 found the mock had
+ * drifted from exactly those two cases and closed it; a screen that offers a control the
+ * server will refuse reopens the same gap from the UI side, which this board has caught
+ * before as "hiding a button is not authorization" pointed the other way.
+ *
+ * Returns `null` when the control should not be shown at all. A disabled cancel button is
+ * worse than an absent one: F-2 established that a permanently disabled control reads as
+ * broken, and here it would also invite the question "why can't I?" at the moment the answer
+ * no longer matters.
+ */
+export function cancelAvailability(
+  status: MatchSummary['status'],
+  isHost: boolean,
+  confirmedCount: number,
+): { warning: string } | null {
+  if (!isHost) return null;
+  // `cancelled` is excluded because there is nothing left to do, not because it would fail:
+  // the server treats a repeat as idempotent, which is right for a double-tap and pointless
+  // as a button.
+  if (status !== 'filling' && status !== 'locked' && status !== 'at_risk') return null;
+  return {
+    // Names the people affected, because that is the part a host cannot see from this screen
+    // and the reason this action is not like the others. `confirmedCount` includes the host.
+    warning: confirmedCount > 1
+      ? `This calls the ball off for all ${confirmedCount} confirmed players. It cannot be undone.`
+      : 'This calls the ball off. It cannot be undone.',
+  };
+}

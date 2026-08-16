@@ -15,15 +15,19 @@ import { Spacing } from '@/constants/theme';
 import { useMatch } from '@/hooks/use-match';
 import { canShareMatch } from '@/lib/share-match';
 import { loadFailureMessage } from '@/view-models/load-failure';
-import { acceptsActions, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, separateRoster } from '@/view-models/match';
+import { acceptsActions, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, separateRoster } from '@/view-models/match';
 
 export default function MatchDetailScreen() {
   const params = useLocalSearchParams<{ id: string }>();
   const matchId = typeof params.id === 'string' ? params.id : '';
-  const { match, viewerId, loading, pending, error, refresh, setRsvp, transferHost, claimRole, releaseRole } = useMatch(matchId);
+  const { match, viewerId, loading, pending, error, refresh, setRsvp, transferHost, claimRole, releaseRole, cancelMatch } = useMatch(matchId);
   // Held here rather than in RsvpControl so that control stays a pure function of props —
   // the mobile test project has no renderer. Declared above the early returns; it is a hook.
   const [handingOff, setHandingOff] = useState(false);
+  // Cancelling is the one action here that cannot be undone and that changes the evening
+  // for people who are not holding this phone, so it is confirmed. Deliberately unlike
+  // sign-out, which CV-18 ships without a confirmation precisely because it is reversible.
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
 
   /**
    * A clock, because this screen states two things that decay while it sits open: the
@@ -49,6 +53,9 @@ export default function MatchDetailScreen() {
   const roster = separateRoster(match.players);
   const dropOutTerms = dropOutNotice(match, now);
   const open = acceptsActions(match.status);
+  // `counts.confirmed` includes the host, and the rule uses that to avoid writing
+  // "all 1 confirmed players" when nobody else has answered yet.
+  const cancelOffer = cancelAvailability(match.status, match.viewer.isHost, match.counts.confirmed);
   const pinnedHeader = (
     <>
       <View style={styles.pinnedRow}>
@@ -105,6 +112,32 @@ export default function MatchDetailScreen() {
       ) : (
         <ThemedText themeColor="textSecondary">Check-in opens 30 minutes before kickoff.</ThemedText>
       )}
+      {cancelOffer && (
+        <View style={styles.cancelZone}>
+          <ThemedText type="section">Call it off</ThemedText>
+          {confirmingCancel ? (
+            <>
+              <ThemedText themeColor="warning">{cancelOffer.warning}</ThemedText>
+              <ActionButton
+                label={pending ? 'Calling it off…' : 'Yes, call it off'}
+                tone="warning"
+                disabled={pending}
+                onPress={() => { setConfirmingCancel(false); void cancelMatch(); }}
+              />
+              {/* An explicit way out. The confirmation is a state this screen enters, so it
+                  needs a door as well as a trigger — otherwise the only exit is leaving. */}
+              <ActionButton label="Keep the ball on" tone="secondary" onPress={() => setConfirmingCancel(false)} />
+            </>
+          ) : (
+            <>
+              <ThemedText themeColor="textSecondary">
+                Nobody can be un-cancelled, so this asks first.
+              </ThemedText>
+              <ActionButton label="Cancel this ball" tone="secondary" onPress={() => setConfirmingCancel(true)} />
+            </>
+          )}
+        </View>
+      )}
     </Screen>
   );
 }
@@ -112,5 +145,6 @@ export default function MatchDetailScreen() {
 const styles = StyleSheet.create({
   heading: { gap: Spacing.two },
   error: { gap: Spacing.two },
+  cancelZone: { gap: Spacing.two, marginTop: Spacing.four },
   pinnedRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
 });
