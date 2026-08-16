@@ -13,11 +13,11 @@ import { Spacing } from '@/constants/theme';
 import { useMatches } from '@/hooks/use-matches';
 import { canShareMatch } from '@/lib/share-match';
 import { orderMatches, statusLabel } from '@/view-models/match';
-import { isSignedOut } from '@/view-models/sign-in';
+import { isSignedOutFailure, loadFailureMessage } from '@/view-models/load-failure';
 
 export default function HomeScreen() {
   const { matches, loading, error, refresh } = useMatches();
-  const signedOut = isSignedOut(error);
+  const signedOut = isSignedOutFailure(error);
   const ordered = orderMatches(matches);
   const next = ordered[0];
   const rest = ordered.slice(1);
@@ -61,8 +61,17 @@ export default function HomeScreen() {
           <ActionButton label="Sign in" onPress={() => router.push('/sign-in' as never)} />
         </View>
       )}
-      {error && !signedOut && <ActionButton label="Try again" tone="warning" onPress={refresh} />}
-      {!loading && !error && !signedOut && !next && (
+      {/* Said, not just offered. This was a bare button with no text: a failed load
+          rendered an orange "Try again" and nothing explaining what had gone wrong,
+          which is how a signed-out session looked indistinguishable from a dead
+          network. The message now carries the cause. */}
+      {error !== null && !signedOut && (
+        <View style={styles.empty}>
+          <ThemedText themeColor="warning">{loadFailureMessage(error, 'Could not load your matches.')}</ThemedText>
+          <ActionButton label="Try again" tone="warning" onPress={refresh} />
+        </View>
+      )}
+      {!loading && error === null && !signedOut && !next && (
         <View style={styles.empty}>
           <ThemedText type="section">No ball called yet</ThemedText>
           <ThemedText themeColor="textSecondary">Set a venue, time, and threshold to get the squad moving.</ThemedText>

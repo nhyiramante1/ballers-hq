@@ -1,5 +1,4 @@
 import type { ClaimRoleInput, MatchDetail, RsvpInput, TransferHostInput } from '@campus-ball/shared/contract';
-import { ApiClientError } from '@campus-ball/shared/mock';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
@@ -13,7 +12,10 @@ export function useMatch(matchId: string) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<ApiClientError | null>(null);
+  // Held as `unknown` rather than coerced to an `ApiClientError`. The previous shape
+  // rewrote every unexpected failure as `not_found`, which discarded the cause and
+  // made the signed-out branch unreachable for it. See `view-models/load-failure.ts`.
+  const [error, setError] = useState<unknown>(null);
   const refreshTracker = useRef(createRefreshTracker());
 
   const refresh = useCallback(async () => {
@@ -28,7 +30,7 @@ export function useMatch(matchId: string) {
       setViewerId(viewer.id);
     } catch (cause) {
       if (!refreshTracker.current.isCurrent(token)) return;
-      setError(cause instanceof ApiClientError ? cause : new ApiClientError('not_found', 'Could not load match'));
+      setError(cause);
     } finally {
       if (!refreshTracker.current.isCurrent(token)) return;
       setLoading(false);
@@ -55,8 +57,10 @@ export function useMatch(matchId: string) {
       setMatch(updated);
       return updated;
     } catch (cause) {
-      const apiError = cause instanceof ApiClientError ? cause : new ApiClientError('validation_failed', 'Action failed');
-      setError(apiError);
+      // Preserved, not relabelled. This read `validation_failed` for anything that was
+      // not already a contract error — a code that blames the caller's input for what
+      // may have been a network drop or a bug of ours.
+      setError(cause);
       return null;
     } finally {
       setPending(false);

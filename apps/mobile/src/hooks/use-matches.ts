@@ -1,5 +1,4 @@
 import type { MatchDetail } from '@campus-ball/shared/contract';
-import { ApiClientError } from '@campus-ball/shared/mock';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
@@ -11,7 +10,10 @@ export function useMatches() {
   const [matches, setMatches] = useState<MatchDetail[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<ApiClientError | null>(null);
+  // Held as `unknown` rather than coerced to an `ApiClientError`. The previous shape
+  // rewrote every unexpected failure as `not_found`, which discarded the cause and
+  // made the signed-out branch unreachable for it. See `view-models/load-failure.ts`.
+  const [error, setError] = useState<unknown>(null);
   const refreshTracker = useRef(createRefreshTracker());
 
   const refresh = useCallback(async () => {
@@ -26,7 +28,7 @@ export function useMatches() {
       setMatches(loadedMatches);
     } catch (cause) {
       if (!refreshTracker.current.isCurrent(token)) return;
-      setError(cause instanceof ApiClientError ? cause : new ApiClientError('not_found', 'Could not load matches'));
+      setError(cause);
     } finally {
       if (!refreshTracker.current.isCurrent(token)) return;
       setLoading(false);

@@ -14,6 +14,7 @@ import { StatusPill } from '@/components/ui/status-pill';
 import { Spacing } from '@/constants/theme';
 import { useMatch } from '@/hooks/use-match';
 import { canShareMatch } from '@/lib/share-match';
+import { loadFailureMessage } from '@/view-models/load-failure';
 import { acceptsActions, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, separateRoster } from '@/view-models/match';
 
 export default function MatchDetailScreen() {
@@ -43,7 +44,7 @@ export default function MatchDetailScreen() {
   }, []);
 
   if (loading) return <Screen><ThemedText>Loading match…</ThemedText></Screen>;
-  if (!match) return <Screen><ThemedText type="section">Match unavailable</ThemedText><ThemedText themeColor="textSecondary">{error?.message ?? 'This match could not be found.'}</ThemedText><ActionButton label="Back home" onPress={() => router.replace('/')} /></Screen>;
+  if (!match) return <Screen><ThemedText type="section">Match unavailable</ThemedText><ThemedText themeColor="textSecondary">{loadFailureMessage(error, 'This match could not be found.')}</ThemedText><ActionButton label="Back home" onPress={() => router.replace('/')} /></Screen>;
 
   const roster = separateRoster(match.players);
   const dropOutTerms = dropOutNotice(match, now);
@@ -62,7 +63,7 @@ export default function MatchDetailScreen() {
       <View style={styles.heading}><ThemedText type="title">{match.venue.name}</ThemedText><ThemedText themeColor="textSecondary">{countdownLabel(match.kickoffAt, now)}</ThemedText></View>
       {canShareMatch(match.status) && <ShareMatchButton match={match} />}
       {match.notes && <ThemedText>{match.notes}</ThemedText>}
-      {error && <View style={styles.error}><ThemedText type="label" themeColor="warning">{error.code}</ThemedText><ThemedText>{error.message}</ThemedText><ActionButton label="Reload" tone="secondary" onPress={refresh} /></View>}
+      {error !== null && <View style={styles.error}><ThemedText>{loadFailureMessage(error, 'Could not load this match.')}</ThemedText><ActionButton label="Reload" tone="secondary" onPress={refresh} /></View>}
       <ThemedText type="section">Your RSVP</ThemedText>
       {dropOutTerms && <ThemedText themeColor={dropOutTerms.tone === 'warning' ? 'warning' : 'textSecondary'}>{dropOutTerms.text}</ThemedText>}
       {/* The controls below are hidden rather than disabled once the server stops

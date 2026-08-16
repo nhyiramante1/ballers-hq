@@ -1,5 +1,4 @@
 import type { PlayerSummary } from '@campus-ball/shared/contract';
-import { ApiClientError } from '@campus-ball/shared/mock';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -14,7 +13,7 @@ import { Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { createRefreshTracker } from '@/hooks/use-match-refresh';
 import { badgeLabel, punctualityCopy, showRateCopy } from '@/view-models/player';
-import { isSignedOut } from '@/view-models/sign-in';
+import { isSignedOutFailure, loadFailureMessage } from '@/view-models/load-failure';
 
 /**
  * The player card.
@@ -64,10 +63,12 @@ export default function ProfileScreen() {
       // concept and whose `me()` simply succeeds. The API says whether authentication is
       // in play, so nothing here re-derives the provider's mock-or-real decision — that
       // logic has three conditions and a second copy of it would drift.
-      if (isSignedOut(cause)) {
+      if (isSignedOutFailure(cause)) {
         setSignedOut(true);
       } else {
-        setError(cause instanceof ApiClientError ? cause.message : 'Could not load your profile.');
+        // Carries the underlying cause rather than replacing it. The bare fallback is
+        // what the owner saw after signing out on 2026-08-16, and it named nothing.
+        setError(loadFailureMessage(cause, 'Could not load your profile.'));
       }
     } finally {
       if (refreshTracker.current.isCurrent(token)) {
