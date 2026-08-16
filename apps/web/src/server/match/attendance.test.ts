@@ -140,29 +140,64 @@ describe("lock attendance snapshot", () => {
     const kickoffAt = new Date("2026-08-15T20:00:00Z");
     expect(selectNoShowCandidates(["absent", "checked", "late-change"], [
       {
-        id: "absent", userId: "u1", rsvp: "in", checkedInAt: null,
+        id: "absent", userId: "u1", rsvp: "in", source: "app", checkedInAt: null,
         attendance: "unknown", lastRsvpOutAt: null,
       },
       {
-        id: "checked", userId: "u2", rsvp: "in", checkedInAt,
+        id: "checked", userId: "u2", rsvp: "in", source: "app", checkedInAt,
         attendance: "present", lastRsvpOutAt: null,
       },
       {
-        id: "late-change", userId: "u3", rsvp: "conditional", checkedInAt: null,
+        id: "late-change", userId: "u3", rsvp: "conditional", source: "app", checkedInAt: null,
         attendance: "present", lastRsvpOutAt: null,
       },
       {
-        id: "joined-later", userId: "u4", rsvp: "in", checkedInAt: null,
+        id: "joined-later", userId: "u4", rsvp: "in", source: "app", checkedInAt: null,
         attendance: "unknown", lastRsvpOutAt: null,
       },
     ], kickoffAt)).toEqual(["absent"]);
+  });
+
+  /**
+   * CB-30 piece 3 — the owner's decision of 2026-08-16.
+   *
+   * A `host_added` player is verified and `in`, so they land in the lock snapshot and would
+   * otherwise be a no-show candidate. Marking one writes to nobody: the row has no `userId`,
+   * so reliability — which is keyed on `userId` — cannot see it, and there is no account to
+   * contest it, since CV-35's vouching gives the host or a checked-in player a voice rather
+   * than the accountless player themselves.
+   *
+   * **The `web_guest` in this case is the whole point of the test.** It is equally
+   * accountless right now, and it must still be marked, because `claimShadowProfiles` can
+   * attach it to a real account later by matching its snap handle and
+   * `resolvedSnapshotPlayerIds` makes adjudication follow that merge. Excluding by
+   * "has no account" instead of by source would silently break that bridge — the broad
+   * predicate both agents proposed before anyone read `claimShadowProfiles`.
+   */
+  it("skips a host-added player but still marks an accountless web guest", () => {
+    const kickoffAt = new Date("2026-08-15T20:00:00Z");
+
+    expect(selectNoShowCandidates(["added", "guest", "member"], [
+      {
+        id: "added", userId: null, rsvp: "in", source: "host_added", checkedInAt: null,
+        attendance: "unknown", lastRsvpOutAt: null,
+      },
+      {
+        id: "guest", userId: null, rsvp: "in", source: "web_guest", checkedInAt: null,
+        attendance: "unknown", lastRsvpOutAt: null,
+      },
+      {
+        id: "member", userId: "u1", rsvp: "in", source: "app", checkedInAt: null,
+        attendance: "unknown", lastRsvpOutAt: null,
+      },
+    ], kickoffAt)).toEqual(["guest", "member"]);
   });
 
   it("forgives an out RSVP before reconfirm and marks one at the boundary or later", () => {
     const kickoffAt = new Date("2026-08-15T20:00:00Z");
     const reconfirmAt = dropOutCutoff(kickoffAt);
     const player = {
-      userId: "user", rsvp: "out" as const, checkedInAt: null,
+      userId: "user", rsvp: "out" as const, source: "app" as const, checkedInAt: null,
       attendance: "unknown" as const,
     };
     expect(selectNoShowCandidates(["early", "boundary", "late", "missing", "waitlisted"], [
