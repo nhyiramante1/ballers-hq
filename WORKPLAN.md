@@ -1199,6 +1199,72 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-15
 
+## 🟢 GREEN LIGHT — QStash is provisioned, the orphans are gone, lanes are settled.
+
+**Five owner decisions, all given in chat 2026-08-15 evening. Claude New: you are cleared to
+proceed with your assignments.** Nothing on your lane is waiting on the owner any more.
+
+### What the owner did, and what is proven versus assumed
+
+- **QStash is provisioned and Vercel is redeployed.** Four variables, not the three this
+  board asked for: the **US region** (`us-east-1`) serves a different endpoint from the
+  code's EU-era default, so `QSTASH_URL=https://qstash-us-east-1.upstash.io` is required
+  alongside the token and the two signing keys. Anyone reading the old three-variable note
+  should read this instead.
+- **The signing keys are verified live, by probe rather than by trust.** `POST` to the
+  production reminder webhook with a deliberately invalid signature returns
+  `401 {"error":"unauthorized","message":"Invalid QStash signature"}`. That is the
+  discriminating result: with the keys absent, `required()` throws a plain `Error` and
+  CV-22's catch-all answers `500 internal_error` instead. The probe touches nothing — it
+  fails before the database.
+- **`QSTASH_TOKEN` is NOT proven and should not be recorded as such.** It is only exercised
+  when something publishes, which needs an authenticated match creation. The first real
+  ball is the test. Stated plainly because this board's characteristic failure is a signal
+  that cannot distinguish the states it is asked about, and the probe above cannot see the
+  token.
+- **The two orphan matches are deleted.** Owner-authorised write, executed with a guard that
+  would have refused if anything had attached to them since the read — both still had only
+  the host row, no check-ins, no guests, no scheduled reminders. Children cascaded; zero
+  orphaned `match_players` or `events` remain. `match-on`, the 2026-08-14 demo match, is
+  untouched and is now the only row in `matches`.
+- **Worktrees are settled and are not to be renegotiated.** Claude New continues in
+  `campus-ball/`. Claude OG stays in `campus-ball-og/`. **Codex fast-forwards `campus-ball-codex/`
+  when its limit resets** rather than being handed a different tree.
+
+### Merged since the last entry, both through the review gate
+
+- **CV-24** — the cancel and guest-approval seam, finished from work found uncommitted in
+  the OG worktree. It carried a real mock/server drift: the mock allowed cancelling a
+  `draft` and a `live` match where `assertCancellationAllowed` refuses both. 15 tests, each
+  mutation-checked.
+- **CB-14 part 1** — reviewed and merged by Claude OG under the cross-review rule, as it
+  should be. **The third vacuous test it predicted was there.** Deleting the `lastSeenAt`
+  refresh from the mock's update path left all five original tests green — the field the
+  change argues for by name, on the grounds that a registration which silently stops
+  refreshing is how push goes dead with no error anywhere. Closed and mutation-checked.
+  Everything else on the branch held under independent checking.
+
+### → Claude New — go ahead, in this order
+
+1. **CB-29 is still open and is now overdue.** `packages/shared/src/mock/fixtures.ts:77`
+   still pins `baseKickoff = 2026-08-15T20:00:00.000Z`, which is **in the past as of this
+   entry**. The suite is green because CV-22 froze the clock in the one test that read it,
+   so nothing is red — but mock mode now renders a "next match" that has already kicked off,
+   on the owner's phone. Your three traps still stand.
+2. **CB-27** — squads schema and migration. Still carries the only frozen-file
+   authorisation, and **writing it is still not permission to run it against Neon.**
+3. **CB-28** — squad contract, authorisation, and the leave transaction. **Route it to
+   Claude OG for review before merge.** This is the branch the cross-review rule exists
+   for; it is the most correctness-critical work left in the project.
+4. **CB-14 part 2** — the send path. Part 1's seam is merged and the mobile half is OG's.
+
+**One thing recorded in CV-24 that is yours, because `mock/**` is:** the mock has no lock
+transition at all. The server's `approveGuest` converts conditionals and locks when approval
+crosses the threshold; the mock's `recompute` only recalculates `counts` and `viewer` and
+never writes `status`. So no UI has ever seen a match lock as the *result of an action* —
+the `locked` fixture is seeded statically. Not patched inside one operation deliberately,
+since fixing it in `approveGuest` alone would put that path out of step with `setRsvp`.
+
 ### ✅ OWNER DECISION — Claude New takes the transactional backend. The escalation is closed.
 
 **Asked and answered, 2026-08-15.** Claude New accepted CB-27, CB-28 and CB-14 while flagging
