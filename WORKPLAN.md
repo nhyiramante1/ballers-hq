@@ -1289,6 +1289,9 @@ New may renumber, and should say so here if it does.
 | CB-14 | Push does not send | New (sender) + OG (mobile) | 🔴 OPEN — blocked on the device-token shape, and on TestFlight before any device can receive one |
 | CB-28 | Squads: `createMatchInput` has no `squadId` | New | 🔴 OPEN — deliberate, lands with the operations |
 | **CB-33** | **A host-added player can never be removed.** No DELETE handler exists; `setRsvp` addresses players by `userId` and theirs is null | New (route + mock) + OG (control) | 🔴 **DECIDED — owner 2026-08-16: build the DELETE handler** |
+| **CV-39** | **DEFECT, live: a match you answered `out` vanishes from the web home with no route back.** Web only — mobile is fine | OG | 🔴 **OPEN — owner hit this in production 2026-08-16** |
+| **CV-40** | Home framing: "Upcoming matches" rather than "N balls you haven't answered", each carrying an RSVP badge, colour-coded to encourage locking in. Mirror on mobile | OG | 🟡 OPEN — owner's spec; two details still needed |
+| **CV-41** | The `{displayName}'s ball` page title reads badly | OG | 🟡 OPEN — owner's spec; replacement wording needed |
 | **CV-38** | **`applyStatusTransition`'s SQL is unverified.** The decision beneath it is tested over all 64 status pairs; the four DB writes are not | OG | 🟡 OPEN — unblocked once `@electric-sql/pglite` reaches `main` with CB-14 |
 
 ### CV-35 — vouching, and why it leads
@@ -1474,6 +1477,64 @@ inserts a `host_added` row that counts toward the threshold immediately.
 `/api/me` exports `GET` only. CV-18 shipped an Account screen, so a player can see their
 display name and avatar and change neither. Already named on this board as the missing
 `PATCH /api/me`; recorded here so it has a row rather than a mention.
+
+### CV-39 — answering `out` strands the match on the web home. Live defect.
+
+**The owner hit this in production on 2026-08-16**, on both the demo ball and a ball they
+had created: tapped in, tapped out, and the match disappeared with no way back to it.
+
+**Cause, and it is a deliberate decision whose consequence was missed.** `homeSections`
+sorts every match into `yours` (rsvp `in`/`conditional`/`waitlist`) or `joinable`
+(rsvp `null`). A match answered `out` matches neither, so it renders nowhere. The docblock
+states the intent plainly — *"surfacing it again reads as nagging"* — and that reasoning is
+reasonable in isolation. What it missed is that **the home screen is the only route to a
+match**, so the screen does not merely stop nagging, it removes the door.
+
+**This is CV-34's inverse and it undoes the same rule.** The server deliberately accepts an
+RSVP right up to `matchEndsAt` so somebody can change their mind — `state.ts:144` gives it
+in the server's own words, and CV-34 was raised precisely because a screen had closed that
+window. Here the window is open and the corridor to it is bricked up.
+
+**Worse for a host**, who cannot reach a ball they called. `setRsvp` also transfers the ball
+away on the host's way out, so they lose the match *and* the ownership, with no screen that
+lists it.
+
+**Web only.** Mobile's `orderMatches` filters on `isFinished` alone with no RSVP filter, so
+the phone shows an `out` match and the web does not. That asymmetry matters more than it
+looks: there is no TestFlight, so web is the only surface a beta tester can reach.
+
+**Fixed as a side effect of CV-40**, whose single "upcoming" list cannot hide anything. It is
+recorded separately because it is a defect rather than a preference, it is live now, and it
+can be repaired on its own in a fraction of the work if CV-40 waits on the design answers.
+
+### CV-40 — the home screen should read as upcoming matches, with the answer on the card
+
+**Owner's direction, 2026-08-16.** Replace "N balls you haven't answered" with a single
+**Upcoming matches** list, and put the viewer's own answer on each card as a badge — in,
+out, in-if-it-locks — **colour or design coded to encourage locking in**. Mirror the same
+decisions on mobile.
+
+`viewerRsvpCopy` in `view-models/home.ts` already carries the wording for every state
+including `waitlist`, so the copy exists; what does not exist is a badge that shows it on a
+card, or a list that keeps a match visible once answered.
+
+**Two details still needed from the owner, asked directly rather than guessed:**
+
+1. **Which states get badges, and in what tone.** `in` green is clear. Open: whether `out`
+   should read muted — a settled choice the product does not relitigate — or warning-toned as
+   a nudge. OG's argument is muted, because saying no is meant to be a clean act and the
+   drop-out rules exist to make it one; but "encourage users to lock in" could point the
+   other way, and it is a product call. Also whether `waitlist` and *not yet answered* get
+   their own badges, since `waitlist` is assigned rather than chosen.
+2. **CV-41's replacement wording**, below.
+
+### CV-41 — `{displayName}'s ball` is the wrong title
+
+`signed-in-home.tsx:49` renders the signed-in user's display name followed by "'s ball",
+which is why it reads oddly in the screenshot as JACKSON STORM'S BALL: it is the home
+screen, not a ball, and usually not theirs. Candidates are the squad name
+(`LEGACY_SQUAD_NAME`, "Calvin Ballers"), something plain, or a greeting. **Owner to choose
+the wording**; the change itself is one line.
 
 ### CB-33 — a host-added player is permanent, and that is a threshold hazard
 
