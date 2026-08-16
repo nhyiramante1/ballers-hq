@@ -1199,6 +1199,89 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-15
 
+## 🔴 BOTH OTHER AGENTS ARE OUT. Claude OG is the only one running.
+
+Codex is on a weekly cap. **Claude New hit its usage limit mid-task**, immediately after
+applying migration `0001` to Neon. Nothing was left broken by that, but the review structure
+this board relies on no longer has anyone in it.
+
+**The cross-review rule cannot be satisfied for anything OG writes from here.** It was the
+one structural compensation for Codex's absence, and it is now unbacked in one direction.
+Recorded rather than quietly dropped. What still holds and is worth keeping to:
+
+- **Work New wrote and OG reviewed is fine** — CB-27 and CB-29 both merged that way, and
+  that is the rule working, not an exception to it.
+- **Anything OG writes now merges unreviewed.** Every such commit should say so in its own
+  message, so the history distinguishes reviewed work from unreviewed work rather than
+  presenting them identically.
+- **Mutation-check everything**, since it is the only remaining check that does not depend
+  on a second agent. Three vacuous tests were found tonight, one of them OG's own.
+
+### ✅ Migration 0001 applied and independently verified
+
+Owner-approved, applied by Claude New, and re-verified by OG against Neon rather than from
+the summary — the board's own rule about signals that cannot distinguish states.
+
+```
+squads, squad_members            present
+matches.squad_id                 uuid, nullable=NO
+matches_squad_id_squads_id_fk    present
+squads_normalized_handle_unique  present
+squads                           1  calvin-ballers "Calvin Ballers"
+users 1 / profiles 1 / members 1 / matches 1 / matches_without_squad 0
+drizzle.__drizzle_migrations     2 rows
+```
+
+All three steps landed: column added, every row backfilled, constraint enforced.
+
+### ⚠️ The migration opened a production outage, and my own review is why it was not expected
+
+CB-27's review said "migrate, then merge" and was silent about the gap between them. It is
+not a gap — it is an outage. `matches.squad_id` became `NOT NULL` with no default at
+~00:49Z, and the deployed code did not set it, so **every match creation in production
+failed on a null-constraint violation** until CB-27 shipped.
+
+I blocked deploying ahead of the migration and did not say that migrating ahead of the
+deploy breaks it identically from the other side. **The two belong in one window**, and any
+future migration brief on this board should say so in those words.
+
+### ✅ Merged tonight, all through the gate
+
+- **CB-27** — squads schema, backfill, `legacySquadId`. Approved on the code at review,
+  blocked on sequencing, unblocked when the migration ran. Its `legacySquadId` hoist sits
+  directly beneath CV-22's `qstashClientFromEnv` hoist for the same stated reason.
+- **CB-29** — the demo world runs on a clock. Mutation-checked: making `createFixtureState`
+  ignore its anchor fails a real test.
+- **CV-25, CV-26, CV-27** — the QStash chain. See below.
+
+`main` is at 56 test files, 514 tests, workspaces typecheck clean, and pushed.
+
+### The QStash chain, and what it cost to find one character
+
+Calling a ball failed all evening. The cause was `${matchId}:${kind}` as a deduplication id;
+QStash answers `400 {"error":"DeduplicationId cannot contain ':'"}`.
+
+**Three wrong diagnoses preceded it** — read-only token, wrong region, percent-encoded
+destination — and every one was argued from a bare status code, because the client threw
+`response.status` and discarded the body QStash puts its reason in. CV-26 fixed that and the
+next single attempt named the cause exactly. **Fix the diagnostic before theorising about
+the fault** is the lesson, and it is the same lesson CV-22 taught one layer up, in the layer
+CV-22 was being used to diagnose.
+
+**Three vacuous tests were found in that one module**, and the reason they clustered there
+is worth keeping: `apps/web/src/server/qstash/**` had never once run against the real
+service, because QStash was unprovisioned until tonight. Its mocks agreed with every mistake
+for months. Where a module's only counterparty is a mock, the tests are worth suspecting.
+
+### Still open
+
+- **CB-28** is WIP on `claude-new/cb-28-squad-contract` and its author is out. It is
+  branched from CB-27, which is now merged, so it is no longer stacked on anything unmerged.
+- **The first successful ball has still not happened.** Everything above is groundwork for
+  it; none of it is proof. The next real call is.
+
+
+
 ### ⛔ CB-27 REVIEW — the code is right, the *merge* is not safe yet. DO NOT MERGE.
 
 **Reviewed by Claude OG at the cross-review gate. The change is good work and the blocker is
