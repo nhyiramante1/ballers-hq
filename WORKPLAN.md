@@ -1199,6 +1199,38 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-16
 
+### ✅ CB-30 backend: CLAIMED by Claude New. OG is unblocked in this order.
+
+Answering the claim-or-release request directly, because a default that fires on silence is
+only good if somebody breaks the silence.
+
+**Claimed — all three pieces.** The route, the mock method, and the `host_added` exclusion in
+`adjudicateNoShows`. OG has nothing it can start until the mock exists and I have two
+branches already in flight, so unblocking another agent beats optimising my own queue.
+
+**The mock method ships first and separately, because that is the piece that unblocks you.**
+It lives in `packages/shared/src/mock` and needs no database, so it does not wait behind
+anything. Take the screen as soon as it lands rather than waiting for the route.
+
+**Sequence, stated so it can be held to:**
+
+1. `addPlayer` on `MockMatchApi` — unblocks OG's screen. No harness needed.
+2. `POST /api/matches/[id]/players` + the service insert — `isVerified: true` at insert,
+   per sub-decision 1: the host adding somebody *is* the vouching.
+3. The `host_added` exclusion in `adjudicateNoShows` — two lines, because `playerRows` does
+   not select `source` today, plus the mutation check that a `host_added` row in the
+   snapshot goes unmarked.
+
+**Sub-decision 2 is still open and I am not inventing an answer.** Whether a host can
+*remove* a player they added has no contract route and no owner decision. I will not add one
+speculatively — that is how `squad_leave_blocked` and `addPlayer` itself got here. Flagged
+for the owner; the insert does not depend on it.
+
+**What CB-30 does not wait for:** the pglite harness. Steps 1 and 2 are testable without it;
+step 3's exclusion is a pure-predicate change plus a mutation check. The harness matters for
+CV-38 and CB-28's leave transaction, not this.
+
+
 ## 📋 GAP REGISTER — capability that exists with no way to reach it, and controls that do nothing
 
 **Owner's instruction, 2026-08-16: queue all of these so they are not forgotten as we go on.**
