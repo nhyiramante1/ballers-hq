@@ -20,42 +20,54 @@
  * alternative is creating the schedule in the QStash console by hand — same destination,
  * same cron, no credentials leaving Vercel — and `ensureDemoReseedSchedule` remains the
  * tested description of what that schedule should be.
+ *
+ * **Static imports and no top-level await**, matching `seed-demo-match.ts`. `apps/web` is
+ * not `"type": "module"`, so `tsx` transforms this to CJS, where top-level await fails at
+ * build time rather than runtime.
  */
+import { pathToFileURL } from "node:url";
 import { config as loadEnv } from "dotenv";
+import { createQStashClient, qstashDemoReseedUrl } from "../src/server/qstash/client";
+import { DEMO_RESEED_CRON, ensureDemoReseedSchedule } from "../src/server/qstash/service";
 
 loadEnv({ path: ".env.local", quiet: true });
 
-const { createQStashClient, qstashDemoReseedUrl } = await import("../src/server/qstash/client");
-const { DEMO_RESEED_CRON, ensureDemoReseedSchedule } = await import("../src/server/qstash/service");
+async function registerDemoReseed(): Promise<string> {
+  const token = process.env["QSTASH_TOKEN"];
+  if (!token) throw new Error("QSTASH_TOKEN is required to register the demo reseed schedule");
 
-const token = process.env["QSTASH_TOKEN"];
-if (!token) throw new Error("QSTASH_TOKEN is required to register the demo reseed schedule");
+  const destination = qstashDemoReseedUrl();
+  if (destination.includes("localhost") || destination.includes("127.0.0.1")) {
+    throw new Error(
+      `Refusing to register a schedule QStash cannot reach: ${destination}. ` +
+        "Set QSTASH_CALLBACK_BASE_URL to the deployed site.",
+    );
+  }
 
-const destination = qstashDemoReseedUrl();
-if (destination.includes("localhost") || destination.includes("127.0.0.1")) {
-  throw new Error(
-    `Refusing to register a schedule QStash cannot reach: ${destination}. ` +
-      "Set QSTASH_CALLBACK_BASE_URL to the deployed site.",
-  );
+  const client = createQStashClient({ token, baseUrl: process.env["QSTASH_URL"] });
+  const result = await ensureDemoReseedSchedule(client, destination, DEMO_RESEED_CRON);
+  const header = `destination: ${destination}\ncron:        ${DEMO_RESEED_CRON}\n`;
+
+  switch (result.state) {
+    case "created":
+      return `${header}created schedule ${result.scheduleId}\n`;
+    case "exists":
+      return `${header}already registered as ${result.scheduleId}; nothing to do\n`;
+    case "cron_differs":
+      return `${header}schedule ${result.scheduleId} already exists with cron ` +
+        `"${result.existingCron}", which differs from "${DEMO_RESEED_CRON}". Left unchanged ` +
+        "— delete it in the QStash console and re-run if the new cron is the one you want.\n";
+  }
 }
 
-const client = createQStashClient({ token, baseUrl: process.env["QSTASH_URL"] });
-const result = await ensureDemoReseedSchedule(client, destination, DEMO_RESEED_CRON);
-
-console.log(`destination: ${destination}`);
-console.log(`cron:        ${DEMO_RESEED_CRON}`);
-switch (result.state) {
-  case "created":
-    console.log(`created schedule ${result.scheduleId}`);
-    break;
-  case "exists":
-    console.log(`already registered as ${result.scheduleId}; nothing to do`);
-    break;
-  case "cron_differs":
-    console.log(
-      `schedule ${result.scheduleId} already exists with cron "${result.existingCron}", ` +
-        `which differs from "${DEMO_RESEED_CRON}". Left unchanged — delete it in the QStash ` +
-        "console and re-run if the new cron is the one you want.",
-    );
-    break;
+const entryPath = process.argv[1];
+if (entryPath && import.meta.url === pathToFileURL(entryPath).href) {
+  registerDemoReseed()
+    .then((message) => {
+      process.stdout.write(message, () => process.exit(0));
+    })
+    .catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      process.stderr.write(`${message}\n`, () => process.exit(1));
+    });
 }

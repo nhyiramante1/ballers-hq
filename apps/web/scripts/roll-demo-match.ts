@@ -15,17 +15,22 @@
  * kickoff. This updates four columns and cannot touch anything else.
  *
  * Idempotent: run it any day of the week and it names the same upcoming Saturday.
+ *
+ * **Static imports and no top-level await**, matching `seed-demo-match.ts`. `apps/web` is
+ * not `"type": "module"`, so `tsx` transforms these to CJS, where top-level await is a
+ * build error rather than a runtime one — it fails before the file does anything. `getDb`
+ * reads `DATABASE_URL` when called rather than when imported, so loading it above
+ * `loadEnv` is safe.
  */
 import { pathToFileURL } from "node:url";
 import { config as loadEnv } from "dotenv";
+import { getDb } from "@campus-ball/db";
+import { rollDemoMatchForward } from "../src/server/demo-match/service";
 
 loadEnv({ path: ".env.local", quiet: true });
 
 const entryPath = process.argv[1];
 if (entryPath && import.meta.url === pathToFileURL(entryPath).href) {
-  const { getDb } = await import("@campus-ball/db");
-  const { rollDemoMatchForward } = await import("../src/server/demo-match/service");
-
   rollDemoMatchForward(getDb())
     .then((result) => {
       const message = result.rolled
