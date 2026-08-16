@@ -15,12 +15,12 @@ import { Spacing } from '@/constants/theme';
 import { useMatch } from '@/hooks/use-match';
 import { canShareMatch } from '@/lib/share-match';
 import { loadFailureMessage } from '@/view-models/load-failure';
-import { acceptsActions, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, separateRoster } from '@/view-models/match';
+import { acceptsActions, canApproveGuest, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, separateRoster } from '@/view-models/match';
 
 export default function MatchDetailScreen() {
   const params = useLocalSearchParams<{ id: string }>();
   const matchId = typeof params.id === 'string' ? params.id : '';
-  const { match, viewerId, loading, pending, error, refresh, setRsvp, transferHost, claimRole, releaseRole, cancelMatch } = useMatch(matchId);
+  const { match, viewerId, loading, pending, error, refresh, setRsvp, transferHost, claimRole, releaseRole, cancelMatch, approveGuest } = useMatch(matchId);
   // Held here rather than in RsvpControl so that control stays a pure function of props —
   // the mobile test project has no renderer. Declared above the early returns; it is a hook.
   const [handingOff, setHandingOff] = useState(false);
@@ -100,7 +100,8 @@ export default function MatchDetailScreen() {
       {match.roles.map((role) => <RoleRow key={role.kind} role={role} viewerId={viewerId} disabled={pending || !open} onClaim={() => claimRole({ kind: role.kind })} onRelease={() => releaseRole({ kind: role.kind })} />)}
       <ThemedText type="section">Verified squad · {roster.verified.length}</ThemedText>
       {roster.verified.map((player) => <RosterRow key={player.id} player={player} />)}
-      {roster.pendingGuests.length > 0 && <><ThemedText type="section">Pending guests · {roster.pendingGuests.length}</ThemedText>{roster.pendingGuests.map((player) => <RosterRow key={player.id} player={player} />)}</>}
+      {roster.pendingGuests.length > 0 && <><ThemedText type="section">Pending guests · {roster.pendingGuests.length}</ThemedText>{roster.pendingGuests.map((player) => <RosterRow key={player.id} player={player} disabled={pending}
+        onApprove={canApproveGuest(match.status, match.viewer.isHost, player) ? () => { void approveGuest(player.id); } : undefined} />)}</>}
       <ThemedText type="section">Check-in</ThemedText>
       {match.viewer.hasCheckedIn ? (
         <ThemedText themeColor="textSecondary">You are checked in.</ThemedText>

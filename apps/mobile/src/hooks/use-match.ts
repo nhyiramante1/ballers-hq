@@ -80,5 +80,6 @@ export function useMatch(matchId: string) {
     claimRole: (input: ClaimRoleInput) => mutate(() => api.claimRole(matchId, input)),
     releaseRole: (input: ClaimRoleInput) => mutate(() => api.releaseRole(matchId, input)),
     cancelMatch: () => mutate(() => api.cancelMatch(matchId)),
+    approveGuest: (playerId: string) => mutate(() => api.approveGuest(matchId, playerId)),
   };
 }

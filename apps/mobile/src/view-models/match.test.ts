@@ -4,7 +4,7 @@ import { createMockApi } from '@campus-ball/shared/mock';
 import { describe, expect, it } from 'vitest';
 
 import type { MatchPlayer } from '@campus-ball/shared/contract';
-import { acceptsActions, cancelAvailability, closedCopy, countdownLabel, defaultKickoffDate, dropOutNotice, hostHandoffCandidates, kickoffIso, orderMatches, requiredRoleBlocker, rsvpCopy, separateRoster, statusLabel, viewerOwnsRole } from './match';
+import { acceptsActions, canApproveGuest, cancelAvailability, closedCopy, countdownLabel, defaultKickoffDate, dropOutNotice, hostHandoffCandidates, kickoffIso, orderMatches, requiredRoleBlocker, rsvpCopy, separateRoster, statusLabel, viewerOwnsRole } from './match';
 
 /** Kickoff 4:30 PM EDT, so the T-2h drop-out cutoff falls at 2:30 PM local / 18:30Z. */
 const KICKOFF = '2026-08-22T20:30:00.000Z';
@@ -280,5 +280,50 @@ describe('cancelAvailability', () => {
     const warning = cancelAvailability('filling', true, 1)?.warning ?? '';
     expect(warning).not.toContain('1 confirmed players');
     expect(warning).toContain('cannot be undone');
+  });
+});
+
+describe('canApproveGuest', () => {
+  const pendingGuest = { source: 'web_guest', isVerified: false } as const;
+
+  it('lets the host approve a pending guest', () => {
+    expect(canApproveGuest('filling', true, pendingGuest)).toBe(true);
+  });
+
+  it('is hidden from everyone who is not the host', () => {
+    expect(canApproveGuest('filling', false, pendingGuest)).toBe(false);
+  });
+
+  /**
+   * Scoped to `web_guest`, matching the server's query, which filters on `source` rather
+   * than looking up any roster row. A member is not a pending guest, and approving one
+   * through this path would silently verify somebody the host never reviewed.
+   */
+  it('does not offer approval for a squad member', () => {
+    expect(canApproveGuest('filling', true, { source: 'app', isVerified: false })).toBe(false);
+  });
+
+  it('does not offer approval for a guest who is already in', () => {
+    // The server treats this as a no-op rather than an error, so the control would work
+    // and change nothing.
+    expect(canApproveGuest('filling', true, { source: 'web_guest', isVerified: true })).toBe(false);
+  });
+
+  it.each(['cancelled', 'completed', 'settled'] as const)(
+    'is hidden once the server would refuse it: %s',
+    (status) => {
+      expect(canApproveGuest(status, true, pendingGuest)).toBe(false);
+    },
+  );
+
+  /**
+   * Fullness is the server's call, not this screen's.
+   *
+   * `decideGuestApproval` counts confirmed players inside the transaction that writes the
+   * approval. A count read here can be stale by the time the tap lands, so hiding the
+   * control on it would be guessing — offering it and surfacing `match_full` is honest.
+   */
+  it.each(['locked', 'at_risk', 'live'] as const)('stays available while %s', (status) => {
+    expect(canApproveGuest(status, true, pendingGuest)).toBe(true);
   });
 });

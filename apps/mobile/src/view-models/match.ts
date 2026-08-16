@@ -307,3 +307,30 @@ export function cancelAvailability(
       : 'This calls the ball off. It cannot be undone.',
   };
 }
+
+/**
+ * Whether the host may approve a pending guest right now.
+ *
+ * **Mirrors `decideGuestApproval` in `apps/web/src/server/match/guest.ts`.** That function
+ * refuses a non-host, a `cancelled` match, and `completed`/`settled` ones; it treats an
+ * already-verified guest as a no-op and rejects a full match with `match_full`. The first
+ * three decide whether a control should exist at all, which is what this answers.
+ *
+ * Scoped to `web_guest` for the same reason the server's query is: a member is not a pending
+ * guest, and approving one through this path would be a different operation wearing this
+ * one's name.
+ *
+ * Fullness is deliberately *not* checked here. The server owns that decision — it counts
+ * confirmed players inside the same transaction that writes the approval, and a count
+ * computed on this screen can be stale by the time the tap lands. Offering the control and
+ * surfacing `match_full` is honest; hiding it on a stale count is a guess.
+ */
+export function canApproveGuest(
+  status: MatchSummary['status'],
+  isHost: boolean,
+  player: Pick<MatchPlayer, 'source' | 'isVerified'>,
+): boolean {
+  if (!isHost) return false;
+  if (status === 'cancelled' || status === 'completed' || status === 'settled') return false;
+  return player.source === 'web_guest' && !player.isVerified;
+}
