@@ -5,8 +5,56 @@ import {
   assertCancellationAllowed,
   parseReminderBody,
   publishReminderPair,
+  reminderDeduplicationId,
   reminderDisposition,
 } from "./service";
+
+/**
+ * The deduplication id, which QStash refused for a whole evening.
+ *
+ * `${matchId}:${kind}` came back `400 {"error":"DeduplicationId cannot contain ':'"}`, so
+ * every attempt to call a ball in production on 2026-08-15 failed on one character. Nothing
+ * tested this value's *shape* — the client tests passed it through a mocked fetcher, which
+ * accepts anything, and the only real service that would object had never been reachable.
+ */
+describe("reminderDeduplicationId", () => {
+  const matchId = "0a3d5c9e-1f2b-4c3d-8e4f-5a6b7c8d9e0f";
+
+  it("contains no colon, which is the character QStash rejects", () => {
+    expect(reminderDeduplicationId(matchId, "reconfirm_2h")).not.toContain(":");
+  });
+
+  /**
+   * Deliberately stricter than the one rule we were told. QStash named `:` because that is
+   * what we sent; it did not publish the full accepted set. An allowlist fails on the next
+   * separator someone reaches for rather than on the next production deploy, and the cost
+   * of being too strict here is nil — this id is ours to choose.
+   */
+  it.each(["reconfirm_2h", "final_20m", "attendance_close"] as const)(
+    "uses only characters safe in a QStash header for %s",
+    (kind) => {
+      expect(reminderDeduplicationId(matchId, kind)).toMatch(/^[A-Za-z0-9_-]+$/);
+    },
+  );
+
+  it("is deterministic, so a retried create collapses instead of double-scheduling", () => {
+    // The whole purpose of the id. A duplicated T-20m reminder is the failure people notice.
+    expect(reminderDeduplicationId(matchId, "final_20m"))
+      .toBe(reminderDeduplicationId(matchId, "final_20m"));
+  });
+
+  it("distinguishes the three reminders of one match, and two matches' same reminder", () => {
+    const other = "1b4e6d0f-2a3c-4d5e-9f60-6b7c8d9e0f1a";
+    const ids = new Set([
+      reminderDeduplicationId(matchId, "reconfirm_2h"),
+      reminderDeduplicationId(matchId, "final_20m"),
+      reminderDeduplicationId(matchId, "attendance_close"),
+      reminderDeduplicationId(other, "reconfirm_2h"),
+    ]);
+    // Collapsing any of these would silently drop a reminder that is due.
+    expect(ids.size).toBe(4);
+  });
+});
 
 describe("publishReminderPair", () => {
   it("compensates by cancelling the first job if the second publish fails", async () => {
@@ -31,8 +79,15 @@ describe("publishReminderPair", () => {
       destination: "https://x.test",
     });
     expect(result.map((message) => message.kind)).toEqual(["reconfirm_2h", "final_20m", "attendance_close"]);
+    // Tied to the rule rather than restating the format. This assertion previously spelled
+    // out `match-1:reconfirm_2h` and friends, which pinned the colon QStash rejects — so it
+    // held the bug in place and would have had to be edited to fix it. What matters here is
+    // that the caller uses the shared id, not what the shared id looks like; its shape is
+    // tested once, in `reminderDeduplicationId`.
     expect(publish.mock.calls.map(([call]) => call.deduplicationId)).toEqual([
-      "match-1:reconfirm_2h", "match-1:final_20m", "match-1:attendance_close",
+      reminderDeduplicationId("match-1", "reconfirm_2h"),
+      reminderDeduplicationId("match-1", "final_20m"),
+      reminderDeduplicationId("match-1", "attendance_close"),
     ]);
   });
 });

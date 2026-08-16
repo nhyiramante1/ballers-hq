@@ -19,7 +19,7 @@ describe("QStash client", () => {
       destination: "https://example.test/api/reminder",
       body: "{}",
       notBefore: new Date("2026-08-14T18:00:00Z"),
-      deduplicationId: "match:reconfirm_2h",
+      deduplicationId: "match_reconfirm_2h",
     })).resolves.toBe("msg-1");
     expect(fetcher).toHaveBeenCalledWith(
       "https://qstash.upstash.io/v2/publish/https://example.test/api/reminder",
@@ -27,7 +27,7 @@ describe("QStash client", () => {
         method: "POST",
         headers: expect.objectContaining({
           "Upstash-Not-Before": "1786730400",
-          "Upstash-Deduplication-Id": "match:reconfirm_2h",
+          "Upstash-Deduplication-Id": "match_reconfirm_2h",
         }),
       }),
     );
@@ -58,7 +58,7 @@ describe("QStash client", () => {
       destination,
       body: "{}",
       notBefore: new Date("2026-08-14T18:00:00Z"),
-      deduplicationId: "match:reconfirm_2h",
+      deduplicationId: "match_reconfirm_2h",
     });
 
     const requested = String(fetcher.mock.calls[0]?.[0] ?? "");
@@ -89,7 +89,7 @@ describe("QStash client", () => {
       destination: "ball.example/api/reminder",
       body: "{}",
       notBefore: new Date("2026-08-14T18:00:00Z"),
-      deduplicationId: "match:reconfirm_2h",
+      deduplicationId: "match_reconfirm_2h",
     })).rejects.toThrow(/destination must be prefixed with a valid protocol/);
   });
 
@@ -108,7 +108,7 @@ describe("QStash client", () => {
       destination: "https://ball.example/api/reminder",
       body: "{}",
       notBefore: new Date("2026-08-14T18:00:00Z"),
-      deduplicationId: "match:reconfirm_2h",
+      deduplicationId: "match_reconfirm_2h",
     }).then(() => null, (cause: unknown) => cause);
 
     expect(error).toBeInstanceOf(Error);
