@@ -30,7 +30,10 @@ const CLOSED_REASON: Record<MatchDetail["status"], string> = {
   filling: "",
   locked: "",
   at_risk: "",
-  live: "This match has kicked off.",
+  // Empty because a live match is still answerable — see `answerable` below. The status
+  // label already says "Playing now", so the state is on screen without a sentence
+  // claiming the answering is over when it is not.
+  live: "",
   completed: "This match has been played.",
   settled: "This match is settled.",
   cancelled: "This ball was called off.",
@@ -43,9 +46,25 @@ const CLOSED_REASON: Record<MatchDetail["status"], string> = {
  * a `Record` keyed on the union makes the compiler say so when a status is added. The
  * alternative — a negated list — is how a new status silently inherits whichever branch it
  * happens to fall into.
+ *
+ * **`live` is answerable, and leaving it out was this file's one real bug.** The docblock
+ * claimed to mirror `acceptsActions` and the server's RSVP window while excluding the one
+ * status where the three disagreed: `decideRsvp` refuses nothing until `matchEndsAt`, and
+ * `acceptsActions` on mobile includes `live` for the reason `state.ts:144` gives — somebody
+ * realising at kickoff that they cannot make it should still be able to say so, because a
+ * drop frees a waitlist place and silence reads as a no-show. So the web screen closed the
+ * controls in the window where dropping out is worth the most, on the only surface a beta
+ * tester can reach, while mobile allowed it on the same match at the same instant.
+ *
+ * The test for this is an *agreement* with `decideRsvp` rather than a second list of
+ * statuses, since a list is what drifted.
  */
 export function authedMatchSummary(match: MatchDetail): AuthedMatchSummary {
-  const answerable = match.status === "filling" || match.status === "locked" || match.status === "at_risk";
+  const answerable =
+    match.status === "filling" ||
+    match.status === "locked" ||
+    match.status === "at_risk" ||
+    match.status === "live";
   return {
     statusLabel: STATUS_LABEL[match.status],
     answerable,
