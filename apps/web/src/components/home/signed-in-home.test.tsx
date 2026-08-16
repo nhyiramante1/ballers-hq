@@ -93,7 +93,6 @@ describe("SignedInHome", () => {
   it("leads with the match you are in, and says what you answered", () => {
     const html = renderToStaticMarkup(
       <SignedInHome
-        displayName="Marcus"
         matches={[match({ id: "a", viewerRsvp: "conditional", counts: { confirmed: 8, guestsPending: 0, expectedTurnout: 6.2, checkedIn: 0 } })]}
       />,
     );
@@ -110,7 +109,7 @@ describe("SignedInHome", () => {
   });
 
   it("leads the empty state with the labelled action", () => {
-    const html = renderToStaticMarkup(<SignedInHome displayName="Marcus" matches={[]} />);
+    const html = renderToStaticMarkup(<SignedInHome matches={[]} />);
 
     expect(html).toContain("Nobody has called one yet");
     // This assertion is the one CV-9 wrote inverted, when `/create` did not exist and a
@@ -122,7 +121,7 @@ describe("SignedInHome", () => {
   });
 
   it("keeps the compact action out of the empty state, where the full one leads", () => {
-    const empty = renderToStaticMarkup(<SignedInHome displayName="Marcus" matches={[]} />);
+    const empty = renderToStaticMarkup(<SignedInHome matches={[]} />);
     // Exactly one route in: a corner control beside the heading *and* the panel's primary
     // button would put the same action on screen twice at two weights.
     expect(empty.split('href="/create"').length - 1).toBe(1);
@@ -131,28 +130,53 @@ describe("SignedInHome", () => {
 
   it("never shows the first-ball panel while something is joinable", () => {
     const html = renderToStaticMarkup(
-      <SignedInHome displayName="Marcus" matches={[match({ id: "open" })]} />,
+      <SignedInHome matches={[match({ id: "open" })]} />,
     );
 
     expect(html).not.toContain("Nobody has called one yet");
-    expect(html).toContain("One ball you haven&#x27;t answered");
+    expect(html).toContain("Upcoming matches");
   });
 
-  it("counts the unanswered balls in the heading", () => {
+  /**
+   * **Replaces a test that counted unanswered balls in the heading.** That heading is gone:
+   * it described the reader's answer rather than the passage of time, which is why a match
+   * answered `out` had nowhere to go and vanished off the screen entirely. A heading about
+   * time cannot drop a match, because every upcoming match is upcoming whatever you said.
+   *
+   * The count moved onto the cards as badges, so this asserts the thing that actually
+   * matters now — that an answered match is still rendered, and says which answer.
+   */
+  it("keeps an answered match on the screen and states the answer on its card", () => {
     const html = renderToStaticMarkup(
       <SignedInHome
-        displayName="Marcus"
-        matches={[match({ id: "a" }), match({ id: "b", kickoffAt: "2026-08-16T20:00:00.000Z" })]}
+        matches={[
+          match({ id: "a", viewerRsvp: "out" }),
+          match({ id: "b", kickoffAt: "2026-08-16T20:00:00.000Z" }),
+        ]}
       />,
     );
 
-    expect(html).toContain("2 balls you haven&#x27;t answered");
+    expect(html).toContain("Upcoming matches");
+    // The match the old screen deleted.
+    expect(html).toContain("You&#x27;re out");
+    // And the unanswered one is the only row carrying the invitation.
+    expect(html).toContain("Not answered yet");
+    expect(html.match(/Answer this/g) ?? []).toHaveLength(1);
+  });
+
+  it("titles the page Dashboard rather than claiming a ball belongs to the reader", () => {
+    const html = renderToStaticMarkup(
+      <SignedInHome matches={[match({ id: "a" })]} />,
+    );
+
+    expect(html).toContain("Dashboard");
+    expect(html).not.toContain("Jackson Storm&rsquo;s ball");
+    expect(html).not.toContain("Storm’s ball");
   });
 
   it("gives each match exactly one way in", () => {
     const html = renderToStaticMarkup(
       <SignedInHome
-        displayName="Marcus"
         matches={[
           match({ id: "a", viewerRsvp: "in" }),
           match({ id: "b", kickoffAt: "2026-08-16T20:00:00.000Z" }),
@@ -171,7 +195,7 @@ describe("SignedInHome", () => {
 
   it("keeps the new-ball control out of the subject's action group", () => {
     const html = renderToStaticMarkup(
-      <SignedInHome displayName="Marcus" matches={[match({ id: "a", viewerRsvp: "in" })]} />,
+      <SignedInHome matches={[match({ id: "a", viewerRsvp: "in" })]} />,
     );
 
     // A control that starts a *different* match must not sit among controls acting on the
@@ -186,7 +210,6 @@ describe("SignedInHome", () => {
   it("keeps guests pending out of the confirmed figure", () => {
     const html = renderToStaticMarkup(
       <SignedInHome
-        displayName="Marcus"
         matches={[match({ id: "a", viewerRsvp: "in", counts: { confirmed: 8, guestsPending: 2, expectedTurnout: null, checkedIn: 0 } })]}
       />,
     );
@@ -215,7 +238,7 @@ describe("SignedInHome", () => {
 describe("SignedInHome — a member who has not answered anything", () => {
   it("still offers a way to call a ball when someone else's is the only thing open", () => {
     const html = renderToStaticMarkup(
-      <SignedInHome displayName="Nhyira" matches={[match({ id: "a" })]} />,
+      <SignedInHome matches={[match({ id: "a" })]} />,
     );
 
     // Not asserting which control, because that is a design decision in OG's lane — only

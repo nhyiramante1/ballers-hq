@@ -30,10 +30,8 @@ import { homeSections, isFirstBallState, type HomeMatch } from "@/view-models/ho
  * versus next.
  */
 export function SignedInHome({
-  displayName,
   matches,
 }: {
-  displayName: string;
   matches: readonly HomeMatch[];
 }) {
   const sections = homeSections(matches);
@@ -41,13 +39,18 @@ export function SignedInHome({
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-12 px-6 pb-24 pt-10 sm:pt-14">
       <div className="flex items-center justify-between gap-4">
-        {/* Kept to one quiet line rather than a headline greeting. The reader came for an
-            answer, and a large "Evening, Marcus" would push that answer down the page to
-            say something they already know. No time-of-day word either: it would be a
-            guess about the reader's clock and wrong for a chunk of the day. */}
-        <h1 className="text-sm font-semibold uppercase tracking-[0.14em] text-foreground-muted">
-          {displayName}&rsquo;s ball
-        </h1>
+        {/* "Dashboard", not "{name}'s ball". The possessive was the problem: this is the
+            home screen rather than a ball, and usually not theirs — it rendered as
+            JACKSON STORM'S BALL, which reads as a claim about a match that may not exist.
+            A plain label needs no name, because being signed in already supplies it.
+
+            Promoted from a small muted all-caps tag to an actual heading, which is what it
+            always was. **The old comment's argument survives and is why this stays
+            compact**: the reader came for an answer, and a headline greeting would push
+            that answer down the page to say something they already know. A label is not a
+            greeting, so it can be a heading without reintroducing that — but it does not
+            get to become a hero either. */}
+        <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">Dashboard</h1>
         {/* Shown whenever `FirstBallPanel` is not, rather than only when you already have a
             next ball. The docblock above says the corner control and the panel are two
             presentations of one action, and that the panel carries it in the empty state —
@@ -72,29 +75,19 @@ export function SignedInHome({
         <FirstBallPanel />
       ) : null}
 
-      {sections.joinable.length > 0 ? (
+      {sections.upcoming.length > 0 ? (
         <section className="flex flex-col gap-4">
-          <h2 className="text-lg font-semibold tracking-tight">
-            {/* Named as a question you have not answered rather than a neutral list
-                heading: these are open asks, and the count is the point. */}
-            {sections.joinable.length === 1
-              ? "One ball you haven't answered"
-              : `${sections.joinable.length} balls you haven't answered`}
-          </h2>
+          {/* One list, and the rename is the bug fix rather than a relabel. The old
+              headings were "N balls you haven't answered" over `joinable` and "Also on
+              your list" over `alsoYours` — between them they had no home for a match
+              answered `out`, so answering out deleted the only route back to a match the
+              server would still let you rejoin. A heading that describes *time* rather
+              than *your answer* cannot drop a match on the floor, because every upcoming
+              match is upcoming whatever you said. */}
+          <h2 className="text-lg font-semibold tracking-tight">Upcoming matches</h2>
           <div className="flex flex-col gap-3">
-            {sections.joinable.map((match) => (
+            {sections.upcoming.map((match) => (
               <MatchRow key={match.id} match={match} />
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      {sections.alsoYours.length > 0 ? (
-        <section className="flex flex-col gap-4">
-          <h2 className="text-lg font-semibold tracking-tight">Also on your list</h2>
-          <div className="flex flex-col gap-3">
-            {sections.alsoYours.map((match) => (
-              <MatchRow key={match.id} match={match} showAnswer />
             ))}
           </div>
         </section>

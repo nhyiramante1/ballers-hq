@@ -4,11 +4,11 @@ import {
   homeCounts,
   homeSections,
   isFirstBallState,
+  rsvpBadge,
   viewerRsvpCopy,
   type HomeMatch,
 } from "./home";
 
-const NOW = new Date("2026-08-14T12:00:00.000Z");
 
 function match(
   overrides: Partial<HomeMatch> & { id: string; viewerRsvp?: Rsvp | null },
@@ -51,19 +51,17 @@ describe("home view model", () => {
       [
         match({ id: "later-yours", kickoffAt: "2026-08-16T20:00:00.000Z", viewerRsvp: "in" }),
         match({ id: "sooner-unanswered", kickoffAt: "2026-08-15T20:00:00.000Z" }),
-      ],
-      NOW,
-    );
+      ]);
 
     // The unanswered one kicks off first, and still does not lead: the question this
     // screen answers is "is there a ball on for me", not "what is next in the calendar".
     expect(sections.next?.id).toBe("later-yours");
-    expect(sections.joinable.map((m) => m.id)).toEqual(["sooner-unanswered"]);
+    expect(sections.upcoming.map((m: HomeMatch) => m.id)).toEqual(["sooner-unanswered"]);
   });
 
   it("counts a conditional pledge and a waitlist place as yours", () => {
-    const conditional = homeSections([match({ id: "c", viewerRsvp: "conditional" })], NOW);
-    const waitlisted = homeSections([match({ id: "w", viewerRsvp: "waitlist" })], NOW);
+    const conditional = homeSections([match({ id: "c", viewerRsvp: "conditional" })]);
+    const waitlisted = homeSections([match({ id: "w", viewerRsvp: "waitlist" })]);
 
     // Waitlist is promotion-pending, not a rejection — hiding it would lose the match the
     // reader is most likely wondering about.
@@ -71,38 +69,54 @@ describe("home view model", () => {
     expect(waitlisted.next?.id).toBe("w");
   });
 
-  it("keeps a match you said no to out of both lists", () => {
-    const sections = homeSections([match({ id: "declined", viewerRsvp: "out" })], NOW);
+  /**
+   * **This test previously asserted the defect.** It required a match answered `out` to
+   * appear in neither list, and passed for exactly as long as the bug existed — which is
+   * how the bug reached production and how the owner found it rather than the suite.
+   *
+   * The intent behind it was real: not re-asking somebody who already said no. What it
+   * missed is that the home screen is the only route to a match, so hiding the card did
+   * not stop the product nagging, it stranded the match — and the server deliberately
+   * accepts an RSVP right up to `matchEndsAt` so that changing your mind stays possible.
+   * The card now states the answer back in a muted badge instead of disappearing, which
+   * satisfies the original intent without removing the door.
+   */
+  it("keeps a match you said no to on the screen, with a way back to it", () => {
+    const sections = homeSections([match({ id: "declined", viewerRsvp: "out" })]);
 
     expect(sections.next).toBeNull();
-    expect(sections.joinable).toEqual([]);
-    expect(sections.alsoYours).toEqual([]);
-    // Nothing to act on, so the first-ball panel is the honest state.
-    expect(isFirstBallState(sections)).toBe(true);
+    expect(sections.upcoming.map((m: HomeMatch) => m.id)).toEqual(["declined"]);
+    // There is something on screen, so this is not the empty first-ball state.
+    expect(isFirstBallState(sections)).toBe(false);
+    // And the card says the answer back rather than re-asking.
+    expect(rsvpBadge("out")).toMatchObject({ tone: "out", nudge: false });
   });
 
   it("drops finished and cancelled matches from every section", () => {
     for (const status of ["completed", "settled", "cancelled"] as const) {
       const sections = homeSections(
-        [match({ id: "done", status, viewerRsvp: "in" }), match({ id: "open", status })],
-        NOW,
-      );
+        [match({ id: "done", status, viewerRsvp: "in" }), match({ id: "open", status })]);
       expect(sections.next).toBeNull();
-      expect(sections.joinable).toEqual([]);
+      expect(sections.upcoming).toEqual([]);
     }
   });
 
-  it("does not offer to join a match that has already kicked off", () => {
+  /**
+   * **Reversed deliberately, and for the same reason as the `out` case above.** This used
+   * to assert that a kicked-off match was not offered, on the grounds that "join" is the
+   * wrong verb once play has started. But `decideRsvp` refuses nothing until `matchEndsAt`
+   * — CV-34 was raised precisely because a screen had closed that window — so the server
+   * *would* accept an answer on a live match, and hiding it removed the only route to one.
+   * The status pill already says LIVE, so the card is not claiming otherwise.
+   */
+  it("still shows a match that has kicked off, because the server still accepts an answer", () => {
     const sections = homeSections(
       [
         match({ id: "started", status: "live", kickoffAt: "2026-08-14T11:00:00.000Z" }),
         match({ id: "past-filling", kickoffAt: "2026-08-14T11:00:00.000Z" }),
-      ],
-      NOW,
-    );
+      ]);
 
-    // "Join" is the wrong verb once it is under way; check-in owns that moment.
-    expect(sections.joinable).toEqual([]);
+    expect(sections.upcoming.map((m: HomeMatch) => m.id).sort()).toEqual(["past-filling", "started"]);
   });
 
   it("orders each section soonest first", () => {
@@ -111,11 +125,9 @@ describe("home view model", () => {
         match({ id: "third", kickoffAt: "2026-08-18T20:00:00.000Z" }),
         match({ id: "first", kickoffAt: "2026-08-15T20:00:00.000Z" }),
         match({ id: "second", kickoffAt: "2026-08-16T20:00:00.000Z" }),
-      ],
-      NOW,
-    );
+      ]);
 
-    expect(sections.joinable.map((m) => m.id)).toEqual(["first", "second", "third"]);
+    expect(sections.upcoming.map((m: HomeMatch) => m.id)).toEqual(["first", "second", "third"]);
   });
 
   it("puts every other match of yours behind the leading one", () => {
@@ -124,12 +136,10 @@ describe("home view model", () => {
         match({ id: "a", kickoffAt: "2026-08-15T20:00:00.000Z", viewerRsvp: "in" }),
         match({ id: "b", kickoffAt: "2026-08-16T20:00:00.000Z", viewerRsvp: "in" }),
         match({ id: "c", kickoffAt: "2026-08-17T20:00:00.000Z", viewerRsvp: "conditional" }),
-      ],
-      NOW,
-    );
+      ]);
 
     expect(sections.next?.id).toBe("a");
-    expect(sections.alsoYours.map((m) => m.id)).toEqual(["b", "c"]);
+    expect(sections.upcoming.map((m: HomeMatch) => m.id)).toEqual(["b", "c"]);
     expect(isFirstBallState(sections)).toBe(false);
   });
 
