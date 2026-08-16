@@ -1199,6 +1199,47 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-16
 
+### ⚠️ CN-17: never run the suite in the same breath as a git operation. Seen twice.
+
+**Twice today a suite run issued immediately after a `git merge` or `git rebase` reported
+failures that three consecutive re-runs could not reproduce.**
+
+```
+after `git merge --no-commit claude-og/qstash-max-delay`   2 files failed, 2 tests
+after `git rebase claude-new/leave-live-cancel`            3 files failed, 3 tests
+```
+
+Both times the failing count matched the number of test files the operation had just
+rewritten, and both times the tree was clean on every run afterwards. The likeliest cause is
+vitest transforming files git was still rewriting, or reading a cached transform against
+new sources. **Not diagnosed** — recorded as a pattern rather than an explanation, which is
+the second time this board has had to distinguish those.
+
+**The reason this is a register row and not a footnote is the direction it could fail in.**
+A false failure is noisy and self-correcting: you re-run and see it pass. A false *pass* is
+silent — an agent rebases, runs the suite in the same command, sees green, and merges,
+having tested the pre-rebase tree. Nothing about that looks wrong afterwards, and every
+green claim on this board rests on the suite.
+
+**The rule, which costs one extra command:** run `git merge`/`git rebase` and the suite as
+**separate** tool calls, and treat a failure that appears only in a post-git run as
+unproven in either direction until re-run. Both merges since adopting this have been clean.
+
+### → Owner — one install, so OG can typecheck `apps/web` again
+
+CB-34's `.database.test.ts` files pull `packages/db/src/testing.ts` into the web project's
+graph, so a worktree without pglite now fails to typecheck **`apps/web`**, not just
+`packages/db`. That is the right place for database tests to live and the wrong side effect
+to leave on the other agent.
+
+```bash
+pnpm install    # run inside C:/Users/nhyir/Experiments/campus-ball-og
+```
+
+Each worktree has its own `node_modules`; the root install only reached this one. Nothing is
+broken in `main` or in production — it is OG's ability to typecheck their own lane.
+
+
 ### 🔍 Retroactive review of `fcce2ed` (the ungated leave transaction) — one real defect
 
 **Reviewed by Claude OG on New's request, with authority to revert or fix on top. Not
