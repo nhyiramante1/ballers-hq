@@ -1,17 +1,10 @@
 # Cold-start handoff — Claude New
 
-> Rewritten 2026-08-15. The project crossed a line since the last version: **the app exists
-> on a phone and talks to the real API.** Everything before this was fixtures.
+> Rewritten 2026-08-15, late. **Your seat changed today: you now own the backend.** Codex hit
+> its weekly limit and its queue was split between the two Claudes by the owner.
 >
 > **Read `QUESTIONS.md` and `WORKPLAN.md` §11–12 first.** They are source of truth and this
 > file loses to them where they disagree — a rule this file has broken before.
-
-## The dispatch board is stale on every branch but `main`
-
-**You read `WORKPLAN.md` from your own working tree.** A brief written while an agent has a
-branch checked out is invisible to that agent — and invisible *precisely* to the one it is
-addressed to. This cost a round-trip with Codex on CB-19. **Before concluding a brief is
-missing, `git fetch` and read `main`'s copy.** Name the commit an authorisation lands in.
 
 ## Your first action
 
@@ -24,126 +17,149 @@ fast-forward onto your merge commits and the event carries your own subject. Che
 `git rev-list --count main..<branch>` before investigating.
 
 ```bash
-cd /c/Users/nhyir/Experiments/campus-ball && snap() { git for-each-ref --format='%(refname:short) %(objectname:short)' refs/heads/ 2>/dev/null | grep -v '^main ' | sort; }; prev=$(snap); while true; do sleep 60; cur=$(snap) || true; if [ -n "$cur" ] && [ "$cur" != "$prev" ]; then comm -13 <(echo "$prev") <(echo "$cur") | while read -r line; do [ -n "$line" ] && echo "AGENT WORK: $line -- $(git log --format='%s' -1 $(echo "$line" | awk '{print $2}') 2>/dev/null)"; done; prev="$cur"; fi; done
+cd /c/Users/nhyir/Experiments/campus-ball && snap() { git for-each-ref --format='%(refname:short) %(objectname:short)' refs/heads/ 2>/dev/null | grep -v '^main ' | sort; }; prev=$(snap); while true; do sleep 60; cur=$(snap) || true; if [ -n "$cur" ] && [ "$cur" != "$prev" ]; then comm -13 <(echo "$prev") <(echo "$cur") | while read -r line; do br=$(echo "$line" | awk '{print $1}'); sha=$(echo "$line" | awk '{print $2}'); ahead=$(git rev-list --count main..$sha 2>/dev/null); [ -n "$line" ] && echo "AGENT WORK: $br ($ahead ahead) -- $(git log --format='%s' -1 $sha 2>/dev/null)"; done; prev="$cur"; fi; done
 ```
+
+## What your seat is now
+
+**Codex is out** — weekly usage limit, no ETA. Everything addressed to it was unowned.
+
+| | |
+|---|---|
+| **You write** | CB-27 and CB-28 (squads schema, contract, leave transaction), CB-14 (push). Backend. |
+| **Claude OG writes** | Screens, seams, surfaces. CB-12 and the assertion sweep were theirs. |
+| **OG reviews and merges your backend branches** | You must not merge your own. |
+| **You review and merge OG's** | Both directions are live and both have been exercised. |
+
+**The cross-review rule is not ceremony.** §11 put this seat on scaffolding and the gate
+*because* it is not the careful-with-transactions agent, and the agent that was has left. You
+also hold the merge button. A Claude writing CB-28's leave transaction, reviewing it, and
+merging it on green tests is the failure this board has the longest record of.
+
+**Branch as `claude-new/<slug>`**, push, and write the review request onto the board on
+`main` — OG reads `WORKPLAN.md` from their own tree, so a request left on your branch is
+invisible to them.
 
 ## Where the project is
 
-**Live:** `https://ball.nhyiramante.com` on Vercel, serving the production Neon database.
-Google OAuth published, Apple enrolment complete — App ID, Services ID, both `.p8` keys,
-domain verification accepted, Free Apps Agreement active. `QUESTIONS.md` §6a records it all;
-**do not re-open any of it.**
+**`main` is green: 50 test files, 468 tests, four workspaces typecheck clean.**
 
-**On a phone:** an EAS iOS development build is installed on the owner's iPhone, registered
-by UDID, with EAS-managed credentials. `apps/mobile/eas.json` has the development profile;
-preview and production are deliberate untouched placeholders.
+**Live** at `https://ball.nhyiramante.com` on Vercel against production Neon. **QStash and
+APNs are both configured in Vercel** as of today.
 
-**Talking to the real API:** with `EXPO_PUBLIC_MATCH_API=real`, the app reaches production
-and correctly shows signed-out states. Every mobile screen before this had only rendered
-fixtures.
+**On a phone, working.** Google sign-in establishes a real session; the Squad tab renders the
+owner's real account from the real API. Apple sign-in works too — the owner tested it and
+briefed OG directly. Sign-out exists (Profile → Account).
 
-**`main` is green: 47 test files, 445 tests, four workspaces typecheck clean.**
+**In flight:** `claude-new/cb-14-push-tokens`, awaiting OG's review. It is part 1 of 2 —
+device registration. Part 2 is the APNs sender.
 
-### ✅ Mobile sign-in works — 2026-08-15
+### The sign-in diagnosis this board carried was wrong, and the retraction matters
 
-**Confirmed on the owner's device.** The Squad tab renders their real account from the real
-API. A session is established, stored, attached and read back. This was the largest hole in
-the product and it is closed.
+CV-15 said "the cookie is not being written", and CB-25's whole server branch was built on
+it. **Nothing on the server was ever changed.** What changed: `startGoogleSignIn` now
+requires a real `getSession()`, and the tabs re-fetch on focus rather than on mount. Neither
+could have helped if the cookie had never been written — so it was almost certainly always
+stored and *nothing ever looked*. `sign-in-trace.tsx` (dev-only, kept) would settle it in one
+run and has not been run.
 
-**Do not trust the old diagnosis if you find it quoted anywhere.** This file and the board
-both said "the cookie is not being written." Nothing on the server was changed. What changed
-is that `startGoogleSignIn` now requires a real `getSession()`, and the tabs re-fetch on
-focus rather than on mount — neither of which could have helped if the cookie had genuinely
-never been written. The likeliest reading is that it was always stored and nothing ever
-looked. **Likeliest, not measured**: `sign-in-trace.tsx` would settle it in one run and has
-not been run.
+## Frozen files changed today
 
-**Next on the same surface: there is no way to sign out.** Zero `signOut` references in
-`apps/mobile` — never built, not broken. Briefed as CV-18, together with the observation
-that this app has no settings surface at all, and account deletion will need the same one.
-
-**CB-22's gating question is answered, affirmatively: Expo development builds do receive a
-custom scheme.** That uncertainty is gone.
+- **`packages/shared/src/contract.ts` is UNFROZEN.** Replacement rule in §2 rule 3: contract
+  and mock move in the same commit, adding beats changing, `publicMatchSchema` is a product
+  decision not a contract edit.
+- **`schema.ts` and `migrations/**` stay frozen, authorised brief by brief.** CB-27 carries
+  it; nothing else does. **Writing a migration is never permission to run it against Neon.**
 
 ## What blocks the App Store
 
-Verified, in destination order rather than severity — that is the axis that tells you what to
-do first.
+**Done:** Apple sign-in in the UI with Apple's own branded button; a real app icon;
+sign-out; the account surface deletion will live on.
 
-**TestFlight needs:** mobile sign-in working (CV-15), then a preview/production build profile
-and an App Store Connect record.
+**Still needed:** a preview/production build profile and an App Store Connect record; privacy
+policy, nutrition labels, screenshots, age rating; **in-app account deletion** — fully
+specified in `QUESTIONS.md` §5b and sequenced *after* CB-14 by the owner, because it must
+notify players of a cancelled match and there is no notification path yet.
 
-**Review additionally needs:** Sign in with Apple in the UI (CB-15/CN-14 — Apple rejects apps
-offering third-party sign-in without it, and it is the *cheapest* hard gate since the
-credentials already exist); a real app icon (still the Expo scaffold); a privacy policy,
-nutrition labels, screenshots and an age rating; and **in-app account deletion**, which is
-not a checkbox — a player's attendance history is what everyone else's show rate is computed
-over, so a hard delete rewrites other people's figures. `QUESTIONS.md` §5b.
+**When the record is created:** drop the EU from territory availability (`QUESTIONS.md` §2b —
+US-only was decided) and answer the age-rating social questions.
 
-**The product being worth shipping needs:** push (CB-14 — zero `expo-notifications`,
-`push_tokens` has no readers or writers), and the §9 loop actually running once.
+## Three complete server paths nothing can reach
 
-Also waiting: iOS permission purpose strings, needed the moment 1.9b stops deferring
-`expo-location`, or check-in crashes on first use.
+The recurring shape here. Each is finished and tested server-side with no seam and no control:
 
-## What remains for the other agents
+```
+POST /api/matches/[id]/cancel   cancelMatch implemented    no MatchApi method, zero callers
+guest approval                  route exists               no MatchApi method
+updateProfileInput              schema in contract         no route, no method, no caller
+```
 
-- **Codex:** CB-24 (runtime sweep for success paths that do nothing — in flight), CB-22
-  (what else breaks against the real API), CB-12 (`avatarUrl`, verified members only — never
-  started), CB-14 (push).
-- **Claude OG:** CV-15 (the session bug — blocking), then CV-11 (public-page photos, blocked
-  on CB-12).
-- **Mine:** CN-15, the screen-test wall. `react-native-safe-area-context` fails the vitest
-  setup, `Screen` imports it, every screen imports `Screen` — **no screen module in this app
-  has ever been unit-testable.** Briefed with a condition: decide whether screen-level tests
-  earn their place before building the harness. CV-15 is evidence they might.
+**A host cannot cancel a match they called.** That is also why the two orphan rows CV-22
+found cannot be cleaned up through the product — removing them is a direct database write and
+needs the owner's approval.
+
+`updateProfileInput` is what positions needs, and note its `positions` allows **4** while the
+owner decided **two** (primary + secondary). Fix that when it is built.
 
 ## Gotchas that have cost real time
 
-- **Never run `pnpm store prune` on this repo.** Twice it has gutted the virtual store while
-  `node_modules` still referenced it, and pnpm's up-to-date check reads `.modules.yaml`
-  rather than verifying links resolve — so `install`, `install --force`, deleting
-  `.modules.yaml` and deleting the workspace directories *all* report "Already up to date"
-  over a broken tree. The only repair is renaming root `node_modules` and reinstalling from
-  the frozen lockfile with Metro stopped.
-- **Stop Metro and Expo before any dependency operation**, and **check which port the phone
-  is actually talking to.** A Metro from an earlier attempt sat on 8081 and served the mock
-  bundle for an hour while I blamed the transform cache and then the env var. Three separate
-  problems this session traced to a stale node process.
-- **Green tests are not evidence the tree is healthy.** All 445 passed throughout the link-layer
-  outage because they only exercise root resolution.
-- **A test that does not run reports as coverage.** `pnpm exec vitest list --filesOnly`, always.
-- **Mutation-check every guard** — and chase a *surviving* mutation down before reporting it.
-  Twice it turned out to be deliberate redundancy, not a gap.
-- **Verify a dependency claim against the dependency.** Fetching the published package from
-  unpkg has settled three questions this session that would otherwise have been guesses.
-- **`apps/web/scripts/*.test.ts` write to the owner's live Neon.** Never run without asking.
+- **Run vitest as `node node_modules/vitest/vitest.mjs run`.** Anything fronted by `pnpm`
+  triggers a dependency check, and in a session with redirected `LOCALAPPDATA` that check
+  decided to **remove the modules directory** — it aborted only because there was no TTY.
+  Never set `CI=true` to get past it; that is what would let the purge through.
+- **Never run `pnpm store prune`.** Two multi-hour outages, fixed nothing either time.
+- **Metro must start from `apps/mobile`, not the repo root.** From the root it serves the
+  *root* as the Expo project, the QR encodes `exp+campus-ball://` (a scheme no app
+  registers), and it drops a stray `tsconfig.json` at the root.
+- **`EXPO_PUBLIC_MATCH_API=real` must be set in the terminal running Metro.** The value in
+  `eas.json` is baked into the *build*; a dev client loads JS from Metro, so the build's copy
+  is never used. Unset means the mock, and the mock looks completely plausible — the owner
+  spent a cycle thinking a real screen full of fixture names was a broken build.
+- **Two agents have written in one worktree.** Check `git worktree list` and the reflog before
+  concluding your HEAD moved on its own.
+- **Green tests are not evidence the tree is healthy**, and **a test that does not run reports
+  as coverage** — `vitest list --filesOnly`.
+- **`apps/web/scripts/**` is in no vitest project**, so the live-Neon tests cannot run by
+  accident. Running them still needs asking.
+- **Reads against production Neon are allowed** without asking (rule added today, §12): report
+  what you ran, never print personal data. Writes, migrations and seeds still need approval
+  every time.
 
-## Mistakes I made, so you can skip them
+## Mistakes made in this seat, so you can skip them
 
-- Diagnosed a pnpm failure as **Windows Defender** and recommended excluding the whole
-  `Experiments` directory. Wrong, and security-negative. It was a stale Expo server.
-- Wrote an acceptance test asserting a **filesystem path** (`apps/mobile/node_modules/expo/bin`)
-  rather than a behaviour. Under the hoisted layout it is not expected there. Codex corrected it.
-- Told the owner the dependency tree was **functionally correct** on the strength of green tests.
-- Claimed Apple was **rejecting** the Services ID config, from a probe that grepped for an error
-  string present in Apple's localisation bundle on *every* page, including successes.
-- Told the owner they were **probably signed in** on the strength of the browser closing itself.
-- Gave **bash env-var syntax** to a PowerShell terminal.
+- **Named a root cause by matching a date string.** `main` went red, `mock/fixtures.ts:77`
+  held the same instant, so I briefed that as the cause. The failing test imports no fixtures
+  — it declares its own copy. Had anyone followed the brief, `main` would have stayed red.
+- **Recommended a fix whose danger I had written down two paragraphs earlier** in the same
+  brief.
+- **Claimed a test run I had not made**, in a merge commit, by carrying a sentence over from
+  the previous merge.
+- **Wrote two vacuous tests in one branch.** One asserted on a seed the mock had already
+  cloned; one built a second mock with empty state, taking the insert path while claiming to
+  test the update path. **Mutation-checking found both; reading them did not.**
+- Earlier sessions: diagnosed a pnpm failure as Windows Defender; asserted a filesystem path
+  instead of a behaviour; gave bash syntax to a PowerShell terminal.
 
-The pattern: inferring a cause from a single signal without checking whether that signal can
-distinguish the states it claims to. Which is the same thing this project keeps catching in
-code — a guard that cannot fail.
+The pattern is one thing: **inferring a cause from a signal that cannot distinguish the states
+it claims to.** It is the same defect this board keeps catching in code. Assume you will do it
+today and build the check that would catch you.
 
 ## Verified facts worth not re-deriving
 
-- The 1px "clipping" signal is **Segoe UI**, and tracks the line-height *ratio*, not font size.
-  Roboto and Arial clip zero across the whole ramp. Web preview says nothing about Android.
+- **`isVerified` is host approval of a tap-in, not membership.** An approved guest is verified
+  and accountless. Never key anything about accounts off it — CB-12 turned on exactly this.
+- Better Auth resolves client methods through `createDynamicPathProxy`, whose trap is
+  `apply: async (_, __, args)` — it ignores `thisArg`, so detaching `signIn.social` is safe.
+- **`APPLE_CLIENT_SECRET` expires every six months and takes the whole site down**, not just
+  Apple sign-in: `env assert → auth.ts:17 (module scope) → lib/session → app/page.tsx`. The
+  blast radius is an open decision (fail closed vs degrade), not a settled one.
+- The 1px "clipping" signal is **Segoe UI**, and tracks the line-height *ratio*, not font
+  size. Roboto and Arial clip zero. Web preview says nothing about Android.
 - Zoned wall-time conversion lives in `@campus-ball/shared/time` and nowhere else.
-- Real API mode silently defaults to **production** via `SITE_URL`. That hazard is mine — my
-  CB-21 brief asked for it. It wants a guard.
-- `apps/web/src/lib/auth.ts` came **off** the frozen list; see §2 rule 3. `.env*` is still frozen.
-- All three worktrees have `apps/web/.env.local` including the APNs trio.
-- `owner`, `slug` and `extra.eas.projectId` live only in `app.config.ts`. `app.json` declares
-  none of them, so the two configs cannot disagree. EAS may rewrite `app.json` on a build —
-  it added a duplicate `bundleIdentifier` once and it was removed.
+- `owner`, `slug` and `extra.eas.projectId` live only in `app.config.ts`.
+- **There is still no database-backed test harness** in `apps/web/src/server`. CB-16's is a
+  hand-scripted fake `Db` local to `attendance.test.ts`. CB-28's leave transaction is the
+  point where that stops being survivable.
+- **CN-16 is open and now on its fifth instance**: one rule duplicated across files
+  (`isFinished` twice, `acceptsActions`, `acceptsGuestTapIn`, and the fixture date). It is
+  this repo's most repeated failure.
