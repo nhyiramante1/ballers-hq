@@ -37,6 +37,12 @@ export type MockSquad = {
   id: string;
   name: string;
   handle: string;
+  /**
+   * The creator, who is the squad owner for rename and archive — and explicitly *not* an
+   * approval role: everybody still joins and leaves freely. Held here because `Squad.isOwner`
+   * is viewer-relative on the wire, so the mock needs the fact to compute it from.
+   */
+  createdBy: string;
   memberIds: string[];
   archivedAt: string | null;
 };
@@ -356,6 +362,9 @@ export function createFixtureState(anchor: Date = FIXTURE_ANCHOR): MockState {
         id: FIXTURE_SQUAD_REF.id,
         name: FIXTURE_SQUAD_REF.name,
         handle: LEGACY_SQUAD_HANDLE,
+        // The first player, who is also `currentUserId` — the legacy squad predates the
+        // concept, so its owner is whoever the backfill attached it to.
+        createdBy: players[0]?.id ?? fixtureId(1, 1),
         memberIds: players.map((player) => player.id),
         archivedAt: null,
       },

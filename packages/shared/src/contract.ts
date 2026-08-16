@@ -445,4 +445,18 @@ export const routes = {
   ogCard: (slug: string) => `/api/og/match/${slug}`,
 
   registerPushToken: "/api/push/register",
+
+  /* ---- Squads (CB-28) ---- */
+
+  /** `GET` lists the squads you belong to; `POST` creates one and joins you to it. */
+  squads: "/api/squads",
+  /**
+   * Global, and that is the product decision rather than an implementation detail: the brief
+   * makes squads searchable by anybody so joining needs no invitation. The response is
+   * `squadSearchResultSchema`, which is deliberately narrower than `Squad` — a stranger sees
+   * a name, a handle and a size, never a roster.
+   */
+  searchSquads: (query: string) => `/api/squads/search?q=${encodeURIComponent(query)}`,
+  joinSquad: (squadId: string) => `/api/squads/${squadId}/join`,
+  leaveSquad: (squadId: string) => `/api/squads/${squadId}/leave`,
 } as const;

@@ -1,6 +1,9 @@
 import type {
   AddPlayerInput,
   ApiErrorCode,
+  CreateSquadInput,
+  Squad,
+  SquadSearchResult,
   CheckInInput,
   ClaimRoleInput,
   CreateMatchInput,
@@ -18,7 +21,8 @@ import type {
 } from "../contract";
 import { expectedTurnout, showRate } from "@campus-ball/shared/reliability";
 import { acceptsMatchActions } from "../match-rules";
-import { createFixtureState, fixtureVenues, type MockPlayerFixture, type MockPushToken, type MockState } from "./fixtures";
+import { normalizeSquadHandle } from "../squad";
+import { createFixtureState, fixtureVenues, type MockPlayerFixture, type MockPushToken, type MockSquad, type MockState } from "./fixtures";
 
 export type { MockPushToken, MockState } from "./fixtures";
 export { createFixtureState, FIXTURE_ANCHOR } from "./fixtures";
@@ -74,6 +78,19 @@ export interface MatchApi {
   me(): Promise<PlayerSummary>;
   listPlayers(): Promise<PlayerSummary[]>;
   registerPushToken(input: RegisterPushTokenInput): Promise<PushTokenRegistration>;
+
+  /* ---- Squads (CB-28) ---- */
+
+  /** The squads you belong to, which is what the Squad tab's switcher lists. */
+  listMySquads(): Promise<Squad[]>;
+  /**
+   * Global discovery. Returns the narrower `SquadSearchResult` — never `Squad` — because
+   * this answers a stranger: a name, a handle and a size, and nothing about who is in it.
+   */
+  searchSquads(query: string): Promise<SquadSearchResult[]>;
+  createSquad(input: CreateSquadInput): Promise<Squad>;
+  /** Immediate and unconditional in v1: no invitation, no approval, no permission. */
+  joinSquad(squadId: string): Promise<Squad>;
 }
 
 export interface MockMatchApi extends MatchApi {
@@ -102,6 +119,26 @@ export class ApiClientError extends Error {
 
 function copy<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
+}
+
+/**
+ * A stored squad as its own member sees it.
+ *
+ * `memberCount` is derived from `memberIds` rather than stored beside it, so the two cannot
+ * disagree — a stored count is the duplication CN-16 tracks, and this one would be wrong
+ * every time somebody joined. `isOwner` is computed per viewer for the same reason
+ * `Squad.isOwner` is viewer-relative on the wire: a client comparing ids itself is a rule
+ * re-derived per surface, which is how `canApproveGuest` drifted from the server in CV-30.
+ */
+function toSquad(squad: MockSquad, viewerId: string): Squad {
+  return {
+    id: squad.id,
+    name: squad.name,
+    handle: squad.handle,
+    memberCount: squad.memberIds.length,
+    isArchived: squad.archivedAt !== null,
+    isOwner: squad.createdBy === viewerId,
+  };
 }
 
 function cloneState(seed: MockState): MockState {
@@ -704,6 +741,92 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
         });
       }
       return { token: input.token, platform: input.platform, lastSeenAt };
+    },
+
+    /* ---- Squads (CB-28) ---- */
+
+    async listMySquads() {
+      return state.squads
+        .filter((squad) => squad.memberIds.includes(state.currentUserId))
+        .map((squad) => toSquad(squad, state.currentUserId));
+    },
+
+    /**
+     * Global search, matching name or handle.
+     *
+     * **Archived squads are excluded.** Search exists to find something to join, and joining
+     * an archived squad is refused — so listing one offers a door that does not open, which
+     * is the dead-control failure this codebase keeps rejecting.
+     *
+     * An empty query returns nothing rather than everything: "show me every squad in the
+     * system" is not a question this screen asks, and answering it would turn a search box
+     * into a directory of every group in the product.
+     */
+    async searchSquads(query) {
+      const needle = query.trim().toLowerCase();
+      if (needle === "") return [];
+      return state.squads
+        .filter((squad) =>
+          squad.archivedAt === null &&
+          (squad.name.toLowerCase().includes(needle) || squad.handle.includes(needle)))
+        .map((squad) => ({
+          id: squad.id,
+          name: squad.name,
+          handle: squad.handle,
+          memberCount: squad.memberIds.length,
+        }));
+    },
+
+    /**
+     * Creates a squad and joins the creator to it in one step.
+     *
+     * **The handle is derived, never supplied.** `normalizeSquadHandle` is the same function
+     * migration 0001 used to backfill, so the mock and the database cannot disagree about
+     * what a name normalises to. Uniqueness is on the handle rather than the name, per the
+     * brief: the display name may change later, but the thing people search for and join has
+     * to stay unambiguous.
+     *
+     * A colliding handle is `validation_failed` rather than a silent suffix. Inventing
+     * `calvin-ballers-2` would hand somebody a squad they did not ask to create and make the
+     * two indistinguishable in search.
+     */
+    async createSquad(input) {
+      const handle = normalizeSquadHandle(input.name);
+      if (handle === "") {
+        throw new ApiClientError("validation_failed", "That name has no letters or numbers in it");
+      }
+      if (state.squads.some((squad) => squad.handle === handle)) {
+        throw new ApiClientError("validation_failed", "A squad with that name already exists");
+      }
+      const squad = {
+        id: createId(),
+        name: input.name,
+        handle,
+        createdBy: state.currentUserId,
+        memberIds: [state.currentUserId],
+        archivedAt: null,
+      };
+      state.squads.push(squad);
+      return toSquad(squad, state.currentUserId);
+    },
+
+    /**
+     * Joining is immediate and needs nobody's permission — the brief's v1 decision.
+     *
+     * Idempotent: joining twice is one membership, not two. The database enforces that with
+     * a unique `(squad_id, user_id)` index and the mock has to agree, because a duplicate
+     * here would inflate `memberCount` and every screen reading it.
+     */
+    async joinSquad(squadId) {
+      const squad = state.squads.find((candidate) => candidate.id === squadId);
+      if (!squad) throw new ApiClientError("squad_not_found", "Squad not found");
+      if (squad.archivedAt !== null) {
+        throw new ApiClientError("squad_archived", "This squad has been archived");
+      }
+      if (!squad.memberIds.includes(state.currentUserId)) {
+        squad.memberIds.push(state.currentUserId);
+      }
+      return toSquad(squad, state.currentUserId);
     },
 
     listPushTokens() {

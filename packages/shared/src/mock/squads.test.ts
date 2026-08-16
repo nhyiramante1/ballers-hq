@@ -1,0 +1,208 @@
+import { describe, expect, it } from "vitest";
+
+import { ApiClientError, createFixtureState, createMockApi } from "./index";
+import { LEGACY_SQUAD_HANDLE } from "../squad";
+
+async function expectCode(promise: Promise<unknown>, code: string) {
+  await expect(promise).rejects.toBeInstanceOf(ApiClientError);
+  await promise.catch((error: unknown) => {
+    expect((error as ApiClientError).code).toBe(code);
+  });
+}
+
+describe("listMySquads", () => {
+  it("lists the squad the fixture puts everybody in", async () => {
+    const api = createMockApi();
+
+    const squads = await api.listMySquads();
+
+    expect(squads).toHaveLength(1);
+    expect(squads[0]).toMatchObject({ handle: LEGACY_SQUAD_HANDLE, isArchived: false });
+  });
+
+  /**
+   * `memberCount` is derived from membership rather than stored beside it, so joining moves
+   * it. A stored count is the duplication CN-16 tracks and would be wrong the first time
+   * anybody joined.
+   */
+  it("counts members rather than reporting a stored number", async () => {
+    const seed = createFixtureState();
+    const before = seed.squads[0]!.memberIds.length;
+    seed.squads[0]!.memberIds = seed.squads[0]!.memberIds.slice(0, before - 1);
+    const api = createMockApi(seed);
+
+    const [squad] = await api.listMySquads();
+
+    expect(squad!.memberCount).toBe(before - 1);
+  });
+
+  it("omits a squad the viewer does not belong to", async () => {
+    const seed = createFixtureState();
+    seed.squads[0]!.memberIds = seed.squads[0]!.memberIds.filter((id) => id !== seed.currentUserId);
+    const api = createMockApi(seed);
+
+    await expect(api.listMySquads()).resolves.toEqual([]);
+  });
+
+  /**
+   * `isOwner` is viewer-relative, so the same squad answers differently to two people. That
+   * is the point of carrying it on the wire rather than shipping an `ownerId` for each
+   * surface to compare — a rule re-derived per screen is how `canApproveGuest` drifted from
+   * the server in CV-30.
+   */
+  it("says isOwner only to the creator", async () => {
+    const seed = createFixtureState();
+    seed.squads[0]!.createdBy = seed.currentUserId;
+    const asOwner = await createMockApi(seed).listMySquads();
+    expect(asOwner[0]!.isOwner).toBe(true);
+
+    const other = createFixtureState();
+    other.squads[0]!.createdBy = "10000000-0000-4000-8000-000000000009";
+    const asMember = await createMockApi(other).listMySquads();
+    expect(asMember[0]!.isOwner).toBe(false);
+  });
+});
+
+describe("searchSquads", () => {
+  it("finds a squad by name, case-insensitively", async () => {
+    const api = createMockApi();
+
+    const results = await api.searchSquads("calvin");
+
+    expect(results.map((squad) => squad.handle)).toEqual([LEGACY_SQUAD_HANDLE]);
+  });
+
+  it("finds it by handle too", async () => {
+    const api = createMockApi();
+
+    await expect(api.searchSquads(LEGACY_SQUAD_HANDLE)).resolves.toHaveLength(1);
+  });
+
+  /**
+   * The narrower shape is a privacy decision, not a convenience: search answers a stranger,
+   * so it carries a name, a handle and a size and nothing about who is in it. Asserting the
+   * exact key set means widening it later has to be deliberate — which is how
+   * `publicMatchSchema` was nearly widened by accident in CB-12.
+   */
+  it("returns only safe discovery data", async () => {
+    const api = createMockApi();
+
+    const [result] = await api.searchSquads("calvin");
+
+    expect(Object.keys(result!).sort()).toEqual(["handle", "id", "memberCount", "name"]);
+  });
+
+  it("returns nothing for an empty query rather than every squad", async () => {
+    const api = createMockApi();
+
+    await expect(api.searchSquads("   ")).resolves.toEqual([]);
+  });
+
+  /**
+   * An archived squad cannot be joined, so listing it offers a door that does not open —
+   * the dead-control failure this codebase keeps rejecting.
+   */
+  it("hides an archived squad, because joining one is refused", async () => {
+    const seed = createFixtureState();
+    seed.squads[0]!.archivedAt = "2026-08-01T00:00:00.000Z";
+    const api = createMockApi(seed);
+
+    await expect(api.searchSquads("calvin")).resolves.toEqual([]);
+  });
+});
+
+describe("createSquad", () => {
+  it("creates the squad, joins the creator, and makes them the owner", async () => {
+    const api = createMockApi();
+
+    const squad = await api.createSquad({ name: "Monday 5v5s" });
+
+    expect(squad).toMatchObject({
+      name: "Monday 5v5s",
+      handle: "monday-5v5s",
+      memberCount: 1,
+      isOwner: true,
+      isArchived: false,
+    });
+    const mine = await api.listMySquads();
+    expect(mine.map((entry) => entry.handle)).toContain("monday-5v5s");
+  });
+
+  /**
+   * Derived with the same function migration 0001 used to backfill, so the mock and the
+   * database cannot disagree about what a name normalises to.
+   */
+  it("derives the handle rather than taking one", async () => {
+    const api = createMockApi();
+
+    const squad = await api.createSquad({ name: "  The Sunday   Crew!! " });
+
+    expect(squad.handle).toBe("the-sunday-crew");
+  });
+
+  /**
+   * Refused rather than suffixed. Inventing `calvin-ballers-2` hands somebody a squad they
+   * did not ask to create and makes the two indistinguishable in search — and uniqueness is
+   * on the handle rather than the name, per the brief, because the display name may change
+   * later while the join target must not.
+   */
+  it("refuses a name that normalises onto an existing handle", async () => {
+    const api = createMockApi();
+
+    await expectCode(api.createSquad({ name: "calvin ballers" }), "validation_failed");
+  });
+
+  it("refuses a name with nothing to build a handle from", async () => {
+    const api = createMockApi();
+
+    await expectCode(api.createSquad({ name: "!!!" }), "validation_failed");
+  });
+});
+
+describe("joinSquad", () => {
+  it("joins immediately, with nobody's permission", async () => {
+    const seed = createFixtureState();
+    seed.squads[0]!.memberIds = seed.squads[0]!.memberIds.filter((id) => id !== seed.currentUserId);
+    const api = createMockApi(seed);
+    const before = seed.squads[0]!.memberIds.length;
+
+    const squad = await api.joinSquad(seed.squads[0]!.id);
+
+    expect(squad.memberCount).toBe(before + 1);
+    await expect(api.listMySquads()).resolves.toHaveLength(1);
+  });
+
+  /**
+   * The database enforces one membership per person with a unique `(squad_id, user_id)`
+   * index, and the mock has to agree: a duplicate here would inflate `memberCount` and every
+   * screen reading it.
+   */
+  it("is idempotent, so joining twice is one membership", async () => {
+    const seed = createFixtureState();
+    seed.squads[0]!.memberIds = seed.squads[0]!.memberIds.filter((id) => id !== seed.currentUserId);
+    const api = createMockApi(seed);
+    const before = seed.squads[0]!.memberIds.length;
+
+    await api.joinSquad(seed.squads[0]!.id);
+    const squad = await api.joinSquad(seed.squads[0]!.id);
+
+    expect(squad.memberCount).toBe(before + 1);
+  });
+
+  it("refuses an archived squad", async () => {
+    const seed = createFixtureState();
+    seed.squads[0]!.archivedAt = "2026-08-01T00:00:00.000Z";
+    const api = createMockApi(seed);
+
+    await expectCode(api.joinSquad(seed.squads[0]!.id), "squad_archived");
+  });
+
+  it("says squad_not_found for an id that is not there", async () => {
+    const api = createMockApi();
+
+    await expectCode(
+      api.joinSquad("60000000-0000-4000-8000-000000000999"),
+      "squad_not_found",
+    );
+  });
+});
