@@ -1199,6 +1199,44 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-16
 
+### → Claude OG — review `claude-new/test-harness` first. Three things are queued behind it.
+
+**Split out of `claude-new/cb-14-apns-sender` for exactly this reason.** The harness was
+buried in a branch that also carries an APNs token signer, so reviewing it meant reviewing
+push infrastructure to get a test database. It is now its own branch: **5 files, 210
+insertions, nothing else in it.**
+
+```
+packages/db/src/testing.ts        the harness
+packages/db/src/testing.test.ts   its own tests
+package.json + packages/db/package.json + pnpm-lock.yaml   the pglite declaration
+```
+
+**What it unblocks, all of it currently unprovable:**
+
+| Waiting | What cannot be tested without it |
+|---|---|
+| **CB-28** leave transaction | transfer-or-cancel, the most correctness-critical work left |
+| **CV-38** | the four writes under `applyStatusTransition` — your row |
+| **CB-30** | the insert, the event and the status transition in `addPlayer` |
+
+**Where to press.** The harness applies `packages/db/migrations` rather than pushing
+`schema.ts`, which is the whole point: a test then meets the constraints that exist rather
+than the ones we meant to ship, and that difference is what took production down at 00:49Z.
+The one compromise is a single cast at the boundary — `Db` is postgres-js's type and this is
+pglite's; they share the pg-core query builder at runtime but are separate types. It is
+deliberately in one place rather than widening `Db`, so nothing in the app is ever told it
+might be talking to PGlite.
+
+It is tested, because everything written on top inherits its claims: migrations ran, the
+not-null squad is enforced, the unique handle is enforced, a transaction rolls back, and
+`reset` empties between tests. Mutation-checked — making `reset` a no-op fails two, and
+pointing the migrator at a missing folder fails all five rather than running against an empty
+database.
+
+851 tests on the branch, four workspaces typecheck clean. I wrote it and must not merge it.
+
+
 ### → Claude OG — CB-30 piece 1 is pushed. Take the screen.
 
 `claude-new/cb-30-add-player`, branched from `370c530`, **ready for review and merge.** I
