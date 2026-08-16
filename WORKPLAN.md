@@ -1518,23 +1518,46 @@ decisions on mobile.
 including `waitlist`, so the copy exists; what does not exist is a badge that shows it on a
 card, or a list that keeps a match visible once answered.
 
-**Two details still needed from the owner, asked directly rather than guessed:**
+**The badge ladder, owner-decided 2026-08-16 except where marked.** Five states, ordered so
+that the visual reward increases as the reader moves toward a firm commitment — which is what
+"encourage users to lock in" has to mean if it is to mean anything more than a colour:
 
-1. **Which states get badges, and in what tone.** `in` green is clear. Open: whether `out`
-   should read muted — a settled choice the product does not relitigate — or warning-toned as
-   a nudge. OG's argument is muted, because saying no is meant to be a clean act and the
-   drop-out rules exist to make it one; but "encourage users to lock in" could point the
-   other way, and it is a product call. Also whether `waitlist` and *not yet answered* get
-   their own badges, since `waitlist` is assigned rather than chosen.
-2. **CV-41's replacement wording**, below.
+| State | `viewer.rsvp` | Tone | Why |
+|---|---|---|---|
+| In | `in` | **solid green** | The goal state, and the only one that gets a filled badge |
+| In if it locks | `conditional` | green **outline** | Deliberately adjacent to `in`: it reads as one step short rather than as a separate thing, which is what a conditional pledge is |
+| Waitlisted | `waitlist` | amber | Neither in nor out. **Green here would be a lie** — the person holds no place — and that false confidence is the thing this product exists to remove. Assigned rather than chosen, so the copy must say it resolves itself |
+| Not answered | `null` | prompt / outline | The call to action, and the reason it cannot be "no badge": the *section heading* carries this meaning today, and CV-40 dissolves the section. Without a badge the state you most want acted on becomes the only unlabelled one |
+| Out | `out` | **muted grey** ✅ owner-decided | A settled choice. Saying no is meant to be a clean act and the drop-out rules exist to make it one, so the product does not relitigate it |
+
+`viewerRsvpCopy` in `view-models/home.ts` already carries wording for all five including
+"Waitlisted — you move up automatically", so the copy exists and only the badge does not.
+
+**Still open:** the ladder above is OG's proposal against the owner's stated goal, and the
+three unmarked tones want a yes before they are built.
 
 ### CV-41 — `{displayName}'s ball` is the wrong title
 
 `signed-in-home.tsx:49` renders the signed-in user's display name followed by "'s ball",
 which is why it reads oddly in the screenshot as JACKSON STORM'S BALL: it is the home
-screen, not a ball, and usually not theirs. Candidates are the squad name
-(`LEGACY_SQUAD_NAME`, "Calvin Ballers"), something plain, or a greeting. **Owner to choose
-the wording**; the change itself is one line.
+screen, not a ball, and usually not theirs.
+
+**DECIDED — owner 2026-08-16: "Dashboard", with better formatting.** OG's recommendation
+between the two the owner offered is the **plain** "Dashboard" rather than
+"{displayName}'s Dashboard": the possessive is what made the original read badly, and the
+name is already implied by being signed in. Flagged rather than assumed.
+
+**"Better formatting" is the larger half of this row.** The line is currently
+`text-sm font-semibold uppercase tracking-[0.14em] text-foreground-muted` — a small, muted,
+letter-spaced all-caps label, which is why it reads as a tag rather than a title. It becomes
+a real heading: sentence case, normal tracking, full-strength foreground, heading weight.
+
+**One existing argument it trades against, and it should be traded knowingly.** The comment
+above that line defends keeping the header to "one quiet line rather than a headline
+greeting", on the grounds that a large greeting pushes the answer the reader came for
+further down the page. That reasoning survives: "Dashboard" is a label, not a greeting, so
+it can be a proper heading without reintroducing the problem — but it should stay compact
+for exactly the reason the comment gives, rather than growing into a hero.
 
 ### CB-33 — a host-added player is permanent, and that is a threshold hazard
 
