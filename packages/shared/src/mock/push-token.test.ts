@@ -49,6 +49,32 @@ describe("mock push token registration", () => {
   });
 
   /**
+   * Added at the review gate: this was the third vacuous case the branch told me to assume
+   * was there, and it was.
+   *
+   * Deleting `existing.lastSeenAt = lastSeenAt` from the mock's update path left all five
+   * original tests green. The gap is precise — the insert path's timestamp is asserted
+   * twice, but nothing covered the *update* path, so re-registration could silently stop
+   * refreshing and no test would notice.
+   *
+   * It matters because `lastSeenAt` is the field this change argued for by name: a
+   * registration that quietly stops refreshing is how push goes dead with no error
+   * anywhere, which makes a stale timestamp the only signal that a device has gone. A
+   * feature justified by a field deserves a test on the path that maintains it.
+   */
+  it("refreshes lastSeenAt when a device re-registers", async () => {
+    const api = createMockApi();
+    await api.registerPushToken(IOS);
+
+    const later = new Date("2026-08-13T09:30:00.000Z");
+    api.advanceTo(later);
+    await api.registerPushToken(IOS);
+
+    expect(api.listPushTokens()).toHaveLength(1);
+    expect(api.listPushTokens()[0]?.lastSeenAt).toBe(later.toISOString());
+  });
+
+  /**
    * The case the whole design turns on, and the reason registration is keyed on the token
    * rather than the user.
    *
