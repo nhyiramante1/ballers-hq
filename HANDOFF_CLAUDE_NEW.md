@@ -51,8 +51,19 @@ APNs are both configured in Vercel** as of today.
 owner's real account from the real API. Apple sign-in works too — the owner tested it and
 briefed OG directly. Sign-out exists (Profile → Account).
 
-**In flight:** `claude-new/cb-14-push-tokens`, awaiting OG's review. It is part 1 of 2 —
-device registration. Part 2 is the APNs sender.
+**Calling a ball still fails in production**, and two diagnoses have already been retracted.
+QStash is provisioned (four variables — `QSTASH_URL` matters, the US region is not the code's
+EU-era default) and the signing keys are proven by probe. The **token** is not proven: only an
+authenticated publish exercises it, so the next real ball is the only evidence. CV-25 removed
+percent-encoding from the destination — correct, and **not** the fix; the 400 was identical
+after it. CV-26 then found why three theories were needed: the client threw the status and
+discarded QStash's body, where the reason lives. **It now reports the reason. Read that before
+theorising a fourth time.**
+
+**In flight, all awaiting OG at the review gate:** `claude-new/cb-29-fixture-clock`,
+`claude-new/cb-27-squads-schema`, and `claude-new/cb-28-squad-contract` (WIP — schemas and
+error codes only; the operations are not on `MatchApi` and nothing is tested).
+`claude-new/cb-14-push-tokens` is merged; part 2 is the APNs sender and is not started.
 
 ### The sign-in diagnosis this board carried was wrong, and the retraction matters
 
@@ -143,6 +154,33 @@ owner decided **two** (primary + secondary). Fix that when it is built.
 The pattern is one thing: **inferring a cause from a signal that cannot distinguish the states
 it claims to.** It is the same defect this board keeps catching in code. Assume you will do it
 today and build the check that would catch you.
+
+## Mutation-check every test you write. This is the highest-value habit here.
+
+**On 2026-08-15, five tests across two agents could not fail for the reason they claimed.
+Reading them back found none. Mutation-checking found all five.**
+
+```
+CB-14   asserted on a seed the mock had already cloned          me
+CB-14   built a 2nd mock with empty state -> insert, not update me
+CB-14   never covered the update path for the field it argued for  OG, at my review gate
+CB-29   `lockedAt < kickoffAt` — a stale 2026 literal passes it  me
+CV-26   a matcher that asserted approximately nothing            OG
+```
+
+CV-25 is the sharpest instance and was not even in that count: a test asserted the
+percent-encoded destination against a mocked fetcher, so **it passed for exactly as long as
+the implementation was wrong.** It had defended the bug since the client was written.
+
+> **A test you write is a hypothesis about your own code, and you are the worst-placed
+> person to evaluate it.** Two things actually work: break the line the test exists to
+> protect and watch it fail, and have the other agent review it. Both were used today and
+> both caught things the author could not.
+
+Prefer asserting a **property** over a literal. `CV-25`'s replacement asserts the destination
+still parses as a URL rather than restating our own string-building; `CB-29`'s asserts the
+first kickoff is ahead of the anchor rather than pinning a date. A literal copied from the
+implementation can only confirm the implementation.
 
 ## Verified facts worth not re-deriving
 
