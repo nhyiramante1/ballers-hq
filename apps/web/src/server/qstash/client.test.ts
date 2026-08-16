@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createQStashClient, qstashCallbackUrl, qstashClientFromEnv, reminderTimes } from "./client";
+import { createQStashClient, qstashCallbackUrl, qstashClientFromEnv, qstashDemoReseedUrl, reminderTimes } from "./client";
 
 describe("QStash client", () => {
   it("calculates the two reminders and attendance close from kickoff", () => {
@@ -215,6 +215,89 @@ describe("qstashClientFromEnv", () => {
     stub({ QSTASH_TOKEN: "token" });
 
     expect(qstashClientFromEnv()).not.toBeNull();
+  });
+});
+
+describe("createSchedule / listSchedules", () => {
+  /**
+   * The destination is appended **raw**, and this is the assertion that says so.
+   *
+   * `publish` percent-encoded it once and every publish 400'd, because QStash requires a
+   * destination "prefixed with a valid protocol" and `https%3A%2F%2F` fails that check
+   * first. The schedules endpoint takes the destination in the path the same way, so it
+   * would fail the same way — and this is a job that fires unattended, where a 400 is a
+   * landing page quietly staying broken rather than somebody watching a request fail.
+   */
+  it("posts to the schedules endpoint with the cron header and an unencoded destination", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(
+      JSON.stringify({ scheduleId: "scd_1" }), { status: 200 },
+    ));
+
+    await expect(createQStashClient({ token: "secret", fetcher }).createSchedule({
+      destination: "https://ball.example/api/webhooks/qstash/demo-reseed",
+      body: "{}",
+      cron: "CRON_TZ=America/Detroit 0 18 * * *",
+    })).resolves.toBe("scd_1");
+
+    expect(fetcher).toHaveBeenCalledWith(
+      "https://qstash.upstash.io/v2/schedules/https://ball.example/api/webhooks/qstash/demo-reseed",
+      expect.objectContaining({
+        method: "POST",
+        headers: expect.objectContaining({
+          "Upstash-Cron": "CRON_TZ=America/Detroit 0 18 * * *",
+        }),
+      }),
+    );
+  });
+
+  it("explains a rejected schedule with the body rather than the status alone", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response("invalid cron expression", { status: 400 }),
+    );
+
+    await expect(createQStashClient({ token: "secret", fetcher }).createSchedule({
+      destination: "https://ball.example/x", body: "{}", cron: "not a cron",
+    })).rejects.toThrow(/invalid cron expression/);
+  });
+
+  it("refuses a success response that carries no schedule id", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response("{}", { status: 200 }));
+
+    await expect(createQStashClient({ token: "secret", fetcher }).createSchedule({
+      destination: "https://ball.example/x", body: "{}", cron: "0 18 * * *",
+    })).rejects.toThrow(/no schedule id/);
+  });
+
+  /**
+   * The listing carries a dozen operational fields we do not use. Reading defensively
+   * matters because the only consumer decides whether to *create another schedule* — a
+   * malformed entry silently treated as a match would leave the reseed unregistered, and
+   * one treated as garbage would register a duplicate that rolls the demo twice a day.
+   */
+  it("keeps well-formed schedules and drops entries missing the fields it matches on", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify([
+      { scheduleId: "scd_1", cron: "0 18 * * *", destination: "https://ball.example/a", isPaused: false },
+      { scheduleId: "scd_2", cron: "0 9 * * *" },
+      "not an object",
+    ]), { status: 200 }));
+
+    await expect(createQStashClient({ token: "secret", fetcher }).listSchedules()).resolves.toEqual([
+      { scheduleId: "scd_1", cron: "0 18 * * *", destination: "https://ball.example/a" },
+    ]);
+  });
+});
+
+describe("qstashDemoReseedUrl", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("shares a base with the reminder callback rather than keeping its own", () => {
+    vi.stubEnv("QSTASH_CALLBACK_BASE_URL", "");
+    vi.stubEnv("BETTER_AUTH_URL", "https://ball.example/");
+
+    expect(qstashDemoReseedUrl()).toBe("https://ball.example/api/webhooks/qstash/demo-reseed");
+    expect(qstashCallbackUrl()).toBe("https://ball.example/api/webhooks/qstash/reminder");
   });
 });
 

@@ -29,7 +29,7 @@ export function reminderDeduplicationId(matchId: string, kind: ReminderKind): st
   return `${matchId}_${kind}`;
 }
 
-export async function publishReminderPair(client: QStashClient, args: {
+export async function publishReminderPair(client: Pick<QStashClient, "publish" | "cancel">, args: {
   matchId: string;
   kickoffAt: Date;
   durationMin: number;
@@ -71,6 +71,66 @@ export async function scheduleMatchReminders(db: Db, client: QStashClient, args:
     await Promise.allSettled(scheduled.map((message) => client.cancel(message.messageId)));
     throw error;
   }
+}
+
+/**
+ * The cron the demo reseed runs on.
+ *
+ * **Daily, not weekly, and the reason is recovery.** `rollDemoMatchForward` is idempotent —
+ * `nextDemoKickoff` names the same upcoming Saturday every day and only advances once
+ * Saturday 4pm has passed — so six of seven runs change nothing. That buys six chances to
+ * recover from a delivery QStash could not make before anybody sees a dead button, where a
+ * weekly cron would leave the landing page's primary call to action missing for a week on
+ * a single failure. This whole change exists because that button was missing for twenty
+ * hours and nothing noticed.
+ *
+ * 18:00 local is after the demo's own 16:00 kickoff and its 90 minutes have finished, so
+ * the roll never yanks the match out from under somebody looking at it. The remaining dead
+ * window is 16:00–17:30 on a Saturday, when the demo match is genuinely in progress and
+ * `LANDING_STATUSES` excludes `live` by design.
+ *
+ * The timezone lives inside the expression as a `CRON_TZ=` prefix — that is QStash's
+ * documented mechanism and there is no timezone header. Detroit, matching the squad's zone,
+ * so the schedule tracks the demo's own wall-clock kickoff across DST rather than drifting
+ * an hour away from it twice a year.
+ */
+export const DEMO_RESEED_CRON = "CRON_TZ=America/Detroit 0 18 * * *";
+
+/**
+ * Registers the demo reseed schedule, or leaves the existing one alone.
+ *
+ * Idempotent by *lookup* rather than by a deduplication id, because the schedules API has
+ * no equivalent of `Upstash-Deduplication-Id` — so registering twice would genuinely
+ * produce two schedules, and the demo match would be rolled forward twice a day by two
+ * jobs nobody remembers creating. Matched on destination, since that is what identifies
+ * the job; a cron change is reported rather than silently applied, so the difference is a
+ * decision somebody makes instead of one that happens.
+ */
+export async function ensureDemoReseedSchedule(
+  client: Pick<QStashClient, "createSchedule" | "listSchedules">,
+  destination: string,
+  cron: string = DEMO_RESEED_CRON,
+): Promise<
+  | { state: "created"; scheduleId: string }
+  | { state: "exists"; scheduleId: string }
+  | { state: "cron_differs"; scheduleId: string; existingCron: string }
+> {
+  const existing = (await client.listSchedules()).find(
+    (schedule) => schedule.destination === destination,
+  );
+  if (existing) {
+    return existing.cron === cron
+      ? { state: "exists", scheduleId: existing.scheduleId }
+      : { state: "cron_differs", scheduleId: existing.scheduleId, existingCron: existing.cron };
+  }
+  const scheduleId = await client.createSchedule({
+    destination,
+    cron,
+    // QStash posts a body; nothing reads this one. Named so it is identifiable in the
+    // QStash console rather than being an anonymous `{}`.
+    body: JSON.stringify({ job: "demo_match_reseed" }),
+  });
+  return { state: "created", scheduleId };
 }
 
 function scheduledMessageId(payload: unknown): string | null {

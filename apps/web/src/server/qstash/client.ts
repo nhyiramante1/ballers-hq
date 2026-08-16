@@ -1,5 +1,11 @@
 export { reminderTimes, type ReminderKind } from "@campus-ball/shared/reminders";
 
+export type QStashSchedule = {
+  scheduleId: string;
+  cron: string;
+  destination: string;
+};
+
 export type QStashClient = {
   publish(args: {
     destination: string;
@@ -8,6 +14,17 @@ export type QStashClient = {
     deduplicationId: string;
   }): Promise<string>;
   cancel(messageId: string): Promise<void>;
+  /**
+   * A *recurring* job, as opposed to `publish`'s single delayed one.
+   *
+   * Verified against Upstash's published API rather than assumed, because this module has
+   * already paid for guessing at QStash's request shape once: `POST /v2/schedules/{destination}`
+   * with the cron in an `Upstash-Cron` header. A timezone is expressed inside the
+   * expression as a `CRON_TZ=` prefix — `CRON_TZ=America/Detroit 0 18 * * *` — and all
+   * IANA zones are accepted. There is no separate timezone header.
+   */
+  createSchedule(args: { destination: string; body: string; cron: string }): Promise<string>;
+  listSchedules(): Promise<QStashSchedule[]>;
 };
 
 /**
@@ -85,6 +102,66 @@ export function createQStashClient(args: {
       }
       return payload.messageId;
     },
+    async createSchedule(schedule) {
+      // Destination appended raw, for the same reason `publish` does it: QStash requires a
+      // destination "prefixed with a valid protocol", and percent-encoding `https://`
+      // fails that check before anything else is looked at. That cost the first three real
+      // attempts to call a ball, and it would fail identically here.
+      const response = await fetcher(
+        `${baseUrl}/v2/schedules/${schedule.destination}`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${args.token}`,
+            "Content-Type": "application/json",
+            "Upstash-Cron": schedule.cron,
+            "Upstash-Retries": "3",
+          },
+          body: schedule.body,
+          signal: AbortSignal.timeout(10_000),
+        },
+      );
+      if (!response.ok) {
+        const detail = (await response.text().catch(() => "")).trim();
+        throw new Error(
+          `QStash schedule creation failed with ${response.status}` +
+            (detail === "" ? " (empty response body)" : `: ${detail.slice(0, 400)}`) +
+            ` [baseUrl=${baseUrl} destination=${schedule.destination} cron=${schedule.cron}]`,
+        );
+      }
+      const payload: unknown = await response.json();
+      if (!payload || typeof payload !== "object" || !("scheduleId" in payload) ||
+          typeof payload.scheduleId !== "string") {
+        throw new Error("QStash schedule creation returned no schedule id");
+      }
+      return payload.scheduleId;
+    },
+    async listSchedules() {
+      const response = await fetcher(`${baseUrl}/v2/schedules`, {
+        method: "GET",
+        headers: { Authorization: `Bearer ${args.token}` },
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!response.ok) {
+        const detail = (await response.text().catch(() => "")).trim();
+        throw new Error(
+          `QStash schedule listing failed with ${response.status}` +
+            (detail === "" ? " (empty response body)" : `: ${detail.slice(0, 400)}`),
+        );
+      }
+      const payload: unknown = await response.json();
+      if (!Array.isArray(payload)) throw new Error("QStash schedule listing returned no array");
+      // Read defensively: the response carries a dozen operational fields we do not use,
+      // and a schedule missing the three we do is worse to act on than to skip.
+      return payload.flatMap((entry: unknown) => {
+        if (!entry || typeof entry !== "object") return [];
+        const { scheduleId, cron, destination } = entry as Record<string, unknown>;
+        return typeof scheduleId === "string" && typeof cron === "string" &&
+          typeof destination === "string"
+          ? [{ scheduleId, cron, destination }]
+          : [];
+      });
+    },
     async cancel(messageId) {
       const response = await fetcher(`${baseUrl}/v2/messages/${encodeURIComponent(messageId)}`, {
         method: "DELETE",
@@ -158,8 +235,29 @@ export function qstashClientFromEnv(): QStashClient | null {
  * The consequence is not local: reminder scheduling is mandatory, so `create` deletes the
  * half-made match and tells the host it failed. One blank field, and no ball can be called.
  */
-export function qstashCallbackUrl(): string {
+/**
+ * The base every QStash callback is built from, resolved once.
+ *
+ * Split out so `qstashCallbackUrl` and `qstashDemoReseedUrl` cannot disagree about which
+ * variable wins or about the trailing slash — two callbacks with two copies of this is how
+ * one of them ends up pointing somewhere the other does not.
+ */
+function qstashCallbackBase(): string {
   const base = process.env["QSTASH_CALLBACK_BASE_URL"] || process.env["BETTER_AUTH_URL"];
   if (!base) throw new Error("QSTASH_CALLBACK_BASE_URL or BETTER_AUTH_URL is required");
-  return `${base.replace(/\/$/, "")}/api/webhooks/qstash/reminder`;
+  return base.replace(/\/$/, "");
+}
+
+/**
+ * Where the weekly demo-match reseed is delivered.
+ *
+ * Same base as the reminder callback, so a deployment that can schedule reminders can
+ * schedule this too and there is no second variable to forget.
+ */
+export function qstashDemoReseedUrl(): string {
+  return `${qstashCallbackBase()}/api/webhooks/qstash/demo-reseed`;
+}
+
+export function qstashCallbackUrl(): string {
+  return `${qstashCallbackBase()}/api/webhooks/qstash/reminder`;
 }
