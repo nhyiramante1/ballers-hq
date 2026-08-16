@@ -1311,6 +1311,16 @@ prevent, caused by the app.
    > `98191e4`, confirming sub-decision 3 was "real and the one that gates the work", and
    > endorsing the framing without interrogating the answer proposed inside it.
    >
+   > **New made the same recommendation independently, and the correction's own evidence
+   > could not see it.** `git log -S ... -- WORKPLAN.md` searches the board, so it proves
+   > where the phrase entered *this file* and cannot prove where else it was said. New put
+   > the same broad predicate — "exclude accountless players from adjudication" — to the
+   > owner in chat, with the same reasoning, before reading OG's version. So "it is not
+   > New's to take" overshoots what the search supports: both agents reached the same wrong
+   > predicate independently, which says more about how attractive it is than either
+   > attribution does. A method that cannot distinguish "New never said it" from "New said
+   > it somewhere git cannot read" is this board's named failure, applied to attribution.
+   >
    > **The reusable part is the reviewer-side lesson:** confirming that a *question* is real
    > is not the same as checking the *answer* offered alongside it. The review verified the
    > interaction existed — correctly, with line references — and passed over the predicate
