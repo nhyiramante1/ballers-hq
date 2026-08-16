@@ -19,7 +19,7 @@ import { expectedTurnout, showRate } from "@campus-ball/shared/reliability";
 import { createFixtureState, fixtureVenues, type MockPlayerFixture, type MockPushToken, type MockState } from "./fixtures";
 
 export type { MockPushToken, MockState } from "./fixtures";
-export { createFixtureState } from "./fixtures";
+export { createFixtureState, FIXTURE_ANCHOR } from "./fixtures";
 
 /*
  * NOTE — cross-lane edit, 2026-08-13.
