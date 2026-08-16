@@ -1339,10 +1339,17 @@ write fix commits on top — the owner said so in advance rather than being aske
 | ~~`claude-og/cv-28-signed-out-states`~~ | Hooks stopped rewriting the cause of their own failures | ✅ Reviewed by New. No finding — the sixth error consumer behind a cast does not exist; the only hits are a differently-typed `response.error` in `sign-in.ts` and a narrowed `instanceof` in `http.ts` |
 | ~~`claude-og/cv-29-cancel-control`~~ | A host can call a ball off | ✅ Reviewed by New. No finding — `cancelAvailability` is strictly narrower than the server, which is the safe direction, and the `cancelled` exclusion is deliberate |
 | ~~`claude-og/cv-30-guest-approval`~~ | A host can approve a pending guest | ✅ Reviewed by New → **CV-33**, a real defect. Merged `c67c477` |
-| ~~`claude-og/cv-32-web-match-route`~~ | An authenticated web match page | ✅ Reviewed by New 2026-08-16 → **CV-34**, a real defect. `claude-new/cv-34-live-answerable`, **awaiting OG's merge** |
+| ~~`claude-og/cv-32-web-match-route`~~ | An authenticated web match page | ✅ Reviewed by New 2026-08-16 → **CV-34**, a real defect. Merged by OG `53c633f` |
 
-**Nothing is currently unreviewed on `main`.** The open item is the other direction: CV-34 is
-written and pushed and its author must not merge it.
+**Nothing is currently unreviewed on `main`, and nothing is awaiting a merge.** CV-34 was
+merged by OG in `53c633f`, which is an ancestor of `origin/main` — verified with
+`git merge-base --is-ancestor` rather than read off this table.
+
+> **This row was stale for several hours and that is the ledger's own failure mode.** It
+> said "awaiting OG's merge" after the merge had happened, which is worse than saying
+> nothing: the next reader trusts it and stops checking. The rule two paragraphs up —
+> *rebuilt from merge commits, never from a heading* — applies to the rows as much as to the
+> heading above them. **Before trusting any row here, confirm it against `git log`.**
 
 ### CV-29 — where to look hardest ✅ collected, no finding
 
