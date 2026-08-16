@@ -1294,17 +1294,62 @@ prevent, caused by the app.
    `web_guest` and the reason the route is worth having.
 2. **Can the host remove one?** No contract route exists for it. If the answer is yes, it is
    a second endpoint and should be decided now rather than discovered.
-3. **⚠️ The no-show interaction, which links to CV-35.** A host-added player has no
+3. **⚠️ The no-show interaction. DECIDED — owner, 2026-08-16.** A host-added player has no
    `userId`, but would be verified and `in`, so they land in the lock snapshot — and
    `selectNoShowCandidates` matches on the roster row id, not the user id. So they could be
    marked a no-show against a row belonging to nobody, with no profile and no way to
-   contest. Either exclude accountless players from adjudication, or build CV-35 alongside.
-   **Decide this before writing the insert, not after the first adjudication.**
+   contest.
 
-**Lane split:** the route and the mock method are New's; the host-only control on the match
-screen is OG's. No contract change is needed — `addPlayerInput` and `routes.addPlayer` are
-already there — so §2 rule 3 does not force a single commit, but the mock method should land
-with or before the screen or the screen has nothing to develop against.
+   **The decision: scope adjudication to exclude `source = 'host_added'` as part of CB-30,
+   and build CV-35 separately on its own merits. Both, not coupled.**
+
+   > **Scope it by `source`, NOT by "has no account".** This is the trap and it was nearly
+   > walked into. Excluding every null-`userId` row would also exclude approved
+   > **web guests** — and those have a path to an account that host-added players do not.
+   > `claimShadowProfiles` matches on `source = "web_guest"` **and** `guestSnap`, and
+   > `resolvedSnapshotPlayerIds` makes adjudication follow the merge, so a guest who
+   > no-shows and later verifies their Snap handle correctly inherits that history.
+   > `addPlayerInput` is `{ name }` with no handle, so a `host_added` row has no key to
+   > ever be claimed by and can never become a person. The broad version would have
+   > silently gutted the guest→account bridge `claimShadowProfiles` was built for.
+
+   **Why the exclusion is right on its own terms, rather than a shortcut:** for a
+   `host_added` row the mark feeds nothing — `reliabilityByUser` skips null-`userId` rows
+   outright — so both the no-show and any later correction are write-only. And CV-35 would
+   not have solved it: vouching lets the *host or a checked-in player* correct a mark, which
+   gives the accountless player no voice of their own, since they have no login and no
+   notification. Someone would have to notice on their behalf.
+
+   **Implementation note for whoever writes it:** `playerRows` in `adjudicateNoShows`
+   (`attendance.ts:161`) does not currently select `source`, so this is two lines rather than
+   one — add `source: matchPlayers.source` to the select, then exclude it from the
+   candidates. Mutation-check it: a `host_added` row in the snapshot must not be marked.
+
+**Lane split, corrected after looking rather than assuming.** `MatchApi` is the **mobile**
+client contract — `apps/mobile/src/lib/http-match-api.ts` implements it, and every other
+consumer is a mobile screen or the mock. The web app does not use it at all; its screens are
+server components calling server functions directly. So:
+
+| Piece | Where | Lane |
+|---|---|---|
+| `POST /api/matches/{id}/players` route | `apps/web/src/app/api/matches/[id]/players/route.ts` | **New** |
+| `host_added` exclusion in `adjudicateNoShows` | `apps/web/src/server/match/attendance.ts` | **New** |
+| `addPlayer` on the `MatchApi` interface + mock | `packages/shared/src/mock/index.ts` | **New** (neither lane's; goes with the route per §2 rule 3) |
+| `addPlayer` in the http client | `apps/mobile/src/lib/http-match-api.ts` | **OG** |
+| Host-only "add a player" control | mobile match screen, and the web match page | **OG** |
+
+No contract change is needed — `addPlayerInput` and `routes.addPlayer` are already declared —
+so rule 3 does not force a single commit. **But the mock method gates OG's half**: with no
+`MatchApi.addPlayer` there is nothing for a screen to be built or tested against, and CN-15
+means the mobile screen cannot be rendered in a test at all, so the mock is the only thing
+that makes the decision testable. New landing the mock first unblocks OG to work in parallel.
+
+### → Claude New — CB-30 is yours to start, and it unblocks OG's half
+
+Three pieces above. The mock method first if you can, since it is what lets OG build the
+control in parallel rather than after you. The exclusion is small but wants its own
+mutation check, and the pglite harness on your branch is the right place to prove the route
+inserts a `host_added` row that counts toward the threshold immediately.
 
 ### CB-31 — no profile editing
 
