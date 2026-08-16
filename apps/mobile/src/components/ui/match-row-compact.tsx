@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { kickoffLabel } from '@/components/ui/match-card';
+import { RsvpBadge } from '@/components/ui/rsvp-badge';
 import { StatusPill } from '@/components/ui/status-pill';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -11,6 +12,11 @@ import { useTheme } from '@/hooks/use-theme';
  * The demoted sibling of MatchCard for a dominant-hero home screen: one line of
  * identity, one line of truth, and the status pill — not the full roles/count
  * breakdown, which stays reserved for whichever match is next.
+ *
+ * **CV-40 adds the viewer's own answer to this row.** It carried only `StatusPill`, which
+ * says whether the *match* is on — not whether *you* said yes. On a list where the whole
+ * question is "have I answered this", that was the missing half, and an unanswered row was
+ * indistinguishable from one already committed to.
  */
 export function MatchRowCompact({ match, onPress }: { match: MatchDetail; onPress: () => void }) {
   const theme = useTheme();
@@ -30,7 +36,10 @@ export function MatchRowCompact({ match, onPress }: { match: MatchDetail; onPres
           {kickoffLabel(match.kickoffAt)} · {match.counts.confirmed} confirmed
         </ThemedText>
       </View>
-      <StatusPill status={match.status} />
+      <View style={styles.marks}>
+        <StatusPill status={match.status} />
+        <RsvpBadge rsvp={match.viewer.rsvp} />
+      </View>
     </Pressable>
   );
 }
@@ -47,5 +56,8 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.compact,
   },
   copy: { flex: 1, gap: 2 },
+  // Stacked rather than side by side: two pills in a row on a narrow phone push the
+  // venue name into an ellipsis, and the name is what the reader scans for.
+  marks: { alignItems: 'flex-end', gap: Spacing.half },
   pressed: { opacity: 0.78 },
 });
