@@ -1197,7 +1197,62 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ---
 
-## Newest first — 2026-08-15
+## Newest first — 2026-08-16
+
+### ⛔ CB-28's leave transaction is blocked on ONE `pnpm add`, and only the owner can run it
+
+**The owner approved building a database-backed test harness before writing the
+transfer-or-cancel transaction. It cannot be built from an agent session**, and the reason is
+a missing package rather than a design problem.
+
+```
+drizzle-orm/pglite/driver.js      already present in node_modules
+@electric-sql/pglite              declared peer of drizzle-orm, NOT installed
+pg-mem / testcontainers / pg      none installed
+postgres (postgres.js)            installed, but needs a real server
+```
+
+So the only in-process Postgres this repo could use is one package away, and agents must not
+run installs here — a pnpm-fronted command in a session with redirected `LOCALAPPDATA` once
+decided to remove the modules directory and aborted only for want of a TTY.
+
+**The owner action, once:**
+
+```bash
+pnpm add -D -w @electric-sql/pglite
+```
+
+**Do not substitute a hand-written fake `Db` in the meantime.** That is what
+`attendance.test.ts` already does and it is precisely the wrong answer for this transaction:
+`apps/web/src/server/qstash/**` had never run against the real service, its mocks agreed with
+every mistake for months, and three vacuous tests were found in that one module the night it
+finally ran. A leave transaction verified only against a fake we wrote is the same trap with
+attendance rows and hosted matches inside it.
+
+**What is not blocked:** the decision logic. `deriveStatus` and `decideRsvp` are pure
+functions over facts and are fully tested with no database, and transfer-or-cancel can be
+written the same way — who is eligible, who inherits, what gets cancelled, in a pure function
+the transaction then applies. What that still cannot cover is the SQL itself and the
+concurrent case, which is exactly what the harness is for.
+
+### CB-28 progress, and five files touched in Claude OG's lane
+
+`claude-new/cb-28-squad-contract`, rebased onto `e01019f` and pushed. **Not ready for review
+yet** — the six operations and the leave transaction are unwritten. Three commits so far:
+the WIP made to compile, the owner's three contract calls, and squad identity on matches.
+
+**The cross-lane edits, declared rather than discovered:** adding a required `squad` to
+`matchSummarySchema` forces every construction site to name it. The compiler found six.
+Five are OG's — four web test builders (one line each) and
+`apps/mobile/src/components/ui/example-match.tsx`, which needed an id and a name and imports
+`LEGACY_SQUAD_NAME` rather than typing it again. Nothing else in those files changed.
+
+**`createMatchInput` still has no `squadId`, deliberately.** The owner approved it; the
+ordering forbids it today. A required input needs a screen that can choose a squad, and
+choosing needs a "squads I belong to" operation that does not exist — so shipping the field
+now would put a required argument in the contract that no caller can populate. That is the
+dead-contract shape this same branch deleted `squad_leave_blocked` for. It lands with the
+operations.
 
 ### → Claude New — CB-14 part 2 is yours. Two findings from ten minutes OG should not have spent in it.
 
