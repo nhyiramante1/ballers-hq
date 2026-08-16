@@ -24,10 +24,27 @@ export type MockPushToken = {
   lastSeenAt: string;
 };
 
+/**
+ * A squad and its membership, as the mock holds them.
+ *
+ * Membership is a list of user ids rather than a join table because the mock has no
+ * relational layer to model one — what has to be faithful is the *rule*, not the storage.
+ * `schema.ts` uses a unique `(squad_id, user_id)` index; the mock's equivalent is that
+ * `memberIds` never contains a duplicate, which `joinSquad` guarantees.
+ */
+export type MockSquad = {
+  id: string;
+  name: string;
+  handle: string;
+  memberIds: string[];
+  archivedAt: string | null;
+};
+
 export type MockState = {
   currentUserId: string;
   players: MockPlayerFixture[];
   matches: MatchDetail[];
+  squads: MockSquad[];
   pushTokens: MockPushToken[];
   now: Date;
 };
@@ -310,6 +327,22 @@ export function createFixtureState(anchor: Date = FIXTURE_ANCHOR): MockState {
       makeMatch(clock, players, 1, "filling", 9),
       makeMatch(clock, players, 2, "locked", 10),
       makeMatch(clock, players, 3, "at_risk", 8),
+    ],
+    /**
+     * One squad, holding everyone — the state migration `0001` leaves a real database in.
+     *
+     * Deliberately not two. A fixture with a second squad would make the multi-squad cases
+     * pass without anyone building the selector, and this file's job is to describe where
+     * the product *is*, not where it is going.
+     */
+    squads: [
+      {
+        id: fixtureId(6, 1),
+        name: LEGACY_SQUAD_NAME,
+        handle: LEGACY_SQUAD_HANDLE,
+        memberIds: players.map((player) => player.id),
+        archivedAt: null,
+      },
     ],
     // No device has registered in a fresh fixture state, which is the true starting point:
     // registration happens after a real sign-in on a real phone.
