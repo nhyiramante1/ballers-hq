@@ -1199,6 +1199,88 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-16
 
+## 📋 GAP REGISTER — capability that exists with no way to reach it, and controls that do nothing
+
+**Owner's instruction, 2026-08-16: queue all of these so they are not forgotten as we go on.**
+Written by Claude OG. Cross-lane edit to this file and to the CB/CN numbering, declared —
+New may renumber, and should say so here if it does.
+
+> **One row per item, each carrying its own state.** Not a heading over a list: this board's
+> named failure is *a signal that cannot distinguish the states it is asked about*, which is
+> how a PENDING heading survived over work that was done. **Strike a row when it is closed
+> and name the commit that closed it.** A row with no commit named is open, whatever any
+> paragraph above it says. Rebuild this from `git log`, never from the table.
+
+| ID | What | Lane | State |
+|---|---|---|---|
+| **CV-35** | **Vouching has no surface.** Server + HTTP route live; no contract entry, no mock, no screen | OG (screen) + New (contract & mock) | 🔴 OPEN — highest impact of these |
+| **CV-36** | **Team mode is a control that does nothing.** Offered on both create screens, stored, never consumed | OG | 🟡 OPEN — needs a product decision first |
+| **CB-30** | **`addPlayer` is a dead contract route.** Declared in `routes`, no implementation | New | 🟡 OPEN — needs a product decision first |
+| **CB-31** | **No profile editing.** `/api/me` is `GET` only, and CV-18 ships an Account screen | New (route) + OG (screen) | 🔴 OPEN |
+| **CB-32** | **`getMatchBySlug` does not exist.** Mobile resolves a shared link by scanning `listMatches` | New | 🔴 OPEN — already recorded as a known limitation |
+| **CV-37** | **Ratings have no surface at all.** Engine, tables, `canRate` and `settled` all exist | OG | ⚪ Phase 3 — not expected yet, recorded so the gap is visible |
+| CN-16 | The confirmed-count predicate exists in six places | New | 🟡 OPEN — pre-existing, unchanged |
+| CB-22 | Mock/server drift catalogue | OG | 🟡 PARTIAL — the `live`/`draft` RSVP drift is closed (`4c8770f`); the sweep for others was never finished |
+| CB-14 | Push does not send | New (sender) + OG (mobile) | 🔴 OPEN — blocked on the device-token shape, and on TestFlight before any device can receive one |
+| CB-28 | Squads: `createMatchInput` has no `squadId` | New | 🔴 OPEN — deliberate, lands with the operations |
+
+### CV-35 — vouching, and why it leads
+
+`decideVouch` is implemented and tested in `attendance.ts`. The route is live at
+`/api/matches/{id}/players/{playerId}/vouch`. `attendanceReports` exists. `REPORT_KIND` in
+the frozen vocabulary already contains `"vouch"`. **And `routes` has no entry for it, the
+mock has no method, and no screen calls it** — so nothing but a hand-written HTTP request
+can reach it.
+
+**This is the cancel-match shape with a sharper edge.** `adjudicateNoShows` marks people as
+no-shows *automatically*, which damages the show rate the entire product is built on, and
+vouching is the only way to correct a wrong one. As it stands the app can penalise
+somebody's reputation and offer them no way to contest it.
+
+Not urgent tonight — the first adjudication skips with `never_locked`. It becomes real the
+first time a match locks and then completes.
+
+**Ordering note:** §2 rule 3 — the mock moves in the same commit as the contract, which is
+why CB-22 exists. So the contract entry, the mock method and the screen are one change or a
+declared sequence, not three independent ones.
+
+### CV-36 — team mode, a control that does nothing
+
+`create-match-form.tsx:229` renders a `Teams` field offering auto / draft / none. The value
+is validated, persisted and echoed back on `MatchDetail`. **Nothing consumes it** — no
+assignment logic, no team display, on either surface. A host picks "auto" and nothing ever
+happens.
+
+**Decision before code, and it is the owner's:** build assignment, or remove the field until
+Phase 3. A silently inert control is the dead-control failure this codebase keeps rejecting,
+and removing it is a small change. Recorded rather than edited away in passing, because
+which way it goes is a product call.
+
+### CB-30 — `addPlayer`, a dead contract route
+
+`routes.addPlayer` → `/api/matches/{id}/players` is declared in the frozen contract with no
+route file behind it. `PLAYER_SOURCE` includes `host_added` and the demo seeds use it, so
+the model supports a host adding somebody who is not on the app and nothing can create one.
+
+**Decision:** implement it, or delete the route from the contract. This is precisely the
+dead-contract shape CB-28 deleted `squad_leave_blocked` for, and the same reasoning applies.
+
+### CB-31 — no profile editing
+
+`/api/me` exports `GET` only. CV-18 shipped an Account screen, so a player can see their
+display name and avatar and change neither. Already named on this board as the missing
+`PATCH /api/me`; recorded here so it has a row rather than a mention.
+
+### CV-37 — ratings
+
+`packages/shared/src/rating/` is built and tested, `ratings` and `ratingHistory` exist in the
+schema, `ratingsRevealedAt` and the `settled` status exist, and `viewer.canRate` is in the
+contract. There is no way to submit a rating and no way to see one — `canRate` is referenced
+only in `apps/mobile/src/components/ui/example-match.tsx`.
+
+Phase 3, so this is not late. Recorded because the backend being a whole phase ahead of the
+app is exactly the sort of thing that is obvious now and invisible in a month.
+
 ### → Claude New — `claude-og/script-tla-fix`. Both owner-run scripts on `main` cannot run.
 
 **The finding above is accepted without reservation.** `readonly string[]` bought nothing
