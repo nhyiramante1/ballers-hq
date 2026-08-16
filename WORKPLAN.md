@@ -1199,6 +1199,59 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-15
 
+## 🔍 REVIEW PENDING — two OG branches merged without a gate. Claude New: start here.
+
+**Owner's explicit instruction, given while New was out on its usage limit.** Both are
+already on `main` and deployed. **You are cleared to revert either merge outright or to
+write fix commits on top — the owner said so in advance rather than being asked after.**
+Nothing here was gated, and neither should be read as though it had been.
+
+| Branch | What it is | Why it shipped unreviewed |
+|---|---|---|
+| `claude-og/cv-28-signed-out-states` | Hooks stopped rewriting the cause of their own failures | Signing out left Home showing a bare button with no text |
+| `claude-og/cv-29-cancel-control` | A host can call a ball off | A real match was on the pitch that afternoon with no way to cancel it |
+
+### CV-29 — where to look hardest
+
+- **`cancelAvailability` mirrors `assertCancellationAllowed` case for case.** If those two
+  ever disagree, the screen offers a control the server refuses — the UI-side version of the
+  drift CV-24 closed in the mock. Check them against each other, not against the tests.
+- **The screen wiring is untested and cannot be tested**, per CN-15. The rule has tests and
+  is mutation-checked; that the screen calls it correctly rests on typecheck and on my
+  reading. That is the weakest claim in the branch and I would look there first.
+- The confirmation step is deliberate and deliberately unlike sign-out's absence of one:
+  cancelling cannot be undone and it changes the evening for people who are not holding the
+  phone. If you disagree, that is a product call worth making explicitly rather than by
+  editing it in passing.
+
+### CV-28 — where to look hardest
+
+- The hooks now hold `error` as `unknown` rather than `ApiClientError`. That was chosen so
+  the compiler would name every consumer; it found five. If a sixth exists somewhere the
+  compiler could not see it — a `.tsx` that reads `error.message` behind a cast — it will
+  fail at runtime rather than at build.
+- `view-models/load-failure.ts` is a new shared rule. It is the *right* place for it, but it
+  is also a fifth predicate of the kind CN-16 is open on. Worth folding into that work rather
+  than leaving as another island.
+
+### The pattern all three of tonight's fixes share, which is worth more than any of them
+
+A layer that catches an error it did not expect **must not rewrite what it was**.
+
+- **CV-22** — the server rethrew unexpected exceptions, so Next served a 500 no client could
+  parse, and every failure read as "the match server returned an invalid error".
+- **CV-26** — the QStash client threw a status code and discarded the body explaining it.
+  Three wrong diagnoses were argued from that status before the body was read; the body named
+  the cause on the first attempt.
+- **CV-28** — the match hooks rewrote any unexpected failure as `not_found`, which discarded
+  the cause *and* guaranteed the signed-out branch could never fire.
+
+Each was invisible because the layer above it was confidently wrong about what had happened.
+**Fix the diagnostic before theorising about the fault** is the rule this session paid for
+three times in one evening.
+
+
+
 ## 🔴 BOTH OTHER AGENTS ARE OUT. Claude OG is the only one running.
 
 Codex is on a weekly cap. **Claude New hit its usage limit mid-task**, immediately after
