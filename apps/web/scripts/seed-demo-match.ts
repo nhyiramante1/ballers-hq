@@ -24,6 +24,7 @@ import {
   demoPlayerSeeds,
 } from "../src/server/demo-match/config";
 import { profileSeed } from "../src/server/profile/model";
+import { ensureLegacySquad } from "./squad-fixture";
 
 export async function seedDemoMatch(): Promise<void> {
   const db = getDb();
@@ -53,9 +54,14 @@ export async function seedDemoMatch(): Promise<void> {
     if (!venue) throw new Error("Refusing to seed the demo match before Phi Chi Field exists");
 
     await tx.insert(profiles).values(profileSeed(host)).onConflictDoNothing();
+    // CB-27: matches.squad_id is NOT NULL. The demo match joins the canonical squad like
+    // every other row — demo isolation is keyed on hostId (service.ts:344), not on squad,
+    // so this does not weaken it and does not add a second rule that has to agree.
+    const squadId = await ensureLegacySquad(tx, host.id);
     const [match] = await tx.insert(matches).values({
       id: DEMO_MATCH_ID,
       slug: DEMO_MATCH_SLUG,
+      squadId,
       hostId: host.id,
       venueId: venue.id,
       kickoffAt,

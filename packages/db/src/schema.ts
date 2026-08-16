@@ -161,12 +161,82 @@ export const venues = pgTable("venues", {
   createdAt,
 });
 
+/* ------------------------------------------------------------------ *
+ * Squads
+ * ------------------------------------------------------------------ */
+
+/**
+ * An independent group of people who play together.
+ *
+ * A squad is a **discovery and visibility boundary, not a second copy of a player**.
+ * Ratings, reliability, positions and history stay global to the person across every squad
+ * they belong to — `SQUADS_BRIEF.md` makes that an invariant, and it is the one that keeps
+ * this from becoming per-squad identities.
+ */
+export const squads = pgTable("squads", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  /**
+   * The public join target, unique and case-insensitively normalised from the name.
+   *
+   * Separate from `name` because the display name may be changed later while the thing
+   * people search for and join must stay unambiguous. Uniqueness lives here, not on `name`.
+   */
+  normalizedHandle: text("normalized_handle").notNull().unique(),
+  createdBy: uuid("created_by")
+    .notNull()
+    .references(() => users.id),
+  createdAt,
+  /** Archiving stops new joins and new matches while retaining history. */
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+});
+
+/**
+ * Membership. Public and immediate in v1 — no invitation, approval, or permission.
+ *
+ * Cascades on both sides: deleting a squad should not leave memberships behind, and the
+ * account-deletion decision in `QUESTIONS.md` §5b anonymises a user in place rather than
+ * deleting the row, so the user cascade is for genuine hard deletes only.
+ */
+export const squadMembers = pgTable(
+  "squad_members",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    squadId: uuid("squad_id")
+      .notNull()
+      .references(() => squads.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    joinedAt: timestamp("joined_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    // Joining is idempotent by construction rather than by a check in the service.
+    uniqueIndex("squad_members_squad_user_idx").on(t.squadId, t.userId),
+    index("squad_members_user_idx").on(t.userId),
+  ],
+);
+
 export const matches = pgTable(
   "matches",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     /** Public share slug used in /m/[slug]. Short and unguessable. */
     slug: text("slug").notNull().unique(),
+    /**
+     * The squad this match belongs to. Exactly one, always.
+     *
+     * `notNull` here is the end state; migration `0001` reaches it in three steps —
+     * add nullable, backfill every existing row onto the canonical legacy squad, then set
+     * the constraint. A single `ADD COLUMN ... NOT NULL` fails on the first existing row,
+     * and this database has real ones.
+     *
+     * No `onDelete`: a squad with matches must not be deletable out from under them.
+     * Archiving is the supported end of a squad's life.
+     */
+    squadId: uuid("squad_id")
+      .notNull()
+      .references(() => squads.id),
     hostId: uuid("host_id")
       .notNull()
       .references(() => users.id),
@@ -196,6 +266,9 @@ export const matches = pgTable(
   (t) => [
     index("matches_kickoff_idx").on(t.kickoffAt),
     index("matches_status_idx").on(t.status),
+    // Every authenticated match read is scoped to a squad the viewer belongs to, so this is
+    // the access path rather than a nice-to-have.
+    index("matches_squad_idx").on(t.squadId),
   ],
 );
 
