@@ -316,6 +316,17 @@ export const routes = {
   releaseRole: (matchId: string) => `/api/matches/${matchId}/roles/release`,
   checkIn: (matchId: string) => `/api/matches/${matchId}/checkin`,
   addPlayer: (matchId: string) => `/api/matches/${matchId}/players`,
+  /**
+   * CB-33. `DELETE` on the same collection `addPlayer` posts to, because it is the same
+   * resource — a roster row — and inventing a `/remove` verb path would say otherwise.
+   *
+   * **Scoped to `host_added` rows by the server, not by the caller.** A route that could
+   * delete any roster row is a far larger authority than the one approved: it would let a
+   * host silently remove a member who had answered, leaving them to discover it by finding
+   * themselves missing.
+   */
+  removePlayer: (matchId: string, playerId: string) =>
+    `/api/matches/${matchId}/players/${playerId}`,
   approveGuest: (matchId: string, playerId: string) =>
     `/api/matches/${matchId}/guests/${playerId}/approve`,
 
