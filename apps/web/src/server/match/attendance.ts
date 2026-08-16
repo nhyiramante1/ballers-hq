@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 import { attendanceReports, events, matchPlayers, matches, type Db } from "@campus-ball/db";
-import type { Attendance, MatchStatus, Rsvp } from "@campus-ball/shared";
+import type { Attendance, MatchStatus, PlayerSource, Rsvp } from "@campus-ball/shared";
 import { dropOutCountsAsNoShow } from "@campus-ball/shared/reminders";
 import { ApiError } from "../errors";
 import { demoAttendanceExclusionReason } from "../demo-match/config";
@@ -12,6 +12,8 @@ type AttendancePlayer = {
   id: string;
   userId: string | null;
   rsvp: Rsvp;
+  /** Needed only for the `host_added` exclusion below, and only that. */
+  source: PlayerSource;
   checkedInAt: Date | null;
   attendance: Attendance;
   lastRsvpOutAt: Date | null;
@@ -48,6 +50,26 @@ export function selectNoShowCandidates(
   return players
     .filter((player) =>
       snapshot.has(player.id) &&
+      /**
+       * **Excluded by `source`, deliberately not by "has no account".** CB-30's third piece,
+       * and the owner's decision on 2026-08-16.
+       *
+       * A `host_added` row has no `userId` and no `guestSnap`, because `addPlayerInput`
+       * carries only a name. `claimShadowProfiles` attaches a guest to a real account by
+       * matching `source = 'web_guest'` **and** `guestSnap`, so a host-added row has no key
+       * to ever be claimed by and can never become a person. Marking it a no-show therefore
+       * writes to nobody: reliability is keyed on `userId`, so the mark feeds nothing, and
+       * there is no account to contest it — CV-35's vouching gives the *host* or a
+       * checked-in player a voice, never the accountless player themselves.
+       *
+       * **Scoping this by `userId === null` instead would silently gut the guest-to-account
+       * bridge.** An approved web guest is also accountless right now, but has a path to an
+       * account, and `resolvedSnapshotPlayerIds` makes adjudication follow that merge so
+       * their history is correctly inherited. Both agents proposed the broad version
+       * independently before anyone checked `claimShadowProfiles`, which is why the narrow
+       * predicate is spelled out here rather than left to be re-derived.
+       */
+      player.source !== "host_added" &&
       player.checkedInAt === null &&
       player.attendance === "unknown" &&
       player.rsvp !== "waitlist" &&
@@ -162,6 +184,9 @@ export async function adjudicateNoShows(
       id: matchPlayers.id,
       userId: matchPlayers.userId,
       rsvp: matchPlayers.rsvp,
+      // Selected only so `selectNoShowCandidates` can exclude `host_added`. Without this the
+      // exclusion compiles against a field that is never fetched.
+      source: matchPlayers.source,
       checkedInAt: matchPlayers.checkedInAt,
       attendance: matchPlayers.attendance,
     }).from(matchPlayers).where(and(
