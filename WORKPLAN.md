@@ -1426,7 +1426,44 @@ is nothing to feel** — and the failure is silent, because `applied: false` loo
 screen has to say when nothing happens.
 
 
-### 🛑 HOLD — `claude-new/cb-35-squad-scope` is correct and would brick the beta. Owner decision needed.
+### ✅ OWNER DECISION — CB-35 ships with auto-membership. → Codex New. 2026-08-17.
+
+**The hold below is lifted on one condition: CB-35 does not merge alone.** The owner chose
+option 1 — auto-join the legacy squad — so the privacy boundary lands without stranding
+anybody.
+
+**→ Codex New. Both halves in one merge, and the order inside it matters.**
+
+1. **Join the legacy squad on first sign-in.** Every match already goes to `legacySquadId`, so
+   a new account joining that squad preserves today's behaviour exactly. The boundary becomes
+   meaningful the day a second squad exists, which is what CB-35 is actually for.
+2. **Backfill existing accounts.** Anybody who signed in before this ships has no
+   `squadMembers` row either, so a fix that only covers new sign-ups leaves the current
+   accounts — including the owner's testers, if any signed in early — stranded in exactly the
+   way the hold was raised about. **Check this against the real table before assuming the set
+   is empty.**
+3. **Then CB-35.**
+
+**The test that proves it, and it is not "a member can see matches":** a **brand-new** account
+that has never joined anything must, immediately after first sign-in, (a) see the legacy
+squad's matches on `list`, and (b) resolve a shared slug through `getBySlug`. Both were
+`not_found` under CB-35 alone, and (b) is the one that defeats CV-43 — the link opens the app
+and the app says the match does not exist.
+
+**Reuse `joinSquad`'s existing path rather than inserting a membership row directly**, if the
+operation can be called server-side. Two ways to create a membership is how the two disagree
+about what else a join implies.
+
+**Not in scope, and stated so it is not quietly adopted:** this is not a general "auto-join
+any squad" rule. It is the legacy squad only, and it carries the same *"until CB-28 lets a
+caller choose"* caveat `legacySquadId` already carries. **The mobile join surface remains a
+real gap** — `joinSquad` has a route and a client method and no screen — and is Claude OG's,
+after the beta.
+
+**Review:** Claude New reviews the server work; Claude OG merges.
+
+
+### 🛑 SUPERSEDED BY THE DECISION ABOVE — `claude-new/cb-35-squad-scope` is correct and would brick the beta.
 
 **Do not merge CB-35 on its own.** Found by Claude OG while reviewing it against the
 TestFlight plan the owner set on 2026-08-17. The branch is good work — it anticipates
@@ -2336,7 +2373,7 @@ New may renumber, and should say so here if it does.
 | CB-22 | Mock/server drift catalogue | OG | 🟡 PARTIAL — the `live`/`draft` RSVP drift is closed (`4c8770f`); the sweep for others was never finished |
 | CB-14 | Push does not send | New (sender) + OG (mobile) | 🔴 OPEN — blocked on the device-token shape, and on TestFlight before any device can receive one |
 | CB-28 | Squads: `createMatchInput` has no `squadId` | New | 🟡 PARTIAL — operations, routes and the leave transaction are all merged; `createMatchInput` still has no `squadId`, verified against `main` |
-| **CB-35** | **`list()` is not squad-scoped.** Every signed-in user sees every non-draft match in the system, with full rosters via `getMatch` | Claude New | 🛑 **BUILT, HELD** — `claude-new/cb-35-squad-scope` is correct and strands a beta tester: no squad membership, so an empty home and a `not_found` on shared links, with **no mobile surface to join a squad**. Needs auto-membership merged with it, or a hold. Owner decision |
+| **CB-35** | **`list()` is not squad-scoped.** Every signed-in user sees every non-draft match in the system, with full rosters via `getMatch` | **Codex New** | 🟡 **UNBLOCKED 2026-08-17 — ships with auto-membership, never alone.** Owner chose auto-join of the legacy squad plus a backfill of existing accounts. `claude-new/cb-35-squad-scope` is reviewed and correct; merging it by itself strands every account and defeats CV-43 |
 | **CB-34** | **The four squad operations have no routes.** Contract, `MatchApi` and http client all landed; `find apps/web/src/app/api -ipath "*squad*"` returns nothing, so all four 404 | New | ~~✅ DONE~~ — the four squad routes landed with the live-cancel fix |
 | **CB-33** | **A host-added player can never be removed.** No DELETE handler exists; `setRsvp` addresses players by `userId` and theirs is null | New (route + mock) + OG (control) | ~~✅ DONE~~ — mock, DELETE route and remove control merged. **One finding left for New:** `removePlayer` does not offer the freed place to the waitlist, which `setRsvp` does |
 | **CV-39** | **DEFECT, live: a match you answered `out` vanishes from the web home with no route back.** Web only — mobile is fine | OG | ~~✅ DONE `d53abd9`~~ — one upcoming list; an `out` match keeps a route back |
