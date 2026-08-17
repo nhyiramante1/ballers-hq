@@ -221,7 +221,27 @@ export function reminderDisposition(kind: ReminderKind, status: string): "due" |
   return status === "filling" || status === "locked" || status === "at_risk" ? "due" : "skipped";
 }
 
-export async function recordReminderDue(db: Db, reminder: { matchId: string; kind: ReminderKind }): Promise<"due" | "skipped"> {
+/**
+ * Records that a reminder fired, and says whether this is the *first* time.
+ *
+ * **`duplicate` exists because QStash retries and we ask it to.** Reminders publish with
+ * `Upstash-Retries: 3`, so a webhook that times out or 500s is delivered again with the same
+ * body. This function used to answer `"due"` for both a first delivery and every retry —
+ * the caller could not tell them apart, and the two mean opposite things to anything with a
+ * side effect on the end of them.
+ *
+ * It has been survivable so far only by luck of who was listening. `adjudicateNoShows` is
+ * itself idempotent — it looks for an existing `attendance.close.adjudicated` event inside
+ * its own transaction and returns the earlier result — so a retry re-ran it harmlessly.
+ * **A push sender has no such guard**, and CB-14 part 2 attaches one here. Sending on `due`
+ * without this split would deliver "your ball is in 2 hours" up to four times to every
+ * confirmed player, which is the failure that makes people turn notifications off.
+ *
+ * The event row is the source of truth rather than a flag, and it is read and written inside
+ * one transaction with the match locked, so two simultaneous deliveries cannot both find no
+ * event and both insert one.
+ */
+export async function recordReminderDue(db: Db, reminder: { matchId: string; kind: ReminderKind }): Promise<"due" | "duplicate" | "skipped"> {
   return db.transaction(async (tx) => {
     const loaded = await loadMatchForUpdate(tx, reminder.matchId);
     const status = deriveStatus(loaded.facts, loaded.players, loaded.roles, new Date());
@@ -231,7 +251,9 @@ export async function recordReminderDue(db: Db, reminder: { matchId: string; kin
     const [existing] = await tx.select({ kind: events.kind }).from(events).where(and(
       eq(events.matchId, reminder.matchId), inArray(events.kind, [dueKind, skippedKind]),
     ));
-    if (existing) return existing.kind === dueKind ? "due" : "skipped";
+    // A repeat of something already recorded due is a retry, not a second occasion. A repeat
+    // of a skip stays `skipped`, which already means "do nothing".
+    if (existing) return existing.kind === dueKind ? "duplicate" : "skipped";
     await tx.insert(events).values({
       kind: disposition === "due" ? dueKind : skippedKind,
       matchId: reminder.matchId,

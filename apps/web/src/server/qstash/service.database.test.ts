@@ -1,0 +1,118 @@
+import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
+import { matches, squads, users, venues } from "@campus-ball/db";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+
+import { recordReminderDue } from "./service";
+
+/**
+ * `recordReminderDue` against a real database.
+ *
+ * **This is the first test in `apps/web/src/server` to run against real SQL**, and this
+ * function is why the harness was worth building: its whole job is to distinguish a first
+ * delivery from a retry, it does so through a row it reads and writes inside one
+ * transaction, and no fake `Db` can tell you whether that actually holds. The previous
+ * coverage tested `reminderDisposition`, a pure function beside it, which was never where
+ * the risk was.
+ */
+describe("recordReminderDue against a real database", () => {
+  let harness: TestDatabase;
+
+  beforeEach(async () => {
+    harness ??= await createTestDatabase();
+    await harness.reset();
+  });
+
+  afterAll(async () => {
+    await harness?.close();
+  });
+
+  /** A published match with nobody in it: `deriveStatus` calls that `filling`. */
+  async function seedFillingMatch(): Promise<string> {
+    const [host] = await harness.db.insert(users).values({
+      id: crypto.randomUUID(),
+      name: "Host",
+      email: `host-${crypto.randomUUID()}@example.com`,
+      emailVerified: false,
+    }).returning();
+    const [squad] = await harness.db.insert(squads).values({
+      name: "Calvin Ballers",
+      normalizedHandle: `calvin-${crypto.randomUUID().slice(0, 8)}`,
+      createdBy: host!.id,
+    }).returning();
+    const [venue] = await harness.db.insert(venues).values({
+      name: "Phi Chi Field", area: "Calvin University", lat: 42.93, lng: -85.58,
+    }).returning();
+    const [match] = await harness.db.insert(matches).values({
+      slug: crypto.randomUUID().slice(0, 12),
+      squadId: squad!.id,
+      hostId: host!.id,
+      venueId: venue!.id,
+      // Comfortably ahead, so the match is neither live nor over while the test runs.
+      kickoffAt: new Date(Date.now() + 6 * 60 * 60 * 1000),
+      durationMin: 90,
+      minPlayers: 10,
+      status: "filling",
+    }).returning();
+    return match!.id;
+  }
+
+  it("records the first delivery as due", async () => {
+    const matchId = await seedFillingMatch();
+
+    await expect(recordReminderDue(harness.db, { matchId, kind: "reconfirm_2h" }))
+      .resolves.toBe("due");
+  });
+
+  /**
+   * The one that matters. QStash publishes with `Upstash-Retries: 3`, so this is not a
+   * hypothetical: a webhook that times out after committing is redelivered with the same
+   * body, and before this split both deliveries answered `"due"`.
+   */
+  it("calls a redelivery a duplicate rather than a second occasion", async () => {
+    const matchId = await seedFillingMatch();
+
+    const first = await recordReminderDue(harness.db, { matchId, kind: "reconfirm_2h" });
+    const retry = await recordReminderDue(harness.db, { matchId, kind: "reconfirm_2h" });
+    const thirdAttempt = await recordReminderDue(harness.db, { matchId, kind: "reconfirm_2h" });
+
+    expect(first).toBe("due");
+    expect(retry).toBe("duplicate");
+    expect(thirdAttempt).toBe("duplicate");
+  });
+
+  it("keeps each reminder kind independent, so one firing does not silence another", async () => {
+    const matchId = await seedFillingMatch();
+
+    await recordReminderDue(harness.db, { matchId, kind: "reconfirm_2h" });
+
+    // `final_20m` has its own event kind. Sharing one would mean the 2h reminder suppressed
+    // the 20m one — a match going quiet exactly when it matters most.
+    await expect(recordReminderDue(harness.db, { matchId, kind: "final_20m" }))
+      .resolves.toBe("due");
+  });
+
+  it("keeps two matches independent", async () => {
+    const first = await seedFillingMatch();
+    const second = await seedFillingMatch();
+
+    await recordReminderDue(harness.db, { matchId: first, kind: "reconfirm_2h" });
+
+    await expect(recordReminderDue(harness.db, { matchId: second, kind: "reconfirm_2h" }))
+      .resolves.toBe("due");
+  });
+
+  /**
+   * `attendance_close` on a match that has not finished is a skip, and a retry of a skip
+   * stays a skip — there is nothing to do either time. Asserted so the three-way return is
+   * pinned at all three values rather than two.
+   */
+  it("records a skip, and repeats it as a skip rather than a duplicate", async () => {
+    const matchId = await seedFillingMatch();
+
+    const first = await recordReminderDue(harness.db, { matchId, kind: "attendance_close" });
+    const retry = await recordReminderDue(harness.db, { matchId, kind: "attendance_close" });
+
+    expect(first).toBe("skipped");
+    expect(retry).toBe("skipped");
+  });
+});
