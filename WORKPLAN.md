@@ -1876,6 +1876,44 @@ same App ID. EAS usually enables that during credential setup, but *usually* is 
 entry is about — check it before the TestFlight build rather than after the queue.
 
 
+### 🅿️ PARKED — CN-19: the review loop is correct and expensive. Optimise it later, deliberately.
+
+**Owner's observation, 2026-08-17, parked rather than acted on.** Recorded because it is a real
+cost and because acting on it hastily would trade correctness for turns.
+
+**The evidence, and it is not ambiguous.** Claude OG's branches today needed four, three, two,
+two and two review rounds. Every round found a defect that would have shipped, and **none would
+have failed a suite**:
+
+```
+CB-14 mobile   4 rounds   A's reminders on B's phone; a correct rule nothing invoked;
+                          a dropped concurrent trigger; a comment the code contradicted
+CB-31 screen   3 rounds   a save race that could lose an edit; validation the server undoes
+CV-46          2 rounds   version skew rendering a live match as deleted
+CV-43          2 rounds   an invented env var; an Android prefix claiming the dashboard
+```
+
+**So the loop works. The problem is who pays for it.** Codex New is the seat carrying backend,
+integrations *and* every one of these reviews, and it is spending usage fastest of the three.
+The owner's framing is the right one: **minimise turns to correct code without leaning harder
+on the most reliable checker.**
+
+**Ideas raised, none adopted:**
+
+- Codex New writes tests for work it would otherwise review — closes the loop earlier, and
+  risks the author-reviews-own-work rule by the back door if the tests become the spec.
+- Author-side checklists drawn from the recurring failure shapes: *does a test exercise the
+  caller, not just the extract?*, *does any docblock claim a guarantee the code does not
+  provide?* Three of today's rounds were one of those two.
+- Claude OG runs the mutation check before pushing rather than after review asks for it. Cheap,
+  and it is already the habit on the branches that needed fewer rounds.
+
+**Not assigned, and deliberately not designed on the spot.** Revisit when Claude OG returns to
+full usage and Codex New is not the bottleneck. **The rule that must survive any optimisation:
+nobody reviews their own work.** Every failure above was caught by the seat that did not write
+the code.
+
+
 ### 📋 DISPATCH — everything open, assigned, ordered by what a tester feels. 2026-08-17, overnight.
 
 **Written so no seat idles when another is down.** Claude OG is at 84% of a 5-hour limit and
