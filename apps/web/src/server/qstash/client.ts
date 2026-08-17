@@ -259,6 +259,10 @@ export function qstashDemoReseedUrl(): string {
   return `${qstashCallbackBase()}/api/webhooks/qstash/demo-reseed`;
 }
 
+export function qstashRatingRevealUrl(): string {
+  return `${qstashCallbackBase()}/api/webhooks/qstash/rating-reveal`;
+}
+
 export function qstashCallbackUrl(): string {
   return `${qstashCallbackBase()}/api/webhooks/qstash/reminder`;
 }

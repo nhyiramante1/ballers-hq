@@ -31,6 +31,7 @@ import { excludeDemoMatches } from "../demo-match/config";
 import { legacySquadId } from "../squad/service";
 import { scheduleMatchReminders } from "../qstash/service";
 import { loadHistories, toPlayerSummary } from "../player/service";
+import { ratingWindowIsOpen, scheduledRatingRevealAt } from "../rating/service";
 import { loadMatchForUpdate, recordEvent } from "./repository";
 import { applyStatusTransition } from "./transition";
 import {
@@ -332,7 +333,12 @@ async function loadDetail(
         now >= checkinOpens &&
         now < checkinCloses,
       hasCheckedIn: viewerPlayer?.checkedInAt !== null && viewerPlayer !== undefined,
-      canRate: false,
+      canRate: ratingWindowIsOpen({
+        status,
+        ratingsRevealAt: base.match.ratingsRevealAt ? new Date(base.match.ratingsRevealAt) : null,
+        checkedInAt: viewerPlayer?.checkedInAt ? new Date(viewerPlayer.checkedInAt) : null,
+        now,
+      }),
     },
   };
 }
@@ -496,6 +502,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
           maxPlayers: input.maxPlayers,
           teamMode: input.teamMode,
           notes: input.notes,
+          ratingsRevealAt: scheduledRatingRevealAt(kickoffAt, input.durationMin),
           // Calling a ball is the publish action. Keep draft support for legacy rows and
           // a possible future save-for-later flow, but never create an unreachable draft
           // through today's one-step API.

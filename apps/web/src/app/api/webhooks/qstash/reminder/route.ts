@@ -3,7 +3,12 @@ import { apiResponse } from "@/server/http";
 import { adjudicateNoShows } from "@/server/match/attendance";
 import { sendReminderPush, sendsPush } from "@/server/push/notify";
 import { apnsSender } from "@/server/push/runtime";
-import { parseReminderBody, recordReminderDue } from "@/server/qstash/service";
+import { qstashClientFromEnv } from "@/server/qstash/client";
+import {
+  parseReminderBody,
+  recordReminderDue,
+  scheduleRatingReveal,
+} from "@/server/qstash/service";
 import { verifiedQStashBody } from "@/server/qstash/webhook";
 
 export async function POST(request: Request) {
@@ -25,8 +30,13 @@ export async function POST(request: Request) {
      * questions cannot drift apart.
      */
     const sender = sendsPush(reminder.kind) ? apnsSender() : null;
+    const ratingScheduler = reminder.kind === "attendance_close" ? qstashClientFromEnv() : null;
 
     const status = await recordReminderDue(db, reminder);
+    if (reminder.kind === "attendance_close" && ratingScheduler &&
+        (status === "due" || status === "duplicate")) {
+      await scheduleRatingReveal(db, ratingScheduler, reminder.matchId);
+    }
     if (status === "due" && reminder.kind === "attendance_close") {
       await adjudicateNoShows(db, { matchId: reminder.matchId });
     }
