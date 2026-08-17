@@ -1,5 +1,6 @@
 import { LOCALE, TIMEZONE } from '@campus-ball/shared/config';
 import type { MatchDetail, MatchPlayer, MatchRole, MatchSummary } from '@campus-ball/shared/contract';
+import { countsAsConfirmed, rsvpCountsAsConfirmed } from '@campus-ball/shared/match-rules';
 import { dropOutCountsAsNoShow, dropOutCutoff } from '@campus-ball/shared/reminders';
 import { zonedDateText, zonedWallTimeToUtc } from '@campus-ball/shared/time';
 
@@ -38,7 +39,6 @@ export function isFinished(status: MatchSummary['status']): boolean {
  * about `live` is fixed as of this change; it is no longer a live drift.
  */
 export { acceptsMatchActions as acceptsActions } from '@campus-ball/shared/match-rules';
-import { countsAsConfirmed, rsvpCountsAsConfirmed } from '@campus-ball/shared/match-rules';
 
 /** Why the controls are gone, in the reader's terms rather than the server's. */
 export function closedCopy(status: MatchSummary['status']): string {

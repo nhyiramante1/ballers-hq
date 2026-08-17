@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { confirmedCount } from "../match-rules";
 import { createFixtureState, createMockApi } from "./index";
 import type { MockState } from "./fixtures";
 
@@ -180,9 +181,8 @@ describe("approveGuest", () => {
     const guestId = withPendingGuest(seed);
     const match = seed.matches[0];
     if (match) {
-      match.maxPlayers = match.players.filter(
-        (player) => player.isVerified && (player.rsvp === "in" || player.rsvp === "conditional"),
-      ).length;
+      // Arrangement: stage a full match. The assertion is `match_full`, not the predicate.
+      match.maxPlayers = confirmedCount(match.players);
     }
     const api = createMockApi(seed);
 
