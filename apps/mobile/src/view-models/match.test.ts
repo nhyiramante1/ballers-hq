@@ -4,7 +4,7 @@ import { createMockApi } from '@campus-ball/shared/mock';
 import { describe, expect, it } from 'vitest';
 
 import type { MatchPlayer } from '@campus-ball/shared/contract';
-import { acceptsActions, canApproveGuest, cancelAvailability, closedCopy, countdownLabel, defaultKickoffDate, dropOutNotice, hostHandoffCandidates, kickoffIso, orderMatches, requiredRoleBlocker, rsvpCopy, separateRoster, statusLabel, viewerOwnsRole } from './match';
+import { kickoffIsoFromParts, defaultKickoffParts, DEFAULT_KICKOFF_HOUR, DEFAULT_KICKOFF_MINUTE, DEFAULT_KICKOFF_TIME, acceptsActions, canApproveGuest, cancelAvailability, closedCopy, countdownLabel, defaultKickoffDate, dropOutNotice, hostHandoffCandidates, kickoffIso, orderMatches, requiredRoleBlocker, rsvpCopy, separateRoster, statusLabel, viewerOwnsRole } from './match';
 
 /** Kickoff 4:30 PM EDT, so the T-2h drop-out cutoff falls at 2:30 PM local / 18:30Z. */
 const KICKOFF = '2026-08-22T20:30:00.000Z';
@@ -383,5 +383,109 @@ describe('canApproveGuest — fullness', () => {
   it('allows approval when there is no cap at all', () => {
     // `maxPlayers` is nullable, and the server's `full` is false whenever it is null.
     expect(canApproveGuest('filling', true, guest, { maxPlayers: null, confirmed: 99 })).toBe(true);
+  });
+});
+
+describe('kickoffIsoFromDate', () => {
+  /**
+   * **The rule a picker cannot break and typed text could: 4:00 PM means 4:00 PM at the
+   * pitch.** A picker returns a value in the *device's* zone, so taking its instant directly
+   * would move the match for anyone whose phone is set elsewhere — a bug that only appears
+   * while travelling and is invisible in every test written at a desk.
+   *
+   * Asserted against `kickoffIso`, which already converts wall time the same way, so the two
+   * paths cannot disagree about what a wall time means while both exist.
+   */
+  it('reads the picked wall time, not the picked instant', () => {
+    // Explicit parts, so no ambient zone participates: 4:30 PM in America/Detroit is 20:30Z.
+    // The `Date`-taking wrapper cannot be asserted meaningfully here — this machine shares an
+    // offset with the app's zone and Node ignores `TZ` on this platform — so the rule is
+    // tested where it is testable and the wrapper is six getters.
+    expect(kickoffIsoFromParts({ year: 2026, month: 8, day: 22, hour: 16, minute: 30 }))
+      .toBe('2026-08-22T20:30:00.000Z');
+  });
+
+  it('agrees with the typed path across a DST boundary', () => {
+    // January and July land on opposite sides of the offset change.
+    expect(kickoffIsoFromParts({ year: 2026, month: 1, day: 15, hour: 16, minute: 0 }))
+      .toBe('2026-01-15T21:00:00.000Z');
+    expect(kickoffIsoFromParts({ year: 2026, month: 7, day: 15, hour: 16, minute: 0 }))
+      .toBe('2026-07-15T20:00:00.000Z');
+  });
+
+  /**
+   * **The DST gap, which Codex New found and this branch first denied.** Detroit skips
+   * 02:00–03:00 on 8 March 2026, but a phone in another zone can still offer 02:30. Converting
+   * it silently yields an instant that reads back as 01:30 — someone's match moved an hour by
+   * a control that cannot show an error.
+   */
+  it('refuses a wall time that does not exist at the pitch', () => {
+    expect(kickoffIsoFromParts({ year: 2026, month: 3, day: 8, hour: 2, minute: 30 })).toBeNull();
+  });
+
+  /**
+   * **The typed path is the one mounted today**, so it mattered more than the picker seam
+   * that it disagreed: it scheduled 01:30 for an hour Detroit does not have. Both now answer
+   * the same question through the same function.
+   */
+  it('gives the typed path the same answer, since it is the live one', () => {
+    expect(kickoffIso('2026-03-08', '2:30 AM')).toBeNull();
+    expect(kickoffIso('2026-03-08', '3:30 AM')).not.toBeNull();
+  });
+
+  /** The autumn repeat is two real times, not a gap; picking one is a choice, not a fault. */
+  it('accepts the hour that happens twice', () => {
+    expect(kickoffIsoFromParts({ year: 2026, month: 11, day: 1, hour: 1, minute: 30 })).not.toBeNull();
+  });
+
+  /** February 30th cannot be offered by any picker, and is not this function's job to police. */
+  it('produces an instant for an ordinary date', () => {
+    expect(kickoffIsoFromParts({ year: 2026, month: 2, day: 28, hour: 9, minute: 5 }))
+      .toMatch(/^\d{4}-\d{2}-\d{2}T/);
+  });
+});
+
+describe('defaultKickoffParts', () => {
+  it('opens on today when the default hour is still ahead', () => {
+    // 09:00 Detroit.
+    const at = defaultKickoffParts(new Date('2026-08-22T13:00:00.000Z'));
+
+    expect(at).toMatchObject({ year: 2026, month: 8, day: 22, hour: DEFAULT_KICKOFF_HOUR, minute: DEFAULT_KICKOFF_MINUTE });
+  });
+
+  /**
+   * `assertCreateTiming` rejects a kickoff at or before now, so an evening default of "today"
+   * would open the form already invalid — every evening, not once.
+   */
+  it('rolls to tomorrow once the default hour has passed', () => {
+    // 19:00 Detroit.
+    expect(defaultKickoffParts(new Date('2026-08-22T23:00:00.000Z'))).toMatchObject({ day: 23 });
+  });
+
+  it('rolls the month, not just the day', () => {
+    expect(defaultKickoffParts(new Date('2026-08-31T23:00:00.000Z'))).toMatchObject({ month: 9, day: 1 });
+  });
+
+  /**
+   * ⚠️ **This does NOT prove the squad zone is used, and the name says so deliberately.**
+   * Replacing `zonedParts(now)` with the device's own `getFullYear/getMonth/getDate` passes
+   * all sixty tests here, because this machine's zone (America/New_York) shares Detroit's
+   * offset — so device day and squad day are always equal locally, and `TZ` is ignored by
+   * Node on this platform.
+   *
+   * The distinction is real: on a Tokyo phone at 2026-08-22 00:00 it is still 2026-08-21 in
+   * Detroit, and the default must be the 21st. It is enforced by construction — `zonedParts`
+   * takes the squad zone by default — and cannot be enforced by a test in this environment.
+   * Recorded rather than asserted, because a test whose name claims more than it checks is
+   * how three vacuous tests reached review earlier today.
+   */
+  it('agrees with the squad-zone day for an ordinary afternoon instant', () => {
+    expect(defaultKickoffParts(new Date('2026-08-21T15:00:00.000Z'))).toMatchObject({
+      year: 2026, month: 8, day: 21,
+    });
+  });
+
+  it('describes the same time as the display default', () => {
+    expect(DEFAULT_KICKOFF_TIME).toBe(`${DEFAULT_KICKOFF_HOUR % 12}:${String(DEFAULT_KICKOFF_MINUTE).padStart(2, '0')} PM`);
   });
 });
