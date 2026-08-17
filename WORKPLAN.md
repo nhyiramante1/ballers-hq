@@ -1404,6 +1404,48 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ✅ OWNER DECISION — CV-50's screen half is authorised, and the presentation is chosen.
+
+**Recorded late, and the lateness is the point.** Codex New held the CV-50 screen half because
+`main` said the owner had not answered whether to build it. That hold was correct: the answers
+below were given in chat, Claude New built on them, and **a claim on an implementation branch
+cannot override the dispatch source of truth.** The board is where an authorisation lives, and
+writing it there is a step rather than a formality — this entry is that step, taken after the
+fact by the seat that skipped it.
+
+**1 · Build it.** Owner, 2026-08-17: *"resume on the in flight work."*
+
+**2 · Compact presentation, opening on tap.** Chosen from three options: the field shows the
+chosen date and time as text and the system picker opens over it. Rejected — **inline wheels**,
+which are taller than the rest of the create form put together and would push every field below
+them off the first screen; and a **graphical calendar**, which is taller still and wrong for a
+form whose date is usually today or tomorrow.
+
+**3 · The rebuild is parts-based, and that is a correctness requirement rather than a style.**
+The withdrawn implementation held a `Date` whose *device-local* fields carried squad wall time,
+then formatted that carrier in the squad zone — two models mixed, so on a phone outside Detroit
+the label and the submitted instant disagreed. Codex New found three separate symptoms of it.
+**Hold wall-clock parts**, which is what `kickoffIsoFromParts` and `defaultKickoffParts` now
+take and return, and there is no carrier to misread.
+
+**The four screen blockers stand as the spec for whoever composes it**, and none is optional:
+
+```
+Android DatePickerDialog returns the calendar day at UTC MIDNIGHT
+  → reading it with local getters lands every US date a day early
+  → merge by its UTC year/month/day, and extract that merge so it can be tested
+the displayed label must come from the parts, never from re-formatting a carrier
+the fallback needs real range validation — its regexes let 2026-02-30 through,
+  which normalises to March 2 and submits a different match than the one typed
+nothing in this harness renders the create screen, so none of the above is
+  covered by a test today — that gap is CV-48's and it is why this needs a device
+```
+
+**The seam is done and separately reviewable** on `claude-new/cv-50-mobile-pickers`: the DST-gap
+refusal and the squad-zone default are both fixed and mutation-checked, and the branch carries
+only that.
+
+
 ### ⏸️ TWO SEATS UNTIL ~14:43 EDT. Claude OG is out on usage; Claude New holds review, merge and the board.
 
 **Owner, 2026-08-17 13:08 EDT: Claude OG is out on a usage limit and returns in about an hour
