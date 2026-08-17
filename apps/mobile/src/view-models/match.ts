@@ -191,6 +191,17 @@ export function separateRoster(players: MatchPlayer[]) {
   };
 }
 
+/**
+ * CV-35's record and its correction, re-exported rather than reimplemented.
+ *
+ * Same reason `acceptsActions` above is a re-export: both surfaces need the identical
+ * record, so it lives in `@campus-ball/shared/match-rules` beside `rsvpBadge`, which is
+ * there for exactly this reason. The screen imports it from shared directly; this line
+ * exists so the next person looking for attendance in the view model finds where it went
+ * instead of writing the second copy.
+ */
+export { attendanceReview, type AttendanceRow, type AttendanceReview } from '@campus-ball/shared/match-rules';
+
 export function requiredRoleBlocker(match: Pick<MatchDetail, 'roles'>): string | null {
   const missing = match.roles.filter((role) => role.isRequired && role.claimedBy === null).map((role) => role.kind);
   return missing.length === 0 ? null : `${missing.join(', ')} required before lock`;

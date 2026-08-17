@@ -16,6 +16,18 @@ vi.mock("./rsvp-controls", () => ({
   ),
 }));
 
+/**
+ * Stubbed for the same reason, and it keeps the identifying half. What this file is asking
+ * is *which rows were offered a vouch* — the decision the view makes — so the stub renders
+ * the label naming the player and nothing else. Whether the button posts, disables and
+ * reports a failure is tested where that behaviour lives.
+ */
+vi.mock("./vouch-button", () => ({
+  VouchButton: ({ displayName }: { displayName: string }) => (
+    <button type="button" aria-label={`Vouch that ${displayName} was there`}>They were there</button>
+  ),
+}));
+
 const player = (overrides: Partial<MatchPlayer> & { id: string }): MatchPlayer => ({
   userId: `user-${overrides.id}`,
   displayName: `Player ${overrides.id}`,
@@ -54,12 +66,12 @@ const match = (overrides: Partial<MatchDetail> = {}): MatchDetail => ({
 
 describe("AuthedMatchView", () => {
   it("offers the RSVP control on a match that is still open", () => {
-    const html = renderToStaticMarkup(<AuthedMatchView match={match()} />);
+    const html = renderToStaticMarkup(<AuthedMatchView viewerId={null} match={match()} />);
     expect(html).toContain("rsvp-controls");
   });
 
   it("replaces the control with a reason once answering has closed", () => {
-    const html = renderToStaticMarkup(<AuthedMatchView match={match({ status: "cancelled" })} />);
+    const html = renderToStaticMarkup(<AuthedMatchView viewerId={null} match={match({ status: "cancelled" })} />);
 
     expect(html).not.toContain("rsvp-controls");
     // Absent *and* explained. A section that simply loses its control reads as broken.
@@ -75,7 +87,7 @@ describe("AuthedMatchView", () => {
    */
   it("states pending guests separately from the confirmed count", () => {
     const html = renderToStaticMarkup(
-      <AuthedMatchView match={match({ counts: { confirmed: 9, guestsPending: 2, expectedTurnout: null, checkedIn: 0 } })} />,
+      <AuthedMatchView viewerId={null} match={match({ counts: { confirmed: 9, guestsPending: 2, expectedTurnout: null, checkedIn: 0 } })} />,
     );
 
     expect(html).toContain("9");
@@ -86,7 +98,7 @@ describe("AuthedMatchView", () => {
 
   it("does not list a guest the host has not approved", () => {
     const html = renderToStaticMarkup(
-      <AuthedMatchView match={match({
+      <AuthedMatchView viewerId={null} match={match({
         players: [player({ id: "a" }), player({ id: "guest", displayName: "Unapproved Guest", source: "web_guest", isVerified: false })],
       })} />,
     );
@@ -96,7 +108,93 @@ describe("AuthedMatchView", () => {
   });
 
   it("says so plainly when nobody has answered", () => {
-    const html = renderToStaticMarkup(<AuthedMatchView match={match({ players: [] })} />);
+    const html = renderToStaticMarkup(<AuthedMatchView viewerId={null} match={match({ players: [] })} />);
     expect(html).toContain("Nobody has answered yet");
+  });
+});
+
+/**
+ * CV-35 — the record of what happened, on the web surface.
+ *
+ * `attendanceReview` itself is tested in `packages/shared`, over the rows, the aggregate and
+ * the permission. What is asserted here is the part only this file can get wrong: that the
+ * section appears on the right matches, that the control is rendered for the rows the rule
+ * allowed and no others, and that `viewerId` actually reaches the rule — a prop threaded
+ * through a component and then dropped type-checks perfectly.
+ */
+describe("AuthedMatchView — attendance", () => {
+  const absent = player({ id: "absent", displayName: "Kofi", userId: "user-kofi", attendance: "no_show" });
+  const played = player({ id: "played", displayName: "Ama", userId: "user-ama", attendance: "present" });
+
+  const finished = (overrides: Partial<MatchDetail> = {}): MatchDetail =>
+    match({ status: "completed", players: [played, absent], ...overrides });
+
+  it("says nothing about attendance on a match that has not been played", () => {
+    const html = renderToStaticMarkup(<AuthedMatchView viewerId="user-me" match={match()} />);
+    expect(html).not.toContain("What happened");
+  });
+
+  it("states the record once the match is over", () => {
+    const html = renderToStaticMarkup(<AuthedMatchView viewerId="user-me" match={finished()} />);
+
+    expect(html).toContain("What happened");
+    expect(html).toContain("Marked absent");
+    expect(html).toContain("1 played · 1 marked absent");
+  });
+
+  it("offers no correction to a signed-in player who was not there", () => {
+    // Not a host, not checked in: `decideVouch` refuses them, so the button would be a
+    // control whose only outcome is a 403.
+    const html = renderToStaticMarkup(<AuthedMatchView viewerId="user-me" match={finished()} />);
+    expect(html).not.toContain("They were there");
+  });
+
+  it("offers the host the correction on the absence, and only there", () => {
+    const html = renderToStaticMarkup(
+      <AuthedMatchView viewerId="user-host" match={finished({ viewer: { isHost: true, rsvp: "in", canCheckIn: false, hasCheckedIn: false, canRate: false } })} />,
+    );
+
+    expect(html).toContain("Vouch that Kofi was there");
+    // `present` needs no correcting, and `decideVouch` treats it as a no-op.
+    expect(html).not.toContain("Vouch that Ama was there");
+  });
+
+  it("withholds the correction on the viewer's own absence", () => {
+    /**
+     * The reason `viewerId` is a required prop. This viewer is the host *and* checked in, so
+     * every other test in the rule passes and `isSelf` is the only thing that can refuse it —
+     * which means a `viewerId` that never reaches the rule shows up here and nowhere else.
+     */
+    const html = renderToStaticMarkup(
+      <AuthedMatchView
+        viewerId="user-kofi"
+        match={finished({ viewer: { isHost: true, rsvp: "in", canCheckIn: false, hasCheckedIn: true, canRate: false } })}
+      />,
+    );
+
+    expect(html).not.toContain("Vouch that Kofi was there");
+  });
+
+  it("says how many were never marked without stating a verdict on them", () => {
+    const html = renderToStaticMarkup(
+      <AuthedMatchView viewerId="user-me" match={finished({ players: [played, absent, player({ id: "quiet", displayName: "Yaw" })] })} />,
+    );
+
+    expect(html).toContain("1 not recorded");
+    // A verdict nobody reached. The count says it without attaching it to a name.
+    expect(html).not.toContain("Unknown");
+  });
+
+  it("says the record is final once the match has settled", () => {
+    const html = renderToStaticMarkup(<AuthedMatchView viewerId="user-me" match={finished({ status: "settled" })} />);
+    expect(html).toContain("This record is final");
+  });
+
+  it("does not imply a record was taken when none was", () => {
+    const html = renderToStaticMarkup(
+      <AuthedMatchView viewerId="user-me" match={finished({ players: [player({ id: "quiet", displayName: "Yaw" })] })} />,
+    );
+
+    expect(html).toContain("No attendance was recorded for this ball");
   });
 });

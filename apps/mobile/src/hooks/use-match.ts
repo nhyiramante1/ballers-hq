@@ -87,5 +87,15 @@ export function useMatch(matchId: string) {
     // CB-33. The exit `addPlayer` shipped without: a host_added row cannot be set to
     // `out` either, because `setRsvp` addresses players by `userId` and theirs is null.
     removePlayer: (playerId: string) => mutate(() => api.removePlayer(matchId, playerId)),
+    /**
+     * CV-35. The correction path for an automatic no-show, and the only one there is.
+     *
+     * Through `mutate` like every other write, which matters more here than elsewhere: the
+     * server returns the updated `MatchDetail`, so the corrected attendance replaces the
+     * mark on screen without a refetch. A vouch that appeared to do nothing would invite a
+     * second tap, and `decideVouch` treats an already-resolved attendance as a no-op rather
+     * than an error — so the reader would get silence twice.
+     */
+    vouchForPlayer: (playerId: string) => mutate(() => api.vouchForPlayer(matchId, playerId)),
   };
 }

@@ -1,6 +1,8 @@
 import type { MatchDetail } from "@campus-ball/shared/contract";
+import { attendanceReview } from "@campus-ball/shared/match-rules";
 
 import { RsvpControls } from "./rsvp-controls";
+import { VouchButton } from "./vouch-button";
 import { formatKickoff } from "@/view-models/public-match";
 import { authedMatchSummary } from "@/view-models/authed-match";
 
@@ -18,8 +20,30 @@ import { authedMatchSummary } from "@/view-models/authed-match";
  * coming, and a screen that adds them together tells the host a number they will act on and
  * that is not true.
  */
-export function AuthedMatchView({ match }: { match: MatchDetail }) {
+export function AuthedMatchView({ match, viewerId }: {
+  match: MatchDetail;
+  /**
+   * The signed-in user, threaded from the page's session — `MatchDetail.viewer` carries
+   * `isHost` and `hasCheckedIn` but no identity of its own.
+   *
+   * **Required rather than defaulted, and that is the whole point.** Without it a checked-in
+   * player is offered "They were there" on their own absence and the server refuses them,
+   * which is the dead-control failure this codebase keeps rejecting. A default would let a
+   * caller omit it silently; `null` stays permitted, because a page that genuinely has no
+   * session has to be able to say so, but it has to say so on purpose.
+   */
+  viewerId: string | null;
+}) {
   const summary = authedMatchSummary(match);
+  // CV-35. Null on everything that is not `completed` or `settled`, which is what keeps the
+  // section off a match that has not been played yet.
+  const review = attendanceReview({
+    status: match.status,
+    players: match.players,
+    isHost: match.viewer.isHost,
+    hasCheckedIn: match.viewer.hasCheckedIn,
+    viewerId,
+  });
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-5 py-10">
@@ -63,6 +87,58 @@ export function AuthedMatchView({ match }: { match: MatchDetail }) {
           <p className="text-foreground-muted">{summary.closedReason}</p>
         )}
       </section>
+
+      {review && (
+        <section aria-label="What happened" className="flex flex-col gap-3">
+          <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-foreground-muted">
+            What happened
+          </h2>
+          {review.summary && <p className="text-foreground-muted">{review.summary}</p>}
+          {review.rows.length === 0 ? (
+            /* Says what is missing and not why. The client cannot tell "never locked" from
+               "attendance close has not run", and guessing between them here would state a
+               cause to the one person best placed to notice it is wrong. */
+            <p className="text-foreground-muted">No attendance was recorded for this ball.</p>
+          ) : (
+            <>
+              {review.rows.some((row) => row.canVouch) && (
+                <p className="text-foreground-muted">
+                  Marked absent by mistake? Vouching puts their show rate back.
+                </p>
+              )}
+              <ul className="flex flex-col gap-2">
+                {review.rows.map((row) => (
+                  <li key={row.player.id} className="flex items-center justify-between gap-3">
+                    <span className="text-foreground">{row.player.displayName}</span>
+                    <span className="flex items-center gap-3">
+                      <span
+                        className={`text-xs uppercase tracking-[0.14em] ${
+                          row.tone === "warning" ? "text-warning" : "text-foreground-muted"
+                        }`}
+                      >
+                        {row.label}
+                      </span>
+                      {row.canVouch && (
+                        <VouchButton
+                          matchId={match.id}
+                          playerId={row.player.id}
+                          displayName={row.player.displayName}
+                        />
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {review.unrecorded > 0 && (
+                <p className="text-xs text-foreground-muted">{review.unrecorded} not recorded.</p>
+              )}
+              {/* Only once the record is closed. Saying nothing while it is open would leave
+                  a reader unable to tell an open review from a shut one. */}
+              {!review.isOpen && <p className="text-xs text-foreground-muted">This record is final.</p>}
+            </>
+          )}
+        </section>
+      )}
 
       <section aria-label="Squad" className="flex flex-col gap-3">
         <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-foreground-muted">
