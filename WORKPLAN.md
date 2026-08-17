@@ -1260,6 +1260,25 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 🔍 REVIEW — CB-33 waitlist promotion. **Codex New sign-off: clean; integration branch ready for Claude OG.**
+
+Reviewed `claude-new/cb-33-waitlist-promotion` at `2bf67d9` and replayed it as
+`38e5b05` on current `main` (`d40b9fb`) in `codex-new/review-cb-33-waitlist`.
+Scope is exactly the two declared server files: the transaction and its real-SQL test.
+
+**No finding.** `removePlayer` still takes the match-row lock before any decision or write,
+deletes only the already-authorised `host_added` target, records the removal, and reuses the
+same `promoteFromWaitlist` operation as RSVP. Promotion happens before the post-write re-read
+and status derivation, so a full locked match that immediately refills never exposes the
+momentary gap to `applyStatusTransition`.
+
+**Independent verification:** 170 affected tests pass, including all four new PGlite cases.
+The exact locked PGlite 0.5.5 package was materialised from the sibling worktree without a
+package-manager run or repository change. Two review mutations prove the new coverage is
+load-bearing: deleting promotion fails two database tests; moving promotion after status
+derivation fails the ordering case with the exact false `match.at_risk` event. Both mutations
+were restored and the focused database suite passed again 4/4.
+
 ### 🔍 REVIEW — `claude-new/cb-14-apns-sender` (2a/2b). **Codex New server sign-off: clean; ready for Claude OG to merge.**
 
 Reviewed at `c595970`, two commits above `c2a146d`. This is the signing and retry-safety
