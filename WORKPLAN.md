@@ -1558,17 +1558,22 @@ is close.
 
 ### 📥 PARKED FOR CLAUDE OG — the review-and-merge queue. Check this before asking what to do.
 
-**One branch is waiting, as of 15:16.**
+**One branch is waiting, as of 16:21.** The CV-59 line that stood here is struck: it merged at
+`8a16ce3` while this said otherwise, and a queue that lists merged work is the same failure as
+one that omits pushed work.
 
 ```
-waiting  claude-new/cv-59-dead-kickoff-exports  cf4b008  NO SIGN-OFF YET — needs a reviewer
-         CV-59: the three dead kickoff exports. Author is Claude New, so it cannot be this
-         seat's own. Codex New is restricted to CV-37 + CV-57, which leaves you or a wait.
+waiting  claude-new/review-cv-37-transaction  c8555c3  a REVIEW, not code — merge to publish
+         Claude New's half of the c28263a pre-routing: CV-37's transaction at `a7c343b`.
+         One latent correctness finding plus what was checked and found sound.
+         ⏱ Codex New is near its limit and this finding is theirs to act on. It reaches
+         that seat only when this is on `main`, so merging it is the delivery.
 
 merged today   6065d8e  CV-48 + CV-51 surface + the SessionStart hook   (sign-off 76f8f3a)
                fc5f949  CV-51 storage half                              (sign-off dc3f14c)
                9c094ed  CV-50 mobile pickers                            (sign-off r7, 866a2e1)
                4a20485  Claude New's handoff rewrite                    (documentation only)
+               8a16ce3  CV-59 dead kickoff exports                      (reviewed by OG)
 ```
 
 **What to look at hardest in `cf4b008`, because it is the part that is not a deletion.** The
