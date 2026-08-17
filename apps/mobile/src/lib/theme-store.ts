@@ -104,12 +104,62 @@ export function createWebThemeStore(storage: WebStorageLike): ThemeStore {
   };
 }
 
+/** The minimum of `expo-secure-store` this needs — injectable, so this file imports nothing. */
+export type SecureStoreLike = {
+  getItemAsync(key: string): Promise<string | null>;
+  setItemAsync(key: string, value: string): Promise<void>;
+};
+
 /**
- * Session-only fallback used on native until a storage package can be installed.
+ * The native adapter — CV-51, and the whole reason light mode was unreachable on a phone.
+ *
+ * **`expo-secure-store` rather than a new dependency**: it is already installed and already
+ * carries the auth session (`auth-session-provider.tsx`), so this needs no install — which
+ * matters, because installs in this project belong to the owner and that is exactly what the
+ * memory fallback was waiting for.
+ *
+ * **The module is passed in rather than imported**, keeping the promise this file's own
+ * docblock makes: no React Native imports here, so every rule stays testable without a
+ * renderer or a device. The provider does the wiring, because the provider is already a
+ * native file.
+ *
+ * **`persists: true` is the point of the whole change.** `ThemeToggle` renders nothing while
+ * it is false — DESIGN_DIRECTION's rule that a control which silently forgets is worse than
+ * no control — so light mode was built, persisted on web, and invisible on device.
+ *
+ * Failures degrade to "no stored preference" exactly as the web adapter does. The keychain
+ * can be unavailable on a locked device or a misconfigured build, and a theme preference is
+ * never worth taking the app down for.
+ */
+export function createSecureStoreThemeStore(secureStore: SecureStoreLike): ThemeStore {
+  return {
+    persists: true,
+    async read() {
+      try {
+        const raw = await secureStore.getItemAsync(THEME_PREFERENCE_KEY);
+        return isThemePreference(raw) ? raw : null;
+      } catch {
+        return null;
+      }
+    },
+    async write(preference) {
+      try {
+        await secureStore.setItemAsync(THEME_PREFERENCE_KEY, preference);
+      } catch {
+        // The choice holds for this session and is gone on restart. Silent by design: a
+        // failed keychain write must not interrupt somebody changing a theme.
+      }
+    },
+  };
+}
+
+/**
+ * Session-only fallback. **No longer reached on native** — `createDefaultThemeStore` now
+ * prefers the secure store there — but kept for tests and for any platform that has neither
+ * Web Storage nor a keychain.
  *
  * It satisfies the interface honestly: the preference holds for the life of the process
- * and is gone on restart. That is why no toggle is exposed yet — a control that silently
- * forgets is worse than no control, which is the standing rule in DESIGN_DIRECTION.md.
+ * and is gone on restart, and reports `persists: false` so no toggle is offered.
  */
 export function createMemoryThemeStore(initial: ThemePreference | null = null): ThemeStore {
   let current = initial;
@@ -131,7 +181,7 @@ export function createMemoryThemeStore(initial: ThemePreference | null = null): 
  * React Native imports. When the native storage package lands, replace the fallback here
  * and nothing else in the app changes.
  */
-export function createDefaultThemeStore(): ThemeStore {
+export function createDefaultThemeStore(secureStore?: SecureStoreLike | null): ThemeStore {
   try {
     if (typeof localStorage !== 'undefined') {
       return createWebThemeStore(localStorage);
@@ -139,5 +189,12 @@ export function createDefaultThemeStore(): ThemeStore {
   } catch {
     // Touching `localStorage` can itself throw when storage is blocked.
   }
+  /**
+   * Checked after Web Storage, deliberately. `expo-secure-store` exists as an import on web
+   * and refuses at call time, so preferring it there would trade a working adapter for one
+   * that fails on first use — and the failure would present as "the toggle forgot", which is
+   * the exact symptom this change exists to remove.
+   */
+  if (secureStore) return createSecureStoreThemeStore(secureStore);
   return createMemoryThemeStore();
 }

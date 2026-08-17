@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { nativeThemeStorage } from '@/lib/theme-secure-store';
 import {
   createDefaultThemeStore,
   resolveThemeMode,
@@ -15,10 +16,19 @@ import {
  * Named `ThemePreference…` rather than `ThemeProvider` because `expo-router` already
  * exports a `ThemeProvider` (React Navigation's), and `_layout.tsx` mounts both.
  *
- * **No toggle is exposed yet, on purpose.** Native has no storage package installed, so
- * `createDefaultThemeStore` falls back to a session-only store there — a control that
- * silently forgets across restarts is worse than no control (DESIGN_DIRECTION.md). The
- * mechanism ships now so that adding the toggle later is a UI change, not a rewrite.
+ * **The toggle is reachable on device as of CV-51.** Native now persists through
+ * `expo-secure-store`, which was already installed for the auth session, so `persists` is
+ * true and `ThemeToggle` renders. Before this it fell back to a session-only store and the
+ * control hid itself — correctly, per DESIGN_DIRECTION's rule that a control which silently
+ * forgets is worse than no control, which is why light mode was built, persisted on web, and
+ * unreachable on a phone.
+ *
+ * **The keychain arrives through `theme-secure-store`, which is platform-split.** Importing
+ * `expo-secure-store` here directly broke test *collection* for every file that transitively
+ * reached it — the package references `__DEV__`, which a node runner does not define — and a
+ * file that does not run reports as coverage. Metro takes the `.native` half on device;
+ * everything else takes the stub. `theme-store.ts` stays free of React Native imports either
+ * way, which is what keeps its rules testable without a renderer.
  */
 
 type ThemePreferenceValue = {
@@ -57,7 +67,7 @@ export function ThemePreferenceProvider({
   // One store per mount. Held in a ref so a re-render never swaps the adapter underneath
   // an in-flight read.
   const storeRef = useRef<ThemeStore | null>(null);
-  storeRef.current ??= store ?? createDefaultThemeStore();
+  storeRef.current ??= store ?? createDefaultThemeStore(nativeThemeStorage());
 
   const [preference, setPreferenceState] = useState<ThemePreference>(DEFAULT_PREFERENCE);
   const [ready, setReady] = useState(false);
