@@ -3,7 +3,13 @@ import type { ConfigContext, ExpoConfig } from "expo/config";
 // with Node's ESM loader, which requires file extensions on relative imports — the
 // barrel's extensionless re-exports fail there. config.ts has no imports of its own,
 // so it loads cleanly. See WORKPLAN.md §7.0.
-import { APP_NAME, APP_SCHEME, BUNDLE_ID } from "@campus-ball/shared/config";
+import { APP_NAME, APP_SCHEME, BUNDLE_ID, SITE_URL } from "@campus-ball/shared/config";
+// A package subpath for the same reason `/config` is one, and deliberately not a relative
+// import of `apps/mobile/src/**`: the note above records that this file is evaluated by a
+// different loader than the app, and `src/linking/index.ts` has no imports of its own, so it
+// resolves as cleanly as `config.ts` does. The Expo CLI is not materialised in this worktree,
+// so evaluation could not be re-run here — flagged for the reviewer rather than assumed.
+import { SHARE_PATH_PREFIX } from "@campus-ball/shared/linking";
 
 /**
  * Static defaults live in app.json; this layer supplies the identity values so the
@@ -45,9 +51,51 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // pick it up.** A new EAS build is required before Apple sign-in can be tested on the
     // phone — flagged rather than discovered.
     usesAppleSignIn: true,
+    /**
+     * CV-43. Makes a shared match link open the app instead of the website.
+     *
+     * **The share button is the product's growth loop and it currently leads out of the
+     * app.** `ShareMatchButton` sends `${SITE_URL}/m/{slug}`, so a tester who installs the
+     * app, shares a ball to the group chat and taps their own link lands on the web poster —
+     * the cold-open surface built for strangers — rather than on the match screen they just
+     * came from. `m/[slug].tsx` already exists to receive it; nothing routed to it.
+     *
+     * **Derived from `SITE_URL` rather than written out.** `packages/shared/src/config.ts` is
+     * a frozen file and the host is already declared there; a second literal here is how the
+     * two drift, and a mismatched `applinks:` entry fails *silently* — iOS simply opens
+     * Safari, with no error anywhere.
+     *
+     * The domain half of this is `/.well-known/apple-app-site-association`, served by
+     * `apps/web`. **Both halves must agree or neither works**, and Apple's CDN caches the
+     * file, so a wrong deploy is not instantly correctable.
+     */
+    associatedDomains: [`applinks:${new URL(SITE_URL).host}`],
   },
   android: {
     ...config.android,
     package: BUNDLE_ID,
+    /**
+     * The Android half, written now because the cost is one block and the alternative is
+     * discovering on the day somebody joins the beta on a Pixel that shared links do not
+     * work there either. `autoVerify` is what makes the system open the app without asking;
+     * it requires `/.well-known/assetlinks.json`, which is **not yet served** — see CV-44.
+     * Until it is, this is inert rather than wrong: an unverified filter simply does not
+     * claim the link.
+     *
+     * **The trailing slash on `pathPrefix` is load-bearing.** Android matches `pathPrefix` as
+     * a literal prefix of the path, not as a path *segment* — so `"/m"` also claims
+     * `/matches/{id}`, which exists on web as the authenticated dashboard route and has no
+     * mobile screen behind it. The app would have swallowed those links and shown nothing.
+     * Caught in review by Codex New; `pathPrefixMatches` in `@campus-ball/shared/linking` is the rule under
+     * test, because asserting the literal here would only restate it.
+     */
+    intentFilters: [
+      {
+        action: "VIEW",
+        autoVerify: true,
+        data: [{ scheme: "https", host: new URL(SITE_URL).host, pathPrefix: SHARE_PATH_PREFIX }],
+        category: ["BROWSABLE", "DEFAULT"],
+      },
+    ],
   },
 });

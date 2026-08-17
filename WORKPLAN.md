@@ -930,7 +930,20 @@ it is done.
 
 ### Review topology — one rule, then the routing
 
-> ### ⚠️ **Nobody merges a branch they authored.** No exceptions that are not written down.
+> ### ⚠️ **Nobody REVIEWS their own work.** That is the rule. Merging is a separate act.
+>
+> **Amended by the owner, 2026-08-17, after the first version deadlocked.** The original said
+> nobody *merges* their own branch, which left Claude OG's work with no one to land it: OG is
+> the default merger, and the two reviewing seats sign off with board entries rather than
+> pushing to `main`. CV-43 sat finished and unmergeable — on the critical path to a build —
+> because of a rule written to protect against a different problem.
+>
+> **So: Claude OG merges its own branches, but only once an independent sign-off exists.** The
+> safeguard was never the merge; it was the second pair of eyes. CV-43 is the argument — two
+> rounds of real blockers found by Codex New, both fixed, neither caught by the author.
+>
+> **What is unchanged:** no branch lands on a green suite alone, and no author decides their
+> own work is reviewed. An owner-authorised exception still needs one review-ledger row.
 >
 > A green suite is not permission. An owner-authorised exception needs **one review-ledger
 > row per merge**, naming the merge — not a general suspension of the rule.
@@ -946,7 +959,7 @@ is the author, the reviewer merges instead.
 |---|---|---|
 | **Codex New** — backend, integrations, hard bugs | **Claude New** for deep backend correctness on anything transactional or concurrent; **Claude OG** for scope, contract fit and register accuracy | Claude OG |
 | **Claude New** — features, shared foundations | **Codex New** for **genuinely new server logic** — a new transaction, a changed rule, concurrency, an external system. **Claude OG** for UI, shared UI primitives, and **pure refactors that carry a mutation proof** | Claude OG |
-| **Claude OG** — screens, interaction, board | **Claude New**, or **Codex New** if the change is correctness-sensitive | **The reviewer.** Never OG |
+| **Claude OG** — screens, interaction, board | **Claude New**, or **Codex New** if the change is correctness-sensitive | **Claude OG, but only after an independent sign-off exists** — owner, 2026-08-17 |
 
 **Pick the reviewer by the kind of change, not by who is free.** A transaction reviewed by
 whoever was idle is the shape that produced `fcce2ed`'s ungated leave transaction and the
