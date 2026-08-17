@@ -179,24 +179,47 @@ export function CreateMatchForm() {
         )}
       </Field>
 
+      {/*
+        CV-48. The date and the time are two inputs composing ONE instant, and validation
+        produces one key for it — `issues.kickoffAt`. Passing that key to both `Field`s
+        rendered the same sentence twice, which is what the owner saw on a real build.
+
+        So the message lives once, beneath the pair it actually describes, and both inputs
+        point at it with `aria-describedby`. That is not decoration: taking the error out of
+        the two `<label>`s would otherwise have cost the association a screen reader relies
+        on, trading a visual duplicate for an invisible regression.
+
+        The region renders whether or not there is an error, for two reasons. An `aria-live`
+        node has to be in the DOM *before* the text arrives or the announcement is missed,
+        and a slot that is always present is countable — `create-match-form.test.tsx` asserts
+        there is exactly one, so re-introducing a second error render fails a test rather
+        than waiting for someone's device.
+      */}
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Date" error={issues.kickoffAt}>
+        <Field label="Date">
           <input
             type="date"
             value={kickoffDate}
             onChange={(e) => setKickoffDate(e.target.value)}
             className={inputClass}
+            aria-describedby={KICKOFF_ERROR_ID}
+            aria-invalid={issues.kickoffAt ? true : undefined}
           />
         </Field>
-        <Field label="Kickoff" error={issues.kickoffAt}>
+        <Field label="Kickoff">
           <input
             type="time"
             value={kickoffTime}
             onChange={(e) => setKickoffTime(e.target.value)}
             className={inputClass}
+            aria-describedby={KICKOFF_ERROR_ID}
+            aria-invalid={issues.kickoffAt ? true : undefined}
           />
         </Field>
       </div>
+      <p id={KICKOFF_ERROR_ID} role="status" aria-live="polite" className="text-sm text-warning">
+        {issues.kickoffAt ?? ""}
+      </p>
 
       <Field label="How long (minutes)" error={issues.durationMin} hint={endsAt}>
         <input
@@ -279,6 +302,16 @@ export function CreateMatchForm() {
     </form>
   );
 }
+
+/**
+ * The single home for the kickoff error, referenced by both inputs' `aria-describedby`.
+ *
+ * A constant rather than a literal repeated three times, because the whole defect CV-48
+ * records is one message wired to more than one place — spelling the id out at each use
+ * is the same mistake one level down, and a typo in any of the three would silently break
+ * the association without changing anything visible.
+ */
+const KICKOFF_ERROR_ID = "kickoff-error";
 
 const inputClass =
   "h-11 w-full rounded-xl border border-border bg-panel px-4 text-[0.9375rem] text-foreground " +

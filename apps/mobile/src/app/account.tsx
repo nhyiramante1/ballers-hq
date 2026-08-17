@@ -17,9 +17,11 @@ import { ThemedText } from '@/components/themed-text';
 import { Avatar } from '@/components/ui/avatar';
 import { ActionButton } from '@/components/ui/action-button';
 import { Screen } from '@/components/ui/screen';
+import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { useAuthClient } from '@/providers/auth-session-provider';
+import { useThemePreference } from '@/providers/theme-preference-provider';
 import { isSignedOut } from '@/view-models/sign-in';
 
 /**
@@ -43,6 +45,10 @@ import { isSignedOut } from '@/view-models/sign-in';
 export default function AccountScreen() {
   const api = useMatchApi();
   const authClient = useAuthClient();
+  // Read, not owned. §11's theme seam: this screen consumes the mechanism and must not
+  // edit it. `persists` is the same question `ThemeToggle` asks itself — see the section
+  // below for why the heading has to ask it too.
+  const { persists: themePersists } = useThemePreference();
   const [player, setPlayer] = useState<PlayerSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
@@ -193,6 +199,36 @@ export default function AccountScreen() {
         </ThemedText>
       )}
 
+      {/*
+        CV-51. The theme control's home. `app-tabs.web.tsx` was the only thing mounting
+        `ThemeToggle`, and React Native never resolves a `.web.tsx` on a phone, so light
+        mode was built, persisted and unreachable from the device.
+
+        **Gated on `persists`, and that gate is currently closed on native.** The toggle
+        already hides itself when a choice would not survive a restart, so mounting it
+        alone would have added an "APPEARANCE" heading with nothing beneath it — a stranded
+        label is worse than the missing control it advertises. The section appears when the
+        preference can actually be stored, which is true on Expo web today and becomes true
+        on device the moment `createDefaultThemeStore` learns about `expo-secure-store`.
+
+        **So this commit does not by itself put light mode on the owner's phone**, and the
+        register row stays open saying so. See the CV-51 board entry: `expo-secure-store` is
+        already a dependency and already used by `auth-session-provider.tsx`, but
+        `lib/theme-store.ts` still falls back to the session-only store — and that file is
+        the theme *mechanism*, which §11 assigns to Claude New.
+      */}
+      {themePersists && (
+        <View style={styles.appearance}>
+          <ThemedText type="caption" themeColor="primary">APPEARANCE</ThemedText>
+          <View style={styles.appearanceRow}>
+            {/* Named, because the mark alone says which theme you are in and not what the
+                row is for. The toggle carries its own spoken label for the state. */}
+            <ThemedText themeColor="textSecondary">Theme</ThemedText>
+            <ThemeToggle />
+          </View>
+        </View>
+      )}
+
       {/* Still empty below the editable fields, and for the original reason: match
           notification preferences need a column `schema.ts` does not have, and account
           deletion needs the endpoint from QUESTIONS.md §5b. Profile editing left this list
@@ -204,4 +240,8 @@ export default function AccountScreen() {
 const styles = StyleSheet.create({
   pinnedRow: { flexDirection: 'row' },
   identity: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  appearance: { gap: Spacing.one },
+  // `space-between` so the control sits at the trailing edge, where every other tappable
+  // thing on a settings row lives, rather than crowding the word it belongs to.
+  appearanceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 });

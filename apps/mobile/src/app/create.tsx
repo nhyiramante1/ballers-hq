@@ -178,11 +178,26 @@ export default function CreateMatchScreen() {
           </View>
         )}
       </Field>
+      {/*
+        CV-48. `issues.kickoffAt` is one key describing one instant, and it was passed to
+        both `Field`s below — so the owner saw the same sentence twice on `1.0.0 (3)`. It
+        now renders once, beneath the pair it actually describes.
+
+        `Local time` stays regardless: it explains the timezone the two inputs are read in,
+        which is still true while the value is wrong, and hiding it during an error would
+        remove the one hint that helps someone fix the thing being complained about.
+      */}
       <View style={styles.twoColumns}>
-        <Field label="Kickoff date" side error={issues.kickoffAt}><TextInput accessibilityLabel="Kickoff date" autoCapitalize="none" value={kickoffDate} onChangeText={setKickoffDate} style={fieldStyle} placeholder="YYYY-MM-DD" placeholderTextColor={theme.textSecondary} /></Field>
-        <Field label="Kickoff time" side error={issues.kickoffAt}><TextInput accessibilityLabel="Kickoff time" autoCapitalize="characters" value={kickoffTime} onChangeText={setKickoffTime} style={fieldStyle} placeholder="4:00 PM" placeholderTextColor={theme.textSecondary} /></Field>
+        <Field label="Kickoff date" side><TextInput accessibilityLabel="Kickoff date" autoCapitalize="none" value={kickoffDate} onChangeText={setKickoffDate} style={fieldStyle} placeholder="YYYY-MM-DD" placeholderTextColor={theme.textSecondary} /></Field>
+        <Field label="Kickoff time" side><TextInput accessibilityLabel="Kickoff time" autoCapitalize="characters" value={kickoffTime} onChangeText={setKickoffTime} style={fieldStyle} placeholder="4:00 PM" placeholderTextColor={theme.textSecondary} /></Field>
       </View>
       <ThemedText type="caption" themeColor="textSecondary">Local time</ThemedText>
+      {/*
+        A ternary rather than `&&`: `issues` is `Record<string, string>`, so an empty-string
+        value would make `&&` evaluate to `""` and React Native throws on a bare string
+        outside a `<Text>`. The guard costs nothing and the failure mode is a redbox.
+      */}
+      {issues.kickoffAt ? <ThemedText type="caption" themeColor="warning">{issues.kickoffAt}</ThemedText> : null}
       <Field label="Match length (minutes)" error={issues.durationMin}>
         <TextInput accessibilityLabel="Match length in minutes" keyboardType="number-pad" value={durationMin} onChangeText={setDurationMin} style={fieldStyle} />
         <ThemedText type="caption" themeColor="textSecondary">{endsAtLabel}</ThemedText>

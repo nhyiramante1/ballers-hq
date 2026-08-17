@@ -71,6 +71,30 @@ describe("CreateMatchForm", () => {
     expect(html).toContain("cannot lock until every one of these is claimed");
   });
 
+  /**
+   * CV-48. The owner saw the kickoff error twice on a real build because it *was* twice:
+   * one validation key, `issues.kickoffAt`, passed to both the date `Field` and the time
+   * `Field`.
+   *
+   * This asserts the slot count rather than the message, and that is deliberate. Effects
+   * do not run under `renderToStaticMarkup`, so no submit happens and `issues` is empty
+   * here — a test looking for the sentence would pass for the wrong reason, on a form that
+   * never rendered an error at all. The live region is unconditional precisely so it is
+   * countable in exactly this harness, and so the count is a property of the wiring rather
+   * than of the state.
+   *
+   * Mutation-checked: restoring `error={issues.kickoffAt}` on either `Field` and re-adding
+   * a second region fails this on `2`.
+   */
+  it("gives the kickoff error exactly one home, described by both inputs", () => {
+    const html = renderToStaticMarkup(<CreateMatchForm />);
+
+    expect(html.match(/id="kickoff-error"/g)).toHaveLength(1);
+    // Both halves of the pair point at that one region: the date and the time compose a
+    // single instant, so an error about it belongs to neither field alone.
+    expect(html.match(/aria-describedby="kickoff-error"/g)).toHaveLength(2);
+  });
+
   it("keeps the venue list in a stated loading state rather than an empty one", () => {
     const html = renderToStaticMarkup(<CreateMatchForm />);
 
