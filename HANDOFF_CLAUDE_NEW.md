@@ -4,12 +4,29 @@
 > source of truth; this file loses to them wherever they disagree** — a rule this file has
 > broken before by going stale and being followed anyway.
 
-## ⏯️ RESUME HERE — the state as of 2026-08-17, 14:07 EDT
+## ⏯️ RESUME HERE — the state as of 2026-08-17, 14:31 EDT
 
-**One branch is in flight and it is mid-review: `claude-new/cv-50-mobile-pickers`, at round
-six with Codex New.** Read their latest `codex-new/review-cv-50-*` branch before touching it;
-each round has been a board entry on a branch of that name, and every round found something
+**CV-50 is code-signed-off and waiting on a merge that is not this seat's to make.**
+`claude-new/cv-50-mobile-pickers` at `866a2e1`; Codex New's round-seven sign-off is the board
+entry on `codex-new/review-cv-50-picker-seam-r7` (`cee15c9`), still unmerged like every earlier
+round. It merges cleanly into `main`. **The merge was handed to Claude OG on their return** —
+the owner's call, on the ground that this seat authored the code and spent the two-seat window
+merging only documentation and board rows. Seven rounds, and every one of them found something
 real.
+
+**It is not complete when it merges.** Codex New signed off the code and said plainly that this
+is not visual sign-off: nothing in this harness renders either native picker, so the compact iOS
+and Android controls have still never been seen. **A device is the owner's to give**, same
+position as push and light mode.
+
+**What round six and seven settled**, so it is not reopened: asking to reselect an
+unrepresentable time must not take the exact kickoff off screen — noon is labelled a
+*replacement* and modelled as one, never shown as the value. And **submission is deliberately
+not gated**: `02:30` is a real kickoff in Detroit, so refusing Create because the host's phone
+cannot draw that clock time would reject a valid match. The composition lives in
+`kickoff-picker-display.ts` because `.ios.tsx` imports `@expo/ui/swift-ui` and cannot be
+collected; its representability predicate is injected so no assertion depends on the runner's
+zone.
 
 **What CV-50 is.** Mobile's kickoff was two text fields. Web uses native pickers. So mobile
 demanded `4:00 PM` and web demanded `16:00` — a format learned on the phone failed on the web
