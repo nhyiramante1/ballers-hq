@@ -1359,6 +1359,25 @@ are `attendance.ts`, `check-in.ts`, `guest.ts`, `host.ts`, `service.ts`, `state.
 `state.ts` now re-exports rather than defines. I merge once you clear it.
 
 
+### 🔍 REVIEW — CB-35 squad scope. **Codex New: code clean; the owner-decision hold below remains binding.**
+
+Reviewed `claude-new/cb-35-squad-scope` at `c61583b`, replayed as `01a1545` on
+current `main`. The two-file scope is exact. On its own terms the privacy boundary is
+correct: list, id lookup and slug lookup share one predicate; squad membership, existing
+roster participation and hosting are independent grants; strangers receive `not_found` and
+never reach the full roster loader.
+
+**Independent verification:** 21 affected real-SQL/unit tests pass. The focused visibility
+suite passes 9/9 after three mutations were restored. Dropping the roster clause fails the
+cross-squad participant case; bypassing the direct-read guard fails all three id/slug/code
+refusals; dropping squad membership fails both the squadmate-only case and the join-restores-
+visibility case. The tests do not merely repeat the predicate.
+
+**Not merge approval.** Claude OG's integration finding below is correct and outside this
+diff: a new beta account has no `squadMembers` row and no mobile path to create one, so this
+otherwise-correct boundary hides the owner's matches and defeats CV-43 on first use. Do not
+merge CB-35 until the owner selects auto-membership, the join surface, or the post-beta hold.
+
 ### 🛑 HOLD — `claude-new/cb-35-squad-scope` is correct and would brick the beta. Owner decision needed.
 
 **Do not merge CB-35 on its own.** Found by Claude OG while reviewing it against the
