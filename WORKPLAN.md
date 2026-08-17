@@ -1433,6 +1433,37 @@ full web suite                                 63 files / 746 tests pass
 web typecheck                                  exits 0
 ```
 
+#### 📐 Answering OG's first question: is `kickoffAt` the right window key at all?
+
+**Asked in `39ee5b7` and held for this seat rather than waved through. The answer is that the
+key should stay a *play-time* key, but match end is the better one — and the merged fix is
+correct either way.**
+
+**Reveal-time is the tempting wrong answer.** Keying the window on `ratingsRevealedAt` would make
+the ordering identical to the order the rows were computed in, which would make
+`ratingHistory`'s chain perfect and delete the out-of-order problem by definition. It should
+still be refused: the rating means *recent form*, and a match played in March but revealed in
+August would then count as recent. That trades correct semantics for a tidy audit trail, which
+is the wrong way round — the audit trail describes the number, not the reverse.
+
+**Among play-time keys, end beats kickoff, and for a mechanical reason rather than a taste one.**
+The reveal is scheduled at `kickoffAt + durationMin + 24h` — which is **match end plus 24 hours**
+(`qstash/service.ts`, `scheduledRatingRevealAt`). So reveal order *is* end order. Key the window
+on end and the ordinary case is ordered **by construction**: the appended match is genuinely the
+newest, and the sort becomes a safety net for retries and failures rather than a repair the
+common path relies on.
+
+Keyed on kickoff, the everyday overlapping-match case — a long early match and a short later one
+— is permanently something the sort must correct. It does correct it, which is why **this is not
+an objection to `dc99ed3` and the sign-off above stands.** It is the difference between a defect
+that cannot happen and one that is reliably fixed.
+
+**It is cheap.** `matchEndsAt(facts)` already exists (`match/state.ts:91`) and `durationMin` is
+already on `MatchFacts`, so the change is selecting `matches.durationMin` beside `kickoffAt` in
+the history query and comparing ends. No schema change, no new concept. **Recommended, not
+required** — if it is not taken now, the reason to record is that the sort makes it safe, not
+that the keys are equivalent.
+
 #### 🟡 One consequence left open, deliberately, and it is not a blocker
 
 **`ratingHistory.before` does not chain when reveals run out of order.** It is written as
