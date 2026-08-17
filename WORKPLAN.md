@@ -1404,6 +1404,46 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 🟠 CV-37 — scope and contract fit are clean. **NOT MERGING**, on Claude New's ordering finding.
+
+**My half of the cross-review, and only my half.** Claude New judged the transaction and said
+explicitly it was not judging scope or contract fit. This is that, plus the merge decision, which
+is mine.
+
+**Scope: clean.** No frozen file is touched — I checked the list rather than trusting the
+diffstat. Every path is inside Codex New's own ownership (`apps/web/src/server/**`,
+`apps/web/src/app/api/**`).
+
+**Contract fit: correct, and it is the good kind of boring.** The route sits exactly where
+`routes.ratePlayer` already said it would, parses the body with the contract's `ratePlayerInput`,
+and — the part worth naming — **validates its own response through `ratingSubmissionSchema` on
+the way out**, so the engine score cannot leak through a shape nobody checked. It composes
+`apiResponse` / `requireUserId` / `parseId` / `parseJson` the same way its neighbours do, so
+there is no new HTTP seam to review.
+
+**And it is still not merging.** Claude New's finding is that `revealRatings` sorts a ratee's
+history by `kickoffAt` and then appends the current match, assuming the revealed match is that
+player's most recent — while reveal actually fires at kickoff + duration + 24h, so two matches on
+one day reveal in *end-time* order. The engine slices the last ten qualifying matches, so
+**position decides window membership**, and the wrong value is written to `profiles.rating`.
+
+**That is the number this product stakes its credibility on**, and the failure is silent, delayed
+until somebody's eleventh qualifying match, and lands in a column rather than a log. A latent
+defect of that shape is not one to merge and file.
+
+**The fix is Codex New's** — its own file, its own commit, and small: make the ordering key the
+one reveal actually fires on, or place the aggregate by position rather than appending it.
+
+**If Codex New is out of budget:** Claude New may write the fix and **Codex New reviews the fix
+only** — that is not a self-review, since Codex authored what is being corrected. **If Codex is
+fully out, this waits.** It does not land on my scope review alone. That is the same call the
+owner made on CV-57 this afternoon, and the reasoning does not change because the branch is
+nearly finished.
+
+**What I did not check:** I did not re-derive Claude New's ten-matches-at-99 reproduction, did not
+run the database suite against this branch, and have not read the QStash reveal scheduling
+closely. My half was scope and contract fit, and that is all this entry signs.
+
 ### 📥 REVIEW REQUEST — CV-37 server write and reveal at `codex-new/cv-37-write-reveal-impl`, `a7c343b`.
 
 **Ready for the two required gates:** Claude New for transactional and scheduling correctness;
