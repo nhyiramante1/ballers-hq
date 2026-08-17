@@ -1863,6 +1863,8 @@ one that omits pushed work.
 
 ```
 waiting  claude-new/review-cv-37-ordering-fix  fde9cff  a REVIEW — SIGN-OFF on `dc99ed3`
+         ⚠ PARTIALLY MERGED ALREADY at `ef970b1`, which took tip `7cdffc7`. Exactly ONE
+         commit remains unmerged — `fde9cff` — so this branch reads as done and is not.
          Closes the finding the merged round (`54d38c4`) raised. Verified by running the
          new test both ways: without the sort it fails 10/11, with it 11/11. Full web
          suite 63 files / 746 tests, typecheck 0, run against the branch.
