@@ -695,7 +695,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       }
       rosterPlayer.checkedInAt = state.now.toISOString();
       rosterPlayer.attendance = state.now <= kickoff ? "present" : "late";
-      return updated(match);
+      return { ...updated(match), checkInVerificationSkipped: false };
     },
 
     /**

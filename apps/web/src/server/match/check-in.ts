@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { matchPlayers, matches, venues } from "@campus-ball/db";
 import type { Db } from "@campus-ball/db";
 import type { Attendance, CheckInInput, Rsvp } from "@campus-ball/shared";
+import { env } from "@/lib/env";
 import { ApiError } from "../errors";
 import { loadMatchForUpdate, recordEvent } from "./repository";
 import { countsAsConfirmed } from "./state";
@@ -12,6 +13,8 @@ const CHECKIN_LEAD_MS = 30 * 60_000;
 export type CheckInDecision = {
   attendance: Extract<Attendance, "present" | "late">;
   distanceM: number;
+  /** True means distance was measured and recorded but not used as an admission check. */
+  verificationSkipped: boolean;
 };
 
 export function distanceMetres(
@@ -35,6 +38,7 @@ export function decideCheckIn(args: {
   durationMin: number;
   submitted: CheckInInput;
   venue: { lat: number; lng: number; checkinRadiusM: number };
+  bypassGeofence?: boolean;
 }): CheckInDecision {
   const opensAt = new Date(args.kickoffAt.getTime() - CHECKIN_LEAD_MS);
   const closesAt = new Date(args.kickoffAt.getTime() + args.durationMin * 60_000);
@@ -43,13 +47,14 @@ export function decideCheckIn(args: {
   }
 
   const distanceM = distanceMetres(args.submitted, args.venue);
-  if (distanceM > args.venue.checkinRadiusM) {
+  if (!args.bypassGeofence && distanceM > args.venue.checkinRadiusM) {
     throw new ApiError("outside_checkin_radius", "You are too far from this venue");
   }
 
   return {
     attendance: args.now <= args.kickoffAt ? "present" : "late",
     distanceM,
+    verificationSkipped: args.bypassGeofence === true,
   };
 }
 
@@ -115,6 +120,7 @@ export async function checkIn(
       durationMin: loaded.facts.durationMin,
       submitted: args.input,
       venue,
+      bypassGeofence: env.checkInGeofenceBypass,
     });
 
     await tx
@@ -133,6 +139,7 @@ export async function checkIn(
         distanceM: Math.round(decision.distanceM),
         accuracyM: args.input.accuracyM,
         radiusM: venue.checkinRadiusM,
+        verificationSkipped: decision.verificationSkipped,
       },
     });
 

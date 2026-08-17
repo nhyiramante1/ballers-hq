@@ -13,7 +13,10 @@ export async function POST(
     const input = await parseJson(request, checkInInput);
     const { id: rawId } = await params;
     const id = parseId(rawId);
-    await checkIn(getDb(), { matchId: id, userId, input });
-    return matchDetailSchema.parse(await createMatchService().get(id, userId));
+    const decision = await checkIn(getDb(), { matchId: id, userId, input });
+    return matchDetailSchema.parse({
+      ...await createMatchService().get(id, userId),
+      checkInVerificationSkipped: decision.verificationSkipped,
+    });
   });
 }

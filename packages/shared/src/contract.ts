@@ -147,6 +147,8 @@ export type MatchSummary = z.infer<typeof matchSummarySchema>;
 export const matchDetailSchema = matchSummarySchema.extend({
   players: z.array(matchPlayerSchema),
   roles: z.array(matchRoleSchema),
+  /** Present only on a check-in response; true means distance was recorded but not enforced. */
+  checkInVerificationSkipped: z.boolean().optional(),
 });
 export type MatchDetail = z.infer<typeof matchDetailSchema>;
 
