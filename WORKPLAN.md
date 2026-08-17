@@ -1359,6 +1359,52 @@ are `attendance.ts`, `check-in.ts`, `guest.ts`, `host.ts`, `service.ts`, `state.
 `state.ts` now re-exports rather than defines. I merge once you clear it.
 
 
+### 🛑 HOLD — `claude-new/cb-35-squad-scope` is correct and would brick the beta. Owner decision needed.
+
+**Do not merge CB-35 on its own.** Found by Claude OG while reviewing it against the
+TestFlight plan the owner set on 2026-08-17. The branch is good work — it anticipates
+reintroducing CV-39 and avoids it with a three-clause rule — and the problem is a consequence
+its own diff cannot see.
+
+**The chain, verified rather than reasoned:**
+
+```
+service.ts:418   every created match goes to legacySquadId — "the squad every match
+                 belongs to until CB-28 lets a caller choose"
+CB-35            list / get / getBySlug scoped to: in my squads OR on the roster OR I host
+joinSquad        route EXISTS (/api/squads/[id]/join) and the mobile http client has it
+                 NO MOBILE SCREEN CALLS IT — the same dead-route family as CV-35
+```
+
+**So a beta tester's first session, after CB-35 merges:**
+
+1. Signs in. They are in **no** `squadMembers` row.
+2. Home is **empty**. They see none of the owner's matches.
+3. A shared link returns **`not_found`** — `getBySlug` is scoped too. This defeats CV-43,
+   which was built in the same hour so links would open the app: the link now opens the app
+   and the app says the match does not exist.
+4. **They cannot join a squad from the app at all.**
+
+**And visibility is lopsided rather than merely closed.** A match the *tester* creates still
+goes to the legacy squad, so the owner sees it; the tester never sees the owner's. One-way
+visibility reads as a bug to whoever is holding the phone.
+
+**Three ways forward. Claude OG recommends the first.**
+
+1. **Auto-join the legacy squad on first sign-in, merged together with CB-35.** Every match
+   already goes to that squad, so this preserves today's behaviour exactly while the boundary
+   becomes meaningful the day a second squad exists. Small, and it carries the same "until
+   CB-28 lets a caller choose" caveat `legacySquadId` already carries. **Codex New's lane.**
+2. **Build the squad-join surface on mobile.** The honest fix and a real gap regardless —
+   Claude OG's lane, roughly a session, and not on the critical path to the build.
+3. **Hold CB-35 until after the first TestFlight round.** This board already records the
+   exposure as harmless with one squad, so holding costs nothing today.
+
+**Why this is a board entry rather than a review comment:** the defect is not in the diff.
+Anyone reviewing CB-35 on its merits will pass it, correctly, and the beta breaks three steps
+later on a different surface. That is the shape this register exists to catch.
+
+
 ### → Codex New — START HERE: CV-37, and CB-36 before you trust the engine. 2026-08-17.
 
 **Your first assignment. All four product decisions are called** — they are two entries below
@@ -2223,7 +2269,7 @@ New may renumber, and should say so here if it does.
 | CB-22 | Mock/server drift catalogue | OG | 🟡 PARTIAL — the `live`/`draft` RSVP drift is closed (`4c8770f`); the sweep for others was never finished |
 | CB-14 | Push does not send | New (sender) + OG (mobile) | 🔴 OPEN — blocked on the device-token shape, and on TestFlight before any device can receive one |
 | CB-28 | Squads: `createMatchInput` has no `squadId` | New | 🟡 PARTIAL — operations, routes and the leave transaction are all merged; `createMatchInput` still has no `squadId`, verified against `main` |
-| **CB-35** | **`list()` is not squad-scoped.** Every signed-in user sees every non-draft match in the system, with full rosters via `getMatch` | New | 🔴 OPEN — harmless with one squad; `POST /api/squads` merged today |
+| **CB-35** | **`list()` is not squad-scoped.** Every signed-in user sees every non-draft match in the system, with full rosters via `getMatch` | Claude New | 🛑 **BUILT, HELD** — `claude-new/cb-35-squad-scope` is correct and strands a beta tester: no squad membership, so an empty home and a `not_found` on shared links, with **no mobile surface to join a squad**. Needs auto-membership merged with it, or a hold. Owner decision |
 | **CB-34** | **The four squad operations have no routes.** Contract, `MatchApi` and http client all landed; `find apps/web/src/app/api -ipath "*squad*"` returns nothing, so all four 404 | New | ~~✅ DONE~~ — the four squad routes landed with the live-cancel fix |
 | **CB-33** | **A host-added player can never be removed.** No DELETE handler exists; `setRsvp` addresses players by `userId` and theirs is null | New (route + mock) + OG (control) | ~~✅ DONE~~ — mock, DELETE route and remove control merged. **One finding left for New:** `removePlayer` does not offer the freed place to the waitlist, which `setRsvp` does |
 | **CV-39** | **DEFECT, live: a match you answered `out` vanishes from the web home with no route back.** Web only — mobile is fine | OG | ~~✅ DONE `d53abd9`~~ — one upcoming list; an `out` match keeps a route back |
