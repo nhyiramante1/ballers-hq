@@ -1,0 +1,237 @@
+import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
+import { matchPlayers, matches, pushTokens, squadMembers, squads, users, venues } from "@campus-ball/db";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+
+import type { ApnsSender, DeviceResult, PushNotification } from "./apns";
+import { reminderNotification, reminderRecipients, sendReminderPush } from "./notify";
+
+/**
+ * CB-14 part 3, against real SQL and a fake transport.
+ *
+ * **The transport is injected and the database is real**, which is the right way round: the
+ * HTTP/2 call to Apple cannot be exercised from here at all, while *who gets a reminder* and
+ * *which tokens survive it* are both SQL and both able to be quietly wrong. `server/qstash/**`
+ * is the cautionary case — mocked at the wrong seam, its tests agreed with every mistake for
+ * months.
+ */
+describe("reminder push against a real database", () => {
+  let harness: TestDatabase;
+
+  beforeEach(async () => {
+    harness ??= await createTestDatabase();
+    await harness.reset();
+  });
+
+  afterAll(async () => {
+    await harness?.close();
+  });
+
+  /** Records what it was asked to send, and answers however the test tells it to. */
+  function fakeSender(reply: (token: string) => DeviceResult): ApnsSender & {
+    calls: Array<{ tokens: readonly string[]; notification: PushNotification }>;
+  } {
+    const calls: Array<{ tokens: readonly string[]; notification: PushNotification }> = [];
+    const sender = async (tokens: readonly string[], notification: PushNotification) => {
+      calls.push({ tokens, notification });
+      return tokens.map(reply);
+    };
+    return Object.assign(sender, { calls });
+  }
+
+  const delivered = (token: string): DeviceResult =>
+    ({ token, status: 200, outcome: "delivered" });
+
+  async function seedUser(name: string) {
+    const [user] = await harness.db.insert(users).values({
+      id: crypto.randomUUID(),
+      name,
+      email: `${name.toLowerCase().replace(/\W/g, "")}-${crypto.randomUUID()}@example.com`,
+      emailVerified: false,
+    }).returning();
+    return user!;
+  }
+
+  async function seedMatch() {
+    const host = await seedUser("Host");
+    const [squad] = await harness.db.insert(squads).values({
+      name: "Squad",
+      normalizedHandle: `squad-${crypto.randomUUID().slice(0, 8)}`,
+      createdBy: host.id,
+    }).returning();
+    await harness.db.insert(squadMembers).values({ squadId: squad!.id, userId: host.id });
+    const [venue] = await harness.db.insert(venues).values({
+      name: "Phi Chi Field", area: "Calvin University", lat: 42.93, lng: -85.58,
+    }).returning();
+    const [match] = await harness.db.insert(matches).values({
+      slug: `ball-${crypto.randomUUID().slice(0, 8)}`,
+      squadId: squad!.id,
+      hostId: host.id,
+      venueId: venue!.id,
+      kickoffAt: new Date(Date.now() + 2 * 60 * 60 * 1000),
+      durationMin: 90,
+      minPlayers: 4,
+      status: "filling",
+    }).returning();
+    return { host, match: match! };
+  }
+
+  async function addPlayer(
+    matchId: string,
+    name: string,
+    rsvp: "in" | "conditional" | "out" | "waitlist",
+    options: { isVerified?: boolean; token?: string } = {},
+  ) {
+    const user = await seedUser(name);
+    await harness.db.insert(matchPlayers).values({
+      matchId,
+      userId: user.id,
+      rsvp,
+      source: "app",
+      isVerified: options.isVerified ?? true,
+    });
+    if (options.token) {
+      await harness.db.insert(pushTokens).values({
+        userId: user.id, token: options.token, platform: "ios", lastSeenAt: new Date(),
+      });
+    }
+    return user;
+  }
+
+  describe("who gets reached", () => {
+    it("reaches a confirmed player who registered a device", async () => {
+      const { match } = await seedMatch();
+      await addPlayer(match.id, "In", "in", { token: "device-in" });
+
+      expect(await reminderRecipients(harness.db, match.id)).toEqual(["device-in"]);
+    });
+
+    it("reaches a conditional pledge, which counts toward the threshold", async () => {
+      const { match } = await seedMatch();
+      await addPlayer(match.id, "Maybe", "conditional", { token: "device-conditional" });
+
+      expect(await reminderRecipients(harness.db, match.id)).toEqual(["device-conditional"]);
+    });
+
+    /**
+     * The one worth being sure of. A waitlisted player has no place, so telling them their
+     * ball is in two hours is a promise the match cannot keep — and `out` said no.
+     */
+    it.each(["waitlist", "out"] as const)("does not reach a %s player", async (rsvp) => {
+      const { match } = await seedMatch();
+      await addPlayer(match.id, "Other", rsvp, { token: `device-${rsvp}` });
+
+      expect(await reminderRecipients(harness.db, match.id)).toEqual([]);
+    });
+
+    it("does not reach a guest the host has not approved", async () => {
+      const { match } = await seedMatch();
+      await addPlayer(match.id, "Pending", "in", { isVerified: false, token: "device-pending" });
+
+      expect(await reminderRecipients(harness.db, match.id)).toEqual([]);
+    });
+
+    it("reaches every device a player has registered", async () => {
+      const { match } = await seedMatch();
+      const player = await addPlayer(match.id, "Two", "in", { token: "device-phone" });
+      await harness.db.insert(pushTokens).values({
+        userId: player.id, token: "device-tablet", platform: "ios", lastSeenAt: new Date(),
+      });
+
+      expect((await reminderRecipients(harness.db, match.id)).sort())
+        .toEqual(["device-phone", "device-tablet"]);
+    });
+  });
+
+  describe("sending", () => {
+    it("sends the two-hour reminder naming the venue and the time", async () => {
+      const { match } = await seedMatch();
+      await addPlayer(match.id, "In", "in", { token: "device-in" });
+      const sender = fakeSender(delivered);
+
+      const result = await sendReminderPush(harness.db, {
+        matchId: match.id, kind: "reconfirm_2h", sender,
+      });
+
+      expect(result).toMatchObject({ sent: 1, failed: 0, retired: 0 });
+      expect(sender.calls[0]?.notification.body).toContain("Phi Chi Field");
+      // The deep-link target, so a tap lands on the match rather than the home screen.
+      expect(sender.calls[0]?.notification.slug).toBe(match.slug);
+    });
+
+    /**
+     * `attendance_close` is the job that marks people absent. The only copy worth sending
+     * would name that outcome to the person it happened to, which is a product decision
+     * nobody has made — and the wrong guess tells somebody they were a no-show moments
+     * before a vouch corrects it.
+     */
+    it("sends nothing for attendance_close, which has no decided copy", async () => {
+      const { match } = await seedMatch();
+      await addPlayer(match.id, "In", "in", { token: "device-in" });
+      const sender = fakeSender(delivered);
+
+      const result = await sendReminderPush(harness.db, {
+        matchId: match.id, kind: "attendance_close", sender,
+      });
+
+      expect(result).toMatchObject({ sent: 0 });
+      expect(sender.calls).toEqual([]);
+      expect(reminderNotification("attendance_close", {
+        slug: "s", venueName: "v", kickoffAt: new Date(),
+      })).toBeNull();
+    });
+
+    /**
+     * The self-healing half. Nothing else in this system deletes a `push_tokens` row, so a
+     * token Apple has declared dead would otherwise fail on every send forever.
+     */
+    it("retires a token Apple rejects as dead, and keeps the live one", async () => {
+      const { match } = await seedMatch();
+      await addPlayer(match.id, "Live", "in", { token: "device-live" });
+      await addPlayer(match.id, "Dead", "in", { token: "device-dead" });
+      const sender = fakeSender((token) =>
+        token === "device-dead"
+          ? { token, status: 410, reason: "Unregistered", outcome: "retire_token" }
+          : delivered(token));
+
+      const result = await sendReminderPush(harness.db, {
+        matchId: match.id, kind: "final_20m", sender,
+      });
+
+      expect(result).toMatchObject({ sent: 1, retired: 1 });
+      const remaining = await harness.db.select({ token: pushTokens.token }).from(pushTokens);
+      expect(remaining.map((row) => row.token)).toEqual(["device-live"]);
+    });
+
+    /**
+     * A transient failure must leave the row alone. Deleting on a 503 turns Apple having a
+     * bad minute into a device that never hears from this product again.
+     */
+    it("keeps a token that failed transiently", async () => {
+      const { match } = await seedMatch();
+      await addPlayer(match.id, "Flaky", "in", { token: "device-flaky" });
+      const sender = fakeSender((token) =>
+        ({ token, status: 503, reason: "ServiceUnavailable", outcome: "failed" }));
+
+      const result = await sendReminderPush(harness.db, {
+        matchId: match.id, kind: "final_20m", sender,
+      });
+
+      expect(result).toMatchObject({ sent: 0, failed: 1, retired: 0 });
+      const remaining = await harness.db.select({ token: pushTokens.token }).from(pushTokens);
+      expect(remaining.map((row) => row.token)).toEqual(["device-flaky"]);
+    });
+
+    it("does not call the transport when nobody has a device", async () => {
+      const { match } = await seedMatch();
+      await addPlayer(match.id, "NoDevice", "in");
+      const sender = fakeSender(delivered);
+
+      const result = await sendReminderPush(harness.db, {
+        matchId: match.id, kind: "reconfirm_2h", sender,
+      });
+
+      expect(result).toMatchObject({ sent: 0, failed: 0, retired: 0 });
+      expect(sender.calls[0]?.tokens).toEqual([]);
+    });
+  });
+});

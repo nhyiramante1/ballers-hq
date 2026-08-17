@@ -1,0 +1,109 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * The `due`-only guard, which is the line standing between this product and notifying a
+ * squad four times.
+ *
+ * **Reminders publish with `Upstash-Retries: 3`**, so a webhook that times out is delivered
+ * again with the same body. `recordReminderDue` answers `duplicate` for those, and CB-14's
+ * whole reason for splitting that answer was a sender on the end of it. Nothing tested the
+ * caller actually respecting the split — the classification had tests, the *use* of it did
+ * not, which is the shape that let `removePlayer` ship without a waitlist promotion.
+ *
+ * Mocked at the module boundary rather than run against a database: what is being asserted
+ * is which branch the route takes, and a real database would add setup that can fail for
+ * reasons unrelated to the claim.
+ */
+const recordReminderDue = vi.fn();
+const sendReminderPush = vi.fn();
+const adjudicateNoShows = vi.fn();
+const apnsSender = vi.fn();
+
+vi.mock("@campus-ball/db", () => ({ getDb: () => ({}) }));
+// Returns the raw body text, not a parsed object: `parseReminderBody` does the parsing, and
+// handing it an object makes every case fail as `validation_failed` — which is exactly what
+// the first version of this file did.
+vi.mock("@/server/qstash/webhook", () => ({
+  verifiedQStashBody: (request: Request) => request.text(),
+}));
+vi.mock("@/server/qstash/service", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/server/qstash/service")>()),
+  recordReminderDue: (...args: unknown[]) => recordReminderDue(...args),
+}));
+vi.mock("@/server/push/notify", () => ({
+  sendReminderPush: (...args: unknown[]) => sendReminderPush(...args),
+}));
+vi.mock("@/server/push/runtime", () => ({ apnsSender: () => apnsSender() }));
+vi.mock("@/server/match/attendance", () => ({
+  adjudicateNoShows: (...args: unknown[]) => adjudicateNoShows(...args),
+}));
+
+const { POST } = await import("./route");
+
+function delivery(kind = "reconfirm_2h") {
+  return new Request("https://ball.example/api/webhooks/qstash/reminder", {
+    method: "POST",
+    body: JSON.stringify({ matchId: "10000000-0000-4000-8000-000000000001", kind }),
+  });
+}
+
+describe("the reminder send guard", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sendReminderPush.mockResolvedValue({ sent: 1, failed: 0, retired: 0 });
+    apnsSender.mockReturnValue(() => Promise.resolve([]));
+  });
+
+  it("sends on a first delivery", async () => {
+    recordReminderDue.mockResolvedValue("due");
+
+    const response = await POST(delivery());
+
+    expect(response.status).toBe(200);
+    expect(sendReminderPush).toHaveBeenCalledTimes(1);
+  });
+
+  /**
+   * The failure this exists to prevent, stated as the test: a QStash retry must not put a
+   * second "your ball is in 2 hours" on every confirmed player's lock screen.
+   */
+  it("sends nothing on a retry of a reminder already delivered", async () => {
+    recordReminderDue.mockResolvedValue("duplicate");
+
+    const response = await POST(delivery());
+
+    expect(await response.json()).toMatchObject({ status: "duplicate", push: null });
+    expect(sendReminderPush).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing for a match the reminder no longer applies to", async () => {
+    recordReminderDue.mockResolvedValue("skipped");
+
+    await POST(delivery());
+
+    expect(sendReminderPush).not.toHaveBeenCalled();
+  });
+
+  /**
+   * A deploy without APNs credentials must be distinguishable from one that reached nobody.
+   * `push: null` says "not configured"; `push: { sent: 0 }` says "configured and nobody was
+   * reachable". Collapsing the two is how a broken production deploy looks healthy.
+   */
+  it("reports null rather than a zero count when APNs is not configured", async () => {
+    recordReminderDue.mockResolvedValue("due");
+    apnsSender.mockReturnValue(null);
+
+    const response = await POST(delivery());
+
+    expect(await response.json()).toMatchObject({ status: "due", push: null });
+    expect(sendReminderPush).not.toHaveBeenCalled();
+  });
+
+  it("still adjudicates attendance on a due close, alongside the send decision", async () => {
+    recordReminderDue.mockResolvedValue("due");
+
+    await POST(delivery("attendance_close"));
+
+    expect(adjudicateNoShows).toHaveBeenCalledTimes(1);
+  });
+});
