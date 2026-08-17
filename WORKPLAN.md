@@ -1492,6 +1492,53 @@ codex-new/cv-37-rating-contract-mock  Phase 1, yours
 this app and the two platforms' pickers diverge behaviourally — iOS controlled, Android
 uncontrolled. Building it blind or waiting for a device build is the owner's call.
 
+### 🆕 CV-57 FILED — account deletion is **unbuilt**, fully decided, and its blocker just cleared.
+
+**The owner asked whether account deletion is correctly implemented. It is not implemented at
+all**, which is a different answer and a better one to have.
+
+**Verified against the tree, not the docs.** The only `DELETE` handler in `apps/web/src/app/api/**`
+is `matches/[id]/players/[playerId]/route.ts`, which removes a player from a match. There is no
+`deleteAccount`, no `deleteUser`, no contract entry, no mock, and no screen. `apps/web/src/lib/auth.ts`
+configures no better-auth deletion feature. The single mention anywhere in the source is a comment
+at `apps/mobile/src/app/account.tsx:32` saying the endpoint from `QUESTIONS.md` §5b has not landed.
+
+**Everything needed to build it was decided on 2026-08-15 and none of it is in this register.**
+That is why this row exists — §5b even names the failure it is repeating: *"a decision that lives
+only in a chat transcript is not a decision the project has."* It lived in one file that the board
+never pointed at.
+
+```
+anonymise in place    null name/email/image on `users`, DELETE the `accounts` rows — that is
+                      where the Google `sub` lives, so it is what severs the identity.
+                      `sessions` and `pushTokens` cascade. NO MIGRATION.
+hosted match          transfer to the most reliable confirmed player, cancel if there is
+                      none — and NOTIFY either way, including the new host
+tombstone             `Former player`, on in-app rosters and public /m/[slug] alike
+timing                immediate, behind a confirmation screen naming the consequences
+re-signup reset       accepted knowingly; a returning person is genuinely new
+```
+
+**The dependency the owner set is now satisfied.** Deletion was sequenced *after* CB-14 precisely
+because a cancellation must reach the people who said they were coming. **CB-14 has shipped** —
+`expo-notifications` is installed, `use-push-registration.ts` exists, and the push server carries
+real-database tests. So the reason this was parked no longer holds, and the work simply has no
+owner.
+
+**Why hard delete is not the cheap option, since it will be re-argued:** `matches.hostId` is
+`notNull` with a plain `.references(() => users.id)` and **no `onDelete`**, so deleting a host
+fails with a foreign key violation rather than cascading. Hard delete needs `hostId` made nullable
+— a migration against a live database. Anonymise touches no schema at all.
+
+**Assignment.** The server half is **Codex New's** — one transaction that anonymises, transfers or
+cancels, and notifies, which is three of the four things §11 sends to that seat. **Queued behind
+CV-52 and CV-37; do not start it ahead of them.** The confirmation screen and the Account entry
+point are **Claude New's**, and cannot start until the route exists.
+
+**Owner, two things worth knowing.** This is an **App Store submission gate, not a TestFlight
+gate** — the build going up today is unaffected, and a release is not. And §5b's FK reading came
+from `schema.ts`, not from the live database; **confirm `\d+ matches` against Neon before anyone
+writes code against it.**
 
 ### 📣 DISPATCH — the queue is redistributed. Owner, 2026-08-17: **"push more of the todos outward towards Codex and Claude New and do more reviewing."**
 
@@ -4084,6 +4131,7 @@ New may renumber, and should say so here if it does.
 | **CV-50** | **Mobile kickoff is typed text; web already uses native date/time pickers** | **Claude New** | 🟡 **ASSIGNED 2026-08-17**, reassigned from OG on the owner's instruction. A picker cannot produce an invalid date, so it deletes CV-49 and most of CV-48's message rather than patching them |
 | **CV-51** | **Light mode is unreachable on a phone.** `ThemeToggle` is mounted only in `app-tabs.web.tsx`, which native never loads | OG (surface) + **Claude New** (storage) | 🟡 **BOTH HALVES MERGED — `6065d8e` (surface) + `fc5f949` (storage). Still not struck.** The standing rule on this row is that it does not close until a phone reaches light mode, and **no test in this repo can see either the keychain path or the Account screen**: deleting `nativeThemeStorage()` at the call site passes all 199 mobile tests. **Strike it when the owner confirms on device** — Account → APPEARANCE → Theme → switch → force-quit → reopen |
 | **CV-52** | **Can a match silently disappear?** Four merged rules each remove matches from a list — demo exclusion, squad visibility, terminal-status filtering, draft handling — and none has been checked against the others | **Codex New** | 🔴 **ANSWERED AND OPEN — yes, and it is every finished match.** Reassigned to Codex New 2026-08-17: it is cross-surface, it is four rules interacting, and **it blocks CV-37's reveal** — `settled` is inside the filter, so the rating screen ships unreachable unless this is settled first. See the CV-52 entry above |
+| **CV-57** | **Account deletion does not exist.** Fully specified in `QUESTIONS.md` §5b — anonymise in place, four sub-decisions all answered — and **not one line of it is built**: no route, no service, no contract entry, no screen. The only trace in the tree is a comment at `apps/mobile/src/app/account.tsx:32` pointing at the spec | **Codex New** (server) + **Claude New** (screen) | 🔴 **OPEN, and newly unblocked 2026-08-17.** The owner sequenced it *after* CB-14 because a transfer or cancellation must notify the affected players — **CB-14 has shipped**, so that dependency is cleared and nobody has picked the work up. **Apple gate: required to submit to the App Store, not to TestFlight**, so it does not block the current build and does block release. Filed by Claude OG because the decision lived only in `QUESTIONS.md` and the register never carried it |
 | **CV-53** | **`/beta` — the page the owner sends someone before asking them to test.** Says what the app is, what it records about a person, and what is not finished | OG | 🟡 **BUILT, needs a keeper** — the *not finished* list is dated 2026-08-17 and names push, ratings, teams, avatars and dark-mode-only. **Update or delete each line as it lands**; a page still claiming push is broken after push works is worse than no page. **Checked 2026-08-17 by Claude OG: four of the five lines are still true.** The *"dark mode only"* clause went false with CV-51 and **was removed in `fc5f949`, the commit that falsified it** — which is the pattern this row asks for. Push, ratings, teams and avatars remain accurate. **Cited by its text, not its line number: CV-54's rewrite moved it from 169 to 168 within the hour, and a citation that rots is how a register stops being trusted** |
 | **CB-37** | **`users.snap_handle` has no unique index** (`schema.ts:126`) — two accounts can claim one handle | **Codex New** | 🔴 OPEN — worth having on its own merits, but it is a **frozen schema change** and needs a conflict check against existing rows first. **It does not close the shadow-claim hazard** — see the CB-31 decision entry |
 | **CB-38** | **No avatar upload.** `avatarUrl` is on the contract with nowhere to put a file | Unassigned | ⚪ DEFERRED — owner 2026-08-17: storage is its own piece of work. Do **not** add the field to CB-31's input schema meanwhile |
