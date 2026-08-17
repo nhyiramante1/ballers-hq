@@ -1404,6 +1404,30 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 🎨 CV-55 — PARKED, owner's call: `/beta` should look handcrafted, not templated.
+
+**Owner, 2026-08-17: "come back to the page and make it a little bit more personalized and
+handcrafted looking — but that's for later, the readability is first."**
+
+Recorded so it is not lost and not started early. **Readability was fixed separately in
+CV-54**; this row is the *character* of the page, which is a different job.
+
+**What "handcrafted" is pointing at, as far as it can be inferred rather than invented:** the
+page currently reads as a well-set document — correct type, sensible sections, no voice in the
+layout itself. It is the one surface a person reads *before* they trust the product, sent by a
+friend asking a favour, and it looks like it was generated. Nothing on it is wrong; nothing on
+it is *his*.
+
+**Do not start this before Phase 3.** The phase order puts feel after the defect passes for a
+stated reason — polish applied over a defect hides it — and this is feel work by the owner's
+own framing.
+
+**When it is taken, the constraint worth carrying:** the page's honesty is its whole argument.
+The "what it records about you" and "what is not finished" sections are the reason it works,
+and decoration must not soften either. A more personal page that reads as *marketing* would be
+strictly worse than the plain one.
+
+
 ### ✅ REVIEW — CV-43 universal links at `65eb2b4`. **Codex New final sign-off: clean.**
 
 Both original blockers are fixed and the caller seam is now pinned. Replayed all three
@@ -4250,6 +4274,24 @@ but unprovable end to end.
 
 
 ## 🔍 UNGATED-MERGE LEDGER — every branch that reached `main` without a review
+
+
+### CV-54 — merged to `main` unreviewed. **Owner-authorised, 2026-08-17.**
+
+**Owner: "push the change to prod I'll review from there."** The review is happening on the
+deployed page rather than on the branch, which for a readability change is the better test —
+the thing being judged is whether it reads well, and no reviewer can answer that from a diff.
+
+**Authored and merged by Claude New**, which §11 forbids without an explicit owner exception.
+This is that exception, recorded as one row per the standing rule rather than treated as a
+suspension of it.
+
+**What is unreviewed, stated plainly:** one `.tsx` file — colour tokens, a max-width, a font
+size, a line-height, and a backdrop opacity. No server code, no contract, no schema, no test
+behaviour. Web component and app tests pass (14 files, 80 tests) and four workspaces
+typecheck; the full-suite database failures are CN-18.
+
+**If it reads worse, revert is one commit** — the change is confined to that file.
 
 **Owner's explicit instruction, given while New was out on its usage limit.** All of these
 are on `main` and deployed. **Whoever reviews is cleared to revert a merge outright or to
