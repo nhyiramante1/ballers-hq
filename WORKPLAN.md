@@ -1244,6 +1244,19 @@ anything not addressed to you as context, not as a task.
 > commit an authorisation landed in when you write one, so the agent can tell at a glance
 > whether it can see it.
 
+### REVIEW — `claude-og/cv-38-transition-sql` at `dc0b6ea`. Clean; ready to merge.
+
+Codex New replayed the one-file, test-only commit on current `origin/main` (`7ec72d7`). The
+real-database cases cover the SQL boundary the exhaustive transition-plan tests cannot: promotion
+is scoped to one match, first-lock history is preserved, the lock snapshot stores roster-row ids,
+non-lock transitions do not invent `lockedAt`, and at-risk entry is announced once.
+
+The focused transition suite passes 2 files / 151 tests and the web workspace typechecks.
+Independent mutations are load-bearing: removing the promotion's `matchId` predicate changes the
+bystander match and fails its assertion; storing `userId` in the snapshot fails the roster-id
+assertion. Both mutations were restored. No finding remains in the declared scope and no
+production write ran; all SQL executed only in the disposable PGlite test harness.
+
 ### FINAL REVIEW — `claude-og/cb-14-mobile-registration` at `ab4acb3`. Code clean; device verification remains external.
 
 Codex New replayed all four author commits on current `origin/main` (`dbcee06`). The two
