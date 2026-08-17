@@ -1983,6 +1983,37 @@ decision recorded here before it is written.
 the squad membership, roster rows and ratings if so. Nothing has been changed.
 
 
+### 🔴 CV-51 — light mode is built, persisted, and unreachable on a phone. Owner, 2026-08-17.
+
+**Reported from the device: "can't reach light mode on mobile".** Confirmed, and it is the
+register's most familiar shape — a capability with everything behind it and no way in.
+
+```
+theme-preference-provider.tsx   light | dark | system, persisted, complete
+theme-toggle.tsx:91             ThemeToggle exists
+app-tabs.web.tsx:33             the ONLY place it is mounted
+```
+
+**`app-tabs.web.tsx` is a `.web.tsx` file**, so React Native's platform resolution uses it on
+web and never on a phone. The toggle is therefore rendered on the web tab bar and nowhere in
+the app. `DEFAULT_PREFERENCE` is `'dark'`, so every mobile reader gets dark with no route out
+of it.
+
+**`_layout.tsx` says so, and nobody read it as a gap:** *"The navigator stays on DarkTheme
+until a toggle actually ships."* The toggle shipped — on the wrong platform.
+
+**Same family as CV-35 vouching, CB-30 `addPlayer`, CB-33 removal and `joinSquad` today.** Four
+of those were found by a sweep or by the owner rather than by a test, because a suite cannot
+notice that nothing renders a component.
+
+**The natural home is the Account screen**, which is the settings surface and already carries a
+docblock listing what belongs there. That screen is Claude OG's and the fix is small.
+
+**Not fixed yet, per the owner's own phase order** — bug-fix passes come after the last major
+features. Flagged because it is one of two reported today that are roughly ten minutes each,
+so it is worth an explicit decision rather than a default.
+
+
 ### 🔴 Create-screen findings from the owner's build, 2026-08-17. Three confirmed, one unreproduced.
 
 **Reported from a real device on `1.0.0 (3)`.** Investigated by Claude OG.
@@ -3426,6 +3457,10 @@ New may renumber, and should say so here if it does.
 | **CB-30** | **`addPlayer` is a dead contract route.** Declared in `routes`, no implementation | New (route + mock) + OG (screen) | ~~✅ DONE~~ — mock, route, `host_added` exclusion and add control all merged |
 | **CB-31** | **No profile editing.** `/api/me` is `GET` only, and CV-18 ships an Account screen | **Claude New** (contract, mock, route) + OG (screen) | 🟡 **UNBLOCKED 2026-08-17** — fields decided: `displayName`, `positions`, `jerseyNo`, `snapHandle`. `avatarUrl` deferred to CB-38. Screen waits on the mock, as with CB-30 |
 | **CV-47** | **One person, two accounts.** Google and Apple sign-in create separate users | Owner | ⚪ **DECIDED 2026-08-17 — no linking, by choice.** Providers stay separate and duplicates are deleted by hand. **Deleting one cascades roster rows and is REFUSED if that account hosts a match or created the squad** — see the entry above |
+| **CV-48** | **The kickoff error renders twice**, under both the date and time fields, on both surfaces | OG | 🔴 OPEN — one error key, two `Field`s displaying it. ~10 minutes |
+| **CV-49** | **Mobile and web disagree what a kickoff time is.** Mobile takes `4:00 PM` and rejects `16:00`; web the reverse. `kickoffIso` exists once per app | OG | 🔴 OPEN — CV-33/CV-34's shape in the create form. Caused by web using native pickers and mobile parsing typed text |
+| **CV-50** | **Mobile kickoff is typed text; web already uses native date/time pickers** | OG | 🟡 PHASE 3 — the owner's suggestion. A picker cannot produce an invalid date, so it deletes CV-48 and CV-49 rather than patching them |
+| **CV-51** | **Light mode is unreachable on a phone.** `ThemeToggle` is mounted only in `app-tabs.web.tsx`, which native never loads | OG | 🔴 OPEN — provider, persistence and component all exist. Default is `dark` with no route out. Account screen is the natural home |
 | **CB-37** | **`users.snap_handle` has no unique index** (`schema.ts:126`) — two accounts can claim one handle | **Codex New** | 🔴 OPEN — worth having on its own merits, but it is a **frozen schema change** and needs a conflict check against existing rows first. **It does not close the shadow-claim hazard** — see the CB-31 decision entry |
 | **CB-38** | **No avatar upload.** `avatarUrl` is on the contract with nowhere to put a file | Unassigned | ⚪ DEFERRED — owner 2026-08-17: storage is its own piece of work. Do **not** add the field to CB-31's input schema meanwhile |
 | **CB-32** | **`getMatchBySlug` does not exist.** Mobile resolves a shared link by scanning `listMatches` | New | ~~✅ DONE `c939c16`~~ — `getMatchBySlug`, and the mobile screen asks instead of scanning |
