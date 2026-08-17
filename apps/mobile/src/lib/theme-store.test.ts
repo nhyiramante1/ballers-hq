@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
+  createDefaultThemeStore,
   createMemoryThemeStore,
+  createSecureStoreThemeStore,
   createWebThemeStore,
   nextThemePreference,
   isThemePreference,
@@ -132,11 +134,119 @@ describe('nextThemePreference', () => {
   });
 });
 
+describe('createSecureStoreThemeStore', () => {
+  /** The two calls this adapter makes, with a keychain that can be told to fail. */
+  function fakeSecureStore(options: { failing?: boolean } = {}) {
+    const values = new Map<string, string>();
+    return {
+      values,
+      async getItemAsync(key: string) {
+        if (options.failing) throw new Error('keychain unavailable');
+        return values.get(key) ?? null;
+      },
+      async setItemAsync(key: string, value: string) {
+        if (options.failing) throw new Error('keychain unavailable');
+        values.set(key, value);
+      },
+    };
+  }
+
+  it('round-trips a preference through the keychain', async () => {
+    const secureStore = fakeSecureStore();
+    const store = createSecureStoreThemeStore(secureStore);
+
+    await store.write('light');
+
+    expect(await store.read()).toBe('light');
+    // Namespaced, so it cannot collide with the auth session sharing this keychain.
+    expect(secureStore.values.get(THEME_PREFERENCE_KEY)).toBe('light');
+  });
+
+  /**
+   * **This flag is the entire bug CV-51 fixes.** `ThemeToggle` renders nothing while a store
+   * reports `false`, so light mode was built, persisted on web, and invisible on a phone.
+   */
+  it('reports itself as persistent, which is what makes the toggle appear', () => {
+    expect(createSecureStoreThemeStore(fakeSecureStore()).persists).toBe(true);
+  });
+
+  it('degrades to no-preference when the keychain refuses, rather than throwing', async () => {
+    const store = createSecureStoreThemeStore(fakeSecureStore({ failing: true }));
+
+    expect(await store.read()).toBeNull();
+    // A failed write must not interrupt somebody changing a theme.
+    await expect(store.write('light')).resolves.toBeUndefined();
+  });
+
+  it('ignores a stored value that is not a preference', async () => {
+    const secureStore = fakeSecureStore();
+    secureStore.values.set(THEME_PREFERENCE_KEY, 'chartreuse');
+
+    expect(await createSecureStoreThemeStore(secureStore).read()).toBeNull();
+  });
+});
+
+describe('createDefaultThemeStore', () => {
+  const noopSecureStore = { async getItemAsync() { return null; }, async setItemAsync() {} };
+
+  /**
+   * Web first, and the ordering is load-bearing: `expo-secure-store` imports fine on web and
+   * refuses at call time, so preferring it there would swap a working adapter for one that
+   * fails on first use — presenting as "the toggle forgot", the exact symptom this removes.
+   *
+   * `localStorage` is stubbed rather than assumed: this suite runs in node, where it does not
+   * exist, and the first version of this test passed a secure store and asserted the web
+   * branch that could never have been taken.
+   */
+  it('prefers web storage when it exists, even if a secure store is offered', async () => {
+    const storage = fakeStorage();
+    vi.stubGlobal('localStorage', storage);
+    try {
+      const store = createDefaultThemeStore(noopSecureStore);
+      await store.write('light');
+
+      expect(store.persists).toBe(true);
+      expect(storage.getItem(THEME_PREFERENCE_KEY)).toBe('light');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  /** Native: no Web Storage, a keychain — the case CV-51 exists for. */
+  it('uses the secure store on native, and reports it as persistent', async () => {
+    const store = createDefaultThemeStore(noopSecureStore);
+
+    expect(store.persists).toBe(true);
+  });
+
+  /**
+   * The honest last resort. It reports `persists: false`, so no toggle is offered — which is
+   * precisely the state the whole app was stuck in before this change.
+   */
+  it('falls back to the memory store when neither is available', () => {
+    expect(createDefaultThemeStore(null).persists).toBe(false);
+    expect(createDefaultThemeStore().persists).toBe(false);
+  });
+});
+
 describe('store persistence reporting', () => {
   // The toggle hides itself on a store that cannot persist, so these flags are the
   // difference between offering a control and withholding it.
   it('reports web storage as persistent and the memory fallback as not', () => {
     expect(createWebThemeStore(fakeStorage()).persists).toBe(true);
+    expect(createMemoryThemeStore().persists).toBe(false);
+  });
+
+  /**
+   * Stated as a set rather than three assertions: the toggle's visibility is decided by this
+   * flag alone, so what matters is that exactly one adapter answers `false`.
+   */
+  it('offers the control on every adapter that survives a restart', () => {
+    const persisting = [
+      createWebThemeStore(fakeStorage()),
+      createSecureStoreThemeStore({ async getItemAsync() { return null; }, async setItemAsync() {} }),
+    ];
+    expect(persisting.every((store) => store.persists)).toBe(true);
     expect(createMemoryThemeStore().persists).toBe(false);
   });
 });
