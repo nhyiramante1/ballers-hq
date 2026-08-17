@@ -1,0 +1,148 @@
+import type { PlayerSummary } from '@campus-ball/shared/contract';
+import { describe, expect, it } from 'vitest';
+
+import {
+  profileFormErrors,
+  profileFormFrom,
+  profileUpdateFrom,
+  togglePosition,
+  type ProfileForm,
+} from './profile-edit';
+
+function player(overrides: Partial<PlayerSummary> = {}): PlayerSummary {
+  return {
+    id: 'user-1',
+    displayName: 'Ama',
+    avatarUrl: null,
+    snapHandle: 'ama.b',
+    positions: ['mid'],
+    jerseyNo: 10,
+    rating: 80,
+    isProvisional: false,
+    matchesPlayed: 6,
+    badge: 'usually',
+    showRate: 0.8,
+    punctualityMinutes: 0,
+    ...overrides,
+  };
+}
+
+const formFor = (p: PlayerSummary, overrides: Partial<ProfileForm> = {}): ProfileForm =>
+  ({ ...profileFormFrom(p), ...overrides });
+
+describe('profileFormFrom', () => {
+  it('shows a null handle and jersey as empty text rather than the word null', () => {
+    const form = profileFormFrom(player({ snapHandle: null, jerseyNo: null }));
+    expect(form.snapHandle).toBe('');
+    expect(form.jerseyNo).toBe('');
+  });
+});
+
+/**
+ * The rule this whole file serves, from `updateProfileInput`'s docblock: absent means leave
+ * it alone, null means clear it. Every case below is one way of getting that wrong.
+ */
+describe('profileUpdateFrom', () => {
+  it('sends nothing at all when nothing changed', () => {
+    const p = player();
+    // Not an empty object: a Save that always posts rewrites every field on every tap and
+    // reports success for an operation that did nothing.
+    expect(profileUpdateFrom(p, profileFormFrom(p))).toBeNull();
+  });
+
+  it('omits the fields that did not change', () => {
+    const p = player();
+    const update = profileUpdateFrom(p, formFor(p, { displayName: 'Ama B' }));
+
+    expect(update).toEqual({ displayName: 'Ama B' });
+    // The failure this pins: a payload carrying snapHandle and jerseyNo unchanged is how a
+    // second editor's change is silently overwritten.
+    expect(update).not.toHaveProperty('snapHandle');
+    expect(update).not.toHaveProperty('jerseyNo');
+  });
+
+  it('sends null, not empty string, when a handle is cleared', () => {
+    const p = player();
+    // `""` is a handle of length zero and the schema's .min(2) refuses it, so the reader
+    // would be told their input was invalid when they had asked to remove it.
+    expect(profileUpdateFrom(p, formFor(p, { snapHandle: '' }))).toEqual({ snapHandle: null });
+  });
+
+  it('sends null, not zero, when a jersey number is cleared', () => {
+    const p = player();
+    // `Number('')` is 0, which is a jersey number the server refuses rather than an erasure.
+    expect(profileUpdateFrom(p, formFor(p, { jerseyNo: '' }))).toEqual({ jerseyNo: null });
+  });
+
+  it('treats an edit that returns to the original as no change', () => {
+    const p = player();
+    const touched = formFor(p, { displayName: 'Something else' });
+    const returned = { ...touched, displayName: p.displayName };
+
+    // A dirty-flag implementation sends this; comparing against the loaded player does not.
+    expect(profileUpdateFrom(p, returned)).toBeNull();
+  });
+
+  it('ignores surrounding whitespace rather than treating it as an edit', () => {
+    const p = player();
+    expect(profileUpdateFrom(p, formFor(p, { displayName: '  Ama  ' }))).toBeNull();
+  });
+
+  it('treats reordering positions as a change, because order is the primary', () => {
+    const p = player({ positions: ['mid', 'fwd'] });
+    const update = profileUpdateFrom(p, formFor(p, { positions: ['fwd', 'mid'] }));
+
+    // A set comparison would call this unchanged. Index 0 is the primary position, so
+    // swapping them is exactly the edit somebody meant to make.
+    expect(update).toEqual({ positions: ['fwd', 'mid'] });
+  });
+
+  it('does not send a null handle for somebody who never had one', () => {
+    const p = player({ snapHandle: null });
+    expect(profileUpdateFrom(p, profileFormFrom(p))).toBeNull();
+  });
+});
+
+describe('profileFormErrors', () => {
+  const p = player();
+
+  it('refuses an emptied display name, which is not a thing you can have none of', () => {
+    expect(profileFormErrors(formFor(p, { displayName: '' }))).toContain('display_name_too_short');
+  });
+
+  it('allows an emptied handle and jersey, because those are nullable', () => {
+    expect(profileFormErrors(formFor(p, { snapHandle: '', jerseyNo: '' }))).toEqual([]);
+  });
+
+  it('rejects a jersey that is not a plain whole number', () => {
+    // Number() accepts all three of these in ways the reader would not expect: '' is 0,
+    // '1.5' is 1.5, '-3' is -3.
+    for (const jerseyNo of ['12abc', '1.5', '-3']) {
+      expect(profileFormErrors(formFor(p, { jerseyNo }))).toContain('jersey_not_a_number');
+    }
+  });
+
+  it('holds the contract bounds so the reader is told which field is wrong', () => {
+    expect(profileFormErrors(formFor(p, { jerseyNo: '0' }))).toContain('jersey_out_of_range');
+    expect(profileFormErrors(formFor(p, { jerseyNo: '100' }))).toContain('jersey_out_of_range');
+    expect(profileFormErrors(formFor(p, { snapHandle: 'a' }))).toContain('snap_handle_too_short');
+  });
+
+  it('refuses a third position, matching the owner two-position decision', () => {
+    expect(profileFormErrors(formFor(p, { positions: ['gk', 'def', 'mid'] })))
+      .toContain('too_many_positions');
+  });
+});
+
+describe('togglePosition', () => {
+  it('adds and removes', () => {
+    expect(togglePosition(['mid'], 'fwd')).toEqual(['mid', 'fwd']);
+    expect(togglePosition(['mid', 'fwd'], 'mid')).toEqual(['fwd']);
+  });
+
+  it('drops the oldest at the cap rather than ignoring the tap', () => {
+    // A chip that silently does nothing reads as broken — F-2. Somebody at two positions
+    // tapping a third has plainly said what they want.
+    expect(togglePosition(['gk', 'def'], 'fwd')).toEqual(['def', 'fwd']);
+  });
+});
