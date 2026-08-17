@@ -16,14 +16,23 @@ describe("deliveryOutcome", () => {
   });
 
   /**
-   * The two ways Apple says "this device is gone": the app was deleted (410), or the token
-   * belongs to the other environment (400 `BadDeviceToken`). Nothing else in this system
-   * ever removes a `push_tokens` row, so without this the table only grows and every send
-   * repeats the same failure.
+   * 410 is Apple stating the device no longer has the app, and it is the *only* retirement
+   * signal. Nothing else here removes a `push_tokens` row, so without this the table only
+   * grows and every send repeats the same failure.
    */
-  it("retires a token Apple says is dead", () => {
+  it("retires a token on 410, which is Apple saying the app is gone", () => {
     expect(deliveryOutcome(410)).toBe("retire_token");
-    expect(deliveryOutcome(400, "BadDeviceToken")).toBe("retire_token");
+  });
+
+  /**
+   * **The blocker Codex New found.** Apple answers `BadDeviceToken` for a production token
+   * sent to the sandbox host, so retiring on it means one wrong `APNS_ENVIRONMENT` deletes
+   * every valid TestFlight token — repeatedly, since the app re-registers on each launch and
+   * the next reminder deletes the row again. A genuinely malformed token just keeps failing,
+   * which is visible in the logs and costs nothing.
+   */
+  it("does NOT retire on BadDeviceToken, which is usually the wrong environment", () => {
+    expect(deliveryOutcome(400, "BadDeviceToken")).toBe("failed");
   });
 
   /**

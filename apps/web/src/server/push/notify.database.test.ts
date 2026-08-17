@@ -130,6 +130,32 @@ describe("reminder push against a real database", () => {
       expect(await reminderRecipients(harness.db, match.id)).toEqual([]);
     });
 
+    /**
+     * **The blocker Codex New found with a real-database mutation.** `push_tokens.platform`
+     * and the contract both admit `android`, and the first version selected only the token —
+     * so an Android registration went to Apple's transport, was refused, and was then
+     * *deleted* by the retirement path. The row is left intact for its own transport.
+     */
+    it("does not send an Android registration to Apple", async () => {
+      const { match } = await seedMatch();
+      const player = await addPlayer(match.id, "Pixel", "in");
+      await harness.db.insert(pushTokens).values({
+        userId: player.id, token: "android-device-token", platform: "android", lastSeenAt: new Date(),
+      });
+
+      expect(await reminderRecipients(harness.db, match.id)).toEqual([]);
+    });
+
+    it("reaches the iOS device of a player who has both", async () => {
+      const { match } = await seedMatch();
+      const player = await addPlayer(match.id, "Both", "in", { token: "ios-device" });
+      await harness.db.insert(pushTokens).values({
+        userId: player.id, token: "android-device", platform: "android", lastSeenAt: new Date(),
+      });
+
+      expect(await reminderRecipients(harness.db, match.id)).toEqual(["ios-device"]);
+    });
+
     it("reaches every device a player has registered", async () => {
       const { match } = await seedMatch();
       const player = await addPlayer(match.id, "Two", "in", { token: "device-phone" });

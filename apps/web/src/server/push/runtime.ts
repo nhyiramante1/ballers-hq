@@ -13,18 +13,27 @@ import { createApnsSender, type ApnsEnvironment, type ApnsSender } from "./apns"
 let cached: ApnsSender | null = null;
 
 /**
- * Sandbox unless explicitly told otherwise, and **the default is the safe direction**: a
- * production token rejected by sandbox answers `BadDeviceToken`, which this treats as a dead
- * token and retires — annoying but self-correcting on the next app launch. A sandbox token
- * sent to production silently fails to arrive with a 200, which is unfalsifiable from here.
+ * **Explicit or nothing. The silent sandbox default was a blocker and the reasoning behind
+ * it was wrong.**
  *
- * A TestFlight build is a *production* build, so the first real device test needs
- * `APNS_ENVIRONMENT=production` set in Vercel. Named rather than inferred from `NODE_ENV`:
- * this project's staging and production run the same build, and inferring it is how the
- * two environments get silently crossed.
+ * I argued that defaulting to sandbox failed safe, because a production token rejected there
+ * answers `BadDeviceToken` and would self-correct. Codex New showed it does the opposite: the
+ * old `deliveryOutcome` retired on `BadDeviceToken`, so a missing or misspelled value would
+ * **delete every valid TestFlight token in the table** — and not once, because the app
+ * re-registers on launch and the next reminder deletes the row again. The retirement rule is
+ * fixed separately; this makes the setting impossible to get wrong by omission.
+ *
+ * Named rather than inferred from `NODE_ENV`: this project's staging and production run the
+ * same build, and inferring it is how the two environments get silently crossed. **A
+ * TestFlight build is a production build**, so device testing needs `production`.
  */
 export function apnsEnvironment(): ApnsEnvironment {
-  return process.env.APNS_ENVIRONMENT === "production" ? "production" : "sandbox";
+  const value = process.env.APNS_ENVIRONMENT;
+  if (value === "production" || value === "sandbox") return value;
+  throw new Error(
+    "APNS_ENVIRONMENT must be \"sandbox\" or \"production\" when APNs is configured. " +
+      "See .env.example. A TestFlight build is a production build.",
+  );
 }
 
 /**
