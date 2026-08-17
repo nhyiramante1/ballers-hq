@@ -17,7 +17,8 @@
     "./reminders": "./src/reminders/index.ts",
     "./theme": "./src/theme.ts",
     "./time": "./src/time/index.ts",
-    "./squad": "./src/squad/index.ts"
+    "./squad": "./src/squad/index.ts",
+    "./linking": "./src/linking/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

@@ -1,5 +1,7 @@
 import { BUNDLE_ID } from "@campus-ball/shared/config";
 
+import { APPLE_TEAM_ID } from "@/lib/apple-client-secret";
+
 /**
  * The domain half of universal links — CV-43.
  *
@@ -18,39 +20,29 @@ import { BUNDLE_ID } from "@campus-ball/shared/config";
  * **No `.json` extension, and no redirect.** Apple fetches this exact path and does not
  * follow redirects for it.
  *
- * ## The Team ID
+ * ## The Team ID is imported, not configured
  *
- * Held in `APPLE_TEAM_ID` rather than committed, because it is the one value here that is
- * account-specific — the bundle id is already declared in the frozen config and imported
- * rather than retyped.
+ * **The first version of this file read an invented `APPLE_TEAM_ID` environment variable**
+ * that existed nowhere else in the repository, so a normal deploy would have returned 503
+ * forever — and it shipped with a test asserting that 503 as the expected path, which made
+ * the repository's own configuration look like the failure case. Caught in review by
+ * Codex New.
  *
- * **A missing Team ID returns 503 rather than a document with a hole in it**, and that is
- * the important decision in this file. Apple's CDN caches what it fetches, so serving a
- * malformed association once can keep universal links broken well after the value is
- * corrected — and the symptom, links opening Safari, looks exactly like not having deployed
- * yet. Failing loudly costs a deploy; failing quietly costs a debugging session against a
- * cache nobody here controls.
+ * The value is a **public identifier**, not a secret: it already sits in
+ * `apple-client-secret.ts` as a committed constant and in `.env.example` as `APNS_TEAM_ID`.
+ * Importing the existing declaration means there is no configuration step, nothing to forget
+ * at deploy time, and no second copy to drift — the same argument `APPLE_SERVICES_ID` makes
+ * one line below it.
  */
 export const dynamic = "force-dynamic";
 
 export function GET() {
-  const teamId = process.env.APPLE_TEAM_ID;
-
-  if (!teamId) {
-    return new Response(
-      JSON.stringify({
-        error: "APPLE_TEAM_ID is not set, so no valid association can be served.",
-      }),
-      { status: 503, headers: { "content-type": "application/json" } },
-    );
-  }
-
   return new Response(
     JSON.stringify({
       applinks: {
         details: [
           {
-            appIDs: [`${teamId}.${BUNDLE_ID}`],
+            appIDs: [`${APPLE_TEAM_ID}.${BUNDLE_ID}`],
             /**
              * Scoped to the share path deliberately, rather than claiming the whole origin.
              * `/` would hand the app every link on this domain — including `/sign-in`, whose

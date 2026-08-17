@@ -1,5 +1,7 @@
 import { BUNDLE_ID } from "@campus-ball/shared/config";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
+
+import { APPLE_TEAM_ID } from "@/lib/apple-client-secret";
 
 import { GET } from "./route";
 
@@ -9,44 +11,40 @@ import { GET } from "./route";
  * A wrong association does not error anywhere in this system — iOS just opens Safari, which
  * is indistinguishable from not having deployed. So the assertions below are the only place
  * these claims are checked at all.
+ *
+ * **The deleted test is worth naming.** An earlier version asserted a 503 when an invented
+ * `APPLE_TEAM_ID` environment variable was absent — encoding the repository's own normal
+ * configuration as the expected failure path, and making a permanently broken deploy look
+ * tested. The variable is gone and so is the test; the id is imported now, so there is no
+ * state in which it can be missing.
  */
-const ORIGINAL = process.env.APPLE_TEAM_ID;
-afterEach(() => {
-  if (ORIGINAL === undefined) delete process.env.APPLE_TEAM_ID;
-  else process.env.APPLE_TEAM_ID = ORIGINAL;
-});
-
 describe("apple-app-site-association", () => {
-  it("refuses to serve a document with a hole in it", async () => {
-    delete process.env.APPLE_TEAM_ID;
-
-    const response = GET();
-
-    // 503 rather than a 200 carrying `undefined.com.nhyiramante.realballers`. Apple caches
-    // what it fetches, so serving a malformed association once outlives the fix.
-    expect(response.status).toBe(503);
-  });
-
-  it("serves application/json, which is the requirement a static file would fail", async () => {
-    process.env.APPLE_TEAM_ID = "TEAM123456";
-
+  it("serves application/json, which is the requirement a static file would fail", () => {
     const response = GET();
 
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("application/json");
   });
 
-  it("names this app, using the frozen bundle id rather than a second copy of it", async () => {
-    process.env.APPLE_TEAM_ID = "TEAM123456";
-
+  it("names this app from the existing declarations rather than a second copy", async () => {
     const body = await GET().json();
 
-    expect(body.applinks.details[0].appIDs).toEqual([`TEAM123456.${BUNDLE_ID}`]);
+    // Both halves are imported, so a bundle rename or a team change reaches this without
+    // anybody remembering that the association also names them.
+    expect(body.applinks.details[0].appIDs).toEqual([`${APPLE_TEAM_ID}.${BUNDLE_ID}`]);
+  });
+
+  it("always has a team id, because there is no configuration step left to forget", async () => {
+    const body = await GET().json();
+    const [appId] = body.applinks.details[0].appIDs;
+
+    // The shape Apple rejects, and the one the env-var version would have shipped on every
+    // deploy: a leading `undefined.` in front of the bundle id.
+    expect(appId).not.toMatch(/^undefined\./);
+    expect(appId.split(".")[0]).toBeTruthy();
   });
 
   it("claims the share path and nothing else", async () => {
-    process.env.APPLE_TEAM_ID = "TEAM123456";
-
     const body = await GET().json();
     const paths = body.applinks.details[0].components.map((c: { "/": string }) => c["/"]);
 

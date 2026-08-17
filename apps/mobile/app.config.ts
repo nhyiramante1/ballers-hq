@@ -4,6 +4,12 @@ import type { ConfigContext, ExpoConfig } from "expo/config";
 // barrel's extensionless re-exports fail there. config.ts has no imports of its own,
 // so it loads cleanly. See WORKPLAN.md §7.0.
 import { APP_NAME, APP_SCHEME, BUNDLE_ID, SITE_URL } from "@campus-ball/shared/config";
+// A package subpath for the same reason `/config` is one, and deliberately not a relative
+// import of `apps/mobile/src/**`: the note above records that this file is evaluated by a
+// different loader than the app, and `src/linking/index.ts` has no imports of its own, so it
+// resolves as cleanly as `config.ts` does. The Expo CLI is not materialised in this worktree,
+// so evaluation could not be re-run here — flagged for the reviewer rather than assumed.
+import { SHARE_PATH_PREFIX } from "@campus-ball/shared/linking";
 
 /**
  * Static defaults live in app.json; this layer supplies the identity values so the
@@ -75,12 +81,19 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
      * it requires `/.well-known/assetlinks.json`, which is **not yet served** — see CV-44.
      * Until it is, this is inert rather than wrong: an unverified filter simply does not
      * claim the link.
+     *
+     * **The trailing slash on `pathPrefix` is load-bearing.** Android matches `pathPrefix` as
+     * a literal prefix of the path, not as a path *segment* — so `"/m"` also claims
+     * `/matches/{id}`, which exists on web as the authenticated dashboard route and has no
+     * mobile screen behind it. The app would have swallowed those links and shown nothing.
+     * Caught in review by Codex New; `pathPrefixMatches` in `@campus-ball/shared/linking` is the rule under
+     * test, because asserting the literal here would only restate it.
      */
     intentFilters: [
       {
         action: "VIEW",
         autoVerify: true,
-        data: [{ scheme: "https", host: new URL(SITE_URL).host, pathPrefix: "/m" }],
+        data: [{ scheme: "https", host: new URL(SITE_URL).host, pathPrefix: SHARE_PATH_PREFIX }],
         category: ["BROWSABLE", "DEFAULT"],
       },
     ],
