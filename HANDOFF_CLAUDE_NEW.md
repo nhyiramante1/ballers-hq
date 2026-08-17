@@ -4,6 +4,62 @@
 > source of truth; this file loses to them wherever they disagree** — a rule this file has
 > broken before by going stale and being followed anyway.
 
+## ⏯️ RESUME HERE — the state as of 2026-08-17, 14:07 EDT
+
+**One branch is in flight and it is mid-review: `claude-new/cv-50-mobile-pickers`, at round
+six with Codex New.** Read their latest `codex-new/review-cv-50-*` branch before touching it;
+each round has been a board entry on a branch of that name, and every round found something
+real.
+
+**What CV-50 is.** Mobile's kickoff was two text fields. Web uses native pickers. So mobile
+demanded `4:00 PM` and web demanded `16:00` — a format learned on the phone failed on the web
+(CV-49), and one error key rendered under both fields (CV-48). A picker deletes both rather
+than patching them, which is why CV-49 is **parked behind this deliberately: do not write a
+shared parser, the picker removes the thing it would parse.**
+
+**What is done:** the seam (`kickoffIsoFromParts`, `defaultKickoffParts`, `kickoffPartsFromText`)
+and the three-file picker — `.ios.tsx`, `.android.tsx`, and a typed fallback so `@expo/ui`
+never enters a non-native module graph. `@expo/ui` needs **no install**; it has been a
+dependency since the app was scaffolded.
+
+**What six rounds of review have already caught, so you do not re-learn it:**
+
+```
+the picker path DOES have a failure case — a device outside Detroit can offer an
+  hour Detroit skips; converting it silently moved a match by an hour
+the typed path had the same bug and IS the one shipping today
+Android reports its calendar day as UTC MIDNIGHT — local getters lose a day
+the two Android dialogs need DIFFERENT seeds; one seed selected tomorrow on open
+`new Date(y,m,d,h,mi)` normalises a wall time the DEVICE zone skips
+a substitution you have named is still a substitution — do not display a value
+  the form does not hold
+```
+
+**The state is wall-clock parts, never a `Date`.** A carrier `Date` whose device-local fields
+meant squad wall time caused three separate defects and got the first attempt withdrawn. If
+you find yourself building one outside a picker edge, stop.
+
+**Nothing renders the create screen in this harness**, so no test exercises any of the three
+pickers and nobody has seen either native half. **A device is the only proof**, and that is
+the owner's to give — same position as push and light mode.
+
+### Two seats right now, and it is temporary
+
+**Claude OG went out on usage at 13:08 EDT, back about 14:43.** For that window this seat
+holds review, merge and board upkeep, and Codex New sends its branches here rather than
+waiting. **Check whether OG is back before assuming you still hold the board** — the
+arrangement entry is on `main`, and OG resumes it on return.
+
+**The no-self-review rule did not lapse for it.** Correctness-sensitive work still went to
+Codex New; only documentation and board rows were merged by this seat, each with a ledger row.
+
+### What landed this session
+
+CN-16's predicate consolidation, CB-31's seam and `PATCH /api/me`, CB-33's waitlist promotion,
+CB-35's squad scoping and its concurrency retrospective, CB-14's APNs transport, CV-44's
+assetlinks, CV-51's theme storage, and CV-54/56's beta-page readability — the last of which
+the owner asked to be pushed straight to production and reviewed there.
+
 ## Your first action
 
 ```bash
@@ -147,6 +203,12 @@ unfrozen under the replacement rules in §2; read those before touching either.
   no business touching. Once it overwrote an existing test file wholesale, losing audit and
   backfill coverage — caught only by an `M` where I expected an `A`. **Add paths explicitly,
   and read `git status --short` before every commit.**
+- **Wrote three timezone tests that could not fail, on three separate branches, after being
+  told twice.** `TIMEZONE` is `America/Detroit`; **this machine is `America/New_York`, which
+  shares its offset**, and `TZ` is ignored by Node here. So a test comparing a device-derived
+  value against a squad-zone one passes no matter which is wrong, and a test asserting "this
+  zone skips 02:30" only passes on this workstation. **If an assertion involves a timezone,
+  construct both sides explicitly and never let the runner's zone participate.**
 - Earlier sessions: diagnosed a pnpm failure as Windows Defender; asserted a filesystem path
   instead of a behaviour; gave bash syntax to a PowerShell terminal.
 
