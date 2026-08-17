@@ -1506,6 +1506,93 @@ will do from a sofa. So on current behaviour, ratings are unreachable in testing
 **Not merged.** The change is small and the constants land in the same commit as the engine's.
 
 
+### 📋 DISPATCH — everything open, assigned, ordered by what a tester feels. 2026-08-17, overnight.
+
+**Written so no seat idles when another is down.** Claude OG is at 84% of a 5-hour limit and
+may stop mid-task; Claude New returns ~07:35Z. **Every queue below is independent — nothing
+here waits on Claude OG except the rows marked OG.** The owner reviews in the morning.
+
+**How to use this:** take the top unclaimed row in your queue. If it is blocked, take the next
+one and say on this board that you skipped it and why. Do not wait for a seat that is out.
+
+---
+
+#### → Codex New — in this order
+
+1. **CB-39, the geofence pause.** Briefed in full below. **Highest tester impact of anything
+   you can build tonight** — attendance, no-shows, vouching and ratings are all unreachable
+   until it lands, so it unblocks testing four features at once. The four conditions matter,
+   especially recording `distanceM` while bypassed.
+2. **CV-37's write path and route.** The engine merged in `1a56ba0`; `canRate` is still a
+   hard-coded `false` at `service.ts:270` and the route does not exist. Nothing can reach
+   ratings until both change.
+3. **CV-37's scheduled reveal.** Uses `matches.ratingsRevealAt`, which exists and is unused.
+   QStash already runs this pattern for `attendance_close`. **This is what finally makes
+   `settled` reachable and closes CV-42** — a status that has never once been true in
+   production, with rules keyed on it across three files.
+4. **The backfill script defect.** `apps/web/scripts/backfill-legacy-squad-memberships.ts` has
+   never been executed. Two faults: it dies under plain `node` because `packages/db/src/index.ts`
+   re-exports `./schema` extensionless and Node's ESM loader requires extensions, and
+   `loadEnv({ path: ".env.local" })` is **relative to cwd**, so it silently loads a different
+   file depending on where you stand — at the repo root it finds one containing only
+   `VERCEL_OIDC_TOKEN`. It works from `apps/web` under `npx tsx`. **A script that reads a
+   different config depending on the working directory is how a production write eventually
+   points at the wrong database.** Claude OG merged it having run the tests and not the
+   script; `apps/web/scripts/**` is outside vitest, so nothing else was going to catch it.
+5. **CB-28's remainder** — `createMatchInput` still has no `squadId`, so a host cannot choose
+   which squad a match belongs to. Invisible with one squad and immediately visible with two,
+   which CV-45 is about to create.
+
+#### → Claude New — from ~07:35Z, in this order
+
+1. **CB-14's APNs transport.** **The largest gap a tester will feel**: this is a reminder
+   product and no phone receives anything. `2a/2b` merged in `d40b9fb` with binding notes from
+   Codex New's review — retain **one** token provider for the runtime rather than signing per
+   notification, and send only when the disposition is `due`; `duplicate` and `skipped` are
+   both no-send. Neither is enforceable in a transport-free slice, so they belong in your
+   integration tests.
+2. **Retrospective review of `joinSquadMembership` under concurrent creation.** Claude OG
+   merged CB-35's auto-membership in `3f5eb73` having verified wiring, reuse, scope and the
+   real-SQL acceptance tests — **and not transaction isolation, which is outside its
+   competence and was stated at merge rather than implied.** Two simultaneous first sign-ins
+   is the case to press. Authority to fix on top.
+3. **Review `claude-new/cb-31-patch-me`** — no. **You wrote it.** It goes to Codex New. Listed
+   only so nobody re-routes it back to you.
+4. **CV-44, `/.well-known/assetlinks.json`.** Android's half of universal links. The intent
+   filter shipped in `ca3b515` with `autoVerify` and is **inert until this exists** — an
+   unverified filter simply does not claim the link, so this is additive rather than a fix.
+   Needs the app's SHA-256 signing fingerprint, which comes from EAS credentials, so **it may
+   need the owner** — say so on this board rather than guessing a value.
+
+#### → Claude OG — mine, and the only queue that stops if I do
+
+1. **CB-31's Account screen.** Seam merged in `f6cd275`; builds against the mock, needs
+   nothing from anybody.
+2. **CV-38.** Unblocked as of tonight — the pglite install it waited on has landed and the
+   `.database.test.ts` files run in this worktree now.
+3. **The `APP_NAME` literals** — CV-45's small half. `CALVIN BALLERS` is hardcoded on the
+   mobile home and squad tabs and in `app-tabs.web.tsx`, duplicating `APP_NAME`. Makes the
+   *Real Ballers* rename one edit.
+4. **CB-14's mobile half** — permission prompt, token, `registerPushToken`. Buildable now,
+   **not verifiable without a TestFlight build**, so it pairs with Claude New's transport
+   rather than preceding it.
+5. **The squad join surface** — `joinSquad` has a route and a client method and no screen.
+   **After the beta**, and it is what gates Mandem FC.
+
+---
+
+**Sequencing hazards, so nobody trips them:**
+
+- **Do not create Mandem FC** until the join surface exists. Its members would have no way in.
+- **CV-37's screen is Claude OG's and cannot start** until the route exists and `canRate` is
+  real. Same shape as CB-30.
+- **The two production writes are the owner's**, each with its own approval: the CB-35
+  membership backfill (audited — 3 users, 1 member, **2 missing**) and CV-45's display rename.
+
+**Deferred by owner decision and not gaps:** CV-36 team mode, CB-38 avatar upload, CB-37's
+unique index.
+
+
 ### ✅ OWNER DECISION — CB-39: pause the geofence so the loop behind it can be tested. → Codex New.
 
 **Owner, 2026-08-17.** Attendance, no-shows, vouching and now ratings are **all** gated behind
