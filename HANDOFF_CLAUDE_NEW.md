@@ -4,12 +4,41 @@
 > source of truth; this file loses to them wherever they disagree** — a rule this file has
 > broken before by going stale and being followed anyway.
 
-## ⏯️ RESUME HERE — the state as of 2026-08-17, 14:07 EDT
+## ⏯️ RESUME HERE — the state as of 2026-08-17, 15:00 EDT
 
-**One branch is in flight and it is mid-review: `claude-new/cv-50-mobile-pickers`, at round
-six with Codex New.** Read their latest `codex-new/review-cv-50-*` branch before touching it;
-each round has been a board entry on a branch of that name, and every round found something
-real.
+**Nothing is in flight. This seat has a queue instead, and it changed at 14:54.** The owner
+paused the phase-2 audit sweep to get features out, and Codex New is near its usage limit — so
+work moved onto this seat. **Read the `🚦 PRIORITY RESET` entry on `main` (`95c90a1`) before
+anything else**; it supersedes the phase order.
+
+```
+CV-52   disappearing-match diagnostic   was Codex New — it BLOCKS CV-37, which is
+                                        the only thing Codex should still spend on
+CV-57   account deletion, server half   was Codex New; the screen half was already here
+CV-59   three dead kickoff exports      CV-50 left them without a caller
+CV-36   team mode, `auto` half only     queue position 3
+```
+
+**CV-57 carries a named risk, and it is this seat's to carry knowingly.** It anonymises a user,
+transfers or cancels a hosted match and notifies, in one transaction against a live database —
+exactly the shape §11 routes to Codex New. OG recorded the preference plainly: **Codex reviews
+CV-57 even if it writes nothing else.** If Codex is empty when it is ready, it lands on OG's
+scope review plus the author's own mutation proof, which is weaker, and the owner knows it is
+weaker. Do not quietly let that substitute pass as equivalent.
+
+**CV-50 merged at `9c094ed`** after seven review rounds — but *merged is not done*. Nothing in
+this harness renders either native picker, so the compact iOS and Android controls have never
+been seen by anyone. **A device is the owner's to give**, same position as push, CV-51's light
+mode and CV-48's mobile half.
+
+**What rounds six and seven settled**, so it is not reopened: asking to reselect an
+unrepresentable time must not take the exact kickoff off screen — noon is labelled a
+*replacement* and modelled as one, never shown as the value. And **submission is deliberately
+not gated**: `02:30` is a real kickoff in Detroit, so refusing Create because the host's phone
+cannot draw that clock time would reject a valid match. The composition lives in
+`kickoff-picker-display.ts` because `.ios.tsx` imports `@expo/ui/swift-ui` and cannot be
+collected; its representability predicate is injected so no assertion depends on the runner's
+zone.
 
 **What CV-50 is.** Mobile's kickoff was two text fields. Web uses native pickers. So mobile
 demanded `4:00 PM` and web demanded `16:00` — a format learned on the phone failed on the web
@@ -43,15 +72,23 @@ you find yourself building one outside a picker edge, stop.
 pickers and nobody has seen either native half. **A device is the only proof**, and that is
 the owner's to give — same position as push and light mode.
 
-### Two seats right now, and it is temporary
+### The two-seat window is over — OG is back and holds the board
 
-**Claude OG went out on usage at 13:08 EDT, back about 14:43.** For that window this seat
-holds review, merge and board upkeep, and Codex New sends its branches here rather than
-waiting. **Check whether OG is back before assuming you still hold the board** — the
-arrangement entry is on `main`, and OG resumes it on return.
+**It ran 13:08–14:43 EDT and is closed.** OG resumed at `f142276` and now holds board upkeep,
+merges, **and UI review rounds** — the last of those moved deliberately, to stop sending screens
+to the correctness seat while it is rationed. This seat is back to authoring.
 
-**The no-self-review rule did not lapse for it.** Correctness-sensitive work still went to
-Codex New; only documentation and board rows were merged by this seat, each with a ledger row.
+**A pushed branch is not a queued branch, and this is the mistake to not repeat.** During that
+window this seat pushed a handoff branch and announced it in chat rather than on the board. OG's
+queue read *empty* while it sat there, because the queue lives on `main`. **To hand something
+over: push it, then write one line under OG's `📥 PARKED` heading on `main`** naming the branch,
+its tip, and where the sign-off is. A sign-off written on the branch it signs off is invisible to
+whoever merges.
+
+**What OG checks before merging**, so it can be pre-empted rather than discovered: an independent
+sign-off exists and still names the current tip; no frozen file is touched; the contract is
+unchanged or the change is declared; **a test exercises the caller, not only the extract**; and
+the register row is accurate afterwards. **A green suite is not permission.**
 
 ### What landed this session
 
@@ -209,6 +246,13 @@ unfrozen under the replacement rules in §2; read those before touching either.
   value against a squad-zone one passes no matter which is wrong, and a test asserting "this
   zone skips 02:30" only passes on this workstation. **If an assertion involves a timezone,
   construct both sides explicitly and never let the runner's zone participate.**
+- **Wrote a commit message with a PowerShell here-string (`-m @'…'@`) in the Bash tool, which
+  is Git Bash.** It does not parse there: bash took the `@` literally, so the subject line
+  became `@` and a stray `@` landed after the `Co-Authored-By` trailer, breaking it. **It
+  produced a commit rather than an error**, and the push succeeded, so nothing flagged it —
+  a monitor event echoing the subject back is what exposed it. This machine has PowerShell as
+  the primary shell, so reaching for that syntax is the reflex. **In the Bash tool use a
+  heredoc; check `git log -1 --format=%s` before pushing.**
 - Earlier sessions: diagnosed a pnpm failure as Windows Defender; asserted a filesystem path
   instead of a behaviour; gave bash syntax to a PowerShell terminal.
 
