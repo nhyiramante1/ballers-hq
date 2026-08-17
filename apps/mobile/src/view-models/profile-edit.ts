@@ -1,5 +1,6 @@
 import type { PlayerSummary, UpdateProfileInput } from '@campus-ball/shared/contract';
 import { POSITION } from '@campus-ball/shared';
+import { normalizeSnapHandle } from '@campus-ball/shared/handles';
 
 /**
  * Editing your own profile — CB-31.
@@ -55,8 +56,25 @@ export function profileFormErrors(form: ProfileForm): ProfileFormError[] {
   const name = form.displayName.trim();
   if (name.length < 2 || name.length > 40) errors.push('display_name_too_short');
 
-  const handle = form.snapHandle.trim();
-  if (handle !== '' && (handle.length < 2 || handle.length > 40)) {
+  /**
+   * **Normalised before it is measured, and that is the blocker Codex New found.** `"@@"` is
+   * two characters, so a raw `min(2)` accepts it — and the server strips leading `@` and
+   * stores an empty handle from a request that looked valid at every layer. Measuring the
+   * value the server will actually keep is the only check that means anything.
+   */
+  const typedHandle = form.snapHandle.trim();
+  const handle = normalizeSnapHandle(form.snapHandle);
+  if (typedHandle !== '' && handle === '') {
+    /**
+     * **Typed something, meant nothing — and this is not the same as clearing.** Writing the
+     * test for the blocker turned up a sharper case than the blocker described: `"@@"`
+     * normalises to `""`, and an empty handle is a valid instruction to *clear*. So without
+     * this branch, typing `@@` would silently wipe a handle the person was trying to set.
+     * Emptying the field is how you clear it; anything else that reduces to nothing is a
+     * mistake worth naming.
+     */
+    errors.push('snap_handle_too_short');
+  } else if (handle !== '' && (handle.length < 2 || handle.length > 40)) {
     errors.push('snap_handle_too_short');
   }
 
@@ -105,7 +123,10 @@ export function profileUpdateFrom(
    * `.nullable().optional()`, so `null` erases and absence leaves it. Sending `""` would
    * pass neither — it is a handle of length zero and the schema's `.min(2)` refuses it.
    */
-  const handle = form.snapHandle.trim();
+  // Normalised here too, and for a second reason beyond validity: the comparison decides
+  // whether anything is sent. Comparing raw text against a stored normalised handle reports
+  // a change every time somebody retypes their own handle with an `@`, and sends a no-op.
+  const handle = normalizeSnapHandle(form.snapHandle);
   const nextHandle = handle === '' ? null : handle;
   if (nextHandle !== original.snapHandle) update.snapHandle = nextHandle;
 
