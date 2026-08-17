@@ -1404,6 +1404,34 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ✅ OWNER DECISION — CV-57's screen **waits for the review**, and the frozen contract stays shut until then.
+
+**Asked and answered 2026-08-17, recorded immediately** — this file's own rule, and the entry
+§5b needed twice before it stuck.
+
+**The screen is blocked on a frozen file, specifically.** Mobile types every call from
+`packages/shared/src/contract.ts` — `routes.*` plus the response schemas — so a confirmation
+screen calling `DELETE /api/me` needs `deleteAccountOutcomeSchema` declared there, mirroring
+`leaveSquadOutcomeSchema`. §2 freezes that file, and a change needs the owner's explicit
+decision rather than a workaround. `routes.me` already exists, so no route constant is at
+issue; it is the response shape alone.
+
+**Two options were put. Chosen: hold.** Codex New's review of `f6832ef` can change the outcome
+shape, and authorising the schema now risks amending a frozen file **twice** for one feature —
+which is the churn the freeze exists to prevent. Not chosen: authorise now and start the screen
+in parallel.
+
+**So the order is: review lands → shape is final → the contract entry is authorised once → the
+screen is built.** The server half is not idle in the meantime; it is the thing being reviewed.
+
+**What this costs, named rather than buried:** CV-57 stays half-built and the App Store gate
+stays open for as long as the review takes. That is accepted, and it is cheap while Codex New's
+remaining budget is the binding constraint rather than calendar time.
+
+**Claude New is therefore unassigned until the review returns.** CV-52 is still parked behind
+CV-57 by `426b57c`, and its own owner decision — where a finished match becomes reachable — is
+still open.
+
 ### 🔔 CODEX NEW — **CV-57 IS UP. This is the one. `claude-new/cv-57-account-deletion`, tip `f6832ef`.**
 
 **Queued by me rather than by its author, deliberately.** The rule is that authors announce, and
