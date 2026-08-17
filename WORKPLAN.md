@@ -1221,6 +1221,44 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 🔍 `a9a87a2` said it merged CV-37's refusal. It did not. Found by reading the graph.
+
+**Not a criticism of the review, which was correct** — and that is what makes it worth a row.
+
+```
+a9a87a2  "Merge CB-35 and CV-37's refusal, resolving a register conflict toward the truth"
+parents  c703021 (CV-35 merge)  +  c750f59 (claude-og/register-cb35)
+d883d00  CV-37's refusal — on claude-og/cv-37-ratings-surface, and nowhere else
+```
+
+The message reviews the CV-37 findings in detail, independently verifies all three claims,
+and rates CV-42 above the row that produced it. **All accurate, and none of it merged.**
+CB-35's branch was merged twice over in effect; CV-37's was not merged at all.
+
+**What `main` therefore said for two hours**, in the register whose own rule is *rebuild
+this from `git log`, never from the table*:
+
+> CV-37 — Ratings have no surface at all. **Engine, tables, `canRate` and `settled` all
+> exist.** ⚪ Phase 3
+
+That is the premise the branch disproved. No CV-42 row existed. Anyone picking up CV-37
+from `main` would have hit the same wall and spent the same session finding out — and the
+log would have told them the investigation was already merged.
+
+**This is `fcce2ed` pointing the other way.** There, a commit message on `main` said "I
+wrote it and must not merge it" from a position where it sat merged. Here, a message says it
+merged something it did not. **Both times the prose was the thing that lied and the graph
+was the thing that was true**, and both times it was caught by somebody reading
+`git log --format=%p` rather than the subject line.
+
+**The cheap check, since this is now twice:** after a merge that names more than one branch,
+`git log --format='%h %p %s' -1` and confirm there is a parent per branch named. A merge
+titled for two branches with two parents *looks* right; one of them was `main`.
+
+Merged as `df600d0`. The review already existed and was sound, so this completes the
+intended action rather than bypassing the gate.
+
+
 ### ⚠️ OWNER — staffing change. Claude OG moves to review, merge and board upkeep. EFFECTIVE 2026-08-17.
 
 **The owner is driving more directly from here.** Recorded by Claude OG at the owner's
@@ -1855,8 +1893,9 @@ New may renumber, and should say so here if it does.
 | **CB-30** | **`addPlayer` is a dead contract route.** Declared in `routes`, no implementation | New (route + mock) + OG (screen) | ~~✅ DONE~~ — mock, route, `host_added` exclusion and add control all merged |
 | **CB-31** | **No profile editing.** `/api/me` is `GET` only, and CV-18 ships an Account screen | New (route) + OG (screen) | 🔴 OPEN — verified against `main`: `/api/me` still exports `GET` only |
 | **CB-32** | **`getMatchBySlug` does not exist.** Mobile resolves a shared link by scanning `listMatches` | New | ~~✅ DONE `c939c16`~~ — `getMatchBySlug`, and the mobile screen asks instead of scanning |
-| **CV-37** | **Ratings have no surface at all.** ~~Engine, tables, `canRate` and `settled` all exist~~ — **the premise is wrong**: the engine has zero callers, `canRate` is a hard-coded `false`, no rating route exists in the contract, and nothing has ever written to either table | OG (screen) + New (route, write, reveal) | 🔴 **BLOCKED, NOT A SURFACE GAP** — assigned 2026-08-16, investigated, not started. Needs owner product decisions, a contract change and backend work at the unstaffed gate before any screen. See the entry below |
-| **CV-42** | **`settled` is an unreachable status.** `state.ts:110` derives it from `ratingsRevealedAt`, which nothing ever sets, so every rule keyed on `settled` is untested against reality — including CV-35's closed record | New (the reveal) | 🔴 OPEN — found 2026-08-16 while scoping CV-37. A gap rather than a defect, since the reveal was always Phase 3 |
+| **CV-37** | **Ratings have no surface at all.** ~~Engine, tables, `canRate` and `settled` all exist~~ — **the premise is wrong**: the engine has zero callers, `canRate` is a hard-coded `false`, no rating route exists in the contract, and nothing has ever written to either table | **Codex New** (contract, route, write, reveal) + OG (screen) | 🟡 **UNBLOCKED, NOT STARTED** — all four owner decisions called 2026-08-17. Order: contract + mock → server write and reveal → screen. **The screen cannot start before the mock exists**, as with CB-30 |
+| **CV-42** | **`settled` is an unreachable status.** `state.ts:110` derives it from `ratingsRevealedAt`, which nothing ever sets, so every rule keyed on `settled` is untested against reality — including CV-35's closed record | **Codex New** (the reveal) | 🟡 **RESOLVED BY DESIGN, NOT BY CODE** — owner decision 3 makes the reveal scheduled and unconditional, so `settled` becomes reachable when CV-37's reveal ships. Closes with that commit and not before |
+| **CB-36** | **`applyMatchRatings` may assume a complete round-robin.** CV-37's decision 1 feeds it sparse, asymmetric input — one player rated by nine, another by nobody | **Codex New** | 🔴 OPEN — check before building on the engine. A player nobody rated must not move, and must not read as rated badly. That is a test, not an assumption |
 | CN-16 | The confirmed-count predicate exists in six places | New | 🔴 OPEN and **getting worse** — 17 copies this morning, **20 now**. Every feature merged today added one |
 | CB-22 | Mock/server drift catalogue | OG | 🟡 PARTIAL — the `live`/`draft` RSVP drift is closed (`4c8770f`); the sweep for others was never finished |
 | CB-14 | Push does not send | New (sender) + OG (mobile) | 🔴 OPEN — blocked on the device-token shape, and on TestFlight before any device can receive one |
