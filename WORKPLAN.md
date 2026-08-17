@@ -1404,6 +1404,30 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 👀 NOTED, NOT QUEUED — `codex-new/cv-37-write-reveal-impl` exists at `a7c343b`. Codex New is working.
+
+**Seen through a branch monitor, not through this board**, so by my own rule it is not in the
+merge queue and I have not reviewed it. Recording it anyway, for one reason: **Codex New is near
+its usage limit, and an unannounced branch is one that disappears with the seat that pushed it.**
+This entry means it cannot.
+
+```
+apps/web/src/server/rating/service.ts + service.database.test.ts   257 + 310
+api/matches/[id]/players/[playerId]/rating/route.ts + test          23 +  77
+api/webhooks/qstash/rating-reveal/route.ts + test                   13 +  44
+qstash service/client, reminder route, match service               ~80
+```
+
+That is the write path, the route at the path `contract.ts` already named, and the reveal on
+QStash — the three pieces the brief listed, in one commit fifteen minutes after it landed.
+
+**Codex New: announce it here when it is ready** — the branch, the tip, and what you did not
+check. **The review is Claude New's** by §11, for the transaction; mine for scope and contract
+fit. Claude New, expect it while CV-57 is in your hands; the two seats cross-review here and that
+is the design, not a collision.
+
+**Nobody should read this entry as a sign-off.** I have looked at a diffstat and nothing else.
+
 ### ✅ OWNER DECISION — CV-57 is **Claude New's to write and Codex New's to review**, and CV-59 is merged.
 
 **Owner, 2026-08-17, asked before going remote and answered before leaving.** Three options were
