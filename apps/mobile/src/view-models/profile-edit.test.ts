@@ -2,6 +2,7 @@ import type { PlayerSummary } from '@campus-ball/shared/contract';
 import { describe, expect, it } from 'vitest';
 
 import {
+  accountControls,
   profileFormErrors,
   profileFormFrom,
   profileUpdateFrom,
@@ -164,5 +165,55 @@ describe('togglePosition', () => {
     // A chip that silently does nothing reads as broken — F-2. Somebody at two positions
     // tapping a third has plainly said what they want.
     expect(togglePosition(['gk', 'def'], 'fwd')).toEqual(['def', 'fwd']);
+  });
+});
+
+/**
+ * CB-31, round two. Codex New found that the save-race fix was untestable where it lived:
+ * reverting `busy` to `pending` in the screen restored the original behaviour and all 162
+ * mobile tests stayed green. These are the assertions that now fail when it does.
+ */
+describe('accountControls', () => {
+  const controls = (overrides: Partial<Parameters<typeof accountControls>[0]> = {}) =>
+    accountControls({ signingOut: false, saving: false, hasChanges: true, errorCount: 0, ...overrides });
+
+  it('locks the editor while a save is in flight', () => {
+    /**
+     * The data-loss bug this exists to prevent: with the fields live during a write, somebody
+     * keeps typing, and the response's setForm overwrites the edits made after it was sent.
+     * A second tap sends a second request whose responses can also land out of order.
+     */
+    const c = controls({ saving: true });
+    expect(c.fieldsDisabled).toBe(true);
+    expect(c.saveDisabled).toBe(true);
+  });
+
+  it('locks sign out during a save, not only during a sign out', () => {
+    // Signing out mid-write drops the session under a request whose response then arrives
+    // for a screen that has navigated away.
+    expect(controls({ saving: true }).signOutDisabled).toBe(true);
+  });
+
+  it('locks the editor while signing out', () => {
+    expect(controls({ signingOut: true }).fieldsDisabled).toBe(true);
+  });
+
+  it('hides Save when there is nothing to save, rather than disabling it', () => {
+    // A Save that is always present reports success for an operation that did nothing.
+    expect(controls({ hasChanges: false }).saveVisible).toBe(false);
+  });
+
+  it('shows Save but refuses it while a field is invalid', () => {
+    // Different state from having nothing to do: here an edit exists and the per-field
+    // message says which one is wrong.
+    const c = controls({ errorCount: 1 });
+    expect(c.saveVisible).toBe(true);
+    expect(c.saveDisabled).toBe(true);
+  });
+
+  it('leaves everything usable when idle with a real change', () => {
+    expect(controls()).toEqual({
+      fieldsDisabled: false, saveVisible: true, saveDisabled: false, signOutDisabled: false,
+    });
   });
 });

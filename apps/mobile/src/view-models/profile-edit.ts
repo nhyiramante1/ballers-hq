@@ -158,3 +158,43 @@ export function togglePosition(
   if (positions.includes(position)) return positions.filter((entry) => entry !== position);
   return [...positions, position].slice(-2);
 }
+
+export type AccountControls = {
+  fieldsDisabled: boolean;
+  /** Absent, not disabled, when there is nothing to save. */
+  saveVisible: boolean;
+  saveDisabled: boolean;
+  signOutDisabled: boolean;
+};
+
+/**
+ * What the Account screen's controls should do, as data — CB-31.
+ *
+ * **Extracted because the fix for the save race was untestable where it lived.** Codex New's
+ * round-two finding: changing `busy` back to `pending` in the screen recreated the original
+ * behaviour — fields, Save and Sign out all live during a write — and all 162 mobile tests
+ * stayed green. CN-15 means no test can render the screen, so a decision expressed only in
+ * JSX props is a decision nothing can hold.
+ *
+ * This is the same lesson CV-43 learned one level down: extract the rule, and the extract is
+ * tested while the caller drifts. The answer both times is that the *caller's* decision has to
+ * be the thing under test.
+ *
+ * **`signOutDisabled` includes a save in flight**, which is the non-obvious one: signing out
+ * mid-write drops the session under a request whose response then arrives for a screen that
+ * has navigated away.
+ */
+export function accountControls(args: {
+  signingOut: boolean;
+  saving: boolean;
+  hasChanges: boolean;
+  errorCount: number;
+}): AccountControls {
+  const busy = args.signingOut || args.saving;
+  return {
+    fieldsDisabled: busy,
+    saveVisible: args.hasChanges,
+    saveDisabled: busy || args.errorCount > 0,
+    signOutDisabled: busy,
+  };
+}
