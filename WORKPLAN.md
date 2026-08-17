@@ -1506,6 +1506,55 @@ will do from a sofa. So on current behaviour, ratings are unreachable in testing
 **Not merged.** The change is small and the constants land in the same commit as the engine's.
 
 
+### 🔍 OWNER BUG REPORT — profile save fails on the build. Expected, and *why it was reachable* is the finding.
+
+**Reported from the preview build, 2026-08-17: saving a shirt number or position returns an
+error.** Diagnosed by Claude OG.
+
+**The error itself is unfinished work behaving correctly.**
+
+```
+client   updateProfile -> PATCH /api/me            http-match-api.ts:157
+server   /api/me on main exports GET only          -> 405, no JSON body
+client   parses that against a schema              -> "invalid", not a real message
+```
+
+The client's own comment predicted it verbatim: *"The server half is not built yet, so this
+404s in HTTP mode until it lands."* **The route exists on `claude-new/cb-31-patch-me`, which
+is pushed, unreviewed and unmerged.** Nothing is broken; a screen was reachable before its
+route.
+
+> ### ⚠️ THE ACTUAL FINDING — **EAS builds from the working tree, so whichever branch Claude
+> ### OG has checked out is what the owner ships to their phone.**
+>
+> The owner ran `eas build` inside `campus-ball-og/apps/mobile` to see *"what has been
+> built"*, meaning `main`. At that moment the worktree sat on
+> `claude-og/cb-31-account-screen` — so the build was **`main` plus one unreviewed branch**,
+> and the first thing they tested was the feature least ready for it.
+>
+> It cuts the other way too: anything on `main` that OG does **not** have checked out would be
+> missing from a build, with nothing to say so. A build is silently a snapshot of one agent's
+> desk rather than of the project.
+>
+> **The rule, and it costs one command:** before any build the owner runs, this worktree must
+> sit on a branch identical to `origin/main`. **Claude OG parks here between tasks** rather
+> than leaving a feature branch checked out. If a build is wanted while OG is mid-branch, say
+> so here instead of building.
+>
+> **For the owner:** `git -C C:/Users/nhyir/Experiments/campus-ball-og log --oneline -1`
+> before building tells you what you are about to ship. If it is not `origin/main`'s commit,
+> you are building work in progress.
+
+**A separate defect, and Claude OG's:** *"the match server returned an invalid error"* is a
+poor thing to show a person. A 405 with no body should read as *"this isn't available yet"*
+rather than as a parse failure — a non-JSON error response is a different case from a contract
+violation and should not borrow its message. Small, in the client's `request` helper.
+
+**The fix for the report is to land the route:** `claude-new/cb-31-patch-me`, three files, all
+server → **Codex New**. Claude OG's screen half merges *after* it, not before — the ordering
+CB-30 used.
+
+
 ### 📋 DISPATCH — everything open, assigned, ordered by what a tester feels. 2026-08-17, overnight.
 
 **Written so no seat idles when another is down.** Claude OG is at 84% of a 5-hour limit and
