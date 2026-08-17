@@ -30,21 +30,32 @@ describe("profile updates against a real database", () => {
     await harness?.close();
   });
 
+  /**
+   * Guards the insert result instead of asserting it away. §2 disallows `!`, and the reason
+   * bites here specifically: a `returning()` that came back empty would otherwise surface as
+   * a null-property crash inside an unrelated assertion rather than as "the seed failed".
+   */
+  function inserted<T>(rows: T[], what: string): T {
+    const [row] = rows;
+    if (!row) throw new Error(`Failed to seed ${what}`);
+    return row;
+  }
+
   async function seedPlayer(): Promise<string> {
-    const [user] = await harness.db.insert(users).values({
+    const seeded = inserted(await harness.db.insert(users).values({
       id: crypto.randomUUID(),
       name: "Ama Serwaa",
       email: `ama-${crypto.randomUUID()}@example.com`,
       emailVerified: false,
-    }).returning();
+    }).returning(), "user");
     await harness.db.insert(profiles).values({
-      userId: user!.id,
+      userId: seeded.id,
       displayName: "Ama Serwaa",
       snapHandle: "amaserwaa",
       positions: ["mid", "def"],
       jerseyNo: 10,
     });
-    return user!.id;
+    return seeded.id;
   }
 
   it("writes only the field that was sent", async () => {
@@ -115,17 +126,49 @@ describe("profile updates against a real database", () => {
   });
 
   it("refuses a user with no profile row rather than creating one", async () => {
-    const [user] = await harness.db.insert(users).values({
+    const user = inserted(await harness.db.insert(users).values({
       id: crypto.randomUUID(),
       name: "No Profile",
       email: `noprofile-${crypto.randomUUID()}@example.com`,
       emailVerified: false,
-    }).returning();
+    }).returning(), "user");
     const service = createPlayerService(harness.db);
 
     // CB-9 makes profile creation atomic with user creation, so this state should be
     // unreachable. Upserting here would hide that invariant breaking.
-    await expect(service.update(user!.id, { jerseyNo: 4 })).rejects.toThrow(ApiError);
+    await expect(service.update(user.id, { jerseyNo: 4 })).rejects.toThrow(ApiError);
+  });
+
+  /**
+   * **The blocker: the invariant held for every input except the one that did nothing.** An
+   * empty patch skipped the write, and the write's `returning()` count was the only thing
+   * checking a profile exists — so `get` left-joined the missing row and synthesised a
+   * successful summary out of the `users` row alone.
+   */
+  it("refuses an empty update for a user with no profile, not just a non-empty one", async () => {
+    const user = inserted(await harness.db.insert(users).values({
+      id: crypto.randomUUID(),
+      name: "No Profile",
+      email: `noprofile-${crypto.randomUUID()}@example.com`,
+      emailVerified: false,
+    }).returning(), "user");
+    const service = createPlayerService(harness.db);
+
+    await expect(service.update(user.id, {})).rejects.toThrow(ApiError);
+  });
+
+  /**
+   * `"@@"` satisfies the contract's raw `min(2)` and normalises to `""`. Refused after
+   * normalising, by the same rule the guest tap-in uses, so the two paths cannot disagree
+   * about what a usable handle is.
+   */
+  it.each(["@@", "  @ ", "@"])("refuses %s, which normalises to nothing", async (value) => {
+    const userId = await seedPlayer();
+    const service = createPlayerService(harness.db);
+
+    await expect(service.update(userId, { snapHandle: value })).rejects.toThrow(ApiError);
+    // And the stored handle is untouched, rather than half-written before the refusal.
+    expect((await service.get(userId)).snapHandle).toBe("amaserwaa");
   });
 
   it("treats an empty body as a no-op and does not touch updatedAt", async () => {
