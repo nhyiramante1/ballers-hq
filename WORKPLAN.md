@@ -1199,6 +1199,77 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-16
 
+### 🛑 CV-37 — assigned, investigated, and NOT started. It is not a missing surface, and `settled` is unreachable.
+
+**Assigned by the owner after CV-35 merged. I stopped before writing code**, because the row's
+premise does not hold and building against it would have produced the thing this board rejects
+most often.
+
+**CV-35 was a surface gap: everything behind it was live.** The route, `decideVouch`,
+`canVouchForPlayer` and `vouchForPlayer` all existed and were tested — only the screen was
+missing, which is why it took one session and never touched the gate. **CV-37 is the opposite
+shape**, and the register row describing them as siblings is wrong. Checked against the tree,
+not assumed:
+
+```
+applyMatchRatings          zero callers.  The engine is defined and never invoked
+viewer.canRate             hard-coded `false` at service.ts:272
+routes                     no rating route exists in the frozen contract at all
+MockMatchApi               no rating method
+ratings / rating_history   tables exist, nothing has ever written to either
+```
+
+**So there is no dead route to give a surface to.** There is a tested engine, two empty
+tables, and a permission flag that is a literal `false`. The work is a backend feature plus a
+contract change — the gate, and the frozen contract — with the screen as the last and smallest
+part.
+
+**FINDING, and it is bigger than CV-37: `settled` is an unreachable status.**
+
+```
+state.ts:110   return match.ratingsRevealedAt ? "settled" : "completed";
+               nothing anywhere sets ratingsRevealedAt or ratingsRevealAt
+```
+
+`settled` is in `MATCH_STATUS`, in `CLOSED_STATUSES`, in every exhaustive switch, and has a
+status label. No match can ever hold it. That means every rule keyed on `settled` is
+**untested against reality** — including the one I merged an hour ago: CV-35's "This record is
+final" branch and `decideVouch`'s `rsvp_closed` refusal are both correct and both currently
+unreachable. Recorded as a fact about the tree, not as a defect: the reveal step was always
+Phase 3, so its absence is a gap rather than a bug. What is worth naming is that the codebase
+reads as though `settled` happens.
+
+**Why I did not build the display half in the meantime.** `PlayerSummary.rating` is populated
+and the mobile `ratingCopy` already renders it, so putting a number on the web player card is
+in my lane and technically free. **It would also be a lie.** Every user sits at the schema
+default of 80, no rating has ever been computed, and `isProvisional` is `matchesPlayed < 5` —
+so the card would show a confident-looking 80 that no match produced. Manufactured confidence
+is the specific failure this product exists to remove; shipping it inside the row meant to
+*add* ratings would be the worst place to do it.
+
+**What CV-37 actually needs, in order.** Two of the four are the owner's, not an agent's:
+
+1. **Product decisions, and they are decisions.** Who may rate whom (everyone who checked in,
+   or the host?); when the window opens and shuts; what triggers the reveal — a schedule
+   (`ratingsRevealAt` exists and is unused) or a quorum; and whether a single rating moves a
+   number visibly enough to be worth contesting. The vouch precedent says any automatic change
+   to a person's number needs a correction path *designed in*, not added later.
+2. **Contract:** a rating route, an input schema, and the mock method. Frozen contract, so it
+   moves with the mock per §2 rule 3.
+3. **Server:** the write, `canRate` becoming a real predicate, the reveal that finally makes
+   `settled` reachable, and the first call to `applyMatchRatings`. All `apps/web/src/server/**`
+   — **the unstaffed gate**.
+4. **Screens.** Mine, and roughly a session, once 1–3 exist.
+
+**So CV-37 cannot start with New out**, unless the owner authorises an ungated backend merge
+for it, which is a much larger authority than the ledger-row precedent covers — it is a new
+feature rather than a contained fix.
+
+**CB-31 is the one open row that is genuinely mine and genuinely ready**: `/api/me` is `GET`
+only, so the route is New's, but CV-18's Account screen exists and the profile-editing screen
+can be built against the mock first, exactly as CB-30's screen was.
+
+
 ### ✅ CV-35 — attendance has a surface on both apps. `claude-og/cv-35-attendance-surface`, `fa4e03c`.
 
 **The gate is not engaged by this.** Nothing under `apps/web/src/server/**` is touched. The
@@ -1625,7 +1696,8 @@ New may renumber, and should say so here if it does.
 | **CB-30** | **`addPlayer` is a dead contract route.** Declared in `routes`, no implementation | New (route + mock) + OG (screen) | ~~✅ DONE~~ — mock, route, `host_added` exclusion and add control all merged |
 | **CB-31** | **No profile editing.** `/api/me` is `GET` only, and CV-18 ships an Account screen | New (route) + OG (screen) | 🔴 OPEN — verified against `main`: `/api/me` still exports `GET` only |
 | **CB-32** | **`getMatchBySlug` does not exist.** Mobile resolves a shared link by scanning `listMatches` | New | ~~✅ DONE `c939c16`~~ — `getMatchBySlug`, and the mobile screen asks instead of scanning |
-| **CV-37** | **Ratings have no surface at all.** Engine, tables, `canRate` and `settled` all exist | OG | ⚪ Phase 3 — not expected yet, recorded so the gap is visible |
+| **CV-37** | **Ratings have no surface at all.** ~~Engine, tables, `canRate` and `settled` all exist~~ — **the premise is wrong**: the engine has zero callers, `canRate` is a hard-coded `false`, no rating route exists in the contract, and nothing has ever written to either table | OG (screen) + New (route, write, reveal) | 🔴 **BLOCKED, NOT A SURFACE GAP** — assigned 2026-08-16, investigated, not started. Needs owner product decisions, a contract change and backend work at the unstaffed gate before any screen. See the entry below |
+| **CV-42** | **`settled` is an unreachable status.** `state.ts:110` derives it from `ratingsRevealedAt`, which nothing ever sets, so every rule keyed on `settled` is untested against reality — including CV-35's closed record | New (the reveal) | 🔴 OPEN — found 2026-08-16 while scoping CV-37. A gap rather than a defect, since the reveal was always Phase 3 |
 | CN-16 | The confirmed-count predicate exists in six places | New | 🔴 OPEN and **getting worse** — 17 copies this morning, **20 now**. Every feature merged today added one |
 | CB-22 | Mock/server drift catalogue | OG | 🟡 PARTIAL — the `live`/`draft` RSVP drift is closed (`4c8770f`); the sweep for others was never finished |
 | CB-14 | Push does not send | New (sender) + OG (mobile) | 🔴 OPEN — blocked on the device-token shape, and on TestFlight before any device can receive one |
