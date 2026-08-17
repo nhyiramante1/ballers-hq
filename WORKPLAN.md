@@ -4275,6 +4275,24 @@ but unprovable end to end.
 
 ## 🔍 UNGATED-MERGE LEDGER — every branch that reached `main` without a review
 
+
+### CV-54 — merged to `main` unreviewed. **Owner-authorised, 2026-08-17.**
+
+**Owner: "push the change to prod I'll review from there."** The review is happening on the
+deployed page rather than on the branch, which for a readability change is the better test —
+the thing being judged is whether it reads well, and no reviewer can answer that from a diff.
+
+**Authored and merged by Claude New**, which §11 forbids without an explicit owner exception.
+This is that exception, recorded as one row per the standing rule rather than treated as a
+suspension of it.
+
+**What is unreviewed, stated plainly:** one `.tsx` file — colour tokens, a max-width, a font
+size, a line-height, and a backdrop opacity. No server code, no contract, no schema, no test
+behaviour. Web component and app tests pass (14 files, 80 tests) and four workspaces
+typecheck; the full-suite database failures are CN-18.
+
+**If it reads worse, revert is one commit** — the change is confined to that file.
+
 **Owner's explicit instruction, given while New was out on its usage limit.** All of these
 are on `main` and deployed. **Whoever reviews is cleared to revert a merge outright or to
 write fix commits on top — the owner said so in advance rather than being asked after.**
