@@ -13,7 +13,8 @@ import { Screen } from '@/components/ui/screen';
 import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
-import { DEFAULT_KICKOFF_TIME, defaultKickoffDate, kickoffIso } from '@/view-models/match';
+import { defaultKickoffAt, kickoffIsoFromDate } from '@/view-models/match';
+import { KickoffPicker } from '@/components/create/kickoff-picker';
 import { isSignedOut } from '@/view-models/sign-in';
 
 const roleOptions: RoleKind[] = ['ball', 'cones', 'bibs'];
@@ -24,10 +25,10 @@ const roleOptions: RoleKind[] = ['ball', 'cones', 'bibs'];
  * Deliberately silent rather than showing an error: the kickoff fields have their own
  * validation, and a second complaint about the same half-typed input is noise.
  */
-function matchEndsLabel(dateText: string, timeText: string, durationText: string): string {
-  const kickoffAt = kickoffIso(dateText, timeText);
+function matchEndsLabel(kickoff: Date, durationText: string): string {
+  const kickoffAt = kickoffIsoFromDate(kickoff);
   const minutes = Number(durationText);
-  if (kickoffAt === null || !Number.isInteger(minutes) || minutes <= 0) return '';
+  if (!Number.isInteger(minutes) || minutes <= 0) return '';
   const ends = new Date(new Date(kickoffAt).getTime() + minutes * 60_000);
   const time = new Intl.DateTimeFormat(LOCALE, {
     hour: 'numeric',
@@ -45,8 +46,9 @@ export default function CreateMatchScreen() {
   const [venueId, setVenueId] = useState<string | null>(null);
   const [venuesFailed, setVenuesFailed] = useState(false);
   const [venuesLoading, setVenuesLoading] = useState(true);
-  const [kickoffDate, setKickoffDate] = useState(defaultKickoffDate);
-  const [kickoffTime, setKickoffTime] = useState(DEFAULT_KICKOFF_TIME);
+  // One `Date` rather than two strings. The pair was what needed reassembling, and the
+  // reassembly is what produced two incompatible parsers (CV-49) and a doubled error (CV-48).
+  const [kickoffAt, setKickoffAt] = useState(defaultKickoffAt);
   const [durationMin, setDurationMin] = useState('90');
   const [minPlayers, setMinPlayers] = useState('10');
   const [maxPlayers, setMaxPlayers] = useState('14');
@@ -64,7 +66,7 @@ export default function CreateMatchScreen() {
   // confirmed player who never checked in as no_show at the same moment — so a wrong
   // duration does not just mislabel the match, it marks people absent who were still
   // playing. Showing the resulting end time makes that consequence visible up front.
-  const endsAtLabel = matchEndsLabel(kickoffDate, kickoffTime, durationMin);
+  const endsAtLabel = matchEndsLabel(kickoffAt, durationMin);
 
   const toggleRole = (role: RoleKind) => setRequiredRoles((current) => current.includes(role) ? current.filter((item) => item !== role) : [...current, role]);
 
@@ -101,11 +103,14 @@ export default function CreateMatchScreen() {
       setIssues({ venueId: 'Pick where you are playing.' });
       return;
     }
-    const kickoffAt = kickoffIso(kickoffDate, kickoffTime);
-    if (!kickoffAt) {
-      setIssues({ kickoffAt: 'Use a real date and a time like 4:00 PM.' });
-      return;
-    }
+    /**
+     * **No format check, because a picker cannot produce a malformed instant** — CV-50. The
+     * guard that stood here answered "use a real date and a time like 4:00 PM", which was the
+     * only way to reach February 30th or `16:00` and is unreachable now. `createMatchInput`
+     * still rejects a kickoff in the past, which is a fact about the world rather than about
+     * typing, and its message lands on the same `issues.kickoffAt` key.
+     */
+    const kickoffIsoValue = kickoffIsoFromDate(kickoffAt);
     const duration = Number(durationMin);
     if (!Number.isInteger(duration) || duration <= 0) {
       setIssues({ durationMin: 'Match length must be a whole number of minutes.' });
@@ -117,7 +122,7 @@ export default function CreateMatchScreen() {
       setIssues({ maxPlayers: 'Maximum players cannot be lower than players to lock.' });
       return;
     }
-    const parsed = createMatchInput.safeParse({ venueId, kickoffAt, durationMin: duration, minPlayers: minimum, maxPlayers: maximum, teamMode, requiredRoles, notes: notes.trim() === '' ? null : notes.trim() });
+    const parsed = createMatchInput.safeParse({ venueId, kickoffAt: kickoffIsoValue, durationMin: duration, minPlayers: minimum, maxPlayers: maximum, teamMode, requiredRoles, notes: notes.trim() === '' ? null : notes.trim() });
     if (!parsed.success) {
       const nextIssues: Record<string, string> = {};
       for (const issue of parsed.error.issues) {
@@ -179,24 +184,22 @@ export default function CreateMatchScreen() {
         )}
       </Field>
       {/*
-        CV-48. `issues.kickoffAt` is one key describing one instant, and it was passed to
-        both `Field`s below — so the owner saw the same sentence twice on `1.0.0 (3)`. It
-        now renders once, beneath the pair it actually describes.
+        CV-50. One picker pair writing one `Date`, replacing two text fields that had to be
+        reassembled. The reassembly was the defect source: CV-49's two incompatible parsers
+        (mobile wanted `4:00 PM`, web wanted `16:00`) and CV-48's doubled error message both
+        existed only because a person could type something that was not an instant.
 
-        `Local time` stays regardless: it explains the timezone the two inputs are read in,
-        which is still true while the value is wrong, and hiding it during an error would
-        remove the one hint that helps someone fix the thing being complained about.
+        `Local time` stays. It names the zone the value is read in — the squad's, not the
+        phone's — which is still worth saying when a picker is what produced it.
+
+        `issues.kickoffAt` still renders, once, because the server can still refuse a kickoff
+        in the past. That is a fact about the world rather than about typing, so a picker
+        cannot prevent it.
       */}
-      <View style={styles.twoColumns}>
-        <Field label="Kickoff date" side><TextInput accessibilityLabel="Kickoff date" autoCapitalize="none" value={kickoffDate} onChangeText={setKickoffDate} style={fieldStyle} placeholder="YYYY-MM-DD" placeholderTextColor={theme.textSecondary} /></Field>
-        <Field label="Kickoff time" side><TextInput accessibilityLabel="Kickoff time" autoCapitalize="characters" value={kickoffTime} onChangeText={setKickoffTime} style={fieldStyle} placeholder="4:00 PM" placeholderTextColor={theme.textSecondary} /></Field>
-      </View>
+      <Field label="Kickoff">
+        <KickoffPicker value={kickoffAt} onChange={setKickoffAt} />
+      </Field>
       <ThemedText type="caption" themeColor="textSecondary">Local time</ThemedText>
-      {/*
-        A ternary rather than `&&`: `issues` is `Record<string, string>`, so an empty-string
-        value would make `&&` evaluate to `""` and React Native throws on a bare string
-        outside a `<Text>`. The guard costs nothing and the failure mode is a redbox.
-      */}
       {issues.kickoffAt ? <ThemedText type="caption" themeColor="warning">{issues.kickoffAt}</ThemedText> : null}
       <Field label="Match length (minutes)" error={issues.durationMin}>
         <TextInput accessibilityLabel="Match length in minutes" keyboardType="number-pad" value={durationMin} onChangeText={setDurationMin} style={fieldStyle} />
