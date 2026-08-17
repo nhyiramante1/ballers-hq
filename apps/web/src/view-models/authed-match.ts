@@ -1,5 +1,5 @@
 import type { MatchDetail, MatchPlayer } from "@campus-ball/shared/contract";
-import { acceptsMatchActions } from "@campus-ball/shared/match-rules";
+import { acceptsMatchActions, countsAsConfirmed } from "@campus-ball/shared/match-rules";
 
 /**
  * What the authenticated match screen states, decided outside the component.
@@ -76,8 +76,6 @@ export function authedMatchSummary(match: MatchDetail): AuthedMatchSummary {
     // CB-12 established it means "a host approved a tap-in", not "has an account". An
     // unverified guest is deliberately absent from this list rather than shown greyed out:
     // the count beside the heading has to match the rows beneath it.
-    confirmedPlayers: match.players.filter(
-      (player) => player.isVerified && (player.rsvp === "in" || player.rsvp === "conditional"),
-    ),
+    confirmedPlayers: match.players.filter(countsAsConfirmed),
   };
 }

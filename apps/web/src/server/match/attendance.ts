@@ -6,7 +6,7 @@ import { ApiError } from "../errors";
 import { demoAttendanceExclusionReason } from "../demo-match/config";
 import { shouldTransferAtAttendanceClose, transferHostLocked } from "./host";
 import { loadMatchForUpdate, recordEvent } from "./repository";
-import { deriveStatus, matchEndsAt } from "./state";
+import { countsAsConfirmed, deriveStatus, matchEndsAt } from "./state";
 
 type AttendancePlayer = {
   id: string;
@@ -242,8 +242,7 @@ export async function adjudicateNoShows(
       ));
       const hostWasEverConfirmed = players.some((player) => player.userId === match.hostId) ||
         Boolean(hostPlayer?.checkedInAt);
-      const hostIsCurrentlyConfirmed = Boolean(hostPlayer && hostPlayer.isVerified &&
-        (hostPlayer.rsvp === "in" || hostPlayer.rsvp === "conditional"));
+      const hostIsCurrentlyConfirmed = Boolean(hostPlayer && countsAsConfirmed(hostPlayer));
       if (shouldTransferAtAttendanceClose({
         wasMarked: hostWasMarked,
         wasEverConfirmed: hostWasEverConfirmed,

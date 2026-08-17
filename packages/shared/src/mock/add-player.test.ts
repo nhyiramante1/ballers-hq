@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { confirmedCount } from "../match-rules";
 import { ApiClientError, createFixtureState, createMockApi } from "./index";
 
 /**
@@ -113,9 +114,10 @@ describe("addPlayer", () => {
   it("waitlists rather than refusing when the match is full", async () => {
     const seed = createFixtureState();
     const hosted = seed.matches.find((match) => match.hostId === seed.currentUserId);
-    const confirmed = hosted!.players.filter(
-      (player) => player.isVerified && (player.rsvp === "in" || player.rsvp === "conditional"),
-    ).length;
+    // Arrangement, not assertion: this stages a full match, and what is asserted below is
+    // the waitlisting behaviour. So importing the rule is not circular — the alternative is
+    // a copy of it inside the row that says it exists once.
+    const confirmed = confirmedCount(hosted!.players);
     hosted!.maxPlayers = confirmed;
     const api = createMockApi(seed);
 

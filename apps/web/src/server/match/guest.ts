@@ -9,7 +9,7 @@ import {
   venues,
 } from "@campus-ball/db";
 import type { Db } from "@campus-ball/db";
-import type { GuestTapInInput, MatchStatus, PublicMatch } from "@campus-ball/shared";
+import type { GuestTapInInput, MatchStatus, PublicMatch, Rsvp } from "@campus-ball/shared";
 import { acceptsMatchActions } from "@campus-ball/shared/match-rules";
 import {
   expectedTurnout,
@@ -27,6 +27,8 @@ import {
   countsAsConfirmed,
   deriveStatus,
   guestsPendingCount,
+  isPendingGuest,
+  rsvpCountsAsConfirmed,
 } from "./state";
 
 export function normalizeSnapHandle(value: string): string {
@@ -43,8 +45,13 @@ export function assertProfileUpdateCount(updated: number): void {
   if (updated !== 1) throw new Error("Shadow claim did not update exactly one profile");
 }
 
-export function isPublicRosterPlayer(player: { rsvp: string }): boolean {
-  return player.rsvp === "in" || player.rsvp === "conditional";
+/**
+ * Who appears on the public poster's coming list. Verification is deliberately not checked
+ * here — a pending guest is shown to the stranger who is looking at the link they were
+ * sent — so this asks the answer half of the rule and nothing else.
+ */
+export function isPublicRosterPlayer(player: { rsvp: Rsvp }): boolean {
+  return rsvpCountsAsConfirmed(player.rsvp);
 }
 
 export function assertPendingGuestCapacity(pending: number, limit: number): void {
@@ -301,9 +308,7 @@ export async function tapInAsGuest(
         eq(matchPlayers.guestSnap, snapHandle),
       ));
     assertUniqueGuestTapIn(Boolean(duplicate));
-    const pendingGuests = loaded.players.filter((player) =>
-      !player.isVerified && (player.rsvp === "in" || player.rsvp === "conditional")
-    ).length;
+    const pendingGuests = loaded.players.filter(isPendingGuest).length;
     const pendingLimit = loaded.facts.maxPlayers ?? 40;
     assertPendingGuestCapacity(pendingGuests, pendingLimit);
 

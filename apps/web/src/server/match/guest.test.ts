@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { MatchStatus } from "@campus-ball/shared";
+import { RSVP, type MatchStatus } from "@campus-ball/shared";
 import {
   assertGuestTapInAllowed,
   assertProfileUpdateCount,
@@ -37,9 +37,9 @@ describe("guest tap-in guards", () => {
   });
 
   it("keeps out and waitlisted players off the public coming roster", () => {
-    expect(["in", "conditional", "out", "waitlist"].filter((rsvp) =>
-      isPublicRosterPlayer({ rsvp }),
-    )).toEqual(["in", "conditional"]);
+    // `RSVP` rather than a written-out list, so an answer added to the vocabulary arrives
+    // here without anyone remembering to widen an array — the case a literal cannot cover.
+    expect(RSVP.filter((rsvp) => isPublicRosterPlayer({ rsvp }))).toEqual(["in", "conditional"]);
   });
 
   it("caps pending guests even when attackers rotate handles", () => {

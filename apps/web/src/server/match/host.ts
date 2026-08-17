@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { matchPlayers, matches } from "@campus-ball/db";
 import { showRate, type MatchOutcome } from "@campus-ball/shared/reliability";
+import { rsvpCountsAsConfirmed } from "@campus-ball/shared/match-rules";
 import type { Rsvp } from "@campus-ball/shared";
 import { excludeDemoMatches } from "../demo-match/config";
 import { recordEvent, type DbLike } from "./repository";
@@ -23,7 +24,7 @@ export function eligibleHostCandidates(
     candidate.userId !== null &&
     candidate.userId !== currentHostId &&
     candidate.isVerified &&
-    (!confirmedOnly || candidate.rsvp === "in" || candidate.rsvp === "conditional") &&
+    (!confirmedOnly || rsvpCountsAsConfirmed(candidate.rsvp)) &&
     (!checkedInOnly ||
       (candidate.checkedInAt !== null && candidate.checkedInAt !== undefined)));
 }

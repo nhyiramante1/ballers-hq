@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import { MATCH_STATUS, RSVP, type Attendance, type MatchStatus } from "../types";
-import { ALL_MATCH_STATUSES, acceptsMatchActions, attendanceReview, rsvpBadge } from "./index";
+import {
+  ALL_MATCH_STATUSES,
+  acceptsMatchActions,
+  attendanceReview,
+  confirmedCount,
+  countsAsConfirmed,
+  guestsPendingCount,
+  isPendingGuest,
+  rsvpBadge,
+  rsvpCountsAsConfirmed,
+} from "./index";
 
 describe("acceptsMatchActions", () => {
   /**
@@ -34,6 +44,101 @@ describe("acceptsMatchActions", () => {
   it("covers every status in the domain vocabulary, not a subset", () => {
     expect(ALL_MATCH_STATUSES).toEqual(MATCH_STATUS);
     expect(Object.keys(expected).sort()).toEqual([...MATCH_STATUS].sort());
+  });
+});
+
+describe("countsAsConfirmed and its parts", () => {
+  /**
+   * A `Record` over `RSVP` for the same reason `acceptsMatchActions` uses one: the value of
+   * this test is not the two names that count, it is that the list cannot be silently
+   * incomplete. An answer added to the vocabulary is a compile error here rather than a
+   * quiet `false` that removes somebody from the count a match locks on.
+   */
+  const counts: Record<(typeof RSVP)[number], boolean> = {
+    in: true,
+    conditional: true,
+    out: false,
+    waitlist: false,
+  };
+
+  it.each(RSVP)("answers for %s", (rsvp) => {
+    expect(rsvpCountsAsConfirmed(rsvp)).toBe(counts[rsvp]);
+  });
+
+  it("counts a conditional pledge, which is the assurance contract itself", () => {
+    expect(rsvpCountsAsConfirmed("conditional")).toBe(true);
+  });
+
+  /**
+   * Asserted separately from the table above because it is the one a future edit is most
+   * likely to get wrong: a waitlisted player *did* say yes, so "has answered" and "holds a
+   * place" look interchangeable until a full match reports twelve confirmed against a cap
+   * of ten.
+   */
+  it("does not count a waitlisted player, who said yes but holds no place", () => {
+    expect(rsvpCountsAsConfirmed("waitlist")).toBe(false);
+    expect(countsAsConfirmed({ rsvp: "waitlist", isVerified: true })).toBe(false);
+  });
+
+  it("treats an unanswered viewer as not counting, without the caller guarding first", () => {
+    expect(rsvpCountsAsConfirmed(null)).toBe(false);
+    expect(rsvpCountsAsConfirmed(undefined)).toBe(false);
+  });
+
+  it.each(RSVP)("never counts an unverified %s, whatever they answered", (rsvp) => {
+    expect(countsAsConfirmed({ rsvp, isVerified: false })).toBe(false);
+  });
+
+  it("counts a verified player exactly when their answer counts", () => {
+    for (const rsvp of RSVP) {
+      expect(countsAsConfirmed({ rsvp, isVerified: true })).toBe(rsvpCountsAsConfirmed(rsvp));
+    }
+  });
+});
+
+describe("isPendingGuest", () => {
+  /**
+   * The distinction this exists to hold: pending is the *complement over the answers that
+   * count*, not "everybody who is not confirmed". Written as an explicit disagreement with
+   * `!countsAsConfirmed` because that is the shortcut a later edit would reach for, and it
+   * would fold an unverified `out` — somebody who declined — into the pending-guest count
+   * that gates `assertPendingGuestCapacity`.
+   */
+  it("excludes an unverified player who said out or waitlist", () => {
+    expect(isPendingGuest({ rsvp: "out", isVerified: false })).toBe(false);
+    expect(isPendingGuest({ rsvp: "waitlist", isVerified: false })).toBe(false);
+    expect(countsAsConfirmed({ rsvp: "out", isVerified: false })).toBe(false);
+  });
+
+  it("is a guest who asked to come and has not been approved", () => {
+    expect(isPendingGuest({ rsvp: "in", isVerified: false })).toBe(true);
+    expect(isPendingGuest({ rsvp: "conditional", isVerified: false })).toBe(true);
+  });
+
+  it("is never true of a verified player", () => {
+    for (const rsvp of RSVP) {
+      expect(isPendingGuest({ rsvp, isVerified: true })).toBe(false);
+    }
+  });
+});
+
+describe("confirmedCount and guestsPendingCount", () => {
+  const roster = [
+    { rsvp: "in", isVerified: true },
+    { rsvp: "conditional", isVerified: true },
+    { rsvp: "waitlist", isVerified: true },
+    { rsvp: "out", isVerified: true },
+    { rsvp: "in", isVerified: false },
+    { rsvp: "out", isVerified: false },
+  ] as const;
+
+  it("counts the two who hold a place and neither of the others", () => {
+    expect(confirmedCount(roster)).toBe(2);
+  });
+
+  it("reports the pending guest beside the headline and never inside it", () => {
+    expect(guestsPendingCount(roster)).toBe(1);
+    expect(confirmedCount(roster) + guestsPendingCount(roster)).toBeLessThan(roster.length);
   });
 });
 

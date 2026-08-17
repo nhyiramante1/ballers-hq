@@ -1,5 +1,6 @@
 import { LOCALE, TIMEZONE } from '@campus-ball/shared/config';
 import type { MatchDetail, MatchPlayer, MatchRole, MatchSummary } from '@campus-ball/shared/contract';
+import { countsAsConfirmed, rsvpCountsAsConfirmed } from '@campus-ball/shared/match-rules';
 import { dropOutCountsAsNoShow, dropOutCutoff } from '@campus-ball/shared/reminders';
 import { zonedDateText, zonedWallTimeToUtc } from '@campus-ball/shared/time';
 
@@ -146,7 +147,7 @@ export function dropOutNotice(
   if (match.status === 'cancelled' || match.status === 'completed' || match.status === 'settled') {
     return null;
   }
-  if (match.viewer.rsvp !== 'in' && match.viewer.rsvp !== 'conditional') return null;
+  if (!rsvpCountsAsConfirmed(match.viewer.rsvp)) return null;
   if (match.lockedAt === null) {
     return { tone: 'secondary', text: 'Nothing counts until this ball locks — drop out now and it leaves no mark.' };
   }
@@ -162,11 +163,12 @@ export function dropOutNotice(
 /**
  * Who the host can hand the ball to.
  *
- * Mirrors the server's `countsAsConfirmed` — verified, and `in` or `conditional` — but is
- * a separate declaration because that predicate lives in `apps/web/src/server/match/state.ts`
- * over `PlayerFacts` and is not importable from mobile. The server re-derives the nominee
- * at write time and falls back to its own automatic choice if this list is stale, so a
- * disagreement yields a different-but-valid successor rather than a bad transfer.
+ * Uses the server's `countsAsConfirmed`, which moved to `@campus-ball/shared/match-rules`
+ * with CN-16 — this docblock previously explained why it had to be transcribed instead,
+ * since the predicate lived in `apps/web/src/server/match/state.ts` over `PlayerFacts` and
+ * mobile could not import it. It is now one declaration and the disagreement is gone rather
+ * than tolerated. The server still re-derives the nominee at write time and falls back to
+ * its own automatic choice if this list is stale.
  *
  * Keyed by `userId` rather than the roster-row `id`: the transfer endpoint matches a
  * nominee on `userId`, and for the same player those are two different values.
@@ -178,8 +180,7 @@ export function hostHandoffCandidates(
   return match.players.flatMap((player) =>
     player.userId !== null &&
     player.userId !== viewerId &&
-    player.isVerified &&
-    (player.rsvp === 'in' || player.rsvp === 'conditional')
+    countsAsConfirmed(player)
       ? [{ userId: player.userId, displayName: player.displayName }]
       : []);
 }

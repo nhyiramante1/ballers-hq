@@ -65,6 +65,97 @@ export function acceptsMatchActions(status: MatchStatus): boolean {
  */
 export const ALL_MATCH_STATUSES: readonly MatchStatus[] = MATCH_STATUS;
 
+/**
+ * The two fields the confirmed rules read, and nothing else.
+ *
+ * Structural rather than an import of `MatchPlayer`, so the server's `PlayerFacts`, the
+ * mock's roster rows, a raw `matchPlayers` row from Drizzle and mobile's contract player all
+ * satisfy it without a cast or a mapping step. This module stays free of `../contract` for
+ * the same reason `AttendanceRow` is generic.
+ *
+ * `rsvp` is `Rsvp`, not `string`. Two of the copies this replaced took `string`, which
+ * accepts every typo silently and — since anything unrecognised reads as "does not count" —
+ * fails by quietly *removing* somebody from the count that decides whether a match is on.
+ */
+export type ConfirmablePlayer = { rsvp: Rsvp; isVerified: boolean };
+
+/**
+ * A roster row that occupies one of the places — CN-16.
+ *
+ * **This existed in 20 places before it existed once**, and it was 17 the morning before
+ * that: every feature merged on 2026-08-16 added a copy. That growth is the reason this is
+ * the row on the gap register that gets more expensive while nobody touches it, and the
+ * reason it is worth a module entry rather than a local helper in whichever file noticed.
+ *
+ * ## What the rule is
+ *
+ * **A conditional pledge counts, and that is the whole assurance contract.** "I'm in if we
+ * hit 10" has to be worth as much as "I'm in", or nobody is relieved of the risk of being
+ * the only one who turns up — the sentence this product exists to make true. `waitlist` does
+ * not count: the intent is recorded and promotion is automatic, but no place is held, and
+ * counting it would let a full match report itself as fuller than its cap.
+ *
+ * **Verification is the second half.** A `web_guest` is unverified until a host approves
+ * them, so they are somebody who *asked* to come. Folding them into the headline would tell
+ * eleven people a match is on when the eleventh is a stranger the host has not looked at.
+ * They are counted separately by {@link guestsPendingCount}, never added in.
+ *
+ * ## Why it lives here and not next to the server
+ *
+ * The canonical copy was `countsAsConfirmed` in `apps/web/src/server/match/state.ts`, which
+ * mobile cannot import — so `hostHandoffCandidates` carried its own transcription and said so
+ * in its own docblock, exactly as `acceptsActions` and `acceptsGuestTapIn` did before
+ * `acceptsMatchActions` replaced them. **The name is kept** rather than improved on: a dozen
+ * comments across both apps and the mock already refer to `countsAsConfirmed` by name, and
+ * renaming the rule at the moment of consolidating it would strand every one of them.
+ *
+ * CV-33 and CV-34 are what a transcription costs — a client copy of a server rule drifting
+ * from it, in opposite directions, twice in one week. Here the drift risk is sharper than a
+ * refused tap: the count is what `deriveStatus` locks a match on, so two copies disagreeing
+ * means the phone says a match is on and the server does not.
+ */
+export function countsAsConfirmed(player: ConfirmablePlayer): boolean {
+  return player.isVerified && rsvpCountsAsConfirmed(player.rsvp);
+}
+
+/**
+ * The vocabulary half of {@link countsAsConfirmed}, for the callers that hold an answer
+ * rather than a roster row — a submitted `rsvp` being validated before it is written, or a
+ * viewer's own answer where verification is not in question.
+ *
+ * Separate so those callers stop writing the pair of literals out, and defined *underneath*
+ * this one rather than beside it: an answer that stops counting has to stop counting in both
+ * places at once, and one declaration is what guarantees that.
+ *
+ * Accepts `null` and `undefined` because two real callers hold exactly that — a viewer who
+ * has not answered, and `find` on a roster that may not contain them. Both mean "no", and
+ * making each caller guard first is how a `?.` turns into a fifth copy.
+ */
+export function rsvpCountsAsConfirmed(rsvp: Rsvp | null | undefined): boolean {
+  return rsvp === "in" || rsvp === "conditional";
+}
+
+/**
+ * Somebody who asked to come and has not been approved — the complement of
+ * {@link countsAsConfirmed} over the same answers, not "everybody else".
+ *
+ * An `out` guest is not pending anything, so this is deliberately not `!countsAsConfirmed`,
+ * which would sweep them in along with the waitlist.
+ */
+export function isPendingGuest(player: ConfirmablePlayer): boolean {
+  return !player.isVerified && rsvpCountsAsConfirmed(player.rsvp);
+}
+
+/** The number the threshold is measured against, and the one a cap is compared to. */
+export function confirmedCount(players: readonly ConfirmablePlayer[]): number {
+  return players.filter(countsAsConfirmed).length;
+}
+
+/** Reported beside the headline count, never folded into it. */
+export function guestsPendingCount(players: readonly ConfirmablePlayer[]): number {
+  return players.filter(isPendingGuest).length;
+}
+
 export type AddPlayerAvailability = {
   /**
    * The server will record this add as `waitlist` rather than `in`, because the match is at

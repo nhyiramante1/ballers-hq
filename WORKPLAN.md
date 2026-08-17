@@ -945,12 +945,27 @@ is the author, the reviewer merges instead.
 | Author | Reviewer | Merger |
 |---|---|---|
 | **Codex New** — backend, integrations, hard bugs | **Claude New** for deep backend correctness on anything transactional or concurrent; **Claude OG** for scope, contract fit and register accuracy | Claude OG |
-| **Claude New** — features, shared foundations | **Codex New** whenever it touches `apps/web/src/server/**`, transactions, concurrency or an external system; **Claude OG** for UI and shared UI primitives | Claude OG |
+| **Claude New** — features, shared foundations | **Codex New** for **genuinely new server logic** — a new transaction, a changed rule, concurrency, an external system. **Claude OG** for UI, shared UI primitives, and **pure refactors that carry a mutation proof** | Claude OG |
 | **Claude OG** — screens, interaction, board | **Claude New**, or **Codex New** if the change is correctness-sensitive | **The reviewer.** Never OG |
 
 **Pick the reviewer by the kind of change, not by who is free.** A transaction reviewed by
 whoever was idle is the shape that produced `fcce2ed`'s ungated leave transaction and the
 `a9a87a2` merge that named a branch it did not contain.
+
+> **Owner decision, 2026-08-17: "genuinely new server logic" is the test, not "touches a
+> server file".** The first form of this rule sent every server-touching branch to Codex New,
+> which caught CN-16 — a consolidation that *moved* a rule without changing it, already
+> carrying a mutation proof across three surfaces. That is a heavier gate than the risk
+> justifies and it parks branches behind a busy seat.
+>
+> **What still routes to Codex New:** a new transaction, a changed rule, anything concurrent,
+> anything touching an external system.
+>
+> **What does not:** moving code without changing behaviour, re-exports, renames, and
+> deletions — **provided a mutation proof is included**. The proof is the condition, not a
+> courtesy: mutate the rule, show the failures land at the call sites, and the claim that
+> behaviour is unchanged is evidence rather than assertion. Without one it is a normal change
+> and routes normally.
 
 **Board ownership moved to Claude OG on 2026-08-17**, by the owner's instruction, overriding
 the line in `codex-new/role-handoff` that kept `WORKPLAN.md` with Claude New. Any agent may
