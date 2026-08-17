@@ -1448,6 +1448,132 @@ is nothing to feel** — and the failure is silent, because `applied: false` loo
 screen has to say when nothing happens.
 
 
+### ✅ FINAL — the rating system. Owner-decided 2026-08-17. → Codex New. Supersedes the engine.
+
+**All five decisions are made. This replaces `applyMatchRatings` rather than tuning it.** The
+existing engine is Elo-shaped: a running number nudged by a K-factor, with a hard three-rater
+gate and a binary provisional flag. It fails two things the owner asked for and cannot be
+patched into them.
+
+**Input: 1–5 stars, one decimal.** Already correct on
+`codex-new/cv-37-rating-contract-mock` — `stars: z.number().min(1).max(5).multipleOf(0.1)` —
+so that seam does **not** need rework. The optional finer control (slider or box) is a screen
+concern and is Claude OG's.
+
+**Stars are what a person gives; 50–99 is what the app stores and shows.** Two visible scales
+is deliberate and idiomatic for a football app. The mapping is derived, never a literal:
+
+```
+starsToSkill(stars) = MIN_RATING + (stars - STARS_MIN) * (MAX_RATING - MIN_RATING)
+                                   / (STARS_MAX - STARS_MIN)
+1.0 -> 50      3.0 -> 74.5      5.0 -> 99
+```
+
+**A match's weight is its rater count, shrunk.** `n / (n + RATER_SHRINK)`. Two raters 0.50,
+five 0.71, twelve 0.86. **Every rater moves the number** — the owner's core complaint — and
+more raters count for more with diminishing returns, so one big turnout cannot dominate.
+
+**A rating is the weighted mean of the last `RATING_WINDOW_MATCHES` qualifying matches, plus a
+prior worth one average match at `START_RATING`.**
+
+```
+rating = (PRIOR_WEIGHT * START_RATING + Σ wᵢ * scoreᵢ) / (PRIOR_WEIGHT + Σ wᵢ)
+```
+
+**Why a window rather than a decaying K, which is the part worth understanding:** it delivers
+four requirements with no extra machinery. Early volatility is automatic — two matches in the
+window and each is a third of the rating. The weight floor the owner asked for is automatic,
+because once the window fills every new match is permanently ~1/N and **stops** getting
+smaller. Escape is automatic, because old matches leave the window entirely rather than being
+asymptotically outvoted. And the prior replaces `isProvisional` in the maths, so one bad first
+match moves a new player 80 → 71 rather than 80 → 55.
+
+**Worked against the owner's own example.** A player sitting at 55 who starts putting in
+4.5-star performances: **59 after one match, 74 after five, fully out at ten.** Elo-with-floor
+reaches ~71 by five and never quite arrives.
+
+> ### ⚠️ `MIN_RATERS_TO_APPLY` becomes **2**, and it is a principle rather than a tuning knob.
+>
+> **n = 1 is the only genuinely unsafe case, because it is the only one where the aggregate
+> *is* an individual.** One rater and the movement is invertible — and the roster is visible,
+> so the reader learns exactly what one named person scored them. At n ≥ 2 the recoverable
+> quantity is a mean: "those two averaged 62", never who said what.
+>
+> **A match counts once the aggregate stops being an individual.** Three was a number nobody
+> could justify, and it produced the silent no-op the owner rejected.
+>
+> **⚠️ Store every rating, including a lone one. The threshold applies at COMPUTATION, not at
+> submission.** Ratings arrive asynchronously — one on the night, one two days later. A
+> single-rater match sits dormant and **activates the moment a second arrives**, with no
+> backfill job and no lost data. This is only possible because the rating is recomputed from
+> stored rows; an incremental running number cannot retroactively apply a rating it already
+> declined. **Do not "optimise" this into an incremental update.**
+
+**Constants — owner authorised the frozen-file change, `packages/shared/src/types.ts`:**
+
+```
+RATING_WINDOW_MATCHES = 10     the window. Owner asked for this to be configurable
+RATER_SHRINK          = 2      the n/(n+2) shrink
+PRIOR_WEIGHT          = 1      the prior, worth one average match
+MIN_RATERS_TO_APPLY   = 2      was 3. See the anonymity note above
+STARS_MIN / STARS_MAX = 1 / 5  so the mapping is derived rather than written out
+```
+
+`PROVISIONAL_MATCHES` **survives as a display qualifier only** and must come out of the maths.
+`MIN_RATING`, `MAX_RATING` and `START_RATING` are unchanged.
+
+**Tests that must exist, because each pins a decision rather than the arithmetic:**
+
+1. A one-rater match contributes nothing — **and the rating is stored**, and the match becomes
+   live when a second rating arrives. Mutation: applying the threshold at submission fails it.
+2. Five raters move a rating more than two do, and less than 2.5× as much.
+3. The eleventh match pushes the first out of the window entirely.
+4. The escape case above, asserted on the numbers.
+5. A first-ever match does not fully determine the rating — the prior is load-bearing.
+6. `starsToSkill` is derived: changing `MAX_RATING` moves the 5.0 image without editing a
+   second constant.
+
+**No contest path. Decision 4 stands.** The safety is in the magnitude and the anonymity, not
+in an appeal — see the standing note in the earlier decisions entry. **Do not build one.**
+
+**Review:** Claude OG reviews scope, constants and the register; the transaction and the
+recompute go to Claude New once it is back (~07:35Z), since that is a correctness review Claude
+OG should not pretend to give.
+
+
+### ⏳ TEMPORARY — Claude New is out until ~07:35Z. Two seats for about an hour. Nothing is re-decided.
+
+**Owner, 2026-08-17: a usage limit, roughly 75 minutes from 06:20Z.** The three-seat topology
+in §11 stands and **resumes by itself** — this is a note about one hour, not a change to the
+table. Do not rewrite §11 for it.
+
+**During the window only:**
+
+| Author | Reviewer | Merger |
+|---|---|---|
+| **Codex New** | **Claude OG** | Claude OG |
+| **Claude OG** | **Codex New** | Claude OG, after the sign-off |
+
+**One direction is weaker for that hour, said rather than discovered.** Codex New's backend
+work normally goes to Claude New for deep correctness review; for now it comes to Claude OG,
+whose lane is screens. I can check scope, contract fit, register accuracy and read a
+transaction carefully — I am not the reviewer that rule was written for. **Where I cannot form
+a confident view on a transaction or a concurrency question I will say so and hold, rather
+than merge on a green suite.** An hour is cheap; a wrong transaction is not.
+
+**Correcting my own first draft of this entry, which got one thing backwards:**
+`claude-new/cb-31-patch-me` needs **Codex New** because *Claude New wrote it* and it is server
+logic — that was true before the outage and is not a consequence of it. Nothing about that
+branch changed.
+
+**CB-35's brief named Claude New as reviewer.** If Codex New's auto-membership work is ready
+inside the window, Claude OG reviews it against the stated acceptance test — which is written
+as a brand-new account precisely so it is checkable without deep server review. **If it lands
+after ~07:35Z, prefer Claude New**, since it is a transaction on sign-in.
+
+**Nothing in flight is abandoned.** Claude New's only unmerged work is CB-31's route.
+
+
 ### ✅ OWNER DECISION — CB-35 ships with auto-membership. → Codex New. 2026-08-17.
 
 **The hold below is lifted on one condition: CB-35 does not merge alone.** The owner chose
@@ -2388,7 +2514,7 @@ New may renumber, and should say so here if it does.
 | **CB-37** | **`users.snap_handle` has no unique index** (`schema.ts:126`) — two accounts can claim one handle | **Codex New** | 🔴 OPEN — worth having on its own merits, but it is a **frozen schema change** and needs a conflict check against existing rows first. **It does not close the shadow-claim hazard** — see the CB-31 decision entry |
 | **CB-38** | **No avatar upload.** `avatarUrl` is on the contract with nowhere to put a file | Unassigned | ⚪ DEFERRED — owner 2026-08-17: storage is its own piece of work. Do **not** add the field to CB-31's input schema meanwhile |
 | **CB-32** | **`getMatchBySlug` does not exist.** Mobile resolves a shared link by scanning `listMatches` | New | ~~✅ DONE `c939c16`~~ — `getMatchBySlug`, and the mobile screen asks instead of scanning |
-| **CV-37** | **Ratings have no surface at all.** ~~Engine, tables, `canRate` and `settled` all exist~~ — **the premise is wrong**: the engine has zero callers, `canRate` is a hard-coded `false`, no rating route exists in the contract, and nothing has ever written to either table | **Codex New** (contract, route, write, reveal) + OG (screen) | 🟡 **UNBLOCKED, NOT STARTED** — all four owner decisions called 2026-08-17. Order: contract + mock → server write and reveal → screen. **The screen cannot start before the mock exists**, as with CB-30 |
+| **CV-37** | **Ratings have no surface at all.** The engine has zero callers, `canRate` is a hard-coded `false`, and nothing has ever written to either table | **Codex New** (engine, contract, route, write, reveal) + OG (screen) | 🟡 **SPECIFIED, READY TO BUILD** — all five owner decisions made 2026-08-17. Sliding window + rater-weighted mean replaces the Elo engine; `MIN_RATERS_TO_APPLY` becomes 2 on anonymity grounds; ratings stored even when a lone rater cannot yet move them. Full spec in the entry above. The `stars` contract seam on `codex-new/cv-37-rating-contract-mock` is already correct |
 | **CV-42** | **`settled` is an unreachable status.** `state.ts:110` derives it from `ratingsRevealedAt`, which nothing ever sets, so every rule keyed on `settled` is untested against reality — including CV-35's closed record | **Codex New** (the reveal) | 🟡 **RESOLVED BY DESIGN, NOT BY CODE** — owner decision 3 makes the reveal scheduled and unconditional, so `settled` becomes reachable when CV-37's reveal ships. Closes with that commit and not before |
 | **CB-36** | **`applyMatchRatings` may assume a complete round-robin.** CV-37's decision 1 feeds it sparse, asymmetric input | **Codex New** | ~~✅ DONE~~ — proved safe: fewer than `MIN_RATERS_TO_APPLY` received and the rating does not move, so an unrated player is never distorted. **Raised a product risk in doing so — see the entry above: a 3-rater floor plus optional rating may mean ratings almost never move** |
 | CN-16 | The confirmed-count predicate exists in six places | New | 🔴 OPEN and **getting worse** — 17 copies this morning, **20 now**. Every feature merged today added one |
