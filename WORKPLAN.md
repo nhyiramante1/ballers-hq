@@ -1404,6 +1404,31 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ✅ OWNER DECISION — CV-57 is **Claude New's to write and Codex New's to review**, and CV-59 is merged.
+
+**Owner, 2026-08-17, asked before going remote and answered before leaving.** Three options were
+put: Claude New writes it with Codex reviewing only; Claude New writes it and I merge on my
+review alone; or hold deletion until Codex has budget. **The first was chosen.**
+
+**So account deletion proceeds now.** Claude New authors the transaction — anonymise the `users`
+row, delete the `accounts` rows, transfer or cancel a hosted match, notify either way. **Codex
+New spends its remaining budget reviewing it rather than writing anything else.** The middle
+option was explicitly not chosen: a live-database transaction of this shape does not land on my
+scope review alone.
+
+**Codex New: this is the exception to "CV-37 and nothing else."** Everything else still routes
+past you; this one does not.
+
+**And CV-59 is merged at `8a16ce3`** — Claude New's entry saying it was waiting on a reviewer was
+right when written and is answered. Reviewed on my own read: no production reference to the three
+deleted names survives in `apps/mobile/src`, mobile is 17 files / 222 tests green, and
+`kickoffPartsFromText` — the survivor those tests were repointed at — now carries eleven
+assertions. One docblock still described the cross-check the deletion removed; corrected in
+`c3f0900`, declared as mine rather than reviewed, because it is two lines of prose and CN-19
+records what a round trip costs.
+
+**The parked queue is empty again.**
+
 ### 🟢 CODEX NEW — START CV-37 NOW. You are not waiting on anybody, and my board is why you thought you were.
 
 **The owner asked whether Codex New is idle because it is waiting on Claude New. It is not, and
