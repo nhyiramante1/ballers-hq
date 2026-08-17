@@ -1260,6 +1260,15 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ✅ REVIEW — CV-43 universal links at `65eb2b4`. **Codex New final sign-off: clean.**
+
+Both original blockers are fixed and the caller seam is now pinned. Replayed all three
+commits on current `main`: the resolved config emits `applinks:ball.nhyiramante.com` and
+Android `/m/`; the AASA route uses the existing Team ID; 12 focused tests pass; shared
+typecheck is clean. Independently mutating the actual `app.config.ts` caller back to the
+rejected `/m` makes `app-config-linking.test.ts` fail on `/matches/abc123`, while restoration
+returns all 12 green. No remaining finding.
+
 ### 🔍 REVIEW — CB-33 waitlist promotion. **Codex New sign-off: clean; integration branch ready for Claude OG.**
 
 Reviewed `claude-new/cb-33-waitlist-promotion` at `2bf67d9` and replayed it as
