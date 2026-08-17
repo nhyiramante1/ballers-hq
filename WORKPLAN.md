@@ -1199,6 +1199,36 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-16
 
+### ⚠️ Claude New is out on a usage limit. The review gate is unstaffed.
+
+**Status corrected against `main` rather than read off the table**, because several rows still
+said OPEN for work that shipped hours earlier — the register's own named failure, in the
+register. Each row above was checked against the tree, not against memory.
+
+**New left exactly one thing unmerged:** `claude-new/cb-14-apns-sender`, 4 commits, untouched
+for ten hours. Everything else it wrote today is on `main`.
+
+**The gate is the thing that needs an owner decision.** The cross-review rule is binding and
+owner-approved: whoever writes a backend change does not merge it. With New out, anything OG
+writes in `apps/web/src/server/**` has no reviewer. The precedent from earlier in this project
+is the owner authorising ungated merges explicitly, with **one ledger row per merge** — not OG
+deciding unilaterally that the rule is suspended. Raised rather than assumed.
+
+**What OG can still do without touching the gate:** everything in `apps/mobile`,
+`apps/web/src/components`, `apps/web/src/view-models` and `packages/shared` — which includes
+the two largest open items, CV-35's attendance surface and the Squad tab.
+
+**One finding is stranded by New going out:** CB-33's `removePlayer` does not offer the freed
+place to the waitlist, where `setRsvp` does. It is recorded, it self-heals on the next RSVP,
+and it belongs in a transaction OG cannot exercise without pglite installed here.
+
+**CN-16 is now moving in the wrong direction** and that is worth naming while the day's work is
+fresh: the confirmed-count predicate was in 17 places this morning and is in **20** now.
+Every feature merged today added one. It is the cheapest of the open rows to close and the
+only one that gets more expensive by itself.
+
+
+
 ### ⚠️ CN-17: never run the suite in the same breath as a git operation. Seen twice.
 
 **Twice today a suite run issued immediately after a `git merge` or `git rebase` reported
@@ -1536,22 +1566,22 @@ New may renumber, and should say so here if it does.
 
 | ID | What | Lane | State |
 |---|---|---|---|
-| **CV-35** | **Vouching has no surface.** Server + HTTP route live; no contract entry, no mock, no screen | OG (screen) + New (contract & mock) | 🔴 OPEN — highest impact of these |
+| **CV-35** | **Vouching has no surface.** Server + HTTP route live; no contract entry, no mock, no screen | OG (screen) + New (contract & mock) | 🟡 **HALF DONE** — contract, client method, mock and shared rule merged `23ddf84`. **The attendance surface is OG's and is not built**; nothing in either app displays attendance, so it is a new post-match view rather than a button |
 | **CV-36** | **Team mode is a control that does nothing.** Offered on both create screens, stored, never consumed | OG | ⚪ DECIDED, DEFERRED — owner 2026-08-16: **keep the field, do not remove it.** Seam it when the backend lands |
-| **CB-30** | **`addPlayer` is a dead contract route.** Declared in `routes`, no implementation | New (route + mock) + OG (screen) | 🔴 APPROVED TO BUILD — owner 2026-08-16 |
-| **CB-31** | **No profile editing.** `/api/me` is `GET` only, and CV-18 ships an Account screen | New (route) + OG (screen) | 🔴 OPEN |
-| **CB-32** | **`getMatchBySlug` does not exist.** Mobile resolves a shared link by scanning `listMatches` | New | 🔴 OPEN — already recorded as a known limitation |
+| **CB-30** | **`addPlayer` is a dead contract route.** Declared in `routes`, no implementation | New (route + mock) + OG (screen) | ~~✅ DONE~~ — mock, route, `host_added` exclusion and add control all merged |
+| **CB-31** | **No profile editing.** `/api/me` is `GET` only, and CV-18 ships an Account screen | New (route) + OG (screen) | 🔴 OPEN — verified against `main`: `/api/me` still exports `GET` only |
+| **CB-32** | **`getMatchBySlug` does not exist.** Mobile resolves a shared link by scanning `listMatches` | New | ~~✅ DONE `c939c16`~~ — `getMatchBySlug`, and the mobile screen asks instead of scanning |
 | **CV-37** | **Ratings have no surface at all.** Engine, tables, `canRate` and `settled` all exist | OG | ⚪ Phase 3 — not expected yet, recorded so the gap is visible |
-| CN-16 | The confirmed-count predicate exists in six places | New | 🟡 OPEN — pre-existing, unchanged |
+| CN-16 | The confirmed-count predicate exists in six places | New | 🔴 OPEN and **getting worse** — 17 copies this morning, **20 now**. Every feature merged today added one |
 | CB-22 | Mock/server drift catalogue | OG | 🟡 PARTIAL — the `live`/`draft` RSVP drift is closed (`4c8770f`); the sweep for others was never finished |
 | CB-14 | Push does not send | New (sender) + OG (mobile) | 🔴 OPEN — blocked on the device-token shape, and on TestFlight before any device can receive one |
-| CB-28 | Squads: `createMatchInput` has no `squadId` | New | 🔴 OPEN — deliberate, lands with the operations |
-| **CB-34** | **The four squad operations have no routes.** Contract, `MatchApi` and http client all landed; `find apps/web/src/app/api -ipath "*squad*"` returns nothing, so all four 404 | New | 🔴 OPEN — filed at merge time on purpose, see below |
-| **CB-33** | **A host-added player can never be removed.** No DELETE handler exists; `setRsvp` addresses players by `userId` and theirs is null | New (route + mock) + OG (control) | 🔴 **DECIDED — owner 2026-08-16: build the DELETE handler** |
-| **CV-39** | **DEFECT, live: a match you answered `out` vanishes from the web home with no route back.** Web only — mobile is fine | OG | 🔴 **OPEN — owner hit this in production 2026-08-16** |
-| **CV-40** | Home framing: "Upcoming matches" rather than "N balls you haven't answered", each carrying an RSVP badge, colour-coded to encourage locking in. Mirror on mobile | OG | 🟡 OPEN — owner's spec; two details still needed |
-| **CV-41** | The `{displayName}'s ball` page title reads badly | OG | 🟡 OPEN — owner's spec; replacement wording needed |
-| **CV-38** | **`applyStatusTransition`'s SQL is unverified.** The decision beneath it is tested over all 64 status pairs; the four DB writes are not | OG | 🟡 OPEN — unblocked once `@electric-sql/pglite` reaches `main` with CB-14 |
+| CB-28 | Squads: `createMatchInput` has no `squadId` | New | 🟡 PARTIAL — operations, routes and the leave transaction are all merged; `createMatchInput` still has no `squadId`, verified against `main` |
+| **CB-34** | **The four squad operations have no routes.** Contract, `MatchApi` and http client all landed; `find apps/web/src/app/api -ipath "*squad*"` returns nothing, so all four 404 | New | ~~✅ DONE~~ — the four squad routes landed with the live-cancel fix |
+| **CB-33** | **A host-added player can never be removed.** No DELETE handler exists; `setRsvp` addresses players by `userId` and theirs is null | New (route + mock) + OG (control) | ~~✅ DONE~~ — mock, DELETE route and remove control merged. **One finding left for New:** `removePlayer` does not offer the freed place to the waitlist, which `setRsvp` does |
+| **CV-39** | **DEFECT, live: a match you answered `out` vanishes from the web home with no route back.** Web only — mobile is fine | OG | ~~✅ DONE `d53abd9`~~ — one upcoming list; an `out` match keeps a route back |
+| **CV-40** | Home framing: "Upcoming matches" rather than "N balls you haven't answered", each carrying an RSVP badge, colour-coded to encourage locking in. Mirror on mobile | OG | ~~✅ DONE `d53abd9` + `bf41d80`~~ — badge ladder on web **and** mobile |
+| **CV-41** | The `{displayName}'s ball` page title reads badly | OG | ~~✅ DONE `d53abd9`~~ — "Dashboard", promoted to a real heading |
+| **CV-38** | **`applyStatusTransition`'s SQL is unverified.** The decision beneath it is tested over all 64 status pairs; the four DB writes are not | OG | 🔴 OPEN — blocked on `pnpm install` in `campus-ball-og`; pglite is declared on `main` but not materialised here |
 
 ### CV-35 — vouching, and why it leads
 
