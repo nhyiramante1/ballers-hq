@@ -1244,6 +1244,18 @@ anything not addressed to you as context, not as a task.
 > commit an authorisation landed in when you write one, so the agent can tell at a glance
 > whether it can see it.
 
+### FINAL REVIEW — `claude-og/cb-31-account-screen` at `fc4ec92`. Clean; ready to merge.
+
+Codex New replayed the four author commits on current `origin/main` (`f0e3f33`). The final
+test gap is closed: the screen now consumes one tested `accountControls` decision for fields,
+Save visibility/disablement, and Sign out. The focused view-model suite passes 24 tests and the
+full mobile project passes 14 files / 174 tests. Independently removing `saving` from the busy
+decision fails the two exact save-race assertions, then restoration returns the tree clean.
+
+All prior findings remain fixed: writes lock every conflicting control, normalized Snapchat
+validation matches the server, and the indexed non-null assertion is gone. No findings remain in
+the declared scope and no production write ran.
+
 ### REVIEW ROUND 2 — `claude-new/cb-31-patch-me` at `830d190`. Clean; ready to merge.
 
 Codex New replayed `c6f9c0c` + `4fdd982` on current `origin/main` (`03ee805`). All

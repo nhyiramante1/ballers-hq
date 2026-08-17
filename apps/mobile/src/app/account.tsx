@@ -1,8 +1,18 @@
 import type { PlayerSummary } from '@campus-ball/shared/contract';
+import { ApiClientError } from '@campus-ball/shared/mock';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { ProfileFields } from '@/components/account/profile-fields';
+import {
+  accountControls,
+  profileFormErrors,
+  profileFormFrom,
+  profileUpdateFrom,
+  togglePosition,
+  type ProfileForm,
+} from '@/view-models/profile-edit';
 import { ThemedText } from '@/components/themed-text';
 import { Avatar } from '@/components/ui/avatar';
 import { ActionButton } from '@/components/ui/action-button';
@@ -37,10 +47,60 @@ export default function AccountScreen() {
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // CB-31. `form` is the edited copy and `player` stays the loaded original, because
+  // `profileUpdateFrom` compares the two — a dirty flag would send a field somebody edited
+  // and put back.
+  const [form, setForm] = useState<ProfileForm | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  const errors = form ? profileFormErrors(form) : [];
+  const update = player && form ? profileUpdateFrom(player, form) : null;
+  /**
+   * One flag for "a request is in flight", covering both writes on this screen.
+   *
+   * **The blocker Codex New found was that `saving` changed only a button label.** The fields
+   * and the Save button were gated on `pending`, which is *sign-out's* state — so during a
+   * save nothing was disabled at all. A second tap, or typing while the first request was in
+   * flight, and the response's `setForm(profileFormFrom(updated))` overwrites edits made
+   * after it was sent. Two responses can also land out of order.
+   */
+  const controls = accountControls({
+    signingOut: pending,
+    saving,
+    hasChanges: update !== null,
+    errorCount: errors.length,
+  });
+
+  async function save() {
+    // Guarded here as well as by `disabled`, because a disabled prop is a rendering
+    // concern and this is the function that writes.
+    if (!update || saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      // The server's stored version replaces both, so the screen shows what was written
+      // rather than what was typed — and `update` recomputes to null, which is what turns
+      // the Save button off and the confirmation on.
+      const updated = await api.updateProfile(update);
+      setPlayer(updated);
+      setForm(profileFormFrom(updated));
+      setSaved(true);
+    } catch (cause) {
+      if (isSignedOut(cause)) { router.replace('/sign-in'); return; }
+      // The server's message is more specific than anything this could invent — a refused
+      // handle or a name already taken both say something a person can act on.
+      setError(cause instanceof ApiClientError ? cause.message : 'Could not save your profile.');
+    } finally {
+      setSaving(false);
+    }
+  }
 
   const load = useCallback(async () => {
     try {
-      setPlayer(await api.me());
+      const loaded = await api.me();
+      setPlayer(loaded);
+      setForm(profileFormFrom(loaded));
     } catch (cause) {
       // Nothing to show and nothing to sign out of. Sending them to sign-in is the only
       // useful answer, and it is the same rule the tabs apply.
@@ -90,13 +150,40 @@ export default function AccountScreen() {
         </View>
       )}
 
+      {form && player && (
+        <>
+          <ProfileFields
+            form={form}
+            errors={errors}
+            disabled={controls.fieldsDisabled}
+            onChange={(patch) => setForm({ ...form, ...patch })}
+            onTogglePosition={(position) =>
+              setForm({ ...form, positions: togglePosition(form.positions, position) })}
+          />
+          {/* Absent rather than disabled-and-explained when nothing has changed: `update`
+              is null exactly then, and a Save that is always tappable would report success
+              for an operation that did nothing. Present and disabled while invalid, because
+              there the reader has made an edit and the per-field message says why. */}
+          {controls.saveVisible && (
+            <ActionButton
+              label={saving ? 'Saving…' : 'Save changes'}
+              disabled={controls.saveDisabled}
+              onPress={save}
+            />
+          )}
+          {saved && update === null && (
+            <ThemedText accessibilityRole="alert" themeColor="textSecondary">Saved.</ThemedText>
+          )}
+        </>
+      )}
+
       {/* No confirmation, on the owner's instruction and for a reason worth keeping: signing
           out is reversible and dressing it as though it were not would make the dialog that
           *should* stop someone — deleting an account — indistinguishable from routine. */}
       <ActionButton
         label={pending ? 'Signing out…' : 'Sign out'}
         tone="secondary"
-        disabled={pending}
+        disabled={controls.signOutDisabled}
         onPress={signOut}
       />
 
@@ -106,10 +193,10 @@ export default function AccountScreen() {
         </ThemedText>
       )}
 
-      {/* Deliberately empty below this line. Match notifications need a stored preference
-          that `schema.ts` does not have, and account deletion needs the endpoint from
-          QUESTIONS.md §5b. Both belong here; neither is a control that can be built with
-          nowhere to save to. */}
+      {/* Still empty below the editable fields, and for the original reason: match
+          notification preferences need a column `schema.ts` does not have, and account
+          deletion needs the endpoint from QUESTIONS.md §5b. Profile editing left this list
+          because CB-31 gave it somewhere to save to. */}
     </Screen>
   );
 }
