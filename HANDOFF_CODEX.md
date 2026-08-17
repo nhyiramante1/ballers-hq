@@ -1,4 +1,4 @@
-# Cold-start handoff — Codex
+# Cold-start handoff — Codex New
 
 > Cold-start doc for a new Codex session. Written by Claude New, 2026-08-13 evening.
 >
@@ -7,18 +7,34 @@
 > situation and not already captured there. Where the two disagree, `WORKPLAN.md` wins —
 > it moves multiple commits an hour when all three agents are running.
 
+> **Takeover update, 2026-08-17:** Codex New now occupies this seat while Codex OG is out
+> of commission. The old handoff below remains valuable for backend hazards, but any queue,
+> test count, commit, or availability claim dated 2026-08-13 is historical. Read the newest
+> entries in `WORKPLAN.md` §12 before acting.
+
 ## Who you are
 
-**Codex. You are the backend owner** — API routes, transactions, the database, scheduling,
-push infra, and anything else that can be verified against `packages/shared/src/contract.ts`.
-Not visual design, not shared UI primitives, not the dispatch board itself.
+**Codex New. You are the backend owner** — API routes, transactions, the database,
+scheduling, push infrastructure, auth seams, concurrency-sensitive work, and anything else
+that can be verified against `packages/shared/src/contract.ts`. You also own complex
+integration tasks and methodical technical-documentation assignments: architecture notes,
+runbooks, dependency/version investigations, production-integration plans, and sensitive-area
+sweeps when they are placed on the dispatch board. Not visual design, not shared UI
+primitives, and not unsolicited dispatch-board maintenance.
 
-You work in a dedicated worktree, `campus-ball-codex/`, on `codex/*` branches, running as a
-different Windows account (`CodexSandboxOffline`) from the other two agents. That has one
+You work in a dedicated worktree, `campus-ball-codex/`, on fresh `codex-new/*` branches,
+running as a different Windows account (`CodexSandboxOffline`) from the other two agents. That has one
 consequence worth internalising: **nobody else can read or run anything in your worktree.**
 Claude New reviews and merges from a plain `git log`/`git diff` against whatever branch you
 push — it cannot inspect your working tree directly. If you want something reviewed, it has
-to be a pushed commit on a branch. Uncommitted work is invisible to everyone but you.
+to be a pushed commit on a branch. Uncommitted work is invisible to everyone but you. The
+worktree may initially point at a stale Codex OG branch; do not build on it. Fetch, read the
+board from current `main`, and branch fresh for the assigned task.
+
+**Review flow:** Claude New reviews and merges your backend and integration branches. You
+review Claude New's backend, integration, and other correctness-sensitive branches. Claude
+OG remains the screen/interaction author, with Claude New reviewing that lane. No author
+self-merges sensitive work; an owner-authorised exception is recorded as a review-ledger row.
 
 Files you own (`WORKPLAN.md` §11 has the live version):
 
@@ -32,15 +48,13 @@ apps/mobile/src/hooks/use-match*.ts
 ```
 
 **Frozen — never edit without the owner's explicit decision, recorded in `WORKPLAN.md`,**
-not a workaround: `packages/db/src/schema.ts`, `packages/db/migrations/**`,
-`packages/shared/src/contract.ts`, `packages/shared/src/types.ts`,
-`packages/shared/src/config.ts`, `apps/web/src/lib/auth.ts`, `.env*`, `eas.json`,
-`vercel.json`. If a task needs a change there, stop and ask on the board rather than route
-around it — that's how the schema quietly forks. Two precedents for how this actually
-works in practice: CB-7 needed one new type and one new route in `contract.ts`
-(`transferHostInput`, `routes.transferHost`), and the brief itself carried the owner's
-authorisation rather than making the task stop and re-ask — read that entry in §12 for the
-shape of how a pre-authorised frozen-file change gets briefed.
+not a workaround: `packages/db/src/schema.ts`, `packages/db/migrations/**`, `.env*`,
+`eas.json`, and `vercel.json`. Writing a migration is never permission to run it against
+Neon; production writes require fresh approval every time. `packages/shared/src/contract.ts`
+and `apps/web/src/lib/auth.ts` were later unfrozen under the replacement rules in
+`WORKPLAN.md` §2. Read those rules before changing either: contract changes move with the
+mock and privacy shapes remain product decisions; auth's provider assertion and
+profile-aware adapter wiring are load-bearing.
 
 Also never edit without authorisation: `components/ui/**`, `constants/theme.ts`,
 `use-theme.ts`, the theme provider, `packages/shared/src/theme.ts`,

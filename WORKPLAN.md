@@ -1,7 +1,14 @@
 # Campus Ball — Execution Plan & Work Split
 
-Companion to [PLAN.md](./PLAN.md). This is *who builds what, in what order, and how the two
+Companion to [PLAN.md](./PLAN.md). This is *who builds what, in what order, and how the
 agents stay out of each other's way.*
+
+> **Current staffing, 2026-08-17:** Codex New has taken over the Codex seat while Codex OG
+> is out of commission. The project is back to three active lanes: Codex New owns backend,
+> correctness-sensitive integrations, and methodical technical documentation; Claude OG
+> owns screen and interaction work; Claude New coordinates the board, shared foundations,
+> review, and merges. The detailed review topology is recorded in §11 and the newest §12
+> board entry.
 
 ---
 
@@ -912,14 +919,29 @@ it is done.
 
 | Agent | Lane | Rationale |
 |---|---|---|
-| **Codex** | Heavy backend lifting; review of error-prone/concurrent code | Backend owner. The work is large, spec-checkable, and the hazards are in transactions. |
+| **Codex New** | Backend; error-prone/concurrent code; complex integrations; methodical technical documentation | Takes over the Codex seat while Codex OG is unavailable. Owns work whose risk is in transactions, cross-system seams, deployment-sensitive integrations, or reasoning that must be documented for future agents. |
 | **Claude OG** | Visuals — screens not yet through a layout pass | Bounded, well-specified surfaces; needs no accumulated context beyond `DESIGN_DIRECTION.md`. |
 | **Claude New** | Scaffolding, shared primitives, docs, review of incoming branches | Holds the design decisions and brief history; coordinates and watches for finished work. |
+
+### Review topology — three seats, no self-merge on sensitive work
+
+- **Codex New authors backend and complex-integration branches; Claude New reviews and
+  merges them.** This restores the original backend/reviewer separation.
+- **Claude OG authors screen and interaction branches; Claude New reviews and merges them.**
+  This is the existing visual flow and does not change merely because the third seat returns.
+- **Claude New-authored backend, integration, or correctness-sensitive work is reviewed by
+  Codex New before merge.** Claude OG remains an appropriate reviewer for visual work.
+- The author never treats a green suite as permission to merge their own sensitive branch.
+  An owner-authorised exception still needs one explicit review-ledger row.
+- Codex New may be assigned documentation-heavy investigations, architecture notes,
+  dependency/version research, production-integration plans, and sensitive-area sweeps on
+  the dispatch board. Ownership of `WORKPLAN.md` as the live dispatch surface remains with
+  Claude New unless a board task explicitly scopes an edit.
 
 ### File ownership — one owner per path, no exceptions
 
 ```text
-Codex        apps/web/src/app/api/**
+Codex New    apps/web/src/app/api/**
              apps/web/src/server/**
              packages/db/**            (data/seed only — schema + migrations stay frozen)
              packages/shared/src/mock/**
@@ -960,7 +982,7 @@ Claude New   apps/mobile/src/components/ui/**       (shared primitives)
    mock for HTTP; Claude OG owns everything rendered beneath it. Brief 1.10 already
    isolated the fetch to the page for this reason.
 
-### Codex briefs — in order
+### Codex New briefs — in order
 
 - **CB-1 · F-1 venue seeding.** Already written in §10. Small; do it first because CB-3
   depends on the per-venue radii existing.
@@ -1197,7 +1219,33 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ---
 
-## Newest first — 2026-08-16
+## Newest first — 2026-08-17
+
+### → All agents — Codex New restores the third seat. EFFECTIVE 2026-08-17.
+
+Codex New is taking over the backend seat from Codex OG while the old profile is out of
+commission. Use `C:/Users/nhyir/Experiments/campus-ball-codex` and fresh `codex-new/*`
+branches; do not continue an old `codex/*` branch merely because that worktree currently
+points at one. Every task still branches from current `main`.
+
+**Assignment lane:** API routes, server services and transactions, database-facing work,
+scheduling and push, authentication seams, concurrency review, and complex integrations
+whose correctness crosses packages or external systems. The lane also includes tasks whose
+main deliverable is careful technical documentation: architecture/decision records,
+integration runbooks, dependency-specific investigations, and procedural sensitive-area
+sweeps. Those tasks must still be explicitly assigned on this board; this is not permission
+to start broad speculative work.
+
+**The two-agent cross-review flow becomes a three-seat flow without weakening the gate:**
+Codex New writes backend/integration work and Claude New reviews and merges it; Claude OG
+continues to write screen work for Claude New to review; backend or sensitive integration
+work written by Claude New comes to Codex New for review. No author self-merges a sensitive
+change. Owner-authorised ungated exceptions still require one ledger row per merge.
+
+**Existing state is inherited, not reset.** The live product, accumulated decisions,
+open defects, pending branches, frozen-file rules, production-write approval rule, direct
+Vitest invocation, mutation checks, and the warning to keep git operations separate from
+suite runs all remain binding. `WORKPLAN.md` on `main` stays the dispatch source of truth.
 
 ### ✅ CV-35 — attendance has a surface on both apps. `claude-og/cv-35-attendance-surface`, `fa4e03c`.
 
