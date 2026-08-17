@@ -134,3 +134,47 @@ describe('createHttpMatchApi', () => {
     });
   });
 });
+
+/**
+ * CV-46 — what the client throws when the server refuses without a contract error body.
+ *
+ * Reported from the owner's first device build: saving a profile hit `PATCH /api/me`, a route
+ * that exists for `GET` only, and the app said "the match server returned an invalid error" —
+ * a sentence about the client's parser rather than anything a reader can act on.
+ */
+describe('a refusal with no contract error body', () => {
+  const refuse = (status: number) =>
+    createHttpMatchApi({
+      baseUrl: 'https://ball.example',
+      // No JSON body at all, which is what Next returns for an unimplemented method.
+      fetcher: async () => new Response(null, { status }),
+    });
+
+  it('routes a bodyless 401 to sign-in rather than to "invalid"', async () => {
+    /**
+     * The unreported half of the bug and the worse one. `isSignedOut` tests for
+     * `unauthorized`; the old code produced `validation_failed`, so an expired session
+     * arriving without a JSON body could never reach the sign-in redirect — the screens
+     * would offer a retry that cannot work, which is the failure CB-21 and CV-13 fixed at
+     * the screen level while this layer could still cause it.
+     */
+    await expect(refuse(401).me()).rejects.toMatchObject({ code: 'unauthorized' });
+  });
+
+  it('calls a missing route what it is, rather than blaming the caller input', async () => {
+    for (const status of [404, 405]) {
+      await expect(refuse(status).me()).rejects.toMatchObject({ code: 'not_found' });
+    }
+  });
+
+  it('never answers validation_failed, which means the caller sent something bad', async () => {
+    // The whole point: none of these are the caller's fault, and the old code said they were.
+    for (const status of [401, 403, 404, 405, 500, 418]) {
+      await expect(refuse(status).me()).rejects.not.toMatchObject({ code: 'validation_failed' });
+    }
+  });
+
+  it('says a server fault is a server fault and worth retrying', async () => {
+    await expect(refuse(503).me()).rejects.toMatchObject({ code: 'internal_error' });
+  });
+});
