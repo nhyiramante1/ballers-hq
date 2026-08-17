@@ -4,7 +4,7 @@ import { pushRegistrationStep, shouldRegister, type PushPermission } from './pus
 
 const state = (overrides: Partial<Parameters<typeof pushRegistrationStep>[0]> = {}) => ({
   isDevice: true,
-  isSignedIn: true,
+  userId: 'user-a',
   permission: 'granted' as PushPermission,
   ...overrides,
 });
@@ -33,7 +33,7 @@ describe('pushRegistrationStep', () => {
   it('does not spend the prompt before there is an account to attach a token to', () => {
     // push_tokens.user_id is NOT NULL: a token with no account cannot be stored, so asking
     // first spends the one prompt this install gets on a request we cannot honour.
-    expect(pushRegistrationStep(state({ isSignedIn: false, permission: 'undetermined' })))
+    expect(pushRegistrationStep(state({ userId: null, permission: 'undetermined' })))
       .toEqual({ action: 'skip', reason: 'signed_out' });
   });
 
@@ -45,38 +45,43 @@ describe('pushRegistrationStep', () => {
   });
 
   it('checks the device before the account, so a simulator never reports as a session problem', () => {
-    const result = pushRegistrationStep(state({ isDevice: false, isSignedIn: false }));
+    const result = pushRegistrationStep(state({ isDevice: false, userId: null }));
     expect(result).toEqual({ action: 'skip', reason: 'not_a_device' });
   });
 });
 
 describe('shouldRegister', () => {
-  it('re-sends an unchanged token once per session, because lastSeenAt is the point', () => {
+  it('sends the first registration of a session, because lastSeenAt is the point', () => {
     // The contract: "a device whose registration silently stopped refreshing is the failure
     // mode that makes push go quiet without any error anywhere." Registering once and never
     // again removes the server's only way to tell a live device from a dead one.
-    expect(shouldRegister({
-      token: 'abc', lastRegisteredToken: 'abc', registeredThisSession: false,
-    })).toBe(true);
+    expect(shouldRegister({ token: 'abc', userId: 'a', last: null })).toBe(true);
   });
 
-  it('does not re-send the same token repeatedly within one session', () => {
+  it('does not re-send the same token for the same account within one session', () => {
     expect(shouldRegister({
-      token: 'abc', lastRegisteredToken: 'abc', registeredThisSession: true,
+      token: 'abc', userId: 'a', last: { token: 'abc', userId: 'a' },
     })).toBe(false);
   });
 
-  it('sends a changed token immediately, session or not', () => {
+  it('sends a changed token immediately', () => {
     // Reinstall and restore-to-new-device both change the token. Waiting for the next
     // session means push silently goes to a dead token until then.
     expect(shouldRegister({
-      token: 'new', lastRegisteredToken: 'old', registeredThisSession: true,
+      token: 'new', userId: 'a', last: { token: 'old', userId: 'a' },
     })).toBe(true);
   });
 
-  it('sends the first token this install has ever had', () => {
+  it('RE-REGISTERS THE SAME TOKEN FOR A DIFFERENT ACCOUNT', () => {
+    /**
+     * Codex New's blocker, and the reason this function takes an account rather than a
+     * boolean. A signs in and registers, signs out, B signs in without restarting the app:
+     * same device, same token. A boolean guard skips the call, the server's token-keyed row
+     * stays owned by A, and **A's reminders arrive on B's phone while B gets none** — silent
+     * on both sides, and it survives until the app is force-quit.
+     */
     expect(shouldRegister({
-      token: 'abc', lastRegisteredToken: null, registeredThisSession: true,
+      token: 'abc', userId: 'b', last: { token: 'abc', userId: 'a' },
     })).toBe(true);
   });
 });

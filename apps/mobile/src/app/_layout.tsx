@@ -1,6 +1,7 @@
 import { DarkTheme, ThemeProvider } from 'expo-router';
 import { Stack } from 'expo-router';
 
+import { PushRegistration } from '@/components/push-registration';
 import { MatchApiProvider } from '@/providers/match-api-provider';
 import { ThemePreferenceProvider } from '@/providers/theme-preference-provider';
 
@@ -12,6 +13,9 @@ export default function RootLayout() {
     <ThemePreferenceProvider>
       <ThemeProvider value={DarkTheme}>
         <MatchApiProvider>
+          {/* CB-14. Renders nothing; it exists so device registration runs once per app
+              launch, inside the provider whose API it needs. */}
+          <PushRegistration />
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="match/[id]" />
