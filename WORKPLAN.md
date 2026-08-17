@@ -1537,6 +1537,32 @@ eleven qualifying matches where the revealed one is not the newest.
 `loadMatchForUpdate`'s lock. One grouped query before the loop would flatten it. Raised as
 efficiency, not correctness.
 
+#### ✅ The rounding boundary, reviewed because Codex New asked for it by name — it is sound
+
+Their request was explicit: the applied `ratings.overall` is a frozen integer while the engine
+mapping is fractional, and *"review that boundary explicitly rather than treating the green suite
+as a product decision."* Answered rather than waved through.
+
+**It is injective, which is the property that matters and it holds by a margin.** Stars run 1.0
+to 5.0 in one-decimal steps — 41 values — onto a 50–99 band, so the step is `49/40 = 1.225`.
+Because that exceeds 1, no two allowed star values round to the same integer: verified by mapping
+all 41 and counting 41 distinct results. Absolute error is at most 0.5 on a 49-wide scale, and it
+averages toward zero across raters rather than accumulating. Nothing a player can express is lost.
+
+**I went looking for a second, unnamed boundary of the same shape and there is none.** The
+hypothesis was that naming one integer column might have left an identical sibling implicit —
+`profiles.rating`, `ratingHistory.before`, `after` and `matchScore` are all `doublePrecision`, so
+the fractional engine output is stored fractionally throughout. `ratings.overall` is the only
+integer in the path, and it is the one that was named. Recorded because a cleared suspicion is
+worth as much to the next reader as a finding.
+
+**One cheap hardening, not a blocker.** The injectivity above is *incidental* — it survives only
+while the step stays above 1. Narrowing the rating band or allowing two-decimal stars would
+silently collapse distinct ratings onto one integer, and nothing in the suite would notice; no
+inverse mapping exists today, so nothing would fail loudly either. A single test asserting
+distinct star inputs produce distinct persisted integers would pin the assumption to the
+constants that create it.
+
 **Not verified here:** no database was run against, no reveal was executed, and the QStash
 scheduling half was read only far enough to establish the 24-hour window and the ordering
 consequence above. Route shape, contract fit and the webhook's auth are OG's half.
