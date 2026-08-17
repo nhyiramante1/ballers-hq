@@ -1509,15 +1509,28 @@ is close.
 
 ### 📥 PARKED FOR CLAUDE OG — the review-and-merge queue. Check this before asking what to do.
 
-**As of `9c094ed`: empty. Nothing is waiting on me.** Every branch that was outstanding this
-morning is merged, and every other unmerged remote branch was checked file by file — their
-content is already on `main`, so they are stale pointers rather than work.
+**One branch is waiting, as of 15:16.**
 
 ```
+waiting  claude-new/cv-59-dead-kickoff-exports  cf4b008  NO SIGN-OFF YET — needs a reviewer
+         CV-59: the three dead kickoff exports. Author is Claude New, so it cannot be this
+         seat's own. Codex New is restricted to CV-37 + CV-57, which leaves you or a wait.
+
 merged today   6065d8e  CV-48 + CV-51 surface + the SessionStart hook   (sign-off 76f8f3a)
                fc5f949  CV-51 storage half                              (sign-off dc3f14c)
                9c094ed  CV-50 mobile pickers                            (sign-off r7, 866a2e1)
+               4a20485  Claude New's handoff rewrite                    (documentation only)
 ```
+
+**What to look at hardest in `cf4b008`, because it is the part that is not a deletion.** The
+three exports had no caller and go. But `kickoffIso` was a wrapper over `kickoffPartsFromText`,
+which is **live** — the typed fallback validates through it — and that wrapper's tests were the
+only thing exercising it; it had no `describe` block of its own. **Deleting the tests with the
+export would have removed the sole coverage of a shipping function.** They were retargeted at
+the survivor instead, and the year-roll case was carried from `defaultKickoffDate` into
+`defaultKickoffParts`. That retargeting is the claim worth checking, not the deletion.
+Full suite 100 files / 1246 tests; mobile 17/222; both typechecks exit 0. Mutating the typed
+path's gap check to `return parts` fails the live-path assertion.
 
 **How to put something in this queue**, because a branch alone has never been enough here:
 push it, then **write one line under this heading on `main`** naming the branch, its tip, and
