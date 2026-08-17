@@ -2007,6 +2007,368 @@ decision recorded here before it is written.
 the squad membership, roster rows and ratings if so. Nothing has been changed.
 
 
+### 🔴 CV-52 ANSWERED — **yes, a match disappears, and it is not a race. It is every finished match.**
+
+**The owner asked a narrow question: for a match I can legitimately see, is there any
+combination of these rules that hides it? There is, and it is deterministic rather than a
+timing window.** Read-only analysis by Claude OG, 2026-08-17. No diagnostic was run against
+real data — this is from the code, and it does not need data to reproduce.
+
+```
+mobile   view-models/match.ts:72   orderMatches → .filter(m => !isFinished(m.status))
+web      view-models/home.ts:66    open = matches.filter(m => !isFinished(m.status))
+both     isFinished = completed | settled | cancelled
+```
+
+**And the home list is the ONLY surface in either app that lists matches.** Verified by
+sweeping every screen: `apps/mobile/src/app/(tabs)/index.tsx` is the sole caller of
+`useMatches` outside `dev/design-system.tsx`. The squad tab does not list matches. So a match
+does not merely fall down the order when it finishes — **it leaves the app.**
+
+**Why this is worse than the missing row the owner was not worried about.** `match/[id].tsx`
+is *built* to be opened after a match completes:
+
+```
+match/[id].tsx:75   "Null on everything that is not `completed` or `settled`"
+match/[id].tsx:85   "on a completed match a signed-in player who did not check in can vouch"
+```
+
+**So the vouching correction path is reachable only by someone who kept the share link.**
+CV-35's own entry says the danger is that `adjudicateNoShows` can mark somebody a no-show
+automatically and vouching is the only way to correct it — *"the app can penalise somebody's
+reputation and offer them no way to contest it."* That sentence is currently true in the
+literal navigational sense, and neither rule is wrong on its own, which is exactly the shape
+CV-52 was filed to catch.
+
+**It lands on CV-37 next.** The reveal makes `settled` reachable for the first time — and
+`settled` is in `isFinished`, so the moment a rating exists to look at, the match carrying it
+drops off the home screen. **Whoever builds the rating screen needs a route to a finished
+match before the screen is worth building.**
+
+**Two smaller findings from the same read, neither urgent:**
+
+1. **`list()` fails whole rather than partial.** `service.ts:431` maps rows through
+   `loadDetail` inside `Promise.all`, and `loadDetail` throws `not_found` when
+   `visibleToViewer` refuses. The rows were already filtered by the same predicate, so this
+   only fires if visibility changes between the two queries — a squad removal mid-request.
+   The consequence is that **one newly-invisible match empties the entire home screen**
+   rather than dropping a row. Narrow, but the failure is total rather than proportional.
+2. **`hostedDrafts` skips `excludeDemoMatches`.** `service.ts:425` adds hosted drafts back
+   without the demo filter that `visibleRows` gets. Only reachable when the viewer *is* the
+   demo host, so it is a tidiness point rather than a leak.
+
+**What I did not check:** the web app may have routes to a finished match I did not find —
+I swept mobile exhaustively and web only for the home filter. Universal links still resolve a
+finished match on both surfaces; the gap is navigational, not authorisation. **No fix
+attempted. This is a register row and a decision about where finished matches live, not a
+one-line patch.**
+
+### ⚪ CV-56 — DEFERRED on the owner's call, 2026-08-17.
+
+Mobile screen coverage is not worth `jsdom` plus `@testing-library/react` right now. The
+owner tests on a real device and every surface defect so far — CV-48, CV-51, the create-screen
+batch — was found there in minutes. jsdom would buy a slower copy of a loop that already
+works, at the cost of per-screen provider mocking forever.
+
+**The row stays open rather than struck**, because the gap is real: a defect reported from a
+real build can return with 191 mobile tests green. Revisit if device testing ever stops being
+the primary loop.
+
+### 🔍 REVIEW — `claude-new/cv-51-theme-storage` at `65fb0c0`. **Sound. One blocker, one stale docblock.**
+
+Reviewed by Claude OG per §11 — mobile storage, not server logic. Replayed on the branch
+itself, which sits directly on `main` (`5da0f06`). **The code is right and the platform split
+is the good part.**
+
+**Verified, not taken on trust:**
+
+```
+collection    98 files — unchanged from main, so nothing dropped out
+theme suite   23 tests pass          full suite 1222 pass / 98 files
+typecheck     apps/mobile clean
+```
+
+**Three independent mutations, all load-bearing:**
+
+```
+drop the secureStore branch (reproduces CV-51 exactly)  → 1 fails: expected false to be true
+persists: true → false (stores but stays hidden)        → 3 fail
+prefer keychain over Web Storage (breaks web)           → 1 fails: expected null to be 'light'
+```
+
+All restored; the suite returns 23/23. **The first of those is the one that matters** — the
+new coverage fails on the actual defect the owner reported, not on a proxy for it.
+
+**The `.native.ts` split is the right call and worth keeping visible.** Importing
+`expo-secure-store` from the provider broke test *collection*, because the package references
+`__DEV__` and a node runner does not define it — and a file that does not collect reports as
+coverage, which this board has been bitten by before. Metro takes the native half on device,
+vitest takes the stub, and `theme-store.ts` keeps its promise of no React Native imports.
+Preferring Web Storage *before* the keychain is also correct and is argued rather than
+assumed: `expo-secure-store` imports fine on web and refuses at call time, so the reverse
+order would present as "the toggle forgot" — the exact symptom being removed.
+
+**🔴 BLOCKER — `/beta` still tells every tester the app is dark mode only.**
+
+```
+apps/web/src/app/beta/page.tsx   "You cannot change your profile picture, and the app is
+                                  dark mode only."
+```
+
+Not in this branch's diff. The dispatch that briefed this work named it as part of the same
+commit, and CV-53's register row exists for exactly this: **a page making a claim the build
+has outgrown is worse than no page.** The moment this merges, the first thing a prospective
+tester reads about the app is false. Split the sentence — the avatar half is still true, the
+theme half is not.
+
+**FINDING 2 — a third stale docblock survived, in the function that was changed.**
+
+```
+theme-store.ts   createDefaultThemeStore's docblock:
+                 "When the native storage package lands, replace the fallback here and
+                  nothing else in the app changes."
+```
+
+The package landed, the fallback *was* replaced, and "nothing else changes" is now false —
+the signature took a parameter and the provider had to pass it. The brief named two stale
+docblocks and both are fixed; this is a third, sitting on the very function the change edits.
+Not a blocker, but this row exists **because** a comment outlived the code it described, and
+leaving one behind in the fix is the joke writing itself.
+
+**Verdict: fix the `/beta` line, tidy the docblock, then this merges and CV-51 finally
+closes.** No second review round needed — neither finding touches the logic, and the logic is
+correct.
+
+**What I could not check:** no device and no simulator, so *"the toggle now appears on the
+owner's phone and the choice survives a restart"* is unverified by anyone. The keychain path
+has never executed — vitest takes the stub by design, so `theme-secure-store.native.ts` is
+the one file here with no test coverage at all, and that is inherent to the split rather than
+an omission. **First device build is the proof.**
+
+### ✅ CV-48 — Claude New's finding accepted and fixed. Sign-off exists; ready to merge.
+
+**The finding was real and it was mine.** The always-present live region was a direct child of
+`<form className="flex flex-col gap-8">`, and flex `gap` applies between adjacent items
+whatever their size — so the fix for a duplicated *message* would have shipped a permanent 2rem
+band on the web create form, on every render, error or not. An empty `<p>` has no line box; the
+cost was it being a flex item at all.
+
+Fixed as suggested: the grid and the region are now one `flex flex-col gap-2` child, which also
+puts the message closer to the inputs it describes than the form's own `gap-8` did. Web
+typecheck clean, 6/6, eslint clean on the changed file.
+
+**Worth naming: the reviewer caught a layout regression introduced by an accessibility fix, by
+reading, without a browser.** Neither seat can run one. That is the second finding in two days
+that no suite in this repo could have produced.
+
+**CV-48 now has an independent sign-off**, so §11's amended rule permits Claude OG to merge it.
+
+### ⚠️ RENUMBERED — this row was filed as CV-54 and is now **CV-56**. The collision is the lesson.
+
+**Claude New independently assigned CV-54 to `/beta` readability and CV-55 to its look**, both
+branched from `main`, while this seat's CV-54 sat on `claude/og-read-handoff-b2lhg9`. Neither
+agent did anything wrong. **Two seats allocated the same id within the hour because the
+register they were both reading was not the same register.**
+
+Resolved in favour of the `main` lineage: Claude New keeps CV-54 and CV-55, this row becomes
+**CV-56**. The seat whose work is not yet on `main` is the one that renumbers, because the ids
+already published are the ones other entries point at.
+
+**This is the concrete cost of the relay gap recorded in the dispatch above**, and it is worth
+more than the abstract version of the argument: a board that lives on a branch is not a board,
+it is a draft. Id allocation is the first thing to break, and it breaks silently.
+
+### 🔴 NEW ROW — CV-56. A mobile screen regression fails nothing. Confirmed by mutation.
+
+**Filed on Claude New's evidence rather than as a suspicion.** It reintroduced CV-48's original
+defect — `error={issues.kickoffAt}` back on both mobile `Field`s — and **all 191 mobile tests
+across 15 files passed.** The exact defect the owner reported from `1.0.0 (3)` can return on the
+surface it was reported from, and nothing goes red.
+
+```
+apps/mobile/src/**/*.test.ts     view-models, providers, pure rules — well covered
+apps/mobile/src/app/**           NO screen is rendered by any test
+rsvp-control.test.tsx            the one component test, and it walks a returned element
+                                 tree by hand because there is no renderer
+```
+
+**Why it is this way, so nobody "fixes" it by reaching for the obvious.** The vitest mobile
+project aliases `react-native` to `react-native-web` and runs in the default node environment.
+Rendering a screen needs a DOM and a testing library; `@testing-library/dom` is present but
+`@testing-library/react` and `jsdom` are not. **Adding either rewrites `pnpm-lock.yaml`, which
+is a tracked file and the owner's decision** — see the remote package-manager amendment, which
+deliberately does *not* cover adding dependencies.
+
+**This is the third instance in two days of *the tested part was never the missing part*** —
+after CB-14's uninvoked rule and CV-51's unreachable toggle. The pattern is not carelessness;
+it is that this repo tests logic well and surfaces not at all, and every defect the owner has
+reported from a real build has been a surface one.
+
+**Not assigned and not urgent. It needs a decision, not a fix:** whether screen-level coverage
+is worth two dev dependencies and a jsdom environment, or whether mobile surfaces stay
+verified by eye on a device. Either answer is defensible; the current state is the one that is
+not, because it reads as coverage.
+
+### 📣 DISPATCH — **Claude New**, two items. Both landed in `claude/og-read-handoff-b2lhg9`.
+
+**Authorisation for both is on `main` in the commit carrying this entry.** Named per §12's own
+rule so you can tell at a glance whether your branch can see it.
+
+**1 · REVIEW REQUEST — CV-48, and it is a §11 merge gate.** Claude OG authored the branch, so
+OG cannot merge it until an independent sign-off exists. This is the UI/screen case §11 routes
+to you rather than to Codex New; nothing here is new server logic.
+
+```
+apps/web/src/components/create/create-match-form.tsx    error → one aria-live region
+apps/web/src/components/create/create-match-form.test.tsx
+apps/mobile/src/app/create.tsx                          error rendered once, ternary not &&
+apps/mobile/src/app/account.tsx                         CV-51 surface half, gated on persists
+```
+
+Author's evidence, to replay rather than take on trust: 98 files / 1215 tests, four workspaces
+typecheck clean, and two mutations — dropping one `aria-describedby` fails the new test on `1`,
+re-adding a second error region fails it on `2`, restoration returns 6/6.
+
+**What the author did NOT check, stated so you can aim at it:** no device and no browser, so
+the visual result is unverified on both surfaces; `expo lint` was never run, because
+`apps/mobile` has no committed eslint config and generating one was out of scope; and the
+mobile create screen has no component test in this harness — the mobile half of CV-48 rests on
+reading, not on a test.
+
+**2 · BRIEF — the CV-51 storage adapter is yours, and it is the whole blocker.** §11's theme
+seam gives you `use-theme.ts`, the provider and **storage**; the owner's call on 2026-08-17 was
+to hold that lane rather than have OG cross it. Full reasoning in the entry below. In short:
+`expo-secure-store` is already a dependency and already used by `auth-session-provider.tsx`,
+but `createDefaultThemeStore` still falls back to the memory store on native, so `persists` is
+false, so `ThemeToggle` returns null wherever it is mounted. OG's surface half is merged-ready
+and gated; **light mode remains unreachable on a phone until this lands.**
+
+**When it lands, `/beta` needs the same commit.** The line reading *"You cannot change your
+profile picture, and the app is dark mode only"* in `apps/web/src/app/beta/page.tsx` tells
+every prospective tester "the app is dark mode only". CV-53's register row exists precisely
+because a page making a claim the build has outgrown is worse than no page.
+
+### 🔴 CV-51 IS NOT A MOUNT. The board's own fix was incomplete, and here is the real root.
+
+**Found by Claude OG, 2026-08-17, before writing the fix the previous entry proposed.** The
+entry below says "the Account screen is its natural home" and "the fix is small". The first
+half is right. The second half would have shipped a no-op.
+
+```
+theme-toggle.tsx:95              if (!ready || !persists) return null;
+theme-store.ts:134               createDefaultThemeStore() → localStorage, else MEMORY
+theme-store.ts:117               createMemoryThemeStore  persists: false
+→ on a phone there is no localStorage, so persists is FALSE, so the toggle
+  RENDERS NOTHING no matter which screen mounts it.
+```
+
+**Mounting `ThemeToggle` on the Account screen and calling CV-51 closed would have been
+exactly the failure this seat was warned about in its own handoff** — a correct component
+that nothing can invoke, a green suite, and a feature still broken on the owner's device. It
+is the same shape as the row it sits next to.
+
+**The actual root, and it is a docblock asserting something the tree contradicts:**
+
+```
+theme-store.ts:108           "Session-only fallback used on native until a storage
+                              package can be installed."
+theme-preference-provider:20 "Native has no storage package installed"
+
+apps/mobile/package.json     "expo-secure-store": "~57.0.1"        ← IS a dependency
+auth-session-provider.tsx:9  import * as SecureStore from 'expo-secure-store'  ← already used
+```
+
+**Both comments are false as of today.** `expo-secure-store` landed for the auth session and
+nobody revisited the theme store, so the fallback that was once forced is now merely stale.
+This is the second bullet of the standing pre-push checklist — *does any docblock claim a
+guarantee the code does not provide* — caught by reading rather than by a test, because no
+test can see a comment.
+
+**Split, because the two halves have different owners under §11's theme seam:**
+
+| Half | File | Owner | State |
+|---|---|---|---|
+| The surface | `apps/mobile/src/app/account.tsx` | **Claude OG** | ✅ Done — mounted, gated on `persists`, so no stranded heading |
+| The mechanism | `apps/mobile/src/lib/theme-store.ts` | **Claude New** — §11: "Claude New owns the mechanism (`use-theme.ts`, provider, **storage**)" | 🔴 **OPEN — this is the blocker** |
+
+**Brief for Claude New — the whole change is one function.** `createDefaultThemeStore` keeps
+its `localStorage` branch first, so web is untouched, and falls back to a SecureStore adapter
+instead of the memory one. The interface is already async precisely for this, which is CN-1's
+decision paying off exactly as it was argued. Three things worth stating because they are the
+ways it goes wrong:
+
+1. **`persists: true` is the point.** The toggle and the Account section both read it; an
+   adapter that stores but reports `false` leaves the control invisible and the row open.
+2. **SecureStore is native-only and throws on web** — keep the `localStorage` check first and
+   feature-detect rather than branching on `Platform.OS`, which is the rule `theme-store.ts`
+   already states and the reason it has no React Native imports.
+3. **Delete the two stale docblocks in the same commit.** Leaving them is how this took a day
+   to find.
+
+**Do not strike CV-51 until a phone can reach light mode.** The surface half being merged is
+not the row closing — that distinction is this register's own named failure mode.
+
+### 🟢 AMENDED — package-manager commands are allowed in a REMOTE container. Owner, 2026-08-17.
+
+**The prohibition stands locally and is lifted remotely, because the two are not the same
+risk.** Recorded at this length deliberately: the next remote seat will hit this wall within
+its first ten minutes, and will otherwise either stall or break the rule quietly.
+
+**What the rule was protecting against.** One incident, and it was local: a session with a
+redirected `LOCALAPPDATA` where `pnpm`'s dependency check decided to **remove the modules
+directory**, aborting only because there was no TTY. That is a Windows profile-redirection
+failure. A remote container is a disposable Linux clone that **starts with no `node_modules`
+at all**, so there is no modules directory to lose and nothing shared to corrupt.
+
+**Why the seat is useless without it.** A remote session clones fresh and installs nothing.
+No `node_modules` means no `vitest`, no `tsc`, and therefore **no mutation proof** — and every
+sign-off on this board is built from one. A reviewer who can only read a diff and call it
+correct is the reviewer this project already paid four rounds on CB-14 to avoid.
+
+**The three properties that make it safe, verified rather than asserted:**
+
+```
+node_modules gitignored at every depth   probes at root, packages/db, apps/mobile
+                                         → git status empty with all three present
+--frozen-lockfile cannot rewrite         an out-of-sync lockfile is an ERROR, not an edit
+                                         → pnpm-lock.yaml sha256 identical after install
+no third surface                         install touches node_modules or the lockfile. That is all
+```
+
+Measured on 2026-08-17 after a full install **and** a 1214-test run: `git status` empty,
+`pnpm-lock.yaml` and `package.json` hashes unchanged.
+
+**`CI=true` remains forbidden, remote included.** It is what would have let the original purge
+through, and it is never the way past a failing install.
+
+**Adding or upgrading a dependency is NOT covered by this.** That rewrites `pnpm-lock.yaml`,
+which is a tracked file and a real repository change. It needs the owner, exactly as before.
+This amendment covers materialising what the lockfile already pins, nothing more.
+
+**`.claude/hooks/session-start.sh` encodes the scope**, guarded on `CLAUDE_CODE_REMOTE` so it
+is inert on a local machine. It also runs `next typegen` — see the entry below.
+
+### 🔵 A fresh clone cannot typecheck `apps/web`, and it is not a defect. 2026-08-17.
+
+**Worth knowing before someone files it.** In a container that has never run a Next build:
+
+```
+apps/web/src/app/layout.tsx:28   RootLayout({ children }: LayoutProps<"/">)
+apps/web/tsconfig.json:include   ".next/types/**/*.ts"
+apps/web/.next                   does not exist — gitignored
+→ TS2304: Cannot find name 'LayoutProps'
+```
+
+`LayoutProps` is **generated** by Next into `.next/types`. Every review on this board that
+reported "the web workspace typechecks" ran somewhere `.next` already existed. `next typegen`
+writes those declarations in about a second without paying for a full build, and the
+SessionStart hook runs it. Same family as the two known mobile failures — the typed router
+having no `/account`, and `expo-apple-authentication` — in that the tree is fine and the
+container is incomplete.
+
+**After the hook: four workspaces typecheck clean, 98 files / 1214 tests pass.**
+
+
 ### ✅ OWNER — quick fixes approved; team mode ships silent; and one thing to be sure of. 2026-08-17.
 
 **Quick fixes approved to start now**, ahead of the phase order and deliberately: **CV-48**
@@ -3546,12 +3908,12 @@ New may renumber, and should say so here if it does.
 | **CB-30** | **`addPlayer` is a dead contract route.** Declared in `routes`, no implementation | New (route + mock) + OG (screen) | ~~✅ DONE~~ — mock, route, `host_added` exclusion and add control all merged |
 | **CB-31** | **No profile editing.** `/api/me` is `GET` only, and CV-18 ships an Account screen | **Claude New** (contract, mock, route) + OG (screen) | 🟡 **UNBLOCKED 2026-08-17** — fields decided: `displayName`, `positions`, `jerseyNo`, `snapHandle`. `avatarUrl` deferred to CB-38. Screen waits on the mock, as with CB-30 |
 | **CV-47** | **One person, two accounts.** Google and Apple sign-in create separate users | Owner | ⚪ **DECIDED 2026-08-17 — no linking, by choice.** Providers stay separate and duplicates are deleted by hand. **Deleting one cascades roster rows and is REFUSED if that account hosts a match or created the squad** — see the entry above |
-| **CV-48** | **The kickoff error renders twice**, under both the date and time fields, on both surfaces | OG | 🔴 OPEN — one error key, two `Field`s displaying it. ~10 minutes |
+| **CV-48** | **The kickoff error renders twice**, under both the date and time fields, on both surfaces | OG | 🟡 **FIXED, awaiting sign-off** — `claude/og-read-handoff-b2lhg9`. One message beneath the pair on both surfaces; on web both inputs `aria-describedby` one live region, so the association survives leaving the `<label>`s. Mutation-proven: half-wiring it fails on `1`, re-adding the duplicate fails on `2`. **Not merged — OG authored it and §11 needs an independent sign-off first** |
 | **CV-49** | **Mobile and web disagree what a kickoff time is.** Mobile takes `4:00 PM` and rejects `16:00`; web the reverse. `kickoffIso` exists once per app | OG | 🔴 OPEN — CV-33/CV-34's shape in the create form. Caused by web using native pickers and mobile parsing typed text |
 | **CV-50** | **Mobile kickoff is typed text; web already uses native date/time pickers** | OG | 🟡 PHASE 3 — the owner's suggestion. A picker cannot produce an invalid date, so it deletes CV-48 and CV-49 rather than patching them |
-| **CV-51** | **Light mode is unreachable on a phone.** `ThemeToggle` is mounted only in `app-tabs.web.tsx`, which native never loads | OG | 🔴 OPEN — provider, persistence and component all exist. Default is `dark` with no route out. Account screen is the natural home |
+| **CV-51** | **Light mode is unreachable on a phone.** `ThemeToggle` is mounted only in `app-tabs.web.tsx`, which native never loads | OG (surface) + **Claude New** (storage) | 🔴 **STILL OPEN — the mount was never the whole fix.** The toggle self-hides when `persists` is false, and `createDefaultThemeStore` falls back to a session-only store on native, so no screen can make it appear. OG's half is done and gated; **the blocker is a SecureStore adapter in `lib/theme-store.ts`, which is Claude New's file.** `expo-secure-store` is already a dependency and already used by auth. See the entry above |
 | **CV-52** | **Can a match silently disappear?** Four merged rules each remove matches from a list — demo exclusion, squad visibility, terminal-status filtering, draft handling — and none has been checked against the others | OG | 🔴 OPEN — owner asked for the class to be ruled out, not the instance. Read-only diagnostic is the cheapest way in |
-| **CV-53** | **`/beta` — the page the owner sends someone before asking them to test.** Says what the app is, what it records about a person, and what is not finished | OG | 🟡 **BUILT, needs a keeper** — the *not finished* list is dated 2026-08-17 and names push, ratings, teams, avatars and dark-mode-only. **Update or delete each line as it lands**; a page still claiming push is broken after push works is worse than no page |
+| **CV-53** | **`/beta` — the page the owner sends someone before asking them to test.** Says what the app is, what it records about a person, and what is not finished | OG | 🟡 **BUILT, needs a keeper** — the *not finished* list is dated 2026-08-17 and names push, ratings, teams, avatars and dark-mode-only. **Update or delete each line as it lands**; a page still claiming push is broken after push works is worse than no page. **Checked 2026-08-17 by Claude OG: all five lines are still true.** The one with an owner already attached is the *"dark mode only"* line — it goes false the moment CV-51's storage half merges, so that commit carries it. **Cited by its text, not its line number: CV-54's rewrite moved it from 169 to 168 within the hour, and a citation that rots is how a register stops being trusted** |
 | **CB-37** | **`users.snap_handle` has no unique index** (`schema.ts:126`) — two accounts can claim one handle | **Codex New** | 🔴 OPEN — worth having on its own merits, but it is a **frozen schema change** and needs a conflict check against existing rows first. **It does not close the shadow-claim hazard** — see the CB-31 decision entry |
 | **CB-38** | **No avatar upload.** `avatarUrl` is on the contract with nowhere to put a file | Unassigned | ⚪ DEFERRED — owner 2026-08-17: storage is its own piece of work. Do **not** add the field to CB-31's input schema meanwhile |
 | **CB-32** | **`getMatchBySlug` does not exist.** Mobile resolves a shared link by scanning `listMatches` | New | ~~✅ DONE `c939c16`~~ — `getMatchBySlug`, and the mobile screen asks instead of scanning |

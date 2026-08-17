@@ -179,23 +179,56 @@ export function CreateMatchForm() {
         )}
       </Field>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Date" error={issues.kickoffAt}>
-          <input
-            type="date"
-            value={kickoffDate}
-            onChange={(e) => setKickoffDate(e.target.value)}
-            className={inputClass}
-          />
-        </Field>
-        <Field label="Kickoff" error={issues.kickoffAt}>
-          <input
-            type="time"
-            value={kickoffTime}
-            onChange={(e) => setKickoffTime(e.target.value)}
-            className={inputClass}
-          />
-        </Field>
+      {/*
+        CV-48. The date and the time are two inputs composing ONE instant, and validation
+        produces one key for it — `issues.kickoffAt`. Passing that key to both `Field`s
+        rendered the same sentence twice, which is what the owner saw on a real build.
+
+        So the message lives once, beneath the pair it actually describes, and both inputs
+        point at it with `aria-describedby`. That is not decoration: taking the error out of
+        the two `<label>`s would otherwise have cost the association a screen reader relies
+        on, trading a visual duplicate for an invisible regression.
+
+        The region renders whether or not there is an error, for two reasons. An `aria-live`
+        node has to be in the DOM *before* the text arrives or the announcement is missed,
+        and a slot that is always present is countable — `create-match-form.test.tsx` asserts
+        there is exactly one, so re-introducing a second error render fails a test rather
+        than waiting for someone's device.
+
+        **The wrapper is load-bearing, not tidying** — Claude New's review finding. The form
+        is `flex flex-col gap-8`, and flex `gap` applies between adjacent items whatever their
+        size, so an always-present `<p>` as a direct child would add a permanent 2rem band
+        between this row and "How long" on every render. Not the element's height — an empty
+        `<p>` has no line box — but its being a flex item at all. Grouping the pair into one
+        child gives the form a single item here and keeps the message `gap-2` from the inputs
+        it describes.
+      */}
+      <div className="flex flex-col gap-2">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Date">
+            <input
+              type="date"
+              value={kickoffDate}
+              onChange={(e) => setKickoffDate(e.target.value)}
+              className={inputClass}
+              aria-describedby={KICKOFF_ERROR_ID}
+              aria-invalid={issues.kickoffAt ? true : undefined}
+            />
+          </Field>
+          <Field label="Kickoff">
+            <input
+              type="time"
+              value={kickoffTime}
+              onChange={(e) => setKickoffTime(e.target.value)}
+              className={inputClass}
+              aria-describedby={KICKOFF_ERROR_ID}
+              aria-invalid={issues.kickoffAt ? true : undefined}
+            />
+          </Field>
+        </div>
+        <p id={KICKOFF_ERROR_ID} role="status" aria-live="polite" className="text-sm text-warning">
+          {issues.kickoffAt ?? ""}
+        </p>
       </div>
 
       <Field label="How long (minutes)" error={issues.durationMin} hint={endsAt}>
@@ -279,6 +312,16 @@ export function CreateMatchForm() {
     </form>
   );
 }
+
+/**
+ * The single home for the kickoff error, referenced by both inputs' `aria-describedby`.
+ *
+ * A constant rather than a literal repeated three times, because the whole defect CV-48
+ * records is one message wired to more than one place — spelling the id out at each use
+ * is the same mistake one level down, and a typo in any of the three would silently break
+ * the association without changing anything visible.
+ */
+const KICKOFF_ERROR_ID = "kickoff-error";
 
 const inputClass =
   "h-11 w-full rounded-xl border border-border bg-panel px-4 text-[0.9375rem] text-foreground " +
