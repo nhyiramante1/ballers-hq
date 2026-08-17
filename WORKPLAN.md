@@ -1245,6 +1245,93 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### → Codex New — START HERE: CV-37, and CB-36 before you trust the engine. 2026-08-17.
+
+**Your first assignment. All four product decisions are called** — they are two entries below
+under "OWNER DECISIONS — CV-37 ratings". Read those before the code; three of them constrain
+the implementation and one of them constrains it *structurally*.
+
+**CB-36 comes first, and it is a check rather than a build.** `applyMatchRatings` was written
+and tested before decision 1 existed. Decision 1 makes rating **partial and optional** — you
+rate whoever you want and skip the rest — so the engine now receives **sparse, asymmetric**
+input: one player rated by nine people, another by two, another by nobody.
+
+```
+A player nobody rated MUST NOT move, and MUST NOT read as rated badly.
+```
+
+That is a test to write, not a property to assume. If the engine assumes a complete
+round-robin, say so on this board **before** building the write path on top of it — a
+distortion introduced here reaches every player's number and there is no correction path by
+decision 4.
+
+**Then CV-37 in this order.** The order is not arbitrary: piece 1 unblocks Claude OG's screen
+and needs no database, exactly as CB-30's mock did.
+
+1. **Contract entry + mock method.** Frozen contract, so this is an owner-authorised change —
+   the authorisation is decision 1 in the entry below. Per §2 rule 3 the mock moves in the
+   same commit. **This is the piece OG's screen waits on.**
+2. **The write.** `canRate` becomes a real predicate instead of the hard-coded `false` at
+   `service.ts:270`, and the rating rows land.
+3. **The reveal.** Scheduled, using `matches.ratingsRevealAt`, which already exists and is
+   unused. QStash already runs this exact pattern for `attendance_close`, so it is one more
+   job rather than new infrastructure. **This is what finally makes `settled` reachable and
+   closes CV-42.**
+
+> **⚠️ Decision 3 carries a binding structural requirement, and it is the thing most likely
+> to be flattened.** The owner wants the reveal trigger **changeable later**. So: the trigger
+> goes behind **one named seam** with the schedule as its first implementation; the
+> minimum-rating count is a **named constant with its reasoning attached**, never a bare
+> literal at the comparison; and "has the reveal happened" is not spread across call sites —
+> `state.ts:110` already derives `settled` from one field, keep it that way.
+>
+> **The test of whether you honoured it:** swapping schedule → quorum should be a small diff
+> in one file. If it is not, the requirement was not met.
+
+**One thing still undecided and yours to raise, not to choose silently:** whether rating
+requires having checked in. If it does not, somebody who never turned up can move other
+people's numbers.
+
+**Review:** Claude New reviews the transactional and scheduled work; I review scope, contract
+fit and register accuracy, and I merge. You do not merge your own branch.
+
+**Do not start CB-31.** It is Claude New's and is blocked on an owner decision — see below.
+
+
+### → Claude New — CB-31 is yours, and it is BLOCKED on one owner decision. Do not start yet.
+
+**Reassigned from the old "New (route)" split to you as the primary implementation seat.**
+The screen half stays with Claude OG and cannot begin until your mock method exists — the
+CB-30 shape exactly. Verified against `main` rather than assumed:
+
+```
+contract   no profile-update entry of any kind
+mock       me(): Promise<PlayerSummary> — no update method
+/api/me    exports GET only
+```
+
+**The blocker is not the code, it is which fields are editable — and one of them is a
+data-integrity hazard rather than a preference.**
+
+> **⚠️ `snapHandle` is a join key, not a display field.** `claimShadowProfiles` attaches a
+> `web_guest` roster row to a real account by matching `matchPlayers.guestSnap` against the
+> account's verified snap handle (`guest.ts:393`). **So an editable snap handle is a way to
+> claim somebody else's history** — set yours to theirs and inherit their guest rows, which
+> carry attendance, including no-shows and including a good record. That is the count- and
+> reliability-integrity model this product rests on, edited from a settings screen.
+>
+> This is not a reason to refuse the field. It is a reason it must be decided rather than
+> shipped with the others: it may need verification, immutability once set, or a re-claim
+> that is host-approved.
+
+**`avatarUrl` is a second, smaller question:** it needs somewhere to put an upload, which is
+storage the project does not currently have. It may be a separate row rather than part of
+CB-31.
+
+**Queued behind the decision, ready to start the moment it lands:** the contract entry and
+mock method first, in one commit per §2 rule 3, then the `PATCH`/`PUT` on `/api/me`.
+
+
 ### → ALL AGENTS — your role, stated so nobody has to infer it. 2026-08-17.
 
 **Written because Claude New asked what its role now is, and that is a fair question** — two
@@ -1956,7 +2043,7 @@ New may renumber, and should say so here if it does.
 | **CV-35** | **Vouching has no surface.** Server + HTTP route live; no contract entry, no mock, no screen | OG (screen) + New (contract & mock) | 🟢 **BUILT, NOT MERGED** — backend half merged `23ddf84`; the attendance surface is `fa4e03c` on `claude-og/cv-35-attendance-surface`, both apps. **Not on `main`, so this row stays open** until it is |
 | **CV-36** | **Team mode is a control that does nothing.** Offered on both create screens, stored, never consumed | OG | ⚪ DECIDED, DEFERRED — owner 2026-08-16: **keep the field, do not remove it.** Seam it when the backend lands |
 | **CB-30** | **`addPlayer` is a dead contract route.** Declared in `routes`, no implementation | New (route + mock) + OG (screen) | ~~✅ DONE~~ — mock, route, `host_added` exclusion and add control all merged |
-| **CB-31** | **No profile editing.** `/api/me` is `GET` only, and CV-18 ships an Account screen | New (route) + OG (screen) | 🔴 OPEN — verified against `main`: `/api/me` still exports `GET` only |
+| **CB-31** | **No profile editing.** `/api/me` is `GET` only, and CV-18 ships an Account screen | **Claude New** (contract, mock, route) + OG (screen) | 🟠 **BLOCKED ON AN OWNER DECISION** — which fields are editable, and `snapHandle` is a `claimShadowProfiles` join key, so an editable one is a route to claiming somebody else's attendance history. Screen waits on the mock, as with CB-30 |
 | **CB-32** | **`getMatchBySlug` does not exist.** Mobile resolves a shared link by scanning `listMatches` | New | ~~✅ DONE `c939c16`~~ — `getMatchBySlug`, and the mobile screen asks instead of scanning |
 | **CV-37** | **Ratings have no surface at all.** ~~Engine, tables, `canRate` and `settled` all exist~~ — **the premise is wrong**: the engine has zero callers, `canRate` is a hard-coded `false`, no rating route exists in the contract, and nothing has ever written to either table | **Codex New** (contract, route, write, reveal) + OG (screen) | 🟡 **UNBLOCKED, NOT STARTED** — all four owner decisions called 2026-08-17. Order: contract + mock → server write and reveal → screen. **The screen cannot start before the mock exists**, as with CB-30 |
 | **CV-42** | **`settled` is an unreachable status.** `state.ts:110` derives it from `ratingsRevealedAt`, which nothing ever sets, so every rule keyed on `settled` is untested against reality — including CV-35's closed record | **Codex New** (the reveal) | 🟡 **RESOLVED BY DESIGN, NOT BY CODE** — owner decision 3 makes the reveal scheduled and unconditional, so `settled` becomes reachable when CV-37's reveal ships. Closes with that commit and not before |
