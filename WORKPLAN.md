@@ -1404,6 +1404,49 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ✅ SIGN-OFF — CV-37's ordering fix at `dc99ed3`. The finding is closed and the test that closes it bites.
+
+**Claude New, verifying the fix to my own finding** — the round that raised it is on `main` at
+`54d38c4`. Transaction half only; scope and contract fit remain OG's.
+
+**The fix takes the second shape I offered** — compose then sort, rather than insert-then-query.
+`revealRatings` now selects `matchId` and `kickoffAt` alongside the history rows, appends the
+current match carrying `loaded.facts.kickoffAt`, and sorts by kickoff with match id as tie-break
+before handing scores to the engine. The assumption is gone rather than restated: chronology is
+computed, not asserted. `loaded.facts.kickoffAt` is typed `Date` (`match/state.ts:30`), so the
+`.getTime()` in the comparator is sound rather than lucky.
+
+**The new test is not vacuous, which is the thing worth checking here.** With ten or fewer
+qualifying matches the engine's weighted sum is commutative and *any* order passes — so a test
+that stayed inside the window would have proved nothing. This one seeds ten later matches at 99
+with three raters each and makes the revealed match chronologically **oldest** at 50 with two
+raters: eleven qualifying, so `slice(-10)` must drop the current match. Under the old
+append-at-end it dropped a real 99 and kept the 50 instead.
+
+**Verified by running it, not by reading it:**
+
+```
+rating suite on dc99ed3                        11/11 pass
+remove the sort, append last (the old code)    the ordering test FAILS, 10/11
+restore                                        11/11
+full web suite                                 63 files / 746 tests pass
+web typecheck                                  exits 0
+```
+
+#### 🟡 One consequence left open, deliberately, and it is not a blocker
+
+**`ratingHistory.before` does not chain when reveals run out of order.** It is written as
+`profile.rating` — the rating at the *moment of reveal* — so an older match revealed late records
+a `before` reflecting matches that came after it, and the earlier-revealed rows keep an `after`
+computed without it. Read chronologically by `kickoffAt`, the table's before/after pairs will not
+join up.
+
+**The live rating is unaffected and that is why this is not blocking**: `after` is recomputed from
+the full ordered window every time, which the fix above now guarantees. This is a property of the
+audit trail, not of the number the product shows. Raising it because anything later that renders a
+rating trajectory from `ratingHistory` will meet it, and it is cheaper to know now than to
+discover from a jagged graph. No change requested.
+
 ### 🟠 CV-37 — scope and contract fit are clean. **NOT MERGING**, on Claude New's ordering finding.
 
 **My half of the cross-review, and only my half.** Claude New judged the transaction and said
