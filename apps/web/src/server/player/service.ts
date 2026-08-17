@@ -17,7 +17,7 @@ import {
 } from "@campus-ball/shared/reliability";
 import { DEMO_HOST_ID, excludeDemoMatches, isDemoHost } from "../demo-match/config";
 import { ApiError } from "../errors";
-import { normalizeSnapHandle } from "../match/guest";
+import { normalizedSnapHandle } from "../match/guest";
 
 export type PlayerProfileView = {
   userId: string | null;
@@ -171,9 +171,14 @@ export function profilePatch(input: UpdateProfileInput): ProfilePatch {
    * caller has *verified* against `matchPlayers.guestSnap`; it never reads this column, and
    * per the standing constraint on the board it must never be reachable from typed text.
    * Normalising here is about storing one representation, not about matching.
+   *
+   * **`normalizedSnapHandle` refuses what normalising empties**, which the first version did
+   * not: `"@@"` satisfies the contract's raw `min(2)` and normalises to `""`, so a
+   * syntactically valid request stored an empty handle. Shared with the guest tap-in rather
+   * than re-checked here, so the two paths cannot disagree about what a usable handle is.
    */
   if (input.snapHandle !== undefined) {
-    patch.snapHandle = input.snapHandle === null ? null : normalizeSnapHandle(input.snapHandle);
+    patch.snapHandle = input.snapHandle === null ? null : normalizedSnapHandle(input.snapHandle);
   }
   if (input.positions !== undefined) patch.positions = [...input.positions];
   if (input.jerseyNo !== undefined) patch.jerseyNo = input.jerseyNo;
@@ -227,9 +232,24 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
       assertVisiblePlayerId(playerId);
       const patch = profilePatch(input);
 
-      // An empty body is valid — every field is optional — and means "change nothing". Writing
-      // anyway would bump `updatedAt` on a request that asked for nothing.
-      if (Object.keys(patch).length > 0) {
+      /**
+       * An empty body is valid — every field is optional — and means "change nothing". Writing
+       * anyway would bump `updatedAt` on a request that asked for nothing.
+       *
+       * **But the invariant still has to hold, and that was the blocker.** The row-count check
+       * below is the only thing enforcing "a profile must exist", so skipping the write skipped
+       * the check — and `get` then left-joins the missing row and synthesises a perfectly
+       * successful summary out of the `users` row. The refusal this function documents held
+       * for every input except the one that did nothing. Asked explicitly instead, so the
+       * no-op stays a no-op and the claim stays true.
+       */
+      if (Object.keys(patch).length === 0) {
+        const [existing] = await db
+          .select({ userId: profiles.userId })
+          .from(profiles)
+          .where(eq(profiles.userId, playerId));
+        if (!existing) throw new ApiError("not_found", "Player not found");
+      } else {
         const updated = await db
           .update(profiles)
           .set({ ...patch, updatedAt: new Date() })

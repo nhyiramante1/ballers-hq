@@ -35,6 +35,23 @@ export function normalizeSnapHandle(value: string): string {
   return value.trim().replace(/^@+/, "").toLocaleLowerCase("en-US");
 }
 
+/**
+ * Normalises **and** refuses what normalising leaves empty.
+ *
+ * **The two steps have to travel together.** `"@@"` satisfies a raw `min(2)` and normalises
+ * to `""`, so a schema check alone lets a syntactically valid request store an empty handle.
+ * The guest tap-in has always checked after normalising; CB-31's profile edit validated
+ * before, which is the blocker Codex New raised — so this is now one declaration used by
+ * both, rather than the second copy CN-16 exists to prevent.
+ */
+export function normalizedSnapHandle(value: string): string {
+  const handle = normalizeSnapHandle(value);
+  if (handle.length < 2) {
+    throw new ApiError("validation_failed", "Snap handle must contain at least two characters");
+  }
+  return handle;
+}
+
 export function normalizeGuestName(value: string): string {
   const name = value.trim();
   if (name.length < 2) throw new ApiError("validation_failed", "Name must contain at least two characters");
@@ -284,11 +301,8 @@ export async function tapInAsGuest(
   input: GuestTapInInput,
 ): Promise<PublicMatch> {
   assertPublicMatchWritable(slug);
-  const snapHandle = normalizeSnapHandle(input.snapHandle);
+  const snapHandle = normalizedSnapHandle(input.snapHandle);
   const guestName = normalizeGuestName(input.name);
-  if (snapHandle.length < 2) {
-    throw new ApiError("validation_failed", "Snap handle must contain at least two characters");
-  }
   await db.transaction(async (tx) => {
     const [match] = await tx
       .select({ id: matches.id })
