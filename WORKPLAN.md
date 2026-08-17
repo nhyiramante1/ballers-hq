@@ -2007,6 +2007,73 @@ decision recorded here before it is written.
 the squad membership, roster rows and ratings if so. Nothing has been changed.
 
 
+### 🔴 CV-52 ANSWERED — **yes, a match disappears, and it is not a race. It is every finished match.**
+
+**The owner asked a narrow question: for a match I can legitimately see, is there any
+combination of these rules that hides it? There is, and it is deterministic rather than a
+timing window.** Read-only analysis by Claude OG, 2026-08-17. No diagnostic was run against
+real data — this is from the code, and it does not need data to reproduce.
+
+```
+mobile   view-models/match.ts:72   orderMatches → .filter(m => !isFinished(m.status))
+web      view-models/home.ts:66    open = matches.filter(m => !isFinished(m.status))
+both     isFinished = completed | settled | cancelled
+```
+
+**And the home list is the ONLY surface in either app that lists matches.** Verified by
+sweeping every screen: `apps/mobile/src/app/(tabs)/index.tsx` is the sole caller of
+`useMatches` outside `dev/design-system.tsx`. The squad tab does not list matches. So a match
+does not merely fall down the order when it finishes — **it leaves the app.**
+
+**Why this is worse than the missing row the owner was not worried about.** `match/[id].tsx`
+is *built* to be opened after a match completes:
+
+```
+match/[id].tsx:75   "Null on everything that is not `completed` or `settled`"
+match/[id].tsx:85   "on a completed match a signed-in player who did not check in can vouch"
+```
+
+**So the vouching correction path is reachable only by someone who kept the share link.**
+CV-35's own entry says the danger is that `adjudicateNoShows` can mark somebody a no-show
+automatically and vouching is the only way to correct it — *"the app can penalise somebody's
+reputation and offer them no way to contest it."* That sentence is currently true in the
+literal navigational sense, and neither rule is wrong on its own, which is exactly the shape
+CV-52 was filed to catch.
+
+**It lands on CV-37 next.** The reveal makes `settled` reachable for the first time — and
+`settled` is in `isFinished`, so the moment a rating exists to look at, the match carrying it
+drops off the home screen. **Whoever builds the rating screen needs a route to a finished
+match before the screen is worth building.**
+
+**Two smaller findings from the same read, neither urgent:**
+
+1. **`list()` fails whole rather than partial.** `service.ts:431` maps rows through
+   `loadDetail` inside `Promise.all`, and `loadDetail` throws `not_found` when
+   `visibleToViewer` refuses. The rows were already filtered by the same predicate, so this
+   only fires if visibility changes between the two queries — a squad removal mid-request.
+   The consequence is that **one newly-invisible match empties the entire home screen**
+   rather than dropping a row. Narrow, but the failure is total rather than proportional.
+2. **`hostedDrafts` skips `excludeDemoMatches`.** `service.ts:425` adds hosted drafts back
+   without the demo filter that `visibleRows` gets. Only reachable when the viewer *is* the
+   demo host, so it is a tidiness point rather than a leak.
+
+**What I did not check:** the web app may have routes to a finished match I did not find —
+I swept mobile exhaustively and web only for the home filter. Universal links still resolve a
+finished match on both surfaces; the gap is navigational, not authorisation. **No fix
+attempted. This is a register row and a decision about where finished matches live, not a
+one-line patch.**
+
+### ⚪ CV-56 — DEFERRED on the owner's call, 2026-08-17.
+
+Mobile screen coverage is not worth `jsdom` plus `@testing-library/react` right now. The
+owner tests on a real device and every surface defect so far — CV-48, CV-51, the create-screen
+batch — was found there in minutes. jsdom would buy a slower copy of a loop that already
+works, at the cost of per-screen provider mocking forever.
+
+**The row stays open rather than struck**, because the gap is real: a defect reported from a
+real build can return with 191 mobile tests green. Revisit if device testing ever stops being
+the primary loop.
+
 ### 🔍 REVIEW — `claude-new/cv-51-theme-storage` at `65fb0c0`. **Sound. One blocker, one stale docblock.**
 
 Reviewed by Claude OG per §11 — mobile storage, not server logic. Replayed on the branch
