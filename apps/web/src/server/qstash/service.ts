@@ -4,7 +4,17 @@ import { ApiError } from "../errors";
 import { recordEvent } from "../match/repository";
 import { loadMatchForUpdate } from "../match/repository";
 import { deriveStatus } from "../match/state";
-import { qstashCallbackUrl, reminderTimes, type QStashClient, type ReminderKind } from "./client";
+import {
+  ratingRevealAtForMatch,
+  ratingRevealWasScheduled,
+} from "../rating/service";
+import {
+  qstashCallbackUrl,
+  qstashRatingRevealUrl,
+  reminderTimes,
+  type QStashClient,
+  type ReminderKind,
+} from "./client";
 
 type Scheduled = { kind: ReminderKind; messageId: string; notBefore: string };
 
@@ -71,6 +81,50 @@ export async function scheduleMatchReminders(db: Db, client: QStashClient, args:
     await Promise.allSettled(scheduled.map((message) => client.cancel(message.messageId)));
     throw error;
   }
+}
+
+export function ratingRevealDeduplicationId(matchId: string): string {
+  return `${matchId}_ratings_reveal`;
+}
+
+/**
+ * Registers the delayed reveal after attendance closes, when the 24-hour target is safely
+ * inside QStash's seven-day delay limit. The deterministic id makes webhook retries harmless.
+ */
+export async function scheduleRatingReveal(
+  db: Db,
+  client: Pick<QStashClient, "publish">,
+  matchId: string,
+): Promise<"scheduled" | "already_scheduled" | "not_configured"> {
+  if (await ratingRevealWasScheduled(db, matchId)) return "already_scheduled";
+  const revealAt = await ratingRevealAtForMatch(db, matchId);
+  if (!revealAt) return "not_configured";
+  const messageId = await client.publish({
+    destination: qstashRatingRevealUrl(),
+    body: JSON.stringify({ matchId }),
+    notBefore: revealAt,
+    deduplicationId: ratingRevealDeduplicationId(matchId),
+  });
+  await db.insert(events).values({
+    kind: "qstash.rating_reveal.scheduled",
+    matchId,
+    payload: { messageId, notBefore: revealAt.toISOString() },
+  });
+  return "scheduled";
+}
+
+export function parseRatingRevealBody(body: string): { matchId: string } {
+  let value: unknown;
+  try {
+    value = JSON.parse(body);
+  } catch {
+    throw new ApiError("validation_failed", "Invalid rating reveal payload");
+  }
+  if (!value || typeof value !== "object" || !("matchId" in value) ||
+      typeof value.matchId !== "string") {
+    throw new ApiError("validation_failed", "Invalid rating reveal payload");
+  }
+  return { matchId: value.matchId };
 }
 
 /**

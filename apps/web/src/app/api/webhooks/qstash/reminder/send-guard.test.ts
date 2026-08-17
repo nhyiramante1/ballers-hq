@@ -18,6 +18,7 @@ const recordReminderDue = vi.fn();
 const sendReminderPush = vi.fn();
 const adjudicateNoShows = vi.fn();
 const apnsSender = vi.fn();
+const scheduleRatingReveal = vi.fn();
 
 vi.mock("@campus-ball/db", () => ({ getDb: () => ({}) }));
 // Returns the raw body text, not a parsed object: `parseReminderBody` does the parsing, and
@@ -29,6 +30,11 @@ vi.mock("@/server/qstash/webhook", () => ({
 vi.mock("@/server/qstash/service", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/server/qstash/service")>()),
   recordReminderDue: (...args: unknown[]) => recordReminderDue(...args),
+  scheduleRatingReveal: (...args: unknown[]) => scheduleRatingReveal(...args),
+}));
+vi.mock("@/server/qstash/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/server/qstash/client")>()),
+  qstashClientFromEnv: () => ({ publish: vi.fn() }),
 }));
 vi.mock("@/server/push/notify", () => ({
   sendReminderPush: (...args: unknown[]) => sendReminderPush(...args),
@@ -55,6 +61,7 @@ describe("the reminder send guard", () => {
     vi.clearAllMocks();
     sendReminderPush.mockResolvedValue({ sent: 1, failed: 0, retired: 0 });
     apnsSender.mockReturnValue(() => Promise.resolve([]));
+    scheduleRatingReveal.mockResolvedValue("scheduled");
   });
 
   it("sends on a first delivery", async () => {
@@ -85,6 +92,25 @@ describe("the reminder send guard", () => {
     await POST(delivery());
 
     expect(sendReminderPush).not.toHaveBeenCalled();
+  });
+
+  it.each(["due", "duplicate"])(
+    "schedules the rating reveal on an attendance-close %s delivery",
+    async (status) => {
+      recordReminderDue.mockResolvedValue(status);
+
+      await POST(delivery("attendance_close"));
+
+      expect(scheduleRatingReveal).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("does not schedule a reveal when attendance close is skipped", async () => {
+    recordReminderDue.mockResolvedValue("skipped");
+
+    await POST(delivery("attendance_close"));
+
+    expect(scheduleRatingReveal).not.toHaveBeenCalled();
   });
 
   /**

@@ -1,0 +1,310 @@
+import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
+import {
+  events,
+  matchPlayers,
+  matches,
+  profiles,
+  ratingHistory,
+  ratings,
+  squadMembers,
+  squads,
+  users,
+  venues,
+} from "@campus-ball/db";
+import { and, eq } from "drizzle-orm";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { LEGACY_SQUAD_HANDLE, LEGACY_SQUAD_NAME } from "@campus-ball/shared/squad";
+
+import { ApiError } from "../errors";
+import { createMatchService } from "../match/service";
+import { scheduleRatingReveal } from "../qstash/service";
+import {
+  persistedRatingScore,
+  ratingRevealDecision,
+  revealRatings,
+  scheduledRatingRevealAt,
+  submitRating,
+} from "./service";
+
+const NOW = new Date("2026-08-17T18:00:00.000Z");
+const KICKOFF = new Date("2026-08-16T16:00:00.000Z");
+
+describe("rating write and reveal against a real database", () => {
+  let harness: TestDatabase;
+
+  beforeEach(async () => {
+    vi.unstubAllEnvs();
+    harness ??= await createTestDatabase();
+    await harness.reset();
+  });
+
+  afterAll(async () => {
+    await harness?.close();
+  });
+
+  function inserted<T>(rows: T[], label: string): T {
+    const [row] = rows;
+    if (!row) throw new Error(`Failed to seed ${label}`);
+    return row;
+  }
+
+  async function seedUser(name: string) {
+    const user = inserted(await harness.db.insert(users).values({
+      id: crypto.randomUUID(),
+      name,
+      email: `${name.toLowerCase()}-${crypto.randomUUID()}@example.com`,
+      emailVerified: false,
+    }).returning(), "user");
+    await harness.db.insert(profiles).values({ userId: user.id, displayName: name });
+    return user;
+  }
+
+  async function seedWorld(revealAt = new Date(NOW.getTime() + 60 * 60_000)) {
+    const rater = await seedUser("Rater");
+    const secondRater = await seedUser("Second");
+    const ratee = await seedUser("Ratee");
+    const squad = inserted(await harness.db.insert(squads).values({
+      name: "Ratings FC",
+      normalizedHandle: `ratings-${crypto.randomUUID().slice(0, 8)}`,
+      createdBy: rater.id,
+    }).returning(), "squad");
+    await harness.db.insert(squadMembers).values(
+      [rater.id, secondRater.id, ratee.id].map((userId) => ({ squadId: squad.id, userId })),
+    );
+    const venue = inserted(await harness.db.insert(venues).values({
+      name: "Field", area: "Campus", lat: 42.93, lng: -85.58,
+    }).returning(), "venue");
+    const match = inserted(await harness.db.insert(matches).values({
+      slug: crypto.randomUUID().slice(0, 12),
+      squadId: squad.id,
+      hostId: rater.id,
+      venueId: venue.id,
+      kickoffAt: KICKOFF,
+      durationMin: 90,
+      minPlayers: 2,
+      status: "completed",
+      lockedAt: new Date(KICKOFF.getTime() - 60 * 60_000),
+      ratingsRevealAt: revealAt,
+    }).returning(), "match");
+    const playerRows = await harness.db.insert(matchPlayers).values([
+      { matchId: match.id, userId: rater.id, rsvp: "in", checkedInAt: KICKOFF },
+      { matchId: match.id, userId: secondRater.id, rsvp: "in", checkedInAt: KICKOFF },
+      { matchId: match.id, userId: ratee.id, rsvp: "in", checkedInAt: KICKOFF },
+    ]).returning();
+    const raterPlayer = playerRows.find((row) => row.userId === rater.id);
+    const secondPlayer = playerRows.find((row) => row.userId === secondRater.id);
+    const rateePlayer = playerRows.find((row) => row.userId === ratee.id);
+    if (!raterPlayer || !secondPlayer || !rateePlayer) throw new Error("Failed to seed roster");
+    return { match, rater, secondRater, ratee, raterPlayer, secondPlayer, rateePlayer };
+  }
+
+  it("names the 24-hour policy and the integer persistence boundary", () => {
+    expect(scheduledRatingRevealAt(KICKOFF, 90)).toEqual(
+      new Date(KICKOFF.getTime() + 90 * 60_000 + 24 * 60 * 60_000),
+    );
+    expect(persistedRatingScore(4.3)).toBe(90);
+    expect(ratingRevealDecision({
+      status: "completed",
+      ratingsRevealAt: new Date(NOW.getTime() + 1),
+      ratingsRevealedAt: null,
+      now: NOW,
+    })).toBe("not_due");
+  });
+
+  it("stores the reveal deadline when the match is created", async () => {
+    vi.stubEnv("QSTASH_TOKEN", "");
+    const host = await seedUser("Host");
+    await harness.db.insert(squads).values({
+      name: LEGACY_SQUAD_NAME,
+      normalizedHandle: LEGACY_SQUAD_HANDLE,
+      createdBy: host.id,
+    });
+    const venue = inserted(await harness.db.insert(venues).values({
+      name: "Creation Field", area: "Campus", lat: 42.93, lng: -85.58,
+    }).returning(), "venue");
+    const kickoffAt = new Date(Date.now() + 2 * 60 * 60_000);
+
+    const created = await createMatchService(harness.db).create({
+      venueId: venue.id,
+      kickoffAt: kickoffAt.toISOString(),
+      durationMin: 90,
+      minPlayers: 2,
+      maxPlayers: null,
+      teamMode: "none",
+      requiredRoles: [],
+      notes: null,
+    }, host.id);
+    const [storedMatch] = await harness.db.select().from(matches)
+      .where(eq(matches.id, created.id));
+
+    expect(storedMatch?.ratingsRevealAt).toEqual(scheduledRatingRevealAt(kickoffAt, 90));
+  });
+
+  it("stores and corrects one pair through the unique index", async () => {
+    const world = await seedWorld();
+    await submitRating(harness.db, {
+      matchId: world.match.id,
+      playerId: world.rateePlayer.id,
+      raterId: world.rater.id,
+      input: { stars: 4.3 },
+      now: NOW,
+    });
+    await submitRating(harness.db, {
+      matchId: world.match.id,
+      playerId: world.rateePlayer.id,
+      raterId: world.rater.id,
+      input: { stars: 5 },
+      now: NOW,
+    });
+
+    const stored = await harness.db.select().from(ratings);
+    expect(stored).toHaveLength(1);
+    expect(stored[0]?.overall).toBe(99);
+    expect(stored[0]?.revealedAt).toBeNull();
+  });
+
+  it("refuses self-rating and either participant missing check-in", async () => {
+    const world = await seedWorld();
+    await expect(submitRating(harness.db, {
+      matchId: world.match.id,
+      playerId: world.raterPlayer.id,
+      raterId: world.rater.id,
+      input: { stars: 4 },
+      now: NOW,
+    })).rejects.toMatchObject({ code: "forbidden" } satisfies Partial<ApiError>);
+
+    await harness.db.update(matchPlayers).set({ checkedInAt: null }).where(
+      eq(matchPlayers.id, world.rateePlayer.id),
+    );
+    await expect(submitRating(harness.db, {
+      matchId: world.match.id,
+      playerId: world.rateePlayer.id,
+      raterId: world.rater.id,
+      input: { stars: 4 },
+      now: NOW,
+    })).rejects.toMatchObject({ code: "forbidden" } satisfies Partial<ApiError>);
+
+    await harness.db.update(matchPlayers).set({ checkedInAt: null }).where(
+      eq(matchPlayers.id, world.raterPlayer.id),
+    );
+    await expect(submitRating(harness.db, {
+      matchId: world.match.id,
+      playerId: world.secondPlayer.id,
+      raterId: world.rater.id,
+      input: { stars: 4 },
+      now: NOW,
+    })).rejects.toMatchObject({ code: "rsvp_closed" } satisfies Partial<ApiError>);
+  });
+
+  it("advertises the same checked-in window that the write enforces", async () => {
+    const world = await seedWorld(new Date(Date.now() + 60 * 60_000));
+    const detail = await createMatchService(harness.db).get(world.match.id, world.rater.id);
+    expect(detail.viewer.canRate).toBe(true);
+  });
+
+  it("reveals a lone stored rating without moving the profile, then stays idempotent", async () => {
+    const world = await seedWorld(new Date(NOW.getTime() + 60_000));
+    await submitRating(harness.db, {
+      matchId: world.match.id,
+      playerId: world.rateePlayer.id,
+      raterId: world.rater.id,
+      input: { stars: 5 },
+      now: NOW,
+    });
+    const revealNow = new Date(NOW.getTime() + 2 * 60_000);
+
+    await expect(revealRatings(harness.db, { matchId: world.match.id, now: revealNow }))
+      .resolves.toEqual({ status: "revealed", updatedPlayers: 1 });
+    await expect(revealRatings(harness.db, { matchId: world.match.id, now: revealNow }))
+      .resolves.toEqual({ status: "already_revealed", updatedPlayers: 0 });
+
+    const [profile] = await harness.db.select().from(profiles)
+      .where(eq(profiles.userId, world.ratee.id));
+    const [history] = await harness.db.select().from(ratingHistory);
+    const [storedRating] = await harness.db.select().from(ratings);
+    const [storedMatch] = await harness.db.select().from(matches)
+      .where(eq(matches.id, world.match.id));
+    const revealEvents = await harness.db.select().from(events).where(and(
+      eq(events.matchId, world.match.id), eq(events.kind, "ratings.revealed"),
+    ));
+    expect(profile?.rating).toBe(80);
+    expect(history).toMatchObject({ before: 80, after: 80, raterCount: 1 });
+    expect(storedRating?.revealedAt).toEqual(revealNow);
+    expect(storedMatch?.ratingsRevealedAt).toEqual(revealNow);
+    expect(storedMatch?.status).toBe("settled");
+    expect(revealEvents).toHaveLength(1);
+  });
+
+  it("refuses an early reveal without changing the match", async () => {
+    const revealAt = new Date(NOW.getTime() + 60_000);
+    const world = await seedWorld(revealAt);
+
+    await expect(revealRatings(harness.db, { matchId: world.match.id, now: NOW }))
+      .rejects.toMatchObject({ code: "rsvp_closed" } satisfies Partial<ApiError>);
+
+    const [storedMatch] = await harness.db.select().from(matches)
+      .where(eq(matches.id, world.match.id));
+    expect(storedMatch?.ratingsRevealedAt).toBeNull();
+    expect(storedMatch?.status).toBe("completed");
+  });
+
+  it("settles on schedule even when nobody submitted a rating", async () => {
+    const world = await seedWorld(new Date(NOW.getTime() - 60_000));
+
+    await expect(revealRatings(harness.db, { matchId: world.match.id, now: NOW }))
+      .resolves.toEqual({ status: "revealed", updatedPlayers: 0 });
+
+    const [storedMatch] = await harness.db.select().from(matches)
+      .where(eq(matches.id, world.match.id));
+    const histories = await harness.db.select().from(ratingHistory);
+    expect(storedMatch?.ratingsRevealedAt).toEqual(NOW);
+    expect(storedMatch?.status).toBe("settled");
+    expect(histories).toHaveLength(0);
+  });
+
+  it("aggregates two raters and moves the profile only at reveal", async () => {
+    const world = await seedWorld(new Date(NOW.getTime() + 60_000));
+    for (const [raterId, stars] of [[world.rater.id, 5], [world.secondRater.id, 4]] as const) {
+      await submitRating(harness.db, {
+        matchId: world.match.id,
+        playerId: world.rateePlayer.id,
+        raterId,
+        input: { stars },
+        now: NOW,
+      });
+    }
+    const [before] = await harness.db.select().from(profiles)
+      .where(eq(profiles.userId, world.ratee.id));
+    expect(before?.rating).toBe(80);
+
+    await revealRatings(harness.db, {
+      matchId: world.match.id,
+      now: new Date(NOW.getTime() + 2 * 60_000),
+    });
+    const [after] = await harness.db.select().from(profiles)
+      .where(eq(profiles.userId, world.ratee.id));
+    const [history] = await harness.db.select().from(ratingHistory);
+    expect(after?.rating).toBeGreaterThan(80);
+    expect(history?.raterCount).toBe(2);
+    expect(history?.matchScore).toBe(93);
+  });
+
+  it("schedules one deterministic reveal message and records the handoff", async () => {
+    vi.stubEnv("QSTASH_CALLBACK_BASE_URL", "https://ball.example/");
+    const revealAt = new Date(NOW.getTime() + 60_000);
+    const world = await seedWorld(revealAt);
+    const publish = vi.fn().mockResolvedValue("message-1");
+
+    await expect(scheduleRatingReveal(harness.db, { publish }, world.match.id))
+      .resolves.toBe("scheduled");
+    await expect(scheduleRatingReveal(harness.db, { publish }, world.match.id))
+      .resolves.toBe("already_scheduled");
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(publish).toHaveBeenCalledWith({
+      destination: "https://ball.example/api/webhooks/qstash/rating-reveal",
+      body: JSON.stringify({ matchId: world.match.id }),
+      notBefore: revealAt,
+      deduplicationId: `${world.match.id}_ratings_reveal`,
+    });
+  });
+});
