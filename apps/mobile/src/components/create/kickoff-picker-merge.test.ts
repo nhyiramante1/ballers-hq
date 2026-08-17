@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { mergeAndroidDate, mergeAndroidTime } from './kickoff-picker-merge';
-import { isRepresentableOnDevice, partsToDisplayCarrier, partsToUtcCalendarDate } from './kickoff-picker-props';
+import { carrierMatchesParts, partsToUtcCalendarDate } from './kickoff-picker-props';
+import { kickoffDateLabel, kickoffTimeLabel } from './kickoff-picker-labels';
 
 const AFTERNOON = { year: 2026, month: 8, day: 22, hour: 16, minute: 30 };
 
@@ -68,24 +69,50 @@ describe('device-zone edges', () => {
   });
 
   /**
-   * A wall time the *device* cannot represent is still legitimate at the pitch. The policy is
-   * to keep the date and show midday rather than let the constructor pick an hour silently.
+   * **Zone-independent, which the previous version was not.** It asserted that New York skips
+   * `2026-03-08 02:30` and said so in a comment, so running the file under `TZ=UTC` failed the
+   * *test* rather than the code. Codex New's second blocker. The comparison is pure now, so
+   * both outcomes are constructed rather than depending on the runner's OS.
    */
-  it('keeps the chosen day when the device zone cannot show the hour', () => {
-    const parts = { year: 2026, month: 3, day: 8, hour: 2, minute: 30 };
+  it('reports a carrier that lost the wall time as not matching', () => {
+    const parts = { year: 2026, month: 3, day: 29, hour: 2, minute: 30 };
+    // What a zone that skips 02:30 hands back: the same instant expressed as 03:30.
+    const normalised = new Date(2026, 2, 29, 3, 30, 0, 0);
 
-    const carrier = partsToDisplayCarrier(parts);
-
-    // This machine is America/New_York, which skips 02:30 on that date — so the fallback runs.
-    expect(isRepresentableOnDevice(parts)).toBe(false);
-    expect(carrier.getDate()).toBe(8);
-    expect(carrier.getHours()).toBe(12);
+    expect(carrierMatchesParts(normalised, parts)).toBe(false);
   });
 
-  it('uses the exact wall time whenever the device can represent it', () => {
+  it('reports an exact carrier as matching, in any zone', () => {
+    const parts = { year: 2026, month: 8, day: 22, hour: 16, minute: 30 };
+    const exact = new Date(2026, 7, 22, 16, 30, 0, 0);
+
+    expect(carrierMatchesParts(exact, parts)).toBe(true);
+  });
+
+  it('notices a carrier that kept the clock but moved the day', () => {
     const parts = { year: 2026, month: 8, day: 22, hour: 16, minute: 30 };
 
-    expect(isRepresentableOnDevice(parts)).toBe(true);
-    expect(partsToDisplayCarrier(parts).getHours()).toBe(16);
+    expect(carrierMatchesParts(new Date(2026, 7, 23, 16, 30, 0, 0), parts)).toBe(false);
+  });
+});
+
+describe('labels', () => {
+  /**
+   * **Nothing imported these until now**, which Codex New raised alongside the blockers:
+   * removing both label functions left the suite green. They are what the host reads, and on
+   * Android they are the *only* thing shown, so an unasserted label is an unasserted screen.
+   */
+  it('prints the parts, not a device-zone reinterpretation', () => {
+    const parts = { year: 2026, month: 8, day: 22, hour: 16, minute: 30 };
+
+    expect(kickoffTimeLabel(parts)).toBe('4:30 PM');
+    expect(kickoffDateLabel(parts)).toContain('Aug');
+    expect(kickoffDateLabel(parts)).toContain('22');
+  });
+
+  /** Midnight and noon are where a 12-hour formatter usually goes wrong. */
+  it('handles midnight and noon', () => {
+    expect(kickoffTimeLabel({ year: 2026, month: 8, day: 22, hour: 0, minute: 5 })).toBe('12:05 AM');
+    expect(kickoffTimeLabel({ year: 2026, month: 8, day: 22, hour: 12, minute: 0 })).toBe('12:00 PM');
   });
 });

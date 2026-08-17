@@ -6,7 +6,7 @@ import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 
 import { mergeAndroidDate, mergeAndroidTime } from './kickoff-picker-merge';
-import { partsToLocalDate, partsToUtcCalendarDate, type KickoffPickerProps } from './kickoff-picker-props';
+import { isRepresentableOnDevice, partsToLocalDate, partsToUtcCalendarDate, type KickoffPickerProps } from './kickoff-picker-props';
 import { kickoffDateLabel, kickoffTimeLabel } from './kickoff-picker-labels';
 
 /**
@@ -32,7 +32,15 @@ export function KickoffPicker({ value, onChange }: KickoffPickerProps) {
   // Two seeds, because the two dialogs read them differently: the date dialog works in UTC
   // calendar days, the time dialog in device clock fields.
   const dateSeed = partsToUtcCalendarDate(value).toISOString();
-  const timeSeed = partsToLocalDate(value).toISOString();
+  /**
+   * When the device's own zone skips this wall time there is no instant to seed with, so the
+   * dialog opens at midday on the same day. **Unlike iOS, nothing is being displayed wrongly
+   * here** — the labels above come from the parts and stay exact; this only affects where the
+   * clock face starts once the host has explicitly opened it to choose again.
+   */
+  const timeSeed = (isRepresentableOnDevice(value)
+    ? partsToLocalDate(value)
+    : new Date(value.year, value.month - 1, value.day, 12, 0, 0, 0)).toISOString();
 
   return (
     <View style={styles.row}>

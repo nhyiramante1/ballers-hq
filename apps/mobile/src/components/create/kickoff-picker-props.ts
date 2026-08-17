@@ -29,20 +29,14 @@ export function partsToLocalDate(parts: KickoffParts): Date {
 }
 
 /**
- * Whether the **device's** zone can represent this wall time at all.
+ * Whether a constructed carrier actually carries the parts it was built from.
  *
- * **A wall time valid at the pitch can be missing where the host is standing.** Under
- * `Europe/Berlin`, `2026-03-29 02:30` does not exist, so `new Date(...)` silently returns
- * 03:30 — and a native picker seeded with it would display an hour the host never chose while
- * the stored parts said otherwise. Detroit has no such gap that day, so the value is perfectly
- * legitimate; it is only unshowable *there*.
- *
- * Exported and named rather than left implicit because a silent normalisation is precisely
- * what this whole round of review has been about. The policy the pickers apply is in
- * `partsToDisplayCarrier`.
+ * **Pure and injectable, because the alternative was a test that only passed in one
+ * timezone.** The previous version compared `new Date(...)` against the parts inside the
+ * function, so asserting it required the runner's OS zone to have a DST gap on the chosen
+ * date — `TZ=UTC` failed the test rather than the code. Codex New's second blocker.
  */
-export function isRepresentableOnDevice(parts: KickoffParts): boolean {
-  const carrier = partsToLocalDate(parts);
+export function carrierMatchesParts(carrier: Date, parts: KickoffParts): boolean {
   return carrier.getFullYear() === parts.year
     && carrier.getMonth() + 1 === parts.month
     && carrier.getDate() === parts.day
@@ -51,17 +45,21 @@ export function isRepresentableOnDevice(parts: KickoffParts): boolean {
 }
 
 /**
- * The carrier a native picker is seeded with, and the stated policy when none exists.
+ * Whether the **device's** zone can represent this wall time at all.
  *
- * When the device zone cannot represent the wall time, **the seed falls back to midday on the
- * same calendar day** rather than to whatever the constructor normalises to. Midday exists in
- * every zone, so the *date* the host sees is still the date they chose, and only the clock
- * reads differently — which is the smaller of the two lies available, and it is confined to
- * display: the stored parts are untouched until the host picks something.
+ * A wall time valid at the pitch can be missing where the host is standing: under
+ * `Europe/Berlin`, `2026-03-29 02:30` does not exist, though Detroit has no trouble with it.
+ * `new Date(...)` silently returns 03:30 for it.
+ *
+ * **What the pickers do about it is show the parts and wait**, rather than substitute. The
+ * previous version picked midday and said so in a docblock — but a named substitution still
+ * displays one kickoff while the form submits another, and Android did not even apply it, so
+ * the same value read 02:30 in state, 03:30 on Android and 12:00 on iOS. Three answers to one
+ * question. Codex New's first blocker, and the right fix was to remove the substitution rather
+ * than to document it better.
  */
-export function partsToDisplayCarrier(parts: KickoffParts): Date {
-  if (isRepresentableOnDevice(parts)) return partsToLocalDate(parts);
-  return new Date(parts.year, parts.month - 1, parts.day, 12, 0, 0, 0);
+export function isRepresentableOnDevice(parts: KickoffParts): boolean {
+  return carrierMatchesParts(partsToLocalDate(parts), parts);
 }
 
 /**
@@ -70,8 +68,8 @@ export function partsToDisplayCarrier(parts: KickoffParts): Date {
  * **Separate from the clock carrier, because the two dialogs read their seed differently.**
  * Handing the date dialog a local carrier meant that in Honolulu a local `2026-08-22 23:30`
  * seeded it as `2026-08-23T09:30Z`, so merely opening the dialog selected the 23rd. Found by
- * Codex New; `mergeAndroidDate` already reads the selection back out of UTC fields, so the
- * seed has to speak the same convention.
+ * Codex New; `mergeAndroidDate` reads the selection back out of UTC fields, so the seed has to
+ * speak the same convention.
  */
 export function partsToUtcCalendarDate(parts: KickoffParts): Date {
   return new Date(Date.UTC(parts.year, parts.month - 1, parts.day));
