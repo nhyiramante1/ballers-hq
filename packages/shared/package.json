@@ -18,7 +18,8 @@
     "./theme": "./src/theme.ts",
     "./time": "./src/time/index.ts",
     "./squad": "./src/squad/index.ts",
-    "./linking": "./src/linking/index.ts"
+    "./linking": "./src/linking/index.ts",
+    "./handles": "./src/handles/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

@@ -55,9 +55,21 @@ export default function AccountScreen() {
 
   const errors = form ? profileFormErrors(form) : [];
   const update = player && form ? profileUpdateFrom(player, form) : null;
+  /**
+   * One flag for "a request is in flight", covering both writes on this screen.
+   *
+   * **The blocker Codex New found was that `saving` changed only a button label.** The fields
+   * and the Save button were gated on `pending`, which is *sign-out's* state — so during a
+   * save nothing was disabled at all. A second tap, or typing while the first request was in
+   * flight, and the response's `setForm(profileFormFrom(updated))` overwrites edits made
+   * after it was sent. Two responses can also land out of order.
+   */
+  const busy = pending || saving;
 
   async function save() {
-    if (!update) return;
+    // Guarded here as well as by `disabled`, because a disabled prop is a rendering
+    // concern and this is the function that writes.
+    if (!update || saving) return;
     setSaving(true);
     setError(null);
     try {
@@ -137,7 +149,7 @@ export default function AccountScreen() {
           <ProfileFields
             form={form}
             errors={errors}
-            disabled={pending}
+            disabled={busy}
             onChange={(patch) => setForm({ ...form, ...patch })}
             onTogglePosition={(position) =>
               setForm({ ...form, positions: togglePosition(form.positions, position) })}
@@ -149,7 +161,7 @@ export default function AccountScreen() {
           {update !== null && (
             <ActionButton
               label={saving ? 'Saving…' : 'Save changes'}
-              disabled={pending || errors.length > 0}
+              disabled={busy || errors.length > 0}
               onPress={save}
             />
           )}
@@ -165,7 +177,9 @@ export default function AccountScreen() {
       <ActionButton
         label={pending ? 'Signing out…' : 'Sign out'}
         tone="secondary"
-        disabled={pending}
+        // Also gated on a save in flight: signing out mid-write drops the session under a
+        // request whose response would then arrive for a screen that has navigated away.
+        disabled={busy}
         onPress={signOut}
       />
 

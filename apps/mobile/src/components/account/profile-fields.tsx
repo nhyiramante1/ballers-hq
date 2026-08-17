@@ -34,6 +34,18 @@ const POSITION_LABEL: Record<(typeof POSITION)[number], string> = {
   fwd: 'FWD',
 };
 
+/**
+ * Named through a guarded destructure rather than `positions[0]!`. Section 2 forbids non-null
+ * assertions, and the type checker is right to doubt an index — the guard is what proves the
+ * element exists, so it should be the thing the code reads from.
+ */
+function positionSummary(positions: readonly (typeof POSITION)[number][]): string {
+  const [primary, secondary] = positions;
+  if (!primary) return 'None chosen';
+  const tail = secondary ? ` · Secondary ${POSITION_LABEL[secondary]}` : '';
+  return `Primary ${POSITION_LABEL[primary]}${tail}`;
+}
+
 export function ProfileFields({ form, errors, disabled = false, onChange, onTogglePosition }: {
   form: ProfileForm;
   errors: readonly ProfileFormError[];
@@ -104,11 +116,7 @@ export function ProfileFields({ form, errors, disabled = false, onChange, onTogg
         <ThemedText type="caption" themeColor="textSecondary">POSITIONS</ThemedText>
         {/* Order is meaningful — the first chosen is the primary — so the selected list is
             stated rather than left to be inferred from which chips look pressed. */}
-        <ThemedText type="caption" themeColor="textSecondary">
-          {form.positions.length === 0
-            ? 'None chosen'
-            : `Primary ${POSITION_LABEL[form.positions[0]!]}${form.positions[1] ? ` · Secondary ${POSITION_LABEL[form.positions[1]]}` : ''}`}
-        </ThemedText>
+        <ThemedText type="caption" themeColor="textSecondary">{positionSummary(form.positions)}</ThemedText>
         <View style={styles.chips}>
           {POSITION.map((position) => (
             <ActionButton

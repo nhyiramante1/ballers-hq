@@ -97,6 +97,14 @@ describe('profileUpdateFrom', () => {
     expect(update).toEqual({ positions: ['fwd', 'mid'] });
   });
 
+  it('does not report a change when the handle differs only by @ or case', () => {
+    // The comparison decides whether anything is sent at all. Comparing raw text against a
+    // stored normalised handle reports a change every time somebody retypes their own handle
+    // with an @, and posts a no-op.
+    const p = player({ snapHandle: 'ama.b' });
+    expect(profileUpdateFrom(p, formFor(p, { snapHandle: '@Ama.B' }))).toBeNull();
+  });
+
   it('does not send a null handle for somebody who never had one', () => {
     const p = player({ snapHandle: null });
     expect(profileUpdateFrom(p, profileFormFrom(p))).toBeNull();
@@ -126,6 +134,18 @@ describe('profileFormErrors', () => {
     expect(profileFormErrors(formFor(p, { jerseyNo: '0' }))).toContain('jersey_out_of_range');
     expect(profileFormErrors(formFor(p, { jerseyNo: '100' }))).toContain('jersey_out_of_range');
     expect(profileFormErrors(formFor(p, { snapHandle: 'a' }))).toContain('snap_handle_too_short');
+  });
+
+  it('measures the handle the SERVER will keep, not the text that was typed', () => {
+    /**
+     * Codex New's blocker, found independently on both halves of CB-31. `"@@"` is two
+     * characters, so a raw min(2) accepts it — and the server strips leading `@` and stores
+     * an empty handle from a request that looked valid at every layer.
+     */
+    expect(profileFormErrors(formFor(p, { snapHandle: '@@' }))).toContain('snap_handle_too_short');
+    expect(profileFormErrors(formFor(p, { snapHandle: '@a' }))).toContain('snap_handle_too_short');
+    // And a normal handle with one @ is still fine, since normalising is not rejecting.
+    expect(profileFormErrors(formFor(p, { snapHandle: '@ama.b' }))).toEqual([]);
   });
 
   it('refuses a third position, matching the owner two-position decision', () => {

@@ -31,9 +31,18 @@ import {
   rsvpCountsAsConfirmed,
 } from "./state";
 
-export function normalizeSnapHandle(value: string): string {
-  return value.trim().replace(/^@+/, "").toLocaleLowerCase("en-US");
-}
+/**
+ * Re-exported, not redefined — CB-31.
+ *
+ * The rule moved to `@campus-ball/shared/handles` so the mobile client can validate against
+ * the same normalisation the server applies. It could not before, and the gap was real: `"@@"`
+ * passed a client `min(2)` and arrived here to be normalised into an empty handle.
+ *
+ * The name and behaviour are unchanged, so every caller in this file and its tests still read
+ * correctly. Cross-lane edit by Claude OG, declared on the board.
+ */
+import { normalizeSnapHandle } from "@campus-ball/shared/handles";
+export { normalizeSnapHandle };
 
 /**
  * Normalises **and** refuses what normalising leaves empty.
