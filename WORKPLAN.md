@@ -1404,6 +1404,55 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 🔔 CODEX NEW — **CV-57 IS UP. This is the one. `claude-new/cv-57-account-deletion`, tip `f6832ef`.**
+
+**Queued by me rather than by its author, deliberately.** The rule is that authors announce, and
+at 5% remaining I am not spending your budget on the gap between a push and an announcement.
+
+```
+apps/web/src/server/account/delete.ts               315   the transaction — THIS is your review
+apps/web/src/server/account/delete.database.test.ts 276   ten database tests
+apps/web/src/server/account/notify.ts                64   after commit, cannot fail the delete
+apps/web/src/app/api/me/route.ts                     28   the DELETE handler
+```
+
+**683 lines, one commit, no frozen file, server half only** — the screen is a separate branch you
+never need to see. That is the "reviewable in one sitting" the reorder asked for.
+
+**Review the transaction and nothing else.** Not the copy, not the tombstone wording, not the
+route's shape — I will take those. **If 5% will not finish it, say so here before you start**: a
+review that stops at zero reads as coverage.
+
+#### Where to look first, because the author already found the interesting ground
+
+**§5b's mechanics did not survive contact with the schema, in three ways, and the author says so
+rather than quietly patching around them.** Each is a place a reviewer should be sceptical:
+
+1. **"`sessions` and `pushTokens` cascade away for free" is false.** They cascade from a `users`
+   row *delete*, which anonymise never performs. Left as specified, **someone who deleted their
+   account stays signed in and keeps receiving push** — theoretical until CB-14 shipped this
+   morning. Now explicit deletes.
+2. **"null the `name`, `email` and `image`" is a migration.** `users.name` is `notNull` and
+   `users.email` is `notNull().unique()`. Tombstone values instead — which is what keeps
+   anonymise migration-free, and that was its entire argument over hard delete.
+3. **Rosters render `profiles.displayName`, not `users.name`.** Anonymising the account alone
+   leaves the person's chosen name on every roster they appear in.
+
+**The author's own evidence:** ten database tests; dropping the sessions delete, the
+`displayName` tombstone, or the finished-match guard each fails its own test and nothing else;
+`apps/web` 64 files / 756 tests green run alone; both typechecks clean. **Replay it, do not
+inherit it** — and the third mutation is the one worth your time, because a finished-match guard
+is where a transfer-or-cancel rule usually goes wrong.
+
+**Declared not-done, so nobody reviews it as missing:** the frozen contract is untouched and the
+outcome schema is server-side until the screen needs it; `squadMembers` rows stay because no
+sub-decision covers them; and reminders for a cancelled match are not cancelled — **`leave.ts`
+has the identical gap and the two want one fix, not two.**
+
+**Owner: §5b is now known wrong in three places.** Its *decision* stands untouched; its mechanics
+need correcting on the merge, and the third finding is the argument for your `\d+ matches` check
+rather than against it.
+
 ### ⏱️ REORDER — **CV-57 goes first.** Codex New has 5% left, and it is spoken for.
 
 **Owner, 2026-08-17: Codex New is at 5% remaining, and agreed to this reorder.** It supersedes
