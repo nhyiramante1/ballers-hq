@@ -7,7 +7,7 @@ import {
   users,
   type Db,
 } from "@campus-ball/db";
-import type { PlayerSummary } from "@campus-ball/shared";
+import type { PlayerSummary, Position, UpdateProfileInput } from "@campus-ball/shared";
 import { displayRating } from "@campus-ball/shared/rating";
 import {
   punctualityMinutes,
@@ -17,6 +17,7 @@ import {
 } from "@campus-ball/shared/reliability";
 import { DEMO_HOST_ID, excludeDemoMatches, isDemoHost } from "../demo-match/config";
 import { ApiError } from "../errors";
+import { normalizeSnapHandle } from "../match/guest";
 
 export type PlayerProfileView = {
   userId: string | null;
@@ -132,13 +133,64 @@ export async function loadHistories(
   return historiesFromRows(rows, now);
 }
 
+/**
+ * The columns a person may change about themselves — CB-31.
+ *
+ * Narrower than `profiles` by design. `rating`, `matchesPlayed` and `claimedShadowAt` are
+ * derived from what happened and are the numbers the whole assurance model rests on; a write
+ * path that could reach them from a settings screen is the one bug in this file worth being
+ * afraid of. Naming the four here rather than spreading the input means the schema is the
+ * boundary and not a convention.
+ */
+type ProfilePatch = {
+  displayName?: string;
+  snapHandle?: string | null;
+  positions?: Position[];
+  jerseyNo?: number | null;
+};
+
+/**
+ * Which columns the caller actually asked to change.
+ *
+ * `undefined` means *leave it*, `null` means *clear it*, and they arrive on the same object,
+ * so the mapping has to be per-field rather than a spread. A spread of the parsed input would
+ * write `undefined` into every omitted column — Drizzle skips `undefined` keys today, which
+ * makes this the kind of correctness that holds by a library's convention rather than by the
+ * code saying what it means.
+ */
+export function profilePatch(input: UpdateProfileInput): ProfilePatch {
+  const patch: ProfilePatch = {};
+  if (input.displayName !== undefined) patch.displayName = input.displayName;
+  /**
+   * Normalised with the same function the guest tap-in uses on `matchPlayers.guestSnap` —
+   * trimmed, `@` stripped, lower-cased. Two spellings of one handle stored in two columns is
+   * the drift this repo keeps paying for, and a handle differing only in case is the same
+   * Snapchat account.
+   *
+   * **This does not make the field a claim key.** `claimShadowProfiles` matches the handle a
+   * caller has *verified* against `matchPlayers.guestSnap`; it never reads this column, and
+   * per the standing constraint on the board it must never be reachable from typed text.
+   * Normalising here is about storing one representation, not about matching.
+   */
+  if (input.snapHandle !== undefined) {
+    patch.snapHandle = input.snapHandle === null ? null : normalizeSnapHandle(input.snapHandle);
+  }
+  if (input.positions !== undefined) patch.positions = [...input.positions];
+  if (input.jerseyNo !== undefined) patch.jerseyNo = input.jerseyNo;
+  return patch;
+}
+
 export type PlayerService = {
   get(playerId: string): Promise<PlayerSummary>;
   list(): Promise<PlayerSummary[]>;
+  /** CB-31. Editing your own profile; the caller is the session user, never a path parameter. */
+  update(playerId: string, input: UpdateProfileInput): Promise<PlayerSummary>;
 };
 
 export function createPlayerService(db: Db = getDb()): PlayerService {
-  return {
+  // Named rather than `this.get`, so `update` still works for a caller who destructures the
+  // service — which the route does not do today and should not have to know not to.
+  const service: PlayerService = {
     async get(playerId) {
       assertVisiblePlayerId(playerId);
       const [view] = await db
@@ -157,6 +209,36 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
       const summary = toPlayerSummary(view, histories);
       if (!summary) throw new ApiError("not_found", "Player not found");
       return summary;
+    },
+
+    /**
+     * **No transaction, deliberately.** This is one `UPDATE` against one row, which Postgres
+     * makes atomic on its own; wrapping it would be ceremony that reads as though something
+     * here needed isolation. The read that follows is a second statement and can in principle
+     * see a later write — which is correct rather than a race, because what a person wants
+     * back is the profile as it now stands, not the one their own write produced.
+     *
+     * **A missing row is refused rather than inserted.** CB-9 made profile creation atomic
+     * with user creation precisely so that a user without a profile cannot exist; upserting
+     * here would paper over that invariant breaking and leave the failure to be discovered
+     * somewhere with less context.
+     */
+    async update(playerId, input) {
+      assertVisiblePlayerId(playerId);
+      const patch = profilePatch(input);
+
+      // An empty body is valid — every field is optional — and means "change nothing". Writing
+      // anyway would bump `updatedAt` on a request that asked for nothing.
+      if (Object.keys(patch).length > 0) {
+        const updated = await db
+          .update(profiles)
+          .set({ ...patch, updatedAt: new Date() })
+          .where(eq(profiles.userId, playerId))
+          .returning({ userId: profiles.userId });
+        if (updated.length !== 1) throw new ApiError("not_found", "Player not found");
+      }
+
+      return service.get(playerId);
     },
 
     async list() {
@@ -179,4 +261,6 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
       return toPlayerSummaries(views, histories);
     },
   };
+
+  return service;
 }
