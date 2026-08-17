@@ -216,6 +216,14 @@ export function viewerOwnsRole(role: MatchRole, viewerId: string | null): boolea
 export const DEFAULT_KICKOFF_TIME = '4:00 PM';
 
 /**
+ * The same default in the form a picker needs. **Derived from one decision, expressed
+ * twice** — a display string for the typed field CV-50 replaces, and numbers for the picker
+ * — so they are checked against each other by a test rather than trusted to stay in step.
+ */
+export const DEFAULT_KICKOFF_HOUR = 16;
+export const DEFAULT_KICKOFF_MINUTE = 0;
+
+/**
  * What the kickoff date field starts on.
  *
  * Replaces a hard-coded `2026-08-22`, which is a fixed instant quietly ageing into the
@@ -244,6 +252,75 @@ export function defaultKickoffDate(now = new Date()): string {
   const tomorrow = new Date(Date.UTC(year ?? 0, (month ?? 1) - 1, (day ?? 1) + 1));
   const pad = (value: number) => String(value).padStart(2, '0');
   return `${tomorrow.getUTCFullYear()}-${pad(tomorrow.getUTCMonth() + 1)}-${pad(tomorrow.getUTCDate())}`;
+}
+
+/**
+ * The kickoff a picker produced, as the instant the server stores — CV-50.
+ *
+ * **A picker cannot emit an invalid date, which is why this has no failure case** and
+ * `kickoffIso` has three. That is the whole argument for CV-50 over patching CV-48's error
+ * copy and CV-49's drift: February 30th and `16:00` were only reachable because the screen
+ * accepted typed text.
+ *
+ * **The picked `Date` is read for its wall-clock fields, not its instant.** A picker hands
+ * back a value in the *device's* zone, and this app schedules in the squad's zone — so
+ * 4:00 PM means 4:00 PM at the pitch, whoever is holding the phone and wherever they are.
+ * Taking `picked.toISOString()` directly would silently shift the match for anyone whose
+ * phone is set to another zone, which is a bug that appears only when travelling and is
+ * invisible in every test written at a desk.
+ *
+ * The conversion is `zonedWallTimeToUtc`, the same call `kickoffIso` made, so the two paths
+ * cannot disagree about what a wall time means while both exist.
+ */
+export function kickoffIsoFromParts(parts: {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+}): string {
+  return zonedWallTimeToUtc(parts).toISOString();
+}
+
+/**
+ * The picker's `Date`, read for its wall-clock fields.
+ *
+ * **Split from the rule above because the split is what makes the rule testable.** Reading
+ * local fields depends on the machine's own zone, and this machine's zone (America/New_York)
+ * shares an offset with the app's (America/Detroit) — so a test here cannot tell a correct
+ * conversion from `picked.toISOString()`. `TZ` is ignored by Node on this platform, so the
+ * distinguishing run is not available either.
+ *
+ * So the conversion lives in `kickoffIsoFromParts`, which takes explicit numbers and is
+ * asserted against fixed instants no ambient zone can move, and everything untestable here is
+ * the six getters below — where being wrong would mean misreading a `Date`, not misapplying a
+ * timezone.
+ */
+export function kickoffIsoFromDate(picked: Date): string {
+  return kickoffIsoFromParts({
+    year: picked.getFullYear(),
+    month: picked.getMonth() + 1,
+    day: picked.getDate(),
+    hour: picked.getHours(),
+    minute: picked.getMinutes(),
+  });
+}
+
+/**
+ * What the picker opens on — the same rule `defaultKickoffDate` encodes, as a `Date`.
+ *
+ * Today at the default hour, rolling to tomorrow once that hour has passed, because
+ * `assertCreateTiming` rejects a kickoff at or before now and a form that opens already
+ * invalid is the failure this rule exists to prevent — daily, not once.
+ */
+export function defaultKickoffAt(now = new Date()): Date {
+  const at = new Date(now);
+  at.setHours(DEFAULT_KICKOFF_HOUR, DEFAULT_KICKOFF_MINUTE, 0, 0);
+  if (at.getTime() > now.getTime()) return at;
+  // Calendar arithmetic via setDate, which rolls month and year and survives a DST change
+  // that adding 24 hours would not.
+  at.setDate(at.getDate() + 1);
+  return at;
 }
 
 export function kickoffIso(dateText: string, timeText: string): string | null {

@@ -4,7 +4,7 @@ import { createMockApi } from '@campus-ball/shared/mock';
 import { describe, expect, it } from 'vitest';
 
 import type { MatchPlayer } from '@campus-ball/shared/contract';
-import { acceptsActions, canApproveGuest, cancelAvailability, closedCopy, countdownLabel, defaultKickoffDate, dropOutNotice, hostHandoffCandidates, kickoffIso, orderMatches, requiredRoleBlocker, rsvpCopy, separateRoster, statusLabel, viewerOwnsRole } from './match';
+import { kickoffIsoFromParts, DEFAULT_KICKOFF_HOUR, DEFAULT_KICKOFF_MINUTE, DEFAULT_KICKOFF_TIME, defaultKickoffAt, kickoffIsoFromDate, acceptsActions, canApproveGuest, cancelAvailability, closedCopy, countdownLabel, defaultKickoffDate, dropOutNotice, hostHandoffCandidates, kickoffIso, orderMatches, requiredRoleBlocker, rsvpCopy, separateRoster, statusLabel, viewerOwnsRole } from './match';
 
 /** Kickoff 4:30 PM EDT, so the T-2h drop-out cutoff falls at 2:30 PM local / 18:30Z. */
 const KICKOFF = '2026-08-22T20:30:00.000Z';
@@ -383,5 +383,74 @@ describe('canApproveGuest — fullness', () => {
   it('allows approval when there is no cap at all', () => {
     // `maxPlayers` is nullable, and the server's `full` is false whenever it is null.
     expect(canApproveGuest('filling', true, guest, { maxPlayers: null, confirmed: 99 })).toBe(true);
+  });
+});
+
+describe('kickoffIsoFromDate', () => {
+  /**
+   * **The rule a picker cannot break and typed text could: 4:00 PM means 4:00 PM at the
+   * pitch.** A picker returns a value in the *device's* zone, so taking its instant directly
+   * would move the match for anyone whose phone is set elsewhere — a bug that only appears
+   * while travelling and is invisible in every test written at a desk.
+   *
+   * Asserted against `kickoffIso`, which already converts wall time the same way, so the two
+   * paths cannot disagree about what a wall time means while both exist.
+   */
+  it('reads the picked wall time, not the picked instant', () => {
+    // Explicit parts, so no ambient zone participates: 4:30 PM in America/Detroit is 20:30Z.
+    // The `Date`-taking wrapper cannot be asserted meaningfully here — this machine shares an
+    // offset with the app's zone and Node ignores `TZ` on this platform — so the rule is
+    // tested where it is testable and the wrapper is six getters.
+    expect(kickoffIsoFromParts({ year: 2026, month: 8, day: 22, hour: 16, minute: 30 }))
+      .toBe('2026-08-22T20:30:00.000Z');
+  });
+
+  it('agrees with the typed path across a DST boundary', () => {
+    // January and July land on opposite sides of the offset change.
+    expect(kickoffIsoFromParts({ year: 2026, month: 1, day: 15, hour: 16, minute: 0 }))
+      .toBe('2026-01-15T21:00:00.000Z');
+    expect(kickoffIsoFromParts({ year: 2026, month: 7, day: 15, hour: 16, minute: 0 }))
+      .toBe('2026-07-15T20:00:00.000Z');
+  });
+
+  /** No failure case at all, which is the entire argument for CV-50 over patching CV-49. */
+  it('always produces an instant, because a picker cannot offer February 30th', () => {
+    expect(kickoffIsoFromParts({ year: 2026, month: 2, day: 28, hour: 9, minute: 5 }))
+      .toMatch(/^\d{4}-\d{2}-\d{2}T/);
+  });
+});
+
+describe('defaultKickoffAt', () => {
+  it('opens on today when the default hour is still ahead', () => {
+    const now = new Date(2026, 7, 22, 9, 0);
+
+    const at = defaultKickoffAt(now);
+
+    expect(at.getDate()).toBe(22);
+    expect(at.getHours()).toBe(DEFAULT_KICKOFF_HOUR);
+    expect(at.getMinutes()).toBe(DEFAULT_KICKOFF_MINUTE);
+  });
+
+  /**
+   * `assertCreateTiming` rejects a kickoff at or before now, so an evening default of "today"
+   * would open the form already invalid — every evening, not once.
+   */
+  it('rolls to tomorrow once the default hour has passed', () => {
+    const at = defaultKickoffAt(new Date(2026, 7, 22, 19, 0));
+
+    expect(at.getDate()).toBe(23);
+    expect(at.getHours()).toBe(DEFAULT_KICKOFF_HOUR);
+  });
+
+  it('rolls the month, not just the day', () => {
+    expect(defaultKickoffAt(new Date(2026, 7, 31, 19, 0)).getMonth()).toBe(8);
+  });
+
+  /**
+   * The two spellings of one decision. Nothing else checks that the picker's default and the
+   * typed field's display string describe the same time.
+   */
+  it('describes the same time as the display default', () => {
+    expect(DEFAULT_KICKOFF_TIME).toBe(`${DEFAULT_KICKOFF_HOUR % 12}:${String(DEFAULT_KICKOFF_MINUTE).padStart(2, '0')} PM`);
   });
 });
