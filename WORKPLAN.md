@@ -1404,6 +1404,30 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 🎨 CV-55 — PARKED, owner's call: `/beta` should look handcrafted, not templated.
+
+**Owner, 2026-08-17: "come back to the page and make it a little bit more personalized and
+handcrafted looking — but that's for later, the readability is first."**
+
+Recorded so it is not lost and not started early. **Readability was fixed separately in
+CV-54**; this row is the *character* of the page, which is a different job.
+
+**What "handcrafted" is pointing at, as far as it can be inferred rather than invented:** the
+page currently reads as a well-set document — correct type, sensible sections, no voice in the
+layout itself. It is the one surface a person reads *before* they trust the product, sent by a
+friend asking a favour, and it looks like it was generated. Nothing on it is wrong; nothing on
+it is *his*.
+
+**Do not start this before Phase 3.** The phase order puts feel after the defect passes for a
+stated reason — polish applied over a defect hides it — and this is feel work by the owner's
+own framing.
+
+**When it is taken, the constraint worth carrying:** the page's honesty is its whole argument.
+The "what it records about you" and "what is not finished" sections are the reason it works,
+and decoration must not soften either. A more personal page that reads as *marketing* would be
+strictly worse than the plain one.
+
+
 ### ✅ REVIEW — CV-43 universal links at `65eb2b4`. **Codex New final sign-off: clean.**
 
 Both original blockers are fixed and the caller seam is now pinned. Replayed all three
