@@ -41,34 +41,46 @@ export type PushRegistrationStep =
  */
 export function pushRegistrationStep(state: {
   isDevice: boolean;
-  isSignedIn: boolean;
+  /** The signed-in account, not a boolean — see `shouldRegister` for why identity is needed. */
+  userId: string | null;
   permission: PushPermission;
 }): PushRegistrationStep {
   if (!state.isDevice) return { action: 'skip', reason: 'not_a_device' };
-  if (!state.isSignedIn) return { action: 'skip', reason: 'signed_out' };
+  if (state.userId === null) return { action: 'skip', reason: 'signed_out' };
   if (state.permission === 'denied') return { action: 'skip', reason: 'denied' };
   if (state.permission === 'undetermined') return { action: 'ask' };
   return { action: 'register' };
 }
 
+/** What the last successful registration in this app session claimed. */
+export type LastRegistration = { token: string; userId: string };
+
 /**
- * Whether to send the token again, given what was last sent.
+ * Whether to send the token again.
  *
- * **Yes on every launch where nothing changed, and that is deliberate rather than lazy.**
+ * **Keyed by account, not by a boolean, and that is Codex New's blocker rather than a
+ * refinement.** The first version remembered only *whether* it had registered this session.
+ * So: A signs in and registers, signs out, B signs in **without restarting the app** — same
+ * device, same token, flag still set — and the hook returned before calling the server.
+ * The server's upsert is token-keyed and deliberately transfers ownership on re-registration,
+ * so the row stayed with A: **A's reminders keep arriving on B's phone, and B gets none.**
+ * Silent on both sides, and it survives until the app is force-quit.
+ *
+ * **Yes on every launch where nothing changed, which is deliberate rather than lazy.**
  * Registration is an idempotent upsert whose whole product is `lastSeenAt`, and the contract
  * says why: *"a device whose registration silently stopped refreshing is the failure mode
- * that makes push go quiet without any error anywhere."* A client that registers once and
- * never again removes the server's only way to tell a live device from a dead one.
+ * that makes push go quiet without any error anywhere."*
  *
- * The parameter exists for the case that is **not** a refresh: a token that changed, which
- * happens on reinstall and on restore-to-new-device. Those must reach the server promptly
- * rather than at whatever interval a refresh happens to run.
+ * A changed **token** is the reinstall and restore-to-new-device case; a changed **account**
+ * is the shared-phone case. Both must reach the server immediately rather than at whatever
+ * interval a refresh happens to run.
  */
 export function shouldRegister(args: {
   token: string;
-  lastRegisteredToken: string | null;
-  registeredThisSession: boolean;
+  userId: string;
+  last: LastRegistration | null;
 }): boolean {
-  if (args.token !== args.lastRegisteredToken) return true;
-  return !args.registeredThisSession;
+  if (args.last === null) return true;
+  if (args.last.token !== args.token) return true;
+  return args.last.userId !== args.userId;
 }
