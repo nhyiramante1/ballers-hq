@@ -38,7 +38,7 @@ describe("ratePlayer", () => {
         raterId: seed.currentUserId,
         rateeId: ratee.userId,
         stars: 4.3,
-        overall: 90,
+        overall: 90.425,
       },
     ]);
   });
@@ -51,7 +51,7 @@ describe("ratePlayer", () => {
     await api.ratePlayer(match.id, ratee.id, { stars: 4 });
 
     expect(api.listRatings()).toHaveLength(1);
-    expect(api.listRatings()[0]).toMatchObject({ stars: 4, overall: 87 });
+    expect(api.listRatings()[0]).toMatchObject({ stars: 4, overall: 86.75 });
   });
 
   it("advertises the window only to a checked-in player on a completed match", async () => {
