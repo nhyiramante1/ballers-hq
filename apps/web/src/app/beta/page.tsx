@@ -165,7 +165,7 @@ export default function BetaPage() {
               <strong>Teams does nothing yet.</strong> You can pick
               auto or draft when calling a ball and neither has been built.
             </li>
-            <li>You cannot change your profile picture, and the app is dark mode only.</li>
+            <li>You cannot change your profile picture.</li>
           </ul>
           <p className="leading-relaxed">
             You will find things that are not on this list. That is what you are for.

@@ -178,8 +178,13 @@ export function createMemoryThemeStore(initial: ThemePreference | null = null): 
  * Picks an adapter for the current platform.
  *
  * Feature-detected rather than branched on `Platform.OS` so this module stays free of
- * React Native imports. When the native storage package lands, replace the fallback here
- * and nothing else in the app changes.
+ * React Native imports — the keychain arrives as an argument, from `theme-secure-store`,
+ * which is platform-split so `expo-secure-store` never enters a non-native module graph.
+ *
+ * **This docblock used to promise that when the native package landed, nothing else in the
+ * app would change.** It landed, and this signature grew a parameter — so the promise was
+ * wrong and is corrected rather than quietly left. A comment outliving its code is a row on
+ * this board, and it was found on the change that falsified it.
  */
 export function createDefaultThemeStore(secureStore?: SecureStoreLike | null): ThemeStore {
   try {
