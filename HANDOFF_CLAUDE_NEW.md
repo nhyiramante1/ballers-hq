@@ -1,5 +1,24 @@
 # Cold-start handoff — Claude New
 
+> ## ⚠️ ROLE SUPERSEDED — 2026-08-17. Read `WORKPLAN.md` §11 before acting on this file.
+>
+> **The line below saying you own the backend is out of date and following it will cause a
+> lane collision.** It was true on 08-15 because Codex was out. **Codex New now holds the
+> backend seat**, plus complex bugs, concurrency, integrations and correctness-sensitive code
+> review.
+>
+> **You are now the primary implementation seat** — heavier feature loads end to end, shared
+> foundations, `packages/shared`, shared UI primitives, work spanning packages. Most new code
+> should come from you.
+>
+> **You keep reviewing**: Claude OG's screen work, and Codex New's transactional and
+> concurrent work. What moved off your desk is the merge queue and board upkeep, both to
+> Claude OG, because it is at 50% weekly usage and reviewing costs less than implementing.
+> That is a budget decision, not a judgement.
+>
+> Everything below about hazards, history and conventions is still worth reading. Only the
+> role is stale.
+
 > Rewritten 2026-08-15, late. **Your seat changed today: you now own the backend.** Codex hit
 > its weekly limit and its queue was split between the two Claudes by the owner.
 >

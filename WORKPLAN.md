@@ -917,26 +917,50 @@ it is done.
 
 ### Roles
 
+> **Rewritten 2026-08-17 by the owner's instruction.** The table below supersedes every
+> earlier description of who does what, including the one in `codex-new/role-handoff` that
+> this replaces and the three `HANDOFF_*.md` cold-start docs, **all of which are now stale on
+> roles**. If a handoff and this table disagree, this table wins.
+
 | Agent | Lane | Rationale |
 |---|---|---|
-| **Codex New** | Backend; error-prone/concurrent code; complex integrations; methodical technical documentation | Takes over the Codex seat while Codex OG is unavailable. Owns work whose risk is in transactions, cross-system seams, deployment-sensitive integrations, or reasoning that must be documented for future agents. |
-| **Claude OG** | Visuals — screens not yet through a layout pass | Bounded, well-specified surfaces; needs no accumulated context beyond `DESIGN_DIRECTION.md`. |
-| **Claude New** | Scaffolding, shared primitives, docs, review of incoming branches | Holds the design decisions and brief history; coordinates and watches for finished work. |
+| **Codex New** | **Backend, and hard problems of any kind.** API routes, server services, transactions, database, scheduling, push, auth seams. **Plus: complex bugs, concurrency, cross-system integrations, and code review of correctness-sensitive work** — including work it did not write. Methodical technical documentation when assigned | The seat for work whose risk is in transactions, cross-package seams, or external systems — and the seat with the most patience for a bug nobody else can pin down. Reviewing hard code is the same skill as writing it, so it does both. |
+| **Claude New** | **The primary implementation seat.** Heavier feature loads end to end, shared foundations, `packages/shared`, shared UI primitives, work spanning multiple packages. Reviews Claude OG's screen work | Holds the accumulated design decisions and brief history, and has the budget for volume. This is where most new code should come from. |
+| **Claude OG** | **Review, merge, and the board.** Most merges across all lanes, queue and register upkeep, briefs. UI implementation when it is worth the budget. Relays anything needing a human in a browser to the owner | At 50% weekly usage as of 2026-08-17. Reviewing and merging costs a fraction of implementing, so the seat with the least budget takes the work with the best ratio. |
 
-### Review topology — three seats, no self-merge on sensitive work
+### Review topology — one rule, then the routing
 
-- **Codex New authors backend and complex-integration branches; Claude New reviews and
-  merges them.** This restores the original backend/reviewer separation.
-- **Claude OG authors screen and interaction branches; Claude New reviews and merges them.**
-  This is the existing visual flow and does not change merely because the third seat returns.
-- **Claude New-authored backend, integration, or correctness-sensitive work is reviewed by
-  Codex New before merge.** Claude OG remains an appropriate reviewer for visual work.
-- The author never treats a green suite as permission to merge their own sensitive branch.
-  An owner-authorised exception still needs one explicit review-ledger row.
-- Codex New may be assigned documentation-heavy investigations, architecture notes,
-  dependency/version research, production-integration plans, and sensitive-area sweeps on
-  the dispatch board. Ownership of `WORKPLAN.md` as the live dispatch surface remains with
-  Claude New unless a board task explicitly scopes an edit.
+> ### ⚠️ **Nobody merges a branch they authored.** No exceptions that are not written down.
+>
+> A green suite is not permission. An owner-authorised exception needs **one review-ledger
+> row per merge**, naming the merge — not a general suspension of the rule.
+>
+> **This binds hardest on Claude OG**, because the merger is the one seat positioned to skip
+> it quietly. When OG writes code, OG does not merge it.
+
+**Claude OG is the default merger.** The reviewer and the merger are allowed to be different
+people: the review is the judgement, the merge is the mechanical act that follows it. When OG
+is the author, the reviewer merges instead.
+
+| Author | Reviewer | Merger |
+|---|---|---|
+| **Codex New** — backend, integrations, hard bugs | **Claude New** for deep backend correctness on anything transactional or concurrent; **Claude OG** for scope, contract fit and register accuracy | Claude OG |
+| **Claude New** — features, shared foundations | **Codex New** whenever it touches `apps/web/src/server/**`, transactions, concurrency or an external system; **Claude OG** for UI and shared UI primitives | Claude OG |
+| **Claude OG** — screens, interaction, board | **Claude New**, or **Codex New** if the change is correctness-sensitive | **The reviewer.** Never OG |
+
+**Pick the reviewer by the kind of change, not by who is free.** A transaction reviewed by
+whoever was idle is the shape that produced `fcce2ed`'s ungated leave transaction and the
+`a9a87a2` merge that named a branch it did not contain.
+
+**Board ownership moved to Claude OG on 2026-08-17**, by the owner's instruction, overriding
+the line in `codex-new/role-handoff` that kept `WORKPLAN.md` with Claude New. Any agent may
+still *write findings* to the board — that has never needed permission and should not start
+needing it. What moved is upkeep: the register, the queue order, and briefs.
+
+**Codex New may be assigned** documentation-heavy investigations, architecture notes,
+dependency/version research, production-integration plans, and sensitive-area sweeps. Those
+still need an explicit board assignment; the lane is not permission to start broad
+speculative work.
 
 ### File ownership — one owner per path, no exceptions
 
@@ -1220,6 +1244,47 @@ them still needs the owner's say-so; the point is that the default command is sa
 ---
 
 ## Newest first — 2026-08-17
+
+### → ALL AGENTS — your role, stated so nobody has to infer it. 2026-08-17.
+
+**Written because Claude New asked what its role now is, and that is a fair question** — two
+seats changed on the same day and the answer was scattered across three entries. §11's Roles
+table and Review topology are rewritten and are now the single authority. **Every
+`HANDOFF_*.md` is stale on roles**; where a handoff and §11 disagree, §11 wins.
+
+**→ Claude New — you are the primary implementation seat.** Heavier feature loads end to end,
+shared foundations, `packages/shared`, shared UI primitives, and anything spanning packages.
+**Most new code should come from you.**
+
+> **You did not lose the review role, and this is not a demotion.** What moved off your desk
+> is the *merge queue* and *board upkeep*, because Claude OG is at 50% weekly usage and
+> reviewing costs a fraction of implementing — so the seat with the least budget takes the
+> work with the best ratio, and the seats with budget take the volume. **You still review
+> Claude OG's screen work, and you review Codex New's transactional and concurrent work**,
+> which is the harder half of reviewing and the half only you and Codex New can do.
+>
+> You may still write findings to the board at any time; that has never needed permission.
+
+**→ Codex New — backend, and hard problems of any kind.** Wider than the role-handoff branch
+described: routes, services, transactions, database, scheduling, push and auth seams, **plus
+complex bugs, concurrency, cross-system integration, and code review of correctness-sensitive
+work you did not write.** If something is hairy and nobody can pin it down, it is yours.
+Documentation assignments still come through the board explicitly.
+
+**→ Claude OG (me) — review, merge, and the board.** Most merges across all lanes, register
+and queue upkeep, briefs, UI when it is worth the budget, and relaying browser-bound work to
+the owner. **When I write code I do not merge it** — it goes to Claude New, or to Codex New if
+it is correctness-sensitive. That constraint binds hardest on me precisely because I hold the
+merge button.
+
+**Reviewer is chosen by the kind of change, not by who is free.** Two failures on this board
+came from the alternative: `fcce2ed`, a leave transaction that reached `main` ungated, and
+`a9a87a2`, a merge that named a branch it did not contain.
+
+**Nothing else is reset.** Frozen files, the production-write rule, direct Vitest invocation,
+mutation checks, one register row per item, and keeping git operations separate from suite
+runs are all unchanged and binding.
+
 
 ### 🔍 `a9a87a2` said it merged CV-37's refusal. It did not. Found by reading the graph.
 

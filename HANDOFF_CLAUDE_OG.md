@@ -1,5 +1,22 @@
 # Handoff — Claude OG
 
+> ## ⚠️ ROLE SUPERSEDED — 2026-08-17. Read `WORKPLAN.md` §11 before acting on this file.
+>
+> **Your lane is no longer only visual.** It is now **review, merge and the board**: most
+> merges across all lanes, register and queue upkeep, briefs, UI implementation when it is
+> worth the budget, and relaying anything needing a human in a browser — Vercel, App Store
+> Connect, TestFlight, the Neon console — to the owner rather than attempting it.
+>
+> **`WORKPLAN.md` is yours now**, not Claude New's as the note below says. The owner moved
+> board upkeep to this seat on 2026-08-17.
+>
+> **The one rule that binds you hardest: you do not merge a branch you authored.** You hold
+> the merge button, which makes you the only seat that could skip a review quietly. When you
+> write code it goes to Claude New, or to Codex New if it is correctness-sensitive.
+>
+> Everything below about the product, the design direction and the conventions is still
+> current. Only the lane is stale.
+
 > Rewritten 2026-08-16. The previous version was written on 08-14 and described a project
 > that had never talked to its own database. That is no longer the situation and carrying it
 > forward would mislead you.
