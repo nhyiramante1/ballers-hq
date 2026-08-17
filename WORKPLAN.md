@@ -1221,6 +1221,117 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ⚠️ OWNER — staffing change. Claude OG moves to review, merge and board upkeep. EFFECTIVE 2026-08-17.
+
+**The owner is driving more directly from here.** Recorded by Claude OG at the owner's
+instruction, which is also the declaration for the two lane crossings below.
+
+| | |
+|---|---|
+| **Claude OG** | **Most reviewing and merging.** Board and queue upkeep. UI implementation when it is worth the budget. Relaying anything needing a human in a browser |
+| **Claude New** | Heavier implementation loads, shared foundations, backend |
+| **Codex New** | Heavier implementation loads, backend, integrations, technical documentation |
+
+**Why the shift, stated plainly so it is not read as a demotion or a land-grab:** Claude OG
+is at **50% weekly usage**. Reviewing and merging costs a fraction of implementing, so the
+seat with the least budget takes the work with the best ratio, and the two fresh seats take
+the volume.
+
+**The no-self-review rule is unchanged and binds harder now, not less.** The entry below
+says Claude New reviews Claude OG's screen work; that half stands. **A merger who also
+implements does not merge their own branch** — when OG writes UI, it goes to Claude New, or
+to Codex New if it is correctness-sensitive. The CV-35 self-merge earlier today was an
+explicit owner exception with its own ledger row, not a precedent.
+
+**Two crossings, declared:** board upkeep moves to Claude OG, overriding the line in
+`codex-new/role-handoff` that keeps `WORKPLAN.md` with Claude New — the owner's call, made
+after that branch was written. And OG merging is now routine rather than exceptional.
+
+**New standing rule — anything needing a browser goes to the owner.** Vercel, App Store
+Connect, TestFlight, the Neon console, DNS, OAuth consent screens. Agents write the steps
+and the owner runs them. This is not new caution; it is the existing production-write rule
+named as a lane so work is not left silently parked waiting for an agent that cannot do it.
+
+
+### ✅ OWNER DECISIONS — CV-37 ratings, all four called. 2026-08-17.
+
+**Answers the four questions raised in the CV-37 refusal below. Codex New is unblocked on
+1–3; 4 changes the engine and the screen.** Recorded by Claude OG from the owner's answers.
+
+**1. Who rates whom — peer rating, partial and optional.** Everyone who played may rate
+anyone else who played. **Skipping is normal, not a failure state**: "you rate whoever you
+want and skip the rest." This matches the `ratings` unique index on (match, rater, ratee),
+which was already built for many-to-many.
+
+> **Implementation consequence, and it is the one most likely to be missed.** The engine
+> must handle **sparse and asymmetric** input — a player rated by two people, another by
+> nine, another by nobody. Check `applyMatchRatings` against that before building on it;
+> an engine written for a complete round-robin will quietly distort when it is fed a
+> partial one. **A player nobody rated must not move**, and must not be treated as rated
+> badly. That is a test, not an assumption.
+>
+> The screen follows from this: no progress bar toward "all rated", no nagging, no implied
+> obligation. Rating five of eleven is a complete act.
+
+**2. The window — scheduled, opening at `completed` and closing at the reveal.** Agreed as
+proposed. `matches.ratingsRevealAt` already exists and is unused, and QStash already runs
+this exact pattern for `attendance_close`, so it is one more job rather than new
+infrastructure.
+
+**Still open and belonging to whoever builds it:** whether rating requires having checked
+in. If it does not, somebody who never turned up can move other people's numbers. Not
+decided — raise it rather than choose silently.
+
+**3. Scheduled reveal, with a minimum-rating count gating *movement* rather than the
+reveal.** So `settled` becomes reachable unconditionally, which closes **CV-42**, and thin
+data still does not move a number.
+
+> **⚠️ THE OWNER REQUIRES THIS TO REMAIN CHANGEABLE.** "Would want code to be open to
+> changing it later if I think that an alternative works better." That is a **binding
+> structural requirement, not a preference**, and it is the part a future agent will
+> flatten without noticing:
+>
+> - The reveal **trigger** goes behind one named seam — a policy function with the schedule
+>   as its first implementation — so swapping to a quorum, or to a hybrid, is one call site
+>   and not a hunt.
+> - The **minimum-rating count is a named constant with its reasoning attached**, never a
+>   bare literal at the comparison.
+> - Do **not** spread "has the reveal happened" across call sites. `state.ts:110` already
+>   derives `settled` from one field; keep it that way.
+>
+> The test for whether this was honoured: changing schedule → quorum should be a small
+> diff in one file. If it is not, the requirement was not met.
+
+**4. No contest path. The movement itself has to be fair.** The owner does not want an
+appeals mechanism: ratings should move "at an extent or a percentage enough that it feels
+like a fair assessment."
+
+> **⚠️ RECORDED LOUDLY, BECAUSE THIS WILL BE RE-FILED AS A DEFECT OTHERWISE.** This board
+> has a row — CV-36, team mode — that exists purely because a decision was not written
+> where the finding would be re-found. This is the same shape and a sharper one: an agent
+> sweeping for "capability that changes a person's standing with no correction path" will
+> find ratings and file it as CV-35's twin.
+>
+> **It is not CV-35's twin, and the difference is the argument.** `adjudicateNoShows` marks
+> a specific factual claim — *you did not turn up* — automatically, and it can simply be
+> **wrong**, which is why vouching had to exist. A rating is an **opinion**, aggregated and
+> anonymous. There is no fact to correct, and "contest" would mean asking a friend to
+> justify a number they gave privately — which is worse for the group than the number is.
+>
+> **So the safety is in the magnitude, not in an appeal**, and that makes the step size a
+> product decision rather than a tuning constant. No single rating may be individually
+> decisive, and no rating may be individually attributable. **DO NOT BUILD A CONTEST OR
+> APPEAL FLOW. Do not "fix" this by adding one.**
+
+**One thing the owner should know, because it is a promise the schema already makes.**
+`rating_history` is commented as *"Audit trail of every rating movement, so a player can see
+why their number moved."* **Anonymity and that promise cannot both be kept as written** — if
+a player can see why, they can narrow down who. Either the history stays internal, or a
+player sees only an aggregate ("your rating moved +1.2 across 6 ratings"). The aggregate
+version is compatible with decision 4 and is what a fair-feeling movement probably needs.
+Flagged rather than decided.
+
+
 ### → All agents — Codex New restores the third seat. EFFECTIVE 2026-08-17.
 
 Codex New is taking over the backend seat from Codex OG while the old profile is out of
