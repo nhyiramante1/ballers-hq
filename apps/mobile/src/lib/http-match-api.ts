@@ -74,13 +74,27 @@ export function createHttpMatchApi({
       return new ApiClientError('forbidden', 'You are not allowed to do that.');
     }
     /**
-     * 404 and 405 are the same thing to a reader and a different thing to us: the app asked
-     * for something this server does not serve. That is **version skew** — a build calling a
-     * route that has not shipped — and it is neither their fault nor fixable by retrying,
-     * which is what the copy has to convey.
+     * **Version skew, and deliberately NOT `not_found`.** Codex New's review caught this: the
+     * first version mapped these to `not_found` on the reasoning that the resource is not
+     * there — but `isMissingFailure` decides from the *code* and is true for every
+     * `not_found`. So a bodyless refusal became the missing-resource state, and a shared link
+     * to a perfectly good match would have said the match was gone.
+     *
+     * **A bodyless refusal is never the server's considered answer.** Every real `not_found`
+     * this API produces carries a contract body and is parsed above; a 404 or 405 with no
+     * body came from the framework, meaning the route was not matched at all. That is the app
+     * asking for something this deployment does not serve — neither the reader's fault nor
+     * fixable by retrying, and emphatically not a statement about the resource.
+     *
+     * So 404 is grouped with 405 rather than kept as `not_found`: both are the same event
+     * wearing different status codes, and the review's "if desired" is answered by the fact
+     * that the resource-shaped 404 never reaches here.
      */
     if (status === 404 || status === 405) {
-      return new ApiClientError('not_found', 'This is not available yet in this version of the app.');
+      return new ApiClientError(
+        'internal_error',
+        'This is not available yet in this version of the app.',
+      );
     }
     if (status >= 500) {
       return new ApiClientError('internal_error', 'The match server had a problem. Try again shortly.');
