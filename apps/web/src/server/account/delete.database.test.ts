@@ -1,0 +1,276 @@
+import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
+import {
+  accounts,
+  events,
+  matchPlayers,
+  matches,
+  profiles,
+  pushTokens,
+  sessions,
+  squadMembers,
+  squads,
+  users,
+  venues,
+} from "@campus-ball/db";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+
+import { ApiError } from "../errors";
+import {
+  TOMBSTONE_NAME,
+  anonymisedEmail,
+  cancelledMatchIds,
+  deleteAccount,
+} from "./delete";
+
+const NOW = new Date("2026-08-17T18:00:00.000Z");
+const KICKOFF = new Date("2026-08-20T16:00:00.000Z");
+
+describe("account deletion against a real database", () => {
+  let harness: TestDatabase;
+
+  beforeEach(async () => {
+    harness ??= await createTestDatabase();
+    await harness.reset();
+  });
+
+  afterAll(async () => {
+    await harness?.close();
+  });
+
+  function inserted<T>(rows: T[], label: string): T {
+    const [row] = rows;
+    if (!row) throw new Error(`Failed to seed ${label}`);
+    return row;
+  }
+
+  async function seedUser(name: string, snapHandle: string | null = null) {
+    const user = inserted(await harness.db.insert(users).values({
+      id: crypto.randomUUID(),
+      name,
+      email: `${name.toLowerCase()}-${crypto.randomUUID()}@example.com`,
+      emailVerified: true,
+      image: "https://example.invalid/photo.jpg",
+    }).returning(), "user");
+    await harness.db.insert(profiles).values({
+      userId: user.id,
+      displayName: name,
+      snapHandle,
+    });
+    await harness.db.insert(accounts).values({
+      id: crypto.randomUUID(),
+      userId: user.id,
+      accountId: `google-${crypto.randomUUID()}`,
+      providerId: "google",
+    });
+    await harness.db.insert(sessions).values({
+      id: crypto.randomUUID(),
+      userId: user.id,
+      token: crypto.randomUUID(),
+      expiresAt: new Date(NOW.getTime() + 30 * 24 * 60 * 60_000),
+    });
+    await harness.db.insert(pushTokens).values({
+      userId: user.id,
+      token: crypto.randomUUID(),
+      platform: "ios",
+      lastSeenAt: NOW,
+    });
+    return user;
+  }
+
+  /**
+   * A match the leaver hosts, with `heirs` confirmed alongside them.
+   *
+   * `kickoffAt` is a parameter because **status is derived, not stored** — `deriveStatus`
+   * reads the clock and the facts, so writing `status: "completed"` onto a future match
+   * changes nothing. Making a match finished means finishing it.
+   */
+  async function seedHostedMatch(
+    hostId: string,
+    heirIds: readonly string[],
+    kickoffAt: Date = KICKOFF,
+  ) {
+    const squad = inserted(await harness.db.insert(squads).values({
+      name: "Deletion FC",
+      normalizedHandle: `deletion-${crypto.randomUUID().slice(0, 8)}`,
+      createdBy: hostId,
+    }).returning(), "squad");
+    await harness.db.insert(squadMembers).values(
+      [hostId, ...heirIds].map((userId) => ({ squadId: squad.id, userId })),
+    );
+    const venue = inserted(await harness.db.insert(venues).values({
+      name: "Field", area: "Campus", lat: 42.93, lng: -85.58,
+    }).returning(), "venue");
+    const match = inserted(await harness.db.insert(matches).values({
+      slug: crypto.randomUUID().slice(0, 12),
+      squadId: squad.id,
+      hostId,
+      venueId: venue.id,
+      kickoffAt,
+      durationMin: 90,
+      minPlayers: 2,
+      status: "filling",
+    }).returning(), "match");
+    await harness.db.insert(matchPlayers).values(
+      [hostId, ...heirIds].map((userId) => ({
+        matchId: match.id,
+        userId,
+        rsvp: "in" as const,
+        isVerified: true,
+        rsvpAt: NOW,
+      })),
+    );
+    return { squad, match };
+  }
+
+  describe("the identity", () => {
+    it("replaces the name a roster actually renders, not only the account name", async () => {
+      const user = await seedUser("Ada", "ada_snap");
+
+      await deleteAccount(harness.db, { userId: user.id, now: NOW });
+
+      const [account] = await harness.db.select().from(users).where(eq(users.id, user.id));
+      const [profile] = await harness.db.select().from(profiles)
+        .where(eq(profiles.userId, user.id));
+      expect(account).toMatchObject({ name: TOMBSTONE_NAME, image: null, emailVerified: false });
+      /**
+       * The one that would have been missed. Every surface resolves `displayName ?? userName`,
+       * so anonymising only `users` leaves the person's chosen name on every roster.
+       */
+      expect(profile).toMatchObject({ displayName: TOMBSTONE_NAME, snapHandle: null });
+    });
+
+    it("frees the real address, because re-signup is meant to work", async () => {
+      const user = await seedUser("Ada");
+      const [before] = await harness.db.select().from(users).where(eq(users.id, user.id));
+
+      await deleteAccount(harness.db, { userId: user.id, now: NOW });
+
+      const [after] = await harness.db.select().from(users).where(eq(users.id, user.id));
+      expect(after?.email).toBe(anonymisedEmail(user.id));
+      expect(after?.email).not.toBe(before?.email);
+      // `users.email` is unique: retaining it would refuse the return sub-decision 4 accepted.
+      await expect(harness.db.insert(users).values({
+        id: crypto.randomUUID(),
+        name: "Ada",
+        email: before?.email ?? "",
+        emailVerified: true,
+      }).returning()).resolves.toHaveLength(1);
+    });
+
+    it("keeps the history row, which is the whole argument for anonymising", async () => {
+      const user = await seedUser("Ada");
+
+      await deleteAccount(harness.db, { userId: user.id, now: NOW });
+
+      const rows = await harness.db.select().from(users).where(eq(users.id, user.id));
+      expect(rows).toHaveLength(1);
+    });
+  });
+
+  describe("what §5b believed would cascade", () => {
+    /**
+     * **The correction, as an assertion.** `sessions`, `accounts` and `pushTokens` all cascade
+     * from `users.id` — a delete anonymise never performs. Without explicit deletes the person
+     * stays signed in and keeps receiving notifications, and every other test here still passes.
+     */
+    it("severs the session and the device, which no cascade reaches", async () => {
+      const user = await seedUser("Ada");
+
+      await deleteAccount(harness.db, { userId: user.id, now: NOW });
+
+      expect(await harness.db.select().from(accounts).where(eq(accounts.userId, user.id)))
+        .toHaveLength(0);
+      expect(await harness.db.select().from(sessions).where(eq(sessions.userId, user.id)))
+        .toHaveLength(0);
+      expect(await harness.db.select().from(pushTokens).where(eq(pushTokens.userId, user.id)))
+        .toHaveLength(0);
+    });
+  });
+
+  describe("a hosted match", () => {
+    it("transfers to a confirmed squad member and names them", async () => {
+      const host = await seedUser("Host");
+      const heir = await seedUser("Heir");
+      const { match } = await seedHostedMatch(host.id, [heir.id]);
+
+      const outcome = await deleteAccount(harness.db, { userId: host.id, now: NOW });
+
+      expect(outcome.transferred).toEqual([{
+        matchId: match.id,
+        slug: match.slug,
+        venueName: "Field",
+        newHostId: heir.id,
+        newHostName: "Heir",
+      }]);
+      expect(outcome.cancelled).toEqual([]);
+      const [moved] = await harness.db.select().from(matches).where(eq(matches.id, match.id));
+      expect(moved?.hostId).toBe(heir.id);
+      expect(moved?.status).not.toBe("cancelled");
+    });
+
+    it("cancels when nobody is eligible, and says why without naming anybody", async () => {
+      const host = await seedUser("Host");
+      const { match } = await seedHostedMatch(host.id, []);
+
+      const outcome = await deleteAccount(harness.db, { userId: host.id, now: NOW });
+
+      expect(outcome.transferred).toEqual([]);
+      expect(outcome.cancelled).toHaveLength(1);
+      expect(outcome.cancelled[0]?.reason).not.toContain("Host");
+      const [called] = await harness.db.select().from(matches).where(eq(matches.id, match.id));
+      expect(called?.status).toBe("cancelled");
+      expect(cancelledMatchIds(outcome)).toEqual([match.id]);
+    });
+
+    it("tells the people who were coming, and never the person leaving", async () => {
+      const host = await seedUser("Host");
+      const comer = await seedUser("Comer");
+      // A confirmed player who cannot inherit: in the match, not in the squad.
+      const { match } = await seedHostedMatch(host.id, []);
+      await harness.db.insert(matchPlayers).values({
+        matchId: match.id, userId: comer.id, rsvp: "in", isVerified: true, rsvpAt: NOW,
+      });
+
+      const outcome = await deleteAccount(harness.db, { userId: host.id, now: NOW });
+
+      expect(outcome.cancelled[0]?.notifyUserIds).toEqual([comer.id]);
+      expect(outcome.cancelled[0]?.notifyUserIds).not.toContain(host.id);
+    });
+
+    it("leaves a finished match alone, because moving it would rewrite what happened", async () => {
+      const host = await seedUser("Host");
+      const heir = await seedUser("Heir");
+      // Kicked off three hours ago and ran ninety minutes: finished by the clock.
+      const { match } = await seedHostedMatch(
+        host.id, [heir.id], new Date(NOW.getTime() - 3 * 60 * 60_000),
+      );
+
+      const outcome = await deleteAccount(harness.db, { userId: host.id, now: NOW });
+
+      expect(outcome).toEqual({ transferred: [], cancelled: [] });
+      const [untouched] = await harness.db.select().from(matches).where(eq(matches.id, match.id));
+      /**
+       * "Left alone" means nothing was written, which is what these assert. Checking the
+       * stored `status` for `completed` would be asserting the derivation — the column still
+       * reads `filling` here, and that it is *unchanged* is the actual claim.
+       */
+      expect(untouched?.hostId).toBe(host.id);
+      expect(untouched?.cancelledAt).toBeNull();
+    });
+  });
+
+  it("records the deletion, so a later rejoin can tell this happened", async () => {
+    const user = await seedUser("Ada");
+
+    await deleteAccount(harness.db, { userId: user.id, now: NOW });
+
+    const logged = await harness.db.select().from(events).where(eq(events.userId, user.id));
+    expect(logged.map((row) => row.kind)).toContain("account.deleted");
+  });
+
+  it("refuses an account that is not there", async () => {
+    await expect(deleteAccount(harness.db, { userId: crypto.randomUUID(), now: NOW }))
+      .rejects.toBeInstanceOf(ApiError);
+  });
+});
