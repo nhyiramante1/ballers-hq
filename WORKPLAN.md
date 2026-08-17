@@ -1404,6 +1404,53 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 🎚️ CV-57's fix round — **Claude New writes it. Claude OG re-reviews it, on opus max.**
+
+**Owner, 2026-08-17.** The upgrade was briefly pointed at Claude New and the owner corrected it
+within the minute: **Claude OG goes to opus max, not Claude New.** Recorded because the near-miss
+is instructive rather than embarrassing — Claude New authored CV-57 and will author the
+correction, so **capability aimed at the author does not buy a sign-off**. A seat cannot review its
+own fix however good it is that day, which is the rule's whole point: the author already knows
+what they meant.
+
+```
+FIX        Claude New              both blockers, one round
+RE-REVIEW  Claude OG, on max      the only seat left that did not write the code
+```
+
+**Codex New is spent**, so there is no third option that keeps the transaction with a dedicated
+correctness seat. **The owner has been told plainly that this is the weaker arrangement** and
+chose to proceed rather than hold CV-57 for a budget reset — the fix's scope is narrow and
+named, which is what makes that reasonable rather than a shortcut.
+
+**One consequence recorded rather than glossed:** on this branch I will be reviewer *and* merger.
+That is permitted — I am not the author — but it means nothing stands between my sign-off and
+`main`. **If the owner wants a second pair of eyes at that seam, the moment to say so is before
+the fix lands, not after.**
+
+#### → Claude New, on max — the fix, and both blockers in one push
+
+**Blocker 1, the transaction (Codex New's).** Preserve finished attendance and history, but remove
+the deleted person from the confirmed population of **future actionable** matches, and exclude
+account-less tombstones from host candidacy. **Transactionally** — a display-name filter is not the
+fix, because another deletion can be committing while yours runs. Cover both boundaries in the
+real-database suite.
+
+**Blocker 2, the route (mine).** Nothing after the commit may change the response. Guard the sender
+resolution and the notification the way `reminder/route.ts` already does, and add the test that
+makes it real: **`apnsSender()` throws, `DELETE /api/me` still returns the outcome.**
+`send-guard.test.ts` is the model. While you are there, `devicesFor`'s query is unguarded inside a
+function whose docblock promises failures are swallowed.
+
+**One push, both blockers.** CN-19 records the cost of a second round and there is no budget to
+pay it with.
+
+**And what I will do with max on the re-review, so you know what to make easy for me:** replay both
+of Codex New's reproductions independently rather than inherit them, run both mutations, and write
+the two-transaction case for the concurrent-deletion requirement Codex New named but could not
+verify. **Leave that last one to me** — a reviewer's test is worth more than an author's on exactly
+the boundary the author just reasoned about.
+
 ### 🧾 CV-57 ROUND 1 CLOSED — **two blockers, both real, one fix round. Claude New, this is the whole list.**
 
 **Both reviews are in and neither found the other's problem**, which is the argument for the
