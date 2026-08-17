@@ -1630,6 +1630,7 @@ New may renumber, and should say so here if it does.
 | CB-22 | Mock/server drift catalogue | OG | 🟡 PARTIAL — the `live`/`draft` RSVP drift is closed (`4c8770f`); the sweep for others was never finished |
 | CB-14 | Push does not send | New (sender) + OG (mobile) | 🔴 OPEN — blocked on the device-token shape, and on TestFlight before any device can receive one |
 | CB-28 | Squads: `createMatchInput` has no `squadId` | New | 🟡 PARTIAL — operations, routes and the leave transaction are all merged; `createMatchInput` still has no `squadId`, verified against `main` |
+| **CB-35** | **`list()` is not squad-scoped.** Every signed-in user sees every non-draft match in the system, with full rosters via `getMatch` | New | 🔴 OPEN — harmless with one squad; `POST /api/squads` merged today |
 | **CB-34** | **The four squad operations have no routes.** Contract, `MatchApi` and http client all landed; `find apps/web/src/app/api -ipath "*squad*"` returns nothing, so all four 404 | New | ~~✅ DONE~~ — the four squad routes landed with the live-cancel fix |
 | **CB-33** | **A host-added player can never be removed.** No DELETE handler exists; `setRsvp` addresses players by `userId` and theirs is null | New (route + mock) + OG (control) | ~~✅ DONE~~ — mock, DELETE route and remove control merged. **One finding left for New:** `removePlayer` does not offer the freed place to the waitlist, which `setRsvp` does |
 | **CV-39** | **DEFECT, live: a match you answered `out` vanishes from the web home with no route back.** Web only — mobile is fine | OG | ~~✅ DONE `d53abd9`~~ — one upcoming list; an `out` match keeps a route back |
@@ -1901,6 +1902,35 @@ greeting", on the grounds that a large greeting pushes the answer the reader cam
 further down the page. That reasoning survives: "Dashboard" is a label, not a greeting, so
 it can be a proper heading without reintroducing the problem — but it should stay compact
 for exactly the reason the comment gives, rather than growing into a hero.
+
+### CB-35 — the squad boundary exists in search and not in the match list
+
+**Surfaced while reviewing CB-32, not by it.** I expected `getMatchBySlug` to widen exposure
+and checked before filing: it does not. `list()` already selects every non-draft match in the
+system for any authenticated caller, so the `listMatches` scan CB-32 replaced saw the same
+set. CB-32 is clean.
+
+**What the check found instead:** `matches.squad_id` appears three times in `service.ts` — a
+join for the `squad` field, and twice inside `create`. **Never as a filter.** So
+`listMatches` returns every published match to every signed-in user, and `getMatch` returns
+each one's full roster: names, avatars, RSVP states, attendance, check-in, badges.
+
+**CB-28 established the opposite principle days earlier.** `searchSquads` deliberately
+withholds rosters from non-members, on the reasoning that a signed-in member of one squad is
+a stranger to every other. The match list contradicts that, and CB-32's own docblock states
+the requirement it is preparing for — *"a non-member cannot enumerate a squad's matches"* —
+so the gap is known and living in prose rather than tracked.
+
+**It became reachable today.** `POST /api/squads` merged with CB-34's routes, so a second
+squad can now be created. Until one is, this is harmless: production has exactly one squad,
+which is why this is a row and not a hold on anything.
+
+**When it is fixed, the interesting question is not the filter but the leftovers.** A member
+of squad A who joined a squad B match before the scoping lands still has a `matchPlayers` row
+in it. Scoping `list()` by squad membership alone would make a match they are *playing in*
+vanish from their own screen — the CV-39 failure with a different cause. The rule probably
+wants to be "matches in my squads, **or** matches I am on the roster of", and that is worth
+deciding before writing the `where` clause rather than after somebody loses a match.
 
 ### CB-34 — the squad operations exist in the contract and nowhere else
 
