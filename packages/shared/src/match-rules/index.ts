@@ -109,6 +109,133 @@ export function addPlayerAvailability(args: {
   };
 }
 
+export type AttendanceTone = "default" | "warning";
+
+/**
+ * Generic over the player, so this can stay free of `../contract` like the rest of this
+ * module while each surface keeps its own fully-typed row to render — mobile needs
+ * `avatarUrl`, web needs `displayName`, and neither has to cast to get it back.
+ */
+export type AttendanceRow<P> = {
+  player: P;
+  label: string;
+  tone: AttendanceTone;
+  /** `canVouchForPlayer` for this row, so no caller re-derives the permission. */
+  canVouch: boolean;
+};
+
+export type AttendanceReview<P> = {
+  /** Only players with a recorded attendance. `unknown` is a non-answer, not a verdict. */
+  rows: AttendanceRow<P>[];
+  /** How many were never marked, so a screen can say so instead of implying nobody was. */
+  unrecorded: number;
+  /** `completed` accepts vouches; `settled` is the record closed. */
+  isOpen: boolean;
+  /** Null when nothing was recorded at all — there is no aggregate to state. */
+  summary: string | null;
+};
+
+/** `unknown` is excluded by construction: it means nothing was recorded, not that nothing happened. */
+const ATTENDANCE_LABEL: Record<Exclude<Attendance, "unknown">, string> = {
+  present: "Played",
+  late: "Played · arrived late",
+  no_show: "Marked absent",
+};
+
+/**
+ * What happened, and the only route to correcting it — CV-35.
+ *
+ * **`adjudicateNoShows` marks people absent automatically, and vouching is the only way to
+ * undo a wrong mark.** The server side has been live and tested since before anything could
+ * call it; until this, no screen displayed attendance at all, so the product could damage
+ * somebody's show rate — the number the whole assurance model rests on — and offer them no
+ * way to contest it. That is why this leads the gap register.
+ *
+ * **It also makes an existing sentence true.** The mobile `closedCopy` tells the reader of
+ * every finished match that "what happened is recorded above", and nothing was recorded
+ * above. The copy described this surface before it existed.
+ *
+ * **Here rather than in a view-model, for the reason `rsvpBadge` is here.** Both surfaces
+ * need the same record and the same correction, and this file already holds the shared
+ * ladder of labels and tones. CN-16 is on the board because the confirmed-count predicate
+ * went from 17 copies to 20 in a single day; a second copy of this would be the shape that
+ * row is about, written knowingly.
+ *
+ * **Roster order is kept, and absences are deliberately not sorted to the top.** The owner
+ * ruled on 2026-08-13 that grouping the squad screen under headings like "SOMETIMES MISSES"
+ * was a callout even where the information was symmetric — these are real friends who all
+ * see this screen. Ordering by outcome rebuilds that ranking with the labels removed, so the
+ * aggregate lives in `summary`, which names nobody, and the row stays where the person is.
+ * The vouch control belongs on the row for the same reason: whoever can correct a mark is
+ * already looking at the person it belongs to.
+ *
+ * **`unrecorded` is counted rather than returned as rows of "Unknown".** A match that never
+ * locked leaves every player unmarked — `adjudicateNoShows` returns early on
+ * `lockedAt === null` — and a column of "Unknown" against twelve names states a verdict on
+ * each of them that nobody reached. Callers should say how many were not recorded and say
+ * nothing about *why*: a client cannot distinguish "never locked" from "attendance close has
+ * not run yet", and this codebase has paid for asserting causes it could not see.
+ *
+ * Returns null before `completed`, where there is nothing to review, and on `cancelled`,
+ * where nothing happened to review.
+ */
+export function attendanceReview<P extends { userId: string | null; attendance: Attendance }>(args: {
+  status: MatchStatus;
+  players: readonly P[];
+  isHost: boolean;
+  /** The viewer's own check-in, which is what entitles a non-host to vouch. */
+  hasCheckedIn: boolean;
+  viewerId: string | null;
+}): AttendanceReview<P> | null {
+  if (args.status !== "completed" && args.status !== "settled") return null;
+
+  const rows: AttendanceRow<P>[] = [];
+  let unrecorded = 0;
+  let played = 0;
+  let absent = 0;
+
+  for (const player of args.players) {
+    if (player.attendance === "unknown") {
+      unrecorded += 1;
+      continue;
+    }
+    if (player.attendance === "no_show") absent += 1;
+    else played += 1;
+
+    rows.push({
+      player,
+      label: ATTENDANCE_LABEL[player.attendance],
+      tone: player.attendance === "no_show" ? "warning" : "default",
+      canVouch: canVouchForPlayer({
+        status: args.status,
+        isHost: args.isHost,
+        /**
+         * **The null check is the point, not defensiveness.** A `host_added` row has no
+         * `userId`, and neither does a viewer whose identity has not loaded — `null === null`
+         * would make every accountless player "self" and silently withdraw the control from
+         * the host who added them. They cannot currently be marked absent at all (CB-30
+         * excludes `host_added` from adjudication), so this guards a path that should stay
+         * unreachable rather than one that fires today.
+         */
+        isSelf: player.userId !== null && player.userId === args.viewerId,
+        reporterCheckedIn: args.hasCheckedIn,
+        subjectAttendance: player.attendance,
+      }),
+    });
+  }
+
+  return {
+    rows,
+    unrecorded,
+    isOpen: args.status === "completed",
+    // No "· 0 marked absent". A zero is still the sentence naming the bad outcome, printed
+    // on every match where it did not happen.
+    summary: rows.length === 0
+      ? null
+      : absent === 0 ? `${played} played` : `${played} played · ${absent} marked absent`,
+  };
+}
+
 export type RsvpTone = "in" | "conditional" | "waitlist" | "unanswered" | "out";
 
 export type RsvpBadge = {

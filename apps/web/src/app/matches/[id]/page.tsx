@@ -73,7 +73,10 @@ export default async function AuthedMatchPage({
         <SessionNav session={session} />
       </header>
 
-      <AuthedMatchView match={match} />
+      {/* CV-35 needs the viewer's own id to withhold a vouch on their own absence — the
+          contract's `viewer` carries permissions but no identity. Threaded from the session
+          already read above; no additional query. */}
+      <AuthedMatchView match={match} viewerId={session.user.id} />
     </div>
   );
 }

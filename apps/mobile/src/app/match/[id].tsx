@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AddPlayerControl } from '@/components/match/add-player-control';
+import { AttendanceRow } from '@/components/match/attendance-row';
 import { RoleRow } from '@/components/match/role-row';
 import { RosterRow } from '@/components/match/roster-row';
 import { RsvpControl } from '@/components/match/rsvp-control';
@@ -16,13 +17,13 @@ import { Spacing } from '@/constants/theme';
 import { useMatch } from '@/hooks/use-match';
 import { canShareMatch } from '@/lib/share-match';
 import { loadFailureMessage } from '@/view-models/load-failure';
-import { addPlayerAvailability, canRemovePlayer } from '@campus-ball/shared/match-rules';
+import { addPlayerAvailability, attendanceReview, canRemovePlayer } from '@campus-ball/shared/match-rules';
 import { acceptsActions, canApproveGuest, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, separateRoster } from '@/view-models/match';
 
 export default function MatchDetailScreen() {
   const params = useLocalSearchParams<{ id: string }>();
   const matchId = typeof params.id === 'string' ? params.id : '';
-  const { match, viewerId, loading, pending, error, refresh, setRsvp, transferHost, claimRole, releaseRole, cancelMatch, approveGuest, addPlayer, removePlayer } = useMatch(matchId);
+  const { match, viewerId, loading, pending, error, refresh, setRsvp, transferHost, claimRole, releaseRole, cancelMatch, approveGuest, addPlayer, removePlayer, vouchForPlayer } = useMatch(matchId);
   // Held here rather than in RsvpControl so that control stays a pure function of props —
   // the mobile test project has no renderer. Declared above the early returns; it is a hook.
   const [handingOff, setHandingOff] = useState(false);
@@ -71,6 +72,19 @@ export default function MatchDetailScreen() {
     maxPlayers: match.maxPlayers,
     confirmed: match.counts.confirmed,
   });
+  // CV-35. Null on everything that is not `completed` or `settled`, which is what keeps the
+  // section off a match that has not been played yet.
+  const review = attendanceReview({
+    status: match.status,
+    players: match.players,
+    isHost: match.viewer.isHost,
+    hasCheckedIn: match.viewer.hasCheckedIn,
+    viewerId,
+  });
+  // Whether *this* viewer has a correction available, which is not the same as the review
+  // being open: on a completed match a signed-in player who did not check in can vouch for
+  // nobody, and telling them how to correct a mark they cannot touch is a dead instruction.
+  const canCorrect = review?.rows.some((row) => row.canVouch) ?? false;
   const pinnedHeader = (
     <>
       <View style={styles.pinnedRow}>
@@ -86,6 +100,47 @@ export default function MatchDetailScreen() {
       {canShareMatch(match.status) && <ShareMatchButton match={match} />}
       {match.notes && <ThemedText>{match.notes}</ThemedText>}
       {error !== null && <View style={styles.error}><ThemedText>{loadFailureMessage(error, 'Could not load this match.')}</ThemedText><ActionButton label="Reload" tone="secondary" onPress={refresh} /></View>}
+      {/* Above the RSVP section on purpose. `closedCopy` has been telling every reader of a
+          finished match that "what happened is recorded above" since long before anything
+          was — this is the record it was describing, and it belongs where the copy says. */}
+      {review && (
+        <View style={styles.attendance}>
+          <ThemedText type="section">What happened</ThemedText>
+          {review.summary && <ThemedText themeColor="textSecondary">{review.summary}</ThemedText>}
+          {review.rows.length === 0 ? (
+            /* Says what is missing and not why. The client cannot tell "never locked" from
+               "attendance close has not run", and guessing between them here would state a
+               cause to the one person best placed to notice it is wrong. */
+            <ThemedText themeColor="textSecondary">No attendance was recorded for this ball.</ThemedText>
+          ) : (
+            <>
+              {canCorrect && (
+                <ThemedText themeColor="textSecondary">
+                  Marked absent by mistake? Vouching puts their show rate back.
+                </ThemedText>
+              )}
+              {review.rows.map((row) => (
+                <AttendanceRow
+                  key={row.player.id}
+                  row={row}
+                  disabled={pending}
+                  onVouch={row.canVouch ? () => { void vouchForPlayer(row.player.id); } : undefined}
+                />
+              ))}
+              {review.unrecorded > 0 && (
+                <ThemedText type="caption" themeColor="textSecondary">
+                  {review.unrecorded} not recorded.
+                </ThemedText>
+              )}
+              {/* Only once the record is closed. Saying nothing while it is open would leave
+                  a reader unable to tell an open review from a shut one. */}
+              {!review.isOpen && (
+                <ThemedText type="caption" themeColor="textSecondary">This record is final.</ThemedText>
+              )}
+            </>
+          )}
+        </View>
+      )}
       <ThemedText type="section">Your RSVP</ThemedText>
       {dropOutTerms && <ThemedText themeColor={dropOutTerms.tone === 'warning' ? 'warning' : 'textSecondary'}>{dropOutTerms.text}</ThemedText>}
       {/* The controls below are hidden rather than disabled once the server stops
@@ -179,6 +234,7 @@ export default function MatchDetailScreen() {
 const styles = StyleSheet.create({
   heading: { gap: Spacing.two },
   error: { gap: Spacing.two },
+  attendance: { gap: Spacing.two },
   cancelZone: { gap: Spacing.two, marginTop: Spacing.four },
   pinnedRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
 });
