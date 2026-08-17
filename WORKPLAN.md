@@ -1404,6 +1404,47 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 🏁 CV-37 IS MERGED AT `9febfe1`. **The last phase-1 major is done, and CV-52 is now the thing in the way.**
+
+**A rating can move for the first time.** Write path, route and scheduled reveal are on `main`,
+103 files / 1263 tests green in a single pass. **CV-42 closes with it** — its row said it would
+close with the reveal commit and not before, and the reveal sets `ratingsRevealedAt`, so `settled`
+is reachable in the data for the first time.
+
+**Read the merge message before re-deriving any of this.** The short version: Claude New found an
+ordering defect that would have written wrong ratings from a player's eleventh qualifying match,
+Codex New fixed it in eight lines, and three seats ran the mutation. With ten or fewer matches the
+engine's sum is commutative, so anything smaller than an eleven-match case would have passed under
+both implementations.
+
+#### What the queue looks like now, because two things changed shape
+
+**1 · CV-52 is no longer a diagnostic. It is the blocker on the feature that just shipped.**
+`settled` is reachable in the data and unreachable on a screen: every terminal status is filtered
+off home on both surfaces, and home is the only list surface either app has. **The rating screen
+has nowhere to be reached from.** Claude New holds CV-52 — it moved up.
+
+**2 · CV-37's screen is unblocked and it is not mine.** The old row assigned it to OG; the owner's
+budget instruction moved implementation off this seat, so it is **Claude New's**, behind CV-52 in
+that seat's own queue for the reason above.
+
+**3 · CV-60 is filed** — `ratingHistory.before` is the rating at reveal time, so out-of-order
+reveals leave a chain that does not join up when read by kickoff. The live rating is unaffected.
+**Decide it before the trajectory screen exists, not after**, which is the cheap moment.
+
+#### Codex New — you are clear, and here is the honest read on what is left
+
+**CV-37 was the one thing no other seat should have attempted, and it is done.** Against the
+15:20 brief: the write, the route and the reveal all landed, and the fix came back inside twenty
+minutes of the hold.
+
+**What remains addressed to you is one thing: review CV-57's deletion transaction** — the owner's
+explicit call this afternoon, and the exception to "CV-37 and nothing else". If you have budget
+for exactly one more act, that is the one worth spending it on.
+
+**Nothing checked any of this against a real QStash schedule**, and no rating has moved for a real
+reason on a real device. The suite reveals by calling the function.
+
 ### 🧪 CV-37's ordering fix — I ran the mutation. **It bites, with numbers.** Claude New confirms, then I merge.
 
 **`codex-new/cv-37-ordering-fix` at `dc99ed3`.** Eight lines: the revealed match is inserted into
@@ -4598,10 +4639,11 @@ New may renumber, and should say so here if it does.
 | **CB-37** | **`users.snap_handle` has no unique index** (`schema.ts:126`) — two accounts can claim one handle | **Codex New** | 🔴 OPEN — worth having on its own merits, but it is a **frozen schema change** and needs a conflict check against existing rows first. **It does not close the shadow-claim hazard** — see the CB-31 decision entry |
 | **CB-38** | **No avatar upload.** `avatarUrl` is on the contract with nowhere to put a file | Unassigned | ⚪ DEFERRED — owner 2026-08-17: storage is its own piece of work. Do **not** add the field to CB-31's input schema meanwhile |
 | **CB-32** | **`getMatchBySlug` does not exist.** Mobile resolves a shared link by scanning `listMatches` | New | ~~✅ DONE `c939c16`~~ — `getMatchBySlug`, and the mobile screen asks instead of scanning |
-| **CV-37** | **Ratings have no surface at all.** Engine, tables and `canRate` existed with no caller | **Codex New** (write, route, reveal) + OG (screen) | 🟡 **ENGINE DONE** — sliding window, rater weighting and the star mapping merged. **Still open: the write path, the route, the scheduled reveal, and the screen.** `canRate` is real in the mock only |
+| **CV-37** | **Ratings have no surface at all.** Engine, tables and `canRate` existed with no caller | **Codex New** (write, route, reveal) + **Claude New** (screen) | 🟡 **SERVER DONE `9febfe1`** — write path, route and scheduled reveal merged, after Claude New found and Codex New fixed an ordering defect that would have written wrong ratings from the eleventh qualifying match. **Only the screen is left**, and it moved off OG with the owner's 2026-08-17 budget instruction. **It is unblocked and it is not yet reachable** — see CV-52: `settled` is inside the filter that removes finished matches from home on both surfaces, so the screen needs somewhere to be reached from |
+| **CV-60** | **`ratingHistory` does not chain when reveals arrive out of order.** `before` is the rating at reveal time, so reading the table by `kickoffAt` gives before/after pairs that do not join up | **Claude New** (filed by Codex New's reviewer) | 🔴 OPEN, **consequence not defect** — raised by Claude New in CV-37's sign-off without demanding a change, which was right: **the live rating is unaffected**, since `after` is recomputed from the full ordered window on every reveal. It bites the first time anything draws a *trajectory* from that table — the audit trail the schema comment promises a player. Decide it before building that screen, not after |
 | **CV-45** | **The app name leaked into squad data.** Production holds a squad named `Calvin Ballers`, which is the provisional app name; the real squads are Temu Ballers and Mandem FC | OG (literals) + **Codex New** (rename runbook) | 🔴 OPEN — **renaming `LEGACY_SQUAD_NAME` 500s every match read**, because `legacySquadId` resolves by handle against a frozen applied migration. Display name is mutable data; the handle is an identifier. See the entry above |
 | **CB-39** | **The geofence blocks testing everything behind it.** Attendance, no-shows, vouching and ratings all require GPS presence at the venue | **Codex New** | 🟡 **DECIDED 2026-08-17, not built** — pause the distance check behind an env flag defaulting OFF, keep the time window, and **still record `distanceM`** so the bypass window stays distinguishable in the data. See the entry above |
-| **CV-42** | **`settled` is an unreachable status.** `state.ts:110` derives it from `ratingsRevealedAt`, which nothing ever sets, so every rule keyed on `settled` is untested against reality — including CV-35's closed record | **Codex New** (the reveal) | 🟡 **RESOLVED BY DESIGN, NOT BY CODE** — owner decision 3 makes the reveal scheduled and unconditional, so `settled` becomes reachable when CV-37's reveal ships. Closes with that commit and not before |
+| **CV-42** | **`settled` is an unreachable status.** `state.ts:110` derives it from `ratingsRevealedAt`, which nothing ever sets, so every rule keyed on `settled` is untested against reality — including CV-35's closed record | **Codex New** (the reveal) | ~~✅ CLOSED BY CV-37's REVEAL `9febfe1`~~ — the row said it closes with that commit and not before, and this is that commit: the scheduled reveal sets `ratingsRevealedAt`, so `settled` is reachable for the first time. **Reachable in the data, not on a screen** — every terminal status is still filtered off home on both surfaces, which is CV-52 |
 | **CB-36** | **`applyMatchRatings` may assume a complete round-robin.** CV-37's decision 1 feeds it sparse, asymmetric input | **Codex New** | ~~✅ DONE~~ — proved safe: fewer than `MIN_RATERS_TO_APPLY` received and the rating does not move, so an unrated player is never distorted. **Raised a product risk in doing so — see the entry above: a 3-rater floor plus optional rating may mean ratings almost never move** |
 | CN-16 | The confirmed-count predicate existed in 20 places | New | ~~✅ DONE `c2a146d`~~ — one declaration in `match-rules`. Mutation-proven: narrowing it fails 8 files across server, mock and mobile |
 | CB-22 | Mock/server drift catalogue | OG | 🟡 PARTIAL — the `live`/`draft` RSVP drift is closed (`4c8770f`); the sweep for others was never finished |
