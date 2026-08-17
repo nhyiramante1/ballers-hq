@@ -2,7 +2,7 @@ import { LOCALE, TIMEZONE } from '@campus-ball/shared/config';
 import type { MatchDetail, MatchPlayer, MatchRole, MatchSummary } from '@campus-ball/shared/contract';
 import { countsAsConfirmed, rsvpCountsAsConfirmed } from '@campus-ball/shared/match-rules';
 import { dropOutCountsAsNoShow, dropOutCutoff } from '@campus-ball/shared/reminders';
-import { zonedDateText, zonedWallTimeToUtc } from '@campus-ball/shared/time';
+import { zonedDateText, zonedParts, zonedWallTimeToUtc } from '@campus-ball/shared/time';
 
 
 const statusPriority: Record<MatchSummary['status'], number> = {
@@ -272,55 +272,81 @@ export function defaultKickoffDate(now = new Date()): string {
  * The conversion is `zonedWallTimeToUtc`, the same call `kickoffIso` made, so the two paths
  * cannot disagree about what a wall time means while both exist.
  */
-export function kickoffIsoFromParts(parts: {
+export type KickoffParts = {
   year: number;
   month: number;
   day: number;
   hour: number;
   minute: number;
-}): string {
-  return zonedWallTimeToUtc(parts).toISOString();
+};
+
+/**
+ * The instant a chosen wall time denotes at the pitch, or `null` when there is no such
+ * instant — CV-50.
+ *
+ * **`null` exists because a picker validates the *device's* calendar, not the squad's.**
+ * Part 1 of this change claimed the picker path had no failure case. Codex New showed that
+ * is only true locally: a phone outside Detroit can offer `2026-03-08 02:30`, which Detroit
+ * skips entirely at the spring change. `zonedWallTimeToUtc` maps it to an instant that reads
+ * back as **01:30** — a silent one-hour move of somebody's match, produced by a control that
+ * cannot show an error.
+ *
+ * So the result is round-tripped: convert, read the instant back in the squad's zone, and
+ * refuse if the wall time that comes out is not the one that went in. **An hour that does not
+ * exist has to be refusable**, which is why the screen keeps a small error path even though
+ * invalid calendar dates are gone.
+ *
+ * The autumn repeat is deliberately *not* refused. 01:30 happens twice there, so both answers
+ * are real times; picking the earlier is a choice rather than a fault, and `zonedWallTimeToUtc`
+ * already settles it consistently.
+ */
+export function kickoffIsoFromParts(parts: KickoffParts): string | null {
+  const instant = zonedWallTimeToUtc(parts);
+  const readBack = zonedParts(instant);
+  if (
+    readBack.year !== parts.year ||
+    readBack.month !== parts.month ||
+    readBack.day !== parts.day ||
+    readBack.hour !== parts.hour ||
+    readBack.minute !== parts.minute
+  ) return null;
+  return instant.toISOString();
 }
 
 /**
- * The picker's `Date`, read for its wall-clock fields.
+ * What the picker opens on, **in the squad's zone rather than the device's**.
  *
- * **Split from the rule above because the split is what makes the rule testable.** Reading
- * local fields depends on the machine's own zone, and this machine's zone (America/New_York)
- * shares an offset with the app's (America/Detroit) — so a test here cannot tell a correct
- * conversion from `picked.toISOString()`. `TZ` is ignored by Node on this platform, so the
- * distinguishing run is not available either.
+ * Today at the default hour, rolling to tomorrow once that hour has passed — the rule
+ * `defaultKickoffDate` already encoded, expressed as parts.
  *
- * So the conversion lives in `kickoffIsoFromParts`, which takes explicit numbers and is
- * asserted against fixed instants no ambient zone can move, and everything untestable here is
- * the six getters below — where being wrong would mean misreading a `Date`, not misapplying a
- * timezone.
+ * **The zone matters and the first version got it wrong.** It copied `now` and used local
+ * `setHours`/`setDate`, so a phone in Tokyo at `2026-08-22 00:00` — while Detroit is still on
+ * `2026-08-21 11:00` — opened on August 22, a day after the one the squad is living in. Found
+ * by Codex New. Reading the day from `zonedParts` makes the default mean the same thing
+ * wherever the host is standing.
  */
-export function kickoffIsoFromDate(picked: Date): string {
-  return kickoffIsoFromParts({
-    year: picked.getFullYear(),
-    month: picked.getMonth() + 1,
-    day: picked.getDate(),
-    hour: picked.getHours(),
-    minute: picked.getMinutes(),
-  });
-}
+export function defaultKickoffParts(now = new Date()): KickoffParts {
+  const today = zonedParts(now);
+  const at: KickoffParts = {
+    year: today.year,
+    month: today.month,
+    day: today.day,
+    hour: DEFAULT_KICKOFF_HOUR,
+    minute: DEFAULT_KICKOFF_MINUTE,
+  };
+  const todayIso = kickoffIsoFromParts(at);
+  if (todayIso !== null && new Date(todayIso).getTime() > now.getTime()) return at;
 
-/**
- * What the picker opens on — the same rule `defaultKickoffDate` encodes, as a `Date`.
- *
- * Today at the default hour, rolling to tomorrow once that hour has passed, because
- * `assertCreateTiming` rejects a kickoff at or before now and a form that opens already
- * invalid is the failure this rule exists to prevent — daily, not once.
- */
-export function defaultKickoffAt(now = new Date()): Date {
-  const at = new Date(now);
-  at.setHours(DEFAULT_KICKOFF_HOUR, DEFAULT_KICKOFF_MINUTE, 0, 0);
-  if (at.getTime() > now.getTime()) return at;
-  // Calendar arithmetic via setDate, which rolls month and year and survives a DST change
-  // that adding 24 hours would not.
-  at.setDate(at.getDate() + 1);
-  return at;
+  // Calendar arithmetic in the squad's zone: `Date.UTC` rolls month and year, and reading the
+  // result back as UTC fields keeps it a pure date calculation with no offset applied twice.
+  const next = new Date(Date.UTC(today.year, today.month - 1, today.day + 1));
+  return {
+    year: next.getUTCFullYear(),
+    month: next.getUTCMonth() + 1,
+    day: next.getUTCDate(),
+    hour: DEFAULT_KICKOFF_HOUR,
+    minute: DEFAULT_KICKOFF_MINUTE,
+  };
 }
 
 export function kickoffIso(dateText: string, timeText: string): string | null {
