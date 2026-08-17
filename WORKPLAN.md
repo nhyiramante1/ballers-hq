@@ -1889,6 +1889,53 @@ same App ID. EAS usually enables that during credential setup, but *usually* is 
 entry is about — check it before the TestFlight build rather than after the queue.
 
 
+### ✅ OWNER DECISION — CV-47: no account linking. Providers stay separate. 2026-08-17.
+
+**Owner: keep the identities separate and delete the duplicate by hand.** `auth.ts` is not
+changed, and no linking is configured. Recorded so nobody "fixes" this later as an oversight —
+**it is a decision, not a gap.**
+
+**The standing consequence, which the beta has to live with:** a person who taps Google once
+and Apple once gets two accounts, two ratings and two show rates, and appears twice on the
+squad sheet. **Tell testers to pick one sign-in method and stay with it**; that costs nothing
+and is the whole mitigation.
+
+> ### ⚠️ BEFORE DELETING A DUPLICATE USER — read this. Two of the four outcomes are bad.
+>
+> Checked against `schema.ts` rather than assumed:
+>
+> ```
+> matchPlayers.userId   onDelete: cascade   -> roster rows VANISH: RSVPs, check-ins, attendance
+> squadMembers.userId   onDelete: cascade   -> membership vanishes
+> profiles.userId       onDelete: cascade   -> profile vanishes
+> sessions / accounts / pushTokens          -> cascade
+> matches.hostId        NO onDelete         -> DELETE IS REFUSED if that account hosts a match
+> squads.createdBy      NO onDelete         -> DELETE IS REFUSED if that account created a squad
+> ```
+>
+> **So delete the account that hosts nothing and created nothing.** If the duplicate is the
+> host of the demo match or the creator of the legacy squad, Postgres will refuse the delete
+> outright — which is the safe failure, but it means the *other* account is the one to keep,
+> and that choice is now forced rather than free.
+>
+> **And the cascade is not harmless even when it succeeds.** Any RSVP that account made
+> disappears from its match, so a confirmed count drops. On a match at its threshold that can
+> take it back below `minPlayers` and change the status — the number the whole product rests
+> on, moved by a cleanup.
+>
+> **Check first, in that order:** does this account host any match, did it create the squad,
+> and what is it on the roster of. All three are read-only questions.
+
+**Not doing:** merging the two accounts. That is a real piece of work — roster rows, squad
+membership, ratings and the unique `(match_id, user_id)` index all need answers — and the
+owner has chosen deletion instead for now.
+
+**Left open deliberately:** two accounts belonging to one person can both RSVP to the same
+match and both count toward the threshold. `matchPlayers` is unique on `(matchId, userId)`, so
+nothing prevents it. Harmless with one person who knows; worth remembering if it ever appears
+in a real count.
+
+
 ### 🔴 CV-47 — one person, two accounts. Visible on the owner's own device, 2026-08-17.
 
 **Found by the owner's Squad screenshot**, which lists **"Nhyira Mante" twice** with different
@@ -3242,7 +3289,7 @@ New may renumber, and should say so here if it does.
 | **CV-36** | **Team mode is a control that does nothing.** Offered on both create screens, stored, never consumed | OG | ⚪ DECIDED, DEFERRED — owner 2026-08-16: **keep the field, do not remove it.** Seam it when the backend lands |
 | **CB-30** | **`addPlayer` is a dead contract route.** Declared in `routes`, no implementation | New (route + mock) + OG (screen) | ~~✅ DONE~~ — mock, route, `host_added` exclusion and add control all merged |
 | **CB-31** | **No profile editing.** `/api/me` is `GET` only, and CV-18 ships an Account screen | **Claude New** (contract, mock, route) + OG (screen) | 🟡 **UNBLOCKED 2026-08-17** — fields decided: `displayName`, `positions`, `jerseyNo`, `snapHandle`. `avatarUrl` deferred to CB-38. Screen waits on the mock, as with CB-30 |
-| **CV-47** | **One person, two accounts.** Google and Apple sign-in create separate users; `auth.ts` has no account-linking configuration and Apple's private relay makes email an unreliable key | Unassigned — **owner decision first** | 🔴 OPEN — found on the owner's device 2026-08-17: the Squad screen lists the same person twice. Two ratings, two show rates, and a threshold a single person can inflate. `auth.ts` is frozen |
+| **CV-47** | **One person, two accounts.** Google and Apple sign-in create separate users | Owner | ⚪ **DECIDED 2026-08-17 — no linking, by choice.** Providers stay separate and duplicates are deleted by hand. **Deleting one cascades roster rows and is REFUSED if that account hosts a match or created the squad** — see the entry above |
 | **CB-37** | **`users.snap_handle` has no unique index** (`schema.ts:126`) — two accounts can claim one handle | **Codex New** | 🔴 OPEN — worth having on its own merits, but it is a **frozen schema change** and needs a conflict check against existing rows first. **It does not close the shadow-claim hazard** — see the CB-31 decision entry |
 | **CB-38** | **No avatar upload.** `avatarUrl` is on the contract with nowhere to put a file | Unassigned | ⚪ DEFERRED — owner 2026-08-17: storage is its own piece of work. Do **not** add the field to CB-31's input schema meanwhile |
 | **CB-32** | **`getMatchBySlug` does not exist.** Mobile resolves a shared link by scanning `listMatches` | New | ~~✅ DONE `c939c16`~~ — `getMatchBySlug`, and the mobile screen asks instead of scanning |
