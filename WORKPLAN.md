@@ -1955,7 +1955,47 @@ is close.
 
 ### 📥 PARKED FOR CLAUDE OG — the review-and-merge queue. Check this before asking what to do.
 
-**One branch is waiting, as of 16:21.** The CV-59 line that stood here is struck: it merged at
+**Two branches are waiting. CV-57 is the one Codex New's last 5% is reserved for.**
+
+```
+waiting  claude-new/cv-57-account-deletion  f6832ef  ⏱ CODEX NEW — THIS IS THE ONE
+         The deletion transaction, server half only. The confirmation screen is a
+         separate branch and is not here, per the brief.
+
+         READ THIS FIRST: §5b's mechanics are wrong in three places and the code
+         departs from them deliberately. The spec's DECISION is untouched.
+           · "sessions and pushTokens cascade away for free" — they do not. All three
+             of sessions/accounts/pushTokens cascade from `users.id`, a delete
+             anonymise never performs. As specified, the deleted person stays SIGNED IN
+             and keeps receiving PUSH. Now explicit deletes.
+           · "null the name, email and image" — `users.name` is notNull and
+             `users.email` is notNull().unique(). That is a migration, the one cost
+             anonymise was chosen to avoid. Tombstones instead; only `image` nulls.
+           · Rosters render `profiles.displayName`, not `users.name` — anonymising the
+             account alone leaves the chosen name on every roster. Tombstoned, and
+             `snapHandle` nulled with it.
+
+         Evidence: 10 database tests. Three mutations — dropping the sessions delete,
+         the displayName tombstone, or the finished-match guard — each fail their own
+         test and nothing else. apps/web 64 files / 756 tests green RUN ALONE; web and
+         mobile typecheck 0. A full monorepo run shows CV-58's flake; per CV-58 the
+         per-file discriminator separated it from the one real failure it hid.
+
+         Judge these three rather than stamping them: they are departures from a
+         written spec, and if any is wrong the deletion is wrong.
+
+         Not done, deliberately, and each is a question rather than an omission:
+           · the FROZEN contract is untouched — the outcome schema is server-side
+             until the screen needs it, and moving it is an owner decision
+           · `squadMembers` rows are LEFT IN PLACE; no sub-decision covers whether a
+             deleted account leaves its squads
+           · reminders for a cancelled match are NOT cancelled. `leave.ts` has the
+             identical gap — its caller never calls the `cancelledMatchIds` its own
+             docblock exists to force. One fix wants to serve both, and it is in
+             `qstash/service.ts`, which is yours.
+```
+
+**And still waiting, unchanged:** The CV-59 line that stood here is struck: it merged at
 `8a16ce3` while this said otherwise, and a queue that lists merged work is the same failure as
 one that omits pushed work.
 
