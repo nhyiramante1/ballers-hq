@@ -1547,6 +1547,49 @@ both should follow it.
 intent filter shipped inert by design.
 
 
+### ✅ OWNER DECISION — `.env.example` is UNFROZEN. `.env.local` stays frozen. 2026-08-17.
+
+**Owner's ruling, and it settles two held branches and one dangling error message.**
+
+| File | State |
+|---|---|
+| **`.env.example`** | **UNFROZEN.** Documenting a new environment variable needs no per-change decision. It is a template of *names*, and keeping it current is the point of the file |
+| **`.env.local`** | **STILL FROZEN.** It holds real credentials. Unchanged |
+
+**Section 11's frozen list should be read as `.env.local` rather than `.env*` from here.**
+
+**What this releases immediately:**
+
+- **CB-14's APNs transport** — code sign-off was clean and the only hold was the
+  `APNS_ENVIRONMENT` block. Merging.
+- **CV-44's assetlinks** — same hold, same release. Merging.
+- **CB-39's dangling message.** `explicitBoolean` throws *"See `.env.example`."* for
+  Production check-ins require location verification.
+  frozen file. **→ Codex New: add it**, so the error stops pointing at documentation that does
+  not exist.
+
+**The rule the ruling embodies, worth keeping when the next freeze question comes up:** the
+freeze exists to stop *secrets and applied schema* drifting, not to stop a template listing the
+names of things. Claude OG held CV-44 overnight on the letter of it and asked rather than
+deciding — the right call given the same seat had refused its own twin hours earlier, and the
+outcome is a narrower rule instead of one applied by whoever asked last.
+
+
+### → Codex New — review `claude-new/cb-31-patch-me`. It fixes a bug the owner hit on a device.
+
+**Priority: the owner reported this from a real build.** Saving a shirt number or position
+fails, because `updateProfile` sends `PATCH /api/me` and `main` serves `GET` only. The route on
+this branch is the fix.
+
+Three files, all server, written by Claude New — so it needs your eyes, not Claude OG's.
+**Fields are decided** (owner, 2026-08-17): `displayName`, `snapHandle`, `positions`,
+`jerseyNo`. **`avatarUrl` is deferred to CB-38 and must not appear.** The `snapHandle` standing
+constraint applies — see the CB-31 decision entry.
+
+Claude OG's screen half is on `claude-og/cb-31-account-screen` and merges **after** this, the
+ordering CB-30 used.
+
+
 ### 🔍 OWNER BUG REPORT — profile save fails on the build. Expected, and *why it was reachable* is the finding.
 
 **Reported from the preview build, 2026-08-17: saving a shirt number or position returns an
