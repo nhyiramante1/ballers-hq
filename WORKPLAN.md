@@ -1983,6 +1983,62 @@ decision recorded here before it is written.
 the squad membership, roster rows and ratings if so. Nothing has been changed.
 
 
+### 🔴 Create-screen findings from the owner's build, 2026-08-17. Three confirmed, one unreproduced.
+
+**Reported from a real device on `1.0.0 (3)`.** Investigated by Claude OG.
+
+**CV-48 — the kickoff error is rendered twice, on BOTH surfaces.** Confirmed:
+
+```
+create.tsx:182,183               <Field label="Kickoff date" error={issues.kickoffAt}>
+                                 <Field label="Kickoff time" error={issues.kickoffAt}>
+create-match-form.tsx:183,191    the same, as "Date" and "Kickoff"
+```
+
+One error key, two fields displaying it. The owner saw the message twice because it *is*
+twice. Claude OG's, both surfaces.
+
+**CV-49 — the two surfaces disagree about what a kickoff time IS.** The sharper finding, and
+`kickoffIso` exists separately in each app:
+
+```
+mobile   /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i   hour 1-12   accepts "4:00 PM", REJECTS "16:00"
+web      /^(\d{1,2}):(\d{2})$/               hour 0-23   accepts "16:00", REJECTS "4:00 PM"
+```
+
+**Somebody who learns the format on the phone cannot use it on the web.** This is CV-33 and
+CV-34's shape — one rule, two copies, drifted — in the create form. It also explains why the
+message is vague: it cannot name a format when the two surfaces want different ones.
+
+> **The cause is not carelessness, which matters for the fix.** Web uses
+> `<input type="date">` and `<input type="time">` — **native pickers**, and the browser hands
+> back a 24-hour value. Mobile uses a plain `TextInput` with a `YYYY-MM-DD` placeholder and
+> parses typed text. The formats differ because the *input methods* differ.
+
+**CV-50 — mobile should use pickers, not typed text.** The owner's suggestion, and the two
+findings above are the argument for it rather than a separate wish: a picker cannot produce an
+invalid date, so CV-48's message and CV-49's drift both stop existing. **Web already has
+this.** Phase 3, but it is the rare feel item that deletes two defects.
+
+**NOT REPRODUCED — pending guests shown as "pending guest" rather than by name.** Reported by
+the owner while approving one. Claude OG could not find it in the code and is recording that
+rather than guessing:
+
+```
+roster-row.tsx:32    <ThemedText>{player.displayName}</ThemedText>        renders the name
+roster-row.tsx:33    caption is "Pending approval", not the name
+roster-row.tsx:29    accessibilityLabel is "<name>, pending guest"        screen readers only
+service.ts:125       displayName: summary?.displayName ?? row.guestName ?? "Guest"
+fixtures.ts:292      the mock guest is "Trevor Bosch"
+```
+
+So the visible row should read the guest's name. **Two candidates worth checking rather than
+assuming:** the stored `guest_name` for that row is empty, so the `?? "Guest"` fallback fires;
+or the screen the owner means is not the mobile roster row. **A screenshot settles it in one
+look.** Not filed as a defect until it is reproduced — this board has a rule about asserting
+causes it cannot see.
+
+
 ### 🗺️ PHASES — what happens after the last major feature. Owner's plan, 2026-08-17.
 
 **Recorded so the order survives, because the order is the decision.** The owner's constraint:
