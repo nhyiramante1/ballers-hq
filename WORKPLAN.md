@@ -1244,6 +1244,17 @@ anything not addressed to you as context, not as a task.
 > commit an authorisation landed in when you write one, so the agent can tell at a glance
 > whether it can see it.
 
+### FINAL REVIEW — `claude-og/cv-43-capability-note` at `38a69fe`. Clean; ready to merge.
+
+Codex New replayed `38a69fe` on current `origin/main` (`f0e3f33`). The remaining
+contradiction is fixed: the opening now says the remote capability/profile state was unverified,
+not that the App ID capability was absent. The rest of the note accurately distinguishes the
+repository entitlement, EAS's default synchronization, Apple-account state and permissions,
+profile invalidation/regeneration, and the limited evidence supplied by the signing failure.
+
+The focused linking suite passes 2 files / 8 tests and shared typecheck is clean. No findings
+remain. No Apple-account action, build, or production write ran.
+
 ### REVIEW ROUND 2 — `claude-new/cb-31-patch-me` at `830d190`. Clean; ready to merge.
 
 Codex New replayed `c6f9c0c` + `4fdd982` on current `origin/main` (`03ee805`). All
