@@ -2024,6 +2024,30 @@ that hides it?* A read-only diagnostic printing every match with its host, squad
 visibility verdict was offered and is the cheapest way in.
 
 
+### 📒 REVIEW LEDGER — CV-53 merged ungated, on the owner's explicit authorisation. 2026-08-17.
+
+**One row for one merge, which is the form this board requires.** The owner authorised merging
+`claude-og/cv-53-beta-page` without an independent sign-off after Claude OG raised it rather
+than waived it.
+
+**What was merged:** `apps/web/src/app/beta/page.tsx` and two header links in `page.tsx`.
+**Static content only** — no session read, no database access, no server logic, no contract or
+schema change. Web typechecks; 728 web tests pass.
+
+**Why the exception was reasonable, stated so the precedent is bounded rather than open:** the
+no-self-merge rule exists to stop unreviewed *logic* landing on `main`. There is none here. The
+worst failure mode is wrong prose on a page the owner will read himself before sending it to
+anybody, and the page's whole purpose is being read.
+
+**What this is not.** It is **not** a general licence for Claude OG to merge its own work.
+Every branch this seat authored on 2026-08-17 failed review, four of them on the same defect
+class, and all of those carried logic. The next OG-authored branch containing code goes to
+Codex New like the rest.
+
+**Carried forward:** CV-53's register row already says the page's *not finished* list is dated
+and needs a keeper. Nothing about this merge changes that.
+
+
 ### 🔴 CV-51 — light mode is built, persisted, and unreachable on a phone. Owner, 2026-08-17.
 
 **Reported from the device: "can't reach light mode on mobile".** Confirmed, and it is the
