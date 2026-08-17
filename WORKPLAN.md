@@ -1506,6 +1506,62 @@ will do from a sofa. So on current behaviour, ratings are unreachable in testing
 **Not merged.** The change is small and the constants land in the same commit as the engine's.
 
 
+### ✅ OWNER DECISION — CB-39: pause the geofence so the loop behind it can be tested. → Codex New.
+
+**Owner, 2026-08-17.** Attendance, no-shows, vouching and now ratings are **all** gated behind
+physically standing at the venue, so none of that infrastructure can be exercised remotely.
+Pause the distance check for testing; re-enable it and test the geofence itself with the
+on-campus testers when the rest is proven.
+
+**The one line.** Everything else about check-in stays exactly as it is:
+
+```
+check-in.ts:45   const distanceM = distanceMetres(args.submitted, args.venue);
+check-in.ts:46   if (distanceM > args.venue.checkinRadiusM) throw outside_checkin_radius
+```
+
+**The time window at line 41 is NOT part of this.** `outside_checkin_window` stays enforced —
+it is what makes `present` versus `late` mean anything, and a check-in three days later would
+poison the attendance data this pause exists to test.
+
+> ### ⚠️ Four requirements, and the third is the one that matters.
+>
+> 1. **Environment flag, default OFF.** An unset variable must enforce the geofence. Anything
+>    that defaults to permissive ships permissive the first time somebody forgets.
+> 2. **One place.** The bypass lives at that single comparison, not spread across the route
+>    and the service. Re-enabling is deleting one branch.
+> 3. **`distanceM` is still computed and still recorded, even when the check is bypassed.**
+>    This is the requirement that makes the pause reversible: the row then carries the honest
+>    distance, so afterwards *"which check-ins happened at the venue"* is answerable from the
+>    data instead of from memory of when the flag was on. Skipping the computation makes the
+>    bypass window permanently indistinguishable from real attendance.
+> 4. **The response says so.** The check-in result must carry the fact that verification was
+>    skipped, so the screen can show it and a tester is never told they were verified at a
+>    venue they were nowhere near.
+
+**⚠️ What the owner should understand about the data, because it is the real cost.** Every
+check-in during the pause feeds `attendance`, which feeds show rate and the reliability
+badges — **the number the entire product rests on**. Those rows will be indistinguishable from
+real ones except by their recorded distance. Two consequences:
+
+- **The reliability figures produced during the beta are not evidence of anything.** Do not
+  read them as signal.
+- **Decide now, not later, whether attendance rows created while the flag was on get cleared
+  before real use.** Requirement 3 is what keeps that option open; without it, the choice is
+  made by default and irreversibly.
+
+**A dev-only bypass in the client is not an alternative.** The server owns this decision, and
+hiding it in the app would mean the API still refuses — the "hiding a button is not
+authorization" rule this board already has, pointed the other way.
+
+**Mobile needs no change.** A tester's phone has working GPS; it is simply far from the venue,
+so it already sends real coordinates. The screen work for requirement 4 is Claude OG's and is
+small.
+
+**Review:** Claude New when back, since this touches the attendance write path. Claude OG
+merges.
+
+
 ### ⚠️ CV-45 — the app name leaked into squad data, and renaming it naively takes production down.
 
 **Owner, 2026-08-17: "Calvin Ballers" is the provisional APP name, not a squad.** It becomes
@@ -2636,6 +2692,7 @@ New may renumber, and should say so here if it does.
 | **CB-32** | **`getMatchBySlug` does not exist.** Mobile resolves a shared link by scanning `listMatches` | New | ~~✅ DONE `c939c16`~~ — `getMatchBySlug`, and the mobile screen asks instead of scanning |
 | **CV-37** | **Ratings have no surface at all.** Engine, tables and `canRate` existed with no caller | **Codex New** (write, route, reveal) + OG (screen) | 🟡 **ENGINE DONE** — sliding window, rater weighting and the star mapping merged. **Still open: the write path, the route, the scheduled reveal, and the screen.** `canRate` is real in the mock only |
 | **CV-45** | **The app name leaked into squad data.** Production holds a squad named `Calvin Ballers`, which is the provisional app name; the real squads are Temu Ballers and Mandem FC | OG (literals) + **Codex New** (rename runbook) | 🔴 OPEN — **renaming `LEGACY_SQUAD_NAME` 500s every match read**, because `legacySquadId` resolves by handle against a frozen applied migration. Display name is mutable data; the handle is an identifier. See the entry above |
+| **CB-39** | **The geofence blocks testing everything behind it.** Attendance, no-shows, vouching and ratings all require GPS presence at the venue | **Codex New** | 🟡 **DECIDED 2026-08-17, not built** — pause the distance check behind an env flag defaulting OFF, keep the time window, and **still record `distanceM`** so the bypass window stays distinguishable in the data. See the entry above |
 | **CV-42** | **`settled` is an unreachable status.** `state.ts:110` derives it from `ratingsRevealedAt`, which nothing ever sets, so every rule keyed on `settled` is untested against reality — including CV-35's closed record | **Codex New** (the reveal) | 🟡 **RESOLVED BY DESIGN, NOT BY CODE** — owner decision 3 makes the reveal scheduled and unconditional, so `settled` becomes reachable when CV-37's reveal ships. Closes with that commit and not before |
 | **CB-36** | **`applyMatchRatings` may assume a complete round-robin.** CV-37's decision 1 feeds it sparse, asymmetric input | **Codex New** | ~~✅ DONE~~ — proved safe: fewer than `MIN_RATERS_TO_APPLY` received and the rating does not move, so an unrated player is never distorted. **Raised a product risk in doing so — see the entry above: a 3-rater floor plus optional rating may mean ratings almost never move** |
 | CN-16 | The confirmed-count predicate exists in six places | New | 🔴 OPEN and **getting worse** — 17 copies this morning, **20 now**. Every feature merged today added one |
