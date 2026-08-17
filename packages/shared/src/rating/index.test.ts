@@ -1,107 +1,89 @@
 import { describe, expect, it } from "vitest";
 
-import { applyMatchRatings, displayRating } from "./index.js";
+import { MAX_RATING, START_RATING } from "../types.js";
+import {
+  computePlayerRating,
+  displayRating,
+  ratingMatchWeight,
+  ratingStarsToEngineScore,
+} from "./index.js";
 
-describe("applyMatchRatings", () => {
-  it("leaves an unrated player unchanged in a sparse, asymmetric round", () => {
-    const receivedByPlayer = [[90, 88, 92], [75, 80], []] as const;
-    const results = receivedByPlayer.map((received) =>
-      applyMatchRatings(80, 3, [...received]),
+describe("ratingStarsToEngineScore", () => {
+  it.each([
+    [1, 50],
+    [3, 74.5],
+    [4.3, 90.425],
+    [5, 99],
+  ])("maps %s stars to engine score %s", (stars, expected) => {
+    expect(ratingStarsToEngineScore(stars)).toBeCloseTo(expected);
+  });
+
+  it.each([0.9, 5.1, 4.35, Number.NaN])("refuses invalid star input %s", (stars) => {
+    expect(() => ratingStarsToEngineScore(stars)).toThrow(RangeError);
+  });
+});
+
+describe("computePlayerRating", () => {
+  const match = (score: number, raterCount = 2) => ({ score, raterCount });
+
+  it("keeps a one-rater match dormant until its second rating arrives", () => {
+    expect(computePlayerRating([match(99, 1)])).toBe(START_RATING);
+    expect(computePlayerRating([match(99, 2)])).toBeGreaterThan(START_RATING);
+  });
+
+  it("weights five raters more than two, but with diminishing returns", () => {
+    const twoRaterMove = computePlayerRating([match(99, 2)]) - START_RATING;
+    const fiveRaterMove = computePlayerRating([match(99, 5)]) - START_RATING;
+    expect(fiveRaterMove).toBeGreaterThan(twoRaterMove);
+    expect(fiveRaterMove).toBeLessThan(2.5 * twoRaterMove);
+    expect(ratingMatchWeight(2)).toBe(0.5);
+    expect(ratingMatchWeight(5)).toBeCloseTo(5 / 7);
+  });
+
+  it("pushes the first match entirely out when the eleventh qualifies", () => {
+    const firstTen = [match(50), ...Array.from({ length: 9 }, () => match(80))];
+    const withEleventh = [...firstTen, match(99)];
+    expect(computePlayerRating(withEleventh)).toBe(
+      computePlayerRating([...Array.from({ length: 9 }, () => match(80)), match(99)]),
     );
-
-    expect(results).toEqual([
-      { rating: 82.5, delta: 2.5, applied: true },
-      { rating: 80, delta: 0, applied: false },
-      { rating: 80, delta: 0, applied: false },
-    ]);
+    expect(computePlayerRating(withEleventh)).toBeGreaterThan(computePlayerRating(firstTen));
   });
 
-  it("does not apply a change with fewer than three raters", () => {
-    expect(applyMatchRatings(80, 0, [99, 99])).toEqual({
-      rating: 80,
-      delta: 0,
-      applied: false,
-    });
+  it("lets ten strong performances fully replace ten weak ones", () => {
+    const weak = Array.from({ length: 10 }, () => match(50));
+    const strong = match(ratingStarsToEngineScore(4.5));
+    const sequence = Array.from({ length: 10 }, (_, index) =>
+      computePlayerRating([...weak, ...Array.from({ length: index + 1 }, () => strong)]),
+    );
+    expect(displayRating(computePlayerRating(weak))).toBe(55);
+    expect(displayRating(sequence[0]!)).toBe(59);
+    expect(displayRating(sequence[4]!)).toBeGreaterThanOrEqual(73);
+    expect(sequence[9]).toBe(computePlayerRating(Array.from({ length: 10 }, () => strong)));
   });
 
-  it("applies the arithmetic mean with exactly three raters", () => {
-    expect(applyMatchRatings(80, 0, [84, 90, 96])).toEqual({
-      rating: 82.5,
-      delta: 2.5,
-      applied: true,
-    });
+  it("keeps the starting prior load-bearing on a first-ever match", () => {
+    const score = 50;
+    const rating = computePlayerRating([match(score)]);
+    expect(rating).toBeGreaterThan(score);
+    expect(rating).toBeLessThan(START_RATING);
   });
 
-  it("switches from the provisional factor to the settled factor at match five", () => {
-    expect(applyMatchRatings(80, 4, [90, 90, 90]).delta).toBe(2.5);
-    expect(applyMatchRatings(80, 5, [90, 90, 90]).delta).toBe(1);
+  it("derives the top of the star mapping from the engine maximum", () => {
+    expect(ratingStarsToEngineScore(5)).toBe(MAX_RATING);
   });
 
-  it("clamps a provisional increase to six points", () => {
-    expect(applyMatchRatings(50, 0, [99, 99, 99])).toEqual({
-      rating: 56,
-      delta: 6,
-      applied: true,
-    });
+  it("ignores dormant matches without consuming a window position", () => {
+    const qualifying = Array.from({ length: 10 }, () => match(90));
+    expect(computePlayerRating([...qualifying, match(50, 1)]))
+      .toBe(computePlayerRating(qualifying));
   });
 
-  it("clamps a provisional decrease to six points", () => {
-    expect(applyMatchRatings(99, 0, [50, 50, 50])).toEqual({
-      rating: 93,
-      delta: -6,
-      applied: true,
-    });
-  });
-
-  it("clamps settled changes in both directions to three points", () => {
-    expect(applyMatchRatings(50, 5, [99, 99, 99]).delta).toBe(3);
-    expect(applyMatchRatings(99, 5, [50, 50, 50]).delta).toBe(-3);
-  });
-
-  it("keeps the result within the lower rating boundary", () => {
-    expect(applyMatchRatings(50, 0, [50, 50, 50]).rating).toBe(50);
-  });
-
-  it("keeps the result within the upper rating boundary", () => {
-    expect(applyMatchRatings(99, 0, [99, 99, 99]).rating).toBe(99);
-  });
-
-  it("preserves a sub-half-point movement in the stored rating", () => {
-    const result = applyMatchRatings(80, 5, [83, 83, 83]);
-
-    expect(result.rating).toBeCloseTo(80.3);
-    expect(result.delta).toBeCloseTo(0.3);
-    expect(result.applied).toBe(true);
-  });
-
-  it.each([49, 100, Number.NaN])("throws for invalid current rating %s", (rating) => {
-    expect(() => applyMatchRatings(rating, 0, [])).toThrow(RangeError);
-  });
-
-  it.each([-1, Number.NaN])("throws for invalid matches played %s", (matchesPlayed) => {
-    expect(() => applyMatchRatings(80, matchesPlayed, [])).toThrow(RangeError);
-  });
-
-  it.each([49, 100, Number.NaN])("throws for invalid received rating %s", (rating) => {
-    expect(() => applyMatchRatings(80, 0, [80, 80, rating])).toThrow(RangeError);
-  });
-
-  it("approaches a consistent score over ten matches without overshooting it", () => {
-    let rating = 80;
-    const sequence: number[] = [];
-
-    for (let matchesPlayed = 0; matchesPlayed < 10; matchesPlayed += 1) {
-      rating = applyMatchRatings(rating, matchesPlayed, [90, 90, 90]).rating;
-      sequence.push(rating);
-    }
-
-    expect(sequence.every((value) => value < 90)).toBe(true);
-    expect(
-      sequence.every(
-        (value, index) => index === 0 || value > Math.max(...sequence.slice(0, index)),
-      ),
-    ).toBe(true);
-    expect(rating).toBeGreaterThan(86);
+  it.each([
+    [{ score: 49, raterCount: 2 }],
+    [{ score: 100, raterCount: 2 }],
+    [{ score: 80, raterCount: -1 }],
+  ])("rejects an invalid aggregate %o", (aggregate) => {
+    expect(() => computePlayerRating([aggregate])).toThrow(RangeError);
   });
 });
 

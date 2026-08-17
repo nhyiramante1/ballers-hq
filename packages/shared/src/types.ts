@@ -54,8 +54,24 @@ export const MIN_RATING = 50;
 export const MAX_RATING = 99;
 export const START_RATING = 80;
 
-/** A match only moves ratings if at least this many people rated you. */
-export const MIN_RATERS_TO_APPLY = 3;
+/**
+ * One rating is attributable to one person; two or more expose only an aggregate mean.
+ * Ratings are still stored below this threshold and become active once it is reached.
+ */
+export const MIN_RATERS_TO_APPLY = 2;
+
+/** The most recent qualifying performances that contribute to a player's skill rating. */
+export const RATING_WINDOW_MATCHES = 10;
+
+/** Shrinks one match's influence as n / (n + RATER_SHRINK). */
+export const RATER_SHRINK = 2;
+
+/** The starting-rating prior is worth one average qualifying match. */
+export const PRIOR_WEIGHT = 1;
+
+/** Player-facing rating input bounds; keep scale conversion derived from this pair. */
+export const STARS_MIN = 1;
+export const STARS_MAX = 5;
 
 /** Below this many completed matches a player's rating is provisional. */
 export const PROVISIONAL_MATCHES = 5;

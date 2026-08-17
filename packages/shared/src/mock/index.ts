@@ -15,6 +15,8 @@ import type {
   PlayerSummary,
   PublicMatch,
   PushTokenRegistration,
+  RatePlayerInput,
+  RatingSubmission,
   RegisterPushTokenInput,
   RsvpInput,
   TransferHostInput,
@@ -28,10 +30,19 @@ import {
   countsAsConfirmed,
   rsvpCountsAsConfirmed,
 } from "../match-rules";
+import { ratingStarsToEngineScore } from "../rating";
 import { normalizeSquadHandle } from "../squad";
-import { createFixtureState, fixtureVenues, type MockPlayerFixture, type MockPushToken, type MockSquad, type MockState } from "./fixtures";
+import {
+  createFixtureState,
+  fixtureVenues,
+  type MockPlayerFixture,
+  type MockPushToken,
+  type MockRating,
+  type MockSquad,
+  type MockState,
+} from "./fixtures";
 
-export type { MockPushToken, MockState } from "./fixtures";
+export type { MockPushToken, MockRating, MockState } from "./fixtures";
 export { createFixtureState, FIXTURE_ANCHOR } from "./fixtures";
 
 /*
@@ -102,6 +113,12 @@ export interface MatchApi {
    * this the highest-impact of the missing surfaces.
    */
   vouchForPlayer(matchId: string, playerId: string): Promise<MatchDetail>;
+  /** Stores one optional peer rating during the completed-match window. */
+  ratePlayer(
+    matchId: string,
+    playerId: string,
+    input: RatePlayerInput,
+  ): Promise<RatingSubmission>;
   claimRole(matchId: string, input: ClaimRoleInput): Promise<MatchDetail>;
   releaseRole(matchId: string, input: ClaimRoleInput): Promise<MatchDetail>;
   checkIn(matchId: string, input: CheckInInput): Promise<MatchDetail>;
@@ -157,6 +174,8 @@ export interface MockMatchApi extends MatchApi {
    * a test possible.
    */
   listPushTokens(): MockPushToken[];
+  /** Mock-only observation seam for rating persistence and star-to-engine conversion. */
+  listRatings(): MockRating[];
 }
 
 export class ApiClientError extends Error {
@@ -210,6 +229,7 @@ function cloneState(seed: MockState): MockState {
     // reused across two `createMockApi` calls would otherwise carry one's registrations
     // into the other.
     pushTokens: copy(seed.pushTokens ?? []),
+    ratings: copy(seed.ratings),
     // Same reason, and `squads` is deliberately **required** on `MockState` rather than
     // optional like `pushTokens` above. Optional is what would have let this line be
     // forgotten silently: every `createMockApi(seed)` would have produced a state with no
@@ -262,6 +282,10 @@ function recompute(
         now >= checkInOpens &&
         now <= checkInCloses,
       hasCheckedIn: currentPlayer?.checkedInAt !== null && currentPlayer !== undefined,
+      canRate:
+        match.status === "completed" &&
+        currentPlayer?.checkedInAt !== null &&
+        currentPlayer !== undefined,
     },
   };
 }
@@ -819,6 +843,53 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       return copy(updated(match));
     },
 
+    /**
+     * One checked-in player rates another checked-in player after the match.
+     *
+     * The mock stores the internal engine score so its behaviour cannot agree with the UI
+     * while disagreeing with the eventual database write. Repeating the same pair replaces
+     * the still-hidden value: a corrected tap before reveal is one rating, matching the
+     * database's unique `(match, rater, ratee)` resource rather than creating a duplicate.
+     */
+    async ratePlayer(matchId, playerId, input) {
+      const match = findMatch(matchId);
+      if (match.status !== "completed") {
+        throw new ApiClientError("rsvp_closed", "The rating window is not open");
+      }
+
+      const rater = currentRosterPlayer(match);
+      if (!rater || rater.checkedInAt === null) {
+        throw new ApiClientError("forbidden", "Only a checked-in player may rate");
+      }
+
+      const ratee = match.players.find((player) => player.id === playerId);
+      if (!ratee) throw new ApiClientError("not_found", "Player not found");
+      if (ratee.userId === null || ratee.checkedInAt === null) {
+        throw new ApiClientError("forbidden", "Only a checked-in member may be rated");
+      }
+      if (ratee.userId === state.currentUserId) {
+        throw new ApiClientError("forbidden", "You cannot rate yourself");
+      }
+
+      const stored: MockRating = {
+        matchId,
+        raterId: state.currentUserId,
+        rateeId: ratee.userId,
+        stars: input.stars,
+        overall: ratingStarsToEngineScore(input.stars),
+      };
+      const existingIndex = state.ratings.findIndex(
+        (rating) =>
+          rating.matchId === matchId &&
+          rating.raterId === state.currentUserId &&
+          rating.rateeId === ratee.userId,
+      );
+      if (existingIndex === -1) state.ratings.push(stored);
+      else state.ratings[existingIndex] = stored;
+
+      return copy({ matchId, playerId, stars: input.stars });
+    },
+
     async tapInAsGuest(slug, input) {
       const match = findBySlug(slug);
       match.players.push({
@@ -1056,6 +1127,10 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
 
     listPushTokens() {
       return copy(state.pushTokens);
+    },
+
+    listRatings() {
+      return copy(state.ratings);
     },
   };
 }

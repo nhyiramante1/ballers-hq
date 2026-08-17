@@ -1506,6 +1506,68 @@ will do from a sofa. So on current behaviour, ratings are unreachable in testing
 **Not merged.** The change is small and the constants land in the same commit as the engine's.
 
 
+### ⚠️ CV-45 — the app name leaked into squad data, and renaming it naively takes production down.
+
+**Owner, 2026-08-17: "Calvin Ballers" is the provisional APP name, not a squad.** It becomes
+**Real Ballers** when the product goes beyond Calvin. The real squads are **Temu Ballers** and
+**Mandem FC**.
+
+**Correcting an earlier Claude OG finding while we are here.** The mobile assessment called
+`CALVIN BALLERS` on the home and squad tabs "a hardcoded squad name". It is the **app name**
+used as branding — the real defect is smaller: a literal duplicating `APP_NAME`, so the
+rename to *Real Ballers* is three edits instead of one. Fix it by importing `APP_NAME`.
+
+**But the app name genuinely did leak into squad data, and that is the actual row:**
+
+```
+packages/shared/src/squad/index.ts   LEGACY_SQUAD_NAME   = "Calvin Ballers"
+                                     LEGACY_SQUAD_HANDLE = normalize(LEGACY_SQUAD_NAME)
+packages/db/migrations/0001          INSERT 'Calvin Ballers', 'calvin-ballers'
+```
+
+Production holds a squad named after the application.
+
+> ### 🛑 DO NOT FIX THIS BY EDITING `LEGACY_SQUAD_NAME`. It will 500 every match read.
+>
+> `legacySquadId` resolves the squad **by handle**. Change the name constant and the handle
+> derives to `temu-ballers`, which matches **no row in production** — so `legacySquadId`
+> throws *"No squad is configured for this server"*, and every `list`, `get` and `getBySlug`
+> fails. Migration `0001` is frozen and already applied, so the code and the database would
+> silently disagree from the next deploy.
+>
+> `legacy-squad.test.ts` pins the constant to the migration text and **will fail** if somebody
+> tries it. That test is the safety net; do not route around it.
+
+**The safe split — display name and handle are different kinds of thing.**
+
+- **The display name is mutable data.** `config.ts` already says so: *"display name stays
+  `Calvin Ballers`; that one is mutable"*. Renaming the production squad row to **Temu
+  Ballers** is an owner-run data update, not a code change, and nothing resolves on it.
+- **The handle is an identifier** and must keep matching the migrated row. If it ever moves,
+  the code constant and the database row move **in the same operation**, with the audit script
+  pattern rather than a deploy.
+
+**Where the two real squads come from:**
+
+| Squad | How |
+|---|---|
+| **Temu Ballers** | The existing legacy row, renamed. Every pre-CB-28 match already belongs to it, so renaming preserves all history and all memberships |
+| **Mandem FC** | Created normally through `createSquad`. **This is the first genuine second squad** — the case CB-35's boundary was built for, and the case auto-membership is deliberately scoped *not* to cover |
+
+**Mandem FC is also the first real test of CB-35.** Until it exists, the boundary is
+unexercised in production: one squad means everybody sees everything either way. The moment it
+exists, a Temu Ballers member must **not** see a Mandem FC match, and the mobile join surface
+stops being optional — `joinSquad` still has a route, a client method and **no screen**.
+
+**Sequencing, so this does not collide with the beta:** rename the display row whenever you
+like, it is safe. **Do not create Mandem FC until the mobile join surface exists**, or its
+members will have no way into it and will hit the empty home that auto-membership was written
+to prevent.
+
+**Lane:** the `APP_NAME` literals are Claude OG's. The rename runbook and any handle work are
+Codex New's.
+
+
 ### ✅ FINAL — the rating system. Owner-decided 2026-08-17. → Codex New. Supersedes the engine.
 
 **All five decisions are made. This replaces `applyMatchRatings` rather than tuning it.** The
@@ -2572,7 +2634,8 @@ New may renumber, and should say so here if it does.
 | **CB-37** | **`users.snap_handle` has no unique index** (`schema.ts:126`) — two accounts can claim one handle | **Codex New** | 🔴 OPEN — worth having on its own merits, but it is a **frozen schema change** and needs a conflict check against existing rows first. **It does not close the shadow-claim hazard** — see the CB-31 decision entry |
 | **CB-38** | **No avatar upload.** `avatarUrl` is on the contract with nowhere to put a file | Unassigned | ⚪ DEFERRED — owner 2026-08-17: storage is its own piece of work. Do **not** add the field to CB-31's input schema meanwhile |
 | **CB-32** | **`getMatchBySlug` does not exist.** Mobile resolves a shared link by scanning `listMatches` | New | ~~✅ DONE `c939c16`~~ — `getMatchBySlug`, and the mobile screen asks instead of scanning |
-| **CV-37** | **Ratings have no surface at all.** The engine has zero callers, `canRate` is a hard-coded `false`, and nothing has ever written to either table | **Codex New** (engine, contract, route, write, reveal) + OG (screen) | 🟡 **SPECIFIED, READY TO BUILD** — all five owner decisions made 2026-08-17. Sliding window + rater-weighted mean replaces the Elo engine; `MIN_RATERS_TO_APPLY` becomes 2 on anonymity grounds; ratings stored even when a lone rater cannot yet move them. Full spec in the entry above. The `stars` contract seam on `codex-new/cv-37-rating-contract-mock` is already correct |
+| **CV-37** | **Ratings have no surface at all.** Engine, tables and `canRate` existed with no caller | **Codex New** (write, route, reveal) + OG (screen) | 🟡 **ENGINE DONE** — sliding window, rater weighting and the star mapping merged. **Still open: the write path, the route, the scheduled reveal, and the screen.** `canRate` is real in the mock only |
+| **CV-45** | **The app name leaked into squad data.** Production holds a squad named `Calvin Ballers`, which is the provisional app name; the real squads are Temu Ballers and Mandem FC | OG (literals) + **Codex New** (rename runbook) | 🔴 OPEN — **renaming `LEGACY_SQUAD_NAME` 500s every match read**, because `legacySquadId` resolves by handle against a frozen applied migration. Display name is mutable data; the handle is an identifier. See the entry above |
 | **CV-42** | **`settled` is an unreachable status.** `state.ts:110` derives it from `ratingsRevealedAt`, which nothing ever sets, so every rule keyed on `settled` is untested against reality — including CV-35's closed record | **Codex New** (the reveal) | 🟡 **RESOLVED BY DESIGN, NOT BY CODE** — owner decision 3 makes the reveal scheduled and unconditional, so `settled` becomes reachable when CV-37's reveal ships. Closes with that commit and not before |
 | **CB-36** | **`applyMatchRatings` may assume a complete round-robin.** CV-37's decision 1 feeds it sparse, asymmetric input | **Codex New** | ~~✅ DONE~~ — proved safe: fewer than `MIN_RATERS_TO_APPLY` received and the rating does not move, so an unrated player is never distorted. **Raised a product risk in doing so — see the entry above: a 3-rater floor plus optional rating may mean ratings almost never move** |
 | CN-16 | The confirmed-count predicate exists in six places | New | 🔴 OPEN and **getting worse** — 17 copies this morning, **20 now**. Every feature merged today added one |

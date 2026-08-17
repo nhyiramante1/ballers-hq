@@ -5,6 +5,7 @@ import {
   playerSummarySchema,
   publicMatchSchema,
   pushTokenRegistrationSchema,
+  ratingSubmissionSchema,
   leaveSquadOutcomeSchema,
   routes,
   squadSchema,
@@ -17,6 +18,7 @@ import {
   type CreateSquadInput,
   type GuestTapInInput,
   type RegisterPushTokenInput,
+  type RatePlayerInput,
   type RsvpInput,
   type TransferHostInput,
   type UpdateProfileInput,
@@ -129,6 +131,14 @@ export function createHttpMatchApi({
         routes.vouch(encodeURIComponent(matchId), encodeURIComponent(playerId)),
         {},
         matchDetailSchema,
+      ),
+    // CV-37. Cross-lane, declared: `MatchApi` gained the rating seam that unblocks the
+    // screen. The server route lands in the next piece; until then HTTP mode receives 404.
+    ratePlayer: (matchId, playerId, input: RatePlayerInput) =>
+      post(
+        routes.ratePlayer(encodeURIComponent(matchId), encodeURIComponent(playerId)),
+        input,
+        ratingSubmissionSchema,
       ),
     claimRole: (matchId, input: ClaimRoleInput) =>
       post(routes.claimRole(encodeURIComponent(matchId)), input, matchDetailSchema),

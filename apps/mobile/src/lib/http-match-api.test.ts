@@ -79,6 +79,23 @@ describe('createHttpMatchApi', () => {
     );
   });
 
+  it('posts one peer rating to the player-scoped contract route', async () => {
+    const matchId = crypto.randomUUID();
+    const playerId = crypto.randomUUID();
+    const submission = { matchId, playerId, stars: 4.3 };
+    const fetcher = vi.fn(async () => Response.json(submission));
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+
+    await expect(api.ratePlayer(matchId, playerId, { stars: 4.3 })).resolves.toEqual(submission);
+    expect(fetcher).toHaveBeenCalledWith(
+      `https://ball.example/api/matches/${matchId}/players/${playerId}/rating`,
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ stars: 4.3 }),
+      }),
+    );
+  });
+
   it('posts an atomic host drop-and-transfer to the contract route', async () => {
     const match = createFixtureState().matches[0];
     if (!match) throw new Error('Missing match fixture');

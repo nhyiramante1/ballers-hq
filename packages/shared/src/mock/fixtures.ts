@@ -25,6 +25,15 @@ export type MockPushToken = {
   lastSeenAt: string;
 };
 
+/** A private mock-side row; the engine score is never returned by the submission route. */
+export type MockRating = {
+  matchId: string;
+  raterId: string;
+  rateeId: string;
+  stars: number;
+  overall: number;
+};
+
 /**
  * A squad and its membership, as the mock holds them.
  *
@@ -53,6 +62,7 @@ export type MockState = {
   matches: MatchDetail[];
   squads: MockSquad[];
   pushTokens: MockPushToken[];
+  ratings: MockRating[];
   now: Date;
 };
 
@@ -372,6 +382,7 @@ export function createFixtureState(anchor: Date = FIXTURE_ANCHOR): MockState {
     // No device has registered in a fresh fixture state, which is the true starting point:
     // registration happens after a real sign-in on a real phone.
     pushTokens: [],
+    ratings: [],
     now: clock.now,
   };
 }
