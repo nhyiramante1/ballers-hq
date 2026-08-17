@@ -423,6 +423,16 @@ describe('kickoffIsoFromDate', () => {
     expect(kickoffIsoFromParts({ year: 2026, month: 3, day: 8, hour: 2, minute: 30 })).toBeNull();
   });
 
+  /**
+   * **The typed path is the one mounted today**, so it mattered more than the picker seam
+   * that it disagreed: it scheduled 01:30 for an hour Detroit does not have. Both now answer
+   * the same question through the same function.
+   */
+  it('gives the typed path the same answer, since it is the live one', () => {
+    expect(kickoffIso('2026-03-08', '2:30 AM')).toBeNull();
+    expect(kickoffIso('2026-03-08', '3:30 AM')).not.toBeNull();
+  });
+
   /** The autumn repeat is two real times, not a gap; picking one is a choice, not a fault. */
   it('accepts the hour that happens twice', () => {
     expect(kickoffIsoFromParts({ year: 2026, month: 11, day: 1, hour: 1, minute: 30 })).not.toBeNull();

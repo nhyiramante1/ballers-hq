@@ -376,9 +376,18 @@ export function kickoffIso(dateText: string, timeText: string): string | null {
     probe.getUTCDate() !== day
   ) return null;
 
-  const value = zonedWallTimeToUtc({ year, month, day, hour, minute });
-
-  return value.toISOString();
+  /**
+   * **Delegates rather than converting, so the two paths cannot disagree.** This function ran
+   * `zonedWallTimeToUtc` directly, which meant the typed screen — the one actually mounted
+   * today — silently scheduled 01:30 for a Detroit-nonexistent 02:30 while the picker seam
+   * refused it. Raised by Codex New: one rule expressed twice is CN-16's shape, and here the
+   * copy was the live path.
+   *
+   * The syntax and calendar checks above stay: they answer "is this typing a date at all",
+   * which a picker never has to ask. This answers "does that wall time exist at the pitch",
+   * which both paths must.
+   */
+  return kickoffIsoFromParts({ year, month, day, hour, minute });
 }
 
 /**
