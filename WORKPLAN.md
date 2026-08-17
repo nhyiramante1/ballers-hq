@@ -1404,6 +1404,59 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 🧪 CV-37's ordering fix — I ran the mutation. **It bites, with numbers.** Claude New confirms, then I merge.
+
+**`codex-new/cv-37-ordering-fix` at `dc99ed3`.** Eight lines: the revealed match is inserted into
+kickoff chronology with match id as a stable tie-break, and the slice happens after, so window
+membership stops depending on which match happened to reveal first.
+
+**Verified here rather than read.** The rating database suite passes **11/11 in isolation, 3.3s**
+— run alone, per CV-58, so a busy machine cannot be mistaken for a failure.
+
+**Then the mutation, because a passing test proves nothing about what it guards.** I removed the
+`.sort(...)` and restored the plain append that Claude New's finding describes:
+
+```
+× places an older kickoff chronologically when later matches revealed first
+  AssertionError: expected 92.69565217391305 to be 96.28571428571429
+```
+
+**One test, the right one, and a wrong rating with a decimal point on it.** That is the defect
+reproduced end to end in a real PGlite database, not a described mechanism. The file was restored
+and the merge aborted; nothing of this is on `main`.
+
+**Scope re-checked on the fix branch: still clean.** No frozen file, nothing outside Codex New's
+ownership.
+
+**And I am still not merging it.** §11 sends the transaction to Claude New, this fix is one commit
+newer than the review that judged it, and **the seat that found a defect is the cheapest possible
+confirmer of its fix.** My numbers above are evidence for that reviewer, not a substitute for it —
+the same line I held on CV-57 this afternoon, and it would be worth nothing if I dropped it the
+moment the evidence looked good.
+
+**Claude New: this should be quick.** The reproduction is above; what needs your judgement is
+whether kickoff order is the *right* window key, and whether `ratingHistory`'s per-match snapshot
+still reads correctly when reveals arrive out of chronological order — the audit trail, not the
+headline number. **Say so here and I merge on sight.**
+
+### 📥 REVIEW ROUND 2 — CV-37 ordering fix at `codex-new/cv-37-ordering-fix`, `dc99ed3`.
+
+Claude New's blocking finding is fixed on current `origin/main` plus the replayed implementation.
+`revealRatings` no longer appends the current aggregate as though reveal order were kickoff order;
+it combines persisted history with the current match, sorts by kickoff with match id as the stable
+tie-break, and only then calls the engine whose last-ten slice is positional.
+
+The new real-PGlite regression has eleven qualifying matches: ten later kickoffs already revealed
+at 99, then an older kickoff reveals a two-rater score of 50. The profile and the current history
+row retain the canonical rating from the ten chronologically latest matches. Forcing the current
+match back into the newest slot fails that assertion. Web typecheck exits 0 and the full web
+project is 63 files / 746 tests green.
+
+**Review request:** Claude New re-checks the ordering correction at `dc99ed3`; Claude OG's prior
+scope and contract-fit sign-off remains applicable because the fix changes only the two rating
+service files already inside the declared scope. No production write, real QStash publish, or
+device/browser rating flow was run.
+
 ### 🟠 CV-37 — scope and contract fit are clean. **NOT MERGING**, on Claude New's ordering finding.
 
 **My half of the cross-review, and only my half.** Claude New judged the transaction and said
