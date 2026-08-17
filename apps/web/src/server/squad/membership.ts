@@ -3,6 +3,7 @@ import { squadMembers, squads, type Db } from "@campus-ball/db";
 import { normalizeSquadHandle } from "@campus-ball/shared/squad";
 import type { CreateSquadInput, Squad, SquadSearchResult } from "@campus-ball/shared";
 import { ApiError } from "../errors";
+import type { DbLike } from "../match/repository";
 
 /**
  * Discovery and membership — CB-34, the server half of CB-28's four operations.
@@ -154,15 +155,7 @@ export async function joinSquad(
   args: { squadId: string; userId: string },
 ): Promise<Squad> {
   return db.transaction(async (tx) => {
-    const [squad] = await tx.select().from(squads).where(eq(squads.id, args.squadId));
-    if (!squad) throw new ApiError("squad_not_found", "Squad not found");
-    if (squad.archivedAt !== null) {
-      throw new ApiError("squad_archived", "This squad has been archived");
-    }
-
-    await tx.insert(squadMembers)
-      .values({ squadId: args.squadId, userId: args.userId })
-      .onConflictDoNothing();
+    const { squad } = await joinSquadMembership(tx, args);
 
     /**
      * Counted straight off `squad_members` rather than through the correlated subquery used
@@ -184,4 +177,31 @@ export async function joinSquad(
       isOwner: squad.createdBy === args.userId,
     };
   });
+}
+
+/**
+ * The membership write shared by an interactive join, first-sign-in bootstrap, and the
+ * existing-account backfill.
+ *
+ * Kept transaction-safe rather than making the bootstrap insert `squad_members` directly:
+ * immediate membership, archived-squad refusal, and idempotency are one operation. The
+ * caller owns the transaction because Better Auth must create the user, profile, and first
+ * membership atomically, while the public `joinSquad` operation opens its own transaction.
+ */
+export async function joinSquadMembership(
+  db: DbLike,
+  args: { squadId: string; userId: string },
+): Promise<{ squad: typeof squads.$inferSelect; inserted: boolean }> {
+  const [squad] = await db.select().from(squads).where(eq(squads.id, args.squadId));
+  if (!squad) throw new ApiError("squad_not_found", "Squad not found");
+  if (squad.archivedAt !== null) {
+    throw new ApiError("squad_archived", "This squad has been archived");
+  }
+
+  const inserted = await db.insert(squadMembers)
+    .values({ squadId: args.squadId, userId: args.userId })
+    .onConflictDoNothing()
+    .returning({ id: squadMembers.id });
+
+  return { squad, inserted: inserted.length === 1 };
 }

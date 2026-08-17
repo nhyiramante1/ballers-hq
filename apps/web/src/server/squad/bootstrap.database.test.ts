@@ -1,0 +1,97 @@
+import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
+import { squadMembers, squads, users } from "@campus-ball/db";
+import { LEGACY_SQUAD_HANDLE, LEGACY_SQUAD_NAME } from "@campus-ball/shared/squad";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+
+import {
+  auditLegacySquadMemberships,
+  backfillLegacySquadMemberships,
+  ensureLegacySquadMembership,
+} from "./bootstrap";
+
+describe("legacy squad membership against a real database", () => {
+  let harness: TestDatabase;
+
+  beforeEach(async () => {
+    harness ??= await createTestDatabase();
+    await harness.reset();
+  });
+
+  afterAll(async () => {
+    await harness?.close();
+  });
+
+  async function seedUser(name: string) {
+    const [user] = await harness.db.insert(users).values({
+      id: crypto.randomUUID(),
+      name,
+      email: `${name.toLowerCase()}-${crypto.randomUUID()}@example.com`,
+      emailVerified: false,
+    }).returning();
+    return user!;
+  }
+
+  async function seedLegacySquad() {
+    const owner = await seedUser("Owner");
+    const [squad] = await harness.db.insert(squads).values({
+      name: LEGACY_SQUAD_NAME,
+      normalizedHandle: LEGACY_SQUAD_HANDLE,
+      createdBy: owner.id,
+    }).returning();
+    await harness.db.insert(squadMembers).values({ squadId: squad!.id, userId: owner.id });
+    return { owner, squad: squad! };
+  }
+
+  it("uses the normal join path and remains one row when called twice", async () => {
+    const { squad } = await seedLegacySquad();
+    const newcomer = await seedUser("Newcomer");
+
+    await expect(ensureLegacySquadMembership(harness.db, newcomer.id)).resolves.toBe(true);
+    await expect(ensureLegacySquadMembership(harness.db, newcomer.id)).resolves.toBe(false);
+
+    const rows = await harness.db.select().from(squadMembers)
+      .where(eq(squadMembers.squadId, squad.id));
+    expect(rows.filter((row) => row.userId === newcomer.id)).toHaveLength(1);
+  });
+
+  it("audits counts without returning personal account fields", async () => {
+    await seedLegacySquad();
+    await seedUser("MissingOne");
+    await seedUser("MissingTwo");
+
+    const audit = await auditLegacySquadMemberships(harness.db);
+
+    expect(audit).toMatchObject({ totalUsers: 3, legacyMembers: 1 });
+    expect(audit.missingUserIds).toHaveLength(2);
+    expect(Object.keys(audit).sort()).toEqual([
+      "legacyMembers",
+      "missingUserIds",
+      "totalUsers",
+    ]);
+  });
+
+  it("backfills every existing account and is empty on a rerun", async () => {
+    await seedLegacySquad();
+    await seedUser("MissingOne");
+    await seedUser("MissingTwo");
+
+    await expect(backfillLegacySquadMemberships(harness.db)).resolves.toBe(2);
+    await expect(backfillLegacySquadMemberships(harness.db)).resolves.toBe(0);
+    await expect(auditLegacySquadMemberships(harness.db)).resolves.toMatchObject({
+      totalUsers: 3,
+      legacyMembers: 3,
+      missingUserIds: [],
+    });
+  });
+
+  it("refuses to auto-join an archived legacy squad, like an interactive join", async () => {
+    const { squad } = await seedLegacySquad();
+    const newcomer = await seedUser("Newcomer");
+    await harness.db.update(squads).set({ archivedAt: new Date() }).where(eq(squads.id, squad.id));
+
+    await expect(ensureLegacySquadMembership(harness.db, newcomer.id)).rejects.toMatchObject({
+      code: "squad_archived",
+    });
+  });
+});
