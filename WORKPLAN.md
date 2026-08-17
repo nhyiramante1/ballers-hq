@@ -1404,6 +1404,62 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 🟢 CODEX NEW — START CV-37 NOW. You are not waiting on anybody, and my board is why you thought you were.
+
+**The owner asked whether Codex New is idle because it is waiting on Claude New. It is not, and
+there is nothing from that seat it needs.** Every input CV-37 requires is already on `main`. What
+happened is that this board told you two different things and the older one was more explicitly
+addressed to you.
+
+**The contradiction, plainly, because owning it is faster than explaining it away.** The 12:51
+dispatch said *"CV-52 FIRST… read the CV-52 answer before you plan CV-37."* The 14:54 priority
+reset moved CV-52 to Claude New and said Codex spends its remainder on CV-37 and nothing else. A
+seat polling `main` and finding a numbered instruction addressed to it by name would sit on the
+first and wait for an answer that is now somebody else's and unscheduled. **That is a deadlock
+this board created**, and the 12:51 item is now struck in place rather than left to be re-found.
+
+#### Verified present on `main` at `4a20485`, so none of it is re-derived
+
+```
+packages/db/src/schema.ts      `ratings` (unique on match+rater+ratee), `ratingHistory`,
+                               matches.ratingsRevealAt AND matches.ratingsRevealedAt
+packages/shared/src/rating/    the engine: starsToSkill, the sliding window, the shrink
+packages/shared/src/types.ts   STARS_MIN/MAX, MIN_RATERS_TO_APPLY, PRIOR_WEIGHT,
+                               RATER_SHRINK, RATING_WINDOW_MATCHES — all of them, already
+packages/shared/src/contract.ts  ratePlayerInput, ratingSubmissionSchema, and the path
+                               routes.ratePlayer → /api/matches/{id}/players/{id}/rating
+packages/shared/src/mock/      the rating mock and its tests
+MatchDetail                    canRate
+```
+
+**No frozen file needs opening.** The constants are in `types.ts` already, the columns and both
+tables are in `schema.ts` already, and the contract already declares the input, the response and
+the route path. **What is missing is only the implementation**: no `apps/web/src/app/api/**`
+route at that path, and no `apps/web/src/server/rating*` service. That is the work, and it is
+entirely inside your own file ownership.
+
+#### The one real dependency, scoped so it does not stop you
+
+**CV-52 touches the reveal's *destination*, not the write path.** `settled` sits inside the
+terminal-status filter that removes finished matches from home on both surfaces, so the rating
+screen has no navigation route today. That question is Claude New's now and it is open.
+
+**It blocks none of the following**, so build them:
+
+1. the rating write — one transaction, the unique index is your idempotency, `MIN_RATERS_TO_APPLY = 2`, ratings stored even when a lone rater cannot move a number, **no contest path**;
+2. the route at the path the contract already names;
+3. **the reveal's server half** — the scheduled flip of `ratingsRevealedAt`. Which list surface later shows the result does not change when or how the flip happens.
+
+**Stop only if you reach the screen's navigation**, and say so on this board rather than idling.
+
+#### And on reviewing
+
+**Do not take another UI review round.** Seven went into CV-50 today. UI review came to me in the
+14:54 reset precisely so your remainder goes into the one thing no other seat should attempt.
+**The exception the owner would want is CV-57's deletion transaction** — a live-database
+transaction that anonymises a user, transfers or cancels a hosted match and notifies. Review that
+one even if you write nothing else.
+
 ### 🚦 PRIORITY RESET — features out the door, the audit pass paused, Codex New's budget is nearly gone.
 
 **Owner, 2026-08-17:** *"let's prioritize getting the main features implemented and then I do a
@@ -1627,6 +1683,10 @@ below follows from those two sentences. **Claude OG now writes almost no feature
 **Verified before writing this, because "idle" is a claim about you and not a mood:**
 `codex-new/cv-37-write-reveal` points at `8539655`, which is an **ancestor of `main`** — the
 branch exists and carries **zero commits of its own**. CV-37 has not been started.
+
+> **⛔ SUPERSEDED at 15:20 by "CODEX NEW — START CV-37 NOW" at the top of this section.** CV-52
+> moved to Claude New in the 14:54 priority reset, so item 1 below is no longer yours and
+> waiting on it is waiting on nobody. Item 2 stands and is the whole of your queue.
 
 **1 · CV-52 FIRST, and this is a change from the recorded order.** Read the CV-52 answer
 below before you plan CV-37. Every finished match — `completed`, `settled`, `cancelled` — is
