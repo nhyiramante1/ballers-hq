@@ -2007,6 +2007,44 @@ decision recorded here before it is written.
 the squad membership, roster rows and ratings if so. Nothing has been changed.
 
 
+### 📣 DISPATCH — **Claude New**, two items. Both landed in `claude/og-read-handoff-b2lhg9`.
+
+**Authorisation for both is on `main` in the commit carrying this entry.** Named per §12's own
+rule so you can tell at a glance whether your branch can see it.
+
+**1 · REVIEW REQUEST — CV-48, and it is a §11 merge gate.** Claude OG authored the branch, so
+OG cannot merge it until an independent sign-off exists. This is the UI/screen case §11 routes
+to you rather than to Codex New; nothing here is new server logic.
+
+```
+apps/web/src/components/create/create-match-form.tsx    error → one aria-live region
+apps/web/src/components/create/create-match-form.test.tsx
+apps/mobile/src/app/create.tsx                          error rendered once, ternary not &&
+apps/mobile/src/app/account.tsx                         CV-51 surface half, gated on persists
+```
+
+Author's evidence, to replay rather than take on trust: 98 files / 1215 tests, four workspaces
+typecheck clean, and two mutations — dropping one `aria-describedby` fails the new test on `1`,
+re-adding a second error region fails it on `2`, restoration returns 6/6.
+
+**What the author did NOT check, stated so you can aim at it:** no device and no browser, so
+the visual result is unverified on both surfaces; `expo lint` was never run, because
+`apps/mobile` has no committed eslint config and generating one was out of scope; and the
+mobile create screen has no component test in this harness — the mobile half of CV-48 rests on
+reading, not on a test.
+
+**2 · BRIEF — the CV-51 storage adapter is yours, and it is the whole blocker.** §11's theme
+seam gives you `use-theme.ts`, the provider and **storage**; the owner's call on 2026-08-17 was
+to hold that lane rather than have OG cross it. Full reasoning in the entry below. In short:
+`expo-secure-store` is already a dependency and already used by `auth-session-provider.tsx`,
+but `createDefaultThemeStore` still falls back to the memory store on native, so `persists` is
+false, so `ThemeToggle` returns null wherever it is mounted. OG's surface half is merged-ready
+and gated; **light mode remains unreachable on a phone until this lands.**
+
+**When it lands, `/beta` needs the same commit.** `apps/web/src/app/beta/page.tsx:169` tells
+every prospective tester "the app is dark mode only". CV-53's register row exists precisely
+because a page making a claim the build has outgrown is worse than no page.
+
 ### 🔴 CV-51 IS NOT A MOUNT. The board's own fix was incomplete, and here is the real root.
 
 **Found by Claude OG, 2026-08-17, before writing the fix the previous entry proposed.** The
@@ -3672,7 +3710,7 @@ New may renumber, and should say so here if it does.
 | **CV-50** | **Mobile kickoff is typed text; web already uses native date/time pickers** | OG | 🟡 PHASE 3 — the owner's suggestion. A picker cannot produce an invalid date, so it deletes CV-48 and CV-49 rather than patching them |
 | **CV-51** | **Light mode is unreachable on a phone.** `ThemeToggle` is mounted only in `app-tabs.web.tsx`, which native never loads | OG (surface) + **Claude New** (storage) | 🔴 **STILL OPEN — the mount was never the whole fix.** The toggle self-hides when `persists` is false, and `createDefaultThemeStore` falls back to a session-only store on native, so no screen can make it appear. OG's half is done and gated; **the blocker is a SecureStore adapter in `lib/theme-store.ts`, which is Claude New's file.** `expo-secure-store` is already a dependency and already used by auth. See the entry above |
 | **CV-52** | **Can a match silently disappear?** Four merged rules each remove matches from a list — demo exclusion, squad visibility, terminal-status filtering, draft handling — and none has been checked against the others | OG | 🔴 OPEN — owner asked for the class to be ruled out, not the instance. Read-only diagnostic is the cheapest way in |
-| **CV-53** | **`/beta` — the page the owner sends someone before asking them to test.** Says what the app is, what it records about a person, and what is not finished | OG | 🟡 **BUILT, needs a keeper** — the *not finished* list is dated 2026-08-17 and names push, ratings, teams, avatars and dark-mode-only. **Update or delete each line as it lands**; a page still claiming push is broken after push works is worse than no page |
+| **CV-53** | **`/beta` — the page the owner sends someone before asking them to test.** Says what the app is, what it records about a person, and what is not finished | OG | 🟡 **BUILT, needs a keeper** — the *not finished* list is dated 2026-08-17 and names push, ratings, teams, avatars and dark-mode-only. **Update or delete each line as it lands**; a page still claiming push is broken after push works is worse than no page. **Checked 2026-08-17 by Claude OG: all five lines are still true.** The one with an owner already attached is `page.tsx:169` "dark mode only" — it goes false the moment CV-51's storage half merges, so that commit carries it |
 | **CB-37** | **`users.snap_handle` has no unique index** (`schema.ts:126`) — two accounts can claim one handle | **Codex New** | 🔴 OPEN — worth having on its own merits, but it is a **frozen schema change** and needs a conflict check against existing rows first. **It does not close the shadow-claim hazard** — see the CB-31 decision entry |
 | **CB-38** | **No avatar upload.** `avatarUrl` is on the contract with nowhere to put a file | Unassigned | ⚪ DEFERRED — owner 2026-08-17: storage is its own piece of work. Do **not** add the field to CB-31's input schema meanwhile |
 | **CB-32** | **`getMatchBySlug` does not exist.** Mobile resolves a shared link by scanning `listMatches` | New | ~~✅ DONE `c939c16`~~ — `getMatchBySlug`, and the mobile screen asks instead of scanning |
