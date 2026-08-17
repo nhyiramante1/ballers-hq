@@ -3,6 +3,19 @@ import { describe, expect, it } from "vitest";
 import { applyMatchRatings, displayRating } from "./index.js";
 
 describe("applyMatchRatings", () => {
+  it("leaves an unrated player unchanged in a sparse, asymmetric round", () => {
+    const receivedByPlayer = [[90, 88, 92], [75, 80], []] as const;
+    const results = receivedByPlayer.map((received) =>
+      applyMatchRatings(80, 3, [...received]),
+    );
+
+    expect(results).toEqual([
+      { rating: 82.5, delta: 2.5, applied: true },
+      { rating: 80, delta: 0, applied: false },
+      { rating: 80, delta: 0, applied: false },
+    ]);
+  });
+
   it("does not apply a change with fewer than three raters", () => {
     expect(applyMatchRatings(80, 0, [99, 99])).toEqual({
       rating: 80,

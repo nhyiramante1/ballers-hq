@@ -1359,6 +1359,54 @@ are `attendance.ts`, `check-in.ts`, `guest.ts`, `host.ts`, `service.ts`, `state.
 `state.ts` now re-exports rather than defines. I merge once you clear it.
 
 
+### ⚠️ OWNER — CB-36 is clean and it exposes a product risk in CV-37: ratings may almost never move.
+
+**CB-36 merged. The engine is safe with sparse input** — Codex New proved it, and the answer
+is stronger than the question asked for. `applyMatchRatings` refuses to move anybody rated by
+fewer than `MIN_RATERS_TO_APPLY`, so an unrated player cannot be distorted and does not read
+as rated badly. That row is closed.
+
+**Two things fall out of it that belong to the owner, not to Codex New.**
+
+**1. `MIN_RATERS_TO_APPLY = 3` already IS decision 3's movement gate.** Decision 3 asked for a
+minimum-rating count that decides whether the number *moves* rather than whether the reveal
+*happens*. That constant exists, is named, and carries its reasoning — *"a match only moves
+ratings if at least this many people rated you"*.
+
+> **→ Codex New: use it. Do not introduce a second threshold.** Two constants meaning almost
+> the same thing is how a rule ends up with two answers, and this board has a register row
+> about exactly that shape.
+
+**2. ⚠️ The risk: optional rating plus a 3-rater floor may mean nothing ever moves.**
+
+```
+decision 1   rate whoever you want, skip the rest — partial is a complete act
+engine       fewer than 3 ratings received  ->  applied: false, delta 0
+```
+
+Those are individually right and interact badly. The floor is measured in ratings
+**received**, and in a real kickabout most players will receive one or two. If four of ten
+people bother to rate, and each rates three teammates, that is twelve ratings spread over ten
+players — **almost nobody clears the floor.** The feature would ship, people would use it,
+and no number would ever change.
+
+**Decision 4 said the movement should feel like a fair assessment. If it never moves, there
+is nothing to feel** — and the failure is silent, because `applied: false` looks identical to
+"nobody rated you yet".
+
+**Not a defect in CB-36 and not Codex New's to decide.** Options, for the owner:
+
+- Lower the floor to 2. Cheapest, and weakens the anonymity that decision 4 rests on — with
+  two raters a player can often infer who said what.
+- Keep 3 and **surface it**: tell a player their rating did not move and why. Honest, and it
+  turns a silent no-op into information.
+- Keep 3 and accept that early matches move nothing, on the grounds that ratings should be
+  slow. Defensible, but it should be a decision rather than a discovery.
+
+**Recommend deciding before the write path is built**, because the threshold shapes what the
+screen has to say when nothing happens.
+
+
 ### 🛑 HOLD — `claude-new/cb-35-squad-scope` is correct and would brick the beta. Owner decision needed.
 
 **Do not merge CB-35 on its own.** Found by Claude OG while reviewing it against the
@@ -2264,7 +2312,7 @@ New may renumber, and should say so here if it does.
 | **CB-32** | **`getMatchBySlug` does not exist.** Mobile resolves a shared link by scanning `listMatches` | New | ~~✅ DONE `c939c16`~~ — `getMatchBySlug`, and the mobile screen asks instead of scanning |
 | **CV-37** | **Ratings have no surface at all.** ~~Engine, tables, `canRate` and `settled` all exist~~ — **the premise is wrong**: the engine has zero callers, `canRate` is a hard-coded `false`, no rating route exists in the contract, and nothing has ever written to either table | **Codex New** (contract, route, write, reveal) + OG (screen) | 🟡 **UNBLOCKED, NOT STARTED** — all four owner decisions called 2026-08-17. Order: contract + mock → server write and reveal → screen. **The screen cannot start before the mock exists**, as with CB-30 |
 | **CV-42** | **`settled` is an unreachable status.** `state.ts:110` derives it from `ratingsRevealedAt`, which nothing ever sets, so every rule keyed on `settled` is untested against reality — including CV-35's closed record | **Codex New** (the reveal) | 🟡 **RESOLVED BY DESIGN, NOT BY CODE** — owner decision 3 makes the reveal scheduled and unconditional, so `settled` becomes reachable when CV-37's reveal ships. Closes with that commit and not before |
-| **CB-36** | **`applyMatchRatings` may assume a complete round-robin.** CV-37's decision 1 feeds it sparse, asymmetric input — one player rated by nine, another by nobody | **Codex New** | 🔴 OPEN — check before building on the engine. A player nobody rated must not move, and must not read as rated badly. That is a test, not an assumption |
+| **CB-36** | **`applyMatchRatings` may assume a complete round-robin.** CV-37's decision 1 feeds it sparse, asymmetric input | **Codex New** | ~~✅ DONE~~ — proved safe: fewer than `MIN_RATERS_TO_APPLY` received and the rating does not move, so an unrated player is never distorted. **Raised a product risk in doing so — see the entry above: a 3-rater floor plus optional rating may mean ratings almost never move** |
 | CN-16 | The confirmed-count predicate exists in six places | New | 🔴 OPEN and **getting worse** — 17 copies this morning, **20 now**. Every feature merged today added one |
 | CB-22 | Mock/server drift catalogue | OG | 🟡 PARTIAL — the `live`/`draft` RSVP drift is closed (`4c8770f`); the sweep for others was never finished |
 | CB-14 | Push does not send | New (sender) + OG (mobile) | 🔴 OPEN — blocked on the device-token shape, and on TestFlight before any device can receive one |
