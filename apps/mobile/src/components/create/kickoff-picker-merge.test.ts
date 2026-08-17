@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { mergeAndroidDate, mergeAndroidTime } from './kickoff-picker-merge';
+import { isRepresentableOnDevice, partsToDisplayCarrier, partsToUtcCalendarDate } from './kickoff-picker-props';
 
 const AFTERNOON = { year: 2026, month: 8, day: 22, hour: 16, minute: 30 };
 
@@ -47,5 +48,44 @@ describe('mergeAndroidTime', () => {
     const picked = new Date(2020, 5, 5, 19, 45);
 
     expect(mergeAndroidTime(picked, AFTERNOON)).toMatchObject({ year: 2026, month: 8, day: 22 });
+  });
+});
+
+describe('device-zone edges', () => {
+  /**
+   * The seed conventions differ per dialog, and mixing them was a blocker: Material reads the
+   * date selection as a UTC calendar day, so a local carrier late in the evening west of UTC
+   * seeded the *next* day merely by opening the dialog.
+   */
+  it('seeds the date dialog with the calendar day, not an offset instant', () => {
+    const parts = { year: 2026, month: 8, day: 22, hour: 23, minute: 30 };
+
+    const seed = partsToUtcCalendarDate(parts);
+
+    expect(seed.toISOString()).toBe('2026-08-22T00:00:00.000Z');
+    // And it survives the round trip the component actually performs.
+    expect(mergeAndroidDate(seed, parts)).toMatchObject({ year: 2026, month: 8, day: 22 });
+  });
+
+  /**
+   * A wall time the *device* cannot represent is still legitimate at the pitch. The policy is
+   * to keep the date and show midday rather than let the constructor pick an hour silently.
+   */
+  it('keeps the chosen day when the device zone cannot show the hour', () => {
+    const parts = { year: 2026, month: 3, day: 8, hour: 2, minute: 30 };
+
+    const carrier = partsToDisplayCarrier(parts);
+
+    // This machine is America/New_York, which skips 02:30 on that date — so the fallback runs.
+    expect(isRepresentableOnDevice(parts)).toBe(false);
+    expect(carrier.getDate()).toBe(8);
+    expect(carrier.getHours()).toBe(12);
+  });
+
+  it('uses the exact wall time whenever the device can represent it', () => {
+    const parts = { year: 2026, month: 8, day: 22, hour: 16, minute: 30 };
+
+    expect(isRepresentableOnDevice(parts)).toBe(true);
+    expect(partsToDisplayCarrier(parts).getHours()).toBe(16);
   });
 });

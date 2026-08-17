@@ -349,7 +349,15 @@ export function defaultKickoffParts(now = new Date()): KickoffParts {
   };
 }
 
-export function kickoffIso(dateText: string, timeText: string): string | null {
+/**
+ * The wall-clock parts a typed date and time denote, or `null` if they denote none.
+ *
+ * **Exists so the fallback never round-trips through an instant.** It validated with
+ * `kickoffIso` and then read the resulting ISO back with device-local getters — in Tokyo,
+ * Detroit's `2026-08-22 16:30` came back as `2026-08-23 05:30` and *that* was sent upstream.
+ * Found by Codex New. Parts in, parts out: the instant is only ever produced at submit.
+ */
+export function kickoffPartsFromText(dateText: string, timeText: string): KickoffParts | null {
   const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateText.trim());
   const timeMatch = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(timeText.trim());
   if (!dateMatch || !timeMatch) return null;
@@ -387,7 +395,15 @@ export function kickoffIso(dateText: string, timeText: string): string | null {
    * which a picker never has to ask. This answers "does that wall time exist at the pitch",
    * which both paths must.
    */
-  return kickoffIsoFromParts({ year, month, day, hour, minute });
+  const parts = { year, month, day, hour, minute };
+  // Refuses an hour the squad's zone skips, so the typed path and the picker agree.
+  return kickoffIsoFromParts(parts) === null ? null : parts;
+}
+
+/** The typed path's instant, kept as a thin wrapper so its callers are unchanged. */
+export function kickoffIso(dateText: string, timeText: string): string | null {
+  const parts = kickoffPartsFromText(dateText, timeText);
+  return parts === null ? null : kickoffIsoFromParts(parts);
 }
 
 /**

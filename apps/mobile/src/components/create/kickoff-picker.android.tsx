@@ -6,7 +6,7 @@ import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 
 import { mergeAndroidDate, mergeAndroidTime } from './kickoff-picker-merge';
-import { partsToLocalDate, type KickoffPickerProps } from './kickoff-picker-props';
+import { partsToLocalDate, partsToUtcCalendarDate, type KickoffPickerProps } from './kickoff-picker-props';
 import { kickoffDateLabel, kickoffTimeLabel } from './kickoff-picker-labels';
 
 /**
@@ -29,7 +29,10 @@ export function KickoffPicker({ value, onChange }: KickoffPickerProps) {
   const [open, setOpen] = useState<'date' | 'time' | null>(null);
 
   const field = { borderColor: theme.border, backgroundColor: theme.backgroundElement };
-  const seed = partsToLocalDate(value).toISOString();
+  // Two seeds, because the two dialogs read them differently: the date dialog works in UTC
+  // calendar days, the time dialog in device clock fields.
+  const dateSeed = partsToUtcCalendarDate(value).toISOString();
+  const timeSeed = partsToLocalDate(value).toISOString();
 
   return (
     <View style={styles.row}>
@@ -52,7 +55,7 @@ export function KickoffPicker({ value, onChange }: KickoffPickerProps) {
 
       {open === 'date' ? (
         <DatePickerDialog
-          initialDate={seed}
+          initialDate={dateSeed}
           onDateSelected={(next) => {
             onChange(mergeAndroidDate(next, value));
             setOpen(null);
@@ -63,7 +66,7 @@ export function KickoffPicker({ value, onChange }: KickoffPickerProps) {
 
       {open === 'time' ? (
         <TimePickerDialog
-          initialDate={seed}
+          initialDate={timeSeed}
           onDateSelected={(next) => {
             onChange(mergeAndroidTime(next, value));
             setOpen(null);
