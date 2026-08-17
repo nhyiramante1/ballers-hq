@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  createPushRegistrationRunner,
   pushRegistrationStep,
   runPushRegistration,
   shouldRegister,
@@ -181,5 +182,87 @@ describe('runPushRegistration across identity transitions', () => {
 
     expect(tokenReads).toBe(0);
     expect(registered).toEqual([]);
+  });
+});
+
+/**
+ * CB-14 round three. The two lifecycle blockers, both of which lose a write silently.
+ */
+describe('createPushRegistrationRunner', () => {
+  function harness(getDeviceToken?: () => Promise<string | null>) {
+    const registered: { token: string; userId: string }[] = [];
+    let userId: string | null = null;
+    const deps: PushRegistrationDeps = {
+      isDevice: () => true,
+      getUserId: async () => userId,
+      getPermission: async () => 'granted',
+      requestPermission: async () => 'granted',
+      getDeviceToken: getDeviceToken ?? (async () => 'device-token-1'),
+      register: async (args) => { registered.push(args); },
+    };
+    return { deps, registered, signIn: (id: string | null) => { userId = id; } };
+  }
+
+  it('does not drop an account switch that arrives mid-pass', async () => {
+    /**
+     * The blocker: with a boolean guard, B's trigger returned immediately because A's pass was
+     * still running, and nothing queued a rerun — so B never registered at all, and A's row
+     * kept the device. A dropped trigger is worse than a duplicated one.
+     */
+    // Held in an object rather than a `let`, so control-flow narrowing does not decide the
+    // promise executor never ran and type the binding as null.
+    const gate: { release: () => void } = { release: () => {} };
+    const held = new Promise<void>((resolve) => { gate.release = resolve; });
+    let first = true;
+
+    const { deps, registered, signIn } = harness(async () => {
+      if (first) { first = false; await held; }
+      return 'device-token-1';
+    });
+
+    signIn('user-a');
+    const runner = createPushRegistrationRunner(deps);
+    const aPass = runner.trigger('identity');
+
+    // B signs in while A is still awaiting its token.
+    signIn('user-b');
+    await runner.trigger('identity');
+
+    gate.release();
+    await aPass;
+    // Let the queued rerun drain.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(registered.map((r) => r.userId)).toEqual(['user-a', 'user-b']);
+  });
+
+  it('refreshes on foreground even when nothing changed', async () => {
+    /**
+     * The other blocker, and a docblock that claimed a guarantee the code did not provide: the
+     * hook grew an AppState trigger saying it refreshes `lastSeenAt` on a phone that is never
+     * force-quit, then deduplicated it away — same account, same token, `shouldRegister` false,
+     * no write. `lastSeenAt` is the server's only signal that a device is alive.
+     */
+    const { deps, registered, signIn } = harness();
+    signIn('user-a');
+    const runner = createPushRegistrationRunner(deps);
+
+    await runner.trigger('identity');
+    await runner.trigger('foreground');
+
+    expect(registered).toHaveLength(2);
+    expect(registered[1]).toEqual({ token: 'device-token-1', userId: 'user-a' });
+  });
+
+  it('still dedupes repeated identity passes, so session renders do not chatter', async () => {
+    const { deps, registered, signIn } = harness();
+    signIn('user-a');
+    const runner = createPushRegistrationRunner(deps);
+
+    await runner.trigger('identity');
+    await runner.trigger('identity');
+    await runner.trigger('identity');
+
+    expect(registered).toHaveLength(1);
   });
 });

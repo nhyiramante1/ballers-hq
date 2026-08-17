@@ -115,9 +115,12 @@ export type PushRegistrationDeps = {
  * Returns what the caller should remember. **Returning it rather than mutating** is what lets
  * a test run signed-out → A → B as three ordinary calls and assert what each one wrote.
  */
+export type RegistrationTrigger = 'identity' | 'foreground';
+
 export async function runPushRegistration(
   deps: PushRegistrationDeps,
   last: LastRegistration | null,
+  trigger: RegistrationTrigger = 'identity',
 ): Promise<LastRegistration | null> {
   if (!deps.isDevice()) return last;
 
@@ -140,8 +143,69 @@ export async function runPushRegistration(
 
   const token = await deps.getDeviceToken();
   if (token === null || token === '') return last;
-  if (!shouldRegister({ token, userId, last })) return last;
+  /**
+   * **A foreground pass always writes, and that is the point of having one.**
+   *
+   * Codex New's round-three blocker: the hook grew an AppState trigger with a comment saying
+   * it refreshes `lastSeenAt` on a phone that is never force-quit — and then deduplicated it
+   * away, because an ordinary background → active transition has the same account and the same
+   * token, so `shouldRegister` returned false and nothing was written. A docblock claiming a
+   * guarantee the code does not provide is how the next person deletes the real one.
+   *
+   * `identity` passes still dedupe: sign-in, sign-out and account switch fire on every render
+   * of a changed session, and writing on each would be chatter. A foreground event is rare and
+   * is exactly when the server most needs to hear that this device is alive.
+   */
+  if (trigger !== 'foreground' && !shouldRegister({ token, userId, last })) return last;
 
   await deps.register({ token, userId });
   return { token, userId };
+}
+
+/**
+ * Serialises registration passes and coalesces the ones that overlap.
+ *
+ * **Codex New's other round-three blocker, and the sharper of the two.** The hook guarded
+ * concurrency with a boolean: a pass already running meant a new trigger returned immediately.
+ * So if A's pass was still awaiting permission, a token or the network when B signed in, B's
+ * trigger was **dropped permanently** — nothing queued a rerun. B never registers, and
+ * depending on cookie timing A's in-flight request can even be authenticated as B while `last`
+ * records A.
+ *
+ * A dropped trigger is worse than a duplicated one here, so an overlapping trigger is
+ * remembered and replayed after the current pass finishes rather than discarded. The loop
+ * continues until nothing further is pending, which also collapses a burst of session renders
+ * into one extra pass instead of a queue of them.
+ *
+ * **`foreground` wins when both are pending**, because it is the stronger instruction: it
+ * writes unconditionally, so replaying it also satisfies whatever the identity pass would have
+ * done.
+ *
+ * Lives here rather than in the hook so a test can hold A open and sign B in underneath it —
+ * which is not something a React effect lets you express.
+ */
+export function createPushRegistrationRunner(deps: PushRegistrationDeps) {
+  let last: LastRegistration | null = null;
+  let running = false;
+  let queued: RegistrationTrigger | null = null;
+
+  async function trigger(reason: RegistrationTrigger): Promise<void> {
+    if (running) {
+      queued = queued === 'foreground' || reason === 'foreground' ? 'foreground' : reason;
+      return;
+    }
+    running = true;
+    try {
+      let next: RegistrationTrigger | null = reason;
+      while (next !== null) {
+        last = await runPushRegistration(deps, last, next);
+        next = queued;
+        queued = null;
+      }
+    } finally {
+      running = false;
+    }
+  }
+
+  return { trigger, lastRegistration: () => last };
 }
