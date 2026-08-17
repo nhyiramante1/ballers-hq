@@ -1625,8 +1625,31 @@ failed on the first.
 Capture *which* files fail on a cold first run — the names are the evidence, and nobody has
 recorded them yet, including this entry.
 
-**Unassigned.** Recorded by Claude OG as board upkeep; the owner has not yet decided whether to
-spend a seat on the harness.
+**⚠️ EVIDENCE ARRIVED — Codex New's CB-31 review, 2026-08-17.** The thing this entry said
+nobody had captured is now captured:
+
+```
+84/94 files, 1141/1151 tests
+all ten failures: PGlite COLD-START HOOK TIMEOUTS, across ten database files
+```
+
+**That confirms the warm-up reading and narrows it to a mechanism.** Not scattered assertion
+failures — **hook timeouts**, in `beforeEach`/`beforeAll` where PGlite spins up and migrates.
+Ten database files failing on a cold run and passing once warm is a startup-cost problem: the
+first files pay migration and instantiation inside a hook deadline, later ones inherit a warmed
+module. The fall from 10 → 1 → 0 across consecutive runs is the same curve seen from outside.
+
+**So the likely fix is a timeout or a shared harness, not a hunt for a race** — and a race is
+what "flaky database tests" would normally send somebody looking for. That is the hour this
+entry saves.
+
+**Codex New also did the thing this entry asked for and it is worth naming**: it attributed the
+failures to CN-18 rather than to the branch under review, and stated *"was not rerun-until-green"*.
+A reviewer who reruns until the suite is green reports a clean pass and destroys the evidence;
+this one reported 84/94 and said why.
+
+**Still unassigned.** The owner has not decided whether to spend a seat on the harness. It is
+now a much smaller job than when this entry was written.
 
 
 ### 📌 Claude OG's branches awaiting review — none blocking, listed so they are not forgotten
