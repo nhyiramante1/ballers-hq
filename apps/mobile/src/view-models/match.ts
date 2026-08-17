@@ -2,7 +2,7 @@ import { LOCALE, TIMEZONE } from '@campus-ball/shared/config';
 import type { MatchDetail, MatchPlayer, MatchRole, MatchSummary } from '@campus-ball/shared/contract';
 import { countsAsConfirmed, rsvpCountsAsConfirmed } from '@campus-ball/shared/match-rules';
 import { dropOutCountsAsNoShow, dropOutCutoff } from '@campus-ball/shared/reminders';
-import { zonedDateText, zonedParts, zonedWallTimeToUtc } from '@campus-ball/shared/time';
+import { zonedParts, zonedWallTimeToUtc } from '@campus-ball/shared/time';
 
 
 const statusPriority: Record<MatchSummary['status'], number> = {
@@ -212,55 +212,24 @@ export function viewerOwnsRole(role: MatchRole, viewerId: string | null): boolea
   return viewerId !== null && role.claimedBy?.id === viewerId;
 }
 
-/** 4:00 PM in the squad's zone — after classes. Matches the web screen's hour. */
-export const DEFAULT_KICKOFF_TIME = '4:00 PM';
-
 /**
- * The same default in the form a picker needs. **Derived from one decision, expressed
- * twice** — a display string for the typed field CV-50 replaces, and numbers for the picker
- * — so they are checked against each other by a test rather than trusted to stay in step.
+ * 4:00 PM in the squad's zone — after classes. Matches the web screen's hour.
+ *
+ * **Numbers only, since CV-50.** The display-string twin (`DEFAULT_KICKOFF_TIME = '4:00 PM'`)
+ * existed for a typed field that no longer exists on this surface, and a test held the two
+ * spellings in step. The picker takes parts, so there is one spelling left and nothing to keep
+ * in step. The web app still has its own string default, for its own typed inputs.
  */
 export const DEFAULT_KICKOFF_HOUR = 16;
 export const DEFAULT_KICKOFF_MINUTE = 0;
 
 /**
- * What the kickoff date field starts on.
- *
- * Replaces a hard-coded `2026-08-22`, which is a fixed instant quietly ageing into the
- * past — a default that becomes invalid on its own is worse than a blank field. CV-12 made
- * the web equivalent computed for the same reason.
- *
- * **It deliberately does not match the web default, and the difference is the argument.**
- * On a desk you are planning, so web starts a week out; on a phone you call a ball when you
- * are about to play, so this starts today.
- *
- * Except when today has already gone. `assertCreateTiming` rejects a kickoff at or before
- * now, so on any evening after 4pm a plain "today" would open the form already invalid —
- * the same failure as the stale literal, arriving daily instead of once. So the default
- * rolls to tomorrow once today's slot has passed.
- *
- * Tomorrow is computed as calendar arithmetic rather than by adding 24 hours, because a
- * day is not always 24 hours long: across a DST change, adding a fixed span can land back
- * on the same wall date or skip one. `Date.UTC` handles the month and year rollover.
- */
-export function defaultKickoffDate(now = new Date()): string {
-  const today = zonedDateText(now);
-  const todayAt = kickoffIso(today, DEFAULT_KICKOFF_TIME);
-  if (todayAt !== null && new Date(todayAt).getTime() > now.getTime()) return today;
-
-  const [year, month, day] = today.split('-').map(Number);
-  const tomorrow = new Date(Date.UTC(year ?? 0, (month ?? 1) - 1, (day ?? 1) + 1));
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${tomorrow.getUTCFullYear()}-${pad(tomorrow.getUTCMonth() + 1)}-${pad(tomorrow.getUTCDate())}`;
-}
-
-/**
  * The kickoff a picker produced, as the instant the server stores — CV-50.
  *
- * **A picker cannot emit an invalid date, which is why this has no failure case** and
- * `kickoffIso` has three. That is the whole argument for CV-50 over patching CV-48's error
- * copy and CV-49's drift: February 30th and `16:00` were only reachable because the screen
- * accepted typed text.
+ * **A picker cannot emit an invalid date, which is why this has no failure case** where the
+ * typed `kickoffIso` it replaced had three. That is the whole argument for CV-50 over patching
+ * CV-48's error copy and CV-49's drift: February 30th and `16:00` were only reachable because
+ * the screen accepted typed text. That function is gone from this app as of CV-59.
  *
  * **The picked `Date` is read for its wall-clock fields, not its instant.** A picker hands
  * back a value in the *device's* zone, and this app schedules in the squad's zone — so
@@ -269,8 +238,8 @@ export function defaultKickoffDate(now = new Date()): string {
  * phone is set to another zone, which is a bug that appears only when travelling and is
  * invisible in every test written at a desk.
  *
- * The conversion is `zonedWallTimeToUtc`, the same call `kickoffIso` made, so the two paths
- * cannot disagree about what a wall time means while both exist.
+ * The conversion is `zonedWallTimeToUtc`, which is also what the web app's own `kickoffIso`
+ * calls, so the two surfaces cannot disagree about what a wall time means.
  */
 export type KickoffParts = {
   year: number;
@@ -352,10 +321,10 @@ export function defaultKickoffParts(now = new Date()): KickoffParts {
 /**
  * The wall-clock parts a typed date and time denote, or `null` if they denote none.
  *
- * **Exists so the fallback never round-trips through an instant.** It validated with
- * `kickoffIso` and then read the resulting ISO back with device-local getters — in Tokyo,
- * Detroit's `2026-08-22 16:30` came back as `2026-08-23 05:30` and *that* was sent upstream.
- * Found by Codex New. Parts in, parts out: the instant is only ever produced at submit.
+ * **Exists so the fallback never round-trips through an instant.** It validated with the
+ * since-removed `kickoffIso` and then read the resulting ISO back with device-local getters —
+ * in Tokyo, Detroit's `2026-08-22 16:30` came back as `2026-08-23 05:30` and *that* was sent
+ * upstream. Found by Codex New. Parts in, parts out: the instant is only produced at submit.
  */
 export function kickoffPartsFromText(dateText: string, timeText: string): KickoffParts | null {
   const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateText.trim());
@@ -398,12 +367,6 @@ export function kickoffPartsFromText(dateText: string, timeText: string): Kickof
   const parts = { year, month, day, hour, minute };
   // Refuses an hour the squad's zone skips, so the typed path and the picker agree.
   return kickoffIsoFromParts(parts) === null ? null : parts;
-}
-
-/** The typed path's instant, kept as a thin wrapper so its callers are unchanged. */
-export function kickoffIso(dateText: string, timeText: string): string | null {
-  const parts = kickoffPartsFromText(dateText, timeText);
-  return parts === null ? null : kickoffIsoFromParts(parts);
 }
 
 /**

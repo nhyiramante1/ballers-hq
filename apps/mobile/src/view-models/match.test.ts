@@ -4,7 +4,7 @@ import { createMockApi } from '@campus-ball/shared/mock';
 import { describe, expect, it } from 'vitest';
 
 import type { MatchPlayer } from '@campus-ball/shared/contract';
-import { kickoffIsoFromParts, defaultKickoffParts, DEFAULT_KICKOFF_HOUR, DEFAULT_KICKOFF_MINUTE, DEFAULT_KICKOFF_TIME, acceptsActions, canApproveGuest, cancelAvailability, closedCopy, countdownLabel, defaultKickoffDate, dropOutNotice, hostHandoffCandidates, kickoffIso, orderMatches, requiredRoleBlocker, rsvpCopy, separateRoster, statusLabel, viewerOwnsRole } from './match';
+import { kickoffIsoFromParts, kickoffPartsFromText, defaultKickoffParts, DEFAULT_KICKOFF_HOUR, DEFAULT_KICKOFF_MINUTE, acceptsActions, canApproveGuest, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, orderMatches, requiredRoleBlocker, rsvpCopy, separateRoster, statusLabel, viewerOwnsRole } from './match';
 
 /** Kickoff 4:30 PM EDT, so the T-2h drop-out cutoff falls at 2:30 PM local / 18:30Z. */
 const KICKOFF = '2026-08-22T20:30:00.000Z';
@@ -136,50 +136,6 @@ describe('match view model', () => {
     expect(statuses.map(statusLabel)).toEqual([
       'DRAFT', 'FILLING', 'MATCH IS ON', 'AT RISK', 'LIVE', 'COMPLETED', 'SETTLED', 'CANCELLED',
     ]);
-  });
-
-  it('converts wall-clock time in the squad timezone to UTC', () => {
-    // 22 Aug is EDT (UTC-4), so 4:30 PM local is 20:30Z. The old implementation
-    // returned 16:30Z by treating local time as UTC, which was only ever right
-    // because the previous timezone was UTC+0.
-    expect(kickoffIso('2026-08-22', '4:30 PM')).toBe('2026-08-22T20:30:00.000Z');
-    expect(kickoffIso('2026-08-22', '12:05 AM')).toBe('2026-08-22T04:05:00.000Z');
-  });
-
-  it('respects daylight saving — the same wall time maps to different instants', () => {
-    // January is EST (UTC-5), July is EDT (UTC-4). A fixed offset would get one wrong.
-    expect(kickoffIso('2026-01-15', '4:00 PM')).toBe('2026-01-15T21:00:00.000Z');
-    expect(kickoffIso('2026-07-15', '4:00 PM')).toBe('2026-07-15T20:00:00.000Z');
-  });
-
-  it('starts the kickoff date on today while today is still ahead', () => {
-    // 2pm EDT on 22 Aug: the 4pm slot has not gone, so the phone defaults to today —
-    // deliberately unlike web's week-out default, because on a phone you call a ball when
-    // you are about to play.
-    expect(defaultKickoffDate(new Date('2026-08-22T18:00:00.000Z'))).toBe('2026-08-22');
-  });
-
-  it('rolls to tomorrow once today\'s slot has passed', () => {
-    // 6pm EDT, past 4pm. `assertCreateTiming` rejects a kickoff at or before now, so
-    // defaulting to today would open the form already invalid — the stale-literal failure
-    // arriving daily instead of once.
-    expect(defaultKickoffDate(new Date('2026-08-22T22:00:00.000Z'))).toBe('2026-08-23');
-  });
-
-  it('rolls the month and the year, not just the day', () => {
-    expect(defaultKickoffDate(new Date('2026-08-31T22:00:00.000Z'))).toBe('2026-09-01');
-    expect(defaultKickoffDate(new Date('2026-12-31T22:00:00.000Z'))).toBe('2027-01-01');
-  });
-
-  it('reads the date in the squad zone, not the device zone', () => {
-    // 02:00Z on the 23rd is still 10pm on the 22nd in Detroit. A device-local read would
-    // name a day the field is not labelled with, and the 4pm slot it implies has gone.
-    expect(defaultKickoffDate(new Date('2026-08-23T02:00:00.000Z'))).toBe('2026-08-23');
-  });
-
-  it('rejects impossible or malformed kickoff values', () => {
-    expect(kickoffIso('2026-02-30', '4:00 PM')).toBeNull();
-    expect(kickoffIso('2026-08-22', '16:00')).toBeNull();
   });
 
   it('names the drop-out deadline in local time before the cutoff', () => {
@@ -429,8 +385,8 @@ describe('kickoffIsoFromDate', () => {
    * the same question through the same function.
    */
   it('gives the typed path the same answer, since it is the live one', () => {
-    expect(kickoffIso('2026-03-08', '2:30 AM')).toBeNull();
-    expect(kickoffIso('2026-03-08', '3:30 AM')).not.toBeNull();
+    expect(kickoffPartsFromText('2026-03-08', '2:30 AM')).toBeNull();
+    expect(kickoffPartsFromText('2026-03-08', '3:30 AM')).not.toBeNull();
   });
 
   /** The autumn repeat is two real times, not a gap; picking one is a choice, not a fault. */
@@ -442,6 +398,43 @@ describe('kickoffIsoFromDate', () => {
   it('produces an instant for an ordinary date', () => {
     expect(kickoffIsoFromParts({ year: 2026, month: 2, day: 28, hour: 9, minute: 5 }))
       .toMatch(/^\d{4}-\d{2}-\d{2}T/);
+  });
+});
+
+/**
+ * **These assertions outlived the export they were written against — CV-59.**
+ *
+ * They ran through `kickoffIso`, a thin wrapper this change deletes for having no production
+ * caller. But the wrapper was the *only* thing exercising `kickoffPartsFromText`, which is
+ * live: it is what the typed fallback validates through. Deleting the tests with the export
+ * would have removed the sole coverage of a shipping function, which is this seat's recorded
+ * failure mode — a well-covered unit making the gap beside it invisible. So they point at the
+ * survivor instead.
+ */
+describe('kickoffPartsFromText', () => {
+  it('reads a 12-hour wall time into parts', () => {
+    expect(kickoffPartsFromText('2026-08-22', '4:30 PM'))
+      .toEqual({ year: 2026, month: 8, day: 22, hour: 16, minute: 30 });
+    expect(kickoffPartsFromText('2026-08-22', '12:05 AM'))
+      .toEqual({ year: 2026, month: 8, day: 22, hour: 0, minute: 5 });
+  });
+
+  /** CV-49's drift: mobile's typed surface takes `4:00 PM`, and 24-hour text is web's spelling. */
+  it('rejects impossible or malformed kickoff values', () => {
+    expect(kickoffPartsFromText('2026-02-30', '4:00 PM')).toBeNull();
+    expect(kickoffPartsFromText('2026-08-22', '16:00')).toBeNull();
+  });
+
+  /**
+   * The conversion these once asserted now lives in `kickoffIsoFromParts` and is covered
+   * above; what is checked here is that the text path still reaches it, in both offsets.
+   */
+  it('produces parts that convert across a daylight-saving boundary', () => {
+    const january = kickoffPartsFromText('2026-01-15', '4:00 PM');
+    const july = kickoffPartsFromText('2026-07-15', '4:00 PM');
+
+    expect(january && kickoffIsoFromParts(january)).toBe('2026-01-15T21:00:00.000Z');
+    expect(july && kickoffIsoFromParts(july)).toBe('2026-07-15T20:00:00.000Z');
   });
 });
 
@@ -485,7 +478,12 @@ describe('defaultKickoffParts', () => {
     });
   });
 
-  it('describes the same time as the display default', () => {
-    expect(DEFAULT_KICKOFF_TIME).toBe(`${DEFAULT_KICKOFF_HOUR % 12}:${String(DEFAULT_KICKOFF_MINUTE).padStart(2, '0')} PM`);
+  /**
+   * Carried over from `defaultKickoffDate`'s tests — the year roll was the one case its
+   * successor did not already cover, so it moved here rather than being deleted with it.
+   */
+  it('rolls the year, not just the month', () => {
+    expect(defaultKickoffParts(new Date('2026-12-31T23:00:00.000Z')))
+      .toMatchObject({ year: 2027, month: 1, day: 1 });
   });
 });

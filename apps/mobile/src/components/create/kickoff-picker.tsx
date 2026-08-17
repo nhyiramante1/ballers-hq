@@ -36,7 +36,8 @@ export function KickoffPicker({ value, onChange }: KickoffPickerProps) {
    * push upstream, and a `null` result covers every way it can fail to be one.
    */
   function report(nextDate: string, nextTime: string) {
-    // Parts in, parts out. The first version validated with `kickoffIso` and then read the
+    // Parts in, parts out. The first version validated with the since-removed `kickoffIso`
+    // (CV-59) and then read the
     // resulting instant back with device-local getters, so in Tokyo a Detroit
     // `2026-08-22 16:30` was sent upstream as `2026-08-23 05:30`. Found by Codex New.
     const parts = kickoffPartsFromText(nextDate, nextTime);
