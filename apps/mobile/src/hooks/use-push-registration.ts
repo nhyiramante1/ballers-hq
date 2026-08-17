@@ -6,8 +6,7 @@ import { AppState, Platform } from 'react-native';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { useAuthClient } from '@/providers/auth-session-provider';
 import {
-  runPushRegistration,
-  type LastRegistration,
+  createPushRegistrationRunner,
   type PushPermission,
   type PushRegistrationDeps,
 } from '@/view-models/push-registration';
@@ -59,13 +58,6 @@ export function usePushRegistration() {
   };
   const userId = session.data?.user?.id ?? null;
 
-  /**
-   * Session-scoped rather than persisted: `lastSeenAt` should refresh when the app is
-   * launched, and a stored value would suppress exactly that.
-   */
-  const last = useRef<LastRegistration | null>(null);
-  const running = useRef(false);
-
   const deps = useRef<PushRegistrationDeps>({
     isDevice: () => Device.isDevice,
     getUserId: async () => null,
@@ -89,35 +81,31 @@ export function usePushRegistration() {
   // object and retrigger the effect through the back door.
   deps.current.getUserId = async () => userId;
 
-  useEffect(() => {
-    async function pass() {
-      // Two triggers can overlap — signing in while the app returns to the foreground. A
-      // second concurrent pass would read a stale `last` and write twice.
-      if (running.current) return;
-      running.current = true;
-      try {
-        last.current = await runPushRegistration(deps.current, last.current);
-      } catch {
-        /**
-         * Swallowed on purpose. A permission read, a token fetch or the register call can
-         * each reject — on a simulator, offline, or against a server with no push configured.
-         * None are actionable by the person holding the phone.
-         *
-         * The cost is real: a registration that never succeeds looks identical to one that
-         * did. The server's answer is `lastSeenAt` going stale, which is where it belongs — a
-         * device cannot reliably report its own absence.
-         */
-      } finally {
-        running.current = false;
-      }
-    }
+  /**
+   * Serialisation, coalescing and the trigger policy all live in the runner, where a test can
+   * hold one pass open and sign somebody else in underneath it. Created once: its `last` is
+   * session-scoped on purpose, since `lastSeenAt` should refresh on a fresh launch and a
+   * persisted value would suppress exactly that.
+   */
+  const runner = useRef(createPushRegistrationRunner(deps.current));
 
-    void pass();
+  useEffect(() => {
+    void runner.current.trigger('identity').catch(() => undefined);
+
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void pass();
+      // `foreground` writes unconditionally — that is what refreshes `lastSeenAt` on a phone
+      // that is never force-quit, which is most phones and the case that makes a live device
+      // look dead to the server.
+      if (state === 'active') void runner.current.trigger('foreground').catch(() => undefined);
     });
     return () => subscription.remove();
-    // `userId` is the dependency that matters: it re-runs the pass on sign-in, sign-out and
-    // account switch, which is precisely what the mount-only version could not see.
+    /**
+     * `userId` is the dependency that matters: it re-runs on sign-in, sign-out and account
+     * switch. Rejections are swallowed because a permission read, a token fetch or the write
+     * can each fail on a simulator, offline, or against a server with no push configured —
+     * none of which the person holding the phone can act on. The cost is real and the server
+     * carries it: a registration that never succeeds looks identical to one that did, and
+     * stale `lastSeenAt` is where that surfaces.
+     */
   }, [userId]);
 }
