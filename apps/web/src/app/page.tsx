@@ -38,7 +38,17 @@ export default async function Home() {
               {APP_NAME}
             </span>
           </Link>
-          <SessionNav session={session} />
+          <div className="flex items-center gap-2">
+            {/* CV-53. Present for a signed-in reader too, not only on the marketing branch:
+                the people most likely to want this page are the ones already testing, and
+                they never see the branch below. */}
+            <Link href="/beta">
+              <Button variant="ghost" size="sm">
+                For testers
+              </Button>
+            </Link>
+            <SessionNav session={session} />
+          </div>
         </header>
         <SignedInHome
           matches={await loadHomeMatches(session.user.id)}
@@ -70,6 +80,11 @@ export default async function Home() {
               </Button>
             </Link>
           ) : null}
+          <Link href="/beta">
+            <Button variant="ghost" size="sm">
+              For testers
+            </Button>
+          </Link>
           <SessionNav session={session} />
         </div>
       </header>
