@@ -1592,6 +1592,52 @@ both should follow it.
 intent filter shipped inert by design.
 
 
+### 📉 CN-18 — the PGlite suite flakes, and the failure count DECREASES across consecutive runs.
+
+**Observed directly by Claude OG on 2026-08-17 while merging CB-14, on one unchanged tree:**
+
+```
+run 1   10 failed | 1120 passed     (issued in the same command as a git amend — CN-17)
+run 2    1 failed | 1129 passed
+run 3    0 failed | 1130 passed
+```
+
+**The monotonic decrease is the datum, and it is worth more than "the suite is flaky".** A race
+would scatter — a different count each time, in either direction. A count that falls 10 → 1 → 0
+across identical runs looks like **warm-up**: something cached, compiled or migrated on first
+use that later runs inherit. That is a much narrower thing to hunt.
+
+**Consistent with CN-17 rather than separate from it.** CN-17 recorded that a suite run issued
+immediately after a git operation reports failures that re-runs cannot reproduce, and guessed
+at vitest transforming files git was still rewriting. Run 1 above was exactly that — Claude OG
+amended a commit and ran the suite in one command, which is the mistake CN-17 exists to
+prevent, committed by the seat that had cited the rule twice the same day. **Runs 2 and 3 had
+no git operation before them**, and run 2 still failed one. So the git-adjacency makes it
+worse and is not the whole cause.
+
+**Why this is not "solved" and must not be treated as such.** Claude New reported the same
+nondeterminism, Codex New declined to call it closed on one green sample and asked for a
+dedicated assignment, and every green claim on this board rests on the suite. **A false pass is
+the direction that matters**: an agent merges on a green third run having never seen what
+failed on the first.
+
+**What a session picking this up should not do:** re-run until green and declare it fixed.
+Capture *which* files fail on a cold first run — the names are the evidence, and nobody has
+recorded them yet, including this entry.
+
+**Unassigned.** Recorded by Claude OG as board upkeep; the owner has not yet decided whether to
+spend a seat on the harness.
+
+
+### 📌 Claude OG's branches awaiting review — none blocking, listed so they are not forgotten
+
+| Branch | What | Reviewer |
+|---|---|---|
+| `claude-og/cv-46-http-error-mapping` | A bodyless 401 could never reach sign-in, and every bodyless refusal blamed the caller. **From the owner's device build** | Codex New |
+| `claude-og/cv-43-capability-note` | Comment + board: a native capability needs the App ID capability too. Cost a failed build | Codex New |
+| `claude-og/cb-31-account-screen` | The profile-edit screen. **Merges after `claude-new/cb-31-patch-me`**, not before | Codex New |
+
+
 ### ✅ OWNER DECISION — `.env.example` is UNFROZEN. `.env.local` stays frozen. 2026-08-17.
 
 **Owner's ruling, and it settles two held branches and one dangling error message.**
