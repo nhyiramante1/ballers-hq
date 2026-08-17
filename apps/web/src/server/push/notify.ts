@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { matchPlayers, matches, pushTokens, venues, type Db } from "@campus-ball/db";
 import { LOCALE, TIMEZONE } from "@campus-ball/shared/config";
 import { countsAsConfirmed } from "@campus-ball/shared/match-rules";
@@ -75,10 +75,20 @@ export async function reminderRecipients(db: Db, matchId: string): Promise<strin
     .flatMap((player) => (player.userId ? [player.userId] : []));
   if (userIds.length === 0) return [];
 
+  /**
+   * **iOS only, and the filter is not cosmetic.** `push_tokens.platform` and the contract
+   * both admit `android`, and the first version of this function selected only the token —
+   * so an Android registration was handed to Apple's transport, refused, and then *deleted*
+   * by the retirement path. A blocker Codex New raised, found by a real-database mutation.
+   *
+   * Android rows are left intact for their own transport rather than filtered out of the
+   * table: CV-44 has just made app links work there, and FCM is the piece that is missing,
+   * not the registrations.
+   */
   const devices = await db
     .select({ token: pushTokens.token })
     .from(pushTokens)
-    .where(inArray(pushTokens.userId, userIds));
+    .where(and(inArray(pushTokens.userId, userIds), eq(pushTokens.platform, "ios")));
   return devices.map((device) => device.token);
 }
 

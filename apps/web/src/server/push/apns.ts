@@ -28,6 +28,13 @@ export const APNS_HOSTS = {
 export type ApnsEnvironment = keyof typeof APNS_HOSTS;
 
 /**
+ * Bounds a fan-out that would otherwise hang the invocation. Generous next to Apple's
+ * ordinary latency and far inside any platform function limit, so it fires only when
+ * something is genuinely wrong.
+ */
+export const SESSION_TIMEOUT_MS = 10_000;
+
+/**
  * **A TestFlight build is a production build and uses the production host**, while a build
  * installed from Xcode or an Expo dev client uses sandbox. This is the single most common
  * way a correct integration produces `BadDeviceToken` and reads as bad credentials: the
@@ -68,20 +75,24 @@ export function notificationBody(notification: PushNotification): string {
  * codebase is: the interesting behaviour is the classification, and it should be assertable
  * without a socket.
  *
- * - **410, or 400 `BadDeviceToken`, means the token is dead** — the app was deleted, or the
- *   token belongs to the other environment. Retiring it is the self-healing part: nothing
- *   else in this system ever removes a `push_tokens` row, so without this the table only
- *   grows and every future send repeats the same failure.
- * - **429 and 5xx are Apple's problem and may succeed later**, so they are failures rather
- *   than retirements. A token deleted on a transient 503 is gone for good and that device
- *   goes silent until the app happens to re-register.
+ * - **410 `Unregistered` is the only retirement signal.** It is Apple stating that this
+ *   device no longer has the app. Nothing else in this system removes a `push_tokens` row,
+ *   so this is the self-healing part: without it the table only grows and every send repeats
+ *   the same failure.
+ * - **400 `BadDeviceToken` is NOT proof the device is dead**, and treating it as such was a
+ *   blocker Codex New raised on the first version of this file. Apple answers it for a
+ *   *production* token sent to the sandbox host — so one wrong `APNS_ENVIRONMENT` deletes
+ *   every valid TestFlight token in the table. Worse, it does not self-correct: the app
+ *   re-registers on launch and the next reminder deletes the row again. A token that really
+ *   is malformed simply fails every time, which is visible in the logs and costs nothing.
+ * - **429 and 5xx are Apple's problem and may succeed later.** A token deleted on a
+ *   transient 503 is gone for good and that device goes silent until the app re-registers.
  */
 export type DeliveryOutcome = "delivered" | "retire_token" | "failed";
 
 export function deliveryOutcome(status: number, reason?: string): DeliveryOutcome {
   if (status === 200) return "delivered";
   if (status === 410) return "retire_token";
-  if (status === 400 && reason === "BadDeviceToken") return "retire_token";
   return "failed";
 }
 
@@ -161,23 +172,73 @@ export type ApnsSender = (
 export function createApnsSender(args: {
   tokenProvider: ApnsTokenProvider;
   environment: ApnsEnvironment;
+  /**
+   * Overrides the host derived from `environment`. **The seam exists for one reason**: a
+   * connection-level failure is the case that crashed the invocation, and it cannot be
+   * reached from a test without an endpoint that refuses. Mocking `node:http2` instead would
+   * assert that this code calls a function whose behaviour the test also defines, which is
+   * exactly the shape that let `server/qstash/**` agree with its own mistakes for months.
+   *
+   * Never set in production: `runtime.ts` does not pass it.
+   */
+  host?: string;
 }): ApnsSender {
   return async (deviceTokens, notification) => {
     if (deviceTokens.length === 0) return [];
 
-    const session = connect(apnsHost(args.environment));
     const providerToken = args.tokenProvider();
     const body = notificationBody(notification);
-    try {
+
+    /**
+     * **The session's own `error` event is handled, and that was a blocker.** `requestOne`
+     * handles per-stream errors, but a connection-level failure — a refused endpoint, DNS,
+     * TLS — emits on the *session*, and an unhandled `error` on an EventEmitter takes the
+     * process down. On a webhook that means the invocation dies after `recordReminderDue`
+     * has already committed, so the QStash retry answers `duplicate` and the fan-out is
+     * unrecoverable. Every pending device has to settle as `failed` instead.
+     *
+     * The timeout exists for the same reason in its quieter form: a session that neither
+     * connects nor errors would hang the invocation until the platform killed it, with the
+     * same unrecoverable outcome and no log saying why.
+     */
+    return new Promise<DeviceResult[]>((resolve) => {
+      const session = connect(args.host ?? apnsHost(args.environment));
+      const settled = new Map<string, DeviceResult>();
+      let done = false;
+
+      const finish = () => {
+        if (done) return;
+        done = true;
+        // Whatever has not answered is a failure, never a retirement: those devices were
+        // never judged by Apple at all.
+        const results = deviceTokens.map((token) =>
+          settled.get(token) ?? { token, status: 0, reason: "apns_session_failed", outcome: "failed" as const },
+        );
+        session.close();
+        resolve(results);
+      };
+
+      session.on("error", (error: Error) => {
+        for (const token of deviceTokens) {
+          if (!settled.has(token)) {
+            settled.set(token, { token, status: 0, reason: error.message, outcome: "failed" });
+          }
+        }
+        finish();
+      });
+      session.setTimeout(SESSION_TIMEOUT_MS, () => {
+        session.destroy();
+        finish();
+      });
+
       // In parallel over one session, which is what HTTP/2 multiplexing is for. A locked
       // match has at most a couple of dozen devices.
-      return await Promise.all(
-        deviceTokens.map((deviceToken) =>
-          requestOne(session, { deviceToken, providerToken, body }),
-        ),
-      );
-    } finally {
-      session.close();
-    }
+      void Promise.all(
+        deviceTokens.map(async (deviceToken) => {
+          const result = await requestOne(session, { deviceToken, providerToken, body });
+          settled.set(deviceToken, result);
+        }),
+      ).then(finish, finish);
+    });
   };
 }
