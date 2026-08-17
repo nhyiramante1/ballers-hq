@@ -14,6 +14,7 @@ import {
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { LEGACY_SQUAD_HANDLE, LEGACY_SQUAD_NAME } from "@campus-ball/shared/squad";
+import { computePlayerRating } from "@campus-ball/shared/rating";
 
 import { ApiError } from "../errors";
 import { createMatchService } from "../match/service";
@@ -287,6 +288,67 @@ describe("rating write and reveal against a real database", () => {
     expect(after?.rating).toBeGreaterThan(80);
     expect(history?.raterCount).toBe(2);
     expect(history?.matchScore).toBe(93);
+  });
+
+  it("places an older kickoff chronologically when later matches revealed first", async () => {
+    const world = await seedWorld(new Date(NOW.getTime() + 60_000));
+    const recentRating = computePlayerRating(Array.from(
+      { length: 10 },
+      () => ({ score: 99, raterCount: 3 }),
+    ));
+    const laterMatches = await harness.db.insert(matches).values(
+      Array.from({ length: 10 }, (_, index) => ({
+        slug: crypto.randomUUID().slice(0, 12),
+        squadId: world.match.squadId,
+        hostId: world.rater.id,
+        venueId: world.match.venueId,
+        kickoffAt: new Date(KICKOFF.getTime() + (index + 1) * 60_000),
+        durationMin: 90,
+        minPlayers: 2,
+        status: "settled" as const,
+        lockedAt: new Date(KICKOFF.getTime() - 60 * 60_000),
+        ratingsRevealAt: new Date(NOW.getTime() - 2 * 60 * 60_000),
+        ratingsRevealedAt: new Date(NOW.getTime() - 60 * 60_000),
+      })),
+    ).returning();
+    await harness.db.insert(ratingHistory).values(laterMatches.map((match) => ({
+      userId: world.ratee.id,
+      matchId: match.id,
+      before: 99,
+      after: 99,
+      matchScore: 99,
+      raterCount: 3,
+      ratingsStdDev: 0,
+    })));
+    await harness.db.update(profiles).set({ rating: recentRating })
+      .where(eq(profiles.userId, world.ratee.id));
+    for (const raterId of [world.rater.id, world.secondRater.id]) {
+      await submitRating(harness.db, {
+        matchId: world.match.id,
+        playerId: world.rateePlayer.id,
+        raterId,
+        input: { stars: 1 },
+        now: NOW,
+      });
+    }
+
+    await revealRatings(harness.db, {
+      matchId: world.match.id,
+      now: new Date(NOW.getTime() + 2 * 60_000),
+    });
+
+    const [profile] = await harness.db.select().from(profiles)
+      .where(eq(profiles.userId, world.ratee.id));
+    const [currentHistory] = await harness.db.select().from(ratingHistory).where(and(
+      eq(ratingHistory.userId, world.ratee.id),
+      eq(ratingHistory.matchId, world.match.id),
+    ));
+    expect(profile?.rating).toBe(recentRating);
+    expect(currentHistory).toMatchObject({
+      matchScore: 50,
+      after: recentRating,
+      raterCount: 2,
+    });
   });
 
   it("schedules one deterministic reveal message and records the handoff", async () => {

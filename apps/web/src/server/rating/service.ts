@@ -201,16 +201,31 @@ export async function revealRatings(
       const profile = profileById.get(aggregate.rateeId);
       if (!profile) throw new Error("A rated user has no player profile");
       const history = await tx.select({
+        matchId: ratingHistory.matchId,
+        kickoffAt: matches.kickoffAt,
         score: ratingHistory.matchScore,
         raterCount: ratingHistory.raterCount,
       }).from(ratingHistory)
         .innerJoin(matches, eq(matches.id, ratingHistory.matchId))
-        .where(eq(ratingHistory.userId, aggregate.rateeId))
-        .orderBy(asc(matches.kickoffAt));
-      const after = computePlayerRating([...history, {
+        .where(eq(ratingHistory.userId, aggregate.rateeId));
+      /**
+       * Reveals run in match-end order, not necessarily kickoff order: a long earlier match
+       * can reveal after a short later one. The engine's last-ten slice is positional, so
+       * appending the current match would silently force an older result into the window.
+       * Rebuild the chronology explicitly; match id is the stable tie-break for equal starts.
+       */
+      const chronologicalHistory = [...history, {
+        matchId: args.matchId,
+        kickoffAt: loaded.facts.kickoffAt,
         score: aggregate.score,
         raterCount: aggregate.raterCount,
-      }]);
+      }].sort((left, right) =>
+        left.kickoffAt.getTime() - right.kickoffAt.getTime() ||
+        left.matchId.localeCompare(right.matchId));
+      const after = computePlayerRating(chronologicalHistory.map(({ score, raterCount }) => ({
+        score,
+        raterCount,
+      })));
       await tx.insert(ratingHistory).values({
         userId: aggregate.rateeId,
         matchId: args.matchId,
