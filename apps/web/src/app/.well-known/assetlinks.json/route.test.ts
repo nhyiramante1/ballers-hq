@@ -1,7 +1,7 @@
 import { BUNDLE_ID } from "@campus-ball/shared/config";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { GET, normalizeFingerprint } from "./route";
+import { GET, isCompleteFingerprint, normalizeFingerprint } from "./route";
 
 /**
  * CV-44. Tested for the reason CV-43 was: **every failure mode here is silent.** A wrong
@@ -56,20 +56,59 @@ describe("assetlinks.json", () => {
     expect(await response.json()).toMatchObject({ error: "not_configured" });
   });
 
+  /**
+   * **The blocker Codex New found, and my own test had encoded the gap** — it asserted that
+   * `"ab:cd:ef"` normalises to `"AB:CD:EF"` as though a three-byte value were acceptable
+   * input. It is a paste that stopped early, and serving it publishes a document that is
+   * syntactically valid, verifies nothing, reports no error, and may sit in Google's cache
+   * in that state.
+   */
+  it.each([
+    ["truncated", "AB:CD:EF"],
+    ["non-hex", FINGERPRINT.replace("AB", "ZZ")],
+    ["one byte short", FINGERPRINT.split(":").slice(0, 31).join(":")],
+    ["unseparated", FINGERPRINT.replace(/:/g, "")],
+  ])("refuses a %s fingerprint with the same 503 as a missing one", async (_label, value) => {
+    vi.stubEnv("ANDROID_CERT_FINGERPRINT", value);
+
+    const response = GET();
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ error: "not_configured" });
+  });
+
   describe("normalizeFingerprint", () => {
     /**
-     * The value arrives pasted from a terminal, and every one of these spellings is the same
-     * key. A mismatch does not error — it fails verification silently, which is the whole
-     * hazard of this file.
+     * Normalisation only. Whether the result is a *usable* fingerprint is
+     * `isCompleteFingerprint`'s question, and the route asks both — which is the separation
+     * the first version of this file did not have.
      */
     it("accepts the spellings a paste produces", () => {
-      expect(normalizeFingerprint("  ab:cd:ef  ")).toBe("AB:CD:EF");
-      expect(normalizeFingerprint("AB:CD:EF\n")).toBe("AB:CD:EF");
-      expect(normalizeFingerprint("AB:CD: EF")).toBe("AB:CD:EF");
+      expect(normalizeFingerprint(`  ${FINGERPRINT.toLowerCase()}  `)).toBe(FINGERPRINT);
+      expect(normalizeFingerprint(`${FINGERPRINT}\n`)).toBe(FINGERPRINT);
+      expect(normalizeFingerprint(FINGERPRINT.replace(":", ": "))).toBe(FINGERPRINT);
     });
 
     it("leaves an already-correct value untouched", () => {
       expect(normalizeFingerprint(FINGERPRINT)).toBe(FINGERPRINT);
+    });
+  });
+
+  describe("isCompleteFingerprint", () => {
+    it("accepts exactly 32 colon-separated hex bytes", () => {
+      expect(isCompleteFingerprint(FINGERPRINT)).toBe(true);
+      expect(FINGERPRINT.split(":")).toHaveLength(32);
+    });
+
+    it("rejects a value that is one byte too short or too long", () => {
+      expect(isCompleteFingerprint(FINGERPRINT.split(":").slice(0, 31).join(":"))).toBe(false);
+      expect(isCompleteFingerprint(`${FINGERPRINT}:AB`)).toBe(false);
+    });
+
+    it("rejects lowercase, since the route validates only after normalising", () => {
+      // Not a judgement about the input: it is the contract between the two functions, and
+      // checking them in the wrong order would refuse every ordinary paste.
+      expect(isCompleteFingerprint(FINGERPRINT.toLowerCase())).toBe(false);
     });
   });
 });

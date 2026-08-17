@@ -45,13 +45,39 @@ export function normalizeFingerprint(value: string): string {
   return value.trim().toUpperCase().replace(/\s+/g, "");
 }
 
+/**
+ * A SHA-256 fingerprint is **32 bytes**, colon-separated — nothing shorter is a truncated
+ * version of one, it is simply not one.
+ *
+ * **Normalising without validating was a blocker Codex New raised**, and my own test had
+ * encoded the gap: it asserted `"ab:cd:ef"` normalises to `"AB:CD:EF"` as though a
+ * three-byte value were an acceptable input. It is a paste that stopped early, and publishing
+ * it produces a document that is syntactically valid, verifies nothing, reports no error, and
+ * may be cached by Google in that state — the exact failure the 503 branch exists to prevent,
+ * reached through the front door instead.
+ */
+export function isCompleteFingerprint(value: string): boolean {
+  return /^[0-9A-F]{2}(:[0-9A-F]{2}){31}$/.test(value);
+}
+
 export function GET() {
-  const fingerprint = process.env.ANDROID_CERT_FINGERPRINT;
-  if (!fingerprint) {
+  const configured = process.env.ANDROID_CERT_FINGERPRINT;
+  const fingerprint = configured ? normalizeFingerprint(configured) : "";
+
+  /**
+   * **Missing and malformed refuse identically, and one error code covers both.** A value
+   * that is present but not a complete fingerprint is not a different situation from an
+   * absent one — in each case this server has no usable configuration, and publishing
+   * anything would put an unverifiable document into Google's cache. The message names which
+   * it was, so a log can tell them apart without the payload shape changing.
+   */
+  if (!isCompleteFingerprint(fingerprint)) {
     return new Response(
       JSON.stringify({
         error: "not_configured",
-        message: "ANDROID_CERT_FINGERPRINT is not set. See .env.example.",
+        message: configured
+          ? "ANDROID_CERT_FINGERPRINT is not a complete SHA-256 fingerprint (32 colon-separated hex bytes). See .env.example."
+          : "ANDROID_CERT_FINGERPRINT is not set. See .env.example.",
       }),
       { status: 503, headers: { "content-type": "application/json" } },
     );
@@ -64,7 +90,7 @@ export function GET() {
         target: {
           namespace: "android_app",
           package_name: BUNDLE_ID,
-          sha256_cert_fingerprints: [normalizeFingerprint(fingerprint)],
+          sha256_cert_fingerprints: [fingerprint],
         },
       },
     ]),
