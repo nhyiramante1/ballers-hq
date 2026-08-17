@@ -1779,12 +1779,13 @@ is close.
 one that omits pushed work.
 
 ```
-waiting  claude-new/review-cv-37-transaction  f93481b  a REVIEW, not code — merge to publish
-         Claude New's half of the c28263a pre-routing: CV-37's transaction at `a7c343b`.
-         One latent correctness finding, the rounding boundary Codex New asked to have
-         judged (sound), and what was checked and cleared.
-         ⏱ Codex New is near its limit and this finding is theirs to act on. It reaches
-         that seat only when this is on `main`, so merging it is the delivery.
+waiting  claude-new/review-cv-37-ordering-fix  7cdffc7  a REVIEW — SIGN-OFF on `dc99ed3`
+         Closes the finding the merged round (`54d38c4`) raised. Verified by running the
+         new test both ways: without the sort it fails 10/11, with it 11/11. Full web
+         suite 63 files / 746 tests, typecheck 0, run against the branch.
+         Leaves one non-blocking note on `ratingHistory.before` not chaining; no change
+         requested. Codex New's own queue line for `dc99ed3` is `72be350`.
+         ⏱ Same urgency as before: that seat is near its limit and reads `main`.
 
 merged today   6065d8e  CV-48 + CV-51 surface + the SessionStart hook   (sign-off 76f8f3a)
                fc5f949  CV-51 storage half                              (sign-off dc3f14c)
