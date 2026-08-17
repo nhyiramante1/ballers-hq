@@ -6,6 +6,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { ProfileFields } from '@/components/account/profile-fields';
 import {
+  accountControls,
   profileFormErrors,
   profileFormFrom,
   profileUpdateFrom,
@@ -64,7 +65,12 @@ export default function AccountScreen() {
    * flight, and the response's `setForm(profileFormFrom(updated))` overwrites edits made
    * after it was sent. Two responses can also land out of order.
    */
-  const busy = pending || saving;
+  const controls = accountControls({
+    signingOut: pending,
+    saving,
+    hasChanges: update !== null,
+    errorCount: errors.length,
+  });
 
   async function save() {
     // Guarded here as well as by `disabled`, because a disabled prop is a rendering
@@ -149,7 +155,7 @@ export default function AccountScreen() {
           <ProfileFields
             form={form}
             errors={errors}
-            disabled={busy}
+            disabled={controls.fieldsDisabled}
             onChange={(patch) => setForm({ ...form, ...patch })}
             onTogglePosition={(position) =>
               setForm({ ...form, positions: togglePosition(form.positions, position) })}
@@ -158,10 +164,10 @@ export default function AccountScreen() {
               is null exactly then, and a Save that is always tappable would report success
               for an operation that did nothing. Present and disabled while invalid, because
               there the reader has made an edit and the per-field message says why. */}
-          {update !== null && (
+          {controls.saveVisible && (
             <ActionButton
               label={saving ? 'Saving…' : 'Save changes'}
-              disabled={busy || errors.length > 0}
+              disabled={controls.saveDisabled}
               onPress={save}
             />
           )}
@@ -177,9 +183,7 @@ export default function AccountScreen() {
       <ActionButton
         label={pending ? 'Signing out…' : 'Sign out'}
         tone="secondary"
-        // Also gated on a save in flight: signing out mid-write drops the session under a
-        // request whose response would then arrive for a screen that has navigated away.
-        disabled={busy}
+        disabled={controls.signOutDisabled}
         onPress={signOut}
       />
 
