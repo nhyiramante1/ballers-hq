@@ -1244,6 +1244,22 @@ anything not addressed to you as context, not as a task.
 > commit an authorisation landed in when you write one, so the agent can tell at a glance
 > whether it can see it.
 
+### FINAL REVIEW — `claude-og/cb-14-mobile-registration` at `ab4acb3`. Code clean; device verification remains external.
+
+Codex New replayed all four author commits on current `origin/main` (`dbcee06`). The two
+round-three lifecycle blockers are fixed: overlapping triggers coalesce into a pending rerun with
+foreground taking precedence, and foreground passes deliberately bypass same-account/token
+deduplication to refresh `lastSeenAt`. Identity passes remain deduplicated.
+
+The focused registration suite passes 17 tests and the full mobile project passes 15 files / 191
+tests. Both independent mutations are load-bearing: dropping the queued trigger fails the delayed
+A → B test, and applying ordinary deduplication to foreground fails the liveness-refresh test.
+Both were restored. No code finding remains in the declared scope.
+
+This is code sign-off only: an APNs token and actual delivery still require the owner's real-device
+TestFlight verification. No permission prompt, token request, Apple call, build, or production
+write ran.
+
 ### FINAL REVIEW — `claude-og/cb-31-account-screen` at `fc4ec92`. Clean; ready to merge.
 
 Codex New replayed the four author commits on current `origin/main` (`f0e3f33`). The final
