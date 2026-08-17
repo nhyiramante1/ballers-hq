@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { pushRegistrationStep, shouldRegister, type PushPermission } from './push-registration';
+import {
+  pushRegistrationStep,
+  runPushRegistration,
+  shouldRegister,
+  type PushPermission,
+  type PushRegistrationDeps,
+} from './push-registration';
 
 const state = (overrides: Partial<Parameters<typeof pushRegistrationStep>[0]> = {}) => ({
   isDevice: true,
@@ -83,5 +89,97 @@ describe('shouldRegister', () => {
     expect(shouldRegister({
       token: 'abc', userId: 'b', last: { token: 'abc', userId: 'a' },
     })).toBe(true);
+  });
+});
+
+/**
+ * CB-14 round two. The orchestration test Codex New asked for.
+ *
+ * The blocker it pins: keying `shouldRegister` by account was correct and inert, because the
+ * hook's effect ran once at mount and never observed the transition. The predicate knew A → B
+ * needed a re-registration; nothing asked it. These tests drive the pass across transitions,
+ * which is the thing that was never exercised.
+ */
+describe('runPushRegistration across identity transitions', () => {
+  function harness(overrides: Partial<PushRegistrationDeps> = {}) {
+    const registered: { token: string; userId: string }[] = [];
+    let userId: string | null = null;
+    const deps: PushRegistrationDeps = {
+      isDevice: () => true,
+      getUserId: async () => userId,
+      getPermission: async () => 'granted',
+      requestPermission: async () => 'granted',
+      // The same device token throughout — that is the whole point. A changed token would
+      // make re-registration trivially correct and prove nothing about the account.
+      getDeviceToken: async () => 'device-token-1',
+      register: async (args) => { registered.push(args); },
+      ...overrides,
+    };
+    return { deps, registered, signIn: (id: string | null) => { userId = id; } };
+  }
+
+  it('registers for A, then again for B on the same device and token', async () => {
+    const { deps, registered, signIn } = harness();
+    let last = null as Awaited<ReturnType<typeof runPushRegistration>>;
+
+    // Launched signed out: nothing registered, and no prompt spent.
+    last = await runPushRegistration(deps, last);
+    expect(registered).toEqual([]);
+
+    signIn('user-a');
+    last = await runPushRegistration(deps, last);
+
+    signIn(null);
+    last = await runPushRegistration(deps, last);
+
+    signIn('user-b');
+    last = await runPushRegistration(deps, last);
+
+    /**
+     * The failure this prevents: the server's upsert is token-keyed and transfers ownership on
+     * re-registration, so without the second write the row stays with A — and A's reminders
+     * arrive on B's phone while B receives none.
+     */
+    expect(registered).toEqual([
+      { token: 'device-token-1', userId: 'user-a' },
+      { token: 'device-token-1', userId: 'user-b' },
+    ]);
+  });
+
+  it('does not re-register the same account on a repeated pass', async () => {
+    const { deps, registered, signIn } = harness();
+    signIn('user-a');
+
+    let last = await runPushRegistration(deps, null);
+    last = await runPushRegistration(deps, last);
+    last = await runPushRegistration(deps, last);
+
+    expect(registered).toHaveLength(1);
+  });
+
+  it('never asks for permission while signed out', async () => {
+    let asked = 0;
+    const { deps } = harness({ getPermission: async () => 'undetermined', requestPermission: async () => { asked += 1; return 'granted'; } });
+
+    await runPushRegistration(deps, null);
+
+    // iOS gives one system dialog per install. Spending it on a launch with no account to
+    // attach a token to wastes the only chance this app gets.
+    expect(asked).toBe(0);
+  });
+
+  it('stops after a declined prompt without fetching a token', async () => {
+    let tokenReads = 0;
+    const { deps, registered, signIn } = harness({
+      getPermission: async () => 'undetermined',
+      requestPermission: async () => 'denied',
+      getDeviceToken: async () => { tokenReads += 1; return 'device-token-1'; },
+    });
+    signIn('user-a');
+
+    await runPushRegistration(deps, null);
+
+    expect(tokenReads).toBe(0);
+    expect(registered).toEqual([]);
   });
 });

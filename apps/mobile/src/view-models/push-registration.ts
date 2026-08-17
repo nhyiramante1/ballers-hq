@@ -84,3 +84,64 @@ export function shouldRegister(args: {
   if (args.last.token !== args.token) return true;
   return args.last.userId !== args.userId;
 }
+
+/**
+ * The IO one registration pass needs, injected so the pass itself can be tested.
+ *
+ * **This exists because of Codex New's round-two blocker, and the blocker is worth stating.**
+ * Round one keyed `shouldRegister` by account, which was correct and useless: the hook mounted
+ * once, its effect depended only on a stable API object, and so it **never ran again**. The
+ * predicate knew A → B needed a re-registration and nothing ever asked it. The test proved the
+ * pure function; no caller invoked it for B.
+ *
+ * That is the third time in one day that extracting a rule, testing the extract and leaving the
+ * caller unverified has produced a passing suite over a broken feature. So the orchestration —
+ * the sequence of asks and the decision to write — moves here too, where a test can drive it
+ * across transitions without a device.
+ */
+export type PushRegistrationDeps = {
+  isDevice: () => boolean;
+  /** Null when signed out, unreachable, or the session has expired. */
+  getUserId: () => Promise<string | null>;
+  getPermission: () => Promise<PushPermission>;
+  requestPermission: () => Promise<PushPermission>;
+  getDeviceToken: () => Promise<string | null>;
+  register: (args: { token: string; userId: string }) => Promise<void>;
+};
+
+/**
+ * One pass: decide, ask if needed, and register if the account or token has moved.
+ *
+ * Returns what the caller should remember. **Returning it rather than mutating** is what lets
+ * a test run signed-out → A → B as three ordinary calls and assert what each one wrote.
+ */
+export async function runPushRegistration(
+  deps: PushRegistrationDeps,
+  last: LastRegistration | null,
+): Promise<LastRegistration | null> {
+  if (!deps.isDevice()) return last;
+
+  // Resolved before the permission prompt, so a signed-out pass never spends the one system
+  // dialog iOS gives this install.
+  const userId = await deps.getUserId();
+  const step = pushRegistrationStep({
+    isDevice: true,
+    userId,
+    permission: await deps.getPermission(),
+  });
+
+  if (step.action === 'skip' || userId === null) return last;
+
+  if (step.action === 'ask') {
+    // Re-read rather than assumed: somebody can decline, and continuing would fetch a token
+    // this app is not allowed to use.
+    if ((await deps.requestPermission()) !== 'granted') return last;
+  }
+
+  const token = await deps.getDeviceToken();
+  if (token === null || token === '') return last;
+  if (!shouldRegister({ token, userId, last })) return last;
+
+  await deps.register({ token, userId });
+  return { token, userId };
+}
