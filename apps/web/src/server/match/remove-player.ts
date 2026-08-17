@@ -4,6 +4,7 @@ import { acceptsMatchActions } from "@campus-ball/shared/match-rules";
 import type { MatchStatus, PlayerSource } from "@campus-ball/shared";
 import { ApiError } from "../errors";
 import { loadMatchForUpdate, recordEvent } from "./repository";
+import { promoteFromWaitlist } from "./rsvp";
 import { deriveStatus } from "./state";
 import { applyStatusTransition } from "./transition";
 
@@ -106,6 +107,23 @@ export async function removePlayer(
       userId: args.hostId,
       payload: { playerId: args.playerId, name: target?.guestName ?? null },
     });
+
+    /**
+     * The freed place is offered to the waitlist, exactly as `setRsvp` does — the finding
+     * left open when this route shipped.
+     *
+     * **Before the status is derived, not after, and the ordering is the behaviour.** A
+     * locked match at its cap that loses one confirmed player and promotes one waitlisted
+     * player has the same confirmed count it started with. Promoting afterwards would derive
+     * `at_risk` from the momentary gap and fire the at-risk transition — telling the squad a
+     * ball is in trouble because the host corrected a typo, which is the false alarm this
+     * product exists to avoid.
+     *
+     * The promoted ids are not returned. `setRsvp` returns them and no caller reads them;
+     * the roster the route sends back already carries the promotion, and inventing a second
+     * unread channel would be the shape CB-24 was briefed to hunt.
+     */
+    await promoteFromWaitlist(tx, args.matchId, now);
 
     const after = await loadMatchForUpdate(tx, args.matchId);
     const statusAfter = deriveStatus(after.facts, after.players, after.roles, now);
