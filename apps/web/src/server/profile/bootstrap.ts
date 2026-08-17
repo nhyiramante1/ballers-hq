@@ -8,6 +8,8 @@ import type {
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { profiles, schema, users, type Db } from "@campus-ball/db";
 import { profileSeed, type ProfileIdentity, type ProfileSeed } from "./model";
+import { ensureLegacySquadMembership } from "../squad/bootstrap";
+import type { DbLike } from "../match/repository";
 
 export { profileDisplayName } from "./model";
 
@@ -57,6 +59,12 @@ export function withProfileCreation(
   return { ...adapter, create };
 }
 
+/** Application rows that must exist before a newly authenticated account can be used. */
+export async function bootstrapApplicationUser(db: DbLike, seed: ProfileSeed): Promise<void> {
+  await db.insert(profiles).values(seed);
+  await ensureLegacySquadMembership(db, seed.userId);
+}
+
 /**
  * Better Auth queues `user.create.after` hooks until after its transaction commits.
  * This adapter supplies a real Drizzle transaction and inserts the profile from the
@@ -73,7 +81,7 @@ export function profileAwareDrizzleAdapter(db: Db): DBAdapterInstance {
           schema: authSchema,
         })(options);
         const transactionAdapter = withProfileCreation(transactionBase, async (seed) => {
-          await tx.insert(profiles).values(seed);
+          await bootstrapApplicationUser(tx, seed);
         });
         return callback(transactionAdapter);
       },

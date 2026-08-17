@@ -1,7 +1,8 @@
-import { squads, type Db } from "@campus-ball/db";
+import { squads } from "@campus-ball/db";
 import { LEGACY_SQUAD_HANDLE } from "@campus-ball/shared/squad";
 import { eq } from "drizzle-orm";
 import { ApiError } from "../errors";
+import type { DbLike } from "../match/repository";
 
 /**
  * Squad reads, at the minimum CB-27 needs.
@@ -24,7 +25,7 @@ import { ApiError } from "../errors";
  * a group the backfill will later contradict. Failing is the honest answer, and after CV-22
  * it surfaces as a diagnosable `internal_error` 500 rather than a silent 401.
  */
-export async function legacySquadId(db: Db): Promise<string> {
+export async function legacySquadId(db: DbLike): Promise<string> {
   const [squad] = await db
     .select({ id: squads.id })
     .from(squads)

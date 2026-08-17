@@ -1,10 +1,11 @@
-import { and, asc, eq, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, or } from "drizzle-orm";
 import {
   getDb,
   matchPlayers,
   matchRoles,
   matches,
   profiles,
+  squadMembers,
   squads,
   users,
   venues,
@@ -147,6 +148,63 @@ function toRole(
   };
 }
 
+/**
+ * Which matches this viewer may see at all — CB-35.
+ *
+ * **`list()` filtered on `ne(status, "draft")` and nothing else**, so every signed-in caller
+ * saw every published match in the system and could read each one's full roster — names,
+ * avatars, RSVP states, attendance, check-in, badges. CB-28 established the opposite
+ * principle for squads days earlier: `searchSquads` withholds rosters from non-members,
+ * because a member of one squad is a stranger to every other. `matches.squad_id` appeared in
+ * this file only as a join for the `squad` field and twice inside `create` — never as a
+ * filter.
+ *
+ * ## The rule, and why it is three clauses rather than one
+ *
+ * **Squad membership alone is not enough, and getting that wrong is worse than the gap.** A
+ * member of squad A who joined a squad B match before this landed still holds a
+ * `matchPlayers` row in it. Scoping by membership alone would make a match they are *playing
+ * in* vanish from their own screen with no route back — which is CV-39, a live defect this
+ * board already paid for, reintroduced by a privacy fix.
+ *
+ * So: a match in one of my squads, **or** a match I am on the roster of, **or** one I host.
+ * The third is belt-and-braces — a host always has a roster row today — but it is one
+ * comparison, and a host who cannot see their own match is the worst failure of the three.
+ *
+ * ## Scope, stated rather than assumed
+ *
+ * Used by `list`, `get` and `getBySlug` together, because closing enumeration while leaving
+ * direct reads open would fix the row's headline and not the exposure underneath it. The
+ * contract's own `matchBySlug` docblock already states the invariant this implements: *a
+ * non-member cannot enumerate or read a squad's matches.*
+ *
+ * **Refused as `not_found`, never `403`.** `searchSquads` answers a non-member with a 403
+ * deliberately — squads are globally searchable, so their existence is not a secret. A match
+ * is the opposite: a 403 would confirm both that the id exists and which squad it belongs
+ * to. Same refusal, two codes, because the two leak differently.
+ *
+ * **This is a product-visible boundary and it is the owner's to overturn.** Today production
+ * has one squad, so nothing changes for anybody; the day there are two, a link shared across
+ * squads stops resolving in-app until the recipient joins. The squads brief makes joining
+ * immediate and search global, so that path exists — but it is a decision, not a mechanic.
+ */
+function visibleToViewer(db: Db, userId: string) {
+  const mySquadIds = db
+    .select({ squadId: squadMembers.squadId })
+    .from(squadMembers)
+    .where(eq(squadMembers.userId, userId));
+  const myRosterMatchIds = db
+    .select({ matchId: matchPlayers.matchId })
+    .from(matchPlayers)
+    .where(eq(matchPlayers.userId, userId));
+
+  return or(
+    inArray(matches.squadId, mySquadIds),
+    inArray(matches.id, myRosterMatchIds),
+    eq(matches.hostId, userId),
+  );
+}
+
 async function loadDetail(
   db: Db,
   matchId: string,
@@ -167,6 +225,14 @@ async function loadDetail(
   if (base.match.status === "draft" && base.match.hostId !== userId) {
     throw new ApiError("not_found", "Match not found");
   }
+  // CB-35. Asked as a second query rather than folded into the select above, so the refusal
+  // is one branch that every caller of `loadDetail` passes through — `get`, `getBySlug` and
+  // each row `list` expands. A `where` on the join would have to be repeated at all three.
+  const [visible] = await db
+    .select({ id: matches.id })
+    .from(matches)
+    .where(and(eq(matches.id, matchId), visibleToViewer(db, userId)));
+  if (!visible) throw new ApiError("not_found", "Match not found");
 
   const playerRows = await db
     .select({ matchPlayer: matchPlayers, userName: users.name, userImage: users.image, profile: profiles })
@@ -354,7 +420,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
       const rows = await db
         .select({ id: matches.id, hostId: matches.hostId })
         .from(matches)
-        .where(ne(matches.status, "draft"))
+        .where(and(ne(matches.status, "draft"), visibleToViewer(db, userId)))
         .orderBy(asc(matches.kickoffAt));
       const hostedDrafts = await db
         .select({ id: matches.id })
