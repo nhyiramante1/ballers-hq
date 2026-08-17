@@ -165,3 +165,22 @@ describe("APP_STORE_RELEASE", () => {
     expect(() => assertAuthProvidersConfigured()).toThrowError(/must be either/);
   });
 });
+
+describe("CHECKIN_GEOFENCE_BYPASS", () => {
+  it("defaults to enforcing the geofence when unset", async () => {
+    const { env } = await import("./env");
+    expect(env.checkInGeofenceBypass).toBe(false);
+  });
+
+  it("enables only for the exact true value", async () => {
+    vi.stubEnv("CHECKIN_GEOFENCE_BYPASS", "true");
+    const { env } = await import("./env");
+    expect(env.checkInGeofenceBypass).toBe(true);
+  });
+
+  it("rejects ambiguous permissive values", async () => {
+    vi.stubEnv("CHECKIN_GEOFENCE_BYPASS", "1");
+    const { env } = await import("./env");
+    expect(() => env.checkInGeofenceBypass).toThrowError(/must be either/);
+  });
+});

@@ -108,6 +108,13 @@ export function assertAppleClientSecretUsable(
 }
 
 export const env = {
+  /**
+   * Temporary CB-39 testing switch. Unset and explicit false both enforce the geofence;
+   * invalid values fail loudly rather than accidentally making production permissive.
+   */
+  get checkInGeofenceBypass() {
+    return explicitBoolean("CHECKIN_GEOFENCE_BYPASS");
+  },
   get appStoreRelease() {
     return explicitBoolean("APP_STORE_RELEASE");
   },

@@ -58,5 +58,24 @@ describe("check-in rules", () => {
 
   it("accepts a position exactly at the venue pin", () => {
     expect(decide().distanceM).toBe(0);
+    expect(decide().verificationSkipped).toBe(false);
+  });
+
+  it("bypasses only the radius comparison while preserving the measured distance", () => {
+    const submitted = { lat: 40.7128, lng: -74.006, accuracyM: 12 };
+    const expectedDistance = distanceMetres(submitted, phiChi);
+
+    expect(decide({ submitted, bypassGeofence: true })).toMatchObject({
+      attendance: "present",
+      distanceM: expectedDistance,
+      verificationSkipped: true,
+    });
+  });
+
+  it("still enforces the check-in window while the geofence is bypassed", () => {
+    expect(() => decide({
+      now: new Date(kickoffAt.getTime() + 90 * 60_000),
+      bypassGeofence: true,
+    })).toThrowError(expect.objectContaining({ code: "outside_checkin_window" }));
   });
 });

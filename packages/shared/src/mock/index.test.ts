@@ -133,6 +133,19 @@ describe("mock match API", () => {
     await expectCode(api.checkIn(match.id, input), "already_checked_in");
   });
 
+  it("reports that the mock's normal geofence verification was not skipped", async () => {
+    const api = createMockApi();
+    const match = (await api.listMatches())[0];
+    if (!match) throw new Error("Missing fixture match");
+    api.advanceTo(new Date(new Date(match.kickoffAt).getTime() - 10 * 60_000));
+
+    await expect(api.checkIn(match.id, {
+      lat: match.venue.lat,
+      lng: match.venue.lng,
+      accuracyM: 5,
+    })).resolves.toMatchObject({ checkInVerificationSkipped: false });
+  });
+
   it("keeps state within an instance", async () => {
     const state = createFixtureState();
     const match = state.matches[0];
