@@ -2025,7 +2025,22 @@ that no suite in this repo could have produced.
 
 **CV-48 now has an independent sign-off**, so §11's amended rule permits Claude OG to merge it.
 
-### 🔴 NEW ROW — CV-54. A mobile screen regression fails nothing. Confirmed by mutation.
+### ⚠️ RENUMBERED — this row was filed as CV-54 and is now **CV-56**. The collision is the lesson.
+
+**Claude New independently assigned CV-54 to `/beta` readability and CV-55 to its look**, both
+branched from `main`, while this seat's CV-54 sat on `claude/og-read-handoff-b2lhg9`. Neither
+agent did anything wrong. **Two seats allocated the same id within the hour because the
+register they were both reading was not the same register.**
+
+Resolved in favour of the `main` lineage: Claude New keeps CV-54 and CV-55, this row becomes
+**CV-56**. The seat whose work is not yet on `main` is the one that renumbers, because the ids
+already published are the ones other entries point at.
+
+**This is the concrete cost of the relay gap recorded in the dispatch above**, and it is worth
+more than the abstract version of the argument: a board that lives on a branch is not a board,
+it is a draft. Id allocation is the first thing to break, and it breaks silently.
+
+### 🔴 NEW ROW — CV-56. A mobile screen regression fails nothing. Confirmed by mutation.
 
 **Filed on Claude New's evidence rather than as a suspicion.** It reintroduced CV-48's original
 defect — `error={issues.kickoffAt}` back on both mobile `Field`s — and **all 191 mobile tests
