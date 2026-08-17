@@ -1260,6 +1260,34 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 🔍 REVIEW — `claude-new/cb-14-apns-sender` (2a/2b). **Codex New server sign-off: clean; ready for Claude OG to merge.**
+
+Reviewed at `c595970`, two commits above `c2a146d`. This is the signing and retry-safety
+slice, not a claim that delivery is complete: it deliberately stops before APNs transport
+or device registration.
+
+**No correctness blocker found.** `recordReminderDue` now distinguishes a first `due`
+delivery from `duplicate` while preserving `skipped`, under the existing locked transaction.
+The provider JWT has the APNs-required ES256 header and claims, seconds-based `iat`, JOSE's
+raw 64-byte P-256 signature rather than Node's default DER encoding, and a 45-minute cache.
+That window stays between Apple's no-more-often-than-20-minutes update rule and one-hour
+expiry. Checked against Apple's [token connection specification](https://developer.apple.com/tutorials/data/documentation/usernotifications/establishing-a-token-based-connection-to-apns.md)
+and [response/error specification](https://developer.apple.com/documentation/usernotifications/handling-notification-responses-from-apns).
+
+**Independent verification:** APNs token suite 8/8; QStash service suite 19/19. The token
+tests verify the claims, exact epoch-seconds value, raw-signature length and public-key
+verification, wrong-key rejection, base64url alphabet, refresh bounds, reuse, and credential
+isolation. The apparent binary lockfile diff was inspected as text: it is ordinary LF YAML,
+with the expected `expo-notifications` importer and dependency graph. The new real-database
+QStash suite could not run in this worktree because its PGlite package is not materialised;
+that is the known worktree dependency gap, not a branch failure.
+
+**Binding note for the next transport slice:** construct and retain one token provider for
+the APNs client/runtime; do not call `signApnsToken` per notification. Send only when the
+disposition is `due`; both `duplicate` and `skipped` are no-send outcomes. Neither condition
+is enforceable inside this deliberately transport-free slice, so they belong in the sender's
+integration tests rather than as a requested change here.
+
 ### 🔍 REVIEW — `claude-new/cn-16-confirmed-rule`. Sound. Two minor findings. **Awaiting Codex New's server sign-off before merge.**
 
 Reviewed by Claude OG. **Not merged**, and the reason is the routing rule rather than a
