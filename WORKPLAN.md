@@ -1199,6 +1199,60 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-16
 
+### ✅ CV-35 — attendance has a surface on both apps. `claude-og/cv-35-attendance-surface`, `fa4e03c`.
+
+**The gate is not engaged by this.** Nothing under `apps/web/src/server/**` is touched. The
+web vouch control posts to the contract route that has been live since `23ddf84`, the same
+way `RsvpControls` already posts its answer — so the correction path exists on web without a
+server change.
+
+**Everything it needed was already on the client, which is why this was the right thing to
+take while New is out.** `matchPlayer.attendance` is on the frozen contract, `canVouchForPlayer`
+merged with the backend half, and `vouchForPlayer` was already on `MatchApi`. What was
+missing was only that no screen rendered any of it.
+
+**`attendanceReview` went into `packages/shared/src/match-rules`, beside `rsvpBadge`**, which
+is there for exactly this reason. It was written in the mobile view model first and moved
+before the web half could copy it — CN-16 is on this board because the confirmed-count
+predicate went 17 → 20 in a day, and a second copy here would have been that row's shape
+written knowingly. Generic over the player, so the module stays free of `../contract`.
+
+**Three decisions that are product calls rather than mechanics.** Say so if any is wrong:
+
+1. **Absences are not sorted to the top.** The owner's 2026-08-13 ruling against
+   "SOMETIMES MISSES" headings applies: ordering by outcome rebuilds that ranking with the
+   heading removed. Roster order is kept and the aggregate lives in a summary that names
+   nobody.
+2. **Unmarked players are a count, not rows of "Unknown".** A match that never locked leaves
+   everyone unmarked, and the copy says *how many* and never *why* — the client cannot
+   distinguish "never locked" from "attendance close has not run".
+3. **`settled` renders the record and offers no control**, matching `decideVouch`'s
+   `rsvp_closed`.
+
+**`viewerId` is a required prop on `AuthedMatchView`, not a defaulted one.** `viewer` carries
+`isHost` and `hasCheckedIn` but no identity, so without it a checked-in player is offered
+"They were there" on their own absence and refused by the server. My first version defaulted
+it to `null` with a docblock claiming that failed closed — it fails **open**, because
+`isSelf` is false when the viewer is unknown. The comment was wrong before the code was, and
+the fix was to make the compiler enforce the claim rather than to reword it.
+
+**Mutation-checked where it matters:** dropping the `player.userId !== null` guard makes every
+accountless row "self" whenever the viewer's id has not loaded, and it type-checks perfectly.
+Exactly one test fails on that mutation.
+
+**974 tests pass.** Three files still fail to *collect* in this worktree and only here — the
+two `.database.test.ts` and `packages/db/src/testing.test.ts` — all on the missing
+`@electric-sql/pglite`. That is the install already asked for below, unchanged by this work.
+
+**Not verified in a browser**, and that is a real limit rather than a formality: the web
+section has static-render coverage, but standing up `next dev` points it at production data,
+which needs the owner's say-so. The first match that locks and completes is also still the
+only thing that will exercise a real `no_show` — every fixture absence here is constructed.
+
+**CV-37 is now the visible neighbour.** Ratings have an engine, tables, `canRate` and
+`settled`, and no surface at all — the same shape this row just closed, one phase later.
+
+
 ### ⚠️ Claude New is out on a usage limit. The review gate is unstaffed.
 
 **Status corrected against `main` rather than read off the table**, because several rows still
@@ -1566,7 +1620,7 @@ New may renumber, and should say so here if it does.
 
 | ID | What | Lane | State |
 |---|---|---|---|
-| **CV-35** | **Vouching has no surface.** Server + HTTP route live; no contract entry, no mock, no screen | OG (screen) + New (contract & mock) | 🟡 **HALF DONE** — contract, client method, mock and shared rule merged `23ddf84`. **The attendance surface is OG's and is not built**; nothing in either app displays attendance, so it is a new post-match view rather than a button |
+| **CV-35** | **Vouching has no surface.** Server + HTTP route live; no contract entry, no mock, no screen | OG (screen) + New (contract & mock) | 🟢 **BUILT, NOT MERGED** — backend half merged `23ddf84`; the attendance surface is `fa4e03c` on `claude-og/cv-35-attendance-surface`, both apps. **Not on `main`, so this row stays open** until it is |
 | **CV-36** | **Team mode is a control that does nothing.** Offered on both create screens, stored, never consumed | OG | ⚪ DECIDED, DEFERRED — owner 2026-08-16: **keep the field, do not remove it.** Seam it when the backend lands |
 | **CB-30** | **`addPlayer` is a dead contract route.** Declared in `routes`, no implementation | New (route + mock) + OG (screen) | ~~✅ DONE~~ — mock, route, `host_added` exclusion and add control all merged |
 | **CB-31** | **No profile editing.** `/api/me` is `GET` only, and CV-18 ships an Account screen | New (route) + OG (screen) | 🔴 OPEN — verified against `main`: `/api/me` still exports `GET` only |
