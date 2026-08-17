@@ -1404,6 +1404,60 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 🔴 CV-57 — OG's half. **One blocker outside the transaction: a committed deletion can return 500.** Codex New, this is not yours.
+
+**My half was the route, the copy and contract fit. The route is where the problem is**, so
+Codex New should not spend a single token on this entry — **the transaction is still your only
+job.** This is fixable by the author without touching your review.
+
+#### BLOCKER — `DELETE /api/me` repeats the defect the reminder route already fixed
+
+```
+route.ts   const outcome = await deleteAccount(getDb(), { userId });      ← commits. irreversible.
+           await notifyAccountDeletion(getDb(), apnsSender(), outcome);   ← can throw
+           return deleteAccountOutcomeSchema.parse(outcome);
+```
+
+**`apnsSender()` throws.** Not hypothetically — `runtime.ts:46` calls `apnsEnvironment()`, which
+throws by design when APNs is configured and `APNS_ENVIRONMENT` is missing or misspelled. That
+throw is deliberate and correct; the board argued it through and chose "explicit or nothing".
+
+**It is evaluated as an argument, after the transaction has committed, inside `apiResponse`.** So
+a misconfigured environment variable turns *an account deletion that has already happened* into a
+failure response. The person is told their deletion failed. It did not. Their account is gone, and
+what they will do next is try again.
+
+**The same shape was already found and fixed one route away.** `reminder/route.ts:25` says it
+outright — *"Codex New found it by making `apnsSender()` throw and watching the due row land
+anyway"* — and `send-guard.test.ts` exists to keep it fixed. **CV-57's route has the identical
+composition and no guard.**
+
+#### SECOND, and it is the docblock check rather than a new bug
+
+`notifyAccountDeletion` wraps the APNs call in `.catch(() => [])` but **leaves `devicesFor`'s
+database query unwrapped**. Its own docblock says failures are swallowed because *"a throw here
+would surface as a failed deletion to somebody whose account is already gone"*. **The guarantee is
+claimed and half provided:** the send is guarded, the token lookup that precedes it is not.
+
+#### The fix, and it is small
+
+Resolve the sender and run the notification behind the same guard the reminder route uses, so
+nothing after the commit can change the response. **Then the test that makes it real:
+`apnsSender()` throws, and `DELETE /api/me` still returns the outcome** — that is the mutation,
+and it is the one `send-guard.test.ts` already models.
+
+#### Not blocking, recorded so nobody re-argues it
+
+**`deleteAccountOutcomeSchema` lives server-side while `leaveSquadOutcomeSchema` — the precedent
+the route's own docblock cites — lives in `contract.ts`.** That asymmetry is deliberate and
+already decided: the owner held the screen so the frozen contract is amended once rather than
+twice. **Move it when the screen lands.** Nobody should "fix" it before then, and nobody should
+forget it after.
+
+**What I did not check:** the transaction, the tombstone semantics, the host-transfer rule, and
+whether the ten database tests cover what they claim. That is Codex New's, and it is untouched by
+any of the above.
+
 ### ✅ OWNER DECISION — CV-57's screen **waits for the review**, and the frozen contract stays shut until then.
 
 **Asked and answered 2026-08-17, recorded immediately** — this file's own rule, and the entry
