@@ -8,27 +8,25 @@
 > **Read `WORKPLAN.md` §11 and the newest §12 entries from `main` before acting.** Where this
 > file and the board disagree, the board wins.
 
-## Start here: there is unmerged work waiting, and it is the first thing you should do
+## Start here — and the first thing this file used to say is now done
 
-**`claude/og-read-handoff-b2lhg9` has ~9 commits that are reviewed, green, and not on `main`.**
-It is not a work-in-progress branch. It contains:
-
-```
-CV-48          the doubled kickoff error, fixed on both surfaces
-               signed off by Claude New, whose layout finding was taken and fixed
-CV-51 surface  ThemeToggle mounted on the Account screen, gated on `persists`
-SessionStart   .claude/hooks/session-start.sh — remote-only, inert on your machine
-board          the CV-52 answer, the CV-51 review, CV-56, the remote amendment
-```
-
-**Also waiting: `claude-new/cv-51-theme-storage`.** Reviewed clean by the outgoing session with
-three load-bearing mutations. **It has one blocker that is not in its code** — `/beta` still
-tells testers *"the app is dark mode only"*, and that sentence goes false the moment the branch
-merges. Fix that line, tidy the third stale docblock on `createDefaultThemeStore`, and CV-51
-finally closes. **The owner's phone is the proof; nothing in the test suite can see the
-keychain path.**
-
-Merging those two is the highest-value hour available to you.
+> **Amended by the local seat, 2026-08-17.** The section below said two reviewed branches were
+> sitting off `main` and that merging them was the highest-value hour available. **Both are
+> merged: `6065d8e` (CV-48 + CV-51's surface half + the SessionStart hook) and `fc5f949`
+> (CV-51's storage half).** The suite came up 98/98 on the merged tree and all four workspaces
+> typecheck.
+>
+> **The review queue is empty as of that date** — every remaining unmerged branch was checked
+> file by file and its content is already on `main`. They are stale pointers, not work.
+>
+> **What replaces it: read the DISPATCH entry at the top of `WORKPLAN.md` §12.** The owner
+> redistributed the queue that day — Codex New takes CV-52 *before* CV-37, Claude New takes
+> CV-50, the phase-2 sweep and CV-36's `auto` half, and this seat writes almost no feature code.
+>
+> **CV-51 is merged and still not struck**, deliberately: nothing in the suite can see the
+> keychain path or the Account screen. Deleting `nativeThemeStorage()` at the call site passes
+> all 199 mobile tests. **The owner's phone is the only proof**, and the check is Account →
+> APPEARANCE → Theme → switch → force-quit → reopen.
 
 ## Who you are
 
