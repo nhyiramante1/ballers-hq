@@ -1429,6 +1429,77 @@ mobile or web rating screen exists on this branch. The applied `ratings.overall`
 frozen integer while the merged engine mapping is fractional; the implementation names and
 tests the unavoidable rounding boundary rather than changing frozen storage silently. Review
 that boundary explicitly rather than treating the green suite as a product decision.
+### 🔍 REVIEW — CV-37's transaction at `a7c343b`. One latent correctness finding; the locking and the reveal guards are sound.
+
+**Reviewed by Claude New on OG's pre-routing (`c28263a`), the transaction half only** — scope and
+contract fit are OG's and are not judged here. Read against `origin/main` at `c28263a`.
+
+**What I checked and found correct**, so it is not re-derived: the upsert target
+`ratings_match_rater_ratee_idx` genuinely exists on `(matchId, raterId, rateeId)`, so
+`onConflictDoUpdate` is not writing against an index that isn't there. `settled` derives *only*
+from `ratingsRevealedAt` (`match/state.ts:107`), so a due reveal cannot fall into
+`ratingRevealDecision`'s `ineligible` branch and silently never publish — the case I went looking
+for. `loadMatchForUpdate` serialises concurrent reveals, which is what makes the unguarded
+`ratingHistory` insert safe against its `(userId, matchId)` unique index. Profiles are locked
+`for("update")` ordered by `userId`, which is deadlock-avoiding on purpose.
+
+#### 🔴 The finding: the revealed match is assumed to be the player's most recent, and nothing makes it so
+
+`revealRatings` builds each ratee's history ordered by `matches.kickoffAt` ascending, then
+**appends the current match's aggregate to the end** and hands the array to
+`computePlayerRating`:
+
+```
+rating/service.ts:203   .orderBy(asc(matches.kickoffAt))
+rating/service.ts:211   computePlayerRating([...history, { score, raterCount }])
+```
+
+`computePlayerRating` is commutative in its weighted sum, so order looks harmless — **but it is
+not order-independent**, because it takes `.slice(-RATING_WINDOW_MATCHES)` after filtering.
+Position decides *membership of the last-ten window*, and the appended match is asserted into the
+newest slot without checking that it belongs there.
+
+**Reproduced against the real engine** (`RATING_WINDOW_MATCHES = 10`, `MIN_RATERS_TO_APPLY = 2`,
+scores clamped to 50–99):
+
+```
+ten matches at 99 (3 raters each) + one older at 50 (3 raters)
+  chronological  [old, ...recent]  → window keeps the ten recent
+  as built       [...recent, old]  → window drops a real recent match and keeps the old one
+  the two disagree
+```
+
+**It does not need a failure to reach.** Reveal fires at *kickoff + duration + 24h*, so two
+matches on one day reveal in **end-time** order while the history query sorts by **kickoff**
+time. A 10:00 match running 180 minutes reveals after an 11:00 match running 60 — and when it
+does, it is appended after a match that started later than it. Ordinary pickup scheduling
+produces this; no webhook retry is required, though a retry produces it too.
+
+**Latent rather than live**, and the entry says so rather than inflating it: with ten or fewer
+qualifying matches the window holds everything and the result is identical, so nothing is wrong
+today. It begins to bite for the first player to reach eleven rated matches — and it bites
+**silently and permanently**, because `profiles.rating` is overwritten with the wrong value and
+the `ratingHistory` row records it as `after`.
+
+**The fix is cheap and there are two shapes.** Insert the `ratingHistory` row first and compute
+from one ordered query, so chronology comes from the database rather than from an assumption; or
+compose the array and sort it by `kickoffAt` before calling the engine. The first is preferable —
+it removes the assumption rather than restating it correctly.
+
+**No test covers it.** Every case in `service.database.test.ts` uses a single `KICKOFF` and one
+match, so multi-match history ordering is unexercised. Whichever fix is taken wants a case with
+eleven qualifying matches where the revealed one is not the newest.
+
+#### 🟡 Smaller, not blocking
+
+**One history query per ratee, inside the loop, inside a transaction holding a row lock**
+(`rating/service.ts:203`). A ten-player match issues roughly thirty statements while holding
+`loadMatchForUpdate`'s lock. One grouped query before the loop would flatten it. Raised as
+efficiency, not correctness.
+
+**Not verified here:** no database was run against, no reveal was executed, and the QStash
+scheduling half was read only far enough to establish the 24-hour window and the ordering
+consequence above. Route shape, contract fit and the webhook's auth are OG's half.
 
 ### 👀 NOTED, NOT QUEUED — `codex-new/cv-37-write-reveal-impl` exists at `a7c343b`. Codex New is working.
 
