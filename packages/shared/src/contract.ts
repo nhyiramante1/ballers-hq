@@ -324,10 +324,33 @@ export const addPlayerInput = z.object({
 });
 export type AddPlayerInput = z.infer<typeof addPlayerInput>;
 
+/**
+ * CB-31. **This schema is older than its route** — it was cited a few hundred lines below as
+ * an example of a shape with nothing behind it, and the field it got wrong survived because
+ * nothing ever validated against it.
+ *
+ * **Every field is optional and that is the semantic: absent means leave it alone.** A
+ * settings screen that sends only what changed must not blank the rest, and `null` is a
+ * distinct instruction — clear this — which is why `snapHandle` and `jerseyNo` are
+ * `.nullable().optional()` while `displayName` is merely optional. There is no way to have
+ * no display name.
+ */
 export const updateProfileInput = z.object({
   displayName: z.string().min(2).max(40).optional(),
+  /**
+   * **A join key, not a display field** — `claimShadowProfiles` matches it against
+   * `matchPlayers.guestSnap` to attach a guest's roster history to an account. Editable per
+   * the owner's 2026-08-17 decision, and safe only because that function has no production
+   * callers. See the standing constraint in `WORKPLAN.md`: it may never be triggered by
+   * typed text, only by verified ownership of the handle.
+   */
   snapHandle: z.string().min(2).max(40).nullable().optional(),
-  positions: z.array(z.enum(POSITION)).max(4).optional(),
+  /**
+   * **Two, not four.** The owner decided a primary and a secondary on 2026-08-15; this said
+   * `.max(4)` from the day it was written and no caller ever tested the difference. Order is
+   * meaningful — index 0 is the primary — which is why this is an array rather than a set.
+   */
+  positions: z.array(z.enum(POSITION)).max(2).optional(),
   jerseyNo: z.number().int().min(1).max(99).nullable().optional(),
 });
 export type UpdateProfileInput = z.infer<typeof updateProfileInput>;

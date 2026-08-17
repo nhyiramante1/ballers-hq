@@ -1,0 +1,87 @@
+import { describe, expect, it } from "vitest";
+
+import { playerSummarySchema, updateProfileInput } from "../contract";
+import { createFixtureState, createMockApi } from "./index";
+
+/**
+ * CB-31. Its own file rather than another block in `index.test.ts`, matching
+ * `add-player.test.ts` and `remove-player.test.ts`: one operation, one file.
+ *
+ * **The partial-update semantics are the whole risk here**, not the assignment. A settings
+ * screen sends what changed, so the failure this file exists to catch is an omitted field
+ * being blanked — silently, on the person's own profile, with no error anywhere.
+ */
+describe("updateProfile", () => {
+  function api() {
+    return createMockApi(createFixtureState());
+  }
+
+  it("returns a summary that satisfies the frozen contract", async () => {
+    const client = api();
+    const updated = await client.updateProfile({ displayName: "Renamed" });
+    expect(() => playerSummarySchema.parse(updated)).not.toThrow();
+    expect(updated.displayName).toBe("Renamed");
+  });
+
+  it("persists, rather than echoing the input back", async () => {
+    const client = api();
+    await client.updateProfile({ jerseyNo: 7 });
+    expect((await client.me()).jerseyNo).toBe(7);
+  });
+
+  /**
+   * The one that matters. Every other field must survive a single-field update, so this
+   * asserts the *whole* summary is unchanged apart from the field sent — a per-field
+   * assertion would pass while some untouched neighbour was being cleared.
+   */
+  it("leaves every field the caller did not send exactly as it was", async () => {
+    const client = api();
+    const before = await client.me();
+    const after = await client.updateProfile({ displayName: "Only This" });
+    expect(after).toEqual({ ...before, displayName: "Only This" });
+  });
+
+  it("treats null as clear and undefined as leave alone, which are different instructions", async () => {
+    const client = api();
+    await client.updateProfile({ jerseyNo: 23, snapHandle: "keeper" });
+    await client.updateProfile({ jerseyNo: null });
+
+    const after = await client.me();
+    expect(after.jerseyNo).toBeNull();
+    // Sent in neither of the two calls that followed it, so it must still be there.
+    expect(after.snapHandle).toBe("keeper");
+  });
+
+  it("records positions in the order given, because index 0 is the primary", async () => {
+    const client = api();
+    const updated = await client.updateProfile({ positions: ["mid", "def"] });
+    expect(updated.positions).toEqual(["mid", "def"]);
+  });
+
+  it("does not alias the caller's array into stored state", async () => {
+    const client = api();
+    const positions: Array<"fwd" | "def"> = ["fwd"];
+    await client.updateProfile({ positions });
+    positions.push("def");
+    expect((await client.me()).positions).toEqual(["fwd"]);
+  });
+
+  /**
+   * The schema is the contract's, not this file's opinion — asserted through
+   * `updateProfileInput` so the owner's two-position decision has one place it can be
+   * checked rather than a literal restated here. Four was the value it shipped with, and
+   * nothing ever validated against it.
+   */
+  it("refuses more than two positions, which is the owner's decision", () => {
+    expect(updateProfileInput.safeParse({ positions: ["gk", "def"] }).success)
+      .toBe(true);
+    expect(
+      updateProfileInput.safeParse({ positions: ["gk", "def", "mid"] })
+        .success,
+    ).toBe(false);
+  });
+
+  it("refuses an empty update body's display name rather than storing a blank", () => {
+    expect(updateProfileInput.safeParse({ displayName: "" }).success).toBe(false);
+  });
+});

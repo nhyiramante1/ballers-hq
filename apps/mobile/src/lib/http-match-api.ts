@@ -19,6 +19,7 @@ import {
   type RegisterPushTokenInput,
   type RsvpInput,
   type TransferHostInput,
+  type UpdateProfileInput,
 } from '@campus-ball/shared/contract';
 import { ApiClientError, type MatchApi } from '@campus-ball/shared/mock';
 import type { ZodType } from 'zod';
@@ -138,6 +139,16 @@ export function createHttpMatchApi({
     tapInAsGuest: (slug, input: GuestTapInInput) =>
       post(routes.guestTapIn(encodeURIComponent(slug)), input, publicMatchSchema),
     me: () => request(routes.me, playerSummarySchema),
+    // CB-31. Cross-lane, declared: this file is Claude OG's, and adding `updateProfile` to
+    // `MatchApi` forces every implementation to exist. `PATCH` on the same path `me` reads,
+    // because it is the same resource and the body is deliberately partial — the screen
+    // sends what changed. The server half is not built yet, so this 404s in HTTP mode until
+    // it lands, the state `addPlayer` and the squad methods both shipped in.
+    updateProfile: (input: UpdateProfileInput) =>
+      request(routes.me, playerSummarySchema, {
+        method: 'PATCH',
+        body: JSON.stringify(input),
+      }),
     listPlayers: () => request(routes.players, playerSummarySchema.array()),
     registerPushToken: (input: RegisterPushTokenInput) =>
       post(routes.registerPushToken, input, pushTokenRegistrationSchema),
