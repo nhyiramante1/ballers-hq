@@ -349,8 +349,11 @@ describe('kickoffIsoFromDate', () => {
    * would move the match for anyone whose phone is set elsewhere — a bug that only appears
    * while travelling and is invisible in every test written at a desk.
    *
-   * Asserted against `kickoffIso`, which already converts wall time the same way, so the two
-   * paths cannot disagree about what a wall time means while both exist.
+   * **Asserted against an explicit literal, since CV-59.** This case used to cross-check
+   * against `kickoffIso`, on the argument that two paths converting wall time the same way
+   * cannot disagree about what a wall time means. CV-59 deleted that path for having no
+   * caller, so there is no second implementation left to disagree with — and a literal is the
+   * stronger assertion anyway: a cross-check passes when both sides are wrong together.
    */
   it('reads the picked wall time, not the picked instant', () => {
     // Explicit parts, so no ambient zone participates: 4:30 PM in America/Detroit is 20:30Z.
