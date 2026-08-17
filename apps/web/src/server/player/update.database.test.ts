@@ -1,0 +1,165 @@
+import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
+import { profiles, users } from "@campus-ball/db";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+
+import { createPlayerService, profilePatch } from "./service";
+import { ApiError } from "../errors";
+
+/**
+ * CB-31's `PATCH /api/me`, against real SQL — CV-38's lesson applied before the fact.
+ *
+ * The mock's half is tested in `packages/shared`, and that is a different claim: the mock
+ * assigns object properties, while this runs an `UPDATE ... WHERE user_id = $1` whose
+ * `returning()` row count is what stands between a missing profile and a silent no-op. An
+ * array cannot be wrong in that way, so an array cannot tell you it is right.
+ *
+ * **The partial-update semantics are what this file exists for.** The failure mode is not an
+ * error — it is a person editing their jersey number and finding their positions gone, with
+ * nothing in any log.
+ */
+describe("profile updates against a real database", () => {
+  let harness: TestDatabase;
+
+  beforeEach(async () => {
+    harness ??= await createTestDatabase();
+    await harness.reset();
+  });
+
+  afterAll(async () => {
+    await harness?.close();
+  });
+
+  async function seedPlayer(): Promise<string> {
+    const [user] = await harness.db.insert(users).values({
+      id: crypto.randomUUID(),
+      name: "Ama Serwaa",
+      email: `ama-${crypto.randomUUID()}@example.com`,
+      emailVerified: false,
+    }).returning();
+    await harness.db.insert(profiles).values({
+      userId: user!.id,
+      displayName: "Ama Serwaa",
+      snapHandle: "amaserwaa",
+      positions: ["mid", "def"],
+      jerseyNo: 10,
+    });
+    return user!.id;
+  }
+
+  it("writes only the field that was sent", async () => {
+    const userId = await seedPlayer();
+    const service = createPlayerService(harness.db);
+
+    const updated = await service.update(userId, { jerseyNo: 7 });
+
+    expect(updated.jerseyNo).toBe(7);
+    // The rest of the row, which nothing in the request mentioned.
+    expect(updated.displayName).toBe("Ama Serwaa");
+    expect(updated.snapHandle).toBe("amaserwaa");
+    expect(updated.positions).toEqual(["mid", "def"]);
+  });
+
+  it("clears a field sent as null, which is a different instruction from omitting it", async () => {
+    const userId = await seedPlayer();
+    const service = createPlayerService(harness.db);
+
+    await service.update(userId, { jerseyNo: null });
+
+    const [row] = await harness.db.select().from(profiles).where(eq(profiles.userId, userId));
+    expect(row?.jerseyNo).toBeNull();
+    expect(row?.snapHandle).toBe("amaserwaa");
+  });
+
+  it("persists positions as JSON in the order given", async () => {
+    const userId = await seedPlayer();
+    const service = createPlayerService(harness.db);
+
+    await service.update(userId, { positions: ["gk"] });
+
+    const [row] = await harness.db.select().from(profiles).where(eq(profiles.userId, userId));
+    expect(row?.positions).toEqual(["gk"]);
+  });
+
+  /**
+   * The columns a settings screen must never reach. Asserted against the stored row rather
+   * than the returned summary, because `rating` is rounded on the way out and a write of 99
+   * could survive a display assertion.
+   */
+  it("cannot move rating, matchesPlayed or claimedShadowAt", async () => {
+    const userId = await seedPlayer();
+    const service = createPlayerService(harness.db);
+    const [before] = await harness.db.select().from(profiles).where(eq(profiles.userId, userId));
+
+    await service.update(
+      userId,
+      // Fields outside the schema, as a hostile client would send them.
+      { displayName: "Renamed", rating: 99, matchesPlayed: 500 } as never,
+    );
+
+    const [after] = await harness.db.select().from(profiles).where(eq(profiles.userId, userId));
+    expect(after?.displayName).toBe("Renamed");
+    expect(after?.rating).toBe(before?.rating);
+    expect(after?.matchesPlayed).toBe(before?.matchesPlayed);
+    expect(after?.claimedShadowAt).toBe(before?.claimedShadowAt ?? null);
+  });
+
+  it("normalises a snap handle the way the guest tap-in stores one", async () => {
+    const userId = await seedPlayer();
+    const service = createPlayerService(harness.db);
+
+    const updated = await service.update(userId, { snapHandle: "  @CampusKeeper " });
+
+    // One representation in the database, whichever door the handle came through.
+    expect(updated.snapHandle).toBe("campuskeeper");
+  });
+
+  it("refuses a user with no profile row rather than creating one", async () => {
+    const [user] = await harness.db.insert(users).values({
+      id: crypto.randomUUID(),
+      name: "No Profile",
+      email: `noprofile-${crypto.randomUUID()}@example.com`,
+      emailVerified: false,
+    }).returning();
+    const service = createPlayerService(harness.db);
+
+    // CB-9 makes profile creation atomic with user creation, so this state should be
+    // unreachable. Upserting here would hide that invariant breaking.
+    await expect(service.update(user!.id, { jerseyNo: 4 })).rejects.toThrow(ApiError);
+  });
+
+  it("treats an empty body as a no-op and does not touch updatedAt", async () => {
+    const userId = await seedPlayer();
+    const service = createPlayerService(harness.db);
+    const [before] = await harness.db.select().from(profiles).where(eq(profiles.userId, userId));
+
+    const summary = await service.update(userId, {});
+
+    const [after] = await harness.db.select().from(profiles).where(eq(profiles.userId, userId));
+    expect(summary.displayName).toBe("Ama Serwaa");
+    expect(after?.updatedAt).toEqual(before?.updatedAt);
+  });
+});
+
+/**
+ * `profilePatch` alone, with no database. The mapping from "what the caller sent" to "what
+ * gets written" is where absent and null are told apart, so it is worth being able to assert
+ * on directly rather than only through an UPDATE.
+ */
+describe("profilePatch", () => {
+  it("omits keys the caller did not send, rather than mapping them to undefined", () => {
+    expect(Object.keys(profilePatch({ jerseyNo: 3 }))).toEqual(["jerseyNo"]);
+    expect(Object.keys(profilePatch({}))).toEqual([]);
+  });
+
+  it("keeps null, because null is the instruction to clear", () => {
+    expect(profilePatch({ snapHandle: null })).toEqual({ snapHandle: null });
+  });
+
+  it("does not alias the caller's positions array", () => {
+    const positions: Array<"gk" | "fwd"> = ["gk"];
+    const patch = profilePatch({ positions });
+    positions.push("fwd");
+    expect(patch.positions).toEqual(["gk"]);
+  });
+});
