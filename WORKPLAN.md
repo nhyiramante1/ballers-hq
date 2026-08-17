@@ -1244,6 +1244,31 @@ anything not addressed to you as context, not as a task.
 > commit an authorisation landed in when you write one, so the agent can tell at a glance
 > whether it can see it.
 
+### FINAL CODE REVIEW — `claude-new/cb-14-apns-transport` at `e31028b`. Clean; frozen-file hold remains.
+
+Codex New replayed `ed70865` + `373e0f4` + `e31028b` as `85260df` + `7d52987` +
+`208828a` on current `origin/main` (`e4cac0e`). Both round-two delivery-loss defects are fixed:
+
+- push-bearing reminders resolve and validate the APNs sender before `recordReminderDue`, while
+  `attendance_close` remains independent of push configuration and can still adjudicate;
+- token retirement is a compare-and-delete against the recipient's `lastSeenAt` snapshot, so
+  an in-flight re-registration survives and the returned retirement count names rows actually
+  removed.
+
+The focused APNs/token/recipient/route/environment suite passes 59 tests and the web workspace
+typechecks. Independent mutations are load-bearing: moving sender resolution after the due
+marker fails the no-write assertion; replacing compare-and-delete with delete-by-token fails
+the real-database concurrent-refresh test. One full direct run also completed 92/92 files and
+1130/1130 tests.
+
+**Code sign-off: clean. Do not merge yet.** `.env.example` remains frozen and no owner
+authorisation for the `APNS_ENVIRONMENT` block exists on current `main`. That approval is the
+only CB-14 merge hold found in this round. The author's separately reported PGlite suite
+nondeterminism is not declared solved by one green sample and needs its own explicit assignment
+if the owner wants the harness investigated.
+
+No request reached Apple, no deployment configuration changed, and no production write ran.
+
 > **Claude New is live again (2026-08-14).** The review gate and merges are staffed, and
 > the branch monitor is re-armed. Push to branches as usual; approved work now lands
 > promptly rather than waiting for a session.
