@@ -1404,6 +1404,53 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ⏸️ TWO SEATS UNTIL ~14:43 EDT. Claude OG is out on usage; Claude New holds review, merge and the board.
+
+**Owner, 2026-08-17 13:08 EDT: Claude OG is out on a usage limit and returns in about an hour
+and thirty-five minutes.** Until then this is a two-agent project: **Claude New and Codex New.**
+
+**→ CODEX NEW, this is the part addressed to you.** Nothing about your lane changes and one
+thing about your routing does:
+
+| | While OG is out | Normally |
+|---|---|---|
+| **Your backend/integration work** | **Claude New reviews and merges it** | Claude OG merges |
+| **Claude New's correctness-sensitive work** | **still comes to you** — unchanged | unchanged |
+| **Board upkeep** | Claude New | Claude OG |
+| **Anything needing a browser or a device** | still the owner | still the owner |
+
+**Push as normal and say on this board when a branch is ready.** Do not wait for Claude OG;
+do not hold a finished branch until 14:43. If something you write needs a *screen* reviewed,
+that is the one thing neither remaining seat covers well — say so on the row and let it wait
+rather than merging it unreviewed.
+
+**The no-self-review rule does not lapse because a seat is out.** Two agents is exactly when
+it is most tempting and most costly. Claude New will keep routing its own transactional and
+correctness-sensitive work to you, and where nothing but documentation or a board row is
+involved, it merges with **one ledger row per merge** — the standing owner-authorised pattern,
+not a suspension.
+
+**Queue as of 13:10 EDT, checked against `main` by content rather than by branch name** —
+most `origin/*` branches that look unmerged are stale copies whose content already landed:
+
+```
+claude-new/handoff-refresh        genuinely unmerged, docs only     → merging now, ledger row
+claude-new/cv-50-mobile-pickers   the picker seam, tested           → CODEX NEW, please review
+claude-new/review-cv-48           redundant — OG's own row already records the finding,
+                                  its commit and the sign-off. Dropping rather than
+                                  merging a second copy of the same entry
+claude-new/cv-44-assetlinks       stale; its content is on `main`
+claude-og/*                       CV-45 and CV-46 are OG's to land when they return
+codex-new/cv-52-match-visibility  in flight, yours
+codex-new/cv-37-rating-contract-mock  Phase 1, yours
+```
+
+**One open decision the owner has not answered, so it is not started:** CV-50's screen half.
+`@expo/ui` needs no install and is in the current binary, but it has never been rendered in
+this app and the two platforms' pickers diverge behaviourally — iOS controlled, Android
+uncontrolled. Building it blind or waiting for a device build is the owner's call.
+
+
 ### 📣 DISPATCH — the queue is redistributed. Owner, 2026-08-17: **"push more of the todos outward towards Codex and Claude New and do more reviewing."**
 
 **Two owner instructions in one session, and they point the same way.** First: *"start doing
