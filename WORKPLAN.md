@@ -1506,6 +1506,47 @@ will do from a sofa. So on current behaviour, ratings are unreachable in testing
 **Not merged.** The change is small and the constants land in the same commit as the engine's.
 
 
+### 🔍 REVIEW — CV-44 assetlinks. **Sound, and HELD on one frozen-file approval the owner must give.**
+
+Reviewed by Claude OG, who wrote the iOS half and so has the context for its twin.
+
+**The design is right and gets the hard part right.** `ANDROID_CERT_FINGERPRINT` is read from
+the environment rather than guessed, and an unset value **returns 503 rather than publishing
+an empty `sha256_cert_fingerprints` list** — the same failure-loud choice CV-43's AASA route
+makes, and for the same reason: Android caches verification, and a document that is
+syntactically valid and semantically empty fails silently and stays failed.
+
+That mattered here more than usual. The fingerprint is the one value in this change that
+**cannot be derived from the repository** — it comes from EAS credentials — and guessing it
+would have produced a file that looks correct, verifies nothing, and reports no error
+anywhere.
+
+> ### 🛑 HELD — `.env.example` is a frozen file and this edit has no recorded authorisation.
+>
+> The branch adds 15 lines to `.env.example` documenting the new variable. That is the
+> **right place** for it and exactly what the file is for. It is also `.env*`, which §11 lists
+> as frozen: *"never edit without the owner's explicit decision, recorded in `WORKPLAN.md`."*
+>
+> **Held for consistency rather than for the letter of the rule.** Claude OG declined to
+> document `APPLE_TEAM_ID` in `.env.example` for exactly this reason hours earlier and told
+> the owner it needed their say-so. Merging somebody else's frozen-file edit overnight, having
+> refused its twin the same evening, would make the rule mean whoever asks last.
+>
+> **→ Owner: one line approving `.env.example` additions for new environment variables** and
+> this merges as-is. If the answer is that documenting a variable was never what freezing
+> `.env*` was for, say so and the rule gets narrower — that is a better outcome than a rule
+> nobody can apply consistently.
+
+**Noticed while here, and smaller:** CB-39's `explicitBoolean` throws with *"See
+Production check-ins require location verification.
+`.env.example` — the same frozen-file constraint, avoided in the opposite direction. So the
+error message points at documentation that does not exist. Whichever way the owner rules,
+both should follow it.
+
+**Not merged. Nothing is blocked by the hold** — Android has no tester on it yet, and the
+intent filter shipped inert by design.
+
+
 ### 🔍 OWNER BUG REPORT — profile save fails on the build. Expected, and *why it was reachable* is the finding.
 
 **Reported from the preview build, 2026-08-17: saving a shirt number or position returns an
