@@ -18,6 +18,7 @@ import type {
   RegisterPushTokenInput,
   RsvpInput,
   TransferHostInput,
+  UpdateProfileInput,
   Venue,
 } from "../contract";
 import { expectedTurnout, showRate } from "@campus-ball/shared/reliability";
@@ -101,6 +102,18 @@ export interface MatchApi {
   checkIn(matchId: string, input: CheckInInput): Promise<MatchDetail>;
   tapInAsGuest(slug: string, input: GuestTapInInput): Promise<PublicMatch>;
   me(): Promise<PlayerSummary>;
+  /**
+   * CB-31. Editing your own profile — the first write this API has ever offered against a
+   * person rather than a match.
+   *
+   * **Absent means leave it alone; `null` means clear it.** The Account screen sends what
+   * changed, so a partial input must not blank the fields it omits.
+   *
+   * Returns the stored summary rather than nothing, for the reason `registerPushToken` does:
+   * a test then asserts an outcome instead of asserting that a call was made, and the screen
+   * has the server's version of what it just sent rather than its own optimistic copy.
+   */
+  updateProfile(input: UpdateProfileInput): Promise<PlayerSummary>;
   listPlayers(): Promise<PlayerSummary[]>;
   registerPushToken(input: RegisterPushTokenInput): Promise<PushTokenRegistration>;
 
@@ -834,6 +847,25 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       if (!player) {
         throw new ApiClientError("unauthorized", "No signed-in player");
       }
+      const { history: _history, ...summaryPlayer } = player;
+      return copy(summaryPlayer);
+    },
+
+    async updateProfile(input) {
+      const player = state.players.find((candidate) => candidate.id === state.currentUserId);
+      if (!player) {
+        throw new ApiClientError("unauthorized", "No signed-in player");
+      }
+      /**
+       * `undefined` means leave it; `null` is a value and clears it. Guarding on
+       * `!== undefined` treats an absent key and an explicitly-undefined one the same way,
+       * which is what the schema means by optional — whereas `??` on the assignment would
+       * collapse null into "leave it" and make clearing a jersey number impossible.
+       */
+      if (input.displayName !== undefined) player.displayName = input.displayName;
+      if (input.snapHandle !== undefined) player.snapHandle = input.snapHandle;
+      if (input.positions !== undefined) player.positions = [...input.positions];
+      if (input.jerseyNo !== undefined) player.jerseyNo = input.jerseyNo;
       const { history: _history, ...summaryPlayer } = player;
       return copy(summaryPlayer);
     },
