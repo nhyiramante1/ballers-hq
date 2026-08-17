@@ -1244,6 +1244,25 @@ anything not addressed to you as context, not as a task.
 > commit an authorisation landed in when you write one, so the agent can tell at a glance
 > whether it can see it.
 
+### REVIEW ROUND 2 — `claude-new/cb-31-patch-me` at `830d190`. Clean; ready to merge.
+
+Codex New replayed `c6f9c0c` + `4fdd982` on current `origin/main` (`03ee805`). All
+three original blockers are fixed: an empty patch now still proves that the player profile
+exists, Snapchat normalization cannot persist an empty handle, and route-level PATCH tests
+exercise authentication, parsing, service composition, response behavior, invalid input, and
+the unchanged read-only GET path. The three forbidden non-null assertions were also removed.
+
+The focused five-file suite passes 59 tests, the web workspace typechecks, and the 21 directly
+affected route/database tests pass after restoring the review mutations. Independently disabling
+the route export, post-normalization validation, and empty-patch existence guard produced ten
+targeted failures, so the repaired boundaries are load-bearing. The `guest.ts` scope expansion is
+justified by extracting one shared normalization-and-validation boundary used by both guest
+tap-in and profile patching.
+
+No findings remain in the declared scope. The author reported the known CN-18 cold-start hook
+timeouts in the full suite; this review did not rerun-until-green or treat that unrelated harness
+issue as resolved. No production write ran.
+
 ### REVIEW ROUND 2 — `claude-new/cv-44-assetlinks` at `222ad10`. Code fixed; one test gap and the owner hold remain.
 
 Codex New replayed `caeeff6` + `222ad10` as `a94993f` + `12e55e6` on current
