@@ -43,6 +43,67 @@ export function createHttpMatchApi({
   fetcher = fetch,
   getCookie,
 }: HttpMatchApiOptions): MatchApi {
+  /**
+   * What to throw when the server refuses without a parseable contract error — CV-46.
+   *
+   * **The previous answer was `validation_failed` for every such response, and it was wrong
+   * in two ways that both cost real time.**
+   *
+   * `validation_failed` means *your input was bad*. A route that does not exist, a method the
+   * server does not implement, or a crash are none of those — they blame the caller for a
+   * fault that is ours. This board already corrected exactly this shape once, in
+   * `use-match`'s `mutate`: *"a code that blames the caller's input for what may have been a
+   * network drop or a bug of ours."* The same mistake was still sitting one layer below it.
+   *
+   * **The unreported half is worse.** A `401` whose body is not contract-shaped became
+   * `validation_failed`, and `isSignedOut` tests for `unauthorized` — so an expired session
+   * arriving without a JSON body would never route to sign-in. The screens would show
+   * "invalid" and offer a retry that could not work, which is the exact failure CB-21 and
+   * CV-13 fixed at the screen level while this layer could still produce it.
+   *
+   * **Reported from the owner's first device build**, where saving a profile hit `PATCH
+   * /api/me` — a route that exists for `GET` only, so a bodyless 405 — and the app said
+   * *"the match server returned an invalid error"*, which describes the client's parser
+   * rather than anything the reader can act on.
+   */
+  function bodylessFailure(status: number): ApiClientError {
+    if (status === 401) {
+      return new ApiClientError('unauthorized', 'Your session has expired. Sign in again.');
+    }
+    if (status === 403) {
+      return new ApiClientError('forbidden', 'You are not allowed to do that.');
+    }
+    /**
+     * **Version skew, and deliberately NOT `not_found`.** Codex New's review caught this: the
+     * first version mapped these to `not_found` on the reasoning that the resource is not
+     * there — but `isMissingFailure` decides from the *code* and is true for every
+     * `not_found`. So a bodyless refusal became the missing-resource state, and a shared link
+     * to a perfectly good match would have said the match was gone.
+     *
+     * **A bodyless refusal is never the server's considered answer.** Every real `not_found`
+     * this API produces carries a contract body and is parsed above; a 404 or 405 with no
+     * body came from the framework, meaning the route was not matched at all. That is the app
+     * asking for something this deployment does not serve — neither the reader's fault nor
+     * fixable by retrying, and emphatically not a statement about the resource.
+     *
+     * So 404 is grouped with 405 rather than kept as `not_found`: both are the same event
+     * wearing different status codes, and the review's "if desired" is answered by the fact
+     * that the resource-shaped 404 never reaches here.
+     */
+    if (status === 404 || status === 405) {
+      return new ApiClientError(
+        'internal_error',
+        'This is not available yet in this version of the app.',
+      );
+    }
+    if (status >= 500) {
+      return new ApiClientError('internal_error', 'The match server had a problem. Try again shortly.');
+    }
+    // Deliberately still generic, and deliberately no longer `validation_failed`: an
+    // unrecognised refusal is unexplained, not the caller's fault.
+    return new ApiClientError('internal_error', `The match server refused that (${status}).`);
+  }
+
   async function request<T>(path: string, schema: ZodType<T>, init?: RequestInit): Promise<T> {
     let response: Response;
     try {
@@ -68,7 +129,7 @@ export function createHttpMatchApi({
       if (parsed.success) {
         throw new ApiClientError(parsed.data.error, parsed.data.message);
       }
-      throw new ApiClientError('validation_failed', 'The match server returned an invalid error');
+      throw bodylessFailure(response.status);
     }
 
     const parsed = schema.safeParse(body);
@@ -81,6 +142,7 @@ export function createHttpMatchApi({
   function post<TInput, TOutput>(path: string, input: TInput, schema: ZodType<TOutput>) {
     return request(path, schema, { method: 'POST', body: JSON.stringify(input) });
   }
+
 
   return {
     listMatches: () => request(routes.matches, matchSummarySchema.array()),

@@ -1263,6 +1263,21 @@ No findings remain in the declared scope. The author reported the known CN-18 co
 timeouts in the full suite; this review did not rerun-until-green or treat that unrelated harness
 issue as resolved. No production write ran.
 
+### REVIEW ROUND 2 — `claude-og/cv-46-http-error-mapping` at `34f1b40`. Clean; ready to merge.
+
+Codex New replayed `2ffce03` + `34f1b40` on current `origin/main` (`03ee805`). The
+original blocker is fixed: bodyless 404/405 framework refusals now use `internal_error`, while a
+contract-shaped `not_found` remains a real missing-resource failure. The composition test imports
+the production `isMissingFailure` predicate, proves version skew does not enter the deleted-match
+state, and pins actionable copy for the status mappings.
+
+The focused HTTP suite passes 14 tests and the full mobile project passes 13 files / 150 tests.
+Independently changing the version-skew code back to `not_found` fails the composition assertion,
+so the regression guard is load-bearing. Mobile typecheck still reports the two pre-existing
+current-main failures: the typed router has not generated `/account`, and
+`expo-apple-authentication` is not installed. Neither file is touched by CV-46. No findings remain
+in the declared scope, and no production write ran.
+
 ### REVIEW ROUND 2 — `claude-new/cv-44-assetlinks` at `222ad10`. Code fixed; one test gap and the owner hold remain.
 
 Codex New replayed `caeeff6` + `222ad10` as `a94993f` + `12e55e6` on current
