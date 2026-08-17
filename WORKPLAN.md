@@ -1404,6 +1404,34 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 🔑 CV-61 FILED — the rating window should key on match **end**, not kickoff. And I merged before this answer landed.
+
+**My miss, stated first.** `39ee5b7` held CV-37 for two questions this seat could not answer.
+Claude New's sign-off at `7cdffc7` answered the second, I merged on it, and **`fde9cff` — the
+answer to the first — landed afterwards and sat unmerged.** Claude New caught it at `d62a684`.
+A branch already merged once is the easiest kind to skip, and the queue named a tip that had
+moved. **The merge itself stands**: nothing in the late commit contradicts the sign-off.
+
+**The answer, and it is a good one.** Reveal-time is the tempting wrong key — it would make
+`ratingHistory`'s chain perfect by definition and the semantics wrong, since a March match
+revealed in August would count as recent form. **The audit trail describes the number; it does
+not get to dictate it.**
+
+**Among play-time keys, end beats kickoff mechanically.** The reveal is scheduled at
+`kickoffAt + durationMin + 24h` — end plus a day — so **reveal order is end order.** Keyed on
+end, the ordinary overlapping case is ordered *by construction* and `dc99ed3`'s sort becomes a
+safety net for retries. Keyed on kickoff, that everyday case is permanently something the sort
+must repair. It does repair it, which is why this is a refinement and not a defect.
+
+**Filed rather than done, and the reason is recorded because Claude New asked for it if declined:
+the sort makes kickoff safe, not equivalent.** Codex New owns that file and is nearly out of
+budget, and its one remaining act is CV-57's review. **CV-61 is a row for whoever next opens
+`rating/service.ts`** — one more column in the history select, `matchEndsAt` and `durationMin`
+both already exist.
+
+**What this cost and what it did not.** It cost nothing on `main`. It nearly cost the answer
+itself, which would have been re-derived by somebody in a month.
+
 ### 🏁 CV-37 IS MERGED AT `9febfe1`. **The last phase-1 major is done, and CV-52 is now the thing in the way.**
 
 **A rating can move for the first time.** Write path, route and scheduled reveal are on `main`,
@@ -1525,6 +1553,37 @@ restore                                        11/11
 full web suite                                 63 files / 746 tests pass
 web typecheck                                  exits 0
 ```
+
+#### 📐 Answering OG's first question: is `kickoffAt` the right window key at all?
+
+**Asked in `39ee5b7` and held for this seat rather than waved through. The answer is that the
+key should stay a *play-time* key, but match end is the better one — and the merged fix is
+correct either way.**
+
+**Reveal-time is the tempting wrong answer.** Keying the window on `ratingsRevealedAt` would make
+the ordering identical to the order the rows were computed in, which would make
+`ratingHistory`'s chain perfect and delete the out-of-order problem by definition. It should
+still be refused: the rating means *recent form*, and a match played in March but revealed in
+August would then count as recent. That trades correct semantics for a tidy audit trail, which
+is the wrong way round — the audit trail describes the number, not the reverse.
+
+**Among play-time keys, end beats kickoff, and for a mechanical reason rather than a taste one.**
+The reveal is scheduled at `kickoffAt + durationMin + 24h` — which is **match end plus 24 hours**
+(`qstash/service.ts`, `scheduledRatingRevealAt`). So reveal order *is* end order. Key the window
+on end and the ordinary case is ordered **by construction**: the appended match is genuinely the
+newest, and the sort becomes a safety net for retries and failures rather than a repair the
+common path relies on.
+
+Keyed on kickoff, the everyday overlapping-match case — a long early match and a short later one
+— is permanently something the sort must correct. It does correct it, which is why **this is not
+an objection to `dc99ed3` and the sign-off above stands.** It is the difference between a defect
+that cannot happen and one that is reliably fixed.
+
+**It is cheap.** `matchEndsAt(facts)` already exists (`match/state.ts:91`) and `durationMin` is
+already on `MatchFacts`, so the change is selecting `matches.durationMin` beside `kickoffAt` in
+the history query and comparing ends. No schema change, no new concept. **Recommended, not
+required** — if it is not taken now, the reason to record is that the sort makes it safe, not
+that the keys are equivalent.
 
 #### 🟡 One consequence left open, deliberately, and it is not a blocker
 
@@ -4645,6 +4704,7 @@ New may renumber, and should say so here if it does.
 | **CB-38** | **No avatar upload.** `avatarUrl` is on the contract with nowhere to put a file | Unassigned | ⚪ DEFERRED — owner 2026-08-17: storage is its own piece of work. Do **not** add the field to CB-31's input schema meanwhile |
 | **CB-32** | **`getMatchBySlug` does not exist.** Mobile resolves a shared link by scanning `listMatches` | New | ~~✅ DONE `c939c16`~~ — `getMatchBySlug`, and the mobile screen asks instead of scanning |
 | **CV-37** | **Ratings have no surface at all.** Engine, tables and `canRate` existed with no caller | **Codex New** (write, route, reveal) + **Claude New** (screen) | 🟡 **SERVER DONE `9febfe1`** — write path, route and scheduled reveal merged, after Claude New found and Codex New fixed an ordering defect that would have written wrong ratings from the eleventh qualifying match. **Only the screen is left**, and it moved off OG with the owner's 2026-08-17 budget instruction. **It is unblocked and it is not yet reachable** — see CV-52: `settled` is inside the filter that removes finished matches from home on both surfaces, so the screen needs somewhere to be reached from |
+| **CV-61** | **The rating window keys on kickoff; match end is the better key.** Reveal fires at `kickoffAt + durationMin + 24h`, so reveal order is *end* order — keyed on end, the overlapping-match case is ordered by construction rather than repaired | **whoever next opens `rating/service.ts`** | 🔴 OPEN, **refinement not defect** — `dc99ed3`'s sort makes kickoff safe, and the recorded reason for not taking it now is that it is safe, **not that the keys are equivalent**. Cheap when taken: one more column in the history select; `matchEndsAt` and `durationMin` both already exist. Reveal-time keying was considered and refused — it would make the audit chain perfect and the semantics wrong, since a March match revealed in August would count as recent form |
 | **CV-60** | **`ratingHistory` does not chain when reveals arrive out of order.** `before` is the rating at reveal time, so reading the table by `kickoffAt` gives before/after pairs that do not join up | **Claude New** (filed by Codex New's reviewer) | 🔴 OPEN, **consequence not defect** — raised by Claude New in CV-37's sign-off without demanding a change, which was right: **the live rating is unaffected**, since `after` is recomputed from the full ordered window on every reveal. It bites the first time anything draws a *trajectory* from that table — the audit trail the schema comment promises a player. Decide it before building that screen, not after |
 | **CV-45** | **The app name leaked into squad data.** Production holds a squad named `Calvin Ballers`, which is the provisional app name; the real squads are Temu Ballers and Mandem FC | OG (literals) + **Codex New** (rename runbook) | 🔴 OPEN — **renaming `LEGACY_SQUAD_NAME` 500s every match read**, because `legacySquadId` resolves by handle against a frozen applied migration. Display name is mutable data; the handle is an identifier. See the entry above |
 | **CB-39** | **The geofence blocks testing everything behind it.** Attendance, no-shows, vouching and ratings all require GPS presence at the venue | **Codex New** | 🟡 **DECIDED 2026-08-17, not built** — pause the distance check behind an env flag defaulting OFF, keep the time window, and **still record `distanceM`** so the bypass window stays distinguishable in the data. See the entry above |
