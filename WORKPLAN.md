@@ -1983,6 +1983,47 @@ decision recorded here before it is written.
 the squad membership, roster rows and ratings if so. Nothing has been changed.
 
 
+### ✅ OWNER — quick fixes approved; team mode ships silent; and one thing to be sure of. 2026-08-17.
+
+**Quick fixes approved to start now**, ahead of the phase order and deliberately: **CV-48**
+(the doubled kickoff error) and **CV-51** (light mode unreachable). Both are on the screens a
+new tester meets first, both came from a real person on a real build, and each is about ten
+minutes. **This is not a general suspension of Phase 2** — a reported defect on a live build is
+a different category from a sweep finding.
+
+**CV-36 team mode — no caption, and it needs implementing.** The owner's call: do **not** add
+copy explaining that draft/auto do nothing. Leave the control as it is and build the thing.
+
+> **What has to exist**, so this stops being a control that does nothing:
+> **`auto`** splits the roster into two balanced sides and needs the rating engine plus a
+> roster view grouped by `team`; **`draft`** is a live alternating pick between two captains
+> and is substantially the larger of the two. `matches.team_mode` and `matchPlayers.team` are
+> both in the schema and `team` is already on the contract's player, so the seam is on the read
+> side rather than a migration. **Do not assume they ship together.**
+
+**The sweep is expected to find this class by itself.** The owner's point, and it is the right
+standard: CV-51, CV-35, CB-30, CB-33 and `joinSquad` are all *capability with no surface*, and
+all were found by a person rather than a test. **Phase 2's passes should turn these up without
+being told where to look** — a pass that only re-lists known rows has not swept.
+
+**⚠️ CV-52 — be sure a match cannot silently disappear.** The owner is not worried about the
+specific missing match, which was a test row, but wants the class ruled out. **This deserves a
+deliberate check rather than a shrug**, because at least three merged rules can remove a match
+from a list and each is invisible from the app:
+
+```
+excludeDemoMatches      any match hosted by the demo account never appears in list()
+visibleToViewer         CB-35: in my squads OR on the roster OR I host — anything else is gone
+orderMatches            filters completed/settled/cancelled off the home screen entirely
+list()                  hosted drafts are added back separately; a non-hosted draft is not
+```
+
+**Each is correct on its own and nobody has checked them together.** The question to answer is
+narrow and answerable: *for a match I can legitimately see, is there any combination of these
+that hides it?* A read-only diagnostic printing every match with its host, squad and
+visibility verdict was offered and is the cheapest way in.
+
+
 ### 🔴 CV-51 — light mode is built, persisted, and unreachable on a phone. Owner, 2026-08-17.
 
 **Reported from the device: "can't reach light mode on mobile".** Confirmed, and it is the
@@ -3453,7 +3494,7 @@ New may renumber, and should say so here if it does.
 | ID | What | Lane | State |
 |---|---|---|---|
 | **CV-35** | **Vouching has no surface.** Server + HTTP route live; no contract entry, no mock, no screen | OG + New | ~~✅ DONE `ca3b515` lineage~~ — backend `23ddf84`, attendance surface on both apps merged in `c703021`. The record renders and a wrong no-show has a correction path |
-| **CV-36** | **Team mode is a control that does nothing.** Offered on both create screens, stored, never consumed | OG | ⚪ DECIDED, DEFERRED — owner 2026-08-16: **keep the field, do not remove it.** Seam it when the backend lands |
+| **CV-36** | **Team mode is a control that does nothing.** Offered on both create screens, stored, never consumed | OG + backend | 🟡 **NEEDS IMPLEMENTING** — owner 2026-08-17: keep the field, **add no caption explaining it does nothing**, and build it. `auto` needs the rating engine and a roster grouped by `team`; `draft` is a live pick flow and is much larger. Do not assume they ship together |
 | **CB-30** | **`addPlayer` is a dead contract route.** Declared in `routes`, no implementation | New (route + mock) + OG (screen) | ~~✅ DONE~~ — mock, route, `host_added` exclusion and add control all merged |
 | **CB-31** | **No profile editing.** `/api/me` is `GET` only, and CV-18 ships an Account screen | **Claude New** (contract, mock, route) + OG (screen) | 🟡 **UNBLOCKED 2026-08-17** — fields decided: `displayName`, `positions`, `jerseyNo`, `snapHandle`. `avatarUrl` deferred to CB-38. Screen waits on the mock, as with CB-30 |
 | **CV-47** | **One person, two accounts.** Google and Apple sign-in create separate users | Owner | ⚪ **DECIDED 2026-08-17 — no linking, by choice.** Providers stay separate and duplicates are deleted by hand. **Deleting one cascades roster rows and is REFUSED if that account hosts a match or created the squad** — see the entry above |
@@ -3461,6 +3502,7 @@ New may renumber, and should say so here if it does.
 | **CV-49** | **Mobile and web disagree what a kickoff time is.** Mobile takes `4:00 PM` and rejects `16:00`; web the reverse. `kickoffIso` exists once per app | OG | 🔴 OPEN — CV-33/CV-34's shape in the create form. Caused by web using native pickers and mobile parsing typed text |
 | **CV-50** | **Mobile kickoff is typed text; web already uses native date/time pickers** | OG | 🟡 PHASE 3 — the owner's suggestion. A picker cannot produce an invalid date, so it deletes CV-48 and CV-49 rather than patching them |
 | **CV-51** | **Light mode is unreachable on a phone.** `ThemeToggle` is mounted only in `app-tabs.web.tsx`, which native never loads | OG | 🔴 OPEN — provider, persistence and component all exist. Default is `dark` with no route out. Account screen is the natural home |
+| **CV-52** | **Can a match silently disappear?** Four merged rules each remove matches from a list — demo exclusion, squad visibility, terminal-status filtering, draft handling — and none has been checked against the others | OG | 🔴 OPEN — owner asked for the class to be ruled out, not the instance. Read-only diagnostic is the cheapest way in |
 | **CB-37** | **`users.snap_handle` has no unique index** (`schema.ts:126`) — two accounts can claim one handle | **Codex New** | 🔴 OPEN — worth having on its own merits, but it is a **frozen schema change** and needs a conflict check against existing rows first. **It does not close the shadow-claim hazard** — see the CB-31 decision entry |
 | **CB-38** | **No avatar upload.** `avatarUrl` is on the contract with nowhere to put a file | Unassigned | ⚪ DEFERRED — owner 2026-08-17: storage is its own piece of work. Do **not** add the field to CB-31's input schema meanwhile |
 | **CB-32** | **`getMatchBySlug` does not exist.** Mobile resolves a shared link by scanning `listMatches` | New | ~~✅ DONE `c939c16`~~ — `getMatchBySlug`, and the mobile screen asks instead of scanning |
