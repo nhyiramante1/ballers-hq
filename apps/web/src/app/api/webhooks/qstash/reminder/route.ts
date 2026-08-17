@@ -1,7 +1,7 @@
 import { getDb } from "@campus-ball/db";
 import { apiResponse } from "@/server/http";
 import { adjudicateNoShows } from "@/server/match/attendance";
-import { sendReminderPush } from "@/server/push/notify";
+import { sendReminderPush, sendsPush } from "@/server/push/notify";
 import { apnsSender } from "@/server/push/runtime";
 import { parseReminderBody, recordReminderDue } from "@/server/qstash/service";
 import { verifiedQStashBody } from "@/server/qstash/webhook";
@@ -11,6 +11,21 @@ export async function POST(request: Request) {
     const body = await verifiedQStashBody(request);
     const reminder = parseReminderBody(body);
     const db = getDb();
+    /**
+     * **Resolved before the due marker, and the ordering is the fix.** `recordReminderDue`
+     * writes a durable `reminder.*.due` event; anything that throws after it turns QStash's
+     * retry into a `duplicate`, which deliberately sends nothing — so a misconfigured
+     * `APNS_ENVIRONMENT` would have cost the first reminder permanently and reported a 500
+     * that looked retryable. Failing first means the retry can still deliver. Codex New found
+     * this by making `apnsSender()` throw and watching the due row land anyway.
+     *
+     * **Only for kinds that would send.** `attendance_close` carries no push, and making it
+     * fail on a push misconfiguration would block adjudication — the one durable thing that
+     * reminder exists to do. `sendsPush` and the copy come from one declaration, so the two
+     * questions cannot drift apart.
+     */
+    const sender = sendsPush(reminder.kind) ? apnsSender() : null;
+
     const status = await recordReminderDue(db, reminder);
     if (status === "due" && reminder.kind === "attendance_close") {
       await adjudicateNoShows(db, { matchId: reminder.matchId });
@@ -25,8 +40,7 @@ export async function POST(request: Request) {
      * `push` is reported in the response so a QStash log distinguishes "sent to nobody" from
      * "not configured" — the two look identical from outside and only one is a problem.
      */
-    const sender = status === "due" ? apnsSender() : null;
-    const push = sender
+    const push = status === "due" && sender
       ? await sendReminderPush(db, { matchId: reminder.matchId, kind: reminder.kind, sender })
       : null;
     return { status, push };

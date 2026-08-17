@@ -32,6 +32,9 @@ vi.mock("@/server/qstash/service", async (importOriginal) => ({
 }));
 vi.mock("@/server/push/notify", () => ({
   sendReminderPush: (...args: unknown[]) => sendReminderPush(...args),
+  // Real behaviour, not a stub: the route asks this before writing the due marker, and a
+  // stub that always answered true would hide the attendance_close exemption.
+  sendsPush: (kind: string) => kind !== "attendance_close",
 }));
 vi.mock("@/server/push/runtime", () => ({ apnsSender: () => apnsSender() }));
 vi.mock("@/server/match/attendance", () => ({
@@ -97,6 +100,44 @@ describe("the reminder send guard", () => {
 
     expect(await response.json()).toMatchObject({ status: "due", push: null });
     expect(sendReminderPush).not.toHaveBeenCalled();
+  });
+
+  /**
+   * **The second-round blocker: nothing durable may be written before the configuration is
+   * known good.** `recordReminderDue` writes a `reminder.*.due` event, and anything that
+   * throws after it turns QStash's retry into a `duplicate`, which deliberately sends
+   * nothing — so one misspelled `APNS_ENVIRONMENT` cost the first reminder permanently while
+   * returning a 500 that looked retryable. Codex New found it by making `apnsSender()` throw
+   * and watching the due row land anyway.
+   */
+  it("writes no due marker when the APNs configuration is invalid", async () => {
+    apnsSender.mockImplementation(() => {
+      throw new Error("APNS_ENVIRONMENT must be \"sandbox\" or \"production\"");
+    });
+
+    const response = await POST(delivery());
+
+    expect(response.status).toBe(500);
+    // The whole point: the retry can still deliver, because nothing recorded that it had.
+    expect(recordReminderDue).not.toHaveBeenCalled();
+    expect(sendReminderPush).not.toHaveBeenCalled();
+  });
+
+  /**
+   * The exemption that keeps the fix from causing its own outage. `attendance_close` sends no
+   * push, and failing it on a push misconfiguration would block adjudication — the one durable
+   * thing that reminder exists to do.
+   */
+  it("still adjudicates a close when APNs is misconfigured, since it sends no push", async () => {
+    recordReminderDue.mockResolvedValue("due");
+    apnsSender.mockImplementation(() => {
+      throw new Error("APNS_ENVIRONMENT must be \"sandbox\" or \"production\"");
+    });
+
+    const response = await POST(delivery("attendance_close"));
+
+    expect(response.status).toBe(200);
+    expect(adjudicateNoShows).toHaveBeenCalledTimes(1);
   });
 
   it("still adjudicates attendance on a due close, alongside the send decision", async () => {

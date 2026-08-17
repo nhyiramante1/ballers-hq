@@ -1,9 +1,13 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
 import { matchPlayers, matches, pushTokens, squadMembers, squads, users, venues } from "@campus-ball/db";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { ApnsSender, DeviceResult, PushNotification } from "./apns";
-import { reminderNotification, reminderRecipients, sendReminderPush } from "./notify";
+import { reminderNotification, reminderRecipients, sendReminderPush, type RecipientDevice } from "./notify";
+
+/** Recipients carry `lastSeenAt` now, so retirement can compare-and-delete. */
+const tokensOf = (devices: RecipientDevice[]) => devices.map((device) => device.token);
 
 /**
  * CB-14 part 3, against real SQL and a fake transport.
@@ -102,14 +106,14 @@ describe("reminder push against a real database", () => {
       const { match } = await seedMatch();
       await addPlayer(match.id, "In", "in", { token: "device-in" });
 
-      expect(await reminderRecipients(harness.db, match.id)).toEqual(["device-in"]);
+      expect(tokensOf(await reminderRecipients(harness.db, match.id))).toEqual(["device-in"]);
     });
 
     it("reaches a conditional pledge, which counts toward the threshold", async () => {
       const { match } = await seedMatch();
       await addPlayer(match.id, "Maybe", "conditional", { token: "device-conditional" });
 
-      expect(await reminderRecipients(harness.db, match.id)).toEqual(["device-conditional"]);
+      expect(tokensOf(await reminderRecipients(harness.db, match.id))).toEqual(["device-conditional"]);
     });
 
     /**
@@ -120,14 +124,14 @@ describe("reminder push against a real database", () => {
       const { match } = await seedMatch();
       await addPlayer(match.id, "Other", rsvp, { token: `device-${rsvp}` });
 
-      expect(await reminderRecipients(harness.db, match.id)).toEqual([]);
+      expect(tokensOf(await reminderRecipients(harness.db, match.id))).toEqual([]);
     });
 
     it("does not reach a guest the host has not approved", async () => {
       const { match } = await seedMatch();
       await addPlayer(match.id, "Pending", "in", { isVerified: false, token: "device-pending" });
 
-      expect(await reminderRecipients(harness.db, match.id)).toEqual([]);
+      expect(tokensOf(await reminderRecipients(harness.db, match.id))).toEqual([]);
     });
 
     /**
@@ -143,7 +147,7 @@ describe("reminder push against a real database", () => {
         userId: player.id, token: "android-device-token", platform: "android", lastSeenAt: new Date(),
       });
 
-      expect(await reminderRecipients(harness.db, match.id)).toEqual([]);
+      expect(tokensOf(await reminderRecipients(harness.db, match.id))).toEqual([]);
     });
 
     it("reaches the iOS device of a player who has both", async () => {
@@ -153,7 +157,7 @@ describe("reminder push against a real database", () => {
         userId: player.id, token: "android-device", platform: "android", lastSeenAt: new Date(),
       });
 
-      expect(await reminderRecipients(harness.db, match.id)).toEqual(["ios-device"]);
+      expect(tokensOf(await reminderRecipients(harness.db, match.id))).toEqual(["ios-device"]);
     });
 
     it("reaches every device a player has registered", async () => {
@@ -163,7 +167,7 @@ describe("reminder push against a real database", () => {
         userId: player.id, token: "device-tablet", platform: "ios", lastSeenAt: new Date(),
       });
 
-      expect((await reminderRecipients(harness.db, match.id)).sort())
+      expect(tokensOf(await reminderRecipients(harness.db, match.id)).sort())
         .toEqual(["device-phone", "device-tablet"]);
     });
   });
@@ -226,6 +230,42 @@ describe("reminder push against a real database", () => {
       expect(result).toMatchObject({ sent: 1, retired: 1 });
       const remaining = await harness.db.select({ token: pushTokens.token }).from(pushTokens);
       expect(remaining.map((row) => row.token)).toEqual(["device-live"]);
+    });
+
+    /**
+     * **The second-round blocker: a stale 410 must not delete a live registration.**
+     *
+     * A device registers again on every app launch, so between reading the recipients and
+     * Apple answering, the token being retired can have been refreshed by somebody opening
+     * the app. Deleting by token alone removes that live row on the strength of a `410` that
+     * was already stale when it arrived, and the person then silently receives nothing until
+     * their next launch.
+     *
+     * The refresh is performed *inside* the sender, which is the only way to place it between
+     * the read and the retirement — the same shape Codex New used to find it.
+     */
+    it("keeps a token refreshed while the send was in flight", async () => {
+      const { match } = await seedMatch();
+      const player = await addPlayer(match.id, "Refresher", "in", { token: "device-refreshed" });
+      const sender: ApnsSender = async (tokens) => {
+        // The app launches mid-flight and re-registers the same token.
+        await harness.db.update(pushTokens)
+          .set({ lastSeenAt: new Date(Date.now() + 60_000), userId: player.id })
+          .where(eq(pushTokens.token, "device-refreshed"));
+        return tokens.map((token) => ({
+          token, status: 410, reason: "Unregistered", outcome: "retire_token" as const,
+        }));
+      };
+
+      const result = await sendReminderPush(harness.db, {
+        matchId: match.id, kind: "final_20m", sender,
+      });
+
+      // Apple said retire; the row is newer than the snapshot, so it stays and the count is
+      // honest about what was actually removed.
+      const remaining = await harness.db.select({ token: pushTokens.token }).from(pushTokens);
+      expect(remaining.map((row) => row.token)).toEqual(["device-refreshed"]);
+      expect(result.retired).toBe(0);
     });
 
     /**

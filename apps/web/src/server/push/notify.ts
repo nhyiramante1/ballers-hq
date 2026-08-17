@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, lte } from "drizzle-orm";
 import { matchPlayers, matches, pushTokens, venues, type Db } from "@campus-ball/db";
 import { LOCALE, TIMEZONE } from "@campus-ball/shared/config";
 import { countsAsConfirmed } from "@campus-ball/shared/match-rules";
@@ -22,34 +22,61 @@ import type { ApnsSender, PushNotification } from "./apns";
  * writes and the screen CV-35 built are the surface for that today; a push here needs a
  * decision first.
  */
-export function reminderNotification(
-  kind: ReminderKind,
-  match: { slug: string; venueName: string; kickoffAt: Date },
-): PushNotification | null {
-  const time = new Intl.DateTimeFormat(LOCALE, {
+type MatchFacts = { slug: string; venueName: string; kickoffAt: Date };
+
+function kickoffTime(match: MatchFacts): string {
+  return new Intl.DateTimeFormat(LOCALE, {
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
     timeZone: TIMEZONE,
   }).format(match.kickoffAt);
+}
 
-  if (kind === "reconfirm_2h") {
-    return {
-      title: "Ball in 2 hours",
-      // Names the place and the time rather than asking a question the notification cannot
-      // answer: the tap target is the match screen, where the answer actually lives.
-      body: `${match.venueName} at ${time}. Still in?`,
-      slug: match.slug,
-    };
-  }
-  if (kind === "final_20m") {
-    return {
-      title: "Kickoff in 20 minutes",
-      body: `${match.venueName} at ${time}. Check in when you get there.`,
-      slug: match.slug,
-    };
-  }
-  return null;
+/**
+ * One declaration of which reminders carry a push and what each says.
+ *
+ * **A `Record` over the whole vocabulary, so a kind added later is a compile error here**
+ * rather than silently joining the no-push set. `sendsPush` and `reminderNotification` both
+ * read it, which is what stops the route's "should I resolve a sender" question from drifting
+ * from the sender's "is there anything to say" answer — CN-16's lesson, applied before there
+ * are two copies rather than after.
+ */
+const PUSH_COPY: Record<ReminderKind, ((match: MatchFacts) => PushNotification) | null> = {
+  reconfirm_2h: (match) => ({
+    title: "Ball in 2 hours",
+    // Names the place and the time rather than asking a question the notification cannot
+    // answer: the tap target is the match screen, where the answer actually lives.
+    body: `${match.venueName} at ${kickoffTime(match)}. Still in?`,
+    slug: match.slug,
+  }),
+  final_20m: (match) => ({
+    title: "Kickoff in 20 minutes",
+    body: `${match.venueName} at ${kickoffTime(match)}. Check in when you get there.`,
+    slug: match.slug,
+  }),
+  attendance_close: null,
+};
+
+/**
+ * Whether this reminder sends anything at all.
+ *
+ * **The route needs this before it writes the due marker.** An invalid APNs configuration
+ * must fail *before* anything durable is recorded, or QStash's retry answers `duplicate` and
+ * the fan-out is unrecoverable — but that only applies to kinds that would have sent. Making
+ * `attendance_close` fail on a push misconfiguration would block adjudication, which is the
+ * one durable thing that reminder exists to do.
+ */
+export function sendsPush(kind: ReminderKind): boolean {
+  return PUSH_COPY[kind] !== null;
+}
+
+export function reminderNotification(
+  kind: ReminderKind,
+  match: MatchFacts,
+): PushNotification | null {
+  const build = PUSH_COPY[kind];
+  return build ? build(match) : null;
 }
 
 /**
@@ -60,7 +87,17 @@ export function reminderNotification(
  * is in two hours. Guests without accounts have no `userId` and therefore no device, which
  * falls out of the join rather than needing a branch.
  */
-export async function reminderRecipients(db: Db, matchId: string): Promise<string[]> {
+export type RecipientDevice = {
+  token: string;
+  /**
+   * When this registration was last refreshed. **Carried so retirement can be a
+   * compare-and-delete rather than a delete by token**, which is the difference between
+   * removing a dead device and removing a live one — see `sendReminderPush`.
+   */
+  lastSeenAt: Date;
+};
+
+export async function reminderRecipients(db: Db, matchId: string): Promise<RecipientDevice[]> {
   const roster = await db
     .select({
       userId: matchPlayers.userId,
@@ -85,11 +122,10 @@ export async function reminderRecipients(db: Db, matchId: string): Promise<strin
    * table: CV-44 has just made app links work there, and FCM is the piece that is missing,
    * not the registrations.
    */
-  const devices = await db
-    .select({ token: pushTokens.token })
+  return db
+    .select({ token: pushTokens.token, lastSeenAt: pushTokens.lastSeenAt })
     .from(pushTokens)
     .where(and(inArray(pushTokens.userId, userIds), eq(pushTokens.platform, "ios")));
-  return devices.map((device) => device.token);
 }
 
 export type ReminderPushResult = {
@@ -128,12 +164,35 @@ export async function sendReminderPush(
   const notification = reminderNotification(args.kind, row);
   if (!notification) return { sent: 0, failed: 0, retired: 0 };
 
-  const deviceTokens = await reminderRecipients(db, args.matchId);
-  const results = await args.sender(deviceTokens, notification);
+  const devices = await reminderRecipients(db, args.matchId);
+  const results = await args.sender(devices.map((device) => device.token), notification);
 
-  const dead = results.filter((result) => result.outcome === "retire_token").map((r) => r.token);
-  if (dead.length > 0) {
-    await db.delete(pushTokens).where(inArray(pushTokens.token, dead));
+  /**
+   * **Compare-and-delete, not delete-by-token** — the second blocker Codex New found with a
+   * real-database mutation.
+   *
+   * A device token is registered again on every app launch, so between reading the recipients
+   * and Apple answering, the very token being retired can have been refreshed by somebody
+   * opening the app. Deleting by token alone removes that live registration on the strength of
+   * a `410` that was already stale when it arrived, and the person then silently receives
+   * nothing until their next launch.
+   *
+   * The snapshot's `lastSeenAt` is the guard: retire the row only if it has not been touched
+   * since it was read. Apple does supply an invalidation timestamp with `410` that could serve
+   * the same purpose; this uses our own recorded time instead, because it needs no trust in a
+   * payload shape and is directly testable.
+   */
+  const seenAt = new Map(devices.map((device) => [device.token, device.lastSeenAt]));
+  const dead = results.filter((result) => result.outcome === "retire_token");
+  let retired = 0;
+  for (const result of dead) {
+    const snapshot = seenAt.get(result.token);
+    if (!snapshot) continue;
+    const removed = await db
+      .delete(pushTokens)
+      .where(and(eq(pushTokens.token, result.token), lte(pushTokens.lastSeenAt, snapshot)))
+      .returning({ token: pushTokens.token });
+    retired += removed.length;
   }
   for (const result of results) {
     if (result.outcome === "failed") {
@@ -149,6 +208,6 @@ export async function sendReminderPush(
   return {
     sent: results.filter((result) => result.outcome === "delivered").length,
     failed: results.filter((result) => result.outcome === "failed").length,
-    retired: dead.length,
+    retired,
   };
 }
