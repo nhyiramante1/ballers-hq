@@ -1,6 +1,21 @@
 import { describe, expect, it } from "vitest";
 
-import { applyMatchRatings, displayRating } from "./index.js";
+import { applyMatchRatings, displayRating, ratingStarsToEngineScore } from "./index.js";
+
+describe("ratingStarsToEngineScore", () => {
+  it.each([
+    [1, 50],
+    [3, 75],
+    [4.3, 90],
+    [5, 99],
+  ])("maps %s stars to engine score %s", (stars, expected) => {
+    expect(ratingStarsToEngineScore(stars)).toBe(expected);
+  });
+
+  it.each([0.9, 5.1, 4.35, Number.NaN])("refuses invalid star input %s", (stars) => {
+    expect(() => ratingStarsToEngineScore(stars)).toThrow(RangeError);
+  });
+});
 
 describe("applyMatchRatings", () => {
   it("leaves an unrated player unchanged in a sparse, asymmetric round", () => {

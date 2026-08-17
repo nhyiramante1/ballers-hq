@@ -21,6 +21,15 @@ function assertRating(value: number, label: string): void {
   }
 }
 
+/** Maps the player-facing 1.0–5.0 stars to the engine's established 50–99 scale. */
+export function ratingStarsToEngineScore(stars: number): number {
+  if (!Number.isFinite(stars) || stars < 1 || stars > 5 || !Number.isInteger(stars * 10)) {
+    throw new RangeError("stars must be between 1.0 and 5.0 in one-decimal increments");
+  }
+
+  return Math.round(MIN_RATING + ((stars - 1) / 4) * (MAX_RATING - MIN_RATING));
+}
+
 export function applyMatchRatings(
   currentRating: number,
   matchesPlayed: number,

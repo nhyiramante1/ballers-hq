@@ -325,6 +325,23 @@ export const addPlayerInput = z.object({
 export type AddPlayerInput = z.infer<typeof addPlayerInput>;
 
 /**
+ * The natural input a player gives, deliberately separate from the internal 50–99 skill
+ * score. One decimal place keeps the control quick while still allowing a considered 4.3.
+ */
+export const ratePlayerInput = z.object({
+  stars: z.number().min(1).max(5).multipleOf(0.1),
+});
+export type RatePlayerInput = z.infer<typeof ratePlayerInput>;
+
+/** Echoes the rating the signed-in player just stored without exposing the engine score. */
+export const ratingSubmissionSchema = z.object({
+  matchId: id,
+  playerId: id,
+  stars: ratePlayerInput.shape.stars,
+});
+export type RatingSubmission = z.infer<typeof ratingSubmissionSchema>;
+
+/**
  * CB-31. **This schema is older than its route** — it was cited a few hundred lines below as
  * an example of a shape with nothing behind it, and the field it got wrong survived because
  * nothing ever validated against it.
@@ -495,6 +512,8 @@ export const routes = {
    */
   vouch: (matchId: string, playerId: string) =>
     `/api/matches/${matchId}/players/${playerId}/vouch`,
+  ratePlayer: (matchId: string, playerId: string) =>
+    `/api/matches/${matchId}/players/${playerId}/rating`,
 
   /**
    * CB-32. The authenticated match, addressed by the slug a shared link carries.
