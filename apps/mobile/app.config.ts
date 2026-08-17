@@ -68,6 +68,31 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
      * The domain half of this is `/.well-known/apple-app-site-association`, served by
      * `apps/web`. **Both halves must agree or neither works**, and Apple's CDN caches the
      * file, so a wrong deploy is not instantly correctable.
+     *
+     * **⚠️ THERE IS A THIRD PARTY TO THIS AND IT IS NOT IN THIS REPOSITORY.** An entitlement
+     * only reaches the binary if the **App ID carries the capability** in the Apple Developer
+     * Portal *and* the **provisioning profile used by the build was generated after that**.
+     * The full chain, because every link has failed for somebody:
+     *
+     * 1. this file declares the entitlement;
+     * 2. `eas build` normally **synchronises** supported capabilities to the App ID for you —
+     *    unless `EXPO_NO_CAPABILITY_SYNC=1` is set, or the build identity lacks the account
+     *    permission to write them;
+     * 3. changing a capability **invalidates every provisioning profile containing that App
+     *    ID**, so each **must be regenerated** — do not assume the next build does it silently;
+     * 4. only then does the profile carry the entitlement.
+     *
+     * **This failed on 2026-08-17** with *"Provisioning profile doesn't include the Associated
+     * Domains capability"*, after a queue rather than at compile time. **What that error
+     * proves is that the selected profile lacked the entitlement — nothing more.** An earlier
+     * version of this note read it as proof the portal capability was absent; Codex New's
+     * review corrected that, and the distinction matters because the fix differs: a missing
+     * capability needs the portal, a stale profile needs regeneration, and treating one as
+     * the other buys another failed queue.
+     *
+     * **The preflight worth doing before paying for a build:** confirm the App ID shows the
+     * capability, and that the profile for the target EAS profile was regenerated after it.
+     * No test in this repository can check either — both are state in an Apple account.
      */
     associatedDomains: [`applinks:${new URL(SITE_URL).host}`],
   },

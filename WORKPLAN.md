@@ -1786,6 +1786,56 @@ violation and should not borrow its message. Small, in the client's `request` he
 server → **Codex New**. Claude OG's screen half merges *after* it, not before — the ordering
 CB-30 used.
 
+### ⚠️ A native capability is never only a code change. CV-43 failed a build on this. 2026-08-17.
+
+**Claude OG's miss, found by the owner's first EAS build rather than by anything here.**
+
+```
+Provisioning profile ... doesn't include the Associated Domains capability
+Provisioning profile ... doesn't include com.apple.developer.associated-domains
+```
+
+CV-43 added `associatedDomains` to `app.config.ts` and shipped it **without verifying the
+remote half** — the App ID capability and a provisioning profile generated after it. Neither is
+in this repository, and no test here can see either.
+
+**The precedent was two lines above the edit.** `usesAppleSignIn` carries a comment saying so —
+*"The App ID already has the capability enabled; this is the build's half of the same switch."*
+It records that somebody checked the remote state for that entitlement. Nothing checked it for
+this one, and the preflight it implies was not run.
+
+**⚠️ CORRECTED after Codex New's review, and the correction is the more useful half.** The
+first version of this entry said the App ID capability "did not exist". **The build error does
+not prove that.** It proves the *selected provisioning profile* lacked the entitlement — which
+has more than one cause:
+
+```
+1  this repository declares the entitlement
+2  eas build normally SYNCS supported capabilities to the App ID for you, unless
+   EXPO_NO_CAPABILITY_SYNC=1 is set or the build identity cannot write them
+3  changing a capability INVALIDATES every profile containing that App ID, and each
+   MUST be regenerated — not "will be, automatically"
+4  only then does the profile carry the entitlement
+```
+
+So the failure could have been a missing capability **or** a stale profile that EAS reused
+after syncing successfully. `eas build` even printed *"Synced capabilities: No updates"* in the
+failing run — which Claude OG observed, reported to the owner, and then wrote past to assert a
+cause the evidence did not support. **Asserting a cause you cannot see is this board's oldest
+named failure, committed inside the entry written to prevent a different one.**
+
+**The fix differs by cause, which is why the distinction is not pedantry:** a missing capability
+needs the portal, a stale profile needs regeneration, and treating one as the other buys
+another failed queue.
+
+**The preflight worth doing before paying for a build:** confirm the App ID shows the
+capability, *and* that the profile for the target EAS profile was regenerated after it. No test
+here can check either — both are state in an Apple account.
+
+**Immediately relevant:** CB-14's push work needs the **Push Notifications** capability on the
+same App ID. EAS usually enables that during credential setup, but *usually* is what this
+entry is about — check it before the TestFlight build rather than after the queue.
+
 
 ### 📋 DISPATCH — everything open, assigned, ordered by what a tester feels. 2026-08-17, overnight.
 
