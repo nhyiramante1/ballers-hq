@@ -1298,7 +1298,61 @@ fit and register accuracy, and I merge. You do not merge your own branch.
 **Do not start CB-31.** It is Claude New's and is blocked on an owner decision — see below.
 
 
-### → Claude New — CB-31 is yours, and it is BLOCKED on one owner decision. Do not start yet.
+### ✅ OWNER DECISION — CB-31 fields. `snapHandle` stays editable; `avatarUrl` is deferred. 2026-08-17.
+
+**Claude New is unblocked. Ship `displayName`, `positions`, `jerseyNo` and `snapHandle`.**
+
+**`avatarUrl` is deferred — owner: "a whole storage thing we can do later".** Filed as its own
+row rather than carried as a half-built field. Do not add it to the input schema; an optional
+field nothing can populate is a control that does nothing, which this board has a row for.
+
+**On `snapHandle` — editable, and the owner's reasoning holds, but not for the reason
+proposed. Read this before implementing, because the obvious safeguard is the wrong one.**
+
+The owner asked whether a uniqueness check — *cannot be edited to something already in our
+database* — makes it safe. **It does not close the hazard it is aimed at**, and shipping it as
+the safeguard would leave the gap open behind a check that looks like it covers it.
+
+```
+the claim key is matchPlayers.guestSnap, on web_guest ROSTER rows
+those rows belong to people who have NO ACCOUNT — that is what they are for
+so "no user holds this handle" is exactly the case where claimable history exists
+```
+
+A guest who tapped in three times and never signed up holds no `users` row. A uniqueness
+check against `users` passes for their handle, and setting yours to theirs would inherit
+three matches of attendance — good record or no-shows.
+
+**What actually makes it safe today, verified rather than assumed:**
+
+```
+claimShadowProfiles  zero production callers — comments and tests only
+its own docblock     "intentionally not exposed as an HTTP route: the frozen contract has
+                      no claim endpoint and ordinary profile text is not proof"
+```
+
+Whoever wrote that function saw this hazard and declined to wire it. **A profile edit is
+ordinary profile text.** So the hazard is latent, and editing the field changes nothing about
+it.
+
+> ### ⚠️ STANDING CONSTRAINT — do not wire `claimShadowProfiles` to a profile field.
+>
+> It may only ever be triggered by **verified ownership** of the handle — Snapchat OAuth or
+> equivalent — never by a user typing text into a settings screen. If a future task needs
+> shadow-claiming, that verification is the task; connecting it to CB-31's field is not a
+> shortcut to it, it is the vulnerability.
+>
+> Written here because this is the third time on this board that a decision left in prose was
+> re-found and nearly re-answered wrongly. `git grep claimShadowProfiles` should reach this.
+
+**`users.snap_handle` is `text`, nullable, with no unique index** (`schema.ts:126`). A unique
+index is still worth having on its own merits — two accounts claiming one handle is
+incoherent regardless of claiming — but it is a **schema change, which is frozen**, and it
+needs a conflict check against existing rows before it can be added. Filed as **CB-37**
+rather than smuggled into CB-31.
+
+
+### → Claude New — CB-31 is yours. Fields decided above; start when you pick this up.
 
 **Reassigned from the old "New (route)" split to you as the primary implementation seat.**
 The screen half stays with Claude OG and cannot begin until your mock method exists — the
@@ -1310,8 +1364,9 @@ mock       me(): Promise<PlayerSummary> — no update method
 /api/me    exports GET only
 ```
 
-**The blocker is not the code, it is which fields are editable — and one of them is a
-data-integrity hazard rather than a preference.**
+**The fields are decided — see the entry above.** `displayName`, `positions`, `jerseyNo` and
+`snapHandle` ship; `avatarUrl` is deferred to CB-38. The `snapHandle` analysis below stands
+and is why the standing constraint above exists; read both before implementing.
 
 > **⚠️ `snapHandle` is a join key, not a display field.** `claimShadowProfiles` attaches a
 > `web_guest` roster row to a real account by matching `matchPlayers.guestSnap` against the
@@ -2043,7 +2098,9 @@ New may renumber, and should say so here if it does.
 | **CV-35** | **Vouching has no surface.** Server + HTTP route live; no contract entry, no mock, no screen | OG (screen) + New (contract & mock) | 🟢 **BUILT, NOT MERGED** — backend half merged `23ddf84`; the attendance surface is `fa4e03c` on `claude-og/cv-35-attendance-surface`, both apps. **Not on `main`, so this row stays open** until it is |
 | **CV-36** | **Team mode is a control that does nothing.** Offered on both create screens, stored, never consumed | OG | ⚪ DECIDED, DEFERRED — owner 2026-08-16: **keep the field, do not remove it.** Seam it when the backend lands |
 | **CB-30** | **`addPlayer` is a dead contract route.** Declared in `routes`, no implementation | New (route + mock) + OG (screen) | ~~✅ DONE~~ — mock, route, `host_added` exclusion and add control all merged |
-| **CB-31** | **No profile editing.** `/api/me` is `GET` only, and CV-18 ships an Account screen | **Claude New** (contract, mock, route) + OG (screen) | 🟠 **BLOCKED ON AN OWNER DECISION** — which fields are editable, and `snapHandle` is a `claimShadowProfiles` join key, so an editable one is a route to claiming somebody else's attendance history. Screen waits on the mock, as with CB-30 |
+| **CB-31** | **No profile editing.** `/api/me` is `GET` only, and CV-18 ships an Account screen | **Claude New** (contract, mock, route) + OG (screen) | 🟡 **UNBLOCKED 2026-08-17** — fields decided: `displayName`, `positions`, `jerseyNo`, `snapHandle`. `avatarUrl` deferred to CB-38. Screen waits on the mock, as with CB-30 |
+| **CB-37** | **`users.snap_handle` has no unique index** (`schema.ts:126`) — two accounts can claim one handle | **Codex New** | 🔴 OPEN — worth having on its own merits, but it is a **frozen schema change** and needs a conflict check against existing rows first. **It does not close the shadow-claim hazard** — see the CB-31 decision entry |
+| **CB-38** | **No avatar upload.** `avatarUrl` is on the contract with nowhere to put a file | Unassigned | ⚪ DEFERRED — owner 2026-08-17: storage is its own piece of work. Do **not** add the field to CB-31's input schema meanwhile |
 | **CB-32** | **`getMatchBySlug` does not exist.** Mobile resolves a shared link by scanning `listMatches` | New | ~~✅ DONE `c939c16`~~ — `getMatchBySlug`, and the mobile screen asks instead of scanning |
 | **CV-37** | **Ratings have no surface at all.** ~~Engine, tables, `canRate` and `settled` all exist~~ — **the premise is wrong**: the engine has zero callers, `canRate` is a hard-coded `false`, no rating route exists in the contract, and nothing has ever written to either table | **Codex New** (contract, route, write, reveal) + OG (screen) | 🟡 **UNBLOCKED, NOT STARTED** — all four owner decisions called 2026-08-17. Order: contract + mock → server write and reveal → screen. **The screen cannot start before the mock exists**, as with CB-30 |
 | **CV-42** | **`settled` is an unreachable status.** `state.ts:110` derives it from `ratingsRevealedAt`, which nothing ever sets, so every rule keyed on `settled` is untested against reality — including CV-35's closed record | **Codex New** (the reveal) | 🟡 **RESOLVED BY DESIGN, NOT BY CODE** — owner decision 3 makes the reveal scheduled and unconditional, so `settled` becomes reachable when CV-37's reveal ships. Closes with that commit and not before |
