@@ -1983,6 +1983,86 @@ decision recorded here before it is written.
 the squad membership, roster rows and ratings if so. Nothing has been changed.
 
 
+### 🗺️ PHASES — what happens after the last major feature. Owner's plan, 2026-08-17.
+
+**Recorded so the order survives, because the order is the decision.** The owner's constraint:
+bug-fix passes and feel work come **after** the last major features, and new features come
+after both.
+
+---
+
+#### PHASE 1 — finish the majors. In flight.
+
+**CV-37's write path, route and scheduled reveal** — Codex New. The engine merged; nothing can
+reach it. The reveal is also what makes `settled` reachable for the first time and closes
+CV-42.
+
+**Nothing else is in this phase.** Every other register row is a defect, a sweep, or a
+deferred feature.
+
+---
+
+#### PHASE 2 — bug-fix passes, split by section so three seats do not collide.
+
+**Sectioned by lane, because a sweep's value is proportional to how well the sweeper knows the
+area** — and because this board has already paid for two agents finding the same thing twice.
+
+| Seat | Section |
+|---|---|
+| **Codex New** | `apps/web/src/server/**` and `apps/web/src/app/api/**` — transactions, concurrency, error paths, anything that writes |
+| **Claude New** | `packages/shared/**` — the contract, the mock, and **CB-22's unfinished drift sweep**, which is already an open row: the `live`/`draft` RSVP drift was closed and the rest was never finished |
+| **Claude OG** | `apps/mobile/src/**` and `apps/web/src/components/**` — screens, empty states, error copy, controls that are offered and refused |
+
+**What a pass is looking for, from this board's own history rather than in the abstract:**
+
+- **a control offered where the server refuses it** — CV-34, CV-29, `canApproveGuest`'s
+  missing fullness check;
+- **a capability with no way to reach it** — CV-35 vouching, CB-30 `addPlayer`, CB-33 removal,
+  CB-34's squad routes, and `joinSquad` **which is still one today**;
+- **a rule copied rather than shared** — CV-33, CV-34, CN-16's twenty copies, the snap-handle
+  normalisation found in CB-31;
+- **a docblock claiming a guarantee the code does not provide** — CB-28's own note, and CB-14's
+  foreground trigger;
+- **a test that pins the extract and not the caller** — three of Claude OG's branches in one
+  day.
+
+**Each finding is a register row before it is a fix.** The sweep's product is the list; fixing
+comes after, prioritised by what a person would actually hit.
+
+---
+
+#### PHASE 3 — system feel. The owner's list, plus suggestions, once the defects are known.
+
+Deliberately after Phase 2, because polish applied over a defect hides it.
+
+---
+
+#### PHASE 4 — parked features, in the order they unblock something.
+
+| Row | Note |
+|---|---|
+| **The mobile squad-join surface** | Claude OG. **Blocks Mandem FC existing at all**, so it leads this phase — see CV-45 |
+| **CB-38 avatar upload** | Needs storage, which the project does not have. Its own piece of work |
+| **CV-36 team mode** | Decided and deferred: keep the field, seam it when the backend lands. **Do not "fix" it by deleting the control** |
+| **CB-37** | Unique index on `users.snap_handle`. Frozen schema, needs a conflict check first |
+| **CB-28 remainder** | `createMatchInput` has no `squadId`, so a host cannot choose a squad. Invisible with one squad; immediate the moment Mandem FC exists |
+
+---
+
+#### PHASE 5 — immersive work around ratings.
+
+**Only meaningful once CV-37's write path and reveal exist**, because there is nothing to be
+immersive about until a rating has moved for a real reason. The reveal is the natural moment:
+it is the one time the app has news about you rather than about a match.
+
+**Not designed here.** Recorded so it is not lost, and so nobody starts it early.
+
+---
+
+**Standing, across every phase:** nobody reviews their own work; a sweep's findings are rows
+before they are fixes; and CN-18 and CN-19 remain unassigned and outside this order.
+
+
 ### 🅿️ PARKED — CN-19: the review loop is correct and expensive. Optimise it later, deliberately.
 
 **Owner's observation, 2026-08-17, parked rather than acted on.** Recorded because it is a real
