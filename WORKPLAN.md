@@ -1889,6 +1889,53 @@ same App ID. EAS usually enables that during credential setup, but *usually* is 
 entry is about — check it before the TestFlight build rather than after the queue.
 
 
+### 🔴 CV-47 — one person, two accounts. Visible on the owner's own device, 2026-08-17.
+
+**Found by the owner's Squad screenshot**, which lists **"Nhyira Mante" twice** with different
+avatars, both at 80 / provisional / new. The CB-35 backfill audit had already said it without
+anybody reading it that way: **3 users** for what is really two people.
+
+**The cause, as far as it can be established from this repository:**
+
+```
+auth.ts   socialProviders: { google, apple }
+          NO account / accountLinking configuration of any kind
+```
+
+Nothing tells Better Auth that a Google identity and an Apple identity are the same person.
+**And email matching would not save it anyway** — Sign in with Apple issues a private relay
+address by default, so the two identities genuinely carry different emails.
+
+**Why this is worse than a cosmetic duplicate.** The product is built on accumulated identity:
+
+- **two show rates and two ratings**, each starting at 80 and each half-informed;
+- **the squad sheet everybody sees lists the same person twice**, which is exactly the screen
+  the 2026-08-13 ruling protected from social awkwardness;
+- **a threshold can be met by one person counted twice** if both accounts RSVP — the count is
+  the product, and this inflates it;
+- `claimShadowProfiles` bridges a *guest* to an account and does nothing for account-to-account.
+
+**Immediate for the beta, and this is the cheap mitigation:** tell the three testers to use
+**one sign-in method** — whichever they tap first — and to keep using it. That costs nothing
+and avoids three more duplicate pairs.
+
+**Not yet decided, and it belongs to the owner:**
+
+1. **Enable account linking** with both providers trusted. Needs care: linking on unverified
+   email is an account-takeover vector, and Apple's relay address makes email an unreliable
+   key here regardless.
+2. **Offer one provider only** for the beta. Smallest change, and Apple's guidelines require
+   Sign in with Apple to be offered wherever other social sign-ins are — so this means Apple
+   only, not Google only.
+3. **A merge path** — deliberate, user-initiated, and the largest piece of work.
+
+**`apps/web/src/lib/auth.ts` is a frozen file**, so any of these needs the owner's explicit
+decision recorded here before it is written.
+
+**Not investigated:** whether the two existing accounts should be merged, and what happens to
+the squad membership, roster rows and ratings if so. Nothing has been changed.
+
+
 ### 🅿️ PARKED — CN-19: the review loop is correct and expensive. Optimise it later, deliberately.
 
 **Owner's observation, 2026-08-17, parked rather than acted on.** Recorded because it is a real
@@ -3195,6 +3242,7 @@ New may renumber, and should say so here if it does.
 | **CV-36** | **Team mode is a control that does nothing.** Offered on both create screens, stored, never consumed | OG | ⚪ DECIDED, DEFERRED — owner 2026-08-16: **keep the field, do not remove it.** Seam it when the backend lands |
 | **CB-30** | **`addPlayer` is a dead contract route.** Declared in `routes`, no implementation | New (route + mock) + OG (screen) | ~~✅ DONE~~ — mock, route, `host_added` exclusion and add control all merged |
 | **CB-31** | **No profile editing.** `/api/me` is `GET` only, and CV-18 ships an Account screen | **Claude New** (contract, mock, route) + OG (screen) | 🟡 **UNBLOCKED 2026-08-17** — fields decided: `displayName`, `positions`, `jerseyNo`, `snapHandle`. `avatarUrl` deferred to CB-38. Screen waits on the mock, as with CB-30 |
+| **CV-47** | **One person, two accounts.** Google and Apple sign-in create separate users; `auth.ts` has no account-linking configuration and Apple's private relay makes email an unreliable key | Unassigned — **owner decision first** | 🔴 OPEN — found on the owner's device 2026-08-17: the Squad screen lists the same person twice. Two ratings, two show rates, and a threshold a single person can inflate. `auth.ts` is frozen |
 | **CB-37** | **`users.snap_handle` has no unique index** (`schema.ts:126`) — two accounts can claim one handle | **Codex New** | 🔴 OPEN — worth having on its own merits, but it is a **frozen schema change** and needs a conflict check against existing rows first. **It does not close the shadow-claim hazard** — see the CB-31 decision entry |
 | **CB-38** | **No avatar upload.** `avatarUrl` is on the contract with nowhere to put a file | Unassigned | ⚪ DEFERRED — owner 2026-08-17: storage is its own piece of work. Do **not** add the field to CB-31's input schema meanwhile |
 | **CB-32** | **`getMatchBySlug` does not exist.** Mobile resolves a shared link by scanning `listMatches` | New | ~~✅ DONE `c939c16`~~ — `getMatchBySlug`, and the mobile screen asks instead of scanning |
