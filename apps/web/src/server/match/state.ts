@@ -1,4 +1,5 @@
 import type { MatchStatus, RoleKind, Rsvp } from "@campus-ball/shared";
+import { confirmedCount } from "@campus-ball/shared/match-rules";
 
 /**
  * Match status is a *derived* value, not a field that transitions are applied to.
@@ -46,26 +47,22 @@ export type RoleFacts = {
 };
 
 /**
- * A conditional pledge counts toward the threshold. That is the whole assurance
- * contract: "I'm in if we hit 10" has to be worth as much as "I'm in", or nobody is
- * relieved of the risk of being the only one who turns up.
+ * Re-exported, not redefined — CN-16.
+ *
+ * These were declared here and transcribed into nineteen other places, including mobile's
+ * `hostHandoffCandidates`, which could not import them from a server module and said so.
+ * The rule now lives in `@campus-ball/shared/match-rules` where both apps and the mock can
+ * reach it; the names and signatures are unchanged, so every existing caller and the dozen
+ * comments naming `countsAsConfirmed` still read correctly. `PlayerFacts` satisfies
+ * `ConfirmablePlayer` structurally.
  */
-export function countsAsConfirmed(player: PlayerFacts): boolean {
-  return (
-    player.isVerified && (player.rsvp === "in" || player.rsvp === "conditional")
-  );
-}
-
-export function confirmedCount(players: readonly PlayerFacts[]): number {
-  return players.filter(countsAsConfirmed).length;
-}
-
-/** Unverified guests are reported separately and never folded into the headline. */
-export function guestsPendingCount(players: readonly PlayerFacts[]): number {
-  return players.filter(
-    (p) => !p.isVerified && (p.rsvp === "in" || p.rsvp === "conditional"),
-  ).length;
-}
+export {
+  countsAsConfirmed,
+  guestsPendingCount,
+  isPendingGuest,
+  rsvpCountsAsConfirmed,
+} from "@campus-ball/shared/match-rules";
+export { confirmedCount };
 
 export function unclaimedRequiredRoles(
   roles: readonly RoleFacts[],

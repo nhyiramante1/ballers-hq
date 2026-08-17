@@ -21,7 +21,12 @@ import type {
   Venue,
 } from "../contract";
 import { expectedTurnout, showRate } from "@campus-ball/shared/reliability";
-import { acceptsMatchActions } from "../match-rules";
+import {
+  acceptsMatchActions,
+  confirmedCount,
+  countsAsConfirmed,
+  rsvpCountsAsConfirmed,
+} from "../match-rules";
 import { normalizeSquadHandle } from "../squad";
 import { createFixtureState, fixtureVenues, type MockPlayerFixture, type MockPushToken, type MockSquad, type MockState } from "./fixtures";
 
@@ -212,15 +217,13 @@ function recompute(
   currentUserId: string,
   now: Date,
 ): MatchDetail {
-  const confirmedPlayers = match.players.filter(
-    (player) => player.isVerified && (player.rsvp === "in" || player.rsvp === "conditional"),
-  );
+  const confirmedPlayers = match.players.filter(countsAsConfirmed);
   const currentPlayer = match.players.find((player) => player.userId === currentUserId);
   const kickoff = new Date(match.kickoffAt);
   const checkInOpens = new Date(kickoff.getTime() - 30 * 60_000);
   const checkInCloses = new Date(kickoff.getTime() + match.durationMin * 60_000);
   const canCheckInStatus = !["draft", "completed", "settled", "cancelled"].includes(match.status);
-  const hasConfirmedRsvp = currentPlayer?.rsvp === "in" || currentPlayer?.rsvp === "conditional";
+  const hasConfirmedRsvp = rsvpCountsAsConfirmed(currentPlayer?.rsvp);
   const rates = confirmedPlayers.map((entry) =>
     playerRate(players.find((player) => player.id === entry.userId)),
   );
@@ -328,8 +331,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
     const candidates = match.players.filter((player) =>
       player.userId !== null &&
       player.userId !== match.hostId &&
-      player.isVerified &&
-      (player.rsvp === "in" || player.rsvp === "conditional"));
+      countsAsConfirmed(player));
     const explicit = nomineeId
       ? candidates.find((player) => player.userId === nomineeId)
       : undefined;
@@ -488,13 +490,11 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       }
 
       let rosterPlayer = currentRosterPlayer(match);
-      const alreadyConfirmed =
-        rosterPlayer?.isVerified === true &&
-        (rosterPlayer.rsvp === "in" || rosterPlayer.rsvp === "conditional");
+      const alreadyConfirmed = rosterPlayer !== undefined && countsAsConfirmed(rosterPlayer);
       const confirmed = recompute(match, state.players, state.currentUserId, state.now).counts
         .confirmed;
       if (
-        (input.rsvp === "in" || input.rsvp === "conditional") &&
+        rsvpCountsAsConfirmed(input.rsvp) &&
         !alreadyConfirmed &&
         match.maxPlayers !== null &&
         confirmed >= match.maxPlayers
@@ -597,9 +597,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
         throw new ApiClientError("not_found", "Pending guest not found");
       }
       if (guest.isVerified) return copy(match);
-      const confirmed = match.players.filter(
-        (player) => player.isVerified && (player.rsvp === "in" || player.rsvp === "conditional"),
-      ).length;
+      const confirmed = confirmedCount(match.players);
       if (match.maxPlayers !== null && confirmed >= match.maxPlayers) {
         throw new ApiClientError("match_full", "This match is full");
       }
@@ -707,9 +705,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
        * failed against a stale value — the same class of mistake as trusting a stored
        * `status` over the derived one, which is why `deriveStatus` exists on the server.
        */
-      const confirmed = match.players.filter(
-        (player) => player.isVerified && (player.rsvp === "in" || player.rsvp === "conditional"),
-      ).length;
+      const confirmed = confirmedCount(match.players);
       const full = match.maxPlayers !== null && confirmed >= match.maxPlayers;
       match.players.push({
         id: createId(),
@@ -1001,8 +997,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
           player.userId !== null &&
           player.userId !== state.currentUserId &&
           remaining.has(player.userId) &&
-          player.isVerified &&
-          (player.rsvp === "in" || player.rsvp === "conditional"));
+          countsAsConfirmed(player));
 
         if (heir?.userId) {
           match.hostId = heir.userId;

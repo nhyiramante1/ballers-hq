@@ -4,6 +4,7 @@ import type { Db } from "@campus-ball/db";
 import type { Attendance, CheckInInput, Rsvp } from "@campus-ball/shared";
 import { ApiError } from "../errors";
 import { loadMatchForUpdate, recordEvent } from "./repository";
+import { countsAsConfirmed } from "./state";
 
 const EARTH_RADIUS_M = 6_371_000;
 const CHECKIN_LEAD_MS = 30 * 60_000;
@@ -53,7 +54,7 @@ export function decideCheckIn(args: {
 }
 
 function canCheckIn(rsvp: Rsvp, isVerified: boolean): boolean {
-  return isVerified && (rsvp === "in" || rsvp === "conditional");
+  return countsAsConfirmed({ rsvp, isVerified });
 }
 
 export async function checkIn(

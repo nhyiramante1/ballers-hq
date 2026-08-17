@@ -100,9 +100,6 @@ export function assertPublishAllowed(args: {
   return "publish";
 }
 
-function isConfirmed(rsvp: string, isVerified: boolean): boolean {
-  return isVerified && (rsvp === "in" || rsvp === "conditional");
-}
 
 function playerSummary(
   view: PlayerView,
@@ -213,7 +210,7 @@ async function loadDetail(
     isRequired: role.isRequired,
     claimedBy: role.claimedBy?.id ?? null,
   })), now);
-  const confirmedPlayers = players.filter((player) => isConfirmed(player.rsvp, player.isVerified));
+  const confirmedPlayers = players.filter(countsAsConfirmed);
   const hasHistoricalRate = confirmedPlayers.some((player) => {
     if (!player.userId) return false;
     const rate = summaries.get(player.userId)?.showRate;
@@ -264,7 +261,7 @@ async function loadDetail(
       rsvp: viewerPlayer?.rsvp ?? null,
       canCheckIn:
         canCheckInStatus &&
-        Boolean(viewerPlayer && isConfirmed(viewerPlayer.rsvp, viewerPlayer.isVerified)) &&
+        Boolean(viewerPlayer && countsAsConfirmed(viewerPlayer)) &&
         viewerPlayer?.checkedInAt === null &&
         now >= checkinOpens &&
         now < checkinCloses,
