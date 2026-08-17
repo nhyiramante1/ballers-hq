@@ -1779,12 +1779,15 @@ is close.
 one that omits pushed work.
 
 ```
-waiting  claude-new/review-cv-37-ordering-fix  7cdffc7  a REVIEW — SIGN-OFF on `dc99ed3`
+waiting  claude-new/review-cv-37-ordering-fix  fde9cff  a REVIEW — SIGN-OFF on `dc99ed3`
          Closes the finding the merged round (`54d38c4`) raised. Verified by running the
          new test both ways: without the sort it fails 10/11, with it 11/11. Full web
          suite 63 files / 746 tests, typecheck 0, run against the branch.
          Leaves one non-blocking note on `ratingHistory.before` not chaining; no change
          requested. Codex New's own queue line for `dc99ed3` is `72be350`.
+         Also answers BOTH questions 39ee5b7 held the merge for: the ratingHistory chain,
+         and whether kickoff is the right window key (keep play-time, prefer match end;
+         recommended, not required, and not an objection to the fix).
          ⏱ Same urgency as before: that seat is near its limit and reads `main`.
 
 merged today   6065d8e  CV-48 + CV-51 surface + the SessionStart hook   (sign-off 76f8f3a)
