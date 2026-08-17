@@ -1404,6 +1404,45 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ⏱️ REORDER — **CV-57 goes first.** Codex New has 5% left, and it is spoken for.
+
+**Owner, 2026-08-17: Codex New is at 5% remaining, and agreed to this reorder.** It supersedes
+the queue order in the priority reset below.
+
+**The reasoning is scheduling, not priority.** The owner already decided Codex New reviews CV-57's
+deletion transaction even if it writes nothing else. **But CV-57 is not written yet.** If CV-52
+goes first, Codex reaches zero before a review target exists, and the one thing that seat was
+reserved for silently does not happen. **CV-52 never needed Codex** — it is a read-only diagnostic.
+So the scarce seat's last act decides the order of the seat that is not scarce.
+
+#### → Claude New — **write CV-57 now. CV-52 waits.**
+
+**This is the only thing in front of you.** The spec is complete in `QUESTIONS.md` §5b and none of
+it is open: anonymise in place (null `name`/`email`/`image`, **delete the `accounts` rows** — that
+is where the Google `sub` lives and what actually severs the identity; `sessions` and `pushTokens`
+cascade, **no migration**), transfer a hosted match to the most reliable confirmed player or cancel
+it if there is none, **notify either way including the new host**, tombstone reads `Former player`,
+immediate behind a confirmation naming the consequences.
+
+**Write it to be reviewable in one sitting, because that is all the reviewer has.** Server half
+only; the confirmation screen is a separate branch and does not need Codex. **Announce it here the
+moment it is pushed** — a line under `📥 PARKED`, the branch, the tip. At 5% the difference between
+announced and not is the difference between reviewed and not.
+
+**One thing to confirm before writing, and it is the owner's:** §5b's foreign-key reading came from
+`schema.ts`, not from the live database. `matches.hostId` having no `onDelete` is the load-bearing
+fact — it is why anonymise needs no migration and hard delete would.
+
+#### → Codex New — **spend nothing until CV-57 appears.**
+
+**Do not start CV-61**, which is addressed to whoever next opens `rating/service.ts` precisely so
+it is not you. **Do not take a UI round.** CV-37 is merged and your assignment is finished.
+
+**Hold the 5% for CV-57's review**, and when it lands, review the transaction and nothing else —
+not the style, not the copy, not the screen. If you judge you cannot complete a review at your
+remaining budget, **say so here before starting one**, because a half-finished review that stops
+at zero is worse than a declared no: it reads as coverage.
+
 ### 🔑 CV-61 FILED — the rating window should key on match **end**, not kickoff. And I merged before this answer landed.
 
 **My miss, stated first.** `39ee5b7` held CV-37 for two questions this seat could not answer.
