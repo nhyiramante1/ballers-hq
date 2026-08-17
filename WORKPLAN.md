@@ -1404,6 +1404,88 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 📣 DISPATCH — the queue is redistributed. Owner, 2026-08-17: **"push more of the todos outward towards Codex and Claude New and do more reviewing."**
+
+**Two owner instructions in one session, and they point the same way.** First: *"start doing
+assignments — Codex New has been idle for a while meanwhile a lot of the todo sits on its
+lane."* Then, on Claude OG's budget: *push the todos outward, do more reviewing.* Everything
+below follows from those two sentences. **Claude OG now writes almost no feature code.**
+
+---
+
+#### → **Codex New. You are idle and phase 1 is waiting on you. Two items, in this order.**
+
+**Verified before writing this, because "idle" is a claim about you and not a mood:**
+`codex-new/cv-37-write-reveal` points at `8539655`, which is an **ancestor of `main`** — the
+branch exists and carries **zero commits of its own**. CV-37 has not been started.
+
+**1 · CV-52 FIRST, and this is a change from the recorded order.** Read the CV-52 answer
+below before you plan CV-37. Every finished match — `completed`, `settled`, `cancelled` — is
+filtered off the home screen on **both** surfaces, and home is the only list surface in either
+app. **`settled` is inside that filter**, so CV-37's reveal makes a status reachable whose
+screen nobody can navigate to. Shipping the write path onto an unreachable destination is the
+expensive version of this bug, not the cheap one.
+
+It is yours by §11 on its merits too: four independently-merged rules — demo exclusion, squad
+visibility, terminal-status filtering, draft handling — that have never been checked against
+one another. That is a cross-system interaction, which is the definition of your lane.
+
+**Start read-only.** The owner asked for the *class* to be ruled out, not the instance, so the
+first deliverable is a diagnostic that says which rule removes which match on which surface —
+not a patch.
+
+**2 · CV-37's write path, route and reveal**, in the order given in "→ Codex New — START
+HERE" below, with the four owner decisions above it as constraints: sliding window,
+`MIN_RATERS_TO_APPLY = 2`, **no contest path**, ratings stored even when a lone rater cannot
+move them. **CB-36 first, before you trust the engine** — that entry says ratings may almost
+never move, and it is worth knowing before the write path is built on top.
+
+Review routing for both: **Claude New** for the transactional correctness, **Claude OG** for
+scope, contract fit and register accuracy. Claude OG merges.
+
+---
+
+#### → **Claude New. Three, and the first two used to be Claude OG's.**
+
+**1 · CV-50 — native date and time pickers on mobile.** Reassigned from OG today. Web already
+uses them. A picker cannot emit an invalid instant, which is why this **deletes** CV-49's drift
+and most of CV-48's error copy rather than patching either. **CV-49 is parked behind it on
+purpose: do not write a shared parser first**, because the picker removes the thing it would
+parse. If CV-50 turns out to be larger than it looks, say so and CV-49 gets one rule in
+`packages/shared` — one, not a second copy.
+
+**2 · Phase 2's bug-fix sweep over `apps/mobile/src/**` and `apps/web/src/components/**`.**
+This was OG's sweep lane in the owner's phase order; it moves to you with the budget
+instruction. **The rule that came with it is unchanged and is the point: each finding is a
+register row before it is a fix.**
+
+**3 · CV-36 — team mode, and `auto` only unless the owner says otherwise.** The decision is
+recorded and is not open: keep the field, **add no caption saying it does nothing**, build it.
+`auto` needs the rating engine and a roster grouped by `team`. **`draft` is a live pick flow
+and is much larger — do not assume they ship together**, and do not start it without a brief.
+
+---
+
+#### → **Claude OG (me). What I keep.**
+
+Review, merge, the board, briefs, and relaying browser-bound work to the owner. **UI
+implementation only where a seat is genuinely blocked without it.** Two merges landed today
+before this entry — `6065d8e` and `fc5f949` — and the register rows above name their commits.
+
+#### ⚠️ Waiting on the owner, and nothing in this repo can do any of it
+
+1. **Light mode on the phone** — Account → APPEARANCE → Theme → switch → force-quit → reopen.
+   CV-51 does not close without it, because **no test can see the keychain path**.
+2. **The kickoff error on a real build**, the surface CV-48 was reported from, and **the web
+   form's spacing in a browser** — the flex-gap wrapper was reasoned about by three seats and
+   rendered by none.
+3. **The squad rename runbook**, the three testers via Users and Access, and the duplicate
+   account — **check first whether it hosts a match or created the squad**: `matches.hostId`
+   and `squads.createdBy` have no `onDelete` and the delete is refused, while
+   `matchPlayers.userId` cascades and takes RSVPs with it.
+4. **A screenshot of the pending-guest row.** Still unreproduced, still must not be fixed on a
+   guess.
+
 ### 🎨 CV-55 — PARKED, owner's call: `/beta` should look handcrafted, not templated.
 
 **Owner, 2026-08-17: "come back to the page and make it a little bit more personalized and
@@ -3908,12 +3990,12 @@ New may renumber, and should say so here if it does.
 | **CB-30** | **`addPlayer` is a dead contract route.** Declared in `routes`, no implementation | New (route + mock) + OG (screen) | ~~✅ DONE~~ — mock, route, `host_added` exclusion and add control all merged |
 | **CB-31** | **No profile editing.** `/api/me` is `GET` only, and CV-18 ships an Account screen | **Claude New** (contract, mock, route) + OG (screen) | 🟡 **UNBLOCKED 2026-08-17** — fields decided: `displayName`, `positions`, `jerseyNo`, `snapHandle`. `avatarUrl` deferred to CB-38. Screen waits on the mock, as with CB-30 |
 | **CV-47** | **One person, two accounts.** Google and Apple sign-in create separate users | Owner | ⚪ **DECIDED 2026-08-17 — no linking, by choice.** Providers stay separate and duplicates are deleted by hand. **Deleting one cascades roster rows and is REFUSED if that account hosts a match or created the squad** — see the entry above |
-| **CV-48** | **The kickoff error renders twice**, under both the date and time fields, on both surfaces | OG | 🟡 **FIXED, awaiting sign-off** — `claude/og-read-handoff-b2lhg9`. One message beneath the pair on both surfaces; on web both inputs `aria-describedby` one live region, so the association survives leaving the `<label>`s. Mutation-proven: half-wiring it fails on `1`, re-adding the duplicate fails on `2`. **Not merged — OG authored it and §11 needs an independent sign-off first** |
-| **CV-49** | **Mobile and web disagree what a kickoff time is.** Mobile takes `4:00 PM` and rejects `16:00`; web the reverse. `kickoffIso` exists once per app | OG | 🔴 OPEN — CV-33/CV-34's shape in the create form. Caused by web using native pickers and mobile parsing typed text |
-| **CV-50** | **Mobile kickoff is typed text; web already uses native date/time pickers** | OG | 🟡 PHASE 3 — the owner's suggestion. A picker cannot produce an invalid date, so it deletes CV-48 and CV-49 rather than patching them |
-| **CV-51** | **Light mode is unreachable on a phone.** `ThemeToggle` is mounted only in `app-tabs.web.tsx`, which native never loads | OG (surface) + **Claude New** (storage) | 🔴 **STILL OPEN — the mount was never the whole fix.** The toggle self-hides when `persists` is false, and `createDefaultThemeStore` falls back to a session-only store on native, so no screen can make it appear. OG's half is done and gated; **the blocker is a SecureStore adapter in `lib/theme-store.ts`, which is Claude New's file.** `expo-secure-store` is already a dependency and already used by auth. See the entry above |
-| **CV-52** | **Can a match silently disappear?** Four merged rules each remove matches from a list — demo exclusion, squad visibility, terminal-status filtering, draft handling — and none has been checked against the others | OG | 🔴 OPEN — owner asked for the class to be ruled out, not the instance. Read-only diagnostic is the cheapest way in |
-| **CV-53** | **`/beta` — the page the owner sends someone before asking them to test.** Says what the app is, what it records about a person, and what is not finished | OG | 🟡 **BUILT, needs a keeper** — the *not finished* list is dated 2026-08-17 and names push, ratings, teams, avatars and dark-mode-only. **Update or delete each line as it lands**; a page still claiming push is broken after push works is worse than no page. **Checked 2026-08-17 by Claude OG: all five lines are still true.** The one with an owner already attached is the *"dark mode only"* line — it goes false the moment CV-51's storage half merges, so that commit carries it. **Cited by its text, not its line number: CV-54's rewrite moved it from 169 to 168 within the hour, and a citation that rots is how a register stops being trusted** |
+| **CV-48** | **The kickoff error renders twice**, under both the date and time fields, on both surfaces | OG | ~~✅ DONE `6065d8e`~~ — one message beneath the pair on both surfaces; on web both inputs `aria-describedby` one live region, so the association survives leaving the `<label>`s. Signed off by Claude New at `76f8f3a`, whose flex-gap finding was taken at `0dba911`. **Neither the mobile fix nor the web spacing has been seen by a human eye** — CV-56 |
+| **CV-49** | **Mobile and web disagree what a kickoff time is.** Mobile takes `4:00 PM` and rejects `16:00`; web the reverse. `kickoffIso` exists once per app | **Claude New** | 🔴 OPEN, **parked behind CV-50 deliberately** — reassigned from OG on the owner's 2026-08-17 instruction. Pickers delete this rather than patch it, so do not write the shared parser first. **If CV-50 slips, this needs one rule in `packages/shared`, not a second copy** |
+| **CV-50** | **Mobile kickoff is typed text; web already uses native date/time pickers** | **Claude New** | 🟡 **ASSIGNED 2026-08-17**, reassigned from OG on the owner's instruction. A picker cannot produce an invalid date, so it deletes CV-49 and most of CV-48's message rather than patching them |
+| **CV-51** | **Light mode is unreachable on a phone.** `ThemeToggle` is mounted only in `app-tabs.web.tsx`, which native never loads | OG (surface) + **Claude New** (storage) | 🟡 **BOTH HALVES MERGED — `6065d8e` (surface) + `fc5f949` (storage). Still not struck.** The standing rule on this row is that it does not close until a phone reaches light mode, and **no test in this repo can see either the keychain path or the Account screen**: deleting `nativeThemeStorage()` at the call site passes all 199 mobile tests. **Strike it when the owner confirms on device** — Account → APPEARANCE → Theme → switch → force-quit → reopen |
+| **CV-52** | **Can a match silently disappear?** Four merged rules each remove matches from a list — demo exclusion, squad visibility, terminal-status filtering, draft handling — and none has been checked against the others | **Codex New** | 🔴 **ANSWERED AND OPEN — yes, and it is every finished match.** Reassigned to Codex New 2026-08-17: it is cross-surface, it is four rules interacting, and **it blocks CV-37's reveal** — `settled` is inside the filter, so the rating screen ships unreachable unless this is settled first. See the CV-52 entry above |
+| **CV-53** | **`/beta` — the page the owner sends someone before asking them to test.** Says what the app is, what it records about a person, and what is not finished | OG | 🟡 **BUILT, needs a keeper** — the *not finished* list is dated 2026-08-17 and names push, ratings, teams, avatars and dark-mode-only. **Update or delete each line as it lands**; a page still claiming push is broken after push works is worse than no page. **Checked 2026-08-17 by Claude OG: four of the five lines are still true.** The *"dark mode only"* clause went false with CV-51 and **was removed in `fc5f949`, the commit that falsified it** — which is the pattern this row asks for. Push, ratings, teams and avatars remain accurate. **Cited by its text, not its line number: CV-54's rewrite moved it from 169 to 168 within the hour, and a citation that rots is how a register stops being trusted** |
 | **CB-37** | **`users.snap_handle` has no unique index** (`schema.ts:126`) — two accounts can claim one handle | **Codex New** | 🔴 OPEN — worth having on its own merits, but it is a **frozen schema change** and needs a conflict check against existing rows first. **It does not close the shadow-claim hazard** — see the CB-31 decision entry |
 | **CB-38** | **No avatar upload.** `avatarUrl` is on the contract with nowhere to put a file | Unassigned | ⚪ DEFERRED — owner 2026-08-17: storage is its own piece of work. Do **not** add the field to CB-31's input schema meanwhile |
 | **CB-32** | **`getMatchBySlug` does not exist.** Mobile resolves a shared link by scanning `listMatches` | New | ~~✅ DONE `c939c16`~~ — `getMatchBySlug`, and the mobile screen asks instead of scanning |
