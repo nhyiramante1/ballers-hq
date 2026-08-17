@@ -1726,9 +1726,10 @@ is close.
 one that omits pushed work.
 
 ```
-waiting  claude-new/review-cv-37-transaction  c8555c3  a REVIEW, not code — merge to publish
+waiting  claude-new/review-cv-37-transaction  f93481b  a REVIEW, not code — merge to publish
          Claude New's half of the c28263a pre-routing: CV-37's transaction at `a7c343b`.
-         One latent correctness finding plus what was checked and found sound.
+         One latent correctness finding, the rounding boundary Codex New asked to have
+         judged (sound), and what was checked and cleared.
          ⏱ Codex New is near its limit and this finding is theirs to act on. It reaches
          that seat only when this is on `main`, so merging it is the delivery.
 
