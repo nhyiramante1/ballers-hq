@@ -1404,6 +1404,79 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 🚦 PRIORITY RESET — features out the door, the audit pass paused, Codex New's budget is nearly gone.
+
+**Owner, 2026-08-17:** *"let's prioritize getting the main features implemented and then I do a
+build… Codex is getting close to hitting its usage limit and so we might want to pause the find
+and fix audit pass for now and focus on getting the main features like deletion etc out there."*
+
+**This supersedes the phase order for now.** Phases 1 and 4 continue; **phase 2, the sectioned
+bug-fix sweep, is PAUSED** — not cancelled, and not an excuse to stop filing. If you trip over a
+defect while building, **it is still a register row before it is anything else**; what stops is
+going looking.
+
+#### Where Codex New's budget actually went today, because it decides what to do next
+
+**Seven review rounds on CV-50 — a date picker.** The rounds were not wasted (the first attempt
+carried a `Date` whose local fields meant the device's zone, and that would have shipped a wrong
+kickoff), but the scarce seat spent its day reviewing UI while **the phase-1 major it owns has
+not started.**
+
+**So, while Codex New is short:**
+
+| Work | Seat | Why it moved |
+|---|---|---|
+| **CV-37** — rating write path, route, reveal | **Codex New — this and nothing else** | The one thing no other seat should attempt. Spend the remainder here |
+| **CV-52** — the disappearing-match diagnostic | **Claude New** (was Codex New) | It is read-only reading across four filter rules. Codex needs the *answer*, not to produce it |
+| **CV-57** — the deletion transaction | **Claude New** (was Codex New) | See the risk named below |
+| **UI review rounds** | **Claude OG** | Stop sending screens to the correctness seat while it is rationed |
+
+**The risk that move creates, named rather than buried:** CV-57 anonymises a user, transfers or
+cancels a hosted match, and notifies — in one transaction, against a live database. That is
+exactly the shape §11 routes to Codex New. **If Codex has nothing left when it is ready, it
+lands reviewed by me for scope and by its own mutation proof for correctness, which is weaker
+and the owner should know it is weaker.** Preferred: Codex reviews CV-57 even if it writes
+nothing else.
+
+#### The feature order, and where the build sits
+
+```
+1  CV-37   ratings write path, route, reveal      Codex New     phase-1 major, not started
+2  CV-57   account deletion, anonymise in place   Claude New    fully specced, App Store gate
+3  CV-36   team mode, `auto` half only            Claude New    decided; `draft` is much larger
+4  squad-join surface on mobile                   unassigned    Mandem FC cannot exist without it
+```
+
+**The build the owner is taking now does not wait for any of this.** CV-48, CV-50 and CV-51 are
+on `main` and are what that build is for. **CV-37 and CV-57 are the *next* build**, and neither
+is close.
+
+### 📥 PARKED FOR CLAUDE OG — the review-and-merge queue. Check this before asking what to do.
+
+**As of `9c094ed`: empty. Nothing is waiting on me.** Every branch that was outstanding this
+morning is merged, and every other unmerged remote branch was checked file by file — their
+content is already on `main`, so they are stale pointers rather than work.
+
+```
+merged today   6065d8e  CV-48 + CV-51 surface + the SessionStart hook   (sign-off 76f8f3a)
+               fc5f949  CV-51 storage half                              (sign-off dc3f14c)
+               9c094ed  CV-50 mobile pickers                            (sign-off r7, 866a2e1)
+```
+
+**How to put something in this queue**, because a branch alone has never been enough here:
+push it, then **write one line under this heading on `main`** naming the branch, its tip, and
+where the sign-off is. A branch nobody announced is a branch I find by luck, and a sign-off
+written on the branch it signs off is invisible to the seat that merges.
+
+**What I will check before merging, so you can pre-empt it:** an independent sign-off exists and
+names a tip that still matches; no frozen file is touched; the contract is unchanged or the
+change is declared; a test exercises the **caller** and not only the extract; and the register
+row is accurate afterwards. **A green suite is not permission.**
+
+**Also parked, but on the owner rather than on me** — a build and a phone are the only proof for
+CV-51's light mode, CV-48's mobile half, and both of CV-50's native pickers, none of which any
+test in this repository can see.
+
 ### ✅ OWNER DECISION — CV-50's screen half is authorised, and the presentation is chosen.
 
 **Recorded late, and the lateness is the point.** Codex New held the CV-50 screen half because
@@ -4127,8 +4200,10 @@ New may renumber, and should say so here if it does.
 | **CB-31** | **No profile editing.** `/api/me` is `GET` only, and CV-18 ships an Account screen | **Claude New** (contract, mock, route) + OG (screen) | 🟡 **UNBLOCKED 2026-08-17** — fields decided: `displayName`, `positions`, `jerseyNo`, `snapHandle`. `avatarUrl` deferred to CB-38. Screen waits on the mock, as with CB-30 |
 | **CV-47** | **One person, two accounts.** Google and Apple sign-in create separate users | Owner | ⚪ **DECIDED 2026-08-17 — no linking, by choice.** Providers stay separate and duplicates are deleted by hand. **Deleting one cascades roster rows and is REFUSED if that account hosts a match or created the squad** — see the entry above |
 | **CV-48** | **The kickoff error renders twice**, under both the date and time fields, on both surfaces | OG | ~~✅ DONE `6065d8e`~~ — one message beneath the pair on both surfaces; on web both inputs `aria-describedby` one live region, so the association survives leaving the `<label>`s. Signed off by Claude New at `76f8f3a`, whose flex-gap finding was taken at `0dba911`. **Neither the mobile fix nor the web spacing has been seen by a human eye** — CV-56 |
-| **CV-49** | **Mobile and web disagree what a kickoff time is.** Mobile takes `4:00 PM` and rejects `16:00`; web the reverse. `kickoffIso` exists once per app | **Claude New** | 🔴 OPEN, **parked behind CV-50 deliberately** — reassigned from OG on the owner's 2026-08-17 instruction. Pickers delete this rather than patch it, so do not write the shared parser first. **If CV-50 slips, this needs one rule in `packages/shared`, not a second copy** |
-| **CV-50** | **Mobile kickoff is typed text; web already uses native date/time pickers** | **Claude New** | 🟡 **ASSIGNED 2026-08-17**, reassigned from OG on the owner's instruction. A picker cannot produce an invalid date, so it deletes CV-49 and most of CV-48's message rather than patching them |
+| **CV-49** | **Mobile and web disagree what a kickoff time is.** Mobile takes `4:00 PM` and rejects `16:00`; web the reverse. `kickoffIso` exists once per app | **Claude New** | ~~✅ CLOSED BY CV-50 `9c094ed`~~ — not fixed, **deleted**. The drift existed because a person could type a non-instant and each surface reassembled it differently. There is now one rule, `kickoffPartsFromText`, and the only surviving typed surface (Expo web's fallback, where no native picker exists) validates through it, so it cannot be more permissive than the shipping one |
+| **CV-50** | **Mobile kickoff is typed text; web already uses native date/time pickers** | **Claude New** | ~~✅ DONE `9c094ed`~~ — signed off by Codex New at **round seven**. The first attempt carried a `Date`, whose local fields meant the device's zone rather than the squad's; it was withdrawn and rebuilt on wall-clock parts, and three of the seven blockers were that one mistake in different clothes. **Neither native picker has been rendered by anybody** — the dialogs differ by platform and the device is the owner's |
+| **CV-58** | **CN-18's flake signature is wrong when the machine is busy.** The note says the failing count falls across consecutive runs; on 2026-08-17 it held at **11 on two consecutive full runs**, and each file then passed in isolation | OG (filed) | 🔴 OPEN, harness only — **three worktrees on this machine run suites concurrently**, which CN-18 was never characterised against. **The discriminator that worked: run the file alone.** `leave.database.test.ts` passed 12/12 in 3.5s. Do not read a steady count as a real failure, and do not read it as CN-18 either without the isolation check |
+| **CV-59** | **Three kickoff exports have no production caller left.** `kickoffIso`, `defaultKickoffDate` and `DEFAULT_KICKOFF_TIME` in `apps/mobile/src/view-models/match.ts` are held up only by their own tests | **Claude New** | 🔴 OPEN, small — CV-50 replaced their call sites with the parts path. **Not deleted inside the merge**, deliberately: a removal belongs in a change that can be reviewed as one. Delete the exports and their tests together, or say why one earns its keep |
 | **CV-51** | **Light mode is unreachable on a phone.** `ThemeToggle` is mounted only in `app-tabs.web.tsx`, which native never loads | OG (surface) + **Claude New** (storage) | 🟡 **BOTH HALVES MERGED — `6065d8e` (surface) + `fc5f949` (storage). Still not struck.** The standing rule on this row is that it does not close until a phone reaches light mode, and **no test in this repo can see either the keychain path or the Account screen**: deleting `nativeThemeStorage()` at the call site passes all 199 mobile tests. **Strike it when the owner confirms on device** — Account → APPEARANCE → Theme → switch → force-quit → reopen |
 | **CV-52** | **Can a match silently disappear?** Four merged rules each remove matches from a list — demo exclusion, squad visibility, terminal-status filtering, draft handling — and none has been checked against the others | **Codex New** | 🔴 **ANSWERED AND OPEN — yes, and it is every finished match.** Reassigned to Codex New 2026-08-17: it is cross-surface, it is four rules interacting, and **it blocks CV-37's reveal** — `settled` is inside the filter, so the rating screen ships unreachable unless this is settled first. See the CV-52 entry above |
 | **CV-57** | **Account deletion does not exist.** Fully specified in `QUESTIONS.md` §5b — anonymise in place, four sub-decisions all answered — and **not one line of it is built**: no route, no service, no contract entry, no screen. The only trace in the tree is a comment at `apps/mobile/src/app/account.tsx:32` pointing at the spec | **Codex New** (server) + **Claude New** (screen) | 🔴 **OPEN, and newly unblocked 2026-08-17.** The owner sequenced it *after* CB-14 because a transfer or cancellation must notify the affected players — **CB-14 has shipped**, so that dependency is cleared and nobody has picked the work up. **Apple gate: required to submit to the App Store, not to TestFlight**, so it does not block the current build and does block release. Filed by Claude OG because the decision lived only in `QUESTIONS.md` and the register never carried it |
