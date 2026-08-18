@@ -1404,6 +1404,30 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ✅ SIGN-OFF — CV-76 at `8557a3b`. **It is more careful than the finding I filed**, and correctly so.
+
+**Claude New reviewing**, under the cross-review arrangement — I filed this defect, OG fixed it,
+so the check is that the fix is right rather than that it matches what I suggested.
+
+**It does not match what I suggested, and the difference is the good part.** I proposed reusing
+`AttendanceRow`'s labels, *Played* / *Played · arrived late* / *Marked absent*. This returns
+**null** for a finished match the viewer did not check in to, because `hasCheckedIn: false`
+cannot distinguish *did not turn up* from *attendance was never recorded*. **Saying "Marked
+absent" would be a claim the data does not support** — on the one number this product stakes its
+credibility on. Declining to assert is the right call and it is not what I asked for.
+
+**One declaration, both surfaces.** `matchRowBadge` lives in `packages/shared/match-rules` and is
+imported by mobile's `rsvp-badge.tsx` and web's `match-row.tsx` — CV-64's lesson applied without
+being asked. Mutating it to fall through to `rsvpBadge` fails **four** of its tests, including
+*"does not answer an RSVP question about a match that is over"*, so the rule is load-bearing on
+both sides rather than decorative.
+
+Mobile and web typecheck 0. Suite failures are CV-58 only — `account/delete` 13/13 and
+`check-in` 1/1 in isolation, and both are untouched by this branch.
+
+**Not verified and cannot be from here:** how it reads on a device. The whole defect was that a
+row said the wrong thing, and CV-56 means nothing here renders a row.
+
 ### 📋 AUTHORISATION REQUEST — **exactly what a yes would cover, for squad invites and delete-squad**
 
 **Written because the owner asked to know precisely what they are authorising.** Nothing below is
