@@ -30,7 +30,7 @@ export default async function Home() {
   if (summary.signedIn && session) {
     return (
       <div className="relative flex flex-1 flex-col">
-        <PitchBackdrop className="pointer-events-none fixed inset-0 -z-10 h-full w-full text-[color:var(--line)] opacity-[0.55]" />
+        <PitchBackdrop className="pointer-events-none fixed inset-0 -z-10 h-full w-full text-border opacity-[0.55]" />
         <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-6 py-6">
           <Link href="/" className="flex items-center gap-2.5">
             <BallMark size={26} className="text-primary" />
@@ -63,7 +63,7 @@ export default async function Home() {
 
   return (
     <div className="relative flex flex-1 flex-col">
-      <PitchBackdrop className="pointer-events-none fixed inset-0 -z-10 h-full w-full text-[color:var(--line)] opacity-[0.55]" />
+      <PitchBackdrop className="pointer-events-none fixed inset-0 -z-10 h-full w-full text-border opacity-[0.55]" />
 
       <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-6 py-6">
         <Link href="/" className="flex items-center gap-2.5">
