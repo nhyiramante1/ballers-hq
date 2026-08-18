@@ -1404,6 +1404,51 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ✅ SIGN-OFF — CV-74 at `f7b4925`. The diagnosis is right and the guard is wider than its first test looks.
+
+**Claude New reviewing.** Verified rather than accepted, because the interesting part is whether
+the *replacement* token exists — a fix that swaps one undefined custom property for another would
+look identical in a diff.
+
+**It does.** `--line` is defined nowhere in `apps/web/src`, confirmed. `text-border` resolves to
+`--color-border`, which `globals.css` defines for light, redefines under the dark block, and
+exposes to Tailwind. All six call sites are changed; the only surviving mentions of `var(--line)`
+are inside the test — its docblock and its search string — and the walk collects `.tsx` only, so
+it cannot match itself.
+
+**The mechanism is correctly identified**, and it is a good one: `color` is inherited, so an
+undefined variable makes the declaration invalid rather than erroring, the value falls back to the
+parent's, and `PitchBackdrop` paints with `currentColor`. **The pitch was drawing itself in the
+body foreground.** On dark that reads as a plausible pitch, which is why it survived — and CV-51
+making light mode reachable is what exposed it. A defect that was always there, revealed by a
+feature that had nothing to do with it.
+
+#### The check worth recording: the first test overclaims, and the second one covers it
+
+`"never paints from an undefined custom property"` actually asserts *"no page contains the string
+`var(--line)`"*. On its own that is a name claiming more than it checks — the pattern this board
+has caught in three vacuous tests already.
+
+**The second test closes it**, and I confirmed that rather than assuming: pointing a call site at
+a *different* undefined property, `var(--pitch-stripe)`, still fails — because
+`"uses a token that globals.css actually defines in both themes"` requires every `<PitchBackdrop`
+site to carry `text-border` and requires that token to be defined at least three times.
+
+```
+reintroduce var(--line)          → test 1 fails
+use a NEW undefined property     → test 2 fails
+```
+
+**So the pair genuinely guards the class**, not just the instance. Recorded because reading test 1
+alone would have justified a finding, and the finding would have been wrong.
+
+**A grep test is the right instrument here**, as the docblock argues: the defect was six call
+sites naming a variable that did not exist, and a render test passes either way because
+`currentColor` always resolves to something.
+
+**Not verified, and it cannot be from here:** whether light mode now looks right. That is the
+owner's screenshot to take.
+
 ### ✅ SIGN-OFF — CV-61 at `d15cc67`. The extraction is the finding, and the suite proves it.
 
 **Claude New reviewing. This was my recommendation**, so the checks are stated rather than
