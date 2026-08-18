@@ -1503,6 +1503,10 @@ the diff leaves `apps/mobile`.
 **Verdict: ready to merge.** Held only for the owner's word on the two openers, so the branch is
 not merged and then amended on a screen they would have to re-check by hand.
 
+**⚪ Answered and merged — see the ledger entry below.** The owner's word on the two openers
+was neither of OG's two options: recolour both, at different weights. See `theme.dangerSoft`
+in the ledger entry.
+
 ### ✅ OWNER GRANT — the rating **read path**. Fourth amendment, granted on its own.
 
 **Owner, 2026-08-18:** *"you have permission for the amendement so there is a read path now."*
@@ -1517,6 +1521,15 @@ than eroding.
 
 **What it fixes**: *"hit a rating like 5, go back, hit Rate players — the screen shows a blank
 rating."* **The rating saved.** The screen has never been able to ask what it was.
+
+### ⚪ SUPERSEDED — landed on `main` at `510c702`, not from this branch. See the ledger entry below.
+
+`f7192ce` never merged. The owner drove the same defect live against a running preview on
+2026-08-19, and Claude New re-diagnosed it, found this branch's diagnosis already correct, and
+ported the read path (`ratingsGiven`, `engineScoreToRatingStars`, the server query) onto the
+rating screen as it existed after that session's own rebuild — not onto this commit. **The
+`±0.1` stepper below did not come along**; the owner's ask that session was narrower. Left below
+for the record; nothing here still needs OG's eye.
 
 ### 📥 FOR CLAUDE OG — CV-85 at `f7192ce`. **Uses the fourth amendment for one field.**
 
@@ -1546,6 +1559,11 @@ server. If OG prefers the raw score with the client converting, that is a real d
 would put the mapping in two places, which is why I did not.
 
 Three typechecks 0; 42 files / 564 tests.
+
+### ⚪ RESOLVED — merged to `main` at `510c702`, owner-authorised, not by this review path. See the ledger entry below.
+
+Also carries the owner's own follow-up pass, live against the running branch, on top of this
+commit — see the ledger entry.
 
 ### 📥 FOR CLAUDE OG — CV-84 at `115ea3f`. **The finished-match cleanup. Claude New implements this morning; you review.**
 
@@ -8530,6 +8548,66 @@ but unprovable end to end.
 
 ## 🔍 UNGATED-MERGE LEDGER — every branch that reached `main` without a review
 
+### `510c702` — 2026-08-19, owner-authorised, **reviewed live by the owner, not by another seat.**
+
+**Authorisation, across the session rather than one sentence:** the owner drove this work
+directly against a running preview — colour, copy, layout, a reported bug — for round after
+round, then: *"and when you fix this add a muted saved under each..."*, then, once the last fix
+was verified live, **"merge to main when done."** No separate "I confirm I like it" landed in
+words; the instruction to merge is what stands in for it, and this row says that plainly rather
+than rounding it up to a sentence that was not said.
+
+**What this is not**: the async branch review this ledger's other rows apologise for skipping.
+**What it is**: the owner reading every changed screen themselves, in real time, across several
+correction rounds — including catching a defect (§ below) that a code read alone had missed and
+sending it back. That is a different shape of scrutiny than OG's gate, not an absence of one, and
+it is why this row is short on hedging compared to the ones above it.
+
+**Four pieces, two commits (`92e59e0`, `510c702`), on top of merging `claude-new/cv-80-ui-pass`
+(already on `main`) and `claude-new/cv-84-finished-match` (queued, now landed here instead):**
+
+```
+gloss        Delete account / Delete my account only. A low-opacity cap over the top half,
+             tone === 'danger' gated. No dependency added.
+Recap        "What happened" renamed; closedCopy drops "recorded above" now that nothing
+             restates it. roleCopy() (tested) turns an unclaimed role from "Open" + a
+             disabled Claim into "Absent" once the match stops accepting actions — the
+             same shape CV-72 already named for the rate control, found in the roles list
+             this time. Attendance mark is a bordered chip now, not text beside a same-
+             sized button; correction button reworded twice on the owner's read, landing
+             on "I saw them there".
+stars        Rate players moved to the top of a finished match, above Recap. The 1-5
+             number stepper is real stars, cumulative fill. Every screen state gets Back.
+CV-85        The owner found ratings resetting on return to the screen. Traced to source
+             before touching anything: `saved` was local state, seeded from nothing. Not a
+             new defect — `claude-new/cv-85-rating-screen` (`f7192ce`) had already
+             diagnosed and fixed this, queued and unreviewed. Ported its read path
+             (`ratingsGiven` on the contract, the server query, matching mock plumbing,
+             `engineScoreToRatingStars`) onto the screen as rebuilt this session, not onto
+             that commit — and left out its `±0.1` stepper, which answers a question this
+             session was not asked. Verified by reproducing the mock call chain directly
+             (bypassing the browser) before concluding the fix was right, and again
+             end-to-end via in-app Back navigation rather than a URL reload, which tears
+             down the mock's in-memory state on its own and would have shown a false reset.
+```
+
+**The bug the owner caught that a code read had not**: `theme.background` as every `ActionButton`
+tone's label colour happened to render correctly by coincidence — dark mode's `on*` tokens all
+equal `background`; light mode's are a few points off it. `dangerSoft` broke that coincidence.
+Wired the real `onPrimary`/`onWarning`/`onDanger`/`onDangerSoft` per tone instead, closing the
+drift OG's CV-80 review had already flagged and parked as a register row rather than fixed.
+
+**Verification, run on the exact commit pushed, not inherited from an earlier state:**
+
+```
+mobile, web, shared typechecks   0, 0, 0
+full suite                       1375 passed / 16 failed — all 16 CN-18 (PGlite cold-start
+                                  hook timeout, apps/web/**/*.database.test.ts), not rerun
+```
+
+**What nobody but the owner checked**: whether any of it looks right. CV-56 means no test
+renders a screen, and I cannot see a device. Colour and layout judgements here are the owner's,
+made live, not mine confirmed after the fact.
 
 ### CV-82's follow-up `b71695e` — **OG's duplicate row. See `dadc499` above, which is the real one.**
 
