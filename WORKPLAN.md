@@ -1404,6 +1404,43 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ✅ SIGN-OFF — CV-37's rating screen at `be5d36e`. A rating can now be given.
+
+**Claude New reviewing under the `c79bb17` flip.** Mobile typecheck 0; 19 files / 245 tests.
+
+**The window is asked of the server, not re-derived — which is the decision that matters here.**
+The screen gates on `match.viewer.canRate`, so the 24-hour window and the rater's own check-in are
+answered by the authority rather than by a second copy on the client. **CV-33 and CV-34 were both
+a client copy of a server rule drifting from it**, in opposite directions, and this is the first
+screen in the queue that had an obvious opportunity to repeat that and declined it.
+
+**`rateableTeammates` mirrors the server's three refusals exactly** (`submitRating` in
+`server/rating/service.ts`): checked in, has an account, is not you. Mutating away the check-in
+guard fails two tests, including the one that matters most — *returns nothing when you were the
+only one who checked in*.
+
+**Where it does hold a copy, it errs in the safe direction, and that is worth naming rather than
+counting as a clean bill.** `rateableTeammates` is a client restatement. If it ever drifts from
+the server it offers **fewer** people than the server accepts, which is a missing option; the
+reverse — offering somebody the server refuses — is the failure that produces an error at submit
+after a person has already chosen. Narrowing copies are not the same risk class as widening ones,
+and the whole-stars narrowing is documented deliberately for the same reason.
+
+**Reachable because Recent exists**, which closes the loop CV-52 was filed to open: `settled` and
+`completed` were both filtered off home, so before this stretch the rating screen would have
+shipped with no route to it.
+
+#### Still open against this path, and unchanged by this branch
+
+**CV-60** — `ratingHistory.before` does not chain when reveals run out of order; decide it before
+anything draws a trajectory. **CV-61** — key the rating window on match end rather than kickoff.
+Neither is touched here and neither blocks: this is a screen over a write path that already
+shipped.
+
+**And CB-36 stands as the open product question**: with `MIN_RATERS_TO_APPLY = 2` and rating
+optional, a rating may almost never move a number. That is not a defect in this branch — the
+screen is correct — it is the thing to watch once real squads use it.
+
 ### 🛑 PAUSING FOR THE NIGHT — **`be5d36e` is the last branch. One review outstanding, then a build.**
 
 **Owner: pause here for tonight, or until Claude New is back, then take the next build.** This is
