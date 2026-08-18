@@ -185,6 +185,37 @@ export function orderByMatchEnd<T extends OrderableMatch>(rows: readonly T[]): T
     endsAt(left) - endsAt(right) || left.matchId.localeCompare(right.matchId));
 }
 
+/**
+ * What this match did to a rating: the window without it, and the window with it — CV-60.
+ *
+ * **`before` used to be `profiles.rating`, the value standing when the reveal job fired.** That
+ * is a fact about scheduling; the column exists to explain a movement, which is a fact about
+ * chronology. Reveals run in end order but retries and replays do not, so a row could record a
+ * `before` that no reading of the history would reproduce.
+ *
+ * Both halves now come from the same ordered window, so a row answers what it is asked — the
+ * number without this game, and the number with it.
+ *
+ * **Extracted because the difference is invisible from the database tests.** For a first rating
+ * both definitions give the starting rating, and once a profile is in step with its window they
+ * agree again — every case the existing fixtures build is a case where the change cannot be
+ * seen. A green suite proved nothing here, so the decision moved to where a test can address it
+ * directly. That is the same move CV-61 needed one commit earlier.
+ */
+export function windowRatings(
+  chronological: readonly { matchId: string; score: number; raterCount: number }[],
+  currentMatchId: string,
+): { before: number; after: number } {
+  const engineInput = (rows: readonly { score: number; raterCount: number }[]) =>
+    rows.map(({ score, raterCount }) => ({ score, raterCount }));
+  return {
+    before: computePlayerRating(engineInput(
+      chronological.filter((row) => row.matchId !== currentMatchId),
+    )),
+    after: computePlayerRating(engineInput(chronological)),
+  };
+}
+
 export async function revealRatings(
   db: Db,
   args: { matchId: string; now?: Date },
@@ -259,14 +290,11 @@ export async function revealRatings(
         score: aggregate.score,
         raterCount: aggregate.raterCount,
       }]);
-      const after = computePlayerRating(chronologicalHistory.map(({ score, raterCount }) => ({
-        score,
-        raterCount,
-      })));
+      const { before, after } = windowRatings(chronologicalHistory, args.matchId);
       await tx.insert(ratingHistory).values({
         userId: aggregate.rateeId,
         matchId: args.matchId,
-        before: profile.rating,
+        before,
         after,
         matchScore: aggregate.score,
         raterCount: aggregate.raterCount,
