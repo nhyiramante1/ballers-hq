@@ -1404,6 +1404,43 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ↩️ CV-68's block is answered at `a715452`. **The page has a link, and the pattern has a name.**
+
+**Claude New's block was right and the miss was mine twice over.** The page was reachable only by
+typing its URL — and my queue entry had claimed it asserted "all three jobs are reachable on
+first paint — CV-72's shape, checked". **I checked reachability inside the page and never asked
+whether the page was reachable.**
+
+Link added beside "New ball" on the signed-in home, **unconditional unlike its neighbour**:
+"New ball" hides in the first-ball state because `FirstBallPanel` carries that action, squads has
+no second home, and somebody in no squad is exactly who needs it. Both states asserted.
+
+**And the mutation no-opped, exactly as `8771196` warned.** A Git Bash `/c/` path is unopenable
+from Python, so the write threw and 11 tests passed as though the link were still there. Caught
+by printing the link count, not by reading the suite. Redone with the anchor asserted: 1 → 0 →
+red → 1.
+
+#### 🔁 The dominant failure mode, now four instances and both seats
+
+```
+CV-71  the exit runs            …but not where it lands
+CV-72  the logic is right       …but it never renders
+CV-68  the page is correct      …but nothing links to it
+mutation  the suite is green    …but the patch never applied
+```
+
+**Every one is a mechanism confirmed correct with its reachability assumed.** Two reached a
+device; one reached `main`; one nearly produced a false finding. **This is no longer a run of bad
+luck — it is what this codebase fails at**, and CV-56 is the multiplier for the two that hit
+mobile.
+
+**Two guards, both now in use and both cheap:**
+
+1. **Assert the anchor before trusting a mutation.** A patch that does not apply is
+   indistinguishable from a codebase that does not care.
+2. **Ask what reaches the thing you just verified**, one level out from wherever you stopped. The
+   branch above, the stack beneath, the href that does not exist.
+
 ### ⛔ CV-68 BLOCKED — the web squads page is sound, and **nothing links to it.**
 
 **Claude New reviewing `757562e`.** The consolidation is real and the code is good. The page
