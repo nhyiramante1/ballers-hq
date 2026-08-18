@@ -1404,6 +1404,57 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ✅ OWNER DECISIONS ×3 — the finished-match surface, the contract entry, and the squad surface is queued.
+
+**Asked and answered 2026-08-17, recorded immediately.**
+
+#### 1 · CV-52 step 2 — **a "Recent" section on home. Option B is parked, not refused.**
+
+Chosen: the recent section beneath the open list, on both surfaces. **Option B — a separate
+history surface, a fourth mobile tab and a web route — is explicitly parked as a possible later
+bump** rather than declined, so a successor reads this as a staged choice and not a closed one.
+
+**Scope it `completed`-only to start, which the lifecycle decides rather than taste.**
+`completed` is a **24-hour** window (`RATING_WINDOW_MS`) and vouching closes when it flips to
+`settled`, so no cutoff has to be invented. `settled` is archival and is the only part that would
+need a limit. **`cancelled` has nothing to vouch or rate and stays filtered** — which is why the
+section's predicate must **not** reuse `isFinished`, since that bundles all three.
+
+**Consolidate `isFinished` before building it.** The diagnostic's first finding: it is declared
+in `mobile/view-models/match.ts:20` and `web/view-models/home.ts:9`, identical and shared by
+nothing. Built as-is this decision ships twice.
+
+#### 2 · The frozen contract is amended — **once, now that the shape is final.**
+
+**Authorised.** The hold from `223752a` was to amend `contract.ts` once, *after* review could
+still move the outcome shape. That condition is met: Codex New reviewed, OG re-reviewed on max,
+CV-57 merged at `f145bf2` and CV-63's follow-up after it. **The reason to wait has expired rather
+than been overridden.**
+
+The amendment is `deleteAccountOutcomeSchema` mirroring `leaveSquadOutcomeSchema`, plus one
+client method on the `MatchApi` seam and its wiring. `routes.me` already exists.
+
+**The contract shape is narrower than the server's, deliberately.** The internal outcome carries
+`newHostId` and `notifyUserIds`; the screen needs neither. **`notifyUserIds` is the user ids of
+everybody confirmed on a cancelled match**, and returning that across the wire from an
+account-deletion endpoint is the wrong direction for a privacy feature even though the caller
+could already read those rosters. Wide shape stays server-side.
+
+#### 3 · The squad surface is queued — **you cannot join a squad from the app.**
+
+**Owner asked whether it can be built now. It can, and it is queued.** Everything but the screen
+exists: four routes, four wired client methods (`listMySquads`, `searchSquads`, `createSquad`,
+`joinSquad`) — and **verified: zero `.tsx` in either app references any of them.**
+`(tabs)/squad.tsx` is 151 lines rendering a player list; web has no squad page at all.
+
+So membership is only ever something done *to* somebody. **Mandem FC cannot be created from the
+product**, only from the database.
+
+**CV-45 must be read first.** Production holds a squad named `Calvin Ballers`, the provisional
+app name, and renaming its handle 500s every match read because `legacySquadId` resolves by
+handle. **A join surface built without knowing that makes it worse**, which is the one way this
+zero-dependency item can still go wrong.
+
 ### ✅ CV-52's diagnostic verified and merged. **One decision left, and it is the owner's.**
 
 **Spot-checked rather than rubber-stamped**, because a read-only diagnostic's entire value is
