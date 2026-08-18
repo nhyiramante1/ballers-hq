@@ -51,8 +51,30 @@ export async function PATCH(request: Request) {
 export async function DELETE(request: Request) {
   return apiResponse(async () => {
     const userId = await requireUserId(request);
+    /**
+     * **Resolved before the deletion, and the ordering is the whole fix.** `apnsSender()`
+     * throws by design when APNs is configured and `APNS_ENVIRONMENT` is missing or
+     * misspelled — the board chose explicit-or-nothing so a broken deploy cannot look
+     * healthy. Evaluated as an argument *after* `deleteAccount`, that choice turned one
+     * environment typo into an irreversible deletion reported as a failure, and what somebody
+     * does with a failure is try it again. Found by OG reviewing `f6832ef`.
+     *
+     * Failing here instead costs nothing: no row has changed, the 500 is honest, and a retry
+     * succeeds. **The identical composition was found and fixed one route away** —
+     * `webhooks/qstash/reminder/route.ts`, where Codex New found it by making this function
+     * throw — and that route's `send-guard.test.ts` is the model for `delete-guard.test.ts`.
+     */
+    const sender = apnsSender();
     const outcome = await deleteAccount(getDb(), { userId });
-    await notifyAccountDeletion(getDb(), apnsSender(), outcome);
+    /**
+     * **Caught here as well as inside, and the redundancy is deliberate.**
+     * `notifyAccountDeletion` guards every call it makes, but a route that *relies* on a
+     * callee's internal discipline for a guarantee this strong is one refactor away from
+     * losing it. After the commit the account is gone; nothing downstream may report
+     * otherwise. `delete-guard.test.ts` asserts this by making the notifier reject outright —
+     * it caught this hole rather than confirming it was closed.
+     */
+    await notifyAccountDeletion(getDb(), sender, outcome).catch(() => undefined);
     return deleteAccountOutcomeSchema.parse(outcome);
   });
 }

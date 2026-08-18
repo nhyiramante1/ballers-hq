@@ -1,0 +1,103 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * The ordering guard on `DELETE /api/me`, which is the line between a deletion that failed and
+ * one that succeeded and said otherwise.
+ *
+ * **`apnsSender()` throws by design** when APNs is configured and `APNS_ENVIRONMENT` is missing
+ * or misspelled — the board chose explicit-or-nothing so a broken deploy cannot look healthy.
+ * The first version of this route evaluated it as an argument *after* `deleteAccount` had
+ * committed, so one environment typo turned an irreversible deletion into a failure response,
+ * and what somebody does with a failure is try it again. Found by OG reviewing `f6832ef`.
+ *
+ * **The identical composition was found and fixed one route away.** `reminder/route.ts` says so
+ * in a comment and `send-guard.test.ts` keeps it fixed; this file is that test's shape applied
+ * to the second occurrence.
+ *
+ * Mocked at the module boundary rather than run against a database: what is asserted is the
+ * *order* the route does things in, and a real database would add setup that can fail for
+ * reasons unrelated to the claim.
+ */
+const deleteAccount = vi.fn();
+const notifyAccountDeletion = vi.fn();
+const apnsSender = vi.fn();
+const requireUserId = vi.fn();
+
+vi.mock("@campus-ball/db", () => ({ getDb: () => ({}) }));
+vi.mock("@/server/http", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/server/http")>()),
+  requireUserId: (...args: unknown[]) => requireUserId(...args),
+}));
+vi.mock("@/server/account/delete", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/server/account/delete")>()),
+  deleteAccount: (...args: unknown[]) => deleteAccount(...args),
+}));
+vi.mock("@/server/account/notify", () => ({
+  notifyAccountDeletion: (...args: unknown[]) => notifyAccountDeletion(...args),
+}));
+vi.mock("@/server/push/runtime", () => ({ apnsSender: () => apnsSender() }));
+
+const { DELETE } = await import("./route");
+
+function request() {
+  return new Request("https://ball.example/api/me", { method: "DELETE" });
+}
+
+describe("the account deletion ordering guard", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    requireUserId.mockResolvedValue("10000000-0000-4000-8000-000000000001");
+    deleteAccount.mockResolvedValue({ transferred: [], cancelled: [] });
+    notifyAccountDeletion.mockResolvedValue({ sent: 0, failed: 0 });
+    apnsSender.mockReturnValue(() => Promise.resolve([]));
+  });
+
+  it("deletes and notifies on an ordinary request", async () => {
+    const response = await DELETE(request());
+
+    expect(response.status).toBe(200);
+    expect(deleteAccount).toHaveBeenCalledTimes(1);
+    expect(notifyAccountDeletion).toHaveBeenCalledTimes(1);
+  });
+
+  /**
+   * **The blocker, stated as the test.** A misconfigured `APNS_ENVIRONMENT` must fail *before*
+   * anything irreversible happens. The 500 is then honest and the retry succeeds — where
+   * previously the account was already gone and the retry would find nothing to delete.
+   */
+  it("deletes nothing when the APNs configuration is invalid", async () => {
+    apnsSender.mockImplementation(() => {
+      throw new Error("APNS_ENVIRONMENT must be \"sandbox\" or \"production\"");
+    });
+
+    const response = await DELETE(request());
+
+    expect(response.status).toBe(500);
+    expect(deleteAccount).not.toHaveBeenCalled();
+    expect(notifyAccountDeletion).not.toHaveBeenCalled();
+  });
+
+  /**
+   * The other half of the same promise: once the deletion has committed, nothing downstream may
+   * turn it into a failure. `notifyAccountDeletion` swallows its own errors, and this asserts
+   * the route does not reintroduce what that function is careful to prevent.
+   */
+  it("still reports success when notification fails after the commit", async () => {
+    notifyAccountDeletion.mockRejectedValue(new Error("APNs unreachable"));
+
+    const response = await DELETE(request());
+
+    expect(deleteAccount).toHaveBeenCalledTimes(1);
+    expect(response.status).toBe(200);
+  });
+
+  /** A deploy without APNs credentials deletes accounts exactly as one with them does. */
+  it("deletes when APNs is not configured at all", async () => {
+    apnsSender.mockReturnValue(null);
+
+    const response = await DELETE(request());
+
+    expect(response.status).toBe(200);
+    expect(deleteAccount).toHaveBeenCalledTimes(1);
+  });
+});

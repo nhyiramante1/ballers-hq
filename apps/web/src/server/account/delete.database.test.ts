@@ -260,6 +260,69 @@ describe("account deletion against a real database", () => {
     });
   });
 
+  describe("a deleted player is no longer a player — Codex New's blocker", () => {
+    /**
+     * **Consequence one.** Anonymising kept the roster row, so a non-host who deleted their
+     * account stayed `countsAsConfirmed` for a match they cannot attend, RSVP to, or be
+     * notified about. The squad plans around ten and nine turn up.
+     */
+    it("leaves the roster of a future match, so nobody is counted who is gone", async () => {
+      const host = await seedUser("Host");
+      const leaver = await seedUser("Leaver");
+      const { match } = await seedHostedMatch(host.id, [leaver.id]);
+
+      await deleteAccount(harness.db, { userId: leaver.id, now: NOW });
+
+      const roster = await harness.db.select().from(matchPlayers)
+        .where(eq(matchPlayers.matchId, match.id));
+      expect(roster.map((row) => row.userId)).toEqual([host.id]);
+    });
+
+    /** History is the reason anonymise was chosen over hard delete. It must survive. */
+    it("keeps the roster of a finished match, which is the whole argument for anonymising", async () => {
+      const host = await seedUser("Host");
+      const leaver = await seedUser("Leaver");
+      const { match } = await seedHostedMatch(
+        host.id, [leaver.id], new Date(NOW.getTime() - 3 * 60 * 60_000),
+      );
+
+      await deleteAccount(harness.db, { userId: leaver.id, now: NOW });
+
+      const roster = await harness.db.select().from(matchPlayers)
+        .where(eq(matchPlayers.matchId, match.id));
+      expect(roster.map((row) => row.userId).sort()).toEqual([host.id, leaver.id].sort());
+    });
+
+    /**
+     * **Consequence two, and the worse one.** A tombstone left in the squad and on the roster
+     * was selectable as a new host, so a later deletion transferred the match to somebody who
+     * no longer exists and returned `newHostName: "Former player"` — the orphaned host
+     * sub-decision 1 exists to prevent, arriving through the door the fix opened.
+     */
+    it("never hands a match to a tombstone; it cancels instead", async () => {
+      const host = await seedUser("Host");
+      const ghost = await seedUser("Ghost");
+      const { match, squad } = await seedHostedMatch(host.id, [ghost.id]);
+      // The ghost deletes first, in a different squad, so their rows here are untouched.
+      await harness.db.update(users).set({ name: TOMBSTONE_NAME }).where(eq(users.id, ghost.id));
+      await harness.db.delete(accounts).where(eq(accounts.userId, ghost.id));
+      // Re-seat them on this roster and in this squad, exactly as anonymise-in-place leaves them.
+      await harness.db.insert(matchPlayers).values({
+        matchId: match.id, userId: ghost.id, rsvp: "in", isVerified: true, rsvpAt: NOW,
+      }).onConflictDoNothing();
+      await harness.db.insert(squadMembers).values({ squadId: squad.id, userId: ghost.id })
+        .onConflictDoNothing();
+
+      const outcome = await deleteAccount(harness.db, { userId: host.id, now: NOW });
+
+      expect(outcome.transferred).toEqual([]);
+      expect(outcome.cancelled).toHaveLength(1);
+      const [called] = await harness.db.select().from(matches).where(eq(matches.id, match.id));
+      expect(called?.hostId).toBe(host.id);
+      expect(called?.status).toBe("cancelled");
+    });
+  });
+
   it("records the deletion, so a later rejoin can tell this happened", async () => {
     const user = await seedUser("Ada");
 

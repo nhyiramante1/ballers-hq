@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import {
   accounts,
@@ -18,6 +18,8 @@ import { ApiError } from "../errors";
 import { loadMatchForUpdate, recordEvent } from "../match/repository";
 import { deriveStatus } from "../match/state";
 import { transferHostLocked } from "../match/host";
+import { promoteFromWaitlist } from "../match/rsvp";
+import { applyStatusTransition } from "../match/transition";
 import { squadHostCandidates } from "../squad/leave";
 import { assertCancellationAllowed } from "../qstash/service";
 import type { PushNotification } from "../push/apns";
@@ -153,6 +155,37 @@ export function cancelledMatchIds(outcome: DeleteAccountOutcome): string[] {
   return outcome.cancelled.map((entry) => entry.matchId);
 }
 
+/**
+ * Which of these people still have an account — CV-57's blocker, found by Codex New.
+ *
+ * **A roster row is not proof of eligibility.** Anonymising leaves `matchPlayers` and
+ * `squadMembers` in place by design, so a deleted person still satisfies `countsAsConfirmed`
+ * and still looks like a squad member. Host selection read those two retained rows as standing
+ * and transferred a match to a tombstone, returning `newHostName: "Former player"` — the
+ * orphaned host sub-decision 1 exists to prevent, arriving through the door the fix for it
+ * opened.
+ *
+ * **The `accounts` row is the identity, so it is what gets asked.** Not the display name: a
+ * string comparison against the tombstone is spoofable by anybody who types it, and it answers
+ * a question about rendering rather than about whether a person can sign in.
+ *
+ * **`for("update")`, ordered by id, because the race is real.** Two deletions running at once
+ * would otherwise each read the other's account as live and hand each other a match. Locking
+ * serialises them; the consistent ordering is the same deadlock discipline `revealRatings` uses
+ * on `profiles`.
+ */
+async function userIdsWithAccounts(
+  tx: Parameters<Parameters<Db["transaction"]>[0]>[0],
+  userIds: readonly string[],
+): Promise<Set<string>> {
+  if (userIds.length === 0) return new Set();
+  const rows = await tx.select({ userId: accounts.userId }).from(accounts)
+    .where(inArray(accounts.userId, [...userIds]))
+    .orderBy(asc(accounts.userId))
+    .for("update");
+  return new Set(rows.map((row) => row.userId));
+}
+
 function canCancel(status: string): boolean {
   try {
     assertCancellationAllowed(status);
@@ -171,6 +204,37 @@ export async function deleteAccount(
     const [existing] = await tx.select({ id: users.id }).from(users)
       .where(eq(users.id, args.userId));
     if (!existing) throw new ApiError("not_found", "Account not found");
+
+    /**
+     * **The identity goes first, and the ordering answers Codex New's blocker rather than
+     * only decorating it.** With the `accounts` row already gone inside this transaction, this
+     * user cannot pass `userIdsWithAccounts` below — so they cannot be handed one of their own
+     * matches even if every other guard were removed. The eligibility rule and the deletion
+     * agree by construction instead of by two checks that have to stay in step.
+     *
+     * `image` is the only one of the three the schema lets us null.
+     */
+    await tx.update(users).set({
+      name: TOMBSTONE_NAME,
+      email: anonymisedEmail(args.userId),
+      emailVerified: false,
+      image: null,
+      updatedAt: now,
+    }).where(eq(users.id, args.userId));
+
+    // The name every roster actually renders, plus the one social handle a profile carries.
+    await tx.update(profiles).set({ displayName: TOMBSTONE_NAME, snapHandle: null })
+      .where(eq(profiles.userId, args.userId));
+
+    /**
+     * **All three are explicit, and that is the correction to §5b.** `accounts` holds the
+     * Google `sub` and is what severs the identity. `sessions` and `pushTokens` cascade from a
+     * `users` delete that never happens here, so without these two lines the person stays
+     * signed in and keeps receiving notifications for a squad they have left.
+     */
+    await tx.delete(accounts).where(eq(accounts.userId, args.userId));
+    await tx.delete(sessions).where(eq(sessions.userId, args.userId));
+    await tx.delete(pushTokens).where(eq(pushTokens.userId, args.userId));
 
     const hosted = await tx
       .select({
@@ -216,10 +280,15 @@ export async function deleteAccount(
       const members = await tx.select({ userId: squadMembers.userId })
         .from(squadMembers).where(eq(squadMembers.squadId, match.squadId));
 
+      const inSquad = squadHostCandidates(rows, members.map((row) => row.userId));
+      const live = await userIdsWithAccounts(
+        tx, inSquad.flatMap((candidate) => (candidate.userId ? [candidate.userId] : [])),
+      );
+
       const nextHostId = await transferHostLocked(tx, {
         matchId: match.id,
         currentHostId: args.userId,
-        candidates: squadHostCandidates(rows, members.map((row) => row.userId)),
+        candidates: inSquad.filter((c) => c.userId !== null && live.has(c.userId)),
         nomineeId: null,
         confirmedOnly: true,
         checkedInOnly: false,
@@ -277,28 +346,54 @@ export async function deleteAccount(
       });
     }
 
-    // The identity. `image` is the only one of the three the schema lets us null.
-    await tx.update(users).set({
-      name: TOMBSTONE_NAME,
-      email: anonymisedEmail(args.userId),
-      emailVerified: false,
-      image: null,
-      updatedAt: now,
-    }).where(eq(users.id, args.userId));
-
-    // The name every roster actually renders, plus the one social handle a profile carries.
-    await tx.update(profiles).set({ displayName: TOMBSTONE_NAME, snapHandle: null })
-      .where(eq(profiles.userId, args.userId));
-
     /**
-     * **All three are explicit, and that is the correction.** `accounts` holds the Google
-     * `sub` and is what severs the identity. `sessions` and `pushTokens` cascade from a
-     * `users` delete that never happens here, so without these two lines the person stays
-     * signed in and keeps receiving notifications for a squad they have left.
+     * **Leaving the roster of every match that has not happened yet — Codex New's blocker.**
+     *
+     * Anonymising kept `matchPlayers` so that history stays true, and that is right for a
+     * match that happened. For one that has *not*, the same row keeps counting somebody who
+     * cannot attend, RSVP or be reached: a squad plans around ten and nine turn up. It also
+     * made them selectable as a host, which `userIdsWithAccounts` now refuses independently.
+     *
+     * **`acceptsMatchActions` is the line between the two**, exactly as it is in the hosted
+     * loop above — finished and cancelled matches keep their rosters untouched, so attendance
+     * and ratings are undisturbed.
+     *
+     * **The freed place is offered to the waitlist before the status is derived**, which is
+     * `removePlayer`'s ordering and its reasoning: a locked match at its cap that loses one
+     * confirmed player and promotes one has the same count it started with, and promoting
+     * afterwards would derive `at_risk` from the momentary gap and tell the squad a ball is in
+     * trouble because somebody closed their account.
      */
-    await tx.delete(accounts).where(eq(accounts.userId, args.userId));
-    await tx.delete(sessions).where(eq(sessions.userId, args.userId));
-    await tx.delete(pushTokens).where(eq(pushTokens.userId, args.userId));
+    const playing = await tx
+      .select({ id: matchPlayers.id, matchId: matchPlayers.matchId })
+      .from(matchPlayers)
+      .where(eq(matchPlayers.userId, args.userId));
+
+    for (const row of playing) {
+      const loaded = await loadMatchForUpdate(tx, row.matchId);
+      const statusBefore = deriveStatus(loaded.facts, loaded.players, loaded.roles, now);
+      if (!acceptsMatchActions(statusBefore)) continue;
+
+      await tx.delete(matchPlayers).where(eq(matchPlayers.id, row.id));
+      await recordEvent(tx, {
+        kind: "player.account_deleted",
+        matchId: row.matchId,
+        userId: args.userId,
+        payload: { playerId: row.id },
+      });
+      await promoteFromWaitlist(tx, row.matchId, now);
+
+      const after = await loadMatchForUpdate(tx, row.matchId);
+      const statusAfter = deriveStatus(after.facts, after.players, after.roles, now);
+      await applyStatusTransition(tx, {
+        matchId: row.matchId,
+        statusBefore,
+        lockedAtBefore: loaded.facts.lockedAt,
+        statusAfter,
+        after,
+        now,
+      });
+    }
 
     await tx.insert(events).values({
       kind: "account.deleted",

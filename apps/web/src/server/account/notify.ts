@@ -1,6 +1,6 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { pushTokens, type Db } from "@campus-ball/db";
-import type { ApnsSender, DeviceResult } from "../push/apns";
+import type { ApnsSender, PushNotification } from "../push/apns";
 import {
   cancellationNotification,
   transferNotification,
@@ -36,8 +36,30 @@ export async function notifyAccountDeletion(
   outcome: DeleteAccountOutcome,
 ): Promise<DeletionNotifyResult> {
   if (!sender) return { sent: 0, failed: 0 };
+  // Bound once so the closure below needs no non-null assertion to see what the guard proved.
+  const send = sender;
   let sent = 0;
   let failed = 0;
+
+  /**
+   * **The lookup is inside the guard, not outside it.** An earlier version wrapped only the
+   * APNs call while `devicesFor`'s query ran bare — so this function's promise that a failure
+   * cannot surface as a failed deletion was, in OG's words, claimed and half provided. A
+   * database hiccup reading push tokens would have 500'd a deletion that had already
+   * committed. Everything that can throw per entry is now inside one `try`.
+   */
+  async function deliver(userIds: readonly string[], build: () => PushNotification) {
+    try {
+      const tokens = await devicesFor(db, userIds);
+      if (tokens.length === 0) return;
+      const results = await send(tokens, build());
+      sent += results.filter((result) => result.outcome === "delivered").length;
+      failed += results.filter((result) => result.outcome !== "delivered").length;
+    } catch {
+      // Undeliverable is not undone. The account is gone either way.
+      failed += 1;
+    }
+  }
 
   /**
    * **The new host is notified individually rather than in a fan-out**, because the copy is
@@ -45,19 +67,12 @@ export async function notifyAccountDeletion(
    * create. A batch would have to say something vaguer to be true for everybody.
    */
   for (const entry of outcome.transferred) {
-    const tokens = await devicesFor(db, [entry.newHostId]);
-    const results = await sender(tokens, transferNotification(entry.slug, entry.venueName))
-      .catch((): DeviceResult[] => []);
-    sent += results.filter((result) => result.outcome === "delivered").length;
-    failed += results.filter((result) => result.outcome !== "delivered").length;
+    await deliver([entry.newHostId], () => transferNotification(entry.slug, entry.venueName));
   }
 
   for (const entry of outcome.cancelled) {
-    const tokens = await devicesFor(db, entry.notifyUserIds);
-    const results = await sender(tokens, cancellationNotification(entry.slug, entry.venueName))
-      .catch((): DeviceResult[] => []);
-    sent += results.filter((result) => result.outcome === "delivered").length;
-    failed += results.filter((result) => result.outcome !== "delivered").length;
+    await deliver(entry.notifyUserIds, () =>
+      cancellationNotification(entry.slug, entry.venueName));
   }
 
   return { sent, failed };
