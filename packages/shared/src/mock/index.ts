@@ -2,6 +2,7 @@ import type {
   AddPlayerInput,
   ApiErrorCode,
   CreateSquadInput,
+  DeleteAccountOutcome,
   LeaveSquadOutcome,
   Squad,
   SquadSearchResult,
@@ -160,6 +161,15 @@ export interface MatchApi {
    * person who caused it — so the outcome has to come back for that screen to say it.
    */
   leaveSquad(squadId: string): Promise<LeaveSquadOutcome>;
+  /**
+   * Deleting your account — CV-57. Anonymise in place: the history rows stay and are
+   * attributed to nobody, so everybody else's counts remain true.
+   *
+   * Returns what it did for the same reason `leaveSquad` does, and the confirmation screen
+   * shows it: a transfer or a cancellation caused by somebody's private decision must not be
+   * silent for the people it lands on.
+   */
+  deleteAccount(): Promise<DeleteAccountOutcome>;
 }
 
 export interface MockMatchApi extends MatchApi {
@@ -216,6 +226,7 @@ function cloneState(seed: MockState): MockState {
   return {
     currentUserId: seed.currentUserId,
     now: new Date(seed.now),
+    deletedUserIds: [...seed.deletedUserIds],
     players: seed.players.map((player) => ({
       ...copy(player),
       history: player.history.map((outcome) => ({
@@ -1122,6 +1133,77 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
         updated(match);
       }
 
+      return { transferred, cancelled };
+    },
+
+    /**
+     * Deleting your account — CV-57, anonymise in place.
+     *
+     * **Mirrors `deleteAccount` in `apps/web/src/server/account/delete.ts` on the three things
+     * a screen can observe**: the identity is tombstoned rather than removed, hosted matches
+     * that have not happened transfer or are cancelled, and the person leaves the roster of
+     * every future match while finished rosters keep them.
+     *
+     * **The heir must still have an account, which is the blocker Codex New found.** Anonymising
+     * leaves roster and membership rows in place, so a tombstone still looks confirmed and still
+     * looks like a member; a mock that let one inherit would let a screen be built against
+     * behaviour production refuses. `deletedUserIds` is how this mock knows, standing in for the
+     * server's `accounts` row.
+     *
+     * Reliability is not modelled, as in `leaveSquad`: which eligible member inherits is not
+     * something a screen asserts, only whether one did.
+     */
+    async deleteAccount() {
+      const me = state.currentUserId;
+      const transferred: DeleteAccountOutcome["transferred"] = [];
+      const cancelled: DeleteAccountOutcome["cancelled"] = [];
+
+      for (const match of state.matches) {
+        if (match.hostId !== me) continue;
+        if (!acceptsMatchActions(match.status)) continue;
+
+        const heir = match.players.find((player) =>
+          player.userId !== null &&
+          player.userId !== me &&
+          !state.deletedUserIds.includes(player.userId) &&
+          // `match.squad` carries only id and name, so membership is asked of the squad itself
+          // — the same constraint the server applies, and the reason `leaveSquad` above filters
+          // on `remaining` rather than on the roster alone.
+          (state.squads.find((squad) => squad.id === match.squad.id)?.memberIds ?? [])
+            .includes(player.userId) &&
+          countsAsConfirmed(player));
+
+        if (heir?.userId) {
+          match.hostId = heir.userId;
+          transferred.push({
+            matchId: match.id,
+            slug: match.slug,
+            venueName: match.venue.name,
+            newHostName: heir.displayName,
+          });
+          updated(match);
+          continue;
+        }
+
+        match.status = "cancelled";
+        cancelled.push({
+          matchId: match.id,
+          slug: match.slug,
+          venueName: match.venue.name,
+          reason: "The host deleted their account and nobody was eligible to take it on.",
+        });
+        updated(match);
+      }
+
+      // Leaves every future roster; finished ones keep the row, which is the whole argument
+      // for anonymising over hard delete.
+      for (const match of state.matches) {
+        if (!acceptsMatchActions(match.status)) continue;
+        match.players = match.players.filter((player) => player.userId !== me);
+        updated(match);
+      }
+
+      state.deletedUserIds.push(me);
       return { transferred, cancelled };
     },
 

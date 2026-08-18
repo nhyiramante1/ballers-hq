@@ -61,6 +61,14 @@ export type MockState = {
   players: MockPlayerFixture[];
   matches: MatchDetail[];
   squads: MockSquad[];
+  /**
+   * Accounts that have been deleted — CV-57. **Anonymise in place leaves every roster and
+   * membership row where it was**, so nothing else in this state distinguishes a tombstone
+   * from a member. This stands in for the server's `accounts` row, which is what production
+   * asks; without it a mock would hand a match to somebody who no longer exists, and a screen
+   * could be built against behaviour the server refuses.
+   */
+  deletedUserIds: string[];
   pushTokens: MockPushToken[];
   ratings: MockRating[];
   now: Date;
@@ -381,6 +389,7 @@ export function createFixtureState(anchor: Date = FIXTURE_ANCHOR): MockState {
     ],
     // No device has registered in a fresh fixture state, which is the true starting point:
     // registration happens after a real sign-in on a real phone.
+    deletedUserIds: [],
     pushTokens: [],
     ratings: [],
     now: clock.now,

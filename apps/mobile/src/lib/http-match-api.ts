@@ -6,6 +6,7 @@ import {
   publicMatchSchema,
   pushTokenRegistrationSchema,
   ratingSubmissionSchema,
+  deleteAccountOutcomeSchema,
   leaveSquadOutcomeSchema,
   routes,
   squadSchema,
@@ -143,6 +144,14 @@ export function createHttpMatchApi({
     return request(path, schema, { method: 'POST', body: JSON.stringify(input) });
   }
 
+  /**
+   * No body, because the routes that use it address the resource the session already
+   * identifies — there is nothing to send that the cookie does not already say.
+   */
+  function del<TOutput>(path: string, schema: ZodType<TOutput>) {
+    return request(path, schema, { method: 'DELETE' });
+  }
+
 
   return {
     listMatches: () => request(routes.matches, matchSummarySchema.array()),
@@ -228,6 +237,11 @@ export function createHttpMatchApi({
     // CB-28. Cross-lane: this file is Claude OG's, and adding the squad methods to `MatchApi`
     // forces every implementation to exist. The routes are not built yet, so these 404 in
     // HTTP mode until the server half lands — the same state `listVenues` shipped in.
+    /**
+     * CV-57. `DELETE` on the resource the session already identifies, so there is no id to
+     * pass and no way to address anybody else's account.
+     */
+    deleteAccount: () => del(routes.me, deleteAccountOutcomeSchema),
     listMySquads: () => request(routes.squads, squadSchema.array()),
     searchSquads: (query: string) =>
       request(routes.searchSquads(query), squadSearchResultSchema.array()),
