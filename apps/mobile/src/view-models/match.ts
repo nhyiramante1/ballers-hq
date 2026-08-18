@@ -1,6 +1,6 @@
 import { LOCALE, TIMEZONE } from '@campus-ball/shared/config';
 import type { MatchDetail, MatchPlayer, MatchRole, MatchSummary } from '@campus-ball/shared/contract';
-import { countsAsConfirmed, rsvpCountsAsConfirmed } from '@campus-ball/shared/match-rules';
+import { countsAsConfirmed, isFinished, rsvpCountsAsConfirmed } from '@campus-ball/shared/match-rules';
 import { dropOutCountsAsNoShow, dropOutCutoff } from '@campus-ball/shared/reminders';
 import { zonedParts, zonedWallTimeToUtc } from '@campus-ball/shared/time';
 
@@ -15,11 +15,6 @@ const statusPriority: Record<MatchSummary['status'], number> = {
   settled: 6,
   cancelled: 7,
 };
-
-/** Nothing left to do on these, so they are not "upcoming" in any sense. */
-export function isFinished(status: MatchSummary['status']): boolean {
-  return status === 'completed' || status === 'settled' || status === 'cancelled';
-}
 
 /**
  * Whether the server will accept an action on this match at all.
@@ -64,10 +59,10 @@ export function closedCopy(status: MatchSummary['status']): string {
  * screen whose whole job is answering "is there a ball on" would then answer with a match
  * that was called off.
  *
- * The same rule already existed on the web home as `homeSections`' `isFinished` filter,
- * written with a test, while this — the same concept in my own file — sorted and shipped
- * them. Fixing the surface in the brief and not its sibling is the mistake; the shared
- * name here is so the next person sees there are two.
+ * **`isFinished` now comes from `@campus-ball/shared/match-rules` — CV-64.** It lived here and
+ * again on the web home, identically, and this docblock used to say the matching name was "so
+ * the next person sees there are two". They were seen for weeks and stayed two. One declaration
+ * is what actually stops them drifting.
  */
 export function orderMatches<T extends MatchSummary>(matches: T[]): T[] {
   return matches

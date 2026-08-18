@@ -17,6 +17,35 @@ import { MATCH_STATUS, type Attendance, type MatchStatus, type Rsvp } from "../t
 const CLOSED_STATUSES: readonly MatchStatus[] = ["draft", "cancelled", "completed", "settled"];
 
 /**
+ * Nothing left to do on this match, so it is not "upcoming" in any sense — CV-64.
+ *
+ * **This existed twice before it existed once**, and both copies knew it. `isFinished` in
+ * `apps/mobile/src/view-models/match.ts` and the private one in
+ * `apps/web/src/view-models/home.ts` carried identical bodies, and `orderMatches`' own docblock
+ * said the matching name was "so the next person sees there are two". Seeing them was never the
+ * problem.
+ *
+ * **It is the rule that empties the only list surface in the product**, which is what made two
+ * copies worth removing now rather than eventually. CV-52's diagnostic established that this
+ * predicate — running twice on the clients and never on the server — is the whole of why a
+ * finished match leaves the app. Whatever is decided about where finished matches go gets
+ * implemented against this declaration, and a second copy is how half a decision ships.
+ *
+ * ## What it is not
+ *
+ * **Do not reuse this for "show it in Recent".** It bundles three statuses that want different
+ * treatment: `completed` has a rating window and a vouching correction path open, `settled` is
+ * archival, and `cancelled` has nothing to do at all. A section predicate built on this one
+ * inherits a grouping that was only ever right for *hiding* things.
+ *
+ * Distinct from {@link acceptsMatchActions}, which also refuses `draft`: an unpublished match is
+ * not finished, it has not started.
+ */
+export function isFinished(status: MatchStatus): boolean {
+  return status === "completed" || status === "settled" || status === "cancelled";
+}
+
+/**
  * The one answer to "will the server accept an action on a match in this state".
  *
  * **This existed three times before it existed once.** `acceptsActions` in
