@@ -46,6 +46,66 @@ export function isFinished(status: MatchStatus): boolean {
 }
 
 /**
+ * Shows in the "Recent" section on home — CV-52 step 2.
+ *
+ * **`completed` only, and deliberately not {@link isFinished}.** That predicate bundles three
+ * statuses whose only shared property is that they are over, which was the right grouping for
+ * *hiding* things and the wrong one for showing them: `settled` is archival, and `cancelled` has
+ * nothing to rate, vouch for, or look at.
+ *
+ * **The status is the time window, which is why no cutoff is invented here.** A match is
+ * `completed` from its end until the scheduled reveal flips it to `settled` — 24 hours, held by
+ * `RATING_WINDOW_MS` on the reveal's own schedule. So "recent" means exactly "still has
+ * something you can do about it": CV-37's rating window is open, and CV-35's vouching correction
+ * closes at `settled`. A date comparison here would be a second, weaker copy of a deadline the
+ * lifecycle already enforces, and it would drift the first time the window changed.
+ *
+ * **If `settled` is ever added, that stops being true and a real cutoff becomes necessary** —
+ * `settled` has no end. That is the moment to come back to this docblock, not to quietly widen
+ * the predicate.
+ */
+export function isRecentlyPlayed(status: MatchStatus): boolean {
+  return status === "completed";
+}
+
+/**
+ * How long a played match stays on the home screen — CV-52, and **it is a real cutoff because
+ * the status alone turned out not to be one.**
+ *
+ * An earlier version of this module argued that `completed` *was* the window, since the
+ * scheduled reveal flips it to `settled` after `RATING_WINDOW_MS`. **That is false for any match
+ * created before the reveal shipped.** `matches.ratings_reveal_at` is written only at creation
+ * (`match/service.ts`), and `scheduleRatingReveal` returns `not_configured` and does nothing when
+ * it is null — so those matches never reveal, never reach `settled`, and derive `completed`
+ * permanently. Without a bound here, every historical match a squad ever played would sit in
+ * "Recent" forever.
+ *
+ * **48 hours: the 24-hour rating window, plus a match, plus room.** It is measured from kickoff
+ * rather than from match end because `MatchSummary` carries `kickoffAt` and not a duration, and
+ * a bound that has to be right to the minute would be the wrong kind of precision for deciding
+ * whether to draw a list.
+ */
+export const RECENT_WINDOW_MS = 48 * 60 * 60_000;
+
+/**
+ * Whether a match belongs in "Recent": played, and played recently enough to still be about you.
+ *
+ * **Both halves are load-bearing and they fail differently.** The status half is the product
+ * decision — `settled` is archival and `cancelled` has nothing to do. The time half is the
+ * defensive one, and it exists because the status half depends on a reveal that may never have
+ * been scheduled. Drop the status check and Recent fills with cancelled matches; drop the time
+ * check and it fills with every match a squad has ever played.
+ */
+export function showsInRecent(
+  match: { status: MatchStatus; kickoffAt: string },
+  now: Date,
+): boolean {
+  if (!isRecentlyPlayed(match.status)) return false;
+  const age = now.getTime() - new Date(match.kickoffAt).getTime();
+  return age >= 0 && age <= RECENT_WINDOW_MS;
+}
+
+/**
  * The one answer to "will the server accept an action on a match in this state".
  *
  * **This existed three times before it existed once.** `acceptsActions` in

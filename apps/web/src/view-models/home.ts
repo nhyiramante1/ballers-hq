@@ -1,7 +1,7 @@
 import type { MatchSummary } from "@campus-ball/shared/contract";
 import type { Rsvp } from "@campus-ball/shared";
 
-import { isFinished } from "@campus-ball/shared/match-rules";
+import { isFinished, showsInRecent } from "@campus-ball/shared/match-rules";
 
 export { rsvpBadge, type RsvpBadge, type RsvpTone } from "@campus-ball/shared/match-rules";
 
@@ -46,6 +46,17 @@ export type HomeSections = {
    * production on 2026-08-16, on their own match, which a host cannot even re-reach.
    */
   upcoming: HomeMatch[];
+  /**
+   * Matches that have been played and still have something open on them — CV-52.
+   *
+   * **Most recent first**, which is the opposite of `upcoming` and is the point: the one you
+   * are most likely to be here about is the ball you just played. `upcoming` sorts soonest-first
+   * because it answers *what is next*; this answers *what just happened*.
+   *
+   * **`completed` only.** See `isRecentlyPlayed` — the status is the window, because the
+   * scheduled reveal flips it to `settled` when the rating window closes.
+   */
+  recent: HomeMatch[];
 };
 
 /**
@@ -59,7 +70,7 @@ export type HomeSections = {
  * nag — the badge says the answer back rather than re-asking — and it is the only route
  * back to a match the server would still let you rejoin.
  */
-export function homeSections(matches: readonly HomeMatch[]): HomeSections {
+export function homeSections(matches: readonly HomeMatch[], now: Date = new Date()): HomeSections {
   const open = matches.filter((match) => !isFinished(match.status)).sort(byKickoff);
   const yours = open.filter((match) => isYours(match.viewer.rsvp));
 
@@ -69,12 +80,31 @@ export function homeSections(matches: readonly HomeMatch[]): HomeSections {
   const next = yours[0] ?? null;
   const upcoming = open.filter((match) => match.id !== next?.id);
 
-  return { next, upcoming };
+  /**
+   * CV-52. Before this, a finished match left the product: `isFinished` dropped it here and home
+   * is the only list surface either app has, so the only route back was a share link somebody
+   * had kept. That took CV-35's vouching correction with it, and it would have shipped CV-37's
+   * rating screen unreachable on the day it landed.
+   *
+   * Reversed rather than sorted with `byKickoff`, deliberately — see the type's docblock.
+   */
+  const recent = matches
+    .filter((match) => showsInRecent(match, now))
+    .sort((a, b) => -byKickoff(a, b));
+
+  return { next, upcoming, recent };
 }
 
 /** True when the screen's most important state is showing: a squad with no ball called. */
 export function isFirstBallState(sections: HomeSections): boolean {
-  return sections.next === null && sections.upcoming.length === 0;
+  /**
+   * **`recent` counts here — CV-52.** Somebody whose only match finished this morning has no
+   * `next` and no `upcoming`, and before the Recent section existed that was indistinguishable
+   * from having never played. It is not any more: the screen would offer to help them call their
+   * *first* ball directly above a list of the ball they just played. The panel is for an empty
+   * product, and a played match means the product is not empty.
+   */
+  return sections.next === null && sections.upcoming.length === 0 && sections.recent.length === 0;
 }
 
 /**

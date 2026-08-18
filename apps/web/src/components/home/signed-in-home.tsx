@@ -92,6 +92,26 @@ export function SignedInHome({
           </div>
         </section>
       ) : null}
+
+      {sections.recent.length > 0 ? (
+        <section className="flex flex-col gap-4">
+          {/* CV-52. Last, and below the upcoming list, because it answers a question nobody
+              opened this screen to ask. Home exists to say whether there is a ball on; this
+              says what happened at the last one. Putting it above anything upcoming would
+              answer the second question first.
+
+              It is here at all because without it a finished match left the product. Home is
+              the only list surface in either app, so the only way back to a played match was a
+              share link somebody still had — which is where CV-35's vouching correction lived,
+              and where CV-37's rating screen would have shipped. */}
+          <h2 className="text-lg font-semibold tracking-tight">Recent</h2>
+          <div className="flex flex-col gap-3">
+            {sections.recent.map((match) => (
+              <MatchRow key={match.id} match={match} />
+            ))}
+          </div>
+        </section>
+      ) : null}
     </main>
   );
 }

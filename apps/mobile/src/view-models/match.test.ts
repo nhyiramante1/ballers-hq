@@ -4,7 +4,7 @@ import { createMockApi } from '@campus-ball/shared/mock';
 import { describe, expect, it } from 'vitest';
 
 import type { MatchPlayer } from '@campus-ball/shared/contract';
-import { kickoffIsoFromParts, kickoffPartsFromText, defaultKickoffParts, DEFAULT_KICKOFF_HOUR, DEFAULT_KICKOFF_MINUTE, acceptsActions, canApproveGuest, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, orderMatches, requiredRoleBlocker, rsvpCopy, separateRoster, statusLabel, viewerOwnsRole } from './match';
+import { kickoffIsoFromParts, kickoffPartsFromText, defaultKickoffParts, DEFAULT_KICKOFF_HOUR, DEFAULT_KICKOFF_MINUTE, acceptsActions, canApproveGuest, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, orderMatches, requiredRoleBlocker, rsvpCopy, separateRoster, statusLabel, viewerOwnsRole, recentMatches } from './match';
 
 /** Kickoff 4:30 PM EDT, so the T-2h drop-out cutoff falls at 2:30 PM local / 18:30Z. */
 const KICKOFF = '2026-08-22T20:30:00.000Z';
@@ -38,6 +38,9 @@ async function fixtures(): Promise<{ summaries: MatchSummary[]; detail: MatchDet
   if (!first) throw new Error('Fixture match missing');
   return { summaries, detail: await api.getMatch(first.id) };
 }
+
+/** Fixed: the window is measured against a clock, so the runner's must not participate. */
+const RECENT_NOW = new Date('2026-08-17T12:00:00.000Z');
 
 describe('match view model', () => {
   it('orders urgent states before later filling matches', async () => {
@@ -81,6 +84,63 @@ describe('match view model', () => {
    * previous form — two hardcoded arrays naming the same four statuses as the function
    * under test — would have gone on passing while silently covering neither.
    */
+
+  /**
+   * CV-52. `orderMatches` drops every finished match so the screen can answer "is there a ball
+   * on" without a cancelled one claiming to be next — correct, and the whole reason a played
+   * match left the product, since home is the only list surface either app has.
+   */
+  it('surfaces completed matches that orderMatches drops', () => {
+    const of = (id: string, status: MatchStatus, kickoffAt = '2026-08-22T20:00:00.000Z') =>
+      ({ id, status, slug: id, kickoffAt } as unknown as MatchSummary);
+    const played = of('played', 'completed', '2026-08-16T18:00:00.000Z');
+    const soon = of('soon', 'filling', '2026-08-20T18:00:00.000Z');
+
+    expect(recentMatches([played, soon], RECENT_NOW).map((m) => m.id)).toEqual(['played']);
+    expect(orderMatches([played, soon]).map((m) => m.id)).toEqual(['soon']);
+  });
+
+  /**
+   * `isRecentlyPlayed`, not `isFinished`. `settled` is archival with no end and `cancelled` has
+   * nothing to rate or vouch for; widening the predicate puts both here and fails this.
+   */
+  it('shows only completed matches, not everything that is over', () => {
+    const of = (id: string, status: MatchStatus, kickoffAt = '2026-08-22T20:00:00.000Z') =>
+      ({ id, status, slug: id, kickoffAt } as unknown as MatchSummary);
+    const matches = [
+      of('played', 'completed', '2026-08-16T18:00:00.000Z'),
+      of('archived', 'settled', '2026-08-16T18:00:00.000Z'),
+      of('called-off', 'cancelled', '2026-08-16T18:00:00.000Z'),
+    ];
+
+    expect(recentMatches(matches, RECENT_NOW).map((m) => m.id)).toEqual(['played']);
+  });
+
+  /**
+   * **Why the window exists, and it is not hypothetical.** `matches.ratings_reveal_at` is written
+   * only at creation and `scheduleRatingReveal` does nothing when it is null, so a match created
+   * before the reveal shipped derives `completed` permanently. Unbounded, Recent would hold every
+   * match a squad ever played.
+   */
+  it('drops a completed match older than the window, however it got that way', () => {
+    const of = (id: string, status: MatchStatus, kickoffAt: string) =>
+      ({ id, status, slug: id, kickoffAt } as unknown as MatchSummary);
+    const ancient = of('ancient', 'completed', '2026-07-01T18:00:00.000Z');
+    const yesterday = of('yesterday', 'completed', '2026-08-16T18:00:00.000Z');
+
+    expect(recentMatches([ancient, yesterday], RECENT_NOW).map((m) => m.id)).toEqual(['yesterday']);
+  });
+
+  /** Reverse of `orderMatches`: the ball you just played is the one you are here about. */
+  it('orders most recently played first', () => {
+    const of = (id: string, status: MatchStatus, kickoffAt = '2026-08-22T20:00:00.000Z') =>
+      ({ id, status, slug: id, kickoffAt } as unknown as MatchSummary);
+    const older = of('older', 'completed', '2026-08-15T18:00:00.000Z');
+    const newer = of('newer', 'completed', '2026-08-16T18:00:00.000Z');
+
+    expect(recentMatches([older, newer], RECENT_NOW).map((m) => m.id)).toEqual(['newer', 'older']);
+  });
+
   it('accepts actions on exactly the statuses the server accepts', () => {
     const expected: Record<MatchStatus, boolean> = {
       filling: true,

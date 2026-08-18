@@ -12,7 +12,7 @@ import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { useMatches } from '@/hooks/use-matches';
 import { canShareMatch } from '@/lib/share-match';
-import { orderMatches, statusLabel } from '@/view-models/match';
+import { orderMatches, recentMatches, statusLabel } from '@/view-models/match';
 import { isSignedOutFailure, loadFailureMessage } from '@/view-models/load-failure';
 
 export default function HomeScreen() {
@@ -21,6 +21,7 @@ export default function HomeScreen() {
   const ordered = orderMatches(matches);
   const next = ordered[0];
   const rest = ordered.slice(1);
+  const recent = recentMatches(matches);
 
   return (
     <Screen>
@@ -102,6 +103,25 @@ export default function HomeScreen() {
         <View style={styles.upcoming}>
           <ThemedText type="section">Also coming up</ThemedText>
           {rest.map((match) => (
+            <MatchRowCompact key={match.id} match={match} onPress={() => router.push(`/match/${match.id}` as never)} />
+          ))}
+        </View>
+      )}
+      {/*
+        CV-52. Last on the screen, below anything upcoming, because home exists to answer
+        whether there is a ball on and this answers what happened at the last one. Above the
+        upcoming list it would answer the second question first.
+
+        Rendered even when `next` is absent and the empty state is showing. That reads oddly
+        for a moment and it is the honest arrangement: "No ball called yet" is a true statement
+        about the future, and it stays true while a match you played this morning is still
+        rateable. The web half needed a real fix for the same situation — `FirstBallPanel`
+        claims you have never played, which a recent match falsifies.
+      */}
+      {recent.length > 0 && (
+        <View style={styles.upcoming}>
+          <ThemedText type="section">Recent</ThemedText>
+          {recent.map((match) => (
             <MatchRowCompact key={match.id} match={match} onPress={() => router.push(`/match/${match.id}` as never)} />
           ))}
         </View>

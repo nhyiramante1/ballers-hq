@@ -46,6 +46,14 @@ function match(
   };
 }
 
+/**
+ * Fixed, and passed explicitly everywhere Recent is asserted. The window is measured against a
+ * clock, so a test relying on the runner's `Date.now()` would pass today and start failing on its
+ * own two days from now — CV-50's lesson, where three assertions could not fail because the
+ * machine agreed with them.
+ */
+const NOW = new Date("2026-08-17T12:00:00.000Z");
+
 describe("home view model", () => {
   it("leads with the soonest match you are in, not the soonest match", () => {
     const sections = homeSections(
@@ -93,13 +101,84 @@ describe("home view model", () => {
     expect(rsvpBadge("out")).toMatchObject({ tone: "out", nudge: false });
   });
 
-  it("drops finished and cancelled matches from every section", () => {
+  /**
+   * **Renamed and widened by CV-52.** It said "every section" and asserted two, which was the
+   * whole truth until a third section existed. `completed` now has somewhere to be, so the name
+   * would have quietly overstated what is checked — the failure mode this board keeps catching.
+   */
+  it("keeps every finished match out of next and upcoming, whatever its status", () => {
     for (const status of ["completed", "settled", "cancelled"] as const) {
       const sections = homeSections(
         [match({ id: "done", status, viewerRsvp: "in" }), match({ id: "open", status })]);
       expect(sections.next).toBeNull();
       expect(sections.upcoming).toEqual([]);
     }
+  });
+
+  it("gives settled and cancelled no section at all, unlike completed", () => {
+    for (const status of ["settled", "cancelled"] as const) {
+      const sections = homeSections([
+        match({ id: "done", status, kickoffAt: "2026-08-16T18:00:00.000Z" }),
+      ], NOW);
+      expect(sections.recent).toEqual([]);
+    }
+  });
+
+  /**
+   * CV-52. Before this section existed, `isFinished` dropped every terminal status and home is
+   * the only list surface in either app — so a finished match left the product, taking CV-35's
+   * correction path with it and pre-emptying CV-37's rating screen.
+   */
+  it("surfaces a completed match in Recent rather than dropping it from the screen", () => {
+    const sections = homeSections([
+      match({ id: "played", status: "completed", kickoffAt: "2026-08-16T18:00:00.000Z" }),
+      match({ id: "soon", status: "filling", kickoffAt: "2026-08-20T18:00:00.000Z" }),
+    ], NOW);
+
+    expect(sections.recent.map((m) => m.id)).toEqual(["played"]);
+    // Still out of the upcoming list: Recent is a second home, not a relaxation of that filter.
+    expect(sections.upcoming.map((m) => m.id)).toEqual(["soon"]);
+  });
+
+  /**
+   * **The case that made the cutoff necessary, and it is not hypothetical.**
+   * `matches.ratings_reveal_at` is written only at creation, and `scheduleRatingReveal` does
+   * nothing when it is null — so every match created before the reveal shipped never reveals,
+   * never reaches `settled`, and derives `completed` permanently. Without a bound, Recent would
+   * hold every match a squad has ever played.
+   */
+  it("drops a completed match that is older than the window, however it got that way", () => {
+    const sections = homeSections([
+      match({ id: "ancient", status: "completed", kickoffAt: "2026-07-01T18:00:00.000Z" }),
+      match({ id: "yesterday", status: "completed", kickoffAt: "2026-08-16T18:00:00.000Z" }),
+    ], NOW);
+
+    expect(sections.recent.map((m) => m.id)).toEqual(["yesterday"]);
+  });
+
+  /** Opposite order to `upcoming`, because the two lists answer opposite questions. */
+  it("orders Recent most recently played first", () => {
+    const sections = homeSections([
+      match({ id: "older", status: "completed", kickoffAt: "2026-08-15T18:00:00.000Z" }),
+      match({ id: "newer", status: "completed", kickoffAt: "2026-08-16T18:00:00.000Z" }),
+    ], NOW);
+
+    expect(sections.recent.map((m) => m.id)).toEqual(["newer", "older"]);
+  });
+
+  /**
+   * The consequence of adding the section that is easiest to miss: somebody whose only match
+   * finished this morning has no `next` and no `upcoming`, and `FirstBallPanel` would have
+   * offered to help them call their *first* ball directly above the ball they just played.
+   */
+  it("is not the first-ball state when the only match is one you already played", () => {
+    const sections = homeSections([
+      match({ id: "played", status: "completed", kickoffAt: "2026-08-16T18:00:00.000Z" }),
+    ], NOW);
+
+    expect(sections.next).toBeNull();
+    expect(sections.upcoming).toEqual([]);
+    expect(isFirstBallState(sections)).toBe(false);
   });
 
   /**

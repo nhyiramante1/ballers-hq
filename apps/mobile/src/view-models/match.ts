@@ -1,6 +1,6 @@
 import { LOCALE, TIMEZONE } from '@campus-ball/shared/config';
 import type { MatchDetail, MatchPlayer, MatchRole, MatchSummary } from '@campus-ball/shared/contract';
-import { countsAsConfirmed, isFinished, rsvpCountsAsConfirmed } from '@campus-ball/shared/match-rules';
+import { countsAsConfirmed, isFinished, rsvpCountsAsConfirmed, showsInRecent } from '@campus-ball/shared/match-rules';
 import { dropOutCountsAsNoShow, dropOutCutoff } from '@campus-ball/shared/reminders';
 import { zonedParts, zonedWallTimeToUtc } from '@campus-ball/shared/time';
 
@@ -71,6 +71,25 @@ export function orderMatches<T extends MatchSummary>(matches: T[]): T[] {
       statusPriority[a.status] - statusPriority[b.status] ||
       new Date(a.kickoffAt).getTime() - new Date(b.kickoffAt).getTime(),
     );
+}
+
+/**
+ * The played matches home still has something to say about — CV-52.
+ *
+ * **The counterpart to `orderMatches`' filter, not an exception to it.** That function drops
+ * every finished match so the screen can answer "is there a ball on" without a cancelled one
+ * claiming to be next. Correct, and it was the whole of why a finished match left the product:
+ * home is the only list surface in either app, so the only route back was a share link somebody
+ * had kept — taking CV-35's vouching correction with it, and CV-37's rating screen with that.
+ *
+ * **Most recent first**, the reverse of `orderMatches`, because the two lists answer opposite
+ * questions. There is no status priority here: everything in this list is `completed`, so the
+ * only axis left is when it was played.
+ */
+export function recentMatches<T extends MatchSummary>(matches: T[], now: Date = new Date()): T[] {
+  return matches
+    .filter((match) => showsInRecent(match, now))
+    .sort((a, b) => new Date(b.kickoffAt).getTime() - new Date(a.kickoffAt).getTime());
 }
 
 export function countdownLabel(kickoffAt: string, now = new Date()): string {
