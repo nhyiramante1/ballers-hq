@@ -10,6 +10,7 @@ import {
   leaveSquadOutcomeSchema,
   routes,
   squadSchema,
+  squadInvitationSchema,
   squadSearchResultSchema,
   venueSchema,
   type CheckInInput,
@@ -26,6 +27,7 @@ import {
 } from '@campus-ball/shared/contract';
 import { ApiClientError, type MatchApi } from '@campus-ball/shared/mock';
 import type { ZodType } from 'zod';
+import { z } from 'zod';
 
 type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -38,6 +40,9 @@ export type HttpMatchApiOptions = {
 function endpoint(baseUrl: string, path: string): string {
   return `${baseUrl.replace(/\/$/, '')}${path}`;
 }
+
+/** Routes that answer only "it worked". Declared once rather than inline at each caller. */
+const okSchema = z.object({ ok: z.boolean() });
 
 export function createHttpMatchApi({
   baseUrl,
@@ -246,6 +251,15 @@ export function createHttpMatchApi({
     searchSquads: (query: string) =>
       request(routes.searchSquads(query), squadSearchResultSchema.array()),
     createSquad: (input: CreateSquadInput) => post(routes.squads, input, squadSchema),
+    listMyInvitations: () => request(routes.myInvitations, squadInvitationSchema.array()),
+    /**
+     * The route answers `{ ok: true }` and the method returns nothing: the caller's next move is
+     * to reload its lists, not to read an acknowledgement. Parsed with the same `okSchema` the
+     * other write-only routes use rather than importing zod for one line here.
+     */
+    respondToInvitation: async (invitationId: string, accept: boolean) => {
+      await post(routes.respondToInvitation(encodeURIComponent(invitationId)), { accept }, okSchema);
+    },
     joinSquad: (squadId: string) =>
       post(routes.joinSquad(encodeURIComponent(squadId)), {}, squadSchema),
     leaveSquad: (squadId: string) =>

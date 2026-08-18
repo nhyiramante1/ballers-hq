@@ -1,4 +1,4 @@
-import type { Squad } from '@campus-ball/shared/contract';
+import type { Squad, SquadInvitation } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
@@ -46,10 +46,13 @@ export default function SquadsScreen() {
   const [newName, setNewName] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [invitations, setInvitations] = useState<SquadInvitation[]>([]);
 
   const loadMine = useCallback(async () => {
     try {
-      setMine(orderMySquads(await api.listMySquads()));
+      const [squads, waiting] = await Promise.all([api.listMySquads(), api.listMyInvitations()]);
+      setMine(orderMySquads(squads));
+      setInvitations(waiting);
     } catch (caught) {
       setError(caught instanceof ApiClientError ? caught.message : 'Could not load your squads.');
     }
@@ -94,6 +97,23 @@ export default function SquadsScreen() {
     }
   }, [api]);
 
+  /**
+   * CV-77. Accepting joins; declining records the no. Both lists reload rather than being
+   * patched, so the screen cannot disagree with the server about what you are in.
+   */
+  const respond = useCallback(async (invitationId: string, accept: boolean) => {
+    setPending(true);
+    setError(null);
+    try {
+      await api.respondToInvitation(invitationId, accept);
+      await loadMine();
+    } catch (caught) {
+      setError(caught instanceof ApiClientError ? caught.message : 'Could not answer that invitation.');
+    } finally {
+      setPending(false);
+    }
+  }, [api, loadMine]);
+
   const create = useCallback(async () => {
     const refusal = squadNameRefusal(newName);
     if (refusal) { setError(refusal); return; }
@@ -118,6 +138,33 @@ export default function SquadsScreen() {
       <ThemedText type="title">Your squads</ThemedText>
 
       {error && <ThemedText themeColor="warning">{error}</ThemedText>}
+
+      {/*
+        CV-77. **Above your squads, because it is the only thing here waiting on you.** Everything
+        below is browsing; this is a question somebody asked that has not been answered.
+
+        Renders nothing when there are none, which is most of the time — a heading advertising a
+        feature you are not using is the stranded-label mistake CV-51's mount already paid for.
+      */}
+      {invitations.length > 0 && (
+        <View style={styles.section}>
+          <ThemedText type="section">Invitations</ThemedText>
+          {invitations.map((invitation) => (
+            <View key={invitation.id} style={styles.section}>
+              <ThemedText>{invitation.squad.name}</ThemedText>
+              <ThemedText type="caption" themeColor="textSecondary">
+                {invitation.invitedByName} asked you to join
+              </ThemedText>
+              <View style={styles.row}>
+                <ActionButton label="Join" disabled={pending}
+                  onPress={() => { void respond(invitation.id, true); }} />
+                <ActionButton label="No thanks" tone="secondary" disabled={pending}
+                  onPress={() => { void respond(invitation.id, false); }} />
+              </View>
+            </View>
+          ))}
+        </View>
+      )}
 
       <View style={styles.section}>
         {mine.length === 0

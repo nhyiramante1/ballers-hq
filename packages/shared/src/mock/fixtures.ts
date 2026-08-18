@@ -1,4 +1,5 @@
 import type {
+  SquadInvitation,
   MatchDetail,
   MatchPlayer,
   MatchRole,
@@ -42,6 +43,14 @@ export type MockRating = {
  * `schema.ts` uses a unique `(squad_id, user_id)` index; the mock's equivalent is that
  * `memberIds` never contains a duplicate, which `joinSquad` guarantees.
  */
+/** An invitation as the mock holds it: the answer state, plus the view a screen reads. */
+export type MockSquadInvitation = {
+  id: string;
+  inviteeId: string;
+  status: "pending" | "accepted" | "declined";
+  view: SquadInvitation;
+};
+
 export type MockSquad = {
   id: string;
   name: string;
@@ -61,6 +70,11 @@ export type MockState = {
   players: MockPlayerFixture[];
   matches: MatchDetail[];
   squads: MockSquad[];
+  /**
+   * CV-77. Empty by default and that is the point: most people have no invitation waiting, so a
+   * screen built against this mock sees the empty state unless a test seeds one.
+   */
+  squadInvitations: MockSquadInvitation[];
   /**
    * Accounts that have been deleted — CV-57. **Anonymise in place leaves every roster and
    * membership row where it was**, so nothing else in this state distinguishes a tombstone
@@ -375,6 +389,7 @@ export function createFixtureState(anchor: Date = FIXTURE_ANCHOR): MockState {
      * pass without anyone building the selector, and this file's job is to describe where
      * the product *is*, not where it is going.
      */
+    squadInvitations: [],
     squads: [
       {
         // Same source as the `squad` on every fixture match, so the two cannot disagree.
