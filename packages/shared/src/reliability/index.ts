@@ -92,11 +92,26 @@ export function showsReliabilityMark(badge: ReliabilityBadge): boolean {
   return badge === "always";
 }
 
+/**
+ * How many matches before this product will characterise somebody — CV-73.
+ *
+ * **Exported because it stopped being one function's business.** It was a literal inside
+ * `reliabilityBadge`, which was fine while that function was the only thing gating on it. It is
+ * not: mobile's "Turning up" tile printed a percentage under the same threshold the badge was
+ * refusing to judge at, so a player with one match read "New — no history yet" above "85% show
+ * rate". Two presentations of one rule, and only one of them knew the rule.
+ *
+ * Below this, `showRate` is dominated by `PRIOR_SHOW_RATE` rather than by anything the person
+ * did — one attended match yields `(1 + 3×0.8) / (1 + 3)` = 0.85 — which is the right way to
+ * model an unknown and the wrong thing to call a show rate.
+ */
+export const RELIABILITY_MIN_MATCHES = 3;
+
 export function reliabilityBadge(
   rate: number,
   matchesPlayed: number,
 ): ReliabilityBadge {
-  if (matchesPlayed < 3) {
+  if (matchesPlayed < RELIABILITY_MIN_MATCHES) {
     return "new";
   }
 
