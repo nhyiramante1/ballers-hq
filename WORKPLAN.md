@@ -1437,6 +1437,28 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 📥 QUEUE — **CV-82 at `30021d3`. A player card, reachable from both rosters.**
+
+**Owner named the entry points and they are both wired:** Squad tab → a player's row → **View
+profile**; match screen → a roster row → **View profile**.
+
+**What to attack, in the order I would:**
+
+1. **The guest guard.** `canViewProfile` is extracted to `match-rules` and tested, but the thing
+   worth checking is the *other* row: `PlayerRow` takes a `PlayerSummary`, whose `id` is always a
+   real user id, so it needs no guard — **confirm that is true rather than taking my word**, since
+   an unguarded control on the wrong row is the dead-control failure again.
+2. **Whether the card leaks anything the Profile tab does not.** It reuses that tab's view-model
+   functions deliberately so a squadmate's card cannot drift from your own, and `showRateCopy`
+   receives `matchesPlayed` so CV-73's gate applies to other people too. **A field I added without
+   thinking would be a disclosure decision nobody made.**
+3. **`getPlayer` in the mock strips `history`** exactly as `listPlayers` does, because it is
+   internal to the mock's reliability maths and is not on `PlayerSummary`. If that drifts, a
+   screen can read a field the real API never sends.
+
+**Unverified and unverifiable here:** nobody has opened a profile. CV-56 — no test renders either
+row or the screen, so the control's placement on both rosters is unseen.
+
 ### 🎨 CV-80 PARKED — **the UI sweep is surveyed, not changed. Owner: note the todos.**
 
 **Nothing was edited.** What follows is what a read of every `ActionButton` and tone usage in
@@ -7494,7 +7516,7 @@ New may renumber, and should say so here if it does.
 | **CV-80** | **Mobile UI sweep: colour that does not steer, and elements that earn nothing** | **unassigned** | ⚪ **PARKED by the owner 2026-08-18 — findings recorded, implementation later.** Surveyed, not changed. Three findings and one deliberate non-finding are in the entry below; the load-bearing one is that **`secondary` currently means both "safe retreat" and "irreversible action"**. **Read the non-finding before implementing** — `Remove` on `roster-row` is low-friction on purpose and a blanket recolour would break it |
 | **CV-81** | **Recent grows without end.** It shows every `completed` match inside the window, so a busy squad scrolls forever | **unassigned** | ⚪ **PARKED by the owner 2026-08-18.** Show the last *n*, then **Show more** — which becomes **Show less** and, if matches remain, keeps offering **Show more**. Note it interacts with `RECENT_WINDOW_MS`: the 48-hour bound already caps this, so the ceiling only bites for a squad playing many matches in two days. Worth building when that is real rather than before |
 | **CV-83** | **`nativeThemeStorage` serves two features and is named for one.** CV-79 stores the selected squad through CV-51's theme adapter — correctly, since it is the platform split that already resolves `expo-secure-store` on device and null elsewhere | **unassigned** | 🟠 OPEN, cheap — **behaviour is right and the name is now a trap.** Distinct keys, no collision, nothing broken today. But somebody refactoring theme storage would break squad selection **without touching anything called squad**, and the file's own docblock still describes it as the theme's. Rename the adapter to what it is: a secure-store resolution, not a theme one |
-| **CV-82** | **You cannot look at another player's profile.** `/api/players/[id]` is live and `routes.player()` is declared — **no client method, no screen, and `PlayerRow` is not tappable** | **unassigned** | 🔴 OPEN — **capability with no surface, and a declared contract path with no caller**, which is CV-72 and CV-77's class. Owner: *"when implemented it should be obvious as a feature"* — a **View profile** control rather than a tappable row nobody discovers. Three of four layers missing; the server half is done |
+| **CV-82** | **You cannot look at another player's profile.** `/api/players/[id]` was live and `routes.player()` declared, with no client method, no screen and no control | OG | 🟡 **BUILT, awaiting review — `claude-og/cv-82-player-profile` `30021d3`.** **View profile** on the squad roster and the match roster, the two entry points the owner named. A labelled control rather than a tappable row, per *"it should be obvious as a feature"*. **Guests excluded** — `MatchPlayer.userId` is null for them, so the route would answer `not_found`; the rule is `canViewProfile` in `match-rules` with a test rather than an inline check, because the expression is one line and the reason is not |
 | **CV-79** | **The Squad tab should show one squad, not every registered profile.** `/api/players` returns every profile by the 2026-08-14 definition of "squad", which stopped being right the moment a second squad existed | **unassigned** | 🟡 **DECIDED 2026-08-18, not built.** Owner: *shows a squad you are in, lists its members, an option to view all your squads, and swap which one is displayed.* **Needs a server change** — a squad filter on `/api/players`, which is a `routes` entry and therefore a third frozen-file amendment. **Persist the selection**: `orderMySquads` sorts by member count, so an unstored default means the tab silently switches squads when somebody else joins one. Hide the switcher at one squad (CV-51's stranded label); zero squads is unreachable while CV-67 holds |
 | **CV-77** | **Squad invitations.** Decided 2026-08-17 (accepted, not immediate) and unbuildable until the owner unfroze two files | OG | 🟡 **BUILT, awaiting review — `claude-og/squad-invitations` `2038e0a`.** Schema, migration (**applied to Neon by the owner**), contract, service, three routes, mock, client seam, mobile section. **An invitation never grants membership; accepting writes through `joinSquadMembership`**, so `squad_members` stays the single source of truth and no existing reader learns invitations exist — the reason a separate table beat a status column. Mutating an invite to grant membership fails 3 of 8 database tests. **No surface on web yet**, and nobody has been invited |
 | **CV-71** | **Signing in after deleting your account landed on the deleted account's screen.** `delete-account` replaced only its own stack entry, leaving `/account` beneath it; `signInLanding` returns you *back* when `router.canGoBack()` is true, so a new account opened on the old one's Account screen — still rendering its data, because the component had never unmounted | OG | ~~✅ FIXED~~ — **mine, shipped in the ungated merge, found by the owner on a device within the hour.** `postDeletionNavigation` now dismisses the stack first. **`signInLanding` is unchanged and was never wrong**: returning where you came from is right in general and misfires only here, because the place you came from belongs to an account that no longer exists — this screen's fact to know, not sign-in's. **The rule moved into a view-model** so a test holds it; reinstating the defect fails that test |
