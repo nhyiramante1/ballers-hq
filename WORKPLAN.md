@@ -5000,7 +5000,7 @@ Mobile typecheck 0, 19 files / 250 tests.
 
 ### 📥 PARKED FOR CLAUDE OG — the review-and-merge queue. Check this before asking what to do.
 
-**Four branches are waiting. CV-57 is the one Codex New's last 5% is reserved for.**
+**Three branches are waiting. CV-57 is the one Codex New's last 5% is reserved for.**
 
 ```
 waiting  claude-new/cv-66-name-collision  cc5e1f5  cleanup of my own contract entry
@@ -5038,35 +5038,8 @@ waiting  claude-new/web-preview  4c623c0  a local web preview of apps/mobile, an
          layout, colour and copy are visible without a build; native-only behaviour still needs
          the owner's phone.
 
-waiting  claude-new/cv-92-snapchat-open-in-app  dfe610c  the app link works from inside
-         Snapchat's browser, and a fallback for browsers that swallow the fix too
-         Owner's report: "Open in Calvin Ballers" does nothing from a Snapchat-shared
-         link, works everywhere else. Diagnosed and half-built by a different Claude New
-         session before it hit its usage limit; I picked it up from source, not from its
-         summary -- re-verified the diagnosis against the actual files before building on it.
-
-         The button linked `${APP_SCHEME}://m/${slug}`, a custom scheme, not the universal
-         link (`https://ball.nhyiramante.com/m/slug`) both platforms already register.
-         Sandboxed in-app browsers block non-http(s) navigation from inside their own
-         WebView on principle -- an anti-churn measure, not a bug in their software.
-         `publicMatchUrl` moved from mobile's `share-match.ts` (its only caller until now)
-         into `packages/shared/linking`, so the app's own share links and this button
-         build the identical string -- one declaration rather than CV-49's two-parser
-         shape again. Second half: `isInAppBrowser`, read from the request via
-         `next/headers` server-side, shows a one-line "Open in Browser" fallback for the
-         narrower case the fix above cannot reach -- a browser that also suppresses the
-         OS-level universal-link handoff, not just the custom scheme.
-
-         Verified past the test suite: ran the real Next.js dev server against a live
-         database, not the mock, and hit the actual demo match. Rendered anchor is the
-         `https://` link; zero occurrences of `realballers://` anywhere on the page.
-         `curl -A` set to a real Snapchat iOS UA string gets the banner; a default UA
-         gets none. Three typechecks 0; full suite 1366/1381, 15 failed all CN-18.
-
-         Not live-reviewed by the owner the way CV-80/84/85 were -- a different, relayed
-         task -- so queued rather than merged on the same standing.
-
-merged today   6065d8e  CV-48 + CV-51 surface + the SessionStart hook   (sign-off 76f8f3a)
+merged today   99b5ea9  CV-92 Snapchat open-in-app fix + fallback     (self-review, ledger below)
+               6065d8e  CV-48 + CV-51 surface + the SessionStart hook   (sign-off 76f8f3a)
                fc5f949  CV-51 storage half                              (sign-off dc3f14c)
                9c094ed  CV-50 mobile pickers                            (sign-off r7, 866a2e1)
                4a20485  Claude New's handoff rewrite                    (documentation only)
@@ -8577,6 +8550,38 @@ but unprovable end to end.
 
 
 ## 🔍 UNGATED-MERGE LEDGER — every branch that reached `main` without a review
+
+### `99b5ea9` — 2026-08-19, owner-authorised, **self-reviewed rather than by another seat.**
+
+**Authorisation:** *"review what you did and then merge."* Different shape from `510c702`
+above — that one was watched live, screen by screen; this one the owner asked me to check
+myself. **Recorded as what it was:** author and reviewer are the same seat, and the ledger
+says so rather than letting a review step imply otherwise.
+
+**What the review actually did, not just that one happened.** Re-read the diff fresh against
+`origin/main` rather than against my own memory of writing it, and mutation-checked every new
+assertion rather than trusting that they existed:
+
+```
+IN_APP_BROWSER_SIGNATURES.some -> .every    caught — the six-UA loop failed
+!userAgent guard, false -> true             caught — the fails-closed test failed
+href reverted to the custom scheme          caught — both new assertions failed
+inAppBrowser default, false -> true         caught — the toggle test failed
+```
+
+All four load-bearing. **One real defect found and fixed before merge, not after:** two
+adjacent JSDoc blocks stacked over `publicMatchUrl` from separate edit passes rather than
+merged into one — cosmetic, no behaviour change, but exactly the kind of thing a second
+read catches that the author's own first read does not. Fixed in `9756999`.
+
+**What this review could not do that a second seat would have:** argue with the judgement
+calls — the UA signature list, the banner's wording, whether the fallback belongs on this
+page at all. Mutation-checking proves the tests test what they claim; it does not stand in
+for a second person disagreeing with a decision.
+
+No production write, Apple call, or deployment ran. The queue entry this replaces named the
+bug, the fix and the pre-merge verification in full; kept short here since the branch and
+its commits are the record now that it has landed.
 
 ### `510c702` — 2026-08-19, owner-authorised, **reviewed live by the owner, not by another seat.**
 
