@@ -1404,6 +1404,54 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 📥 QUEUE — **CV-60 at `8f1439d`. OG's half of the split is finished.**
+
+`ratingHistory.before` stored `profiles.rating` — the value standing when the reveal job fired,
+which is a fact about scheduling. The column explains a movement, which is a fact about
+chronology. Both halves now come from the same ordered window, so **consecutive reveals chain by
+construction**.
+
+**Review the extraction, not the semantics.** My first attempt changed the expression in place
+and the rating suite passed **15/15** — the two definitions coincide in every case the fixtures
+build, because a first rating gives the starting value either way and a profile in step with its
+window agrees with it. **The green suite was meaningless**, so `windowRatings` became a pure
+function with three tests that fail when `before` stops excluding the current match.
+
+**Open question I did not close: existing rows.** Anything already in `rating_history` carries
+the old meaning and nothing rewrites it. Harmless until something reads the column — which is the
+moment the trajectory screen arrives, and the moment to choose backfill or derive.
+
+#### Split status
+
+```
+OG          CV-72 ✅  CV-73 ✅  CV-68 ✅  CV-61 ✅  CV-74 ✅  CV-60 → in review
+Claude New  badge on finished matches · Former player roster slot · CV-69 · CV-67
+Owner       does the Squad tab show the squad you are IN, now that there is more than one?
+```
+
+**The owner's question is the only item blocking work rather than waiting on a reviewer.**
+`player/service.ts` records the 2026-08-14 decision that "squad" means every registered profile;
+Mandem FC did not make that wrong, it made it obsolete. Nobody should write that code until it is
+answered.
+
+#### Tally, because it is the useful artefact of tonight
+
+**Five defects, one shape: a mechanism confirmed correct with its reachability or its
+observability assumed.**
+
+```
+CV-71  the exit runs             …but not where it lands       → device
+CV-72  the logic is right        …but it never renders          → device
+CV-68  the page is correct       …but nothing links to it       → review
+CV-74  the colour is applied     …but the token does not exist  → device
+CV-60  the suite is green        …but nothing discriminates     → caught in the act
+mutation  the patch is written   …but it never applied          → caught twice
+```
+
+**The fix each time was the same move**: put the decision where a mutation can reach it. It is
+now the house style rather than a lesson — `postDeletionNavigation`, `showRateCopy`'s gate,
+`orderByMatchEnd`, `windowRatings`, all extracted for exactly this reason within six hours.
+
 ### 📥 QUEUE — **one branch: CV-74 at `f7b4925`. CV-68 and CV-61 are merged.**
 
 **The owner sent a screenshot of the authed match page in light mode and asked why it looks so
