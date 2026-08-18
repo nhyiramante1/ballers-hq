@@ -159,6 +159,32 @@ export type RatingRevealOutcome =
   | { status: "revealed"; updatedPlayers: number }
   | { status: "already_revealed" | "skipped"; updatedPlayers: 0 };
 
+/** A history row as the window ordering sees it: when it ended, and how to break a tie. */
+export type OrderableMatch = { matchId: string; kickoffAt: Date; durationMin: number };
+
+/**
+ * The rating window's chronology — **by match end, and extracted so a test can reach it.**
+ *
+ * It was six lines inside `revealRatings`' transaction, which is the shape that cost this
+ * project four defects in one night: a decision taken where nothing can mutate it. The database
+ * test around it needs sixty lines of fixture to move one match, so in practice the ordering was
+ * asserted only as a side effect of a rating coming out right.
+ *
+ * **End rather than kickoff, because end is the key reveals actually fire on** — the schedule is
+ * `kickoffAt + durationMin + RATING_WINDOW_MS`. Keyed on end the ordinary case is ordered by
+ * construction and this sort is a safety net for retries; keyed on kickoff it was a repair the
+ * common path relied on. Same output, different guarantee.
+ *
+ * Match id breaks ties so two matches ending in the same minute order stably rather than by
+ * whatever the query planner happened to return.
+ */
+export function orderByMatchEnd<T extends OrderableMatch>(rows: readonly T[]): T[] {
+  const endsAt = (row: OrderableMatch) =>
+    row.kickoffAt.getTime() + row.durationMin * 60_000;
+  return [...rows].sort((left, right) =>
+    endsAt(left) - endsAt(right) || left.matchId.localeCompare(right.matchId));
+}
+
 export async function revealRatings(
   db: Db,
   args: { matchId: string; now?: Date },
@@ -203,25 +229,36 @@ export async function revealRatings(
       const history = await tx.select({
         matchId: ratingHistory.matchId,
         kickoffAt: matches.kickoffAt,
+        durationMin: matches.durationMin,
         score: ratingHistory.matchScore,
         raterCount: ratingHistory.raterCount,
       }).from(ratingHistory)
         .innerJoin(matches, eq(matches.id, ratingHistory.matchId))
         .where(eq(ratingHistory.userId, aggregate.rateeId));
       /**
-       * Reveals run in match-end order, not necessarily kickoff order: a long earlier match
-       * can reveal after a short later one. The engine's last-ten slice is positional, so
-       * appending the current match would silently force an older result into the window.
-       * Rebuild the chronology explicitly; match id is the stable tie-break for equal starts.
+       * **Ordered by match END, which is the key reveals actually fire on — CV-61.**
+       *
+       * The reveal is scheduled at `kickoffAt + durationMin + RATING_WINDOW_MS`, which is end
+       * plus a day, so **reveal order is end order**. Keyed here on end, the ordinary case — a
+       * long early match and a short later one on the same day — is ordered *by construction*:
+       * the match being revealed is genuinely the newest, and the sort below is a safety net for
+       * retries and out-of-band replays rather than a repair the common path depends on.
+       *
+       * Keyed on kickoff it still came out right, because the sort corrected it every time. That
+       * is the difference Claude New named when filing this: a defect that cannot happen versus
+       * one that is reliably fixed. The engine's last-ten slice is positional, so whichever key
+       * is used has to be the one the ordering actually follows.
+       *
+       * Match id remains the tie-break, so two matches ending in the same minute order stably
+       * rather than by whatever the query planner returned.
        */
-      const chronologicalHistory = [...history, {
+      const chronologicalHistory = orderByMatchEnd([...history, {
         matchId: args.matchId,
         kickoffAt: loaded.facts.kickoffAt,
+        durationMin: loaded.facts.durationMin,
         score: aggregate.score,
         raterCount: aggregate.raterCount,
-      }].sort((left, right) =>
-        left.kickoffAt.getTime() - right.kickoffAt.getTime() ||
-        left.matchId.localeCompare(right.matchId));
+      }]);
       const after = computePlayerRating(chronologicalHistory.map(({ score, raterCount }) => ({
         score,
         raterCount,
