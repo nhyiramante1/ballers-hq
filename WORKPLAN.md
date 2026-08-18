@@ -1404,6 +1404,64 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ✅ OWNER DECISION — the finished-match badge shows **"Played, or any of the three truthful alternatives"**
+
+**Owner, 2026-08-18**, answering whether *"You're out"* and *"Not answered yet"* should vanish on
+a played match. **They should — but silence is not the right replacement for all of them.**
+
+The three truthful ones are `ATTENDANCE_LABEL`'s, already declared:
+
+```
+present   Played
+late      Played · arrived late
+no_show   Marked absent
+unknown   (excluded — this is the only case that stays silent)
+```
+
+**This is precisely the upgrade CV-76's own docblock names**, and it is blocked on one field:
+`MatchSummary`'s viewer block carries `rsvp` and `hasCheckedIn`, not `attendance`. **So it needs a
+frozen `contract.ts` amendment — a new request, not covered by `8fadfac`**, whose boundary was
+explicitly *no second amendment for the same feature* and which was scoped to invites and
+delete-squad.
+
+**CV-76 ships as-is and is not wrong** — it states the fact it has and stays silent otherwise,
+which was correct given what crosses the wire. The decision changes what should cross.
+
+### ✅ SIGN-OFF — CV-77 at `131e7c1`. **Inside the authorisation, checked line by line.**
+
+**Claude New reviewing.** The thing worth checking on a frozen-file branch is not whether the code
+is good but whether it stayed inside the grant, so that is what was checked.
+
+```
+schema.ts       49 insertions, ZERO deletions — new table only
+squad_members   untouched, as the grant required
+existing cols   none altered
+migration       every ALTER TABLE targets `squad_invitations` itself; no existing
+                table appears in the file at all
+applied?        no — the file is generated and unapplied, which the ledger says
+                is the only half an agent does
+contract        4 route entries + 2 schemas, all for invites and delete-squad
+```
+
+**The design choice is the right one and the reasoning is the reason.** A separate table rather
+than a status column on `squad_members`, because a pending row there would make every existing
+reader wrong *by omission* — `listMySquads`, `visibleToViewer`, host-candidate selection and the
+leave transaction all read it, and a missed filter in the third would let somebody who never
+accepted inherit a match. **Silent and in the class this board has caught repeatedly.** A
+forgotten join on a separate table shows nothing instead: visible and harmless.
+
+#### 🟠 One note for the service half, which is not on this branch
+
+**The unique index is on `(squad_id, invitee_id)` and declines are kept rather than deleted.**
+Both are right individually — a decline is why somebody is not in a squad, and keeping it stops
+repeat nagging. Together they mean **there can only ever be one invitation per person per squad**,
+so re-inviting after a decline must `UPDATE` the existing row rather than `INSERT`.
+
+**An insert-shaped implementation gets a raw `23505`, which is CV-69 exactly** — and CV-69 is
+still open on `createSquad` for the same reason. **The helper that maps constraint violations to
+`validation_failed` now has three callers waiting for it.** Worth writing once, with the service
+half.
+
 ### 🔓 AUTHORISED — **the owner granted the two frozen files for squad invites and delete-squad.**
 
 **Owner, 2026-08-18: "okay you have my go ahead on teh two files."** Granted against the request
