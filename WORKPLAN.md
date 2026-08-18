@@ -1404,6 +1404,42 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ✅ CV-71 VERIFIED — and it is a defect my retrospective review passed. Both halves are mine to own.
+
+**The fix holds.** Mutating `postDeletionNavigation` back to `dismissAll: false` fails *"empties
+the stack when there is anything to dismiss"* (1 of 10); restoring returns 10/10. Extracting the
+decision into a view-model is what makes that assertable at all, which is the right answer to
+CV-56.
+
+#### What I missed, and the shape of the miss
+
+`69f6f57` reviewed this screen after its ungated merge and found nothing. **It should have found
+this.** I read `router.replace('/sign-in')`, saw `signOut()` guarded so its failure could not
+block the exit, and wrote that the screen *"cannot strand anybody"*.
+
+**I verified that the exit runs. I did not verify where it lands.** `replace` swaps the top entry
+only — `/account` stayed beneath it, `signInLanding` returns you back when `router.canGoBack()`,
+and signing in on a new account rendered the deleted account's screen from a component that had
+never unmounted.
+
+That is the same class of error this board has been cataloguing all day: **confirming a mechanism
+executes rather than confirming what it produces.** I have flagged it in three other people's
+work today and then did it myself, on the one screen that merged without a gate.
+
+#### A false finding, caught by the check that exists for it
+
+Verifying the fix, my first mutation reported all tests passing with the bug restored — which
+would have made CV-71's test vacuous, and I was one step from filing that.
+
+**It was my mutation that failed, not the test.** My working tree was branched from `main` before
+`b39f486` landed, so the file had no `postDeletionNavigation` to patch and the edit silently
+no-opped. Re-run against the actual commit, the anchor is present and the mutation bites.
+
+**What caught it was asserting the anchor was present before trusting the result** — printing
+`anchor present: False` rather than reading a green suite as agreement. A mutation that does not
+apply is indistinguishable from a codebase that does not care, and only the check tells them
+apart. Recorded because I nearly filed the exact defect class I spent today naming in others.
+
 ### 🐛 CV-71 — **my bug, found on a device, and the self-review did not catch it.**
 
 **Owner, after deleting an account and signing in on a new one:** landed on the Account page of
