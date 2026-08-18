@@ -5,7 +5,7 @@ import { matchRowBadge, type RsvpTone } from '@campus-ball/shared/match-rules';
 /** What the badge needs to decide: the status, and the viewer's own state. */
 type MatchBadgeSubject = {
   status: Parameters<typeof matchRowBadge>[0]['status'];
-  viewer: { rsvp: Rsvp | null; hasCheckedIn: boolean };
+  viewer: { rsvp: Rsvp | null; attendance: Parameters<typeof matchRowBadge>[0]['viewer']['attendance'] };
 };
 
 import { ThemedText } from '@/components/themed-text';

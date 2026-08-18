@@ -289,8 +289,8 @@ describe("attendanceReview", () => {
 });
 
 describe("matchRowBadge", () => {
-  const viewer = (over: Partial<{ rsvp: Rsvp | null; hasCheckedIn: boolean }> = {}) =>
-    ({ rsvp: "in" as Rsvp | null, hasCheckedIn: false, ...over });
+  const viewer = (over: Partial<{ rsvp: Rsvp | null; attendance: Attendance }> = {}) =>
+    ({ rsvp: "in" as Rsvp | null, attendance: "unknown" as Attendance, ...over });
 
   /**
    * **The defect, found on a device.** A `completed` match in Recent read "You're in" — an
@@ -298,19 +298,45 @@ describe("matchRowBadge", () => {
    * loud until CV-52 gave finished matches somewhere to appear.
    */
   it("does not answer an RSVP question about a match that is over", () => {
-    const badge = matchRowBadge({ status: "completed", viewer: viewer({ hasCheckedIn: true }) });
+    const badge = matchRowBadge({ status: "completed", viewer: viewer({ attendance: "present" }) });
 
     expect(badge?.label).toBe("Played");
     expect(badge?.label).not.toBe("You're in");
   });
 
   /**
-   * **Silence is the correct output, not a gap.** Not checking in means `no_show` *or* never
-   * recorded, and the viewer block cannot tell them apart — so saying "Marked absent" here would
-   * accuse somebody on the strength of missing data, against the one number the product rests on.
+   * **Silence now means exactly one thing — CV-78.** Before the viewer block carried
+   * `attendance`, this covered three unrelated states: never answered, said out, and said in
+   * without checking in. It now covers only a match whose attendance was never recorded.
    */
-  it("says nothing when it cannot tell absence from an unrecorded match", () => {
-    expect(matchRowBadge({ status: "completed", viewer: viewer({ hasCheckedIn: false }) })).toBeNull();
+  it("says nothing only when the record genuinely has nothing to say", () => {
+    expect(matchRowBadge({ status: "completed", viewer: viewer({ attendance: "unknown" }) })).toBeNull();
+  });
+
+  /**
+   * **The owner's decision: "Played, or any of the three truthful alternatives."** Each states
+   * what the record holds rather than what the person intended, and `no_show` is the one that
+   * could not be said at all before — it was indistinguishable from unrecorded.
+   */
+  it.each([
+    ["present", "Played", "in"],
+    ["late", "Played · arrived late", "in"],
+    ["no_show", "Marked absent", "out"],
+  ] as const)("says %s as %s", (attendance, label, tone) => {
+    const badge = matchRowBadge({ status: "completed", viewer: viewer({ attendance }) });
+
+    expect(badge?.label).toBe(label);
+    // Absence is not good news and must not be coloured as though it were.
+    expect(badge?.tone).toBe(tone);
+  });
+
+  /** An RSVP of `out` no longer leaks into a finished row, whatever the record says. */
+  it("never answers with the intent once the match is over", () => {
+    for (const attendance of ["present", "no_show", "unknown"] as const) {
+      const badge = matchRowBadge({ status: "completed", viewer: viewer({ rsvp: "out", attendance }) });
+
+      expect(badge?.label).not.toBe("You're out");
+    }
   });
 
   it("still answers the RSVP question while the match is ahead of you", () => {
@@ -322,7 +348,7 @@ describe("matchRowBadge", () => {
   /** `cancelled` and `settled` are finished too — the rule keys on `isFinished`, not on one status. */
   it("treats every finished status the same way", () => {
     for (const status of ["settled", "cancelled"] as const) {
-      expect(matchRowBadge({ status, viewer: viewer({ hasCheckedIn: true }) })?.label).toBe("Played");
+      expect(matchRowBadge({ status, viewer: viewer({ attendance: "present" }) })?.label).toBe("Played");
     }
   });
 });

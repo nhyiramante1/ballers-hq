@@ -477,17 +477,23 @@ export type RsvpBadge = {
  * correct output here**, not a gap to fill later: telling somebody they were absent on the
  * strength of a missing check-in would damage the one number this product stakes itself on.
  *
- * When the viewer block carries attendance, this is where `ATTENDANCE_LABEL` gets used and the
- * silent case narrows to genuinely unrecorded.
+ * **That upgrade has now happened — CV-78.** The viewer block carries `attendance`, so the three
+ * truthful labels are reachable and **silence means genuinely unrecorded and nothing else**. It
+ * previously covered three unrelated states: never answered, said out, and said in without
+ * checking in. `no_show` takes the `out` tone rather than `in`, because it is not good news and
+ * should not be coloured like it.
  */
 export function matchRowBadge(match: {
   status: MatchStatus;
-  viewer: { rsvp: Rsvp | null; hasCheckedIn: boolean };
+  viewer: { rsvp: Rsvp | null; attendance: Attendance };
 }): RsvpBadge | null {
   if (!isFinished(match.status)) return rsvpBadge(match.viewer.rsvp);
-  return match.viewer.hasCheckedIn
-    ? { label: "Played", tone: "in", nudge: false }
-    : null;
+  if (match.viewer.attendance === "unknown") return null;
+  return {
+    label: ATTENDANCE_LABEL[match.viewer.attendance],
+    tone: match.viewer.attendance === "no_show" ? "out" : "in",
+    nudge: false,
+  };
 }
 
 export function rsvpBadge(rsvp: Rsvp | null): RsvpBadge {

@@ -338,6 +338,7 @@ function makeMatch(
       canCheckIn: false,
       hasCheckedIn: false,
       canRate: false,
+      attendance: "unknown" as const,
     },
   };
 }

@@ -10,7 +10,7 @@ import { kickoffIsoFromParts, kickoffPartsFromText, defaultKickoffParts, DEFAULT
 const KICKOFF = '2026-08-22T20:30:00.000Z';
 const CUTOFF = '2026-08-22T18:30:00.000Z';
 const viewer = (rsvp: MatchDetail['viewer']['rsvp']): MatchDetail['viewer'] =>
-  ({ isHost: false, rsvp, canCheckIn: false, hasCheckedIn: false, canRate: false });
+  ({ isHost: false, rsvp, canCheckIn: false, hasCheckedIn: false, canRate: false, attendance: "unknown" });
 const lockedMatch = { status: 'locked' as const, lockedAt: '2026-08-22T12:00:00.000Z', kickoffAt: KICKOFF, viewer: viewer('in') };
 
 function player(overrides: Partial<MatchPlayer> = {}): MatchPlayer {

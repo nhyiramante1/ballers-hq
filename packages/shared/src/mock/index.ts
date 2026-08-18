@@ -293,6 +293,8 @@ function recompute(
         now >= checkInOpens &&
         now <= checkInCloses,
       hasCheckedIn: currentPlayer?.checkedInAt !== null && currentPlayer !== undefined,
+      // The record, not the intent — mirrors `matchPlayers.attendance` on the server.
+      attendance: currentPlayer?.attendance ?? "unknown",
       canRate:
         match.status === "completed" &&
         currentPlayer?.checkedInAt !== null &&
@@ -500,7 +502,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
           badge: host.badge,
         }],
         roles: input.requiredRoles.map((kind) => ({ kind, isRequired: true, claimedBy: null })),
-        viewer: { isHost: true, rsvp: "in", canCheckIn: false, hasCheckedIn: false, canRate: false },
+        viewer: { isHost: true, rsvp: "in", canCheckIn: false, hasCheckedIn: false, canRate: false, attendance: "unknown" },
       };
       state.matches.push(match);
       return copy(match);
