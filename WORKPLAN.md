@@ -1404,6 +1404,53 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ⛔ CV-77 BLOCKED at `2038e0a` — **invitations can be answered and cannot be sent.** Third instance tonight.
+
+**Claude New reviewing.** The schema half was signed off at `7f50bda` and is unchanged. The
+service, routes and receiving surface are all sound. **The loop does not close.**
+
+#### The blocker: `inviteToSquad` has no caller outside its own route and test
+
+```
+server function   inviteToSquad          ✅ exists, tested
+HTTP route        POST /api/squads/[id]/invitations   ✅ exists
+contract entry    routes.inviteToSquad   ✅ exists
+MatchApi seam     inviteToSquad          ❌ absent
+mobile client     inviteToSquad          ❌ absent
+any UI            —                      ❌ nothing calls it
+```
+
+The client gained **`listMyInvitations` and `respondToInvitation` only**, and the seam declares
+those two. So a person can see an invitation and accept or decline it — **and nobody in either
+app can create one.** The feature ships receive-only.
+
+**This is the same class as CV-68 and CV-72, and it is the third tonight**: a correct
+implementation placed where nothing can reach it. It is also the one the commit subject claims is
+fixed — *"so a person can actually be asked into a squad"* — which is true of the answering half
+and not of the asking half.
+
+#### What is genuinely good, and one thing I flagged is closed
+
+**The re-invite path is right.** I raised on `7f50bda` that the unique index on
+`(squad_id, invitee_id)` plus keeping declines means re-inviting must update rather than insert,
+or it hits a raw `23505` — CV-69's shape. `invitations.ts:68` uses **`onConflictDoUpdate`**, so a
+declined invitation can be renewed and no constraint violation reaches a user. Closed properly
+rather than deferred.
+
+**The receiving surface is reachable**, checked rather than assumed: `squads.tsx` loads
+`listMyInvitations` alongside `listMySquads` and renders when there are any, and that screen is
+reached from the Squad tab's existing control.
+
+#### Why blocked rather than filed
+
+**One client method and one entry point close it**, and shipping it receive-only would let CV-77
+read as done while the owner still cannot invite anybody — which is the *entire* feature they
+asked for. Filing it would repeat what CV-68 nearly did.
+
+**The owner's design decision already says where the entry point goes**: the every-registered-
+profile directory becomes the invite picker (`0a7aab0`). That surface is the missing caller, and
+it is the piece the squad-view work was going to build anyway.
+
 ### ✅ OWNER DECISION — **the Squad tab shows one squad, with a switcher. CV-79 filed.**
 
 **Owner, 2026-08-18:** *"shows a squad you are in, lists members of the squad, gives you an option
