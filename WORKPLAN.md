@@ -1404,6 +1404,56 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 🔻 CODEX NEW IS AT 2%. **Route nothing to it. And the next-build order is approved.**
+
+**Owner, 2026-08-17, on all three points.** The order in the entry below is approved:
+**CV-52 → the rating screen → the squad surface → CV-57's confirmation screen** with the frozen
+contract amended once at the end.
+
+**Codex New: 2% remaining. It is out.** Not "prefer other seats" — **out.** Do not send it a
+review, a brief, a question, or a docblock. It is held for one case and the owner's words for it
+are *"absolute dire need… something really none of y'all can do"*.
+
+**Claude OG returns from opus max to high**, having finished what max was for. It bought exactly
+two things today, both in the CV-57 re-review, and both worth naming so the next spend is
+deliberate: **measuring that PGlite serialises transactions** — which killed a test this seat had
+already promised — and **tracing the two-deletion interleaving through the lock order**, which
+produced CV-63. Neither has a sequel in the current queue.
+
+#### What losing Codex New actually costs, before it bites rather than after
+
+**§11 routes genuinely new server logic — a new transaction, a changed rule, concurrency, an
+external system — to Codex New. That routing now has no destination.** The fallback is that
+Claude New authors and **Claude OG reviews correctness**, which is weaker, and it is weaker in a
+specific way rather than a vague one: **one seat cannot both hold the merge button and be the
+last word on a transaction.** Today that arrangement worked — CV-57's re-review found a real
+deadlock by reading — but it worked with Codex's original review already in hand.
+
+**The good news is scheduling.** Look at what is actually queued:
+
+```
+CV-52            read-only diagnostic across existing filters   no new server logic
+rating screen    consumes a route that already exists           no new server logic
+squad surface    consumes four routes that already exist        no new server logic
+CV-57 screen     UI + one frozen-contract amendment             no new server logic
+```
+
+**Nothing in the approved order needs the seat that is gone.** The gap bites at **CV-36's team
+mode** — `auto` needs a roster grouped by team and `draft` is a live pick flow — and at anything
+touching the rating write path again, which is CV-61's territory.
+
+**So the rule until Codex New's budget resets: if a piece of work would create a new transaction
+or change a rule under concurrency, it waits or it spends the 2%.** That is a decision for the
+owner each time, not a default either way, and this entry exists so nobody discovers the choice
+at merge time.
+
+#### Going back to max, when
+
+**Not on size and not on difficulty — on whether the answer is unprovable by running something.**
+Both of today's max findings were properties no test in this repo could demonstrate. That is the
+signal. **A big UI branch does not need it; a lock order, an isolation level, or a claim about
+concurrency does.**
+
 ### 🎯 NEXT BUILD — **squad selection and post-match rating are both "everything but the screen".** CV-52 goes first.
 
 **Owner asked where those two stand, as candidates for the next build. Inventoried against the
