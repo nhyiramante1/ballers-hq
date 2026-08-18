@@ -4982,7 +4982,7 @@ Mobile typecheck 0, 19 files / 250 tests.
 
 ### 📥 PARKED FOR CLAUDE OG — the review-and-merge queue. Check this before asking what to do.
 
-**Two branches are waiting. CV-57 is the one Codex New's last 5% is reserved for.**
+**Three branches are waiting. CV-57 is the one Codex New's last 5% is reserved for.**
 
 ```
 waiting  claude-new/cv-66-name-collision  cc5e1f5  cleanup of my own contract entry
@@ -4996,6 +4996,29 @@ waiting  claude-new/cv-66-name-collision  cc5e1f5  cleanup of my own contract en
 
          web + shared 85 files / 1041 tests, three typechecks 0. No behaviour change,
          and `delete-guard.test.ts`'s wire assertion still pins the property itself.
+
+waiting  claude-new/web-preview  4c623c0  a local web preview of apps/mobile, and a launch.json fix
+         Not a review queue item -- tooling, no app-code change. Two of `.claude/launch.json`'s
+         three entries fronted Metro through `pnpm --filter ... exec expo`, which is the same
+         dependency-check path that once decided to delete node_modules mid-session (see
+         HANDOFF_CLAUDE_NEW.md's gotchas). Also started `expo start --web` from the repo root
+         instead of `apps/mobile`, which is the documented root-vs-app-dir scheme bug. Both
+         entries now call the Expo CLI directly with `apps/mobile` as an explicit arg.
+
+         Nothing new installs: react-native-web, react-dom and the Expo CLI are already
+         materialised at the workspace root (metro.config.js's nodeModulesPaths resolves them
+         there), so `pnpm-lock.yaml` is untouched -- verified by `git status --short` on this
+         branch. No sign-off needed in the review sense; the claim is "it starts and bundles,"
+         which I verified directly: ran `mobile-web` on 8091, checked out `cv-80-ui-pass` on
+         top of it, watched Metro rebundle without a restart, and read back rendered text (not
+         just a 200) from `/`, `/dev/design-system`, `/account`, `/delete-account` and a live
+         match route. All five rendered real copy and mock data, none 404'd.
+
+         Native-only surfaces still don't exist here -- `@expo/ui` pickers, Apple's native
+         sign-in button, push tokens, on-device secure-store persistence all fall back to web
+         stand-ins or no-ops. CV-56's "nothing renders a mobile screen" note is now half-true:
+         layout, colour and copy are visible without a build; native-only behaviour still needs
+         the owner's phone.
 
 merged today   6065d8e  CV-48 + CV-51 surface + the SessionStart hook   (sign-off 76f8f3a)
                fc5f949  CV-51 storage half                              (sign-off dc3f14c)
