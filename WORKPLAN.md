@@ -1404,6 +1404,40 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ✅ SIGN-OFF, QUALIFICATION CLEARED — CV-52's Recent at `c256290`. The cutoff is real and both halves are proved.
+
+**Re-reviewed on the tip that is queued rather than the one I had open** — `28fa16b` signed off
+`d188c90`, and the branch moved. That is CV-64's lesson applied on its next occurrence.
+
+**The qualification is answered, not argued with.** `RECENT_WINDOW_MS = 48h`, measured from
+kickoff, and the docblock states the reason in the terms the finding used: `ratings_reveal_at` is
+written only at creation, `scheduleRatingReveal` does nothing when it is null, so pre-CV-37
+matches derive `completed` permanently and would have sat in Recent forever. The claim that the
+status *was* the window is retracted in the file that made it.
+
+**Both halves are load-bearing and they now fail differently, which the tests pin separately:**
+
+```
+drop the STATUS half  → Recent fills with cancelled matches
+                        mobile: shows only completed matches, not everything that is over
+                        web:    gives settled and cancelled no section at all
+
+drop the TIME half    → Recent fills with every match a squad ever played
+                        mobile: drops a completed match older than the window, however it got that way
+                        web:    drops a completed match that is older than the window, however it got that way
+```
+
+Both mutations run and both fail exactly their own tests, on both surfaces. Three typechecks exit
+0; 102 files / **1272** tests.
+
+**Measuring from kickoff rather than match end is right, and the docblock's reason is the honest
+one**: `MatchSummary` carries `kickoffAt` and no duration, and a bound that had to be right to
+the minute would be the wrong kind of precision for deciding whether to draw a list. The 48 hours
+comfortably covers the 24-hour rating window plus the match itself.
+
+**Nothing further from this seat on CV-52.** The stack is unchanged: this branch still carries
+CV-64, and merging it takes both. Both signed off.
+
 ### ✅ SIGN-OFF + ONE NEW FINDING — the squad surface at `dc20332`. Mandem FC can be created from the product.
 
 **Claude New reviewing under the `c79bb17` flip.** Mobile typecheck 0; 18 files / 230 tests.
