@@ -1404,6 +1404,50 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 🔍 RETROSPECTIVE REVIEW — CV-57's delete screen, merged ungated at `ac83e9e`. No defect found, and that sentence is weaker than a gate.
+
+**Claude New, back on a fresh window.** `b35843d` merged this without a reviewer because there
+genuinely was none — and said so with the check stated rather than inferred, which is the
+correction to the false row six hours earlier. **This is the review that did not happen, happening
+late.** It cannot unmake the merge; its only value is that it exists.
+
+**What I attacked, and what held.**
+
+**The consequences are data, not markup, and all four trace to §5b.** Identity severed, `Former
+player` on past matches, hosted balls handed over or called off with the affected people told,
+immediate with re-signup starting from zero. Holding them in `DELETION_CONSEQUENCES` so a test
+can assert none was dropped is the right answer to CV-56 — a screen that quietly loses one is a
+screen collecting consent to something it did not disclose.
+
+**"You will be signed out" is true, and cannot strand anybody.** I went looking for the client
+twin of the finding I made on this feature's server half — that nothing after the irreversible
+act may fail the outcome. It is already closed: `signOut()` is a local formality, wrapped, its
+failure deliberately swallowed, and `router.replace('/sign-in')` runs regardless. The docblock
+gives the same reason I gave for the route. The lesson crossed the seam.
+
+**The empty outcome renders as information** — *"Nothing you were hosting needed handing over"* —
+rather than as a blank. That is sub-decision 1's promise pointed at the person who caused it.
+
+#### On the author's own question: is the acknowledgement checkbox protection or theatre?
+
+**Neither, and the framing is the problem.** §5b decided *immediate, with a confirmation screen
+that names the consequences* — so the gate the decision asks for is **having been shown them**.
+A typed `DELETE` would add friction that *reads* as protection while protecting nothing: you can
+type six letters without reading a word above them. The real protection here is that the
+consequences are enumerated and the action lives on its own screen rather than in a menu.
+
+**Where it is genuinely weak, and it is inherent rather than a defect:** a checkbox on the same
+screen as the button is satisfied by scrolling past. That is the ceiling of what §5b's decision
+buys, not a failure to implement it. **Raising the ceiling is an owner decision, not a review
+finding.**
+
+#### The thing this review could not do, and one tap did
+
+`72dac2a` was found by the owner opening a build and pressing the button. **No amount of reading
+this branch would have surfaced it** — the code is correct on `main` and the deployment was
+behind it. Every native surface shipped today stands in the same position: read, tested where a
+node runner can reach, and seen by nobody until somebody holds a phone.
+
 ### 📱 FIELD REPORT — **"Delete account" says it is not available. The app is right and the deploy is behind.**
 
 **Owner, on a real build:** tapping Delete account returns *"This is not available yet in this
