@@ -1,0 +1,175 @@
+import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
+import { squadInvitations, squadMembers, squads, users } from "@campus-ball/db";
+import { and, eq } from "drizzle-orm";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+
+import { inviteToSquad, listMyInvitations, respondToInvitation } from "./invitations";
+import { ApiError } from "../errors";
+
+describe("squad invitations against a real database", () => {
+  let harness: TestDatabase;
+
+  beforeEach(async () => {
+    harness ??= await createTestDatabase();
+    await harness.reset();
+  });
+
+  afterAll(async () => {
+    await harness?.close();
+  });
+
+  async function seedUser(name: string) {
+    const [user] = await harness.db.insert(users).values({
+      id: crypto.randomUUID(),
+      name,
+      email: `${name.toLowerCase()}-${crypto.randomUUID()}@example.com`,
+      emailVerified: false,
+    }).returning();
+    return user!;
+  }
+
+  async function seedSquad(createdBy: string, members: string[]) {
+    const [squad] = await harness.db.insert(squads).values({
+      name: "Mandem FC",
+      normalizedHandle: `mandem-${crypto.randomUUID().slice(0, 8)}`,
+      createdBy,
+    }).returning();
+    await harness.db.insert(squadMembers).values(
+      members.map((userId) => ({ squadId: squad!.id, userId })),
+    );
+    return squad!;
+  }
+
+  it("shows an invitee the squad and who asked", async () => {
+    const host = await seedUser("Host");
+    const invitee = await seedUser("Invitee");
+    const squad = await seedSquad(host.id, [host.id]);
+
+    await inviteToSquad(harness.db, {
+      squadId: squad.id, inviterId: host.id, inviteeId: invitee.id,
+    });
+
+    const invitations = await listMyInvitations(harness.db, invitee.id);
+    expect(invitations).toHaveLength(1);
+    expect(invitations[0]?.squad.name).toBe("Mandem FC");
+    expect(invitations[0]?.invitedByName).toBe("Host");
+    expect(invitations[0]?.squad.memberCount).toBe(1);
+  });
+
+  /**
+   * **The whole point of the feature.** An invitation must not put anybody in a squad; only an
+   * acceptance does. If this ever passes with the membership already present, invitations have
+   * become the thing the owner declined.
+   */
+  it("does not make anybody a member until they accept", async () => {
+    const host = await seedUser("Host");
+    const invitee = await seedUser("Invitee");
+    const squad = await seedSquad(host.id, [host.id]);
+
+    await inviteToSquad(harness.db, {
+      squadId: squad.id, inviterId: host.id, inviteeId: invitee.id,
+    });
+
+    const before = await harness.db.select().from(squadMembers)
+      .where(and(eq(squadMembers.squadId, squad.id), eq(squadMembers.userId, invitee.id)));
+    expect(before).toHaveLength(0);
+
+    const [invitation] = await listMyInvitations(harness.db, invitee.id);
+    await respondToInvitation(harness.db, {
+      invitationId: invitation!.id, userId: invitee.id, accept: true,
+    });
+
+    const after = await harness.db.select().from(squadMembers)
+      .where(and(eq(squadMembers.squadId, squad.id), eq(squadMembers.userId, invitee.id)));
+    expect(after).toHaveLength(1);
+  });
+
+  it("records a decline instead of deleting it, so nobody is asked on a loop", async () => {
+    const host = await seedUser("Host");
+    const invitee = await seedUser("Invitee");
+    const squad = await seedSquad(host.id, [host.id]);
+    await inviteToSquad(harness.db, {
+      squadId: squad.id, inviterId: host.id, inviteeId: invitee.id,
+    });
+    const [invitation] = await listMyInvitations(harness.db, invitee.id);
+
+    await respondToInvitation(harness.db, {
+      invitationId: invitation!.id, userId: invitee.id, accept: false,
+    });
+
+    expect(await listMyInvitations(harness.db, invitee.id)).toEqual([]);
+    const [row] = await harness.db.select().from(squadInvitations)
+      .where(eq(squadInvitations.id, invitation!.id));
+    expect(row?.status).toBe("declined");
+    expect(row?.respondedAt).not.toBeNull();
+  });
+
+  /** A decline answers one request, not every future one. The unique index makes this the only way. */
+  it("lets somebody be invited again after declining", async () => {
+    const host = await seedUser("Host");
+    const invitee = await seedUser("Invitee");
+    const squad = await seedSquad(host.id, [host.id]);
+    await inviteToSquad(harness.db, { squadId: squad.id, inviterId: host.id, inviteeId: invitee.id });
+    const [first] = await listMyInvitations(harness.db, invitee.id);
+    await respondToInvitation(harness.db, {
+      invitationId: first!.id, userId: invitee.id, accept: false,
+    });
+
+    await inviteToSquad(harness.db, { squadId: squad.id, inviterId: host.id, inviteeId: invitee.id });
+
+    expect(await listMyInvitations(harness.db, invitee.id)).toHaveLength(1);
+  });
+
+  it("refuses an invite from somebody who is not in the squad", async () => {
+    const host = await seedUser("Host");
+    const outsider = await seedUser("Outsider");
+    const invitee = await seedUser("Invitee");
+    const squad = await seedSquad(host.id, [host.id]);
+
+    await expect(inviteToSquad(harness.db, {
+      squadId: squad.id, inviterId: outsider.id, inviteeId: invitee.id,
+    })).rejects.toThrow(ApiError);
+  });
+
+  /**
+   * **`not_found`, not a refusal.** Telling somebody an invitation exists but is not theirs
+   * confirms it exists — the same reasoning the board applied to match reads by a non-member.
+   */
+  it("tells somebody else's invitation apart from a missing one by saying neither", async () => {
+    const host = await seedUser("Host");
+    const invitee = await seedUser("Invitee");
+    const stranger = await seedUser("Stranger");
+    const squad = await seedSquad(host.id, [host.id]);
+    await inviteToSquad(harness.db, { squadId: squad.id, inviterId: host.id, inviteeId: invitee.id });
+    const [invitation] = await listMyInvitations(harness.db, invitee.id);
+
+    await expect(respondToInvitation(harness.db, {
+      invitationId: invitation!.id, userId: stranger.id, accept: true,
+    })).rejects.toThrow(/not found/i);
+  });
+
+  it("refuses to invite somebody who is already in the squad", async () => {
+    const host = await seedUser("Host");
+    const member = await seedUser("Member");
+    const squad = await seedSquad(host.id, [host.id, member.id]);
+
+    await expect(inviteToSquad(harness.db, {
+      squadId: squad.id, inviterId: host.id, inviteeId: member.id,
+    })).rejects.toThrow(ApiError);
+  });
+
+  it("refuses a second answer to the same invitation", async () => {
+    const host = await seedUser("Host");
+    const invitee = await seedUser("Invitee");
+    const squad = await seedSquad(host.id, [host.id]);
+    await inviteToSquad(harness.db, { squadId: squad.id, inviterId: host.id, inviteeId: invitee.id });
+    const [invitation] = await listMyInvitations(harness.db, invitee.id);
+    await respondToInvitation(harness.db, {
+      invitationId: invitation!.id, userId: invitee.id, accept: true,
+    });
+
+    await expect(respondToInvitation(harness.db, {
+      invitationId: invitation!.id, userId: invitee.id, accept: true,
+    })).rejects.toThrow(ApiError);
+  });
+});

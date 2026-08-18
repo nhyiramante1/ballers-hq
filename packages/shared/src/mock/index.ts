@@ -5,6 +5,7 @@ import type {
   DeleteAccountOutcome,
   LeaveSquadOutcome,
   Squad,
+  SquadInvitation,
   SquadSearchResult,
   CheckInInput,
   ClaimRoleInput,
@@ -152,6 +153,12 @@ export interface MatchApi {
   createSquad(input: CreateSquadInput): Promise<Squad>;
   /** Immediate and unconditional in v1: no invitation, no approval, no permission. */
   joinSquad(squadId: string): Promise<Squad>;
+  /** CV-77. Ask somebody into a squad you are in. `inviteeId` is a user id. */
+  inviteToSquad(squadId: string, inviteeId: string): Promise<void>;
+  /** CV-77. The invitations waiting on you — never anybody else's. */
+  listMyInvitations(): Promise<SquadInvitation[]>;
+  /** Accepting joins the squad; declining records the no so nobody is asked on a loop. */
+  respondToInvitation(invitationId: string, accept: boolean): Promise<void>;
   /**
    * Leaving, and what happened to the balls you were hosting.
    *
@@ -227,6 +234,12 @@ function cloneState(seed: MockState): MockState {
     currentUserId: seed.currentUserId,
     now: new Date(seed.now),
     deletedUserIds: [...seed.deletedUserIds],
+    // Deep-cloned like every other array here, so a test that seeds an invitation cannot leak it
+    // into the next test's state.
+    squadInvitations: seed.squadInvitations.map((invitation) => ({
+      ...invitation,
+      view: { ...invitation.view, squad: { ...invitation.view.squad } },
+    })),
     players: seed.players.map((player) => ({
       ...copy(player),
       history: player.history.map((outcome) => ({
@@ -1062,6 +1075,74 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
      * a unique `(squad_id, user_id)` index and the mock has to agree, because a duplicate
      * here would inflate `memberCount` and every screen reading it.
      */
+    /**
+     * **Mirrors `invitations.ts` on the two things a screen can observe** — an invitation does not
+     * make you a member, and answering removes it from the list. The mock holds no invitations
+     * until one is seeded, so a screen built against it sees the empty state by default, which is
+     * the state most people will be in.
+     */
+    async inviteToSquad(squadId, inviteeId) {
+      const squad = state.squads.find((row) => row.id === squadId);
+      if (!squad) throw new ApiClientError("squad_not_found", "Squad not found");
+      if (!squad.memberIds.includes(state.currentUserId)) {
+        throw new ApiClientError("not_a_squad_member", "You are not in this squad");
+      }
+      if (squad.memberIds.includes(inviteeId)) {
+        throw new ApiClientError("validation_failed", "They are already in this squad");
+      }
+      const invitee = state.players.find((player) => player.id === inviteeId);
+      const existing = state.squadInvitations.find(
+        (row) => row.view.squad.id === squadId && row.inviteeId === inviteeId);
+      if (existing) {
+        // Re-inviting after a decline renews rather than duplicating, mirroring the server's
+        // `onConflictDoUpdate` against the unique index.
+        existing.status = "pending";
+        return;
+      }
+      state.squadInvitations.push({
+        id: `invitation-${state.squadInvitations.length + 1}`,
+        inviteeId,
+        status: "pending",
+        view: {
+          id: `invitation-${state.squadInvitations.length + 1}`,
+          squad: {
+            id: squad.id,
+            name: squad.name,
+            handle: squad.handle,
+            memberCount: squad.memberIds.length,
+          },
+          invitedByName: state.players.find((p) => p.id === state.currentUserId)?.displayName
+            ?? "A squad member",
+          createdAt: state.now.toISOString(),
+        },
+      });
+      void invitee;
+    },
+
+    async listMyInvitations() {
+      return state.squadInvitations
+        .filter((invitation) => invitation.inviteeId === state.currentUserId
+          && invitation.status === "pending")
+        .map((invitation) => copy(invitation.view));
+    },
+
+    async respondToInvitation(invitationId, accept) {
+      const invitation = state.squadInvitations.find((row) => row.id === invitationId);
+      if (!invitation || invitation.inviteeId !== state.currentUserId) {
+        throw new ApiClientError("not_found", "Invitation not found");
+      }
+      if (invitation.status !== "pending") {
+        throw new ApiClientError("validation_failed", "You have already answered this invitation");
+      }
+      invitation.status = accept ? "accepted" : "declined";
+      if (accept) {
+        const squad = state.squads.find((row) => row.id === invitation.view.squad.id);
+        if (squad && !squad.memberIds.includes(state.currentUserId)) {
+          squad.memberIds.push(state.currentUserId);
+        }
+      }
+    },
+
     async joinSquad(squadId) {
       const squad = state.squads.find((candidate) => candidate.id === squadId);
       if (!squad) throw new ApiClientError("squad_not_found", "Squad not found");
