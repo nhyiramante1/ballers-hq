@@ -1404,6 +1404,33 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 🔓 AUTHORISED — **CV-79's server change, on the cheaper path.** Third amendment, granted on its own.
+
+**Owner, 2026-08-18:** *"you have permission for the server change for the cheaper path for the
+design I proposed."* The cheaper path is the one named in CV-79: **a squad filter on
+`/api/players` rather than a new route.**
+
+**Scope, so it can be held to:** one optional query parameter on `routes.players` in
+`contract.ts`, and the matching filter in `player/service.ts`. **No new route, no schema, no
+migration** — `squad_members` already holds the membership this filters on.
+
+**Recorded separately from `8fadfac` and `f706bdd`**, which is now the third amendment tonight
+each asking on its own merits. That is the scoped-yes discipline working rather than eroding: no
+grant has been stretched to cover a later one.
+
+**Unchanged by this and still required reading before the build:** the selection must persist,
+because `orderMySquads` sorts by member count and an unstored default means the tab silently
+switches squads when somebody else joins one. The switcher hides at one squad. Zero squads stays
+unbuilt while CV-67 holds.
+
+#### Deploy, answered while it was asked
+
+**Nothing has failed to deploy — there is nothing on `main` to deploy.** The invitation routes
+live on `claude-og/squad-invitations`, which is **blocked** on `inviteToSquad` having no caller.
+The Vercel project is linked (`calvin-ballers-web`), and `DELETE /api/me` reaching production
+earlier without a manual deploy is evidence the git integration works. **Merging is what triggers
+it**, and no agent can run it regardless.
+
 ### ⛔ CV-77 BLOCKED at `2038e0a` — **invitations can be answered and cannot be sent.** Third instance tonight.
 
 **Claude New reviewing.** The schema half was signed off at `7f50bda` and is unchanged. The
