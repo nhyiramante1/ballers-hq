@@ -2569,25 +2569,17 @@ is close.
 **Two branches are waiting. CV-57 is the one Codex New's last 5% is reserved for.**
 
 ```
-waiting  claude-new/cv-57-contract-entry  fd9e1dc  TOUCHES THE FROZEN CONTRACT
-         The owner's one-time amendment, authorised in `a8596a3` and corroborated in
-         `1ef2fb1`. `deleteAccountOutcomeSchema` + the `MatchApi` seam method + its mock
-         + the mobile client. `routes.me` already existed; no route constant added.
+waiting  claude-new/cv-66-name-collision  cc5e1f5  cleanup of my own contract entry
+         Deletes the service's now-unimported `deleteAccountOutcomeSchema` and renames the
+         wide type to `DeleteAccountEffects`, so the two shapes stop sharing one word.
 
-         Review this first: the contract shape is NARROWER than the service's. It drops
-         `notifyUserIds` — the user ids of everybody confirmed on a cancelled match —
-         and `newHostId`. The route now parses against the contract, and that parse is
-         what strips them. Asserted, not assumed: the test hands the route the wide
-         shape and reads the wire; returning it unparsed fails.
+         Why it earned a row rather than a follow-up commit: the privacy property is
+         enforced by WHICH of two identically-named schemas the route imports, the
+         intuitive import was the wide one, and zod strips silently — so picking wrong
+         failed nothing and said nothing. The rename is the fix; the deletion is tidying.
 
-         The mock refuses a deleted heir, which is Codex New's blocker in mock form.
-         `deletedUserIds` is new on `MockState` because anonymise leaves roster and
-         membership rows in place, so nothing else there tells a tombstone from a member.
-
-         web + shared 85 files / 1041 tests, mobile 17 / 222, three typechecks 0.
-         ⚠ Codex New is out at 2%, so §11's destination for this is gone. It is contract
-         and mock rather than a transaction, which is the mitigating fact — not an
-         argument that the routing did not apply.
+         web + shared 85 files / 1041 tests, three typechecks 0. No behaviour change,
+         and `delete-guard.test.ts`'s wire assertion still pins the property itself.
 
 merged today   6065d8e  CV-48 + CV-51 surface + the SessionStart hook   (sign-off 76f8f3a)
                fc5f949  CV-51 storage half                              (sign-off dc3f14c)
