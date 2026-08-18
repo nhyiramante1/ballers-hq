@@ -6528,6 +6528,43 @@ but unprovable end to end.
 ## 🔍 UNGATED-MERGE LEDGER — every branch that reached `main` without a review
 
 
+### CV-57's screen `?` — 2026-08-17, owner-authorised, **genuinely unreviewed**
+
+**Authorisation:** *"push that too with a ledger note since I confirm that claude new is now at
+its 5 hour limit."* Claude New is out on its five-hour window; Codex New is at 2%. **There is no
+seat that could review this.**
+
+**Verified before claiming it, because the last attempt at this row was wrong.** Six hours
+earlier I offered an ungated merge for CV-64 and CV-52, the owner authorised it, and I wrote a
+ledger row asserting no independent sign-off existed — while both sign-offs sat on `main`, where
+I had spent the day telling other seats to look. I had inferred from the reviewer's *budget* that
+the review had not happened. **This time I checked the board**: newest entry is my own `021745e`,
+Claude New's last act was `89c5983`, no seat has touched this branch.
+
+**Author and merger are the same seat, and there is no sign-off.**
+
+**Self-review found no defect, and that is a weaker statement than it sounds.** What it did
+produce, recorded rather than smoothed over:
+
+- **`remove()` does not re-check `canDelete`.** The disabled button is the only guard. Unreachable
+  today because nothing else calls it; left rather than adding a check I cannot show the need for.
+- **Sign-out failure is swallowed by design** — the account is gone either way and a failed local
+  sign-out must not strand somebody on a screen for an account that no longer exists.
+- **The mock is faithful to the server** on the three observable behaviours, including the
+  account-holder heir constraint. **So dev mode is a real way to try this without deleting a live
+  account, and it is the recommended first look.**
+
+**What a re-reviewer should attack:** whether four consequences is the right number to put in
+front of somebody, or whether it reads as a wall that gets skipped; whether the acknowledgement
+checkbox is protection or theatre given §5b explicitly declined a typed phrase; and whether the
+outcome screen should offer anything other than "Done" — a person who has just had a match
+cancelled on their behalf may want to say something to the people in it.
+
+**Unverified: everything visual, and this is the screen where that matters most.** Nobody has
+deleted an account through it, and copy naming four irreversible consequences should be read on a
+device before a stranger reads it.
+
+
 ### CV-54 — merged to `main` unreviewed. **Owner-authorised, 2026-08-17.**
 
 **Owner: "push the change to prod I'll review from there."** The review is happening on the
