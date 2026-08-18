@@ -44,7 +44,7 @@ export const metadata: Metadata = {
 export default function BetaPage() {
   return (
     <div className="relative flex flex-1 flex-col">
-      <PitchBackdrop className="pointer-events-none fixed inset-0 -z-10 h-full w-full text-[color:var(--line)] opacity-[0.28]" />
+      <PitchBackdrop className="pointer-events-none fixed inset-0 -z-10 h-full w-full text-border opacity-[0.28]" />
 
       <header className="mx-auto flex w-full max-w-3xl items-center justify-between px-6 py-6">
         <Link href="/" className="flex items-center gap-2.5">
