@@ -1404,6 +1404,38 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ✅ OWNER DECISIONS — the Squad tab **becomes** the squad view, and Claude New implements again.
+
+**Owner, 2026-08-18:** *"for the squad tab I don't see a good argument for a separate screen
+instead"* — so the tab becomes the squad view rather than gaining a detail screen beside it.
+
+**What that settles**, and it settles three of the ten feedback items at once:
+
+```
+the tab            shows ONE squad's members, not every registered profile
+the header         names that squad and is tappable — the switcher lives there
+"enter a squad"    and "switch squad" become the SAME gesture, so there is no
+                   navigation into a squad and therefore no back button to forget
+the directory      every-registered-profile is not deleted — it becomes the INVITE
+                   picker, where showing everyone is the point rather than a bug
+```
+
+**Still blocked on one authorisation**, per `1665398`: a squad-members read has no route,
+invitations need pending state in a frozen `schema.ts`, and delete-squad needs a `routes` entry
+in a frozen `contract.ts`. **The pending-state design — a column on `squad_members` versus a
+separate table — should be written and reviewed before the unfreeze is asked for**, because that
+choice outlives the feature.
+
+#### Seat change — **Claude New implements again tonight. Cross-review holds.**
+
+**Owner:** *"pick up what remains so OG doesn't do all the heavy lifting but cross review still
+holds."* So the `c79bb17` flip is over: this seat authors as well as reviews, and **each seat
+reviews the other's work rather than its own.**
+
+**Taking the two unblocked mobile items** for the build the owner is cutting tonight: the
+delete-account back button, and the loading state. **OG has the "You're in" badge** per `1665398`
+and keeps it.
+
 ### 📥 QUEUE ×2, and **the squad feature is now blocked on frozen files rather than on effort**
 
 ```
