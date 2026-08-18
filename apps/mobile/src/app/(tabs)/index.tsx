@@ -70,7 +70,13 @@ export default function HomeScreen() {
       {error !== null && !signedOut && (
         <View style={styles.empty}>
           <ThemedText themeColor="warning">{loadFailureMessage(error, 'Could not load your matches.')}</ThemedText>
-          <ActionButton label="Try again" tone="warning" onPress={refresh} />
+          {/*
+            **`primary`, not `warning` — CV-80 finding 2 in its smallest form.** The line above is
+            `warning` because an error happened; this button was borrowing that colour and so read
+            as *part of* the failure rather than the way out of it. Three of the five "Try again"
+            buttons in this app are already primary, so this was the outlier rather than the rule.
+          */}
+          <ActionButton label="Try again" onPress={refresh} />
         </View>
       )}
       {!loading && error === null && !signedOut && !next && (

@@ -67,9 +67,16 @@ export default function DesignSystemPreview() {
 
       <ThemedText type="section">Actions</ThemedText>
       <View style={styles.actions}>
-        <ActionButton label="I'm in" />
-        <ActionButton label="In if it locks" tone="secondary" />
-        <ActionButton label="Needs two players" tone="warning" />
+        {/*
+          **Labelled by what each tone means, not by a sample sentence — CV-80.** The catalogue is
+          where somebody learns the palette, so a row showing four colours with four unrelated
+          labels teaches nothing. `danger` is new and this is the only place all four sit
+          together.
+        */}
+        <ActionButton label="primary · the thing this screen is for" />
+        <ActionButton label="secondary · the way out" tone="secondary" />
+        <ActionButton label="warning · serious, still undoable" tone="warning" />
+        <ActionButton label="danger · cannot be undone" tone="danger" />
       </View>
 
       <ThemedText type="section">Match states</ThemedText>

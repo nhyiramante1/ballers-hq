@@ -250,9 +250,14 @@ export default function AccountScreen() {
         <ThemedText type="caption" themeColor="textSecondary">
           Deleting your account removes your name from this squad. It cannot be undone.
         </ThemedText>
+        {/*
+          **`danger`, matching "Cancel this ball" — CV-80.** This only opens the flow, and the
+          caption directly above it already says the thing cannot be undone. A control whose own
+          label says irreversible should not share a colour with "Try again".
+        */}
         <ActionButton
           label="Delete account"
-          tone="warning"
+          tone="danger"
           onPress={() => router.push('/delete-account' as never)}
         />
       </View>

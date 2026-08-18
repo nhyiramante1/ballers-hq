@@ -164,7 +164,7 @@ export default function DeleteAccountScreen() {
 
       <ActionButton
         label={pending ? 'Deleting…' : 'Delete my account'}
-        tone="warning"
+        tone="danger"
         disabled={!canDelete(acknowledged, pending)}
         onPress={() => { void remove(); }}
       />

@@ -231,7 +231,7 @@ export default function MatchDetailScreen() {
               <ThemedText themeColor="warning">{cancelOffer.warning}</ThemedText>
               <ActionButton
                 label={pending ? 'Calling it off…' : 'Yes, call it off'}
-                tone="warning"
+                tone="danger"
                 disabled={pending}
                 onPress={() => { setConfirmingCancel(false); void cancelMatch(); }}
               />
@@ -244,7 +244,14 @@ export default function MatchDetailScreen() {
               <ThemedText themeColor="textSecondary">
                 Nobody can be un-cancelled, so this asks first.
               </ThemedText>
-              <ActionButton label="Cancel this ball" tone="secondary" onPress={() => setConfirmingCancel(true)} />
+              {/*
+                **`danger`, though this tap only opens the confirmation — CV-80 finding 1.**
+                `secondary` is the way out, and this control sits two lines from "Keep the ball
+                on", which genuinely is one. Sharing a colour with the escape hatch is what made
+                the palette unlearnable. It leads to one place and that place is irreversible, so
+                it carries the intent rather than the mechanism.
+              */}
+              <ActionButton label="Cancel this ball" tone="danger" onPress={() => setConfirmingCancel(true)} />
             </>
           )}
         </View>
