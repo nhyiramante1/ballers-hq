@@ -1404,6 +1404,38 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ✅ OWNER DECISION — **the Squad tab shows one squad, with a switcher. CV-79 filed.**
+
+**Owner, 2026-08-18:** *"shows a squad you are in, lists members of the squad, gives you an option
+to view all your squads and swap which squad is selected to display for the page."*
+
+**This closes the question that has blocked work since Mandem FC existed.** `player/service.ts`
+records the 2026-08-14 decision that "squad" means every registered profile — true while one
+squad held everybody, obsolete the moment there were two. **Creating a second squad did not make
+that a bug; it made the definition expire.**
+
+#### What the build needs to know before it starts
+
+**1 · It is a server change, and probably a third frozen-file amendment.** `/api/players` returns
+every profile. Scoping it to a squad means a filter on that route — which lives in `routes` in
+the frozen `contract.ts`. A query parameter is cheaper than a new route and is what I would ask
+for, but it is an amendment either way. **Ask before building, not during.**
+
+**2 · Persist the selection, and do not derive the default from ordering.** `orderMySquads` sorts
+by **member count**, so an unstored default means the tab shows whatever sorts first — and **your
+Squad tab would silently switch squads because somebody else joined one.** Nobody would connect
+those two events. CV-51 already built this pattern: a stored preference with a `persists` flag,
+and a control that hides itself when the choice would not survive a restart. Fall back to the
+legacy squad rather than to first-by-order, and fall back again if the stored squad is one you
+have since left.
+
+**3 · Hide the switcher at one squad.** Everybody will be in exactly one for a while. A switcher
+with a single option is the stranded-label mistake CV-51's mount already paid for.
+
+**4 · Zero squads is unreachable and should stay unbuilt.** CV-67 makes the legacy squad
+unleavable, so there is always at least one. **If an empty state ever appears, the guard has
+broken** — and that is the bug worth surfacing rather than a state worth designing for.
+
 ### 📥 QUEUE ×4 — **everything OG has built is now waiting on a reviewer.**
 
 ```
@@ -7150,6 +7182,7 @@ New may renumber, and should say so here if it does.
 | **CV-72** | **The rating entry point never rendered.** The match screen's chain is `hasCheckedIn ? … : canRate ? …`, and **`canRate` is a subset of `hasCheckedIn`** — only a checked-in player may rate — so the first branch won every time | OG | ~~✅ FIXED `a51a479`~~ — **shipped unreachable in build 5 and found by the owner asking "where do I rate players".** The docblock defending the placement compared `canRate` to `canCheckIn`, the branch *below*; the one that shadowed it was above. Rating now has its own section, and the premise was false anyway: `hasCheckedIn` stays true forever, so that section talks about check-in long after the match. **Placement carries no rule to mutate, which is why nothing caught it** |
 | **CV-74** | **The pitch backdrop painted in the body text colour.** Six pages rendered `text-[color:var(--line)]` and `--line` was defined nowhere; `color` is inherited, so the invalid declaration fell back to the parent and `PitchBackdrop`'s `currentColor` drew near-black lines across a light page | OG | 🟡 **FIXED, awaiting review — `claude-og/cv-74-pitch-token` `f7b4925`.** Now `text-border`, defined in both themes and exposed through `@theme inline`. **Not a new defect: light mode becoming reachable is what made it visible**, so CV-51 is what surfaced it. Guarded by a grep rather than a render, because nothing behaved wrongly — `currentColor` resolves either way and a render test would pass. **The layout was checked first and is innocent**: the page header and `AuthedMatchView` both carry `mx-auto max-w-2xl` |
 | **CV-73** | **"85% show rate" beside "Matches played: 1".** One game cannot produce 85% | OG | ~~✅ FIXED `a51a479`~~ — **the arithmetic was right and the label lied.** `showRate` shrinks toward `PRIOR_SHOW_RATE` 0.8 at `PRIOR_WEIGHT` 3, so one attended match is exactly `(1+2.4)/4`. `reliabilityBadge` already refuses to judge under three matches; the tile was the only presentation ignoring that gate, printing a prior as an observed frequency two lines under "New — no history yet". `RELIABILITY_MIN_MATCHES` is now exported and shared; below it the tile reads `1 of 3 games`, which keeps the owner's 2026-08-13 decision that your own profile shows your real standing |
+| **CV-79** | **The Squad tab should show one squad, not every registered profile.** `/api/players` returns every profile by the 2026-08-14 definition of "squad", which stopped being right the moment a second squad existed | **unassigned** | 🟡 **DECIDED 2026-08-18, not built.** Owner: *shows a squad you are in, lists its members, an option to view all your squads, and swap which one is displayed.* **Needs a server change** — a squad filter on `/api/players`, which is a `routes` entry and therefore a third frozen-file amendment. **Persist the selection**: `orderMySquads` sorts by member count, so an unstored default means the tab silently switches squads when somebody else joins one. Hide the switcher at one squad (CV-51's stranded label); zero squads is unreachable while CV-67 holds |
 | **CV-77** | **Squad invitations.** Decided 2026-08-17 (accepted, not immediate) and unbuildable until the owner unfroze two files | OG | 🟡 **BUILT, awaiting review — `claude-og/squad-invitations` `2038e0a`.** Schema, migration (**applied to Neon by the owner**), contract, service, three routes, mock, client seam, mobile section. **An invitation never grants membership; accepting writes through `joinSquadMembership`**, so `squad_members` stays the single source of truth and no existing reader learns invitations exist — the reason a separate table beat a status column. Mutating an invite to grant membership fails 3 of 8 database tests. **No surface on web yet**, and nobody has been invited |
 | **CV-71** | **Signing in after deleting your account landed on the deleted account's screen.** `delete-account` replaced only its own stack entry, leaving `/account` beneath it; `signInLanding` returns you *back* when `router.canGoBack()` is true, so a new account opened on the old one's Account screen — still rendering its data, because the component had never unmounted | OG | ~~✅ FIXED~~ — **mine, shipped in the ungated merge, found by the owner on a device within the hour.** `postDeletionNavigation` now dismisses the stack first. **`signInLanding` is unchanged and was never wrong**: returning where you came from is right in general and misfires only here, because the place you came from belongs to an account that no longer exists — this screen's fact to know, not sign-in's. **The rule moved into a view-model** so a test holds it; reinstating the defect fails that test |
 | **CV-70** | **A native build can ship a control whose server route is not deployed.** The owner tapped Delete account on a fresh build and got *"not available yet in this version of the app"* — `http-match-api.ts:97`, CV-46's bodyless-405 mapping, which is the client correctly reporting that **the deployment does not serve `DELETE /api/me`** | Owner (deploy) + **process** | 🔴 OPEN — **not a code defect.** The route is on `main` and the message is accurate; `apps/mobile` and `apps/web` are **separate release trains** and the build outran the deploy. **The rule this wants: when a feature pairs a new screen with a new route, the web deploy goes first.** Every remaining paired feature has the same exposure. Probe: `curl -i -X DELETE https://ball.nhyiramante.com/api/me` — 405 bodyless means undeployed, 401 with a body means live |
