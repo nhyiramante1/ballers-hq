@@ -4,13 +4,13 @@ import { createMockApi } from '@campus-ball/shared/mock';
 import { describe, expect, it } from 'vitest';
 
 import type { MatchPlayer } from '@campus-ball/shared/contract';
-import { showsPreMatchSections, playedOnLabel, kickoffIsoFromParts, kickoffPartsFromText, defaultKickoffParts, DEFAULT_KICKOFF_HOUR, DEFAULT_KICKOFF_MINUTE, acceptsActions, canApproveGuest, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, orderMatches, requiredRoleBlocker, rsvpCopy, separateRoster, statusLabel, viewerOwnsRole, recentMatches } from './match';
+import { showsPreMatchSections, playedOnLabel, kickoffIsoFromParts, kickoffPartsFromText, defaultKickoffParts, DEFAULT_KICKOFF_HOUR, DEFAULT_KICKOFF_MINUTE, acceptsActions, canApproveGuest, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, orderMatches, requiredRoleBlocker, roleCopy, rsvpCopy, separateRoster, statusLabel, viewerOwnsRole, recentMatches } from './match';
 
 /** Kickoff 4:30 PM EDT, so the T-2h drop-out cutoff falls at 2:30 PM local / 18:30Z. */
 const KICKOFF = '2026-08-22T20:30:00.000Z';
 const CUTOFF = '2026-08-22T18:30:00.000Z';
 const viewer = (rsvp: MatchDetail['viewer']['rsvp']): MatchDetail['viewer'] =>
-  ({ isHost: false, rsvp, canCheckIn: false, hasCheckedIn: false, canRate: false, attendance: "unknown" });
+  ({ isHost: false, rsvp, canCheckIn: false, hasCheckedIn: false, canRate: false, attendance: "unknown", ratingsGiven: [] });
 const lockedMatch = { status: 'locked' as const, lockedAt: '2026-08-22T12:00:00.000Z', kickoffAt: KICKOFF, viewer: viewer('in') };
 
 function player(overrides: Partial<MatchPlayer> = {}): MatchPlayer {
@@ -274,6 +274,26 @@ describe('match view model', () => {
     expect(viewerOwnsRole(role, '10000000-0000-4000-8000-000000000001')).toBe(true);
     expect(viewerOwnsRole(role, '10000000-0000-4000-8000-000000000002')).toBe(false);
     expect(viewerOwnsRole(role, null)).toBe(false);
+  });
+
+  it('names the claimer regardless of whether the match is still open', () => {
+    const claimed = { isRequired: true, claimedBy: { id: 'p1', displayName: 'Danny' } };
+    expect(roleCopy(claimed, true)).toBe('Danny');
+    expect(roleCopy(claimed, false)).toBe('Danny');
+  });
+
+  it('states an unclaimed required role as Required only while the match still accepts a claim', () => {
+    const unclaimed = { isRequired: true, claimedBy: null };
+    expect(roleCopy(unclaimed, true)).toBe('Required');
+    // The regression this guards: a disabled-but-visible "Open"/"Claim" on a finished match
+    // reads as "you could still do this", which is the confusion the owner reported.
+    expect(roleCopy(unclaimed, false)).toBe('Absent');
+  });
+
+  it('states an unclaimed optional role the same way once the match is closed', () => {
+    const unclaimed = { isRequired: false, claimedBy: null };
+    expect(roleCopy(unclaimed, true)).toBe('Open');
+    expect(roleCopy(unclaimed, false)).toBe('Absent');
   });
 });
 

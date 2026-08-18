@@ -106,12 +106,33 @@ export default function MatchDetailScreen() {
       {canShareMatch(match.status) && <ShareMatchButton match={match} />}
       {match.notes && <ThemedText>{match.notes}</ThemedText>}
       {error !== null && <View style={styles.error}><ThemedText>{loadFailureMessage(error, 'Could not load this match.')}</ThemedText><ActionButton label="Reload" tone="secondary" onPress={refresh} /></View>}
-      {/* Above the RSVP section on purpose. `closedCopy` has been telling every reader of a
-          finished match that "what happened is recorded above" since long before anything
-          was — this is the record it was describing, and it belongs where the copy says. */}
+      {/*
+        CV-72, moved to the top of the screen — owner's call, 2026-08-19. It sat below Recap,
+        the closed RSVP copy, Match roles, the roster and Add player, which meant rating was
+        the one thing on a finished match's screen that took the most scrolling to reach, on
+        the one screen whose whole reason to open is often to rate. Its own section still,
+        for the reason below — just first, not last.
+
+        **Its own section, because the first attempt put it inside the check-in chain and
+        that made it unreachable for everybody it was for.** The chain began `hasCheckedIn ?
+        … : canRate ? …`, and `canRate` is a subset of `hasCheckedIn` — the server only lets
+        a checked-in player rate. So the first branch won every time and the control never
+        rendered once. Check-in and rating are also not one seam at two hours: `hasCheckedIn`
+        stays true forever, so that section keeps saying "You are checked in" long after the
+        match; rating is a different question with its own window.
+      */}
+      {match.viewer.canRate && (
+        <>
+          <ThemedText type="section">Rate players</ThemedText>
+          <ThemedText themeColor="textSecondary">Rate the people you played with.</ThemedText>
+          <ActionButton label="Rate players" onPress={() => router.push(`/rate/${match.id}` as never)} />
+        </>
+      )}
+      {/* Above the RSVP section on purpose — the record of what happened belongs before
+          the now-closed controls that used to decide it, not after them. */}
       {review && (
         <View style={styles.attendance}>
-          <ThemedText type="section">What happened</ThemedText>
+          <ThemedText type="section">Recap</ThemedText>
           {review.summary && <ThemedText themeColor="textSecondary">{review.summary}</ThemedText>}
           {review.rows.length === 0 ? (
             /* Says what is missing and not why. The client cannot tell "never locked" from
@@ -120,9 +141,14 @@ export default function MatchDetailScreen() {
             <ThemedText themeColor="textSecondary">No attendance was recorded for this ball.</ThemedText>
           ) : (
             <>
+              {/* Addressed to the reader as the one who can fix someone ELSE's mark, not
+                  their own — the old copy's "their" broke that halfway through the
+                  sentence. No mention of show rate: that's the mechanism, not what a
+                  teammate correcting a mistake needs to know. */}
               {canCorrect && (
                 <ThemedText themeColor="textSecondary">
-                  Marked absent by mistake? Vouching puts their show rate back.
+                  If someone here forgot to check in, or was marked absent by mistake, you can
+                  vouch that they were there.
                 </ThemedText>
               )}
               {review.rows.map((row) => (
@@ -148,9 +174,9 @@ export default function MatchDetailScreen() {
         </View>
       )}
       {/*
-        CV-84. **Gone at full time rather than restated.** `closedCopy` said "what happened is
-        recorded above", so the section's whole content was a pointer to the section above it —
-        which is the duplication the owner reported, in its purest form.
+        CV-84. **Gone at full time rather than restated.** This section's whole content used to
+        be a pointer back to Recap, above it — which is the duplication the owner reported, in
+        its purest form.
       */}
       {live && <ThemedText type="section">Your RSVP</ThemedText>}
       {dropOutTerms && <ThemedText themeColor={dropOutTerms.tone === 'warning' ? 'warning' : 'textSecondary'}>{dropOutTerms.text}</ThemedText>}
@@ -178,9 +204,9 @@ export default function MatchDetailScreen() {
       {/* Roles stay *visible* when closed — who brought the ball is a fact about the
           match worth reading afterwards — but stop being claimable, which is the part
           the server refuses. */}
-      {match.roles.map((role) => <RoleRow key={role.kind} role={role} viewerId={viewerId} disabled={pending || !open} onClaim={() => claimRole({ kind: role.kind })} onRelease={() => releaseRole({ kind: role.kind })} />)}
+      {match.roles.map((role) => <RoleRow key={role.kind} role={role} viewerId={viewerId} disabled={pending} open={open} onClaim={() => claimRole({ kind: role.kind })} onRelease={() => releaseRole({ kind: role.kind })} />)}
       {/*
-        CV-84. **The same two people as "What happened", tagged `IN`** — an RSVP state that stops
+        CV-84. **The same two people as Recap, tagged `IN`** — an RSVP state that stops
         meaning anything at kickoff. The record of who played is the one worth keeping.
       */}
       {live && (
@@ -210,32 +236,10 @@ export default function MatchDetailScreen() {
         }}
       />
       {/*
-        CV-72. **Its own section, because the first attempt put it inside the check-in chain and
-        that made it unreachable for everybody it was for.**
-
-        The chain begins `hasCheckedIn ? … : canRate ? …`, and **`canRate` is a subset of
-        `hasCheckedIn`** — the server only lets a checked-in player rate. So the first branch won
-        every time and the control never rendered once. The docblock justifying the placement
-        argued that `canCheckIn` and `canRate` never overlap, which is true and was the wrong
-        comparison: the branch that shadowed it was the one above, not the one below.
-
-        Check-in and rating are also not one seam at two hours. `hasCheckedIn` stays true forever,
-        so that section keeps saying "You are checked in" long after the match; rating is a
-        different question with its own window, and a section of its own cannot be shadowed by
-        somebody else's ternary.
-      */}
-      {match.viewer.canRate && (
-        <>
-          <ThemedText type="section">Rate players</ThemedText>
-          <ThemedText themeColor="textSecondary">Rate the people you played with.</ThemedText>
-          <ActionButton label="Rate players" onPress={() => router.push(`/rate/${match.id}` as never)} />
-        </>
-      )}
-      {/*
         CV-84. **Gone at full time, which also retires the tense bug the owner reported.**
         `hasCheckedIn` never goes false, so this section said *"You are checked in"* — present
-        tense — about a match that had ended. Attendance is already stated as fact in "What
-        happened", so the honest fix is removal rather than a rewording.
+        tense — about a match that had ended. Attendance is already stated as fact in Recap,
+        so the honest fix is removal rather than a rewording.
       */}
       {live && <ThemedText type="section">Check-in</ThemedText>}
       {live && (match.viewer.hasCheckedIn ? (

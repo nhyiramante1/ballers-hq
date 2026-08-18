@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, type PressableProps } from 'react-native';
+import { Pressable, StyleSheet, View, type PressableProps } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
@@ -68,6 +68,14 @@ export function ActionButton({ label, tone = 'primary', disabled, style, ...prop
         typeof style === 'function' ? style(state) : style,
       ]}
       {...props}>
+      {/*
+        `danger` only, owner's call 2026-08-19: the flat fill read as matte next to
+        "Delete my account" specifically. No gradient library is installed and adding one
+        rewrites `pnpm-lock.yaml`, which is the owner's call rather than a styling one — so
+        this is the cheap version of the same effect, a solid low-opacity cap over the top
+        half, not an actual gradient. Pointer-events none: it is paint, not a second control.
+      */}
+      {tone === 'danger' && <View pointerEvents="none" style={styles.gloss} />}
       <ThemedText type="label" style={{ color }}>
         {label}
       </ThemedText>
@@ -83,6 +91,17 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.compact,
+    overflow: 'hidden',
   },
   dimmed: { opacity: 0.58 },
+  gloss: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: '46%',
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    borderTopLeftRadius: Radius.md,
+    borderTopRightRadius: Radius.md,
+  },
 });

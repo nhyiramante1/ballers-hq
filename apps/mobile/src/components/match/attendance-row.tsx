@@ -5,7 +5,8 @@ import { StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { Avatar } from '@/components/ui/avatar';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
 /**
  * One person's line in the record of what happened — CV-35.
@@ -20,6 +21,12 @@ import { Spacing } from '@/constants/theme';
  * one match, and a mark that may be wrong is exactly what the vouch control is here to
  * correct. Putting the aggregate verdict beside the disputed instance invites reading the
  * badge as evidence for the mark.
+ *
+ * **The mark is a bordered chip and the correction is its own line, below rather than
+ * beside — owner's call, 2026-08-19.** Plain caption text next to a same-sized secondary
+ * button read as two peers ("is this a status or a second button?"), which is exactly the
+ * ambiguity a status/action pair must not have. A chip reads as a fact; a full-width button
+ * underneath it reads as the one thing left to do about that fact.
  */
 export function AttendanceRow({ row, disabled = false, onVouch }: {
   row: AttendanceRowModel<MatchPlayer>;
@@ -31,23 +38,43 @@ export function AttendanceRow({ row, disabled = false, onVouch }: {
    */
   onVouch?: (() => void) | undefined;
 }) {
+  const theme = useTheme();
+  const chipColor = row.tone === 'warning' ? theme.warning : theme.textSecondary;
   return (
-    <View accessibilityLabel={`${row.player.displayName}, ${row.label}`} style={styles.row}>
-      <Avatar displayName={row.player.displayName} avatarUrl={row.player.avatarUrl} size="sm" />
-      <View style={styles.identity}>
-        <ThemedText>{row.player.displayName}</ThemedText>
-        <ThemedText type="caption" themeColor={row.tone === 'warning' ? 'warning' : 'textSecondary'}>
-          {row.label}
-        </ThemedText>
+    <View accessibilityLabel={`${row.player.displayName}, ${row.label}`} style={styles.container}>
+      <View style={styles.row}>
+        <Avatar displayName={row.player.displayName} avatarUrl={row.player.avatarUrl} size="sm" />
+        <ThemedText style={styles.name}>{row.player.displayName}</ThemedText>
+        <View style={[styles.chip, { borderColor: chipColor }]}>
+          <ThemedText type="caption" style={{ color: chipColor }}>
+            {row.label}
+          </ThemedText>
+        </View>
       </View>
       {onVouch && (
-        <ActionButton label="They were there" tone="secondary" disabled={disabled} onPress={onVouch} />
+        <ActionButton
+          label="I saw them there"
+          tone="secondary"
+          disabled={disabled}
+          onPress={onVouch}
+          style={styles.vouch}
+        />
       )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  container: { gap: Spacing.one },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  identity: { flex: 1 },
+  name: { flex: 1 },
+  chip: {
+    borderWidth: 1,
+    borderRadius: Radius.pill,
+    paddingHorizontal: Spacing.compact,
+    paddingVertical: Spacing.half,
+  },
+  // Indented roughly past the avatar, so the button reads as belonging to this person's
+  // row rather than to the list as a whole.
+  vouch: { marginLeft: Spacing.five, alignSelf: 'flex-start' },
 });

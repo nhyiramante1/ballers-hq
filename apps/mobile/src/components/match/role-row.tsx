@@ -6,21 +6,25 @@ import { Avatar } from '@/components/ui/avatar';
 import { ActionButton } from '@/components/ui/action-button';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { viewerOwnsRole } from '@/view-models/match';
+import { roleCopy, viewerOwnsRole } from '@/view-models/match';
 
-export function RoleRow({ role, viewerId, disabled, onClaim, onRelease }: { role: MatchRole; viewerId: string | null; disabled: boolean; onClaim: () => void; onRelease: () => void }) {
+export function RoleRow({ role, viewerId, disabled, open, onClaim, onRelease }: { role: MatchRole; viewerId: string | null; disabled: boolean; open: boolean; onClaim: () => void; onRelease: () => void }) {
   const theme = useTheme();
   const isViewer = viewerOwnsRole(role, viewerId);
-  const missing = role.isRequired && !role.claimedBy;
+  const missing = open && role.isRequired && !role.claimedBy;
+  const copy = roleCopy(role, open);
   return (
-    <View style={[styles.row, { borderColor: missing ? theme.warning : theme.border }]} accessibilityLabel={`${role.kind}: ${role.claimedBy?.displayName ?? 'unclaimed'}`}>
+    <View style={[styles.row, { borderColor: missing ? theme.warning : theme.border }]} accessibilityLabel={`${role.kind}: ${role.claimedBy?.displayName ?? copy}`}>
       {role.claimedBy && <Avatar displayName={role.claimedBy.displayName} avatarUrl={null} size="sm" />}
       <View style={styles.copy}>
         <ThemedText type="label">{role.kind}</ThemedText>
-        <ThemedText type="caption" style={missing ? { color: theme.warning } : undefined} themeColor={missing ? undefined : 'textSecondary'}>{role.claimedBy?.displayName ?? (role.isRequired ? 'Required' : 'Open')}</ThemedText>
+        <ThemedText type="caption" style={missing ? { color: theme.warning } : undefined} themeColor={missing ? undefined : 'textSecondary'}>{copy}</ThemedText>
       </View>
-      {!role.claimedBy && <ActionButton label="Claim" tone="secondary" disabled={disabled} onPress={onClaim} />}
-      {isViewer && <ActionButton label="Release" tone="secondary" disabled={disabled} onPress={onRelease} />}
+      {/* Hidden rather than merely disabled once the match is closed — a visible "Claim"
+          still reads as "you could do this", which is the confusion `roleCopy`'s `Absent`
+          exists to remove. Matches the RSVP controls' own rule further down this screen. */}
+      {!role.claimedBy && open && <ActionButton label="Claim" tone="secondary" disabled={disabled} onPress={onClaim} />}
+      {isViewer && open && <ActionButton label="Release" tone="secondary" disabled={disabled} onPress={onRelease} />}
     </View>
   );
 }

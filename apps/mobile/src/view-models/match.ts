@@ -44,7 +44,7 @@ export function closedCopy(status: MatchSummary['status']): string {
       return 'This match was called off. Nothing more to answer.';
     case 'completed':
     case 'settled':
-      return 'This match is over. What happened is recorded above.';
+      return 'This match is over. There is nothing left to answer or claim.';
     case 'draft':
       return 'This ball has not been called yet, so nobody can answer it.';
     default:
@@ -75,8 +75,7 @@ export function closedCopy(status: MatchSummary['status']): string {
  * time they stop being about anything. The owner's report was that a completed match shows the
  * same two people twice and predicts a turnout for a game already played.
  *
- * **What survives is `What happened`, the roles, and rating** — the record and the one action
- * still open.
+ * **What survives is Recap, the roles, and rating** — the record and the one action still open.
  *
  * Keyed on {@link isFinished} rather than on a time comparison, so it agrees with the badge, the
  * Recent section and the server's own derivation instead of being a fifth opinion about when a
@@ -261,6 +260,21 @@ export function requiredRoleBlocker(match: Pick<MatchDetail, 'roles'>): string |
 
 export function viewerOwnsRole(role: MatchRole, viewerId: string | null): boolean {
   return viewerId !== null && role.claimedBy?.id === viewerId;
+}
+
+/**
+ * What an unclaimed role says once the match no longer accepts actions — CV-80.2.
+ *
+ * `open` mirrors `acceptsActions`. Before this, an unclaimed role on a finished match still
+ * read "Open" beside a disabled "Claim" — a control that *looks* live but is not, which is
+ * the exact confusion a disabled-not-hidden button was already ruled out for on the RSVP
+ * controls further down this screen. `Absent` states the fact — nobody brought it — instead
+ * of an invitation nobody can act on any more.
+ */
+export function roleCopy(role: Pick<MatchRole, 'claimedBy' | 'isRequired'>, open: boolean): string {
+  if (role.claimedBy) return role.claimedBy.displayName;
+  if (!open) return 'Absent';
+  return role.isRequired ? 'Required' : 'Open';
 }
 
 /**
