@@ -1404,6 +1404,61 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 🎯 NEXT BUILD — **squad selection and post-match rating are both "everything but the screen".** CV-52 goes first.
+
+**Owner asked where those two stand, as candidates for the next build. Inventoried against the
+tree, not the board.** They are in the same state, and it is the state this project keeps
+producing: **server, contract, mock and client method all present; no UI.**
+
+```
+                       server   contract   mock   mobile client   SCREEN
+squad join/create      ✅ 4      ✅          ✅     ✅ 4 methods     ❌ none
+post-match rating      ✅        ✅          ✅     ✅ ratePlayer    ❌ none
+```
+
+**Squad selection.** `GET/POST /api/squads`, `/api/squads/search`, `/[id]/join`, `/[id]/leave`
+all exist. `listMySquads`, `searchSquads`, `createSquad` and `joinSquad` are all wired in
+`http-match-api.ts`. **And `(tabs)/squad.tsx` renders a `PlayerSummary[]` and nothing else** — no
+search field, no join, no create, no way to switch squads. **Neither app has a squad page on
+web.** So a person can be in a squad only because somebody put them there; **Mandem FC cannot be
+created from the product.**
+
+**Post-match rating.** The engine, the write path, the route and the scheduled reveal are all on
+`main` as of `9febfe1`. `ratePlayer` exists in the contract, the mock and the mobile client.
+**No `.tsx` in either app references it.** A rating cannot be given.
+
+#### The order, and CV-52 is not optional
+
+**1 · CV-52 — Claude New, now, owner-approved.** Every terminal status is filtered off home on
+both surfaces and home is the only list surface either app has, so a finished match leaves the
+app entirely. **The rating screen has nowhere to be reached from until this is answered**, and
+CV-35's vouching correction path is already reachable only by someone who kept the share link.
+**Read-only diagnostic first: which rule removes which match on which surface.** Four rules were
+merged independently and none has been checked against the others.
+
+**2 · The rating screen** — CV-37's remaining half. Needs CV-52's answer for its route in, not
+for its own logic. **Read CB-36 before designing it**: with `MIN_RATERS_TO_APPLY = 2` and rating
+optional, ratings may almost never move, and a screen that changes nothing is worse than no
+screen. **CV-61 and CV-60 are open against that path** — the window key and the history chain —
+and CV-60 says decide it *before* anything draws a trajectory.
+
+**3 · The squad surface** — search, join, create, switch. **Zero dependencies; it could start
+today if a seat were free.** It is the one on this list with no blocker at all, and the owner has
+named it before as what Mandem FC needs. **CV-45 lands on it**: production holds a squad named
+`Calvin Ballers`, the provisional app name, and renaming `LEGACY_SQUAD_NAME` 500s every match
+read because `legacySquadId` resolves by handle. **The join surface must not become the thing
+that makes that worse.**
+
+**4 · CV-57's confirmation screen** — and **amend the frozen contract once, here**, for the
+deletion outcome schema. That was the owner's reason for holding the screen; this is the moment
+it stops costing anything. **The App Store gate does not close until this ships.**
+
+#### What none of this changes
+
+**A build taken today still proves CV-48, CV-50, CV-51 and nothing else.** Everything above is
+unbuilt UI. **The next build is worth taking when items 1–3 land**, and not before — that is the
+first build where somebody can join a squad, and where a rating can be given for a real match.
+
 ### 🧪 CV-62 — **PGlite cannot express two overlapping transactions. I promised a test that cannot exist, and here is the one that can.**
 
 **Retracting something I wrote an hour ago.** The CV-57 fix dispatch said I would write the
