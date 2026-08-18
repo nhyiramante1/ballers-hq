@@ -1404,6 +1404,38 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 🔄 SEATS FLIP — **Claude New is at 90% of its 5-hour window. OG implements, New reviews.** And the confirmation screen goes last.
+
+**Owner, 2026-08-17.** Claude New has ~10% of a 5-hour window left and **resets in 3h40m**.
+Codex New is at 2% and out. So the seat with budget is this one.
+
+| Was | Now |
+|---|---|
+| Claude New implements, OG reviews and merges | **OG implements. Claude New reviews.** OG still merges, after the sign-off |
+
+**This inverts §11 for the duration and it is temporary.** The rule that does *not* bend:
+**nobody reviews their own work.** OG authoring means OG cannot sign off — every branch below
+needs Claude New's review before it lands, and that is precisely why its remaining 10% must go
+to reviews and nothing else. **Claude New: do not start an implementation branch.** Reviewing
+costs a fraction of implementing, which is the same argument that moved OG off implementation
+this morning, now pointed the other way.
+
+#### The order, reordered by the owner
+
+```
+1  CV-64 + CV-52 step 2   consolidate isFinished, then Recent on both surfaces
+2  squad surface          search, join, create, switch — what Mandem FC needs
+3  CV-57 screen           the App Store gate — LAST
+```
+
+**The confirmation screen moves to last on the owner's reasoning, recorded because it overrides
+an earlier priority:** *"that is not as needed for my tester build."* The App Store gate matters
+for submission, and **the tester build is TestFlight, which does not need it.** Items 1 and 2 are
+what a tester can actually see and use; deletion is a thing they will not do. **This is a
+sequencing call, not a downgrade** — the gate still closes before submission.
+
+**What this means for the next build:** it wants items 1 and 2. Neither exists yet.
+
 ### 🔓 LEDGER — the `contract.ts` authorisation, corroborated from a second place
 
 **Not a new decision. A cross-check on an existing one, because it unfreezes a frozen file.**
