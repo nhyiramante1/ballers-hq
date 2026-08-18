@@ -60,6 +60,20 @@ export function SignedInHome({
 
             That is not an edge case. It is what every account except the first host sees on
             the day they join, and the owner hit it on a real second account. */}
+        {/*
+          CV-68. **Unconditional, unlike "New ball" beside it.** The squads page was merged
+          blocked because nothing in the app linked to it — reachable by typing the URL and by
+          nothing else, which is CV-72's shape one branch later.
+
+          Not gated on `isFirstBallState`: somebody in no squad at all is exactly who needs this,
+          and that is the state the gate would hide it in. "New ball" can be conditional because
+          `FirstBallPanel` carries the same action in the empty state; squads has no second home.
+        */}
+        <Link href="/squads">
+          <Button variant="secondary" size="sm">
+            Squads
+          </Button>
+        </Link>
         {!isFirstBallState(sections) ? (
           <Link href="/create">
             <Button variant="secondary" size="sm">

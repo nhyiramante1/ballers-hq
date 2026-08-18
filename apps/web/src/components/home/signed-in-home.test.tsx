@@ -91,6 +91,24 @@ function match(
 }
 
 describe("SignedInHome", () => {
+  /**
+   * **CV-68's reachability, asserted because its absence is what blocked the branch.** The
+   * squads page shipped correct and linked from nowhere — reachable by typing the URL, which is
+   * CV-72's shape one branch later.
+   *
+   * Unconditional on purpose: the "New ball" control beside it is hidden in the first-ball state
+   * because `FirstBallPanel` carries that action instead, and squads has no such second home.
+   * Somebody in no squad is exactly who needs the link, and that is the state a gate would hide
+   * it in — so the empty case is asserted rather than assumed.
+   */
+  it("links to squads, including for somebody with no matches at all", () => {
+    for (const matches of [[], [match({ id: "a", viewerRsvp: "in" })]]) {
+      const html = renderToStaticMarkup(<SignedInHome matches={matches} />);
+      expect(html).toContain('href="/squads"');
+      expect(html).toContain("Squads");
+    }
+  });
+
   it("leads with the match you are in, and says what you answered", () => {
     const html = renderToStaticMarkup(
       <SignedInHome
