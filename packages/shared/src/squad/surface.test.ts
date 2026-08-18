@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Squad, SquadSearchResult } from "../contract";
 
-import { markJoined, orderMySquads, squadNameRefusal } from "./index";
+import {
+  LEGACY_SQUAD_HANDLE,
+  canLeaveSquad,
+  markJoined,
+  orderMySquads,
+  squadNameRefusal,
+} from "./index";
 
 const squad = (overrides: Partial<Squad> & { id: string }): Squad =>
   ({ name: overrides.id, handle: overrides.id, memberCount: 1, isArchived: false, isOwner: false, ...overrides }) as Squad;
@@ -71,5 +77,24 @@ describe('orderMySquads', () => {
     const input = [squad({ id: 'a', memberCount: 1 }), squad({ id: 'b', memberCount: 2 })];
     orderMySquads(input);
     expect(input.map((s) => s.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe("canLeaveSquad", () => {
+  it("refuses the squad everyone is backfilled onto", () => {
+    expect(canLeaveSquad({ handle: LEGACY_SQUAD_HANDLE })).toBe(false);
+  });
+
+  it("allows an ordinary squad", () => {
+    expect(canLeaveSquad({ handle: "mandem-fc" })).toBe(true);
+  });
+
+  /**
+   * The guard is on the handle, so a squad merely *named* after the app is still leavable —
+   * which is reachable, because `createSquad` rejects only a handle collision and CV-45 records
+   * that the app name leaked into squad data already.
+   */
+  it("allows a squad that shares the app's name but not its handle", () => {
+    expect(canLeaveSquad({ handle: "calvin-ballers-2" })).toBe(true);
   });
 });

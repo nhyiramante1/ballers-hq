@@ -10,6 +10,7 @@ import {
   type Db,
 } from "@campus-ball/db";
 import { acceptsMatchActions } from "@campus-ball/shared/match-rules";
+import { LEGACY_SQUAD_HANDLE } from "@campus-ball/shared/squad";
 import type { LeaveSquadOutcome } from "@campus-ball/shared";
 import { ApiError } from "../errors";
 import { loadMatchForUpdate, recordEvent } from "../match/repository";
@@ -108,8 +109,43 @@ export async function leaveSquad(
   const now = args.now ?? new Date();
 
   return db.transaction(async (tx) => {
-    const [squad] = await tx.select({ id: squads.id }).from(squads).where(eq(squads.id, args.squadId));
+    const [squad] = await tx
+      .select({ id: squads.id, normalizedHandle: squads.normalizedHandle })
+      .from(squads).where(eq(squads.id, args.squadId));
     if (!squad) throw new ApiError("squad_not_found", "Squad not found");
+
+    /**
+     * **The legacy squad cannot be left — CV-67.**
+     *
+     * Migration 0001 backfills every pre-squads player and match onto it, and `visibleToViewer`
+     * admits a match by squad, by roster or by hosting. So leaving it hides **every match you
+     * are not personally on** — on today's data, where one squad holds everybody, that empties
+     * the home screen down to your own games. The person would experience it as the app losing
+     * their squad's history.
+     *
+     * **It was unreachable until tonight and is not any more.** Nothing rendered a leave control,
+     * so the hazard was theoretical; the squad surface is what gives it a button, which is why
+     * the guard lands before the control rather than after it.
+     *
+     * **Resolved by handle, not by name.** `LEGACY_SQUAD_HANDLE` is derived from
+     * `LEGACY_SQUAD_NAME` and migration 0001 contains the same string as a SQL literal, with
+     * `legacy-squad.test.ts` pinning the two together. Matching on the display name would break
+     * the day CV-45's rename happens, which is the whole distinction that row exists to record:
+     * the name is mutable data, the handle is an identifier.
+     *
+     * **`validation_failed` rather than a dedicated code.** `squad_leave_blocked` was drafted and
+     * dropped by the owner on 2026-08-16, because at the time nothing could throw it — leaving
+     * was self-service and the host case resolved by transfer-or-cancel. **This is the case that
+     * makes that reasoning expire**, but `contract.ts` is frozen and a new code buys a better
+     * name for a refusal that already reads clearly. Worth revisiting if a second reason to
+     * refuse a leave ever appears.
+     */
+    if (squad.normalizedHandle === LEGACY_SQUAD_HANDLE) {
+      throw new ApiError(
+        "validation_failed",
+        "You cannot leave the squad everyone starts in.",
+      );
+    }
 
     const [membership] = await tx
       .select({ userId: squadMembers.userId })

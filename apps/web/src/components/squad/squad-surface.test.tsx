@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Squad } from "@campus-ball/shared/contract";
 
+import { LEGACY_SQUAD_HANDLE } from "@campus-ball/shared/squad";
+
 import { SquadSurface } from "./squad-surface";
 
 const squad = (name: string, memberCount = 1): Squad =>
@@ -46,5 +48,24 @@ describe("SquadSurface", () => {
     expect(html).toContain("Start a squad");
     expect(html).toContain('aria-label="Search squads"');
     expect(html).toContain('aria-label="New squad name"');
+  });
+
+  /**
+   * **CV-67 rendered.** The server refuses a leave on the legacy squad, so offering the control
+   * there would be offering a refusal. Asserted at the markup because web is the surface that
+   * can be — CV-56 blocks the equivalent check on the phone, and CV-72 is what that costs.
+   */
+  it("offers Leave on an ordinary squad", () => {
+    const html = renderToStaticMarkup(<SquadSurface initialSquads={[squad("Mandem FC", 4)]} />);
+
+    expect(html).toContain("Leave");
+  });
+
+  it("does not offer Leave on the squad everyone is backfilled onto", () => {
+    const legacy = { ...squad("Calvin Ballers", 9), handle: LEGACY_SQUAD_HANDLE };
+    const html = renderToStaticMarkup(<SquadSurface initialSquads={[legacy]} />);
+
+    expect(html).toContain("Calvin Ballers");
+    expect(html).not.toContain("Leave");
   });
 });

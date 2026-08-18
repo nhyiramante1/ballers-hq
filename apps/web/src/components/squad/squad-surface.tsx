@@ -3,7 +3,13 @@
 import { useState } from "react";
 import type { Squad, SquadSearchResult } from "@campus-ball/shared/contract";
 import { routes } from "@campus-ball/shared/contract";
-import { markJoined, squadNameRefusal, orderMySquads, type SquadSearchRow } from "@campus-ball/shared/squad";
+import {
+  canLeaveSquad,
+  markJoined,
+  orderMySquads,
+  squadNameRefusal,
+  type SquadSearchRow,
+} from "@campus-ball/shared/squad";
 import { Button } from "@/components/ui/button";
 
 /**
@@ -24,6 +30,8 @@ export function SquadSurface({ initialSquads }: { initialSquads: Squad[] }) {
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState<string | null>(null);
+  const [leftNotice, setLeftNotice] = useState<string | null>(null);
 
   async function refreshMine(): Promise<Squad[]> {
     const response = await fetch(routes.squads);
@@ -73,6 +81,36 @@ export function SquadSurface({ initialSquads }: { initialSquads: Squad[] }) {
     }
   }
 
+  /**
+   * Two clicks, because leaving can transfer or cancel somebody else's match —
+   * `leaveSquadOutcomeSchema` exists to say which, and the person who caused it should be told.
+   */
+  async function leave(squadId: string) {
+    if (leaving !== squadId) { setLeaving(squadId); setError(null); return; }
+    setBusy(true);
+    try {
+      const response = await fetch(routes.leaveSquad(squadId), { method: "POST" });
+      if (!response.ok) throw new Error("leave failed");
+      const outcome = (await response.json()) as {
+        transferred: { slug: string; newHostName: string }[];
+        cancelled: { slug: string }[];
+      };
+      const moved = [
+        ...outcome.transferred.map((e) => `${e.slug} now hosted by ${e.newHostName}`),
+        ...outcome.cancelled.map((e) => `${e.slug} was cancelled`),
+      ];
+      setLeftNotice(moved.length === 0
+        ? "You left. Nothing you were hosting needed moving."
+        : `You left. ${moved.join(". ")}.`);
+      setLeaving(null);
+      await refreshMine();
+    } catch {
+      setError("Could not leave that squad.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function create(event: React.FormEvent) {
     event.preventDefault();
     const refusal = squadNameRefusal(name);
@@ -105,6 +143,7 @@ export function SquadSurface({ initialSquads }: { initialSquads: Squad[] }) {
   return (
     <div className="flex flex-col gap-8">
       {error ? <p role="status" className="text-sm text-warning">{error}</p> : null}
+      {leftNotice ? <p role="status" className="text-sm text-foreground-muted">{leftNotice}</p> : null}
 
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold tracking-tight">Your squads</h2>
@@ -113,9 +152,17 @@ export function SquadSurface({ initialSquads }: { initialSquads: Squad[] }) {
         ) : mine.map((squad) => (
           <div key={squad.id} className="flex items-center justify-between rounded-xl border border-border bg-panel px-4 py-3">
             <span>{squad.name}</span>
-            <span className="text-sm text-foreground-muted">
-              {squad.memberCount} {squad.memberCount === 1 ? "member" : "members"}
-            </span>
+            <div className="flex items-center gap-3">
+              <span className="text-sm text-foreground-muted">
+                {squad.memberCount} {squad.memberCount === 1 ? "member" : "members"}
+              </span>
+              {/* Hidden on the legacy squad via the same constant the server refuses on. */}
+              {canLeaveSquad(squad) ? (
+                <Button variant="secondary" disabled={busy} onClick={() => void leave(squad.id)}>
+                  {leaving === squad.id ? "Click again to leave" : "Leave"}
+                </Button>
+              ) : null}
+            </div>
           </div>
         ))}
       </section>

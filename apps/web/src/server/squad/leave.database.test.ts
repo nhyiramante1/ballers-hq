@@ -3,6 +3,8 @@ import { events, matchPlayers, matches, squadMembers, squads, users, venues } fr
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
+import { LEGACY_SQUAD_HANDLE, LEGACY_SQUAD_NAME } from "@campus-ball/shared/squad";
+
 import { leaveSquad } from "./leave";
 import { ApiError } from "../errors";
 
@@ -288,5 +290,47 @@ describe("leaveSquad against a real database", () => {
 
     const rows = await harness.db.select().from(squadMembers).where(eq(squadMembers.squadId, squad.id));
     expect(rows).toHaveLength(1);
+  });
+
+  /**
+   * **CV-67. Everybody is backfilled onto the legacy squad by migration 0001**, and
+   * `visibleToViewer` admits a match by squad, roster or hosting — so leaving it hides every
+   * match you are not personally on. On today's data, where one squad holds everyone, that
+   * empties the home screen down to your own games.
+   *
+   * Unreachable until the squad surface shipped a way to leave anything, which is why the guard
+   * lands with the control rather than after it.
+   */
+  it("refuses to let anybody leave the squad everyone starts in", async () => {
+    const leaver = await seedUser("Backfilled");
+    const [legacy] = await harness.db.insert(squads).values({
+      name: LEGACY_SQUAD_NAME,
+      normalizedHandle: LEGACY_SQUAD_HANDLE,
+      createdBy: leaver.id,
+    }).returning();
+    await harness.db.insert(squadMembers).values({ squadId: legacy!.id, userId: leaver.id });
+
+    await expect(leaveSquad(harness.db, { squadId: legacy!.id, userId: leaver.id }))
+      .rejects.toThrow(ApiError);
+
+    const rows = await harness.db.select().from(squadMembers)
+      .where(and(eq(squadMembers.squadId, legacy!.id), eq(squadMembers.userId, leaver.id)));
+    expect(rows).toHaveLength(1);
+  });
+
+  /**
+   * The guard matches on the handle, so it must not catch an ordinary squad that merely shares
+   * the display name — which is reachable, since `createSquad` only rejects a *handle* collision
+   * and CV-45 records that the app name leaked into squad data in the first place.
+   */
+  it("still lets somebody leave an ordinary squad named the same thing", async () => {
+    const leaver = await seedUser("Namesake");
+    const squad = await seedSquadWith([leaver.id], leaver.id);
+
+    await leaveSquad(harness.db, { squadId: squad.id, userId: leaver.id });
+
+    const rows = await harness.db.select().from(squadMembers)
+      .where(and(eq(squadMembers.squadId, squad.id), eq(squadMembers.userId, leaver.id)));
+    expect(rows).toHaveLength(0);
   });
 });

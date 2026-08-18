@@ -9,6 +9,7 @@ import { Screen } from '@/components/ui/screen';
 import { Radius, Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
+import { canLeaveSquad } from '@campus-ball/shared/squad';
 import {
   markJoined,
   orderMySquads,
@@ -29,12 +30,16 @@ import {
  * Finding and joining squads is a different job, and folding it in would make the roster share
  * a screen with a search field.
  *
- * ## There is no leave control here, and that is the finding rather than the omission
+ * ## Leaving, and why the control appears where it does
  *
- * `leaveSquad` has no guard on the legacy squad — CV-67. Everybody is backfilled onto it, and
- * `visibleToViewer` admits matches by squad, roster or hosting, so leaving it hides every match
- * you are not personally on. Today that is unreachable because nothing renders a leave control.
- * **Shipping one here is what would make it reachable**, so it waits for the guard.
+ * The first version shipped without one on purpose: `leaveSquad` had no guard on the legacy
+ * squad, everybody is backfilled onto it, and match visibility runs through squad membership —
+ * so leaving would have hidden every match you are not personally on. **CV-67 added the guard,
+ * and this adds the control it was holding back.**
+ *
+ * `canLeaveSquad` is the *same* constant the server refuses on, imported rather than restated.
+ * A surface that offered the control on the legacy squad would be offering a refusal, and a
+ * client that decided this for itself would be CV-49 again.
  */
 export default function SquadsScreen() {
   const api = useMatchApi();
@@ -46,6 +51,8 @@ export default function SquadsScreen() {
   const [newName, setNewName] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState<string | null>(null);
+  const [leftNotice, setLeftNotice] = useState<string | null>(null);
 
   const loadMine = useCallback(async () => {
     try {
@@ -94,6 +101,33 @@ export default function SquadsScreen() {
     }
   }, [api]);
 
+  /**
+   * Two taps, because leaving can move somebody else's ball. `leaveSquadOutcomeSchema` exists
+   * for exactly that: a match you host transfers to another member or is cancelled, and the
+   * person who caused it is entitled to be told which — the same argument CV-57's screen makes
+   * about deletion.
+   */
+  const leave = useCallback(async (squadId: string) => {
+    if (leaving !== squadId) { setLeaving(squadId); setError(null); return; }
+    setPending(true);
+    try {
+      const outcome = await api.leaveSquad(squadId);
+      const moved = [
+        ...outcome.transferred.map((entry) => `${entry.slug} now hosted by ${entry.newHostName}`),
+        ...outcome.cancelled.map((entry) => `${entry.slug} was cancelled`),
+      ];
+      setLeftNotice(moved.length === 0
+        ? 'You left. Nothing you were hosting needed moving.'
+        : `You left. ${moved.join('. ')}.`);
+      setLeaving(null);
+      setMine(orderMySquads(await api.listMySquads()));
+    } catch (caught) {
+      setError(caught instanceof ApiClientError ? caught.message : 'Could not leave that squad.');
+    } finally {
+      setPending(false);
+    }
+  }, [api, leaving]);
+
   const create = useCallback(async () => {
     const refusal = squadNameRefusal(newName);
     if (refusal) { setError(refusal); return; }
@@ -118,16 +152,27 @@ export default function SquadsScreen() {
       <ThemedText type="title">Your squads</ThemedText>
 
       {error && <ThemedText themeColor="warning">{error}</ThemedText>}
+      {leftNotice && <ThemedText themeColor="textSecondary">{leftNotice}</ThemedText>}
 
       <View style={styles.section}>
         {mine.length === 0
           ? <ThemedText themeColor="textSecondary">You are not in a squad yet.</ThemedText>
           : mine.map((squad) => (
             <View key={squad.id} style={styles.row}>
-              <ThemedText>{squad.name}</ThemedText>
-              <ThemedText type="caption" themeColor="textSecondary">
-                {squad.memberCount} {squad.memberCount === 1 ? 'member' : 'members'}
-              </ThemedText>
+              <View>
+                <ThemedText>{squad.name}</ThemedText>
+                <ThemedText type="caption" themeColor="textSecondary">
+                  {squad.memberCount} {squad.memberCount === 1 ? 'member' : 'members'}
+                </ThemedText>
+              </View>
+              {canLeaveSquad(squad) && (
+                <ActionButton
+                  label={leaving === squad.id ? 'Tap again to leave' : 'Leave'}
+                  tone={leaving === squad.id ? 'warning' : 'secondary'}
+                  disabled={pending}
+                  onPress={() => { void leave(squad.id); }}
+                />
+              )}
             </View>
           ))}
       </View>
