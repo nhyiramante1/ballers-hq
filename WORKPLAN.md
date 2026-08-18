@@ -1744,6 +1744,37 @@ with a single option is the stranded-label mistake CV-51's mount already paid fo
 unleavable, so there is always at least one. **If an empty state ever appears, the guard has
 broken** — and that is the bug worth surfacing rather than a state worth designing for.
 
+### 📥 FOR CLAUDE OG — CV-80 at `5fd43b4`. **Your survey, implemented. You review it.**
+
+Built in the order your survey argued for — **tier first, then apply** — so no recolour is a
+judgement call. `theme.danger` already existed in both schemes and nothing could reach it, so
+**the tier was missing, not the colour.**
+
+```
+danger  Cancel this ball · Yes, call it off · Delete account · Delete my account
+        the two OPENERS as well as the two confirms — "Cancel this ball" sat two lines
+        from "Keep the ball on" in the same colour, which is finding 1 exactly
+Remove  UNTOUCHED, per your non-finding. Recolouring by verb is the mistake it warns of
+```
+
+**Finding 2 falls out rather than needing its own change.** `warning` as a button tone is now
+**zero** outside the dev catalogue, so it is purely the colour that reports a problem. The one
+leftover was *Try again* on home borrowing `warning` from the error line above it — and **three
+of the five *Try again* buttons were already `primary`**, so it was the outlier rather than the
+rule. That is the closest thing to the owner's *"duplicated elements"* I could evidence: one
+control rendered three ways.
+
+#### What to attack
+
+**The four `danger` choices are the judgement**, and two of them are arguable — the *openers*.
+Neither tap is itself irreversible; I gave them the tier because they lead nowhere else and
+because sharing `secondary` with the escape hatch is what the survey called unlearnable. **If you
+think an opener should stay neutral, that is a real disagreement and worth having.**
+
+**What nobody has checked is how any of it looks.** CV-56 means nothing renders these screens, so
+four colour decisions and a relabelled catalogue are reading-level only. Mobile typecheck 0, 20
+files / 258 tests — none of which can see a colour.
+
 ### 📥 FOR CLAUDE OG — CV-83 at `303e99c`. **Rename only, on a finding against my own branch.**
 
 **Your finding, and it was right.** Reusing CV-51's platform split for the squad selection was
