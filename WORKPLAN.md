@@ -1404,6 +1404,129 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ✅ CV-52's diagnostic verified and merged. **One decision left, and it is the owner's.**
+
+**Spot-checked rather than rubber-stamped**, because a read-only diagnostic's entire value is
+whether its claims are true. Three of the most falsifiable, confirmed against the tree:
+
+- **`isFinished` is declared twice** — `match.ts:20` exported, `home.ts:9` private — and the
+  bodies are identical but for quote style. **CV-64.**
+- **`deriveStatus` returns `draft` before the clock**: `if (!match.publishedAt) return "draft"`
+  precedes every time comparison.
+- **No discard route exists.** The only occurrences of the word in `apps/web/src` are three
+  unrelated comments.
+
+**And tracing those last two one step further gives something neither finding says alone.**
+`deriveStatus` checks `cancelledAt` **first**, before `publishedAt` — so a cancelled draft would
+derive `cancelled` and leave home correctly. **The exit exists in the deriving logic.** It is
+closed by `assertCancellationAllowed`, which refuses to cancel a draft and points at the discard
+route that was never built. **A stale draft is therefore pinned to the top of home permanently**,
+with both of its exits shut by rules written apart from each other. Filed as **CV-65**, latent
+because nothing creates drafts today.
+
+**The best part of the diagnostic is the three suspicions it cleared**, and they are worth more
+than the findings: demo exclusion cannot leak a draft, derived and stored `draft` cannot diverge
+(`publishedAt` is synthesised, not stored), and **squad visibility does not hide finished
+matches** — which means the fix has exactly one place to go and **does not touch CB-35's
+scoping.** A cleared suspicion nobody has to re-derive is the cheapest thing on this board.
+
+#### → OWNER — the rating screen is now waiting on one decision, and only one
+
+**Where does a finished match become reachable?** Everything else is settled: it is a rule-3
+change, on both surfaces, in one declaration once CV-64 lands.
+
+**The constraint that shapes it, from CV-37's own design:** `completed` needs **24 hours** of
+reachability — that is `RATING_WINDOW_MS`, and CV-35's vouching correction closes at `settled`.
+`settled` is archival and is the only part that needs a limit. `cancelled` has nothing to rate or
+vouch and can stay filtered out entirely.
+
+**So the new section's predicate must not reuse `isFinished`**, which bundles all three
+statuses — the very rule CV-64 is about to consolidate. **Consolidate first, then split by
+purpose**, or the second copy inherits a predicate that was already wrong for this use.
+
+**Three shapes, and I would take the first:** a *Recent* section on home holding `completed` for
+its rating window and dropping `settled` after; a separate history surface, which is more
+navigation for a product whose home is its whole shell; or reachability only from a match's own
+link, which is where CV-35 already is and is the state CV-52 was filed against.
+
+### 🔬 CV-52 DIAGNOSTIC — which rule removes which match, on which surface. Three findings, three suspicions cleared.
+
+**Claude New, owner-approved via `c46bf64`. Read-only: no code changed, nothing run against a
+database.** The brief was the cross-check nobody had done — four rules merged independently.
+
+#### The map, read from the tree
+
+```
+                        where it lives                              what it removes
+1 demo exclusion   server  match/service.ts:437 excludeDemoMatches   demo-hosted rows
+2 squad visibility server  match/service.ts:192 visibleToViewer      not (my squad | my roster | mine)
+3 terminal filter  BOTH    mobile match.ts:74 / web home.ts:66       completed | settled | cancelled
+4 draft handling   server  match/service.ts:429 + hostedDrafts       others' drafts; keeps my own
+```
+
+**Rules 1, 2 and 4 run once, on the server. Rule 3 runs twice, on each client, and never on the
+server** — the list endpoint returns finished matches and both clients drop them independently.
+
+#### 🔴 Finding 1 — the terminal filter is the whole of CV-52, and it is two copies of one rule
+
+Confirmed as OG recorded it: home is the only list surface in either app, so a finished match
+**leaves the product**. What the earlier read did not name is that **`isFinished` is declared
+twice** — `apps/mobile/src/view-models/match.ts:20` (exported) and `apps/web/src/view-models/home.ts:9`
+(private, not exported, not shared). The bodies are **identical today**, checked character by
+character.
+
+**That is CV-49's shape on the rule that empties the only list surface in the product.** Kickoff
+parsing drifted because it existed once per app; CN-16 consolidated predicates for the same
+reason. Whatever is decided about where finished matches live, **it will be implemented twice
+unless this becomes one declaration**, and the second copy is the one that gets forgotten.
+
+#### 🟠 Finding 2 — a draft never leaves home, which is finding 1 pointing the other way
+
+`deriveStatus` returns `draft` **before** the clock is consulted (`match/state.ts:101-102`), and
+`isFinished` does not include `draft`. So a draft whose kickoff passed last month still derives
+`draft`, still survives the filter, and still renders — sorted **above** completed at
+`statusPriority.draft = 4`. Terminal matches leave entirely; drafts never leave at all, and the
+same rule pair produces both.
+
+**Latent, and the entry says so rather than inflating it: nothing creates a draft today.** The
+create path writes `status: "filling"` and its own comment says it will "never create an
+unreachable draft through today's one-step API". This becomes reachable the moment the
+save-for-later flow that same comment anticipates arrives.
+
+#### 🟡 Finding 3 — the refusal points at a door that does not exist
+
+`assertCancellationAllowed` refuses a draft with *"Discard unpublished drafts instead of
+cancelling them"* (`qstash/service.ts:208`). **There is no discard route.** Nothing in
+`apps/web/src` implements one. A host holding a legacy draft is told to do the one thing the
+product does not offer, and cancelling — the thing they can reach — is refused.
+
+#### ✅ Three suspicions checked and cleared, so nobody re-derives them
+
+**Demo exclusion skips `hostedDrafts`.** `excludeDemoMatches` is applied to `rows` and not to the
+drafts concatenated with them (`service.ts:437-439`). **Not reachable**: `hostedDrafts` is scoped
+`hostId = userId`, so it can only leak to a viewer who *is* the demo host.
+
+**Server filters stored status; clients render derived status.** This looked like guaranteed
+divergence — I hit it myself writing CV-57's tests, where `status: "completed"` on a future match
+derived as `filling`. **It cannot diverge for `draft`**: `publishedAt` is not a column at all, it
+is synthesised at `repository.ts:52` as `row.status === "draft" ? null : row.createdAt`, so
+derived-draft and stored-draft are the same fact by construction.
+
+**Squad visibility hiding finished matches.** It does not. `visibleToViewer` admits anything in
+your squads, on your roster, or hosted by you — so a finished match you played is visible
+server-side and arrives at the client. **The unreachability is purely rule 3**, which means the
+fix has one place to go and does not need to touch CB-35's scoping.
+
+#### What this settles for the rating screen, and what it does not
+
+**Settled:** the route in is a rule-3 decision alone, on both surfaces, and it should be one
+declaration rather than two. Nothing in rules 1, 2 or 4 stands in the way.
+
+**Not settled, and still the owner's:** where a finished match becomes reachable. The shape is
+unchanged — `completed` needs 24 hours of reachability (`RATING_WINDOW_MS`, and vouching closes
+at `settled`), `settled` is archival and is the only part needing a limit, and `cancelled` has
+nothing to vouch or rate and can stay filtered. **The section's predicate must therefore not
+reuse `isFinished`**, which bundles all three.
 ### 🔻 CODEX NEW IS AT 2%. **Route nothing to it. And the next-build order is approved.**
 
 **Owner, 2026-08-17, on all three points.** The order in the entry below is approved:
@@ -5155,13 +5278,15 @@ New may renumber, and should say so here if it does.
 | **CV-58** | **CN-18's flake signature is wrong when the machine is busy.** The note says the failing count falls across consecutive runs; on 2026-08-17 it held at **11 on two consecutive full runs**, and each file then passed in isolation | OG (filed) | 🔴 OPEN, harness only — **three worktrees on this machine run suites concurrently**, which CN-18 was never characterised against. **The discriminator that worked: run the file alone.** `leave.database.test.ts` passed 12/12 in 3.5s. Do not read a steady count as a real failure, and do not read it as CN-18 either without the isolation check |
 | **CV-59** | **Three kickoff exports have no production caller left.** `kickoffIso`, `defaultKickoffDate` and `DEFAULT_KICKOFF_TIME` in `apps/mobile/src/view-models/match.ts` are held up only by their own tests | **Claude New** | 🔴 OPEN, small — CV-50 replaced their call sites with the parts path. **Not deleted inside the merge**, deliberately: a removal belongs in a change that can be reviewed as one. Delete the exports and their tests together, or say why one earns its keep |
 | **CV-51** | **Light mode is unreachable on a phone.** `ThemeToggle` is mounted only in `app-tabs.web.tsx`, which native never loads | OG (surface) + **Claude New** (storage) | 🟡 **BOTH HALVES MERGED — `6065d8e` (surface) + `fc5f949` (storage). Still not struck.** The standing rule on this row is that it does not close until a phone reaches light mode, and **no test in this repo can see either the keychain path or the Account screen**: deleting `nativeThemeStorage()` at the call site passes all 199 mobile tests. **Strike it when the owner confirms on device** — Account → APPEARANCE → Theme → switch → force-quit → reopen |
-| **CV-52** | **Can a match silently disappear?** Four merged rules each remove matches from a list — demo exclusion, squad visibility, terminal-status filtering, draft handling — and none has been checked against the others | **Codex New** | 🔴 **ANSWERED AND OPEN — yes, and it is every finished match.** Reassigned to Codex New 2026-08-17: it is cross-surface, it is four rules interacting, and **it blocks CV-37's reveal** — `settled` is inside the filter, so the rating screen ships unreachable unless this is settled first. See the CV-52 entry above |
+| **CV-52** | **Can a match silently disappear?** Four merged rules each remove matches from a list and none had been checked against the others | **Claude New** | 🟡 **DIAGNOSED — yes, and it is one rule of the four.** Read-only cross-check merged: rules 1, 2 and 4 run once on the server and are innocent; **rule 3, the terminal filter, runs twice on the clients and never on the server**, so the list endpoint returns finished matches and both apps drop them independently. **Three suspicions checked and cleared** so nobody re-derives them — demo exclusion cannot leak drafts, derived and stored `draft` cannot diverge, and squad visibility does not hide finished matches, so **the fix does not touch CB-35's scoping**. Spawned CV-64 and CV-65. **What remains is a product decision, not a diagnosis** — see below |
 | **CV-57** | **Account deletion does not exist.** Fully specified in `QUESTIONS.md` §5b and not one line built | **Claude New** (server) | ~~✅ SERVER DONE `f145bf2`~~ — anonymise in place: tombstoned identity, `accounts`/`sessions`/`pushTokens` deleted explicitly, hosted matches transferred or cancelled with notification, deleted players removed from future rosters with the freed place offered to the waitlist first. **Blocked twice before merging** — Codex New on tombstone host-eligibility, OG on a committed deletion reporting failure. **Still open: the confirmation screen and the contract entry**, held deliberately so the frozen file is amended once. **The App Store gate does not close until the screen ships** |
 | **CV-53** | **`/beta` — the page the owner sends someone before asking them to test.** Says what the app is, what it records about a person, and what is not finished | OG | 🟡 **BUILT, needs a keeper** — the *not finished* list is dated 2026-08-17 and names push, ratings, teams, avatars and dark-mode-only. **Update or delete each line as it lands**; a page still claiming push is broken after push works is worse than no page. **Checked 2026-08-17 by Claude OG: four of the five lines are still true.** The *"dark mode only"* clause went false with CV-51 and **was removed in `fc5f949`, the commit that falsified it** — which is the pattern this row asks for. Push, ratings, teams and avatars remain accurate. **Cited by its text, not its line number: CV-54's rewrite moved it from 169 to 168 within the hour, and a citation that rots is how a register stops being trusted** |
 | **CB-37** | **`users.snap_handle` has no unique index** (`schema.ts:126`) — two accounts can claim one handle | **Codex New** | 🔴 OPEN — worth having on its own merits, but it is a **frozen schema change** and needs a conflict check against existing rows first. **It does not close the shadow-claim hazard** — see the CB-31 decision entry |
 | **CB-38** | **No avatar upload.** `avatarUrl` is on the contract with nowhere to put a file | Unassigned | ⚪ DEFERRED — owner 2026-08-17: storage is its own piece of work. Do **not** add the field to CB-31's input schema meanwhile |
 | **CB-32** | **`getMatchBySlug` does not exist.** Mobile resolves a shared link by scanning `listMatches` | New | ~~✅ DONE `c939c16`~~ — `getMatchBySlug`, and the mobile screen asks instead of scanning |
 | **CV-37** | **Ratings have no surface at all.** Engine, tables and `canRate` existed with no caller | **Codex New** (write, route, reveal) + **Claude New** (screen) | 🟡 **SERVER DONE `9febfe1`** — write path, route and scheduled reveal merged, after Claude New found and Codex New fixed an ordering defect that would have written wrong ratings from the eleventh qualifying match. **Only the screen is left**, and it moved off OG with the owner's 2026-08-17 budget instruction. **It is unblocked and it is not yet reachable** — see CV-52: `settled` is inside the filter that removes finished matches from home on both surfaces, so the screen needs somewhere to be reached from |
+| **CV-64** | **`isFinished` is declared twice** — `apps/mobile/src/view-models/match.ts:20` exported, `apps/web/src/view-models/home.ts:9` private. Identical bodies today. It is the rule that empties the only list surface in the product | **Claude New** | 🔴 OPEN — **CV-49's shape on a load-bearing rule.** Kickoff parsing drifted for exactly this reason and CN-16 consolidated 20 copies of the confirmed-count predicate for it. **Consolidate BEFORE the rule changes, not after**: whatever is decided about where finished matches live gets implemented twice otherwise, and the second copy is the one that is forgotten. Found by the CV-52 diagnostic |
+| **CV-65** | **A stale draft can never leave home, and the two rules that trap it were written apart.** `deriveStatus` returns `draft` before the clock is consulted, `isFinished` excludes `draft`, and `statusPriority` sorts it **above** completed | **Claude New** | 🟠 OPEN, **latent — nothing creates a draft today** (the create path writes `filling`). **The trap is the composition, which neither finding states alone:** `deriveStatus` checks `cancelledAt` first, so a cancelled draft *would* derive `cancelled` and leave — but `assertCancellationAllowed` refuses to cancel a draft and points at a discard route that **does not exist** (`qstash/service.ts:208`). So the exit is present in the deriving logic and closed by the guard. **Becomes reachable the day save-for-later ships**, which the create path's own comment anticipates |
 | **CV-63** | **CV-57's lock ordering does not prevent a deadlock.** Each deletion locks its own `accounts` row at `delete.ts:248` *before* the id-ordered candidate lock, so two people deleting at once who are candidates for each other's matches acquire X-then-Y and Y-then-X | **Claude New** | 🟠 OPEN, **note not blocker** — Postgres aborts one side with `40P01`, **nothing commits there and a retry succeeds**, which is why CV-57 merged at `f145bf2` rather than waiting. **What is wrong is the docblock**, which calls the ordering "the same deadlock discipline `revealRatings` uses" — the discipline does not cover the self-lock taken earlier. Fix the comment; fixing the code means folding the self-row into the ordered acquisition, which is more than this is worth. **Reading-level, and per CV-62 unprovable here** |
 | **CV-62** | **PGlite serialises transactions, so no test in this repo can prove a concurrency property.** Two transactions started together run `A:begin → A:commit → B:begin → B:commit`; the second does not start until the first finishes | OG (filed) | 🔴 OPEN, harness — **measured, not reasoned**: a probe with a 200ms sleep in the first transaction. A test named for a race will pass against an implementation with no protection at all. **The workable shape is CB-14's** — inject the interleaving at an application seam between the read and the write, which is why `keeps a token refreshed while the send was in flight` is a real proof. Anything needing true concurrency needs a real Postgres with two connections, which is infrastructure the owner would have to want |
 | **CV-61** | **The rating window keys on kickoff; match end is the better key.** Reveal fires at `kickoffAt + durationMin + 24h`, so reveal order is *end* order — keyed on end, the overlapping-match case is ordered by construction rather than repaired | **whoever next opens `rating/service.ts`** | 🔴 OPEN, **refinement not defect** — `dc99ed3`'s sort makes kickoff safe, and the recorded reason for not taking it now is that it is safe, **not that the keys are equivalent**. Cheap when taken: one more column in the history select; `matchEndsAt` and `durationMin` both already exist. Reveal-time keying was considered and refused — it would make the audit chain perfect and the semantics wrong, since a March match revealed in August would count as recent form |
