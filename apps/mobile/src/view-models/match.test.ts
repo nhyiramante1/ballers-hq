@@ -4,7 +4,7 @@ import { createMockApi } from '@campus-ball/shared/mock';
 import { describe, expect, it } from 'vitest';
 
 import type { MatchPlayer } from '@campus-ball/shared/contract';
-import { kickoffIsoFromParts, kickoffPartsFromText, defaultKickoffParts, DEFAULT_KICKOFF_HOUR, DEFAULT_KICKOFF_MINUTE, acceptsActions, canApproveGuest, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, orderMatches, requiredRoleBlocker, rsvpCopy, separateRoster, statusLabel, viewerOwnsRole, recentMatches } from './match';
+import { showsPreMatchSections, playedOnLabel, kickoffIsoFromParts, kickoffPartsFromText, defaultKickoffParts, DEFAULT_KICKOFF_HOUR, DEFAULT_KICKOFF_MINUTE, acceptsActions, canApproveGuest, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, orderMatches, requiredRoleBlocker, rsvpCopy, separateRoster, statusLabel, viewerOwnsRole, recentMatches } from './match';
 
 /** Kickoff 4:30 PM EDT, so the T-2h drop-out cutoff falls at 2:30 PM local / 18:30Z. */
 const KICKOFF = '2026-08-22T20:30:00.000Z';
@@ -498,6 +498,37 @@ describe('kickoffPartsFromText', () => {
 
     expect(january && kickoffIsoFromParts(january)).toBe('2026-01-15T21:00:00.000Z');
     expect(july && kickoffIsoFromParts(july)).toBe('2026-07-15T20:00:00.000Z');
+  });
+});
+
+describe('showsPreMatchSections', () => {
+  /**
+   * **The owner's "too much info", as a rule.** A completed match was showing a predicted
+   * turnout, an RSVP section whose body pointed at another section, and the same two people a
+   * second time tagged with an RSVP that stopped meaning anything at kickoff.
+   */
+  it.each(['completed', 'settled', 'cancelled'] as const)('hides them once the match is over (%s)', (status) => {
+    expect(showsPreMatchSections(status)).toBe(false);
+  });
+
+  it.each(['draft', 'filling', 'locked', 'at_risk', 'live'] as const)('keeps them while it is ahead (%s)', (status) => {
+    expect(showsPreMatchSections(status)).toBe(true);
+  });
+
+  /**
+   * `live` is the case worth naming: the ball is being played, and every one of those sections
+   * is still answering a live question — who is coming, whether you are in, who to check in.
+   */
+  it('keeps them during the match itself, not only before it', () => {
+    expect(showsPreMatchSections('live')).toBe(true);
+  });
+});
+
+describe('playedOnLabel', () => {
+  /** Replaces "Kickoff time reached", which said only that time had passed. */
+  it('says which evening the match was', () => {
+    expect(playedOnLabel('2026-08-22T20:30:00.000Z')).toMatch(/Aug 22/);
+    expect(playedOnLabel('2026-08-22T20:30:00.000Z')).toMatch(/4:30/);
   });
 });
 

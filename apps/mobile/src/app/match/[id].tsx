@@ -18,7 +18,7 @@ import { useMatch } from '@/hooks/use-match';
 import { canShareMatch } from '@/lib/share-match';
 import { loadFailureMessage } from '@/view-models/load-failure';
 import { addPlayerAvailability, attendanceReview, canRemovePlayer } from '@campus-ball/shared/match-rules';
-import { acceptsActions, canApproveGuest, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, separateRoster } from '@/view-models/match';
+import { acceptsActions, canApproveGuest, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, separateRoster, showsPreMatchSections, playedOnLabel } from '@/view-models/match';
 
 export default function MatchDetailScreen() {
   const params = useLocalSearchParams<{ id: string }>();
@@ -58,6 +58,11 @@ export default function MatchDetailScreen() {
   if (loading) return <Screen><ThemedText>Loading match…</ThemedText></Screen>;
   if (!match) return <Screen><ThemedText type="section">Match unavailable</ThemedText><ThemedText themeColor="textSecondary">{loadFailureMessage(error, 'This match could not be found.')}</ThemedText><ActionButton label="Back home" onPress={() => router.replace('/')} /></Screen>;
 
+  /**
+   * CV-84. One question — *is this match still ahead of us* — asked once and answered for every
+   * section that depends on it, rather than four separate status checks that can drift apart.
+   */
+  const live = showsPreMatchSections(match.status);
   const roster = separateRoster(match.players);
   const dropOutTerms = dropOutNotice(match, now);
   const open = acceptsActions(match.status);
@@ -91,12 +96,13 @@ export default function MatchDetailScreen() {
         <ActionButton label="Back" tone="secondary" onPress={() => router.back()} />
         <StatusPill status={match.status} />
       </View>
-      <CountStrip counts={match.counts} />
+      {/* CV-84. "~2 likely" is a forecast, and a played match has an outcome instead. */}
+      {live && <CountStrip counts={match.counts} />}
     </>
   );
   return (
     <Screen pinnedHeader={pinnedHeader}>
-      <View style={styles.heading}><ThemedText type="title">{match.venue.name}</ThemedText><ThemedText themeColor="textSecondary">{countdownLabel(match.kickoffAt, now)}</ThemedText></View>
+      <View style={styles.heading}><ThemedText type="title">{match.venue.name}</ThemedText><ThemedText themeColor="textSecondary">{live ? countdownLabel(match.kickoffAt, now) : playedOnLabel(match.kickoffAt)}</ThemedText></View>
       {canShareMatch(match.status) && <ShareMatchButton match={match} />}
       {match.notes && <ThemedText>{match.notes}</ThemedText>}
       {error !== null && <View style={styles.error}><ThemedText>{loadFailureMessage(error, 'Could not load this match.')}</ThemedText><ActionButton label="Reload" tone="secondary" onPress={refresh} /></View>}
@@ -141,7 +147,12 @@ export default function MatchDetailScreen() {
           )}
         </View>
       )}
-      <ThemedText type="section">Your RSVP</ThemedText>
+      {/*
+        CV-84. **Gone at full time rather than restated.** `closedCopy` said "what happened is
+        recorded above", so the section's whole content was a pointer to the section above it —
+        which is the duplication the owner reported, in its purest form.
+      */}
+      {live && <ThemedText type="section">Your RSVP</ThemedText>}
       {dropOutTerms && <ThemedText themeColor={dropOutTerms.tone === 'warning' ? 'warning' : 'textSecondary'}>{dropOutTerms.text}</ThemedText>}
       {/* The controls below are hidden rather than disabled once the server stops
           accepting them. A disabled button still says "this is a thing you could do";
@@ -168,11 +179,19 @@ export default function MatchDetailScreen() {
           match worth reading afterwards — but stop being claimable, which is the part
           the server refuses. */}
       {match.roles.map((role) => <RoleRow key={role.kind} role={role} viewerId={viewerId} disabled={pending || !open} onClaim={() => claimRole({ kind: role.kind })} onRelease={() => releaseRole({ kind: role.kind })} />)}
-      <ThemedText type="section">Verified squad · {roster.verified.length}</ThemedText>
-      {roster.verified.map((player) => <RosterRow key={player.id} player={player} disabled={pending}
-        onRemove={canRemovePlayer({ status: match.status, isHost: match.viewer.isHost, source: player.source })
-          ? () => { void removePlayer(player.id); }
-          : undefined} />)}
+      {/*
+        CV-84. **The same two people as "What happened", tagged `IN`** — an RSVP state that stops
+        meaning anything at kickoff. The record of who played is the one worth keeping.
+      */}
+      {live && (
+        <>
+          <ThemedText type="section">Verified squad · {roster.verified.length}</ThemedText>
+          {roster.verified.map((player) => <RosterRow key={player.id} player={player} disabled={pending}
+            onRemove={canRemovePlayer({ status: match.status, isHost: match.viewer.isHost, source: player.source })
+              ? () => { void removePlayer(player.id); }
+              : undefined} />)}
+        </>
+      )}
       {roster.pendingGuests.length > 0 && <><ThemedText type="section">Pending guests · {roster.pendingGuests.length}</ThemedText>{roster.pendingGuests.map((player) => <RosterRow key={player.id} player={player} disabled={pending}
         onApprove={canApproveGuest(match.status, match.viewer.isHost, player, { maxPlayers: match.maxPlayers, confirmed: match.counts.confirmed }) ? () => { void approveGuest(player.id); } : undefined} />)}</>}
       <AddPlayerControl
@@ -212,8 +231,14 @@ export default function MatchDetailScreen() {
           <ActionButton label="Rate players" onPress={() => router.push(`/rate/${match.id}` as never)} />
         </>
       )}
-      <ThemedText type="section">Check-in</ThemedText>
-      {match.viewer.hasCheckedIn ? (
+      {/*
+        CV-84. **Gone at full time, which also retires the tense bug the owner reported.**
+        `hasCheckedIn` never goes false, so this section said *"You are checked in"* — present
+        tense — about a match that had ended. Attendance is already stated as fact in "What
+        happened", so the honest fix is removal rather than a rewording.
+      */}
+      {live && <ThemedText type="section">Check-in</ThemedText>}
+      {live && (match.viewer.hasCheckedIn ? (
         <ThemedText themeColor="textSecondary">You are checked in.</ThemedText>
       ) : match.viewer.canCheckIn ? (
         <>
@@ -222,7 +247,7 @@ export default function MatchDetailScreen() {
         </>
       ) : (
         <ThemedText themeColor="textSecondary">Check-in opens 30 minutes before kickoff.</ThemedText>
-      )}
+      ))}
       {cancelOffer && (
         <View style={styles.cancelZone}>
           <ThemedText type="section">Call it off</ThemedText>

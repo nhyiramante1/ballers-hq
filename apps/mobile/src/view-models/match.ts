@@ -4,6 +4,8 @@ import { countsAsConfirmed, isFinished, rsvpCountsAsConfirmed, showsInRecent } f
 import { dropOutCountsAsNoShow, dropOutCutoff } from '@campus-ball/shared/reminders';
 import { zonedParts, zonedWallTimeToUtc } from '@campus-ball/shared/time';
 
+import { kickoffDateLabel, kickoffTimeLabel } from '@/components/create/kickoff-picker-labels';
+
 
 const statusPriority: Record<MatchSummary['status'], number> = {
   live: 0,
@@ -64,6 +66,41 @@ export function closedCopy(status: MatchSummary['status']): string {
  * the next person sees there are two". They were seen for weeks and stayed two. One declaration
  * is what actually stops them drifting.
  */
+/**
+ * Whether this screen is still describing a match that is *going to happen* — CV-84.
+ *
+ * **One predicate rather than four, because the four sections hide for one reason.** A
+ * forthcoming match and a finished one are different screens sharing a layout: likely turnout,
+ * your RSVP, the verified squad and check-in all answer *what is going to happen*, and at full
+ * time they stop being about anything. The owner's report was that a completed match shows the
+ * same two people twice and predicts a turnout for a game already played.
+ *
+ * **What survives is `What happened`, the roles, and rating** — the record and the one action
+ * still open.
+ *
+ * Keyed on {@link isFinished} rather than on a time comparison, so it agrees with the badge, the
+ * Recent section and the server's own derivation instead of being a fifth opinion about when a
+ * match is over.
+ */
+/**
+ * When a finished match was actually played — CV-84.
+ *
+ * **Replaces "Kickoff time reached", which the owner called fluff and which it is**: a countdown
+ * that has run out says only that time passed. A date says which evening this was, which is the
+ * question somebody opening a played match actually has.
+ *
+ * Formatted through `kickoffDateLabel` and `kickoffTimeLabel` rather than a fifth date format —
+ * they read the squad's wall clock, which is what CV-50 spent seven review rounds establishing.
+ */
+export function playedOnLabel(kickoffAt: string): string {
+  const parts = zonedParts(new Date(kickoffAt));
+  return `${kickoffDateLabel(parts)} · ${kickoffTimeLabel(parts)}`;
+}
+
+export function showsPreMatchSections(status: MatchSummary['status']): boolean {
+  return !isFinished(status);
+}
+
 export function orderMatches<T extends MatchSummary>(matches: T[]): T[] {
   return matches
     .filter((match) => !isFinished(match.status))
