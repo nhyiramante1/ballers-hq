@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { orderByMatchEnd } from "./service";
+import { computePlayerRating } from "@campus-ball/shared/rating";
+
+import { orderByMatchEnd, windowRatings } from "./service";
 
 const m = (matchId: string, kickoff: string, durationMin: number) =>
   ({ matchId, kickoffAt: new Date(kickoff), durationMin });
@@ -54,5 +56,45 @@ describe("orderByMatchEnd", () => {
     const rows = [m("b", "2026-08-16T11:00:00.000Z", 30), m("a", "2026-08-16T10:00:00.000Z", 30)];
     orderByMatchEnd(rows);
     expect(rows.map((row) => row.matchId)).toEqual(["b", "a"]);
+  });
+});
+
+describe("windowRatings", () => {
+  const row = (matchId: string, score: number) => ({ matchId, score, raterCount: 3 });
+
+  /**
+   * **The assertion the database fixtures cannot make — CV-60.** `before` is the window with this
+   * match removed, not the live `profiles.rating`. Those two agree for a first rating and agree
+   * again whenever a profile is in step with its window, which is every case the existing
+   * fixtures build, so the old definition passed a green suite while meaning something else.
+   */
+  it("computes before from the window without this match", () => {
+    const chronological = [row("older", 99), row("current", 50)];
+
+    const { before, after } = windowRatings(chronological, "current");
+
+    expect(before).toBe(computePlayerRating([{ score: 99, raterCount: 3 }]));
+    expect(after).toBe(computePlayerRating([
+      { score: 99, raterCount: 3 },
+      { score: 50, raterCount: 3 },
+    ]));
+    expect(before).not.toBe(after);
+  });
+
+  /**
+   * **Consecutive reveals chain by construction**, which is the whole point: row N's `after` and
+   * row N+1's `before` are the same window, so a trajectory read in chronological order joins up
+   * instead of jumping wherever a reveal happened to fire late.
+   */
+  it("chains: one match's after is the next match's before", () => {
+    const first = [row("a", 99)];
+    const second = [row("a", 99), row("b", 50)];
+
+    expect(windowRatings(first, "a").after).toBe(windowRatings(second, "b").before);
+  });
+
+  /** A lone match has nothing before it, and the engine's own starting point answers that. */
+  it("gives an empty prior window the starting rating", () => {
+    expect(windowRatings([row("only", 50)], "only").before).toBe(computePlayerRating([]));
   });
 });
