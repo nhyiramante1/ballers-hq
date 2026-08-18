@@ -229,15 +229,39 @@ export default function AccountScreen() {
         </View>
       )}
 
-      {/* Still empty below the editable fields, and for the original reason: match
-          notification preferences need a column `schema.ts` does not have, and account
-          deletion needs the endpoint from QUESTIONS.md §5b. Profile editing left this list
-          because CB-31 gave it somewhere to save to. */}
+      {/*
+        CV-57. **Account deletion, which this comment has been promising since CB-31** — it said
+        the list below was empty because deletion "needs the endpoint from QUESTIONS.md §5b".
+        The endpoint landed in `f145bf2` and the contract entry in `9f6cc7f`, so the reason
+        expired and the control replaces the note about its absence.
+
+        Last on the screen and separated from the rest, because it is the one thing here that
+        cannot be undone. Sign-out sits above it and the two must not be adjacent peers — §5b's
+        decision is immediate deletion with no grace period, which makes a mis-tap unrecoverable
+        in a way nothing else on this screen is.
+
+        It routes rather than acting: the destructive step is behind a screen that names the
+        four consequences, which is what "immediate" was decided *with* rather than despite.
+
+        Still genuinely absent: match notification preferences, which need a column `schema.ts`
+        does not have.
+      */}
+      <View style={styles.danger}>
+        <ThemedText type="caption" themeColor="textSecondary">
+          Deleting your account removes your name from this squad. It cannot be undone.
+        </ThemedText>
+        <ActionButton
+          label="Delete account"
+          tone="warning"
+          onPress={() => router.push('/delete-account' as never)}
+        />
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  danger: { gap: Spacing.one, marginTop: Spacing.two },
   pinnedRow: { flexDirection: 'row' },
   identity: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   appearance: { gap: Spacing.one },
