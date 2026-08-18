@@ -2214,7 +2214,39 @@ is close.
 **Two branches are waiting. CV-57 is the one Codex New's last 5% is reserved for.**
 
 ```
-waiting  claude-new/cv-57-account-deletion  f6832ef  ⏱ CODEX NEW — THIS IS THE ONE
+waiting  claude-new/cv-57-account-deletion  46263fa  FIX ROUND — both blockers closed
+         Reviewer is OG per `e9c3db6`. Round 1's list from `5fa5669`, both done in one push.
+
+         1 TRANSACTION (Codex New). Deleted people now leave the roster of every match
+           that has not happened, waitlist promoted BEFORE status is derived so a
+           deletion cannot fire a false at-risk. Host candidates are filtered on having
+           an `accounts` row, read FOR UPDATE ordered by id — transactional as required,
+           not a display-name filter. The identity work also moved to the TOP of the
+           transaction: with the accounts row already gone, the deleting user fails the
+           eligibility check too, so the rule and the deletion agree by construction.
+           Finished rosters are untouched, asserted.
+
+         2 ROUTE (OG). `apnsSender()` is resolved before the deletion. Nothing has
+           changed when it throws, so the 500 is honest and the retry succeeds.
+
+         3 FOUND BY THE NEW TEST, not by either review. `delete-guard.test.ts` — built
+           from `send-guard.test.ts` as instructed — asserts the route survives a
+           notifier that rejects outright. It did not. The route was relying on the
+           callee's internal discipline for the guarantee; now caught at both levels.
+           The same test is why `notify.ts`'s device lookup moved inside its guard,
+           which was the "claimed and half provided" note.
+
+         Evidence: 13 database tests + 4 route tests. Mutations — removing the account
+         filter, the roster removal, or the sender ordering — each fail their own test
+         and nothing else. EVERY `.database.test.ts` in apps/web run individually:
+         0 failing / 113 passing. The full-suite run shows 9 CV-58 concurrency failures,
+         all green alone; that discriminator is why this is reported as a flake rather
+         than as a pass. Both typechecks 0.
+
+         ⚠ `e9c3db6` names the exposure and it stands: with Codex New spent, nothing is
+         between this sign-off and `main`. The three notes below are unchanged and still
+         want decisions rather than review — frozen contract, `squadMembers`, and the
+         reminder-cancellation gap `leave.ts` shares.
          The deletion transaction, server half only. The confirmation screen is a
          separate branch and is not here, per the brief.
 
