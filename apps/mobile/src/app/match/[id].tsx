@@ -193,6 +193,21 @@ export default function MatchDetailScreen() {
       <ThemedText type="section">Check-in</ThemedText>
       {match.viewer.hasCheckedIn ? (
         <ThemedText themeColor="textSecondary">You are checked in.</ThemedText>
+      ) : match.viewer.canRate ? (
+        <>
+          {/*
+            CV-37's way in. Placed on the same seam as check-in rather than in its own section
+            because the two never overlap: `canCheckIn` opens before kickoff and `canRate` only
+            after the final whistle, so this is the same slot at a later hour rather than a
+            second control competing with it.
+
+            Gated on the server's `canRate`, which already accounts for the window being open and
+            for the viewer having checked in. Re-deriving either here would be a copy that can
+            disagree with the refusal the server would send.
+          */}
+          <ThemedText themeColor="textSecondary">Rate the people you played with.</ThemedText>
+          <ActionButton label="Rate players" onPress={() => router.push(`/rate/${match.id}` as never)} />
+        </>
       ) : match.viewer.canCheckIn ? (
         <>
           <ThemedText themeColor="textSecondary">Check-in is open.</ThemedText>
