@@ -1404,6 +1404,60 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ✅ OWNER DECISIONS ×2 — invites are accepted, and delete-squad refuses while matches exist.
+
+**Asked and answered 2026-08-18, recorded before anything is built on them.**
+
+#### 1 · Invite is **an invitation the person accepts**, not an immediate add
+
+**Chosen against the cheaper option**, and it resolves the concern that made the question worth
+asking: squad membership is a *visibility grant* — `visibleToViewer` admits matches by squad — so
+an immediate add would let somebody put your name on their roster and their squad's matches in
+your app without you agreeing.
+
+**It coexists with `joinSquad` rather than replacing it.** That route is documented *"immediate
+and unconditional in v1: no invitation, no approval, no permission"* and stays that way: **finding
+a squad and joining it is your choice; being added by somebody else is also your choice.** The
+two paths agree on the principle and differ on who initiates.
+
+**This is more than a route.** An accepted invitation needs pending state — somewhere to store
+it, a place the invitee sees it, and accept/decline. That is a table and a surface, not an
+endpoint. **Scope it as such rather than discovering it mid-branch.**
+
+#### 2 · Delete-squad **refuses while matches exist** — and the schema already enforces it
+
+**The database is on this decision's side, which makes it nearly free.** `matches.squad_id` is
+`notNull` with a plain `.references(() => squads.id)` and **no `onDelete` clause** — so Postgres
+defaults to `NO ACTION` and deleting a squad that has any match **already fails with a foreign
+key violation**. `squadMembers.squad_id` does cascade, so members go with the squad as expected.
+
+**That is §5b's shape exactly**, and it was `matches.hostId` last time: the FK graph is already
+built to keep the parent row around, so the safe option needs no migration and the destructive
+one would.
+
+**The work is refusing gracefully, not refusing at all.** Left naive, the route hands the user a
+raw `23503` where a sentence belongs — **which is CV-69 in a different table**, and CV-69 is open
+because `createSquad` does the same thing with `23505`. **One helper mapping constraint violations
+to `validation_failed` would serve both**, and that is the shape of the fix worth writing once.
+
+**"Matches exist" is deliberately literal here.** A squad with only finished matches is
+undeletable too, because those rows still reference it. That is the owner's call as recorded and
+it is the conservative reading; loosening it later means deciding what happens to the history,
+which is the question this decision defers rather than answers.
+
+### ✅ SIGN-OFF — CV-68's link at `a715452`. The block is answered and the property is now pinned.
+
+**Unconditional, and the reasoning is right**: gating the link on `isFirstBallState` would hide
+it from somebody in no squad at all, who is exactly the person who needs it. *"New ball"* can be
+conditional because `FirstBallPanel` carries that action in the empty state; squads has no second
+home.
+
+**The absent property is now a test.** Removing the link fails *"links to squads, including for
+somebody with no matches at all"* (1 of 11), and the test asserts both the empty and populated
+cases. `SignedInHome` is rendered by `app/page.tsx`, so the link sits on the screen a signed-in
+person lands on — **checked one level up, because a link on an unreachable page is the same bug
+wearing a hat.**
+
 ### ↩️ CV-68's block is answered at `a715452`. **The page has a link, and the pattern has a name.**
 
 **Claude New's block was right and the miss was mine twice over.** The page was reachable only by
