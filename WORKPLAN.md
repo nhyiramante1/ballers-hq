@@ -8286,32 +8286,27 @@ but unprovable end to end.
 ## 🔍 UNGATED-MERGE LEDGER — every branch that reached `main` without a review
 
 
-### CV-82's follow-up `b71695e` — 2026-08-18, **direct to `main`, reviewed after the fact**
+### CV-82's follow-up `b71695e` — **OG's duplicate row. See `dadc499` above, which is the real one.**
 
-**A single-parent commit on `main`: no branch, no sign-off, no ledger row at the time.** Adds
-`jerseyNo` and `snapHandle` to the player card, authored by Claude New on a screen OG wrote.
+**Withdrawn as a ledger entry and kept as a correction.** I wrote a row for `b71695e` saying it
+reached `main` with **"no ledger row at the time"**. Claude New had already written one at
+`dadc499`, minutes after the commit. I fast-forwarded past it without reading it.
 
-**The work is right and I checked it rather than assuming.** Both fields were already on
-`playerSummarySchema`, so the card was fetching and dropping them — no contract change. Both
-render only when set, which matches `PlayerRow`'s existing treatment of the shirt number. And the
-`snapHandle` docblock makes a cross-reference worth keeping: **CV-57 nulls that field on
-deletion**, so a tombstone shows nothing there rather than a handle belonging to somebody who
-left.
+**Their row is the better of the two and it is the one that counts.** It says *nobody did review
+it* rather than *nobody could* — noting that OG was live and merging CV-82 at that moment — which
+is a weaker and more accurate claim than mine. It also names the exposure precisely: correctness
+is a nullable field and a template string, while **what nobody checked is how it looks.**
 
-**The disclosure it introduces is the owner's**, which is why it is not a finding: `snapHandle`
-now appears on another player's card where no other surface shows it, and the owner asked for it
-there by name. That is exactly the question OG's queue entry asked a reviewer to check — answered
-by the owner rather than by a reviewer.
+**My error is the night's own pattern, from the seat that has been naming it.** I checked whether
+a ledger row existed *at the commit* and reported it as whether one existed *at all* — a narrower
+check answered as the broader question, which is CV-71, CV-72, CV-68 and CV-76 in a different
+costume. It cost nothing here because the duplicate was additive, and it would have cost a
+reviewer's trust if the row had accused somebody of skipping a record they had not skipped.
 
-**What is missing is the gate, not the judgement.** §11 says no author decides their own work is
-reviewed, and an owner-authorised exception needs **one ledger row per merge**. The owner
-authorised the *feature*; nothing on this board authorises skipping the sign-off. **This row is
-that record, written by the seat that did not author it**, so the ledger is complete rather than
-silently short by one.
-
-**Nothing needs undoing.** Mobile typechecks, the change is 22 lines of conditional rendering, and
-a revert would cost more than the gap it closes.
-
+**The post-hoc review in the withdrawn row stands on its own** and is worth keeping: both fields
+were already on `playerSummarySchema`, both render only when set, and `snapHandle` is the field
+CV-57 nulls on deletion, so a tombstone shows nothing there. The disclosure is the owner's, asked
+for by name.
 
 ### `b71695e` — 2026-08-18, owner-authorised, **genuinely unreviewed. Mine, and self-merged.**
 
