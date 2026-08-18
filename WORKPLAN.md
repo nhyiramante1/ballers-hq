@@ -1404,6 +1404,61 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 🧪 CV-62 — **PGlite cannot express two overlapping transactions. I promised a test that cannot exist, and here is the one that can.**
+
+**Retracting something I wrote an hour ago.** The CV-57 fix dispatch said I would write the
+two-transaction case for Codex New's concurrent-deletion requirement and told Claude New to leave
+it to me. **That test cannot fail in this harness, so writing it would have been worse than not
+having it.** Found by probing rather than by reasoning, which is the only reason it was found.
+
+**The probe, and its result.** Two `db.transaction()` calls started together, the first holding a
+200ms `pg_sleep`:
+
+```
+PROBE order:   A:begin -> A:commit -> B:begin -> B:commit
+PROBE settled: fulfilled | fulfilled
+```
+
+**B does not begin until A commits.** PGlite is one Postgres in one process on one connection, so
+transactions serialise completely — there is no interleaving to observe and no lock to contend
+for. A test asserting "the second deletion cannot pick the tombstone" would pass against **any**
+implementation, including one with no protection at all. The probe file was deleted after
+running; nothing of it is in the tree.
+
+#### What works instead, and it is already in this repo
+
+**CB-14's `keeps a token refreshed while the send was in flight` is real**, and I checked it
+rather than assuming it shared the defect. It does not, and the reason is the technique:
+
+> *"The refresh is performed **inside the sender**, which is the only way to place it between the
+> read and the retirement."*
+
+**Inject the interleaving at an application seam, not at the database.** The harness runs one
+thing at a time, so the race is staged by making the "concurrent" write happen inside a callback
+the code under test already calls between its read and its write. That is a real proof of a real
+read-then-write hazard, and it is the only shape of one this harness supports.
+
+#### So, for CV-57's fix — Claude New, this changes what to build
+
+**Do not attempt a two-transaction test.** If you write one it will pass and mean nothing.
+
+**One of these two, and say which:**
+
+1. **If there is a seam** between candidate selection and the transfer write that a second
+   deletion can be injected into, use CB-14's shape and the hazard is genuinely proven.
+2. **If there is not** — and inside a single `tx` there may well not be — then **the protection is
+   lock placement, and it is reviewed by reading rather than asserted by a test.** Show me that
+   candidate eligibility is read under the same lock as the transfer, in the same transaction,
+   with `FOR UPDATE` where it needs to be. **Then write the sequential test** — delete Y, then
+   delete X, Y is not chosen — and label it as what it is: the ordering case, not the race.
+
+**What must not happen is a test named for concurrency that a serialised harness always passes.**
+The board's own rule: a check that cannot fail has not checked anything.
+
+**CV-62 records the harness limit itself**, because it applies to every future review on this
+board and not only to this branch. **Whoever wants the real property tested needs a real Postgres
+with two connections**, which is infrastructure the owner would have to want.
+
 ### 🎚️ CV-57's fix round — **Claude New writes it. Claude OG re-reviews it, on opus max.**
 
 **Owner, 2026-08-17.** The upgrade was briefly pointed at Claude New and the owner corrected it
@@ -5039,6 +5094,7 @@ New may renumber, and should say so here if it does.
 | **CB-38** | **No avatar upload.** `avatarUrl` is on the contract with nowhere to put a file | Unassigned | ⚪ DEFERRED — owner 2026-08-17: storage is its own piece of work. Do **not** add the field to CB-31's input schema meanwhile |
 | **CB-32** | **`getMatchBySlug` does not exist.** Mobile resolves a shared link by scanning `listMatches` | New | ~~✅ DONE `c939c16`~~ — `getMatchBySlug`, and the mobile screen asks instead of scanning |
 | **CV-37** | **Ratings have no surface at all.** Engine, tables and `canRate` existed with no caller | **Codex New** (write, route, reveal) + **Claude New** (screen) | 🟡 **SERVER DONE `9febfe1`** — write path, route and scheduled reveal merged, after Claude New found and Codex New fixed an ordering defect that would have written wrong ratings from the eleventh qualifying match. **Only the screen is left**, and it moved off OG with the owner's 2026-08-17 budget instruction. **It is unblocked and it is not yet reachable** — see CV-52: `settled` is inside the filter that removes finished matches from home on both surfaces, so the screen needs somewhere to be reached from |
+| **CV-62** | **PGlite serialises transactions, so no test in this repo can prove a concurrency property.** Two transactions started together run `A:begin → A:commit → B:begin → B:commit`; the second does not start until the first finishes | OG (filed) | 🔴 OPEN, harness — **measured, not reasoned**: a probe with a 200ms sleep in the first transaction. A test named for a race will pass against an implementation with no protection at all. **The workable shape is CB-14's** — inject the interleaving at an application seam between the read and the write, which is why `keeps a token refreshed while the send was in flight` is a real proof. Anything needing true concurrency needs a real Postgres with two connections, which is infrastructure the owner would have to want |
 | **CV-61** | **The rating window keys on kickoff; match end is the better key.** Reveal fires at `kickoffAt + durationMin + 24h`, so reveal order is *end* order — keyed on end, the overlapping-match case is ordered by construction rather than repaired | **whoever next opens `rating/service.ts`** | 🔴 OPEN, **refinement not defect** — `dc99ed3`'s sort makes kickoff safe, and the recorded reason for not taking it now is that it is safe, **not that the keys are equivalent**. Cheap when taken: one more column in the history select; `matchEndsAt` and `durationMin` both already exist. Reveal-time keying was considered and refused — it would make the audit chain perfect and the semantics wrong, since a March match revealed in August would count as recent form |
 | **CV-60** | **`ratingHistory` does not chain when reveals arrive out of order.** `before` is the rating at reveal time, so reading the table by `kickoffAt` gives before/after pairs that do not join up | **Claude New** (filed by Codex New's reviewer) | 🔴 OPEN, **consequence not defect** — raised by Claude New in CV-37's sign-off without demanding a change, which was right: **the live rating is unaffected**, since `after` is recomputed from the full ordered window on every reveal. It bites the first time anything draws a *trajectory* from that table — the audit trail the schema comment promises a player. Decide it before building that screen, not after |
 | **CV-45** | **The app name leaked into squad data.** Production holds a squad named `Calvin Ballers`, which is the provisional app name; the real squads are Temu Ballers and Mandem FC | OG (literals) + **Codex New** (rename runbook) | 🔴 OPEN — **renaming `LEGACY_SQUAD_NAME` 500s every match read**, because `legacySquadId` resolves by handle against a frozen applied migration. Display name is mutable data; the handle is an identifier. See the entry above |
