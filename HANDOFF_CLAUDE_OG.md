@@ -1,32 +1,80 @@
 # Handoff — Claude OG
 
-> **Rewritten 2026-08-17 by the outgoing remote session, at the owner's instruction, on being
-> retired in favour of a local seat with full merge access.** That change is the point of this
-> rewrite: the previous session could not push to `main`, and most of what went wrong followed
-> from that one fact.
+> **Rewritten 2026-08-18 by the outgoing local session, at the owner's instruction, on retiring
+> the chat.** Everything above the roles section is current as of `b5e534f`.
 >
 > **Read `WORKPLAN.md` §11 and the newest §12 entries from `main` before acting.** Where this
-> file and the board disagree, the board wins.
+> file and the board disagree, **the board wins** — it moves several commits an hour and this
+> file does not.
 
-## Start here — and the first thing this file used to say is now done
+## Start here — one branch is held, and it is held on purpose
 
-> **Amended by the local seat, 2026-08-17.** The section below said two reviewed branches were
-> sitting off `main` and that merging them was the highest-value hour available. **Both are
-> merged: `6065d8e` (CV-48 + CV-51's surface half + the SessionStart hook) and `fc5f949`
-> (CV-51's storage half).** The suite came up 98/98 on the merged tree and all four workspaces
-> typecheck.
->
-> **The review queue is empty as of that date** — every remaining unmerged branch was checked
-> file by file and its content is already on `main`. They are stale pointers, not work.
->
-> **What replaces it: read the DISPATCH entry at the top of `WORKPLAN.md` §12.** The owner
-> redistributed the queue that day — Codex New takes CV-52 *before* CV-37, Claude New takes
-> CV-50, the phase-2 sweep and CV-36's `auto` half, and this seat writes almost no feature code.
->
-> **CV-51 is merged and still not struck**, deliberately: nothing in the suite can see the
-> keychain path or the Account screen. Deleting `nativeThemeStorage()` at the call site passes
-> all 199 mobile tests. **The owner's phone is the only proof**, and the check is Account →
-> APPEARANCE → Theme → switch → force-quit → reopen.
+**`claude-new/cv-80-ui-pass` (`5fd43b4`) is the only unmerged work.** It is good and I did not
+merge it: **the owner parked CV-80's implementation** and nothing on the board unparks it. Do not
+merge it on the strength of it being ready. **Ask.**
+
+If the owner says yes, the judgement worth arguing with is whether the two *openers* — "Cancel
+this ball", "Delete account" — should carry the destructive tone when neither tap is itself
+irreversible. The two confirms are not arguable.
+
+**Everything else is on `main`.** The other branches listed as unmerged are stale pointers whose
+content already landed; they were checked file by file on 2026-08-17.
+
+## What is waiting, in the order it will bite
+
+**1 · Build 6's field report (`b5e534f`) is the live work.** The owner's finished-match screen is
+*"a live screen in the wrong tense"* — a prediction about a match that happened, live-state copy
+at full time, the same people listed twice, and a `Your RSVP` heading whose body points elsewhere.
+**Claude New implements, you review.**
+
+**2 · A fourth frozen-file amendment is needed and not yet asked for.** Ratings have a write
+schema and **no read path**, so a rating is saved and nothing can ask for it back — that is the
+blank-on-return the owner reported. Cheapest shape follows CV-78: a field on the match viewer
+block carrying the viewer's own ratings. No schema, no migration. **The owner has granted three
+amendments this way; each was asked for on its own merits and none was stretched to cover a
+later one. Keep that.**
+
+**3 · Unassigned and unblocked:** CV-81's Recent show-more (parked), CV-69's duplicate-name race,
+the Former-player roster slot.
+
+## The thing this seat got wrong most, stated plainly
+
+**Seven defects in two days shared one shape: a mechanism confirmed correct with its
+reachability, coverage, or state assumed.** Not carelessness — each check was real and answered a
+narrower question than the one reported.
+
+```
+CV-71  the exit runs            …but not where it lands
+CV-72  the logic is right       …but it never renders
+CV-68  the page is correct      …but nothing links to it
+CV-76  the typecheck passed     …before the file was added
+CV-77  the service works        …and nothing calls it
+CV-80  no duplication in source …but it is conditional, and only shows on a finished match
+ledger a row was missing        …it existed, one commit later, unread
+```
+
+**§12 now carries the rule that came out of it: name the route a real person walks before calling
+anything done.** For a reviewer: **ask what makes the condition false before asking whether the
+body is right.** That single question would have caught four of the seven.
+
+**Three habits, all cheap, all earned:**
+
+1. **Assert the anchor before trusting a mutation.** A patch that does not apply looks exactly
+   like a codebase that does not care. This happened twice.
+2. **Run the gates last** — not "run them", which is easy, but *after the final edit*.
+3. **Anything that decides something moves out of the component.** `canViewProfile`,
+   `canLeaveSquad`, `postDeletionNavigation`, `orderByMatchEnd`, `windowRatings` were each
+   extracted after a defect. Doing it first is free.
+
+## What shipped in this session, so nobody re-derives it
+
+Ratings end to end and reachable · account deletion with its screen · the Recent section ·
+the squad surface on both apps, with invitations, leaving, and an invite picker · the Squad tab
+showing one squad with a switcher · player profiles from both rosters · light mode's pitch
+backdrop · the "You're in" badge on finished matches.
+
+**Six mobile surfaces shipped without a render test between them.** CV-56 is why and it is still
+deliberate — **the owner's device is the only instrument for all of it.**
 
 ## Who you are
 
