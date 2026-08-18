@@ -1437,6 +1437,45 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 🗂️ ASSIGNMENTS — **CV-79 to Claude New, the UI sweep to OG, and two rows filed.**
+
+**Owner, 2026-08-18.** Four instructions, and they run in parallel rather than in sequence.
+
+#### → Claude New — **CV-79, the Squad tab. Authorised and yours.**
+
+The design and the four constraints are in CV-79's row and its decision entry; the server change
+is authorised on the cheaper path (`10c3ba6`) — a filter on `/api/players`, not a new route.
+**Read the persistence point before writing anything**: `orderMySquads` sorts by member count, so
+an unstored default means the tab silently switches squads when somebody else joins one. **OG
+reviews.**
+
+#### → OG — **CV-80, a mobile UI sweep, while CV-79 is in flight.**
+
+Owner's words: *"so we don't have unnecessary elements, duplicated elements, and then so that we
+can also work with colour schemes on some buttons so they encourage and discourage others, and
+just so that the UI generally feels cleaner."*
+
+**Not a redesign.** Three things: remove what is duplicated, cut what earns nothing, and **make
+tone carry intent** so a destructive control never looks like an encouraged one. **Findings become
+register rows before they become fixes** — the phase-2 rule still stands even though the sweep it
+governed is paused.
+
+#### ⚪ CV-81 — parked, and the owner said so explicitly
+
+Recent should show the last *n* with **Show more** / **Show less** rather than an endless scroll.
+**Parked, not queued.** Worth knowing: `RECENT_WINDOW_MS` already caps it at 48 hours, so the
+scroll only gets long for a squad playing many matches in two days — real eventually, not yet.
+
+#### 🔴 CV-82 — viewing another player, answered with what is actually there
+
+**Server done, everything else missing.** `/api/players/[id]` exists and `routes.player()` is
+declared; **there is no client method, no screen, and `PlayerRow` has no `onPress`.** A declared
+contract path with no caller is the class §12's reachability rule was written for.
+
+The owner's framing is the requirement: *"when implemented it should be obvious as a feature"* —
+so **a labelled control, not a tappable row.** A row that happens to be pressable is a feature
+nobody finds, which is CV-68's unlinked page wearing a different shape.
+
 ### ✅ SIGN-OFF — CV-77 at `d866113`. **The block is answered, and the path is named as the new rule requires.**
 
 **Claude New reviewing — the first branch under §12's reachability rule**, so it is applied
@@ -7350,6 +7389,9 @@ New may renumber, and should say so here if it does.
 | **CV-72** | **The rating entry point never rendered.** The match screen's chain is `hasCheckedIn ? … : canRate ? …`, and **`canRate` is a subset of `hasCheckedIn`** — only a checked-in player may rate — so the first branch won every time | OG | ~~✅ FIXED `a51a479`~~ — **shipped unreachable in build 5 and found by the owner asking "where do I rate players".** The docblock defending the placement compared `canRate` to `canCheckIn`, the branch *below*; the one that shadowed it was above. Rating now has its own section, and the premise was false anyway: `hasCheckedIn` stays true forever, so that section talks about check-in long after the match. **Placement carries no rule to mutate, which is why nothing caught it** |
 | **CV-74** | **The pitch backdrop painted in the body text colour.** Six pages rendered `text-[color:var(--line)]` and `--line` was defined nowhere; `color` is inherited, so the invalid declaration fell back to the parent and `PitchBackdrop`'s `currentColor` drew near-black lines across a light page | OG | 🟡 **FIXED, awaiting review — `claude-og/cv-74-pitch-token` `f7b4925`.** Now `text-border`, defined in both themes and exposed through `@theme inline`. **Not a new defect: light mode becoming reachable is what made it visible**, so CV-51 is what surfaced it. Guarded by a grep rather than a render, because nothing behaved wrongly — `currentColor` resolves either way and a render test would pass. **The layout was checked first and is innocent**: the page header and `AuthedMatchView` both carry `mx-auto max-w-2xl` |
 | **CV-73** | **"85% show rate" beside "Matches played: 1".** One game cannot produce 85% | OG | ~~✅ FIXED `a51a479`~~ — **the arithmetic was right and the label lied.** `showRate` shrinks toward `PRIOR_SHOW_RATE` 0.8 at `PRIOR_WEIGHT` 3, so one attended match is exactly `(1+2.4)/4`. `reliabilityBadge` already refuses to judge under three matches; the tile was the only presentation ignoring that gate, printing a prior as an observed frequency two lines under "New — no history yet". `RELIABILITY_MIN_MATCHES` is now exported and shared; below it the tile reads `1 of 3 games`, which keeps the owner's 2026-08-13 decision that your own profile shows your real standing |
+| **CV-80** | **Mobile UI sweep: duplicated and unnecessary elements, and colour that does not steer.** Owner, 2026-08-18 | **OG** | 🟡 **ASSIGNED, in flight.** Not a redesign — remove what is duplicated, cut what earns nothing, and make tone carry intent so a destructive control never looks like an encouraged one. **Findings become register rows before they become fixes**, per the phase-2 sweep rule that still stands |
+| **CV-81** | **Recent grows without end.** It shows every `completed` match inside the window, so a busy squad scrolls forever | **unassigned** | ⚪ **PARKED by the owner 2026-08-18.** Show the last *n*, then **Show more** — which becomes **Show less** and, if matches remain, keeps offering **Show more**. Note it interacts with `RECENT_WINDOW_MS`: the 48-hour bound already caps this, so the ceiling only bites for a squad playing many matches in two days. Worth building when that is real rather than before |
+| **CV-82** | **You cannot look at another player's profile.** `/api/players/[id]` is live and `routes.player()` is declared — **no client method, no screen, and `PlayerRow` is not tappable** | **unassigned** | 🔴 OPEN — **capability with no surface, and a declared contract path with no caller**, which is CV-72 and CV-77's class. Owner: *"when implemented it should be obvious as a feature"* — a **View profile** control rather than a tappable row nobody discovers. Three of four layers missing; the server half is done |
 | **CV-79** | **The Squad tab should show one squad, not every registered profile.** `/api/players` returns every profile by the 2026-08-14 definition of "squad", which stopped being right the moment a second squad existed | **unassigned** | 🟡 **DECIDED 2026-08-18, not built.** Owner: *shows a squad you are in, lists its members, an option to view all your squads, and swap which one is displayed.* **Needs a server change** — a squad filter on `/api/players`, which is a `routes` entry and therefore a third frozen-file amendment. **Persist the selection**: `orderMySquads` sorts by member count, so an unstored default means the tab silently switches squads when somebody else joins one. Hide the switcher at one squad (CV-51's stranded label); zero squads is unreachable while CV-67 holds |
 | **CV-77** | **Squad invitations.** Decided 2026-08-17 (accepted, not immediate) and unbuildable until the owner unfroze two files | OG | 🟡 **BUILT, awaiting review — `claude-og/squad-invitations` `2038e0a`.** Schema, migration (**applied to Neon by the owner**), contract, service, three routes, mock, client seam, mobile section. **An invitation never grants membership; accepting writes through `joinSquadMembership`**, so `squad_members` stays the single source of truth and no existing reader learns invitations exist — the reason a separate table beat a status column. Mutating an invite to grant membership fails 3 of 8 database tests. **No surface on web yet**, and nobody has been invited |
 | **CV-71** | **Signing in after deleting your account landed on the deleted account's screen.** `delete-account` replaced only its own stack entry, leaving `/account` beneath it; `signInLanding` returns you *back* when `router.canGoBack()` is true, so a new account opened on the old one's Account screen — still rendering its data, because the component had never unmounted | OG | ~~✅ FIXED~~ — **mine, shipped in the ungated merge, found by the owner on a device within the hour.** `postDeletionNavigation` now dismisses the stack first. **`signInLanding` is unchanged and was never wrong**: returning where you came from is right in general and misfires only here, because the place you came from belongs to an account that no longer exists — this screen's fact to know, not sign-in's. **The rule moved into a view-model** so a test holds it; reinstating the defect fails that test |
