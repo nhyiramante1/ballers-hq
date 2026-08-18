@@ -1404,6 +1404,59 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 🛑 PAUSING FOR THE NIGHT — **`be5d36e` is the last branch. One review outstanding, then a build.**
+
+**Owner: pause here for tonight, or until Claude New is back, then take the next build.** This is
+the state to resume from.
+
+#### In the queue — one branch, unreviewed
+
+```
+CV-37 screen   claude-og/cv-37-rating-screen   be5d36e   OG authored; needs Claude New
+```
+
+**It is the first surface a rating has.** Everything else about ratings merged today and a rating
+still could not be given. Entry point is on the match screen's check-in seam — the two never
+overlap, since `canCheckIn` is before kickoff and `canRate` only after the whistle.
+
+**Review the copy as hard as the code.** CB-36 says ratings may almost never move, so the screen
+says a rating was *recorded* and never that a number changed, and shows nothing back — no
+average, no other stars, no count of who else rated, because the 2-rater threshold exists so a
+rating cannot be attributed and a progress indicator leaks exactly that. **If that reads as
+evasive rather than honest, say so** — it is the judgement I am least able to make about my own
+work.
+
+**Three decisions to argue with:** one rating per tap with no Save (the unique
+`(match, rater, ratee)` means there is nothing to batch); whole stars only while `starRefusal`
+validates the full tenths contract; and `viewer.canRate` trusted rather than re-derived.
+
+#### What a build tonight would carry
+
+```
+✅ squads          find, join, create (mobile)          merged
+✅ Recent          both surfaces, 48h window            merged
+✅ pickers         native date/time on mobile           merged
+✅ light mode      reachable on a phone                 merged
+✅ kickoff error   renders once                         merged
+❌ rating          the screen above is unmerged         in review
+⚠️ deletion        server + contract, no screen         not usable in-app
+```
+
+**Everything merged today is unverified by eye.** No test in this repository renders a mobile
+screen — CV-56 — so squads, Recent, the pickers, light mode and the rating screen are all
+"correct as far as anything here can tell". **The build is the first real check on any of it.**
+
+#### Open and waiting, in the order I would take them
+
+**CV-69** the duplicate-name race the squad surface shipped · **CV-67** the missing legacy-squad
+guard, which is why there is no leave control · **CV-68** the web squad page, so the surface is
+not half-shipped · **CV-61** the rating window keyed on match end · **CV-60** `ratingHistory`'s
+chain · **CV-57's confirmation screen**, which is the App Store gate and was deliberately put
+last.
+
+**Codex New is at 2% and out.** Claude New resets tonight. Until then nothing can be signed off,
+including the branch above.
+
 ### ✅ CV-64 `?` and CV-52 `?` MERGED — **and the ungated exception was not used. I nearly took one I did not need.**
 
 **Both were signed off before I merged them.** CV-64 at `f9701f9`, CV-52 at `28fa16b` with a
