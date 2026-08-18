@@ -1,5 +1,4 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
-import { z } from "zod";
 import {
   accounts,
   events,
@@ -82,34 +81,20 @@ export function anonymisedEmail(userId: string): string {
 }
 
 /**
- * The response shape, declared **here rather than in `packages/shared/src/contract.ts`**.
+ * Everything the deletion did, including what only the server needs — CV-66.
  *
- * That file is frozen and a change to it needs the owner's explicit decision, not a
- * workaround. Nothing in this branch requires one: `routes.me` already exists, `DELETE` needs
- * no input schema, and the only consumer of the outcome is the confirmation screen, which is a
- * separate branch. **When that screen lands the schema should move to the contract**, where
- * `leaveSquadOutcomeSchema` sets the precedent — and that move is the moment to ask.
+ * **Named apart from the contract's `DeleteAccountOutcome` on purpose, because they were once
+ * the same word and that was a trap.** This one is wider: it carries `newHostId` and
+ * `notifyUserIds`, the confirmed roster of a cancelled match, so `notify.ts` can reach those
+ * people. The contract's is what crosses the wire, and it declares neither.
  *
- * Parsing on the way out anyway, so the route keeps the same discipline as every other one.
+ * **The privacy property depends on which of the two the route parses against**, and the
+ * intuitive import — this module, where `deleteAccount` lives — is the wrong one. Zod strips
+ * undeclared keys silently, so the mistake fails nothing and says nothing. One name for both
+ * shapes made that mistake easy to make and impossible to see; two names make it visible at
+ * the import.
  */
-export const deleteAccountOutcomeSchema = z.object({
-  transferred: z.array(z.object({
-    matchId: z.string(),
-    slug: z.string(),
-    venueName: z.string(),
-    newHostId: z.string(),
-    newHostName: z.string(),
-  })),
-  cancelled: z.array(z.object({
-    matchId: z.string(),
-    slug: z.string(),
-    venueName: z.string(),
-    reason: z.string(),
-    notifyUserIds: z.array(z.string()),
-  })),
-});
-
-export type DeleteAccountOutcome = {
+export type DeleteAccountEffects = {
   transferred: {
     matchId: string; slug: string; venueName: string; newHostId: string; newHostName: string;
   }[];
@@ -151,7 +136,7 @@ export function cancellationNotification(slug: string, venueName: string): PushN
 }
 
 /** Matches whose reminders the caller must cancel, outside the transaction. Mirrors `leave.ts`. */
-export function cancelledMatchIds(outcome: DeleteAccountOutcome): string[] {
+export function cancelledMatchIds(outcome: DeleteAccountEffects): string[] {
   return outcome.cancelled.map((entry) => entry.matchId);
 }
 
@@ -222,7 +207,7 @@ function canCancel(status: string): boolean {
 export async function deleteAccount(
   db: Db,
   args: { userId: string; now?: Date },
-): Promise<DeleteAccountOutcome> {
+): Promise<DeleteAccountEffects> {
   const now = args.now ?? new Date();
   return db.transaction(async (tx) => {
     const [existing] = await tx.select({ id: users.id }).from(users)
@@ -271,8 +256,8 @@ export async function deleteAccount(
       .innerJoin(venues, eq(venues.id, matches.venueId))
       .where(eq(matches.hostId, args.userId));
 
-    const transferred: DeleteAccountOutcome["transferred"] = [];
-    const cancelled: DeleteAccountOutcome["cancelled"] = [];
+    const transferred: DeleteAccountEffects["transferred"] = [];
+    const cancelled: DeleteAccountEffects["cancelled"] = [];
 
     for (const match of hosted) {
       const loaded = await loadMatchForUpdate(tx, match.id);
