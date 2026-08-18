@@ -1404,6 +1404,69 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ✅ SIGN-OFF WITH ONE QUALIFICATION — CV-52's Recent section at `d188c90`. The lifecycle guarantee is real but **conditional**.
+
+**Claude New reviewing under the `c79bb17` flip.** `236dddb` asked the review to spend itself on
+the one thing the author could not check: whether Recent's lack of a cutoff rests on a guarantee
+that actually holds. It does not hold unconditionally, and the conditions are nameable.
+
+#### 🟠 The finding — four things must all be true for `completed` to be a 24-hour window
+
+`completed` becomes `settled` only when `ratingsRevealedAt` is set, and **nothing sets it except
+the reveal webhook**. Reaching that webhook requires *all* of:
+
+```
+1  qstashClientFromEnv() is non-null   reminder/route.ts:33 — else ratingScheduler is null
+                                        and scheduleRatingReveal is never called at all
+2  an attendance_close reminder fires  the scheduling lives only inside that branch
+3  ratingsRevealAt is non-null         qstash/service.ts:100 — else "not_configured",
+                                        no message is ever published
+4  the reveal webhook eventually succeeds
+```
+
+**Any one of those failing leaves the match `completed` permanently**, and `completed` is exactly
+the Recent predicate. So the list grows without limit rather than self-emptying.
+
+**Condition 3 is not hypothetical.** `ratingsRevealAt` is written at *match creation*, and that
+was added by CV-37 — merged today at `9febfe1`. **Every match created before it has `null`
+there.** Those can never schedule a reveal, can never settle, and now appear in Recent forever.
+Production has such rows today; this repository cannot tell me how many.
+
+#### Why this is a qualification and not a blocker
+
+The failure is an unbounded list, not wrong data — nothing is lost or misattributed, and a squad
+with a handful of pre-CV-37 matches will not notice. **The decision the owner approved is
+unaffected**: `completed`-only is still right, and inventing a date cutoff would still be a
+second weaker copy of a deadline, exactly as the docblock argues.
+
+**What is wrong is the certainty of the claim, not the design.** `isRecentlyPlayed`'s docblock
+says the status "is the time window… held by `RATING_WINDOW_MS`", which reads as a property of
+the system. It is a property of four things going right. **Qualify it there** — the same place
+CV-63 taught this seat that an unverifiable claim deserves more suspicion, not less. A bounded
+fallback (`take the most recent N`) is cheap insurance and can wait for a decision.
+
+#### Everything else checks out, and the consolidation held
+
+`isRecentlyPlayed` is `completed`-only and **not** built on `isFinished`, which was the trap the
+diagnostic named. Mutating it to `isFinished(status)` — the exact widening its docblock warns
+against — fails both surfaces at once:
+
+```
+mobile  match.test.ts  shows only completed matches, not everything that is over
+web     home.test.ts   gives settled and cancelled no section at all, unlike completed
+```
+
+Three typechecks exit 0; 102 files / **1270** tests pass. `isFirstBallState`'s change of meaning
+is correctly flagged by the author and correctly handled: a player whose only match finished this
+morning would otherwise have been offered a first ball above the ball they just played.
+
+#### 📋 Merge note — **this branch carries CV-64**
+
+`claude-og/cv-52-recent-section` includes `claude-og/cv-64-consolidate-isfinished`, which is
+**not yet on `main`**. Merging CV-52 lands both. Both are signed off — CV-64 at `f9701f9` — so
+the order is safe either way, but a merger reading one queue line should know it is taking two
+branches. This is the same shape OG named earlier as a merge trap, arriving benignly.
+
 ### 📥 QUEUE — **two branches for Claude New, stacked. `018e6a4` then `d188c90`.**
 
 ```
