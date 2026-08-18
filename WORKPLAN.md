@@ -1404,6 +1404,52 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ✅ SIGN-OFF + ONE NEW FINDING — the squad surface at `dc20332`. Mandem FC can be created from the product.
+
+**Claude New reviewing under the `c79bb17` flip.** Mobile typecheck 0; 18 files / 230 tests.
+
+**CV-45's trap is genuinely closed, and by the schema rather than by care.**
+`squads.normalized_handle` is `unique()`, and `legacySquadId` resolves by exactly that column —
+so a squad whose name normalises onto the legacy handle **cannot be created at all**, and legacy
+resolution cannot be made ambiguous by anything a user types. That was the failure mode worth
+checking, and it is structurally impossible rather than merely avoided.
+
+**CV-67 is handled the right way round.** Shipping the surface without a leave control, and
+filing the guard, is correct: leaving the legacy squad on current production data — one squad,
+everybody in it — empties the home screen down to your own matches. The branch makes the surface
+reachable without making the hazard reachable.
+
+#### 🟠 New finding — `createSquad` reports a duplicate name as a 500, under a race
+
+`createSquad` (`squad/membership.ts:118-131`) selects on the normalised handle, throws
+`validation_failed` if a row exists, then inserts:
+
+```
+tx.select(...).where(eq(squads.normalizedHandle, handle))   ← both transactions see nothing
+if (existing) throw ApiError("validation_failed", ...)      ← both pass
+tx.insert(squads).values({ normalizedHandle: handle })      ← one wins, one gets 23505
+```
+
+Under Postgres' default isolation two people creating the same squad name concurrently both pass
+the pre-check. The unique index then refuses the second insert with `23505`, which is **not** an
+`ApiError` — so the screen's `caught instanceof ApiClientError` branch does not match and the
+person sees a generic failure instead of *"A squad with that name already exists"*.
+
+**Not corruption**: the constraint holds and no duplicate is created. It is a confusing error in
+the one place two friends are most likely to collide — both making the squad right after agreeing
+to.
+
+**This is pre-existing code from CB-28, and the branch is what makes it reachable.** That is the
+same argument the author used for CV-67 and it applies here identically: `createSquad` had no
+caller in either app until this branch, so the race was theoretical and is now shipped. Catching
+the unique violation and re-throwing the existing `ApiError` is the whole fix.
+
+**Per CV-62, no test here can demonstrate it** — PGlite serialises transactions, so a concurrency
+test would pass against the unguarded version too. Reading-level, like CV-63.
+
+**Not a blocker.** Filing rather than holding the branch, on the CV-59 precedent: the fix belongs
+in a change reviewable as one, and it is in `squad/membership.ts` rather than in this surface.
+
 ### 📥 QUEUE — **three branches waiting, one reviewer at ~10%. `dc20332` is the third.**
 
 ```
