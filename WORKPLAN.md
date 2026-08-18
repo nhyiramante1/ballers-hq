@@ -1404,6 +1404,59 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 🗂️ SPLIT QUEUE — **OG and Claude New, roughly even, ordered by what a user feels.**
+
+**Owner: both seats are at comparable five-hour usage, so split the todos evenly and prioritise
+in the order a user feels the effect.** Codex New remains out.
+
+**Ordering principle, stated because it changes the order:** not severity, not age — **how
+quickly a person using the app runs into it.** A wrong number on the profile card outranks a
+race nobody will hit, and an unreachable control outranks a docblock.
+
+```
+#   item                                          feel        seat        state
+1   CV-72  rating control unreachable             immediate   OG          ✅ a51a479
+2   CV-73  85% show rate on one match             immediate   OG          ✅ a51a479
+3   badge  "You're in" on a finished match        immediate   Claude New  open
+4   CV-74  Former player holds a roster slot      high        Claude New  open
+5   squad  Squad tab lists every profile          high        owner call  see below
+6   CV-69  duplicate-name race → generic error    medium      Claude New  open
+7   CV-67  legacy-squad leave guard               blocks      Claude New  open
+8   CV-68  web squad page                         medium      OG          open
+9   CV-61  rating window keyed on match end       low         OG          open
+10  CV-60  ratingHistory chain                    low         OG          open
+```
+
+**Mine: 1, 2 (done), then 8, 9, 10.** **Claude New's: 3, 4, 6, 7.** Even by count, and split by
+lane — theirs are server rules and shared surfaces, mine are the web page and the rating-path
+refinements I already have the context for.
+
+#### #5 is not a defect and should not be fixed as one
+
+**The Squad tab lists every registered profile, and that is a recorded owner decision** —
+`player/service.ts` says so: *"The owner defined 'squad' as every registered profile on
+2026-08-14."* It was true while one squad existed. **Creating Mandem FC did not make it a bug; it
+made the decision obsolete.** Changing it is the owner's call, not an implementation task, and
+the question is narrow: **should the Squad tab show the squad you are in, now that there is more
+than one to be in?**
+
+Claude New's Finding A originally read this as a mislabelling and retracted that at `0a21c6b` —
+the caption is the app's name, which `LEGACY_SQUAD_NAME` merely shares. **The list is the real
+question and it needs a decision before anybody writes code.**
+
+#### What tonight's two fixes have in common, since it is now four in a row
+
+CV-71, CV-72, CV-73 and the badge item are all **correct logic placed where nothing could observe
+it fail** — a stack entry beneath a replace, a branch beneath a shadowing condition, a gate one
+presentation did not know about. **CV-56 is the multiplier**: no mobile screen is rendered by any
+test, so every decision taken inside a component is invisible until a person taps it. Three of
+the four were found by the owner on a device within an hour of shipping.
+
+**The cheap discipline that would have caught all of them: anything that decides something moves
+into a view-model.** That is already how CV-71 and CV-73 were fixed — the decision moved down a
+layer where a mutation can reach it. CV-72 could not be, and it is the one that shipped fully
+unreachable.
+
 ### 🧪 HOW TO TEST THE POST-MATCH AND PUSH PATHS — traced from the tree, with the blockers named first
 
 **Owner asked both. Neither works the way the obvious plan assumes**, so the blockers lead.
@@ -6149,6 +6202,8 @@ New may renumber, and should say so here if it does.
 | **CB-32** | **`getMatchBySlug` does not exist.** Mobile resolves a shared link by scanning `listMatches` | New | ~~✅ DONE `c939c16`~~ — `getMatchBySlug`, and the mobile screen asks instead of scanning |
 | **CV-37** | **Ratings have no surface at all.** Engine, tables and `canRate` existed with no caller | **Codex New** (write, route, reveal) + **Claude New** (screen) | 🟡 **SERVER DONE `9febfe1`** — write path, route and scheduled reveal merged, after Claude New found and Codex New fixed an ordering defect that would have written wrong ratings from the eleventh qualifying match. **Only the screen is left**, and it moved off OG with the owner's 2026-08-17 budget instruction. **It is unblocked and it is not yet reachable** — see CV-52: `settled` is inside the filter that removes finished matches from home on both surfaces, so the screen needs somewhere to be reached from |
 | **CV-64** | **`isFinished` is declared twice** — `apps/mobile/src/view-models/match.ts:20` exported, `apps/web/src/view-models/home.ts:9` private. Identical bodies today. It is the rule that empties the only list surface in the product | **Claude New** | 🔴 OPEN — **CV-49's shape on a load-bearing rule.** Kickoff parsing drifted for exactly this reason and CN-16 consolidated 20 copies of the confirmed-count predicate for it. **Consolidate BEFORE the rule changes, not after**: whatever is decided about where finished matches live gets implemented twice otherwise, and the second copy is the one that is forgotten. Found by the CV-52 diagnostic |
+| **CV-72** | **The rating entry point never rendered.** The match screen's chain is `hasCheckedIn ? … : canRate ? …`, and **`canRate` is a subset of `hasCheckedIn`** — only a checked-in player may rate — so the first branch won every time | OG | ~~✅ FIXED `a51a479`~~ — **shipped unreachable in build 5 and found by the owner asking "where do I rate players".** The docblock defending the placement compared `canRate` to `canCheckIn`, the branch *below*; the one that shadowed it was above. Rating now has its own section, and the premise was false anyway: `hasCheckedIn` stays true forever, so that section talks about check-in long after the match. **Placement carries no rule to mutate, which is why nothing caught it** |
+| **CV-73** | **"85% show rate" beside "Matches played: 1".** One game cannot produce 85% | OG | ~~✅ FIXED `a51a479`~~ — **the arithmetic was right and the label lied.** `showRate` shrinks toward `PRIOR_SHOW_RATE` 0.8 at `PRIOR_WEIGHT` 3, so one attended match is exactly `(1+2.4)/4`. `reliabilityBadge` already refuses to judge under three matches; the tile was the only presentation ignoring that gate, printing a prior as an observed frequency two lines under "New — no history yet". `RELIABILITY_MIN_MATCHES` is now exported and shared; below it the tile reads `1 of 3 games`, which keeps the owner's 2026-08-13 decision that your own profile shows your real standing |
 | **CV-71** | **Signing in after deleting your account landed on the deleted account's screen.** `delete-account` replaced only its own stack entry, leaving `/account` beneath it; `signInLanding` returns you *back* when `router.canGoBack()` is true, so a new account opened on the old one's Account screen — still rendering its data, because the component had never unmounted | OG | ~~✅ FIXED~~ — **mine, shipped in the ungated merge, found by the owner on a device within the hour.** `postDeletionNavigation` now dismisses the stack first. **`signInLanding` is unchanged and was never wrong**: returning where you came from is right in general and misfires only here, because the place you came from belongs to an account that no longer exists — this screen's fact to know, not sign-in's. **The rule moved into a view-model** so a test holds it; reinstating the defect fails that test |
 | **CV-70** | **A native build can ship a control whose server route is not deployed.** The owner tapped Delete account on a fresh build and got *"not available yet in this version of the app"* — `http-match-api.ts:97`, CV-46's bodyless-405 mapping, which is the client correctly reporting that **the deployment does not serve `DELETE /api/me`** | Owner (deploy) + **process** | 🔴 OPEN — **not a code defect.** The route is on `main` and the message is accurate; `apps/mobile` and `apps/web` are **separate release trains** and the build outran the deploy. **The rule this wants: when a feature pairs a new screen with a new route, the web deploy goes first.** Every remaining paired feature has the same exposure. Probe: `curl -i -X DELETE https://ball.nhyiramante.com/api/me` — 405 bodyless means undeployed, 401 with a body means live |
 | **CV-69** | **`createSquad` pre-checks the handle, then inserts, so concurrent creates of one name surface as a generic failure.** The loser hits the unique index with a raw `23505`, which is not an `ApiError`, so the client's `ApiClientError` branch never matches | **Claude New** (found) | 🟠 OPEN, **not a data bug** — no duplicate is created and the constraint holds; the defect is the message. **Pre-existing from CB-28 and shipped by the squad surface**, which gave `createSquad` its first caller — the same argument CV-67 was filed on, turned back on its author. Fix in `squad/membership.ts`: map the constraint violation to the `validation_failed` the pre-check already returns. **Per CV-62 no test here can reproduce the race** |
