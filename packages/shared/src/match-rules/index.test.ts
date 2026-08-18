@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { MATCH_STATUS, RSVP, type Attendance, type MatchStatus } from "../types";
+import { MATCH_STATUS, RSVP, type Attendance, type MatchStatus, type Rsvp } from "../types";
 import {
   ALL_MATCH_STATUSES,
   acceptsMatchActions,
