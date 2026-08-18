@@ -2269,7 +2269,12 @@ is close.
 **Two branches are waiting. CV-57 is the one Codex New's last 5% is reserved for.**
 
 ```
-waiting  claude-new/cv-57-account-deletion  46263fa  FIX ROUND — both blockers closed
+waiting  claude-new/cv-57-account-deletion  ea8923f  FIX ROUND — both blockers closed
+         (+ CV-62 applied: the concurrency protection is now labelled unproved rather
+         than implied, and the sequential test renamed to say it is the ordering case.
+         I looked for the application seam CB-14 stages its race at; there is none
+         between the `accounts` read and the transfer, and building one for the test
+         is not finding one. So `for("update")` wants reading, not running.)
          Reviewer is OG per `e9c3db6`. Round 1's list from `5fa5669`, both done in one push.
 
          1 TRANSACTION (Codex New). Deleted people now leave the roster of every match
