@@ -5000,7 +5000,7 @@ Mobile typecheck 0, 19 files / 250 tests.
 
 ### 📥 PARKED FOR CLAUDE OG — the review-and-merge queue. Check this before asking what to do.
 
-**Three branches are waiting. CV-57 is the one Codex New's last 5% is reserved for.**
+**Four branches are waiting. CV-57 is the one Codex New's last 5% is reserved for.**
 
 ```
 waiting  claude-new/cv-66-name-collision  cc5e1f5  cleanup of my own contract entry
@@ -5037,6 +5037,34 @@ waiting  claude-new/web-preview  4c623c0  a local web preview of apps/mobile, an
          stand-ins or no-ops. CV-56's "nothing renders a mobile screen" note is now half-true:
          layout, colour and copy are visible without a build; native-only behaviour still needs
          the owner's phone.
+
+waiting  claude-new/cv-92-snapchat-open-in-app  dfe610c  the app link works from inside
+         Snapchat's browser, and a fallback for browsers that swallow the fix too
+         Owner's report: "Open in Calvin Ballers" does nothing from a Snapchat-shared
+         link, works everywhere else. Diagnosed and half-built by a different Claude New
+         session before it hit its usage limit; I picked it up from source, not from its
+         summary -- re-verified the diagnosis against the actual files before building on it.
+
+         The button linked `${APP_SCHEME}://m/${slug}`, a custom scheme, not the universal
+         link (`https://ball.nhyiramante.com/m/slug`) both platforms already register.
+         Sandboxed in-app browsers block non-http(s) navigation from inside their own
+         WebView on principle -- an anti-churn measure, not a bug in their software.
+         `publicMatchUrl` moved from mobile's `share-match.ts` (its only caller until now)
+         into `packages/shared/linking`, so the app's own share links and this button
+         build the identical string -- one declaration rather than CV-49's two-parser
+         shape again. Second half: `isInAppBrowser`, read from the request via
+         `next/headers` server-side, shows a one-line "Open in Browser" fallback for the
+         narrower case the fix above cannot reach -- a browser that also suppresses the
+         OS-level universal-link handoff, not just the custom scheme.
+
+         Verified past the test suite: ran the real Next.js dev server against a live
+         database, not the mock, and hit the actual demo match. Rendered anchor is the
+         `https://` link; zero occurrences of `realballers://` anywhere on the page.
+         `curl -A` set to a real Snapchat iOS UA string gets the banner; a default UA
+         gets none. Three typechecks 0; full suite 1366/1381, 15 failed all CN-18.
+
+         Not live-reviewed by the owner the way CV-80/84/85 were -- a different, relayed
+         task -- so queued rather than merged on the same standing.
 
 merged today   6065d8e  CV-48 + CV-51 surface + the SessionStart hook   (sign-off 76f8f3a)
                fc5f949  CV-51 storage half                              (sign-off dc3f14c)
@@ -6471,6 +6499,8 @@ Deliberately after Phase 2, because polish applied over a defect hides it.
 | **CV-36 team mode** | Decided and deferred: keep the field, seam it when the backend lands. **Do not "fix" it by deleting the control** |
 | **CB-37** | Unique index on `users.snap_handle`. Frozen schema, needs a conflict check first |
 | **CB-28 remainder** | `createMatchInput` has no `squadId`, so a host cannot choose a squad. Invisible with one squad; immediate the moment Mandem FC exists |
+| **First-run "fill in your profile" screen** | Owner, 2026-08-19, explicitly parked rather than built: "should be parked for later if it involves a substantive change." It does — a new screen, first-load detection, a profile-completeness check, and navigation gating around it, not a one-file fix. Recorded so it is not lost, not designed here |
+| **Push a squad when someone calls a ball** | Owner, 2026-08-19, asked in passing: "what about notifying members of your squad whenever someone starts a ball." Checked before parking rather than assumed — no such trigger exists today; the push pipeline (CB-14) only handles kickoff reminders. Real feature: a new push trigger on match creation, squad-member enumeration, and a token lookup per member, on top of the transport CB-14 already proved. Backend-shaped — Codex New's lane once picked up |
 
 ---
 
