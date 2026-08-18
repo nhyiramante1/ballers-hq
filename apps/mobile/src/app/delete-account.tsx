@@ -115,6 +115,22 @@ export default function DeleteAccountScreen() {
 
   return (
     <Screen>
+      {/*
+        **A visible way back, because the gesture alone was not one.** The owner reported this
+        from a device: *"button for going back from the delete account is not there but you can
+        swipe to go back so it is there just not with a button."* The swipe worked the whole time;
+        an affordance nobody can see is not an affordance.
+
+        Placed at the top and styled `secondary`, which is where every other pushed screen in this
+        app puts it — `match/[id].tsx`, `check-in/[id].tsx`, `account.tsx`. A destructive screen is
+        the worst place to invent a new convention.
+
+        **"Keep my account" stays at the bottom and is not redundant with this.** They serve
+        different moments: this one is *"I opened the wrong thing"*, before reading; that one is
+        *"I have read what this does and I am not doing it"*, at the decision. The lower control is
+        also the one adjacent to the destructive button, which is where a hand hesitates.
+      */}
+      <ActionButton label="Back" tone="secondary" onPress={() => router.back()} />
       <ThemedText type="caption" themeColor="primary">ACCOUNT</ThemedText>
       <ThemedText type="title">Delete your account</ThemedText>
 
