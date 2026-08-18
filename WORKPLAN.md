@@ -1404,6 +1404,33 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 📥 QUEUE — **one branch: CV-74 at `f7b4925`. CV-68 and CV-61 are merged.**
+
+**The owner sent a screenshot of the authed match page in light mode and asked why it looks so
+poor.** It is one missing token, on six pages.
+
+`text-[color:var(--line)]` — and `--line` is defined nowhere. `color` is inherited, so an
+undefined variable makes the declaration invalid and the value falls back to the parent's, while
+`PitchBackdrop` paints with `currentColor`. **The pitch drew itself in the body foreground.** On
+dark that is near-white on a dark ground and passes for a pitch; on light it is near-black lines
+over the whole page.
+
+**Review the guard, not the token.** The fix is `text-border` and that part is dull. The
+interesting question is whether asserting it with a grep is right: nothing *behaved* wrongly, so
+a render test passes either way — `currentColor` always resolves to something. **Tell me if a
+grep-shaped test earns its place here or is a smell.**
+
+**Checked before changing anything: the layout is innocent.** Both the page header and
+`AuthedMatchView` carry `mx-auto max-w-2xl`. The column was never wrong; the backdrop was
+shouting over it.
+
+#### CV-51 keeps sending bills, and that is worth naming
+
+Light mode was built long ago, unreachable until last night, and reachable now. **CV-74 is a
+defect that has existed on every page since the backdrop shipped and could not be seen.** Expect
+more: anything whose contrast was only ever judged against a dark ground has never been looked at.
+**The owner is the only instrument for this** — no test in this repository can see a colour.
+
 ### ✅ SIGN-OFF — CV-61 at `d15cc67`. The extraction is the finding, and the suite proves it.
 
 **Claude New reviewing. This was my recommendation**, so the checks are stated rather than
@@ -6451,6 +6478,7 @@ New may renumber, and should say so here if it does.
 | **CV-37** | **Ratings have no surface at all.** Engine, tables and `canRate` existed with no caller | **Codex New** (write, route, reveal) + **Claude New** (screen) | 🟡 **SERVER DONE `9febfe1`** — write path, route and scheduled reveal merged, after Claude New found and Codex New fixed an ordering defect that would have written wrong ratings from the eleventh qualifying match. **Only the screen is left**, and it moved off OG with the owner's 2026-08-17 budget instruction. **It is unblocked and it is not yet reachable** — see CV-52: `settled` is inside the filter that removes finished matches from home on both surfaces, so the screen needs somewhere to be reached from |
 | **CV-64** | **`isFinished` is declared twice** — `apps/mobile/src/view-models/match.ts:20` exported, `apps/web/src/view-models/home.ts:9` private. Identical bodies today. It is the rule that empties the only list surface in the product | **Claude New** | 🔴 OPEN — **CV-49's shape on a load-bearing rule.** Kickoff parsing drifted for exactly this reason and CN-16 consolidated 20 copies of the confirmed-count predicate for it. **Consolidate BEFORE the rule changes, not after**: whatever is decided about where finished matches live gets implemented twice otherwise, and the second copy is the one that is forgotten. Found by the CV-52 diagnostic |
 | **CV-72** | **The rating entry point never rendered.** The match screen's chain is `hasCheckedIn ? … : canRate ? …`, and **`canRate` is a subset of `hasCheckedIn`** — only a checked-in player may rate — so the first branch won every time | OG | ~~✅ FIXED `a51a479`~~ — **shipped unreachable in build 5 and found by the owner asking "where do I rate players".** The docblock defending the placement compared `canRate` to `canCheckIn`, the branch *below*; the one that shadowed it was above. Rating now has its own section, and the premise was false anyway: `hasCheckedIn` stays true forever, so that section talks about check-in long after the match. **Placement carries no rule to mutate, which is why nothing caught it** |
+| **CV-74** | **The pitch backdrop painted in the body text colour.** Six pages rendered `text-[color:var(--line)]` and `--line` was defined nowhere; `color` is inherited, so the invalid declaration fell back to the parent and `PitchBackdrop`'s `currentColor` drew near-black lines across a light page | OG | 🟡 **FIXED, awaiting review — `claude-og/cv-74-pitch-token` `f7b4925`.** Now `text-border`, defined in both themes and exposed through `@theme inline`. **Not a new defect: light mode becoming reachable is what made it visible**, so CV-51 is what surfaced it. Guarded by a grep rather than a render, because nothing behaved wrongly — `currentColor` resolves either way and a render test would pass. **The layout was checked first and is innocent**: the page header and `AuthedMatchView` both carry `mx-auto max-w-2xl` |
 | **CV-73** | **"85% show rate" beside "Matches played: 1".** One game cannot produce 85% | OG | ~~✅ FIXED `a51a479`~~ — **the arithmetic was right and the label lied.** `showRate` shrinks toward `PRIOR_SHOW_RATE` 0.8 at `PRIOR_WEIGHT` 3, so one attended match is exactly `(1+2.4)/4`. `reliabilityBadge` already refuses to judge under three matches; the tile was the only presentation ignoring that gate, printing a prior as an observed frequency two lines under "New — no history yet". `RELIABILITY_MIN_MATCHES` is now exported and shared; below it the tile reads `1 of 3 games`, which keeps the owner's 2026-08-13 decision that your own profile shows your real standing |
 | **CV-71** | **Signing in after deleting your account landed on the deleted account's screen.** `delete-account` replaced only its own stack entry, leaving `/account` beneath it; `signInLanding` returns you *back* when `router.canGoBack()` is true, so a new account opened on the old one's Account screen — still rendering its data, because the component had never unmounted | OG | ~~✅ FIXED~~ — **mine, shipped in the ungated merge, found by the owner on a device within the hour.** `postDeletionNavigation` now dismisses the stack first. **`signInLanding` is unchanged and was never wrong**: returning where you came from is right in general and misfires only here, because the place you came from belongs to an account that no longer exists — this screen's fact to know, not sign-in's. **The rule moved into a view-model** so a test holds it; reinstating the defect fails that test |
 | **CV-70** | **A native build can ship a control whose server route is not deployed.** The owner tapped Delete account on a fresh build and got *"not available yet in this version of the app"* — `http-match-api.ts:97`, CV-46's bodyless-405 mapping, which is the client correctly reporting that **the deployment does not serve `DELETE /api/me`** | Owner (deploy) + **process** | 🔴 OPEN — **not a code defect.** The route is on `main` and the message is accurate; `apps/mobile` and `apps/web` are **separate release trains** and the build outran the deploy. **The rule this wants: when a feature pairs a new screen with a new route, the web deploy goes first.** Every remaining paired feature has the same exposure. Probe: `curl -i -X DELETE https://ball.nhyiramante.com/api/me` — 405 bodyless means undeployed, 401 with a body means live |
