@@ -1404,6 +1404,85 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 🔬 CV-52 DIAGNOSTIC — which rule removes which match, on which surface. Three findings, three suspicions cleared.
+
+**Claude New, owner-approved via `c46bf64`. Read-only: no code changed, nothing run against a
+database.** The brief was the cross-check nobody had done — four rules merged independently.
+
+#### The map, read from the tree
+
+```
+                        where it lives                              what it removes
+1 demo exclusion   server  match/service.ts:437 excludeDemoMatches   demo-hosted rows
+2 squad visibility server  match/service.ts:192 visibleToViewer      not (my squad | my roster | mine)
+3 terminal filter  BOTH    mobile match.ts:74 / web home.ts:66       completed | settled | cancelled
+4 draft handling   server  match/service.ts:429 + hostedDrafts       others' drafts; keeps my own
+```
+
+**Rules 1, 2 and 4 run once, on the server. Rule 3 runs twice, on each client, and never on the
+server** — the list endpoint returns finished matches and both clients drop them independently.
+
+#### 🔴 Finding 1 — the terminal filter is the whole of CV-52, and it is two copies of one rule
+
+Confirmed as OG recorded it: home is the only list surface in either app, so a finished match
+**leaves the product**. What the earlier read did not name is that **`isFinished` is declared
+twice** — `apps/mobile/src/view-models/match.ts:20` (exported) and `apps/web/src/view-models/home.ts:9`
+(private, not exported, not shared). The bodies are **identical today**, checked character by
+character.
+
+**That is CV-49's shape on the rule that empties the only list surface in the product.** Kickoff
+parsing drifted because it existed once per app; CN-16 consolidated predicates for the same
+reason. Whatever is decided about where finished matches live, **it will be implemented twice
+unless this becomes one declaration**, and the second copy is the one that gets forgotten.
+
+#### 🟠 Finding 2 — a draft never leaves home, which is finding 1 pointing the other way
+
+`deriveStatus` returns `draft` **before** the clock is consulted (`match/state.ts:101-102`), and
+`isFinished` does not include `draft`. So a draft whose kickoff passed last month still derives
+`draft`, still survives the filter, and still renders — sorted **above** completed at
+`statusPriority.draft = 4`. Terminal matches leave entirely; drafts never leave at all, and the
+same rule pair produces both.
+
+**Latent, and the entry says so rather than inflating it: nothing creates a draft today.** The
+create path writes `status: "filling"` and its own comment says it will "never create an
+unreachable draft through today's one-step API". This becomes reachable the moment the
+save-for-later flow that same comment anticipates arrives.
+
+#### 🟡 Finding 3 — the refusal points at a door that does not exist
+
+`assertCancellationAllowed` refuses a draft with *"Discard unpublished drafts instead of
+cancelling them"* (`qstash/service.ts:208`). **There is no discard route.** Nothing in
+`apps/web/src` implements one. A host holding a legacy draft is told to do the one thing the
+product does not offer, and cancelling — the thing they can reach — is refused.
+
+#### ✅ Three suspicions checked and cleared, so nobody re-derives them
+
+**Demo exclusion skips `hostedDrafts`.** `excludeDemoMatches` is applied to `rows` and not to the
+drafts concatenated with them (`service.ts:437-439`). **Not reachable**: `hostedDrafts` is scoped
+`hostId = userId`, so it can only leak to a viewer who *is* the demo host.
+
+**Server filters stored status; clients render derived status.** This looked like guaranteed
+divergence — I hit it myself writing CV-57's tests, where `status: "completed"` on a future match
+derived as `filling`. **It cannot diverge for `draft`**: `publishedAt` is not a column at all, it
+is synthesised at `repository.ts:52` as `row.status === "draft" ? null : row.createdAt`, so
+derived-draft and stored-draft are the same fact by construction.
+
+**Squad visibility hiding finished matches.** It does not. `visibleToViewer` admits anything in
+your squads, on your roster, or hosted by you — so a finished match you played is visible
+server-side and arrives at the client. **The unreachability is purely rule 3**, which means the
+fix has one place to go and does not need to touch CB-35's scoping.
+
+#### What this settles for the rating screen, and what it does not
+
+**Settled:** the route in is a rule-3 decision alone, on both surfaces, and it should be one
+declaration rather than two. Nothing in rules 1, 2 or 4 stands in the way.
+
+**Not settled, and still the owner's:** where a finished match becomes reachable. The shape is
+unchanged — `completed` needs 24 hours of reachability (`RATING_WINDOW_MS`, and vouching closes
+at `settled`), `settled` is archival and is the only part needing a limit, and `cancelled` has
+nothing to vouch or rate and can stay filtered. **The section's predicate must therefore not
+reuse `isFinished`**, which bundles all three.
+
 ### 🎯 NEXT BUILD — **squad selection and post-match rating are both "everything but the screen".** CV-52 goes first.
 
 **Owner asked where those two stand, as candidates for the next build. Inventoried against the
