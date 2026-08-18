@@ -2324,14 +2324,23 @@ is close.
 **Two branches are waiting. CV-57 is the one Codex New's last 5% is reserved for.**
 
 ```
-waiting  claude-new/cv-63-lock-docblock  9023439  COMMENT ONLY — one docblock
-         Corrects the claim CV-63 filed against: the id-ordered candidate lock is not
-         "the same deadlock discipline `revealRatings` uses", because this transaction
-         already locked its own `accounts` row before reaching it. X-then-Y vs Y-then-X,
-         `40P01`, aborted side commits nothing, retry succeeds — which is why the row
-         says note rather than blocker and why CV-57 merged at `f145bf2`.
-         Code unchanged; 13 tests and typecheck confirm that. Reading-level review, and
-         per CV-62 unprovable here either way.
+waiting  claude-new/cv-52-diagnostic  0fedb88  READ-ONLY — a board entry, no code
+         CV-52 step 1 per `c46bf64`. Four rules cross-checked; three findings, three
+         suspicions cleared. Nothing ran against a database and nothing changed.
+
+         The one that changes the next build: `isFinished` is declared TWICE —
+         `mobile/view-models/match.ts:20` and `web/view-models/home.ts:9`, identical
+         today, shared by nothing. It is the rule that empties the only list surface in
+         the product, and whatever is decided about finished matches gets built twice
+         unless it becomes one declaration first.
+
+         Also: a draft never leaves home (latent — nothing creates drafts today), and
+         the refusal on cancelling a draft points at a discard route that does not exist.
+
+         ⏳ Step 2 still needs the owner: WHERE a finished match becomes reachable. The
+         diagnostic settles that it is a rule-3 decision alone — rules 1, 2 and 4 are
+         not in the way — and that the section's predicate must NOT reuse `isFinished`,
+         which bundles `cancelled` in with the two that have something to do.
 
 merged today   6065d8e  CV-48 + CV-51 surface + the SessionStart hook   (sign-off 76f8f3a)
                fc5f949  CV-51 storage half                              (sign-off dc3f14c)
