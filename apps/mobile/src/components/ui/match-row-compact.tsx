@@ -38,7 +38,7 @@ export function MatchRowCompact({ match, onPress }: { match: MatchDetail; onPres
       </View>
       <View style={styles.marks}>
         <StatusPill status={match.status} />
-        <RsvpBadge rsvp={match.viewer.rsvp} />
+        <RsvpBadge match={match} />
       </View>
     </Pressable>
   );

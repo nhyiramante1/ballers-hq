@@ -58,7 +58,7 @@ const match = (overrides: Partial<MatchDetail> = {}): MatchDetail => ({
   teamMode: "none",
   notes: null,
   counts: { confirmed: 2, guestsPending: 0, expectedTurnout: null, checkedIn: 0 },
-  viewer: { isHost: false, rsvp: null, canCheckIn: false, hasCheckedIn: false, canRate: false },
+  viewer: { isHost: false, rsvp: null, canCheckIn: false, hasCheckedIn: false, canRate: false, attendance: "unknown" },
   players: [player({ id: "a" }), player({ id: "b" })],
   roles: [],
   ...overrides,
@@ -151,7 +151,7 @@ describe("AuthedMatchView — attendance", () => {
 
   it("offers the host the correction on the absence, and only there", () => {
     const html = renderToStaticMarkup(
-      <AuthedMatchView viewerId="user-host" match={finished({ viewer: { isHost: true, rsvp: "in", canCheckIn: false, hasCheckedIn: false, canRate: false } })} />,
+      <AuthedMatchView viewerId="user-host" match={finished({ viewer: { isHost: true, rsvp: "in", canCheckIn: false, hasCheckedIn: false, canRate: false, attendance: "unknown" } })} />,
     );
 
     expect(html).toContain("Vouch that Kofi was there");
@@ -168,7 +168,7 @@ describe("AuthedMatchView — attendance", () => {
     const html = renderToStaticMarkup(
       <AuthedMatchView
         viewerId="user-kofi"
-        match={finished({ viewer: { isHost: true, rsvp: "in", canCheckIn: false, hasCheckedIn: true, canRate: false } })}
+        match={finished({ viewer: { isHost: true, rsvp: "in", canCheckIn: false, hasCheckedIn: true, canRate: false, attendance: "unknown" } })}
       />,
     );
 

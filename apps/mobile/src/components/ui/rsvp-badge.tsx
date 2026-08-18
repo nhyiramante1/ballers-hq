@@ -1,6 +1,12 @@
 import { StyleSheet, View } from 'react-native';
 import type { Rsvp } from '@campus-ball/shared';
-import { rsvpBadge, type RsvpTone } from '@campus-ball/shared/match-rules';
+import { matchRowBadge, type RsvpTone } from '@campus-ball/shared/match-rules';
+
+/** What the badge needs to decide: the status, and the viewer's own state. */
+type MatchBadgeSubject = {
+  status: Parameters<typeof matchRowBadge>[0]['status'];
+  viewer: { rsvp: Rsvp | null; attendance: Parameters<typeof matchRowBadge>[0]['viewer']['attendance'] };
+};
 
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
@@ -21,9 +27,15 @@ import { useTheme } from '@/hooks/use-theme';
  * read as a slot waiting to be filled, and `out` is muted because a clean no is not
  * argued with.
  */
-export function RsvpBadge({ rsvp }: { rsvp: Rsvp | null }) {
+/**
+ * Takes the match rather than the answer, since CV-76: a finished match must not report an RSVP
+ * in the present tense, and that decision needs the status, which an `Rsvp` alone cannot carry.
+ * Renders nothing when `matchRowBadge` declines to claim anything.
+ */
+export function RsvpBadge({ match }: { match: MatchBadgeSubject }) {
   const theme = useTheme();
-  const badge = rsvpBadge(rsvp);
+  const badge = matchRowBadge(match);
+  if (!badge) return null;
 
   const tones: Record<RsvpTone, { background: string; border: string; text: string; dashed: boolean }> = {
     in: { background: theme.primary, border: theme.primary, text: theme.onPrimary, dashed: false },

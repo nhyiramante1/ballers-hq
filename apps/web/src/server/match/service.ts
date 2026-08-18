@@ -333,6 +333,8 @@ async function loadDetail(
         now >= checkinOpens &&
         now < checkinCloses,
       hasCheckedIn: viewerPlayer?.checkedInAt !== null && viewerPlayer !== undefined,
+      // CV-78. Already on the row; `hasCheckedIn` could not tell a no-show from an unrecorded match.
+      attendance: viewerPlayer?.attendance ?? "unknown",
       canRate: ratingWindowIsOpen({
         status,
         ratingsRevealAt: base.match.ratingsRevealAt ? new Date(base.match.ratingsRevealAt) : null,

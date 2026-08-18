@@ -104,6 +104,18 @@ export const matchViewerSchema = z.object({
   canCheckIn: z.boolean(),
   hasCheckedIn: z.boolean(),
   canRate: z.boolean(),
+  /**
+   * What the record says you did — CV-78, and the owner's second amendment.
+   *
+   * **`hasCheckedIn` could never answer this.** Not checked in means `no_show` *or* never
+   * recorded, so a finished match could only say "Played" or nothing, and the nothing covered
+   * three unrelated states. `attendance` distinguishes them, so silence narrows to the one case
+   * that is genuinely unknown.
+   *
+   * From `ATTENDANCE`, which `types.ts` already exports — this surfaces a fact the server holds
+   * in `matchPlayers.attendance` rather than introducing one.
+   */
+  attendance: z.enum(ATTENDANCE),
 });
 export type MatchViewer = z.infer<typeof matchViewerSchema>;
 

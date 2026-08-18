@@ -457,6 +457,45 @@ export type RsvpBadge = {
  * be a clean act — the drop-out rules exist to make it one — so the card states the answer
  * back and does not argue with it.
  */
+/**
+ * The badge a match row should carry, which is **not always about what you answered**.
+ *
+ * `rsvpBadge` maps an RSVP and nothing else, so a `completed` match in Recent read **"You're
+ * in"** about a game that had already finished — an intention stated in the present tense about
+ * the past. Found on a device once CV-52 gave finished matches somewhere to appear; before that
+ * they left the product and the rule was never wrong out loud.
+ *
+ * ## Why this says "Played" and never "Marked absent"
+ *
+ * **`MatchSummary`'s viewer block carries `rsvp` and `hasCheckedIn`, not `attendance`.** Adding
+ * attendance means amending a frozen `contract.ts`, and the asymmetry of what can be inferred
+ * makes that unnecessary for the honest half: **checked in implies you played**, while *not*
+ * checked in means `no_show` **or** simply never recorded — `ATTENDANCE_LABEL` excludes
+ * `unknown` for the same reason.
+ *
+ * So a finished match states the fact it has and stays silent otherwise. **Silence is the
+ * correct output here**, not a gap to fill later: telling somebody they were absent on the
+ * strength of a missing check-in would damage the one number this product stakes itself on.
+ *
+ * **That upgrade has now happened — CV-78.** The viewer block carries `attendance`, so the three
+ * truthful labels are reachable and **silence means genuinely unrecorded and nothing else**. It
+ * previously covered three unrelated states: never answered, said out, and said in without
+ * checking in. `no_show` takes the `out` tone rather than `in`, because it is not good news and
+ * should not be coloured like it.
+ */
+export function matchRowBadge(match: {
+  status: MatchStatus;
+  viewer: { rsvp: Rsvp | null; attendance: Attendance };
+}): RsvpBadge | null {
+  if (!isFinished(match.status)) return rsvpBadge(match.viewer.rsvp);
+  if (match.viewer.attendance === "unknown") return null;
+  return {
+    label: ATTENDANCE_LABEL[match.viewer.attendance],
+    tone: match.viewer.attendance === "no_show" ? "out" : "in",
+    nudge: false,
+  };
+}
+
 export function rsvpBadge(rsvp: Rsvp | null): RsvpBadge {
   switch (rsvp) {
     case "in":

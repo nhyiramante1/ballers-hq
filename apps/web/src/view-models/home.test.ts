@@ -40,7 +40,7 @@ function match(
       rsvp: viewerRsvp,
       canCheckIn: false,
       hasCheckedIn: false,
-      canRate: false,
+      canRate: false, attendance: "unknown",
     },
     ...matchOverrides,
   };
