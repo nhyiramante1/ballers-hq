@@ -134,7 +134,7 @@ export default function ProfileScreen() {
           </View>
 
           <View style={styles.stats}>
-            <StatTile label="Turning up" value={showRateCopy(player.showRate)} />
+            <StatTile label="Turning up" value={showRateCopy(player.showRate, player.matchesPlayed)} />
             <StatTile label="Timing" value={punctualityCopy(player.punctualityMinutes)} />
             <StatTile label="Matches played" value={String(player.matchesPlayed)} />
           </View>

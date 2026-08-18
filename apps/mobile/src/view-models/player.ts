@@ -1,4 +1,5 @@
 import type { PlayerSummary } from '@campus-ball/shared/contract';
+import { RELIABILITY_MIN_MATCHES } from '@campus-ball/shared/reliability';
 
 const badgeOrder: Record<PlayerSummary['badge'], number> = {
   always: 0,
@@ -18,8 +19,32 @@ export function ratingCopy(player: Pick<PlayerSummary, 'rating' | 'isProvisional
   return `${Math.round(player.rating)}${player.isProvisional ? ' · provisional' : ''}`;
 }
 
-export function showRateCopy(rate: number | null): string {
-  return rate === null ? 'New' : `${Math.round(rate * 100)}% show rate`;
+export function showRateCopy(rate: number | null, matchesPlayed = Number.POSITIVE_INFINITY): string {
+  if (rate === null) return 'New';
+  /**
+   * **CV-73. Below the badge's own threshold this states the record instead of a rate**, because
+   * a percentage there is not a measurement of anybody.
+   *
+   * The owner reported "85% show rate" beside "Matches played: 1" and said, correctly, that one
+   * game cannot produce 85%. It is not a bug in the arithmetic: `showRate` shrinks toward
+   * `PRIOR_SHOW_RATE` 0.8 with `PRIOR_WEIGHT` 3, so one attended match gives
+   * `(1 + 3×0.8) / (1 + 3)` — exactly 0.85. The model is right and the **label was lying**: it
+   * presents a prior as an observed frequency, on a screen that says "New — no history yet" two
+   * lines above and "Matches played: 1" one line below.
+   *
+   * **The threshold is `reliabilityBadge`'s own**, not a new one. That function already refuses
+   * to characterise anybody under three matches, and this tile was the one presentation ignoring
+   * the gate the rest of the product respects.
+   *
+   * **The count is shown rather than the tile being hidden**, which keeps the owner's 2026-08-13
+   * decision that your own profile shows your real standing: self-knowledge is not a public
+   * judgement. "1 of 3" is true, is the same information the gate is waiting on, and tells you
+   * what makes it resolve.
+   */
+  if (matchesPlayed < RELIABILITY_MIN_MATCHES) {
+    return `${matchesPlayed} of ${RELIABILITY_MIN_MATCHES} games`;
+  }
+  return `${Math.round(rate * 100)}% show rate`;
 }
 
 /**

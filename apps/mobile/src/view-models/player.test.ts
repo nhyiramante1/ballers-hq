@@ -2,6 +2,7 @@ import type { PlayerSummary } from '@campus-ball/shared/contract';
 import { describe, expect, it } from 'vitest';
 
 import { punctualityCopy, ratingCopy, showRateCopy, sortPlayers, ratingParts, showsReliabilityMark, squadShowRateCopy, squadSummary, badgeLabel } from './player';
+import { RELIABILITY_MIN_MATCHES } from '@campus-ball/shared/reliability';
 
 function player(displayName: string, badge: PlayerSummary['badge']): PlayerSummary {
   return { id: crypto.randomUUID(), displayName, avatarUrl: null, snapHandle: null, positions: [], jerseyNo: null, rating: 80, isProvisional: false, matchesPlayed: 5, badge, showRate: 0.8, punctualityMinutes: 0 };
@@ -68,5 +69,28 @@ describe('player card and squad presentation', () => {
   it('labels a new player as having no history rather than being unreliable', () => {
     expect(badgeLabel('new')).toBe('New — no history yet');
     expect(badgeLabel('flaky')).toBe('Sometimes misses');
+  });
+});
+
+describe('showRateCopy under the reliability threshold', () => {
+  /**
+   * **CV-73, reported from a device.** One attended match produced "85% show rate" beside
+   * "Matches played: 1" and under a badge reading "New — no history yet". The arithmetic is
+   * right — `showRate` shrinks toward a 0.8 prior with weight 3, so `(1 + 2.4) / 4` is exactly
+   * 0.85 — and the label was the lie: a prior presented as an observed frequency.
+   */
+  it('states the record rather than a percentage before the badge would judge', () => {
+    expect(showRateCopy(0.85, 1)).toBe(`1 of ${RELIABILITY_MIN_MATCHES} games`);
+    expect(showRateCopy(0.85, 2)).toBe(`2 of ${RELIABILITY_MIN_MATCHES} games`);
+  });
+
+  /** The same threshold `reliabilityBadge` uses, so the two presentations cannot disagree. */
+  it('gives the percentage once the badge is willing to characterise somebody', () => {
+    expect(showRateCopy(0.85, RELIABILITY_MIN_MATCHES)).toBe('85% show rate');
+  });
+
+  /** Unchanged: a null rate is somebody with nothing at all, and still reads New. */
+  it('still says New when there is no rate at all', () => {
+    expect(showRateCopy(null, 0)).toBe('New');
   });
 });

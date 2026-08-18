@@ -190,24 +190,31 @@ export default function MatchDetailScreen() {
           void addPlayer({ name });
         }}
       />
-      <ThemedText type="section">Check-in</ThemedText>
-      {match.viewer.hasCheckedIn ? (
-        <ThemedText themeColor="textSecondary">You are checked in.</ThemedText>
-      ) : match.viewer.canRate ? (
-        <>
-          {/*
-            CV-37's way in. Placed on the same seam as check-in rather than in its own section
-            because the two never overlap: `canCheckIn` opens before kickoff and `canRate` only
-            after the final whistle, so this is the same slot at a later hour rather than a
-            second control competing with it.
+      {/*
+        CV-72. **Its own section, because the first attempt put it inside the check-in chain and
+        that made it unreachable for everybody it was for.**
 
-            Gated on the server's `canRate`, which already accounts for the window being open and
-            for the viewer having checked in. Re-deriving either here would be a copy that can
-            disagree with the refusal the server would send.
-          */}
+        The chain begins `hasCheckedIn ? … : canRate ? …`, and **`canRate` is a subset of
+        `hasCheckedIn`** — the server only lets a checked-in player rate. So the first branch won
+        every time and the control never rendered once. The docblock justifying the placement
+        argued that `canCheckIn` and `canRate` never overlap, which is true and was the wrong
+        comparison: the branch that shadowed it was the one above, not the one below.
+
+        Check-in and rating are also not one seam at two hours. `hasCheckedIn` stays true forever,
+        so that section keeps saying "You are checked in" long after the match; rating is a
+        different question with its own window, and a section of its own cannot be shadowed by
+        somebody else's ternary.
+      */}
+      {match.viewer.canRate && (
+        <>
+          <ThemedText type="section">Rate players</ThemedText>
           <ThemedText themeColor="textSecondary">Rate the people you played with.</ThemedText>
           <ActionButton label="Rate players" onPress={() => router.push(`/rate/${match.id}` as never)} />
         </>
+      )}
+      <ThemedText type="section">Check-in</ThemedText>
+      {match.viewer.hasCheckedIn ? (
+        <ThemedText themeColor="textSecondary">You are checked in.</ThemedText>
       ) : match.viewer.canCheckIn ? (
         <>
           <ThemedText themeColor="textSecondary">Check-in is open.</ThemedText>
