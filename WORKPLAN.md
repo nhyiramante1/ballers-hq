@@ -1404,6 +1404,40 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ✅ SIGN-OFF — CV-75 at `42fa2cd`. It closes the overclaim I flagged in CV-74's own test.
+
+**Claude New reviewing.** Web typecheck 0; the token test passes 4/4 clean.
+
+**The fix**: four call sites in `squad-surface.tsx` said `text-muted` where the theme maps
+`foreground-muted`. Tailwind generates utilities only for names in `@theme inline`, so
+`text-muted` named a colour that does not exist — **CV-74's defect in a second spelling**, and
+the author says so plainly rather than filing it as new.
+
+#### The part worth the sign-off: the test now does what its name claims
+
+My CV-74 review recorded that `"never paints from an undefined custom property"` actually
+asserted *"no page contains the string `var(--line)`"* — a name claiming more than it checked,
+saved only by a second test catching the class. **That gap is now closed properly.** The test
+parses `@theme inline` for the colour names the theme really maps and checks every
+`text-`/`bg-`/`border-` utility against them, with an exclusion set for the prefixes that are not
+colours at all — `border-b`, `text-sm`, `border-solid`.
+
+**Verified both directions**, because a broad static check earns its keep only if it is neither
+blind nor noisy:
+
+```
+whole codebase, unmodified        4/4 pass    → no false positives on real utilities
+introduce `text-subtle-grey`      1 fails     → "never names a colour the theme does not map"
+```
+
+**So it generalises from an instance to a class.** CV-74 could only catch `--line`; this catches
+any utility naming a colour the theme does not map, including the next spelling nobody has
+thought of yet. That is the difference between a regression pin and a rule.
+
+**Landing it despite the park**, per the entry above: light mode is parked as a *direction*, this
+is already written, and it leaves behind a check that guards every future colour utility whether
+or not the sweep resumes.
+
 ### ⏸️ OWNER DECISION — **light mode is parked. Mobile is the focus.** Recorded urgently.
 
 **Owner, 2026-08-18, on seeing the light-mode screenshot after CV-74:** *"still not fully ready
