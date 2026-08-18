@@ -67,7 +67,7 @@ export function exampleMatch(now: Date = new Date()): MatchDetail {
     counts: { confirmed: 10, guestsPending: 2, expectedTurnout: 8, checkedIn: 0 },
     // `in` rather than null: the card renders the viewer's own status, and the state worth
     // demonstrating is the one the product exists to produce — you are in, and it is on.
-    viewer: { isHost: false, rsvp: 'in', canCheckIn: false, hasCheckedIn: false, canRate: false, attendance: "unknown" },
+    viewer: { isHost: false, rsvp: 'in', canCheckIn: false, hasCheckedIn: false, canRate: false, attendance: "unknown", ratingsGiven: [] },
     players: [],
     // The ball is claimed. An example showing an unclaimed required role would be showing
     // a match that cannot lock, next to a pill saying it has.

@@ -116,6 +116,21 @@ export const matchViewerSchema = z.object({
    * in `matchPlayers.attendance` rather than introducing one.
    */
   attendance: z.enum(ATTENDANCE),
+  /**
+   * **The ratings you have already given on this match — CV-85, owner's fourth amendment.**
+   *
+   * The rating screen could not show what you submitted, because nothing could ask: the contract
+   * had a write schema and no read path. The owner reported it as a rating that vanished — it had
+   * saved, and the screen had never been able to see it.
+   *
+   * **Stars, not the stored engine score.** The column is an integer and the scale is fractional,
+   * so the server converts through `engineScoreToRatingStars` — safe because the mapping is
+   * injective across all 41 admissible values, which CV-37's review measured.
+   *
+   * Keyed on `playerId` (the roster row), matching what `submitRating` answers with, so the
+   * screen joins it to the list it already renders rather than to a second id space.
+   */
+  ratingsGiven: z.array(z.object({ playerId: id, stars: z.number() })),
 });
 export type MatchViewer = z.infer<typeof matchViewerSchema>;
 

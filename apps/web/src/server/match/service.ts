@@ -1,7 +1,9 @@
 import { and, asc, eq, inArray, ne, or } from "drizzle-orm";
+import { engineScoreToRatingStars } from "@campus-ball/shared/rating";
 import {
   getDb,
   matchPlayers,
+  ratings,
   matchRoles,
   matches,
   profiles,
@@ -235,6 +237,15 @@ async function loadDetail(
     .where(and(eq(matches.id, matchId), visibleToViewer(db, userId)));
   if (!visible) throw new ApiError("not_found", "Match not found");
 
+  /**
+   * CV-85. Only this viewer's rows: ratings are double-blind until the reveal, so a query that
+   * fetched everybody's would be a leak waiting for a careless render.
+   */
+  const viewerRatings = await db
+    .select({ rateeId: ratings.rateeId, overall: ratings.overall })
+    .from(ratings)
+    .where(and(eq(ratings.matchId, matchId), eq(ratings.raterId, userId)));
+
   const playerRows = await db
     .select({ matchPlayer: matchPlayers, userName: users.name, userImage: users.image, profile: profiles })
     .from(matchPlayers)
@@ -335,6 +346,21 @@ async function loadDetail(
       hasCheckedIn: viewerPlayer?.checkedInAt !== null && viewerPlayer !== undefined,
       // CV-78. Already on the row; `hasCheckedIn` could not tell a no-show from an unrecorded match.
       attendance: viewerPlayer?.attendance ?? "unknown",
+      /**
+       * **CV-85. The read path the contract never had.** `ratings` held these rows the whole
+       * time; nothing could ask for them, so the rating screen reopened blank and looked as
+       * though a submission had been lost. Scoped to this viewer's own rows — the double-blind
+       * window means nobody sees anybody else's until the reveal.
+       *
+       * Converted to stars here rather than on the client, so the engine's units stop at the
+       * server boundary and only one place knows the mapping.
+       */
+      ratingsGiven: viewerRatings.flatMap((rating) => {
+        const row = playerRows.find((player) => player.matchPlayer.userId === rating.rateeId);
+        return row
+          ? [{ playerId: row.matchPlayer.id, stars: engineScoreToRatingStars(rating.overall) }]
+          : [];
+      }),
       canRate: ratingWindowIsOpen({
         status,
         ratingsRevealAt: base.match.ratingsRevealAt ? new Date(base.match.ratingsRevealAt) : null,

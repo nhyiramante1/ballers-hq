@@ -32,7 +32,7 @@ import {
   countsAsConfirmed,
   rsvpCountsAsConfirmed,
 } from "../match-rules";
-import { ratingStarsToEngineScore } from "../rating";
+import { engineScoreToRatingStars, ratingStarsToEngineScore } from "../rating";
 import { normalizeSquadHandle } from "../squad";
 import {
   createFixtureState,
@@ -276,6 +276,8 @@ function recompute(
   players: MockPlayerFixture[],
   currentUserId: string,
   now: Date,
+  /** CV-85: passed rather than closed over, so every caller states which ratings it means. */
+  ratings: readonly MockRating[] = [],
 ): MatchDetail {
   const confirmedPlayers = match.players.filter(countsAsConfirmed);
   const currentPlayer = match.players.find((player) => player.userId === currentUserId);
@@ -311,6 +313,16 @@ function recompute(
       hasCheckedIn: currentPlayer?.checkedInAt !== null && currentPlayer !== undefined,
       // The record, not the intent — mirrors `matchPlayers.attendance` on the server.
       attendance: currentPlayer?.attendance ?? "unknown",
+      /**
+       * CV-85. Stars rather than the stored score, matching the contract: the mock keeps ratings
+       * in engine units as the server does, so the conversion belongs on this side of the seam.
+       */
+      ratingsGiven: ratings
+        .filter((rating) => rating.matchId === match.id && rating.raterId === currentUserId)
+        .flatMap((rating) => {
+          const row = match.players.find((player) => player.userId === rating.rateeId);
+          return row ? [{ playerId: row.id, stars: engineScoreToRatingStars(rating.overall) }] : [];
+        }),
       canRate:
         match.status === "completed" &&
         currentPlayer?.checkedInAt !== null &&
@@ -383,7 +395,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
   }
 
   function updated(match: MatchDetail): MatchDetail {
-    const result = recompute(match, state.players, state.currentUserId, state.now);
+    const result = recompute(match, state.players, state.currentUserId, state.now, state.ratings);
     const index = state.matches.findIndex((candidate) => candidate.id === match.id);
     state.matches[index] = result;
     return copy(result);
@@ -422,13 +434,13 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
     async listMatches() {
       return copy(
         state.matches.map((match) =>
-          summary(recompute(match, state.players, state.currentUserId, state.now)),
+          summary(recompute(match, state.players, state.currentUserId, state.now, state.ratings)),
         ),
       );
     },
 
     async getMatch(matchId) {
-      return copy(recompute(findMatch(matchId), state.players, state.currentUserId, state.now));
+      return copy(recompute(findMatch(matchId), state.players, state.currentUserId, state.now, state.ratings));
     },
 
     /**
@@ -450,7 +462,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
 
     async getPublicMatch(slug) {
       return copy(
-        publicMatch(recompute(findBySlug(slug), state.players, state.currentUserId, state.now)),
+        publicMatch(recompute(findBySlug(slug), state.players, state.currentUserId, state.now, state.ratings)),
       );
     },
 
@@ -518,7 +530,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
           badge: host.badge,
         }],
         roles: input.requiredRoles.map((kind) => ({ kind, isRequired: true, claimedBy: null })),
-        viewer: { isHost: true, rsvp: "in", canCheckIn: false, hasCheckedIn: false, canRate: false, attendance: "unknown" },
+        viewer: { isHost: true, rsvp: "in", canCheckIn: false, hasCheckedIn: false, canRate: false, attendance: "unknown", ratingsGiven: [] },
       };
       state.matches.push(match);
       return copy(match);

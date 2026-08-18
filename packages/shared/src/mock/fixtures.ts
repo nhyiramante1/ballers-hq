@@ -353,6 +353,7 @@ function makeMatch(
       hasCheckedIn: false,
       canRate: false,
       attendance: "unknown" as const,
+      ratingsGiven: [],
     },
   };
 }

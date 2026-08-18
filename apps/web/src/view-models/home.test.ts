@@ -41,6 +41,7 @@ function match(
       canCheckIn: false,
       hasCheckedIn: false,
       canRate: false, attendance: "unknown",
+      ratingsGiven: [],
     },
     ...matchOverrides,
   };

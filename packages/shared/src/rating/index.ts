@@ -45,6 +45,29 @@ export function ratingStarsToEngineScore(stars: number): number {
   );
 }
 
+/**
+ * The inverse — CV-85, and it works because of a property CV-37's review measured.
+ *
+ * **The stored column is an integer and the mapping is fractional**, so recovering a star value
+ * is only honest if the rounding never collapsed two of them together. It does not: the step is
+ * `49/40 = 1.225`, which exceeds 1, so all 41 allowed star values round to 41 distinct integers.
+ * That was verified by mapping every one of them during CV-37's sign-off, and noted then as
+ * incidental with no caller. **This is the caller.**
+ *
+ * **What it is for**: the rating screen could not show what had already been given, because
+ * nothing could turn a stored score back into the number that was tapped. Rounded to one
+ * decimal because that is the increment the scale admits; a raw division would hand back
+ * `3.9999999999` for a value somebody chose as `4`.
+ */
+export function engineScoreToRatingStars(score: number): number {
+  assertRating(score, "engine score");
+  const stars = STARS_MIN + (
+    (score - MIN_RATING) * (STARS_MAX - STARS_MIN)
+    / (MAX_RATING - MIN_RATING)
+  );
+  return Math.round(stars * 10) / 10;
+}
+
 /** Weight one match by its rater count, with diminishing returns for large turnouts. */
 export function ratingMatchWeight(raterCount: number): number {
   if (!Number.isInteger(raterCount) || raterCount < MIN_RATERS_TO_APPLY) {

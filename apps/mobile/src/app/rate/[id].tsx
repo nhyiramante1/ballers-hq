@@ -1,21 +1,25 @@
 import type { MatchDetail } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { ActionButton } from '@/components/ui/action-button';
 import { Screen } from '@/components/ui/screen';
-import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
+import { MinTouchTarget, Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
 import {
   STAR_CHOICES,
   canRateMatch,
   rateableTeammates,
+  ratingsAlreadyGiven,
   ratingStoredNotice,
   starRefusal,
 } from '@/view-models/rating';
+
+const BACK = <ActionButton label="Back" tone="secondary" onPress={() => router.back()} />;
 
 /**
  * Rate the people you played with — CV-37's screen half, and the first surface a rating has.
@@ -58,6 +62,12 @@ export default function RateMatchScreen() {
         const [loaded, me] = await Promise.all([api.getMatch(id), api.me()]);
         if (cancelled) return;
         setDetail(loaded);
+        /**
+         * **CV-85. Seeded from the server, which is the whole fix.** This was local state only,
+         * so leaving the screen and returning showed nothing and the owner reasonably concluded
+         * a rating had been lost. It had saved; nothing could ask what it was.
+         */
+        setSaved(ratingsAlreadyGiven(loaded));
         setViewerUserId(me.id);
       } catch (caught) {
         if (!cancelled) {
@@ -94,12 +104,12 @@ export default function RateMatchScreen() {
   }, [api, id]);
 
   if (loading) {
-    return <Screen><ThemedText themeColor="textSecondary">Loading…</ThemedText></Screen>;
+    return <Screen pinnedHeader={BACK}><ThemedText themeColor="textSecondary">Loading…</ThemedText></Screen>;
   }
 
   if (!detail) {
     return (
-      <Screen>
+      <Screen pinnedHeader={BACK}>
         <ThemedText themeColor="warning">{error ?? 'Could not load the match.'}</ThemedText>
       </Screen>
     );
@@ -112,7 +122,7 @@ export default function RateMatchScreen() {
    */
   if (!canRateMatch(detail)) {
     return (
-      <Screen>
+      <Screen pinnedHeader={BACK}>
         <ThemedText type="title">Ratings are closed</ThemedText>
         <ThemedText themeColor="textSecondary">
           You can rate the people you played with for a day after the final whistle, and only if
@@ -125,9 +135,9 @@ export default function RateMatchScreen() {
   const teammates = rateableTeammates(detail, viewerUserId);
 
   return (
-    <Screen>
+    <Screen pinnedHeader={BACK}>
       <ThemedText type="caption" themeColor="primary">RATE</ThemedText>
-      <ThemedText type="title">How did they play?</ThemedText>
+      <ThemedText type="title">Today's ratings</ThemedText>
       <ThemedText themeColor="textSecondary">{ratingStoredNotice()}</ThemedText>
 
       {error && <ThemedText themeColor="warning">{error}</ThemedText>}
@@ -138,45 +148,62 @@ export default function RateMatchScreen() {
         <ThemedText themeColor="textSecondary">
           Nobody else checked in to this match, so there is nobody to rate.
         </ThemedText>
-      ) : teammates.map((player) => (
-        <View key={player.id} style={styles.row}>
-          <ThemedText>{player.displayName}</ThemedText>
-          <View style={styles.stars}>
-            {STAR_CHOICES.map((stars) => {
-              const chosen = saved[player.id] === stars;
-              return (
-                <Pressable
-                  key={stars}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Rate ${player.displayName} ${stars} ${stars === 1 ? 'star' : 'stars'}`}
-                  accessibilityState={{ selected: chosen, disabled: pending === player.id }}
-                  disabled={pending === player.id}
-                  onPress={() => { void rate(player.id, stars); }}
-                  style={[
-                    styles.star,
-                    { borderColor: chosen ? theme.primary : theme.border },
-                  ]}
-                >
-                  <ThemedText themeColor={chosen ? 'primary' : 'textSecondary'}>{stars}</ThemedText>
-                </Pressable>
-              );
-            })}
+      ) : teammates.map((player) => {
+        /**
+         * Cumulative fill, not a single lit box — a star row reads as "how many", so tapping
+         * the third star has to fill the first two as well. `stars <= given` is the whole
+         * rule; the previous version compared for equality and lit exactly one box, which is
+         * a stepper wearing a star's clothes.
+         */
+        const given = saved[player.id] ?? 0;
+        const isRated = saved[player.id] !== undefined;
+        return (
+          <View key={player.id} style={styles.row}>
+            <ThemedText>{player.displayName}</ThemedText>
+            <View style={styles.stars}>
+              {STAR_CHOICES.map((stars) => {
+                const filled = stars <= given;
+                return (
+                  <Pressable
+                    key={stars}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Rate ${player.displayName} ${stars} ${stars === 1 ? 'star' : 'stars'}`}
+                    accessibilityState={{ selected: filled, disabled: pending === player.id }}
+                    disabled={pending === player.id}
+                    onPress={() => { void rate(player.id, stars); }}
+                    style={styles.star}
+                  >
+                    <ThemedText style={[styles.starGlyph, { color: filled ? theme.warning : theme.border }]}>
+                      {filled ? '★' : '☆'}
+                    </ThemedText>
+                  </Pressable>
+                );
+              })}
+            </View>
+            {/*
+              Per player, because a single line at the top of the screen said nothing about
+              the tap just made. Muted while unrated so it does not compete with the stars;
+              switches to the affirming primary colour the moment one is given, which is the
+              nudge to keep going down the list rather than a report card.
+            */}
+            <ThemedText type="caption" themeColor={isRated ? 'primary' : 'textSecondary'}>
+              {isRated ? `Recorded · ${given} ${given === 1 ? 'star' : 'stars'}` : 'Not rated yet'}
+            </ThemedText>
           </View>
-        </View>
-      ))}
+        );
+      })}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   row: { gap: Spacing.one },
-  stars: { flexDirection: 'row', gap: Spacing.one },
+  stars: { flexDirection: 'row' },
   star: {
     minWidth: MinTouchTarget,
     minHeight: MinTouchTarget,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderRadius: Radius.md,
   },
+  starGlyph: { fontSize: 28, lineHeight: 32 },
 });

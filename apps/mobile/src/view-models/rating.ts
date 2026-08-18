@@ -65,6 +65,19 @@ export function starRefusal(stars: number): string | null {
 }
 
 /**
+ * The ratings this viewer has already given, as the screen keys them — CV-85.
+ *
+ * **The screen kept this in local state only, so leaving and returning showed nothing.** The
+ * owner reported it as a rating that vanished; it had saved, and the contract had no read path
+ * until the fourth amendment added one. This is the seed that makes a revisit honest.
+ */
+export function ratingsAlreadyGiven(detail: MatchDetail): Record<string, number> {
+  return Object.fromEntries(
+    detail.viewer.ratingsGiven.map((given) => [given.playerId, given.stars]),
+  );
+}
+
+/**
  * What the screen can honestly say about a rating once it is stored.
  *
  * **CB-36 is why this exists.** `MIN_RATERS_TO_APPLY` is 2 on anonymity grounds, and rating is
