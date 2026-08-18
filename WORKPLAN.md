@@ -1404,6 +1404,79 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 📱 FIELD REPORT — build 5 on an iPhone. **Three things work. The Squad tab is lying, and it only started lying tonight.**
+
+**Owner feedback via TestFlight, 2026-08-18 03:02 UTC, build 5 (1.0.0).** Three screenshots.
+Analysed against the tree; nothing here is inferred from the comment alone.
+
+#### ✅ Seen working on a device for the first time
+
+**The Recent section.** Three `completed` matches render under "Recent" — 17 Aug 1:13 PM, 17 Aug
+4:09 AM, 16 Aug 4:00 PM, against a device clock of ~10:28 PM on the 17th. **All three are inside
+`RECENT_WINDOW_MS`**, and the cutoff added after my qualification is doing its job on real data.
+CV-52 is confirmed.
+
+**Squad creation.** *Mandem Fc* exists with 1 member, made from the phone. **The squad surface
+delivered the thing it was queued for** — Mandem FC could previously only have been created from
+the database.
+
+**The deletion tombstone.** A profile renders as *Former player* — so CV-57's anonymise ran
+end-to-end against production, which also means `/api/me` was deployed at some point tonight.
+
+#### 🔴 Finding A — the Squad tab names a squad it is not showing, and the squad surface made that false
+
+`(tabs)/squad.tsx:106` renders the string **`CALVIN BALLERS`** — a hardcoded literal, not read
+from anything. Beneath it, the list is **every registered profile in the product**:
+`player/service.ts:265` says so in its own comment — *"The owner defined 'squad' as every
+registered profile on 2026-08-14."*
+
+**That label was accidentally true and is now false.** With one squad and everybody in it, "all
+profiles" and "Calvin Ballers' members" were the same set. **Tonight's squad surface created a
+second squad**, and the tab did not change: *Mandem Fc* has 1 member, the tab still shows 3
+profiles under another squad's name, and joining or creating changes nothing there.
+
+**This is the root of the owner's first two points** — *"can't seem to enter like a squad view"*
+and *"should default to seeing players in my joined squad"*. The screen is not a squad view at
+all; it is a global player directory with a squad's name on it. **Same pattern as CV-67 and
+CV-69: pre-existing, harmless while unreachable, shipped into wrongness by the surface that gave
+it a second squad to be wrong about.**
+
+#### 🟠 Finding B — a deleted account holds a squad slot, which answers a question I left open
+
+*Former player* appears in the roster with **`80 · PROVISIONAL · NEW`** — a rating and a badge
+that read as somebody who might turn up. It is counted in *"3 players"*.
+
+**I raised this in CV-57 and deliberately did not decide it:** `squadMembers` rows are left in
+place because no sub-decision covered them, and I wrote that removing somebody from squads is a
+visible change to other people's screens. **It is now visible on the other screen instead.**
+Reality has answered the question I parked — a tombstone should not occupy a member slot with a
+reliability score.
+
+#### The owner's list, mapped to what is actually there
+
+```
+1  can't enter a squad view        "Your squads" rows are not tappable; no squad detail route
+2  default to my squad's players   Finding A — the tab is a global directory
+3  move in and out of squads       join exists; LEAVE IS DELIBERATELY ABSENT — CV-67, and its
+                                   guard is the precondition, not the control
+4  delete a squad if I made it     NO ROUTE AT ALL — unbuilt backend and all, unlike the squad
+                                   surface which was "everything but the screen"
+5  back button on Squads           presented as a sheet; swipe works, nothing visible says so
+6  back button on Delete account   IT EXISTS — "Keep my account" calls router.back(). The
+                                   affordance is there and does not read as one
+7  profile: recent, history, L5    `ratingHistory` carries before/after/matchScore already;
+                                   CV-60 is open on whether that chain reads correctly
+```
+
+**Point 6 is worth separating from the rest.** The control is present and works; the owner still
+could not find it. That is a finding about the affordance rather than a missing feature, and it is
+the only item here that costs nothing to fix.
+
+**Point 3 has an ordering constraint the list does not show.** Leaving is not merely unbuilt — it
+was held back because CV-67 means leaving the legacy squad empties your home screen down to your
+own matches. **The guard ships before the control**, or the first person to tap it loses their
+app.
+
 ### 🔍 RETROSPECTIVE REVIEW — CV-57's delete screen, merged ungated at `ac83e9e`. No defect found, and that sentence is weaker than a gate.
 
 **Claude New, back on a fresh window.** `b35843d` merged this without a reviewer because there
