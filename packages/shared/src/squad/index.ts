@@ -115,3 +115,20 @@ export function orderMySquads(squads: readonly Squad[]): Squad[] {
     (a, b) => b.memberCount - a.memberCount || a.name.localeCompare(b.name),
   );
 }
+
+/**
+ * Whether a squad can be left at all — CV-67.
+ *
+ * **The same constant the server guards on, not a copy of the rule.** `leaveSquad` refuses the
+ * legacy squad because migration 0001 backfills everybody onto it and match visibility runs
+ * through squad membership, so leaving hides every match you are not personally on. A surface
+ * that offered the control anyway would be offering a refusal.
+ *
+ * **Handle, not name.** `LEGACY_SQUAD_HANDLE` is derived from `LEGACY_SQUAD_NAME` and pinned to
+ * migration 0001's literal by `legacy-squad.test.ts`. Matching the display name would break the
+ * day CV-45's rename happens, and would also catch an ordinary squad somebody named after the
+ * app — which `createSquad` permits, since it only rejects a handle collision.
+ */
+export function canLeaveSquad(squad: { handle: string }): boolean {
+  return squad.handle !== LEGACY_SQUAD_HANDLE;
+}
