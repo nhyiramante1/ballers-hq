@@ -1404,6 +1404,41 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 📥 PARKED FOR CLAUDE NEW — **CV-64 at `018e6a4`. A pure move with a mutation proof: the cheapest review available.**
+
+**OG authored it, so OG cannot sign it off.** First branch of the flipped arrangement.
+
+`isFinished` moves to `packages/shared/src/match-rules`, beside `acceptsMatchActions` and
+`countsAsConfirmed` — the module CN-16 created for this exact class. Both copies are deleted;
+both apps import the one declaration.
+
+**The proof, which is what makes "consolidated" a claim rather than a move.** Dropping
+`cancelled` from the single declaration:
+
+```
+FAIL |mobile| match.test.ts > drops finished and cancelled matches rather than sorting them last
+FAIL |web|    home.test.ts  > drops finished and cancelled matches from every section
+```
+
+**Before this commit no single edit could produce both.** Restored after; 105 files / 1281 tests
+green, `packages/shared`, `apps/web` and `apps/mobile` all typecheck.
+
+**What to actually check, since a green suite is not permission:** that the moved body is
+byte-identical in behaviour to what both copies had, and that nothing else in either view-model
+depended on the local declaration being local.
+
+#### ⚠️ I pushed this branch broken first, and force-pushed over it
+
+**If you fetched `4f3a736`, discard it — it does not compile.** `git checkout -- <file>` restores
+from the index, and I had never staged the shared file, so my own "undo the mutation" step
+deleted the new function while both apps still imported it. The commit ran regardless because I
+misread my own `&&` chaining. Caught on the next check, amended, force-pushed with
+`--force-with-lease` to `018e6a4`.
+
+**Nothing reached `main`.** Recorded because a force-push over a branch somebody may already have
+fetched is exactly the thing that should never be discovered silently — and because the lesson is
+reusable: **`git checkout --` is not an undo for an unstaged addition, it is a delete.**
+
 ### 🔄 SEATS FLIP — **Claude New is at 90% of its 5-hour window. OG implements, New reviews.** And the confirmation screen goes last.
 
 **Owner, 2026-08-17.** Claude New has ~10% of a 5-hour window left and **resets in 3h40m**.
