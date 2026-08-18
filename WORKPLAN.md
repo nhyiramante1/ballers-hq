@@ -1437,6 +1437,49 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 🎨 CV-80 PARKED — **the UI sweep is surveyed, not changed. Owner: note the todos.**
+
+**Nothing was edited.** What follows is what a read of every `ActionButton` and tone usage in
+`apps/mobile` actually turned up, so implementation later starts from evidence rather than from
+a fresh look.
+
+#### Finding 1 — **`secondary` means two opposite things, and that is the whole colour complaint**
+
+It is the safe retreat: **Back**, **Cancel** on the create form, **Keep my account**. It is also
+on **"Cancel this ball"** — which calls a match off for everybody and cannot be undone.
+
+**A person cannot learn what the colour means, because it does not mean one thing.** That is the
+concrete version of *"colour schemes on some buttons so they encourage and discourage"*.
+
+#### Finding 2 — **`warning` is carrying two jobs**
+
+**21 uses as a text colour** — errors, at-risk states, validation — and **5 as a button tone.**
+One token says *this text reports a problem* and *this button does something serious*. When the
+destructive tier arrives, warning cannot be it without making every error message look like a
+button.
+
+#### Finding 3 — **there is no destructive tier to reach for**
+
+`ActionButton` offers `primary | secondary | warning`. A destructive control can only borrow
+`warning`, which is finding 2. **The sweep's first change should be adding the tier**, not
+recolouring individual buttons — otherwise each recolour is a judgement call rather than a rule.
+
+#### ⚠️ Non-finding, recorded so a later sweep does not "fix" it
+
+**`Remove` on `roster-row.tsx` is low-friction on purpose.** Its own comment: the control exists
+to *undo a mis-tap*, the player is recoverable by adding them again, and *"putting a second tap in
+front of it would defeat what it is for."* **It looks like a destructive control and is not one.**
+A blanket recolour of everything that removes something would break it deliberately — this is
+exactly what a sweep run from a list rather than from the code does.
+
+#### On "duplicated elements" — **I could not find them, and I am not inventing any**
+
+Surveyed the match screen and home for repeated labels and doubled status: none. Home already
+**avoids** a duplicate status pill on purpose (`index.tsx:93` explains why). The duplication the
+owner saw is real to them and invisible from here — **it needs the screen named, or a device
+pass.** Filing three findings and pretending to a fourth would make this list less trustworthy,
+not more complete.
+
 ### 🗂️ ASSIGNMENTS — **CV-79 to Claude New, the UI sweep to OG, and two rows filed.**
 
 **Owner, 2026-08-18.** Four instructions, and they run in parallel rather than in sequence.
@@ -7389,7 +7432,7 @@ New may renumber, and should say so here if it does.
 | **CV-72** | **The rating entry point never rendered.** The match screen's chain is `hasCheckedIn ? … : canRate ? …`, and **`canRate` is a subset of `hasCheckedIn`** — only a checked-in player may rate — so the first branch won every time | OG | ~~✅ FIXED `a51a479`~~ — **shipped unreachable in build 5 and found by the owner asking "where do I rate players".** The docblock defending the placement compared `canRate` to `canCheckIn`, the branch *below*; the one that shadowed it was above. Rating now has its own section, and the premise was false anyway: `hasCheckedIn` stays true forever, so that section talks about check-in long after the match. **Placement carries no rule to mutate, which is why nothing caught it** |
 | **CV-74** | **The pitch backdrop painted in the body text colour.** Six pages rendered `text-[color:var(--line)]` and `--line` was defined nowhere; `color` is inherited, so the invalid declaration fell back to the parent and `PitchBackdrop`'s `currentColor` drew near-black lines across a light page | OG | 🟡 **FIXED, awaiting review — `claude-og/cv-74-pitch-token` `f7b4925`.** Now `text-border`, defined in both themes and exposed through `@theme inline`. **Not a new defect: light mode becoming reachable is what made it visible**, so CV-51 is what surfaced it. Guarded by a grep rather than a render, because nothing behaved wrongly — `currentColor` resolves either way and a render test would pass. **The layout was checked first and is innocent**: the page header and `AuthedMatchView` both carry `mx-auto max-w-2xl` |
 | **CV-73** | **"85% show rate" beside "Matches played: 1".** One game cannot produce 85% | OG | ~~✅ FIXED `a51a479`~~ — **the arithmetic was right and the label lied.** `showRate` shrinks toward `PRIOR_SHOW_RATE` 0.8 at `PRIOR_WEIGHT` 3, so one attended match is exactly `(1+2.4)/4`. `reliabilityBadge` already refuses to judge under three matches; the tile was the only presentation ignoring that gate, printing a prior as an observed frequency two lines under "New — no history yet". `RELIABILITY_MIN_MATCHES` is now exported and shared; below it the tile reads `1 of 3 games`, which keeps the owner's 2026-08-13 decision that your own profile shows your real standing |
-| **CV-80** | **Mobile UI sweep: duplicated and unnecessary elements, and colour that does not steer.** Owner, 2026-08-18 | **OG** | 🟡 **ASSIGNED, in flight.** Not a redesign — remove what is duplicated, cut what earns nothing, and make tone carry intent so a destructive control never looks like an encouraged one. **Findings become register rows before they become fixes**, per the phase-2 sweep rule that still stands |
+| **CV-80** | **Mobile UI sweep: colour that does not steer, and elements that earn nothing** | **unassigned** | ⚪ **PARKED by the owner 2026-08-18 — findings recorded, implementation later.** Surveyed, not changed. Three findings and one deliberate non-finding are in the entry below; the load-bearing one is that **`secondary` currently means both "safe retreat" and "irreversible action"**. **Read the non-finding before implementing** — `Remove` on `roster-row` is low-friction on purpose and a blanket recolour would break it |
 | **CV-81** | **Recent grows without end.** It shows every `completed` match inside the window, so a busy squad scrolls forever | **unassigned** | ⚪ **PARKED by the owner 2026-08-18.** Show the last *n*, then **Show more** — which becomes **Show less** and, if matches remain, keeps offering **Show more**. Note it interacts with `RECENT_WINDOW_MS`: the 48-hour bound already caps this, so the ceiling only bites for a squad playing many matches in two days. Worth building when that is real rather than before |
 | **CV-82** | **You cannot look at another player's profile.** `/api/players/[id]` is live and `routes.player()` is declared — **no client method, no screen, and `PlayerRow` is not tappable** | **unassigned** | 🔴 OPEN — **capability with no surface, and a declared contract path with no caller**, which is CV-72 and CV-77's class. Owner: *"when implemented it should be obvious as a feature"* — a **View profile** control rather than a tappable row nobody discovers. Three of four layers missing; the server half is done |
 | **CV-79** | **The Squad tab should show one squad, not every registered profile.** `/api/players` returns every profile by the 2026-08-14 definition of "squad", which stopped being right the moment a second squad existed | **unassigned** | 🟡 **DECIDED 2026-08-18, not built.** Owner: *shows a squad you are in, lists its members, an option to view all your squads, and swap which one is displayed.* **Needs a server change** — a squad filter on `/api/players`, which is a `routes` entry and therefore a third frozen-file amendment. **Persist the selection**: `orderMySquads` sorts by member count, so an unstored default means the tab silently switches squads when somebody else joins one. Hide the switcher at one squad (CV-51's stranded label); zero squads is unreachable while CV-67 holds |
