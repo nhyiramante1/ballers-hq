@@ -251,6 +251,14 @@ export function createHttpMatchApi({
     searchSquads: (query: string) =>
       request(routes.searchSquads(query), squadSearchResultSchema.array()),
     createSquad: (input: CreateSquadInput) => post(routes.squads, input, squadSchema),
+    /**
+     * CV-77. `inviteeId` is a **user** id, which `PlayerSummary.id` already is —
+     * `toPlayerSummary` maps `users.id` into it — so a caller picking somebody from
+     * `listPlayers` has the right value without a second lookup.
+     */
+    inviteToSquad: async (squadId: string, inviteeId: string) => {
+      await post(routes.inviteToSquad(encodeURIComponent(squadId)), { inviteeId }, okSchema);
+    },
     listMyInvitations: () => request(routes.myInvitations, squadInvitationSchema.array()),
     /**
      * The route answers `{ ok: true }` and the method returns nothing: the caller's next move is

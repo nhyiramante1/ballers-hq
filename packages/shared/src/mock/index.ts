@@ -153,6 +153,8 @@ export interface MatchApi {
   createSquad(input: CreateSquadInput): Promise<Squad>;
   /** Immediate and unconditional in v1: no invitation, no approval, no permission. */
   joinSquad(squadId: string): Promise<Squad>;
+  /** CV-77. Ask somebody into a squad you are in. `inviteeId` is a user id. */
+  inviteToSquad(squadId: string, inviteeId: string): Promise<void>;
   /** CV-77. The invitations waiting on you — never anybody else's. */
   listMyInvitations(): Promise<SquadInvitation[]>;
   /** Accepting joins the squad; declining records the no so nobody is asked on a loop. */
@@ -1079,6 +1081,44 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
      * until one is seeded, so a screen built against it sees the empty state by default, which is
      * the state most people will be in.
      */
+    async inviteToSquad(squadId, inviteeId) {
+      const squad = state.squads.find((row) => row.id === squadId);
+      if (!squad) throw new ApiClientError("squad_not_found", "Squad not found");
+      if (!squad.memberIds.includes(state.currentUserId)) {
+        throw new ApiClientError("not_a_squad_member", "You are not in this squad");
+      }
+      if (squad.memberIds.includes(inviteeId)) {
+        throw new ApiClientError("validation_failed", "They are already in this squad");
+      }
+      const invitee = state.players.find((player) => player.id === inviteeId);
+      const existing = state.squadInvitations.find(
+        (row) => row.view.squad.id === squadId && row.inviteeId === inviteeId);
+      if (existing) {
+        // Re-inviting after a decline renews rather than duplicating, mirroring the server's
+        // `onConflictDoUpdate` against the unique index.
+        existing.status = "pending";
+        return;
+      }
+      state.squadInvitations.push({
+        id: `invitation-${state.squadInvitations.length + 1}`,
+        inviteeId,
+        status: "pending",
+        view: {
+          id: `invitation-${state.squadInvitations.length + 1}`,
+          squad: {
+            id: squad.id,
+            name: squad.name,
+            handle: squad.handle,
+            memberCount: squad.memberIds.length,
+          },
+          invitedByName: state.players.find((p) => p.id === state.currentUserId)?.displayName
+            ?? "A squad member",
+          createdAt: state.now.toISOString(),
+        },
+      });
+      void invitee;
+    },
+
     async listMyInvitations() {
       return state.squadInvitations
         .filter((invitation) => invitation.inviteeId === state.currentUserId
