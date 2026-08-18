@@ -10,7 +10,7 @@ import {
   guestsPendingCount,
   isPendingGuest,
   rsvpBadge,
-  rsvpCountsAsConfirmed, matchRowBadge } from "./index";
+  rsvpCountsAsConfirmed, matchRowBadge, canViewProfile } from "./index";
 
 describe("acceptsMatchActions", () => {
   /**
@@ -350,5 +350,20 @@ describe("matchRowBadge", () => {
     for (const status of ["settled", "cancelled"] as const) {
       expect(matchRowBadge({ status, viewer: viewer({ attendance: "present" }) })?.label).toBe("Played");
     }
+  });
+});
+
+describe("canViewProfile", () => {
+  /**
+   * CV-82. A guest exists on a roster and nowhere else, so there is no profile to open and
+   * `/api/players/[id]` would answer `not_found`. Offering the control would be offering a
+   * refusal — the dead-control failure this codebase rejects.
+   */
+  it("refuses a guest, who has no account behind the name", () => {
+    expect(canViewProfile({ userId: null })).toBe(false);
+  });
+
+  it("allows anybody with an account", () => {
+    expect(canViewProfile({ userId: "user-1" })).toBe(true);
   });
 });

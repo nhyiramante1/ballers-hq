@@ -236,6 +236,9 @@ export function createHttpMatchApi({
         body: JSON.stringify(input),
       }),
     /** CV-79: no argument lists everybody — the invite picker. A squad id lists its members. */
+    /** CV-82. `playerId` is a user id, which `PlayerSummary.id` already is. */
+    getPlayer: (playerId: string) =>
+      request(routes.player(encodeURIComponent(playerId)), playerSummarySchema),
     listPlayers: (squadId?: string) =>
       request(routes.players(squadId), playerSummarySchema.array()),
     registerPushToken: (input: RegisterPushTokenInput) =>

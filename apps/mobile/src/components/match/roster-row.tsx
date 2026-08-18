@@ -6,6 +6,8 @@ import { ActionButton } from '@/components/ui/action-button';
 import { Avatar } from '@/components/ui/avatar';
 import { ReliabilityBadge } from '@/components/ui/reliability-badge';
 import { Spacing } from '@/constants/theme';
+import { router } from 'expo-router';
+import { canViewProfile } from '@campus-ball/shared/match-rules';
 
 /**
  * `onApprove` is passed only for a guest the host may actually approve — the decision is
@@ -33,6 +35,20 @@ export function RosterRow({ player, onApprove, onRemove, disabled = false }: {
         <ThemedText type="caption" themeColor="textSecondary">{player.isVerified ? player.rsvp : 'Pending approval'}</ThemedText>
       </View>
       <ReliabilityBadge badge={player.badge} />
+      {/*
+        CV-82. **Only for somebody who has an account.** `MatchPlayer.userId` is null for guests
+        and host-added names — they have no profile to open, and `/api/players/[id]` would answer
+        `not_found`. Absent rather than present-and-disabled, the same rule `onRemove` follows one
+        line down: a control that cannot work is the dead-control failure this codebase rejects.
+      */}
+      {canViewProfile(player) && (
+        <ActionButton
+          label="View profile"
+          tone="secondary"
+          disabled={disabled}
+          onPress={() => router.push(`/player/${player.userId}` as never)}
+        />
+      )}
       {onApprove && <ActionButton label="Approve" tone="secondary" disabled={disabled} onPress={onApprove} />}
       {/* No confirmation step, deliberately, and the asymmetry with "call it off" is the
           argument. Cancelling cannot be undone and changes the evening for people who are
