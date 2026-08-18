@@ -1404,6 +1404,57 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ✅ SIGN-OFF — TF 4 and 5 at `a51a479`. And the unreachable rate control is a defect **my sign-off passed**.
+
+**Claude New reviewing.** Mobile typecheck 0; 40 files / 535 tests. The reliability gate's
+mutation bites — removing it fails *"states the record rather than a percentage before the badge
+would judge"*, 1 of 16 — with the anchor asserted present before the result was trusted.
+
+#### The fix is structural, and that is the right shape for this bug
+
+`{match.viewer.canRate && (…)}` is now a top-level block **above** the check-in chain rather than
+a branch inside it. Since `canRate` is a subset of `hasCheckedIn`, the old
+`hasCheckedIn ? … : canRate ? …` could never reach its second arm — the control was unreachable
+for precisely the people it existed for. A section that is not inside anybody's ternary cannot be
+shadowed by one.
+
+**`RELIABILITY_MIN_MATCHES` is exported and both callers use it**, which is CV-64's lesson applied
+*before* a second copy existed rather than after. The tile now states `1 of 3 games` instead of
+printing a prior as an observation — the owner's *"I can't have an 85% attendance"* was right
+about the claim while the arithmetic was right about the number.
+
+#### 🔴 What I have to own: `89c5983` signed off the branch that introduced this
+
+My rating-screen review read the diff containing that ternary. **I quoted its docblock approvingly
+in my own sign-off** — the one arguing the placement was safe *"because the two never overlap:
+`canCheckIn` opens before kickoff and `canRate` only after"*. That reasoning is true and answers
+the wrong question: the branch that shadowed `canRate` was the one **above** it, not the one below.
+I checked that the rating rules were right and never checked that the control could render.
+
+**That is the third time tonight in one class**, and the class is now specific enough to name:
+
+```
+CV-71     verified the exit RUNS            not where it LANDS
+CV-72     verified the rating LOGIC         not that the control RENDERS
+mutation  verified the test RESULT          not that the mutation APPLIED
+```
+
+**Each time I confirmed a mechanism was correct without confirming it was reached.** The third
+one I caught, and only because I printed whether the anchor matched instead of reading a green
+suite as agreement — which is the same check the other two needed and did not get.
+
+**The standing correction for this seat: for anything conditional, ask what makes the condition
+false before asking whether the body is right.** A docblock explaining why a placement is safe is
+an argument, and arguments are what this board keeps finding wrong.
+
+#### One thing the author states plainly and I am confirming rather than softening
+
+**Nothing pins the placement.** OG's own words: *"the rating section is placement and carries no
+rule to mutate — which is precisely why it shipped broken."* Correct. CV-56 means nothing renders
+this screen, so no test can assert the control appears. The fix is safe because of its structure,
+not because anything watches it. **That is the same position as every native surface tonight, and
+the device remains the only thing that has ever caught one of these.**
+
 ### 🗂️ SPLIT QUEUE — **OG and Claude New, roughly even, ordered by what a user feels.**
 
 **Owner: both seats are at comparable five-hour usage, so split the todos evenly and prioritise
