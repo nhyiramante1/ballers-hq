@@ -263,6 +263,32 @@ export const squadSearchResultSchema = z.object({
 });
 export type SquadSearchResult = z.infer<typeof squadSearchResultSchema>;
 
+/**
+ * An invitation waiting on an answer — CV-77.
+ *
+ * **Invitations are accepted, not applied.** The owner's call: squad membership is a visibility
+ * grant, so being added without agreeing would put somebody's name on a roster and their squad's
+ * matches in your app. Joining a squad you found is your choice; being put in one is also your
+ * choice.
+ *
+ * Carries the squad you are being asked into and who asked, because both are the question. It
+ * does **not** carry the invitee — every route returning these is scoped to the signed-in
+ * viewer, and who else was invited is not the recipient's business.
+ */
+export const squadInvitationSchema = z.object({
+  id,
+  squad: squadSearchResultSchema,
+  invitedByName: z.string(),
+  createdAt: isoDateTime,
+});
+export type SquadInvitation = z.infer<typeof squadInvitationSchema>;
+
+/** Accepting joins the squad; declining records the answer so nobody is asked on a loop. */
+export const respondToInvitationInput = z.object({
+  accept: z.boolean(),
+});
+export type RespondToInvitationInput = z.infer<typeof respondToInvitationInput>;
+
 export const createSquadInput = z.object({
   name: z.string().min(2).max(40),
 });
@@ -589,4 +615,17 @@ export const routes = {
   searchSquads: (query: string) => `/api/squads/search?q=${encodeURIComponent(query)}`,
   joinSquad: (squadId: string) => `/api/squads/${squadId}/join`,
   leaveSquad: (squadId: string) => `/api/squads/${squadId}/leave`,
+  /**
+   * CV-77. `GET` lists the invitations waiting on **you**; `POST` on a squad invites somebody
+   * into it. Scoped to the viewer on both sides — the list never names other invitees.
+   */
+  myInvitations: "/api/invitations",
+  inviteToSquad: (squadId: string) => `/api/squads/${squadId}/invitations`,
+  respondToInvitation: (invitationId: string) => `/api/invitations/${invitationId}`,
+  /**
+   * CV-77. Refuses while the squad still has matches — `matches.squad_id` is `notNull` with no
+   * `onDelete`, so Postgres would refuse anyway; the route exists to say so in words rather than
+   * as a foreign-key violation.
+   */
+  deleteSquad: (squadId: string) => `/api/squads/${squadId}`,
 } as const;

@@ -15,6 +15,13 @@
       "when": 1786841355302,
       "tag": "0001_nostalgic_abomination",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1787035788267,
+      "tag": "0002_amused_hardball",
+      "breakpoints": true
     }
   ]
 }

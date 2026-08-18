@@ -217,6 +217,55 @@ export const squadMembers = pgTable(
   ],
 );
 
+/**
+ * A squad invitation, pending until the invitee answers — CV-77.
+ *
+ * **A separate table rather than a status column on `squad_members`, and the reason is the
+ * failure mode.** A pending membership living in `squad_members` would make every existing
+ * reader wrong by omission: `listMySquads`, `visibleToViewer`, host-candidate selection and the
+ * leave transaction all read that table, and a missed filter in the third would let somebody who
+ * never accepted inherit a match. Silent, and the class this board has caught six times. A
+ * forgotten join here shows nothing instead, which is visible and harmless.
+ *
+ * **Membership stays the single source of truth for "is in the squad".** Accepting writes a
+ * `squad_members` row through the same path `joinSquad` uses; this table never grants
+ * visibility on its own.
+ *
+ * `respondedAt` and `status` rather than deleting the row on an answer: a declined invitation is
+ * why somebody is not in a squad, and deleting it would let the same person be invited
+ * repeatedly with no record that they said no.
+ */
+export const squadInvitations = pgTable(
+  "squad_invitations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    squadId: uuid("squad_id")
+      .notNull()
+      .references(() => squads.id, { onDelete: "cascade" }),
+    inviteeId: uuid("invitee_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /**
+     * No `onDelete`, deliberately, matching `matchPlayers.invitedBy`: an invitation records who
+     * asked, and a deleted inviter must not erase that. CV-57 anonymises rather than deletes, so
+     * the row survives and reads as a tombstone like everything else they touched.
+     */
+    invitedBy: uuid("invited_by").notNull().references(() => users.id),
+    status: text("status").notNull().default("pending"),
+    createdAt,
+    respondedAt: timestamp("responded_at", { withTimezone: true }),
+  },
+  (t) => [
+    /**
+     * One live invitation per person per squad. Inviting somebody twice is idempotent by
+     * construction rather than by a check somebody has to remember — the same argument
+     * `squad_members_squad_user_idx` makes one table up.
+     */
+    uniqueIndex("squad_invitations_squad_invitee_idx").on(t.squadId, t.inviteeId),
+    index("squad_invitations_invitee_idx").on(t.inviteeId),
+  ],
+);
+
 export const matches = pgTable(
   "matches",
   {
