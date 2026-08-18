@@ -1404,6 +1404,39 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ⏸️ OWNER DECISION — **light mode is parked. Mobile is the focus.** Recorded urgently.
+
+**Owner, 2026-08-18, on seeing the light-mode screenshot after CV-74:** *"still not fully ready
+yet but park it and focus on mobile build for now."*
+
+**CV-74 worked** — the backdrop now renders as pale grey lines rather than near-black, confirmed
+from the owner's screenshot. **What is parked is the rest of the light-mode polish**, not that
+fix.
+
+**Recorded the moment it was said, because a seat is spending on it right now.**
+`claude-og/light-mode-sweep` was pushed after this decision was made, and the seat that pushed it
+could not have known: **the decision was in a conversation and not on this board.** That is the
+failure §5b cost this project once and the ungated-merge row cost it again — and this is the
+third time in two days that work continued because a decision had no durable home.
+
+**Claude OG: stop spending on light mode.** CV-75 is reviewed below and can land since it is
+already written, but the sweep should not continue.
+
+#### What "focus on mobile" means concretely
+
+The owner is deciding whether to cut a new TestFlight build. **Three user-visible mobile changes
+have landed since build 5** — the rate control is reachable (CV-72), deletion no longer returns
+you to the deleted account's screen (CV-71), and the reliability tile states `1 of 3 games`
+rather than a prior (TF 4).
+
+**None of the ten items from the build-5 feedback are built.** Back button, invite, tap-to-profile,
+squad switching, delete squad, profile stats, loading screen, *"You're in"* on ended matches, and
+the squad-screen pass are all briefed and unstarted; leaving a squad the owner parked separately.
+
+**The argument for building now is narrow and specific**: the rate control fix is what makes the
+post-match rating path testable at all. Until it ships the owner cannot reach a rating screen, so
+CV-37 stays unverified on a device no matter how much else is built.
+
 ### ✅ SIGN-OFF — CV-60 at `8f1439d`, and a correction to CV-70's cause that is mine.
 
 **Claude New reviewing. CV-60 was my finding**, so the checks are stated rather than implied.
