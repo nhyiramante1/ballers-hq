@@ -93,13 +93,64 @@ describe("home view model", () => {
     expect(rsvpBadge("out")).toMatchObject({ tone: "out", nudge: false });
   });
 
-  it("drops finished and cancelled matches from every section", () => {
+  /**
+   * **Renamed and widened by CV-52.** It said "every section" and asserted two, which was the
+   * whole truth until a third section existed. `completed` now has somewhere to be, so the name
+   * would have quietly overstated what is checked — the failure mode this board keeps catching.
+   */
+  it("keeps every finished match out of next and upcoming, whatever its status", () => {
     for (const status of ["completed", "settled", "cancelled"] as const) {
       const sections = homeSections(
         [match({ id: "done", status, viewerRsvp: "in" }), match({ id: "open", status })]);
       expect(sections.next).toBeNull();
       expect(sections.upcoming).toEqual([]);
     }
+  });
+
+  it("gives settled and cancelled no section at all, unlike completed", () => {
+    for (const status of ["settled", "cancelled"] as const) {
+      const sections = homeSections([match({ id: "done", status })]);
+      expect(sections.recent).toEqual([]);
+    }
+  });
+
+  /**
+   * CV-52. Before this section existed, `isFinished` dropped every terminal status and home is
+   * the only list surface in either app — so a finished match left the product, taking CV-35's
+   * correction path with it and pre-emptying CV-37's rating screen.
+   */
+  it("surfaces a completed match in Recent rather than dropping it from the screen", () => {
+    const sections = homeSections([
+      match({ id: "played", status: "completed", kickoffAt: "2026-08-16T18:00:00.000Z" }),
+      match({ id: "soon", status: "filling", kickoffAt: "2026-08-20T18:00:00.000Z" }),
+    ]);
+
+    expect(sections.recent.map((m) => m.id)).toEqual(["played"]);
+    // Still out of the upcoming list: Recent is a second home, not a relaxation of that filter.
+    expect(sections.upcoming.map((m) => m.id)).toEqual(["soon"]);
+  });
+
+  /** Opposite order to `upcoming`, because the two lists answer opposite questions. */
+  it("orders Recent most recently played first", () => {
+    const sections = homeSections([
+      match({ id: "older", status: "completed", kickoffAt: "2026-08-10T18:00:00.000Z" }),
+      match({ id: "newer", status: "completed", kickoffAt: "2026-08-16T18:00:00.000Z" }),
+    ]);
+
+    expect(sections.recent.map((m) => m.id)).toEqual(["newer", "older"]);
+  });
+
+  /**
+   * The consequence of adding the section that is easiest to miss: somebody whose only match
+   * finished this morning has no `next` and no `upcoming`, and `FirstBallPanel` would have
+   * offered to help them call their *first* ball directly above the ball they just played.
+   */
+  it("is not the first-ball state when the only match is one you already played", () => {
+    const sections = homeSections([match({ id: "played", status: "completed" })]);
+
+    expect(sections.next).toBeNull();
+    expect(sections.upcoming).toEqual([]);
+    expect(isFirstBallState(sections)).toBe(false);
   });
 
   /**

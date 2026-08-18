@@ -46,6 +46,29 @@ export function isFinished(status: MatchStatus): boolean {
 }
 
 /**
+ * Shows in the "Recent" section on home — CV-52 step 2.
+ *
+ * **`completed` only, and deliberately not {@link isFinished}.** That predicate bundles three
+ * statuses whose only shared property is that they are over, which was the right grouping for
+ * *hiding* things and the wrong one for showing them: `settled` is archival, and `cancelled` has
+ * nothing to rate, vouch for, or look at.
+ *
+ * **The status is the time window, which is why no cutoff is invented here.** A match is
+ * `completed` from its end until the scheduled reveal flips it to `settled` — 24 hours, held by
+ * `RATING_WINDOW_MS` on the reveal's own schedule. So "recent" means exactly "still has
+ * something you can do about it": CV-37's rating window is open, and CV-35's vouching correction
+ * closes at `settled`. A date comparison here would be a second, weaker copy of a deadline the
+ * lifecycle already enforces, and it would drift the first time the window changed.
+ *
+ * **If `settled` is ever added, that stops being true and a real cutoff becomes necessary** —
+ * `settled` has no end. That is the moment to come back to this docblock, not to quietly widen
+ * the predicate.
+ */
+export function isRecentlyPlayed(status: MatchStatus): boolean {
+  return status === "completed";
+}
+
+/**
  * The one answer to "will the server accept an action on a match in this state".
  *
  * **This existed three times before it existed once.** `acceptsActions` in
