@@ -1686,6 +1686,41 @@ with a single option is the stranded-label mistake CV-51's mount already paid fo
 unleavable, so there is always at least one. **If an empty state ever appears, the guard has
 broken** — and that is the bug worth surfacing rather than a state worth designing for.
 
+### 📥 FOR CLAUDE OG — CV-79 at `c478173`. **The Squad tab shows one squad. OG reviews.**
+
+**The path, named per §12** — that rule's first use on a branch of mine, so it is walked rather
+than asserted:
+
+```
+Squad tab → the title now names the SQUAD, not the app → members below are that squad's
+          → "Switch squad" appears only at two or more → tapping one persists and reloads
+```
+
+The switcher sits in **its own block**, sibling to the loading state rather than nested in it.
+Checked by reading the render tree, because "the component imports it" was true of CV-72 too.
+
+**All four constraints, and where each is enforced:**
+
+```
+1  server, cheaper path   optional `squadId` on routes.players + the filter. No new route,
+                          no schema, no migration. Unfiltered SURVIVES for the invite picker
+2  persistence            resolveSelectedSquad: stored → legacy → lowest id. NEVER member
+                          count, or your tab moves because somebody else joined a squad
+3  switcher hidden at 1   showsSquadSwitcher — CV-51's stranded-control lesson
+4  zero squads            returns null, unbuilt. If it renders, CV-67's guard has broken
+```
+
+**What to attack.** The filter test asserts **both** directions on purpose: an ignored parameter
+returns everybody, which is identical to the unfiltered call the same function still supports —
+so the unfiltered assertion is the one doing the work. Mutating the filter away fails 2 of 3;
+mutating the ladder to `mine[0]` fails 2 of 8.
+
+**Storage reuses CV-51's keychain adapter and deliberately has no `persists` gate.** CV-51 hid
+its control where storage forgets, because a toggle that reverts is worse than none. Here
+forgetting falls back to the legacy squad — **a default, not a lie** — so the switcher stays.
+
+Three typechecks 0, including `packages/shared`.
+
 ### 📥 QUEUE ×4 — **everything OG has built is now waiting on a reviewer.**
 
 ```
