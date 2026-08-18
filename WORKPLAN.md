@@ -8286,6 +8286,34 @@ but unprovable end to end.
 ## 🔍 UNGATED-MERGE LEDGER — every branch that reached `main` without a review
 
 
+### `b71695e` — 2026-08-18, owner-authorised, **genuinely unreviewed. Mine, and self-merged.**
+
+**Authorisation:** *"do the merge on your own… og is about to be out on its 5 hour limit and you
+too are not far from it as well so you can self merge and put a note on the ledger."*
+
+**The check, stated rather than inferred** — which is the correction this ledger already carries
+once, when a row asserted no sign-off existed while two sat on `main`. OG merged CV-82 itself at
+`54ebd39` minutes earlier, so that seat was live at the time; the owner's instruction is that it
+is about to be out, not that it was. **This row does not claim nobody could have reviewed it. It
+claims nobody did, on the owner's say-so, and that is a weaker thing.**
+
+**What it is:** the player card renders `jerseyNo` and `snapHandle`, which the owner asked for by
+name. Both were **already on `playerSummarySchema`** — the card was fetching them and dropping
+them — so no contract change, no schema, no route. Positions already rendered.
+
+**Why the exposure is small, and it is not zero:**
+
+```
+no contract, schema, migration or route touched — one screen file
+mobile typecheck 0; 20 files / 258 tests, re-run AFTER the rebase rather than before
+the two fields render only when set, so the failure mode is an absent row
+```
+
+**What nobody checked**, and it is the part that matters: **how it looks on a device.** CV-56
+means nothing renders this screen here, so the placement of a shirt number on a name line and a
+Snapchat handle under three stat tiles is my judgement and has not met an eye. **That is the
+review this did not get** — not the correctness, which is a nullable field and a template string.
+
 ### CV-57's screen `?` — 2026-08-17, owner-authorised, **genuinely unreviewed**
 
 **Authorisation:** *"push that too with a ledger note since I confirm that claude new is now at
