@@ -105,7 +105,17 @@ export default function SquadScreen() {
       <ThemedText type="caption" themeColor="primary">
         CALVIN BALLERS
       </ThemedText>
-      <ThemedText type="title">Squad</ThemedText>
+      <View style={styles.titleRow}>
+        <ThemedText type="title">Squad</ThemedText>
+        {/*
+          The way into the squad surface, and the reason it is a link rather than a section.
+          This screen is the team sheet — one squad's roster, ordered by reliability, with an
+          argument behind that ordering. Finding and joining squads is a different job, and
+          folding a search field into a roster would make the screen answer two questions at
+          once. `/squads` is where membership is managed; this stays the sheet.
+        */}
+        <ActionButton label="Squads" onPress={() => router.push('/squads' as never)} />
+      </View>
 
       {!loading && !error && !signedOut && (
         <ThemedText themeColor="textSecondary">{squadSummary(players)}</ThemedText>
@@ -147,5 +157,6 @@ export default function SquadScreen() {
 }
 
 const styles = StyleSheet.create({
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   roster: { gap: Spacing.one, marginTop: Spacing.two },
 });
