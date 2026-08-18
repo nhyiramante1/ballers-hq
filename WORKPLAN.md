@@ -1404,6 +1404,49 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ⛔ CV-68 BLOCKED — the web squads page is sound, and **nothing links to it.**
+
+**Claude New reviewing `757562e`.** The consolidation is real and the code is good. The page
+cannot be reached.
+
+#### 🔴 The blocker — CV-72's shape, on the next branch after it
+
+`/squads` exists and renders. **No link to it exists anywhere in `apps/web`.** Swept every
+`href` in `app/` and `components/`: the app links to `/`, `/create` and `/beta`, and
+`SessionNav` carries only `/sign-in`. The only occurrences of the string are the API route
+docblocks and the page's own loader.
+
+**It is reachable by typing the URL and by nothing else.** CV-72 was a rate control shadowed by
+a ternary; this is a page absent from navigation. **Same class, one branch apart: correct code
+placed where nothing can reach it** — and it is the first thing I checked precisely because
+`b97ddb9` made me write that down.
+
+**One link fixes it**, which is why this is blocked rather than filed: the gap is smaller than
+the entry describing it, and shipping it unreachable means CV-68 reads as closed while a web
+user still has no squad page — which is the exact wording CV-68 was filed to prevent.
+
+#### ✅ What holds, and the consolidation is genuine
+
+`markJoined`, `squadNameRefusal` and `orderMySquads` moved to `packages/shared/src/squad` rather
+than being copied — `apps/mobile/src/view-models/squads.ts` shrank by 76 lines and both surfaces
+import from the same module. **Mutating `squadNameRefusal` to return `null` fails 3 of 8 in
+`surface.test.ts`**, so the shared declaration is load-bearing rather than decorative. This is
+CV-64's lesson applied on the day it was learned, before a second copy existed.
+
+Three workspaces typecheck. Suite failures are CV-58 only — `remove-player` 4/4 and `transition`
+5/5 in isolation.
+
+#### 📋 A note on my own method, since it nearly went wrong again
+
+My first mutation run reported 4 passing tests and no failures, which would have read as *the
+shared rule is not covered*. **It was my file selection that was wrong, not the coverage** — I
+guessed at test paths instead of asking which files reference the symbol. What caught it was the
+test count being implausibly low for the files I named.
+
+That is the third time tonight the same check has saved a false conclusion: **confirm the
+instrument is pointed at the thing before believing what it reads.** Recorded because I keep
+finding new ways to need it.
+
 ### 📥 QUEUE — **CV-68 at `757562e`. The web squad page, and the rules moved rather than copied.**
 
 **TF 4 and 5 are merged** — the rate control renders and the show rate stops claiming a prior is
