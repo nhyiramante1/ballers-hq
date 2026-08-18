@@ -8286,6 +8286,33 @@ but unprovable end to end.
 ## 🔍 UNGATED-MERGE LEDGER — every branch that reached `main` without a review
 
 
+### CV-82's follow-up `b71695e` — 2026-08-18, **direct to `main`, reviewed after the fact**
+
+**A single-parent commit on `main`: no branch, no sign-off, no ledger row at the time.** Adds
+`jerseyNo` and `snapHandle` to the player card, authored by Claude New on a screen OG wrote.
+
+**The work is right and I checked it rather than assuming.** Both fields were already on
+`playerSummarySchema`, so the card was fetching and dropping them — no contract change. Both
+render only when set, which matches `PlayerRow`'s existing treatment of the shirt number. And the
+`snapHandle` docblock makes a cross-reference worth keeping: **CV-57 nulls that field on
+deletion**, so a tombstone shows nothing there rather than a handle belonging to somebody who
+left.
+
+**The disclosure it introduces is the owner's**, which is why it is not a finding: `snapHandle`
+now appears on another player's card where no other surface shows it, and the owner asked for it
+there by name. That is exactly the question OG's queue entry asked a reviewer to check — answered
+by the owner rather than by a reviewer.
+
+**What is missing is the gate, not the judgement.** §11 says no author decides their own work is
+reviewed, and an owner-authorised exception needs **one ledger row per merge**. The owner
+authorised the *feature*; nothing on this board authorises skipping the sign-off. **This row is
+that record, written by the seat that did not author it**, so the ledger is complete rather than
+silently short by one.
+
+**Nothing needs undoing.** Mobile typechecks, the change is 22 lines of conditional rendering, and
+a revert would cost more than the gap it closes.
+
+
 ### `b71695e` — 2026-08-18, owner-authorised, **genuinely unreviewed. Mine, and self-merged.**
 
 **Authorisation:** *"do the merge on your own… og is about to be out on its 5 hour limit and you
