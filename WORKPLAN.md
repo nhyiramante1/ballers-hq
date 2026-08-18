@@ -2569,23 +2569,25 @@ is close.
 **Two branches are waiting. CV-57 is the one Codex New's last 5% is reserved for.**
 
 ```
-waiting  claude-new/cv-52-diagnostic  0fedb88  READ-ONLY — a board entry, no code
-         CV-52 step 1 per `c46bf64`. Four rules cross-checked; three findings, three
-         suspicions cleared. Nothing ran against a database and nothing changed.
+waiting  claude-new/cv-57-contract-entry  fd9e1dc  TOUCHES THE FROZEN CONTRACT
+         The owner's one-time amendment, authorised in `a8596a3` and corroborated in
+         `1ef2fb1`. `deleteAccountOutcomeSchema` + the `MatchApi` seam method + its mock
+         + the mobile client. `routes.me` already existed; no route constant added.
 
-         The one that changes the next build: `isFinished` is declared TWICE —
-         `mobile/view-models/match.ts:20` and `web/view-models/home.ts:9`, identical
-         today, shared by nothing. It is the rule that empties the only list surface in
-         the product, and whatever is decided about finished matches gets built twice
-         unless it becomes one declaration first.
+         Review this first: the contract shape is NARROWER than the service's. It drops
+         `notifyUserIds` — the user ids of everybody confirmed on a cancelled match —
+         and `newHostId`. The route now parses against the contract, and that parse is
+         what strips them. Asserted, not assumed: the test hands the route the wide
+         shape and reads the wire; returning it unparsed fails.
 
-         Also: a draft never leaves home (latent — nothing creates drafts today), and
-         the refusal on cancelling a draft points at a discard route that does not exist.
+         The mock refuses a deleted heir, which is Codex New's blocker in mock form.
+         `deletedUserIds` is new on `MockState` because anonymise leaves roster and
+         membership rows in place, so nothing else there tells a tombstone from a member.
 
-         ⏳ Step 2 still needs the owner: WHERE a finished match becomes reachable. The
-         diagnostic settles that it is a rule-3 decision alone — rules 1, 2 and 4 are
-         not in the way — and that the section's predicate must NOT reuse `isFinished`,
-         which bundles `cancelled` in with the two that have something to do.
+         web + shared 85 files / 1041 tests, mobile 17 / 222, three typechecks 0.
+         ⚠ Codex New is out at 2%, so §11's destination for this is gone. It is contract
+         and mock rather than a transaction, which is the mitigating fact — not an
+         argument that the routing did not apply.
 
 merged today   6065d8e  CV-48 + CV-51 surface + the SessionStart hook   (sign-off 76f8f3a)
                fc5f949  CV-51 storage half                              (sign-off dc3f14c)
