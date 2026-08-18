@@ -14,7 +14,14 @@ import { useTheme } from '@/hooks/use-theme';
  * - `primary` — the thing this screen is for. One per screen, or it stops meaning anything.
  * - `secondary` — **the way out, and only that.** Back, Cancel, Keep my account, Keep the ball on.
  * - `warning` — a serious step that is not irreversible.
- * - `danger` — **this cannot be undone.** Calling a ball off, deleting an account.
+ * - `dangerSoft` — **cannot be undone, and the blow is shared and smaller.** Calling a ball off.
+ * - `danger` — **cannot be undone, and the blow lands on one identity.** Deleting an account.
+ *
+ * **`danger` split in two on the owner's call, 2026-08-19.** Cancelling a ball and deleting an
+ * account had shared one colour and one meaning ("cannot be undone"), which is true of both but
+ * flattens a real difference in what's lost — a match everyone can re-schedule, versus an
+ * account with no way back. Same hue, so the tier is still legible as "irreversible"; different
+ * weight, so the two consequences stop reading as equal.
  *
  * **`danger` is not "removes something".** `Remove` on `roster-row` looks destructive and is
  * not: it exists to undo a mis-tap and the player can be added back, and its own comment says a
@@ -23,21 +30,31 @@ import { useTheme } from '@/hooks/use-theme';
  */
 type ActionButtonProps = PressableProps & {
   label: string;
-  tone?: 'primary' | 'secondary' | 'warning' | 'danger';
+  tone?: 'primary' | 'secondary' | 'warning' | 'danger' | 'dangerSoft';
 };
 
 export function ActionButton({ label, tone = 'primary', disabled, style, ...props }: ActionButtonProps) {
   const theme = useTheme();
-  /**
-   * `theme.danger` already existed in both schemes and nothing could reach it — the tier was
-   * missing, not the colour. Adding the tone is wiring rather than palette design.
-   */
   const backgroundColor =
     tone === 'primary' ? theme.primary
       : tone === 'danger' ? theme.danger
-        : tone === 'warning' ? theme.warning
-          : theme.backgroundSelected;
-  const color = tone === 'secondary' ? theme.text : theme.background;
+        : tone === 'dangerSoft' ? theme.dangerSoft
+          : tone === 'warning' ? theme.warning
+            : theme.backgroundSelected;
+  /**
+   * Each accent's real `on*` partner, not `theme.background` for all of them. The prior version
+   * used `theme.background` as a stand-in and it happened to read correctly, because in dark
+   * mode every `on*` token equals `background` (`#0f1612`) and in light mode they are all a
+   * near-white a couple of points apart — coincidence, not a pairing. `dangerSoft` breaks that
+   * coincidence outright (its own `on*` differs from `background` in both modes), and reviewed
+   * as CV-80 finding 1: the stand-in already meant `onWarning`/`onDanger` had zero consumers.
+   */
+  const color =
+    tone === 'secondary' ? theme.text
+      : tone === 'primary' ? theme.onPrimary
+        : tone === 'danger' ? theme.onDanger
+          : tone === 'dangerSoft' ? theme.onDangerSoft
+            : theme.onWarning;
 
   return (
     <Pressable

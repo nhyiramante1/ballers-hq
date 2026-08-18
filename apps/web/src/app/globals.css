@@ -39,8 +39,15 @@
   --color-warning: oklch(0.52 0.13 70);
   --color-on-warning: oklch(0.99 0.004 60);
 
-  --color-danger: oklch(0.52 0.17 25);
+  --color-danger: oklch(0.46 0.17 25);
   --color-on-danger: oklch(0.99 0.004 60);
+
+  /* Same hue, lighter and less saturated — irreversible but the blow is smaller and
+   * shared (calling a match off), not the severe tier (deleting an account). No web
+   * screen uses this yet; kept in step with packages/shared/src/theme.ts anyway
+   * rather than letting the platforms' token sets diverge. */
+  --color-danger-soft: oklch(0.56 0.08 25);
+  --color-on-danger-soft: oklch(0.99 0.004 60);
 
   --color-focus: oklch(0.5 0.13 148);
 
@@ -75,8 +82,11 @@
     --color-warning: oklch(0.82 0.14 75);
     --color-on-warning: oklch(0.19 0.012 165);
 
-    --color-danger: oklch(0.68 0.16 25);
+    --color-danger: oklch(0.64 0.23 25);
     --color-on-danger: oklch(0.19 0.012 165);
+
+    --color-danger-soft: oklch(0.74 0.11 25);
+    --color-on-danger-soft: oklch(0.19 0.012 165);
 
     --color-focus: oklch(0.8 0.145 148);
   }
@@ -103,8 +113,11 @@
   --color-warning: oklch(0.82 0.14 75);
   --color-on-warning: oklch(0.19 0.012 165);
 
-  --color-danger: oklch(0.68 0.16 25);
+  --color-danger: oklch(0.64 0.23 25);
   --color-on-danger: oklch(0.19 0.012 165);
+
+  --color-danger-soft: oklch(0.74 0.11 25);
+  --color-on-danger-soft: oklch(0.19 0.012 165);
 
   --color-focus: oklch(0.8 0.145 148);
 }
@@ -126,8 +139,10 @@
   --color-primary-active: oklch(0.4 0.13 148);
   --color-warning: oklch(0.52 0.13 70);
   --color-on-warning: oklch(0.99 0.004 60);
-  --color-danger: oklch(0.52 0.17 25);
+  --color-danger: oklch(0.46 0.17 25);
   --color-on-danger: oklch(0.99 0.004 60);
+  --color-danger-soft: oklch(0.56 0.08 25);
+  --color-on-danger-soft: oklch(0.99 0.004 60);
   --color-focus: oklch(0.5 0.13 148);
 }
 
@@ -154,6 +169,8 @@
   --color-on-warning: var(--color-on-warning);
   --color-danger: var(--color-danger);
   --color-on-danger: var(--color-on-danger);
+  --color-danger-soft: var(--color-danger-soft);
+  --color-on-danger-soft: var(--color-on-danger-soft);
 
   --radius-md: calc(var(--radius) * 0.7);
   --radius-lg: var(--radius);

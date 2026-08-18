@@ -69,14 +69,16 @@ export default function DesignSystemPreview() {
       <View style={styles.actions}>
         {/*
           **Labelled by what each tone means, not by a sample sentence — CV-80.** The catalogue is
-          where somebody learns the palette, so a row showing four colours with four unrelated
-          labels teaches nothing. `danger` is new and this is the only place all four sit
-          together.
+          where somebody learns the palette, so a row showing five colours with five unrelated
+          labels teaches nothing. `danger` and `dangerSoft` are the only place both sit together
+          and the whole reason to have this row: side by side, "same hue, different weight" is a
+          claim you can check rather than take on trust.
         */}
         <ActionButton label="primary · the thing this screen is for" />
         <ActionButton label="secondary · the way out" tone="secondary" />
         <ActionButton label="warning · serious, still undoable" tone="warning" />
-        <ActionButton label="danger · cannot be undone" tone="danger" />
+        <ActionButton label="dangerSoft · cannot be undone, blow is shared" tone="dangerSoft" />
+        <ActionButton label="danger · cannot be undone, blow is one identity" tone="danger" />
       </View>
 
       <ThemedText type="section">Match states</ThemedText>

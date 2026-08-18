@@ -251,9 +251,11 @@ export default function AccountScreen() {
           Deleting your account removes your name from this squad. It cannot be undone.
         </ThemedText>
         {/*
-          **`danger`, matching "Cancel this ball" — CV-80.** This only opens the flow, and the
-          caption directly above it already says the thing cannot be undone. A control whose own
-          label says irreversible should not share a colour with "Try again".
+          **`danger` — CV-80, kept at full weight on 2026-08-19 rather than softened to match
+          "Cancel this ball".** This only opens the flow, and the caption directly above it
+          already says the thing cannot be undone. A control whose own label says irreversible
+          should not share a colour with "Try again" — and unlike calling a ball off, there is
+          no coming back from this one, so it keeps the tier "Yes, call it off" moved off.
         */}
         <ActionButton
           label="Delete account"

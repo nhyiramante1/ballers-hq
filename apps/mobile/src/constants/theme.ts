@@ -28,6 +28,8 @@ export const Colors = {
     onWarning: floodlit.light.onWarning,
     danger: floodlit.light.danger,
     onDanger: floodlit.light.onDanger,
+    dangerSoft: floodlit.light.dangerSoft,
+    onDangerSoft: floodlit.light.onDangerSoft,
   },
   dark: {
     text: floodlit.dark.foreground,
@@ -43,6 +45,8 @@ export const Colors = {
     onWarning: floodlit.dark.onWarning,
     danger: floodlit.dark.danger,
     onDanger: floodlit.dark.onDanger,
+    dangerSoft: floodlit.dark.dangerSoft,
+    onDangerSoft: floodlit.dark.onDangerSoft,
   },
 } as const;
 

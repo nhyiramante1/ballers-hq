@@ -31,6 +31,7 @@ const textPairs: Array<[keyof ThemeColors, keyof ThemeColors, number, string]> =
   ["onPrimary", "primary", 4.5, "label on a primary button"],
   ["onWarning", "warning", 4.5, "label on a warning surface"],
   ["onDanger", "danger", 4.5, "label on a danger surface"],
+  ["onDangerSoft", "dangerSoft", 4.5, "label on a danger-soft surface"],
 ];
 
 describe.each(MODES)("floodlit %s", (mode) => {
@@ -67,7 +68,7 @@ describe.each(MODES)("floodlit %s", (mode) => {
     // The original defect: cream on lime measured 1.06:1. Any accent that would be
     // used as a background must be a poor match for the body colour, which is
     // precisely why the on* partners exist.
-    for (const accent of ["primary", "warning", "danger"] as const) {
+    for (const accent of ["primary", "warning", "danger", "dangerSoft"] as const) {
       expect(contrastRatio(c.foreground, c[accent])).toBeLessThan(4.5);
     }
   });
