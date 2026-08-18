@@ -1,14 +1,11 @@
 import type { MatchSummary } from "@campus-ball/shared/contract";
 import type { Rsvp } from "@campus-ball/shared";
 
+import { isFinished } from "@campus-ball/shared/match-rules";
+
 export { rsvpBadge, type RsvpBadge, type RsvpTone } from "@campus-ball/shared/match-rules";
 
 export type HomeMatch = MatchSummary;
-
-/** Nothing left to do on these, so they never appear on the home screen. */
-function isFinished(status: MatchSummary["status"]): boolean {
-  return status === "completed" || status === "settled" || status === "cancelled";
-}
 
 /**
  * You have committed to this match, in the sense that matters here: you answered yes.
