@@ -12,6 +12,7 @@ import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { useMatches } from '@/hooks/use-matches';
 import { canShareMatch } from '@/lib/share-match';
+import { LoadingBall } from '@/components/ui/loading-ball';
 import { orderMatches, recentMatches, statusLabel } from '@/view-models/match';
 import { isSignedOutFailure, loadFailureMessage } from '@/view-models/load-failure';
 
@@ -44,7 +45,7 @@ export default function HomeScreen() {
           />
         )}
       </View>
-      {loading && <ThemedText themeColor="textSecondary">Loading matches…</ThemedText>}
+      {loading && <LoadingBall label="Loading matches…" />}
       {/*
         The third of three screens to get this, and the last. CV-13 answered it for the
         profile tab, CB-21's brief caught that squad and home were still offering a retry
