@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Squad, SquadSearchResult } from '@campus-ball/shared/contract';
+import type { Squad, SquadSearchResult } from "../contract";
 
-import { markJoined, orderMySquads, squadNameRefusal } from './squads';
+import { markJoined, orderMySquads, squadNameRefusal } from "./index";
 
 const squad = (overrides: Partial<Squad> & { id: string }): Squad =>
   ({ name: overrides.id, handle: overrides.id, memberCount: 1, isArchived: false, isOwner: false, ...overrides }) as Squad;
