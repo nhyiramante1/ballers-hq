@@ -32,7 +32,7 @@ export function MatchCard({ match, onPress }: { match: MatchDetail; onPress?: ()
             already existed in two view-models — rendered as plain muted caption text, so
             every answer looked identical. The ladder is shared with the web now, and the
             tone is the part that does the work. */}
-        <RsvpBadge rsvp={match.viewer.rsvp} />
+        <RsvpBadge match={match} />
       </View>
       <View style={styles.heading}>
         <ThemedText type="section">{match.venue.name}</ThemedText>

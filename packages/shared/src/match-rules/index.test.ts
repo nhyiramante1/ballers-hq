@@ -10,8 +10,7 @@ import {
   guestsPendingCount,
   isPendingGuest,
   rsvpBadge,
-  rsvpCountsAsConfirmed,
-} from "./index";
+  rsvpCountsAsConfirmed, matchRowBadge } from "./index";
 
 describe("acceptsMatchActions", () => {
   /**
@@ -286,5 +285,44 @@ describe("attendanceReview", () => {
     const rows = review("completed", [played, absent])?.rows ?? [];
     expect(rows.map((row) => row.tone)).toEqual(["default", "warning"]);
     expect(rows.map((row) => row.label)).toEqual(["Played", "Marked absent"]);
+  });
+});
+
+describe("matchRowBadge", () => {
+  const viewer = (over: Partial<{ rsvp: Rsvp | null; hasCheckedIn: boolean }> = {}) =>
+    ({ rsvp: "in" as Rsvp | null, hasCheckedIn: false, ...over });
+
+  /**
+   * **The defect, found on a device.** A `completed` match in Recent read "You're in" — an
+   * intention stated in the present tense about a game that had finished. It was never wrong out
+   * loud until CV-52 gave finished matches somewhere to appear.
+   */
+  it("does not answer an RSVP question about a match that is over", () => {
+    const badge = matchRowBadge({ status: "completed", viewer: viewer({ hasCheckedIn: true }) });
+
+    expect(badge?.label).toBe("Played");
+    expect(badge?.label).not.toBe("You're in");
+  });
+
+  /**
+   * **Silence is the correct output, not a gap.** Not checking in means `no_show` *or* never
+   * recorded, and the viewer block cannot tell them apart — so saying "Marked absent" here would
+   * accuse somebody on the strength of missing data, against the one number the product rests on.
+   */
+  it("says nothing when it cannot tell absence from an unrecorded match", () => {
+    expect(matchRowBadge({ status: "completed", viewer: viewer({ hasCheckedIn: false }) })).toBeNull();
+  });
+
+  it("still answers the RSVP question while the match is ahead of you", () => {
+    for (const status of ["filling", "locked", "live", "at_risk"] as const) {
+      expect(matchRowBadge({ status, viewer: viewer({ rsvp: "in" }) })?.label).toBe("You're in");
+    }
+  });
+
+  /** `cancelled` and `settled` are finished too — the rule keys on `isFinished`, not on one status. */
+  it("treats every finished status the same way", () => {
+    for (const status of ["settled", "cancelled"] as const) {
+      expect(matchRowBadge({ status, viewer: viewer({ hasCheckedIn: true }) })?.label).toBe("Played");
+    }
   });
 });

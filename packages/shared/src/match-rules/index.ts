@@ -457,6 +457,39 @@ export type RsvpBadge = {
  * be a clean act — the drop-out rules exist to make it one — so the card states the answer
  * back and does not argue with it.
  */
+/**
+ * The badge a match row should carry, which is **not always about what you answered**.
+ *
+ * `rsvpBadge` maps an RSVP and nothing else, so a `completed` match in Recent read **"You're
+ * in"** about a game that had already finished — an intention stated in the present tense about
+ * the past. Found on a device once CV-52 gave finished matches somewhere to appear; before that
+ * they left the product and the rule was never wrong out loud.
+ *
+ * ## Why this says "Played" and never "Marked absent"
+ *
+ * **`MatchSummary`'s viewer block carries `rsvp` and `hasCheckedIn`, not `attendance`.** Adding
+ * attendance means amending a frozen `contract.ts`, and the asymmetry of what can be inferred
+ * makes that unnecessary for the honest half: **checked in implies you played**, while *not*
+ * checked in means `no_show` **or** simply never recorded — `ATTENDANCE_LABEL` excludes
+ * `unknown` for the same reason.
+ *
+ * So a finished match states the fact it has and stays silent otherwise. **Silence is the
+ * correct output here**, not a gap to fill later: telling somebody they were absent on the
+ * strength of a missing check-in would damage the one number this product stakes itself on.
+ *
+ * When the viewer block carries attendance, this is where `ATTENDANCE_LABEL` gets used and the
+ * silent case narrows to genuinely unrecorded.
+ */
+export function matchRowBadge(match: {
+  status: MatchStatus;
+  viewer: { rsvp: Rsvp | null; hasCheckedIn: boolean };
+}): RsvpBadge | null {
+  if (!isFinished(match.status)) return rsvpBadge(match.viewer.rsvp);
+  return match.viewer.hasCheckedIn
+    ? { label: "Played", tone: "in", nudge: false }
+    : null;
+}
+
 export function rsvpBadge(rsvp: Rsvp | null): RsvpBadge {
   switch (rsvp) {
     case "in":

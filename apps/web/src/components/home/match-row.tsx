@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Panel, StatusPill } from "@/components/ui/surfaces";
 import { formatKickoff } from "@/view-models/public-match";
 import { RsvpBadge } from "@/components/home/rsvp-badge";
-import { homeCounts, rsvpBadge, type HomeMatch } from "@/view-models/home";
+import { matchRowBadge } from "@campus-ball/shared/match-rules";
+import { homeCounts, type HomeMatch } from "@/view-models/home";
 
 /**
  * A secondary match — one you could join, or another you are already in.
@@ -19,7 +20,12 @@ import { homeCounts, rsvpBadge, type HomeMatch } from "@/view-models/home";
  */
 export function MatchRow({ match }: { match: HomeMatch }) {
   const counts = homeCounts(match);
-  const badge = rsvpBadge(match.viewer.rsvp);
+  /**
+   * `matchRowBadge`, not `rsvpBadge`: a finished match must not answer an RSVP question in the
+   * present tense. Returns null when it cannot tell absence from an unrecorded match, so the
+   * row simply carries no badge.
+   */
+  const badge = matchRowBadge(match);
 
   return (
     <Link href={`/matches/${match.id}`} className="block">
@@ -31,7 +37,7 @@ export function MatchRow({ match }: { match: HomeMatch }) {
       <Panel
         className={[
           "p-4 transition-colors sm:p-5",
-          badge.nudge
+          badge?.nudge
             ? "border-primary/40 ring-1 ring-primary/25 hover:border-primary"
             : "hover:border-border",
         ].join(" ")}
@@ -68,10 +74,12 @@ export function MatchRow({ match }: { match: HomeMatch }) {
           </div>
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-divider pt-3">
-          <RsvpBadge badge={badge} />
+          {/* Absent on a finished match nobody checked in to — see `matchRowBadge`: silence is
+              the honest output when absence cannot be told from an unrecorded match. */}
+          {badge ? <RsvpBadge badge={badge} /> : <span />}
           {/* Only on the state being encouraged. On any other row this would be a second
               call to action competing with the one that matters. */}
-          {badge.nudge ? (
+          {badge?.nudge ? (
             <span className="text-sm font-semibold text-primary">Answer this &rarr;</span>
           ) : null}
         </div>
