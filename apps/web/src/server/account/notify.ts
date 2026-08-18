@@ -4,7 +4,7 @@ import type { ApnsSender, PushNotification } from "../push/apns";
 import {
   cancellationNotification,
   transferNotification,
-  type DeleteAccountOutcome,
+  type DeleteAccountEffects,
 } from "./delete";
 
 /**
@@ -33,7 +33,7 @@ export type DeletionNotifyResult = { sent: number; failed: number };
 export async function notifyAccountDeletion(
   db: Db,
   sender: ApnsSender | null,
-  outcome: DeleteAccountOutcome,
+  outcome: DeleteAccountEffects,
 ): Promise<DeletionNotifyResult> {
   if (!sender) return { sent: 0, failed: 0 };
   // Bound once so the closure below needs no non-null assertion to see what the guard proved.
