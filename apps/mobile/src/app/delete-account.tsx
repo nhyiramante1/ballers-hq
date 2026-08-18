@@ -15,6 +15,7 @@ import {
   DELETION_CONSEQUENCES,
   canDelete,
   deletionOutcomeLines,
+  postDeletionNavigation,
 } from '@/view-models/account-deletion';
 
 /**
@@ -70,7 +71,23 @@ export default function DeleteAccountScreen() {
     } catch {
       // Deliberately swallowed. See above: the account is gone either way.
     }
-    router.replace('/sign-in');
+    /**
+     * **The stack is emptied before leaving, and CV-71 is what happens when it is not.**
+     *
+     * `replace` swaps the top entry only. This screen was pushed from `/account`, so replacing
+     * it with `/sign-in` left `/account` underneath — and `signInLanding` sends you *back* when
+     * `router.canGoBack()` is true. The owner signed in on a new account and landed on the
+     * account screen of the one they had just deleted, still rendering its state because the
+     * component had never unmounted.
+     *
+     * The landing rule is right and stays: normally you should return where you came from. It
+     * fails here for a reason specific to this screen — **the place you came from belongs to an
+     * account that no longer exists** — so the screen that made it meaningless is the screen
+     * that clears it.
+     */
+    const next = postDeletionNavigation(router.canDismiss());
+    if (next.dismissAll) router.dismissAll();
+    router.replace(next.href);
   }, [authClient]);
 
   if (outcome) {

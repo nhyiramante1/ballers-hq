@@ -67,3 +67,25 @@ export function deletionOutcomeLines(outcome: DeleteAccountOutcome): string[] {
 export function canDelete(acknowledged: boolean, pending: boolean): boolean {
   return acknowledged && !pending;
 }
+
+/**
+ * Where to go once the account is gone, and what to do with the stack first — CV-71.
+ *
+ * **This is a view-model function because the bug it fixes was a screen decision nothing could
+ * test.** The delete screen replaced its own entry with `/sign-in` and left `/account` beneath
+ * it; `signInLanding` then sends you *back* when `router.canGoBack()` is true, so the owner
+ * signed in on a new account and landed on the account screen of the one they had just deleted,
+ * still rendering its state because it had never unmounted. Nothing failed — CV-56 means no test
+ * renders that screen — and it took a device to find.
+ *
+ * **The rule, stated so it can be asserted: after a deletion, nothing from before it may remain
+ * reachable.** `signInLanding` is right in general and unchanged; it only misfires here because
+ * the place you came from belongs to an account that no longer exists, which is this screen's
+ * fact to know rather than sign-in's.
+ */
+export function postDeletionNavigation(canDismiss: boolean): {
+  dismissAll: boolean;
+  href: '/sign-in';
+} {
+  return { dismissAll: canDismiss, href: '/sign-in' };
+}

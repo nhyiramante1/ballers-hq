@@ -1404,6 +1404,48 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 🐛 CV-71 — **my bug, found on a device, and the self-review did not catch it.**
+
+**Owner, after deleting an account and signing in on a new one:** landed on the Account page of
+the account they had just deleted, saw its data, and had to go back before it re-rendered as
+theirs.
+
+**The chain, and every link is in the tree.** `delete-account` was pushed from `/account`.
+`router.replace('/sign-in')` swaps **only the top entry**, so the stack became
+`[…, /account, /sign-in]`. `signInLanding(router.canGoBack())` then returns you *back* when it
+can — `sign-in.tsx:61` — so a successful sign-in popped to `/account`, which had never unmounted
+and still held the deleted user's profile in component state.
+
+**`signInLanding` is right and is unchanged.** Returning somebody where they came from is correct
+in general; it misfires here for a reason only this screen knows — **the place you came from
+belongs to an account that no longer exists.** So the screen that made the history meaningless is
+the screen that clears it: `postDeletionNavigation` dismisses the stack before replacing.
+
+#### Why the self-review missed it, which is the part worth keeping
+
+**It was screen logic, and CV-56 means no test renders a screen.** I reviewed the deletion
+*rules* — consequences, the acknowledgement gate, the outcome copy — because those were in a
+view-model where I could mutate them and watch tests fail. **The navigation was three lines in a
+component, and I read them instead of testing them.** Reading is what I explicitly do not trust
+from other seats.
+
+**So the rule moved into the view-model rather than being fixed in place.** `postDeletionNavigation`
+is now tested, and restoring the defect fails it:
+
+```
+× empties the stack when there is anything to dismiss
+```
+
+**This is the second time today a defect lived exactly where nothing could test it** — CV-56 also
+hid CV-48's mobile half, which Claude New proved by putting the original bug back and watching
+191 tests pass. **The pattern is not that screens are risky; it is that decisions taken inside
+screens are invisible.** Anything that decides something belongs a layer down.
+
+**Also true and worth saying: the ungated merge is what put this in front of a user.** A reviewer
+might not have caught it either — Claude New reviewed the same screen afterwards at `69f6f57` and
+found nothing — but the honest read is that shipping unreviewed to a device is what found it, and
+that only worked because the owner was the one testing.
+
 ### 📱 FIELD REPORT — build 5 on an iPhone. **Three things work. The Squad tab is lying, and it only started lying tonight.**
 
 **Owner feedback via TestFlight, 2026-08-18 03:02 UTC, build 5 (1.0.0).** Three screenshots.
@@ -5953,6 +5995,7 @@ New may renumber, and should say so here if it does.
 | **CB-32** | **`getMatchBySlug` does not exist.** Mobile resolves a shared link by scanning `listMatches` | New | ~~✅ DONE `c939c16`~~ — `getMatchBySlug`, and the mobile screen asks instead of scanning |
 | **CV-37** | **Ratings have no surface at all.** Engine, tables and `canRate` existed with no caller | **Codex New** (write, route, reveal) + **Claude New** (screen) | 🟡 **SERVER DONE `9febfe1`** — write path, route and scheduled reveal merged, after Claude New found and Codex New fixed an ordering defect that would have written wrong ratings from the eleventh qualifying match. **Only the screen is left**, and it moved off OG with the owner's 2026-08-17 budget instruction. **It is unblocked and it is not yet reachable** — see CV-52: `settled` is inside the filter that removes finished matches from home on both surfaces, so the screen needs somewhere to be reached from |
 | **CV-64** | **`isFinished` is declared twice** — `apps/mobile/src/view-models/match.ts:20` exported, `apps/web/src/view-models/home.ts:9` private. Identical bodies today. It is the rule that empties the only list surface in the product | **Claude New** | 🔴 OPEN — **CV-49's shape on a load-bearing rule.** Kickoff parsing drifted for exactly this reason and CN-16 consolidated 20 copies of the confirmed-count predicate for it. **Consolidate BEFORE the rule changes, not after**: whatever is decided about where finished matches live gets implemented twice otherwise, and the second copy is the one that is forgotten. Found by the CV-52 diagnostic |
+| **CV-71** | **Signing in after deleting your account landed on the deleted account's screen.** `delete-account` replaced only its own stack entry, leaving `/account` beneath it; `signInLanding` returns you *back* when `router.canGoBack()` is true, so a new account opened on the old one's Account screen — still rendering its data, because the component had never unmounted | OG | ~~✅ FIXED~~ — **mine, shipped in the ungated merge, found by the owner on a device within the hour.** `postDeletionNavigation` now dismisses the stack first. **`signInLanding` is unchanged and was never wrong**: returning where you came from is right in general and misfires only here, because the place you came from belongs to an account that no longer exists — this screen's fact to know, not sign-in's. **The rule moved into a view-model** so a test holds it; reinstating the defect fails that test |
 | **CV-70** | **A native build can ship a control whose server route is not deployed.** The owner tapped Delete account on a fresh build and got *"not available yet in this version of the app"* — `http-match-api.ts:97`, CV-46's bodyless-405 mapping, which is the client correctly reporting that **the deployment does not serve `DELETE /api/me`** | Owner (deploy) + **process** | 🔴 OPEN — **not a code defect.** The route is on `main` and the message is accurate; `apps/mobile` and `apps/web` are **separate release trains** and the build outran the deploy. **The rule this wants: when a feature pairs a new screen with a new route, the web deploy goes first.** Every remaining paired feature has the same exposure. Probe: `curl -i -X DELETE https://ball.nhyiramante.com/api/me` — 405 bodyless means undeployed, 401 with a body means live |
 | **CV-69** | **`createSquad` pre-checks the handle, then inserts, so concurrent creates of one name surface as a generic failure.** The loser hits the unique index with a raw `23505`, which is not an `ApiError`, so the client's `ApiClientError` branch never matches | **Claude New** (found) | 🟠 OPEN, **not a data bug** — no duplicate is created and the constraint holds; the defect is the message. **Pre-existing from CB-28 and shipped by the squad surface**, which gave `createSquad` its first caller — the same argument CV-67 was filed on, turned back on its author. Fix in `squad/membership.ts`: map the constraint violation to the `validation_failed` the pre-check already returns. **Per CV-62 no test here can reproduce the race** |
 | **CV-67** | **`leaveSquad` has no guard on the legacy squad.** Everybody is backfilled onto it by migration 0001, and `visibleToViewer` admits matches by squad, roster or hosting — so leaving it hides every match you are not personally on | **Claude New** | 🔴 OPEN, **and it is why the squad surface ships without a leave control.** Unreachable today only because nothing renders one; **a squad surface is exactly what makes it reachable**, which is the one way CV-45's "zero-dependency item" could still go wrong. On current production data — one squad, everyone in it — leaving empties the home screen down to your own matches. Guard it, then the control can ship |
