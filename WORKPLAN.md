@@ -1404,6 +1404,37 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ✏️ CORRECTION — Finding A's mechanism was wrong. **`CALVIN BALLERS` is the app's name, not a squad label.**
+
+**Owner corrected this, and they are right.** `21189bf` claimed `(tabs)/squad.tsx:106` hardcodes a
+squad name over a list that is not that squad's members. **The string is branding.**
+`app-tabs.web.tsx:33` renders the same words under `styles.brand`, `dev/design-system.tsx:42`
+renders it as the app title, and `(tabs)/index.tsx:28` puts the identical caption above *Next
+ball* — a screen with no squad in it at all. It is an eyebrow, used consistently.
+
+**What I did was read a coincidence as a claim.** `LEGACY_SQUAD_NAME` is *also* `"Calvin
+Ballers"` — because the legacy squad was named after the app, which is exactly what CV-45 is
+filed about. Seeing that string above a player list, I concluded the screen was labelling the
+list. It was labelling the app.
+
+#### What survives, unchanged and confirmed by the owner independently
+
+**The Squad tab shows every registered profile, not any squad's members.**
+`player/service.ts:265` still says so in its own words, and the owner reports it from the device:
+*"no way of switching my view from calvin ballers to mandem fc."* Creating *Mandem Fc* changed
+nothing on that tab. **That is the real finding and it needs no mislabelling to be a problem.**
+
+#### What is genuinely new, and milder than what I filed
+
+**The brand caption is ambiguous on that one screen.** Above *Next ball* it reads as the app.
+Above a roster it reads as "this squad" — **only because CV-45 left a squad sharing the app's
+name.** That is worth a line when the squad view is designed, and it is an ambiguity rather than
+a false statement.
+
+**Recorded rather than edited away.** A register that overstates gets corrected in place — the
+same rule OG applied to CV-66's row this morning — because the overstated version is the one that
+gets quoted later.
+
 ### ✅ CV-71 VERIFIED — and it is a defect my retrospective review passed. Both halves are mine to own.
 
 **The fix holds.** Mutating `postDeletionNavigation` back to `dismissAll: false` fails *"empties
