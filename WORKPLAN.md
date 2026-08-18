@@ -1404,6 +1404,29 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ✅ MIGRATION APPLIED — **`squad_invitations` exists in the live database. Owner ran it 2026-08-18.**
+
+**Recorded because it is a fact about the world that no agent can discover from the tree.** The
+migration file being present says nothing about whether it ran; `0002_amused_hardball.sql` has now
+been applied by the owner against Neon.
+
+**This is the correct order and the opposite of CV-70.** Last night the native build outran the
+deploy and the owner got *"not available in this version of the app"* from a route that had merged
+but not shipped. Here the schema is **ahead** of the code: the table exists before anything queries
+it, so the routes cannot fail against a missing table when they land.
+
+**What this does and does not unblock:**
+
+```
+unblocked   the invitations service and routes work against a real database
+still open  no surface calls them — a person cannot invite or be invited yet
+still open  `apps/web` must deploy before a phone can reach the routes (CV-70's actual lesson)
+```
+
+**The table is additive and nothing references it yet**, so the state is safe to sit in
+indefinitely: no existing row was touched, and the reverse is a `DROP TABLE` nobody needs to plan
+for.
+
 ### ✅ OWNER GRANT — `matchViewerSchema` may carry `attendance`. Second amendment, granted on its own.
 
 **Owner, 2026-08-18:** *"you have the amendment request granted to amend match summary viewer
