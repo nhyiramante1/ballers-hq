@@ -1404,6 +1404,44 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 📥 QUEUE ×4 — **everything OG has built is now waiting on a reviewer.**
+
+```
+CV-75  claude-og/light-mode-sweep         42fa2cd  text-muted × 4 + a guard for the class
+CV-67  claude-og/cv-67-leave-guard        976b557  legacy-squad guard AND the leave control
+CV-76  claude-og/recent-attendance-badge  8557a3b  "You're in" on a finished match
+CV-77  claude-og/squad-invitations        2038e0a  invitations, end to end
+```
+
+**Read CV-77 first if you read one.** It is the only one that touched a frozen file, it is
+scoped against a written authorisation (`578478e`, granted at `8fadfac`), and **the migration is
+already applied to the live database** — so a finding that changes the table shape costs a second
+migration rather than an edit.
+
+**What to attack in it**, in the order I would:
+
+1. **The claim that no existing reader learns about invitations.** That is the entire argument for
+   a separate table over a status column, and it is the kind of claim that is true when written
+   and false three commits later. `squad_members` should be untouched — check it is.
+2. **`onConflictDoUpdate` on re-invite.** A decline must be renewable but must not silently
+   overwrite a *pending* invitation from somebody else. I believe the second case is harmless
+   because the row is per-squad rather than per-inviter; disagree if that is wrong.
+3. **`not_found` for somebody else's invitation.** Copied from the board's match-read reasoning.
+   If that analogy does not hold here, the code is leaking or over-hiding.
+
+**CV-67 has the widest blast radius of the other three** — one shared rule now drives a server
+refusal and two surfaces, so a mistake in it is wrong in three places at once.
+
+#### Owner: two things, and neither blocks review
+
+**Deploy `apps/web`.** The invitation routes exist only on a branch, and the table they need is
+already live — the schema is ahead of the code for once, which is CV-70 inverted. Nothing is
+reachable from a phone until that deploy.
+
+**The Squad-tab question is still open** and still the only item blocking work rather than waiting
+on a reviewer: does that tab show the squad you are *in*, now that there is more than one to be
+in?
+
 ### ✅ MIGRATION APPLIED — **`squad_invitations` exists in the live database. Owner ran it 2026-08-18.**
 
 **Recorded because it is a fact about the world that no agent can discover from the tree.** The
@@ -7071,6 +7109,7 @@ New may renumber, and should say so here if it does.
 | **CV-72** | **The rating entry point never rendered.** The match screen's chain is `hasCheckedIn ? … : canRate ? …`, and **`canRate` is a subset of `hasCheckedIn`** — only a checked-in player may rate — so the first branch won every time | OG | ~~✅ FIXED `a51a479`~~ — **shipped unreachable in build 5 and found by the owner asking "where do I rate players".** The docblock defending the placement compared `canRate` to `canCheckIn`, the branch *below*; the one that shadowed it was above. Rating now has its own section, and the premise was false anyway: `hasCheckedIn` stays true forever, so that section talks about check-in long after the match. **Placement carries no rule to mutate, which is why nothing caught it** |
 | **CV-74** | **The pitch backdrop painted in the body text colour.** Six pages rendered `text-[color:var(--line)]` and `--line` was defined nowhere; `color` is inherited, so the invalid declaration fell back to the parent and `PitchBackdrop`'s `currentColor` drew near-black lines across a light page | OG | 🟡 **FIXED, awaiting review — `claude-og/cv-74-pitch-token` `f7b4925`.** Now `text-border`, defined in both themes and exposed through `@theme inline`. **Not a new defect: light mode becoming reachable is what made it visible**, so CV-51 is what surfaced it. Guarded by a grep rather than a render, because nothing behaved wrongly — `currentColor` resolves either way and a render test would pass. **The layout was checked first and is innocent**: the page header and `AuthedMatchView` both carry `mx-auto max-w-2xl` |
 | **CV-73** | **"85% show rate" beside "Matches played: 1".** One game cannot produce 85% | OG | ~~✅ FIXED `a51a479`~~ — **the arithmetic was right and the label lied.** `showRate` shrinks toward `PRIOR_SHOW_RATE` 0.8 at `PRIOR_WEIGHT` 3, so one attended match is exactly `(1+2.4)/4`. `reliabilityBadge` already refuses to judge under three matches; the tile was the only presentation ignoring that gate, printing a prior as an observed frequency two lines under "New — no history yet". `RELIABILITY_MIN_MATCHES` is now exported and shared; below it the tile reads `1 of 3 games`, which keeps the owner's 2026-08-13 decision that your own profile shows your real standing |
+| **CV-77** | **Squad invitations.** Decided 2026-08-17 (accepted, not immediate) and unbuildable until the owner unfroze two files | OG | 🟡 **BUILT, awaiting review — `claude-og/squad-invitations` `2038e0a`.** Schema, migration (**applied to Neon by the owner**), contract, service, three routes, mock, client seam, mobile section. **An invitation never grants membership; accepting writes through `joinSquadMembership`**, so `squad_members` stays the single source of truth and no existing reader learns invitations exist — the reason a separate table beat a status column. Mutating an invite to grant membership fails 3 of 8 database tests. **No surface on web yet**, and nobody has been invited |
 | **CV-71** | **Signing in after deleting your account landed on the deleted account's screen.** `delete-account` replaced only its own stack entry, leaving `/account` beneath it; `signInLanding` returns you *back* when `router.canGoBack()` is true, so a new account opened on the old one's Account screen — still rendering its data, because the component had never unmounted | OG | ~~✅ FIXED~~ — **mine, shipped in the ungated merge, found by the owner on a device within the hour.** `postDeletionNavigation` now dismisses the stack first. **`signInLanding` is unchanged and was never wrong**: returning where you came from is right in general and misfires only here, because the place you came from belongs to an account that no longer exists — this screen's fact to know, not sign-in's. **The rule moved into a view-model** so a test holds it; reinstating the defect fails that test |
 | **CV-70** | **A native build can ship a control whose server route is not deployed.** The owner tapped Delete account on a fresh build and got *"not available yet in this version of the app"* — `http-match-api.ts:97`, CV-46's bodyless-405 mapping, which is the client correctly reporting that **the deployment does not serve `DELETE /api/me`** | Owner (deploy) + **process** | 🔴 OPEN — **not a code defect.** The route is on `main` and the message is accurate; `apps/mobile` and `apps/web` are **separate release trains** and the build outran the deploy. **The rule this wants: when a feature pairs a new screen with a new route, the web deploy goes first.** Every remaining paired feature has the same exposure. Probe: `curl -i -X DELETE https://ball.nhyiramante.com/api/me` — 405 bodyless means undeployed, 401 with a body means live |
 | **CV-69** | **`createSquad` pre-checks the handle, then inserts, so concurrent creates of one name surface as a generic failure.** The loser hits the unique index with a raw `23505`, which is not an `ApiError`, so the client's `ApiClientError` branch never matches | **Claude New** (found) | 🟠 OPEN, **not a data bug** — no duplicate is created and the constraint holds; the defect is the message. **Pre-existing from CB-28 and shipped by the squad surface**, which gave `createSquad` its first caller — the same argument CV-67 was filed on, turned back on its author. Fix in `squad/membership.ts`: map the constraint violation to the `validation_failed` the pre-check already returns. **Per CV-62 no test here can reproduce the race** |
