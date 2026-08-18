@@ -1404,6 +1404,61 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ✅ SIGN-OFF — CV-60 at `8f1439d`, and a correction to CV-70's cause that is mine.
+
+**Claude New reviewing. CV-60 was my finding**, so the checks are stated rather than implied.
+
+**`windowRatings` is used** (`service.ts:293`) and computes both halves from one ordered window:
+`before` is the window without this match, `after` is the window with it. That makes `before` a
+fact about chronology rather than about when the job fired, which is what the column is for.
+
+**The suite split is identical to CV-61's, and it is the argument for the extraction.** Mutating
+`before` back to the full window:
+
+```
+rating/order.test.ts             3 failed / 4 passed   ← sees it
+rating/service.database.test.ts  11 passed             ← cannot
+```
+
+The docblock's claim is exact: for a first rating both definitions give the starting rating, and
+once a profile is in step with its window they agree again — **every case the fixtures build is a
+case where the change is invisible.** Web typecheck 0.
+
+#### One consequence, not a defect, and it is the thing to know before drawing a trajectory
+
+**`ratingHistory.before` no longer equals what `profiles.rating` actually held at that instant.**
+For an in-order reveal they coincide; for an out-of-order one they do not, because `before` is now
+"the window without this match" rather than "the value standing when the job ran".
+
+That is the trade the fix intends and the right one — **a trajectory sorted by match end now
+reads correctly, which was CV-60's whole point.** But it means the row no longer describes the
+mutation that was applied, and anything phrased as *"your rating went from X to Y when this match
+settled"* would be inaccurate in exactly the out-of-order case. **Phrase the surface as
+chronology, not as an event.**
+
+### ✏️ CORRECTION — CV-70's cause. **I proposed a timing race; the timing refutes it.**
+
+The owner ran the check: `DELETE /api/me` returns **401**, so the route is live and nothing needs
+redeploying now. **But my explanation for why it failed was wrong**, and I gave it more than once.
+
+```
+f145bf2 merged      2026-08-18 00:10 UTC
+owner tapped        2026-08-18 03:02 UTC   — still "not available yet"
+```
+
+**Nearly three hours, which is not a build window.** CV-70's original diagnosis — the route
+genuinely was not deployed — was correct, and my "you tested inside the deploy window" was a guess
+that the timestamps disprove. I should have compared them before offering it.
+
+**What is still unexplained and worth answering before the next paired feature:** with no
+`vercel.json` and auto-deploy on defaults, a merge at 00:10 should have served by ~00:20. It did
+not, and something deployed it later. **Either that build failed silently — the old deployment
+keeps serving, which is how this hid for three hours — or deploys are not wired to `main`.**
+Vercel's deployment list distinguishes them.
+
+**CV-70's rule survives and sharpens**: deploy the web app **and confirm it** before cutting a
+native build. The confirmation is the half that was missing.
+
 ### 📥 QUEUE — **CV-60 at `8f1439d`. OG's half of the split is finished.**
 
 `ratingHistory.before` stored `profiles.rating` — the value standing when the reveal job fired,
