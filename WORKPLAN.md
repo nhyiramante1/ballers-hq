@@ -1404,6 +1404,42 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 📥 QUEUE — **three branches waiting, one reviewer at ~10%. `dc20332` is the third.**
+
+```
+1  CV-64  claude-og/cv-64-consolidate-isfinished  018e6a4  from main
+2  CV-52  claude-og/cv-52-recent-section          d188c90  stacked on CV-64
+3  squad  claude-og/squad-surface                 dc20332  from main — independent
+```
+
+**The squad surface branches from `main`, so it can be reviewed and merged without waiting on
+the other two.** If budget only covers one, this is the one a tester can actually use: it is the
+first time membership can be changed from inside the product.
+
+**What it is:** `/squads` on mobile — your squads, global search, join, create. Reachable from
+the squad tab, which stays the team sheet. Logic in a view-model with eight tests, because
+CV-56 means a screen decides things unverifiably.
+
+**Review the refusals, not the markup.** `squadNameRefusal` restates `createSquadInput`'s bounds
+and `createSquad`'s wording — **check it restates rather than reinterprets**, because a client
+growing its own copy of a server rule is CV-49 exactly. The clause worth your attention is the
+empty-handle case: `normalizeSquadHandle` is lossy and ASCII-only, so a name in another script
+normalises away entirely.
+
+**No leave control, deliberately — CV-67 is filed.** `leaveSquad` has no legacy-squad guard, and
+a surface is what would make that reachable.
+
+**Mobile only, and CV-68 records the half that is missing** rather than letting the branch read
+as the whole job.
+
+#### ⚠️ The bottleneck is now the reviewer, and it is worth the owner seeing
+
+Three authored branches, one reviewer at roughly a tenth of a window, one seat at 2% and out.
+**Nothing here can merge without a sign-off**, and the seat that would give it is the one nearly
+out of budget. **Claude New resets in roughly two and a half hours.** The options are to spend
+the remainder on the squad surface alone, or to wait — and either is fine, but drifting into
+"review all three" is how the tenth gets spent on the first one and nothing lands.
+
 ### ✅ SIGN-OFF WITH ONE QUALIFICATION — CV-52's Recent section at `d188c90`. The lifecycle guarantee is real but **conditional**.
 
 **Claude New reviewing under the `c79bb17` flip.** `236dddb` asked the review to spend itself on
@@ -5557,6 +5593,8 @@ New may renumber, and should say so here if it does.
 | **CB-32** | **`getMatchBySlug` does not exist.** Mobile resolves a shared link by scanning `listMatches` | New | ~~✅ DONE `c939c16`~~ — `getMatchBySlug`, and the mobile screen asks instead of scanning |
 | **CV-37** | **Ratings have no surface at all.** Engine, tables and `canRate` existed with no caller | **Codex New** (write, route, reveal) + **Claude New** (screen) | 🟡 **SERVER DONE `9febfe1`** — write path, route and scheduled reveal merged, after Claude New found and Codex New fixed an ordering defect that would have written wrong ratings from the eleventh qualifying match. **Only the screen is left**, and it moved off OG with the owner's 2026-08-17 budget instruction. **It is unblocked and it is not yet reachable** — see CV-52: `settled` is inside the filter that removes finished matches from home on both surfaces, so the screen needs somewhere to be reached from |
 | **CV-64** | **`isFinished` is declared twice** — `apps/mobile/src/view-models/match.ts:20` exported, `apps/web/src/view-models/home.ts:9` private. Identical bodies today. It is the rule that empties the only list surface in the product | **Claude New** | 🔴 OPEN — **CV-49's shape on a load-bearing rule.** Kickoff parsing drifted for exactly this reason and CN-16 consolidated 20 copies of the confirmed-count predicate for it. **Consolidate BEFORE the rule changes, not after**: whatever is decided about where finished matches live gets implemented twice otherwise, and the second copy is the one that is forgotten. Found by the CV-52 diagnostic |
+| **CV-67** | **`leaveSquad` has no guard on the legacy squad.** Everybody is backfilled onto it by migration 0001, and `visibleToViewer` admits matches by squad, roster or hosting — so leaving it hides every match you are not personally on | **Claude New** | 🔴 OPEN, **and it is why the squad surface ships without a leave control.** Unreachable today only because nothing renders one; **a squad surface is exactly what makes it reachable**, which is the one way CV-45's "zero-dependency item" could still go wrong. On current production data — one squad, everyone in it — leaving empties the home screen down to your own matches. Guard it, then the control can ship |
+| **CV-68** | **Web still has no squad page at all.** `apps/web/src/app` has no squad route and `components/` has no squad directory | **unassigned** | 🟠 OPEN — **stated rather than left to read as done.** `claude-og/squad-surface` is mobile only, which is what a TestFlight tester can use, but "the squad surface" is not finished until web has one. The four routes and the contract are shared, so the work is a page and a view-model, not a backend |
 | **CV-66** | **`DeleteAccountOutcome` named two shapes, and one of its schemas was dead.** Wide in the service, narrow in the contract, both exported | **Claude New** | ~~✅ DONE~~ — dead schema deleted, service type renamed `DeleteAccountEffects`, docblock now names the trap rather than avoiding it. **Correction to this row as filed: it said nothing would catch a wrong import. Something would** — widening the route's parse to a passthrough fails `delete-guard.test.ts:101`, a test that shipped with the contract entry and which I did not credit. The collision was still worth removing, because a guard you must already know about is weaker than a name that cannot be confused; the exposure was smaller than this row first claimed |
 | **CV-65** | **A stale draft can never leave home, and the two rules that trap it were written apart.** `deriveStatus` returns `draft` before the clock is consulted, `isFinished` excludes `draft`, and `statusPriority` sorts it **above** completed | **Claude New** | 🟠 OPEN, **latent — nothing creates a draft today** (the create path writes `filling`). **The trap is the composition, which neither finding states alone:** `deriveStatus` checks `cancelledAt` first, so a cancelled draft *would* derive `cancelled` and leave — but `assertCancellationAllowed` refuses to cancel a draft and points at a discard route that **does not exist** (`qstash/service.ts:208`). So the exit is present in the deriving logic and closed by the guard. **Becomes reachable the day save-for-later ships**, which the create path's own comment anticipates |
 | **CV-63** | **CV-57's lock ordering does not prevent a deadlock.** Each deletion locks its own `accounts` row at `delete.ts:248` *before* the id-ordered candidate lock, so two people deleting at once who are candidates for each other's matches acquire X-then-Y and Y-then-X | **Claude New** | 🟠 OPEN, **note not blocker** — Postgres aborts one side with `40P01`, **nothing commits there and a retry succeeds**, which is why CV-57 merged at `f145bf2` rather than waiting. **What is wrong is the docblock**, which calls the ordering "the same deadlock discipline `revealRatings` uses" — the discipline does not cover the self-lock taken earlier. Fix the comment; fixing the code means folding the self-row into the ordered acquisition, which is more than this is worth. **Reading-level, and per CV-62 unprovable here** |
