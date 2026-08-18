@@ -138,7 +138,8 @@ export interface MatchApi {
    * has the server's version of what it just sent rather than its own optimistic copy.
    */
   updateProfile(input: UpdateProfileInput): Promise<PlayerSummary>;
-  listPlayers(): Promise<PlayerSummary[]>;
+  /** CV-79: unfiltered is every registered profile; a squad id narrows it to that squad. */
+  listPlayers(squadId?: string): Promise<PlayerSummary[]>;
   registerPushToken(input: RegisterPushTokenInput): Promise<PushTokenRegistration>;
 
   /* ---- Squads (CB-28) ---- */
@@ -963,7 +964,14 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       return copy(summaryPlayer);
     },
 
-    async listPlayers() {
+    async listPlayers(squadId?: string) {
+      if (squadId) {
+        const squad = state.squads.find((candidate) => candidate.id === squadId);
+        const members = new Set(squad?.memberIds ?? []);
+        return copy(state.players
+          .filter((player) => members.has(player.id))
+          .map(({ history: _history, ...player }) => player));
+      }
       return copy(
         state.players.map(({ history: _history, ...player }) => player),
       );

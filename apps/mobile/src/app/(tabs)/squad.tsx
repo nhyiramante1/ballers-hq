@@ -1,4 +1,4 @@
-import type { PlayerSummary } from '@campus-ball/shared/contract';
+import type { PlayerSummary, Squad} from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
@@ -11,7 +11,9 @@ import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { createRefreshTracker } from '@/hooks/use-match-refresh';
+import { readSelectedSquad, writeSelectedSquad } from '@/lib/selected-squad-store';
 import { sortPlayers, squadSummary } from '@/view-models/player';
+import { resolveSelectedSquad, showsSquadSwitcher } from '@/view-models/selected-squad';
 import { isSignedOut } from '@/view-models/sign-in';
 
 /**
@@ -36,6 +38,9 @@ import { isSignedOut } from '@/view-models/sign-in';
 export default function SquadScreen() {
   const api = useMatchApi();
   const [players, setPlayers] = useState<PlayerSummary[]>([]);
+  const [mine, setMine] = useState<Squad[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [switching, setSwitching] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [signedOut, setSignedOut] = useState(false);
@@ -68,8 +73,18 @@ export default function SquadScreen() {
     setError(null);
     setSignedOut(false);
     try {
-      const loaded = await api.listPlayers();
+      /**
+       * **Squads first, then the members of the one selected — CV-79.** The tab used to call
+       * `listPlayers()` bare, which returned every registered profile: true while one squad held
+       * everybody, and expired the moment a second existed.
+       */
+      const squads = await api.listMySquads();
+      const stored = await readSelectedSquad();
+      const selected = resolveSelectedSquad(squads, selectedId ?? stored);
+      const loaded = await api.listPlayers(selected?.id);
       if (!refreshTracker.current.markLoaded(token)) return;
+      setMine(squads);
+      setSelectedId(selected?.id ?? null);
       setPlayers(loaded);
     } catch (cause) {
       if (!refreshTracker.current.isCurrent(token)) return;
@@ -87,7 +102,19 @@ export default function SquadScreen() {
         setRefreshing(false);
       }
     }
-  }, [api]);
+  }, [api, selectedId]);
+
+  /**
+   * **Written before the reload, not after.** The stored value is what survives a restart, and
+   * CV-79's whole persistence point is that an unstored selection lets the tab drift when
+   * somebody else joins a squad. Writing first means a crash between the two leaves the choice
+   * made rather than half-made.
+   */
+  const choose = useCallback(async (squadId: string) => {
+    setSelectedId(squadId);
+    setSwitching(false);
+    await writeSelectedSquad(squadId);
+  }, []);
 
   // On focus, not on mount — see the note in `profile.tsx`. This tab is still mounted
   // behind the sign-in screen it sent someone to, so a mount effect never runs again and
@@ -98,15 +125,26 @@ export default function SquadScreen() {
     return () => refreshTracker.current.invalidate();
   }, [load]));
 
+  const selected = mine.find((squad) => squad.id === selectedId) ?? null;
   const roster = sortPlayers(players);
 
   return (
     <Screen>
+      {/*
+        **The brand caption stays the brand caption.** It reads "Calvin Ballers" because that is
+        the app's name — CV-45's collision made that ambiguous above a roster, and the fix is the
+        line below naming the squad rather than removing the brand.
+      */}
       <ThemedText type="caption" themeColor="primary">
         CALVIN BALLERS
       </ThemedText>
       <View style={styles.titleRow}>
-        <ThemedText type="title">Squad</ThemedText>
+        {/*
+          **The squad's own name, which is the point of CV-79.** The tab used to say "Squad" over
+          every registered profile; it now says which squad, and the members below are that
+          squad's.
+        */}
+        <ThemedText type="title">{selected?.name ?? 'Squad'}</ThemedText>
         {/*
           The way into the squad surface, and the reason it is a link rather than a section.
           This screen is the team sheet — one squad's roster, ordered by reliability, with an
@@ -119,6 +157,33 @@ export default function SquadScreen() {
 
       {!loading && !error && !signedOut && (
         <ThemedText themeColor="textSecondary">{squadSummary(players)}</ThemedText>
+      )}
+
+      {/*
+        **The switcher — CV-79 constraint 3.** Hidden at one squad, which is where everybody is
+        today: a control offering a single choice reads as broken rather than as absent, which is
+        the stranded-label mistake CV-51's toggle already paid for.
+
+        **Its own block, not a branch inside another**, per §12's reachability rule — a control
+        placed inside somebody else's ternary is exactly how CV-72 rendered for nobody.
+      */}
+      {showsSquadSwitcher(mine) && (
+        <View style={styles.switcher}>
+          <ActionButton
+            label={switching ? 'Close' : 'Switch squad'}
+            tone="secondary"
+            onPress={() => setSwitching((open) => !open)}
+          />
+          {switching && mine.map((squad) => (
+            <ActionButton
+              key={squad.id}
+              label={squad.id === selectedId ? `${squad.name} · showing` : squad.name}
+              tone="secondary"
+              disabled={squad.id === selectedId}
+              onPress={() => { void choose(squad.id); }}
+            />
+          ))}
+        </View>
       )}
 
       {loading && <ThemedText themeColor="textSecondary">Loading players…</ThemedText>}
@@ -159,4 +224,5 @@ export default function SquadScreen() {
 const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   roster: { gap: Spacing.one, marginTop: Spacing.two },
+  switcher: { gap: Spacing.one, marginTop: Spacing.two },
 });

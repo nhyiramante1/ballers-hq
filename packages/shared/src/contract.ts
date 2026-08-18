@@ -540,7 +540,16 @@ export type ApiError = z.infer<typeof apiErrorSchema>;
 
 export const routes = {
   me: "/api/me",
-  players: "/api/players",
+  /**
+   * Every registered profile, or one squad's members — CV-79.
+   *
+   * **A query parameter rather than a new route, on the owner's cheaper-path authorisation.**
+   * The unfiltered form is not legacy: it is what the invite picker wants, where showing
+   * everybody is the point. The filtered form is what the Squad tab wants now that a second
+   * squad exists and "squad means every profile" has expired.
+   */
+  players: (squadId?: string) =>
+    squadId ? `/api/players?squadId=${encodeURIComponent(squadId)}` : "/api/players",
   player: (playerId: string) => `/api/players/${playerId}`,
   venues: "/api/venues",
 
