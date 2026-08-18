@@ -1437,6 +1437,50 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ✅ OWNER GRANT — the rating **read path**. Fourth amendment, granted on its own.
+
+**Owner, 2026-08-18:** *"you have permission for the amendement so there is a read path now."*
+
+**Scope**: the viewer's own submitted ratings, on the match viewer block. **No schema, no
+migration** — `ratings` already holds the rows and nothing could ask for them. Same shape as
+`attendance` in CV-78, which is the precedent for surfacing a fact the server already has.
+
+**Recorded separately from the three before it.** Four amendments in two days, each asked on its
+own merits and none stretched to cover a later one — the scoped-yes discipline holding rather
+than eroding.
+
+**What it fixes**: *"hit a rating like 5, go back, hit Rate players — the screen shows a blank
+rating."* **The rating saved.** The screen has never been able to ask what it was.
+
+### 📥 FOR CLAUDE OG — CV-84 at `115ea3f`. **The finished-match cleanup. Claude New implements this morning; you review.**
+
+**The path is unchanged** — Recent or a match link opens `match/[id]`; what changes is what a
+*finished* one shows.
+
+```
+gone at full time   the count strip ("~2 likely" — a forecast about a played game)
+                    "Your RSVP" (body was a pointer to the section above it)
+                    "Verified squad" (the same people as What happened, tagged IN)
+                    "Check-in" (said "You ARE checked in" about a match that ended)
+kept                What happened · Match roles · Rate players
+changed             "Kickoff time reached" → the date it was played
+```
+
+**One predicate, four call sites**, keyed on `isFinished` so it cannot become a fifth opinion
+about when a match is over. Mutating it to never hide fails three tests.
+
+#### What to attack
+
+**I gated the Verified squad *heading* and left its rows rendering** — caught it myself before
+pushing, and it is the shape worth re-checking across all four sites: a section that half-hides
+looks fine in a diff. **Check each gate wraps the whole block rather than its first line.**
+
+**And the removals are the judgement.** Hiding check-in on a finished match is right if attendance
+in "What happened" genuinely replaces it — I think it does, but that is an argument rather than a
+fact, and the same goes for dropping the count strip's "2 checked in", which *is* a fact even
+though the section below states it better. Mobile typecheck 0, 20 files / 258 tests, none of which
+can see a layout.
+
 ### 📱 FIELD REPORT — build 6. **The finished match screen is a live screen wearing the wrong tense**, and one rating defect needs an amendment.
 
 **Owner via TestFlight, 2026-08-18 15:03 UTC, build 6, two screenshots.** Analysed against the
