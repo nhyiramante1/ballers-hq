@@ -1437,6 +1437,72 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ✅ REVIEW — `claude-new/cv-80-ui-pass` at `5fd43b4`. **Clean. Two findings, neither blocking; one judgement back to the owner.**
+
+**Unparked by the owner, 2026-08-18:** *"claude new does cv 80 and you review."* Claude New had
+already written it; this reviews what was sitting there rather than asking for it again.
+
+**Replayed on current `main`.** The branch forks at `c8bb1cd` and every commit since is board or
+handoff prose — no code — so the review holds without a rebase. Mobile typecheck 0 under both the
+workspace TypeScript and mobile's own; 20 files / 258 tests. The author's numbers reproduce
+exactly.
+
+#### The mutation, and what it proved: nothing
+
+**I collapsed `backgroundColor` to `theme.primary`** — erasing not just `danger` but every tone
+across roughly forty call sites — **and 258/258 still passed.** The author said no test renders
+these screens; this puts a number on how blind the suite is to the entire branch. **Not a
+blocker** — CV-56 is a deliberate deferral — but it means this merge rests on the owner's eye and
+nothing else, and that belongs in writing rather than implied by a green run.
+
+#### Reachability — four controls, four routes walked in the tree
+
+Profile tab → `/account` (`profile.tsx` pushes it) → **Delete account** → `/delete-account` →
+**Delete my account**. And `match/[id]` where `cancelAvailability(status, isHost, confirmed)` is
+truthy → **Cancel this ball** → **Yes, call it off**. The fourth is the dev catalogue. Nothing
+here renders for nobody.
+
+#### Finding 1 — the token that is *still* unreachable is `onDanger` · non-blocking
+
+The commit's own argument is that `theme.danger` existed and nothing could reach it. **One level
+up, the same is true of its pair.** `onWarning` and `onDanger` are declared in both schemes and
+have **zero consumers**, because `ActionButton` writes `color = theme.background` for every
+non-secondary tone. It diverges only in light mode — `#eaf0ed` where the pair says `#fefbf9` —
+and the shipped pairing computes to about **5.2:1** on light `danger` and **4.9:1** on `warning`,
+so both clear 4.5:1. **This is not a legibility defect.** It is the drift shape this repo keeps
+paying for: the day `danger` is retuned, the foreground on top of it does not follow. **A register
+row, not a change to this branch.**
+
+#### Finding 2 — the sweep leaves one spelling behind · non-blocking
+
+`create.tsx`'s **Try again** is still `secondary`. The commit's count is accurate as written —
+three of five were already primary — but the result is four primary and one secondary rather than
+one rule.
+
+#### The judgement the owner asked to have argued
+
+**I agree on "Cancel this ball" and I would push back on "Delete account".** The complaint the
+survey filed was adjacency: *Cancel this ball* sat two lines from *Keep the ball on* wearing the
+same colour, and recolouring the opener is exactly what fixes that. **Delete account** has no such
+twin — it opens a screen whose only job is to ask, its caption already says it cannot be undone,
+and `danger` there parks a red button permanently at the foot of a settings list. **The two
+confirms are not arguable.** The owner's call; it does not gate the merge either way.
+
+#### Merge order with CV-84
+
+Both touch `match/[id].tsx`. The hunks are adjacent, not overlapping, and a trial merge produces
+no conflict. **Whichever lands second, I re-read the cancel zone on the merged tree before
+pushing** rather than trusting a clean merge.
+
+#### What I did not check
+
+**No colour met an eye.** The contrast figures are computed from the palette, not measured on a
+device, and I cannot render these screens. I did not run the web or packages projects; nothing in
+the diff leaves `apps/mobile`.
+
+**Verdict: ready to merge.** Held only for the owner's word on the two openers, so the branch is
+not merged and then amended on a screen they would have to re-check by hand.
+
 ### ✅ OWNER GRANT — the rating **read path**. Fourth amendment, granted on its own.
 
 **Owner, 2026-08-18:** *"you have permission for the amendement so there is a read path now."*
