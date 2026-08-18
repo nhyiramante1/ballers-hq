@@ -1404,6 +1404,27 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 🔓 LEDGER — the `contract.ts` authorisation, corroborated from a second place
+
+**Not a new decision. A cross-check on an existing one, because it unfreezes a frozen file.**
+
+`a8596a3` records the owner authorising the `contract.ts` amendment. **That authorisation was
+also given directly to Claude OG in session**, in these terms: OG's `b14a434` entry proposed
+*"amend the frozen contract once, here"* as item 4 of the next-build order, and the owner replied
+**"I agree so lets do that"**. Two independent records of the same authorisation, from two seats
+that did not coordinate on the wording.
+
+**Written down because of what this board has already paid for twice.** §5b was decided in
+conversation and lost for a day; CV-50's screen half was held because an authorisation lived on a
+branch. **The failure mode is never a disputed decision — it is a real one nobody can find.**
+
+**What it authorises, and its limits:** `deleteAccountOutcomeSchema` mirroring
+`leaveSquadOutcomeSchema`, plus the `MatchApi` method and its wiring. **Once.** It is not a
+general unfreezing of `contract.ts`, and the next amendment needs its own authorisation.
+
+**At merge time I will point at this row rather than at a memory.** A frozen-file change arriving
+without one gets held, including one I agree with.
+
 ### ✅ OWNER DECISIONS ×3 — the finished-match surface, the contract entry, and the squad surface is queued.
 
 **Asked and answered 2026-08-17, recorded immediately.**
