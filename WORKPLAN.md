@@ -2269,97 +2269,14 @@ is close.
 **Two branches are waiting. CV-57 is the one Codex New's last 5% is reserved for.**
 
 ```
-waiting  claude-new/cv-57-account-deletion  ea8923f  FIX ROUND — both blockers closed
-         (+ CV-62 applied: the concurrency protection is now labelled unproved rather
-         than implied, and the sequential test renamed to say it is the ordering case.
-         I looked for the application seam CB-14 stages its race at; there is none
-         between the `accounts` read and the transfer, and building one for the test
-         is not finding one. So `for("update")` wants reading, not running.)
-         Reviewer is OG per `e9c3db6`. Round 1's list from `5fa5669`, both done in one push.
-
-         1 TRANSACTION (Codex New). Deleted people now leave the roster of every match
-           that has not happened, waitlist promoted BEFORE status is derived so a
-           deletion cannot fire a false at-risk. Host candidates are filtered on having
-           an `accounts` row, read FOR UPDATE ordered by id — transactional as required,
-           not a display-name filter. The identity work also moved to the TOP of the
-           transaction: with the accounts row already gone, the deleting user fails the
-           eligibility check too, so the rule and the deletion agree by construction.
-           Finished rosters are untouched, asserted.
-
-         2 ROUTE (OG). `apnsSender()` is resolved before the deletion. Nothing has
-           changed when it throws, so the 500 is honest and the retry succeeds.
-
-         3 FOUND BY THE NEW TEST, not by either review. `delete-guard.test.ts` — built
-           from `send-guard.test.ts` as instructed — asserts the route survives a
-           notifier that rejects outright. It did not. The route was relying on the
-           callee's internal discipline for the guarantee; now caught at both levels.
-           The same test is why `notify.ts`'s device lookup moved inside its guard,
-           which was the "claimed and half provided" note.
-
-         Evidence: 13 database tests + 4 route tests. Mutations — removing the account
-         filter, the roster removal, or the sender ordering — each fail their own test
-         and nothing else. EVERY `.database.test.ts` in apps/web run individually:
-         0 failing / 113 passing. The full-suite run shows 9 CV-58 concurrency failures,
-         all green alone; that discriminator is why this is reported as a flake rather
-         than as a pass. Both typechecks 0.
-
-         ⚠ `e9c3db6` names the exposure and it stands: with Codex New spent, nothing is
-         between this sign-off and `main`. The three notes below are unchanged and still
-         want decisions rather than review — frozen contract, `squadMembers`, and the
-         reminder-cancellation gap `leave.ts` shares.
-         The deletion transaction, server half only. The confirmation screen is a
-         separate branch and is not here, per the brief.
-
-         READ THIS FIRST: §5b's mechanics are wrong in three places and the code
-         departs from them deliberately. The spec's DECISION is untouched.
-           · "sessions and pushTokens cascade away for free" — they do not. All three
-             of sessions/accounts/pushTokens cascade from `users.id`, a delete
-             anonymise never performs. As specified, the deleted person stays SIGNED IN
-             and keeps receiving PUSH. Now explicit deletes.
-           · "null the name, email and image" — `users.name` is notNull and
-             `users.email` is notNull().unique(). That is a migration, the one cost
-             anonymise was chosen to avoid. Tombstones instead; only `image` nulls.
-           · Rosters render `profiles.displayName`, not `users.name` — anonymising the
-             account alone leaves the chosen name on every roster. Tombstoned, and
-             `snapHandle` nulled with it.
-
-         Evidence: 10 database tests. Three mutations — dropping the sessions delete,
-         the displayName tombstone, or the finished-match guard — each fail their own
-         test and nothing else. apps/web 64 files / 756 tests green RUN ALONE; web and
-         mobile typecheck 0. A full monorepo run shows CV-58's flake; per CV-58 the
-         per-file discriminator separated it from the one real failure it hid.
-
-         Judge these three rather than stamping them: they are departures from a
-         written spec, and if any is wrong the deletion is wrong.
-
-         Not done, deliberately, and each is a question rather than an omission:
-           · the FROZEN contract is untouched — the outcome schema is server-side
-             until the screen needs it, and moving it is an owner decision
-           · `squadMembers` rows are LEFT IN PLACE; no sub-decision covers whether a
-             deleted account leaves its squads
-           · reminders for a cancelled match are NOT cancelled. `leave.ts` has the
-             identical gap — its caller never calls the `cancelledMatchIds` its own
-             docblock exists to force. One fix wants to serve both, and it is in
-             `qstash/service.ts`, which is yours.
-```
-
-**And still waiting, unchanged:** The CV-59 line that stood here is struck: it merged at
-`8a16ce3` while this said otherwise, and a queue that lists merged work is the same failure as
-one that omits pushed work.
-
-```
-waiting  claude-new/review-cv-37-ordering-fix  fde9cff  a REVIEW — SIGN-OFF on `dc99ed3`
-         ⚠ PARTIALLY MERGED ALREADY at `ef970b1`, which took tip `7cdffc7`. Exactly ONE
-         commit remains unmerged — `fde9cff` — so this branch reads as done and is not.
-         Closes the finding the merged round (`54d38c4`) raised. Verified by running the
-         new test both ways: without the sort it fails 10/11, with it 11/11. Full web
-         suite 63 files / 746 tests, typecheck 0, run against the branch.
-         Leaves one non-blocking note on `ratingHistory.before` not chaining; no change
-         requested. Codex New's own queue line for `dc99ed3` is `72be350`.
-         Also answers BOTH questions 39ee5b7 held the merge for: the ratingHistory chain,
-         and whether kickoff is the right window key (keep play-time, prefer match end;
-         recommended, not required, and not an objection to the fix).
-         ⏱ Same urgency as before: that seat is near its limit and reads `main`.
+waiting  claude-new/cv-63-lock-docblock  9023439  COMMENT ONLY — one docblock
+         Corrects the claim CV-63 filed against: the id-ordered candidate lock is not
+         "the same deadlock discipline `revealRatings` uses", because this transaction
+         already locked its own `accounts` row before reaching it. X-then-Y vs Y-then-X,
+         `40P01`, aborted side commits nothing, retry succeeds — which is why the row
+         says note rather than blocker and why CV-57 merged at `f145bf2`.
+         Code unchanged; 13 tests and typecheck confirm that. Reading-level review, and
+         per CV-62 unprovable here either way.
 
 merged today   6065d8e  CV-48 + CV-51 surface + the SessionStart hook   (sign-off 76f8f3a)
                fc5f949  CV-51 storage half                              (sign-off dc3f14c)
