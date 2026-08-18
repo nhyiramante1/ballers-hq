@@ -171,8 +171,19 @@ export function cancelledMatchIds(outcome: DeleteAccountOutcome): string[] {
  *
  * **`for("update")`, ordered by id, because the race is real.** Two deletions running at once
  * would otherwise each read the other's account as live and hand each other a match. Locking
- * serialises them; the consistent ordering is the same deadlock discipline `revealRatings` uses
- * on `profiles`.
+ * serialises them, and the ordering keeps the candidate acquisition itself consistent.
+ *
+ * ⚠️ **That ordering is NOT a complete deadlock discipline, and an earlier version of this
+ * comment claimed it was — CV-63.** It said this matched what `revealRatings` does to
+ * `profiles`, which is wrong: that function's ordered lock is the *only* one it takes, while
+ * this transaction has already deleted — and therefore locked — its own `accounts` row before
+ * reaching here. So two people deleting at once who are candidates for each other's matches
+ * acquire X-then-Y and Y-then-X, and Postgres aborts one with `40P01`.
+ *
+ * **Left as a note rather than fixed, and the reason is the failure mode.** The aborted side
+ * commits nothing at all — no anonymisation, no roster change — so a retry simply succeeds.
+ * Closing it properly means folding the self-row into the ordered acquisition, which costs more
+ * than the deadlock does. Recorded as CV-63 rather than carried as a comment nobody can check.
  *
  * ⚠️ **No test covers the concurrent case, and none can here — CV-62.** PGlite is one Postgres
  * in one process on one connection, so two transactions do not interleave: a test asserting the
