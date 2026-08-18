@@ -1404,6 +1404,35 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ✅ OWNER GRANT — `matchViewerSchema` may carry `attendance`. Second amendment, granted on its own.
+
+**Owner, 2026-08-18:** *"you have the amendment request granted to amend match summary viewer
+block."* Recorded within a minute, and **recorded separately from `8fadfac`** — that grant was
+scoped to invites and delete-squad and said *no second amendment for the same feature*. This is a
+different feature asking on its own merits, which is what a scoped yes is supposed to force.
+
+**Scope, stated so it can be held to:** one field on `matchViewerSchema` — `attendance`, from the
+`ATTENDANCE` enum that already exists in `types.ts`, so **no change to `types.ts` and no new
+vocabulary.** Nothing else in the contract, and no schema or migration: `matchPlayers.attendance`
+is already a column, so this only surfaces a fact the server already holds.
+
+**What it buys**, per the owner's *"Played, or any of the three truthful alternatives"*:
+
+```
+present   Played
+late      Played · arrived late
+no_show   Marked absent
+unknown   silence — and now this is the ONLY silent case
+```
+
+Today a finished match says *"Played"* or nothing, and the nothing covers three different
+states — never answered, said out, said in and did not check in. **After this, silence means
+genuinely unrecorded and nothing else.**
+
+**Claude New is building it, stacked on `claude-og/recent-attendance-badge`** because
+`matchRowBadge` lives there and CV-76 has not merged. **Merging the stack takes both**; CV-76 is
+already signed off at `42df377`.
+
 ### ✅ OWNER DECISION — the finished-match badge shows **"Played, or any of the three truthful alternatives"**
 
 **Owner, 2026-08-18**, answering whether *"You're out"* and *"Not answered yet"* should vanish on
