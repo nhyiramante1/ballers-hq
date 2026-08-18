@@ -1,11 +1,12 @@
 import { cache } from "react";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { getDb } from "@campus-ball/db";
 
 import { PublicMatchView } from "@/components/public-match/public-match-view";
 import { GuestTapInForm } from "@/components/public-match/guest-tap-in-form";
-import { acceptsGuestTapIn } from "@/view-models/public-match";
+import { acceptsGuestTapIn, isInAppBrowser } from "@/view-models/public-match";
 import { ApiError } from "@/server/errors";
 import { getPublicMatch } from "@/server/match/guest";
 
@@ -44,10 +45,14 @@ export default async function PublicMatchPage({ params }: Props) {
   // ...and withheld entirely once the server would refuse it. A cancelled match still
   // gets opened from a link someone shared days ago, and offering a stranger a form to
   // join something that is not happening is worse than offering nothing.
+  // CV-92. This page already reads the database live per request (see `getMatch`'s
+  // comment above), so reading a header costs nothing this route did not already pay.
+  const userAgent = (await headers()).get("user-agent");
   return (
     <PublicMatchView
       match={match}
       guestAction={acceptsGuestTapIn(match.status) ? <GuestTapInForm match={match} /> : undefined}
+      inAppBrowser={isInAppBrowser(userAgent)}
     />
   );
 }

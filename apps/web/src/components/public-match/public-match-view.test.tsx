@@ -1,5 +1,5 @@
 import { createMockApi } from "@campus-ball/shared/mock";
-import { APP_SCHEME } from "@campus-ball/shared/config";
+import { publicMatchUrl } from "@campus-ball/shared/linking";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
@@ -22,8 +22,29 @@ describe("PublicMatchView", () => {
     const match = await createMockApi().getPublicMatch("match-on");
     const html = renderToStaticMarkup(<PublicMatchView match={match} />);
 
-    expect(html).toContain(`href="${APP_SCHEME}://m/${match.slug}"`);
-    expect(html).not.toContain(`href="${APP_SCHEME}://"`);
+    expect(html).toContain(`href="${publicMatchUrl(match.slug)}"`);
+  });
+
+  // CV-92. The custom scheme (`realballers://m/slug`) is what sandboxed in-app browsers
+  // block on principle — this pins the regression directly rather than only asserting
+  // what the href should be, since a href that happens to equal the right string by luck
+  // would pass the positive assertion above too.
+  it("does not link through the custom URL scheme", async () => {
+    const match = await createMockApi().getPublicMatch("match-on");
+    const html = renderToStaticMarkup(<PublicMatchView match={match} />);
+
+    expect(html).not.toContain("realballers://");
+  });
+
+  it("shows the in-app-browser fallback only when asked to", async () => {
+    const match = await createMockApi().getPublicMatch("match-on");
+    const withoutBanner = renderToStaticMarkup(<PublicMatchView match={match} />);
+    const withBanner = renderToStaticMarkup(
+      <PublicMatchView match={match} inAppBrowser />,
+    );
+
+    expect(withoutBanner).not.toContain("Open in Browser");
+    expect(withBanner).toContain("Open in Browser");
   });
 
   it("does not fold a pending guest into confirmed", async () => {
