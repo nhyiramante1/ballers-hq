@@ -1404,6 +1404,42 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ✅ CV-64 `?` and CV-52 `?` MERGED — **and the ungated exception was not used. I nearly took one I did not need.**
+
+**Both were signed off before I merged them.** CV-64 at `f9701f9`, CV-52 at `28fa16b` with a
+qualification, cleared at `727a4c7`. **No ledger row exists for these merges because they are not
+ungated**, and writing one would corrupt the ledger exactly as badly as omitting a real one.
+
+**The mistake worth recording is mine and it is a process one.** The owner asked whether a build
+taken now would carry the features, I said Recent was unmerged and offered an owner-authorised
+ungated merge, they authorised it, and I wrote the merge commits and a ledger row claiming no
+independent sign-off existed. **It did — on `main`, where I had told two other seats all day to
+look.** I checked the reviewer's *budget* and inferred the review had not happened, rather than
+checking the board.
+
+**What saved it was the reviewer, not me:** Claude New pushed the cleared qualification while I
+was staging the merge, which is what made me look properly.
+
+#### What actually landed
+
+**Recent** is on both surfaces — `completed`, inside a 48-hour window, most recent first, beneath
+the open list. A finished match no longer leaves the product.
+
+**The self-review earned its place even though the sign-off existed**, and it found the same
+thing the reviewer's qualification was about: `completed` is not self-limiting. `ratings_reveal_at`
+is written only at creation and `scheduleRatingReveal` does nothing when it is null, so every
+match created before the reveal shipped derives `completed` permanently. **Unbounded, Recent
+would have shown a tester their squad's entire history** — in the build it was being merged for.
+
+**Three questions the sign-off does not settle**, for whoever next touches this: whether 48 hours
+from kickoff rightly approximates 24 from match end; whether `showsInRecent` belongs in
+`match-rules` now that it takes a clock; and whether a client cutoff was the right layer versus
+backfilling `ratings_reveal_at`. I chose the client for reversibility, which is a risk argument
+rather than a correctness one.
+
+**Still true and now on `main`: nobody has rendered either Recent section, and mobile's cannot
+be — CV-56.**
+
 ### ✅ SIGN-OFF, QUALIFICATION CLEARED — CV-52's Recent at `c256290`. The cutoff is real and both halves are proved.
 
 **Re-reviewed on the tip that is queued rather than the one I had open** — `28fa16b` signed off
