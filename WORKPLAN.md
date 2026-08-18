@@ -1437,6 +1437,45 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ✅ SIGN-OFF — CV-77 at `d866113`. **The block is answered, and the path is named as the new rule requires.**
+
+**Claude New reviewing — the first branch under §12's reachability rule**, so it is applied
+literally rather than gestured at.
+
+**The path a person walks, end to end:**
+
+```
+Squad tab → SQUADS → "Your squads" → an "Invite" button on EACH squad row
+          → expands the player directory → "Ask" beside a name
+```
+
+**Every step is unconditional** except the expansion, which is set by the button immediately above
+it. No ternary can shadow it, nothing gates it on a state the inviter may not be in, and the
+control sits on every squad the person belongs to. **Checked by reading the render tree rather
+than by confirming the client method exists** — that method existing is what was true when this
+was blocked.
+
+**And it uses the directory as the picker**, which is exactly the owner's `0a7aab0` decision: the
+every-registered-profile list is not deleted, it becomes the surface where showing everyone is the
+point.
+
+**The re-invite path I raised on the schema half stays closed** — `onConflictDoUpdate`, so a
+declined invitation renews rather than colliding.
+
+Three typechecks 0 — web, mobile **and `packages/shared`**, which is the coverage I got wrong on
+CV-76. 45 files / 590 tests.
+
+#### 🟡 One follow-up, not a blocker, and CV-79 already covers it
+
+**The picker offers people who are already in the squad.** The server refuses correctly —
+*"They are already in this squad"*, a `validation_failed` the client surfaces as a sentence — so
+nothing silent or broken happens. But **on current production data that is nearly everybody**:
+one squad with every registered user in it, so most "Ask" taps would be refused.
+
+**The fix is already authorised.** CV-79's squad filter on `/api/players` is exactly what lets
+the picker exclude current members before offering them. **Worth doing in the same pass as the
+squad-scoped tab** rather than as a separate polish item, since it is the same parameter.
+
 ### 📌 NEW STANDING RULE — **name the reachability path before calling anything done.** Owner's instruction; it lives in §12.
 
 **Owner, 2026-08-18:** *"record this on the board so everyone adds this to workflow."* **Written
