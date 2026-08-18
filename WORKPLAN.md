@@ -1437,6 +1437,58 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 📱 FIELD REPORT — build 6. **The finished match screen is a live screen wearing the wrong tense**, and one rating defect needs an amendment.
+
+**Owner via TestFlight, 2026-08-18 15:03 UTC, build 6, two screenshots.** Analysed against the
+tree. **Claude New implements this morning; OG reviews** — owner's instruction.
+
+#### The match screen after full time — this is the "too much info" the CV-80 survey could not find
+
+The survey looked for repeated *elements* and correctly found none. **The duplication is
+conditional**: it only exists once a match is over, and the survey read the code rather than a
+finished match. Every one of these is on the screenshot:
+
+```
+"~2 LIKELY · 2 CONFIRMED"     a PREDICTION about a match that already happened
+"Kickoff time reached"        live-state copy on a completed match — the owner calls it fluff
+"What happened"    2 people   ✅ the section that earns its place
+"Your RSVP"        a heading whose entire body is "recorded above" — it points at
+                              another section instead of saying anything
+"Verified squad · 2"          THE SAME TWO PEOPLE, tagged IN — an RSVP state that
+                              stopped meaning anything at full time
+```
+
+**The rule underneath: a forthcoming match and a finished one are different screens sharing a
+layout.** Likely turnout, RSVP and verified-squad-with-IN are the live screen; *what happened* is
+the finished one, and it is currently buried in the middle of the other.
+
+**Check-in has the same tense bug** — *"You are checked in"* on a match that ended. The owner's
+words: *"Not are."*
+
+#### The rating screen
+
+```
+polish     1–5 as plain squares; the owner wants it to feel finished
+feedback   no per-player acknowledgement — nothing says a tap was recorded, so
+           there is no encouragement to complete the set
+decimals   x.x unavailable. NOT blocked: the contract already accepts one-decimal
+           increments and `starRefusal` covers the whole contract. UI narrowing only
+```
+
+#### 🔴 The one real defect — **and it needs a fourth amendment**
+
+*"Hit a rating like 5, go back, hit Rate players — the screen shows a blank rating so I can't see
+if it saved."*
+
+**It did save. Nothing can read it back.** The contract has `ratingSubmissionSchema` for the write
+and **no read path at all** — no field on the viewer block, no route. The screen is not forgetting
+the rating; **it has never been able to ask.**
+
+**So the fix needs `contract.ts` again.** Everything else in this report is client-only and starts
+now; this one waits on the owner. **The cheapest shape is a field on the match viewer block
+carrying the viewer's own submitted ratings** — same pattern as `attendance` in CV-78, no schema
+and no migration, since `ratings` already holds the rows.
+
 ### ✅ SIGN-OFF — CV-82 at `30021d3`. **The asymmetry the author flagged is real, and I checked it rather than took it.**
 
 **Claude New reviewing.** Three typechecks 0; 41 files / 556 tests.
