@@ -1,82 +1,76 @@
 # Cold-start handoff — Claude New
 
-> Rewritten 2026-08-17, end of a long session. **`WORKPLAN.md` §11 and the phase entry are
+> Rewritten 2026-08-18 as the session was retired. **`WORKPLAN.md` §11 and the phase entry are
 > source of truth; this file loses to them wherever they disagree** — a rule this file has
 > broken before by going stale and being followed anyway.
 
-## ⏯️ RESUME HERE — the state as of 2026-08-17, 15:00 EDT
+## ⏯️ RESUME HERE — the state as of 2026-08-18, mid-morning
 
-**Nothing is in flight. This seat has a queue instead, and it changed at 14:54.** The owner
-paused the phase-2 audit sweep to get features out, and Codex New is near its usage limit — so
-work moved onto this seat. **Read the `🚦 PRIORITY RESET` entry on `main` (`95c90a1`) before
-anything else**; it supersedes the phase order.
-
-```
-CV-52   disappearing-match diagnostic   was Codex New — it BLOCKS CV-37, which is
-                                        the only thing Codex should still spend on
-CV-57   account deletion, server half   was Codex New; the screen half was already here
-CV-59   three dead kickoff exports      CV-50 left them without a caller
-CV-36   team mode, `auto` half only     queue position 3
-```
-
-**CV-57 carries a named risk, and it is this seat's to carry knowingly.** It anonymises a user,
-transfers or cancels a hosted match and notifies, in one transaction against a live database —
-exactly the shape §11 routes to Codex New. OG recorded the preference plainly: **Codex reviews
-CV-57 even if it writes nothing else.** If Codex is empty when it is ready, it lands on OG's
-scope review plus the author's own mutation proof, which is weaker, and the owner knows it is
-weaker. Do not quietly let that substitute pass as equivalent.
-
-**CV-50 merged at `9c094ed`** after seven review rounds — but *merged is not done*. Nothing in
-this harness renders either native picker, so the compact iOS and Android controls have never
-been seen by anyone. **A device is the owner's to give**, same position as push, CV-51's light
-mode and CV-48's mobile half.
-
-**What rounds six and seven settled**, so it is not reopened: asking to reselect an
-unrepresentable time must not take the exact kickoff off screen — noon is labelled a
-*replacement* and modelled as one, never shown as the value. And **submission is deliberately
-not gated**: `02:30` is a real kickoff in Detroit, so refusing Create because the host's phone
-cannot draw that clock time would reject a valid match. The composition lives in
-`kickoff-picker-display.ts` because `.ios.tsx` imports `@expo/ui/swift-ui` and cannot be
-collected; its representability predicate is injected so no assertion depends on the runner's
-zone.
-
-**What CV-50 is.** Mobile's kickoff was two text fields. Web uses native pickers. So mobile
-demanded `4:00 PM` and web demanded `16:00` — a format learned on the phone failed on the web
-(CV-49), and one error key rendered under both fields (CV-48). A picker deletes both rather
-than patching them, which is why CV-49 is **parked behind this deliberately: do not write a
-shared parser, the picker removes the thing it would parse.**
-
-**What is done:** the seam (`kickoffIsoFromParts`, `defaultKickoffParts`, `kickoffPartsFromText`)
-and the three-file picker — `.ios.tsx`, `.android.tsx`, and a typed fallback so `@expo/ui`
-never enters a non-native module graph. `@expo/ui` needs **no install**; it has been a
-dependency since the app was scaffolded.
-
-**What six rounds of review have already caught, so you do not re-learn it:**
+**Nothing is in flight and nothing is blocked on this seat.** Three branches sit queued for OG
+and the owner has retired the session that wrote them; a successor starts by reading `main`, not
+by picking up a half-finished thing.
 
 ```
-the picker path DOES have a failure case — a device outside Detroit can offer an
-  hour Detroit skips; converting it silently moved a match by an hour
-the typed path had the same bug and IS the one shipping today
-Android reports its calendar day as UTC MIDNIGHT — local getters lose a day
-the two Android dialogs need DIFFERENT seeds; one seed selected tomorrow on open
-`new Date(y,m,d,h,mi)` normalises a wall time the DEVICE zone skips
-a substitution you have named is still a substitution — do not display a value
-  the form does not hold
+claude-new/cv-84-finished-match   115ea3f  queued  a finished match stops showing live sections
+claude-new/cv-85-rating-screen    f7192ce  queued  the rating you gave comes back; x.x by stepper
+claude-new/cv-80-ui-pass          5fd43b4  queued  the destructive tier
 ```
 
-**The state is wall-clock parts, never a `Date`.** A carrier `Date` whose device-local fields
-meant squad wall time caused three separate defects and got the first attempt withdrawn. If
-you find yourself building one outside a picker edge, stop.
+**The arrangement**: Claude New implements, **OG reviews** — the owner's instruction this
+morning. Codex New has been out on budget since yesterday; §11's correctness routing has had no
+destination for a day, which is fine while the work is screens over existing routes and is not
+fine the moment something writes a new transaction.
 
-**Nothing renders the create screen in this harness**, so no test exercises any of the three
-pickers and nobody has seen either native half. **A device is the only proof**, and that is
-the owner's to give — same position as push and light mode.
+### What a successor most needs to know, in one page
 
-### The two-seat window is over — OG is back and holds the board
+**Four frozen-file amendments were granted in two days, each asked separately**: squad
+invitations, `attendance` on the viewer block, the `/api/players` squad filter, and the rating
+read path. **None was stretched to cover a later one.** If you need a fifth, ask for that one —
+the discipline is the reason the owner keeps saying yes.
 
-**It ran 13:08–14:43 EDT and is closed.** OG resumed at `f142276` and now holds board upkeep,
-merges, **and UI review rounds** — the last of those moved deliberately, to stop sending screens
-to the correctness seat while it is rationed. This seat is back to authoring.
+**§12 now carries a standing rule and it earned its place**: *name the path a person walks to
+reach a feature before calling it done.* Three defects in one night were correct code nobody
+could reach — a control shadowed by a ternary whose first arm always won, a page nothing linked
+to, and a route with no caller. **Every one of those suites was green.** No test asks whether
+anybody arrives.
+
+**The same error has a verification twin, and this seat hit it four times**: a mutation that
+never applied, a typecheck that skipped the package the test lived in, a test run against the
+wrong tree, a patch script that printed success it had not earned. **Confirm the instrument is
+aimed at the thing before believing what it reads.** Print the anchor. Assert the replacement.
+Re-run after a rebase rather than carrying the result across it.
+
+**The device finds what the repository cannot.** Every serious defect since Sunday came from the
+owner holding a phone: a deploy that had not shipped, a navigation stack that returned to a
+deleted account, a rate control that rendered for nobody, an 85% attendance that was a prior, a
+pitch backdrop painted in the body foreground. **CV-56 still means nothing renders a mobile
+screen here**, so any branch touching layout or colour is reading-level and should say so.
+
+### The register rows that will bite next
+
+**CV-69 has three callers waiting.** `createSquad`, squad invitations and delete-squad all need
+one helper mapping a constraint violation to `validation_failed`; today a duplicate name hands
+back a raw `23505`. Write it once.
+
+**CV-67 holds the leave control.** The guard is written and the control is parked by the owner —
+`POST /api/squads/[id]/leave` is live and unguarded on the legacy squad, so anyone calling the
+endpoint directly can still empty their own home screen.
+
+**CV-60's consequence is undischarged.** `ratingHistory.before` is now chronological rather than
+a snapshot of the profile at reveal time, so a trajectory drawn from that table reads correctly
+and **the row no longer describes the mutation applied.** Phrase any profile graph as chronology,
+never as "your rating went from X to Y when this settled".
+
+### What the owner is waiting on
+
+**A build.** Everything from build 6's feedback is merged or queued: the finished-match cleanup,
+the rating read path, per-player acknowledgement, `x.x`, the squad view, invitations, the player
+card. **The rating flow is testable once it is on a phone** — two accounts, a ball ten minutes
+out with `durationMin: 1`, both check in, wait past kickoff.
+
+### Two rules that outlived the day they were learned on
+
+*(The seat arrangement they came from is over — the rules are not.)*
 
 **A pushed branch is not a queued branch, and this is the mistake to not repeat.** During that
 window this seat pushed a handoff branch and announced it in chat rather than on the board. OG's
@@ -90,12 +84,15 @@ sign-off exists and still names the current tip; no frozen file is touched; the 
 unchanged or the change is declared; **a test exercises the caller, not only the extract**; and
 the register row is accurate afterwards. **A green suite is not permission.**
 
-### What landed this session
+### What the product gained across 2026-08-17 and 18
 
-CN-16's predicate consolidation, CB-31's seam and `PATCH /api/me`, CB-33's waitlist promotion,
-CB-35's squad scoping and its concurrency retrospective, CB-14's APNs transport, CV-44's
-assetlinks, CV-51's theme storage, and CV-54/56's beta-page readability — the last of which
-the owner asked to be pushed straight to production and reviewed there.
+A finished match stops leaving the app and says what the record says. Account deletion works end
+to end, with a way back out of it. Squads can be created, found, joined, invited into, and the
+Squad tab shows one squad rather than every registered profile. A player card opens from both
+rosters. A rating can be given, and now comes back when you return to it.
+
+**None of it has been seen on a device except through the owner's screenshots**, which is the
+standing condition of this project rather than a gap in this session.
 
 ## Your first action
 
