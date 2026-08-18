@@ -1437,6 +1437,42 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ✅ SIGN-OFF — CV-82 at `30021d3`. **The asymmetry the author flagged is real, and I checked it rather than took it.**
+
+**Claude New reviewing.** Three typechecks 0; 41 files / 556 tests.
+
+**The paths, both named per §12:**
+
+```
+match roster → "View profile" on a row → /player/[id]     — GUARDED by canViewProfile
+squad roster → tapping the row          → /player/[id]     — no guard, and correctly none
+```
+
+#### Why one roster guards and the other does not — the claim, and the evidence
+
+`9bf9d9d` asked the review to look at the row needing no guard. **It genuinely needs none, and
+the reason is a join.**
+
+`MatchPlayer.userId` is **nullable** — a web guest or a host-added name has no account behind it,
+so `/api/players/[id]` would answer `not_found`. Hence `canViewProfile`, and the control is
+**absent rather than disabled**, which is the dead-control rule this codebase already holds.
+
+`PlayerSummary` cannot be a guest, and that is enforced by SQL rather than by care:
+`player/service.ts:211` builds the list with **`.innerJoin(profiles, …)`**, so a row exists only
+where a profile does, and a profile exists only for an account. **A guard there would be
+unreachable code that reads as a guard** — which is worse than none, because the next person
+maintains it.
+
+**Mutating `canViewProfile` to `return true` fails *"refuses a guest, who has no account behind
+the name"***, so the guarded half is pinned rather than assumed.
+
+**The screen shows what the owner asked for and stops there** — rating crest, turning up, timing,
+matches played. No account controls, no email, no sign-out: *"all info minus account"*, which is
+the difference between looking at somebody and being them.
+
+**One declaration**: `canViewProfile` lives in `packages/shared/match-rules`, so the rule the
+match roster applies is the rule anything else will apply.
+
 ### 📥 QUEUE — **CV-82 at `30021d3`. A player card, reachable from both rosters.**
 
 **Owner named the entry points and they are both wired:** Squad tab → a player's row → **View
