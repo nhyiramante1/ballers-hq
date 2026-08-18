@@ -1,0 +1,50 @@
+import { LEGACY_SQUAD_HANDLE } from '@campus-ball/shared/squad';
+import type { Squad } from '@campus-ball/shared/contract';
+
+/**
+ * Which squad the Squad tab is showing — CV-79.
+ *
+ * **Extracted because every constraint on this feature lives in these few lines**, and a decision
+ * taken inside a component is one nothing can mutate. That shape has cost this project four
+ * defects in two days.
+ */
+
+/**
+ * **Never derive the default from ordering.** `orderMySquads` sorts by *member count*, so a
+ * default of "first in the list" means **your Squad tab silently switches squads when somebody
+ * else joins one** — two events nobody would ever connect. That is the trap this function exists
+ * to make impossible.
+ *
+ * The ladder, in order:
+ *
+ * 1. **The stored choice**, if you are still in that squad. Leaving one you had selected must not
+ *    strand the tab on a squad you cannot see.
+ * 2. **The legacy squad**, which CV-67 guarantees you cannot leave — so this is a real floor
+ *    rather than a hopeful one.
+ * 3. **The lowest id**, and *only* as a last resort. Sorted by id rather than by name or count
+ *    because it is the one ordering no other user's action can change.
+ *
+ * Returns `null` only for zero squads, which **CV-67 makes unreachable** — if it ever happens the
+ * guard has broken, and that is a bug to surface rather than a state to design for.
+ */
+export function resolveSelectedSquad(
+  mine: readonly Squad[],
+  stored: string | null,
+): Squad | null {
+  if (mine.length === 0) return null;
+  const chosen = stored === null ? undefined : mine.find((squad) => squad.id === stored);
+  if (chosen) return chosen;
+  const legacy = mine.find((squad) => squad.handle === LEGACY_SQUAD_HANDLE);
+  if (legacy) return legacy;
+  return [...mine].sort((left, right) => left.id.localeCompare(right.id))[0] ?? null;
+}
+
+/**
+ * **Hidden at one squad**, which is where everybody is for now.
+ *
+ * A switcher offering a single choice is the stranded-control mistake CV-51's theme toggle
+ * already paid for: a control that cannot change anything reads as broken rather than as absent.
+ */
+export function showsSquadSwitcher(mine: readonly Squad[]): boolean {
+  return mine.length > 1;
+}

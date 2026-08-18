@@ -4,6 +4,7 @@ import {
   matchPlayers,
   matches,
   profiles,
+  squadMembers,
   users,
   type Db,
 } from "@campus-ball/db";
@@ -187,7 +188,8 @@ export function profilePatch(input: UpdateProfileInput): ProfilePatch {
 
 export type PlayerService = {
   get(playerId: string): Promise<PlayerSummary>;
-  list(): Promise<PlayerSummary[]>;
+  /** CV-79: absent lists every registered profile; a `squadId` lists that squad's members. */
+  list(squadId?: string): Promise<PlayerSummary[]>;
   /** CB-31. Editing your own profile; the caller is the session user, never a path parameter. */
   update(playerId: string, input: UpdateProfileInput): Promise<PlayerSummary>;
 };
@@ -261,10 +263,17 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
       return service.get(playerId);
     },
 
-    async list() {
-      // The owner defined "squad" as every registered profile on 2026-08-14. There is
-      // no separate membership table; an inner join makes that definition explicit and
-      // keeps the synthetic demo account out of the human squad.
+    async list(squadId?: string) {
+      /**
+       * **Unfiltered means every registered profile, and that is no longer "the squad" — CV-79.**
+       *
+       * The 2026-08-14 decision that squad *means* every profile was true while one squad held
+       * everybody. **Creating a second squad did not make it a bug; it made the definition
+       * expire.** So the unfiltered form survives for the caller that genuinely wants everybody —
+       * the invite picker — and the Squad tab passes a `squadId`.
+       *
+       * The demo account stays excluded either way: it is not a person in either reading.
+       */
       const views = await db
         .select({
           userId: users.id,
@@ -274,7 +283,13 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
         })
         .from(users)
         .innerJoin(profiles, eq(profiles.userId, users.id))
-        .where(ne(users.id, DEMO_HOST_ID))
+        .where(and(
+          ne(users.id, DEMO_HOST_ID),
+          squadId
+            ? inArray(users.id, db.select({ userId: squadMembers.userId })
+                .from(squadMembers).where(eq(squadMembers.squadId, squadId)))
+            : undefined,
+        ))
         .orderBy(asc(profiles.displayName));
       const userIds = views.map((view) => view.userId);
       const histories = await loadHistories(db, userIds, new Date());

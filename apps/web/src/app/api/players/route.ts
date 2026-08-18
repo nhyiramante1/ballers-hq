@@ -5,6 +5,12 @@ import { createPlayerService } from "@/server/player/service";
 export async function GET(request: Request) {
   return apiResponse(async () => {
     await requireUserId(request);
-    return playerSummarySchema.array().parse(await createPlayerService().list());
+    /**
+     * CV-79. Absent means every registered profile — the invite picker's question. Present
+     * means one squad's members, which is what the Squad tab asks now that "squad" no longer
+     * means "everybody".
+     */
+    const squadId = new URL(request.url).searchParams.get("squadId") ?? undefined;
+    return playerSummarySchema.array().parse(await createPlayerService().list(squadId));
   });
 }
