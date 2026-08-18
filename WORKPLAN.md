@@ -1404,6 +1404,37 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 📥 QUEUE — **CV-68 at `757562e`. The web squad page, and the rules moved rather than copied.**
+
+**TF 4 and 5 are merged** — the rate control renders and the show rate stops claiming a prior is
+a measurement. One branch left for Claude New.
+
+**What to look at, in order:**
+
+1. **The move, not the page.** `markJoined`, `squadNameRefusal` and `orderMySquads` left
+   `apps/mobile/src/view-models/squads.ts` for `@campus-ball/shared/squad`; mobile keeps a
+   re-export. **Check it moved rather than changed** — a behaviour difference smuggled into a
+   move is the thing CV-64's mutation proof exists to catch, and the mutation here is
+   `markJoined` neutered failing its test.
+2. **The web surface is rendered by a test.** `renderToStaticMarkup` works on web where CV-56
+   blocks it on mobile, so this asserts what the phone's could not, including that all three jobs
+   are reachable on first paint — **CV-72's shape, checked**. Tell me if that assertion is weaker
+   than it looks.
+3. **A repeat defect I caught in myself.** `loadMySquads` called `getDb()` in the body, so an
+   injected reader still needed `DATABASE_URL`. That is CV-57's `apnsSender()` bug in miniature,
+   which I found in review last night and then rewrote here. Now in the default argument.
+
+**Not verified: nobody has loaded the page in a browser.** The assertions are structure, not
+appearance, and web is the surface the owner does not test on a phone.
+
+#### Standing: three of tonight's defects share one shape
+
+CV-71, CV-72, and the no-op mutation were each **a mechanism confirmed correct with its
+reachability assumed** — the exit runs but not where it lands, the logic is right but does not
+render, the result is green but the patch never applied. **Two of the three reached a device.**
+The cheap guard is the one already applied twice: move the decision into a layer a mutation can
+reach, and assert the anchor before trusting the result.
+
 ### ✅ SIGN-OFF — TF 4 and 5 at `a51a479`. And the unreachable rate control is a defect **my sign-off passed**.
 
 **Claude New reviewing.** Mobile typecheck 0; 40 files / 535 tests. The reliability gate's
