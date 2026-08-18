@@ -91,6 +91,37 @@ describe("the account deletion ordering guard", () => {
     expect(response.status).toBe(200);
   });
 
+  /**
+   * **The privacy narrowing, asserted rather than assumed.** The service's outcome carries
+   * `newHostId` and `notifyUserIds` — the latter being the user ids of everybody confirmed on a
+   * cancelled match — and the contract schema declares neither. That Zod strips undeclared keys
+   * is the mechanism, and a mechanism nothing checks is how the last two rounds' findings
+   * survived. So this hands the route the wide shape and reads the wire.
+   */
+  it("does not return the internal ids the contract does not declare", async () => {
+    deleteAccount.mockResolvedValue({
+      transferred: [{
+        matchId: "20000000-0000-4000-8000-000000000001",
+        slug: "abc", venueName: "Field",
+        newHostId: "30000000-0000-4000-8000-000000000009",
+        newHostName: "Heir",
+      }],
+      cancelled: [{
+        matchId: "20000000-0000-4000-8000-000000000002",
+        slug: "def", venueName: "Field", reason: "nobody eligible",
+        notifyUserIds: ["30000000-0000-4000-8000-000000000007"],
+      }],
+    });
+
+    const body = await (await DELETE(request())).text();
+
+    expect(body).not.toContain("notifyUserIds");
+    expect(body).not.toContain("newHostId");
+    expect(body).not.toContain("30000000-0000-4000-8000-000000000007");
+    // Still says what it did, which is the reason the outcome is returned at all.
+    expect(body).toContain("Heir");
+  });
+
   /** A deploy without APNs credentials deletes accounts exactly as one with them does. */
   it("deletes when APNs is not configured at all", async () => {
     apnsSender.mockReturnValue(null);

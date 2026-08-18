@@ -274,6 +274,33 @@ export const leaveSquadOutcomeSchema = z.object({
 });
 export type LeaveSquadOutcome = z.infer<typeof leaveSquadOutcomeSchema>;
 
+/**
+ * What deleting your account did to other people's matches — CV-57.
+ *
+ * **The same argument as `leaveSquadOutcomeSchema` above**: a deletion can transfer somebody
+ * else's ball or call one off, and the person who caused it is entitled to see which. A bare
+ * acknowledgement would make the confirmation screen impossible to write honestly.
+ *
+ * **Deliberately narrower than the server's own outcome, and the difference is the point.**
+ * `apps/web/src/server/account/delete.ts` also carries `newHostId` and `notifyUserIds` — the
+ * latter being the user ids of everybody confirmed on a cancelled match. The screen needs
+ * neither, and handing that list back across the wire from an *account-deletion* endpoint runs
+ * against the grain of the feature, even though the caller could already read those rosters.
+ * The wide shape stays server-side; this is what crosses.
+ *
+ * Added under the owner's one-time amendment of this frozen file, taken after CV-57 merged so
+ * the shape could no longer move — see the board entry recording that decision.
+ */
+export const deleteAccountOutcomeSchema = z.object({
+  transferred: z.array(
+    z.object({ matchId: id, slug: z.string(), venueName: z.string(), newHostName: z.string() }),
+  ),
+  cancelled: z.array(
+    z.object({ matchId: id, slug: z.string(), venueName: z.string(), reason: z.string() }),
+  ),
+});
+export type DeleteAccountOutcome = z.infer<typeof deleteAccountOutcomeSchema>;
+
 /* ------------------------------------------------------------------ *
  * Requests
  * ------------------------------------------------------------------ */

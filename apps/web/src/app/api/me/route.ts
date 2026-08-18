@@ -1,7 +1,7 @@
-import { playerSummarySchema, updateProfileInput } from "@campus-ball/shared";
+import { deleteAccountOutcomeSchema, playerSummarySchema, updateProfileInput } from "@campus-ball/shared";
 import { getDb } from "@campus-ball/db";
 import { apiResponse, parseJson, requireUserId } from "@/server/http";
-import { deleteAccount, deleteAccountOutcomeSchema } from "@/server/account/delete";
+import { deleteAccount } from "@/server/account/delete";
 import { notifyAccountDeletion } from "@/server/account/notify";
 import { apnsSender } from "@/server/push/runtime";
 import { createPlayerService } from "@/server/player/service";
@@ -75,6 +75,12 @@ export async function DELETE(request: Request) {
      * it caught this hole rather than confirming it was closed.
      */
     await notifyAccountDeletion(getDb(), sender, outcome).catch(() => undefined);
+    /**
+     * **Parsed against the contract's shape, which is narrower than the service's on purpose.**
+     * The internal outcome also carries `newHostId` and `notifyUserIds` — the user ids of
+     * everybody confirmed on a cancelled match. Zod strips what the schema does not declare, so
+     * this line is what stops an account-deletion endpoint handing that list back to its caller.
+     */
     return deleteAccountOutcomeSchema.parse(outcome);
   });
 }
