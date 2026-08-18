@@ -1409,7 +1409,7 @@ them still needs the owner's say-so; the point is that the default command is sa
 ```
 CV-75  claude-og/light-mode-sweep         42fa2cd  text-muted × 4 + a guard for the class
 CV-67  claude-og/cv-67-leave-guard        976b557  legacy-squad guard AND the leave control
-CV-76  claude-og/recent-attendance-badge  8557a3b  "You're in" on a finished match
+CV-76  claude-og/recent-attendance-badge  a0b63a2  "You're in" on a finished match — typecheck fixed
 CV-77  claude-og/squad-invitations        2038e0a  invitations, end to end
 ```
 
