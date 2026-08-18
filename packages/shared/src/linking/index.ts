@@ -19,9 +19,8 @@ import { SITE_URL } from "../config";
  * churn measure — the OS-level Universal/App Link handoff a plain `https://` link gets
  * a chance at never fires for a scheme link at all. One declaration means the fix cannot
  * exist on one side and not the other the way the two-parser shape (CV-49) already has.
- */
-/**
- * Interpolated rather than built through `new URL()`: this package's `tsconfig.json`
+ *
+ * **Interpolated rather than built through `new URL()`**: this package's `tsconfig.json`
  * carries only `lib: ["ES2022"]` — no DOM, no Node — since it ships to a browser, a
  * server and Hermes, and none of those type environments should be assumed. `SITE_URL`
  * has no trailing slash and a slug never has a leading one, so concatenation is exact,
