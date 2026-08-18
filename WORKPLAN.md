@@ -1404,6 +1404,43 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 📱 FIELD REPORT — **"Delete account" says it is not available. The app is right and the deploy is behind.**
+
+**Owner, on a real build:** tapping Delete account returns *"This is not available yet in this
+version of the app."*
+
+**That string is ours and it is doing its job.** `apps/mobile/src/lib/http-match-api.ts:97`, from
+CV-46: a **bodyless 404 or 405** means the framework never matched a route, and its docblock says
+the case exactly — *"the app asking for something this deployment does not serve."* Specifically a
+**405**: the deployed `/api/me` has `GET` and `PATCH` but no `DELETE`, because that export merged
+to `main` tonight and `ball.nhyiramante.com` has not been redeployed since.
+
+**Nothing is broken in the code.** `DELETE` is exported on `main`, the contract entry is on
+`main`, the screen is on `main`, and mobile carries all three. **`apps/mobile` and `apps/web` are
+separate release trains, and the build outran the deploy.**
+
+#### Owner — the fix and the check
+
+**Deploy `apps/web`.** Then confirm without signing in — `requireUserId` refuses before anything
+is touched, so this is safe:
+
+```
+curl -i -X DELETE https://ball.nhyiramante.com/api/me
+   405, no body  → still undeployed
+   401, JSON     → live, and the screen will work
+```
+
+#### CV-70, because this recurs and is not about deletion
+
+**Every feature that pairs a new screen with a new route has this exposure**, and deletion is
+merely the first to hit it. **The rule: deploy the web app before cutting the native build.** A
+tester who taps a control and is told it does not exist reports a broken feature, and they are
+not wrong from where they stand.
+
+**Worth saying plainly: this is the good failure.** The client refused clearly instead of hanging,
+retrying, or claiming success — CV-46 built that mapping for exactly this and it paid off on its
+first real encounter.
+
 ### ✅ SIGN-OFF — CV-37's rating screen at `be5d36e`. A rating can now be given.
 
 **Claude New reviewing under the `c79bb17` flip.** Mobile typecheck 0; 19 files / 245 tests.
@@ -5799,6 +5836,7 @@ New may renumber, and should say so here if it does.
 | **CB-32** | **`getMatchBySlug` does not exist.** Mobile resolves a shared link by scanning `listMatches` | New | ~~✅ DONE `c939c16`~~ — `getMatchBySlug`, and the mobile screen asks instead of scanning |
 | **CV-37** | **Ratings have no surface at all.** Engine, tables and `canRate` existed with no caller | **Codex New** (write, route, reveal) + **Claude New** (screen) | 🟡 **SERVER DONE `9febfe1`** — write path, route and scheduled reveal merged, after Claude New found and Codex New fixed an ordering defect that would have written wrong ratings from the eleventh qualifying match. **Only the screen is left**, and it moved off OG with the owner's 2026-08-17 budget instruction. **It is unblocked and it is not yet reachable** — see CV-52: `settled` is inside the filter that removes finished matches from home on both surfaces, so the screen needs somewhere to be reached from |
 | **CV-64** | **`isFinished` is declared twice** — `apps/mobile/src/view-models/match.ts:20` exported, `apps/web/src/view-models/home.ts:9` private. Identical bodies today. It is the rule that empties the only list surface in the product | **Claude New** | 🔴 OPEN — **CV-49's shape on a load-bearing rule.** Kickoff parsing drifted for exactly this reason and CN-16 consolidated 20 copies of the confirmed-count predicate for it. **Consolidate BEFORE the rule changes, not after**: whatever is decided about where finished matches live gets implemented twice otherwise, and the second copy is the one that is forgotten. Found by the CV-52 diagnostic |
+| **CV-70** | **A native build can ship a control whose server route is not deployed.** The owner tapped Delete account on a fresh build and got *"not available yet in this version of the app"* — `http-match-api.ts:97`, CV-46's bodyless-405 mapping, which is the client correctly reporting that **the deployment does not serve `DELETE /api/me`** | Owner (deploy) + **process** | 🔴 OPEN — **not a code defect.** The route is on `main` and the message is accurate; `apps/mobile` and `apps/web` are **separate release trains** and the build outran the deploy. **The rule this wants: when a feature pairs a new screen with a new route, the web deploy goes first.** Every remaining paired feature has the same exposure. Probe: `curl -i -X DELETE https://ball.nhyiramante.com/api/me` — 405 bodyless means undeployed, 401 with a body means live |
 | **CV-69** | **`createSquad` pre-checks the handle, then inserts, so concurrent creates of one name surface as a generic failure.** The loser hits the unique index with a raw `23505`, which is not an `ApiError`, so the client's `ApiClientError` branch never matches | **Claude New** (found) | 🟠 OPEN, **not a data bug** — no duplicate is created and the constraint holds; the defect is the message. **Pre-existing from CB-28 and shipped by the squad surface**, which gave `createSquad` its first caller — the same argument CV-67 was filed on, turned back on its author. Fix in `squad/membership.ts`: map the constraint violation to the `validation_failed` the pre-check already returns. **Per CV-62 no test here can reproduce the race** |
 | **CV-67** | **`leaveSquad` has no guard on the legacy squad.** Everybody is backfilled onto it by migration 0001, and `visibleToViewer` admits matches by squad, roster or hosting — so leaving it hides every match you are not personally on | **Claude New** | 🔴 OPEN, **and it is why the squad surface ships without a leave control.** Unreachable today only because nothing renders one; **a squad surface is exactly what makes it reachable**, which is the one way CV-45's "zero-dependency item" could still go wrong. On current production data — one squad, everyone in it — leaving empties the home screen down to your own matches. Guard it, then the control can ship |
 | **CV-68** | **Web still has no squad page at all.** `apps/web/src/app` has no squad route and `components/` has no squad directory | **unassigned** | 🟠 OPEN — **stated rather than left to read as done.** `claude-og/squad-surface` is mobile only, which is what a TestFlight tester can use, but "the squad surface" is not finished until web has one. The four routes and the contract are shared, so the work is a page and a view-model, not a backend |
