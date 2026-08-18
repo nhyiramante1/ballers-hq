@@ -1404,6 +1404,93 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 🧪 HOW TO TEST THE POST-MATCH AND PUSH PATHS — traced from the tree, with the blockers named first
+
+**Owner asked both. Neither works the way the obvious plan assumes**, so the blockers lead.
+
+#### Rating: **a solo match cannot be tested. You need a second checked-in person.**
+
+`rateableTeammates` excludes the viewer, so *"enter in for only myself"* produces a rating screen
+with nobody on it. That is correct behaviour — you cannot rate yourself — but it means the plan as
+described tests nothing.
+
+**What the rules actually require, in order:**
+
+```
+1  kickoff strictly in the future        assertCreateTiming rejects now or earlier
+2  durationMin is int().positive()       ONE MINUTE IS LEGAL — the fastest possible match
+3  check-in window                       opens kickoff − 30 min, closes kickoff + duration
+4  geofence                              must be within venue.checkinRadiusM …
+                                         Production check-ins require location verification.
+5  status completed                      now ≥ kickoff + durationMin
+6  rating open                           you checked in, ratingsRevealAt set, within 24h
+```
+
+**The recipe:** two accounts. Create a ball ~10 minutes out with **duration 1**. Both RSVP in.
+Production check-ins require location verification.
+past kickoff + 1 minute. The match lands in **Recent** — that is the route in CV-52 built — and
+opens to the rating screen.
+
+**Check the web app is deployed first.** CV-70 is exactly this: the native build outran the
+deploy, and the rating write path went to `main` the same night.
+
+#### Push: registration exists and is mounted — so if none has arrived, it is one of three things
+
+`use-push-registration.ts` calls `getDevicePushTokenAsync` and posts to `registerPushToken`, and
+`components/push-registration.tsx` mounts it. The client half is built.
+
+**The ladder, cheapest first:**
+
+```
+1  is there a row in push_tokens for the account?
+     no  → registration never completed: notification permission denied, or a simulator
+           (APNs tokens need a real device), or the register call failed
+2  is APNs configured in the deployed env?
+     apnsSender() returns null when it is not — runtime.ts calls that "the ordinary state
+     in development", and a null sender sends nothing and says so rather than failing
+3  is QStash configured?
+     reminders are scheduled at match creation; no scheduler, no reminder, no push
+```
+
+**A push needs a match far enough out to have a reminder scheduled** — the reconfirm fires hours
+before kickoff, so the 1-minute test match above will never produce one. **The two tests need
+different matches.**
+
+### 📋 BUILD 5 — the owner's second round, briefed rather than built
+
+**Parked by the owner:** **leaving a squad**, on the grounds of backend overhead. **That matches
+CV-67**, which is the guard leaving needs before the control is safe. Parking the control parks
+the guard's urgency with it.
+
+**Wanted, and none of it exists yet:**
+
+```
+invite to squad     search any registered user and add them. Server has join-by-squad;
+                    there is no invite/add-member route. Backend work, not just a screen
+squad detail view   tapping a squad opens it. "Your squads" rows are not tappable
+switch squads       the Squad tab is every registered profile (player/service.ts:265),
+                    so there is nothing to switch. Confirmed from the device
+tap a player        an external profile: everything minus account settings, plus date added
+                    and the last-N rating history
+delete a squad      creator only. NO ROUTE AT ALL — backend and screen
+profile additions   recent matches, rating history, last-5 average. ratingHistory already
+                    carries before/after/matchScore; CV-60 is open on whether that chain
+                    reads correctly out of order — decide it before drawing a trajectory
+back button         delete-account: swipe works, no visible control. The owner confirms the
+                    gesture is there and the button is not
+loading state       "Loading matches…" as bare text. Owner wants a rotating ball
+```
+
+#### 🟠 One finding the owner reported that is a real defect, not a preference
+
+**"You're in" on a match that has ended.** `rsvpBadge` maps RSVP alone and knows nothing about
+whether the match is over, so a completed match in Recent still reads *"You're in"* — present
+tense, about a game that finished.
+
+**The product already computes the right words.** `AttendanceRow`'s labels are *Played*, *Played ·
+arrived late*, *Marked absent*. On a finished match, whether you turned up is the fact and what
+you said beforehand is not. **Recent should show attendance where it currently shows intent.**
+
 ### ✏️ CORRECTION — Finding A's mechanism was wrong. **`CALVIN BALLERS` is the app's name, not a squad label.**
 
 **Owner corrected this, and they are right.** `21189bf` claimed `(tabs)/squad.tsx:106` hardcodes a
