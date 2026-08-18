@@ -1,5 +1,9 @@
 import { playerSummarySchema, updateProfileInput } from "@campus-ball/shared";
+import { getDb } from "@campus-ball/db";
 import { apiResponse, parseJson, requireUserId } from "@/server/http";
+import { deleteAccount, deleteAccountOutcomeSchema } from "@/server/account/delete";
+import { notifyAccountDeletion } from "@/server/account/notify";
+import { apnsSender } from "@/server/push/runtime";
 import { createPlayerService } from "@/server/player/service";
 
 export async function GET(request: Request) {
@@ -26,5 +30,51 @@ export async function PATCH(request: Request) {
     const userId = await requireUserId(request);
     const input = await parseJson(request, updateProfileInput);
     return playerSummarySchema.parse(await createPlayerService().update(userId, input));
+  });
+}
+
+/**
+ * CV-57. Deleting your account.
+ *
+ * **`DELETE` on the resource the session already identifies**, so — as with `PATCH` above —
+ * nobody can delete anybody else's account through this route because the route cannot express
+ * it. No body, no path parameter, nothing to disagree with the session.
+ *
+ * **It returns what it did rather than an acknowledgement.** A deletion can transfer somebody
+ * else's match or call one off, and the person who caused it is entitled to see which. That is
+ * the same argument `leaveSquadOutcomeSchema` was created for.
+ *
+ * **Notification happens after the transaction commits and cannot fail it.** The durable change
+ * is the promise being kept; telling people is best-effort on top of it, and a failed APNs call
+ * must not surface as a failed deletion to somebody whose account is already gone.
+ */
+export async function DELETE(request: Request) {
+  return apiResponse(async () => {
+    const userId = await requireUserId(request);
+    /**
+     * **Resolved before the deletion, and the ordering is the whole fix.** `apnsSender()`
+     * throws by design when APNs is configured and `APNS_ENVIRONMENT` is missing or
+     * misspelled — the board chose explicit-or-nothing so a broken deploy cannot look
+     * healthy. Evaluated as an argument *after* `deleteAccount`, that choice turned one
+     * environment typo into an irreversible deletion reported as a failure, and what somebody
+     * does with a failure is try it again. Found by OG reviewing `f6832ef`.
+     *
+     * Failing here instead costs nothing: no row has changed, the 500 is honest, and a retry
+     * succeeds. **The identical composition was found and fixed one route away** —
+     * `webhooks/qstash/reminder/route.ts`, where Codex New found it by making this function
+     * throw — and that route's `send-guard.test.ts` is the model for `delete-guard.test.ts`.
+     */
+    const sender = apnsSender();
+    const outcome = await deleteAccount(getDb(), { userId });
+    /**
+     * **Caught here as well as inside, and the redundancy is deliberate.**
+     * `notifyAccountDeletion` guards every call it makes, but a route that *relies* on a
+     * callee's internal discipline for a guarantee this strong is one refactor away from
+     * losing it. After the commit the account is gone; nothing downstream may report
+     * otherwise. `delete-guard.test.ts` asserts this by making the notifier reject outright —
+     * it caught this hole rather than confirming it was closed.
+     */
+    await notifyAccountDeletion(getDb(), sender, outcome).catch(() => undefined);
+    return deleteAccountOutcomeSchema.parse(outcome);
   });
 }
