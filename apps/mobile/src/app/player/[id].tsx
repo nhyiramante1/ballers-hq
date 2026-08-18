@@ -72,6 +72,15 @@ export default function PlayerProfileScreen() {
     ? player.positions.join(' · ').toUpperCase()
     : 'NO POSITION SET';
 
+  /**
+   * **The name line carries the shirt number, because that is where a team sheet puts it.**
+   * `jerseyNo` is nullable and a missing number is not worth a placeholder — an absent number
+   * reads as "not set", where "NO NUMBER" would read as a field somebody failed to fill in.
+   */
+  const nameLine = player.jerseyNo === null
+    ? player.displayName
+    : `${player.displayName} #${player.jerseyNo}`;
+
   return (
     <Screen>
       <ActionButton label="Back" tone="secondary" onPress={() => router.back()} />
@@ -80,7 +89,7 @@ export default function PlayerProfileScreen() {
       <View style={styles.identity}>
         <Avatar displayName={player.displayName} avatarUrl={player.avatarUrl} />
         <View>
-          <ThemedText type="title">{player.displayName}</ThemedText>
+          <ThemedText type="title">{nameLine}</ThemedText>
           <ThemedText type="caption" themeColor="textSecondary">{positions}</ThemedText>
         </View>
       </View>
@@ -93,6 +102,18 @@ export default function PlayerProfileScreen() {
         <StatTile label="Timing" value={punctualityCopy(player.punctualityMinutes)} />
         <StatTile label="Matches played" value={String(player.matchesPlayed)} />
       </View>
+
+      {/*
+        **Snapchat, because it is how this squad actually reaches each other** — the owner asked
+        for it on the external card by name.
+
+        **Rendered only when set**, like the shirt number: a labelled empty row advertises a gap
+        rather than reporting one. And **this is the field CV-57 nulls on deletion**, so a
+        tombstone shows nothing here rather than a handle belonging to somebody who left.
+      */}
+      {player.snapHandle !== null && (
+        <StatTile label="Snapchat" value={player.snapHandle} />
+      )}
     </Screen>
   );
 }
