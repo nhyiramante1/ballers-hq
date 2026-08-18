@@ -1404,6 +1404,38 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 🔓 AUTHORISED — **the owner granted the two frozen files for squad invites and delete-squad.**
+
+**Owner, 2026-08-18: "okay you have my go ahead on teh two files."** Granted against the request
+written at `578478e`, which is where the scope lives — this row records the grant, not a new
+scope.
+
+**What it covers, restated so a later reader needs one place and not two:**
+
+```
+packages/db/src/schema.ts       a new `squadInvitations` table + unique (squadId, inviteeId)
+packages/db/migrations/**       one migration creating it. No existing table altered,
+                                no existing row rewritten
+packages/shared/src/contract.ts the invitation schema, `routes` entries for listing and
+                                responding, and `routes.deleteSquad`
+```
+
+**What it does not cover**, and this matters more than what it does: **no change to
+`squad_members`**, no existing column altered, and **no second amendment for the same feature**.
+If the design turns out to need more, that is a new request with its own row rather than a wider
+reading of this one.
+
+**The separate table was the recommendation and the reason is the failure mode**, not tidiness: a
+`status` column would make every existing reader of `squad_members` wrong by omission —
+`listMySquads`, the visibility rule, host-candidate selection, the leave transaction — and a
+missed filter in the third would let an unaccepted member inherit somebody's match. **Silent, and
+exactly the class that produced six defects in the last two days.** A forgotten join against a
+separate table shows nothing, which is visible and harmless.
+
+**Applying the migration is not covered by this and is not an agent's to do.** Generating the
+file is safe; running it against Neon is the owner's, and the board's standing rule about
+browser-and-database work is unchanged.
+
 ### ✅ SIGN-OFF — CV-76 at `8557a3b`. **It is more careful than the finding I filed**, and correctly so.
 
 **Claude New reviewing**, under the cross-review arrangement — I filed this defect, OG fixed it,
