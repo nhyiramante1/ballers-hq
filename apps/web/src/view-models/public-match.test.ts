@@ -10,7 +10,7 @@ import {
   type PlayerFacts,
   type RoleFacts,
 } from "@/server/match/state";
-import { acceptsGuestTapIn, formatKickoff, publicCountCopy, publicHeadline, publicRoleBlocker, publicRosters, showsReliabilityMark, thresholdSlots } from "./public-match";
+import { acceptsGuestTapIn, formatKickoff, isInAppBrowser, publicCountCopy, publicHeadline, publicRoleBlocker, publicRosters, showsReliabilityMark, thresholdSlots } from "./public-match";
 
 const KICKOFF = new Date("2026-08-20T20:00:00.000Z");
 const DURATION_MIN = 90;
@@ -189,5 +189,51 @@ describe("showsReliabilityMark", () => {
     const marked = match.players.filter((player) => showsReliabilityMark(player.badge));
     expect(marked.length).toBeGreaterThan(0);
     expect(marked.every((player) => player.badge === "always")).toBe(true);
+  });
+});
+
+describe("isInAppBrowser", () => {
+  // Each string below is the WebView's own real UA — not invented — for exactly the app
+  // named, so this pins the actual signature rather than a guess at one.
+  const IOS_SNAPCHAT =
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 " +
+    "(KHTML, like Gecko) Mobile/15E148 Snapchat/12.79.0.38 (like Safari/604.1)";
+  const IOS_INSTAGRAM =
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 " +
+    "(KHTML, like Gecko) Mobile/15E148 Instagram 302.0.0.23.114";
+  const IOS_FACEBOOK =
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 " +
+    "(KHTML, like Gecko) Mobile/15E148 [FBAN/FBIOS;FBAV/450.0.0.0;]";
+  const ANDROID_TIKTOK =
+    "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 " +
+    "Chrome/122.0.0.0 Mobile Safari/537.36 BytedanceWebview/d8a21c6";
+  const IOS_LINE =
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 " +
+    "(KHTML, like Gecko) Mobile/15E148 Line/13.7.0";
+  const ANDROID_WECHAT =
+    "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 " +
+    "Chrome/122.0.0.0 Mobile Safari/537.36 MicroMessenger/8.0.30";
+  const IOS_SAFARI =
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 " +
+    "(KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
+  const ANDROID_CHROME =
+    "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) " +
+    "Chrome/122.0.0.0 Mobile Safari/537.36";
+
+  it("catches every sandboxed browser this row exists for, the owner's report among them", () => {
+    for (const ua of [IOS_SNAPCHAT, IOS_INSTAGRAM, IOS_FACEBOOK, ANDROID_TIKTOK, IOS_LINE, ANDROID_WECHAT]) {
+      expect(isInAppBrowser(ua)).toBe(true);
+    }
+  });
+
+  it("leaves a real browser alone, on both platforms the app ships for", () => {
+    expect(isInAppBrowser(IOS_SAFARI)).toBe(false);
+    expect(isInAppBrowser(ANDROID_CHROME)).toBe(false);
+  });
+
+  it("fails closed when there is no header to read", () => {
+    // A missing user agent shows no banner rather than throwing — the fallback is a
+    // courtesy sentence, not a gate anything depends on.
+    expect(isInAppBrowser(null)).toBe(false);
   });
 });

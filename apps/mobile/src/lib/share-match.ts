@@ -1,5 +1,10 @@
 import { SITE_URL } from '@campus-ball/shared/config';
 import { routes, type MatchSummary } from '@campus-ball/shared/contract';
+// Moved to the shared package once the web public-match page needed the identical
+// string for "Open in Calvin Ballers" — see the docblock at the shared declaration.
+// Re-exported so every existing import of `publicMatchUrl` from this file keeps working.
+import { publicMatchUrl } from '@campus-ball/shared/linking';
+export { publicMatchUrl } from '@campus-ball/shared/linking';
 
 export type SharePayload = {
   title: string;
@@ -12,10 +17,6 @@ export type ShareAdapter = {
   shareImage?: (cardUrl: string, payload: SharePayload) => Promise<boolean>;
   shareText: (payload: SharePayload) => Promise<void>;
 };
-
-export function publicMatchUrl(slug: string): string {
-  return new URL(`/m/${slug}`, SITE_URL).toString();
-}
 
 export function ogCardUrl(slug: string): string {
   return new URL(routes.ogCard(slug), SITE_URL).toString();

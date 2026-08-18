@@ -6,6 +6,30 @@
  * restate the literal; what needs checking is which URLs the filter actually claims.
  */
 
+import { SITE_URL } from "../config";
+
+/**
+ * The canonical link for a match, shared into a chat and typed into "Open in app".
+ *
+ * **Moved here from `apps/mobile/src/lib/share-match.ts`, which is where the only caller
+ * used to be — until the web public-match page needed the identical string.** That page's
+ * "Open in Calvin Ballers" button was built against `${APP_SCHEME}://m/${slug}`, a custom
+ * URL scheme rather than this universal link, and sandboxed in-app browsers (Snapchat's
+ * among them) routinely block navigation to non-`http(s)` schemes as a deliberate anti-
+ * churn measure — the OS-level Universal/App Link handoff a plain `https://` link gets
+ * a chance at never fires for a scheme link at all. One declaration means the fix cannot
+ * exist on one side and not the other the way the two-parser shape (CV-49) already has.
+ *
+ * **Interpolated rather than built through `new URL()`**: this package's `tsconfig.json`
+ * carries only `lib: ["ES2022"]` — no DOM, no Node — since it ships to a browser, a
+ * server and Hermes, and none of those type environments should be assumed. `SITE_URL`
+ * has no trailing slash and a slug never has a leading one, so concatenation is exact,
+ * not an approximation of what the constructor would have produced.
+ */
+export function publicMatchUrl(slug: string): string {
+  return `${SITE_URL}/m/${slug}`;
+}
+
 /**
  * **The trailing slash is the whole point.**
  *

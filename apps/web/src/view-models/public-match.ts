@@ -1,6 +1,52 @@
 import { LOCALE, TIMEZONE } from "@campus-ball/shared/config";
 import type { PublicMatch } from "@campus-ball/shared/contract";
 
+/**
+ * The sandboxed in-app browsers known to block the hand-off `publicMatchUrl`'s universal
+ * link depends on — sometimes both directions of it, per the platform's own anti-churn
+ * design, not just the custom-scheme link the fix above this file replaces.
+ *
+ * **Each token is that app's own documented WebView UA signature**, not a guess: Snapchat
+ * ships `Snapchat/…`, Instagram ships `Instagram …`, Facebook's in-app browser carries
+ * `FBAN`/`FBAV` rather than the word "Facebook", TikTok's WebView reports
+ * `BytedanceWebview`, Line ships `Line/…`, and WeChat's is `MicroMessenger/…`. Threads
+ * currently reuses Instagram's WebView and is caught by the same token.
+ *
+ * A false negative here just means the fallback banner does not show — the universal link
+ * still gets a real attempt either way. A false positive shows a harmless extra sentence
+ * to someone in a real browser whose UA happens to contain one of these strings, which is
+ * the safer direction to be wrong in on the page that is this product's growth loop.
+ */
+const IN_APP_BROWSER_SIGNATURES = [
+  "Snapchat",
+  "Instagram",
+  "FBAN",
+  "FBAV",
+  "BytedanceWebview",
+  "Line/",
+  "MicroMessenger",
+] as const;
+
+/**
+ * Whether this request's user agent names a sandboxed in-app browser — CV-92.
+ *
+ * **What it is for**: the owner reported "Open in Calvin Ballers" doing nothing from a
+ * Snapchat-shared link. `publicMatchUrl` (see `@campus-ball/shared/linking`) fixes the
+ * half of that which was this app's own bug — a custom-scheme href sandboxed browsers
+ * block on principle. What a link fix cannot fix is a browser that also suppresses the
+ * OS-level universal-link handoff a plain `https://` link would otherwise get; for that
+ * class, the honest answer is telling the reader to open the page in their real browser,
+ * not a link that silently does nothing a second time.
+ *
+ * Takes the header value directly rather than a `Request`, so this stays a pure function
+ * a test can call with a string — the header read itself belongs in the server component
+ * that has a request to read it from.
+ */
+export function isInAppBrowser(userAgent: string | null): boolean {
+  if (!userAgent) return false;
+  return IN_APP_BROWSER_SIGNATURES.some((signature) => userAgent.includes(signature));
+}
+
 export function formatKickoff(value: string): string {
   return new Intl.DateTimeFormat(LOCALE, {
     weekday: "long",

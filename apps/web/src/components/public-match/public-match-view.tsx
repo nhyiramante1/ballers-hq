@@ -1,5 +1,6 @@
-import { APP_NAME, APP_SCHEME } from "@campus-ball/shared/config";
+import { APP_NAME } from "@campus-ball/shared/config";
 import type { PublicMatch } from "@campus-ball/shared/contract";
+import { publicMatchUrl } from "@campus-ball/shared/linking";
 import type { ReactNode } from "react";
 
 import { PublicPlayerRow } from "./public-player-row";
@@ -42,9 +43,17 @@ import {
 export function PublicMatchView({
   match,
   guestAction,
+  inAppBrowser = false,
 }: {
   match: PublicMatch;
   guestAction?: ReactNode;
+  /**
+   * Whether the request's user agent named a sandboxed in-app browser (Snapchat,
+   * Instagram, TikTok, …) — computed from a header in the page component, since a server
+   * component can read the request but this one takes a plain boolean so it stays
+   * testable without constructing one. See `isInAppBrowser` for what this is answering.
+   */
+  inAppBrowser?: boolean;
 }) {
   const rosters = publicRosters(match);
   const blocker = publicRoleBlocker(match);
@@ -127,19 +136,33 @@ export function PublicMatchView({
           page is opened by both kinds of reader: the app link for people who already
           have it, the guest form for the majority who do not. They sit together, since
           a visitor resolves "how do I get in" once rather than in two places. */}
-      {/* Both strings come from config rather than being written here. The scheme is one
-          of the two values that are expensive to change after shipping, and its whole
-          reason for living in `config.ts` is that a rename should not have to find every
-          literal — which it did not, because this was one. */}
-      {/* Carries the slug. The bare scheme opened the app on its home screen, throwing
-          away the one fact this whole link exists to deliver — the reader tapped *this*
-          match, and arrived somewhere that did not know it. `m/<slug>` mirrors this page's
-          own URL, and the app resolves it to the real match screen. */}
-      <a href={`${APP_SCHEME}://m/${match.slug}`} className="mt-8 block">
+      {/*
+        `publicMatchUrl`, not `${APP_SCHEME}://m/${slug}` — CV-92. The custom scheme is
+        what a sandboxed in-app browser (Snapchat's chief among them) blocks on principle,
+        as a deliberate anti-churn measure; this is the same universal link this page's own
+        URL already is, which gets a real OS-level handoff attempt instead. Carries the
+        slug for the same reason the scheme link used to: the bare app opens to its home
+        screen, throwing away the one fact this link exists to deliver.
+      */}
+      <a href={publicMatchUrl(match.slug)} className="mt-8 block">
         <Button size="lg" className="w-full">
           Open in {APP_NAME}
         </Button>
       </a>
+      {/*
+        CV-92. A universal link can still be swallowed by a browser that also suppresses
+        the OS-level handoff, not just the custom scheme the fix above addresses — Snapchat
+        is one of the more aggressive ones about this. Shown only when the request's own
+        user agent named one, so nobody in a real browser sees a sentence about a problem
+        they do not have.
+      */}
+      {inAppBrowser ? (
+        <p className="mt-3 rounded-xl border border-border bg-panel px-4 py-3 text-center text-sm leading-relaxed text-foreground-muted">
+          Button not opening the app? Tap the <span className="font-semibold">⋯</span> or{" "}
+          <span className="font-semibold">share</span> icon and choose{" "}
+          <span className="font-semibold">Open in Browser</span>, then try again.
+        </p>
+      ) : null}
       <p className="mt-3 text-center text-sm leading-relaxed text-foreground-muted">
         Pickup football at Calvin. Everyone counted above tapped in themselves —
         that&rsquo;s the whole point.
