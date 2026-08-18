@@ -1,7 +1,7 @@
 import type { MatchSummary } from "@campus-ball/shared/contract";
 import type { Rsvp } from "@campus-ball/shared";
 
-import { isFinished, isRecentlyPlayed } from "@campus-ball/shared/match-rules";
+import { isFinished, showsInRecent } from "@campus-ball/shared/match-rules";
 
 export { rsvpBadge, type RsvpBadge, type RsvpTone } from "@campus-ball/shared/match-rules";
 
@@ -70,7 +70,7 @@ export type HomeSections = {
  * nag — the badge says the answer back rather than re-asking — and it is the only route
  * back to a match the server would still let you rejoin.
  */
-export function homeSections(matches: readonly HomeMatch[]): HomeSections {
+export function homeSections(matches: readonly HomeMatch[], now: Date = new Date()): HomeSections {
   const open = matches.filter((match) => !isFinished(match.status)).sort(byKickoff);
   const yours = open.filter((match) => isYours(match.viewer.rsvp));
 
@@ -89,7 +89,7 @@ export function homeSections(matches: readonly HomeMatch[]): HomeSections {
    * Reversed rather than sorted with `byKickoff`, deliberately — see the type's docblock.
    */
   const recent = matches
-    .filter((match) => isRecentlyPlayed(match.status))
+    .filter((match) => showsInRecent(match, now))
     .sort((a, b) => -byKickoff(a, b));
 
   return { next, upcoming, recent };

@@ -1,6 +1,6 @@
 import { LOCALE, TIMEZONE } from '@campus-ball/shared/config';
 import type { MatchDetail, MatchPlayer, MatchRole, MatchSummary } from '@campus-ball/shared/contract';
-import { countsAsConfirmed, isFinished, isRecentlyPlayed, rsvpCountsAsConfirmed } from '@campus-ball/shared/match-rules';
+import { countsAsConfirmed, isFinished, rsvpCountsAsConfirmed, showsInRecent } from '@campus-ball/shared/match-rules';
 import { dropOutCountsAsNoShow, dropOutCutoff } from '@campus-ball/shared/reminders';
 import { zonedParts, zonedWallTimeToUtc } from '@campus-ball/shared/time';
 
@@ -86,9 +86,9 @@ export function orderMatches<T extends MatchSummary>(matches: T[]): T[] {
  * questions. There is no status priority here: everything in this list is `completed`, so the
  * only axis left is when it was played.
  */
-export function recentMatches<T extends MatchSummary>(matches: T[]): T[] {
+export function recentMatches<T extends MatchSummary>(matches: T[], now: Date = new Date()): T[] {
   return matches
-    .filter((match) => isRecentlyPlayed(match.status))
+    .filter((match) => showsInRecent(match, now))
     .sort((a, b) => new Date(b.kickoffAt).getTime() - new Date(a.kickoffAt).getTime());
 }
 
