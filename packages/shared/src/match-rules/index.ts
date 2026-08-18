@@ -483,6 +483,22 @@ export type RsvpBadge = {
  * checking in. `no_show` takes the `out` tone rather than `in`, because it is not good news and
  * should not be coloured like it.
  */
+/**
+ * Whether a roster row can open a profile — CV-82.
+ *
+ * **A guest has no profile to open.** `MatchPlayer.userId` is null for web guests and
+ * host-added names: they exist on a roster and nowhere else, so `/api/players/[id]` has nothing
+ * to answer with and would return `not_found`.
+ *
+ * **Extracted rather than left as `player.userId !== null` inside the row**, because the reason
+ * is not obvious from the expression and because a decision taken inside a component is one no
+ * mutation can reach — the shape that produced four defects in two days. The condition is one
+ * line; the argument for it is what needed a home.
+ */
+export function canViewProfile(player: { userId: string | null }): boolean {
+  return player.userId !== null;
+}
+
 export function matchRowBadge(match: {
   status: MatchStatus;
   viewer: { rsvp: Rsvp | null; attendance: Attendance };

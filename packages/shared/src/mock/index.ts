@@ -140,6 +140,8 @@ export interface MatchApi {
   updateProfile(input: UpdateProfileInput): Promise<PlayerSummary>;
   /** CV-79: unfiltered is every registered profile; a squad id narrows it to that squad. */
   listPlayers(squadId?: string): Promise<PlayerSummary[]>;
+  /** CV-82. One player's card, for the profile a squadmate can open. */
+  getPlayer(playerId: string): Promise<PlayerSummary>;
   registerPushToken(input: RegisterPushTokenInput): Promise<PushTokenRegistration>;
 
   /* ---- Squads (CB-28) ---- */
@@ -962,6 +964,18 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       if (input.jerseyNo !== undefined) player.jerseyNo = input.jerseyNo;
       const { history: _history, ...summaryPlayer } = player;
       return copy(summaryPlayer);
+    },
+
+    /**
+     * CV-82. **Strips `history` exactly as `listPlayers` does** — it is internal to the mock's
+     * reliability maths and is not on `PlayerSummary`, so returning it would let a screen read a
+     * field the real API never sends.
+     */
+    async getPlayer(playerId: string) {
+      const player = state.players.find((row) => row.id === playerId);
+      if (!player) throw new ApiClientError("not_found", "Player not found");
+      const { history: _history, ...summary } = player;
+      return copy(summary);
     },
 
     async listPlayers(squadId?: string) {

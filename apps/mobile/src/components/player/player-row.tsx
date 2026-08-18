@@ -7,6 +7,8 @@ import { ReliabilityBadge } from '@/components/ui/reliability-badge';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { ratingCopy, showsReliabilityMark, squadShowRateCopy } from '@/view-models/player';
+import { router } from 'expo-router';
+import { ActionButton } from '@/components/ui/action-button';
 
 /**
  * A teammate as seen by someone else.
@@ -40,6 +42,17 @@ export function PlayerRow({ player }: { player: PlayerSummary }) {
         </ThemedText>
       </View>
       {showsReliabilityMark(player.badge) && <ReliabilityBadge badge={player.badge} />}
+      {/*
+        CV-82. **A labelled control rather than a tappable row**, which is the owner's
+        requirement: *"when implemented it should be obvious as a feature."* A row that happens
+        to respond to a press is a feature nobody finds — CV-68's unlinked page in a different
+        shape.
+      */}
+      <ActionButton
+        label="View profile"
+        tone="secondary"
+        onPress={() => router.push(`/player/${player.id}` as never)}
+      />
     </View>
   );
 }
