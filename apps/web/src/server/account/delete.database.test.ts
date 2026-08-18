@@ -298,8 +298,15 @@ describe("account deletion against a real database", () => {
      * was selectable as a new host, so a later deletion transferred the match to somebody who
      * no longer exists and returned `newHostName: "Former player"` — the orphaned host
      * sub-decision 1 exists to prevent, arriving through the door the fix opened.
+     *
+     * **This is the ordering case, not the race, and the name says so.** The first deletion is
+     * already committed when the second runs. Codex New also required the check be safe against
+     * a deletion committing *while* yours runs; that is `for("update")` in
+     * `userIdsWithAccounts` and **it is not what this asserts** — per CV-62 no test in this
+     * harness can, because PGlite serialises transactions and would pass an unprotected
+     * implementation just as happily.
      */
-    it("never hands a match to a tombstone; it cancels instead", async () => {
+    it("never hands a match to a tombstone committed before it; it cancels instead", async () => {
       const host = await seedUser("Host");
       const ghost = await seedUser("Ghost");
       const { match, squad } = await seedHostedMatch(host.id, [ghost.id]);

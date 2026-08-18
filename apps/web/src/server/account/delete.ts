@@ -173,6 +173,19 @@ export function cancelledMatchIds(outcome: DeleteAccountOutcome): string[] {
  * would otherwise each read the other's account as live and hand each other a match. Locking
  * serialises them; the consistent ordering is the same deadlock discipline `revealRatings` uses
  * on `profiles`.
+ *
+ * ⚠️ **No test covers the concurrent case, and none can here — CV-62.** PGlite is one Postgres
+ * in one process on one connection, so two transactions do not interleave: a test asserting the
+ * second deletion cannot pick the tombstone passes against an implementation with **no
+ * protection whatsoever**. OG measured that rather than reasoning about it and retracted the
+ * test they had promised.
+ *
+ * CB-14 stages its equivalent race at an application seam — the sender sits between the read
+ * and the retirement — and **this function has no such seam**: nothing real runs between the
+ * `accounts` read and the transfer, and inventing a hook so a test could interleave would be
+ * building the seam for the test rather than finding one. **So this protection is lock
+ * placement, and it is reviewed by reading rather than proved by running.** The sequential case
+ * below is tested and labelled as the ordering case, which is what it is.
  */
 async function userIdsWithAccounts(
   tx: Parameters<Parameters<Db["transaction"]>[0]>[0],
