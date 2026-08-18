@@ -36,8 +36,14 @@ export type ThemeColors = {
   onPrimary: string;
   warning: string;
   onWarning: string;
+  /** The severe tier — this cannot be undone and the blow lands on one identity. */
   danger: string;
   onDanger: string;
+  /** Same hue, deliberately less saturated and lighter — irreversible, but the blow is
+   *  smaller and shared (calling a match off). Owner's call, 2026-08-19: it read as the
+   *  same weight as deleting an account, which it is not. */
+  dangerSoft: string;
+  onDangerSoft: string;
 };
 
 export const floodlit: Record<ThemeMode, ThemeColors> = {
@@ -53,8 +59,10 @@ export const floodlit: Record<ThemeMode, ThemeColors> = {
     onPrimary: "#0f1612",
     warning: "#f9b64f",
     onWarning: "#0f1612",
-    danger: "#ea6a64",
+    danger: "#f9343c",
     onDanger: "#0f1612",
+    dangerSoft: "#e88f87",
+    onDangerSoft: "#0f1612",
   },
   light: {
     background: "#eaf0ed",
@@ -68,8 +76,10 @@ export const floodlit: Record<ThemeMode, ThemeColors> = {
     onPrimary: "#fafdfb",
     warning: "#975800",
     onWarning: "#fefbf9",
-    danger: "#b63132",
+    danger: "#a21921",
     onDanger: "#fefbf9",
+    dangerSoft: "#9e615d",
+    onDangerSoft: "#fefbf9",
   },
 };
 
