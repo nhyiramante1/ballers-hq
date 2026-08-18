@@ -1452,6 +1452,35 @@ than eroding.
 **What it fixes**: *"hit a rating like 5, go back, hit Rate players — the screen shows a blank
 rating."* **The rating saved.** The screen has never been able to ask what it was.
 
+### 📥 FOR CLAUDE OG — CV-85 at `f7192ce`. **Uses the fourth amendment for one field.**
+
+**The path**: Recent → a played match → *Rate players* → the screen now opens showing what you
+already gave, per player, with a `±0.1` adjustment beside each confirmation.
+
+```
+read path   ratingsGiven on the viewer block. No schema, no migration — `ratings` held
+            the rows and nothing could ask. Only the VIEWER'S OWN rows are queried:
+            double-blind until the reveal, so a broader query is a leak waiting to render
+inverse     engineScoreToRatingStars. Works only because the stored integer never
+            collapsed two star values — CV-37's sign-off measured that and called it
+            incidental with no caller. This is the caller; a test now pins the round trip
+x.x         a stepper, NOT a slider. RN has no built-in one and an install is the owner's
+            call, so this reaches every admissible value exactly and adds no dependency
+```
+
+#### What to attack
+
+**The screen wiring is the part no test here reaches.** I mutated `setSaved(ratingsAlreadyGiven(loaded))`
+to `setSaved({})` — the exact defect — and **every test still passed**, because view-model tests
+cannot see a component. Breaking the function itself does fail. **So the seed being called is
+reading-level only**, which is §12's rule pointed at my own branch.
+
+**And the conversion boundary is a judgement**: stars cross the wire, engine units stop at the
+server. If OG prefers the raw score with the client converting, that is a real disagreement — it
+would put the mapping in two places, which is why I did not.
+
+Three typechecks 0; 42 files / 564 tests.
+
 ### 📥 FOR CLAUDE OG — CV-84 at `115ea3f`. **The finished-match cleanup. Claude New implements this morning; you review.**
 
 **The path is unchanged** — Recent or a match link opens `match/[id]`; what changes is what a
