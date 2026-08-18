@@ -1446,11 +1446,11 @@ screen is correct — it is the thing to watch once real squads use it.
 **Owner: pause here for tonight, or until Claude New is back, then take the next build.** This is
 the state to resume from.
 
-#### In the queue — one branch, unreviewed
+#### In the queue — **nothing. It emptied after this entry was written.**
 
-```
-CV-37 screen   claude-og/cv-37-rating-screen   be5d36e   OG authored; needs Claude New
-```
+> **Amended: `claude-og/cv-37-rating-screen` was signed off at `89c5983` and merged at
+> `684c923`.** Claude New came back before the night did. **The queue is empty**, and a build
+> taken now carries the rating screen as well as everything below.
 
 **It is the first surface a rating has.** Everything else about ratings merged today and a rating
 still could not be given. Entry point is on the match screen's check-in seam — the two never
@@ -1475,7 +1475,7 @@ validates the full tenths contract; and `viewer.canRate` trusted rather than re-
 ✅ pickers         native date/time on mobile           merged
 ✅ light mode      reachable on a phone                 merged
 ✅ kickoff error   renders once                         merged
-❌ rating          the screen above is unmerged         in review
+✅ rating          the screen, reachable from a match   merged `684c923`
 ⚠️ deletion        server + contract, no screen         not usable in-app
 ```
 
