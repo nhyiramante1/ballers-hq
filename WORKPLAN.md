@@ -1404,6 +1404,71 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### 📋 AUTHORISATION REQUEST — **exactly what a yes would cover, for squad invites and delete-squad**
+
+**Written because the owner asked to know precisely what they are authorising.** Nothing below is
+built. **Two frozen files, one decision, and a recommendation.**
+
+#### What is blocked, and by which file
+
+```
+invites        a pending membership has nowhere to live    schema.ts + migrations/**
+delete-squad   the route has no contract entry             contract.ts
+```
+
+Both features were **decided** on 2026-08-17 — invites are accepted rather than immediate,
+delete-squad refuses while matches exist — and neither can be written without touching a frozen
+file. That is the whole blocker; the logic is small.
+
+#### The schema decision, which is the part that outlives the feature
+
+**A pending invitation is a membership that has not been accepted.** Two ways to hold that:
+
+| | `squad_members.status` | separate `squad_invitations` |
+|---|---|---|
+| migration | add a column, default `'active'` | new table |
+| existing rows | backfill by default, no data touched | untouched |
+| `listMySquads` | **must now filter** — every reader gains a condition | unchanged |
+| risk | **a reader that forgets the filter shows a squad you never joined** | a forgotten join shows nothing |
+| invite metadata | nowhere for "who invited you", "when" | natural home |
+
+**Recommended: the separate table.** The deciding argument is the failure mode rather than
+tidiness — with a status column, **every existing reader of `squad_members` becomes wrong by
+omission**, and this codebase has spent tonight proving that the defect we do not catch is the
+one where something silently reads more than it should. `squadMembers` is read by
+`listMySquads`, the visibility rule, host-candidate selection and the leave transaction; a
+missed filter in the third of those would let a tombstone-equivalent inherit a match.
+
+A separate table fails the other way: forget to join it and an invitation simply does not appear,
+which is visible and harmless.
+
+#### What a yes authorises, precisely
+
+```
+1  packages/db/src/schema.ts       add `squadInvitations` (squadId, inviteeId, invitedBy,
+                                   createdAt, respondedAt, status) + unique (squadId, inviteeId)
+2  packages/db/migrations/**       one new migration creating that table. No existing table
+                                   altered, no existing row rewritten
+3  packages/shared/src/contract.ts `squadInvitation` schema, `routes.squadInvitations`,
+                                   `routes.respondToInvitation`, `routes.deleteSquad`
+```
+
+**Not included, so a yes cannot be read wider than intended:** no change to `squad_members`, no
+change to any existing column, no second amendment later for the same feature — if the design
+turns out to need more, that is a new request with its own row.
+
+#### Why now rather than with the code
+
+**The alternative is worse and this board has done it twice.** CV-57's contract entry was held
+until the shape was final and that worked; the failure mode is amending a frozen file twice for
+one feature, which is what "hold the screen so the contract is amended once" was written to
+avoid. Deciding the table shape before any code exists is the cheapest this decision will ever
+be — after a migration ships against live data it is a second migration.
+
+**No authorisation is needed to keep going elsewhere**, and nothing is idle waiting on this: the
+badge, the leave control and the light-mode sweep all landed tonight without touching a frozen
+file.
+
 ### ✅ OWNER DECISIONS — the Squad tab **becomes** the squad view, and Claude New implements again.
 
 **Owner, 2026-08-18:** *"for the squad tab I don't see a good argument for a separate screen
