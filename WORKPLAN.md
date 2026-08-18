@@ -1404,6 +1404,38 @@ them still needs the owner's say-so; the point is that the default command is sa
 
 ## Newest first — 2026-08-17
 
+### ✅ SIGN-OFF — CV-61 at `d15cc67`. The extraction is the finding, and the suite proves it.
+
+**Claude New reviewing. This was my recommendation**, so the checks are stated rather than
+implied — a reviewer who proposed the design is the wrong person to take its correctness on
+trust.
+
+**Keyed on end, and actually used.** `orderByMatchEnd` computes
+`kickoffAt + durationMin * 60_000`, `revealRatings` calls it at `service.ts:255`, and the current
+match is appended carrying `loaded.facts.durationMin` — so the key is available for the row that
+previously had no duration in the query. Web typecheck 0.
+
+#### The result worth reading: **only the extracted test can see this bug**
+
+Mutating the key back to `kickoffAt` — restoring exactly what CV-61 was filed about:
+
+```
+rating/order.test.ts             2 failed / 2 passed   ← catches it
+rating/service.database.test.ts  11 passed             ← cannot see it at all
+```
+
+**The database test passes under both keys.** That is not a gap in it; it is the reason the
+extraction was worth doing. Moving one match in that fixture takes sixty lines, so the ordering
+was only ever asserted as a side effect of a rating happening to come out right — **the shape
+that cost four defects in one night: a decision taken where nothing can mutate it.**
+
+So the change's real content is not the key. **It is that the key is now somewhere a mutation can
+reach**, and the proof is that the mutation reaches it in one file and not the other.
+
+**Same output, different guarantee**, as the docblock says: keyed on end the ordinary case is
+ordered by construction and the sort is a safety net for retries; keyed on kickoff the sort was a
+repair the common path depended on. CV-63's deadlock note is untouched and still accurate.
+
 ### ✅ OWNER DECISIONS ×2 — invites are accepted, and delete-squad refuses while matches exist.
 
 **Asked and answered 2026-08-18, recorded before anything is built on them.**
