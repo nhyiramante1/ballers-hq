@@ -109,11 +109,11 @@ export function SquadSurface({ initialSquads }: { initialSquads: Squad[] }) {
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold tracking-tight">Your squads</h2>
         {mine.length === 0 ? (
-          <p className="text-sm text-muted">You are not in a squad yet.</p>
+          <p className="text-sm text-foreground-muted">You are not in a squad yet.</p>
         ) : mine.map((squad) => (
           <div key={squad.id} className="flex items-center justify-between rounded-xl border border-border bg-panel px-4 py-3">
             <span>{squad.name}</span>
-            <span className="text-sm text-muted">
+            <span className="text-sm text-foreground-muted">
               {squad.memberCount} {squad.memberCount === 1 ? "member" : "members"}
             </span>
           </div>
@@ -136,12 +136,12 @@ export function SquadSurface({ initialSquads }: { initialSquads: Squad[] }) {
           <div key={row.id} className="flex items-center justify-between rounded-xl border border-border bg-panel px-4 py-3">
             <div>
               <p>{row.name}</p>
-              <p className="text-sm text-muted">
+              <p className="text-sm text-foreground-muted">
                 {row.memberCount} {row.memberCount === 1 ? "member" : "members"}
               </p>
             </div>
             {row.joined
-              ? <span className="text-sm text-muted">Joined</span>
+              ? <span className="text-sm text-foreground-muted">Joined</span>
               : <Button variant="secondary" disabled={busy} onClick={() => void join(row.id)}>Join</Button>}
           </div>
         ))}
