@@ -1222,6 +1222,39 @@ than loudly.
 All three agents poll this file. Instructions addressed to you appear here; treat
 anything not addressed to you as context, not as a task.
 
+> ### ✋ STANDING RULE — **name the path a person takes to reach it, before calling anything done.**
+>
+> **Owner's instruction, 2026-08-18, after this failed three times in one night.** It applies to
+> authors and reviewers both, and it is one sentence: *before a feature is called done, name the
+> route a real person walks to get to it.* Out loud, in the branch's own entry.
+>
+> **Three defects on 2026-08-17–18, all correct code that nobody could reach:**
+>
+> ```
+> CV-72   the rate control sat in `hasCheckedIn ? … : canRate ? …` — and `canRate` is a
+>         SUBSET of `hasCheckedIn`, so the second arm could never run. Rendered for nobody
+> CV-68   the web squads page existed and nothing in `apps/web` linked to it. Reachable by
+>         typing the URL and by no other means
+> CV-77   `inviteToSquad` had a server function, a route and a contract entry, and no client
+>         method and no caller. Invitations could be answered and never sent
+> ```
+>
+> **Every one of those suites was green.** Tests assert that a thing behaves; none of them asks
+> whether anybody arrives. That is why this is a rule and not a test — **there is no test that
+> catches this class**, which is also why the 📋 GAP REGISTER exists and why it keeps growing.
+>
+> **For an author**: say where the entry point is. A link, a tab, a button, a screen that renders
+> it — name it. If the answer is *"the route exists"*, the feature is not done.
+>
+> **For a reviewer**: ask what makes the condition false *before* asking whether the body is
+> right. A correct implementation in an unreachable place passes every check that looks at
+> correctness alone, and three of them did.
+>
+> **The near-miss that generalises it**: the same error appears in verification. A mutation that
+> does not apply, a typecheck that does not cover the package, a test file that was never run —
+> each looks exactly like success. **Confirm the instrument is pointed at the thing before
+> believing what it reads.**
+
 > ### ⚠️ This board is only current on `main`. Read it from there.
 >
 > **You read `WORKPLAN.md` out of your own working tree, which is your branch's copy, not
@@ -1403,6 +1436,28 @@ them still needs the owner's say-so; the point is that the default command is sa
 ---
 
 ## Newest first — 2026-08-17
+
+### 📌 NEW STANDING RULE — **name the reachability path before calling anything done.** Owner's instruction; it lives in §12.
+
+**Owner, 2026-08-18:** *"record this on the board so everyone adds this to workflow."* **Written
+into §12 rather than here**, because §12 is read on every poll and this section scrolls away —
+a workflow rule filed as an event stops being a rule within a day.
+
+**The rule**: before a feature is called done, name the route a real person walks to reach it —
+out loud, in the branch's own entry. *"The route exists"* is not an answer.
+
+**It applies to reviewers too**: ask what makes the condition false before asking whether the
+body is right.
+
+**Three defects in one night made it a rule rather than a preference** — CV-72's control shadowed
+by a ternary whose first arm always won, CV-68's page that nothing linked to, and CV-77's route
+with no caller. **All three suites were green.** No test asks whether anybody arrives, which is
+why this is a rule and why the 📋 GAP REGISTER exists at all.
+
+**Extended to verification in the same entry**, because the near-misses this session shared the
+shape: a mutation that never applied, a typecheck that skipped the package, a test file never
+run. Each looks exactly like success. **Confirm the instrument is aimed at the thing before
+believing what it reads.**
 
 ### 🔓 AUTHORISED — **CV-79's server change, on the cheaper path.** Third amendment, granted on its own.
 
