@@ -105,10 +105,10 @@ export function createWebThemeStore(storage: WebStorageLike): ThemeStore {
 }
 
 /** The minimum of `expo-secure-store` this needs — injectable, so this file imports nothing. */
-export type SecureStoreLike = {
-  getItemAsync(key: string): Promise<string | null>;
-  setItemAsync(key: string, value: string): Promise<void>;
-};
+import type { SecureStoreLike } from './secure-store-types';
+
+/** Re-exported so this module's existing callers are undisturbed by CV-83's move. */
+export type { SecureStoreLike };
 
 /**
  * The native adapter — CV-51, and the whole reason light mode was unreachable on a phone.
@@ -178,7 +178,7 @@ export function createMemoryThemeStore(initial: ThemePreference | null = null): 
  * Picks an adapter for the current platform.
  *
  * Feature-detected rather than branched on `Platform.OS` so this module stays free of
- * React Native imports — the keychain arrives as an argument, from `theme-secure-store`,
+ * React Native imports — the keychain arrives as an argument, from `secure-store`,
  * which is platform-split so `expo-secure-store` never enters a non-native module graph.
  *
  * **This docblock used to promise that when the native package landed, nothing else in the

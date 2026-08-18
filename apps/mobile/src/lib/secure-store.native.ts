@@ -1,6 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 
-import type { SecureStoreLike } from './theme-store';
+import type { SecureStoreLike } from './secure-store-types';
 
 /**
  * The keychain, on device — CV-51.
@@ -14,9 +14,9 @@ import type { SecureStoreLike } from './theme-store';
  * was asking for `@react-native-async-storage/async-storage` and blocking on an install.
  *
  * Only Metro loads this file — it resolves the `.native` extension on device and takes
- * `theme-secure-store.ts` everywhere else, which is what keeps `expo-secure-store` out of the
+ * `secure-store.ts` everywhere else, which is what keeps `expo-secure-store` out of the
  * test runner's module graph entirely.
  */
-export function nativeThemeStorage(): SecureStoreLike | null {
+export function nativeSecureStore(): SecureStoreLike | null {
   return SecureStore;
 }

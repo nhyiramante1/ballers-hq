@@ -1,4 +1,4 @@
-import type { SecureStoreLike } from './theme-store';
+import type { SecureStoreLike } from './secure-store-types';
 
 /**
  * The non-native resolution: there is no keychain here — CV-51.
@@ -9,13 +9,13 @@ import type { SecureStoreLike } from './theme-store';
  * defines and a plain node runner does not. Two mobile test files stopped collecting, which
  * is worse than a failing assertion — a file that does not run reports as coverage.
  *
- * Metro resolves `theme-secure-store.native.ts` on device and this file everywhere else, the
+ * Metro resolves `secure-store.native.ts` on device and this file everywhere else, the
  * same mechanism `app-tabs.web.tsx` already uses. Vitest has no platform-extension
  * resolution, so it lands here and the expo import is simply absent.
  *
  * Returning `null` is not a fallback decision: `createDefaultThemeStore` still prefers Web
  * Storage, which is what actually persists the preference on web.
  */
-export function nativeThemeStorage(): SecureStoreLike | null {
+export function nativeSecureStore(): SecureStoreLike | null {
   return null;
 }

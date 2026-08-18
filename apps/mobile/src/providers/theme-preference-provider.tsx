@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { nativeThemeStorage } from '@/lib/theme-secure-store';
+import { nativeSecureStore } from '@/lib/secure-store';
 import {
   createDefaultThemeStore,
   resolveThemeMode,
@@ -23,7 +23,7 @@ import {
  * forgets is worse than no control, which is why light mode was built, persisted on web, and
  * unreachable on a phone.
  *
- * **The keychain arrives through `theme-secure-store`, which is platform-split.** Importing
+ * **The keychain arrives through `secure-store`, which is platform-split.** Importing
  * `expo-secure-store` here directly broke test *collection* for every file that transitively
  * reached it — the package references `__DEV__`, which a node runner does not define — and a
  * file that does not run reports as coverage. Metro takes the `.native` half on device;
@@ -67,7 +67,7 @@ export function ThemePreferenceProvider({
   // One store per mount. Held in a ref so a re-render never swaps the adapter underneath
   // an in-flight read.
   const storeRef = useRef<ThemeStore | null>(null);
-  storeRef.current ??= store ?? createDefaultThemeStore(nativeThemeStorage());
+  storeRef.current ??= store ?? createDefaultThemeStore(nativeSecureStore());
 
   const [preference, setPreferenceState] = useState<ThemePreference>(DEFAULT_PREFERENCE);
   const [ready, setReady] = useState(false);
