@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray, isNull, ne, or } from "drizzle-orm";
-import { engineScoreToRatingStars } from "@campus-ball/shared/rating";
+import { engineScoreToRatingStars, receivedRatingResult } from "@campus-ball/shared/rating";
 import {
   getDb,
   matchPlayers,
@@ -364,6 +364,29 @@ async function loadDetail(
   const checkinOpens = new Date(base.match.kickoffAt.getTime() - 30 * 60_000);
   const checkinCloses = new Date(base.match.kickoffAt.getTime() + base.match.durationMin * 60_000);
   const canCheckInStatus = !["draft", "completed", "settled", "cancelled"].includes(status);
+  const ratingResultEligible =
+    viewerPlayer?.checkedInAt !== null &&
+    viewerPlayer !== undefined &&
+    base.match.ratingsRevealAt !== null &&
+    (status === "completed" || status === "settled");
+  const receivedRows = ratingResultEligible && base.match.ratingsRevealedAt !== null
+    ? await db.select({
+        overall: ratings.overall,
+        profileName: profiles.displayName,
+        userName: users.name,
+      }).from(ratings)
+        .leftJoin(profiles, eq(profiles.userId, ratings.raterId))
+        .leftJoin(users, eq(users.id, ratings.raterId))
+        .where(and(eq(ratings.matchId, matchId), eq(ratings.rateeId, userId)))
+    : [];
+  const ratingReceived = receivedRatingResult({
+    eligible: ratingResultEligible,
+    revealed: base.match.ratingsRevealedAt !== null,
+    ratings: receivedRows.map((rating) => ({
+      raterName: rating.profileName ?? rating.userName ?? "Player",
+      stars: engineScoreToRatingStars(rating.overall),
+    })),
+  });
 
   return {
     id: base.match.id,
@@ -394,6 +417,7 @@ async function loadDetail(
     },
     players,
     roles,
+    ratingReceived,
     lineup: {
       revision: base.match.lineupRevision,
       generatedAt: base.match.lineupGeneratedAt?.toISOString() ?? null,

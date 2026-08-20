@@ -343,6 +343,7 @@ function makeMatch(
     notes: index === 0 ? "Bring water. Meet by the south goal." : null,
     counts: { confirmed: 0, guestsPending: 0, expectedTurnout: null, checkedIn: 0 },
     players: roster,
+    ratingReceived: null,
     lineup: { revision: 0, generatedAt: null, updatedAt: null, isStale: false },
     roles: [
       role("ball", true, options.unclaimedBall ? undefined : players[1]),

@@ -206,6 +206,15 @@ describe("rating write and reveal against a real database", () => {
     const world = await seedWorld(new Date(Date.now() + 60 * 60_000));
     const detail = await createMatchService(harness.db).get(world.match.id, world.rater.id);
     expect(detail.viewer.canRate).toBe(true);
+    expect(detail.ratingReceived).toEqual({ status: "pending" });
+  });
+
+  it("does not promise a result for a legacy match with no rating window", async () => {
+    const world = await seedWorld();
+    await harness.db.update(matches).set({ ratingsRevealAt: null })
+      .where(eq(matches.id, world.match.id));
+    const detail = await createMatchService(harness.db).get(world.match.id, world.ratee.id);
+    expect(detail.ratingReceived).toBeNull();
   });
 
   it("reveals a lone stored rating without moving the profile, then stays idempotent", async () => {
@@ -239,6 +248,8 @@ describe("rating write and reveal against a real database", () => {
     expect(storedMatch?.ratingsRevealedAt).toEqual(revealNow);
     expect(storedMatch?.status).toBe("settled");
     expect(revealEvents).toHaveLength(1);
+    const detail = await createMatchService(harness.db).get(world.match.id, world.ratee.id);
+    expect(detail.ratingReceived).toEqual({ status: "not_enough" });
   });
 
   it("refuses an early reveal without changing the match", async () => {
@@ -293,16 +304,23 @@ describe("rating write and reveal against a real database", () => {
     expect(after?.rating).toBe(80);
     expect(history?.raterCount).toBe(2);
     expect(history?.matchScore).toBe(93);
+    const detail = await createMatchService(harness.db).get(world.match.id, world.ratee.id);
+    // Neither identities nor the aggregate may survive the sub-threshold privacy shape.
+    expect(detail.ratingReceived).toEqual({ status: "not_enough" });
   });
 
   it("moves the profile when the third rating arrives", async () => {
     const world = await seedWorld(new Date(NOW.getTime() + 60_000));
-    for (const raterId of [world.rater.id, world.secondRater.id, world.thirdRater.id]) {
+    for (const [raterId, stars] of [
+      [world.rater.id, 5],
+      [world.secondRater.id, 4.3],
+      [world.thirdRater.id, 4],
+    ] as const) {
       await submitRating(harness.db, {
         matchId: world.match.id,
         playerId: world.rateePlayer.id,
         raterId,
-        input: { stars: 5 },
+        input: { stars },
         now: NOW,
       });
     }
@@ -315,6 +333,12 @@ describe("rating write and reveal against a real database", () => {
     const [after] = await harness.db.select().from(profiles)
       .where(eq(profiles.userId, world.ratee.id));
     expect(after?.rating).toBeGreaterThan(80);
+    const detail = await createMatchService(harness.db).get(world.match.id, world.ratee.id);
+    expect(detail.ratingReceived).toEqual({
+      status: "revealed",
+      averageStars: 4.4,
+      raterNames: ["Rater", "Second", "Third"],
+    });
   });
 
   it("places an older kickoff chronologically when later matches revealed first", async () => {

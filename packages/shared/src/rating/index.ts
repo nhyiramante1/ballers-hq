@@ -9,6 +9,7 @@ import {
   STARS_MAX,
   STARS_MIN,
 } from "../types";
+import type { ReceivedRatingResult } from "../contract";
 
 export type MatchRatingAggregate = {
   /** Arithmetic mean of the engine-scale ratings received in one match. */
@@ -66,6 +67,32 @@ export function engineScoreToRatingStars(score: number): number {
     / (MAX_RATING - MIN_RATING)
   );
   return Math.round(stars * 10) / 10;
+}
+
+/**
+ * Builds the viewer-safe result of ratings received for one match.
+ *
+ * Keeping the gate here means the database service and the mock cannot disagree about the
+ * privacy promise. In particular, the sub-threshold shapes contain neither the names nor an
+ * average that could identify one person's score by arithmetic.
+ */
+export function receivedRatingResult(args: {
+  eligible: boolean;
+  revealed: boolean;
+  ratings: readonly { raterName: string; stars: number }[];
+}): ReceivedRatingResult | null {
+  if (!args.eligible) return null;
+  if (!args.revealed) return { status: "pending" };
+  if (args.ratings.length < MIN_RATERS_TO_APPLY) return { status: "not_enough" };
+
+  const average = args.ratings.reduce((total, rating) => total + rating.stars, 0)
+    / args.ratings.length;
+  return {
+    status: "revealed",
+    averageStars: Math.round(average * 10) / 10,
+    raterNames: args.ratings.map((rating) => rating.raterName)
+      .sort((left, right) => left.localeCompare(right)),
+  };
 }
 
 /** Weight one match by its rater count, with diminishing returns for large turnouts. */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { ratingStarsToEngineScore } from "../rating";
 import { ApiClientError, createFixtureState, createMockApi } from "./index";
 
 async function expectCode(promise: Promise<unknown>, code: string) {
@@ -97,4 +98,64 @@ describe("ratePlayer", () => {
       await expectCode(api.ratePlayer(match.id, ratee.id, { stars: 4 }), "rsvp_closed");
     },
   );
+});
+
+describe("received rating reveal", () => {
+  function world(status: "completed" | "settled", count: number) {
+    const seed = createFixtureState();
+    const match = seed.matches.find((entry) => entry.hostId === seed.currentUserId);
+    if (!match) throw new Error("Fixture needs a hosted match");
+    match.status = status;
+    const ratee = match.players.find((player) => player.userId === seed.currentUserId);
+    const raters = match.players.filter(
+      (player) => player.userId !== null && player.userId !== seed.currentUserId,
+    ).slice(0, count);
+    if (!ratee || raters.length !== count) throw new Error("Fixture needs enough registered players");
+    ratee.checkedInAt = match.kickoffAt;
+    const stars = [5, 4.3, 4];
+    seed.ratings = raters.map((rater, index) => {
+      const value = stars[index];
+      if (!rater.userId || value === undefined) throw new Error("Invalid rating fixture");
+      return {
+        matchId: match.id,
+        raterId: rater.userId,
+        rateeId: seed.currentUserId,
+        stars: value,
+        overall: ratingStarsToEngineScore(value),
+      };
+    });
+    return { seed, match, raters };
+  }
+
+  it("keeps every received value and identity hidden before reveal", async () => {
+    const { seed, match } = world("completed", 3);
+    expect((await createMockApi(seed).getMatch(match.id)).ratingReceived)
+      .toEqual({ status: "pending" });
+  });
+
+  it("returns only the insufficient state below three raters", async () => {
+    const { seed, match } = world("settled", 2);
+    expect((await createMockApi(seed).getMatch(match.id)).ratingReceived)
+      .toEqual({ status: "not_enough" });
+  });
+
+  it("returns the average and names without pairing a name to a score", async () => {
+    const { seed, match, raters } = world("settled", 3);
+    const expectedNames = raters.map((rater) => {
+      const profile = seed.players.find((player) => player.id === rater.userId);
+      return profile?.displayName ?? "Player";
+    }).sort((left, right) => left.localeCompare(right));
+    expect((await createMockApi(seed).getMatch(match.id)).ratingReceived).toEqual({
+      status: "revealed",
+      averageStars: 4.4,
+      raterNames: expectedNames,
+    });
+  });
+
+  it("keeps received-rating identities off match-list summaries", async () => {
+    const { seed, match } = world("settled", 3);
+    const summary = (await createMockApi(seed).listMatches())
+      .find((candidate) => candidate.id === match.id);
+    expect(summary).not.toHaveProperty("ratingReceived");
+  });
 });

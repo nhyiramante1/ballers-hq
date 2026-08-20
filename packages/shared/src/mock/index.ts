@@ -34,7 +34,11 @@ import {
   countsAsConfirmed,
   rsvpCountsAsConfirmed,
 } from "../match-rules";
-import { engineScoreToRatingStars, ratingStarsToEngineScore } from "../rating";
+import {
+  engineScoreToRatingStars,
+  ratingStarsToEngineScore,
+  receivedRatingResult,
+} from "../rating";
 import { normalizeSquadHandle } from "../squad";
 import { balanceLineup } from "../lineup";
 import {
@@ -303,10 +307,25 @@ function recompute(
   const lineupIsStale = match.lineup.generatedAt !== null && (
     eligibleIds.size !== assignedIds.size || [...eligibleIds].some((id) => !assignedIds.has(id))
   );
+  const ratingResultEligible =
+    currentPlayer?.checkedInAt !== null &&
+    currentPlayer !== undefined &&
+    (match.status === "completed" || match.status === "settled");
+  const receivedRatings = ratings
+    .filter((rating) => rating.matchId === match.id && rating.rateeId === currentUserId)
+    .map((rating) => ({
+      raterName: players.find((player) => player.id === rating.raterId)?.displayName ?? "Player",
+      stars: engineScoreToRatingStars(rating.overall),
+    }));
 
   return {
     ...match,
     lineup: { ...match.lineup, isStale: lineupIsStale },
+    ratingReceived: receivedRatingResult({
+      eligible: ratingResultEligible,
+      revealed: match.status === "settled",
+      ratings: receivedRatings,
+    }),
     counts: {
       confirmed: confirmedPlayers.length,
       guestsPending: match.players.filter(
@@ -347,8 +366,25 @@ function recompute(
 }
 
 function summary(match: MatchDetail): MatchSummary {
-  const { players: _players, roles: _roles, ...matchSummary } = match;
-  return matchSummary;
+  // Explicit like the HTTP server: a destructuring rest would silently start returning the
+  // next detail-only field added to MatchDetail because TypeScript does not strip properties.
+  return {
+    id: match.id,
+    slug: match.slug,
+    status: match.status,
+    squad: match.squad,
+    hostId: match.hostId,
+    venue: match.venue,
+    kickoffAt: match.kickoffAt,
+    durationMin: match.durationMin,
+    minPlayers: match.minPlayers,
+    maxPlayers: match.maxPlayers,
+    lockedAt: match.lockedAt,
+    teamMode: match.teamMode,
+    notes: match.notes,
+    counts: match.counts,
+    viewer: match.viewer,
+  };
 }
 
 function publicMatch(match: MatchDetail): PublicMatch {
@@ -639,6 +675,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
         teamMode: input.teamMode,
         notes: input.notes,
         counts: { confirmed: 1, guestsPending: 0, expectedTurnout: null, checkedIn: 0 },
+        ratingReceived: null,
         lineup: { revision: 0, generatedAt: null, updatedAt: null, isStale: false },
         players: [{
           id: createId(),

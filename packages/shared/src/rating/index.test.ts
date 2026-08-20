@@ -4,9 +4,40 @@ import { MAX_RATING, START_RATING } from "../types.js";
 import {
   computePlayerRating,
   displayRating,
+  receivedRatingResult,
   ratingMatchWeight,
   ratingStarsToEngineScore,
 } from "./index.js";
+
+describe("receivedRatingResult", () => {
+  const ratings = [
+    { raterName: "Zara", stars: 5 },
+    { raterName: "Amir", stars: 4.3 },
+    { raterName: "Bo", stars: 4 },
+  ];
+
+  it("returns no result for a viewer who was not eligible to be rated", () => {
+    expect(receivedRatingResult({ eligible: false, revealed: true, ratings })).toBeNull();
+  });
+
+  it("reveals no identity or aggregate while the window is open", () => {
+    expect(receivedRatingResult({ eligible: true, revealed: false, ratings }))
+      .toEqual({ status: "pending" });
+  });
+
+  it.each([0, 1, 2])("reveals nothing from %s received ratings", (count) => {
+    expect(receivedRatingResult({ eligible: true, revealed: true, ratings: ratings.slice(0, count) }))
+      .toEqual({ status: "not_enough" });
+  });
+
+  it("reveals only a rounded aggregate and alphabetized rater names at the privacy threshold", () => {
+    expect(receivedRatingResult({ eligible: true, revealed: true, ratings })).toEqual({
+      status: "revealed",
+      averageStars: 4.4,
+      raterNames: ["Amir", "Bo", "Zara"],
+    });
+  });
+});
 
 describe("ratingStarsToEngineScore", () => {
   it.each([

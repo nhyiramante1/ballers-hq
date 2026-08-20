@@ -20,6 +20,7 @@ import {
   PLAYER_SOURCE,
   TEAM,
   TEAM_MODE,
+  MIN_RATERS_TO_APPLY,
 } from "./types";
 
 const id = z.uuid();
@@ -145,6 +146,25 @@ export const matchViewerSchema = z.object({
 export type MatchViewer = z.infer<typeof matchViewerSchema>;
 
 /**
+ * What this player may learn from ratings they received on one match.
+ *
+ * The three-rater gate is a privacy boundary, not merely an engine threshold: with one
+ * rater the average identifies their score, and with two the names plus average tightly
+ * constrain both scores. Pending and insufficient results therefore carry no identities
+ * or aggregate at all.
+ */
+export const receivedRatingResultSchema = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("pending") }),
+  z.object({ status: z.literal("not_enough") }),
+  z.object({
+    status: z.literal("revealed"),
+    averageStars: z.number().min(1).max(5),
+    raterNames: z.array(z.string()).min(MIN_RATERS_TO_APPLY),
+  }),
+]);
+export type ReceivedRatingResult = z.infer<typeof receivedRatingResultSchema>;
+
+/**
  * Which squad a match belongs to, carried on the match itself.
  *
  * Just enough to label a card. The brief's Home is a **combined** feed across every squad
@@ -184,6 +204,8 @@ export type MatchSummary = z.infer<typeof matchSummarySchema>;
 export const matchDetailSchema = matchSummarySchema.extend({
   players: z.array(matchPlayerSchema),
   roles: z.array(matchRoleSchema),
+  /** Null when this viewer did not check in and therefore could not receive a rating. */
+  ratingReceived: receivedRatingResultSchema.nullable(),
   lineup: z.object({
     revision: z.number().int().nonnegative(),
     generatedAt: isoDateTime.nullable(),
