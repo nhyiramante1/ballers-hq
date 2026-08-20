@@ -456,7 +456,11 @@ export const updateProfileInput = z.object({
    * `.max(4)` from the day it was written and no caller ever tested the difference. Order is
    * meaningful — index 0 is the primary — which is why this is an array rather than a set.
    */
-  positions: z.array(z.enum(POSITION)).max(2).optional(),
+  // Repeating one value cannot express a primary/secondary preference.
+  positions: z.array(z.enum(POSITION)).max(2).refine(
+    (positions) => new Set(positions).size === positions.length,
+    { message: "Primary and secondary positions must be different" },
+  ).optional(),
   jerseyNo: z.number().int().min(1).max(99).nullable().optional(),
 });
 export type UpdateProfileInput = z.infer<typeof updateProfileInput>;

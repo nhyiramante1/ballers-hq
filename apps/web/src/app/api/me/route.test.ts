@@ -101,6 +101,13 @@ describe("PATCH /api/me", () => {
     expect(update).not.toHaveBeenCalled();
   });
 
+  it("refuses duplicate primary and secondary positions", async () => {
+    const response = await PATCH(patch({ positions: ["gk", "gk"] }));
+
+    expect(response.status).toBe(422);
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it("refuses an unauthenticated caller before touching the profile", async () => {
     const { ApiError } = await import("@/server/errors");
     requireUserId.mockRejectedValue(new ApiError("unauthorized", "Sign in required"));

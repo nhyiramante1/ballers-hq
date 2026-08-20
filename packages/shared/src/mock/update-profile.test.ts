@@ -81,6 +81,11 @@ describe("updateProfile", () => {
     ).toBe(false);
   });
 
+  it("refuses the same position as both primary and secondary", () => {
+    expect(updateProfileInput.safeParse({ positions: ["gk", "gk"] }).success)
+      .toBe(false);
+  });
+
   it("refuses an empty update body's display name rather than storing a blank", () => {
     expect(updateProfileInput.safeParse({ displayName: "" }).success).toBe(false);
   });
