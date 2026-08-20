@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { playerSummarySchema, updateProfileInput } from "../contract";
+import { myProfileSchema, playerSummarySchema, updateProfileInput } from "../contract";
 import { createFixtureState, createMockApi } from "./index";
 
 /**
@@ -27,6 +27,20 @@ describe("updateProfile", () => {
     const client = api();
     await client.updateProfile({ jerseyNo: 7 });
     expect((await client.me()).jerseyNo).toBe(7);
+  });
+
+  it("starts enabled and persists an explicit notification opt-out", async () => {
+    const client = api();
+    expect((await client.me()).matchNotificationsEnabled).toBe(true);
+    const updated = await client.updateProfile({ matchNotificationsEnabled: false });
+    expect(myProfileSchema.parse(updated).matchNotificationsEnabled).toBe(false);
+    expect((await client.me()).matchNotificationsEnabled).toBe(false);
+  });
+
+  it("keeps notification preference private from roster responses", async () => {
+    const [player] = await api().listPlayers();
+    expect(player).toBeDefined();
+    expect(player).not.toHaveProperty("matchNotificationsEnabled");
   });
 
   /**

@@ -4,6 +4,8 @@ import { ApiError } from "../errors";
 import { recordEvent } from "../match/repository";
 import { loadMatchForUpdate } from "../match/repository";
 import { deriveStatus } from "../match/state";
+import { notifyMatchCancelled } from "../push/match-events";
+import { apnsSender } from "../push/runtime";
 import {
   ratingRevealAtForMatch,
   ratingRevealWasScheduled,
@@ -269,21 +271,24 @@ export async function cancelMatch(db: Db, client: QStashClient | null, args: {
   now?: Date;
 }): Promise<void> {
   const now = args.now ?? new Date();
-  await db.transaction(async (tx) => {
+  const sender = apnsSender();
+  const changed = await db.transaction(async (tx) => {
     const loaded = await loadMatchForUpdate(tx, args.matchId);
     const [match] = await tx.select().from(matches).where(eq(matches.id, args.matchId));
     if (!match) throw new ApiError("not_found", "Match not found");
     if (match.hostId !== args.hostId) throw new ApiError("forbidden", "Only the host can cancel this match");
-    if (match.cancelledAt) return;
+    if (match.cancelledAt) return false;
     const status = deriveStatus(loaded.facts, loaded.players, loaded.roles, now);
     assertCancellationAllowed(status);
     await tx.update(matches).set({ status: "cancelled", cancelledAt: now, updatedAt: now })
       .where(eq(matches.id, args.matchId));
     await recordEvent(tx, { kind: "match.cancelled", matchId: args.matchId, userId: args.hostId });
+    return true;
   });
   // The cancellation is committed. Cleanup is best effort from this point: reporting a 500
   // would invite the host to retry a match that is already off.
   await cancelScheduledMatchReminders(db, client, args.matchId).catch(() => undefined);
+  if (changed) await notifyMatchCancelled(db, sender, args.matchId);
 }
 
 export function parseReminderBody(body: string): { matchId: string; kind: ReminderKind } {

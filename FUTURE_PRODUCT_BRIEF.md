@@ -72,6 +72,14 @@ itself permission to migrate Neon, publish, or change any remote service.
   before kickoff.
 - Captain draft is a later alternative, not a V1 mode running beside auto-balance.
 
+### Server foundation now built (2026-08-20)
+
+- A match may hold one revision-guarded two-team lineup generated from the locked roster.
+- Each player has a team plus one discrete tactical slot: position line and stable ordinal.
+- The host may move players or swap sides; everyone who can view the match may view the lineup.
+- The server rejects stale revisions and roster changes instead of overwriting a newer edit.
+- Screen hierarchy, pitch rendering and drag interaction remain UI work for Claude OG/New.
+
 ## Notifications
 
 V1 has one match-notifications toggle. When enabled, it covers transactional match updates
@@ -82,6 +90,21 @@ only:
 - the match locking or being cancelled
 - host transfer (including why it happened)
 - guest request awaiting host approval, and guest approval outcome
+
+**Owner decision, 2026-08-20:** the single toggle defaults to **enabled** for every new
+account. A player may turn it off in their account settings; the preference is private and
+must never appear on another player's card or squad roster.
+
+**Implemented server behavior, 2026-08-20:** reminders and transactional APNs delivery now
+share that opt-out gate. Match lock, cancellation, host transfer (with reason), and a guest
+request to the host are sent only after the durable database action commits. Delivery remains
+best-effort: an APNs or notification-read failure must not turn a successful match action into
+a reported failure.
+
+**Honest V1 limitation:** an anonymous web guest has no account or device token. Approval is
+therefore visible by reopening/polling the public match page, but cannot be pushed to that guest.
+Do not describe guest-outcome push as complete until a guest return channel is deliberately
+chosen (authenticated guest, web push, or another verified contact method).
 
 Do not send promotional, social, leaderboard, or marketing notifications in v1. A future
 granular notification-preferences screen can split these categories after the basic loop is

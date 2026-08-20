@@ -1,5 +1,42 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-20 owner-directed solo backend ledger — current resume point
+
+The earlier three-agent availability notes below are historical: Claude New, Claude OG and the
+other Codex seat exhausted their current usage, so the owner authorised this Codex session to
+implement and independently review the server work, then update the board. No remote state or
+live Neon write is authorised by this entry.
+
+Completed locally in this worktree during the owner-supervised pass:
+
+| Commit / branch | Result |
+|---|---|
+| `97587e9` | Multi-squad Call Ball requires an honest squad choice; no silent first-squad guess |
+| `6dbd731` | Reminder cleanup no longer claims cancellation before the durable cancel commits |
+| `148078d` | Profile positions are an ordered, unique primary/secondary pair; goalkeeper remains selectable |
+| `2ca977f` | Revision-guarded two-team tactical lineup persistence, generation and host editing |
+| `6aee106` | Private received-rating reveal: pending, threshold-hidden, or aggregate plus rater names without score attribution |
+| `codex/notification-completion` | Match-notification preference and post-commit transactional notification completion; migration written but **not run** |
+
+Owner decisions carried by the notification branch:
+
+1. One V1 match-notifications toggle, **enabled by default for new accounts**.
+2. The preference is private account data, not part of `PlayerSummary` or any roster surface.
+3. It gates T−2h, T−20m, match lock/cancel, host transfer and guest-request notifications.
+4. Anonymous guests have no APNs address. Approval state remains on the public match page until
+   the owner chooses a verified guest return channel; do not fake delivery.
+5. Delivery is post-commit and best-effort. The database action is the truth; a notification
+   failure may be counted but may not make the action appear to have failed.
+
+The generated `0004_cool_vindicator.sql` adds
+`profiles.match_notifications_enabled boolean default true not null`. It is reviewable local
+work only. Applying it to Neon still needs the owner's separate, fresh approval.
+
+The next useful UI work when Claude returns is now unblocked: lineup-first match detail,
+Account notification toggle, and received-rating reveal. The next material server feature still
+parked is squad-owner rename/archive. A guest approval push remains a product/channel decision,
+not an implementation gap to paper over.
+
 Companion to [PLAN.md](./PLAN.md). This is *who builds what, in what order, and how the
 agents stay out of each other's way.*
 

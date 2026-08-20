@@ -1,5 +1,5 @@
 import { and, eq, inArray, lte } from "drizzle-orm";
-import { matchPlayers, matches, pushTokens, venues, type Db } from "@campus-ball/db";
+import { matchPlayers, matches, profiles, pushTokens, venues, type Db } from "@campus-ball/db";
 import { LOCALE, TIMEZONE } from "@campus-ball/shared/config";
 import { countsAsConfirmed } from "@campus-ball/shared/match-rules";
 import type { ReminderKind } from "@campus-ball/shared/reminders";
@@ -125,7 +125,12 @@ export async function reminderRecipients(db: Db, matchId: string): Promise<Recip
   return db
     .select({ token: pushTokens.token, lastSeenAt: pushTokens.lastSeenAt })
     .from(pushTokens)
-    .where(and(inArray(pushTokens.userId, userIds), eq(pushTokens.platform, "ios")));
+    .innerJoin(profiles, eq(profiles.userId, pushTokens.userId))
+    .where(and(
+      inArray(pushTokens.userId, userIds),
+      eq(pushTokens.platform, "ios"),
+      eq(profiles.matchNotificationsEnabled, true),
+    ));
 }
 
 export type ReminderPushResult = {

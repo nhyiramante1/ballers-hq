@@ -92,6 +92,18 @@ describe("profile updates against a real database", () => {
     expect(row?.positions).toEqual(["gk"]);
   });
 
+  it("defaults match notifications on and persists an explicit opt-out", async () => {
+    const userId = await seedPlayer();
+    const service = createPlayerService(harness.db);
+
+    expect((await service.getMine(userId)).matchNotificationsEnabled).toBe(true);
+    const updated = await service.update(userId, { matchNotificationsEnabled: false });
+
+    expect(updated.matchNotificationsEnabled).toBe(false);
+    const [row] = await harness.db.select().from(profiles).where(eq(profiles.userId, userId));
+    expect(row?.matchNotificationsEnabled).toBe(false);
+  });
+
   /**
    * The columns a settings screen must never reach. Asserted against the stored row rather
    * than the returned summary, because `rating` is rounded on the way out and a write of 99

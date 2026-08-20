@@ -3,6 +3,8 @@ import { matchPlayers, matchRoles, matches, squadMembers } from "@campus-ball/db
 import type { Db } from "@campus-ball/db";
 import type { MatchStatus, Rsvp } from "@campus-ball/shared";
 import { ApiError } from "../errors";
+import { isLockEffect, notifyHostTransferred, notifyMatchLocked } from "../push/match-events";
+import { apnsSender } from "../push/runtime";
 import { transferHostLocked } from "./host";
 import { loadMatchForUpdate, recordEvent, type DbLike } from "./repository";
 import { applyStatusTransition } from "./transition";
@@ -61,7 +63,8 @@ export async function setRsvp(
 ): Promise<SetRsvpResult> {
   const now = args.now ?? new Date();
 
-  return db.transaction(async (tx) => {
+  const sender = apnsSender();
+  const result = await db.transaction(async (tx) => {
     const before = await loadMatchForUpdate(tx, args.matchId);
     const [match] = await tx.select({ hostId: matches.hostId, squadId: matches.squadId }).from(matches)
       .where(eq(matches.id, args.matchId));
@@ -182,6 +185,19 @@ export async function setRsvp(
       hostTransferredTo,
     };
   });
+  if (isLockEffect(result.effects)) {
+    await notifyMatchLocked(db, sender, args.matchId);
+  }
+  if (result.hostTransferredTo) {
+    await notifyHostTransferred(
+      db,
+      sender,
+      args.matchId,
+      result.hostTransferredTo,
+      "the previous host dropped out",
+    );
+  }
+  return result;
 }
 
 export function dropHostAndTransfer(

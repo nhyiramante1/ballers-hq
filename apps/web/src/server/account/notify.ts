@@ -1,6 +1,6 @@
-import { and, eq, inArray } from "drizzle-orm";
-import { pushTokens, type Db } from "@campus-ball/db";
+import type { Db } from "@campus-ball/db";
 import type { ApnsSender, PushNotification } from "../push/apns";
+import { sendMatchNotification } from "../push/transactional";
 import {
   cancellationNotification,
   transferNotification,
@@ -21,13 +21,6 @@ import {
  */
 
 /** iOS only, matching `reminderRecipients` — Android registrations wait on their own transport. */
-async function devicesFor(db: Db, userIds: readonly string[]): Promise<string[]> {
-  if (userIds.length === 0) return [];
-  const rows = await db.select({ token: pushTokens.token }).from(pushTokens)
-    .where(and(inArray(pushTokens.userId, [...userIds]), eq(pushTokens.platform, "ios")));
-  return rows.map((row) => row.token);
-}
-
 export type DeletionNotifyResult = { sent: number; failed: number };
 
 export async function notifyAccountDeletion(
@@ -50,11 +43,9 @@ export async function notifyAccountDeletion(
    */
   async function deliver(userIds: readonly string[], build: () => PushNotification) {
     try {
-      const tokens = await devicesFor(db, userIds);
-      if (tokens.length === 0) return;
-      const results = await send(tokens, build());
-      sent += results.filter((result) => result.outcome === "delivered").length;
-      failed += results.filter((result) => result.outcome !== "delivered").length;
+      const result = await sendMatchNotification(db, send, userIds, build());
+      sent += result.sent;
+      failed += result.failed;
     } catch {
       // Undeliverable is not undone. The account is gone either way.
       failed += 1;

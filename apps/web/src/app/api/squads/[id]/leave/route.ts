@@ -4,6 +4,8 @@ import { apiResponse, parseId, requireUserId } from "@/server/http";
 import { qstashClientFromEnv } from "@/server/qstash/client";
 import { cancelScheduledMatchReminders } from "@/server/qstash/service";
 import { cancelledMatchIds, leaveSquad } from "@/server/squad/leave";
+import { notifyCurrentHostTransferred, notifyMatchCancelled } from "@/server/push/match-events";
+import { apnsSender } from "@/server/push/runtime";
 
 /**
  * `POST /api/squads/[id]/leave` — self-service, and it may change other people's evening.
@@ -28,11 +30,21 @@ export async function POST(
     // Resolve configuration before the transaction. A configuration error must not turn a
     // completed departure into a 500 that invites the person to repeat it.
     const qstash = qstashClientFromEnv();
+    const sender = apnsSender();
     const outcome = await leaveSquad(db, { squadId, userId });
     await Promise.allSettled(
       cancelledMatchIds(outcome).map((matchId) =>
         cancelScheduledMatchReminders(db, qstash, matchId)),
     );
+    await Promise.allSettled([
+      ...outcome.transferred.map((entry) => notifyCurrentHostTransferred(
+        db,
+        sender,
+        entry.matchId,
+        "the previous host left the squad",
+      )),
+      ...outcome.cancelled.map((entry) => notifyMatchCancelled(db, sender, entry.matchId)),
+    ]);
     return leaveSquadOutcomeSchema.parse(outcome);
   });
 }

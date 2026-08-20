@@ -6,6 +6,12 @@
 
 ## ⏯️ RESUME HERE — the state as of 2026-08-18, mid-morning
 
+> **2026-08-20 backend delta:** the owner-directed solo pass now exposes three UI-ready seams:
+> a revision-guarded lineup-first match view, private received-rating results, and a private
+> Account match-notification toggle that defaults on. The migration is generated locally and
+> has not been run. Anonymous guest approval remains on the public page because an accountless
+> guest has no push token. Read the newest `WORKPLAN.md` ledger and `FUTURE_PRODUCT_BRIEF.md`.
+
 **Nothing is in flight and nothing is blocked on this seat.** Three branches sit queued for OG
 and the owner has retired the session that wrote them; a successor starts by reading `main`, not
 by picking up a half-finished thing.

@@ -10,6 +10,8 @@ import type { MatchOutcome } from "../reliability";
 import { LEGACY_SQUAD_HANDLE, LEGACY_SQUAD_NAME } from "../squad";
 
 export type MockPlayerFixture = PlayerSummary & {
+  /** Private account preference; stripped from roster and player-card responses. */
+  matchNotificationsEnabled: boolean;
   history: MatchOutcome[];
 };
 
@@ -250,6 +252,7 @@ function makePlayers(clock: FixtureClock): MockPlayerFixture[] {
     badge,
     showRate: pattern.length === 0 ? null : badge === "flaky" ? 0.62 : badge === "usually" ? 0.78 : 0.94,
     punctualityMinutes: pattern.length === 0 ? null : index % 3 === 0 ? 9 : -4,
+    matchNotificationsEnabled: true,
     history: history(clock, [...pattern]),
   }));
 }

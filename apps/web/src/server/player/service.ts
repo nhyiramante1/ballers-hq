@@ -9,7 +9,7 @@ import {
   users,
   type Db,
 } from "@campus-ball/db";
-import type { PlayerSummary, Position, UpdateProfileInput } from "@campus-ball/shared";
+import type { MyProfile, PlayerSummary, Position, UpdateProfileInput } from "@campus-ball/shared";
 import { displayRating } from "@campus-ball/shared/rating";
 import {
   punctualityMinutes,
@@ -149,6 +149,7 @@ type ProfilePatch = {
   snapHandle?: string | null;
   positions?: Position[];
   jerseyNo?: number | null;
+  matchNotificationsEnabled?: boolean;
 };
 
 /**
@@ -184,15 +185,20 @@ export function profilePatch(input: UpdateProfileInput): ProfilePatch {
   }
   if (input.positions !== undefined) patch.positions = [...input.positions];
   if (input.jerseyNo !== undefined) patch.jerseyNo = input.jerseyNo;
+  if (input.matchNotificationsEnabled !== undefined) {
+    patch.matchNotificationsEnabled = input.matchNotificationsEnabled;
+  }
   return patch;
 }
 
 export type PlayerService = {
   get(playerId: string): Promise<PlayerSummary>;
+  /** Private account view; the preference is intentionally absent from public player cards. */
+  getMine(playerId: string): Promise<MyProfile>;
   /** CV-79: absent lists every registered profile; a `squadId` lists that viewer's squad. */
   list(squadId?: string, viewerId?: string): Promise<PlayerSummary[]>;
   /** CB-31. Editing your own profile; the caller is the session user, never a path parameter. */
-  update(playerId: string, input: UpdateProfileInput): Promise<PlayerSummary>;
+  update(playerId: string, input: UpdateProfileInput): Promise<MyProfile>;
 };
 
 export function createPlayerService(db: Db = getDb()): PlayerService {
@@ -217,6 +223,18 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
       const summary = toPlayerSummary(view, histories);
       if (!summary) throw new ApiError("not_found", "Player not found");
       return summary;
+    },
+
+    async getMine(playerId) {
+      const [summary, preference] = await Promise.all([
+        service.get(playerId),
+        db.select({ enabled: profiles.matchNotificationsEnabled })
+          .from(profiles)
+          .where(eq(profiles.userId, playerId)),
+      ]);
+      const row = preference[0];
+      if (!row) throw new ApiError("not_found", "Player not found");
+      return { ...summary, matchNotificationsEnabled: row.enabled };
     },
 
     /**
@@ -261,7 +279,7 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
         if (updated.length !== 1) throw new ApiError("not_found", "Player not found");
       }
 
-      return service.get(playerId);
+      return service.getMine(playerId);
     },
 
     async list(squadId?: string, viewerId?: string) {

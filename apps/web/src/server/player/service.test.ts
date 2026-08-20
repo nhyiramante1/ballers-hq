@@ -51,6 +51,7 @@ describe("player projection", () => {
       snapHandle: "nhyira",
       positions: ["mid" as const],
       jerseyNo: 8,
+      matchNotificationsEnabled: true,
       rating: 82.6,
       matchesPlayed: 3,
       claimedShadowAt: null,

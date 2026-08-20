@@ -128,6 +128,8 @@ export const profiles = pgTable("profiles", {
   snapHandle: text("snap_handle"),
   positions: jsonb("positions").$type<Position[]>().notNull().default([]),
   jerseyNo: integer("jersey_no"),
+  /** One owner-facing switch for every match notification. New accounts opt in by default. */
+  matchNotificationsEnabled: boolean("match_notifications_enabled").notNull().default(true),
 
   /**
    * Stored as a float on purpose. Rounding to an integer would let a sub-0.5 delta

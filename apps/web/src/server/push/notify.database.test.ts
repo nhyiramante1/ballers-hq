@@ -1,5 +1,5 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
-import { matchPlayers, matches, pushTokens, squadMembers, squads, users, venues } from "@campus-ball/db";
+import { matchPlayers, matches, profiles, pushTokens, squadMembers, squads, users, venues } from "@campus-ball/db";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -52,7 +52,9 @@ describe("reminder push against a real database", () => {
       email: `${name.toLowerCase().replace(/\W/g, "")}-${crypto.randomUUID()}@example.com`,
       emailVerified: false,
     }).returning();
-    return user!;
+    if (!user) throw new Error("Failed to seed user");
+    await harness.db.insert(profiles).values({ userId: user.id, displayName: name });
+    return user;
   }
 
   async function seedMatch() {
@@ -107,6 +109,16 @@ describe("reminder push against a real database", () => {
       await addPlayer(match.id, "In", "in", { token: "device-in" });
 
       expect(tokensOf(await reminderRecipients(harness.db, match.id))).toEqual(["device-in"]);
+    });
+
+    it("does not reach a player who turned match notifications off", async () => {
+      const { match } = await seedMatch();
+      const player = await addPlayer(match.id, "Quiet", "in", { token: "device-quiet" });
+      await harness.db.update(profiles)
+        .set({ matchNotificationsEnabled: false })
+        .where(eq(profiles.userId, player.id));
+
+      expect(tokensOf(await reminderRecipients(harness.db, match.id))).toEqual([]);
     });
 
     it("reaches a conditional pledge, which counts toward the threshold", async () => {

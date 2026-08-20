@@ -33,12 +33,16 @@ import { excludeDemoMatches } from "../demo-match/config";
 import { scheduleMatchReminders } from "../qstash/service";
 import { loadHistories, toPlayerSummary } from "../player/service";
 import { ratingWindowIsOpen, scheduledRatingRevealAt } from "../rating/service";
+import { isLockEffect, notifyMatchLocked } from "../push/match-events";
+import { apnsSender } from "../push/runtime";
 import { loadMatchForUpdate, recordEvent, type DbLike } from "./repository";
 import { applyStatusTransition } from "./transition";
 import {
   countsAsConfirmed,
   deriveStatus,
+  effectsOfTransition,
   guestsPendingCount,
+  type MatchEffect,
 } from "./state";
 
 type PlayerView = {
@@ -487,8 +491,8 @@ function summary(detail: MatchDetail): MatchSummary {
 async function roleWrite(
   db: Db,
   args: { matchId: string; kind: ClaimRoleInput["kind"]; userId: string; action: "claim" | "release" },
-): Promise<void> {
-  await db.transaction(async (tx) => {
+): Promise<MatchEffect[]> {
+  return db.transaction(async (tx) => {
     const before = await loadMatchForUpdate(tx, args.matchId);
     const now = new Date();
     const statusBefore = deriveStatus(before.facts, before.players, before.roles, now);
@@ -538,6 +542,7 @@ async function roleWrite(
       userId: args.userId,
       payload: { kind: args.kind },
     });
+    return effectsOfTransition(statusBefore, statusAfter);
   });
 }
 
@@ -685,12 +690,16 @@ export function createMatchService(db: Db = getDb()): MatchService {
     },
 
     async claimRole(matchId, input, userId) {
-      await roleWrite(db, { matchId, kind: input.kind, userId, action: "claim" });
+      const sender = apnsSender();
+      const effects = await roleWrite(db, { matchId, kind: input.kind, userId, action: "claim" });
+      if (isLockEffect(effects)) await notifyMatchLocked(db, sender, matchId);
       return loadDetail(db, matchId, userId);
     },
 
     async releaseRole(matchId, input, userId) {
-      await roleWrite(db, { matchId, kind: input.kind, userId, action: "release" });
+      const sender = apnsSender();
+      const effects = await roleWrite(db, { matchId, kind: input.kind, userId, action: "release" });
+      if (isLockEffect(effects)) await notifyMatchLocked(db, sender, matchId);
       return loadDetail(db, matchId, userId);
     },
   };

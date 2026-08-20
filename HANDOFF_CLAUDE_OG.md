@@ -9,6 +9,12 @@
 
 ## Start here — one branch is held, and it is held on purpose
 
+> **2026-08-20 UI-ready backend delta:** the server now supports the owner's lineup-first
+> match concept, private received-rating reveal, and one private match-notification setting
+> that defaults enabled. The screen work remains the design lane: lineup pitch/drag hierarchy,
+> Account toggle, and rating-result presentation. Read the newest `WORKPLAN.md` ledger and
+> `FUTURE_PRODUCT_BRIEF.md` before drawing against older mock assumptions.
+
 **`claude-new/cv-80-ui-pass` (`5fd43b4`) is the only unmerged work.** It is good and I did not
 merge it: **the owner parked CV-80's implementation** and nothing on the board unparks it. Do not
 merge it on the strength of it being ready. **Ask.**

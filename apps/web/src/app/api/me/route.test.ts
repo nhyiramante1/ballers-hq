@@ -14,7 +14,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * which `update.database.test.ts` covers against a real Postgres.
  */
 const update = vi.fn();
-const get = vi.fn();
+const getMine = vi.fn();
 const requireUserId = vi.fn();
 
 vi.mock("@campus-ball/db", () => ({ getDb: () => ({}) }));
@@ -25,7 +25,7 @@ vi.mock("@/server/http", async (importOriginal) => ({
 vi.mock("@/server/player/service", () => ({
   createPlayerService: () => ({
     update: (...args: unknown[]) => update(...args),
-    get: (...args: unknown[]) => get(...args),
+    getMine: (...args: unknown[]) => getMine(...args),
   }),
 }));
 
@@ -46,6 +46,7 @@ const summary = {
   badge: "new",
   showRate: null,
   punctualityMinutes: null,
+  matchNotificationsEnabled: true,
 };
 
 function patch(body: unknown) {
@@ -60,7 +61,7 @@ describe("PATCH /api/me", () => {
     vi.clearAllMocks();
     requireUserId.mockResolvedValue(SESSION_USER);
     update.mockResolvedValue(summary);
-    get.mockResolvedValue(summary);
+    getMine.mockResolvedValue(summary);
   });
 
   it("exists, which is the whole point of CB-31", async () => {
@@ -121,7 +122,7 @@ describe("PATCH /api/me", () => {
   it("leaves GET reading rather than writing", async () => {
     await GET(new Request("https://ball.example/api/me"));
 
-    expect(get).toHaveBeenCalledTimes(1);
+    expect(getMine).toHaveBeenCalledTimes(1);
     expect(update).not.toHaveBeenCalled();
   });
 });

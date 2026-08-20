@@ -18,6 +18,8 @@ import {
   type MatchOutcome,
 } from "@campus-ball/shared/reliability";
 import { ApiError } from "../errors";
+import { isLockEffect, notifyGuestRequest, notifyMatchLocked } from "../push/match-events";
+import { apnsSender } from "../push/runtime";
 import { loadMatchForUpdate, recordEvent } from "./repository";
 import { applyStatusTransition } from "./transition";
 import { promoteFromWaitlist } from "./rsvp";
@@ -26,6 +28,7 @@ import { excludeDemoMatches, isDemoMatchSlug } from "../demo-match/config";
 import {
   countsAsConfirmed,
   deriveStatus,
+  effectsOfTransition,
   guestsPendingCount,
   isPendingGuest,
   rsvpCountsAsConfirmed,
@@ -310,9 +313,10 @@ export async function tapInAsGuest(
   input: GuestTapInInput,
 ): Promise<PublicMatch> {
   assertPublicMatchWritable(slug);
+  const sender = apnsSender();
   const snapHandle = normalizedSnapHandle(input.snapHandle);
   const guestName = normalizeGuestName(input.name);
-  await db.transaction(async (tx) => {
+  const matchId = await db.transaction(async (tx) => {
     const [match] = await tx
       .select({ id: matches.id })
       .from(matches)
@@ -350,7 +354,10 @@ export async function tapInAsGuest(
       matchId: match.id,
       payload: { playerId },
     });
+    return match.id;
   });
+
+  await notifyGuestRequest(db, sender, matchId, guestName);
 
   return getPublicMatch(db, slug);
 }
@@ -360,7 +367,8 @@ export async function approveGuest(
   args: { matchId: string; playerId: string; hostId: string; now?: Date },
 ): Promise<void> {
   const now = args.now ?? new Date();
-  await db.transaction(async (tx) => {
+  const sender = apnsSender();
+  const effects = await db.transaction(async (tx) => {
     const loaded = await loadMatchForUpdate(tx, args.matchId);
     const [match] = await tx
       .select({ hostId: matches.hostId })
@@ -381,7 +389,7 @@ export async function approveGuest(
       guest: guest ?? null,
       isFull: full,
     });
-    if (decision === "already_approved") return;
+    if (decision === "already_approved") return [];
 
     await tx.update(matchPlayers).set({ isVerified: true, updatedAt: now }).where(
       and(eq(matchPlayers.id, args.playerId), eq(matchPlayers.matchId, args.matchId)),
@@ -406,7 +414,9 @@ export async function approveGuest(
       after,
       now,
     });
+    return effectsOfTransition(statusBefore, statusAfter);
   });
+  if (isLockEffect(effects)) await notifyMatchLocked(db, sender, args.matchId);
 }
 
 /**

@@ -16,11 +16,13 @@ const player = {
   showRate: null,
   punctualityMinutes: null,
 };
+const mine = { ...player, id: USER_ID, matchNotificationsEnabled: true };
 
 const mocks = vi.hoisted(() => ({
   requireUserId: vi.fn<() => Promise<string>>(),
   parseId: vi.fn<(value: string) => string>(),
   get: vi.fn<(playerId: string) => Promise<typeof player>>(),
+  getMine: vi.fn<(playerId: string) => Promise<typeof mine>>(),
   list: vi.fn<(squadId?: string, viewerId?: string) => Promise<(typeof player)[]>>(),
 }));
 
@@ -30,7 +32,7 @@ vi.mock("@/server/http", () => ({
   parseId: mocks.parseId,
 }));
 vi.mock("@/server/player/service", () => ({
-  createPlayerService: () => ({ get: mocks.get, list: mocks.list }),
+  createPlayerService: () => ({ get: mocks.get, getMine: mocks.getMine, list: mocks.list }),
 }));
 
 import { GET as getMe } from "../me/route";
@@ -43,14 +45,15 @@ describe("player routes", () => {
     mocks.requireUserId.mockResolvedValue(USER_ID);
     mocks.parseId.mockImplementation((value) => value);
     mocks.get.mockResolvedValue(player);
+    mocks.getMine.mockResolvedValue(mine);
     mocks.list.mockResolvedValue([player]);
   });
 
   it("loads the signed-in player's own profile", async () => {
     const response = await getMe(new Request("https://ball.example/api/me"));
 
-    expect(mocks.get).toHaveBeenCalledWith(USER_ID);
-    await expect(response.json()).resolves.toEqual(player);
+    expect(mocks.getMine).toHaveBeenCalledWith(USER_ID);
+    await expect(response.json()).resolves.toEqual(mine);
   });
 
   it("lists registered profiles only after authentication", async () => {

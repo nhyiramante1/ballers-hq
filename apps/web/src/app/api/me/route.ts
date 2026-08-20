@@ -1,4 +1,4 @@
-import { deleteAccountOutcomeSchema, playerSummarySchema, updateProfileInput } from "@campus-ball/shared";
+import { deleteAccountOutcomeSchema, myProfileSchema, updateProfileInput } from "@campus-ball/shared";
 import { getDb } from "@campus-ball/db";
 import { apiResponse, parseJson, requireUserId } from "@/server/http";
 import { cancelledMatchIds, deleteAccount } from "@/server/account/delete";
@@ -11,7 +11,7 @@ import { createPlayerService } from "@/server/player/service";
 export async function GET(request: Request) {
   return apiResponse(async () => {
     const userId = await requireUserId(request);
-    return playerSummarySchema.parse(await createPlayerService().get(userId));
+    return myProfileSchema.parse(await createPlayerService().getMine(userId));
   });
 }
 
@@ -31,7 +31,7 @@ export async function PATCH(request: Request) {
   return apiResponse(async () => {
     const userId = await requireUserId(request);
     const input = await parseJson(request, updateProfileInput);
-    return playerSummarySchema.parse(await createPlayerService().update(userId, input));
+    return myProfileSchema.parse(await createPlayerService().update(userId, input));
   });
 }
 

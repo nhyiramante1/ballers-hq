@@ -15,6 +15,7 @@ import type {
   MatchDetail,
   MatchPlayer,
   MatchSummary,
+  MyProfile,
   SaveLineupInput,
   PlayerSummary,
   PublicMatch,
@@ -136,7 +137,7 @@ export interface MatchApi {
   releaseRole(matchId: string, input: ClaimRoleInput): Promise<MatchDetail>;
   checkIn(matchId: string, input: CheckInInput): Promise<MatchDetail>;
   tapInAsGuest(slug: string, input: GuestTapInInput): Promise<PublicMatch>;
-  me(): Promise<PlayerSummary>;
+  me(): Promise<MyProfile>;
   /**
    * CB-31. Editing your own profile — the first write this API has ever offered against a
    * person rather than a match.
@@ -148,7 +149,7 @@ export interface MatchApi {
    * a test then asserts an outcome instead of asserting that a call was made, and the screen
    * has the server's version of what it just sent rather than its own optimistic copy.
    */
-  updateProfile(input: UpdateProfileInput): Promise<PlayerSummary>;
+  updateProfile(input: UpdateProfileInput): Promise<MyProfile>;
   /** CV-79: unfiltered is every registered profile; a squad id narrows it to that squad. */
   listPlayers(squadId?: string): Promise<PlayerSummary[]>;
   /** CV-82. One player's card, for the profile a squadmate can open. */
@@ -1171,6 +1172,9 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       if (input.snapHandle !== undefined) player.snapHandle = input.snapHandle;
       if (input.positions !== undefined) player.positions = [...input.positions];
       if (input.jerseyNo !== undefined) player.jerseyNo = input.jerseyNo;
+      if (input.matchNotificationsEnabled !== undefined) {
+        player.matchNotificationsEnabled = input.matchNotificationsEnabled;
+      }
       const { history: _history, ...summaryPlayer } = player;
       return copy(summaryPlayer);
     },
@@ -1183,7 +1187,11 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
     async getPlayer(playerId: string) {
       const player = state.players.find((row) => row.id === playerId);
       if (!player) throw new ApiClientError("not_found", "Player not found");
-      const { history: _history, ...summary } = player;
+      const {
+        history: _history,
+        matchNotificationsEnabled: _matchNotificationsEnabled,
+        ...summary
+      } = player;
       return copy(summary);
     },
 
@@ -1193,10 +1201,10 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
         const members = new Set(squad?.memberIds ?? []);
         return copy(state.players
           .filter((player) => members.has(player.id))
-          .map(({ history: _history, ...player }) => player));
+          .map(({ history: _history, matchNotificationsEnabled: _preference, ...player }) => player));
       }
       return copy(
-        state.players.map(({ history: _history, ...player }) => player),
+        state.players.map(({ history: _history, matchNotificationsEnabled: _preference, ...player }) => player),
       );
     },
 

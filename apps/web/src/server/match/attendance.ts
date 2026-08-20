@@ -5,6 +5,8 @@ import { dropOutCountsAsNoShow } from "@campus-ball/shared/reminders";
 import { ApiError } from "../errors";
 import { demoAttendanceExclusionReason } from "../demo-match/config";
 import { shouldTransferAtAttendanceClose, transferHostLocked } from "./host";
+import { notifyHostTransferred } from "../push/match-events";
+import { apnsSender } from "../push/runtime";
 import { loadMatchForUpdate, recordEvent } from "./repository";
 import { countsAsConfirmed, deriveStatus, matchEndsAt } from "./state";
 
@@ -119,7 +121,7 @@ export async function adjudicateNoShows(
   args: { matchId: string; now?: Date },
 ): Promise<string[]> {
   const now = args.now ?? new Date();
-  return db.transaction(async (tx) => {
+  const outcome = await db.transaction(async (tx) => {
     const loaded = await loadMatchForUpdate(tx, args.matchId);
     if (now < matchEndsAt(loaded.facts)) {
       throw new ApiError("rsvp_closed", "Attendance cannot close before the match ends");
@@ -129,9 +131,11 @@ export async function adjudicateNoShows(
       eq(events.matchId, args.matchId),
       inArray(events.kind, ["attendance.close.adjudicated", "attendance.close.skipped"]),
     ));
-    if (existing?.kind === "attendance.close.skipped") return [];
+    if (existing?.kind === "attendance.close.skipped") {
+      return { markedIds: [], transferredTo: null };
+    }
     const existingIds = adjudicatedPlayerIds(existing?.payload);
-    if (existingIds) return existingIds;
+    if (existingIds) return { markedIds: existingIds, transferredTo: null };
 
     const [matchIdentity] = await tx.select({ hostId: matches.hostId }).from(matches)
       .where(eq(matches.id, args.matchId));
@@ -142,7 +146,7 @@ export async function adjudicateNoShows(
         matchId: args.matchId,
         payload: { reason: demoExclusion },
       });
-      return [];
+      return { markedIds: [], transferredTo: null };
     }
 
     if (loaded.facts.cancelledAt || loaded.facts.lockedAt === null) {
@@ -151,7 +155,7 @@ export async function adjudicateNoShows(
         matchId: args.matchId,
         payload: { reason: loaded.facts.cancelledAt ? "cancelled" : "never_locked" },
       });
-      return [];
+      return { markedIds: [], transferredTo: null };
     }
 
     const [lockedEvent] = await tx.select({ payload: events.payload }).from(events).where(and(
@@ -167,7 +171,7 @@ export async function adjudicateNoShows(
         matchId: args.matchId,
         payload: { reason: "missing_lock_snapshot" },
       });
-      return [];
+      return { markedIds: [], transferredTo: null };
     }
 
     const claimRows = await tx.select({ payload: events.payload }).from(events).where(and(
@@ -230,6 +234,7 @@ export async function adjudicateNoShows(
     const [match] = await tx.select({ hostId: matches.hostId }).from(matches)
       .where(eq(matches.id, args.matchId));
     let reviewHostId = match?.hostId ?? null;
+    let transferredTo: string | null = null;
     if (match) {
       const hostWasMarked = marked.some((player) => player.userId === match.hostId);
       const [hostPlayer] = await tx.select({
@@ -259,7 +264,7 @@ export async function adjudicateNoShows(
           eq(matchPlayers.matchId, args.matchId),
           isNotNull(matchPlayers.checkedInAt),
         ));
-        reviewHostId = await transferHostLocked(tx, {
+        transferredTo = await transferHostLocked(tx, {
           matchId: args.matchId,
           currentHostId: match.hostId,
           candidates: checkedInCandidates,
@@ -268,7 +273,8 @@ export async function adjudicateNoShows(
           checkedInOnly: true,
           trigger: "no_show",
           now,
-        }) ?? match.hostId;
+        });
+        reviewHostId = transferredTo ?? match.hostId;
       }
     }
     if (reviewHostId && markedIds.length > 0) {
@@ -284,8 +290,22 @@ export async function adjudicateNoShows(
       matchId: args.matchId,
       payload: { markedPlayerIds: markedIds },
     });
-    return markedIds;
+    return { markedIds, transferredTo };
   });
+  if (outcome.transferredTo) {
+    // Attendance adjudication must still complete if APNs is misconfigured.
+    const sender = (() => {
+      try { return apnsSender(); } catch { return null; }
+    })();
+    await notifyHostTransferred(
+      db,
+      sender,
+      args.matchId,
+      outcome.transferredTo,
+      "the previous host did not check in",
+    );
+  }
+  return outcome.markedIds;
 }
 
 export async function vouchAttendance(

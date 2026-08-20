@@ -2,6 +2,7 @@ import {
   apiErrorSchema,
   matchDetailSchema,
   matchSummarySchema,
+  myProfileSchema,
   playerSummarySchema,
   publicMatchSchema,
   pushTokenRegistrationSchema,
@@ -233,14 +234,14 @@ export function createHttpMatchApi({
       post(routes.checkIn(encodeURIComponent(matchId)), input, matchDetailSchema),
     tapInAsGuest: (slug, input: GuestTapInInput) =>
       post(routes.guestTapIn(encodeURIComponent(slug)), input, publicMatchSchema),
-    me: () => request(routes.me, playerSummarySchema),
+    me: () => request(routes.me, myProfileSchema),
     // CB-31. Cross-lane, declared: this file is Claude OG's, and adding `updateProfile` to
     // `MatchApi` forces every implementation to exist. `PATCH` on the same path `me` reads,
     // because it is the same resource and the body is deliberately partial — the screen
     // sends what changed. The server half is not built yet, so this 404s in HTTP mode until
     // it lands, the state `addPlayer` and the squad methods both shipped in.
     updateProfile: (input: UpdateProfileInput) =>
-      request(routes.me, playerSummarySchema, {
+      request(routes.me, myProfileSchema, {
         method: 'PATCH',
         body: JSON.stringify(input),
       }),

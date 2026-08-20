@@ -59,6 +59,12 @@ export const playerSummarySchema = z.object({
 });
 export type PlayerSummary = z.infer<typeof playerSummarySchema>;
 
+/** Private account shape. Notification preferences never belong on another player's card. */
+export const myProfileSchema = playerSummarySchema.extend({
+  matchNotificationsEnabled: z.boolean(),
+});
+export type MyProfile = z.infer<typeof myProfileSchema>;
+
 /** A saved pitch location: one role line and a stable one-based place within it. */
 export const lineupSlotSchema = z.object({
   position: z.enum(POSITION),
@@ -535,6 +541,7 @@ export const updateProfileInput = z.object({
     { message: "Primary and secondary positions must be different" },
   ).optional(),
   jerseyNo: z.number().int().min(1).max(99).nullable().optional(),
+  matchNotificationsEnabled: z.boolean().optional(),
 });
 export type UpdateProfileInput = z.infer<typeof updateProfileInput>;
 

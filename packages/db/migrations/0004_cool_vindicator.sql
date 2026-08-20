@@ -1,0 +1,1 @@
+ALTER TABLE "profiles" ADD COLUMN "match_notifications_enabled" boolean DEFAULT true NOT NULL;

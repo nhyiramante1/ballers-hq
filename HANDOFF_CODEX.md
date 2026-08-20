@@ -12,6 +12,19 @@
 > test count, commit, or availability claim dated 2026-08-13 is historical. Read the newest
 > entries in `WORKPLAN.md` §12 before acting.
 
+## 2026-08-20 resume delta
+
+Read the new ledger at the top of `WORKPLAN.md` before the historical handoff below. The solo
+backend pass completed multi-squad Call Ball, unique primary/secondary positions, persisted
+tactical lineups, received-rating reveal, and the notification-completion branch. The owner
+decided notifications default on for new accounts. `0004_cool_vindicator.sql` is generated but
+has **not** been applied to Neon.
+
+When resuming, do not rebuild those seams. First review/land `codex/notification-completion`,
+then obtain separate owner confirmation before any live migration. Remaining meaningful server
+work is squad-owner rename/archive. Anonymous guest approval cannot be pushed without a new
+verified guest return channel; the current honest surface is the public match page.
+
 ## Who you are
 
 **Codex New. You are the backend owner** — API routes, transactions, the database,
