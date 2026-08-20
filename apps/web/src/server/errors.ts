@@ -41,5 +41,6 @@ export const httpStatusFor: Record<ApiErrorCode, number> = {
   // squad's matches, and 403 would confirm the id exists and which squad owns it. Owner's
   // call, 2026-08-16.
   not_a_squad_member: 403,
+  lineup_conflict: 409,
   internal_error: 500,
 };

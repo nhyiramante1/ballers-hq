@@ -17,6 +17,7 @@
 
 import {
   boolean,
+  check,
   doublePrecision,
   index,
   integer,
@@ -27,6 +28,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import type {
   Attendance,
   MatchStatus,
@@ -309,6 +311,10 @@ export const matches = pgTable(
     /** Ratings stay hidden until this passes — the double-blind reveal. */
     ratingsRevealAt: timestamp("ratings_reveal_at", { withTimezone: true }),
     ratingsRevealedAt: timestamp("ratings_revealed_at", { withTimezone: true }),
+    /** Optimistic-concurrency and staleness metadata for the saved lineup. */
+    lineupRevision: integer("lineup_revision").notNull().default(0),
+    lineupGeneratedAt: timestamp("lineup_generated_at", { withTimezone: true }),
+    lineupUpdatedAt: timestamp("lineup_updated_at", { withTimezone: true }),
     createdAt,
     updatedAt,
   },
@@ -347,6 +353,9 @@ export const matchPlayers = pgTable(
     checkedInAt: timestamp("checked_in_at", { withTimezone: true }),
     attendance: text("attendance").$type<Attendance>().notNull().default("unknown"),
     team: text("team").$type<Team>(),
+    /** A discrete slot is position + one-based ordinal, e.g. the second defender. */
+    lineupPosition: text("lineup_position").$type<Position>(),
+    lineupOrdinal: integer("lineup_ordinal"),
     createdAt,
     updatedAt,
   },
@@ -356,6 +365,16 @@ export const matchPlayers = pgTable(
     uniqueIndex("match_players_match_user_idx").on(t.matchId, t.userId),
     index("match_players_match_idx").on(t.matchId),
     index("match_players_user_idx").on(t.userId),
+    uniqueIndex("match_players_lineup_slot_idx").on(
+      t.matchId,
+      t.team,
+      t.lineupPosition,
+      t.lineupOrdinal,
+    ),
+    check(
+      "match_players_lineup_slot_complete",
+      sql`(${t.team} is null and ${t.lineupPosition} is null and ${t.lineupOrdinal} is null) or (${t.team} is not null and ${t.lineupPosition} is not null and ${t.lineupOrdinal} > 0)`,
+    ),
   ],
 );
 

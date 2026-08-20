@@ -1,0 +1,180 @@
+import { and, eq } from "drizzle-orm";
+import { matchPlayers, matches, profiles, type Db } from "@campus-ball/db";
+import type { GenerateLineupInput, LineupAssignment, SaveLineupInput } from "@campus-ball/shared";
+import { balanceLineup } from "@campus-ball/shared/lineup";
+import { countsAsConfirmed } from "@campus-ball/shared/match-rules";
+
+import { ApiError } from "../errors";
+import { recordEvent, type DbLike } from "../match/repository";
+
+type MatchRow = typeof matches.$inferSelect;
+
+function assertWriteAllowed(match: MatchRow, hostId: string, now: Date): void {
+  if (match.hostId !== hostId) {
+    throw new ApiError("forbidden", "Only the host can change the lineup");
+  }
+  if (match.cancelledAt !== null) {
+    throw new ApiError("match_cancelled", "This match was cancelled");
+  }
+  if (now >= match.kickoffAt) {
+    throw new ApiError("rsvp_closed", "The lineup closes at kickoff");
+  }
+  if (match.lockedAt === null) {
+    throw new ApiError("validation_failed", "The match must lock before teams are generated");
+  }
+  if (match.teamMode !== "auto") {
+    throw new ApiError("validation_failed", "This match is not using automatic teams");
+  }
+}
+
+function assertCompleteAssignments(
+  eligiblePlayerIds: readonly string[],
+  assignments: readonly LineupAssignment[],
+): void {
+  const expected = [...eligiblePlayerIds].sort();
+  const received = assignments.map((assignment) => assignment.playerId).sort();
+  if (expected.length !== received.length || expected.some((id, index) => id !== received[index])) {
+    throw new ApiError("lineup_conflict", "The roster changed. Refresh before saving the lineup");
+  }
+
+  const players = new Set<string>();
+  const slots = new Set<string>();
+  for (const assignment of assignments) {
+    if (players.has(assignment.playerId)) {
+      throw new ApiError("validation_failed", "A player may appear only once");
+    }
+    players.add(assignment.playerId);
+    const slot = `${assignment.team}:${assignment.slot.position}:${assignment.slot.ordinal}`;
+    if (slots.has(slot)) {
+      throw new ApiError("validation_failed", "A lineup slot may be used only once");
+    }
+    slots.add(slot);
+  }
+
+  const teamSizes = (["a", "b"] as const).map((team) =>
+    assignments.filter((assignment) => assignment.team === team).length);
+  if (Math.abs((teamSizes[0] ?? 0) - (teamSizes[1] ?? 0)) > 1) {
+    throw new ApiError("validation_failed", "Teams must differ by at most one player");
+  }
+
+  for (const team of ["a", "b"] as const) {
+    const teamAssignments = assignments.filter((assignment) => assignment.team === team);
+    if (
+      teamAssignments.length > 0 &&
+      teamAssignments.filter((assignment) => assignment.slot.position === "gk").length !== 1
+    ) {
+      throw new ApiError("validation_failed", "Each team needs one goalkeeper slot");
+    }
+    for (const position of ["gk", "def", "mid", "fwd"] as const) {
+      const ordinals = teamAssignments
+        .filter((assignment) => assignment.slot.position === position)
+        .map((assignment) => assignment.slot.ordinal)
+        .sort((left, right) => left - right);
+      if (ordinals.some((ordinal, index) => ordinal !== index + 1)) {
+        throw new ApiError("validation_failed", "Lineup slot numbers must be contiguous");
+      }
+    }
+  }
+}
+
+async function roster(tx: DbLike, matchId: string) {
+  return tx
+    .select({ player: matchPlayers, profile: profiles })
+    .from(matchPlayers)
+    .leftJoin(profiles, eq(profiles.userId, matchPlayers.userId))
+    .where(eq(matchPlayers.matchId, matchId));
+}
+
+async function storeAssignments(
+  tx: DbLike,
+  match: MatchRow,
+  assignments: readonly LineupAssignment[],
+  now: Date,
+  generated: boolean,
+): Promise<number> {
+  await tx.update(matchPlayers).set({
+    team: null,
+    lineupPosition: null,
+    lineupOrdinal: null,
+    updatedAt: now,
+  }).where(eq(matchPlayers.matchId, match.id));
+
+  for (const assignment of assignments) {
+    const updated = await tx.update(matchPlayers).set({
+      team: assignment.team,
+      lineupPosition: assignment.slot.position,
+      lineupOrdinal: assignment.slot.ordinal,
+      updatedAt: now,
+    }).where(and(
+      eq(matchPlayers.matchId, match.id),
+      eq(matchPlayers.id, assignment.playerId),
+    )).returning({ id: matchPlayers.id });
+    if (updated.length !== 1) {
+      throw new ApiError("lineup_conflict", "The roster changed. Refresh before saving the lineup");
+    }
+  }
+
+  const revision = match.lineupRevision + 1;
+  await tx.update(matches).set({
+    lineupRevision: revision,
+    lineupGeneratedAt: generated ? now : match.lineupGeneratedAt,
+    lineupUpdatedAt: now,
+    updatedAt: now,
+  }).where(eq(matches.id, match.id));
+  await recordEvent(tx, {
+    kind: generated ? "lineup.generated" : "lineup.updated",
+    matchId: match.id,
+    payload: { revision },
+  });
+  return revision;
+}
+
+async function lockedMatch(tx: DbLike, matchId: string): Promise<MatchRow> {
+  const [match] = await tx.select().from(matches).where(eq(matches.id, matchId)).for("update");
+  if (!match) throw new ApiError("not_found", "Match not found");
+  return match;
+}
+
+export async function generateLineup(
+  db: Db,
+  args: { matchId: string; hostId: string; input: GenerateLineupInput; now?: Date },
+): Promise<number> {
+  return db.transaction(async (tx) => {
+    const now = args.now ?? new Date();
+    const match = await lockedMatch(tx, args.matchId);
+    assertWriteAllowed(match, args.hostId, now);
+    if (match.lineupRevision !== args.input.expectedRevision) {
+      throw new ApiError("lineup_conflict", "The lineup changed. Refresh before generating");
+    }
+    const rows = await roster(tx, match.id);
+    const eligible = rows.filter((row) => countsAsConfirmed(row.player));
+    const assignments = balanceLineup(eligible.map((row) => ({
+      playerId: row.player.id,
+      rating: row.profile?.rating ?? null,
+      positions: row.profile?.positions ?? [],
+    })));
+    assertCompleteAssignments(eligible.map((row) => row.player.id), assignments);
+    return storeAssignments(tx, match, assignments, now, true);
+  });
+}
+
+export async function saveLineup(
+  db: Db,
+  args: { matchId: string; hostId: string; input: SaveLineupInput; now?: Date },
+): Promise<number> {
+  return db.transaction(async (tx) => {
+    const now = args.now ?? new Date();
+    const match = await lockedMatch(tx, args.matchId);
+    assertWriteAllowed(match, args.hostId, now);
+    if (match.lineupGeneratedAt === null) {
+      throw new ApiError("validation_failed", "Generate teams before adjusting the lineup");
+    }
+    if (match.lineupRevision !== args.input.expectedRevision) {
+      throw new ApiError("lineup_conflict", "The lineup changed. Refresh before saving");
+    }
+    const rows = await roster(tx, match.id);
+    const eligibleIds = rows.filter((row) => countsAsConfirmed(row.player)).map((row) => row.player.id);
+    assertCompleteAssignments(eligibleIds, args.input.assignments);
+    return storeAssignments(tx, match, args.input.assignments, now, false);
+  });
+}

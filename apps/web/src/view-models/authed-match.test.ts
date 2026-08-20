@@ -21,6 +21,7 @@ const player = (overrides: Partial<MatchPlayer> & { id: string }): MatchPlayer =
   checkedInAt: null,
   attendance: "unknown",
   team: null,
+  lineupSlot: null,
   badge: "new",
   ...overrides,
 });
@@ -40,6 +41,7 @@ const match = (overrides: Partial<MatchDetail> = {}): MatchDetail => ({
   teamMode: "none",
   notes: null,
   counts: { confirmed: 1, guestsPending: 0, expectedTurnout: null, checkedIn: 0 },
+  lineup: { revision: 0, generatedAt: null, updatedAt: null, isStale: false },
   viewer: { isHost: false, rsvp: null, canCheckIn: false, hasCheckedIn: false, canRate: false, attendance: "unknown", ratingsGiven: [] },
   players: [],
   roles: [],

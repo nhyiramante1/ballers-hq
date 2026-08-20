@@ -187,6 +187,9 @@ function toMatchPlayer(
     checkedInAt: row.checkedInAt?.toISOString() ?? null,
     attendance: row.attendance,
     team: row.team,
+    lineupSlot: row.lineupPosition && row.lineupOrdinal
+      ? { position: row.lineupPosition, ordinal: row.lineupOrdinal }
+      : null,
     badge: summary?.badge ?? "new",
   };
 }
@@ -342,6 +345,10 @@ async function loadDetail(
     claimedBy: role.claimedBy?.id ?? null,
   })), now);
   const confirmedPlayers = players.filter(countsAsConfirmed);
+  const eligibleLineupIds = new Set(confirmedPlayers.map((player) => player.id));
+  const assignedLineupIds = new Set(players
+    .filter((player) => player.team !== null && player.lineupSlot !== null)
+    .map((player) => player.id));
   const hasHistoricalRate = confirmedPlayers.some((player) => {
     if (!player.userId) return false;
     const rate = summaries.get(player.userId)?.showRate;
@@ -387,6 +394,15 @@ async function loadDetail(
     },
     players,
     roles,
+    lineup: {
+      revision: base.match.lineupRevision,
+      generatedAt: base.match.lineupGeneratedAt?.toISOString() ?? null,
+      updatedAt: base.match.lineupUpdatedAt?.toISOString() ?? null,
+      isStale: base.match.lineupGeneratedAt !== null && (
+        eligibleLineupIds.size !== assignedLineupIds.size ||
+        [...eligibleLineupIds].some((id) => !assignedLineupIds.has(id))
+      ),
+    },
     viewer: {
       isHost: base.match.hostId === userId,
       rsvp: viewerPlayer?.rsvp ?? null,

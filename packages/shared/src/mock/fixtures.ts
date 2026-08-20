@@ -278,6 +278,7 @@ function rosterPlayer(
     checkedInAt: null,
     attendance: "unknown",
     team: null,
+    lineupSlot: null,
     badge: player.badge,
     ...options,
   };
@@ -321,6 +322,7 @@ function makeMatch(
       checkedInAt: null,
       attendance: "unknown",
       team: null,
+      lineupSlot: null,
       badge: "new",
     });
   }
@@ -341,6 +343,7 @@ function makeMatch(
     notes: index === 0 ? "Bring water. Meet by the south goal." : null,
     counts: { confirmed: 0, guestsPending: 0, expectedTurnout: null, checkedIn: 0 },
     players: roster,
+    lineup: { revision: 0, generatedAt: null, updatedAt: null, isStale: false },
     roles: [
       role("ball", true, options.unclaimedBall ? undefined : players[1]),
       role("cones", false, players[3]),

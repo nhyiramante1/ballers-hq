@@ -19,9 +19,11 @@ import {
   type CreateMatchInput,
   type CreateSquadInput,
   type GuestTapInInput,
+  type GenerateLineupInput,
   type RegisterPushTokenInput,
   type RatePlayerInput,
   type RsvpInput,
+  type SaveLineupInput,
   type TransferHostInput,
   type UpdateProfileInput,
 } from '@campus-ball/shared/contract';
@@ -174,6 +176,13 @@ export function createHttpMatchApi({
       post(routes.rsvp(encodeURIComponent(matchId)), input, matchDetailSchema),
     transferHost: (matchId, input: TransferHostInput) =>
       post(routes.transferHost(encodeURIComponent(matchId)), input, matchDetailSchema),
+    generateLineup: (matchId, input: GenerateLineupInput) =>
+      post(routes.generateLineup(encodeURIComponent(matchId)), input, matchDetailSchema),
+    saveLineup: (matchId, input: SaveLineupInput) =>
+      request(routes.lineup(encodeURIComponent(matchId)), matchDetailSchema, {
+        method: 'PUT',
+        body: JSON.stringify(input),
+      }),
     // Both routes take the host from the session and everything else from the path, so
     // there is no body to send. `{}` rather than omitting it: the server ignores the body
     // either way, and a POST with no content-type is the shape proxies are most willing to

@@ -26,6 +26,7 @@ function player(overrides: Partial<MatchPlayer> = {}): MatchPlayer {
     checkedInAt: null,
     attendance: 'unknown',
     team: null,
+    lineupSlot: null,
     badge: 'usually',
     ...overrides,
   };

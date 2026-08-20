@@ -1,0 +1,274 @@
+import {
+  events,
+  matchPlayers,
+  matches,
+  profiles,
+  squads,
+  users,
+  venues,
+} from "@campus-ball/db";
+import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
+import type { LineupAssignment } from "@campus-ball/shared";
+import type { Position } from "@campus-ball/shared";
+import { and, eq } from "drizzle-orm";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+
+import { ApiError } from "../errors";
+import { createMatchService } from "../match/service";
+import { generateLineup, saveLineup } from "./service";
+
+describe("saved lineups against a real database", () => {
+  let harness: TestDatabase;
+
+  beforeEach(async () => {
+    harness ??= await createTestDatabase();
+    await harness.reset();
+  });
+
+  afterAll(async () => {
+    await harness?.close();
+  });
+
+  async function seed(options: { locked?: boolean; teamMode?: "auto" | "none" } = {}) {
+    const names = ["Host", "Keeper A", "Keeper B", "Defender", "Midfielder", "Forward", "Pending", "Out"];
+    const createdUsers = await harness.db.insert(users).values(names.map((name) => ({
+      id: crypto.randomUUID(),
+      name,
+      email: `${name.toLowerCase().replace(/\W/g, "")}-${crypto.randomUUID()}@example.com`,
+      emailVerified: false,
+    }))).returning();
+    const host = createdUsers[0];
+    if (!host) throw new Error("Missing host");
+    const positions: Position[][] = [["mid"], ["gk"], ["gk"], ["def"], ["mid"], ["fwd"]];
+    await harness.db.insert(profiles).values(createdUsers.slice(0, 6).map((user, index) => ({
+      userId: user.id,
+      displayName: user.name,
+      rating: 95 - index * 5,
+      positions: positions[index] ?? [],
+    })));
+    const [squad] = await harness.db.insert(squads).values({
+      name: "Lineup Testers",
+      normalizedHandle: `lineup-${crypto.randomUUID()}`,
+      createdBy: host.id,
+    }).returning();
+    const [venue] = await harness.db.insert(venues).values({
+      name: "Test Pitch",
+      area: "Campus",
+      lat: 42.9,
+      lng: -85.6,
+    }).returning();
+    if (!squad || !venue) throw new Error("Missing fixture rows");
+    const now = new Date("2026-08-20T18:00:00.000Z");
+    const [match] = await harness.db.insert(matches).values({
+      slug: `lineup-${crypto.randomUUID()}`,
+      squadId: squad.id,
+      hostId: host.id,
+      venueId: venue.id,
+      kickoffAt: new Date("2026-08-20T20:00:00.000Z"),
+      minPlayers: 4,
+      status: "locked",
+      lockedAt: options.locked === false ? null : now,
+      teamMode: options.teamMode ?? "auto",
+    }).returning();
+    if (!match) throw new Error("Missing match");
+    const roster = await harness.db.insert(matchPlayers).values(createdUsers.map((user, index) => ({
+      matchId: match.id,
+      userId: user.id,
+      rsvp: index === 7 ? "out" as const : "in" as const,
+      isVerified: index !== 6,
+    }))).returning();
+    return { host, match, roster, now };
+  }
+
+  async function assignments(matchId: string): Promise<LineupAssignment[]> {
+    const rows = await harness.db.select().from(matchPlayers).where(eq(matchPlayers.matchId, matchId));
+    return rows.flatMap((row) => row.team && row.lineupPosition && row.lineupOrdinal
+      ? [{
+          playerId: row.id,
+          team: row.team,
+          slot: { position: row.lineupPosition, ordinal: row.lineupOrdinal },
+        }]
+      : []);
+  }
+
+  async function expectCode(promise: Promise<unknown>, code: ApiError["code"]) {
+    await expect(promise).rejects.toMatchObject({ code });
+  }
+
+  it("generates teams for exactly the verified confirmed roster", async () => {
+    const fixture = await seed();
+    const revision = await generateLineup(harness.db, {
+      matchId: fixture.match.id,
+      hostId: fixture.host.id,
+      input: { expectedRevision: 0 },
+      now: fixture.now,
+    });
+    const saved = await assignments(fixture.match.id);
+
+    expect(revision).toBe(1);
+    expect(saved).toHaveLength(6);
+    expect(new Set(saved.map((row) => row.playerId)).size).toBe(6);
+    expect(saved.filter((row) => row.team === "a")).toHaveLength(3);
+    expect(saved.filter((row) => row.team === "b")).toHaveLength(3);
+    for (const team of ["a", "b"] as const) {
+      expect(saved.filter((row) => row.team === team && row.slot.position === "gk")).toHaveLength(1);
+    }
+    const [match] = await harness.db.select().from(matches).where(eq(matches.id, fixture.match.id));
+    expect(match).toMatchObject({ lineupRevision: 1 });
+    expect(match?.lineupGeneratedAt).toEqual(fixture.now);
+    expect(match?.lineupUpdatedAt).toEqual(fixture.now);
+    const [event] = await harness.db.select().from(events).where(and(
+      eq(events.matchId, fixture.match.id),
+      eq(events.kind, "lineup.generated"),
+    ));
+    expect(event?.payload).toEqual({ revision: 1 });
+  });
+
+  it("saves a complete adjustment and refuses an old revision", async () => {
+    const fixture = await seed();
+    await generateLineup(harness.db, {
+      matchId: fixture.match.id,
+      hostId: fixture.host.id,
+      input: { expectedRevision: 0 },
+      now: fixture.now,
+    });
+    const input = { expectedRevision: 1, assignments: await assignments(fixture.match.id) };
+
+    await expect(saveLineup(harness.db, {
+      matchId: fixture.match.id,
+      hostId: fixture.host.id,
+      input,
+      now: new Date(fixture.now.getTime() + 1_000),
+    })).resolves.toBe(2);
+    await expectCode(saveLineup(harness.db, {
+      matchId: fixture.match.id,
+      hostId: fixture.host.id,
+      input,
+      now: new Date(fixture.now.getTime() + 2_000),
+    }), "lineup_conflict");
+  });
+
+  it("serializes two host devices so only one can save the same revision", async () => {
+    const fixture = await seed();
+    await generateLineup(harness.db, {
+      matchId: fixture.match.id,
+      hostId: fixture.host.id,
+      input: { expectedRevision: 0 },
+      now: fixture.now,
+    });
+    const input = { expectedRevision: 1, assignments: await assignments(fixture.match.id) };
+    const results = await Promise.allSettled([1, 2].map((seconds) => saveLineup(harness.db, {
+      matchId: fixture.match.id,
+      hostId: fixture.host.id,
+      input,
+      now: new Date(fixture.now.getTime() + seconds * 1_000),
+    })));
+
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    const rejected = results.find((result) => result.status === "rejected");
+    expect(rejected).toMatchObject({ reason: { code: "lineup_conflict" } });
+  });
+
+  it("does not let stale generation overwrite a newer manual save", async () => {
+    const fixture = await seed();
+    await generateLineup(harness.db, {
+      matchId: fixture.match.id,
+      hostId: fixture.host.id,
+      input: { expectedRevision: 0 },
+      now: fixture.now,
+    });
+    const currentAssignments = await assignments(fixture.match.id);
+    await saveLineup(harness.db, {
+      matchId: fixture.match.id,
+      hostId: fixture.host.id,
+      input: { expectedRevision: 1, assignments: currentAssignments },
+      now: new Date(fixture.now.getTime() + 1_000),
+    });
+
+    await expectCode(generateLineup(harness.db, {
+      matchId: fixture.match.id,
+      hostId: fixture.host.id,
+      input: { expectedRevision: 1 },
+      now: new Date(fixture.now.getTime() + 2_000),
+    }), "lineup_conflict");
+  });
+
+  it("refuses to overwrite when the eligible roster changed", async () => {
+    const fixture = await seed();
+    await generateLineup(harness.db, {
+      matchId: fixture.match.id,
+      hostId: fixture.host.id,
+      input: { expectedRevision: 0 },
+      now: fixture.now,
+    });
+    const oldAssignments = await assignments(fixture.match.id);
+    const pending = fixture.roster[6];
+    if (!pending) throw new Error("Missing pending player");
+    await harness.db.update(matchPlayers).set({ isVerified: true }).where(eq(matchPlayers.id, pending.id));
+
+    await expectCode(saveLineup(harness.db, {
+      matchId: fixture.match.id,
+      hostId: fixture.host.id,
+      input: { expectedRevision: 1, assignments: oldAssignments },
+      now: new Date(fixture.now.getTime() + 1_000),
+    }), "lineup_conflict");
+  });
+
+  it("marks the read model stale when the eligible roster no longer matches saved assignments", async () => {
+    const fixture = await seed();
+    await generateLineup(harness.db, {
+      matchId: fixture.match.id,
+      hostId: fixture.host.id,
+      input: { expectedRevision: 0 },
+      now: fixture.now,
+    });
+    const fresh = await createMatchService(harness.db).get(fixture.match.id, fixture.host.id);
+    expect(fresh.lineup.isStale).toBe(false);
+    expect(fresh.players.filter((player) => player.team !== null)).toHaveLength(6);
+
+    const pending = fixture.roster[6];
+    if (!pending) throw new Error("Missing pending player");
+    await harness.db.update(matchPlayers).set({ isVerified: true }).where(eq(matchPlayers.id, pending.id));
+    const stale = await createMatchService(harness.db).get(fixture.match.id, fixture.host.id);
+    expect(stale.lineup.isStale).toBe(true);
+  });
+
+  it("enforces host, lock, mode and kickoff boundaries", async () => {
+    const unlocked = await seed({ locked: false });
+    await expectCode(generateLineup(harness.db, {
+      matchId: unlocked.match.id,
+      hostId: unlocked.host.id,
+      input: { expectedRevision: 0 },
+      now: unlocked.now,
+    }), "validation_failed");
+
+    await harness.reset();
+    const manual = await seed({ teamMode: "none" });
+    await expectCode(generateLineup(harness.db, {
+      matchId: manual.match.id,
+      hostId: manual.host.id,
+      input: { expectedRevision: 0 },
+      now: manual.now,
+    }), "validation_failed");
+    await expectCode(generateLineup(harness.db, {
+      matchId: manual.match.id,
+      hostId: crypto.randomUUID(),
+      input: { expectedRevision: 0 },
+      now: manual.now,
+    }), "forbidden");
+    await expectCode(generateLineup(harness.db, {
+      matchId: manual.match.id,
+      hostId: manual.host.id,
+      input: { expectedRevision: 0 },
+      now: manual.match.kickoffAt,
+    }), "rsvp_closed");
+  });
+
+  it("database constraints reject a team without its discrete slot", async () => {
+    const fixture = await seed();
+    const row = fixture.roster[0];
+    if (!row) throw new Error("Missing roster row");
+    await expect(harness.db.update(matchPlayers).set({ team: "a" }).where(eq(matchPlayers.id, row.id)))
+      .rejects.toThrow();
+  });
+});

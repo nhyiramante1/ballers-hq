@@ -111,6 +111,7 @@ describe("approveGuest", () => {
       checkedInAt: null,
       attendance: "unknown",
       team: null,
+      lineupSlot: null,
       badge: "new",
     });
     return id;

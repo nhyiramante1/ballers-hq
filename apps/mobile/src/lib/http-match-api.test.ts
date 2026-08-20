@@ -140,6 +140,30 @@ describe('createHttpMatchApi', () => {
     );
   });
 
+  it('uses the generate and revision-guarded lineup routes', async () => {
+    const match = createFixtureState().matches[0];
+    if (!match) throw new Error('Missing match fixture');
+    const fetcher = vi.fn(async () => Response.json(match));
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+
+    await api.generateLineup(match.id, { expectedRevision: 0 });
+    await api.saveLineup(match.id, { expectedRevision: 3, assignments: [] });
+
+    expect(fetcher).toHaveBeenNthCalledWith(
+      1,
+      `https://ball.example/api/matches/${match.id}/lineup/generate`,
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ expectedRevision: 0 }) }),
+    );
+    expect(fetcher).toHaveBeenNthCalledWith(
+      2,
+      `https://ball.example/api/matches/${match.id}/lineup`,
+      expect.objectContaining({
+        method: 'PUT',
+        body: JSON.stringify({ expectedRevision: 3, assignments: [] }),
+      }),
+    );
+  });
+
   it('preserves a contract error code from a failed response', async () => {
     const fetcher = vi.fn(async () => Response.json(
       { error: 'match_cancelled', message: 'This match was cancelled' },

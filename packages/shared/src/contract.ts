@@ -58,6 +58,13 @@ export const playerSummarySchema = z.object({
 });
 export type PlayerSummary = z.infer<typeof playerSummarySchema>;
 
+/** A saved pitch location: one role line and a stable one-based place within it. */
+export const lineupSlotSchema = z.object({
+  position: z.enum(POSITION),
+  ordinal: z.number().int().positive(),
+});
+export type LineupSlot = z.infer<typeof lineupSlotSchema>;
+
 export const matchPlayerSchema = z.object({
   id,
   /** Null for guests and host-added players who have no account yet. */
@@ -72,7 +79,10 @@ export const matchPlayerSchema = z.object({
   checkedInAt: isoDateTime.nullable(),
   attendance: z.enum(ATTENDANCE),
   team: z.enum(TEAM).nullable(),
+  lineupSlot: lineupSlotSchema.nullable(),
   badge: z.enum(RELIABILITY_BADGE),
+}).refine((player) => (player.team === null) === (player.lineupSlot === null), {
+  message: "Team and lineup slot must be assigned together",
 });
 export type MatchPlayer = z.infer<typeof matchPlayerSchema>;
 
@@ -174,6 +184,13 @@ export type MatchSummary = z.infer<typeof matchSummarySchema>;
 export const matchDetailSchema = matchSummarySchema.extend({
   players: z.array(matchPlayerSchema),
   roles: z.array(matchRoleSchema),
+  lineup: z.object({
+    revision: z.number().int().nonnegative(),
+    generatedAt: isoDateTime.nullable(),
+    updatedAt: isoDateTime.nullable(),
+    /** True when the confirmed roster no longer matches the roster last saved. */
+    isStale: z.boolean(),
+  }),
   /** Present only on a check-in response; true means distance was recorded but not enforced. */
   checkInVerificationSkipped: z.boolean().optional(),
 });
@@ -389,6 +406,40 @@ export const transferHostInput = z.object({
 });
 export type TransferHostInput = z.infer<typeof transferHostInput>;
 
+export const generateLineupInput = z.object({
+  /** Generation may replace a stale proposal, but never a newer host edit. */
+  expectedRevision: z.number().int().nonnegative(),
+});
+export type GenerateLineupInput = z.infer<typeof generateLineupInput>;
+
+export const lineupAssignmentSchema = z.object({
+  playerId: id,
+  team: z.enum(TEAM),
+  slot: lineupSlotSchema,
+});
+export type LineupAssignment = z.infer<typeof lineupAssignmentSchema>;
+
+export const saveLineupInput = z.object({
+  /** Prevents two host devices from silently overwriting each other. */
+  expectedRevision: z.number().int().nonnegative(),
+  assignments: z.array(lineupAssignmentSchema),
+}).superRefine((input, context) => {
+  const players = new Set<string>();
+  const slots = new Set<string>();
+  for (const assignment of input.assignments) {
+    if (players.has(assignment.playerId)) {
+      context.addIssue({ code: "custom", message: "A player may appear only once" });
+    }
+    players.add(assignment.playerId);
+    const slot = `${assignment.team}:${assignment.slot.position}:${assignment.slot.ordinal}`;
+    if (slots.has(slot)) {
+      context.addIssue({ code: "custom", message: "A lineup slot may be used only once" });
+    }
+    slots.add(slot);
+  }
+});
+export type SaveLineupInput = z.infer<typeof saveLineupInput>;
+
 export const claimRoleInput = z.object({
   kind: z.enum(ROLE_KIND),
 });
@@ -533,6 +584,8 @@ export const API_ERROR = [
   "squad_not_found",
   "squad_archived",
   "not_a_squad_member",
+  /** The saved revision or eligible roster changed; refresh before overwriting it. */
+  "lineup_conflict",
   /**
    * The server failed in a way no domain rule describes — a missing environment
    * variable, an unreachable database, a bug.
@@ -585,6 +638,8 @@ export const routes = {
   cancel: (matchId: string) => `/api/matches/${matchId}/cancel`,
   rsvp: (matchId: string) => `/api/matches/${matchId}/rsvp`,
   transferHost: (matchId: string) => `/api/matches/${matchId}/host/transfer`,
+  generateLineup: (matchId: string) => `/api/matches/${matchId}/lineup/generate`,
+  lineup: (matchId: string) => `/api/matches/${matchId}/lineup`,
   claimRole: (matchId: string) => `/api/matches/${matchId}/roles/claim`,
   releaseRole: (matchId: string) => `/api/matches/${matchId}/roles/release`,
   checkIn: (matchId: string) => `/api/matches/${matchId}/checkin`,

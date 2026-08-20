@@ -11,9 +11,11 @@ import type {
   ClaimRoleInput,
   CreateMatchInput,
   GuestTapInInput,
+  GenerateLineupInput,
   MatchDetail,
   MatchPlayer,
   MatchSummary,
+  SaveLineupInput,
   PlayerSummary,
   PublicMatch,
   PushTokenRegistration,
@@ -34,6 +36,7 @@ import {
 } from "../match-rules";
 import { engineScoreToRatingStars, ratingStarsToEngineScore } from "../rating";
 import { normalizeSquadHandle } from "../squad";
+import { balanceLineup } from "../lineup";
 import {
   createFixtureState,
   fixtureVenues,
@@ -73,6 +76,10 @@ export interface MatchApi {
   createMatch(input: CreateMatchInput): Promise<MatchDetail>;
   setRsvp(matchId: string, input: RsvpInput): Promise<MatchDetail>;
   transferHost(matchId: string, input: TransferHostInput): Promise<MatchDetail>;
+  /** Generate the first deterministic two-team proposal from the locked roster. */
+  generateLineup(matchId: string, input: GenerateLineupInput): Promise<MatchDetail>;
+  /** Replace the complete saved lineup using optimistic concurrency. */
+  saveLineup(matchId: string, input: SaveLineupInput): Promise<MatchDetail>;
   /**
    * Calling off a ball you called. No input: the route takes the host from the session and
    * the match from the path, so there is nothing for a caller to get wrong.
@@ -289,9 +296,17 @@ function recompute(
   const rates = confirmedPlayers.map((entry) =>
     playerRate(players.find((player) => player.id === entry.userId)),
   );
+  const eligibleIds = new Set(confirmedPlayers.map((player) => player.id));
+  const assignedIds = new Set(match.players
+    .filter((player) => player.team !== null && player.lineupSlot !== null)
+    .map((player) => player.id));
+  const lineupIsStale = match.lineup.generatedAt !== null && (
+    eligibleIds.size !== assignedIds.size || [...eligibleIds].some((id) => !assignedIds.has(id))
+  );
 
   return {
     ...match,
+    lineup: { ...match.lineup, isStale: lineupIsStale },
     counts: {
       confirmed: confirmedPlayers.length,
       guestsPending: match.players.filter(
@@ -421,6 +436,84 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
     return match.players.find((player) => player.userId === state.currentUserId);
   }
 
+  function assertLineupWriteAllowed(match: MatchDetail): void {
+    if (match.hostId !== state.currentUserId) {
+      throw new ApiClientError("forbidden", "Only the host can change the lineup");
+    }
+    if (match.status === "cancelled") {
+      throw new ApiClientError("match_cancelled", "This match was cancelled");
+    }
+    if (state.now >= new Date(match.kickoffAt)) {
+      throw new ApiClientError("rsvp_closed", "The lineup closes at kickoff");
+    }
+    if (match.lockedAt === null) {
+      throw new ApiClientError("validation_failed", "The match must lock before teams are generated");
+    }
+    if (match.teamMode !== "auto") {
+      throw new ApiClientError("validation_failed", "This match is not using automatic teams");
+    }
+  }
+
+  function eligibleLineupPlayers(match: MatchDetail): MatchPlayer[] {
+    return match.players.filter(countsAsConfirmed);
+  }
+
+  function validateCompleteLineup(match: MatchDetail, input: SaveLineupInput): void {
+    const eligible = eligibleLineupPlayers(match);
+    const eligibleIds = [...eligible].map((player) => player.id).sort();
+    const assignedIds = input.assignments.map((assignment) => assignment.playerId).sort();
+    if (eligibleIds.length !== assignedIds.length || eligibleIds.some((id, index) => id !== assignedIds[index])) {
+      throw new ApiClientError("lineup_conflict", "The roster changed. Refresh before saving the lineup");
+    }
+    const playerIds = new Set<string>();
+    const slotIds = new Set<string>();
+    for (const assignment of input.assignments) {
+      if (playerIds.has(assignment.playerId)) {
+        throw new ApiClientError("validation_failed", "A player may appear only once");
+      }
+      playerIds.add(assignment.playerId);
+      const slotId = `${assignment.team}:${assignment.slot.position}:${assignment.slot.ordinal}`;
+      if (slotIds.has(slotId)) {
+        throw new ApiClientError("validation_failed", "A lineup slot may be used only once");
+      }
+      slotIds.add(slotId);
+    }
+    const teams = (["a", "b"] as const).map((team) => input.assignments.filter((row) => row.team === team));
+    if (Math.abs((teams[0]?.length ?? 0) - (teams[1]?.length ?? 0)) > 1) {
+      throw new ApiClientError("validation_failed", "Teams must differ by at most one player");
+    }
+    for (const team of ["a", "b"] as const) {
+      const rows = input.assignments.filter((assignment) => assignment.team === team);
+      if (rows.length > 0 && rows.filter((assignment) => assignment.slot.position === "gk").length !== 1) {
+        throw new ApiClientError("validation_failed", "Each team needs one goalkeeper slot");
+      }
+      for (const position of ["gk", "def", "mid", "fwd"] as const) {
+        const ordinals = rows.filter((row) => row.slot.position === position)
+          .map((row) => row.slot.ordinal).sort((left, right) => left - right);
+        if (ordinals.some((ordinal, index) => ordinal !== index + 1)) {
+          throw new ApiClientError("validation_failed", "Lineup slot numbers must be contiguous");
+        }
+      }
+    }
+  }
+
+  function storeLineup(match: MatchDetail, assignments: SaveLineupInput["assignments"], generated: boolean): MatchDetail {
+    const byPlayer = new Map(assignments.map((assignment) => [assignment.playerId, assignment]));
+    for (const player of match.players) {
+      const assignment = byPlayer.get(player.id);
+      player.team = assignment?.team ?? null;
+      player.lineupSlot = assignment?.slot ?? null;
+    }
+    const now = state.now.toISOString();
+    match.lineup = {
+      revision: match.lineup.revision + 1,
+      generatedAt: generated ? now : match.lineup.generatedAt,
+      updatedAt: now,
+      isStale: false,
+    };
+    return updated(match);
+  }
+
   function passHost(match: MatchDetail, nomineeId: string | null): void {
     const candidates = match.players.filter((player) =>
       player.userId !== null &&
@@ -546,6 +639,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
         teamMode: input.teamMode,
         notes: input.notes,
         counts: { confirmed: 1, guestsPending: 0, expectedTurnout: null, checkedIn: 0 },
+        lineup: { revision: 0, generatedAt: null, updatedAt: null, isStale: false },
         players: [{
           id: createId(),
           userId: host.id,
@@ -558,6 +652,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
           checkedInAt: null,
           attendance: "unknown",
           team: null,
+          lineupSlot: null,
           badge: host.badge,
         }],
         roles: input.requiredRoles.map((kind) => ({ kind, isRequired: true, claimedBy: null })),
@@ -628,6 +723,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
           checkedInAt: null,
           attendance: "unknown",
           team: null,
+          lineupSlot: null,
           badge: player.badge,
         };
         match.players.push(rosterPlayer);
@@ -651,6 +747,37 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       }
       passHost(match, input.nomineeId);
       return updated(match);
+    },
+
+    async generateLineup(matchId, input) {
+      const match = findMatch(matchId);
+      assertLineupWriteAllowed(match);
+      if (input.expectedRevision !== match.lineup.revision) {
+        throw new ApiClientError("lineup_conflict", "The lineup changed. Refresh before generating");
+      }
+      const assignments = balanceLineup(eligibleLineupPlayers(match).map((row) => {
+        const profile = state.players.find((player) => player.id === row.userId);
+        return {
+          playerId: row.id,
+          rating: profile?.rating ?? null,
+          positions: profile?.positions ?? [],
+        };
+      }));
+      validateCompleteLineup(match, { expectedRevision: match.lineup.revision, assignments });
+      return storeLineup(match, assignments, true);
+    },
+
+    async saveLineup(matchId, input) {
+      const match = findMatch(matchId);
+      assertLineupWriteAllowed(match);
+      if (match.lineup.generatedAt === null) {
+        throw new ApiClientError("validation_failed", "Generate teams before adjusting the lineup");
+      }
+      if (input.expectedRevision !== match.lineup.revision) {
+        throw new ApiClientError("lineup_conflict", "The lineup changed. Refresh before saving");
+      }
+      validateCompleteLineup(match, input);
+      return storeLineup(match, input.assignments, false);
     },
 
     async cancelMatch(matchId) {
@@ -828,6 +955,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
         checkedInAt: null,
         attendance: "unknown",
         team: null,
+        lineupSlot: null,
         badge: "new",
       });
       return updated(match);
@@ -976,6 +1104,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
         checkedInAt: null,
         attendance: "unknown",
         team: null,
+        lineupSlot: null,
         badge: "new",
       });
       return copy(publicMatch(updated(match)));
