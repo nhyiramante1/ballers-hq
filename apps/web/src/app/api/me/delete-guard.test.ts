@@ -21,6 +21,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const deleteAccount = vi.fn();
 const notifyAccountDeletion = vi.fn();
 const apnsSender = vi.fn();
+const qstashClientFromEnv = vi.fn();
+const cancelScheduledMatchReminders = vi.fn();
 const requireUserId = vi.fn();
 
 vi.mock("@campus-ball/db", () => ({ getDb: () => ({}) }));
@@ -36,6 +38,10 @@ vi.mock("@/server/account/notify", () => ({
   notifyAccountDeletion: (...args: unknown[]) => notifyAccountDeletion(...args),
 }));
 vi.mock("@/server/push/runtime", () => ({ apnsSender: () => apnsSender() }));
+vi.mock("@/server/qstash/client", () => ({ qstashClientFromEnv: () => qstashClientFromEnv() }));
+vi.mock("@/server/qstash/service", () => ({
+  cancelScheduledMatchReminders: (...args: unknown[]) => cancelScheduledMatchReminders(...args),
+}));
 
 const { DELETE } = await import("./route");
 
@@ -50,6 +56,8 @@ describe("the account deletion ordering guard", () => {
     deleteAccount.mockResolvedValue({ transferred: [], cancelled: [] });
     notifyAccountDeletion.mockResolvedValue({ sent: 0, failed: 0 });
     apnsSender.mockReturnValue(() => Promise.resolve([]));
+    qstashClientFromEnv.mockReturnValue({ cancel: vi.fn() });
+    cancelScheduledMatchReminders.mockResolvedValue(undefined);
   });
 
   it("deletes and notifies on an ordinary request", async () => {
@@ -89,6 +97,57 @@ describe("the account deletion ordering guard", () => {
 
     expect(deleteAccount).toHaveBeenCalledTimes(1);
     expect(response.status).toBe(200);
+  });
+
+  it("cancels reminders for every match the deletion called off", async () => {
+    deleteAccount.mockResolvedValue({
+      transferred: [],
+      cancelled: [{
+        matchId: "20000000-0000-4000-8000-000000000002",
+        slug: "def",
+        venueName: "Field",
+        reason: "nobody eligible",
+        notifyUserIds: [],
+      }],
+    });
+
+    const response = await DELETE(request());
+
+    expect(response.status).toBe(200);
+    expect(cancelScheduledMatchReminders).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      "20000000-0000-4000-8000-000000000002",
+    );
+  });
+
+  it("still reports success when reminder cleanup fails after deletion commits", async () => {
+    deleteAccount.mockResolvedValue({
+      transferred: [],
+      cancelled: [{
+        matchId: "20000000-0000-4000-8000-000000000002",
+        slug: "def",
+        venueName: "Field",
+        reason: "nobody eligible",
+        notifyUserIds: [],
+      }],
+    });
+    cancelScheduledMatchReminders.mockRejectedValue(new Error("database unavailable"));
+
+    const response = await DELETE(request());
+
+    expect(response.status).toBe(200);
+  });
+
+  it("deletes nothing when reminder configuration is invalid", async () => {
+    qstashClientFromEnv.mockImplementation(() => {
+      throw new Error("QSTASH_TOKEN is required in production");
+    });
+
+    const response = await DELETE(request());
+
+    expect(response.status).toBe(500);
+    expect(deleteAccount).not.toHaveBeenCalled();
   });
 
   /**

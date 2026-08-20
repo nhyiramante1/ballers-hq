@@ -1,7 +1,9 @@
 import { getDb } from "@campus-ball/db";
 import { leaveSquadOutcomeSchema } from "@campus-ball/shared";
 import { apiResponse, parseId, requireUserId } from "@/server/http";
-import { leaveSquad } from "@/server/squad/leave";
+import { qstashClientFromEnv } from "@/server/qstash/client";
+import { cancelScheduledMatchReminders } from "@/server/qstash/service";
+import { cancelledMatchIds, leaveSquad } from "@/server/squad/leave";
 
 /**
  * `POST /api/squads/[id]/leave` — self-service, and it may change other people's evening.
@@ -22,6 +24,15 @@ export async function POST(
     const userId = await requireUserId(request);
     const { id } = await params;
     const squadId = parseId(id);
-    return leaveSquadOutcomeSchema.parse(await leaveSquad(getDb(), { squadId, userId }));
+    const db = getDb();
+    // Resolve configuration before the transaction. A configuration error must not turn a
+    // completed departure into a 500 that invites the person to repeat it.
+    const qstash = qstashClientFromEnv();
+    const outcome = await leaveSquad(db, { squadId, userId });
+    await Promise.allSettled(
+      cancelledMatchIds(outcome).map((matchId) =>
+        cancelScheduledMatchReminders(db, qstash, matchId)),
+    );
+    return leaveSquadOutcomeSchema.parse(outcome);
   });
 }

@@ -1,8 +1,10 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
-import { matches, squads, users, venues } from "@campus-ball/db";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { events, matches, squads, users, venues } from "@campus-ball/db";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { recordReminderDue } from "./service";
+import type { QStashClient } from "./client";
+import { cancelMatch, cancelScheduledMatchReminders, recordReminderDue } from "./service";
 
 /**
  * `recordReminderDue` against a real database.
@@ -114,5 +116,55 @@ describe("recordReminderDue against a real database", () => {
 
     expect(first).toBe("skipped");
     expect(retry).toBe("skipped");
+  });
+
+  it("serializes concurrent cleanup and records each cancellation once", async () => {
+    const matchId = await seedFillingMatch();
+    await harness.db.insert(events).values([
+      { kind: "qstash.scheduled", matchId, payload: { messageId: "message-1" } },
+      { kind: "qstash.scheduled", matchId, payload: { messageId: "message-2" } },
+    ]);
+    const cancel = vi.fn(async () => undefined);
+    const client = {
+      cancel,
+      publish: vi.fn(async () => "unused-message"),
+      createSchedule: vi.fn(async () => "unused-schedule"),
+      listSchedules: vi.fn(async () => []),
+    };
+
+    await Promise.all([
+      cancelScheduledMatchReminders(harness.db, client, matchId),
+      cancelScheduledMatchReminders(harness.db, client, matchId),
+    ]);
+
+    expect(cancel).toHaveBeenCalledTimes(2);
+    expect(cancel).toHaveBeenCalledWith("message-1");
+    expect(cancel).toHaveBeenCalledWith("message-2");
+    const recorded = await harness.db.select({ kind: events.kind, payload: events.payload })
+      .from(events);
+    expect(recorded.filter((row) => row.kind === "qstash.cancelled")).toEqual([
+      expect.objectContaining({ payload: { messageId: "message-1" } }),
+      expect.objectContaining({ payload: { messageId: "message-2" } }),
+    ]);
+  });
+
+  it("does not report failure after direct cancellation commits when cleanup throws", async () => {
+    const matchId = await seedFillingMatch();
+    const [match] = await harness.db.select({ hostId: matches.hostId }).from(matches);
+    if (!match) throw new Error("Missing match fixture");
+    const brokenClient: QStashClient = {
+      publish: async () => "unused-message",
+      createSchedule: async () => "unused-schedule",
+      listSchedules: async () => [],
+      cancel: async () => {
+        throw new Error("cleanup database path failed");
+      },
+    };
+
+    await expect(cancelMatch(harness.db, brokenClient, { matchId, hostId: match.hostId }))
+      .resolves.toBeUndefined();
+    const [cancelled] = await harness.db.select({ cancelledAt: matches.cancelledAt }).from(matches)
+      .where(eq(matches.id, matchId));
+    expect(cancelled?.cancelledAt).toBeInstanceOf(Date);
   });
 });

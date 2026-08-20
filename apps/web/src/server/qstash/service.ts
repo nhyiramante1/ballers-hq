@@ -211,6 +211,58 @@ export function assertCancellationAllowed(status: string): void {
   }
 }
 
+/**
+ * Cancel every scheduled message for one match after its durable cancellation commits.
+ *
+ * Shared by direct host cancellation, squad departure, and account deletion. Keeping the
+ * event lookup and idempotency here prevents those lifecycle paths from each growing a
+ * subtly different definition of "all reminders". Network failures are recorded as
+ * `qstash.cancel_failed`; callers still guard database failures because the match is already
+ * cancelled and must not be reported as though the durable action failed.
+ */
+export async function cancelScheduledMatchReminders(
+  db: Db,
+  client: QStashClient | null,
+  matchId: string,
+): Promise<void> {
+  if (!client) return;
+  await db.transaction(async (tx) => {
+    // Serialize cleanup on the same match row every write path already uses. QStash delete
+    // is idempotent, but duplicate `qstash.cancelled` events would make the durable log lie
+    // about how many attempts occurred. The remote call stays inside this short terminal-state
+    // transaction so a concurrent retry cannot observe the gap between lookup and outcome.
+    const [match] = await tx.select({ id: matches.id }).from(matches)
+      .where(eq(matches.id, matchId))
+      .for("update");
+    if (!match) return;
+
+    const rows = await tx.select({ payload: events.payload }).from(events).where(and(
+      eq(events.matchId, matchId), eq(events.kind, "qstash.scheduled"),
+    ));
+    const ids = [...new Set(rows.flatMap((row) => {
+      const id = scheduledMessageId(row.payload);
+      return id ? [id] : [];
+    }))];
+    const cancellationRows = await tx.select({ payload: events.payload }).from(events).where(and(
+      eq(events.matchId, matchId), eq(events.kind, "qstash.cancelled"),
+    ));
+    const alreadyCancelled = new Set(cancellationRows.flatMap((row) => {
+      const id = scheduledMessageId(row.payload);
+      return id ? [id] : [];
+    }));
+    const results = await cancellationResults(
+      client.cancel,
+      ids.filter((id) => !alreadyCancelled.has(id)),
+    );
+    if (results.length === 0) return;
+    await tx.insert(events).values(results.map((result) => ({
+      kind: result.kind,
+      matchId,
+      payload: { messageId: result.messageId },
+    })));
+  });
+}
+
 export async function cancelMatch(db: Db, client: QStashClient | null, args: {
   matchId: string;
   hostId: string;
@@ -229,28 +281,9 @@ export async function cancelMatch(db: Db, client: QStashClient | null, args: {
       .where(eq(matches.id, args.matchId));
     await recordEvent(tx, { kind: "match.cancelled", matchId: args.matchId, userId: args.hostId });
   });
-  if (!client) return;
-  const rows = await db.select({ payload: events.payload }).from(events).where(and(
-    eq(events.matchId, args.matchId), eq(events.kind, "qstash.scheduled"),
-  ));
-  const ids = rows.flatMap((row) => {
-    const id = scheduledMessageId(row.payload);
-    return id ? [id] : [];
-  });
-  const cancellationRows = await db.select({ payload: events.payload }).from(events).where(and(
-    eq(events.matchId, args.matchId), eq(events.kind, "qstash.cancelled"),
-  ));
-  const alreadyCancelled = new Set(cancellationRows.flatMap((row) => {
-    const id = scheduledMessageId(row.payload);
-    return id ? [id] : [];
-  }));
-  const results = await cancellationResults(client.cancel, ids.filter((id) => !alreadyCancelled.has(id)));
-  if (results.length === 0) return;
-  await db.insert(events).values(results.map((result) => ({
-    kind: result.kind,
-    matchId: args.matchId,
-    payload: { messageId: result.messageId },
-  })));
+  // The cancellation is committed. Cleanup is best effort from this point: reporting a 500
+  // would invite the host to retry a match that is already off.
+  await cancelScheduledMatchReminders(db, client, args.matchId).catch(() => undefined);
 }
 
 export function parseReminderBody(body: string): { matchId: string; kind: ReminderKind } {

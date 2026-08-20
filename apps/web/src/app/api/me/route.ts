@@ -1,9 +1,11 @@
 import { deleteAccountOutcomeSchema, playerSummarySchema, updateProfileInput } from "@campus-ball/shared";
 import { getDb } from "@campus-ball/db";
 import { apiResponse, parseJson, requireUserId } from "@/server/http";
-import { deleteAccount } from "@/server/account/delete";
+import { cancelledMatchIds, deleteAccount } from "@/server/account/delete";
 import { notifyAccountDeletion } from "@/server/account/notify";
 import { apnsSender } from "@/server/push/runtime";
+import { qstashClientFromEnv } from "@/server/qstash/client";
+import { cancelScheduledMatchReminders } from "@/server/qstash/service";
 import { createPlayerService } from "@/server/player/service";
 
 export async function GET(request: Request) {
@@ -65,7 +67,13 @@ export async function DELETE(request: Request) {
      * throw — and that route's `send-guard.test.ts` is the model for `delete-guard.test.ts`.
      */
     const sender = apnsSender();
-    const outcome = await deleteAccount(getDb(), { userId });
+    const qstash = qstashClientFromEnv();
+    const db = getDb();
+    const outcome = await deleteAccount(db, { userId });
+    await Promise.allSettled(
+      cancelledMatchIds(outcome).map((matchId) =>
+        cancelScheduledMatchReminders(db, qstash, matchId)),
+    );
     /**
      * **Caught here as well as inside, and the redundancy is deliberate.**
      * `notifyAccountDeletion` guards every call it makes, but a route that *relies* on a
@@ -74,7 +82,7 @@ export async function DELETE(request: Request) {
      * otherwise. `delete-guard.test.ts` asserts this by making the notifier reject outright —
      * it caught this hole rather than confirming it was closed.
      */
-    await notifyAccountDeletion(getDb(), sender, outcome).catch(() => undefined);
+    await notifyAccountDeletion(db, sender, outcome).catch(() => undefined);
     /**
      * **Parsed against the contract's shape, which is narrower than the service's on purpose.**
      * The internal outcome also carries `newHostId` and `notifyUserIds` — the user ids of
