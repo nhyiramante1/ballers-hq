@@ -1,5 +1,6 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import {
+  accounts,
   squadInvitations,
   squadMembers,
   squads,
@@ -30,28 +31,21 @@ export async function inviteToSquad(
   args: { squadId: string; inviterId: string; inviteeId: string },
 ): Promise<void> {
   return db.transaction(async (tx) => {
-    const [squad] = await tx.select({ id: squads.id }).from(squads)
+    // Give missing/archived squads their contract errors before the invitation insert reaches
+    // its FK. This observation is revalidated under a lock after the invitation is held.
+    const [observedSquad] = await tx
+      .select({ id: squads.id, archivedAt: squads.archivedAt })
+      .from(squads)
       .where(eq(squads.id, args.squadId));
-    if (!squad) throw new ApiError("squad_not_found", "Squad not found");
-
-    const [inviterMembership] = await tx.select({ userId: squadMembers.userId })
-      .from(squadMembers)
-      .where(and(eq(squadMembers.squadId, args.squadId), eq(squadMembers.userId, args.inviterId)));
-    if (!inviterMembership) {
-      throw new ApiError("not_a_squad_member", "You are not in this squad");
+    if (!observedSquad) throw new ApiError("squad_not_found", "Squad not found");
+    if (observedSquad.archivedAt !== null) {
+      throw new ApiError("squad_archived", "This squad has been archived");
     }
 
-    /**
-     * **Already a member is a refusal, not a no-op.** Silently succeeding would leave the
-     * inviter believing an invitation is outstanding, and the invitee would never see one —
-     * which reads as the feature being broken rather than as the request being unnecessary.
-     */
-    const [existingMembership] = await tx.select({ userId: squadMembers.userId })
-      .from(squadMembers)
-      .where(and(eq(squadMembers.squadId, args.squadId), eq(squadMembers.userId, args.inviteeId)));
-    if (existingMembership) {
-      throw new ApiError("validation_failed", "They are already in this squad");
-    }
+    const [invitee] = await tx.select({ id: users.id }).from(users)
+      .innerJoin(accounts, eq(accounts.userId, users.id))
+      .where(eq(users.id, args.inviteeId));
+    if (!invitee) throw new ApiError("not_found", "Player not found");
 
     /**
      * **Re-inviting somebody who declined replaces the old row rather than adding one.** The
@@ -69,6 +63,41 @@ export async function inviteToSquad(
         target: [squadInvitations.squadId, squadInvitations.inviteeId],
         set: { status: "pending", invitedBy: args.inviterId, respondedAt: null },
       });
+
+    /**
+     * Acceptance locks invitation then squad. Re-invitation must use the same order or the two
+     * operations can deadlock while each holds the row the other needs. The upsert above holds
+     * the invitation; this second read now serialises archiving and rolls the upsert back if a
+     * last-member departure won first.
+     */
+    const [lockedSquad] = await tx
+      .select({ id: squads.id, archivedAt: squads.archivedAt })
+      .from(squads)
+      .where(eq(squads.id, args.squadId))
+      .for("update");
+    if (!lockedSquad) throw new ApiError("squad_not_found", "Squad not found");
+    if (lockedSquad.archivedAt !== null) {
+      throw new ApiError("squad_archived", "This squad has been archived");
+    }
+
+    const [inviterMembership] = await tx.select({ userId: squadMembers.userId })
+      .from(squadMembers)
+      .where(and(eq(squadMembers.squadId, args.squadId), eq(squadMembers.userId, args.inviterId)));
+    if (!inviterMembership) {
+      throw new ApiError("not_a_squad_member", "You are not in this squad");
+    }
+
+    const [existingMembership] = await tx.select({ userId: squadMembers.userId })
+      .from(squadMembers)
+      .where(and(eq(squadMembers.squadId, args.squadId), eq(squadMembers.userId, args.inviteeId)));
+    /**
+     * **Already a member is a refusal, not a no-op.** Silently succeeding would leave the
+     * inviter believing an invitation is outstanding, and the invitee would never see one —
+     * which reads as the feature being broken rather than as the request being unnecessary.
+     */
+    if (existingMembership) {
+      throw new ApiError("validation_failed", "They are already in this squad");
+    }
   });
 }
 
@@ -83,7 +112,11 @@ export async function listMyInvitations(db: Db, userId: string): Promise<SquadIn
       squadHandle: squads.normalizedHandle,
       invitedByName: users.name,
       memberCount: sql<number>`(
-        select count(*)::int from ${squadMembers} where ${squadMembers.squadId} = ${squads.id}
+        select count(*)::int from ${squadMembers}
+        where ${squadMembers.squadId} = ${squads.id}
+          and exists (
+            select 1 from ${accounts} where ${accounts.userId} = ${squadMembers.userId}
+          )
       )`,
     })
     .from(squadInvitations)
@@ -92,6 +125,7 @@ export async function listMyInvitations(db: Db, userId: string): Promise<SquadIn
     .where(and(
       eq(squadInvitations.inviteeId, userId),
       eq(squadInvitations.status, "pending"),
+      isNull(squads.archivedAt),
     ))
     .orderBy(desc(squadInvitations.createdAt));
 

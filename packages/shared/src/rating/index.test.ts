@@ -24,19 +24,20 @@ describe("ratingStarsToEngineScore", () => {
 });
 
 describe("computePlayerRating", () => {
-  const match = (score: number, raterCount = 2) => ({ score, raterCount });
+  const match = (score: number, raterCount = 3) => ({ score, raterCount });
 
-  it("keeps a one-rater match dormant until its second rating arrives", () => {
+  it("keeps a one- or two-rater match dormant until its third rating arrives", () => {
     expect(computePlayerRating([match(99, 1)])).toBe(START_RATING);
-    expect(computePlayerRating([match(99, 2)])).toBeGreaterThan(START_RATING);
+    expect(computePlayerRating([match(99, 2)])).toBe(START_RATING);
+    expect(computePlayerRating([match(99, 3)])).toBeGreaterThan(START_RATING);
   });
 
-  it("weights five raters more than two, but with diminishing returns", () => {
-    const twoRaterMove = computePlayerRating([match(99, 2)]) - START_RATING;
+  it("weights five raters more than three, but with diminishing returns", () => {
+    const threeRaterMove = computePlayerRating([match(99, 3)]) - START_RATING;
     const fiveRaterMove = computePlayerRating([match(99, 5)]) - START_RATING;
-    expect(fiveRaterMove).toBeGreaterThan(twoRaterMove);
-    expect(fiveRaterMove).toBeLessThan(2.5 * twoRaterMove);
-    expect(ratingMatchWeight(2)).toBe(0.5);
+    expect(fiveRaterMove).toBeGreaterThan(threeRaterMove);
+    expect(fiveRaterMove).toBeLessThan(2 * threeRaterMove);
+    expect(ratingMatchWeight(3)).toBe(0.6);
     expect(ratingMatchWeight(5)).toBeCloseTo(5 / 7);
   });
 
@@ -55,8 +56,8 @@ describe("computePlayerRating", () => {
     const sequence = Array.from({ length: 10 }, (_, index) =>
       computePlayerRating([...weak, ...Array.from({ length: index + 1 }, () => strong)]),
     );
-    expect(displayRating(computePlayerRating(weak))).toBe(55);
-    expect(displayRating(sequence[0]!)).toBe(59);
+    expect(displayRating(computePlayerRating(weak))).toBe(54);
+    expect(displayRating(sequence[0]!)).toBe(58);
     expect(displayRating(sequence[4]!)).toBeGreaterThanOrEqual(73);
     expect(sequence[9]).toBe(computePlayerRating(Array.from({ length: 10 }, () => strong)));
   });
@@ -79,8 +80,8 @@ describe("computePlayerRating", () => {
   });
 
   it.each([
-    [{ score: 49, raterCount: 2 }],
-    [{ score: 100, raterCount: 2 }],
+    [{ score: 49, raterCount: 3 }],
+    [{ score: 100, raterCount: 3 }],
     [{ score: 80, raterCount: -1 }],
   ])("rejects an invalid aggregate %o", (aggregate) => {
     expect(() => computePlayerRating([aggregate])).toThrow(RangeError);

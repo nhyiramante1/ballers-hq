@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { squadMembers, users, type Db } from "@campus-ball/db";
+import { accounts, squadMembers, type Db } from "@campus-ball/db";
 import type { DbLike } from "../match/repository";
 import { joinSquadMembership } from "./membership";
 import { legacySquadId } from "./service";
@@ -21,9 +21,14 @@ export type LegacyMembershipAudit = {
 export async function ensureLegacySquadMembership(
   db: DbLike,
   userId: string,
+  options?: { accountIsBeingCreated?: boolean },
 ): Promise<boolean> {
   const squadId = await legacySquadId(db);
-  const result = await joinSquadMembership(db, { squadId, userId });
+  const result = await joinSquadMembership(db, {
+    squadId,
+    userId,
+    ...(options?.accountIsBeingCreated ? { accountIsBeingCreated: true } : {}),
+  });
   return result.inserted;
 }
 
@@ -32,17 +37,23 @@ export async function auditLegacySquadMemberships(
   db: DbLike,
 ): Promise<LegacyMembershipAudit> {
   const squadId = await legacySquadId(db);
-  const allUsers = await db.select({ id: users.id }).from(users);
+  // The OAuth account row is the durable definition of an active identity. Historical user
+  // tombstones remain for match truth but must not be audited or backfilled into live squads.
+  const accountRows = await db.select({ userId: accounts.userId }).from(accounts);
+  const activeUserIds = [...new Set(accountRows.map((row) => row.userId))];
+  const activeUserIdSet = new Set(activeUserIds);
   const memberships = await db
     .select({ userId: squadMembers.userId })
     .from(squadMembers)
     .where(eq(squadMembers.squadId, squadId));
-  const memberIds = new Set(memberships.map((row) => row.userId));
+  const memberIds = new Set(
+    memberships.map((row) => row.userId).filter((id) => activeUserIdSet.has(id)),
+  );
 
   return {
-    totalUsers: allUsers.length,
+    totalUsers: activeUserIds.length,
     legacyMembers: memberIds.size,
-    missingUserIds: allUsers.map((row) => row.id).filter((id) => !memberIds.has(id)),
+    missingUserIds: activeUserIds.filter((id) => !memberIds.has(id)),
   };
 }
 

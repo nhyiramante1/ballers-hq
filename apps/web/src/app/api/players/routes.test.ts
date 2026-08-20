@@ -21,7 +21,7 @@ const mocks = vi.hoisted(() => ({
   requireUserId: vi.fn<() => Promise<string>>(),
   parseId: vi.fn<(value: string) => string>(),
   get: vi.fn<(playerId: string) => Promise<typeof player>>(),
-  list: vi.fn<() => Promise<(typeof player)[]>>(),
+  list: vi.fn<(squadId?: string, viewerId?: string) => Promise<(typeof player)[]>>(),
 }));
 
 vi.mock("@/server/http", () => ({
@@ -58,8 +58,16 @@ describe("player routes", () => {
     const response = await listPlayers(request);
 
     expect(mocks.requireUserId).toHaveBeenCalledWith(request);
-    expect(mocks.list).toHaveBeenCalledOnce();
+    expect(mocks.list).toHaveBeenCalledWith(undefined, USER_ID);
     await expect(response.json()).resolves.toEqual([player]);
+  });
+
+  it("validates and scopes a requested squad roster to the signed-in viewer", async () => {
+    const request = new Request(`https://ball.example/api/players?squadId=${PLAYER_ID}`);
+    await listPlayers(request);
+
+    expect(mocks.parseId).toHaveBeenCalledWith(PLAYER_ID);
+    expect(mocks.list).toHaveBeenCalledWith(PLAYER_ID, USER_ID);
   });
 
   it("validates a player id before loading its detail", async () => {

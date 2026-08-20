@@ -1,5 +1,5 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
-import { squadInvitations, squadMembers, squads, users } from "@campus-ball/db";
+import { accounts, squadInvitations, squadMembers, squads, users } from "@campus-ball/db";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -25,6 +25,12 @@ describe("squad invitations against a real database", () => {
       email: `${name.toLowerCase()}-${crypto.randomUUID()}@example.com`,
       emailVerified: false,
     }).returning();
+    await harness.db.insert(accounts).values({
+      id: crypto.randomUUID(),
+      userId: user!.id,
+      accountId: `google-${crypto.randomUUID()}`,
+      providerId: "google",
+    });
     return user!;
   }
 
@@ -84,6 +90,24 @@ describe("squad invitations against a real database", () => {
     expect(after).toHaveLength(1);
   });
 
+  it("cannot accept after the invitee deletes their account", async () => {
+    const host = await seedUser("Host");
+    const invitee = await seedUser("Invitee");
+    const squad = await seedSquad(host.id, [host.id]);
+    await inviteToSquad(harness.db, {
+      squadId: squad.id, inviterId: host.id, inviteeId: invitee.id,
+    });
+    const [invitation] = await listMyInvitations(harness.db, invitee.id);
+    await harness.db.delete(accounts).where(eq(accounts.userId, invitee.id));
+
+    await expect(respondToInvitation(harness.db, {
+      invitationId: invitation!.id, userId: invitee.id, accept: true,
+    })).rejects.toMatchObject({ code: "not_found" });
+    expect(await harness.db.select().from(squadMembers).where(and(
+      eq(squadMembers.squadId, squad.id), eq(squadMembers.userId, invitee.id),
+    ))).toHaveLength(0);
+  });
+
   it("records a decline instead of deleting it, so nobody is asked on a loop", async () => {
     const host = await seedUser("Host");
     const invitee = await seedUser("Invitee");
@@ -131,6 +155,23 @@ describe("squad invitations against a real database", () => {
     })).rejects.toThrow(ApiError);
   });
 
+  it("does not create or display invitations for an archived squad", async () => {
+    const host = await seedUser("Host");
+    const invitee = await seedUser("Invitee");
+    const squad = await seedSquad(host.id, [host.id]);
+    await harness.db.update(squads).set({ archivedAt: new Date() })
+      .where(eq(squads.id, squad.id));
+
+    await expect(inviteToSquad(harness.db, {
+      squadId: squad.id, inviterId: host.id, inviteeId: invitee.id,
+    })).rejects.toMatchObject({ code: "squad_archived" });
+
+    await harness.db.insert(squadInvitations).values({
+      squadId: squad.id, inviteeId: invitee.id, invitedBy: host.id, status: "pending",
+    });
+    await expect(listMyInvitations(harness.db, invitee.id)).resolves.toEqual([]);
+  });
+
   /**
    * **`not_found`, not a refusal.** Telling somebody an invitation exists but is not theirs
    * confirms it exists — the same reasoning the board applied to match reads by a non-member.
@@ -156,6 +197,17 @@ describe("squad invitations against a real database", () => {
     await expect(inviteToSquad(harness.db, {
       squadId: squad.id, inviterId: host.id, inviteeId: member.id,
     })).rejects.toThrow(ApiError);
+  });
+
+  it("refuses a missing or deleted invitee as a player instead of leaking a database error", async () => {
+    const host = await seedUser("Host");
+    const deleted = await seedUser("Deleted");
+    const squad = await seedSquad(host.id, [host.id]);
+    await harness.db.delete(accounts).where(eq(accounts.userId, deleted.id));
+
+    await expect(inviteToSquad(harness.db, {
+      squadId: squad.id, inviterId: host.id, inviteeId: deleted.id,
+    })).rejects.toMatchObject({ code: "not_found" });
   });
 
   it("refuses a second answer to the same invitation", async () => {

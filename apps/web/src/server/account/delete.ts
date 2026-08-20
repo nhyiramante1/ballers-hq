@@ -19,7 +19,7 @@ import { deriveStatus } from "../match/state";
 import { transferHostLocked } from "../match/host";
 import { promoteFromWaitlist } from "../match/rsvp";
 import { applyStatusTransition } from "../match/transition";
-import { squadHostCandidates } from "../squad/leave";
+import { removeSquadMembershipLocked, squadHostCandidates } from "../squad/leave";
 import { assertCancellationAllowed } from "../qstash/service";
 import type { PushNotification } from "../push/apns";
 
@@ -55,11 +55,12 @@ import type { PushNotification } from "../push/apns";
  * chosen name on every roster they appear in. It is `notNull()` too, and takes the same
  * tombstone.
  *
- * ## What is deliberately not decided here
+ * ## Squad membership
  *
- * **`squadMembers` rows are left in place**, because no sub-decision covers them and removing
- * somebody from squads is a visible change to other people's screens. The tombstone renders
- * there exactly as it does on a roster. Raised rather than chosen — see the board entry.
+ * A deleted identity leaves every squad. The later owner decision settled the question this
+ * file originally parked: a tombstone preserves match history, but must not occupy a live
+ * member slot or retain squad ownership. Owner succession and empty-squad archiving use the
+ * same locked operation as an ordinary leave.
  */
 
 /** What every surface shows where the person used to be. §5b sub-decision 2. */
@@ -143,9 +144,9 @@ export function cancelledMatchIds(outcome: DeleteAccountEffects): string[] {
 /**
  * Which of these people still have an account — CV-57's blocker, found by Codex New.
  *
- * **A roster row is not proof of eligibility.** Anonymising leaves `matchPlayers` and
- * `squadMembers` in place by design, so a deleted person still satisfies `countsAsConfirmed`
- * and still looks like a squad member. Host selection read those two retained rows as standing
+ * **A roster row is not proof of eligibility.** Historic deployments could leave deleted
+ * people in `matchPlayers` and `squadMembers`, so a tombstone still satisfied
+ * `countsAsConfirmed` and looked like a squad member. Host selection read those rows as standing
  * and transferred a match to a tombstone, returning `newHostName: "Former player"` — the
  * orphaned host sub-decision 1 exists to prevent, arriving through the door the fix for it
  * opened.
@@ -165,10 +166,9 @@ export function cancelledMatchIds(outcome: DeleteAccountEffects): string[] {
  * reaching here. So two people deleting at once who are candidates for each other's matches
  * acquire X-then-Y and Y-then-X, and Postgres aborts one with `40P01`.
  *
- * **Left as a note rather than fixed, and the reason is the failure mode.** The aborted side
- * commits nothing at all — no anonymisation, no roster change — so a retry simply succeeds.
- * Closing it properly means folding the self-row into the ordered acquisition, which costs more
- * than the deadlock does. Recorded as CV-63 rather than carried as a comment nobody can check.
+ * **The aborted side commits nothing at all** — no anonymisation, no roster change — so the
+ * bounded retry around the whole transaction below is safe. Recovery stays at the transaction
+ * boundary rather than teaching each individual lock acquisition about retries.
  *
  * ⚠️ **No test covers the concurrent case, and none can here — CV-62.** PGlite is one Postgres
  * in one process on one connection, so two transactions do not interleave: a test asserting the
@@ -204,11 +204,46 @@ function canCancel(status: string): boolean {
   }
 }
 
+export function isPostgresDeadlock(error: unknown): boolean {
+  const seen = new Set<object>();
+  let current = error;
+  while (typeof current === "object" && current !== null && !seen.has(current)) {
+    seen.add(current);
+    if ("code" in current && (current as { code?: unknown }).code === "40P01") return true;
+    current = "cause" in current ? (current as { cause?: unknown }).cause : undefined;
+  }
+  return false;
+}
+
+/** Retry only PostgreSQL's transaction-aborted deadlock signal, never business failures. */
+export async function retryPostgresDeadlock<T>(
+  work: () => Promise<T>,
+  maxAttempts = 3,
+): Promise<T> {
+  let attempt = 1;
+  while (true) {
+    try {
+      return await work();
+    } catch (error) {
+      if (!isPostgresDeadlock(error) || attempt >= maxAttempts) throw error;
+      attempt += 1;
+    }
+  }
+}
+
 export async function deleteAccount(
   db: Db,
   args: { userId: string; now?: Date },
 ): Promise<DeleteAccountEffects> {
   const now = args.now ?? new Date();
+  return retryPostgresDeadlock(() => deleteAccountOnce(db, { ...args, now }));
+}
+
+async function deleteAccountOnce(
+  db: Db,
+  args: { userId: string; now: Date },
+): Promise<DeleteAccountEffects> {
+  const { now } = args;
   return db.transaction(async (tx) => {
     const [existing] = await tx.select({ id: users.id }).from(users)
       .where(eq(users.id, args.userId));
@@ -244,6 +279,36 @@ export async function deleteAccount(
     await tx.delete(accounts).where(eq(accounts.userId, args.userId));
     await tx.delete(sessions).where(eq(sessions.userId, args.userId));
     await tx.delete(pushTokens).where(eq(pushTokens.userId, args.userId));
+
+    /**
+     * A deleted identity is not a squad member. Keeping this row made the tombstone consume a
+     * member slot and display a reliability badge, and could leave a squad owned by somebody
+     * who can never sign in. Resolve every membership in squad-id order so concurrent account
+     * deletions take squad locks consistently. Account deletion may leave the legacy squad;
+     * the interactive leave guard exists to protect a live user's default visibility, not to
+     * keep a deleted identity on its roster.
+     */
+    const memberships = await tx
+      .select({ squadId: squadMembers.squadId })
+      .from(squadMembers)
+      .where(eq(squadMembers.userId, args.userId))
+      .orderBy(asc(squadMembers.squadId));
+    const squadDepartures = [] as {
+      squadId: string; newOwnerId: string | null; archived: boolean;
+    }[];
+    for (const membership of memberships) {
+      const departure = await removeSquadMembershipLocked(tx, {
+        squadId: membership.squadId,
+        userId: args.userId,
+        now,
+        allowLegacyDeparture: true,
+      });
+      squadDepartures.push({
+        squadId: membership.squadId,
+        newOwnerId: departure.newOwnerId,
+        archived: departure.archived,
+      });
+    }
 
     const hosted = await tx
       .select({
@@ -381,7 +446,10 @@ export async function deleteAccount(
     for (const row of playing) {
       const loaded = await loadMatchForUpdate(tx, row.matchId);
       const statusBefore = deriveStatus(loaded.facts, loaded.players, loaded.roles, now);
-      if (!acceptsMatchActions(statusBefore)) continue;
+      // RSVP remains actionable during `live`, but roster deletion must not erase a checked-in
+      // player's attendance or later rating eligibility. Only future actionable matches lose
+      // the player; live and terminal matches preserve the anonymised historical row.
+      if (!acceptsMatchActions(statusBefore) || statusBefore === "live") continue;
 
       await tx.delete(matchPlayers).where(eq(matchPlayers.id, row.id));
       await recordEvent(tx, {
@@ -409,6 +477,7 @@ export async function deleteAccount(
       matchId: null,
       userId: args.userId,
       payload: {
+        squadDepartures,
         transferred: transferred.map((entry) => entry.matchId),
         cancelled: cancelled.map((entry) => entry.matchId),
       },

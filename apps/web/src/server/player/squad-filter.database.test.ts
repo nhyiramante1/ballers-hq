@@ -1,5 +1,6 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
-import { profiles, squadMembers, squads, users } from "@campus-ball/db";
+import { accounts, profiles, squadMembers, squads, users } from "@campus-ball/db";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { createPlayerService } from "./service";
@@ -38,6 +39,12 @@ describe("the players list, scoped to a squad", () => {
     }).returning();
     if (!user) throw new Error("failed to seed user");
     await harness.db.insert(profiles).values({ userId: user.id, displayName: name });
+    await harness.db.insert(accounts).values({
+      id: crypto.randomUUID(),
+      userId: user.id,
+      accountId: `google-${crypto.randomUUID()}`,
+      providerId: "google",
+    });
     return user;
   }
 
@@ -62,7 +69,7 @@ describe("the players list, scoped to a squad", () => {
     const outsider = await seedPerson("Outsider");
     const squad = await seedSquad("Mandem", [ada.id, grace.id], ada.id);
 
-    const listed = await createPlayerService(harness.db).list(squad.id);
+    const listed = await createPlayerService(harness.db).list(squad.id, ada.id);
 
     expect(listed.map((player) => player.displayName).sort()).toEqual(["Ada", "Grace"]);
     expect(listed.map((player) => player.displayName)).not.toContain("Outsider");
@@ -83,11 +90,28 @@ describe("the players list, scoped to a squad", () => {
     expect(listed.map((player) => player.displayName).sort()).toEqual(["Ada", "Outsider"]);
   });
 
-  /** An empty squad is not an error and not everybody — it is nobody. */
-  it("returns nobody for a squad with no members", async () => {
+  it("does not offer an anonymised account tombstone in live roster pickers", async () => {
+    const deleted = await seedPerson("Deleted");
+    await harness.db.delete(accounts).where(eq(accounts.userId, deleted.id));
+
+    await expect(createPlayerService(harness.db).list()).resolves.toEqual([]);
+  });
+
+  /** An empty squad has no authorised roster viewer; creator ownership is not membership. */
+  it("does not expose an empty squad through its creator id", async () => {
     const ada = await seedPerson("Ada");
     const empty = await seedSquad("Empty", [], ada.id);
 
-    expect(await createPlayerService(harness.db).list(empty.id)).toEqual([]);
+    await expect(createPlayerService(harness.db).list(empty.id, ada.id))
+      .rejects.toMatchObject({ code: "not_a_squad_member" });
+  });
+
+  it("refuses to disclose a squad roster to an authenticated non-member", async () => {
+    const owner = await seedPerson("Owner");
+    const outsider = await seedPerson("Outsider");
+    const squad = await seedSquad("Private roster", [owner.id], owner.id);
+
+    await expect(createPlayerService(harness.db).list(squad.id, outsider.id))
+      .rejects.toMatchObject({ code: "not_a_squad_member" });
   });
 });

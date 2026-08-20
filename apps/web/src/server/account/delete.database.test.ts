@@ -21,6 +21,8 @@ import {
   anonymisedEmail,
   cancelledMatchIds,
   deleteAccount,
+  isPostgresDeadlock,
+  retryPostgresDeadlock,
 } from "./delete";
 
 const NOW = new Date("2026-08-17T18:00:00.000Z");
@@ -192,7 +194,7 @@ describe("account deletion against a real database", () => {
     it("transfers to a confirmed squad member and names them", async () => {
       const host = await seedUser("Host");
       const heir = await seedUser("Heir");
-      const { match } = await seedHostedMatch(host.id, [heir.id]);
+      const { match, squad } = await seedHostedMatch(host.id, [heir.id]);
 
       const outcome = await deleteAccount(harness.db, { userId: host.id, now: NOW });
 
@@ -207,6 +209,10 @@ describe("account deletion against a real database", () => {
       const [moved] = await harness.db.select().from(matches).where(eq(matches.id, match.id));
       expect(moved?.hostId).toBe(heir.id);
       expect(moved?.status).not.toBe("cancelled");
+      const [owned] = await harness.db.select().from(squads).where(eq(squads.id, squad.id));
+      expect(owned?.createdBy).toBe(heir.id);
+      expect(await harness.db.select().from(squadMembers)
+        .where(eq(squadMembers.userId, host.id))).toHaveLength(0);
     });
 
     it("cancels when nobody is eligible, and says why without naming anybody", async () => {
@@ -278,6 +284,18 @@ describe("account deletion against a real database", () => {
       expect(roster.map((row) => row.userId)).toEqual([host.id]);
     });
 
+    it("leaves squad rosters too, so a tombstone consumes no live member slot", async () => {
+      const host = await seedUser("Host");
+      const leaver = await seedUser("Leaver");
+      const { squad } = await seedHostedMatch(host.id, [leaver.id]);
+
+      await deleteAccount(harness.db, { userId: leaver.id, now: NOW });
+
+      const members = await harness.db.select().from(squadMembers)
+        .where(eq(squadMembers.squadId, squad.id));
+      expect(members.map((row) => row.userId)).toEqual([host.id]);
+    });
+
     /** History is the reason anonymise was chosen over hard delete. It must survive. */
     it("keeps the roster of a finished match, which is the whole argument for anonymising", async () => {
       const host = await seedUser("Host");
@@ -291,6 +309,27 @@ describe("account deletion against a real database", () => {
       const roster = await harness.db.select().from(matchPlayers)
         .where(eq(matchPlayers.matchId, match.id));
       expect(roster.map((row) => row.userId).sort()).toEqual([host.id, leaver.id].sort());
+    });
+
+    it("keeps checked-in history when an account is deleted during a live match", async () => {
+      const host = await seedUser("Host");
+      const leaver = await seedUser("Leaver");
+      const { match } = await seedHostedMatch(
+        host.id, [leaver.id], new Date(NOW.getTime() - 30 * 60_000),
+      );
+      const checkedInAt = new Date(NOW.getTime() - 20 * 60_000);
+      await harness.db.update(matchPlayers).set({ checkedInAt, attendance: "present" })
+        .where(eq(matchPlayers.userId, leaver.id));
+
+      await deleteAccount(harness.db, { userId: leaver.id, now: NOW });
+
+      const [historical] = await harness.db.select().from(matchPlayers)
+        .where(eq(matchPlayers.userId, leaver.id));
+      expect(historical).toMatchObject({
+        matchId: match.id,
+        checkedInAt,
+        attendance: "present",
+      });
     });
 
     /**
@@ -342,5 +381,24 @@ describe("account deletion against a real database", () => {
   it("refuses an account that is not there", async () => {
     await expect(deleteAccount(harness.db, { userId: crypto.randomUUID(), now: NOW }))
       .rejects.toBeInstanceOf(ApiError);
+  });
+
+  it("retries a deadlocked transaction without retrying unrelated failures", async () => {
+    let attempts = 0;
+    const result = await retryPostgresDeadlock(async () => {
+      attempts += 1;
+      if (attempts < 3) throw { code: "40P01" };
+      return "committed";
+    });
+    expect(result).toBe("committed");
+    expect(attempts).toBe(3);
+    expect(isPostgresDeadlock({ cause: { code: "40P01" } })).toBe(true);
+
+    let ordinaryAttempts = 0;
+    await expect(retryPostgresDeadlock(async () => {
+      ordinaryAttempts += 1;
+      throw new Error("business failure");
+    })).rejects.toThrow("business failure");
+    expect(ordinaryAttempts).toBe(1);
   });
 });

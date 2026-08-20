@@ -63,6 +63,7 @@ describe("rating write and reveal against a real database", () => {
   async function seedWorld(revealAt = new Date(NOW.getTime() + 60 * 60_000)) {
     const rater = await seedUser("Rater");
     const secondRater = await seedUser("Second");
+    const thirdRater = await seedUser("Third");
     const ratee = await seedUser("Ratee");
     const squad = inserted(await harness.db.insert(squads).values({
       name: "Ratings FC",
@@ -70,7 +71,8 @@ describe("rating write and reveal against a real database", () => {
       createdBy: rater.id,
     }).returning(), "squad");
     await harness.db.insert(squadMembers).values(
-      [rater.id, secondRater.id, ratee.id].map((userId) => ({ squadId: squad.id, userId })),
+      [rater.id, secondRater.id, thirdRater.id, ratee.id]
+        .map((userId) => ({ squadId: squad.id, userId })),
     );
     const venue = inserted(await harness.db.insert(venues).values({
       name: "Field", area: "Campus", lat: 42.93, lng: -85.58,
@@ -90,13 +92,14 @@ describe("rating write and reveal against a real database", () => {
     const playerRows = await harness.db.insert(matchPlayers).values([
       { matchId: match.id, userId: rater.id, rsvp: "in", checkedInAt: KICKOFF },
       { matchId: match.id, userId: secondRater.id, rsvp: "in", checkedInAt: KICKOFF },
+      { matchId: match.id, userId: thirdRater.id, rsvp: "in", checkedInAt: KICKOFF },
       { matchId: match.id, userId: ratee.id, rsvp: "in", checkedInAt: KICKOFF },
     ]).returning();
     const raterPlayer = playerRows.find((row) => row.userId === rater.id);
     const secondPlayer = playerRows.find((row) => row.userId === secondRater.id);
     const rateePlayer = playerRows.find((row) => row.userId === ratee.id);
     if (!raterPlayer || !secondPlayer || !rateePlayer) throw new Error("Failed to seed roster");
-    return { match, rater, secondRater, ratee, raterPlayer, secondPlayer, rateePlayer };
+    return { match, rater, secondRater, thirdRater, ratee, raterPlayer, secondPlayer, rateePlayer };
   }
 
   it("names the 24-hour policy and the integer persistence boundary", () => {
@@ -263,7 +266,7 @@ describe("rating write and reveal against a real database", () => {
     expect(histories).toHaveLength(0);
   });
 
-  it("aggregates two raters and moves the profile only at reveal", async () => {
+  it("stores two raters but waits for a third before moving the profile", async () => {
     const world = await seedWorld(new Date(NOW.getTime() + 60_000));
     for (const [raterId, stars] of [[world.rater.id, 5], [world.secondRater.id, 4]] as const) {
       await submitRating(harness.db, {
@@ -285,9 +288,31 @@ describe("rating write and reveal against a real database", () => {
     const [after] = await harness.db.select().from(profiles)
       .where(eq(profiles.userId, world.ratee.id));
     const [history] = await harness.db.select().from(ratingHistory);
-    expect(after?.rating).toBeGreaterThan(80);
+    expect(after?.rating).toBe(80);
     expect(history?.raterCount).toBe(2);
     expect(history?.matchScore).toBe(93);
+  });
+
+  it("moves the profile when the third rating arrives", async () => {
+    const world = await seedWorld(new Date(NOW.getTime() + 60_000));
+    for (const raterId of [world.rater.id, world.secondRater.id, world.thirdRater.id]) {
+      await submitRating(harness.db, {
+        matchId: world.match.id,
+        playerId: world.rateePlayer.id,
+        raterId,
+        input: { stars: 5 },
+        now: NOW,
+      });
+    }
+
+    await revealRatings(harness.db, {
+      matchId: world.match.id,
+      now: new Date(NOW.getTime() + 2 * 60_000),
+    });
+
+    const [after] = await harness.db.select().from(profiles)
+      .where(eq(profiles.userId, world.ratee.id));
+    expect(after?.rating).toBeGreaterThan(80);
   });
 
   it("places an older kickoff chronologically when later matches revealed first", async () => {

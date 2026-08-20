@@ -1,5 +1,5 @@
-import { and, eq, ilike, isNull, or, sql } from "drizzle-orm";
-import { squadMembers, squads, type Db } from "@campus-ball/db";
+import { and, asc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import { accounts, squadMembers, squads, type Db } from "@campus-ball/db";
 import { normalizeSquadHandle } from "@campus-ball/shared/squad";
 import type { CreateSquadInput, Squad, SquadSearchResult } from "@campus-ball/shared";
 import { ApiError } from "../errors";
@@ -23,8 +23,15 @@ import type { DbLike } from "../match/repository";
  * `memberIds` for the same reason, so the two agree by construction rather than by upkeep.
  */
 const memberCount = sql<number>`(
-  select count(*)::int from ${squadMembers} where ${squadMembers.squadId} = ${squads.id}
+  select count(*)::int from ${squadMembers}
+  where ${squadMembers.squadId} = ${squads.id}
+    and exists (
+      select 1 from ${accounts} where ${accounts.userId} = ${squadMembers.userId}
+    )
 )`;
+
+/** A squad name is at most 40 characters, so a longer discovery needle cannot add a match. */
+export const MAX_SQUAD_SEARCH_LENGTH = 40;
 
 export async function listMySquads(db: Db, userId: string): Promise<Squad[]> {
   const rows = await db
@@ -70,8 +77,18 @@ export async function listMySquads(db: Db, userId: string): Promise<Squad[]> {
 export async function searchSquads(db: Db, query: string): Promise<SquadSearchResult[]> {
   const needle = query.trim();
   if (needle === "") return [];
+  if (needle.length > MAX_SQUAD_SEARCH_LENGTH) {
+    throw new ApiError(
+      "validation_failed",
+      `Squad search must be ${MAX_SQUAD_SEARCH_LENGTH} characters or fewer`,
+    );
+  }
 
-  const pattern = `%${needle}%`;
+  // `%` and `_` are SQL wildcards, not user-facing search syntax. Without escaping them,
+  // searching for either character turns this deliberately non-directory endpoint into a
+  // directory of every squad. PostgreSQL uses backslash as LIKE's default escape character.
+  const literalNeedle = needle.replace(/[\\%_]/g, "\\$&");
+  const pattern = `%${literalNeedle}%`;
   const rows = await db
     .select({
       id: squads.id,
@@ -115,31 +132,47 @@ export async function createSquad(
     throw new ApiError("validation_failed", "That name has no letters or numbers in it");
   }
 
-  return db.transaction(async (tx) => {
-    const [existing] = await tx
-      .select({ id: squads.id })
-      .from(squads)
-      .where(eq(squads.normalizedHandle, handle));
-    if (existing) {
+  try {
+    return await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select({ id: squads.id })
+        .from(squads)
+        .where(eq(squads.normalizedHandle, handle));
+      if (existing) {
+        throw new ApiError("validation_failed", "A squad with that name already exists");
+      }
+
+      const [squad] = await tx.insert(squads).values({
+        name: args.input.name,
+        normalizedHandle: handle,
+        createdBy: args.userId,
+      }).returning();
+      if (!squad) throw new Error("Squad insert returned no row");
+      await tx.insert(squadMembers).values({ squadId: squad.id, userId: args.userId });
+
+      return {
+        id: squad.id,
+        name: squad.name,
+        handle: squad.normalizedHandle,
+        memberCount: 1,
+        isArchived: false,
+        isOwner: true,
+      };
+    });
+  } catch (error) {
+    // The pre-check gives the common path a useful message, while the unique index settles
+    // concurrent creates. Map the loser's 23505 to the same contract error instead of leaking
+    // it as a generic 500.
+    if (isUniqueConstraintViolation(error)) {
       throw new ApiError("validation_failed", "A squad with that name already exists");
     }
+    throw error;
+  }
+}
 
-    const [squad] = await tx.insert(squads).values({
-      name: args.input.name,
-      normalizedHandle: handle,
-      createdBy: args.userId,
-    }).returning();
-    await tx.insert(squadMembers).values({ squadId: squad!.id, userId: args.userId });
-
-    return {
-      id: squad!.id,
-      name: squad!.name,
-      handle: squad!.normalizedHandle,
-      memberCount: 1,
-      isArchived: false,
-      isOwner: true,
-    };
-  });
+export function isUniqueConstraintViolation(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "code" in error &&
+    (error as { code?: unknown }).code === "23505";
 }
 
 /**
@@ -166,7 +199,10 @@ export async function joinSquad(
     const [counted] = await tx
       .select({ value: sql<number>`count(*)::int` })
       .from(squadMembers)
-      .where(eq(squadMembers.squadId, args.squadId));
+      .where(and(
+        eq(squadMembers.squadId, args.squadId),
+        inArray(squadMembers.userId, tx.select({ userId: accounts.userId }).from(accounts)),
+      ));
 
     return {
       id: squad.id,
@@ -190,9 +226,39 @@ export async function joinSquad(
  */
 export async function joinSquadMembership(
   db: DbLike,
-  args: { squadId: string; userId: string },
+  args: {
+    squadId: string;
+    userId: string;
+    /** Only Better Auth's user-creation transaction may precede the account insert. */
+    accountIsBeingCreated?: boolean;
+  },
 ): Promise<{ squad: typeof squads.$inferSelect; inserted: boolean }> {
-  const [squad] = await db.select().from(squads).where(eq(squads.id, args.squadId));
+  /**
+   * Lock the identity before the squad, matching account deletion's order. A request may
+   * already have authenticated while account deletion was starting; requiring the durable
+   * account row here prevents that in-flight request from recreating a live membership for a
+   * tombstone after deletion took its membership snapshot.
+   */
+  if (!args.accountIsBeingCreated) {
+    const activeAccounts = await db
+      .select({ id: accounts.id })
+      .from(accounts)
+      .where(eq(accounts.userId, args.userId))
+      .orderBy(asc(accounts.id))
+      .for("update");
+    if (activeAccounts.length === 0) {
+      throw new ApiError("not_found", "Account not found");
+    }
+  }
+
+  /**
+   * Last-member departure takes this same lock before archiving. Without it, a join can read
+   * an active squad, wait while the last member archives it, then insert after the archive
+   * commits. Serialising the check and insert makes "archived squads cannot be joined" true
+   * under concurrency rather than only in sequential tests.
+   */
+  const [squad] = await db.select().from(squads).where(eq(squads.id, args.squadId))
+    .for("update");
   if (!squad) throw new ApiError("squad_not_found", "Squad not found");
   if (squad.archivedAt !== null) {
     throw new ApiError("squad_archived", "This squad has been archived");

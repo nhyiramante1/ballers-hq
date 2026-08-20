@@ -1,5 +1,5 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
-import { events, matchPlayers, matches, squadMembers, squads, users, venues } from "@campus-ball/db";
+import { accounts, events, matchPlayers, matches, squadMembers, squads, users, venues } from "@campus-ball/db";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -36,6 +36,12 @@ describe("leaveSquad against a real database", () => {
       email: `${name.toLowerCase().replace(/\W/g, "")}-${crypto.randomUUID()}@example.com`,
       emailVerified: false,
     }).returning();
+    await harness.db.insert(accounts).values({
+      id: crypto.randomUUID(),
+      userId: user!.id,
+      accountId: `google-${crypto.randomUUID()}`,
+      providerId: "google",
+    });
     return user!;
   }
 
@@ -85,6 +91,36 @@ describe("leaveSquad against a real database", () => {
 
     const rows = await harness.db.select().from(squadMembers).where(eq(squadMembers.squadId, squad.id));
     expect(rows).toEqual([]);
+  });
+
+  it("transfers squad ownership to the longest-standing remaining member", async () => {
+    const owner = await seedUser("Owner");
+    const first = await seedUser("First");
+    const second = await seedUser("Second");
+    const squad = await seedSquadWith([owner.id, first.id, second.id], owner.id);
+    await harness.db.update(squadMembers)
+      .set({ joinedAt: new Date("2026-01-01T00:00:00.000Z") })
+      .where(and(eq(squadMembers.squadId, squad.id), eq(squadMembers.userId, first.id)));
+    await harness.db.update(squadMembers)
+      .set({ joinedAt: new Date("2026-02-01T00:00:00.000Z") })
+      .where(and(eq(squadMembers.squadId, squad.id), eq(squadMembers.userId, second.id)));
+
+    await leaveSquad(harness.db, { squadId: squad.id, userId: owner.id });
+
+    const [after] = await harness.db.select().from(squads).where(eq(squads.id, squad.id));
+    expect(after?.createdBy).toBe(first.id);
+    expect(after?.archivedAt).toBeNull();
+  });
+
+  it("archives a squad when its last member leaves", async () => {
+    const owner = await seedUser("Owner");
+    const squad = await seedSquadWith([owner.id], owner.id);
+    const now = new Date("2026-08-20T12:00:00.000Z");
+
+    await leaveSquad(harness.db, { squadId: squad.id, userId: owner.id, now });
+
+    const [after] = await harness.db.select().from(squads).where(eq(squads.id, squad.id));
+    expect(after?.archivedAt).toEqual(now);
   });
 
   /**

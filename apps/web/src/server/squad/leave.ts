@@ -1,5 +1,6 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import {
+  accounts,
   events,
   matchPlayers,
   matches,
@@ -13,7 +14,7 @@ import { acceptsMatchActions } from "@campus-ball/shared/match-rules";
 import { LEGACY_SQUAD_HANDLE } from "@campus-ball/shared/squad";
 import type { LeaveSquadOutcome } from "@campus-ball/shared";
 import { ApiError } from "../errors";
-import { loadMatchForUpdate, recordEvent } from "../match/repository";
+import { loadMatchForUpdate, recordEvent, type DbLike } from "../match/repository";
 import { deriveStatus } from "../match/state";
 import { transferHostLocked, type HostCandidate } from "../match/host";
 import { assertCancellationAllowed } from "../qstash/service";
@@ -83,6 +84,68 @@ export function squadLeaveCancellationReason(): string {
   return "The host left the squad and nobody else was confirmed to take it on.";
 }
 
+export type SquadDeparture = {
+  remainingMemberIds: string[];
+  newOwnerId: string | null;
+  archived: boolean;
+};
+
+/** Remove a membership and apply the owner-approved succession rule under one squad lock. */
+export async function removeSquadMembershipLocked(
+  tx: DbLike,
+  args: { squadId: string; userId: string; now: Date; allowLegacyDeparture?: boolean },
+): Promise<SquadDeparture> {
+  const [squad] = await tx
+    .select({
+      id: squads.id,
+      normalizedHandle: squads.normalizedHandle,
+      createdBy: squads.createdBy,
+      archivedAt: squads.archivedAt,
+    })
+    .from(squads)
+    .where(eq(squads.id, args.squadId))
+    .for("update");
+  if (!squad) throw new ApiError("squad_not_found", "Squad not found");
+  if (!args.allowLegacyDeparture && squad.normalizedHandle === LEGACY_SQUAD_HANDLE) {
+    throw new ApiError("validation_failed", "You cannot leave the squad everyone starts in.");
+  }
+
+  const removed = await tx.delete(squadMembers).where(and(
+    eq(squadMembers.squadId, args.squadId),
+    eq(squadMembers.userId, args.userId),
+  )).returning({ id: squadMembers.id });
+  if (removed.length === 0) {
+    throw new ApiError("not_a_squad_member", "You are not in this squad");
+  }
+
+  const remaining = await tx
+    .select({ userId: squadMembers.userId, joinedAt: squadMembers.joinedAt })
+    .from(squadMembers)
+    .where(and(
+      eq(squadMembers.squadId, args.squadId),
+      inArray(squadMembers.userId, tx.select({ userId: accounts.userId }).from(accounts)),
+    ))
+    .orderBy(asc(squadMembers.joinedAt), asc(squadMembers.userId));
+  const remainingMemberIds = remaining.map((row) => row.userId);
+
+  let newOwnerId: string | null = null;
+  let archived = false;
+  const successor = remaining[0];
+  if (!successor) {
+    archived = true;
+    await tx.update(squads).set({ archivedAt: squad.archivedAt ?? args.now })
+      .where(eq(squads.id, args.squadId));
+  } else if (!remainingMemberIds.includes(squad.createdBy)) {
+    // Also repairs a squad left behind by an older deployment where the owner had already
+    // departed but `createdBy` was not updated.
+    newOwnerId = successor.userId;
+    await tx.update(squads).set({ createdBy: successor.userId })
+      .where(eq(squads.id, args.squadId));
+  }
+
+  return { remainingMemberIds, newOwnerId, archived };
+}
+
 /**
  * Removes the membership and resolves every future match the leaver was hosting.
  *
@@ -109,11 +172,6 @@ export async function leaveSquad(
   const now = args.now ?? new Date();
 
   return db.transaction(async (tx) => {
-    const [squad] = await tx
-      .select({ id: squads.id, normalizedHandle: squads.normalizedHandle })
-      .from(squads).where(eq(squads.id, args.squadId));
-    if (!squad) throw new ApiError("squad_not_found", "Squad not found");
-
     /**
      * **The legacy squad cannot be left — CV-67.**
      *
@@ -140,28 +198,8 @@ export async function leaveSquad(
      * name for a refusal that already reads clearly. Worth revisiting if a second reason to
      * refuse a leave ever appears.
      */
-    if (squad.normalizedHandle === LEGACY_SQUAD_HANDLE) {
-      throw new ApiError(
-        "validation_failed",
-        "You cannot leave the squad everyone starts in.",
-      );
-    }
-
-    const [membership] = await tx
-      .select({ userId: squadMembers.userId })
-      .from(squadMembers)
-      .where(and(eq(squadMembers.squadId, args.squadId), eq(squadMembers.userId, args.userId)));
-    if (!membership) throw new ApiError("not_a_squad_member", "You are not in this squad");
-
-    await tx.delete(squadMembers).where(
-      and(eq(squadMembers.squadId, args.squadId), eq(squadMembers.userId, args.userId)),
-    );
-
-    const remaining = await tx
-      .select({ userId: squadMembers.userId })
-      .from(squadMembers)
-      .where(eq(squadMembers.squadId, args.squadId));
-    const remainingMemberIds = remaining.map((row) => row.userId);
+    const departure = await removeSquadMembershipLocked(tx, { ...args, now });
+    const { remainingMemberIds } = departure;
 
     const hosted = await tx
       .select({ id: matches.id, slug: matches.slug })
@@ -282,6 +320,8 @@ export async function leaveSquad(
       userId: args.userId,
       payload: {
         squadId: args.squadId,
+        newOwnerId: departure.newOwnerId,
+        archived: departure.archived,
         transferred: transferred.map((entry) => entry.matchId),
         cancelled: cancelled.map((entry) => entry.matchId),
       },

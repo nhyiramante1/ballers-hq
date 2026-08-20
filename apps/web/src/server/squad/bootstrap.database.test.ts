@@ -1,5 +1,5 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
-import { squadMembers, squads, users } from "@campus-ball/db";
+import { accounts, squadMembers, squads, users } from "@campus-ball/db";
 import { LEGACY_SQUAD_HANDLE, LEGACY_SQUAD_NAME } from "@campus-ball/shared/squad";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
@@ -29,6 +29,12 @@ describe("legacy squad membership against a real database", () => {
       email: `${name.toLowerCase()}-${crypto.randomUUID()}@example.com`,
       emailVerified: false,
     }).returning();
+    await harness.db.insert(accounts).values({
+      id: crypto.randomUUID(),
+      userId: user!.id,
+      accountId: `google-${crypto.randomUUID()}`,
+      providerId: "google",
+    });
     return user!;
   }
 
@@ -83,6 +89,21 @@ describe("legacy squad membership against a real database", () => {
       legacyMembers: 3,
       missingUserIds: [],
     });
+  });
+
+  it("does not audit or resurrect an account tombstone", async () => {
+    await seedLegacySquad();
+    const deleted = await seedUser("Deleted");
+    await harness.db.delete(accounts).where(eq(accounts.userId, deleted.id));
+
+    await expect(backfillLegacySquadMemberships(harness.db)).resolves.toBe(0);
+    await expect(auditLegacySquadMemberships(harness.db)).resolves.toMatchObject({
+      totalUsers: 1,
+      legacyMembers: 1,
+      missingUserIds: [],
+    });
+    expect(await harness.db.select().from(squadMembers)
+      .where(eq(squadMembers.userId, deleted.id))).toHaveLength(0);
   });
 
   /**

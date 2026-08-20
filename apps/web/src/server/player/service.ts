@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 import {
+  accounts,
   getDb,
   matchPlayers,
   matches,
@@ -188,8 +189,8 @@ export function profilePatch(input: UpdateProfileInput): ProfilePatch {
 
 export type PlayerService = {
   get(playerId: string): Promise<PlayerSummary>;
-  /** CV-79: absent lists every registered profile; a `squadId` lists that squad's members. */
-  list(squadId?: string): Promise<PlayerSummary[]>;
+  /** CV-79: absent lists every registered profile; a `squadId` lists that viewer's squad. */
+  list(squadId?: string, viewerId?: string): Promise<PlayerSummary[]>;
   /** CB-31. Editing your own profile; the caller is the session user, never a path parameter. */
   update(playerId: string, input: UpdateProfileInput): Promise<PlayerSummary>;
 };
@@ -263,7 +264,7 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
       return service.get(playerId);
     },
 
-    async list(squadId?: string) {
+    async list(squadId?: string, viewerId?: string) {
       /**
        * **Unfiltered means every registered profile, and that is no longer "the squad" — CV-79.**
        *
@@ -274,6 +275,19 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
        *
        * The demo account stays excluded either way: it is not a person in either reading.
        */
+      if (squadId) {
+        // Search deliberately exposes only discovery data. Requiring membership here prevents
+        // an authenticated stranger from turning a search-result id into the squad's roster.
+        // Keep this in the service, not only the route, so another caller cannot bypass it.
+        const [membership] = viewerId ? await db
+          .select({ id: squadMembers.id })
+          .from(squadMembers)
+          .where(and(eq(squadMembers.squadId, squadId), eq(squadMembers.userId, viewerId))) : [];
+        if (!membership) {
+          throw new ApiError("not_a_squad_member", "You are not in this squad");
+        }
+      }
+
       const views = await db
         .select({
           userId: users.id,
@@ -285,6 +299,10 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
         .innerJoin(profiles, eq(profiles.userId, users.id))
         .where(and(
           ne(users.id, DEMO_HOST_ID),
+          // Account deletion anonymises the user/profile rows for history but removes every
+          // OAuth account. A tombstone is therefore not a registered profile for either the
+          // invite picker or a live squad roster.
+          inArray(users.id, db.select({ userId: accounts.userId }).from(accounts)),
           squadId
             ? inArray(users.id, db.select({ userId: squadMembers.userId })
                 .from(squadMembers).where(eq(squadMembers.squadId, squadId)))

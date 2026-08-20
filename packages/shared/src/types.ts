@@ -55,10 +55,10 @@ export const MAX_RATING = 99;
 export const START_RATING = 80;
 
 /**
- * One rating is attributable to one person; two or more expose only an aggregate mean.
+ * Below three, even an aggregate plus rater names can reveal individual scores by arithmetic.
  * Ratings are still stored below this threshold and become active once it is reached.
  */
-export const MIN_RATERS_TO_APPLY = 2;
+export const MIN_RATERS_TO_APPLY = 3;
 
 /** The most recent qualifying performances that contribute to a player's skill rating. */
 export const RATING_WINDOW_MATCHES = 10;

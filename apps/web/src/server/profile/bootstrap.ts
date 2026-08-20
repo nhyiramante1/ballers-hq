@@ -62,7 +62,10 @@ export function withProfileCreation(
 /** Application rows that must exist before a newly authenticated account can be used. */
 export async function bootstrapApplicationUser(db: DbLike, seed: ProfileSeed): Promise<void> {
   await db.insert(profiles).values(seed);
-  await ensureLegacySquadMembership(db, seed.userId);
+  // Better Auth creates the OAuth account immediately after this user hook, inside this same
+  // transaction. The explicit flag is narrower than allowing ordinary joins to bypass the
+  // active-account lock that protects concurrent account deletion.
+  await ensureLegacySquadMembership(db, seed.userId, { accountIsBeingCreated: true });
 }
 
 /**

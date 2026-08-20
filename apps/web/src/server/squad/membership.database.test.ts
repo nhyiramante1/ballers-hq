@@ -1,9 +1,15 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
-import { squadMembers, squads, users } from "@campus-ball/db";
+import { accounts, squadMembers, squads, users } from "@campus-ball/db";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { createSquad, joinSquad, listMySquads, searchSquads } from "./membership";
+import {
+  createSquad,
+  isUniqueConstraintViolation,
+  joinSquad,
+  listMySquads,
+  searchSquads,
+} from "./membership";
 import { ApiError } from "../errors";
 
 /**
@@ -33,6 +39,12 @@ describe("squad membership against a real database", () => {
       email: `${name.toLowerCase()}-${crypto.randomUUID()}@example.com`,
       emailVerified: false,
     }).returning();
+    await harness.db.insert(accounts).values({
+      id: crypto.randomUUID(),
+      userId: user!.id,
+      accountId: `google-${crypto.randomUUID()}`,
+      providerId: "google",
+    });
     return user!;
   }
 
@@ -82,6 +94,12 @@ describe("squad membership against a real database", () => {
         createSquad(harness.db, { userId: owner.id, input: { name: "!!!" } }),
       ).rejects.toThrow(ApiError);
     });
+
+    it("recognises the database race loser so it can receive the normal collision error", () => {
+      expect(isUniqueConstraintViolation({ code: "23505" })).toBe(true);
+      expect(isUniqueConstraintViolation({ code: "40P01" })).toBe(false);
+      expect(isUniqueConstraintViolation(new Error("boom"))).toBe(false);
+    });
   });
 
   describe("listMySquads", () => {
@@ -94,6 +112,18 @@ describe("squad membership against a real database", () => {
 
       const [mine] = await listMySquads(harness.db, owner.id);
       expect(mine!.memberCount).toBe(2);
+    });
+
+    it("does not count an old anonymised membership as a live squad member", async () => {
+      const owner = await seedUser("Owner");
+      const deleted = await seedUser("Deleted");
+      const squad = await createSquad(harness.db, { userId: owner.id, input: { name: "Calvin Ballers" } });
+      await joinSquad(harness.db, { squadId: squad.id, userId: deleted.id });
+      // Reproduce a tombstone left by the older account-deletion implementation.
+      await harness.db.delete(accounts).where(eq(accounts.userId, deleted.id));
+
+      const [mine] = await listMySquads(harness.db, owner.id);
+      expect(mine?.memberCount).toBe(1);
     });
 
     it("omits squads the viewer is not in", async () => {
@@ -154,6 +184,20 @@ describe("squad membership against a real database", () => {
       await expect(searchSquads(harness.db, "   ")).resolves.toEqual([]);
     });
 
+    it("treats SQL wildcard characters as text rather than as an all-squads query", async () => {
+      const owner = await seedUser("Owner");
+      await createSquad(harness.db, { userId: owner.id, input: { name: "Calvin Ballers" } });
+      await createSquad(harness.db, { userId: owner.id, input: { name: "Monday 5v5s" } });
+
+      await expect(searchSquads(harness.db, "%")).resolves.toEqual([]);
+      await expect(searchSquads(harness.db, "_")).resolves.toEqual([]);
+    });
+
+    it("bounds the search query before it reaches SQL", async () => {
+      await expect(searchSquads(harness.db, "x".repeat(41)))
+        .rejects.toMatchObject({ code: "validation_failed" });
+    });
+
     it("hides an archived squad, because joining one is refused", async () => {
       const owner = await seedUser("Owner");
       const squad = await createSquad(harness.db, { userId: owner.id, input: { name: "Calvin Ballers" } });
@@ -173,6 +217,20 @@ describe("squad membership against a real database", () => {
 
       expect(joined.memberCount).toBe(2);
       expect(joined.isOwner).toBe(false);
+    });
+
+    it("does not recreate squad membership for a deleted account", async () => {
+      const owner = await seedUser("Owner");
+      const deleted = await seedUser("Deleted");
+      const squad = await createSquad(harness.db, {
+        userId: owner.id, input: { name: "Calvin Ballers" },
+      });
+      await harness.db.delete(accounts).where(eq(accounts.userId, deleted.id));
+
+      await expect(joinSquad(harness.db, { squadId: squad.id, userId: deleted.id }))
+        .rejects.toMatchObject({ code: "not_found" });
+      expect(await harness.db.select().from(squadMembers)
+        .where(eq(squadMembers.userId, deleted.id))).toHaveLength(0);
     });
 
     /**

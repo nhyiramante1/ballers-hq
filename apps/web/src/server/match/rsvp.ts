@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { matchPlayers, matchRoles, matches } from "@campus-ball/db";
+import { matchPlayers, matchRoles, matches, squadMembers } from "@campus-ball/db";
 import type { Db } from "@campus-ball/db";
 import type { MatchStatus, Rsvp } from "@campus-ball/shared";
 import { ApiError } from "../errors";
@@ -63,7 +63,7 @@ export async function setRsvp(
 
   return db.transaction(async (tx) => {
     const before = await loadMatchForUpdate(tx, args.matchId);
-    const [match] = await tx.select({ hostId: matches.hostId }).from(matches)
+    const [match] = await tx.select({ hostId: matches.hostId, squadId: matches.squadId }).from(matches)
       .where(eq(matches.id, args.matchId));
     if (!match) throw new ApiError("not_found", "Match not found");
     if (args.mustBeHost && match.hostId !== args.userId) {
@@ -72,6 +72,22 @@ export async function setRsvp(
     const statusBefore = deriveStatus(before.facts, before.players, before.roles, now);
 
     const existing = before.players.find((p) => p.userId === args.userId);
+    if ((!existing || !countsAsConfirmed(existing)) && match.hostId !== args.userId) {
+      const [membership] = await tx
+        .select({ id: squadMembers.id })
+        .from(squadMembers)
+        .where(and(
+          eq(squadMembers.squadId, match.squadId),
+          eq(squadMembers.userId, args.userId),
+        ));
+      if (!membership) {
+        // Match reads use not_found for the same viewer: admitting that the id is valid here
+        // would reopen the privacy boundary through a write endpoint. A former member with an
+        // accepted commitment may still adjust or withdraw it, but an old `out` row is not a
+        // standing invitation to rejoin without squad membership.
+        throw new ApiError("not_found", "Match not found");
+      }
+    }
     const decision = decideRsvp(
       before.facts,
       before.players,

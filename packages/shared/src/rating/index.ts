@@ -80,8 +80,8 @@ export function ratingMatchWeight(raterCount: number): number {
  * Recomputes a player's rating from stored match aggregates rather than incrementally.
  *
  * Input is chronological. Sub-threshold matches remain stored but dormant, and do not
- * consume one of the window positions. Recomputing means a lone rating becomes active
- * naturally when a second arrives and an eleventh match removes the first entirely.
+ * consume one of the window positions. Recomputing means sub-threshold ratings become active
+ * naturally when the minimum arrives and an eleventh qualifying match removes the first.
  */
 export function computePlayerRating(matches: readonly MatchRatingAggregate[]): number {
   for (const match of matches) {
