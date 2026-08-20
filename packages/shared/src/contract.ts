@@ -359,6 +359,13 @@ export type DeleteAccountOutcome = z.infer<typeof deleteAccountOutcomeSchema>;
  * ------------------------------------------------------------------ */
 
 export const createMatchInput = z.object({
+  /**
+   * The squad this ball belongs to. A caller may omit it only while the viewer belongs to
+   * exactly one active squad; the server refuses to guess once there is a real choice.
+   * Keeping that narrow fallback lets today's single-squad create screens continue working
+   * until the design-owned selector lands.
+   */
+  squadId: id.optional(),
   venueId: id,
   kickoffAt: isoDateTime,
   durationMin: z.number().int().positive().default(90),

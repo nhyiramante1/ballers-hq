@@ -81,6 +81,31 @@ describe('createHttpMatchApi', () => {
     );
   });
 
+  it('forwards the selected squad when calling ball', async () => {
+    const match = createFixtureState().matches[0];
+    if (!match) throw new Error('Missing match fixture');
+    const input = {
+      squadId: match.squad.id,
+      venueId: match.venue.id,
+      kickoffAt: match.kickoffAt,
+      durationMin: 90,
+      minPlayers: 10,
+      maxPlayers: 14,
+      teamMode: 'auto' as const,
+      requiredRoles: ['ball' as const],
+      notes: null,
+    };
+    const fetcher = vi.fn(async () => Response.json(match));
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+
+    await api.createMatch(input);
+
+    expect(fetcher).toHaveBeenCalledWith(
+      'https://ball.example/api/matches',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify(input) }),
+    );
+  });
+
   it('posts one peer rating to the player-scoped contract route', async () => {
     const matchId = crypto.randomUUID();
     const playerId = crypto.randomUUID();

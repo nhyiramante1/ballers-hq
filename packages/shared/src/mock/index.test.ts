@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  createMatchInput,
   matchDetailSchema,
   matchSummarySchema,
   playerSummarySchema,
@@ -252,6 +253,15 @@ describe("a match belongs to a squad", () => {
     notes: null,
   });
 
+  it("accepts a UUID squad selection and rejects a malformed one at the contract boundary", () => {
+    const venueId = "30000000-0000-4000-8000-000000000001";
+    expect(createMatchInput.safeParse({
+      ...draft(venueId), squadId: "60000000-0000-4000-8000-000000000002",
+    }).success).toBe(true);
+    expect(createMatchInput.safeParse({ ...draft(venueId), squadId: "not-a-squad" }).success)
+      .toBe(false);
+  });
+
   /**
    * The brief's Home is a combined feed across every squad the viewer belongs to, and it
    * requires each card to name its own squad. A match that does not carry one makes that
@@ -269,6 +279,77 @@ describe("a match belongs to a squad", () => {
     expect(match.squad).toEqual({ id: hostSquad!.id, name: hostSquad!.name });
   });
 
+  it("uses the explicitly selected squad when the host belongs to more than one", async () => {
+    const seed = createFixtureState();
+    const secondSquad = {
+      id: "60000000-0000-4000-8000-000000000002",
+      name: "Monday 5v5s",
+      handle: "monday-5v5s",
+      createdBy: seed.currentUserId,
+      memberIds: [seed.currentUserId],
+      archivedAt: null,
+    };
+    seed.squads.push(secondSquad);
+    const api = createMockApi(seed);
+    const venues = await api.listVenues();
+    const venue = venues[0];
+    if (!venue) throw new Error("Missing venue fixture");
+
+    const match = await api.createMatch({ ...draft(venue.id), squadId: secondSquad.id });
+
+    expect(match.squad).toEqual({ id: secondSquad.id, name: secondSquad.name });
+  });
+
+  it("refuses to guess between multiple joined squads", async () => {
+    const seed = createFixtureState();
+    seed.squads.push({
+      id: "60000000-0000-4000-8000-000000000002",
+      name: "Monday 5v5s",
+      handle: "monday-5v5s",
+      createdBy: seed.currentUserId,
+      memberIds: [seed.currentUserId],
+      archivedAt: null,
+    });
+    const api = createMockApi(seed);
+    const venues = await api.listVenues();
+    const venue = venues[0];
+    if (!venue) throw new Error("Missing venue fixture");
+
+    await expectCode(api.createMatch(draft(venue.id)), "validation_failed");
+  });
+
+  it.each([
+    ["unknown squad", "60000000-0000-4000-8000-000000000099", "squad_not_found"],
+    ["archived squad", "60000000-0000-4000-8000-000000000002", "squad_archived"],
+    ["another squad", "60000000-0000-4000-8000-000000000003", "not_a_squad_member"],
+  ] as const)("refuses %s explicitly", async (_label, squadId, code) => {
+    const seed = createFixtureState();
+    seed.squads.push(
+      {
+        id: "60000000-0000-4000-8000-000000000002",
+        name: "Old squad",
+        handle: "old-squad",
+        createdBy: seed.currentUserId,
+        memberIds: [seed.currentUserId],
+        archivedAt: "2026-08-19T12:00:00.000Z",
+      },
+      {
+        id: "60000000-0000-4000-8000-000000000003",
+        name: "Someone else's squad",
+        handle: "someone-elses-squad",
+        createdBy: seed.players[1]?.id ?? "10000000-0000-4000-8000-000000000002",
+        memberIds: [],
+        archivedAt: null,
+      },
+    );
+    const api = createMockApi(seed);
+    const venues = await api.listVenues();
+    const venue = venues[0];
+    if (!venue) throw new Error("Missing venue fixture");
+
+    await expectCode(api.createMatch({ ...draft(venue.id), squadId }), code);
+  });
+
   it("gives every fixture match a squad that the state actually contains", async () => {
     const seed = createFixtureState();
     const api = createMockApi(seed);
@@ -282,6 +363,37 @@ describe("a match belongs to a squad", () => {
       // it because both halves are valid on their own.
       expect(seed.squads.map((squad) => squad.id)).toContain(match.squad.id);
     }
+  });
+
+  it("keeps the mock's squad visibility aligned with the real server", async () => {
+    const seed = createFixtureState();
+    const template = seed.matches[0];
+    const other = seed.players[1];
+    if (!template || !other) throw new Error("Missing fixture match or player");
+    const foreignSquad = {
+      id: "60000000-0000-4000-8000-000000000004",
+      name: "Private Pickup",
+      handle: "private-pickup",
+      createdBy: other.id,
+      memberIds: [other.id],
+      archivedAt: null,
+    };
+    const foreignMatch = {
+      ...template,
+      id: "20000000-0000-4000-8000-000000000099",
+      slug: "foreign-ball",
+      squad: { id: foreignSquad.id, name: foreignSquad.name },
+      hostId: other.id,
+      players: template.players.filter((player) => player.userId !== seed.currentUserId),
+    };
+    seed.squads.push(foreignSquad);
+    seed.matches.push(foreignMatch);
+    const api = createMockApi(seed);
+
+    expect((await api.listMatches()).map((match) => match.id)).not.toContain(foreignMatch.id);
+    await expectCode(api.getMatch(foreignMatch.id), "not_found");
+    await expectCode(api.getMatchBySlug(foreignMatch.slug), "not_found");
+    expect((await api.getPublicMatch(foreignMatch.slug)).slug).toBe(foreignMatch.slug);
   });
 
   /**

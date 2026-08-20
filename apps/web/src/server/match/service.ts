@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, ne, or } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { engineScoreToRatingStars } from "@campus-ball/shared/rating";
 import {
   getDb,
@@ -30,11 +30,10 @@ import { latestSchedulableEnd, remindersAreSchedulable } from "@campus-ball/shar
 import { ApiError } from "../errors";
 import { qstashClientFromEnv } from "../qstash/client";
 import { excludeDemoMatches } from "../demo-match/config";
-import { legacySquadId } from "../squad/service";
 import { scheduleMatchReminders } from "../qstash/service";
 import { loadHistories, toPlayerSummary } from "../player/service";
 import { ratingWindowIsOpen, scheduledRatingRevealAt } from "../rating/service";
-import { loadMatchForUpdate, recordEvent } from "./repository";
+import { loadMatchForUpdate, recordEvent, type DbLike } from "./repository";
 import { applyStatusTransition } from "./transition";
 import {
   countsAsConfirmed,
@@ -88,6 +87,60 @@ export function assertCreateTiming(kickoffAt: Date, now: Date, durationMin: numb
       `Reminders can only be scheduled up to 7 days ahead, and this match ends after that. Pick a kickoff before ${latestSchedulableEnd(now).toISOString().slice(0, 10)}.`,
     );
   }
+}
+
+/**
+ * Resolve and lock the squad a new ball belongs to.
+ *
+ * The one-membership fallback keeps today's create screens working. It is intentionally
+ * narrower than "first squad": when a player belongs to two groups, choosing for them can
+ * notify and expose the match to the wrong roster. The squad lock also serialises this
+ * decision with leaving/archive; either the match is created first and the leave flow must
+ * transfer or cancel it, or the membership disappears first and creation is refused.
+ */
+async function resolveCreateSquad(
+  db: DbLike,
+  userId: string,
+  requestedSquadId: string | undefined,
+): Promise<string> {
+  let squadId = requestedSquadId;
+  if (squadId === undefined) {
+    const memberships = await db
+      .select({ squadId: squads.id })
+      .from(squadMembers)
+      .innerJoin(squads, eq(squads.id, squadMembers.squadId))
+      .where(and(eq(squadMembers.userId, userId), isNull(squads.archivedAt)))
+      .orderBy(asc(squadMembers.joinedAt), asc(squads.id))
+      .limit(2);
+    if (memberships.length === 0) {
+      throw new ApiError("not_a_squad_member", "Join a squad before calling a ball");
+    }
+    if (memberships.length > 1) {
+      throw new ApiError("validation_failed", "Choose which squad is calling this ball");
+    }
+    squadId = memberships[0]?.squadId;
+  }
+
+  if (squadId === undefined) {
+    throw new ApiError("not_a_squad_member", "Join a squad before calling a ball");
+  }
+
+  const [squad] = await db.select({ id: squads.id, archivedAt: squads.archivedAt })
+    .from(squads)
+    .where(eq(squads.id, squadId))
+    .for("update");
+  if (!squad) throw new ApiError("squad_not_found", "Squad not found");
+  if (squad.archivedAt !== null) {
+    throw new ApiError("squad_archived", "This squad has been archived");
+  }
+
+  const [membership] = await db.select({ id: squadMembers.id })
+    .from(squadMembers)
+    .where(and(eq(squadMembers.squadId, squadId), eq(squadMembers.userId, userId)));
+  if (!membership) {
+    throw new ApiError("not_a_squad_member", "Join this squad before calling a ball");
+  }
+  return squad.id;
 }
 
 export function assertPublishAllowed(args: {
@@ -512,12 +565,9 @@ export function createMatchService(db: Db = getDb()): MatchService {
        * writing is not.
        */
       const qstash = qstashClientFromEnv();
-      // Resolved before the transaction for the same reason as `qstashClientFromEnv` above:
-      // it can fail, and a failure after the write leaves a match behind. CV-22 cost two
-      // real rows to that ordering.
-      const squadId = await legacySquadId(db);
       const id = crypto.randomUUID();
       await db.transaction(async (tx) => {
+        const squadId = await resolveCreateSquad(tx, userId, input.squadId);
         await tx.insert(matches).values({
           id,
           slug: crypto.randomUUID().replaceAll("-", "").slice(0, 12),

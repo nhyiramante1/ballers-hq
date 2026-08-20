@@ -118,17 +118,19 @@ describe("rating write and reveal against a real database", () => {
   it("stores the reveal deadline when the match is created", async () => {
     vi.stubEnv("QSTASH_TOKEN", "");
     const host = await seedUser("Host");
-    await harness.db.insert(squads).values({
+    const squad = inserted(await harness.db.insert(squads).values({
       name: LEGACY_SQUAD_NAME,
       normalizedHandle: LEGACY_SQUAD_HANDLE,
       createdBy: host.id,
-    });
+    }).returning(), "squad");
+    await harness.db.insert(squadMembers).values({ squadId: squad.id, userId: host.id });
     const venue = inserted(await harness.db.insert(venues).values({
       name: "Creation Field", area: "Campus", lat: 42.93, lng: -85.58,
     }).returning(), "venue");
     const kickoffAt = new Date(Date.now() + 2 * 60 * 60_000);
 
     const created = await createMatchService(harness.db).create({
+      squadId: squad.id,
       venueId: venue.id,
       kickoffAt: kickoffAt.toISOString(),
       durationMin: 90,

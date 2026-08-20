@@ -394,6 +394,22 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
     return match;
   }
 
+  function visibleToCurrentUser(match: MatchDetail): boolean {
+    if (match.status === "draft") return match.hostId === state.currentUserId;
+    if (match.hostId === state.currentUserId) return true;
+    if (match.players.some((player) => player.userId === state.currentUserId)) return true;
+    return state.squads.some((squad) =>
+      squad.id === match.squad.id && squad.memberIds.includes(state.currentUserId));
+  }
+
+  function findVisibleMatch(matchId: string): MatchDetail {
+    const match = findMatch(matchId);
+    if (!visibleToCurrentUser(match)) {
+      throw new ApiClientError("not_found", "Match not found");
+    }
+    return match;
+  }
+
   function updated(match: MatchDetail): MatchDetail {
     const result = recompute(match, state.players, state.currentUserId, state.now, state.ratings);
     const index = state.matches.findIndex((candidate) => candidate.id === match.id);
@@ -433,14 +449,16 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
 
     async listMatches() {
       return copy(
-        state.matches.map((match) =>
+        state.matches.filter(visibleToCurrentUser).map((match) =>
           summary(recompute(match, state.players, state.currentUserId, state.now, state.ratings)),
         ),
       );
     },
 
     async getMatch(matchId) {
-      return copy(recompute(findMatch(matchId), state.players, state.currentUserId, state.now, state.ratings));
+      return copy(recompute(
+        findVisibleMatch(matchId), state.players, state.currentUserId, state.now, state.ratings,
+      ));
     },
 
     /**
@@ -453,8 +471,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
      */
     async getMatchBySlug(slug) {
       const match = state.matches.find((candidate) => candidate.slug === slug);
-      if (!match) throw new ApiClientError("not_found", "Match not found");
-      if (match.status === "draft" && match.hostId !== state.currentUserId) {
+      if (!match || !visibleToCurrentUser(match)) {
         throw new ApiClientError("not_found", "Match not found");
       }
       return copy(updated(match));
@@ -482,17 +499,31 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       }
 
       /**
-       * The squad the ball is called in.
-       *
-       * Resolved from the host's membership because `createMatchInput` does not carry a
-       * `squadId` yet — the server does the same thing today via `legacySquadId(db)`, and
-       * both become `input.squadId` in the same commit that gives the create screens a way
-       * to choose. Refusing a host who belongs to no squad rather than defaulting to the
-       * first one: a match belongs to exactly one squad by the brief's own invariant, and
-       * picking a squad the host is not in would write that invariant a match it cannot
-       * satisfy.
-       */
-      const squad = state.squads.find((entry) => entry.memberIds.includes(host.id));
+       * An omitted squad remains valid only for the one-squad case. Once the host has a
+       * choice, silently taking the first membership would call the ball in an arbitrary
+       * group and notify the wrong people.
+      */
+      const joinedSquads = state.squads.filter((entry) =>
+        entry.archivedAt === null && entry.memberIds.includes(host.id));
+      let squad: MockSquad | undefined;
+      if (input.squadId === undefined) {
+        if (joinedSquads.length === 0) {
+          throw new ApiClientError("not_a_squad_member", "Join a squad before calling a ball");
+        }
+        if (joinedSquads.length > 1) {
+          throw new ApiClientError("validation_failed", "Choose which squad is calling this ball");
+        }
+        squad = joinedSquads[0];
+      } else {
+        squad = state.squads.find((entry) => entry.id === input.squadId);
+        if (!squad) throw new ApiClientError("squad_not_found", "Squad not found");
+        if (squad.archivedAt !== null) {
+          throw new ApiClientError("squad_archived", "This squad has been archived");
+        }
+        if (!squad.memberIds.includes(host.id)) {
+          throw new ApiClientError("not_a_squad_member", "Join a squad before calling a ball");
+        }
+      }
       if (!squad) {
         throw new ApiClientError("not_a_squad_member", "Join a squad before calling a ball");
       }
