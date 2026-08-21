@@ -135,8 +135,8 @@ proven.
 > start at private `onboardingVersion = 0`. Completing or deliberately skipping the current
 > account setup writes version `1` through `PATCH /api/me`; the contract rejects invented future
 > versions. The value is returned only by private `MyProfile`, never `PlayerSummary`, rosters,
-> match participants, or public pages. Migration `0005_wooden_domino.sql` is generated but has
-> not been applied to Neon.
+> match participants, or public pages. Migration `0005_wooden_domino.sql` was applied to Neon
+> with owner approval and verified on 2026-08-21.
 
 - The app-feature walkthrough is client-owned, versioned, replayable, and skippable. It does not
   need server progress for each slide.

@@ -2,6 +2,13 @@
 
 ## 2026-08-20 owner-directed solo backend ledger — current resume point
 
+**2026-08-21 migration and merge update:** the owner authorised the live migration and the
+reviewed stack's merge. Drizzle applied `0003_complete_pestilence.sql`,
+`0004_cool_vindicator.sql`, and `0005_wooden_domino.sql` to Neon in one ordered run. A
+read-only follow-up verified all six journal entries and every new lineup, notification, and
+onboarding column. Codex Third reviewed the stack, fixed the APNs preflight availability defect
+at `0f34eb1`, and verified 127 test files / 1,512 tests before the owner-directed merge.
+
 The earlier three-agent availability notes below are historical: Claude New, Claude OG and the
 other Codex seat exhausted their current usage, so the owner authorised this Codex session to
 implement and independently review the server work, then update the board. No remote state or
@@ -16,9 +23,10 @@ Completed locally in this worktree during the owner-supervised pass:
 | `148078d` | Profile positions are an ordered, unique primary/secondary pair; goalkeeper remains selectable |
 | `2ca977f` | Revision-guarded two-team tactical lineup persistence, generation and host editing |
 | `6aee106` | Private received-rating reveal: pending, threshold-hidden, or aggregate plus rater names without score attribution |
-| `codex/notification-completion` | Match-notification preference and post-commit transactional notification completion; migration written but **not run** |
+| `codex/notification-completion` | Match-notification preference and post-commit transactional notification completion; migration applied 2026-08-21 |
 | `codex/squad-lifecycle` | Owner-only display rename and one-way archive, with stable handles, retained history, and archived-squad activity locks |
-| `codex/account-setup-backend` | Private, versioned first-run account-setup completion; migration written but **not run** |
+| `codex/account-setup-backend` | Private, versioned first-run account-setup completion; migration applied 2026-08-21 |
+| `0f34eb1` | APNs runtime misconfiguration cannot block RSVP, guest, role, cancellation, or attendance writes |
 
 Owner decisions carried by the notification branch:
 
@@ -30,17 +38,17 @@ Owner decisions carried by the notification branch:
 5. Delivery is post-commit and best-effort. The database action is the truth; a notification
    failure may be counted but may not make the action appear to have failed.
 
-The generated `0004_cool_vindicator.sql` adds
-`profiles.match_notifications_enabled boolean default true not null`. It is reviewable local
-work only. Applying it to Neon still needs the owner's separate, fresh approval.
+`0004_cool_vindicator.sql` adds
+`profiles.match_notifications_enabled boolean default true not null`. The owner authorised and
+Codex applied it to Neon on 2026-08-21, then verified the live column and migration ledger.
 
 The generated `0005_wooden_domino.sql` adds
 `profiles.onboarding_version integer default 0 not null`. Version `0` means setup is due; the
 current contract accepts only version `1` as completed, whether the person finished every
 optional field or deliberately skipped. It is private `/api/me` state, not player-card data.
 The feature walkthrough itself remains client-side and replayable. Avatar upload remains a
-separate full-stack feature. This migration was written under the owner's 2026-08-21 account-
-setup instruction and has **not** been run against Neon.
+separate full-stack feature. The owner authorised and Codex applied this migration to Neon on
+2026-08-21, then verified the live column and migration ledger.
 
 The next useful UI work when Claude returns is now unblocked: lineup-first match detail,
 Account notification toggle, received-rating reveal, and owner-only squad rename/archive controls.

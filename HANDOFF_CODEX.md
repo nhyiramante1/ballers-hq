@@ -17,8 +17,9 @@
 Read the new ledger at the top of `WORKPLAN.md` before the historical handoff below. The solo
 backend pass completed multi-squad Call Ball, unique primary/secondary positions, persisted
 tactical lineups, received-rating reveal, and the notification-completion branch. The owner
-decided notifications default on for new accounts. `0004_cool_vindicator.sql` is generated but
-has **not** been applied to Neon.
+decided notifications default on for new accounts. `0003_complete_pestilence.sql`,
+`0004_cool_vindicator.sql`, and `0005_wooden_domino.sql` were applied to Neon with owner
+approval on 2026-08-21 and verified against both the migration ledger and live columns.
 
 When resuming, do not rebuild those seams. The later `codex/squad-lifecycle` branch completes
 squad-owner display rename and one-way archive without a migration. Its contract, mock, HTTP
@@ -31,8 +32,7 @@ match page.
 The subsequent `codex/account-setup-backend` branch adds one private versioned completion field
 to profiles, `MyProfile`, `PATCH /api/me`, and the mock. It deliberately does not model tutorial
 slides or avatar upload. Migration `0005_wooden_domino.sql` defaults existing and new profiles to
-zero and has not been applied to Neon; applying it needs fresh owner approval and must precede
-deployment of code that selects the column.
+zero. It was applied to Neon with owner approval on 2026-08-21 before the backend stack merged.
 
 ## Who you are
 

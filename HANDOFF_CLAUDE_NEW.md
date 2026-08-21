@@ -8,8 +8,9 @@
 
 > **2026-08-20 backend delta:** the owner-directed solo pass now exposes three UI-ready seams:
 > a revision-guarded lineup-first match view, private received-rating results, and a private
-> Account match-notification toggle that defaults on. The migration is generated locally and
-> has not been run. Anonymous guest approval remains on the public page because an accountless
+> Account match-notification toggle that defaults on. Migrations `0003` through `0005` were
+> applied to Neon with owner approval on 2026-08-21 and verified live. Anonymous guest approval
+> remains on the public page because an accountless
 > guest has no push token. Read the newest `WORKPLAN.md` ledger and `FUTURE_PRODUCT_BRIEF.md`.
 
 > **2026-08-21 backend delta:** `codex/squad-lifecycle` completes the parked owner-maintenance
@@ -23,7 +24,7 @@
 > an `onboardingVersion`. Zero means setup is due; the current client may mark only version `1`
 > complete after finish or explicit skip. Build the walkthrough client-side, keep it replayable,
 > and do not persist slide-by-slide progress on the server. Avatar upload is not included.
-> Migration `0005_wooden_domino.sql` is local and must run before deploying this contract.
+> Migration `0005_wooden_domino.sql` was applied to Neon and verified on 2026-08-21.
 
 **Nothing is in flight and nothing is blocked on this seat.** Three branches sit queued for OG
 and the owner has retired the session that wrote them; a successor starts by reading `main`, not
