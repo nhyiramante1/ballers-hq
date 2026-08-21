@@ -34,7 +34,7 @@ import { scheduleMatchReminders } from "../qstash/service";
 import { loadHistories, toPlayerSummary } from "../player/service";
 import { ratingWindowIsOpen, scheduledRatingRevealAt } from "../rating/service";
 import { isLockEffect, notifyMatchLocked } from "../push/match-events";
-import { apnsSender } from "../push/runtime";
+import { bestEffortApnsSender } from "../push/runtime";
 import { loadMatchForUpdate, recordEvent, type DbLike } from "./repository";
 import { applyStatusTransition } from "./transition";
 import {
@@ -690,16 +690,18 @@ export function createMatchService(db: Db = getDb()): MatchService {
     },
 
     async claimRole(matchId, input, userId) {
-      const sender = apnsSender();
       const effects = await roleWrite(db, { matchId, kind: input.kind, userId, action: "claim" });
-      if (isLockEffect(effects)) await notifyMatchLocked(db, sender, matchId);
+      if (isLockEffect(effects)) {
+        await notifyMatchLocked(db, bestEffortApnsSender(), matchId);
+      }
       return loadDetail(db, matchId, userId);
     },
 
     async releaseRole(matchId, input, userId) {
-      const sender = apnsSender();
       const effects = await roleWrite(db, { matchId, kind: input.kind, userId, action: "release" });
-      if (isLockEffect(effects)) await notifyMatchLocked(db, sender, matchId);
+      if (isLockEffect(effects)) {
+        await notifyMatchLocked(db, bestEffortApnsSender(), matchId);
+      }
       return loadDetail(db, matchId, userId);
     },
   };

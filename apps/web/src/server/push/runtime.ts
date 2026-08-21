@@ -51,3 +51,18 @@ export function apnsSender(): ApnsSender | null {
   });
   return cached;
 }
+
+/**
+ * Resolve the optional sender for a best-effort, post-commit notification.
+ *
+ * Runtime configuration errors stay visible to startup checks, but they must not turn a
+ * successfully validated match action into an unavailable one. Callers use this only after
+ * the durable action has committed and only when that action actually produced a notification.
+ */
+export function bestEffortApnsSender(): ApnsSender | null {
+  try {
+    return apnsSender();
+  } catch {
+    return null;
+  }
+}

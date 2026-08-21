@@ -6,7 +6,7 @@ import { ApiError } from "../errors";
 import { demoAttendanceExclusionReason } from "../demo-match/config";
 import { shouldTransferAtAttendanceClose, transferHostLocked } from "./host";
 import { notifyHostTransferred } from "../push/match-events";
-import { apnsSender } from "../push/runtime";
+import { bestEffortApnsSender } from "../push/runtime";
 import { loadMatchForUpdate, recordEvent } from "./repository";
 import { countsAsConfirmed, deriveStatus, matchEndsAt } from "./state";
 
@@ -293,13 +293,9 @@ export async function adjudicateNoShows(
     return { markedIds, transferredTo };
   });
   if (outcome.transferredTo) {
-    // Attendance adjudication must still complete if APNs is misconfigured.
-    const sender = (() => {
-      try { return apnsSender(); } catch { return null; }
-    })();
     await notifyHostTransferred(
       db,
-      sender,
+      bestEffortApnsSender(),
       args.matchId,
       outcome.transferredTo,
       "the previous host did not check in",

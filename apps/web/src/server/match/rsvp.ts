@@ -4,7 +4,7 @@ import type { Db } from "@campus-ball/db";
 import type { MatchStatus, Rsvp } from "@campus-ball/shared";
 import { ApiError } from "../errors";
 import { isLockEffect, notifyHostTransferred, notifyMatchLocked } from "../push/match-events";
-import { apnsSender } from "../push/runtime";
+import { bestEffortApnsSender } from "../push/runtime";
 import { transferHostLocked } from "./host";
 import { loadMatchForUpdate, recordEvent, type DbLike } from "./repository";
 import { applyStatusTransition } from "./transition";
@@ -63,7 +63,6 @@ export async function setRsvp(
 ): Promise<SetRsvpResult> {
   const now = args.now ?? new Date();
 
-  const sender = apnsSender();
   const result = await db.transaction(async (tx) => {
     const before = await loadMatchForUpdate(tx, args.matchId);
     const [match] = await tx.select({ hostId: matches.hostId, squadId: matches.squadId }).from(matches)
@@ -186,12 +185,12 @@ export async function setRsvp(
     };
   });
   if (isLockEffect(result.effects)) {
-    await notifyMatchLocked(db, sender, args.matchId);
+    await notifyMatchLocked(db, bestEffortApnsSender(), args.matchId);
   }
   if (result.hostTransferredTo) {
     await notifyHostTransferred(
       db,
-      sender,
+      bestEffortApnsSender(),
       args.matchId,
       result.hostTransferredTo,
       "the previous host dropped out",

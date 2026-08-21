@@ -5,7 +5,7 @@ import { recordEvent } from "../match/repository";
 import { loadMatchForUpdate } from "../match/repository";
 import { deriveStatus } from "../match/state";
 import { notifyMatchCancelled } from "../push/match-events";
-import { apnsSender } from "../push/runtime";
+import { bestEffortApnsSender } from "../push/runtime";
 import {
   ratingRevealAtForMatch,
   ratingRevealWasScheduled,
@@ -271,7 +271,6 @@ export async function cancelMatch(db: Db, client: QStashClient | null, args: {
   now?: Date;
 }): Promise<void> {
   const now = args.now ?? new Date();
-  const sender = apnsSender();
   const changed = await db.transaction(async (tx) => {
     const loaded = await loadMatchForUpdate(tx, args.matchId);
     const [match] = await tx.select().from(matches).where(eq(matches.id, args.matchId));
@@ -288,7 +287,9 @@ export async function cancelMatch(db: Db, client: QStashClient | null, args: {
   // The cancellation is committed. Cleanup is best effort from this point: reporting a 500
   // would invite the host to retry a match that is already off.
   await cancelScheduledMatchReminders(db, client, args.matchId).catch(() => undefined);
-  if (changed) await notifyMatchCancelled(db, sender, args.matchId);
+  if (changed) {
+    await notifyMatchCancelled(db, bestEffortApnsSender(), args.matchId);
+  }
 }
 
 export function parseReminderBody(body: string): { matchId: string; kind: ReminderKind } {

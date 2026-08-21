@@ -19,7 +19,7 @@ import {
 } from "@campus-ball/shared/reliability";
 import { ApiError } from "../errors";
 import { isLockEffect, notifyGuestRequest, notifyMatchLocked } from "../push/match-events";
-import { apnsSender } from "../push/runtime";
+import { bestEffortApnsSender } from "../push/runtime";
 import { loadMatchForUpdate, recordEvent } from "./repository";
 import { applyStatusTransition } from "./transition";
 import { promoteFromWaitlist } from "./rsvp";
@@ -313,7 +313,6 @@ export async function tapInAsGuest(
   input: GuestTapInInput,
 ): Promise<PublicMatch> {
   assertPublicMatchWritable(slug);
-  const sender = apnsSender();
   const snapHandle = normalizedSnapHandle(input.snapHandle);
   const guestName = normalizeGuestName(input.name);
   const matchId = await db.transaction(async (tx) => {
@@ -357,7 +356,7 @@ export async function tapInAsGuest(
     return match.id;
   });
 
-  await notifyGuestRequest(db, sender, matchId, guestName);
+  await notifyGuestRequest(db, bestEffortApnsSender(), matchId, guestName);
 
   return getPublicMatch(db, slug);
 }
@@ -367,7 +366,6 @@ export async function approveGuest(
   args: { matchId: string; playerId: string; hostId: string; now?: Date },
 ): Promise<void> {
   const now = args.now ?? new Date();
-  const sender = apnsSender();
   const effects = await db.transaction(async (tx) => {
     const loaded = await loadMatchForUpdate(tx, args.matchId);
     const [match] = await tx
@@ -416,7 +414,9 @@ export async function approveGuest(
     });
     return effectsOfTransition(statusBefore, statusAfter);
   });
-  if (isLockEffect(effects)) await notifyMatchLocked(db, sender, args.matchId);
+  if (isLockEffect(effects)) {
+    await notifyMatchLocked(db, bestEffortApnsSender(), args.matchId);
+  }
 }
 
 /**

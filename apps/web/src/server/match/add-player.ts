@@ -4,7 +4,7 @@ import { acceptsMatchActions } from "@campus-ball/shared/match-rules";
 import type { MatchStatus } from "@campus-ball/shared";
 import { ApiError } from "../errors";
 import { isLockEffect, notifyMatchLocked } from "../push/match-events";
-import { apnsSender } from "../push/runtime";
+import { bestEffortApnsSender } from "../push/runtime";
 import { loadMatchForUpdate, recordEvent } from "./repository";
 import { countsAsConfirmed, deriveStatus, effectsOfTransition } from "./state";
 import { applyStatusTransition } from "./transition";
@@ -80,7 +80,6 @@ export async function addPlayer(
   args: { matchId: string; hostId: string; name: string; now?: Date },
 ): Promise<void> {
   const now = args.now ?? new Date();
-  const sender = apnsSender();
   const effects = await db.transaction(async (tx) => {
     const loaded = await loadMatchForUpdate(tx, args.matchId);
     const [match] = await tx
@@ -131,5 +130,7 @@ export async function addPlayer(
     });
     return effectsOfTransition(statusBefore, statusAfter);
   });
-  if (isLockEffect(effects)) await notifyMatchLocked(db, sender, args.matchId);
+  if (isLockEffect(effects)) {
+    await notifyMatchLocked(db, bestEffortApnsSender(), args.matchId);
+  }
 }
