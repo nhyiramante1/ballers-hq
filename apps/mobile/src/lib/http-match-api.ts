@@ -23,6 +23,7 @@ import {
   type GenerateLineupInput,
   type RegisterPushTokenInput,
   type RatePlayerInput,
+  type RenameSquadInput,
   type RsvpInput,
   type SaveLineupInput,
   type TransferHostInput,
@@ -266,6 +267,13 @@ export function createHttpMatchApi({
     searchSquads: (query: string) =>
       request(routes.searchSquads(query), squadSearchResultSchema.array()),
     createSquad: (input: CreateSquadInput) => post(routes.squads, input, squadSchema),
+    renameSquad: (squadId: string, input: RenameSquadInput) =>
+      request(routes.squad(encodeURIComponent(squadId)), squadSchema, {
+        method: 'PATCH',
+        body: JSON.stringify(input),
+      }),
+    archiveSquad: (squadId: string) =>
+      del(routes.squad(encodeURIComponent(squadId)), squadSchema),
     /**
      * CV-77. `inviteeId` is a **user** id, which `PlayerSummary.id` already is —
      * `toPlayerSummary` maps `users.id` into it — so a caller picking somebody from

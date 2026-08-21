@@ -127,7 +127,8 @@ export async function createSquad(
   db: Db,
   args: { userId: string; input: CreateSquadInput },
 ): Promise<Squad> {
-  const handle = normalizeSquadHandle(args.input.name);
+  const name = args.input.name.trim();
+  const handle = normalizeSquadHandle(name);
   if (handle === "") {
     throw new ApiError("validation_failed", "That name has no letters or numbers in it");
   }
@@ -143,7 +144,7 @@ export async function createSquad(
       }
 
       const [squad] = await tx.insert(squads).values({
-        name: args.input.name,
+        name,
         normalizedHandle: handle,
         createdBy: args.userId,
       }).returning();

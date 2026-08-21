@@ -106,6 +106,37 @@ describe('createHttpMatchApi', () => {
     );
   });
 
+  it('uses the squad resource for owner rename and archive', async () => {
+    const squadId = crypto.randomUUID();
+    const renamed = {
+      id: squadId,
+      name: 'Monday Night Football',
+      handle: 'monday-5v5s',
+      memberCount: 8,
+      isArchived: false,
+      isOwner: true,
+    };
+    const archived = { ...renamed, isArchived: true };
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(Response.json(renamed))
+      .mockResolvedValueOnce(Response.json(archived));
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+
+    await expect(api.renameSquad(squadId, { name: renamed.name })).resolves.toEqual(renamed);
+    await expect(api.archiveSquad(squadId)).resolves.toEqual(archived);
+
+    expect(fetcher).toHaveBeenNthCalledWith(
+      1,
+      `https://ball.example/api/squads/${squadId}`,
+      expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ name: renamed.name }) }),
+    );
+    expect(fetcher).toHaveBeenNthCalledWith(
+      2,
+      `https://ball.example/api/squads/${squadId}`,
+      expect.objectContaining({ method: 'DELETE' }),
+    );
+  });
+
   it('posts one peer rating to the player-scoped contract route', async () => {
     const matchId = crypto.randomUUID();
     const playerId = crypto.randomUUID();

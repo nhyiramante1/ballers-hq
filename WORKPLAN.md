@@ -17,6 +17,7 @@ Completed locally in this worktree during the owner-supervised pass:
 | `2ca977f` | Revision-guarded two-team tactical lineup persistence, generation and host editing |
 | `6aee106` | Private received-rating reveal: pending, threshold-hidden, or aggregate plus rater names without score attribution |
 | `codex/notification-completion` | Match-notification preference and post-commit transactional notification completion; migration written but **not run** |
+| `codex/squad-lifecycle` | Owner-only display rename and one-way archive, with stable handles, retained history, and archived-squad activity locks |
 
 Owner decisions carried by the notification branch:
 
@@ -33,9 +34,13 @@ The generated `0004_cool_vindicator.sql` adds
 work only. Applying it to Neon still needs the owner's separate, fresh approval.
 
 The next useful UI work when Claude returns is now unblocked: lineup-first match detail,
-Account notification toggle, and received-rating reveal. The next material server feature still
-parked is squad-owner rename/archive. A guest approval push remains a product/channel decision,
-not an implementation gap to paper over.
+Account notification toggle, received-rating reveal, and owner-only squad rename/archive controls.
+The squad lifecycle server seam is complete on `codex/squad-lifecycle`: `PATCH` and `DELETE`
+share `/api/squads/[id]`, archive is idempotent and one-way, memberships/matches remain, and the
+legacy bootstrap squad cannot be archived while new accounts still auto-join it. The earlier
+CV-67 legacy leave guard and CV-69 duplicate-create race mapping were already present on main;
+they were verified rather than rebuilt. A guest approval push remains a product/channel
+decision, not an implementation gap to paper over.
 
 Companion to [PLAN.md](./PLAN.md). This is *who builds what, in what order, and how the
 agents stay out of each other's way.*

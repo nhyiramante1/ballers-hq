@@ -23,11 +23,13 @@ import type {
   RatePlayerInput,
   RatingSubmission,
   RegisterPushTokenInput,
+  RenameSquadInput,
   RsvpInput,
   TransferHostInput,
   UpdateProfileInput,
   Venue,
 } from "../contract";
+import { createSquadInput, renameSquadInput } from "../contract";
 import { expectedTurnout, showRate } from "@campus-ball/shared/reliability";
 import {
   acceptsMatchActions,
@@ -40,7 +42,7 @@ import {
   ratingStarsToEngineScore,
   receivedRatingResult,
 } from "../rating";
-import { normalizeSquadHandle } from "../squad";
+import { LEGACY_SQUAD_HANDLE, normalizeSquadHandle } from "../squad";
 import { balanceLineup } from "../lineup";
 import {
   createFixtureState,
@@ -166,6 +168,10 @@ export interface MatchApi {
    */
   searchSquads(query: string): Promise<SquadSearchResult[]>;
   createSquad(input: CreateSquadInput): Promise<Squad>;
+  /** Owner-only display rename. The stable handle is immutable. */
+  renameSquad(squadId: string, input: RenameSquadInput): Promise<Squad>;
+  /** Owner-only one-way archival; memberships and match history remain. */
+  archiveSquad(squadId: string): Promise<Squad>;
   /** Immediate and unconditional in v1: no invitation, no approval, no permission. */
   joinSquad(squadId: string): Promise<Squad>;
   /** CV-77. Ask somebody into a squad you are in. `inviteeId` is a user id. */
@@ -1288,7 +1294,12 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
      * two indistinguishable in search.
      */
     async createSquad(input) {
-      const handle = normalizeSquadHandle(input.name);
+      const parsed = createSquadInput.safeParse(input);
+      if (!parsed.success) {
+        throw new ApiClientError("validation_failed", "Squad name must be 2 to 40 characters");
+      }
+      const name = parsed.data.name;
+      const handle = normalizeSquadHandle(name);
       if (handle === "") {
         throw new ApiClientError("validation_failed", "That name has no letters or numbers in it");
       }
@@ -1297,13 +1308,50 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       }
       const squad = {
         id: createId(),
-        name: input.name,
+        name,
         handle,
         createdBy: state.currentUserId,
         memberIds: [state.currentUserId],
         archivedAt: null,
       };
       state.squads.push(squad);
+      return toSquad(squad, state.currentUserId);
+    },
+
+    async renameSquad(squadId, input) {
+      const squad = state.squads.find((candidate) => candidate.id === squadId);
+      if (!squad) throw new ApiClientError("squad_not_found", "Squad not found");
+      if (squad.createdBy !== state.currentUserId) {
+        throw new ApiClientError("forbidden", "Only the squad owner can rename it");
+      }
+      if (squad.archivedAt !== null) {
+        throw new ApiClientError("squad_archived", "This squad has been archived");
+      }
+      const parsed = renameSquadInput.safeParse(input);
+      if (!parsed.success) {
+        throw new ApiClientError("validation_failed", "Squad name must be 2 to 40 characters");
+      }
+      const name = parsed.data.name;
+      if (normalizeSquadHandle(name) === "") {
+        throw new ApiClientError("validation_failed", "That name has no letters or numbers in it");
+      }
+      squad.name = name;
+      return toSquad(squad, state.currentUserId);
+    },
+
+    async archiveSquad(squadId) {
+      const squad = state.squads.find((candidate) => candidate.id === squadId);
+      if (!squad) throw new ApiClientError("squad_not_found", "Squad not found");
+      if (squad.createdBy !== state.currentUserId) {
+        throw new ApiClientError("forbidden", "Only the squad owner can archive it");
+      }
+      if (squad.handle === LEGACY_SQUAD_HANDLE) {
+        throw new ApiClientError(
+          "validation_failed",
+          "The original squad cannot be archived while new accounts still join it automatically",
+        );
+      }
+      squad.archivedAt ??= state.now.toISOString();
       return toSquad(squad, state.currentUserId);
     },
 
@@ -1323,6 +1371,9 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
     async inviteToSquad(squadId, inviteeId) {
       const squad = state.squads.find((row) => row.id === squadId);
       if (!squad) throw new ApiClientError("squad_not_found", "Squad not found");
+      if (squad.archivedAt !== null) {
+        throw new ApiClientError("squad_archived", "This squad has been archived");
+      }
       if (!squad.memberIds.includes(state.currentUserId)) {
         throw new ApiClientError("not_a_squad_member", "You are not in this squad");
       }
@@ -1362,7 +1413,19 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       return state.squadInvitations
         .filter((invitation) => invitation.inviteeId === state.currentUserId
           && invitation.status === "pending")
-        .map((invitation) => copy(invitation.view));
+        .flatMap((invitation) => {
+          const squad = state.squads.find((candidate) => candidate.id === invitation.view.squad.id);
+          if (!squad || squad.archivedAt !== null) return [];
+          return [{
+            ...copy(invitation.view),
+            squad: {
+              id: squad.id,
+              name: squad.name,
+              handle: squad.handle,
+              memberCount: squad.memberIds.length,
+            },
+          }];
+        });
     },
 
     async respondToInvitation(invitationId, accept) {
@@ -1373,13 +1436,19 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       if (invitation.status !== "pending") {
         throw new ApiClientError("validation_failed", "You have already answered this invitation");
       }
-      invitation.status = accept ? "accepted" : "declined";
       if (accept) {
         const squad = state.squads.find((row) => row.id === invitation.view.squad.id);
-        if (squad && !squad.memberIds.includes(state.currentUserId)) {
+        if (!squad) {
+          throw new ApiClientError("squad_not_found", "Squad not found");
+        }
+        if (squad.archivedAt !== null) {
+          throw new ApiClientError("squad_archived", "This squad has been archived");
+        }
+        if (!squad.memberIds.includes(state.currentUserId)) {
           squad.memberIds.push(state.currentUserId);
         }
       }
+      invitation.status = accept ? "accepted" : "declined";
     },
 
     async joinSquad(squadId) {

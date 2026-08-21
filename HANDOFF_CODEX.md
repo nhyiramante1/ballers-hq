@@ -20,10 +20,13 @@ tactical lineups, received-rating reveal, and the notification-completion branch
 decided notifications default on for new accounts. `0004_cool_vindicator.sql` is generated but
 has **not** been applied to Neon.
 
-When resuming, do not rebuild those seams. First review/land `codex/notification-completion`,
-then obtain separate owner confirmation before any live migration. Remaining meaningful server
-work is squad-owner rename/archive. Anonymous guest approval cannot be pushed without a new
-verified guest return channel; the current honest surface is the public match page.
+When resuming, do not rebuild those seams. The later `codex/squad-lifecycle` branch completes
+squad-owner display rename and one-way archive without a migration. Its contract, mock, HTTP
+client, route, transactional service, event audit, and real-database tests move together. The
+legacy bootstrap squad remains protected while account bootstrap targets it. Obtain separate
+owner confirmation before any live migration or data write. Anonymous guest approval cannot be
+pushed without a new verified guest return channel; the current honest surface is the public
+match page.
 
 ## Who you are
 

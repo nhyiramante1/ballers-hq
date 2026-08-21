@@ -112,6 +112,13 @@ proven.
 
 ## Squad lifecycle
 
+> **Implemented locally, 2026-08-21 (`codex/squad-lifecycle`).** The owner can rename the
+> display name without changing the normalized handle, or archive a squad through the shared
+> contract/API. Archive is idempotent and one-way in V1. It preserves memberships, matches,
+> ratings, and history while existing join, invitation, and Call Ball creation paths reject new
+> activity. The legacy bootstrap squad is protected from archive while account bootstrap still
+> targets it. UI controls remain for the design lane; no production data was changed.
+
 - Squad membership is public and immediate: anyone can find a squad by name/handle and join
   or leave without approval in v1.
 - The creator is the initial squad owner. The owner may rename or archive the squad; this is

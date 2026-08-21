@@ -1,5 +1,12 @@
 # Multi-squad product brief
 
+> **Implementation delta, 2026-08-21:** owner rename/archive is implemented locally on
+> `codex/squad-lifecycle`. Rename changes only the trimmed display name; the normalized handle
+> remains immutable. Archive is owner-only, idempotent, and one-way in V1, keeps membership and
+> match history, and closes join/invite/new-Call-Ball entry points. The legacy bootstrap squad is
+> not archivable while new accounts still join it automatically. No schema or migration change
+> was needed.
+
 **Status:** owner-approved product direction, ready to be placed on the dispatch board. This
 document does **not** authorize a production migration or any Neon write; each live database
 write still needs fresh owner approval.
@@ -101,6 +108,8 @@ Minimum operations:
 - `searchSquads(query)` — global name/handle search using a bounded query; safe discovery
   fields only.
 - `createSquad(input)` — creates the squad and creator membership atomically.
+- `renameSquad(squadId, input)` — owner-only display rename; stable handle unchanged.
+- `archiveSquad(squadId)` — owner-only one-way V1 archive; retained history, no new activity.
 - `joinSquad(squadIdOrHandle)` — immediate, idempotent membership.
 - `leaveSquad(squadId)` — performs the transfer-or-cancel transaction and returns its
   affected-match outcome so the client can explain it immediately.

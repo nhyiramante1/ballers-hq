@@ -15,6 +15,13 @@
 > Account toggle, and rating-result presentation. Read the newest `WORKPLAN.md` ledger and
 > `FUTURE_PRODUCT_BRIEF.md` before drawing against older mock assumptions.
 
+> **2026-08-21 squad-lifecycle delta:** `codex/squad-lifecycle` adds owner-only rename and
+> one-way archive through `MatchApi`. The Squad surface may now expose these only when
+> `squad.isOwner` is true. Rename edits the display name but never the handle. Archive needs an
+> explicit destructive confirmation and no “unarchive” control in V1; after success keep the
+> archived squad visible as history, but disable join/invite/Call Ball actions. The legacy
+> bootstrap squad receives no archive control.
+
 **`claude-new/cv-80-ui-pass` (`5fd43b4`) is the only unmerged work.** It is good and I did not
 merge it: **the owner parked CV-80's implementation** and nothing on the board unparks it. Do not
 merge it on the strength of it being ready. **Ask.**

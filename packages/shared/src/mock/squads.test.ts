@@ -138,6 +138,7 @@ describe("createSquad", () => {
     const squad = await api.createSquad({ name: "  The Sunday   Crew!! " });
 
     expect(squad.handle).toBe("the-sunday-crew");
+    expect(squad.name).toBe("The Sunday   Crew!!");
   });
 
   /**
@@ -156,6 +157,93 @@ describe("createSquad", () => {
     const api = createMockApi();
 
     await expectCode(api.createSquad({ name: "!!!" }), "validation_failed");
+  });
+
+  it("measures create bounds after trimming, like the production contract", async () => {
+    const api = createMockApi();
+
+    await expectCode(api.createSquad({ name: " x " }), "validation_failed");
+    await expectCode(api.createSquad({ name: "x".repeat(41) }), "validation_failed");
+  });
+});
+
+describe("squad lifecycle", () => {
+  it("renames only the display name and keeps the stable handle", async () => {
+    const api = createMockApi();
+    const created = await api.createSquad({ name: "Monday 5v5s" });
+
+    const renamed = await api.renameSquad(created.id, { name: "  Monday Night Football  " });
+
+    expect(renamed).toMatchObject({
+      name: "Monday Night Football",
+      handle: "monday-5v5s",
+      isOwner: true,
+      isArchived: false,
+    });
+  });
+
+  it("allows only the owner to rename or archive", async () => {
+    const seed = createFixtureState();
+    const squad = seed.squads[0];
+    if (!squad) throw new Error("Missing squad fixture");
+    squad.createdBy = "10000000-0000-4000-8000-000000000009";
+    const api = createMockApi(seed);
+
+    await expectCode(api.renameSquad(squad.id, { name: "New name" }), "forbidden");
+    await expectCode(api.archiveSquad(squad.id), "forbidden");
+  });
+
+  it("applies the same rename bounds as the production contract", async () => {
+    const api = createMockApi();
+    const created = await api.createSquad({ name: "Monday 5v5s" });
+
+    await expectCode(api.renameSquad(created.id, { name: "x" }), "validation_failed");
+    await expectCode(api.renameSquad(created.id, { name: "x".repeat(41) }), "validation_failed");
+  });
+
+  it("archives idempotently while retaining membership", async () => {
+    const api = createMockApi();
+    const created = await api.createSquad({ name: "Monday 5v5s" });
+
+    const first = await api.archiveSquad(created.id);
+    const second = await api.archiveSquad(created.id);
+
+    expect(first).toEqual(second);
+    expect(first).toMatchObject({ isArchived: true, memberCount: 1 });
+    expect(await api.listMySquads()).toContainEqual(second);
+    await expectCode(api.joinSquad(created.id), "squad_archived");
+    await expectCode(api.renameSquad(created.id, { name: "Too late" }), "squad_archived");
+  });
+
+  it("protects the bootstrap squad while new accounts still auto-join it", async () => {
+    const seed = createFixtureState();
+    const squad = seed.squads[0];
+    if (!squad) throw new Error("Missing squad fixture");
+    squad.createdBy = seed.currentUserId;
+
+    await expectCode(createMockApi(seed).archiveSquad(squad.id), "validation_failed");
+  });
+
+  it("does not consume an invitation when the squad was archived before acceptance", async () => {
+    const seed = createFixtureState();
+    const squad = seed.squads[0];
+    if (!squad) throw new Error("Missing squad fixture");
+    squad.archivedAt = "2026-08-21T12:00:00.000Z";
+    seed.squadInvitations.push({
+      id: "invitation-archived",
+      inviteeId: seed.currentUserId,
+      status: "pending",
+      view: {
+        id: "invitation-archived",
+        squad: { id: squad.id, name: squad.name, handle: squad.handle, memberCount: 1 },
+        invitedByName: "Owner",
+        createdAt: "2026-08-20T12:00:00.000Z",
+      },
+    });
+    const api = createMockApi(seed);
+
+    await expectCode(api.respondToInvitation("invitation-archived", true), "squad_archived");
+    await expect(api.listMyInvitations()).resolves.toEqual([]);
   });
 });
 

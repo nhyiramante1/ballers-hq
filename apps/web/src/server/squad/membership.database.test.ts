@@ -62,6 +62,17 @@ describe("squad membership against a real database", () => {
       await expect(listMySquads(harness.db, owner.id)).resolves.toHaveLength(1);
     });
 
+    it("trims display whitespace before storing the squad", async () => {
+      const owner = await seedUser("Owner");
+
+      const squad = await createSquad(harness.db, {
+        userId: owner.id,
+        input: { name: "  Monday 5v5s  " },
+      });
+
+      expect(squad).toMatchObject({ name: "Monday 5v5s", handle: "monday-5v5s" });
+    });
+
     it("refuses a name that normalises onto an existing handle", async () => {
       const owner = await seedUser("Owner");
       await createSquad(harness.db, { userId: owner.id, input: { name: "Calvin Ballers" } });

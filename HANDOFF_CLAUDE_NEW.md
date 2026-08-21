@@ -12,6 +12,13 @@
 > has not been run. Anonymous guest approval remains on the public page because an accountless
 > guest has no push token. Read the newest `WORKPLAN.md` ledger and `FUTURE_PRODUCT_BRIEF.md`.
 
+> **2026-08-21 backend delta:** `codex/squad-lifecycle` completes the parked owner-maintenance
+> seam. `PATCH /api/squads/[id]` renames the display name without changing the handle;
+> `DELETE` archives idempotently while preserving memberships, matches, ratings, and history.
+> Archived squads reject joins, invitations, and new Call Ball activity. The legacy bootstrap
+> squad cannot be archived. The remaining work is the owner-only Squad-tab interaction and
+> destructive confirmation; do not add unarchive in V1.
+
 **Nothing is in flight and nothing is blocked on this seat.** Three branches sit queued for OG
 and the owner has retired the session that wrote them; a successor starts by reading `main`, not
 by picking up a half-finished thing.

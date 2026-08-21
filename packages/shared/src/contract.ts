@@ -350,9 +350,15 @@ export const respondToInvitationInput = z.object({
 export type RespondToInvitationInput = z.infer<typeof respondToInvitationInput>;
 
 export const createSquadInput = z.object({
-  name: z.string().min(2).max(40),
+  name: z.string().trim().min(2).max(40),
 });
 export type CreateSquadInput = z.infer<typeof createSquadInput>;
+
+/** Rename changes display data only. The stable search/join handle is never rewritten. */
+export const renameSquadInput = z.object({
+  name: z.string().trim().min(2).max(40),
+});
+export type RenameSquadInput = z.infer<typeof renameSquadInput>;
 
 /**
  * What happened to the leaver's hosted matches, returned so the client can say so
@@ -732,6 +738,8 @@ export const routes = {
    * a name, a handle and a size, never a roster.
    */
   searchSquads: (query: string) => `/api/squads/search?q=${encodeURIComponent(query)}`,
+  /** `PATCH` renames; `DELETE` performs the one-way V1 archive. */
+  squad: (squadId: string) => `/api/squads/${squadId}`,
   joinSquad: (squadId: string) => `/api/squads/${squadId}/join`,
   leaveSquad: (squadId: string) => `/api/squads/${squadId}/leave`,
   /**
@@ -741,10 +749,4 @@ export const routes = {
   myInvitations: "/api/invitations",
   inviteToSquad: (squadId: string) => `/api/squads/${squadId}/invitations`,
   respondToInvitation: (invitationId: string) => `/api/invitations/${invitationId}`,
-  /**
-   * CV-77. Refuses while the squad still has matches — `matches.squad_id` is `notNull` with no
-   * `onDelete`, so Postgres would refuse anyway; the route exists to say so in words rather than
-   * as a foreign-key violation.
-   */
-  deleteSquad: (squadId: string) => `/api/squads/${squadId}`,
 } as const;
