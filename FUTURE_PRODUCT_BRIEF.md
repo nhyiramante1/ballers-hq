@@ -129,6 +129,24 @@ proven.
 - Invite-only/private squads, kicking members, and moderation workflows are deliberate later
   work, not silent V1 behaviour.
 
+## First-run account setup
+
+> **Backend implemented locally, 2026-08-21 (`codex/account-setup-backend`).** New profiles
+> start at private `onboardingVersion = 0`. Completing or deliberately skipping the current
+> account setup writes version `1` through `PATCH /api/me`; the contract rejects invented future
+> versions. The value is returned only by private `MyProfile`, never `PlayerSummary`, rosters,
+> match participants, or public pages. Migration `0005_wooden_domino.sql` is generated but has
+> not been applied to Neon.
+
+- The app-feature walkthrough is client-owned, versioned, replayable, and skippable. It does not
+  need server progress for each slide.
+- Account setup may edit the existing display name, primary/secondary positions, jersey number,
+  and Snapchat handle fields. Optional fields may be skipped without leaving setup permanently
+  due.
+- The client marks version `1` only after finish or explicit skip, so completion survives device
+  changes and reinstall.
+- Avatar upload is explicitly outside this slice and needs its own storage/upload brief.
+
 ## Privacy and release policy
 
 - Initial App Store availability: **United States only**. Do not opt into EU territories

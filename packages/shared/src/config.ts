@@ -71,3 +71,11 @@ export const SITE_URL = "https://ball.nhyiramante.com";
  */
 export const TIMEZONE = "America/Detroit";
 export const LOCALE = "en-US";
+
+/**
+ * The account-setup flow the current clients understand.
+ *
+ * Stored per account so completion survives reinstall and device changes. Increment only when
+ * a later release introduces a materially new setup flow that existing accounts should see.
+ */
+export const CURRENT_ONBOARDING_VERSION = 1;

@@ -10,6 +10,7 @@
  */
 
 import { z } from "zod";
+import { CURRENT_ONBOARDING_VERSION } from "./config";
 import {
   ATTENDANCE,
   MATCH_STATUS,
@@ -62,6 +63,8 @@ export type PlayerSummary = z.infer<typeof playerSummarySchema>;
 /** Private account shape. Notification preferences never belong on another player's card. */
 export const myProfileSchema = playerSummarySchema.extend({
   matchNotificationsEnabled: z.boolean(),
+  /** Private first-run state. Never expose it on PlayerSummary or roster surfaces. */
+  onboardingVersion: z.number().int().nonnegative(),
 });
 export type MyProfile = z.infer<typeof myProfileSchema>;
 
@@ -548,6 +551,8 @@ export const updateProfileInput = z.object({
   ).optional(),
   jerseyNo: z.number().int().min(1).max(99).nullable().optional(),
   matchNotificationsEnabled: z.boolean().optional(),
+  /** A client may complete only the setup flow version it actually understands. */
+  onboardingVersion: z.literal(CURRENT_ONBOARDING_VERSION).optional(),
 });
 export type UpdateProfileInput = z.infer<typeof updateProfileInput>;
 

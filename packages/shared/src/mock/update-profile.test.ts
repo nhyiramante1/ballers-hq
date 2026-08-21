@@ -41,6 +41,21 @@ describe("updateProfile", () => {
     const [player] = await api().listPlayers();
     expect(player).toBeDefined();
     expect(player).not.toHaveProperty("matchNotificationsEnabled");
+    expect(player).not.toHaveProperty("onboardingVersion");
+  });
+
+  it("persists current account-setup completion and rejects invented future versions", async () => {
+    const state = createFixtureState();
+    const current = state.players.find((player) => player.id === state.currentUserId);
+    if (!current) throw new Error("Missing current player fixture");
+    current.onboardingVersion = 0;
+    const client = createMockApi(state);
+
+    expect((await client.me()).onboardingVersion).toBe(0);
+    expect((await client.updateProfile({ onboardingVersion: 1 })).onboardingVersion).toBe(1);
+    await expect(client.updateProfile({ onboardingVersion: 2 as never }))
+      .rejects.toMatchObject({ code: "validation_failed" });
+    expect((await client.me()).onboardingVersion).toBe(1);
   });
 
   /**

@@ -16,7 +16,12 @@ const player = {
   showRate: null,
   punctualityMinutes: null,
 };
-const mine = { ...player, id: USER_ID, matchNotificationsEnabled: true };
+const mine = {
+  ...player,
+  id: USER_ID,
+  matchNotificationsEnabled: true,
+  onboardingVersion: 0,
+};
 
 const mocks = vi.hoisted(() => ({
   requireUserId: vi.fn<() => Promise<string>>(),

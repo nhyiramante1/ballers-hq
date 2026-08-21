@@ -130,6 +130,8 @@ export const profiles = pgTable("profiles", {
   jerseyNo: integer("jersey_no"),
   /** One owner-facing switch for every match notification. New accounts opt in by default. */
   matchNotificationsEnabled: boolean("match_notifications_enabled").notNull().default(true),
+  /** Zero until the account completes or deliberately skips the current setup flow. */
+  onboardingVersion: integer("onboarding_version").notNull().default(0),
 
   /**
    * Stored as a float on purpose. Rounding to an integer would let a sub-0.5 delta

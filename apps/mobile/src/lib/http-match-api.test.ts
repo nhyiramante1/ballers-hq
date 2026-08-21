@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { isMissingFailure } from '@/view-models/load-failure';
-import { createFixtureState } from '@campus-ball/shared/mock';
+import { createFixtureState, createMockApi } from '@campus-ball/shared/mock';
 import { createHttpMatchApi } from './http-match-api';
 
 describe('createHttpMatchApi', () => {
@@ -103,6 +103,22 @@ describe('createHttpMatchApi', () => {
     expect(fetcher).toHaveBeenCalledWith(
       'https://ball.example/api/matches',
       expect.objectContaining({ method: 'POST', body: JSON.stringify(input) }),
+    );
+  });
+
+  it('marks the current account-setup version through the private profile resource', async () => {
+    const profile = await createMockApi().me();
+    const fetcher = vi.fn(async () => Response.json({ ...profile, onboardingVersion: 1 }));
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+
+    await expect(api.updateProfile({ onboardingVersion: 1 }))
+      .resolves.toMatchObject({ onboardingVersion: 1 });
+    expect(fetcher).toHaveBeenCalledWith(
+      'https://ball.example/api/me',
+      expect.objectContaining({
+        method: 'PATCH',
+        body: JSON.stringify({ onboardingVersion: 1 }),
+      }),
     );
   });
 

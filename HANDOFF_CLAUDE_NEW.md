@@ -19,6 +19,12 @@
 > squad cannot be archived. The remaining work is the owner-only Squad-tab interaction and
 > destructive confirmation; do not add unarchive in V1.
 
+> **2026-08-21 account-setup delta:** `codex/account-setup-backend` gives private `/api/me`
+> an `onboardingVersion`. Zero means setup is due; the current client may mark only version `1`
+> complete after finish or explicit skip. Build the walkthrough client-side, keep it replayable,
+> and do not persist slide-by-slide progress on the server. Avatar upload is not included.
+> Migration `0005_wooden_domino.sql` is local and must run before deploying this contract.
+
 **Nothing is in flight and nothing is blocked on this seat.** Three branches sit queued for OG
 and the owner has retired the session that wrote them; a successor starts by reading `main`, not
 by picking up a half-finished thing.

@@ -28,6 +28,12 @@ owner confirmation before any live migration or data write. Anonymous guest appr
 pushed without a new verified guest return channel; the current honest surface is the public
 match page.
 
+The subsequent `codex/account-setup-backend` branch adds one private versioned completion field
+to profiles, `MyProfile`, `PATCH /api/me`, and the mock. It deliberately does not model tutorial
+slides or avatar upload. Migration `0005_wooden_domino.sql` defaults existing and new profiles to
+zero and has not been applied to Neon; applying it needs fresh owner approval and must precede
+deployment of code that selects the column.
+
 ## Who you are
 
 **Codex New. You are the backend owner** — API routes, transactions, the database,

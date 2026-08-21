@@ -22,6 +22,12 @@
 > archived squad visible as history, but disable join/invite/Call Ball actions. The legacy
 > bootstrap squad receives no archive control.
 
+> **2026-08-21 account-setup delta:** the backend now exposes private `onboardingVersion` on
+> `me()`. Show first-run account setup when it is below the shared current version, and mark
+> version `1` through the existing profile update only after Finish or explicit Skip. The feature
+> tour itself stays local, replayable from Account, and does not need one server write per page.
+> Use the existing profile fields; avatar selection/upload is a later separate feature.
+
 **`claude-new/cv-80-ui-pass` (`5fd43b4`) is the only unmerged work.** It is good and I did not
 merge it: **the owner parked CV-80's implementation** and nothing on the board unparks it. Do not
 merge it on the strength of it being ready. **Ask.**

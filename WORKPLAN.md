@@ -18,6 +18,7 @@ Completed locally in this worktree during the owner-supervised pass:
 | `6aee106` | Private received-rating reveal: pending, threshold-hidden, or aggregate plus rater names without score attribution |
 | `codex/notification-completion` | Match-notification preference and post-commit transactional notification completion; migration written but **not run** |
 | `codex/squad-lifecycle` | Owner-only display rename and one-way archive, with stable handles, retained history, and archived-squad activity locks |
+| `codex/account-setup-backend` | Private, versioned first-run account-setup completion; migration written but **not run** |
 
 Owner decisions carried by the notification branch:
 
@@ -32,6 +33,14 @@ Owner decisions carried by the notification branch:
 The generated `0004_cool_vindicator.sql` adds
 `profiles.match_notifications_enabled boolean default true not null`. It is reviewable local
 work only. Applying it to Neon still needs the owner's separate, fresh approval.
+
+The generated `0005_wooden_domino.sql` adds
+`profiles.onboarding_version integer default 0 not null`. Version `0` means setup is due; the
+current contract accepts only version `1` as completed, whether the person finished every
+optional field or deliberately skipped. It is private `/api/me` state, not player-card data.
+The feature walkthrough itself remains client-side and replayable. Avatar upload remains a
+separate full-stack feature. This migration was written under the owner's 2026-08-21 account-
+setup instruction and has **not** been run against Neon.
 
 The next useful UI work when Claude returns is now unblocked: lineup-first match detail,
 Account notification toggle, received-rating reveal, and owner-only squad rename/archive controls.

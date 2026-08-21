@@ -29,7 +29,7 @@ import type {
   UpdateProfileInput,
   Venue,
 } from "../contract";
-import { createSquadInput, renameSquadInput } from "../contract";
+import { createSquadInput, renameSquadInput, updateProfileInput } from "../contract";
 import { expectedTurnout, showRate } from "@campus-ball/shared/reliability";
 import {
   acceptsMatchActions,
@@ -1168,18 +1168,26 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       if (!player) {
         throw new ApiClientError("unauthorized", "No signed-in player");
       }
+      const parsed = updateProfileInput.safeParse(input);
+      if (!parsed.success) {
+        throw new ApiClientError("validation_failed", "Profile changes are invalid");
+      }
+      const update = parsed.data;
       /**
        * `undefined` means leave it; `null` is a value and clears it. Guarding on
        * `!== undefined` treats an absent key and an explicitly-undefined one the same way,
        * which is what the schema means by optional — whereas `??` on the assignment would
        * collapse null into "leave it" and make clearing a jersey number impossible.
        */
-      if (input.displayName !== undefined) player.displayName = input.displayName;
-      if (input.snapHandle !== undefined) player.snapHandle = input.snapHandle;
-      if (input.positions !== undefined) player.positions = [...input.positions];
-      if (input.jerseyNo !== undefined) player.jerseyNo = input.jerseyNo;
-      if (input.matchNotificationsEnabled !== undefined) {
-        player.matchNotificationsEnabled = input.matchNotificationsEnabled;
+      if (update.displayName !== undefined) player.displayName = update.displayName;
+      if (update.snapHandle !== undefined) player.snapHandle = update.snapHandle;
+      if (update.positions !== undefined) player.positions = [...update.positions];
+      if (update.jerseyNo !== undefined) player.jerseyNo = update.jerseyNo;
+      if (update.matchNotificationsEnabled !== undefined) {
+        player.matchNotificationsEnabled = update.matchNotificationsEnabled;
+      }
+      if (update.onboardingVersion !== undefined) {
+        player.onboardingVersion = update.onboardingVersion;
       }
       const { history: _history, ...summaryPlayer } = player;
       return copy(summaryPlayer);
@@ -1196,6 +1204,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       const {
         history: _history,
         matchNotificationsEnabled: _matchNotificationsEnabled,
+        onboardingVersion: _onboardingVersion,
         ...summary
       } = player;
       return copy(summary);
@@ -1207,10 +1216,20 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
         const members = new Set(squad?.memberIds ?? []);
         return copy(state.players
           .filter((player) => members.has(player.id))
-          .map(({ history: _history, matchNotificationsEnabled: _preference, ...player }) => player));
+          .map(({
+            history: _history,
+            matchNotificationsEnabled: _preference,
+            onboardingVersion: _onboardingVersion,
+            ...player
+          }) => player));
       }
       return copy(
-        state.players.map(({ history: _history, matchNotificationsEnabled: _preference, ...player }) => player),
+        state.players.map(({
+          history: _history,
+          matchNotificationsEnabled: _preference,
+          onboardingVersion: _onboardingVersion,
+          ...player
+        }) => player),
       );
     },
 

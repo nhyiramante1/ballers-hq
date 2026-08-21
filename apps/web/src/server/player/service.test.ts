@@ -52,6 +52,7 @@ describe("player projection", () => {
       positions: ["mid" as const],
       jerseyNo: 8,
       matchNotificationsEnabled: true,
+      onboardingVersion: 0,
       rating: 82.6,
       matchesPlayed: 3,
       claimedShadowAt: null,

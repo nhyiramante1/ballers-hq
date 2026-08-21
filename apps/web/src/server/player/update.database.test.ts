@@ -104,6 +104,18 @@ describe("profile updates against a real database", () => {
     expect(row?.matchNotificationsEnabled).toBe(false);
   });
 
+  it("defaults account setup to due and persists completion of the current version", async () => {
+    const userId = await seedPlayer();
+    const service = createPlayerService(harness.db);
+
+    expect((await service.getMine(userId)).onboardingVersion).toBe(0);
+    const updated = await service.update(userId, { onboardingVersion: 1 });
+
+    expect(updated.onboardingVersion).toBe(1);
+    const [row] = await harness.db.select().from(profiles).where(eq(profiles.userId, userId));
+    expect(row?.onboardingVersion).toBe(1);
+  });
+
   /**
    * The columns a settings screen must never reach. Asserted against the stored row rather
    * than the returned summary, because `rating` is rounded on the way out and a write of 99

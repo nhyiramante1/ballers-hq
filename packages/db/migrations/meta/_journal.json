@@ -36,6 +36,13 @@
       "when": 1787259444510,
       "tag": "0004_cool_vindicator",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1787332746163,
+      "tag": "0005_wooden_domino",
+      "breakpoints": true
     }
   ]
 }

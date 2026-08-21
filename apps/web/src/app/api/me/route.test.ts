@@ -47,6 +47,7 @@ const summary = {
   showRate: null,
   punctualityMinutes: null,
   matchNotificationsEnabled: true,
+  onboardingVersion: 0,
 };
 
 function patch(body: unknown) {
@@ -85,6 +86,18 @@ describe("PATCH /api/me", () => {
     await PATCH(patch({ jerseyNo: 7 }));
 
     expect(update.mock.calls[0]?.[1]).toMatchObject({ jerseyNo: 7 });
+  });
+
+  it("accepts only the account-setup version this client contract understands", async () => {
+    const completed = await PATCH(patch({ onboardingVersion: 1 }));
+    expect(completed.status).toBe(200);
+    expect(update.mock.calls[0]?.[1]).toMatchObject({ onboardingVersion: 1 });
+
+    vi.clearAllMocks();
+    requireUserId.mockResolvedValue(SESSION_USER);
+    const future = await PATCH(patch({ onboardingVersion: 2 }));
+    expect(future.status).toBe(422);
+    expect(update).not.toHaveBeenCalled();
   });
 
   it("answers with the stored summary", async () => {

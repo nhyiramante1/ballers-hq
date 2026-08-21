@@ -150,6 +150,7 @@ type ProfilePatch = {
   positions?: Position[];
   jerseyNo?: number | null;
   matchNotificationsEnabled?: boolean;
+  onboardingVersion?: UpdateProfileInput["onboardingVersion"];
 };
 
 /**
@@ -187,6 +188,9 @@ export function profilePatch(input: UpdateProfileInput): ProfilePatch {
   if (input.jerseyNo !== undefined) patch.jerseyNo = input.jerseyNo;
   if (input.matchNotificationsEnabled !== undefined) {
     patch.matchNotificationsEnabled = input.matchNotificationsEnabled;
+  }
+  if (input.onboardingVersion !== undefined) {
+    patch.onboardingVersion = input.onboardingVersion;
   }
   return patch;
 }
@@ -228,13 +232,20 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
     async getMine(playerId) {
       const [summary, preference] = await Promise.all([
         service.get(playerId),
-        db.select({ enabled: profiles.matchNotificationsEnabled })
+        db.select({
+          notificationsEnabled: profiles.matchNotificationsEnabled,
+          onboardingVersion: profiles.onboardingVersion,
+        })
           .from(profiles)
           .where(eq(profiles.userId, playerId)),
       ]);
       const row = preference[0];
       if (!row) throw new ApiError("not_found", "Player not found");
-      return { ...summary, matchNotificationsEnabled: row.enabled };
+      return {
+        ...summary,
+        matchNotificationsEnabled: row.notificationsEnabled,
+        onboardingVersion: row.onboardingVersion,
+      };
     },
 
     /**
