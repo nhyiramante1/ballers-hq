@@ -79,13 +79,12 @@ export function canDelete(acknowledged: boolean, pending: boolean): boolean {
  * renders that screen — and it took a device to find.
  *
  * **The rule, stated so it can be asserted: after a deletion, nothing from before it may remain
- * reachable.** `signInLanding` is right in general and unchanged; it only misfires here because
- * the place you came from belongs to an account that no longer exists, which is this screen's
- * fact to know rather than sign-in's.
+ * reachable.** The destination is now the neutral real/demo entry choice as well: deleting one
+ * account does not imply that the next thing the reader wants is another account.
  */
 export function postDeletionNavigation(canDismiss: boolean): {
   dismissAll: boolean;
-  href: '/sign-in';
+  href: '/entry';
 } {
-  return { dismissAll: canDismiss, href: '/sign-in' };
+  return { dismissAll: canDismiss, href: '/entry' };
 }

@@ -100,6 +100,8 @@ export interface MatchApi {
    * yes, and until this existed there was no shipped way for the host to say it.
    */
   approveGuest(matchId: string, playerId: string): Promise<MatchDetail>;
+  /** Rejects and removes one still-pending public guest request. */
+  rejectGuest(matchId: string, playerId: string): Promise<MatchDetail>;
   /**
    * A host adding somebody who is not on the app.
    *
@@ -914,6 +916,28 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
         throw new ApiClientError("match_full", "This match is full");
       }
       guest.isVerified = true;
+      return updated(match);
+    },
+
+    async rejectGuest(matchId, playerId) {
+      const match = findMatch(matchId);
+      if (match.hostId !== state.currentUserId) {
+        throw new ApiClientError("forbidden", "Only the host can reject guests");
+      }
+      if (match.status === "cancelled") {
+        throw new ApiClientError("match_cancelled", "This match was cancelled");
+      }
+      if (match.status === "completed" || match.status === "settled") {
+        throw new ApiClientError("rsvp_closed", "Guest rejection is closed");
+      }
+      const guest = match.players.find(
+        (player) => player.id === playerId && player.source === "web_guest",
+      );
+      if (!guest) throw new ApiClientError("not_found", "Pending guest not found");
+      if (guest.isVerified) {
+        throw new ApiClientError("forbidden", "Only pending guests can be rejected");
+      }
+      match.players = match.players.filter((player) => player.id !== playerId);
       return updated(match);
     },
 

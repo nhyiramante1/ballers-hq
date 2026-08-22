@@ -188,6 +188,21 @@ describe('createHttpMatchApi', () => {
     );
   });
 
+  it('deletes a rejected guest through the guest-scoped resource', async () => {
+    const match = createFixtureState().matches[0];
+    if (!match) throw new Error('Missing match fixture');
+    const playerId = crypto.randomUUID();
+    const fetcher = vi.fn(async () => Response.json(match));
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+
+    await api.rejectGuest(match.id, playerId);
+
+    expect(fetcher).toHaveBeenCalledWith(
+      `https://ball.example/api/matches/${match.id}/guests/${playerId}`,
+      expect.objectContaining({ method: 'DELETE' }),
+    );
+  });
+
   it('uses the generate and revision-guarded lineup routes', async () => {
     const match = createFixtureState().matches[0];
     if (!match) throw new Error('Missing match fixture');
@@ -222,6 +237,21 @@ describe('createHttpMatchApi', () => {
     await expect(api.setRsvp(crypto.randomUUID(), { rsvp: 'in' })).rejects.toMatchObject({
       code: 'match_cancelled',
     });
+  });
+
+  it.each([
+    Response.json({ error: 'unauthorized', message: 'Sign in required' }, { status: 401 }),
+    new Response(null, { status: 401 }),
+  ])('announces every 401 before surfacing its error', async (response) => {
+    const onUnauthorized = vi.fn();
+    const api = createHttpMatchApi({
+      baseUrl: 'https://ball.example',
+      fetcher: async () => response.clone(),
+      onUnauthorized,
+    });
+
+    await expect(api.me()).rejects.toMatchObject({ code: 'unauthorized' });
+    expect(onUnauthorized).toHaveBeenCalledOnce();
   });
 
   it('rejects a successful response that violates the contract', async () => {

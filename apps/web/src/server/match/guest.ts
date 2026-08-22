@@ -133,6 +133,23 @@ export function decideGuestApproval(args: {
   return "approve";
 }
 
+export function decideGuestRejection(args: {
+  isHost: boolean;
+  status: MatchStatus;
+  guest: ApprovalGuest;
+}): "reject" {
+  if (!args.isHost) throw new ApiError("forbidden", "Only the host can reject guests");
+  if (args.status === "cancelled") throw new ApiError("match_cancelled", "This match was cancelled");
+  if (args.status === "completed" || args.status === "settled") {
+    throw new ApiError("rsvp_closed", "Guest rejection is closed");
+  }
+  if (!args.guest) throw new ApiError("not_found", "Pending guest not found");
+  if (args.guest.isVerified) {
+    throw new ApiError("forbidden", "Only pending guests can be rejected");
+  }
+  return "reject";
+}
+
 type ClaimPlayer = Pick<
   typeof matchPlayers.$inferSelect,
   "id" | "rsvp" | "isVerified" | "checkedInAt" | "attendance"
@@ -417,6 +434,45 @@ export async function approveGuest(
   if (isLockEffect(effects)) {
     await notifyMatchLocked(db, bestEffortApnsSender(), args.matchId);
   }
+}
+
+/** Removes a public tap-in request without granting authority over any confirmed roster row. */
+export async function rejectGuest(
+  db: Db,
+  args: { matchId: string; playerId: string; hostId: string; now?: Date },
+): Promise<void> {
+  const now = args.now ?? new Date();
+  await db.transaction(async (tx) => {
+    const loaded = await loadMatchForUpdate(tx, args.matchId);
+    const [match] = await tx
+      .select({ hostId: matches.hostId })
+      .from(matches)
+      .where(eq(matches.id, args.matchId));
+    if (!match) throw new ApiError("not_found", "Match not found");
+    const status = deriveStatus(loaded.facts, loaded.players, loaded.roles, now);
+    const [guest] = await tx.select().from(matchPlayers).where(and(
+      eq(matchPlayers.id, args.playerId),
+      eq(matchPlayers.matchId, args.matchId),
+      eq(matchPlayers.source, "web_guest"),
+    ));
+    decideGuestRejection({
+      isHost: match.hostId === args.hostId,
+      status,
+      guest: guest ?? null,
+    });
+
+    await tx.delete(matchPlayers).where(and(
+      eq(matchPlayers.id, args.playerId),
+      eq(matchPlayers.matchId, args.matchId),
+      eq(matchPlayers.source, "web_guest"),
+    ));
+    await recordEvent(tx, {
+      kind: "guest.rejected",
+      matchId: args.matchId,
+      userId: args.hostId,
+      payload: { playerId: args.playerId },
+    });
+  });
 }
 
 /**

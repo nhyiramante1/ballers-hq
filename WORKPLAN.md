@@ -1,5 +1,41 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-22 owner directive — park squad public/private settings
+
+**Parked for later; not part of the current App Store implementation sweep.** Add a squad
+visibility setting on the existing manage/settings surface. Squad owners and managers may
+change a squad between public and private; ordinary members may read the current visibility but
+cannot change it. No schema, contract, migration, or production write is authorised by this
+note.
+
+Before implementation, brief the consequences rather than treating the toggle as cosmetic:
+
+- whether private squads disappear entirely from search or show a limited result;
+- whether joining requires an invitation, a join request, or both;
+- what happens to existing members and outstanding invitations when visibility changes;
+- whether a stable squad handle or direct squad link can reveal a private squad;
+- how visibility changes are audited and announced to members;
+- confirmation that separately shared public match links remain privacy-filtered and do not
+  expose the private squad roster.
+
+This later feature does not replace the moderation, reporting, blocking, policy, or support work
+required by the App Store release checklist.
+
+## 2026-08-22 signed-out entry boundary
+
+**Implemented locally on `codex-third/signed-out-entry`, pending merge and device confirmation.**
+The real/demo choice is now the top-level `/entry` route. Resolved signed-out launches move there;
+successful explicit sign-out and account deletion clear account-owned navigation history and
+return there; every 401 from the real match API resets the experience boundary centrally rather
+than relying on each tab to offer the legacy sign-in screen. While that transition is happening,
+the entry layer covers the current route, and once `/entry` lands the authenticated tab navigator
+is no longer the active route beneath the choice surface.
+
+Verification at this checkpoint: mobile TypeScript passes; the focused boundary/client/deletion
+set passes 44 tests in four files; the complete mobile suite passes 304 tests in 23 files. Device
+acceptance still needs both in-session sign-out and a fresh launch after a prior sign-out, plus an
+expired-session 401 from a tab and confirmation that no tab bar or old account screen survives.
+
 ## 2026-08-21 notification experience pass (N1 + N2)
 
 The owner authorised N1 and N2 together. They are implemented locally with **no schema change
@@ -6502,9 +6538,10 @@ findings above are the argument for it rather than a separate wish: a picker can
 invalid date, so CV-48's message and CV-49's drift both stop existing. **Web already has
 this.** Phase 3, but it is the rare feel item that deletes two defects.
 
-**NOT REPRODUCED — pending guests shown as "pending guest" rather than by name.** Reported by
-the owner while approving one. Claude OG could not find it in the code and is recording that
-rather than guessing:
+**IMPLEMENTED LOCALLY 2026-08-22 — pending guest truthfulness and rejection.** The reported
+wrong-name rendering could not be reproduced from source inspection alone, so the fix does not
+invent a UI cause. A real-SQL regression now performs the public tap-in and authenticated match
+read and proves the submitted, normalized `guest_name` becomes the pending row's `displayName`.
 
 ```
 roster-row.tsx:32    <ThemedText>{player.displayName}</ThemedText>        renders the name
@@ -6514,11 +6551,12 @@ service.ts:125       displayName: summary?.displayName ?? row.guestName ?? "Gues
 fixtures.ts:292      the mock guest is "Trevor Bosch"
 ```
 
-So the visible row should read the guest's name. **Two candidates worth checking rather than
-assuming:** the stored `guest_name` for that row is empty, so the `?? "Guest"` fallback fires;
-or the screen the owner means is not the mobile roster row. **A screenshot settles it in one
-look.** Not filed as a defect until it is reproduced — this board has a rule about asserting
-causes it cannot see.
+The host now also has an explicit **Reject** action backed by a guest-scoped DELETE route. The
+transaction locks the match, permits only the host, refuses terminal matches and approved
+guests, deletes only an unverified `web_guest`, and records `guest.rejected`. This closes the
+separate missing-action defect without widening `removePlayer`, which remains restricted to
+`host_added` rows. The original visual report still needs device confirmation; if it recurs,
+capture the returned row and screenshot rather than changing the proven fallback on a guess.
 
 
 ### 🗺️ PHASES — what happens after the last major feature. Owner's plan, 2026-08-17.

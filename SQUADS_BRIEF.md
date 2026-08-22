@@ -58,6 +58,12 @@ The vocabulary is deliberate:
 - Do not build invitations, join requests, private squads, member kicking, or cross-squad
   administration in this slice. They are later policy layers, not hidden V1 behaviour.
 
+> **Later owner direction, 2026-08-22:** a Public/Private control is now explicitly parked for
+> the squad manage/settings surface, changeable by owners and managers. This does not alter the
+> public V1 defaults in this brief and does not authorise implementation yet. The future brief
+> must settle discovery, admission, existing-member, direct-link, notification, and audit
+> behavior before any schema or API work begins.
+
 ## Data model and invariants
 
 Add a migration and schema support for:
@@ -203,6 +209,7 @@ will otherwise conflict:
 
 ## Non-goals for this brief
 
-No invite-only squads, private discovery, live chat, inter-squad rankings, duplicate
+No invite-only squads or private discovery in this implementation slice; those are now parked
+as a later owner/manager visibility setting. No live chat, inter-squad rankings, duplicate
 profiles, separate per-squad reliability, or a hard position-constrained team builder. Those
 would complicate the boundary this slice is intentionally keeping simple.

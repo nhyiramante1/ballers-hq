@@ -91,10 +91,10 @@ describe('postDeletionNavigation', () => {
    * on a new account landed on the deleted account's screen, still showing its data.
    */
   it('empties the stack when there is anything to dismiss', () => {
-    expect(postDeletionNavigation(true)).toEqual({ dismissAll: true, href: '/sign-in' });
+    expect(postDeletionNavigation(true)).toEqual({ dismissAll: true, href: '/entry' });
   });
 
   it('does not try to dismiss what is not there', () => {
-    expect(postDeletionNavigation(false)).toEqual({ dismissAll: false, href: '/sign-in' });
+    expect(postDeletionNavigation(false)).toEqual({ dismissAll: false, href: '/entry' });
   });
 });

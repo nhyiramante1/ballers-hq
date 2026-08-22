@@ -24,6 +24,8 @@ import { useTheme } from '@/hooks/use-theme';
 import { useAuthClient } from '@/providers/auth-session-provider';
 import { useThemePreference } from '@/providers/theme-preference-provider';
 import { isSignedOut } from '@/view-models/sign-in';
+import { postSessionNavigation } from '@/view-models/experience-entry';
+import { useExperienceMode } from '@/providers/experience-mode-provider';
 
 /**
  * Account.
@@ -46,6 +48,7 @@ import { isSignedOut } from '@/view-models/sign-in';
 export default function AccountScreen() {
   const api = useMatchApi();
   const authClient = useAuthClient();
+  const { returnToChoices } = useExperienceMode();
   const theme = useTheme();
   // Read, not owned. §11's theme seam: this screen consumes the mechanism and must not
   // edit it. `persists` is the same question `ThemeToggle` asks itself — see the section
@@ -81,6 +84,13 @@ export default function AccountScreen() {
     errorCount: errors.length,
   });
 
+  const leaveToChoices = useCallback(() => {
+    const next = postSessionNavigation(router.canDismiss());
+    if (next.dismissAll) router.dismissAll();
+    router.replace(next.href);
+    returnToChoices();
+  }, [returnToChoices]);
+
   async function save() {
     // Guarded here as well as by `disabled`, because a disabled prop is a rendering
     // concern and this is the function that writes.
@@ -96,7 +106,7 @@ export default function AccountScreen() {
       setForm(profileFormFrom(updated));
       setSaved(true);
     } catch (cause) {
-      if (isSignedOut(cause)) { router.replace('/sign-in'); return; }
+      if (isSignedOut(cause)) { leaveToChoices(); return; }
       // The server's message is more specific than anything this could invent — a refused
       // handle or a name already taken both say something a person can act on.
       setError(cause instanceof ApiClientError ? cause.message : 'Could not save your profile.');
@@ -111,13 +121,13 @@ export default function AccountScreen() {
       setPlayer(loaded);
       setForm(profileFormFrom(loaded));
     } catch (cause) {
-      // Nothing to show and nothing to sign out of. Sending them to sign-in is the only
-      // useful answer, and it is the same rule the tabs apply.
-      if (isSignedOut(cause)) router.replace('/sign-in');
+      // Nothing to show and nothing to sign out of. Return to the neutral real/demo choice;
+      // assuming they want another sign-in is the legacy path this boundary removes.
+      if (isSignedOut(cause)) leaveToChoices();
     } finally {
       setLoading(false);
     }
-  }, [api]);
+  }, [api, leaveToChoices]);
 
   useEffect(() => void load(), [load]);
 
@@ -134,9 +144,7 @@ export default function AccountScreen() {
       setPending(false);
       return;
     }
-    // Home, replaced rather than pushed: there is nothing to go back to once the session
-    // is gone, and Home is the screen that already knows how to be signed out.
-    router.replace('/');
+    leaveToChoices();
   }
 
   async function setMatchNotifications(enabled: boolean) {
@@ -149,7 +157,7 @@ export default function AccountScreen() {
       // than a brief wait in the old state.
       setPlayer(await api.updateProfile({ matchNotificationsEnabled: enabled }));
     } catch (cause) {
-      if (isSignedOut(cause)) { router.replace('/sign-in'); return; }
+      if (isSignedOut(cause)) { leaveToChoices(); return; }
       setError(cause instanceof ApiClientError ? cause.message : 'Could not update notifications.');
     } finally {
       setNotificationSaving(false);

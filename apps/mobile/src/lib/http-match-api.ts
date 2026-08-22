@@ -41,6 +41,7 @@ export type HttpMatchApiOptions = {
   baseUrl: string;
   fetcher?: Fetcher;
   getCookie?: () => string | null | Promise<string | null>;
+  onUnauthorized?: () => void;
 };
 
 function endpoint(baseUrl: string, path: string): string {
@@ -54,6 +55,7 @@ export function createHttpMatchApi({
   baseUrl,
   fetcher = fetch,
   getCookie,
+  onUnauthorized,
 }: HttpMatchApiOptions): MatchApi {
   /**
    * What to throw when the server refuses without a parseable contract error — CV-46.
@@ -137,6 +139,7 @@ export function createHttpMatchApi({
 
     const body: unknown = await response.json().catch(() => null);
     if (!response.ok) {
+      if (response.status === 401) onUnauthorized?.();
       const parsed = apiErrorSchema.safeParse(body);
       if (parsed.success) {
         throw new ApiClientError(parsed.data.error, parsed.data.message);
@@ -198,6 +201,12 @@ export function createHttpMatchApi({
         routes.approveGuest(encodeURIComponent(matchId), encodeURIComponent(playerId)),
         {},
         matchDetailSchema,
+      ),
+    rejectGuest: (matchId, playerId) =>
+      request(
+        routes.rejectGuest(encodeURIComponent(matchId), encodeURIComponent(playerId)),
+        matchDetailSchema,
+        { method: 'DELETE' },
       ),
     // CB-30. Cross-lane: this file is Claude OG's, and adding `addPlayer` to `MatchApi`
     // forces every implementation of it to exist. Mirrors the methods around it exactly and

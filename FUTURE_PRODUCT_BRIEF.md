@@ -169,25 +169,41 @@ the product decisions below remain the policy inputs to that checklist.
 
 ## Deliberately later
 
+- **Parked squad visibility settings (owner note, 2026-08-22):** add a Public/Private setting
+  to squad management. Owners and managers may change it; ordinary members cannot. Public
+  retains the current searchable, immediate-join behavior. The private discovery and admission
+  rules need a separate brief before implementation: decide search visibility, direct-link and
+  stable-handle behavior, invitations versus join requests, existing-member behavior when the
+  setting changes, member notification, and audit history. A separately shared public match
+  link must remain privacy-filtered and must not expose the squad roster. This is later work,
+  not authorization for a schema change or a blocker for the current release sweep.
 - **Parked unified mobile loading states (owner note, 2026-08-22):** Home, Profile, and Squad
   must use the same centered rotating-ball loading treatment. On Home, hide `Next ball` until
   loading completes. On Profile and Squad, replace the current top-left `Loading profile...`
   and `Loading players...` copy with the centered ball and a surface-appropriate loading
   label. Loading content must not temporarily occupy the eventual page-heading position or
   make the finished layout jump from a false heading.
-- **Parked pending-guest roster fixes (owner device test, 2026-08-22):** a pending guest's
+- **Implemented locally, pending merge/device confirmation — pending-guest roster fixes
+  (owner device test, 2026-08-22):** a pending guest's
   roster row must display the submitted guest name, and the host must have an explicit way
   to remove/reject a pending guest from the match. Treat the missing name and missing host
   action as separate defects and verify both against the real API rather than fixtures only.
-- **Parked cancelled-match terminal state (owner device test, 2026-08-22):** cancellation
+  The real-SQL regression now proves the submitted name reaches the authenticated match read;
+  the host has a dedicated rejection operation that cannot remove approved or app players.
+- **Implemented locally, pending merge/device confirmation — cancelled-match terminal state
+  (owner device test, 2026-08-22):** cancellation
   must replace the formation surface with a clear `Match was called off` terminal state.
   Do not show `Lineup not ready`, formation generation/editing, or match-role controls after
   cancellation; those actions and placeholders imply a cancelled match can still progress.
-- **Parked signed-out entry routing defect (owner device test, 2026-08-22):** signing out
+  Mobile now exits into that terminal presentation before rendering the normal match sections.
+- **Implemented locally, pending merge/device confirmation — signed-out entry routing defect
+  (owner device test, 2026-08-22):** signing out
   must return to the new top-level entry choices: sign in to the real app or browse the demo.
   The legacy sign-in screen must not appear after sign-out, and no signed-out entry or sign-in
   surface may retain the authenticated tab bar. Verify direct launch after a prior sign-out as
   well as an in-session sign-out, so persisted experience state cannot reopen the legacy path.
+  The real/demo choice now has its own top-level route; explicit sign-out, account deletion, and
+  every real-API 401 reset the experience boundary to it and clear account-owned history.
 - **Parked match display-name control (owner device test, 2026-08-22):** Account must let a
   signed-in player change their account display name, and the stored result must be reflected
   anywhere that player appears in matches: rosters, lineups, role assignments, ratings, and
@@ -239,7 +255,7 @@ the product decisions below remain the policy inputs to that checklist.
   and keep name as the only required guest field. Use the existing position vocabulary,
   including Goalkeeper, rather than creating guest-only position values.
 - Squad reporting/moderation and anti-name-squatting rules
-- Invite-only/private squads and join requests
+- Invite-only/private squad admission and join requests, as part of the parked visibility brief
 - Granular notification preferences
 - Captain draft, formations beyond two balanced sides, and hard position constraints
 - Rating notes, attribute-level ratings, and public leaderboards

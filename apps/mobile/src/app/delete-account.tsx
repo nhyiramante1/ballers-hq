@@ -11,6 +11,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuthClient } from '@/providers/auth-session-provider';
+import { useExperienceMode } from '@/providers/experience-mode-provider';
 import {
   DELETION_CONSEQUENCES,
   canDelete,
@@ -41,6 +42,7 @@ import {
 export default function DeleteAccountScreen() {
   const api = useMatchApi();
   const authClient = useAuthClient();
+  const { returnToChoices } = useExperienceMode();
   const theme = useTheme();
   const [acknowledged, setAcknowledged] = useState(false);
   const [pending, setPending] = useState(false);
@@ -75,20 +77,20 @@ export default function DeleteAccountScreen() {
      * **The stack is emptied before leaving, and CV-71 is what happens when it is not.**
      *
      * `replace` swaps the top entry only. This screen was pushed from `/account`, so replacing
-     * it with `/sign-in` left `/account` underneath — and `signInLanding` sends you *back* when
+     * it with `/sign-in` left `/account` underneath — and `signInLanding` sent you *back* when
      * `router.canGoBack()` is true. The owner signed in on a new account and landed on the
      * account screen of the one they had just deleted, still rendering its state because the
      * component had never unmounted.
      *
-     * The landing rule is right and stays: normally you should return where you came from. It
-     * fails here for a reason specific to this screen — **the place you came from belongs to an
-     * account that no longer exists** — so the screen that made it meaningless is the screen
-     * that clears it.
+     * The new destination is the real/demo entry choice, not sign-in. The account is gone, so
+     * assuming the reader wants to create another one is no more honest than retaining the old
+     * account stack.
      */
     const next = postDeletionNavigation(router.canDismiss());
     if (next.dismissAll) router.dismissAll();
     router.replace(next.href);
-  }, [authClient]);
+    returnToChoices();
+  }, [authClient, returnToChoices]);
 
   if (outcome) {
     const lines = deletionOutcomeLines(outcome);
