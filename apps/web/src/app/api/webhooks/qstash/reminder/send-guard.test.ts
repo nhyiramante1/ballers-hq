@@ -19,6 +19,7 @@ const sendReminderPush = vi.fn();
 const adjudicateNoShows = vi.fn();
 const apnsSender = vi.fn();
 const scheduleRatingReveal = vi.fn();
+const recordReminderDeliveryEvent = vi.fn();
 
 vi.mock("@campus-ball/db", () => ({ getDb: () => ({}) }));
 // Returns the raw body text, not a parsed object: `parseReminderBody` does the parsing, and
@@ -38,6 +39,11 @@ vi.mock("@/server/qstash/client", async (importOriginal) => ({
 }));
 vi.mock("@/server/push/notify", () => ({
   sendReminderPush: (...args: unknown[]) => sendReminderPush(...args),
+  recordReminderDeliveryEvent: (...args: unknown[]) => recordReminderDeliveryEvent(...args),
+  isReminderMatchState: (status: string) => ["filling", "locked", "at_risk"].includes(status),
+  failedReminderPushResult: () => ({
+    recipients: 0, sent: 0, failed: 1, retired: 0, outcome: "failed", failureReasons: [],
+  }),
   // Real behaviour, not a stub: the route asks this before writing the due marker, and a
   // stub that always answered true would hide the attendance_close exemption.
   sendsPush: (kind: string) => kind !== "attendance_close",
@@ -59,18 +65,27 @@ function delivery(kind = "reconfirm_2h") {
 describe("the reminder send guard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    sendReminderPush.mockResolvedValue({ sent: 1, failed: 0, retired: 0 });
+    sendReminderPush.mockResolvedValue({
+      recipients: 1,
+      sent: 1,
+      failed: 0,
+      retired: 0,
+      outcome: "delivered",
+      failureReasons: [],
+    });
     apnsSender.mockReturnValue(() => Promise.resolve([]));
     scheduleRatingReveal.mockResolvedValue("scheduled");
+    recordReminderDeliveryEvent.mockResolvedValue(undefined);
   });
 
   it("sends on a first delivery", async () => {
-    recordReminderDue.mockResolvedValue("due");
+    recordReminderDue.mockResolvedValue({ disposition: "due", status: "locked" });
 
     const response = await POST(delivery());
 
     expect(response.status).toBe(200);
     expect(sendReminderPush).toHaveBeenCalledTimes(1);
+    expect(recordReminderDeliveryEvent).toHaveBeenCalledTimes(1);
   });
 
   /**
@@ -78,26 +93,28 @@ describe("the reminder send guard", () => {
    * second "your ball is in 2 hours" on every confirmed player's lock screen.
    */
   it("sends nothing on a retry of a reminder already delivered", async () => {
-    recordReminderDue.mockResolvedValue("duplicate");
+    recordReminderDue.mockResolvedValue({ disposition: "duplicate", status: "locked" });
 
     const response = await POST(delivery());
 
     expect(await response.json()).toMatchObject({ status: "duplicate", push: null });
     expect(sendReminderPush).not.toHaveBeenCalled();
+    expect(recordReminderDeliveryEvent).not.toHaveBeenCalled();
   });
 
   it("sends nothing for a match the reminder no longer applies to", async () => {
-    recordReminderDue.mockResolvedValue("skipped");
+    recordReminderDue.mockResolvedValue({ disposition: "skipped", status: "cancelled" });
 
     await POST(delivery());
 
     expect(sendReminderPush).not.toHaveBeenCalled();
+    expect(recordReminderDeliveryEvent).not.toHaveBeenCalled();
   });
 
   it.each(["due", "duplicate"])(
     "schedules the rating reveal on an attendance-close %s delivery",
     async (status) => {
-      recordReminderDue.mockResolvedValue(status);
+      recordReminderDue.mockResolvedValue({ disposition: status, status: "completed" });
 
       await POST(delivery("attendance_close"));
 
@@ -106,7 +123,7 @@ describe("the reminder send guard", () => {
   );
 
   it("does not schedule a reveal when attendance close is skipped", async () => {
-    recordReminderDue.mockResolvedValue("skipped");
+    recordReminderDue.mockResolvedValue({ disposition: "skipped", status: "cancelled" });
 
     await POST(delivery("attendance_close"));
 
@@ -119,13 +136,34 @@ describe("the reminder send guard", () => {
    * reachable". Collapsing the two is how a broken production deploy looks healthy.
    */
   it("reports null rather than a zero count when APNs is not configured", async () => {
-    recordReminderDue.mockResolvedValue("due");
+    recordReminderDue.mockResolvedValue({ disposition: "due", status: "locked" });
     apnsSender.mockReturnValue(null);
 
     const response = await POST(delivery());
 
     expect(await response.json()).toMatchObject({ status: "due", push: null });
     expect(sendReminderPush).not.toHaveBeenCalled();
+    expect(recordReminderDeliveryEvent).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ status: "locked", result: null }),
+    );
+  });
+
+  it("contains and records a delivery failure after the due marker commits", async () => {
+    recordReminderDue.mockResolvedValue({ disposition: "due", status: "at_risk" });
+    sendReminderPush.mockRejectedValue(new Error("recipient query failed"));
+
+    const response = await POST(delivery());
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      status: "due",
+      push: { outcome: "failed", failed: 1 },
+    });
+    expect(recordReminderDeliveryEvent).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ status: "at_risk", result: expect.objectContaining({ failed: 1 }) }),
+    );
   });
 
   /**
@@ -155,7 +193,7 @@ describe("the reminder send guard", () => {
    * thing that reminder exists to do.
    */
   it("still adjudicates a close when APNs is misconfigured, since it sends no push", async () => {
-    recordReminderDue.mockResolvedValue("due");
+    recordReminderDue.mockResolvedValue({ disposition: "due", status: "completed" });
     apnsSender.mockImplementation(() => {
       throw new Error("APNS_ENVIRONMENT must be \"sandbox\" or \"production\"");
     });
@@ -167,7 +205,7 @@ describe("the reminder send guard", () => {
   });
 
   it("still adjudicates attendance on a due close, alongside the send decision", async () => {
-    recordReminderDue.mockResolvedValue("due");
+    recordReminderDue.mockResolvedValue({ disposition: "due", status: "completed" });
 
     await POST(delivery("attendance_close"));
 
