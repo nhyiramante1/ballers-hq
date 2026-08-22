@@ -89,8 +89,8 @@ Treat that as user-generated content for release planning. Before public submiss
   football nicknames, squad create/rename, public guest tap-in and host-added guests; the
   shared refusal also normalises common accent, leetspeak and separator bypasses.
 - [x] Add Report User and Report Squad actions with durable report records. Implemented locally
-  2026-08-22 with server-captured target-name evidence; migration is generated but not yet
-  applied to production.
+  2026-08-22 with server-captured target-name evidence; migration `0010` was applied to production
+  and its tables, suspension columns and uniqueness indexes were verified the same day.
 - [x] Add a Block User action and define its V1 effect consistently across discovery,
   rosters and direct interaction. V1 hides either party from discovery and roster identity,
   stops direct squad invitations, and masks identity where existing match state must retain

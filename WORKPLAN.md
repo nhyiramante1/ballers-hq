@@ -19,8 +19,9 @@ and direct squad invitations while existing match rows retain anonymised operati
 Focused verification at this checkpoint: all four affected project typechecks pass, and 77 tests
 pass across 12 directly affected client, route, service, database and match-transition files. The
 complete serialized suite is intentionally reserved for the merge/release checkpoint. Migration
-`0010_rainy_riptide.sql` is generated and tested through the database harness but has not been
-applied to production. Community standards and the public support contact remain Gate 3 work.
+`0010_rainy_riptide.sql` was applied to production and verified on 2026-08-22: both moderation
+tables, all four suspension columns, the duplicate-report partial indexes and the block-pair
+unique index are present. Community standards and the public support contact remain Gate 3 work.
 Squad public/private settings remain parked and are not part of this authorization.
 
 ## 2026-08-22 owner directive — park squad public/private settings
