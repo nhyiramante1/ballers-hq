@@ -1,7 +1,7 @@
 import { START_RATING, type Position, type Team } from '@campus-ball/shared';
 import type { MatchPlayer, TeamColours } from '@campus-ball/shared/contract';
 import type { ReactNode } from 'react';
-import { StyleSheet, View, type DimensionValue } from 'react-native';
+import { PanResponder, Platform, Pressable, StyleSheet, View, type DimensionValue } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
@@ -18,6 +18,16 @@ type AssignedPlayer = MatchPlayer & {
 };
 
 export type FormationDensity = 'roomy' | 'standard' | 'dense';
+
+export type PlayerMarkerInteraction = {
+  selected: boolean;
+  dragging: boolean;
+  onPress: () => void;
+  onDrop: (x: number, y: number) => void;
+  onDragStart: (x: number, y: number) => void;
+  onDragMove: (x: number, y: number) => void;
+  onDragEnd: () => void;
+};
 
 export function formationDensity(playerCount: number): FormationDensity {
   if (playerCount <= 8) return 'roomy';
@@ -43,6 +53,7 @@ export function FormationPitch({
   generated,
   editing = false,
   overlay,
+  playerInteraction,
   teamColours = DEFAULT_TEAM_COLOURS,
 }: {
   players: MatchPlayer[];
@@ -51,6 +62,7 @@ export function FormationPitch({
   /** Editor mode keeps the full pitch visible even before its first assignment. */
   editing?: boolean;
   overlay?: ReactNode;
+  playerInteraction?: (player: MatchPlayer) => PlayerMarkerInteraction;
   teamColours?: TeamColours;
 }) {
   const assigned = players.filter(isAssigned);
@@ -62,6 +74,7 @@ export function FormationPitch({
       accessibilityLabel={editing ? `Manual lineup pitch with ${assigned.length} assigned players` : ready ? `Generated lineup with ${assigned.length} players` : 'Lineup not generated'}
       style={[styles.pitch, !ready && !editing && styles.pitchPending]}>
       <PitchMarkings />
+      {overlay}
       {(ready || editing) && assigned.map((player) => (
         <PlayerMarker
           key={player.id}
@@ -69,6 +82,7 @@ export function FormationPitch({
           peers={assigned}
           density={density}
           isViewer={player.userId !== null && player.userId === viewerId}
+          interaction={playerInteraction?.(player)}
           teamColours={teamColours}
         />
       ))}
@@ -80,7 +94,6 @@ export function FormationPitch({
           </ThemedText>
         </View>
       )}
-      {overlay}
     </View>
   );
 }
@@ -124,21 +137,56 @@ function PlayerMarker({
   peers,
   density,
   isViewer,
+  interaction,
   teamColours,
 }: {
   player: AssignedPlayer;
   peers: AssignedPlayer[];
   density: FormationDensity;
   isViewer: boolean;
+  interaction?: PlayerMarkerInteraction;
   teamColours: TeamColours;
 }) {
   const position = markerPosition(player, peers);
   const preferredPosition = player.preferredPositions?.[0] ?? null;
   const preferredLabel = compactPreferredPosition(preferredPosition);
+  const panResponder = PanResponder.create({
+    onMoveShouldSetPanResponder: (_, gesture) => interaction !== undefined && (Math.abs(gesture.dx) > 7 || Math.abs(gesture.dy) > 7),
+    onMoveShouldSetPanResponderCapture: (_, gesture) => interaction !== undefined && (Math.abs(gesture.dx) > 7 || Math.abs(gesture.dy) > 7),
+    onPanResponderTerminationRequest: () => false,
+    onShouldBlockNativeResponder: () => true,
+    onPanResponderGrant: (event, gesture) => {
+      const point = markerScreenPoint(event.nativeEvent, gesture.x0, gesture.y0);
+      interaction?.onDragStart(point.x, point.y);
+    },
+    onPanResponderMove: (event, gesture) => {
+      if (Platform.OS === 'web') return;
+      const point = markerScreenPoint(event.nativeEvent, gesture.moveX, gesture.moveY);
+      interaction?.onDragMove(point.x, point.y);
+    },
+    onPanResponderRelease: (event, gesture) => {
+      const point = markerScreenPoint(event.nativeEvent, gesture.moveX, gesture.moveY);
+      interaction?.onDrop(point.x, point.y);
+      interaction?.onDragEnd();
+    },
+    onPanResponderTerminate: () => interaction?.onDragEnd(),
+  });
   return (
-    <View
+    <Pressable
+      accessibilityRole={interaction ? 'button' : undefined}
       accessibilityLabel={`${compactLineupName(player.displayName)}, rating ${player.rating ?? START_RATING}, prefers ${preferredPosition ?? 'no position'}${isViewer ? ', you' : ''}`}
-      style={[styles.markerBox, markerBoxStyle[density], position]}>
+      accessibilityHint={interaction ? 'Drag to another tactical position, or tap and then tap a position.' : undefined}
+      accessibilityState={interaction ? { selected: interaction.selected } : undefined}
+      onPress={interaction?.onPress}
+      style={[
+        styles.markerBox,
+        markerBoxStyle[density],
+        position,
+        interaction?.selected && styles.markerSelected,
+        interaction?.dragging && styles.markerDragging,
+        Platform.OS === 'web' && interaction && ({ touchAction: 'none' } as never),
+      ]}
+      {...panResponder.panHandlers}>
       <View style={[styles.markerContent, markerContentStyle[density]]}>
         <View style={styles.jerseyWrap}>
           <Jersey colour={teamColours[player.team]} number={player.jerseyNo} />
@@ -152,8 +200,21 @@ function PlayerMarker({
         <ThemedText style={styles.ratingText}>{player.rating ?? START_RATING}</ThemedText>
         <ThemedText numberOfLines={1} style={styles.playerName}>{compactLineupName(player.displayName)}</ThemedText>
       </View>
-    </View>
+    </Pressable>
   );
+}
+
+function markerScreenPoint(nativeEvent: unknown, fallbackX: number, fallbackY: number): { x: number; y: number } {
+  if (Platform.OS === 'web') {
+    const pointer = nativeEvent as { clientX?: number; clientY?: number; pageX?: number; pageY?: number };
+    if (Number.isFinite(pointer.clientX) && Number.isFinite(pointer.clientY)) {
+      return { x: pointer.clientX as number, y: pointer.clientY as number };
+    }
+    if (Number.isFinite(pointer.pageX) && Number.isFinite(pointer.pageY)) {
+      return { x: pointer.pageX as number, y: pointer.pageY as number };
+    }
+  }
+  return { x: fallbackX, y: fallbackY };
 }
 
 const markerBoxStyle = StyleSheet.create({
@@ -251,6 +312,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  markerSelected: { borderWidth: 2, borderColor: '#f7dd42', borderRadius: Radius.sm },
+  markerDragging: { opacity: 0.18 },
   markerContent: { position: 'relative', width: 72, height: 50 },
   positionLabel: { position: 'absolute', left: 2, top: 27, color: 'rgba(255,255,255,0.58)', fontSize: 7, lineHeight: 9, fontWeight: '800' },
   jerseyWrap: { position: 'absolute', left: 17, top: 1, width: 38, height: 34 },

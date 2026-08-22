@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import type { MatchPlayer } from '@campus-ball/shared/contract';
+import { Children, createElement, type ReactElement } from 'react';
+import { View } from 'react-native';
+import { describe, expect, it, vi } from 'vitest';
 
-import { compactPreferredPosition } from './formation-pitch';
+import { FormationPitch, compactPreferredPosition, type PlayerMarkerInteraction } from './formation-pitch';
 
 describe('compactPreferredPosition', () => {
   it('uses a deliberate readable fallback instead of a dash glyph', () => {
@@ -9,5 +12,49 @@ describe('compactPreferredPosition', () => {
 
   it('keeps the existing position vocabulary compact on the pitch', () => {
     expect(compactPreferredPosition('gk')).toBe('GK');
+  });
+});
+
+describe('FormationPitch editing layers', () => {
+  it('keeps tactical-zone hit targets behind directly interactive player markers', () => {
+    const player = {
+      id: 'player-1',
+      userId: 'user-1',
+      displayName: 'Jonah Reyes',
+      team: 'b',
+      lineupSlot: { position: 'def', ordinal: 0 },
+      preferredPositions: ['def'],
+      jerseyNo: 6,
+      rating: 82,
+    } as MatchPlayer;
+    const interaction: PlayerMarkerInteraction = {
+      selected: false,
+      dragging: false,
+      onPress: vi.fn(),
+      onDrop: vi.fn(),
+      onDragStart: vi.fn(),
+      onDragMove: vi.fn(),
+      onDragEnd: vi.fn(),
+    };
+    const overlay = createElement(View, { testID: 'zone-overlay' });
+    const output = FormationPitch({
+      players: [player],
+      viewerId: null,
+      generated: true,
+      editing: true,
+      overlay,
+      playerInteraction: () => interaction,
+    }) as ReactElement<{ children: ReactElement[] }>;
+    const children = Children.toArray(output.props.children) as ReactElement<{
+      testID?: string;
+      player?: MatchPlayer;
+      interaction?: PlayerMarkerInteraction;
+    }>[];
+    const overlayIndex = children.findIndex((child) => child.props.testID === 'zone-overlay');
+    const markerIndex = children.findIndex((child) => child.props.player?.id === player.id);
+
+    expect(overlayIndex).toBeGreaterThanOrEqual(0);
+    expect(markerIndex).toBeGreaterThan(overlayIndex);
+    expect(children[markerIndex]?.props.interaction).toBe(interaction);
   });
 });

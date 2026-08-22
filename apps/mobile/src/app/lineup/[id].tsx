@@ -396,12 +396,28 @@ export default function LineupEditorScreen() {
         generated
         editing
         teamColours={teamColours}
+        playerInteraction={(player) => ({
+          selected: selectedPlayerId === player.id,
+          dragging: draggingPlayerId === player.id,
+          onPress: () => setSelectedPlayerId((selected) => selected === player.id ? null : player.id),
+          onDrop: (x, y) => dropPlayer(player.id, x, y),
+          onDragStart: (x, y) => {
+            void beginDrag(
+              player,
+              preferredPositionCopy(player),
+              x,
+              y,
+              player.team ? teamColours[player.team] : undefined,
+            );
+          },
+          onDragMove: moveDrag,
+          onDragEnd: endDrag,
+        })}
         overlay={(
           <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
             {pitchZoneLayout.map(({ target, top, height }) => {
               const key = lineupTargetKey(target);
               const active = draggingPlayerId !== null && hoveredTargetKey === key;
-              const count = assignments.filter((assignment) => assignment.team === target.team && assignment.slot.position === target.position).length;
               return (
                 <Pressable
                   key={key}
@@ -419,7 +435,7 @@ export default function LineupEditorScreen() {
                     },
                     pressed && styles.zonePressed,
                   ]}>
-                  <ThemedText style={styles.zoneLabel}>{TEAM_COLOUR_STYLE[teamColours[target.team]].label.toUpperCase()} · {positionLabel[target.position]}{count > 0 ? ` · ${count}` : ''}</ThemedText>
+                  <ThemedText style={styles.zoneLabel}>{positionLabel[target.position]}</ThemedText>
                 </Pressable>
               );
             })}
