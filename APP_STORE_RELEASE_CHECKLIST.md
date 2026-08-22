@@ -98,7 +98,9 @@ Treat that as user-generated content for release planning. Before public submiss
 - [x] Provide an operator path to review reports and suspend/remove abusive users or squads.
   The allowlisted `/moderation` queue records review ownership and can suspend either target;
   suspended targets are rejected centrally and removed from public/product reads.
-- [ ] Publish community standards and a reachable moderation/support contact.
+- [ ] Publish community standards and a reachable moderation/support contact. The standards and
+  Support pages are implemented locally and TestFlight feedback covers Build 13; a direct public
+  support address and production deployment are still required before submission.
 - [x] Test that reports and blocks cannot be forged for another signed-in account. Both routes
   derive actor authority only from the authenticated session; focused route and database tests
   cover the boundary.
@@ -113,10 +115,14 @@ operator review, community standards, or support.
 
 ## Gate 3 — public legal and support pages
 
-- [ ] Publish `https://ball.nhyiramante.com/privacy`.
-- [ ] Publish `https://ball.nhyiramante.com/support` with a working contact method.
-- [ ] Publish terms/community standards, or link clearly to them from Support.
-- [ ] Privacy policy must accurately describe:
+- [ ] Publish `https://ball.nhyiramante.com/privacy`. Implemented and linked locally 2026-08-22;
+  awaiting web deployment.
+- [ ] Publish `https://ball.nhyiramante.com/support` with a working contact method. Implemented
+  and linked locally; TestFlight feedback is the Build 13 channel, but a direct public support
+  address is still required for App Store users.
+- [ ] Publish terms/community standards, or link clearly to them from Support. Community standards
+  are implemented and linked locally; awaiting web deployment.
+- [x] Privacy policy must accurately describe:
   - Apple/Google account identity and email;
   - account name, optional football nickname, positions, jersey number and Snapchat handle;
   - squads, matches, RSVP, attendance/check-in, ratings and guest data;
@@ -125,7 +131,7 @@ operator review, community standards, or support.
   - retention, account deletion and moderation/report handling;
   - processors actually used in production, such as hosting, database, authentication,
     notification and scheduling providers.
-- [ ] Inventory every production SDK and backend collection before answering App Store
+- [x] Inventory every production SDK and backend collection before answering App Store
   Connect's App Privacy questionnaire. Do not infer “Data Not Collected” merely because
   there is no advertising SDK.
 - [ ] Confirm account deletion works against production from the app and removes/reassigns

@@ -1,5 +1,22 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-22 Gate 3 public policy start
+
+Privacy, Support and Community Standards pages are implemented locally in the established web
+design. Home (signed in and out), public match pages and the tester page share a policy footer;
+the native Account screen opens the canonical HTTPS pages. The Privacy policy was written from a
+code inventory rather than a generic template: Apple/Google identity, Vercel, Neon, Upstash
+QStash, direct APNs, account/profile/squad/match/guest data, push tokens, check-in distance audit,
+moderation, retention and anonymise-in-place deletion are all covered. It states accurately that
+raw check-in coordinates are not stored, background location is not used, and there is no ads or
+behavioural analytics SDK.
+
+All three affected project typechecks pass. Focused policy, link, public-match and theme coverage
+passes 20 tests across four files. The pages are not counted as published until the web branch is
+deployed. TestFlight's Send Beta Feedback is the active Build 13 support route; Gate 3 still needs
+one owner-supplied direct public support email (or another durable contact method) before App
+Store submission. Production account deletion must also be rerun from the app against the policy.
+
 ## 2026-08-22 Gate 2 moderation start
 
 The first public-safety boundary is implemented locally. A single server-owned name filter now

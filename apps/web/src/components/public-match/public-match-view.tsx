@@ -8,6 +8,7 @@ import { PublicRoleRow } from "./public-role-row";
 import { SlotMeter } from "./slot-meter";
 import { Button } from "@/components/ui/button";
 import { BallMark } from "@/components/brand/ball-mark";
+import { PublicFooter } from "@/components/legal/public-footer";
 import {
   formatKickoff,
   publicHeadline,
@@ -68,7 +69,8 @@ export function PublicMatchView({
         : "text-foreground";
 
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-col px-5 py-8 sm:px-8 sm:py-12">
+    <>
+      <main className="mx-auto flex w-full max-w-xl flex-col px-5 py-8 sm:px-8 sm:py-12">
       <div className="flex items-center gap-2">
         <BallMark size={18} className="text-primary" />
         <span className="label-caps">Calvin Ballers</span>
@@ -192,7 +194,9 @@ export function PublicMatchView({
           ))}
         </ul>
       </section>
-    </main>
+      </main>
+      <PublicFooter />
+    </>
   );
 }
 

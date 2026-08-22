@@ -1,8 +1,13 @@
 import type { MyProfile } from '@campus-ball/shared/contract';
+import {
+  COMMUNITY_STANDARDS_URL,
+  PRIVACY_URL,
+  SUPPORT_URL,
+} from '@campus-ball/shared/config';
 import { ApiClientError } from '@campus-ball/shared/mock';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
+import { Linking, StyleSheet, Switch, View } from 'react-native';
 
 import { ProfileFields } from '@/components/account/profile-fields';
 import {
@@ -164,6 +169,14 @@ export default function AccountScreen() {
     }
   }
 
+  async function openExternal(url: string) {
+    try {
+      await Linking.openURL(url);
+    } catch {
+      setError('Could not open that page. Check your connection and try again.');
+    }
+  }
+
   return (
     <Screen>
       <View style={styles.pinnedRow}>
@@ -278,6 +291,25 @@ export default function AccountScreen() {
         </View>
       )}
 
+      <View style={styles.help}>
+        <ThemedText type="caption" themeColor="primary">HELP &amp; POLICIES</ThemedText>
+        <ActionButton
+          label="Support"
+          tone="secondary"
+          onPress={() => { void openExternal(SUPPORT_URL); }}
+        />
+        <ActionButton
+          label="Privacy policy"
+          tone="secondary"
+          onPress={() => { void openExternal(PRIVACY_URL); }}
+        />
+        <ActionButton
+          label="Community standards"
+          tone="secondary"
+          onPress={() => { void openExternal(COMMUNITY_STANDARDS_URL); }}
+        />
+      </View>
+
       {/*
         CV-57. **Account deletion, which this comment has been promising since CB-31** — it said
         the list below was empty because deletion "needs the endpoint from QUESTIONS.md §5b".
@@ -321,6 +353,7 @@ const styles = StyleSheet.create({
   pinnedRow: { flexDirection: 'row' },
   identity: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   appearance: { gap: Spacing.one },
+  help: { gap: Spacing.one, marginTop: Spacing.two },
   // `space-between` so the control sits at the trailing edge, where every other tappable
   // thing on a settings row lives, rather than crowding the word it belongs to.
   appearanceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
