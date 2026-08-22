@@ -12,11 +12,13 @@ import type {
   CheckInInput,
   ClaimRoleInput,
   CreateMatchInput,
+  CreateModerationReportInput,
   GuestTapInInput,
   GenerateLineupInput,
   MatchDetail,
   MatchPlayer,
   MatchSummary,
+  ModerationReport,
   MyProfile,
   SaveLineupInput,
   PlayerSummary,
@@ -29,9 +31,16 @@ import type {
   RsvpInput,
   TransferHostInput,
   UpdateProfileInput,
+  UserBlock,
   Venue,
 } from "../contract";
-import { createSquadInput, guestTapInInput, renameSquadInput, updateProfileInput } from "../contract";
+import {
+  createModerationReportInput,
+  createSquadInput,
+  guestTapInInput,
+  renameSquadInput,
+  updateProfileInput,
+} from "../contract";
 import { expectedTurnout, showRate } from "@campus-ball/shared/reliability";
 import {
   acceptsMatchActions,
@@ -155,6 +164,11 @@ export interface MatchApi {
    * has the server's version of what it just sent rather than its own optimistic copy.
    */
   updateProfile(input: UpdateProfileInput): Promise<MyProfile>;
+  /** Gate 2: reporter identity is always the current session, never part of the input. */
+  createModerationReport(input: CreateModerationReportInput): Promise<ModerationReport>;
+  listUserBlocks(): Promise<UserBlock[]>;
+  blockUser(userId: string): Promise<UserBlock>;
+  unblockUser(userId: string): Promise<void>;
   /** CV-79: unfiltered is every registered profile; a squad id narrows it to that squad. */
   listPlayers(squadId?: string): Promise<PlayerSummary[]>;
   searchPlayers(query: string): Promise<PlayerSummary[]>;
@@ -475,6 +489,8 @@ function distanceMetres(lat1: number, lng1: number, lat2: number, lng2: number):
 }
 
 export function createMockApi(seed: MockState = createFixtureState()): MockMatchApi {
+  const moderationReports: ModerationReport[] = [];
+  const blockedUsers: UserBlock[] = [];
   const state = cloneState(seed);
   let idCounter = 0;
 
@@ -1268,6 +1284,65 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       }
       const { history: _history, ...summaryPlayer } = player;
       return copy(summaryPlayer);
+    },
+
+    async createModerationReport(input) {
+      const parsed = createModerationReportInput.safeParse(input);
+      if (!parsed.success) throw new ApiClientError("validation_failed", "Report details are invalid");
+      if (parsed.data.targetType === "user" && parsed.data.targetId === state.currentUserId) {
+        throw new ApiClientError("validation_failed", "You cannot report yourself");
+      }
+      const existing = moderationReports.find((report) =>
+        report.reporterId === state.currentUserId &&
+        report.targetType === parsed.data.targetType &&
+        report.targetId === parsed.data.targetId &&
+        report.category === parsed.data.category &&
+        (report.status === "open" || report.status === "reviewing")
+      );
+      if (existing) return copy(existing);
+      const now = state.now.toISOString();
+      const report: ModerationReport = {
+        id: createId(),
+        reporterId: state.currentUserId,
+        targetType: parsed.data.targetType,
+        targetId: parsed.data.targetId,
+        targetLabel: parsed.data.targetType === "user"
+          ? state.players.find((player) => player.id === parsed.data.targetId)?.displayName ?? "Player"
+          : state.squads.find((squad) => squad.id === parsed.data.targetId)?.name ?? "Squad",
+        category: parsed.data.category,
+        details: parsed.data.details?.trim() || null,
+        status: "open",
+        reviewedBy: null,
+        reviewedAt: null,
+        resolutionNote: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      moderationReports.push(report);
+      return copy(report);
+    },
+
+    async listUserBlocks() {
+      return copy(blockedUsers);
+    },
+
+    async blockUser(userId) {
+      if (userId === state.currentUserId) {
+        throw new ApiClientError("validation_failed", "You cannot block yourself");
+      }
+      if (!state.players.some((player) => player.id === userId)) {
+        throw new ApiClientError("not_found", "Player not found");
+      }
+      const existing = blockedUsers.find((block) => block.blockedUserId === userId);
+      if (existing) return copy(existing);
+      const block = { blockedUserId: userId, createdAt: state.now.toISOString() };
+      blockedUsers.push(block);
+      return copy(block);
+    },
+
+    async unblockUser(userId) {
+      const index = blockedUsers.findIndex((block) => block.blockedUserId === userId);
+      if (index >= 0) blockedUsers.splice(index, 1);
     },
 
     /**

@@ -64,6 +64,7 @@ function ExperienceRoot() {
             <Stack.Screen name="match/[id]" />
             <Stack.Screen name="onboarding" />
             <Stack.Screen name="create" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="report" options={{ presentation: 'modal' }} />
             <Stack.Screen name="dev/design-system" />
           </Stack>
         </MatchApiProvider>

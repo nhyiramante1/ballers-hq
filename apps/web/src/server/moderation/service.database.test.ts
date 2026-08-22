@@ -1,0 +1,167 @@
+import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
+import { accounts, moderationReports, profiles, squads, users } from "@campus-ball/db";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  assertActiveAccount,
+  assertDirectInteractionAllowed,
+  blockUser,
+  createModerationReport,
+  listModerationReports,
+  listUserBlocks,
+  setSquadSuspension,
+  setUserSuspension,
+  unblockUser,
+  updateModerationReport,
+} from "./service";
+
+describe("Gate 2 moderation against a real database", () => {
+  let harness: TestDatabase;
+
+  beforeEach(async () => {
+    vi.unstubAllEnvs();
+    harness ??= await createTestDatabase();
+    await harness.reset();
+  });
+
+  afterAll(async () => harness?.close());
+
+  async function seedUser(name: string) {
+    const [user] = await harness.db.insert(users).values({
+      id: crypto.randomUUID(),
+      name,
+      email: `${crypto.randomUUID()}@example.com`,
+      emailVerified: false,
+    }).returning();
+    if (!user) throw new Error("User insert returned no row");
+    await harness.db.insert(accounts).values({
+      id: crypto.randomUUID(),
+      userId: user.id,
+      accountId: crypto.randomUUID(),
+      providerId: "google",
+    });
+    await harness.db.insert(profiles).values({ userId: user.id, displayName: name });
+    return user;
+  }
+
+  it("stores user and squad reports with exactly one server-validated target", async () => {
+    const reporter = await seedUser("Reporter");
+    const subject = await seedUser("Subject");
+    const [squad] = await harness.db.insert(squads).values({
+      name: "Reported FC",
+      normalizedHandle: "reported-fc",
+      createdBy: subject.id,
+    }).returning();
+    if (!squad) throw new Error("Squad insert returned no row");
+
+    const userReport = await createModerationReport(harness.db, {
+      reporterId: reporter.id,
+      input: { targetType: "user", targetId: subject.id, category: "harassment", details: "Repeated abuse" },
+    });
+    const squadReport = await createModerationReport(harness.db, {
+      reporterId: reporter.id,
+      input: { targetType: "squad", targetId: squad.id, category: "abusive_content" },
+    });
+
+    expect(userReport).toMatchObject({
+      reporterId: reporter.id, targetType: "user", targetId: subject.id, targetLabel: "Subject",
+    });
+    expect(squadReport).toMatchObject({
+      reporterId: reporter.id, targetType: "squad", targetId: squad.id, targetLabel: "Reported FC",
+    });
+    await expect(harness.db.insert(moderationReports).values({
+      reporterId: reporter.id,
+      targetUserId: subject.id,
+      targetSquadId: squad.id,
+      targetLabel: "Invalid double target",
+      category: "other",
+    })).rejects.toThrow();
+  });
+
+  it("is idempotent for one open category and refuses self or missing targets", async () => {
+    const reporter = await seedUser("Reporter");
+    const subject = await seedUser("Subject");
+    const input = { targetType: "user" as const, targetId: subject.id, category: "spam" as const };
+
+    const first = await createModerationReport(harness.db, { reporterId: reporter.id, input });
+    const second = await createModerationReport(harness.db, { reporterId: reporter.id, input });
+    expect(second.id).toBe(first.id);
+    await expect(createModerationReport(harness.db, {
+      reporterId: reporter.id,
+      input: { ...input, targetId: reporter.id },
+    })).rejects.toMatchObject({ code: "validation_failed" });
+    await expect(createModerationReport(harness.db, {
+      reporterId: reporter.id,
+      input: { ...input, targetId: crypto.randomUUID() },
+    })).rejects.toMatchObject({ code: "not_found" });
+  });
+
+  it("makes blocks directional to store but symmetric for discovery and direct interaction", async () => {
+    const blocker = await seedUser("Blocker");
+    const subject = await seedUser("Subject");
+
+    const first = await blockUser(harness.db, { blockerId: blocker.id, blockedUserId: subject.id });
+    const second = await blockUser(harness.db, { blockerId: blocker.id, blockedUserId: subject.id });
+    expect(second).toEqual(first);
+    await expect(listUserBlocks(harness.db, blocker.id)).resolves.toHaveLength(1);
+    await expect(assertDirectInteractionAllowed(harness.db, subject.id, blocker.id))
+      .rejects.toMatchObject({ code: "forbidden" });
+
+    await unblockUser(harness.db, { blockerId: blocker.id, blockedUserId: subject.id });
+    await expect(assertDirectInteractionAllowed(harness.db, subject.id, blocker.id)).resolves.toBeUndefined();
+  });
+
+  it("takes operator identity only from the configured allowlist and records review ownership", async () => {
+    const reporter = await seedUser("Reporter");
+    const subject = await seedUser("Subject");
+    const operator = await seedUser("Operator");
+    const report = await createModerationReport(harness.db, {
+      reporterId: reporter.id,
+      input: { targetType: "user", targetId: subject.id, category: "other" },
+    });
+
+    await expect(listModerationReports(harness.db, reporter.id))
+      .rejects.toMatchObject({ code: "forbidden" });
+    vi.stubEnv("MODERATION_OPERATOR_USER_IDS", operator.id);
+    await expect(listModerationReports(harness.db, operator.id)).resolves.toHaveLength(1);
+    const reviewed = await updateModerationReport(harness.db, {
+      operatorId: operator.id,
+      reportId: report.id,
+      input: { status: "resolved", resolutionNote: "Action taken" },
+    });
+    expect(reviewed).toMatchObject({ status: "resolved", reviewedBy: operator.id });
+  });
+
+  it("enforces and reverses operator suspensions without deleting audit state", async () => {
+    const operator = await seedUser("Operator");
+    const subject = await seedUser("Subject");
+    const [squad] = await harness.db.insert(squads).values({
+      name: "Subject FC",
+      normalizedHandle: "subject-fc",
+      createdBy: subject.id,
+    }).returning();
+    if (!squad) throw new Error("Squad insert returned no row");
+    vi.stubEnv("MODERATION_OPERATOR_USER_IDS", operator.id);
+
+    await setUserSuspension(harness.db, {
+      operatorId: operator.id,
+      userId: subject.id,
+      input: { suspended: true, reason: "Confirmed abuse" },
+    });
+    await expect(assertActiveAccount(harness.db, subject.id)).rejects.toMatchObject({ code: "forbidden" });
+    await setUserSuspension(harness.db, {
+      operatorId: operator.id,
+      userId: subject.id,
+      input: { suspended: false },
+    });
+    await expect(assertActiveAccount(harness.db, subject.id)).resolves.toBeUndefined();
+
+    await setSquadSuspension(harness.db, {
+      operatorId: operator.id,
+      squadId: squad.id,
+      input: { suspended: true, reason: "Abusive identity" },
+    });
+    const [stored] = await harness.db.select().from(squads);
+    expect(stored).toMatchObject({ suspendedAt: expect.any(Date), suspensionReason: "Abusive identity" });
+  });
+});

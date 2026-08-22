@@ -1,5 +1,5 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
-import { accounts, squadInvitations, squadMembers, squads, users } from "@campus-ball/db";
+import { accounts, squadInvitations, squadMembers, squads, userBlocks, users } from "@campus-ball/db";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -246,6 +246,20 @@ describe("squad invitations against a real database", () => {
     await expect(inviteToSquad(harness.db, {
       squadId: squad.id, inviterId: host.id, inviteeId: deleted.id,
     })).rejects.toMatchObject({ code: "not_found" });
+  });
+
+  it("refuses direct invitations when either person has blocked the other", async () => {
+    const host = await seedUser("Host");
+    const invitee = await seedUser("Invitee");
+    const squad = await seedSquad(host.id, [host.id]);
+    await harness.db.insert(userBlocks).values({ blockerId: invitee.id, blockedUserId: host.id });
+
+    await expect(inviteToSquad(harness.db, {
+      squadId: squad.id,
+      inviterId: host.id,
+      inviteeId: invitee.id,
+    })).rejects.toMatchObject({ code: "forbidden" });
+    await expect(harness.db.select().from(squadInvitations)).resolves.toHaveLength(0);
   });
 
   it("refuses a second answer to the same invitation", async () => {

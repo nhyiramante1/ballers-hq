@@ -2,7 +2,7 @@ import type { PlayerSummary } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 
 import { RatingCrest } from '@/components/player/rating-crest';
 import { StatTile } from '@/components/player/stat-tile';
@@ -37,6 +37,7 @@ export default function PlayerProfileScreen() {
   const [player, setPlayer] = useState<PlayerSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [blocking, setBlocking] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -114,6 +115,46 @@ export default function PlayerProfileScreen() {
       {player.snapHandle !== null && (
         <StatTile label="Snapchat" value={player.snapHandle} />
       )}
+
+      <View style={styles.safetyActions}>
+        <ActionButton
+          label="Report player"
+          tone="warning"
+          onPress={() => router.push({
+            pathname: '/report',
+            params: { targetType: 'user', targetId: player.id, label: player.displayName },
+          } as never)}
+        />
+        <ActionButton
+          label={blocking ? 'Blocking…' : 'Block player'}
+          tone="secondary"
+          disabled={blocking}
+          onPress={() => Alert.alert(
+            `Block ${player.displayName}?`,
+            'You will no longer see each other in player search or squad lists, and direct invites will be stopped.',
+            [
+              { text: 'Cancel', style: 'cancel' },
+              {
+                text: 'Block',
+                style: 'destructive',
+                onPress: () => {
+                  setBlocking(true);
+                  void api.blockUser(player.id)
+                    .then(() => {
+                      Alert.alert('Player blocked');
+                      router.back();
+                    })
+                    .catch((cause) => setError(
+                      cause instanceof ApiClientError ? cause.message : 'Could not block that player.',
+                    ))
+                    .finally(() => setBlocking(false));
+                },
+              },
+            ],
+          )}
+        />
+        {error && <ThemedText type="small" themeColor="warning">{error}</ThemedText>}
+      </View>
     </Screen>
   );
 }
@@ -121,4 +162,5 @@ export default function PlayerProfileScreen() {
 const styles = StyleSheet.create({
   identity: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   stats: { gap: Spacing.one },
+  safetyActions: { gap: Spacing.one, marginTop: Spacing.two },
 });

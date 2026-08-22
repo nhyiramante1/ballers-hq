@@ -158,6 +158,16 @@ export default function SquadScreen() {
         </View>
       )}
 
+      {state === 'ready' && selected && (
+        <InlineAction
+          label="Report this squad"
+          onPress={() => router.push({
+            pathname: '/report',
+            params: { targetType: 'squad', targetId: selected.id, label: selected.name },
+          } as never)}
+        />
+      )}
+
       {state === 'signed-out' && (
         <>
           <ThemedText themeColor="textSecondary">

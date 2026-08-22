@@ -9,12 +9,19 @@ refuses the write instead of storing masked text, and canonicalises compatibilit
 accents, common leetspeak and inserted separators before checking. Focused verification covers
 all six product entrances plus the auth adapter.
 
-The remaining Gate 2 work needs durable report, block and moderation-action state plus mobile API
-shapes. `packages/db/src/schema.ts` and `packages/shared/src/contract.ts` explicitly require owner
-approval before edits or migrations, so those portions must not be implemented through the event
-log or another workaround. The minimal unfreeze is: new moderation report and user-block tables,
-user/squad enforcement state, migration `0010`, and the corresponding report/block/operator API
-contract. Squad public/private settings remain parked and are not part of this authorization.
+The owner authorised the Gate 2 schema and contract work. Durable user/squad reports, directional
+user blocks, user/squad suspension state, migration `0010`, session-bound APIs, mobile report and
+block actions, and an allowlisted `/moderation` operator queue are now implemented locally.
+Reports preserve the target label seen at submission time, and the database prevents duplicate
+open reports during concurrent taps. Block effects are symmetric for discovery, roster identity
+and direct squad invitations while existing match rows retain anonymised operational counts.
+
+Focused verification at this checkpoint: all four affected project typechecks pass, and 77 tests
+pass across 12 directly affected client, route, service, database and match-transition files. The
+complete serialized suite is intentionally reserved for the merge/release checkpoint. Migration
+`0010_rainy_riptide.sql` is generated and tested through the database harness but has not been
+applied to production. Community standards and the public support contact remain Gate 3 work.
+Squad public/private settings remain parked and are not part of this authorization.
 
 ## 2026-08-22 owner directive — park squad public/private settings
 

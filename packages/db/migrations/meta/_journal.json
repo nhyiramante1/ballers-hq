@@ -71,6 +71,13 @@
       "when": 1787422125601,
       "tag": "0009_strong_wiccan",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1787437467975,
+      "tag": "0010_rainy_riptide",
+      "breakpoints": true
     }
   ]
 }

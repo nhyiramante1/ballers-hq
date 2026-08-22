@@ -1,0 +1,237 @@
+import { and, desc, eq, or } from "drizzle-orm";
+import {
+  accounts,
+  moderationReports,
+  profiles,
+  squads,
+  userBlocks,
+  users,
+  type Db,
+} from "@campus-ball/db";
+import type {
+  CreateModerationReportInput,
+  ModerationEnforcementInput,
+  ModerationReport,
+  UpdateModerationReportInput,
+  UserBlock,
+} from "@campus-ball/shared";
+
+import { ApiError } from "../errors";
+import type { DbLike } from "../match/repository";
+
+function reportView(row: typeof moderationReports.$inferSelect): ModerationReport {
+  const targetType = row.targetUserId ? "user" as const : "squad" as const;
+  const targetId = row.targetUserId ?? row.targetSquadId;
+  if (!targetId) throw new Error("Moderation report has no target");
+  return {
+    id: row.id,
+    reporterId: row.reporterId,
+    targetType,
+    targetId,
+    targetLabel: row.targetLabel,
+    category: row.category,
+    details: row.details,
+    status: row.status,
+    reviewedBy: row.reviewedBy,
+    reviewedAt: row.reviewedAt?.toISOString() ?? null,
+    resolutionNote: row.resolutionNote,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+function operatorIds(raw = process.env["MODERATION_OPERATOR_USER_IDS"]): Set<string> {
+  return new Set((raw ?? "").split(",").map((value) => value.trim()).filter(Boolean));
+}
+
+export function assertModerationOperator(userId: string, raw?: string): void {
+  if (!operatorIds(raw).has(userId)) {
+    throw new ApiError("forbidden", "Moderation operator access required");
+  }
+}
+
+async function assertReportTargetExists(
+  db: Db,
+  targetType: CreateModerationReportInput["targetType"],
+  targetId: string,
+): Promise<string> {
+  if (targetType === "user") {
+    const [target] = await db.select({ id: users.id, name: users.name, nickname: profiles.nickname })
+      .from(users)
+      .innerJoin(accounts, eq(accounts.userId, users.id))
+      .leftJoin(profiles, eq(profiles.userId, users.id))
+      .where(eq(users.id, targetId));
+    if (!target) throw new ApiError("not_found", "Player not found");
+    return target.nickname?.trim() || target.name;
+  }
+  const [target] = await db.select({ id: squads.id, name: squads.name }).from(squads)
+    .where(eq(squads.id, targetId));
+  if (!target) throw new ApiError("squad_not_found", "Squad not found");
+  return target.name;
+}
+
+export async function createModerationReport(
+  db: Db,
+  args: { reporterId: string; input: CreateModerationReportInput; now?: Date },
+): Promise<ModerationReport> {
+  if (args.input.targetType === "user" && args.input.targetId === args.reporterId) {
+    throw new ApiError("validation_failed", "You cannot report yourself");
+  }
+  const targetLabel = await assertReportTargetExists(db, args.input.targetType, args.input.targetId);
+  const targetPredicate = args.input.targetType === "user"
+    ? eq(moderationReports.targetUserId, args.input.targetId)
+    : eq(moderationReports.targetSquadId, args.input.targetId);
+  const [existing] = await db.select().from(moderationReports).where(and(
+    eq(moderationReports.reporterId, args.reporterId),
+    targetPredicate,
+    eq(moderationReports.category, args.input.category),
+    or(eq(moderationReports.status, "open"), eq(moderationReports.status, "reviewing")),
+  )).orderBy(desc(moderationReports.createdAt)).limit(1);
+  if (existing) return reportView(existing);
+
+  const now = args.now ?? new Date();
+  const inserted = await db.insert(moderationReports).values({
+    reporterId: args.reporterId,
+    targetUserId: args.input.targetType === "user" ? args.input.targetId : null,
+    targetSquadId: args.input.targetType === "squad" ? args.input.targetId : null,
+    targetLabel,
+    category: args.input.category,
+    details: args.input.details?.trim() || null,
+    createdAt: now,
+    updatedAt: now,
+  }).onConflictDoNothing().returning();
+  const created = inserted[0] ?? (await db.select().from(moderationReports).where(and(
+    eq(moderationReports.reporterId, args.reporterId),
+    targetPredicate,
+    eq(moderationReports.category, args.input.category),
+    or(eq(moderationReports.status, "open"), eq(moderationReports.status, "reviewing")),
+  )).limit(1))[0];
+  if (!created) throw new Error("Moderation report insert returned no row");
+  return reportView(created);
+}
+
+export async function blockUser(
+  db: Db,
+  args: { blockerId: string; blockedUserId: string; now?: Date },
+): Promise<UserBlock> {
+  if (args.blockerId === args.blockedUserId) {
+    throw new ApiError("validation_failed", "You cannot block yourself");
+  }
+  await assertReportTargetExists(db, "user", args.blockedUserId);
+  const now = args.now ?? new Date();
+  const inserted = await db.insert(userBlocks).values({
+    blockerId: args.blockerId,
+    blockedUserId: args.blockedUserId,
+    createdAt: now,
+  }).onConflictDoNothing().returning();
+  const row = inserted[0] ?? (await db.select().from(userBlocks).where(and(
+    eq(userBlocks.blockerId, args.blockerId),
+    eq(userBlocks.blockedUserId, args.blockedUserId),
+  )))[0];
+  if (!row) throw new Error("User block insert returned no row");
+  return { blockedUserId: row.blockedUserId, createdAt: row.createdAt.toISOString() };
+}
+
+export async function unblockUser(
+  db: Db,
+  args: { blockerId: string; blockedUserId: string },
+): Promise<void> {
+  await db.delete(userBlocks).where(and(
+    eq(userBlocks.blockerId, args.blockerId),
+    eq(userBlocks.blockedUserId, args.blockedUserId),
+  ));
+}
+
+export async function listUserBlocks(db: Db, blockerId: string): Promise<UserBlock[]> {
+  const rows = await db.select().from(userBlocks)
+    .where(eq(userBlocks.blockerId, blockerId))
+    .orderBy(desc(userBlocks.createdAt));
+  return rows.map((row) => ({
+    blockedUserId: row.blockedUserId,
+    createdAt: row.createdAt.toISOString(),
+  }));
+}
+
+export async function usersBlockEachOther(db: DbLike, leftId: string, rightId: string): Promise<boolean> {
+  const [row] = await db.select({ id: userBlocks.id }).from(userBlocks).where(or(
+    and(eq(userBlocks.blockerId, leftId), eq(userBlocks.blockedUserId, rightId)),
+    and(eq(userBlocks.blockerId, rightId), eq(userBlocks.blockedUserId, leftId)),
+  )).limit(1);
+  return Boolean(row);
+}
+
+export async function assertDirectInteractionAllowed(
+  db: DbLike,
+  leftId: string,
+  rightId: string,
+): Promise<void> {
+  if (await usersBlockEachOther(db, leftId, rightId)) {
+    throw new ApiError("forbidden", "This interaction is not available");
+  }
+}
+
+export async function listModerationReports(db: Db, operatorId: string): Promise<ModerationReport[]> {
+  assertModerationOperator(operatorId);
+  const rows = await db.select().from(moderationReports)
+    .orderBy(desc(moderationReports.createdAt));
+  return rows.map(reportView);
+}
+
+export async function updateModerationReport(
+  db: Db,
+  args: { operatorId: string; reportId: string; input: UpdateModerationReportInput; now?: Date },
+): Promise<ModerationReport> {
+  assertModerationOperator(args.operatorId);
+  const now = args.now ?? new Date();
+  const [updated] = await db.update(moderationReports).set({
+    status: args.input.status,
+    resolutionNote: args.input.resolutionNote?.trim() || null,
+    reviewedBy: args.operatorId,
+    reviewedAt: now,
+    updatedAt: now,
+  }).where(eq(moderationReports.id, args.reportId)).returning();
+  if (!updated) throw new ApiError("not_found", "Report not found");
+  return reportView(updated);
+}
+
+function enforcementReason(input: ModerationEnforcementInput): string | null {
+  const reason = input.reason?.trim() || null;
+  if (input.suspended && !reason) {
+    throw new ApiError("validation_failed", "A suspension reason is required");
+  }
+  return reason;
+}
+
+export async function setUserSuspension(
+  db: Db,
+  args: { operatorId: string; userId: string; input: ModerationEnforcementInput; now?: Date },
+): Promise<void> {
+  assertModerationOperator(args.operatorId);
+  const now = args.now ?? new Date();
+  const updated = await db.update(profiles).set({
+    suspendedAt: args.input.suspended ? now : null,
+    suspensionReason: args.input.suspended ? enforcementReason(args.input) : null,
+    updatedAt: now,
+  }).where(eq(profiles.userId, args.userId)).returning({ id: profiles.userId });
+  if (updated.length !== 1) throw new ApiError("not_found", "Player not found");
+}
+
+export async function setSquadSuspension(
+  db: Db,
+  args: { operatorId: string; squadId: string; input: ModerationEnforcementInput; now?: Date },
+): Promise<void> {
+  assertModerationOperator(args.operatorId);
+  const now = args.now ?? new Date();
+  const updated = await db.update(squads).set({
+    suspendedAt: args.input.suspended ? now : null,
+    suspensionReason: args.input.suspended ? enforcementReason(args.input) : null,
+  }).where(eq(squads.id, args.squadId)).returning({ id: squads.id });
+  if (updated.length !== 1) throw new ApiError("squad_not_found", "Squad not found");
+}
+
+export async function assertActiveAccount(db: Db, userId: string): Promise<void> {
+  const [profile] = await db.select({ suspendedAt: profiles.suspendedAt }).from(profiles)
+    .where(eq(profiles.userId, userId));
+  if (!profile) throw new ApiError("not_found", "Player not found");
+  if (profile.suspendedAt) throw new ApiError("forbidden", "This account has been suspended");
+}

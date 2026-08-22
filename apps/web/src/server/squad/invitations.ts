@@ -10,6 +10,7 @@ import {
 } from "@campus-ball/db";
 import type { SquadInvitation, SquadPendingInvitation } from "@campus-ball/shared/contract";
 import { ApiError } from "../errors";
+import { assertDirectInteractionAllowed } from "../moderation/service";
 import { joinSquadMembership } from "./membership";
 
 /**
@@ -35,10 +36,11 @@ export async function inviteToSquad(
     // Give missing/archived squads their contract errors before the invitation insert reaches
     // its FK. This observation is revalidated under a lock after the invitation is held.
     const [observedSquad] = await tx
-      .select({ id: squads.id, archivedAt: squads.archivedAt })
+      .select({ id: squads.id, archivedAt: squads.archivedAt, suspendedAt: squads.suspendedAt })
       .from(squads)
       .where(eq(squads.id, args.squadId));
     if (!observedSquad) throw new ApiError("squad_not_found", "Squad not found");
+    if (observedSquad.suspendedAt !== null) throw new ApiError("squad_not_found", "Squad not found");
     if (observedSquad.archivedAt !== null) {
       throw new ApiError("squad_archived", "This squad has been archived");
     }
@@ -47,6 +49,7 @@ export async function inviteToSquad(
       .innerJoin(accounts, eq(accounts.userId, users.id))
       .where(eq(users.id, args.inviteeId));
     if (!invitee) throw new ApiError("not_found", "Player not found");
+    await assertDirectInteractionAllowed(tx, args.inviterId, args.inviteeId);
 
     /**
      * **Re-inviting somebody who declined replaces the old row rather than adding one.** The
@@ -72,11 +75,12 @@ export async function inviteToSquad(
      * last-member departure won first.
      */
     const [lockedSquad] = await tx
-      .select({ id: squads.id, archivedAt: squads.archivedAt })
+      .select({ id: squads.id, archivedAt: squads.archivedAt, suspendedAt: squads.suspendedAt })
       .from(squads)
       .where(eq(squads.id, args.squadId))
       .for("update");
     if (!lockedSquad) throw new ApiError("squad_not_found", "Squad not found");
+    if (lockedSquad.suspendedAt !== null) throw new ApiError("squad_not_found", "Squad not found");
     if (lockedSquad.archivedAt !== null) {
       throw new ApiError("squad_archived", "This squad has been archived");
     }
@@ -127,6 +131,7 @@ export async function listMyInvitations(db: Db, userId: string): Promise<SquadIn
       eq(squadInvitations.inviteeId, userId),
       eq(squadInvitations.status, "pending"),
       isNull(squads.archivedAt),
+      isNull(squads.suspendedAt),
     ))
     .orderBy(desc(squadInvitations.createdAt));
 
@@ -148,10 +153,15 @@ export async function listSquadPendingInvitations(
   db: Db,
   args: { squadId: string; viewerId: string },
 ): Promise<SquadPendingInvitation[]> {
-  const [squad] = await db.select({ id: squads.id, archivedAt: squads.archivedAt })
+  const [squad] = await db.select({
+    id: squads.id,
+    archivedAt: squads.archivedAt,
+    suspendedAt: squads.suspendedAt,
+  })
     .from(squads)
     .where(eq(squads.id, args.squadId));
   if (!squad) throw new ApiError("squad_not_found", "Squad not found");
+  if (squad.suspendedAt !== null) throw new ApiError("squad_not_found", "Squad not found");
   if (squad.archivedAt !== null) throw new ApiError("squad_archived", "This squad has been archived");
 
   const [membership] = await db.select({ id: squadMembers.id })
@@ -177,6 +187,7 @@ export async function listSquadPendingInvitations(
     .where(and(
       eq(squadInvitations.squadId, args.squadId),
       eq(squadInvitations.status, "pending"),
+      isNull(profiles.suspendedAt),
     ))
     .orderBy(desc(squadInvitations.createdAt));
 

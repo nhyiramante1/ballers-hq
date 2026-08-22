@@ -342,3 +342,47 @@ describe('a refusal with no contract error body', () => {
     await expect(refuse(503).me()).rejects.toMatchObject({ code: 'internal_error' });
   });
 });
+
+describe('moderation requests', () => {
+  it('uses session-bound report and block routes with the intended verbs', async () => {
+    const reporterId = crypto.randomUUID();
+    const targetId = crypto.randomUUID();
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, init });
+      if (init?.method === 'DELETE') return Response.json({ ok: true });
+      if (url.endsWith('/api/moderation/reports')) {
+        return Response.json({
+          id: crypto.randomUUID(),
+          reporterId,
+          targetType: 'user',
+          targetId,
+          targetLabel: 'Reported player',
+          category: 'harassment',
+          details: null,
+          status: 'open',
+          reviewedBy: null,
+          reviewedAt: null,
+          resolutionNote: null,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        });
+      }
+      return Response.json({ blockedUserId: targetId, createdAt: new Date().toISOString() });
+    });
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+
+    await api.createModerationReport({
+      targetType: 'user', targetId, category: 'harassment', details: null,
+    });
+    await api.blockUser(targetId);
+    await api.unblockUser(targetId);
+
+    expect(calls.map(({ url, init }) => [url, init?.method])).toEqual([
+      ['https://ball.example/api/moderation/reports', 'POST'],
+      [`https://ball.example/api/blocks/${targetId}`, 'PUT'],
+      [`https://ball.example/api/blocks/${targetId}`, 'DELETE'],
+    ]);
+    expect(JSON.parse(String(calls[0]?.init?.body))).not.toHaveProperty('reporterId');
+  });
+});

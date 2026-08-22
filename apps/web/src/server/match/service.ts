@@ -9,6 +9,7 @@ import {
   profiles,
   squadMembers,
   squads,
+  userBlocks,
   users,
   venues,
 } from "@campus-ball/db";
@@ -114,7 +115,11 @@ async function resolveCreateSquad(
       .select({ squadId: squads.id })
       .from(squadMembers)
       .innerJoin(squads, eq(squads.id, squadMembers.squadId))
-      .where(and(eq(squadMembers.userId, userId), isNull(squads.archivedAt)))
+      .where(and(
+        eq(squadMembers.userId, userId),
+        isNull(squads.archivedAt),
+        isNull(squads.suspendedAt),
+      ))
       .orderBy(asc(squadMembers.joinedAt), asc(squads.id))
       .limit(2);
     if (memberships.length === 0) {
@@ -130,11 +135,16 @@ async function resolveCreateSquad(
     throw new ApiError("not_a_squad_member", "Join a squad before calling a ball");
   }
 
-  const [squad] = await db.select({ id: squads.id, archivedAt: squads.archivedAt })
+  const [squad] = await db.select({
+    id: squads.id,
+    archivedAt: squads.archivedAt,
+    suspendedAt: squads.suspendedAt,
+  })
     .from(squads)
     .where(eq(squads.id, squadId))
     .for("update");
   if (!squad) throw new ApiError("squad_not_found", "Squad not found");
+  if (squad.suspendedAt !== null) throw new ApiError("squad_not_found", "Squad not found");
   if (squad.archivedAt !== null) {
     throw new ApiError("squad_archived", "This squad has been archived");
   }
@@ -178,13 +188,16 @@ function playerSummary(
 function toMatchPlayer(
   view: PlayerView,
   summary: PlayerSummary | null,
+  identityHidden = false,
 ): MatchPlayer {
   const row = view.matchPlayer;
   return {
     id: row.id,
     userId: row.userId,
-    displayName: summary ? footballDisplayName(summary) : row.guestName ?? "Guest",
-    avatarUrl: summary?.avatarUrl ?? null,
+    displayName: identityHidden
+      ? "Blocked player"
+      : summary ? footballDisplayName(summary) : row.userId ? "Unavailable player" : row.guestName ?? "Guest",
+    avatarUrl: identityHidden ? null : summary?.avatarUrl ?? null,
     rsvp: row.rsvp,
     rsvpAt: row.rsvpAt.toISOString(),
     source: row.source,
@@ -195,10 +208,12 @@ function toMatchPlayer(
     lineupSlot: row.lineupPosition && row.lineupOrdinal
       ? { position: row.lineupPosition, ordinal: row.lineupOrdinal }
       : null,
-    badge: summary?.badge ?? "new",
-    rating: summary?.rating ?? null,
-    jerseyNo: summary?.jerseyNo ?? row.guestJerseyNo ?? null,
-    preferredPositions: summary?.positions ?? (row.guestPreferredPosition ? [row.guestPreferredPosition] : []),
+    badge: identityHidden ? "new" : summary?.badge ?? "new",
+    rating: identityHidden ? null : summary?.rating ?? null,
+    jerseyNo: identityHidden ? null : summary?.jerseyNo ?? row.guestJerseyNo ?? null,
+    preferredPositions: identityHidden
+      ? []
+      : summary?.positions ?? (row.guestPreferredPosition ? [row.guestPreferredPosition] : []),
   };
 }
 
@@ -289,6 +304,7 @@ async function loadDetail(
     .innerJoin(squads, eq(squads.id, matches.squadId))
     .where(eq(matches.id, matchId));
   if (!base) throw new ApiError("not_found", "Match not found");
+  if (base.squad.suspendedAt !== null) throw new ApiError("not_found", "Match not found");
   if (base.match.status === "draft" && base.match.hostId !== userId) {
     throw new ApiError("not_found", "Match not found");
   }
@@ -329,20 +345,43 @@ async function loadDetail(
     const summary = playerSummary(view, histories);
     if (summary) summaries.set(summary.id, summary);
   }
+  const blockRows = await db.select({ blockerId: userBlocks.blockerId, blockedUserId: userBlocks.blockedUserId })
+    .from(userBlocks)
+    .where(or(eq(userBlocks.blockerId, userId), eq(userBlocks.blockedUserId, userId)));
+  const blockedUserIds = new Set(blockRows.map((row) =>
+    row.blockerId === userId ? row.blockedUserId : row.blockerId
+  ));
   const players = playerRows.map((view) =>
-    toMatchPlayer(view, view.matchPlayer.userId ? summaries.get(view.matchPlayer.userId) ?? null : null),
+    toMatchPlayer(
+      view,
+      view.matchPlayer.userId ? summaries.get(view.matchPlayer.userId) ?? null : null,
+      view.matchPlayer.userId ? blockedUserIds.has(view.matchPlayer.userId) : false,
+    ),
   );
 
   const roleRows = await db
-    .select({ role: matchRoles, userName: users.name, profileName: profiles.displayName, nickname: profiles.nickname })
+    .select({
+      role: matchRoles,
+      userName: users.name,
+      profileName: profiles.displayName,
+      nickname: profiles.nickname,
+      suspendedAt: profiles.suspendedAt,
+    })
     .from(matchRoles)
     .leftJoin(users, eq(users.id, matchRoles.claimedBy))
     .leftJoin(profiles, eq(profiles.userId, matchRoles.claimedBy))
     .where(eq(matchRoles.matchId, matchId));
-  const roles = roleRows.map((row) => toRole(row.role, footballDisplayName({
-    displayName: row.profileName ?? row.userName ?? "Player",
-    nickname: row.nickname,
-  })));
+  const roles = roleRows.map((row) => toRole(
+    row.role,
+    row.role.claimedBy && blockedUserIds.has(row.role.claimedBy)
+      ? "Blocked player"
+      : row.suspendedAt
+        ? "Unavailable player"
+        : footballDisplayName({
+            displayName: row.profileName ?? row.userName ?? "Player",
+            nickname: row.nickname,
+          }),
+  ));
 
   const facts = {
     publishedAt: base.match.status === "draft" ? null : base.match.createdAt,
@@ -569,12 +608,22 @@ export function createMatchService(db: Db = getDb()): MatchService {
       const rows = await db
         .select({ id: matches.id, hostId: matches.hostId })
         .from(matches)
-        .where(and(ne(matches.status, "draft"), visibleToViewer(db, userId)))
+        .innerJoin(squads, eq(squads.id, matches.squadId))
+        .where(and(
+          ne(matches.status, "draft"),
+          isNull(squads.suspendedAt),
+          visibleToViewer(db, userId),
+        ))
         .orderBy(asc(matches.kickoffAt));
       const hostedDrafts = await db
         .select({ id: matches.id })
         .from(matches)
-        .where(and(eq(matches.status, "draft"), eq(matches.hostId, userId)))
+        .innerJoin(squads, eq(squads.id, matches.squadId))
+        .where(and(
+          eq(matches.status, "draft"),
+          eq(matches.hostId, userId),
+          isNull(squads.suspendedAt),
+        ))
         .orderBy(asc(matches.kickoffAt));
       const visibleRows = excludeDemoMatches(rows);
       return Promise.all([...hostedDrafts, ...visibleRows]

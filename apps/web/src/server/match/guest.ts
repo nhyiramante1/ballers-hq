@@ -1,10 +1,11 @@
-import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import {
   matchPlayers,
   matchRoles,
   matches,
   events,
   profiles,
+  squads,
   users,
   venues,
 } from "@campus-ball/db";
@@ -228,7 +229,8 @@ export async function getPublicMatch(db: Db, slug: string): Promise<PublicMatch>
     .select({ match: matches, venue: venues })
     .from(matches)
     .innerJoin(venues, eq(venues.id, matches.venueId))
-    .where(eq(matches.slug, slug));
+    .innerJoin(squads, eq(squads.id, matches.squadId))
+    .where(and(eq(matches.slug, slug), isNull(squads.suspendedAt)));
   if (!base || !publicStatusAllowed(base.match.status)) {
     throw new ApiError("not_found", "Match not found");
   }
@@ -246,6 +248,7 @@ export async function getPublicMatch(db: Db, slug: string): Promise<PublicMatch>
       userImage: users.image,
       profileName: profiles.displayName,
       nickname: profiles.nickname,
+      suspendedAt: profiles.suspendedAt,
       matchesPlayed: profiles.matchesPlayed,
     })
     .from(matchPlayers)
@@ -254,7 +257,13 @@ export async function getPublicMatch(db: Db, slug: string): Promise<PublicMatch>
     .where(eq(matchPlayers.matchId, base.match.id))
     .orderBy(asc(matchPlayers.rsvpAt));
   const roleRows = await db
-    .select({ role: matchRoles, userName: users.name, profileName: profiles.displayName, nickname: profiles.nickname })
+    .select({
+      role: matchRoles,
+      userName: users.name,
+      profileName: profiles.displayName,
+      nickname: profiles.nickname,
+      suspendedAt: profiles.suspendedAt,
+    })
     .from(matchRoles)
     .leftJoin(users, eq(users.id, matchRoles.claimedBy))
     .leftJoin(profiles, eq(profiles.userId, matchRoles.claimedBy))
@@ -311,7 +320,9 @@ export async function getPublicMatch(db: Db, slug: string): Promise<PublicMatch>
       const history = row.player.userId ? histories.get(row.player.userId) ?? [] : [];
       const matchesPlayed = Math.max(row.matchesPlayed ?? 0, history.length);
       return {
-        displayName: row.player.userId
+        displayName: row.suspendedAt
+          ? "Unavailable player"
+          : row.player.userId
           ? footballDisplayName({
               displayName: row.profileName ?? row.userName ?? "Player",
               nickname: row.nickname,
@@ -319,7 +330,7 @@ export async function getPublicMatch(db: Db, slug: string): Promise<PublicMatch>
           : row.player.guestName ?? "Guest",
         // Comes from the joined `users` row, so it is null for a guest without a branch
         // saying so. See the note on `publicMatchSchema`.
-        avatarUrl: row.userImage ?? null,
+        avatarUrl: row.suspendedAt ? null : row.userImage ?? null,
         badge: reliabilityBadge(history.length === 0 ? 0.8 : showRate(history), matchesPlayed),
         isVerified: row.player.isVerified,
         jerseyNo: row.player.userId ? null : row.player.guestJerseyNo,
@@ -329,10 +340,14 @@ export async function getPublicMatch(db: Db, slug: string): Promise<PublicMatch>
     roles: roleRows.map((row) => ({
       kind: row.role.kind,
       isRequired: row.role.isRequired,
-      claimedByName: row.role.claimedBy ? footballDisplayName({
-        displayName: row.profileName ?? row.userName ?? "Player",
-        nickname: row.nickname,
-      }) : null,
+      claimedByName: row.role.claimedBy
+        ? row.suspendedAt
+          ? "Unavailable player"
+          : footballDisplayName({
+              displayName: row.profileName ?? row.userName ?? "Player",
+              nickname: row.nickname,
+            })
+        : null,
     })),
   };
 }

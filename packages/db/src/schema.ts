@@ -1,9 +1,9 @@
 /**
  * Database schema.
  *
- * FROZEN FILE. Codex must not edit this, and must not add migrations. If something
- * appears to need a schema change, stop and ask — a workaround here is how the schema
- * quietly forks between two agents.
+ * FROZEN FILE unless the owner explicitly authorizes a schema pass. Gate 2 moderation
+ * tables and migration 0010 were authorized on 2026-08-22; unrelated schema work remains
+ * frozen. A workaround here is how the schema quietly forks between two agents.
  *
  * Conventions:
  * - All ids are UUIDs, including Better Auth's. Better Auth is configured with
@@ -151,6 +151,9 @@ export const profiles = pgTable("profiles", {
    * that shadow's history.
    */
   claimedShadowAt: timestamp("claimed_shadow_at", { withTimezone: true }),
+  /** A suspended account may authenticate only far enough to receive a stable refusal. */
+  suspendedAt: timestamp("suspended_at", { withTimezone: true }),
+  suspensionReason: text("suspension_reason"),
   createdAt,
   updatedAt,
 });
@@ -199,6 +202,9 @@ export const squads = pgTable("squads", {
   createdAt,
   /** Archiving stops new joins and new matches while retaining history. */
   archivedAt: timestamp("archived_at", { withTimezone: true }),
+  /** Operator moderation is reversible and independent from owner-driven archival. */
+  suspendedAt: timestamp("suspended_at", { withTimezone: true }),
+  suspensionReason: text("suspension_reason"),
 });
 
 /**
@@ -510,6 +516,84 @@ export const attendanceReports = pgTable(
       t.reporterId,
     ),
     index("attendance_reports_subject_idx").on(t.subjectId),
+  ],
+);
+
+/* ------------------------------------------------------------------ *
+ * Public-safety moderation
+ * ------------------------------------------------------------------ */
+
+export type ModerationReportCategory =
+  | "abusive_content"
+  | "harassment"
+  | "impersonation"
+  | "spam"
+  | "other";
+export type ModerationReportStatus = "open" | "reviewing" | "resolved" | "dismissed";
+
+/** Durable user/squad reports. Exactly one target is populated on every row. */
+export const moderationReports = pgTable(
+  "moderation_reports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    reporterId: uuid("reporter_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    // Deliberately retained as identifiers if a target is ever hard-deleted. Account deletion
+    // normally anonymises in place, but a moderation audit must not disappear or become an
+    // invalid zero-target row if an operator later performs a true purge.
+    targetUserId: uuid("target_user_id"),
+    targetSquadId: uuid("target_squad_id"),
+    // Evidence captured at submission time so a later rename cannot erase what was reported.
+    targetLabel: text("target_label").notNull(),
+    category: text("category").$type<ModerationReportCategory>().notNull(),
+    details: text("details"),
+    status: text("status").$type<ModerationReportStatus>().notNull().default("open"),
+    reviewedBy: uuid("reviewed_by").references(() => users.id, { onDelete: "set null" }),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    resolutionNote: text("resolution_note"),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    index("moderation_reports_status_created_idx").on(t.status, t.createdAt),
+    index("moderation_reports_reporter_idx").on(t.reporterId),
+    index("moderation_reports_target_user_idx").on(t.targetUserId),
+    index("moderation_reports_target_squad_idx").on(t.targetSquadId),
+    uniqueIndex("moderation_reports_open_user_idx")
+      .on(t.reporterId, t.targetUserId, t.category)
+      .where(sql`${t.targetUserId} is not null and ${t.status} in ('open', 'reviewing')`),
+    uniqueIndex("moderation_reports_open_squad_idx")
+      .on(t.reporterId, t.targetSquadId, t.category)
+      .where(sql`${t.targetSquadId} is not null and ${t.status} in ('open', 'reviewing')`),
+    check(
+      "moderation_reports_one_target",
+      sql`((${t.targetUserId} is not null)::int + (${t.targetSquadId} is not null)::int) = 1`,
+    ),
+    check(
+      "moderation_reports_not_self",
+      sql`${t.targetUserId} is null or ${t.targetUserId} <> ${t.reporterId}`,
+    ),
+  ],
+);
+
+/** Directional user blocks. Reads treat either direction as closed for direct interaction. */
+export const userBlocks = pgTable(
+  "user_blocks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    blockerId: uuid("blocker_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    blockedUserId: uuid("blocked_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt,
+  },
+  (t) => [
+    uniqueIndex("user_blocks_pair_idx").on(t.blockerId, t.blockedUserId),
+    index("user_blocks_blocked_idx").on(t.blockedUserId),
+    check("user_blocks_not_self", sql`${t.blockerId} <> ${t.blockedUserId}`),
   ],
 );
 

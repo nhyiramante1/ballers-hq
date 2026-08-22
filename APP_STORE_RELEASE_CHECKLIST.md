@@ -88,12 +88,20 @@ Treat that as user-generated content for release planning. Before public submiss
   filtering is insufficient. Implemented locally 2026-08-22 for account/provider names,
   football nicknames, squad create/rename, public guest tap-in and host-added guests; the
   shared refusal also normalises common accent, leetspeak and separator bypasses.
-- [ ] Add Report User and Report Squad actions with durable report records.
-- [ ] Add a Block User action and define its V1 effect consistently across discovery,
-  rosters and direct interaction.
-- [ ] Provide an operator path to review reports and suspend/remove abusive users or squads.
+- [x] Add Report User and Report Squad actions with durable report records. Implemented locally
+  2026-08-22 with server-captured target-name evidence; migration is generated but not yet
+  applied to production.
+- [x] Add a Block User action and define its V1 effect consistently across discovery,
+  rosters and direct interaction. V1 hides either party from discovery and roster identity,
+  stops direct squad invitations, and masks identity where existing match state must retain
+  operational counts.
+- [x] Provide an operator path to review reports and suspend/remove abusive users or squads.
+  The allowlisted `/moderation` queue records review ownership and can suspend either target;
+  suspended targets are rejected centrally and removed from public/product reads.
 - [ ] Publish community standards and a reachable moderation/support contact.
-- [ ] Test that reports and blocks cannot be forged for another signed-in account.
+- [x] Test that reports and blocks cannot be forged for another signed-in account. Both routes
+  derive actor authority only from the authenticated session; focused route and database tests
+  cover the boundary.
 
 If the team chooses not to build this baseline, globally searchable/open user-created squads
 must be narrowed before submission. Do not silently submit the current UGC surface and hope

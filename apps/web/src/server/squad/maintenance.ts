@@ -43,6 +43,7 @@ export async function renameSquad(
       .where(eq(squads.id, args.squadId))
       .for("update");
     if (!squad) throw new ApiError("squad_not_found", "Squad not found");
+    if (squad.suspendedAt !== null) throw new ApiError("squad_not_found", "Squad not found");
     if (squad.createdBy !== args.ownerId) {
       throw new ApiError("forbidden", "Only the squad owner can rename it");
     }
@@ -76,6 +77,7 @@ export async function archiveSquad(
       .where(eq(squads.id, args.squadId))
       .for("update");
     if (!squad) throw new ApiError("squad_not_found", "Squad not found");
+    if (squad.suspendedAt !== null) throw new ApiError("squad_not_found", "Squad not found");
     if (squad.createdBy !== args.ownerId) {
       throw new ApiError("forbidden", "Only the squad owner can archive it");
     }
