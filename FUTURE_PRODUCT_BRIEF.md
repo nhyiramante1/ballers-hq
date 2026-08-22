@@ -177,12 +177,12 @@ the product decisions below remain the policy inputs to that checklist.
   setting changes, member notification, and audit history. A separately shared public match
   link must remain privacy-filtered and must not expose the squad roster. This is later work,
   not authorization for a schema change or a blocker for the current release sweep.
-- **Parked unified mobile loading states (owner note, 2026-08-22):** Home, Profile, and Squad
-  must use the same centered rotating-ball loading treatment. On Home, hide `Next ball` until
-  loading completes. On Profile and Squad, replace the current top-left `Loading profile...`
-  and `Loading players...` copy with the centered ball and a surface-appropriate loading
-  label. Loading content must not temporarily occupy the eventual page-heading position or
-  make the finished layout jump from a false heading.
+- **Implemented locally, pending merge/device confirmation — unified mobile loading states
+  (owner note, 2026-08-22):** Home, Profile, and Squad now return the same full-height centered
+  rotating-ball screen for their initial request. Home does not render `Next ball` until that
+  request settles, and Profile/Squad no longer place loading copy in the eventual heading area.
+  A shared foreground-state resolver preserves signed-out and retry precedence while the existing
+  refresh trackers keep settled data visible during focus refresh. Empty states are unchanged.
 - **Implemented locally, pending merge/device confirmation — pending-guest roster fixes
   (owner device test, 2026-08-22):** a pending guest's
   roster row must display the submitted guest name, and the host must have an explicit way

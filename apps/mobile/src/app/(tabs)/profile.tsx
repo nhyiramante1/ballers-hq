@@ -7,6 +7,7 @@ import { RatingCrest } from '@/components/player/rating-crest';
 import { StatTile } from '@/components/player/stat-tile';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
+import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
 import { ReliabilityBadge } from '@/components/ui/reliability-badge';
 import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
@@ -14,6 +15,7 @@ import { useMatchApi } from '@/hooks/use-match-api';
 import { createRefreshTracker } from '@/hooks/use-match-refresh';
 import { punctualityCopy, showRateCopy } from '@/view-models/player';
 import { isSignedOutFailure, loadFailureMessage } from '@/view-models/load-failure';
+import { tabScreenState } from '@/view-models/tab-screen-state';
 
 /**
  * The player card.
@@ -98,15 +100,19 @@ export default function ProfileScreen() {
     return () => refreshTracker.current.invalidate();
   }, [load]));
 
+  const state = tabScreenState({ loading, signedOut, hasError: error !== null });
+
+  if (state === 'loading') {
+    return <CenteredLoadingScreen label="Loading player card…" />;
+  }
+
   return (
     <Screen>
       <ThemedText type="caption" themeColor="primary">
         PLAYER CARD
       </ThemedText>
 
-      {loading && <ThemedText themeColor="textSecondary">Loading profile…</ThemedText>}
-
-      {signedOut && (
+      {state === 'signed-out' && (
         <>
           <ThemedText type="section">You&rsquo;re signed out</ThemedText>
           <ThemedText themeColor="textSecondary">
@@ -117,7 +123,7 @@ export default function ProfileScreen() {
         </>
       )}
 
-      {error && (
+      {state === 'error' && error && (
         <>
           <ThemedText themeColor="warning">{error}</ThemedText>
           <ActionButton label="Try again" onPress={load} />

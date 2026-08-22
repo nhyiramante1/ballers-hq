@@ -11,6 +11,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { Avatar } from '@/components/ui/avatar';
 import { MatchRowCompact } from '@/components/ui/match-row-compact';
+import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
 import { Screen } from '@/components/ui/screen';
 import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
@@ -21,6 +22,7 @@ import { orderMatches, recentMatches } from '@/view-models/match';
 import { sortPlayers, squadSummary } from '@/view-models/player';
 import { resolveSelectedSquad } from '@/view-models/selected-squad';
 import { isSignedOut } from '@/view-models/sign-in';
+import { tabScreenState } from '@/view-models/tab-screen-state';
 
 type SquadView = 'overview' | 'members';
 
@@ -107,6 +109,11 @@ export default function SquadScreen() {
   const roster = sortPlayers(players);
   const memberPreview = roster.slice(0, 5);
   const reliableCount = players.filter((player) => player.badge === 'always').length;
+  const state = tabScreenState({ loading, signedOut, hasError: error !== null });
+
+  if (state === 'loading') {
+    return <CenteredLoadingScreen label="Loading squad…" />;
+  }
 
   return (
     <Screen>
@@ -120,7 +127,7 @@ export default function SquadScreen() {
         </Pressable>
       </View>
 
-      {!loading && selected && (
+      {selected && (
         <SquadSelector
           squads={mine}
           selectedId={selected.id}
@@ -128,7 +135,7 @@ export default function SquadScreen() {
         />
       )}
 
-      {!loading && !error && !signedOut && selected && (
+      {state === 'ready' && selected && (
         <View style={styles.callBallAction}>
           <ActionButton
             label="Call Ball"
@@ -144,16 +151,14 @@ export default function SquadScreen() {
         </View>
       )}
 
-      {!loading && !error && !signedOut && selected && (
+      {state === 'ready' && selected && (
         <View accessibilityRole="tablist" style={[styles.tabs, { backgroundColor: theme.backgroundElement }]}>
           <SquadTab label="Overview" selected={view === 'overview'} onPress={() => setView('overview')} />
           <SquadTab label="Members" selected={view === 'members'} onPress={() => setView('members')} />
         </View>
       )}
 
-      {loading && <ThemedText themeColor="textSecondary">Loading squad…</ThemedText>}
-
-      {signedOut && (
+      {state === 'signed-out' && (
         <>
           <ThemedText themeColor="textSecondary">
             Sign in to see your squad, its matches, and its members.
@@ -162,20 +167,20 @@ export default function SquadScreen() {
         </>
       )}
 
-      {error && (
+      {state === 'error' && error && (
         <>
           <ThemedText themeColor="warning">{error}</ThemedText>
           <ActionButton label="Try again" onPress={load} />
         </>
       )}
 
-      {!loading && !error && !signedOut && !selected && (
+      {state === 'ready' && !selected && (
         <ThemedText themeColor="textSecondary">
           Join or create a squad to build your team home.
         </ThemedText>
       )}
 
-      {!loading && !error && !signedOut && selected && view === 'overview' && (
+      {state === 'ready' && selected && view === 'overview' && (
         <>
           <SectionHeading title="Next match" />
           {next ? (
@@ -256,7 +261,7 @@ export default function SquadScreen() {
         </>
       )}
 
-      {!loading && !error && !signedOut && selected && view === 'members' && (
+      {state === 'ready' && selected && view === 'members' && (
         <>
           <View style={styles.memberHeading}>
             <View style={styles.memberCopy}>

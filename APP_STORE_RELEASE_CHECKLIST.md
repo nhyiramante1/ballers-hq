@@ -53,7 +53,8 @@ These checks say the mechanisms exist. They do not certify every path below.
     implemented and statically verified locally (2026-08-22; still needs device confirmation);
   - [x] Account display-name editing and live propagation across match surfaces audited on
     the existing implementation (2026-08-22; still needs device confirmation);
-  - centered rotating-ball loading states on Home, Profile and Squad;
+  - [x] centered rotating-ball loading states on Home, Profile and Squad implemented locally
+    with shared loader/state regressions (2026-08-22; still needs device confirmation);
   - [x] Call Ball from the viewed Squad with explicit route-priority preselection implemented
     locally (2026-08-22; still needs device confirmation);
   - optional guest jersey number and preferred position, plus a clean missing-position

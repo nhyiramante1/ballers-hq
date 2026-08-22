@@ -12,10 +12,11 @@ import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { useMatches } from '@/hooks/use-matches';
 import { canShareMatch } from '@/lib/share-match';
-import { LoadingBall } from '@/components/ui/loading-ball';
+import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
 import { orderMatches, recentMatches, statusLabel } from '@/view-models/match';
 import { isSignedOutFailure, loadFailureMessage } from '@/view-models/load-failure';
 import { useExperienceMode } from '@/providers/experience-mode-provider';
+import { tabScreenState } from '@/view-models/tab-screen-state';
 
 export default function HomeScreen() {
   const { browseAsGuest } = useExperienceMode();
@@ -25,6 +26,11 @@ export default function HomeScreen() {
   const next = ordered[0];
   const rest = ordered.slice(1);
   const recent = recentMatches(matches);
+  const state = tabScreenState({ loading, signedOut, hasError: error !== null });
+
+  if (state === 'loading') {
+    return <CenteredLoadingScreen label="Loading matches…" />;
+  }
 
   return (
     <Screen>
@@ -47,7 +53,6 @@ export default function HomeScreen() {
           />
         )}
       </View>
-      {loading && <LoadingBall label="Loading matches…" />}
       {/*
         The third of three screens to get this, and the last. CV-13 answered it for the
         profile tab, CB-21's brief caught that squad and home were still offering a retry
@@ -57,7 +62,7 @@ export default function HomeScreen() {
         `useMatches` exposes the real `ApiClientError` rather than a string, so this needs
         nothing from the hook — which is Codex's file.
       */}
-      {signedOut && (
+      {state === 'signed-out' && (
         <View style={styles.empty}>
           <ThemedText themeColor="textSecondary">
             Your next ball is whatever the squad has called. Sign in to see it.
@@ -70,7 +75,7 @@ export default function HomeScreen() {
           rendered an orange "Try again" and nothing explaining what had gone wrong,
           which is how a signed-out session looked indistinguishable from a dead
           network. The message now carries the cause. */}
-      {error !== null && !signedOut && (
+      {state === 'error' && (
         <View style={styles.empty}>
           <ThemedText themeColor="warning">{loadFailureMessage(error, 'Could not load your matches.')}</ThemedText>
           {/*
@@ -82,7 +87,7 @@ export default function HomeScreen() {
           <ActionButton label="Try again" onPress={refresh} />
         </View>
       )}
-      {!loading && error === null && !signedOut && !next && (
+      {state === 'ready' && !next && (
         <View style={styles.empty}>
           <ThemedText type="section">No ball called yet</ThemedText>
           <ThemedText themeColor="textSecondary">Set a venue, time, and threshold to get the squad moving.</ThemedText>

@@ -10,6 +10,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
+import { Screen } from '@/components/ui/screen';
 
 /**
  * What waiting looks like — the owner's build-5 note: *"Want to have a better loading screen,
@@ -66,7 +67,17 @@ export function LoadingBall({ label }: { label: string }) {
   );
 }
 
+/** A full-height initial-loading surface shared by the primary tabs. */
+export function CenteredLoadingScreen({ label }: { label: string }) {
+  return (
+    <Screen contentStyle={styles.screen}>
+      <LoadingBall label={label} />
+    </Screen>
+  );
+}
+
 const styles = StyleSheet.create({
   container: { alignItems: 'center', justifyContent: 'center', gap: 16, paddingVertical: 48 },
   ball: { width: BALL_SIZE, height: BALL_SIZE },
+  screen: { flexGrow: 1, justifyContent: 'center' },
 });
