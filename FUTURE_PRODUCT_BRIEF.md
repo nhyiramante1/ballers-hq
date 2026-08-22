@@ -204,13 +204,14 @@ the product decisions below remain the policy inputs to that checklist.
   well as an in-session sign-out, so persisted experience state cannot reopen the legacy path.
   The real/demo choice now has its own top-level route; explicit sign-out, account deletion, and
   every real-API 401 reset the experience boundary to it and clear account-owned history.
-- **Implemented locally, pending merge/migration/device confirmation — account name plus football
+- **Implemented and migrated, pending device confirmation — account name plus football
   nickname (owner correction, 2026-08-22):** the earlier audit treated the required profile name
   as the requested display-name control. The intended control is a separate optional nickname.
   Account and first-run setup now edit it alongside name, Snapchat, shirt number, and positions.
   Home and match-facing labels prefer the nickname and fall back to the required account name;
-  anonymous guest-submitted names remain separate. Migration `0008_chilly_phalanx.sql` adds the
-  nullable profile column locally and has not been applied to production.
+  anonymous guest-submitted names remain separate. Migration `0008_chilly_phalanx.sql` added the
+  nullable profile column to production on 2026-08-22; its ledger hash and live column were
+  verified after application.
 - **Implemented locally, pending device confirmation — in-app-browser handoff redesign (owner
   device test, 2026-08-22):** CV-92's user-agent detection and universal-link fallback remain
   intact. Detected embedded browsers now lead with a high-contrast rendering of the bottom-bar
@@ -255,7 +256,7 @@ the product decisions below remain the policy inputs to that checklist.
   The viewed Squad now routes to the existing create form with its id, and create-flow
   selection gives that explicit route priority over current or persisted choices while still
   refusing stale ids for squads the viewer has left. Archived squads show the action disabled.
-- **Implemented locally, pending migration/device confirmation — missing-position fallback and
+- **Implemented and migrated, pending device confirmation — missing-position fallback and
   guest metadata (owner device test, 2026-08-22):** demo
   players and pending guests without a preferred position currently render malformed/weird
   characters. Lineup editing now renders the deliberate `No position preference` fallback,
@@ -263,8 +264,8 @@ the product decisions below remain the policy inputs to that checklist.
   Snapchat handle, and preferred position; those fields flow through validation, persistence,
   public/private match reads, lineup generation, and roster display while name remains the only
   required field. The existing position vocabulary, including Goalkeeper, is reused. Migration
-  `0009_strong_wiccan.sql` adds the two nullable guest metadata columns locally and has not been
-  applied to production.
+  `0009_strong_wiccan.sql` added the two nullable guest metadata columns to production on
+  2026-08-22; its ledger hash and both live columns were verified after application.
 - Squad reporting/moderation and anti-name-squatting rules
 - Invite-only/private squad admission and join requests, as part of the parked visibility brief
 - Granular notification preferences

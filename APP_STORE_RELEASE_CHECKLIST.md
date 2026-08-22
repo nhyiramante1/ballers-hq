@@ -38,6 +38,11 @@ These checks say the mechanisms exist. They do not certify every path below.
 
 ## Gate 1 — consolidate product and stability fixes before quota slot 13
 
+Release implementation stack consolidated and pushed to `origin/main` at `a8b1d51` on
+2026-08-22. Production migrations `0008_chilly_phalanx.sql` and
+`0009_strong_wiccan.sql` were then applied and verified against both the Neon migration
+ledger and the three live nullable columns.
+
 - [ ] Implement and verify the parked owner device findings in
   `FUTURE_PRODUCT_BRIEF.md`, especially:
   - the locked match-detail freeze after a guest request/notification;
@@ -52,8 +57,8 @@ These checks say the mechanisms exist. They do not certify every path below.
   - [x] signed-out routing to the new real-app/demo entry surface with no tab bar,
     implemented and statically verified locally (2026-08-22; still needs device confirmation);
   - [x] separate optional football nickname implemented for Account, onboarding, Home, and
-    match/formation labels with account-name fallback (2026-08-22; migration and device
-    confirmation still required);
+    match/formation labels with account-name fallback (2026-08-22; production migration
+    applied, device confirmation still required);
   - [x] Profile rating crest reserves non-shrinking trailing width and safer line height so
     two-digit ratings are not cropped (2026-08-22; still needs device confirmation);
   - [x] centered rotating-ball loading states on Home, Profile and Squad implemented locally
@@ -61,8 +66,8 @@ These checks say the mechanisms exist. They do not certify every path below.
   - [x] Call Ball from the viewed Squad with explicit route-priority preselection implemented
     locally (2026-08-22; still needs device confirmation);
   - [x] optional public-guest jersey number and preferred position, name-only tap-in, and clean
-    missing-position fallback implemented locally (2026-08-22; migration and device confirmation
-    still required);
+    missing-position fallback implemented locally (2026-08-22; production migration applied,
+    device confirmation still required);
   - [x] embedded-browser visual handoff now identifies the captured bottom-bar open-in-browser
     icon with concise escape instructions while preserving the ordinary-browser primary CTA
     (2026-08-22; still needs Snapchat/device confirmation).
