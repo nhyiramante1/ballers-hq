@@ -212,11 +212,14 @@ proven.
 - **Parked match-screen freeze after guest notification (owner device test, 2026-08-22):**
   reproduction sequence: create a match, land on its match/lineup surface, share it, submit a
   guest tap-in through the public link, and receive the guest-request push. The native app then
-  became completely unresponsive on its current screen. Reproduce with logging around match
-  refresh, notification receipt/navigation, focus refresh, and lineup gesture state; identify
-  the exact screen/route during reproduction rather than assuming the notification itself is
-  the cause. Acceptance requires that the visible match refreshes without navigation loops,
-  blocked touches, runaway renders, or a stuck drag overlay.
+  became completely unresponsive on its current screen. The owner later identified the likely
+  surface as the locked `match/[id]` detail screen: lock-progress card, inline formation pitch,
+  Edit Lineup / Regenerate Balanced Lineup / Share Match actions, followed by RSVP controls.
+  The supplied image is representative rather than a capture of the frozen moment, so confirm
+  the route during reproduction. Add logging around match refresh, notification receipt and
+  navigation, focus refresh, and lineup gesture state rather than assuming the notification
+  itself is the cause. Acceptance requires that the visible match refreshes without navigation
+  loops, blocked touches, runaway renders, or a stuck drag overlay.
 - **Parked Squad-tab Call Ball entry (owner device test, 2026-08-22):** each viewed squad needs
   a visible Call Ball action so match creation is not available only from Home. Launch the
   existing create flow with that squad preselected; do not create a second creation form or
