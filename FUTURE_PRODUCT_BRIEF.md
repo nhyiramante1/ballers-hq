@@ -156,6 +156,11 @@ proven.
   the player checks in; do not request background location.
 - First distribution sequence: owner test first, then a small selected TestFlight group.
   A single shared feedback channel is sufficient for V1.
+- **Build-budget decision, 2026-08-22:** EAS reported 12 of 15 monthly builds used. Spend
+  quota slot 13 only after the next fixes are consolidated into one substantial beta pass;
+  use slot 14 for the App Store release candidate; reserve slot 15 for a release-blocking
+  device defect or review-required binary correction. A passing slot-14 binary can be
+  submitted directly; there is no requirement to consume slot 15.
 
 ## Deliberately later
 
@@ -163,6 +168,14 @@ proven.
   renders its `Next ball` heading during the initial loading state, hide that heading until
   loading completes. The initial state should show only the rotating ball and its loading
   label, not `Next ball` above it.
+- **Parked pending-guest roster fixes (owner device test, 2026-08-22):** a pending guest's
+  roster row must display the submitted guest name, and the host must have an explicit way
+  to remove/reject a pending guest from the match. Treat the missing name and missing host
+  action as separate defects and verify both against the real API rather than fixtures only.
+- **Parked cancelled-match terminal state (owner device test, 2026-08-22):** cancellation
+  must replace the formation surface with a clear `Match was called off` terminal state.
+  Do not show `Lineup not ready`, formation generation/editing, or match-role controls after
+  cancellation; those actions and placeholders imply a cancelled match can still progress.
 - Squad reporting/moderation and anti-name-squatting rules
 - Invite-only/private squads and join requests
 - Granular notification preferences

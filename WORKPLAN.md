@@ -30,6 +30,12 @@ the Calvin Ballers identity, notification plugin, native scheme, and match chann
 
 **Notification work still open:**
 
+**Physical-device checkpoint, 2026-08-22:** production APNs delivery is now proven in
+TestFlight for both a pending guest tap-in and a host cancellation. The first cancellation
+appeared missing because iOS Sleep Focus suppressed presentation; both alerts arrived once
+that device state was accounted for. This proves production token registration and delivery,
+not yet foreground presentation, terminated-app routing, or every scheduled-reminder state.
+
 1. **N3 — state-aware scheduled copy.** T−2h and T−20m currently fire for `filling`,
    `locked`, and `at_risk`; their words must stop implying certainty for a match that has not
    locked or has fallen at risk. Decide whether an unlocked T−20m job warns the host/confirmed
