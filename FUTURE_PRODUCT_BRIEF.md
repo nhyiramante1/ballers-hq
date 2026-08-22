@@ -186,6 +186,18 @@ proven.
   anywhere that player appears in matches: rosters, lineups, role assignments, ratings, and
   host labels. V1 uses one profile display name rather than introducing per-match aliases.
   Preserve existing server validation and keep anonymous guest-submitted names separate.
+- **Resume the in-app-browser handoff redesign (owner device test, 2026-08-22):** CV-92's
+  user-agent detection and universal-link fallback already exist. Uncommitted continuation
+  work is preserved in `C:/Users/nhyir/Experiments/campus-ball` on `main-tracking`, in
+  `apps/web/src/app/m/[slug]/page.tsx`, `public-match-view.tsx`, and its test. It currently
+  leads with escape instructions and demotes the blocked button. Resume from those files;
+  do not restart or overwrite the worktree. The intended final treatment is a visual,
+  in-context pointer toward the embedded browser's bottom-bar **open in browser** icon, with
+  concise copy explaining that the reader must open the page in Safari/the system browser
+  before opening Calvin Ballers. Keep the normal direct CTA primary in ordinary browsers,
+  retain an accessible textual fallback, account for differing in-app-browser chrome and safe
+  areas, and remove or properly gate the current `debugInAppBrowser=1` scratch preview before
+  production merge.
 - Squad reporting/moderation and anti-name-squatting rules
 - Invite-only/private squads and join requests
 - Granular notification preferences
