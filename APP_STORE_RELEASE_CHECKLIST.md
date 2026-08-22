@@ -43,8 +43,10 @@ These checks say the mechanisms exist. They do not certify every path below.
   - the locked match-detail freeze after a guest request/notification;
   - drag-versus-scroll arbitration and the displaced yellow drop indicator;
   - direct same-team and cross-team pitch editing;
-  - pending guest name display and host removal/rejection;
-  - a cancelled-match terminal state with no lineup, formation or role controls;
+  - [x] pending guest name display proven through the real SQL/read path, with explicit
+    host-only rejection implemented locally (2026-08-22; still needs device confirmation);
+  - [x] a cancelled-match terminal state with no lineup, formation or role controls,
+    implemented and statically verified locally (2026-08-22; still needs device confirmation);
   - signed-out routing to the new real-app/demo entry surface with no tab bar;
   - Account display-name editing and propagation across match surfaces;
   - centered rotating-ball loading states on Home, Profile and Squad;
@@ -197,4 +199,3 @@ normally do not justify another EAS build. If build 14 passes, leave slot 15 unu
 - App Privacy: https://developer.apple.com/help/app-store-connect/manage-app-information/manage-app-privacy
 - Platform version information: https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information
 - Screenshots: https://developer.apple.com/help/app-store-connect/manage-app-information/upload-app-previews-and-screenshots
-

@@ -15,9 +15,10 @@ import { canViewProfile } from '@campus-ball/shared/match-rules';
  * props because the mobile test project has no renderer, so any logic placed here would
  * be unreachable to a test. Same reason `RsvpControl` takes `choosing` as a prop.
  */
-export function RosterRow({ player, onApprove, onRemove, disabled = false }: {
+export function RosterRow({ player, onApprove, onReject, onRemove, disabled = false }: {
   player: MatchPlayer;
   onApprove?: (() => void) | undefined;
+  onReject?: (() => void) | undefined;
   /**
    * Passed only for a row the host may actually take back — `canRemovePlayer`, decided by
    * the screen. Absent on every other row rather than present-and-disabled, because the
@@ -50,6 +51,7 @@ export function RosterRow({ player, onApprove, onRemove, disabled = false }: {
         />
       )}
       {onApprove && <ActionButton label="Approve" tone="secondary" disabled={disabled} onPress={onApprove} />}
+      {onReject && <ActionButton label="Reject" tone="dangerSoft" disabled={disabled} onPress={onReject} />}
       {/* No confirmation step, deliberately, and the asymmetry with "call it off" is the
           argument. Cancelling cannot be undone and changes the evening for people who are
           not holding the phone. A host-added player is only a name — removing one is

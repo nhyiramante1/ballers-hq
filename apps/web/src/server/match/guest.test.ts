@@ -5,6 +5,7 @@ import {
   assertProfileUpdateCount,
   assertUniqueGuestTapIn,
   decideGuestApproval,
+  decideGuestRejection,
   assertPendingGuestCapacity,
   assertPublicMatchWritable,
   isPublicRosterPlayer,
@@ -113,6 +114,33 @@ describe("guest approval decisions", () => {
       guest: pending,
       isFull: false,
     })).toThrowError(expect.objectContaining({ code }));
+  });
+});
+
+describe("guest rejection decisions", () => {
+  const pending = { isVerified: false };
+
+  it("allows only the host to reject a pending guest", () => {
+    expect(decideGuestRejection({ isHost: true, status: "filling", guest: pending })).toBe("reject");
+    expect(() => decideGuestRejection({ isHost: false, status: "filling", guest: pending }))
+      .toThrowError(expect.objectContaining({ code: "forbidden" }));
+  });
+
+  it("cannot be used as a second removal path for an approved guest", () => {
+    expect(() => decideGuestRejection({
+      isHost: true,
+      status: "filling",
+      guest: { isVerified: true },
+    })).toThrowError(expect.objectContaining({ code: "forbidden" }));
+  });
+
+  it.each([
+    ["cancelled", "match_cancelled"],
+    ["completed", "rsvp_closed"],
+    ["settled", "rsvp_closed"],
+  ] as const)("rejects rejection for a %s match", (status, code) => {
+    expect(() => decideGuestRejection({ isHost: true, status, guest: pending }))
+      .toThrowError(expect.objectContaining({ code }));
   });
 });
 

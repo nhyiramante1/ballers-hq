@@ -204,3 +204,43 @@ describe("approveGuest", () => {
     await expect(api.approveGuest(firstMatchId(seed), guestId)).rejects.toMatchObject({ code });
   });
 });
+
+describe("rejectGuest", () => {
+  function addPendingGuest(seed: MockState, isVerified = false): string {
+    const match = seed.matches[0];
+    if (!match) throw new Error("fixtures have no matches");
+    const id = "guest-to-reject";
+    match.players.push({
+      id, userId: null, displayName: "The Entered Guest Name", avatarUrl: null,
+      rsvp: "in", rsvpAt: new Date(seed.now).toISOString(), source: "web_guest",
+      isVerified, checkedInAt: null, attendance: "unknown", team: null,
+      lineupSlot: null, badge: "new",
+    });
+    return id;
+  }
+
+  it("removes a still-pending request without changing the confirmed count", async () => {
+    const seed = matchWithStatus("filling");
+    const guestId = addPendingGuest(seed);
+    const api = createMockApi(seed);
+    const before = await api.getMatch(firstMatchId(seed));
+    const after = await api.rejectGuest(firstMatchId(seed), guestId);
+
+    expect(after.players.some((player) => player.id === guestId)).toBe(false);
+    expect(after.counts.guestsPending).toBe(before.counts.guestsPending - 1);
+    expect(after.counts.confirmed).toBe(before.counts.confirmed);
+  });
+
+  it("refuses a non-host and an already-approved guest", async () => {
+    const nonHost = matchWithStatus("filling");
+    const pendingId = addPendingGuest(nonHost);
+    nonHost.matches[0]!.hostId = "somebody-else";
+    await expect(createMockApi(nonHost).rejectGuest(firstMatchId(nonHost), pendingId))
+      .rejects.toMatchObject({ code: "forbidden" });
+
+    const approved = matchWithStatus("filling");
+    const approvedId = addPendingGuest(approved, true);
+    await expect(createMockApi(approved).rejectGuest(firstMatchId(approved), approvedId))
+      .rejects.toMatchObject({ code: "forbidden" });
+  });
+});

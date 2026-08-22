@@ -20,13 +20,13 @@ import { useTheme } from '@/hooks/use-theme';
 import { canShareMatch } from '@/lib/share-match';
 import { loadFailureMessage } from '@/view-models/load-failure';
 import { addPlayerAvailability, attendanceReview, canRemovePlayer } from '@campus-ball/shared/match-rules';
-import { acceptsActions, canApproveGuest, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, separateRoster, showsPreMatchSections, playedOnLabel } from '@/view-models/match';
+import { acceptsActions, canApproveGuest, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, separateRoster, showsPreMatchSections, playedOnLabel } from '@/view-models/match';
 
 export default function MatchDetailScreen() {
   const params = useLocalSearchParams<{ id: string }>();
   const matchId = typeof params.id === 'string' ? params.id : '';
   const theme = useTheme();
-  const { match, viewerId, loading, pending, error, refresh, setRsvp, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, approveGuest, addPlayer, removePlayer, vouchForPlayer } = useMatch(matchId);
+  const { match, viewerId, loading, pending, error, refresh, setRsvp, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer } = useMatch(matchId);
   // Held here rather than in RsvpControl so that control stays a pure function of props —
   // the mobile test project has no renderer. Declared above the early returns; it is a hook.
   const [handingOff, setHandingOff] = useState(false);
@@ -66,6 +66,28 @@ export default function MatchDetailScreen() {
    * section that depends on it, rather than four separate status checks that can drift apart.
    */
   const live = showsPreMatchSections(match.status);
+  const cancellation = cancelledMatchPresentation(match.status);
+  const pinnedHeader = (
+    <>
+      <View style={styles.pinnedRow}>
+        <ActionButton label="Back" tone="secondary" onPress={() => router.back()} />
+        <StatusPill status={match.status} />
+      </View>
+      {live && <MatchLockProgress match={match} />}
+    </>
+  );
+  if (cancellation) {
+    return (
+      <Screen pinnedHeader={pinnedHeader}>
+        <View style={styles.heading}>
+          <ThemedText type="caption" themeColor="warning">BALL CALLED OFF</ThemedText>
+          <ThemedText type="title">{cancellation.title}</ThemedText>
+          <ThemedText>{match.venue.name}</ThemedText>
+          <ThemedText themeColor="textSecondary">{cancellation.body}</ThemedText>
+        </View>
+      </Screen>
+    );
+  }
   const roster = separateRoster(match.players);
   const dropOutTerms = dropOutNotice(match, now);
   const open = acceptsActions(match.status);
@@ -93,15 +115,6 @@ export default function MatchDetailScreen() {
   // being open: on a completed match a signed-in player who did not check in can vouch for
   // nobody, and telling them how to correct a mark they cannot touch is a dead instruction.
   const canCorrect = review?.rows.some((row) => row.canVouch) ?? false;
-  const pinnedHeader = (
-    <>
-      <View style={styles.pinnedRow}>
-        <ActionButton label="Back" tone="secondary" onPress={() => router.back()} />
-        <StatusPill status={match.status} />
-      </View>
-      {live && <MatchLockProgress match={match} />}
-    </>
-  );
   const canEditLineup = match.viewer.canEditLineup ?? match.viewer.isHost;
   return (
     <Screen pinnedHeader={pinnedHeader}>
@@ -262,7 +275,8 @@ export default function MatchDetailScreen() {
         </>
       )}
       {roster.pendingGuests.length > 0 && <><ThemedText type="section">Pending guests · {roster.pendingGuests.length}</ThemedText>{roster.pendingGuests.map((player) => <RosterRow key={player.id} player={player} disabled={pending}
-        onApprove={canApproveGuest(match.status, match.viewer.isHost, player, { maxPlayers: match.maxPlayers, confirmed: match.counts.confirmed }) ? () => { void approveGuest(player.id); } : undefined} />)}</>}
+        onApprove={canApproveGuest(match.status, match.viewer.isHost, player, { maxPlayers: match.maxPlayers, confirmed: match.counts.confirmed }) ? () => { void approveGuest(player.id); } : undefined}
+        onReject={canRejectGuest(match.status, match.viewer.isHost, player) ? () => { void rejectGuest(player.id); } : undefined} />)}</>}
       <AddPlayerControl
         availability={addOffer}
         open={addingPlayer}

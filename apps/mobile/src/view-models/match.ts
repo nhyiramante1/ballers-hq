@@ -52,6 +52,18 @@ export function closedCopy(status: MatchSummary['status']): string {
   }
 }
 
+export function cancelledMatchPresentation(status: MatchSummary['status']): {
+  title: string;
+  body: string;
+} | null {
+  return status === 'cancelled'
+    ? {
+        title: 'Match was called off',
+        body: 'This ball is cancelled. Lineups, roles, RSVP, and check-in are closed.',
+      }
+    : null;
+}
+
 /**
  * Upcoming matches, soonest-and-most-urgent first.
  *
@@ -505,4 +517,18 @@ export function canApproveGuest(
    * nullable and a null cap is never full, which is why the null check leads.
    */
   return capacity.maxPlayers === null || capacity.confirmed < capacity.maxPlayers;
+}
+
+/** The client mirror of `decideGuestRejection`; only pending public requests get a control. */
+export function canRejectGuest(
+  status: MatchSummary['status'],
+  isHost: boolean,
+  player: Pick<MatchPlayer, 'source' | 'isVerified'>,
+): boolean {
+  return isHost &&
+    status !== 'cancelled' &&
+    status !== 'completed' &&
+    status !== 'settled' &&
+    player.source === 'web_guest' &&
+    !player.isVerified;
 }

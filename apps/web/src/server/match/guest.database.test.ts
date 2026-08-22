@@ -1,0 +1,90 @@
+import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
+import { events, matchPlayers, matches, profiles, squadMembers, squads, users, venues } from "@campus-ball/db";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+
+import { rejectGuest, tapInAsGuest } from "./guest";
+import { createMatchService } from "./service";
+
+describe("guest request truthfulness against a real database", () => {
+  let harness: TestDatabase;
+
+  beforeEach(async () => {
+    harness ??= await createTestDatabase();
+    await harness.reset();
+  });
+
+  afterAll(async () => {
+    await harness?.close();
+  });
+
+  async function seedMatch() {
+    const [host] = await harness.db.insert(users).values({
+      id: crypto.randomUUID(),
+      name: "Host Account Name",
+      email: `${crypto.randomUUID()}@example.com`,
+      emailVerified: false,
+    }).returning();
+    await harness.db.insert(profiles).values({ userId: host!.id, displayName: "Host Display Name" });
+    const [squad] = await harness.db.insert(squads).values({
+      name: "Guest Flow Squad",
+      normalizedHandle: `guest-flow-${crypto.randomUUID().slice(0, 8)}`,
+      createdBy: host!.id,
+    }).returning();
+    await harness.db.insert(squadMembers).values({ squadId: squad!.id, userId: host!.id });
+    const [venue] = await harness.db.insert(venues).values({
+      name: "Guest Flow Field",
+      area: "Test",
+      lat: 42.93,
+      lng: -85.58,
+    }).returning();
+    const [match] = await harness.db.insert(matches).values({
+      slug: `guest-${crypto.randomUUID().slice(0, 10)}`,
+      squadId: squad!.id,
+      hostId: host!.id,
+      venueId: venue!.id,
+      kickoffAt: new Date(Date.now() + 6 * 60 * 60 * 1000),
+      minPlayers: 6,
+      maxPlayers: 14,
+      status: "filling",
+    }).returning();
+    return { host: host!, match: match! };
+  }
+
+  it("preserves the entered tap-in name through the authenticated match read", async () => {
+    const { host, match } = await seedMatch();
+
+    await tapInAsGuest(harness.db, match.slug, {
+      name: "  Device Guest Name  ",
+      snapHandle: "@deviceguest",
+    });
+    const detail = await createMatchService(harness.db).get(match.id, host.id);
+    const guest = detail.players.find((player) => player.source === "web_guest");
+
+    expect(guest).toMatchObject({
+      displayName: "Device Guest Name",
+      isVerified: false,
+      userId: null,
+    });
+    expect(detail.counts.guestsPending).toBe(1);
+  });
+
+  it("lets the host reject only the pending request and records the decision", async () => {
+    const { host, match } = await seedMatch();
+    await tapInAsGuest(harness.db, match.slug, {
+      name: "Declined Guest",
+      snapHandle: "declinedguest",
+    });
+    const [guest] = await harness.db.select().from(matchPlayers)
+      .where(eq(matchPlayers.matchId, match.id));
+    if (!guest) throw new Error("Tap-in did not create a guest row");
+
+    await rejectGuest(harness.db, { matchId: match.id, playerId: guest.id, hostId: host.id });
+
+    const [remaining] = await harness.db.select().from(matchPlayers)
+      .where(eq(matchPlayers.id, guest.id));
+    const recorded = await harness.db.select().from(events).where(eq(events.matchId, match.id));
+    expect(remaining).toBeUndefined();
+    expect(recorded.map((event) => event.kind)).toContain("guest.rejected");
+  });
+});

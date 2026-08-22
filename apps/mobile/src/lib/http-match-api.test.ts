@@ -188,6 +188,21 @@ describe('createHttpMatchApi', () => {
     );
   });
 
+  it('deletes a rejected guest through the guest-scoped resource', async () => {
+    const match = createFixtureState().matches[0];
+    if (!match) throw new Error('Missing match fixture');
+    const playerId = crypto.randomUUID();
+    const fetcher = vi.fn(async () => Response.json(match));
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+
+    await api.rejectGuest(match.id, playerId);
+
+    expect(fetcher).toHaveBeenCalledWith(
+      `https://ball.example/api/matches/${match.id}/guests/${playerId}`,
+      expect.objectContaining({ method: 'DELETE' }),
+    );
+  });
+
   it('uses the generate and revision-guarded lineup routes', async () => {
     const match = createFixtureState().matches[0];
     if (!match) throw new Error('Missing match fixture');

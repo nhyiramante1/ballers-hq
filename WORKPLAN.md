@@ -6502,9 +6502,10 @@ findings above are the argument for it rather than a separate wish: a picker can
 invalid date, so CV-48's message and CV-49's drift both stop existing. **Web already has
 this.** Phase 3, but it is the rare feel item that deletes two defects.
 
-**NOT REPRODUCED — pending guests shown as "pending guest" rather than by name.** Reported by
-the owner while approving one. Claude OG could not find it in the code and is recording that
-rather than guessing:
+**IMPLEMENTED LOCALLY 2026-08-22 — pending guest truthfulness and rejection.** The reported
+wrong-name rendering could not be reproduced from source inspection alone, so the fix does not
+invent a UI cause. A real-SQL regression now performs the public tap-in and authenticated match
+read and proves the submitted, normalized `guest_name` becomes the pending row's `displayName`.
 
 ```
 roster-row.tsx:32    <ThemedText>{player.displayName}</ThemedText>        renders the name
@@ -6514,11 +6515,12 @@ service.ts:125       displayName: summary?.displayName ?? row.guestName ?? "Gues
 fixtures.ts:292      the mock guest is "Trevor Bosch"
 ```
 
-So the visible row should read the guest's name. **Two candidates worth checking rather than
-assuming:** the stored `guest_name` for that row is empty, so the `?? "Guest"` fallback fires;
-or the screen the owner means is not the mobile roster row. **A screenshot settles it in one
-look.** Not filed as a defect until it is reproduced — this board has a rule about asserting
-causes it cannot see.
+The host now also has an explicit **Reject** action backed by a guest-scoped DELETE route. The
+transaction locks the match, permits only the host, refuses terminal matches and approved
+guests, deletes only an unverified `web_guest`, and records `guest.rejected`. This closes the
+separate missing-action defect without widening `removePlayer`, which remains restricted to
+`host_added` rows. The original visual report still needs device confirmation; if it recurs,
+capture the returned row and screenshot rather than changing the proven fallback on a guess.
 
 
 ### 🗺️ PHASES — what happens after the last major feature. Owner's plan, 2026-08-17.

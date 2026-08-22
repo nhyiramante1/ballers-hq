@@ -744,6 +744,8 @@ export const routes = {
     `/api/matches/${matchId}/players/${playerId}`,
   approveGuest: (matchId: string, playerId: string) =>
     `/api/matches/${matchId}/guests/${playerId}/approve`,
+  rejectGuest: (matchId: string, playerId: string) =>
+    `/api/matches/${matchId}/guests/${playerId}`,
   /**
    * CV-35. **The route has existed and been tested since before anything could call it** —
    * `vouchAttendance`, `decideVouch` and an entry in the frozen `REPORT_KIND` vocabulary all

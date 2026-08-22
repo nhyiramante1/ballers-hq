@@ -199,6 +199,12 @@ export function createHttpMatchApi({
         {},
         matchDetailSchema,
       ),
+    rejectGuest: (matchId, playerId) =>
+      request(
+        routes.rejectGuest(encodeURIComponent(matchId), encodeURIComponent(playerId)),
+        matchDetailSchema,
+        { method: 'DELETE' },
+      ),
     // CB-30. Cross-lane: this file is Claude OG's, and adding `addPlayer` to `MatchApi`
     // forces every implementation of it to exist. Mirrors the methods around it exactly and
     // nothing else here changed.

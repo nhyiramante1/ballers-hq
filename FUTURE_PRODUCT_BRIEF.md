@@ -175,14 +175,19 @@ the product decisions below remain the policy inputs to that checklist.
   and `Loading players...` copy with the centered ball and a surface-appropriate loading
   label. Loading content must not temporarily occupy the eventual page-heading position or
   make the finished layout jump from a false heading.
-- **Parked pending-guest roster fixes (owner device test, 2026-08-22):** a pending guest's
+- **Implemented locally, pending merge/device confirmation — pending-guest roster fixes
+  (owner device test, 2026-08-22):** a pending guest's
   roster row must display the submitted guest name, and the host must have an explicit way
   to remove/reject a pending guest from the match. Treat the missing name and missing host
   action as separate defects and verify both against the real API rather than fixtures only.
-- **Parked cancelled-match terminal state (owner device test, 2026-08-22):** cancellation
+  The real-SQL regression now proves the submitted name reaches the authenticated match read;
+  the host has a dedicated rejection operation that cannot remove approved or app players.
+- **Implemented locally, pending merge/device confirmation — cancelled-match terminal state
+  (owner device test, 2026-08-22):** cancellation
   must replace the formation surface with a clear `Match was called off` terminal state.
   Do not show `Lineup not ready`, formation generation/editing, or match-role controls after
   cancellation; those actions and placeholders imply a cancelled match can still progress.
+  Mobile now exits into that terminal presentation before rendering the normal match sections.
 - **Parked signed-out entry routing defect (owner device test, 2026-08-22):** signing out
   must return to the new top-level entry choices: sign in to the real app or browse the demo.
   The legacy sign-in screen must not appear after sign-out, and no signed-out entry or sign-in

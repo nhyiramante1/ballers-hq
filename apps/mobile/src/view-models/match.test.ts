@@ -4,7 +4,7 @@ import { createMockApi } from '@campus-ball/shared/mock';
 import { describe, expect, it } from 'vitest';
 
 import type { MatchPlayer } from '@campus-ball/shared/contract';
-import { showsPreMatchSections, playedOnLabel, kickoffIsoFromParts, kickoffPartsFromText, defaultKickoffParts, DEFAULT_KICKOFF_HOUR, DEFAULT_KICKOFF_MINUTE, acceptsActions, canApproveGuest, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, orderMatches, requiredRoleBlocker, roleCopy, rsvpCopy, separateRoster, statusLabel, viewerOwnsRole, recentMatches } from './match';
+import { showsPreMatchSections, playedOnLabel, kickoffIsoFromParts, kickoffPartsFromText, defaultKickoffParts, DEFAULT_KICKOFF_HOUR, DEFAULT_KICKOFF_MINUTE, acceptsActions, canApproveGuest, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, orderMatches, requiredRoleBlocker, roleCopy, rsvpCopy, separateRoster, statusLabel, viewerOwnsRole, recentMatches } from './match';
 
 /** Kickoff 4:30 PM EDT, so the T-2h drop-out cutoff falls at 2:30 PM local / 18:30Z. */
 const KICKOFF = '2026-08-22T20:30:00.000Z';
@@ -542,6 +542,35 @@ describe('showsPreMatchSections', () => {
    */
   it('keeps them during the match itself, not only before it', () => {
     expect(showsPreMatchSections('live')).toBe(true);
+  });
+});
+
+describe('cancelledMatchPresentation', () => {
+  it('turns cancellation into a dedicated terminal state', () => {
+    expect(cancelledMatchPresentation('cancelled')).toEqual({
+      title: 'Match was called off',
+      body: 'This ball is cancelled. Lineups, roles, RSVP, and check-in are closed.',
+    });
+  });
+
+  it.each(['draft', 'filling', 'locked', 'at_risk', 'live', 'completed', 'settled'] as const)(
+    'does not replace the normal %s match screen',
+    (status) => expect(cancelledMatchPresentation(status)).toBeNull(),
+  );
+});
+
+describe('canRejectGuest', () => {
+  const pending = { source: 'web_guest' as const, isVerified: false };
+
+  it('offers rejection only to the host for a pending public guest', () => {
+    expect(canRejectGuest('filling', true, pending)).toBe(true);
+    expect(canRejectGuest('filling', false, pending)).toBe(false);
+    expect(canRejectGuest('filling', true, { ...pending, isVerified: true })).toBe(false);
+    expect(canRejectGuest('filling', true, { source: 'app', isVerified: false })).toBe(false);
+  });
+
+  it.each(['cancelled', 'completed', 'settled'] as const)('hides rejection on %s', (status) => {
+    expect(canRejectGuest(status, true, pending)).toBe(false);
   });
 });
 
