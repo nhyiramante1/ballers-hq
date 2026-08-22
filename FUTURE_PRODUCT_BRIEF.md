@@ -164,10 +164,12 @@ proven.
 
 ## Deliberately later
 
-- **Parked mobile loading polish (owner note, 2026-08-22):** if the home screen still
-  renders its `Next ball` heading during the initial loading state, hide that heading until
-  loading completes. The initial state should show only the rotating ball and its loading
-  label, not `Next ball` above it.
+- **Parked unified mobile loading states (owner note, 2026-08-22):** Home, Profile, and Squad
+  must use the same centered rotating-ball loading treatment. On Home, hide `Next ball` until
+  loading completes. On Profile and Squad, replace the current top-left `Loading profile...`
+  and `Loading players...` copy with the centered ball and a surface-appropriate loading
+  label. Loading content must not temporarily occupy the eventual page-heading position or
+  make the finished layout jump from a false heading.
 - **Parked pending-guest roster fixes (owner device test, 2026-08-22):** a pending guest's
   roster row must display the submitted guest name, and the host must have an explicit way
   to remove/reject a pending guest from the match. Treat the missing name and missing host
