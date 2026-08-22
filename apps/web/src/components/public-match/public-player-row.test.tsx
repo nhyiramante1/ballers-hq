@@ -12,6 +12,8 @@ function player(overrides: Partial<PublicPlayer> = {}): PublicPlayer {
     avatarUrl: null,
     badge: "usually",
     isVerified: true,
+    jerseyNo: null,
+    preferredPosition: null,
     ...overrides,
   };
 }
@@ -50,5 +52,15 @@ describe("PublicPlayerRow", () => {
     );
 
     expect(html).not.toContain("<img");
+  });
+
+  it("shows optional guest shirt metadata without inventing it when absent", () => {
+    const detailed = renderToStaticMarkup(
+      <PublicPlayerRow player={player({ jerseyNo: 19, preferredPosition: "fwd" })} />,
+    );
+    const plain = renderToStaticMarkup(<PublicPlayerRow player={player()} />);
+
+    expect(detailed).toContain("#19 · Forward");
+    expect(plain).not.toContain("No position");
   });
 });

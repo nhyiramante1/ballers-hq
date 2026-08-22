@@ -33,6 +33,10 @@ export function compactLineupName(displayName: string): string {
   return last ? `${first} ${last.slice(0, 1).toUpperCase()}.` : first;
 }
 
+export function compactPreferredPosition(position: Position | null): string {
+  return position?.toUpperCase() ?? 'NO PREF';
+}
+
 export function FormationPitch({
   players,
   viewerId,
@@ -130,7 +134,7 @@ function PlayerMarker({
 }) {
   const position = markerPosition(player, peers);
   const preferredPosition = player.preferredPositions?.[0] ?? null;
-  const preferredLabel = preferredPosition?.toUpperCase() ?? 'â€”';
+  const preferredLabel = compactPreferredPosition(preferredPosition);
   return (
     <View
       accessibilityLabel={`${compactLineupName(player.displayName)}, rating ${player.rating ?? START_RATING}, prefers ${preferredPosition ?? 'no position'}${isViewer ? ', you' : ''}`}

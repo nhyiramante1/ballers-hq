@@ -1,5 +1,6 @@
 "use client";
 
+import { POSITION, type Position } from "@campus-ball/shared";
 import type { GuestTapInInput, PublicMatch } from "@campus-ball/shared/contract";
 import { useRef, useState, type FormEvent } from "react";
 
@@ -23,6 +24,8 @@ export function GuestTapInForm({
 }) {
   const [name, setName] = useState("");
   const [snapHandle, setSnapHandle] = useState("");
+  const [jerseyNo, setJerseyNo] = useState("");
+  const [preferredPosition, setPreferredPosition] = useState<Position | "">("");
   const [errors, setErrors] = useState<GuestFieldErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -35,7 +38,12 @@ export function GuestTapInForm({
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const input: GuestTapInInput = { name, snapHandle };
+    const input: GuestTapInInput = {
+      name,
+      ...(snapHandle.trim() ? { snapHandle } : {}),
+      ...(jerseyNo.trim() ? { jerseyNo: Number(jerseyNo) } : {}),
+      ...(preferredPosition ? { preferredPosition } : {}),
+    };
     const nextErrors = validateGuestTapIn(input);
     setErrors(nextErrors);
     setServerError(null);
@@ -81,7 +89,9 @@ export function GuestTapInForm({
       <div className="flex flex-col gap-1">
         <h2 className="label-caps">Not on the app?</h2>
         <p className="text-lg text-foreground">Tap in as a guest.</p>
-        <p className="text-sm text-foreground-muted">The host must approve you before you count as confirmed.</p>
+        <p className="text-sm text-foreground-muted">
+          The host must approve you before you count as confirmed. Only your name is required.
+        </p>
       </div>
       <form className="flex flex-col gap-4" onSubmit={onSubmit} noValidate>
         <label className="flex flex-col gap-1 text-sm font-semibold">
@@ -90,12 +100,38 @@ export function GuestTapInForm({
           {errors.name ? <span id="guest-name-error" className="text-sm text-warning">{errors.name}</span> : null}
         </label>
         <label className="flex flex-col gap-1 text-sm font-semibold">
-          Snap handle
+          Snap handle <span className="font-normal text-foreground-muted">(optional)</span>
           {/* A handle is an identifier, and iOS will capitalise and autocorrect it into
               something that does not exist unless told not to. This is the primary input
               path for the whole guest flow — typed on a phone, from Snapchat. */}
           <input className="min-h-12 rounded-lg border border-border bg-panel px-3 py-2" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="off" value={snapHandle} onChange={(event) => setSnapHandle(event.target.value)} aria-invalid={Boolean(errors.snapHandle)} aria-describedby={errors.snapHandle ? "guest-snap-error" : undefined} />
           {errors.snapHandle ? <span id="guest-snap-error" className="text-sm text-warning">{errors.snapHandle}</span> : null}
+        </label>
+        <label className="flex flex-col gap-1 text-sm font-semibold">
+          Shirt number <span className="font-normal text-foreground-muted">(optional)</span>
+          <input
+            className="min-h-12 rounded-lg border border-border bg-panel px-3 py-2"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            value={jerseyNo}
+            onChange={(event) => setJerseyNo(event.target.value)}
+            aria-invalid={Boolean(errors.jerseyNo)}
+            aria-describedby={errors.jerseyNo ? "guest-jersey-error" : undefined}
+          />
+          {errors.jerseyNo ? <span id="guest-jersey-error" className="text-sm text-warning">Use a whole number from 1 to 99.</span> : null}
+        </label>
+        <label className="flex flex-col gap-1 text-sm font-semibold">
+          Preferred position <span className="font-normal text-foreground-muted">(optional)</span>
+          <select
+            className="min-h-12 rounded-lg border border-border bg-panel px-3 py-2"
+            value={preferredPosition}
+            onChange={(event) => setPreferredPosition(event.target.value as Position | "")}
+          >
+            <option value="">No position preference</option>
+            {POSITION.map((position) => (
+              <option key={position} value={position}>{positionLabel[position]}</option>
+            ))}
+          </select>
         </label>
         {serverError ? <p role="alert" className="text-sm text-warning">{serverError}</p> : null}
         <Button type="submit" disabled={pending}>{pending ? "Sending…" : "Tap in"}</Button>
@@ -103,3 +139,10 @@ export function GuestTapInForm({
     </section>
   );
 }
+
+const positionLabel: Record<Position, string> = {
+  gk: "Goalkeeper",
+  def: "Defender",
+  mid: "Midfielder",
+  fwd: "Forward",
+};

@@ -350,6 +350,8 @@ export const matchPlayers = pgTable(
     userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
     guestName: text("guest_name"),
     guestSnap: text("guest_snap"),
+    guestJerseyNo: integer("guest_jersey_no"),
+    guestPreferredPosition: text("guest_preferred_position").$type<Position>(),
     /** Who brought them, for guests attached to a confirmed player. */
     invitedBy: uuid("invited_by").references(() => users.id),
 

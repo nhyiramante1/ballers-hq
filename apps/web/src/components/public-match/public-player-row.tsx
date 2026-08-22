@@ -27,7 +27,17 @@ export function PublicPlayerRow({ player }: { player: PublicPlayer }) {
             fixture has a null `avatarUrl`, so a treatment that read as "failed to load"
             would be the thing most visitors see. */}
         <Avatar displayName={player.displayName} avatarUrl={player.avatarUrl} size="sm" />
-        <span className="truncate font-medium">{player.displayName}</span>
+        <span className="min-w-0">
+          <span className="block truncate font-medium">{player.displayName}</span>
+          {(player.jerseyNo !== null || player.preferredPosition !== null) ? (
+            <span className="block truncate text-xs text-foreground-muted">
+              {[
+                player.jerseyNo === null ? null : `#${player.jerseyNo}`,
+                player.preferredPosition === null ? null : positionLabel[player.preferredPosition],
+              ].filter(Boolean).join(" · ")}
+            </span>
+          ) : null}
+        </span>
       </span>
       {showsReliabilityMark(player.badge) ? (
         <span className="text-[0.6875rem] font-bold uppercase tracking-[0.12em] text-foreground-muted">
@@ -37,3 +47,10 @@ export function PublicPlayerRow({ player }: { player: PublicPlayer }) {
     </li>
   );
 }
+
+const positionLabel = {
+  gk: "Goalkeeper",
+  def: "Defender",
+  mid: "Midfielder",
+  fwd: "Forward",
+} as const;

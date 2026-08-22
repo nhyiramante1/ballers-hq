@@ -14,12 +14,9 @@ import { applyStatusTransition } from "./transition";
  *
  * **The route and its input schema have been in the contract since before anything could
  * reach them** — the dead-contract shape this repo keeps finding. Approved by the owner on
- * 2026-08-16, and the reason it is not cosmetic is countability: the only other path for an
- * app-less player is the public poster, whose `guestTapInInput.snapHandle` is mandatory, and
- * a `web_guest` does not count toward the threshold until approved. So a person certainly
- * coming, with no app and no Snapchat, could not be counted at all — and a match failing to
- * lock because real attendees were uncountable is the exact failure this product exists to
- * prevent, caused by the product.
+ * 2026-08-16, and the reason it is not cosmetic is countability: the public poster records a
+ * self-submitted `web_guest` request that does not count until approval. Host-add remains the
+ * path for somebody the host can already vouch is coming, and therefore counts immediately.
  */
 
 export type AddPlayerDecision = { rsvp: "in" | "waitlist" };

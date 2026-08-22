@@ -10,6 +10,12 @@ describe("guest tap-in view model", () => {
     });
   });
 
+  it("keeps name as the only required field and validates optional shirt metadata", () => {
+    expect(validateGuestTapIn({ name: "Ama Mensah" })).toEqual({});
+    expect(validateGuestTapIn({ name: "Ama Mensah", jerseyNo: 100 })).toHaveProperty("jerseyNo");
+    expect(validateGuestTapIn({ name: "Ama Mensah", preferredPosition: "gk" })).toEqual({});
+  });
+
   it("posts the exact endpoint and payload", async () => {
     const submit = vi.fn(async () => new Response(JSON.stringify({
       slug: "friday-fill", status: "filling", venueName: "Phi Chi", venueArea: "Calvin University",

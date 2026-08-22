@@ -321,6 +321,8 @@ export async function getPublicMatch(db: Db, slug: string): Promise<PublicMatch>
         avatarUrl: row.userImage ?? null,
         badge: reliabilityBadge(history.length === 0 ? 0.8 : showRate(history), matchesPlayed),
         isVerified: row.player.isVerified,
+        jerseyNo: row.player.userId ? null : row.player.guestJerseyNo,
+        preferredPosition: row.player.userId ? null : row.player.guestPreferredPosition,
       };
     }),
     roles: roleRows.map((row) => ({
@@ -340,7 +342,7 @@ export async function tapInAsGuest(
   input: GuestTapInInput,
 ): Promise<PublicMatch> {
   assertPublicMatchWritable(slug);
-  const snapHandle = normalizedSnapHandle(input.snapHandle);
+  const snapHandle = input.snapHandle ? normalizedSnapHandle(input.snapHandle) : null;
   const guestName = normalizeGuestName(input.name);
   const matchId = await db.transaction(async (tx) => {
     const [match] = await tx
@@ -352,14 +354,14 @@ export async function tapInAsGuest(
     const status = deriveStatus(loaded.facts, loaded.players, loaded.roles, new Date());
     assertGuestTapInAllowed(status);
 
-    const [duplicate] = await tx
+    const [duplicate] = snapHandle ? await tx
       .select({ id: matchPlayers.id })
       .from(matchPlayers)
       .where(and(
         eq(matchPlayers.matchId, match.id),
         eq(matchPlayers.source, "web_guest"),
         eq(matchPlayers.guestSnap, snapHandle),
-      ));
+      )) : [];
     assertUniqueGuestTapIn(Boolean(duplicate));
     const pendingGuests = loaded.players.filter(isPendingGuest).length;
     const pendingLimit = loaded.facts.maxPlayers ?? 40;
@@ -371,6 +373,8 @@ export async function tapInAsGuest(
       matchId: match.id,
       guestName,
       guestSnap: snapHandle,
+      guestJerseyNo: input.jerseyNo,
+      guestPreferredPosition: input.preferredPosition,
       rsvp: "in",
       source: "web_guest",
       isVerified: false,

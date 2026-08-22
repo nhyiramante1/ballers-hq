@@ -54,9 +54,10 @@ describe("guest request truthfulness against a real database", () => {
   it("preserves the entered tap-in name through the authenticated match read", async () => {
     const { host, match } = await seedMatch();
 
-    await tapInAsGuest(harness.db, match.slug, {
+    const publicMatch = await tapInAsGuest(harness.db, match.slug, {
       name: "  Device Guest Name  ",
-      snapHandle: "@deviceguest",
+      jerseyNo: 11,
+      preferredPosition: "fwd",
     });
     const detail = await createMatchService(harness.db).get(match.id, host.id);
     const guest = detail.players.find((player) => player.source === "web_guest");
@@ -65,8 +66,26 @@ describe("guest request truthfulness against a real database", () => {
       displayName: "Device Guest Name",
       isVerified: false,
       userId: null,
+      jerseyNo: 11,
+      preferredPositions: ["fwd"],
     });
+    expect(publicMatch.players.find((player) => player.displayName === "Device Guest Name"))
+      .toMatchObject({ jerseyNo: 11, preferredPosition: "fwd" });
     expect(detail.counts.guestsPending).toBe(1);
+  });
+
+  it("keeps name as the only required field and stores absent metadata as null", async () => {
+    const { match } = await seedMatch();
+    await tapInAsGuest(harness.db, match.slug, { name: "Name Only Guest" });
+
+    const [row] = await harness.db.select().from(matchPlayers)
+      .where(eq(matchPlayers.matchId, match.id));
+    expect(row).toMatchObject({
+      guestName: "Name Only Guest",
+      guestSnap: null,
+      guestJerseyNo: null,
+      guestPreferredPosition: null,
+    });
   });
 
   it("lets the host reject only the pending request and records the decision", async () => {

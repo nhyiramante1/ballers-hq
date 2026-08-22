@@ -276,6 +276,8 @@ export const publicMatchSchema = z.object({
       avatarUrl: z.string().nullable(),
       badge: z.enum(RELIABILITY_BADGE),
       isVerified: z.boolean(),
+      jerseyNo: z.number().int().nullable().default(null),
+      preferredPosition: z.enum(POSITION).nullable().default(null),
     }),
   ),
   roles: z.array(
@@ -542,8 +544,10 @@ export type CheckInInput = z.infer<typeof checkInInput>;
 
 /** Public endpoint — no auth. Creates a shadow profile pending host approval. */
 export const guestTapInInput = z.object({
-  name: z.string().min(2).max(40),
-  snapHandle: z.string().min(2).max(40),
+  name: z.string().trim().min(2).max(40),
+  snapHandle: z.string().trim().min(2).max(40).optional(),
+  jerseyNo: z.number().int().min(1).max(99).optional(),
+  preferredPosition: z.enum(POSITION).optional(),
 });
 export type GuestTapInInput = z.infer<typeof guestTapInInput>;
 

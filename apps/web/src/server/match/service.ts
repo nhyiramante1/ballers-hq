@@ -197,8 +197,8 @@ function toMatchPlayer(
       : null,
     badge: summary?.badge ?? "new",
     rating: summary?.rating ?? null,
-    jerseyNo: summary?.jerseyNo ?? null,
-    preferredPositions: summary?.positions ?? [],
+    jerseyNo: summary?.jerseyNo ?? row.guestJerseyNo ?? null,
+    preferredPositions: summary?.positions ?? (row.guestPreferredPosition ? [row.guestPreferredPosition] : []),
   };
 }
 

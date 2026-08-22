@@ -16,7 +16,10 @@ export function validateGuestTapIn(input: GuestTapInInput): GuestFieldErrors {
   const errors: GuestFieldErrors = {};
   for (const issue of parsed.error.issues) {
     const field = issue.path[0];
-    if ((field === "name" || field === "snapHandle") && !errors[field]) errors[field] = issue.message;
+    if (
+      (field === "name" || field === "snapHandle" || field === "jerseyNo" || field === "preferredPosition") &&
+      !errors[field]
+    ) errors[field] = issue.message;
   }
   return errors;
 }

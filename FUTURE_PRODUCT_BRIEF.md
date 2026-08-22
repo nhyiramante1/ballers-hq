@@ -258,13 +258,16 @@ the product decisions below remain the policy inputs to that checklist.
   The viewed Squad now routes to the existing create form with its id, and create-flow
   selection gives that explicit route priority over current or persisted choices while still
   refusing stale ids for squads the viewer has left. Archived squads show the action disabled.
-- **Parked missing-position fallback and guest metadata (owner device test, 2026-08-22):** demo
+- **Implemented locally, pending migration/device confirmation — missing-position fallback and
+  guest metadata (owner device test, 2026-08-22):** demo
   players and pending guests without a preferred position currently render malformed/weird
-  characters. Render a deliberate `No position preference` fallback instead. Extend public
-  guest tap-in with optional jersey number and preferred position fields, carry them through
-  validation, persistence, public/private match reads, lineup generation, and roster display,
-  and keep name as the only required guest field. Use the existing position vocabulary,
-  including Goalkeeper, rather than creating guest-only position values.
+  characters. Lineup editing now renders the deliberate `No position preference` fallback,
+  while compact pitch markers use `NO PREF`. Public guest tap-in accepts optional jersey number,
+  Snapchat handle, and preferred position; those fields flow through validation, persistence,
+  public/private match reads, lineup generation, and roster display while name remains the only
+  required field. The existing position vocabulary, including Goalkeeper, is reused. Migration
+  `0009_strong_wiccan.sql` adds the two nullable guest metadata columns locally and has not been
+  applied to production.
 - Squad reporting/moderation and anti-name-squatting rules
 - Invite-only/private squad admission and join requests, as part of the parked visibility brief
 - Granular notification preferences

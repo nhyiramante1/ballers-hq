@@ -31,7 +31,7 @@ import type {
   UpdateProfileInput,
   Venue,
 } from "../contract";
-import { createSquadInput, renameSquadInput, updateProfileInput } from "../contract";
+import { createSquadInput, guestTapInInput, renameSquadInput, updateProfileInput } from "../contract";
 import { expectedTurnout, showRate } from "@campus-ball/shared/reliability";
 import {
   acceptsMatchActions,
@@ -108,12 +108,9 @@ export interface MatchApi {
    *
    * **`routes.addPlayer` and `addPlayerInput` have been in the contract since before
    * anything could reach them** — the dead-contract shape this repo keeps finding. Approved
-   * to build by the owner on 2026-08-16, and it is not cosmetic: the only other path for a
-   * player without the app is the public poster, whose `guestTapInInput.snapHandle` is
-   * mandatory, and a guest does not count toward the threshold until the host approves them.
-   * So somebody certainly coming, with no app and no Snapchat, was uncountable — and a match
-   * failing to lock because real attendees could not be counted is the exact failure this
-   * product exists to prevent, caused by the product.
+   * to build by the owner on 2026-08-16, and it is not cosmetic: the public poster creates a
+   * pending request, while host-add records somebody the host can already vouch is coming and
+   * therefore may count immediately.
    */
   addPlayer(matchId: string, input: AddPlayerInput): Promise<MatchDetail>;
   /**
@@ -365,8 +362,8 @@ function recompute(
         ...player,
         displayName: profile ? footballDisplayName(profile) : player.displayName,
         rating: profile?.rating ?? null,
-        jerseyNo: profile?.jerseyNo ?? null,
-        preferredPositions: profile?.positions ?? [],
+        jerseyNo: profile ? profile.jerseyNo : (player.jerseyNo ?? null),
+        preferredPositions: profile ? profile.positions : (player.preferredPositions ?? []),
       };
     }),
     roles: match.roles.map((role) => {
@@ -456,6 +453,8 @@ function publicMatch(match: MatchDetail): PublicMatch {
       avatarUrl: player.avatarUrl,
       badge: player.badge,
       isVerified: player.isVerified,
+      jerseyNo: player.jerseyNo ?? null,
+      preferredPosition: player.preferredPositions?.[0] ?? null,
     })),
     roles: match.roles.map((matchRole) => ({
       kind: matchRole.kind,
@@ -1205,11 +1204,16 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
     },
 
     async tapInAsGuest(slug, input) {
+      const parsed = guestTapInInput.safeParse(input);
+      if (!parsed.success) {
+        throw new ApiClientError("validation_failed", "Guest details are invalid");
+      }
+      const guest = parsed.data;
       const match = findBySlug(slug);
       match.players.push({
         id: createId(),
         userId: null,
-        displayName: input.name,
+        displayName: guest.name,
         avatarUrl: null,
         rsvp: "in",
         rsvpAt: state.now.toISOString(),
@@ -1220,6 +1224,8 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
         team: null,
         lineupSlot: null,
         badge: "new",
+        jerseyNo: guest.jerseyNo ?? null,
+        preferredPositions: guest.preferredPosition ? [guest.preferredPosition] : [],
       });
       return copy(publicMatch(updated(match)));
     },
