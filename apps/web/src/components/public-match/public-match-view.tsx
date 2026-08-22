@@ -211,12 +211,9 @@ function InAppBrowserHandoff() {
           <OpenInBrowserIcon />
         </span>
         <p className="max-w-56 text-left text-lg font-bold leading-tight text-foreground">
-          Tap this icon at the bottom of your screen.
+          Tap this icon at the bottom of your screen to open {APP_NAME}.
         </p>
       </div>
-      <p className="mt-3 text-center text-sm font-semibold text-foreground-muted">
-        Choose <span className="text-foreground">Open in Browser</span>.
-      </p>
     </aside>
   );
 }

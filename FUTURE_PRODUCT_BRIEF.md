@@ -215,7 +215,7 @@ the product decisions below remain the policy inputs to that checklist.
   device test, 2026-08-22):** CV-92's user-agent detection and universal-link fallback remain
   intact. Detected embedded browsers now lead with a high-contrast rendering of the bottom-bar
   **open in browser** icon from the owner's Snapchat capture and the concise instruction `Tap
-  this icon at the bottom of your screen. Choose Open in Browser.` The possibly swallowed app
+  this icon at the bottom of your screen to open Calvin Ballers.` The possibly swallowed app
   button remains underneath as a secondary fallback, while ordinary browsers retain the direct
   app CTA as the primary action. The treatment is in normal document flow rather than pinned to
   browser-specific toolbar coordinates, so differing chrome and safe areas cannot cover it. No
