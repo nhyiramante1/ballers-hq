@@ -9,6 +9,8 @@ import { useExperienceMode } from '@/providers/experience-mode-provider';
 
 type ScreenProps = PropsWithChildren<{
   scroll?: boolean;
+  /** Temporarily false while a child owns a drag gesture. */
+  scrollEnabled?: boolean;
   /**
    * Rendered as a sibling of the ScrollView, not inside it, so it stays on screen
    * while `children` scrolls underneath. Keep it short — every pinned pixel is
@@ -18,7 +20,7 @@ type ScreenProps = PropsWithChildren<{
   contentStyle?: ViewStyle;
 }>;
 
-export function Screen({ children, scroll = true, pinnedHeader, contentStyle }: ScreenProps) {
+export function Screen({ children, scroll = true, scrollEnabled = true, pinnedHeader, contentStyle }: ScreenProps) {
   const theme = useTheme();
   const { mode, returnToChoices } = useExperienceMode();
   const content = <View style={[styles.content, contentStyle]}>{children}</View>;
@@ -42,7 +44,7 @@ export function Screen({ children, scroll = true, pinnedHeader, contentStyle }: 
         </View>
       )}
       {scroll ? (
-        <ScrollView contentContainerStyle={styles.scrollContent}>{content}</ScrollView>
+        <ScrollView scrollEnabled={scrollEnabled} contentContainerStyle={styles.scrollContent}>{content}</ScrollView>
       ) : (
         <View style={styles.fixedContent}>{content}</View>
       )}

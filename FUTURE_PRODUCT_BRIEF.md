@@ -221,7 +221,8 @@ the product decisions below remain the policy inputs to that checklist.
   retain an accessible textual fallback, account for differing in-app-browser chrome and safe
   areas, and remove or properly gate the current `debugInAppBrowser=1` scratch preview before
   production merge.
-- **Parked direct pitch editing and drag correctness (owner device test, 2026-08-22):** edit
+- **Implemented locally, pending device confirmation — direct pitch editing and drag
+  correctness (owner device test, 2026-08-22):** edit
   lineup must support dragging a player directly between tactical zones, both within the same
   team and across teams, with the same final capabilities as the manual team/slot dropdowns.
   The current drag is confirmed broken on device: moving a held player upward also scrolls the
@@ -230,6 +231,10 @@ the product decisions below remain the policy inputs to that checklist.
   even though releasing the card currently places the player under the finger. Fix gesture
   arbitration and put the indicator and hit-testing in one scroll-aware coordinate space;
   do not change the currently correct final drop target merely to match the incorrect marker.
+  The editor now locks its native scroll container only while a player owns the gesture,
+  measures visible pitch and tactical-section targets in viewport coordinates once per drag,
+  and uses that same snapshot for both hover and placement. Completed lineups retain all eight
+  pitch targets while the section targets remain available when the pitch is off-screen.
   Verify upward/downward drags, same-team moves, cross-team moves, and dragging after the page
   has already been scrolled.
 - **Parked match-screen freeze after guest notification (owner device test, 2026-08-22):**

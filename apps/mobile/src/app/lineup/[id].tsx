@@ -15,6 +15,17 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useMatch } from '@/hooks/use-match';
 import { useTheme } from '@/hooks/use-theme';
 import { loadFailureMessage } from '@/view-models/load-failure';
+import {
+  dragGhostPoint,
+  lineupTargetFromKey,
+  lineupTargetKey,
+  lineupTargetKeyAt,
+  normalizeLineupAssignments,
+  placeLineupPlayer,
+  type LineupTarget as Target,
+  type LineupTargetRects as TargetRects,
+  type ViewportRect as Rect,
+} from '@/view-models/lineup-editor';
 
 const positions: Position[] = ['gk', 'def', 'mid', 'fwd'];
 const teams: Team[] = ['a', 'b'];
@@ -22,10 +33,7 @@ const positionLabel: Record<Position, string> = { gk: 'GK', def: 'DEF', mid: 'MI
 const DRAG_GHOST_WIDTH = 164;
 const DRAG_GHOST_TOP_OFFSET = 12;
 
-type Target = { team: Team; position: Position };
-type Rect = { x: number; y: number; width: number; height: number };
 type TargetRefs = Record<string, View | null>;
-type TargetRects = Record<string, Rect>;
 
 function screenPoint(nativeEvent: unknown, fallbackX: number, fallbackY: number): { x: number; y: number } {
   if (Platform.OS === 'web') {
@@ -44,35 +52,12 @@ function screenPoint(nativeEvent: unknown, fallbackX: number, fallbackY: number)
   return { x: fallbackX, y: fallbackY };
 }
 
-function dragGhostPoint(screenX: number, screenY: number): { x: number; y: number } {
-  return {
-    x: screenX - DRAG_GHOST_WIDTH / 2,
-    y: screenY + DRAG_GHOST_TOP_OFFSET,
-  };
-}
-
-function targetKey(target: Target): string {
-  return `${target.team}:${target.position}`;
-}
-
 function initialAssignments(players: MatchPlayer[]): LineupAssignment[] {
   const eligible = players.filter(countsAsConfirmed);
   const existing = eligible.flatMap((player) => player.team && player.lineupSlot
     ? [{ playerId: player.id, team: player.team, slot: player.lineupSlot }]
     : []);
-  return existing.length === eligible.length ? normalizeAssignments(existing) : [];
-}
-
-function normalizeAssignments(assignments: LineupAssignment[]): LineupAssignment[] {
-  const next = assignments.map((assignment) => ({ ...assignment, slot: { ...assignment.slot } }));
-  for (const team of teams) {
-    for (const position of positions) {
-      next.filter((assignment) => assignment.team === team && assignment.slot.position === position)
-        .sort((left, right) => left.slot.ordinal - right.slot.ordinal || left.playerId.localeCompare(right.playerId))
-        .forEach((assignment, index) => { assignment.slot.ordinal = index + 1; });
-    }
-  }
-  return next;
+  return existing.length === eligible.length ? normalizeLineupAssignments(existing) : [];
 }
 
 function previewPlayers(players: MatchPlayer[], assignments: LineupAssignment[]): MatchPlayer[] {
@@ -90,33 +75,17 @@ function measure(view: View | null): Promise<Rect | null> {
   });
 }
 
-async function targetAt(refs: TargetRefs, pageX: number, pageY: number): Promise<Target | null> {
-  for (const team of teams) {
-    for (const position of positions) {
-      const target = { team, position };
-      const rect = await measure(refs[targetKey(target)] ?? null);
-      if (rect && pageX >= rect.x && pageX <= rect.x + rect.width && pageY >= rect.y && pageY <= rect.y + rect.height) {
-        return target;
-      }
-    }
-  }
-  return null;
-}
-
-async function measureTargets(refs: TargetRefs): Promise<TargetRects> {
+async function measureTargets(refs: TargetRefs, surface: 'pitch' | 'section'): Promise<TargetRects> {
   const entries = await Promise.all(teams.flatMap((team) => positions.map(async (position) => {
     const target = { team, position };
-    const key = targetKey(target);
-    return [key, await measure(refs[key] ?? null)] as const;
+    const key = lineupTargetKey(target);
+    return [`${surface}:${key}`, await measure(refs[key] ?? null)] as const;
   })));
-  return Object.fromEntries(entries.filter((entry): entry is readonly [string, Rect] => entry[1] !== null));
-}
-
-function targetKeyAt(rects: TargetRects, pageX: number, pageY: number): string | null {
-  for (const [key, rect] of Object.entries(rects)) {
-    if (pageX >= rect.x && pageX <= rect.x + rect.width && pageY >= rect.y && pageY <= rect.y + rect.height) return key;
+  const rects: TargetRects = {};
+  for (const [key, rect] of entries) {
+    if (rect) rects[key] = rect;
   }
-  return null;
+  return rects;
 }
 
 function teamCardColors(colour?: TeamColour) {
@@ -162,6 +131,7 @@ function DraggablePlayerCard({
     onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dx) > 7 || Math.abs(gesture.dy) > 7,
     onMoveShouldSetPanResponderCapture: (_, gesture) => Math.abs(gesture.dx) > 7 || Math.abs(gesture.dy) > 7,
     onPanResponderTerminationRequest: () => false,
+    onShouldBlockNativeResponder: () => true,
     onPanResponderGrant: (event, gesture) => {
       const point = screenPoint(event.nativeEvent, gesture.x0, gesture.y0);
       onDragStart(point.x, point.y);
@@ -182,7 +152,12 @@ function DraggablePlayerCard({
 
   return (
     <View
-      style={[styles.dragCard, fullWidth && styles.sectionDragCard, dragging && styles.dragSource]}
+      style={[
+        styles.dragCard,
+        fullWidth && styles.sectionDragCard,
+        dragging && styles.dragSource,
+        Platform.OS === 'web' && ({ touchAction: 'none' } as never),
+      ]}
       {...panResponder.panHandlers}>
       <Pressable
         accessibilityRole="button"
@@ -223,6 +198,7 @@ export default function LineupEditorScreen() {
   const pitchTargets = useRef<TargetRefs>({});
   const sectionTargets = useRef<TargetRefs>({});
   const dragTargetRects = useRef<TargetRects>({});
+  const dragGeneration = useRef(0);
   const dragPoint = useRef(new Animated.ValueXY()).current;
   const webDragPoint = useRef<{ x: number; y: number } | null>(null);
   const webDragCleanup = useRef<(() => void) | null>(null);
@@ -248,30 +224,18 @@ export default function LineupEditorScreen() {
 
   function placePlayer(playerId: string, target: Target) {
     if (!assignments) return;
-    const source = assignments.find((assignment) => assignment.playerId === playerId);
-
-    let next = assignments.map((assignment) => ({ ...assignment, slot: { ...assignment.slot } }));
-    if (!source) {
-      next.push({ playerId, team: target.team, slot: { position: target.position, ordinal: next.length + 1 } });
-    } else {
-      const moving = next.find((assignment) => assignment.playerId === playerId);
-      if (!moving) return;
-      moving.team = target.team;
-      moving.slot = { position: target.position, ordinal: next.length + 1 };
-    }
-    next = normalizeAssignments(next);
-    setAssignments(next);
+    setAssignments(placeLineupPlayer(assignments, playerId, target));
     setSelectedPlayerId(null);
     setBuilderNotice(null);
   }
 
-  async function dropPlayer(playerId: string, refs: TargetRefs, pageX: number, pageY: number) {
+  function dropPlayer(playerId: string, pageX: number, pageY: number) {
     const point = Platform.OS === 'web' && webDragPoint.current
       ? webDragPoint.current
       : { x: pageX, y: pageY };
-    const target = await targetAt(refs, point.x, point.y);
+    const target = lineupTargetFromKey(lineupTargetKeyAt(dragTargetRects.current, point.x, point.y));
     if (!target) {
-      setBuilderNotice('Drop the player inside a labelled lineup section.');
+      setBuilderNotice('Drop the player inside a labelled pitch zone.');
       return;
     }
     placePlayer(playerId, target);
@@ -280,12 +244,12 @@ export default function LineupEditorScreen() {
   async function beginDrag(
     player: MatchPlayer,
     subtitle: string,
-    refs: TargetRefs,
     pageX: number,
     pageY: number,
     colour?: TeamColour,
   ) {
-    dragPoint.setValue(dragGhostPoint(pageX, pageY));
+    const generation = ++dragGeneration.current;
+    dragPoint.setValue(dragGhostPoint(pageX, pageY, DRAG_GHOST_WIDTH, DRAG_GHOST_TOP_OFFSET));
     webDragPoint.current = { x: pageX, y: pageY };
     webDragCleanup.current?.();
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
@@ -308,17 +272,23 @@ export default function LineupEditorScreen() {
     const playerId = player.id;
     setDraggingPlayerId(playerId);
     setHoveredTargetKey(null);
-    dragTargetRects.current = await measureTargets(refs);
+    const [pitchRects, sectionRects] = await Promise.all([
+      measureTargets(pitchTargets.current, 'pitch'),
+      measureTargets(sectionTargets.current, 'section'),
+    ]);
+    if (dragGeneration.current === generation) dragTargetRects.current = { ...pitchRects, ...sectionRects };
   }
 
   function moveDrag(pageX: number, pageY: number) {
     webDragPoint.current = { x: pageX, y: pageY };
-    dragPoint.setValue(dragGhostPoint(pageX, pageY));
-    const nextTarget = targetKeyAt(dragTargetRects.current, pageX, pageY);
-    setHoveredTargetKey((current) => current === nextTarget ? current : nextTarget);
+    dragPoint.setValue(dragGhostPoint(pageX, pageY, DRAG_GHOST_WIDTH, DRAG_GHOST_TOP_OFFSET));
+    const nextTarget = lineupTargetFromKey(lineupTargetKeyAt(dragTargetRects.current, pageX, pageY));
+    const nextTargetKey = nextTarget ? lineupTargetKey(nextTarget) : null;
+    setHoveredTargetKey((current) => current === nextTargetKey ? current : nextTargetKey);
   }
 
   function endDrag() {
+    dragGeneration.current += 1;
     webDragCleanup.current?.();
     setDraggingPlayerId(null);
     setDragGhost(null);
@@ -329,7 +299,7 @@ export default function LineupEditorScreen() {
 
   function pressTarget(target: Target) {
     if (!selectedPlayerId) {
-      setBuilderNotice('Select a player first, then choose a section.');
+      setBuilderNotice('Select a player first, then choose a pitch zone or section.');
       return;
     }
     placePlayer(selectedPlayerId, target);
@@ -346,7 +316,6 @@ export default function LineupEditorScreen() {
   if (!(match.viewer.canEditLineup ?? match.viewer.isHost)) return <Screen><ActionButton label="Back" tone="secondary" onPress={() => router.back()} /><ThemedText type="section">Only the match host, squad owner, or squad manager can edit this lineup.</ThemedText></Screen>;
   if (match.lockedAt === null) return <Screen><ActionButton label="Back" tone="secondary" onPress={() => router.back()} /><ThemedText type="section">The match must lock first.</ThemedText></Screen>;
 
-  const activeTargets = complete ? sectionTargets.current : pitchTargets.current;
   const dragPreview = (
     <View
       pointerEvents="none"
@@ -370,7 +339,7 @@ export default function LineupEditorScreen() {
   );
 
   return (
-    <Screen>
+    <Screen scrollEnabled={draggingPlayerId === null}>
       <View style={styles.header}>
         <ActionButton label="Back" tone="secondary" onPress={() => router.back()} />
         <ThemedText type="caption" themeColor="primary">
@@ -380,7 +349,7 @@ export default function LineupEditorScreen() {
       <ThemedText type="title">Build the teams</ThemedText>
       <ThemedText themeColor="textSecondary">
         {complete
-          ? 'Move players between the team sections below. Every move updates the formation.'
+          ? 'Drag players onto a pitch zone or between the team sections below. Every move updates the formation.'
           : `Assign every player to Green or White and a pitch section. ${unassigned.length} left.`}
       </ThemedText>
 
@@ -427,10 +396,10 @@ export default function LineupEditorScreen() {
         generated
         editing
         teamColours={teamColours}
-        overlay={!complete ? (
+        overlay={(
           <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
             {pitchZoneLayout.map(({ target, top, height }) => {
-              const key = targetKey(target);
+              const key = lineupTargetKey(target);
               const active = draggingPlayerId !== null && hoveredTargetKey === key;
               const count = assignments.filter((assignment) => assignment.team === target.team && assignment.slot.position === target.position).length;
               return (
@@ -442,7 +411,12 @@ export default function LineupEditorScreen() {
                   onPress={() => pressTarget(target)}
                   style={({ pressed }) => [
                     styles.pitchZone,
-                    { top, height, borderColor: active ? '#f7dd42' : 'rgba(255,255,255,0.3)', backgroundColor: active ? 'rgba(247,221,66,0.13)' : 'rgba(7,28,16,0.12)' },
+                    {
+                      top,
+                      height,
+                      borderColor: active ? '#f7dd42' : selectedPlayerId ? 'rgba(255,255,255,0.42)' : 'rgba(255,255,255,0.2)',
+                      backgroundColor: active ? 'rgba(247,221,66,0.13)' : 'rgba(7,28,16,0.08)',
+                    },
                     pressed && styles.zonePressed,
                   ]}>
                   <ThemedText style={styles.zoneLabel}>{TEAM_COLOUR_STYLE[teamColours[target.team]].label.toUpperCase()} · {positionLabel[target.position]}{count > 0 ? ` · ${count}` : ''}</ThemedText>
@@ -450,7 +424,7 @@ export default function LineupEditorScreen() {
               );
             })}
           </View>
-        ) : undefined}
+        )}
       />
 
       {!complete ? (
@@ -468,8 +442,8 @@ export default function LineupEditorScreen() {
                 selected={selectedPlayerId === player.id}
                 dragging={draggingPlayerId === player.id}
                 onPress={() => setSelectedPlayerId((selected) => selected === player.id ? null : player.id)}
-                onDrop={(x, y) => { void dropPlayer(player.id, pitchTargets.current, x, y); }}
-                onDragStart={(x, y) => { void beginDrag(player, `${player.jerseyNo == null ? '' : `#${player.jerseyNo} · `}${preferredPositionCopy(player)}`, pitchTargets.current, x, y); }}
+                onDrop={(x, y) => dropPlayer(player.id, x, y)}
+                onDragStart={(x, y) => { void beginDrag(player, `${player.jerseyNo == null ? '' : `#${player.jerseyNo} · `}${preferredPositionCopy(player)}`, x, y); }}
                 onDragMove={moveDrag}
                 onDragEnd={endDrag}
               />
@@ -494,7 +468,7 @@ export default function LineupEditorScreen() {
               </View>
               {positions.map((position) => {
                 const target = { team, position };
-                const key = targetKey(target);
+                const key = lineupTargetKey(target);
                 const rows = assignments.filter((assignment) => assignment.team === team && assignment.slot.position === position);
                 const active = draggingPlayerId !== null && hoveredTargetKey === key;
                 return (
@@ -520,8 +494,8 @@ export default function LineupEditorScreen() {
                           dragging={draggingPlayerId === player.id}
                           colour={teamColours[team]}
                           onPress={() => setSelectedPlayerId((selected) => selected === player.id ? null : player.id)}
-                          onDrop={(x, y) => { void dropPlayer(player.id, activeTargets, x, y); }}
-                          onDragStart={(x, y) => { void beginDrag(player, preferredPositionCopy(player), sectionTargets.current, x, y, teamColours[team]); }}
+                          onDrop={(x, y) => dropPlayer(player.id, x, y)}
+                          onDragStart={(x, y) => { void beginDrag(player, preferredPositionCopy(player), x, y, teamColours[team]); }}
                           onDragMove={moveDrag}
                           onDragEnd={endDrag}
                         />

@@ -41,8 +41,10 @@ These checks say the mechanisms exist. They do not certify every path below.
 - [ ] Implement and verify the parked owner device findings in
   `FUTURE_PRODUCT_BRIEF.md`, especially:
   - the locked match-detail freeze after a guest request/notification;
-  - drag-versus-scroll arbitration and the displaced yellow drop indicator;
-  - direct same-team and cross-team pitch editing;
+  - [x] drag-versus-scroll arbitration and the displaced yellow drop indicator corrected
+    locally (2026-08-22; still needs device confirmation);
+  - [x] direct same-team and cross-team pitch editing implemented locally (2026-08-22;
+    still needs device confirmation);
   - [x] pending guest name display proven through the real SQL/read path, with explicit
     host-only rejection implemented locally (2026-08-22; still needs device confirmation);
   - [x] a cancelled-match terminal state with no lineup, formation or role controls,
