@@ -149,6 +149,11 @@ proven.
 
 ## Privacy and release policy
 
+The executable public-release checklist is
+[`APP_STORE_RELEASE_CHECKLIST.md`](./APP_STORE_RELEASE_CHECKLIST.md). It is the source for
+release gates, physical-device evidence, App Store Connect work and the three-build budget;
+the product decisions below remain the policy inputs to that checklist.
+
 - Initial App Store availability: **United States only**. Do not opt into EU territories
   unless the owner later chooses to provide Apple’s trader declaration.
 - The app makes no advertising or tracking use of location.

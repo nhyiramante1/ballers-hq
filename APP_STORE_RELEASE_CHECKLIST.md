@@ -1,0 +1,200 @@
+# Calvin Ballers — public App Store release checklist
+
+**Status:** parked release plan, owner-directed on 2026-08-22. This file is a checklist, not
+authorization to deploy, write production data, spend an EAS build, submit to App Review, or
+release the app. Re-check Apple's live requirements when the release candidate is ready.
+
+## Release decisions already made
+
+- Initial storefront: **United States only**.
+- Price: **free**, with no V1 purchases or subscriptions.
+- First public version supports iPhone; the Expo config deliberately sets
+  `supportsTablet: false`.
+- Release manually after approval rather than automatically publishing an unobserved build.
+- EAS reported **12 of 15 monthly builds used** on 2026-08-22:
+  - quota slot 13: one consolidated major beta;
+  - quota slot 14: App Store release candidate;
+  - quota slot 15: reserve for a release-blocking device defect or review-required binary fix.
+- Slot 15 is contingency, not a target. A passing slot-14 binary can be submitted directly.
+
+The EAS monthly-use number is not the iOS build number. At the time of this decision the
+installed iOS binary was build 11, while EAS counted 12 monthly jobs across the project.
+
+## Foundation already present — verify, do not rebuild
+
+- [x] Apple Developer membership, bundle identifier, App ID and EAS project exist.
+- [x] `apps/mobile/eas.json` has an auto-incrementing production profile and submit profile.
+- [x] The production build/upload/TestFlight pipeline has completed successfully.
+- [x] Sign in with Apple exists alongside Google sign-in.
+- [x] In-app account deletion is implemented.
+- [x] `ITSAppUsesNonExemptEncryption` is currently declared `false`; confirm that remains
+  truthful for the final dependency set.
+- [x] The production API is deployed at `https://ball.nhyiramante.com`.
+- [x] Production APNs delivery reached a real TestFlight iPhone for guest-request and
+  cancellation events. Sleep Focus explained the first apparently missing alert.
+- [x] Universal-link identity and associated-domain configuration exist.
+
+These checks say the mechanisms exist. They do not certify every path below.
+
+## Gate 1 — consolidate product and stability fixes before quota slot 13
+
+- [ ] Implement and verify the parked owner device findings in
+  `FUTURE_PRODUCT_BRIEF.md`, especially:
+  - the locked match-detail freeze after a guest request/notification;
+  - drag-versus-scroll arbitration and the displaced yellow drop indicator;
+  - direct same-team and cross-team pitch editing;
+  - pending guest name display and host removal/rejection;
+  - a cancelled-match terminal state with no lineup, formation or role controls;
+  - signed-out routing to the new real-app/demo entry surface with no tab bar;
+  - Account display-name editing and propagation across match surfaces;
+  - centered rotating-ball loading states on Home, Profile and Squad;
+  - Call Ball from the viewed Squad, with that squad preselected;
+  - optional guest jersey number and preferred position, plus a clean missing-position
+    fallback;
+  - completion of the preserved in-app-browser visual handoff work.
+- [ ] Merge and deploy N3 state-aware scheduled reminders. Filling, locked and at-risk
+  matches must receive truthful copy; cancelled or stale jobs must remain silent.
+- [ ] Remove development-only controls, traces, scratch query flags, placeholder copy and
+  unreachable legacy surfaces from the production experience.
+- [ ] Confirm every visible button either performs its stated action or is removed. App
+  Review rejects incomplete bundles and obvious broken controls.
+- [ ] Run static checks and an iOS production export before spending quota slot 13.
+
+## Gate 2 — minimum public-safety and moderation surface
+
+Calvin Ballers accepts and exposes user-created display names, squad names and guest names.
+Treat that as user-generated content for release planning. Before public submission:
+
+- [ ] Filter objectionable content server-side at every name write boundary; client-only
+  filtering is insufficient.
+- [ ] Add Report User and Report Squad actions with durable report records.
+- [ ] Add a Block User action and define its V1 effect consistently across discovery,
+  rosters and direct interaction.
+- [ ] Provide an operator path to review reports and suspend/remove abusive users or squads.
+- [ ] Publish community standards and a reachable moderation/support contact.
+- [ ] Test that reports and blocks cannot be forged for another signed-in account.
+
+If the team chooses not to build this baseline, globally searchable/open user-created squads
+must be narrowed before submission. Do not silently submit the current UGC surface and hope
+Guideline 1.2 is not applied.
+
+## Gate 3 — public legal and support pages
+
+- [ ] Publish `https://ball.nhyiramante.com/privacy`.
+- [ ] Publish `https://ball.nhyiramante.com/support` with a working contact method.
+- [ ] Publish terms/community standards, or link clearly to them from Support.
+- [ ] Privacy policy must accurately describe:
+  - Apple/Google account identity and email;
+  - display name, positions, jersey number and Snapchat handle;
+  - squads, matches, RSVP, attendance/check-in, ratings and guest data;
+  - device push tokens and notification preferences;
+  - any location use for check-in and the fact that background location is not used;
+  - retention, account deletion and moderation/report handling;
+  - processors actually used in production, such as hosting, database, authentication,
+    notification and scheduling providers.
+- [ ] Inventory every production SDK and backend collection before answering App Store
+  Connect's App Privacy questionnaire. Do not infer “Data Not Collected” merely because
+  there is no advertising SDK.
+- [ ] Confirm account deletion works against production from the app and removes/reassigns
+  data exactly as the policy describes.
+
+## Gate 4 — quota slot 13: consolidated beta certification
+
+Build only when Gates 1–3's binary-affecting work is consolidated and locally green.
+
+- [ ] Record the exact Git commit built and confirm the worktree is clean.
+- [ ] Confirm EAS metadata reports that same commit; this prevents another old-source build.
+- [ ] Install fresh through TestFlight on a real iPhone.
+- [ ] Test first launch, real/demo choice, onboarding, sign-out and relaunch after sign-out.
+- [ ] Test Apple and Google login round trips, persisted session and expired-session recovery.
+- [ ] Test profile edits, primary/secondary positions, display name and notification toggle.
+- [ ] Test create/search/join/view/leave/manage squad and Call Ball from Home and Squad.
+- [ ] Test Call Ball, RSVP, lock, at-risk, cancellation, guest request/approval/removal,
+  lineup generation/editing and role behavior.
+- [ ] Re-run the exact guest-notification freeze sequence on the locked match-detail screen.
+- [ ] Test deep links from Safari and the known embedded browsers; finish the visual escape
+  treatment for browsers that suppress Universal Links.
+- [ ] Test notification permission, foreground presentation, background delivery,
+  terminated-app tap routing and Focus-mode expectations.
+- [ ] Test truthful T−2h and T−20m scheduled notifications for filling, locked and at-risk
+  matches; verify cancelled/stale jobs remain silent and audit events explain zero/failure.
+- [ ] Test account deletion, then verify the deleted session cannot continue using the API.
+- [ ] Test offline startup, slow API, request failure, repeated taps and app resume.
+- [ ] Check VoiceOver labels, Dynamic Type at practical sizes, contrast, touch targets,
+  keyboard coverage and reduced-motion behavior where animation exists.
+- [ ] Resolve every crash, freeze, blocked core action or misleading terminal state before
+  promoting a release candidate.
+
+## Gate 5 — App Store Connect listing and reviewer package
+
+- [ ] Verify the App Store Connect app record uses the production bundle identifier.
+- [ ] Finalize app name (30 characters maximum), subtitle, description and keywords.
+- [ ] Choose the Sports category and complete the age-rating questionnaire honestly.
+- [ ] Set availability to United States only and confirm the app is free.
+- [ ] Supply privacy-policy URL, support URL, copyright and content-rights answers.
+- [ ] Complete App Privacy labels from the Gate 3 inventory, including third-party SDK data.
+- [ ] Capture 5–6 representative iPhone screenshots using fictional/test identities rather
+  than real player data. Suggested sequence: Home, match/RSVP, lineup, Squad, Call Ball,
+  Profile/Account. Apple requires at least one screenshot and accepts up to ten.
+- [ ] Inspect the final icon, splash screen and in-app Apple sign-in presentation on device.
+- [ ] Create a dedicated App Review account with stable seeded squads and matches, or obtain
+  Apple's agreement to use a fully featured demo mode. Prefer the dedicated seeded account.
+- [ ] Keep the reviewer account, backend and seeded data live throughout review.
+- [ ] Prepare Review Notes with exact steps for login, opening the seeded match, RSVP,
+  guest flow, lineup, notifications and account deletion. Explain non-obvious scheduled or
+  multi-participant behavior rather than expecting the reviewer to manufacture it.
+- [ ] Provide current review contact details and a reachable phone/email contact.
+
+## Gate 6 — quota slot 14: release candidate
+
+- [ ] Freeze feature work; permit only reviewed release-blocking corrections.
+- [ ] Build from clean, current `origin/main`, record the source commit and use the production
+  EAS profile with auto-submit.
+- [ ] Confirm the EAS/App Store Connect build number is higher than the beta and that EAS
+  reports the expected Git commit.
+- [ ] Install the processed candidate from TestFlight as a fresh install and as an update.
+- [ ] Run a short release smoke suite covering both auth providers, create/join/call/RSVP,
+  lineup, guest tap-in, notification delivery/tap, sign-out and account deletion.
+- [ ] Confirm production environment, associated domains, APNs production environment and
+  backend health without printing secrets.
+- [ ] Make no source change after certification unless it is carried by a new binary.
+
+## Gate 7 — submit for review
+
+- [ ] Select the certified release-candidate build in App Store Connect.
+- [ ] Resolve export-compliance, content-rights, age-rating, privacy and advertising-ID
+  questions truthfully.
+- [ ] Attach reviewer credentials and detailed Review Notes.
+- [ ] Select **manual release** for the first version.
+- [ ] Add the version for review and submit it to App Review.
+- [ ] Monitor App Store Connect messages and respond with reproducible facts, screenshots or
+  a corrected binary as required.
+
+Submission and release are separate remote actions. Each needs explicit owner authorization
+at the time it occurs.
+
+## Gate 8 — quota slot 15 contingency
+
+Spend the final slot only if release-candidate testing or App Review identifies a defect that
+requires a new binary. Metadata, privacy-label, screenshot, reviewer-note and server-only fixes
+normally do not justify another EAS build. If build 14 passes, leave slot 15 unused.
+
+## After approval
+
+- [ ] Reconfirm production health, support contact and reviewer account before release.
+- [ ] Manually release the approved version.
+- [ ] Monitor authentication, API errors, crashes/freezes, notification delivery, moderation
+  reports, account deletion and support mail during the first days.
+- [ ] Keep a rollback/response plan; App Store release cannot instantly replace an installed
+  broken binary.
+- [ ] Triage findings into server/web fixes, OTA-eligible JavaScript fixes only if an updates
+  pipeline is deliberately added, and native changes requiring the next App Store version.
+
+## Apple references checked 2026-08-22
+
+- App Review Guidelines: https://developer.apple.com/app-store/review/guidelines/
+- Submit an app: https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-app
+- App Privacy: https://developer.apple.com/help/app-store-connect/manage-app-information/manage-app-privacy
+- Platform version information: https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information
+- Screenshots: https://developer.apple.com/help/app-store-connect/manage-app-information/upload-app-previews-and-screenshots
+
