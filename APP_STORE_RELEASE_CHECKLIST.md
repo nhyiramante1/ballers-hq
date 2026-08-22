@@ -63,7 +63,9 @@ These checks say the mechanisms exist. They do not certify every path below.
   - [x] optional public-guest jersey number and preferred position, name-only tap-in, and clean
     missing-position fallback implemented locally (2026-08-22; migration and device confirmation
     still required);
-  - completion of the preserved in-app-browser visual handoff work.
+  - [x] embedded-browser visual handoff now identifies the captured bottom-bar open-in-browser
+    icon with concise escape instructions while preserving the ordinary-browser primary CTA
+    (2026-08-22; still needs Snapchat/device confirmation).
 - [ ] Merge and deploy N3 state-aware scheduled reminders. Filling, locked and at-risk
   matches must receive truthful copy; cancelled or stale jobs must remain silent.
 - [ ] Remove development-only controls, traces, scratch query flags, placeholder copy and

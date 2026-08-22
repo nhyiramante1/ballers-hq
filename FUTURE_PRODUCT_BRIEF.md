@@ -211,18 +211,15 @@ the product decisions below remain the policy inputs to that checklist.
   Home and match-facing labels prefer the nickname and fall back to the required account name;
   anonymous guest-submitted names remain separate. Migration `0008_chilly_phalanx.sql` adds the
   nullable profile column locally and has not been applied to production.
-- **Resume the in-app-browser handoff redesign (owner device test, 2026-08-22):** CV-92's
-  user-agent detection and universal-link fallback already exist. Uncommitted continuation
-  work is preserved in `C:/Users/nhyir/Experiments/campus-ball` on `main-tracking`, in
-  `apps/web/src/app/m/[slug]/page.tsx`, `public-match-view.tsx`, and its test. It currently
-  leads with escape instructions and demotes the blocked button. Resume from those files;
-  do not restart or overwrite the worktree. The intended final treatment is a visual,
-  in-context pointer toward the embedded browser's bottom-bar **open in browser** icon, with
-  concise copy explaining that the reader must open the page in Safari/the system browser
-  before opening Calvin Ballers. Keep the normal direct CTA primary in ordinary browsers,
-  retain an accessible textual fallback, account for differing in-app-browser chrome and safe
-  areas, and remove or properly gate the current `debugInAppBrowser=1` scratch preview before
-  production merge.
+- **Implemented locally, pending device confirmation — in-app-browser handoff redesign (owner
+  device test, 2026-08-22):** CV-92's user-agent detection and universal-link fallback remain
+  intact. Detected embedded browsers now lead with a high-contrast rendering of the bottom-bar
+  **open in browser** icon from the owner's Snapchat capture and the concise instruction `Tap
+  this icon at the bottom of your screen. Choose Open in Browser.` The possibly swallowed app
+  button remains underneath as a secondary fallback, while ordinary browsers retain the direct
+  app CTA as the primary action. The treatment is in normal document flow rather than pinned to
+  browser-specific toolbar coordinates, so differing chrome and safe areas cannot cover it. No
+  scratch preview query is present in the implementation branch.
 - **Implemented locally, pending device confirmation — direct pitch editing and drag
   correctness (owner device test, 2026-08-22):** edit
   lineup must support dragging a player directly between tactical zones, both within the same

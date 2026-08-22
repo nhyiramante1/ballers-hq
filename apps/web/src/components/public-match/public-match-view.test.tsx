@@ -45,6 +45,17 @@ describe("PublicMatchView", () => {
 
     expect(withoutBanner).not.toContain("Open in Browser");
     expect(withBanner).toContain("Open in Browser");
+    expect(withBanner).toContain('data-handoff-icon="open-in-browser"');
+    expect(withBanner).toContain("Tap this icon at the bottom of your screen.");
+    expect(withBanner).not.toContain("Button not opening the app?");
+  });
+
+  it("leads with the visual escape hatch in an in-app browser", async () => {
+    const match = await createMockApi().getPublicMatch("match-on");
+    const html = renderToStaticMarkup(<PublicMatchView match={match} inAppBrowser />);
+
+    expect(html.indexOf("Tap this icon")).toBeLessThan(html.indexOf("Open in Calvin Ballers"));
+    expect(html).toContain(`href="${publicMatchUrl(match.slug)}"`);
   });
 
   it("does not fold a pending guest into confirmed", async () => {
