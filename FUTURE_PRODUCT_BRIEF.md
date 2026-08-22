@@ -181,6 +181,11 @@ proven.
   The legacy sign-in screen must not appear after sign-out, and no signed-out entry or sign-in
   surface may retain the authenticated tab bar. Verify direct launch after a prior sign-out as
   well as an in-session sign-out, so persisted experience state cannot reopen the legacy path.
+- **Parked match display-name control (owner device test, 2026-08-22):** Account must let a
+  signed-in player change their account display name, and the stored result must be reflected
+  anywhere that player appears in matches: rosters, lineups, role assignments, ratings, and
+  host labels. V1 uses one profile display name rather than introducing per-match aliases.
+  Preserve existing server validation and keep anonymous guest-submitted names separate.
 - Squad reporting/moderation and anti-name-squatting rules
 - Invite-only/private squads and join requests
 - Granular notification preferences
