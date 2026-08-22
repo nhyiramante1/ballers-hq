@@ -176,6 +176,11 @@ proven.
   must replace the formation surface with a clear `Match was called off` terminal state.
   Do not show `Lineup not ready`, formation generation/editing, or match-role controls after
   cancellation; those actions and placeholders imply a cancelled match can still progress.
+- **Parked signed-out entry routing defect (owner device test, 2026-08-22):** signing out
+  must return to the new top-level entry choices: sign in to the real app or browse the demo.
+  The legacy sign-in screen must not appear after sign-out, and no signed-out entry or sign-in
+  surface may retain the authenticated tab bar. Verify direct launch after a prior sign-out as
+  well as an in-session sign-out, so persisted experience state cannot reopen the legacy path.
 - Squad reporting/moderation and anti-name-squatting rules
 - Invite-only/private squads and join requests
 - Granular notification preferences
