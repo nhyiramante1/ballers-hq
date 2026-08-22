@@ -92,6 +92,20 @@ describe("profile updates against a real database", () => {
       .toMatchObject({ displayName: "Ama Serwaa", nickname: null });
   });
 
+  it.each([
+    { displayName: "s.h.i.t club" },
+    { nickname: "sh1t club" },
+  ])("refuses objectionable account-facing names without changing the profile", async (input) => {
+    const userId = await seedPlayer();
+    const service = createPlayerService(harness.db);
+
+    await expect(service.update(userId, input)).rejects.toMatchObject({ code: "validation_failed" });
+    expect(await service.getMine(userId)).toMatchObject({
+      displayName: "Ama Serwaa",
+      nickname: null,
+    });
+  });
+
   it("persists positions as JSON in the order given", async () => {
     const userId = await seedPlayer();
     const service = createPlayerService(harness.db);

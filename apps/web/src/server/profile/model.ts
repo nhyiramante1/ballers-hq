@@ -1,3 +1,5 @@
+import { containsObjectionableName } from "../moderation/name-filter";
+
 export type ProfileIdentity = {
   id: string;
   email: string;
@@ -11,10 +13,10 @@ export type ProfileSeed = {
 
 export function profileDisplayName(identity: Pick<ProfileIdentity, "email" | "name">): string {
   const name = identity.name?.trim();
-  if (name) return name;
+  if (name && !containsObjectionableName(name)) return name;
 
   const localPart = identity.email.split("@", 1)[0]?.trim();
-  return localPart || "Player";
+  return localPart && !containsObjectionableName(localPart) ? localPart : "Player";
 }
 
 export function profileSeed(identity: ProfileIdentity): ProfileSeed {

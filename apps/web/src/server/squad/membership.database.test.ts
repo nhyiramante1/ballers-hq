@@ -106,6 +106,16 @@ describe("squad membership against a real database", () => {
       ).rejects.toThrow(ApiError);
     });
 
+    it("refuses an objectionable name before creating either squad or membership", async () => {
+      const owner = await seedUser("Owner");
+
+      await expect(
+        createSquad(harness.db, { userId: owner.id, input: { name: "sh1t club" } }),
+      ).rejects.toMatchObject({ code: "validation_failed" });
+      await expect(harness.db.select().from(squads)).resolves.toHaveLength(0);
+      await expect(harness.db.select().from(squadMembers)).resolves.toHaveLength(0);
+    });
+
     it("recognises the database race loser so it can receive the normal collision error", () => {
       expect(isUniqueConstraintViolation({ code: "23505" })).toBe(true);
       expect(isUniqueConstraintViolation({ code: "40P01" })).toBe(false);

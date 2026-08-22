@@ -21,6 +21,7 @@ import {
 import { DEMO_HOST_ID, excludeDemoMatches, isDemoHost } from "../demo-match/config";
 import { ApiError } from "../errors";
 import { normalizedSnapHandle } from "../match/guest";
+import { acceptableName } from "../moderation/name-filter";
 
 export type PlayerProfileView = {
   userId: string | null;
@@ -167,8 +168,12 @@ type ProfilePatch = {
  */
 export function profilePatch(input: UpdateProfileInput): ProfilePatch {
   const patch: ProfilePatch = {};
-  if (input.displayName !== undefined) patch.displayName = input.displayName;
-  if (input.nickname !== undefined) patch.nickname = input.nickname;
+  if (input.displayName !== undefined) {
+    patch.displayName = acceptableName(input.displayName, "Account name");
+  }
+  if (input.nickname !== undefined) {
+    patch.nickname = input.nickname === null ? null : acceptableName(input.nickname, "Nickname");
+  }
   /**
    * Normalised with the same function the guest tap-in uses on `matchPlayers.guestSnap` —
    * trimmed, `@` stripped, lower-cased. Two spellings of one handle stored in two columns is

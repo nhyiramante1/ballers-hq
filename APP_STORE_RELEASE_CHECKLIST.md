@@ -84,8 +84,10 @@ ledger and the three live nullable columns.
 Calvin Ballers accepts and exposes user-created display names, squad names and guest names.
 Treat that as user-generated content for release planning. Before public submission:
 
-- [ ] Filter objectionable content server-side at every name write boundary; client-only
-  filtering is insufficient.
+- [x] Filter objectionable content server-side at every name write boundary; client-only
+  filtering is insufficient. Implemented locally 2026-08-22 for account/provider names,
+  football nicknames, squad create/rename, public guest tap-in and host-added guests; the
+  shared refusal also normalises common accent, leetspeak and separator bypasses.
 - [ ] Add Report User and Report Squad actions with durable report records.
 - [ ] Add a Block User action and define its V1 effect consistently across discovery,
   rosters and direct interaction.

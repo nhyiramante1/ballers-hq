@@ -26,6 +26,7 @@ import { applyStatusTransition } from "./transition";
 import { promoteFromWaitlist } from "./rsvp";
 import { profileSeed } from "../profile/model";
 import { excludeDemoMatches, isDemoMatchSlug } from "../demo-match/config";
+import { acceptableName } from "../moderation/name-filter";
 import {
   countsAsConfirmed,
   deriveStatus,
@@ -68,7 +69,7 @@ export function normalizedSnapHandle(value: string): string {
 export function normalizeGuestName(value: string): string {
   const name = value.trim();
   if (name.length < 2) throw new ApiError("validation_failed", "Name must contain at least two characters");
-  return name;
+  return acceptableName(name, "Guest name");
 }
 
 export function assertProfileUpdateCount(updated: number): void {

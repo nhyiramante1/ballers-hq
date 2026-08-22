@@ -5,6 +5,7 @@ import type { MatchStatus } from "@campus-ball/shared";
 import { ApiError } from "../errors";
 import { isLockEffect, notifyMatchLocked } from "../push/match-events";
 import { bestEffortApnsSender } from "../push/runtime";
+import { acceptableName } from "../moderation/name-filter";
 import { loadMatchForUpdate, recordEvent } from "./repository";
 import { countsAsConfirmed, deriveStatus, effectsOfTransition } from "./state";
 import { applyStatusTransition } from "./transition";
@@ -20,6 +21,10 @@ import { applyStatusTransition } from "./transition";
  */
 
 export type AddPlayerDecision = { rsvp: "in" | "waitlist" };
+
+export function normalizeHostAddedName(value: string): string {
+  return acceptableName(value, "Guest name");
+}
 
 /**
  * Whether the add is allowed, and what the new row's RSVP should be.
@@ -77,6 +82,7 @@ export async function addPlayer(
   args: { matchId: string; hostId: string; name: string; now?: Date },
 ): Promise<void> {
   const now = args.now ?? new Date();
+  const name = normalizeHostAddedName(args.name);
   const effects = await db.transaction(async (tx) => {
     const loaded = await loadMatchForUpdate(tx, args.matchId);
     const [match] = await tx
@@ -102,7 +108,7 @@ export async function addPlayer(
       // the snap handle, so a row without one can never be claimed by anybody — which is
       // precisely why `adjudicateNoShows` must exclude this source rather than excluding
       // every row with no account.
-      guestName: args.name,
+      guestName: name,
       rsvp: decision.rsvp,
       rsvpAt: now,
       source: "host_added",
@@ -112,7 +118,7 @@ export async function addPlayer(
       kind: "player.host_added",
       matchId: args.matchId,
       userId: args.hostId,
-      payload: { name: args.name, rsvp: decision.rsvp },
+      payload: { name, rsvp: decision.rsvp },
     });
 
     const after = await loadMatchForUpdate(tx, args.matchId);

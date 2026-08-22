@@ -1,5 +1,21 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-22 Gate 2 moderation start
+
+The first public-safety boundary is implemented locally. A single server-owned name filter now
+guards Better Auth account create/update, first-profile bootstrap/backfill, account name and
+football nickname edits, squad create/rename, public guest tap-in and host-added guests. It
+refuses the write instead of storing masked text, and canonicalises compatibility characters,
+accents, common leetspeak and inserted separators before checking. Focused verification covers
+all six product entrances plus the auth adapter.
+
+The remaining Gate 2 work needs durable report, block and moderation-action state plus mobile API
+shapes. `packages/db/src/schema.ts` and `packages/shared/src/contract.ts` explicitly require owner
+approval before edits or migrations, so those portions must not be implemented through the event
+log or another workaround. The minimal unfreeze is: new moderation report and user-block tables,
+user/squad enforcement state, migration `0010`, and the corresponding report/block/operator API
+contract. Squad public/private settings remain parked and are not part of this authorization.
+
 ## 2026-08-22 owner directive — park squad public/private settings
 
 **Parked for later; not part of the current App Store implementation sweep.** Add a squad

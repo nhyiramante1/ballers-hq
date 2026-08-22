@@ -4,6 +4,7 @@ import { normalizeSquadHandle } from "@campus-ball/shared/squad";
 import type { CreateSquadInput, Squad, SquadSearchResult } from "@campus-ball/shared";
 import { ApiError } from "../errors";
 import type { DbLike } from "../match/repository";
+import { acceptableName } from "../moderation/name-filter";
 
 /**
  * Discovery and membership — CB-34, the server half of CB-28's four operations.
@@ -129,7 +130,7 @@ export async function createSquad(
   db: Db,
   args: { userId: string; input: CreateSquadInput },
 ): Promise<Squad> {
-  const name = args.input.name.trim();
+  const name = acceptableName(args.input.name, "Squad name");
   const handle = normalizeSquadHandle(name);
   if (handle === "") {
     throw new ApiError("validation_failed", "That name has no letters or numbers in it");
