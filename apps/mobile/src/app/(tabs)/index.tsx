@@ -37,7 +37,9 @@ export default function HomeScreen() {
     <Screen>
       <ThemedText type="caption" themeColor="primary">CALVIN BALLERS</ThemedText>
       <View style={styles.titleRow}>
-        <ThemedText type="title">{homeTitle(viewer)}</ThemedText>
+        <ThemedText type="section" numberOfLines={1} style={styles.playerName}>
+          {homeTitle(viewer)}
+        </ThemedText>
         {/*
           Calling a new ball belongs here, not in the hero's button stack. Those buttons
           act on the next match; this changes which match the screen is about. In the
@@ -145,4 +147,5 @@ const styles = StyleSheet.create({
   empty: { gap: Spacing.three },
   upcoming: { gap: Spacing.two },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  playerName: { flex: 1, minWidth: 0 },
 });
