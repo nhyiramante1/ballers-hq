@@ -1,5 +1,26 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-22 owner directive — park squad public/private settings
+
+**Parked for later; not part of the current App Store implementation sweep.** Add a squad
+visibility setting on the existing manage/settings surface. Squad owners and managers may
+change a squad between public and private; ordinary members may read the current visibility but
+cannot change it. No schema, contract, migration, or production write is authorised by this
+note.
+
+Before implementation, brief the consequences rather than treating the toggle as cosmetic:
+
+- whether private squads disappear entirely from search or show a limited result;
+- whether joining requires an invitation, a join request, or both;
+- what happens to existing members and outstanding invitations when visibility changes;
+- whether a stable squad handle or direct squad link can reveal a private squad;
+- how visibility changes are audited and announced to members;
+- confirmation that separately shared public match links remain privacy-filtered and do not
+  expose the private squad roster.
+
+This later feature does not replace the moderation, reporting, blocking, policy, or support work
+required by the App Store release checklist.
+
 ## 2026-08-21 notification experience pass (N1 + N2)
 
 The owner authorised N1 and N2 together. They are implemented locally with **no schema change

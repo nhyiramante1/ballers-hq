@@ -169,6 +169,14 @@ the product decisions below remain the policy inputs to that checklist.
 
 ## Deliberately later
 
+- **Parked squad visibility settings (owner note, 2026-08-22):** add a Public/Private setting
+  to squad management. Owners and managers may change it; ordinary members cannot. Public
+  retains the current searchable, immediate-join behavior. The private discovery and admission
+  rules need a separate brief before implementation: decide search visibility, direct-link and
+  stable-handle behavior, invitations versus join requests, existing-member behavior when the
+  setting changes, member notification, and audit history. A separately shared public match
+  link must remain privacy-filtered and must not expose the squad roster. This is later work,
+  not authorization for a schema change or a blocker for the current release sweep.
 - **Parked unified mobile loading states (owner note, 2026-08-22):** Home, Profile, and Squad
   must use the same centered rotating-ball loading treatment. On Home, hide `Next ball` until
   loading completes. On Profile and Squad, replace the current top-left `Loading profile...`
@@ -244,7 +252,7 @@ the product decisions below remain the policy inputs to that checklist.
   and keep name as the only required guest field. Use the existing position vocabulary,
   including Goalkeeper, rather than creating guest-only position values.
 - Squad reporting/moderation and anti-name-squatting rules
-- Invite-only/private squads and join requests
+- Invite-only/private squad admission and join requests, as part of the parked visibility brief
 - Granular notification preferences
 - Captain draft, formations beyond two balanced sides, and hard position constraints
 - Rating notes, attribute-level ratings, and public leaderboards

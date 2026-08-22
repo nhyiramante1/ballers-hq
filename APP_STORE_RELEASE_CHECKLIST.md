@@ -80,6 +80,10 @@ If the team chooses not to build this baseline, globally searchable/open user-cr
 must be narrowed before submission. Do not silently submit the current UGC surface and hope
 Guideline 1.2 is not applied.
 
+The parked owner/manager Public/Private squad setting is later product work and is not counted
+as completing this gate. A visibility toggle alone does not provide reporting, blocking,
+operator review, community standards, or support.
+
 ## Gate 3 — public legal and support pages
 
 - [ ] Publish `https://ball.nhyiramante.com/privacy`.
