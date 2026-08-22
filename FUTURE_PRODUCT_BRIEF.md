@@ -204,11 +204,15 @@ the product decisions below remain the policy inputs to that checklist.
   well as an in-session sign-out, so persisted experience state cannot reopen the legacy path.
   The real/demo choice now has its own top-level route; explicit sign-out, account deletion, and
   every real-API 401 reset the experience boundary to it and clear account-owned history.
-- **Parked match display-name control (owner device test, 2026-08-22):** Account must let a
+- **Already implemented, pending device confirmation — match display-name control (audited
+  2026-08-22):** Account lets a
   signed-in player change their account display name, and the stored result must be reflected
   anywhere that player appears in matches: rosters, lineups, role assignments, ratings, and
   host labels. V1 uses one profile display name rather than introducing per-match aliases.
   Preserve existing server validation and keep anonymous guest-submitted names separate.
+  The Account form, partial profile write, and live profile joins already satisfy this: match
+  roster/lineup rows, roles, received-rating identities, and host roster labels resolve the
+  current profile name instead of storing a second match-scoped alias.
 - **Resume the in-app-browser handoff redesign (owner device test, 2026-08-22):** CV-92's
   user-agent detection and universal-link fallback already exist. Uncommitted continuation
   work is preserved in `C:/Users/nhyir/Experiments/campus-ball` on `main-tracking`, in
@@ -248,10 +252,14 @@ the product decisions below remain the policy inputs to that checklist.
   navigation, focus refresh, and lineup gesture state rather than assuming the notification
   itself is the cause. Acceptance requires that the visible match refreshes without navigation
   loops, blocked touches, runaway renders, or a stuck drag overlay.
-- **Parked Squad-tab Call Ball entry (owner device test, 2026-08-22):** each viewed squad needs
+- **Implemented locally, pending device confirmation — Squad-tab Call Ball entry (owner device
+  test, 2026-08-22):** each viewed squad needs
   a visible Call Ball action so match creation is not available only from Home. Launch the
   existing create flow with that squad preselected; do not create a second creation form or
   silently switch to another squad.
+  The viewed Squad now routes to the existing create form with its id, and create-flow
+  selection gives that explicit route priority over current or persisted choices while still
+  refusing stale ids for squads the viewer has left. Archived squads show the action disabled.
 - **Parked missing-position fallback and guest metadata (owner device test, 2026-08-22):** demo
   players and pending guests without a preferred position currently render malformed/weird
   characters. Render a deliberate `No position preference` fallback instead. Extend public

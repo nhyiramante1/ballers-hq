@@ -51,9 +51,11 @@ These checks say the mechanisms exist. They do not certify every path below.
     implemented and statically verified locally (2026-08-22; still needs device confirmation);
   - [x] signed-out routing to the new real-app/demo entry surface with no tab bar,
     implemented and statically verified locally (2026-08-22; still needs device confirmation);
-  - Account display-name editing and propagation across match surfaces;
+  - [x] Account display-name editing and live propagation across match surfaces audited on
+    the existing implementation (2026-08-22; still needs device confirmation);
   - centered rotating-ball loading states on Home, Profile and Squad;
-  - Call Ball from the viewed Squad, with that squad preselected;
+  - [x] Call Ball from the viewed Squad with explicit route-priority preselection implemented
+    locally (2026-08-22; still needs device confirmation);
   - optional guest jersey number and preferred position, plus a clean missing-position
     fallback;
   - completion of the preserved in-app-browser visual handoff work.

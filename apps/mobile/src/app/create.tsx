@@ -3,7 +3,7 @@ import { LOCALE, TIMEZONE } from '@campus-ball/shared/config';
 import type { Squad, Venue } from '@campus-ball/shared/contract';
 import { createMatchInput } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
@@ -17,7 +17,7 @@ import { readSelectedSquad, writeSelectedSquad } from '@/lib/selected-squad-stor
 import { useTheme } from '@/hooks/use-theme';
 import { defaultKickoffParts, kickoffIsoFromParts, type KickoffParts } from '@/view-models/match';
 import { KickoffPicker } from '@/components/create/kickoff-picker';
-import { resolveSelectedSquad } from '@/view-models/selected-squad';
+import { resolveCreateSquad } from '@/view-models/selected-squad';
 import { isSignedOut } from '@/view-models/sign-in';
 
 const roleOptions: RoleKind[] = ['ball', 'cones', 'bibs'];
@@ -43,6 +43,8 @@ function matchEndsLabel(kickoff: KickoffParts, durationText: string): string {
 }
 
 export default function CreateMatchScreen() {
+  const params = useLocalSearchParams<{ squadId?: string }>();
+  const requestedSquadId = typeof params.squadId === 'string' ? params.squadId : null;
   const api = useMatchApi();
   const theme = useTheme();
   const [venues, setVenues] = useState<Venue[]>([]);
@@ -107,7 +109,7 @@ export default function CreateMatchScreen() {
       ([mine, stored]) => {
         if (generation !== squadRequestGeneration.current) return;
         setSquads(mine);
-        setSquadId((current) => resolveSelectedSquad(mine, current ?? stored)?.id ?? null);
+        setSquadId((current) => resolveCreateSquad(mine, requestedSquadId, current, stored)?.id ?? null);
         setSquadsLoading(false);
       },
       () => {
@@ -116,7 +118,7 @@ export default function CreateMatchScreen() {
         setSquadsLoading(false);
       },
     );
-  }, [api]);
+  }, [api, requestedSquadId]);
 
   useEffect(() => {
     loadVenues();

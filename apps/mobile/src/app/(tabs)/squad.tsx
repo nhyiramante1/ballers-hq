@@ -129,6 +129,22 @@ export default function SquadScreen() {
       )}
 
       {!loading && !error && !signedOut && selected && (
+        <View style={styles.callBallAction}>
+          <ActionButton
+            label="Call Ball"
+            accessibilityLabel={`Call Ball for ${selected.name}`}
+            disabled={selected.isArchived}
+            onPress={() => router.push(`/create?squadId=${encodeURIComponent(selected.id)}` as never)}
+          />
+          {selected.isArchived && (
+            <ThemedText type="small" themeColor="textSecondary">
+              Archived squads cannot call new balls.
+            </ThemedText>
+          )}
+        </View>
+      )}
+
+      {!loading && !error && !signedOut && selected && (
         <View accessibilityRole="tablist" style={[styles.tabs, { backgroundColor: theme.backgroundElement }]}>
           <SquadTab label="Overview" selected={view === 'overview'} onPress={() => setView('overview')} />
           <SquadTab label="Members" selected={view === 'members'} onPress={() => setView('members')} />
@@ -322,6 +338,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.compact,
   },
   tabs: { flexDirection: 'row', borderRadius: Radius.md, padding: Spacing.half },
+  callBallAction: { gap: Spacing.one },
   tab: { minHeight: MinTouchTarget, flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: Radius.sm },
   sectionHeading: {
     marginTop: Spacing.one,

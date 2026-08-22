@@ -40,6 +40,27 @@ export function resolveSelectedSquad(
 }
 
 /**
+ * The squad a Call Ball form opens on.
+ *
+ * A route from the Squad tab is an explicit instruction and therefore outranks both the form's
+ * current value and the persisted tab choice. Each lower rung is still validated against current
+ * membership, so an old deep link cannot select a squad the viewer has since left.
+ */
+export function resolveCreateSquad(
+  mine: readonly Squad[],
+  requested: string | null,
+  current: string | null,
+  stored: string | null,
+): Squad | null {
+  for (const candidate of [requested, current, stored]) {
+    if (candidate === null) continue;
+    const selected = mine.find((squad) => squad.id === candidate);
+    if (selected) return selected;
+  }
+  return resolveSelectedSquad(mine, null);
+}
+
+/**
  * **Hidden at one squad**, which is where everybody is for now.
  *
  * A switcher offering a single choice is the stranded-control mistake CV-51's theme toggle

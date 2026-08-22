@@ -2,7 +2,7 @@ import { LEGACY_SQUAD_HANDLE } from '@campus-ball/shared/squad';
 import type { Squad } from '@campus-ball/shared/contract';
 import { describe, expect, it } from 'vitest';
 
-import { resolveSelectedSquad, showsSquadSwitcher } from './selected-squad';
+import { resolveCreateSquad, resolveSelectedSquad, showsSquadSwitcher } from './selected-squad';
 
 const squad = (id: string, handle: string, memberCount = 1): Squad =>
   ({ id, name: handle, handle, memberCount, isArchived: false, isOwner: false }) as Squad;
@@ -61,5 +61,19 @@ describe('showsSquadSwitcher', () => {
 
   it('appears once there is a second', () => {
     expect(showsSquadSwitcher([legacy, mandem])).toBe(true);
+  });
+});
+
+describe('resolveCreateSquad', () => {
+  it('honours the viewed Squad route ahead of a different stored choice', () => {
+    expect(resolveCreateSquad([legacy, mandem], mandem.id, null, legacy.id)?.id).toBe(mandem.id);
+  });
+
+  it('keeps an in-form choice when there is no route instruction', () => {
+    expect(resolveCreateSquad([legacy, mandem], null, mandem.id, legacy.id)?.id).toBe(mandem.id);
+  });
+
+  it('ignores stale route, current, and stored ids that are no longer memberships', () => {
+    expect(resolveCreateSquad([legacy], 'left-route', 'left-current', 'left-stored')?.id).toBe(legacy.id);
   });
 });
