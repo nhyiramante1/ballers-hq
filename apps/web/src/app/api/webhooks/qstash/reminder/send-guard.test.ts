@@ -88,6 +88,31 @@ describe("the reminder send guard", () => {
     expect(recordReminderDeliveryEvent).toHaveBeenCalledTimes(1);
   });
 
+  it("forwards the claimed match state to both delivery and its audit", async () => {
+    recordReminderDue.mockResolvedValue({
+      disposition: "due",
+      status: "filling",
+      confirmed: 6,
+      minPlayers: 10,
+    });
+
+    await POST(delivery("final_20m"));
+
+    expect(sendReminderPush).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ kind: "final_20m", status: "filling" }),
+    );
+    expect(recordReminderDeliveryEvent).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        kind: "final_20m",
+        status: "filling",
+        confirmed: 6,
+        minPlayers: 10,
+      }),
+    );
+  });
+
   /**
    * The failure this exists to prevent, stated as the test: a QStash retry must not put a
    * second "your ball is in 2 hours" on every confirmed player's lock screen.
