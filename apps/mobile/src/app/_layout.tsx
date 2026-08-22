@@ -1,5 +1,5 @@
-import { DarkTheme, ThemeProvider } from 'expo-router';
-import { Stack } from 'expo-router';
+import { DarkTheme, router, Stack, ThemeProvider, usePathname } from 'expo-router';
+import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { PushRegistration } from '@/components/push-registration';
@@ -10,6 +10,7 @@ import { AuthSessionProvider } from '@/providers/auth-session-provider';
 import { ExperienceModeProvider, useExperienceMode } from '@/providers/experience-mode-provider';
 import { MatchApiProvider } from '@/providers/match-api-provider';
 import { ThemePreferenceProvider } from '@/providers/theme-preference-provider';
+import { experienceEntryOverlayVisible, experienceEntryRedirect } from '@/view-models/experience-entry';
 
 export default function RootLayout() {
   return (
@@ -29,16 +30,23 @@ export default function RootLayout() {
 }
 
 function ExperienceRoot() {
-  const { mode } = useExperienceMode();
+  const { mode, checkingSession } = useExperienceMode();
+  const pathname = usePathname();
+  const entryOverlayVisible = experienceEntryOverlayVisible(mode, pathname);
+
+  useEffect(() => {
+    const redirect = experienceEntryRedirect(mode, checkingSession, pathname);
+    if (redirect) router.replace(redirect);
+  }, [checkingSession, mode, pathname]);
 
   return (
     <View style={styles.root}>
       <View
         style={styles.root}
-        pointerEvents={mode === null ? 'none' : 'auto'}
-        aria-hidden={mode === null}
-        accessibilityElementsHidden={mode === null}
-        importantForAccessibility={mode === null ? 'no-hide-descendants' : 'auto'}>
+        pointerEvents={entryOverlayVisible ? 'none' : 'auto'}
+        aria-hidden={entryOverlayVisible}
+        accessibilityElementsHidden={entryOverlayVisible}
+        importantForAccessibility={entryOverlayVisible ? 'no-hide-descendants' : 'auto'}>
         <MatchApiProvider key={mode ?? 'choosing'}>
           {/* CB-14. Renders nothing; it exists so device registration runs once per app
               launch, inside the provider whose API it needs. */}
@@ -51,6 +59,8 @@ function ExperienceRoot() {
           <OnboardingRedirect />
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="entry" />
+            <Stack.Screen name="sign-in" />
             <Stack.Screen name="match/[id]" />
             <Stack.Screen name="onboarding" />
             <Stack.Screen name="create" options={{ presentation: 'modal' }} />
@@ -58,7 +68,7 @@ function ExperienceRoot() {
           </Stack>
         </MatchApiProvider>
       </View>
-      {mode === null && (
+      {entryOverlayVisible && (
         <View style={styles.entryLayer}>
           <ExperienceEntry />
         </View>

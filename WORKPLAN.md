@@ -21,6 +21,21 @@ Before implementation, brief the consequences rather than treating the toggle as
 This later feature does not replace the moderation, reporting, blocking, policy, or support work
 required by the App Store release checklist.
 
+## 2026-08-22 signed-out entry boundary
+
+**Implemented locally on `codex-third/signed-out-entry`, pending merge and device confirmation.**
+The real/demo choice is now the top-level `/entry` route. Resolved signed-out launches move there;
+successful explicit sign-out and account deletion clear account-owned navigation history and
+return there; every 401 from the real match API resets the experience boundary centrally rather
+than relying on each tab to offer the legacy sign-in screen. While that transition is happening,
+the entry layer covers the current route, and once `/entry` lands the authenticated tab navigator
+is no longer the active route beneath the choice surface.
+
+Verification at this checkpoint: mobile TypeScript passes; the focused boundary/client/deletion
+set passes 44 tests in four files; the complete mobile suite passes 304 tests in 23 files. Device
+acceptance still needs both in-session sign-out and a fresh launch after a prior sign-out, plus an
+expired-session 401 from a tab and confirmation that no tab bar or old account screen survives.
+
 ## 2026-08-21 notification experience pass (N1 + N2)
 
 The owner authorised N1 and N2 together. They are implemented locally with **no schema change

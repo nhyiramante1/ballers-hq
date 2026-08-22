@@ -8,7 +8,10 @@ import { type ExperienceMode, useExperienceMode } from '@/providers/experience-m
 
 export const MatchApiContext = createContext<MatchApi | null>(null);
 
-export function configuredApi(experienceMode: ExperienceMode = 'real'): MatchApi {
+export function configuredApi(
+  experienceMode: ExperienceMode = 'real',
+  onUnauthorized?: () => void,
+): MatchApi {
   const mode = process.env.EXPO_PUBLIC_MATCH_API;
   // Guest mode is a hard data boundary, not merely a visual label. Even a production build
   // configured for the live API receives a fresh in-memory world here.
@@ -30,16 +33,20 @@ export function configuredApi(experienceMode: ExperienceMode = 'real'): MatchApi
   // copying a production value into local Expo configuration. Preview and local servers
   // can still override it explicitly.
   const baseUrl = process.env.EXPO_PUBLIC_API_URL ?? SITE_URL;
-  return createHttpMatchApi({ baseUrl, getCookie: getAuthCookie });
+  return createHttpMatchApi({
+    baseUrl,
+    getCookie: getAuthCookie,
+    ...(onUnauthorized ? { onUnauthorized } : {}),
+  });
 }
 
 export function MatchApiProvider({ children }: PropsWithChildren) {
-  const { mode } = useExperienceMode();
+  const { mode, returnToChoices } = useExperienceMode();
   const apiRef = useRef<MatchApi | null>(null);
   // While the entry choice is visible, keep the navigator on mock data underneath it. That
   // preserves Expo Router's always-mounted root without letting a pre-choice screen make a
   // live request. Choosing either mode remounts this provider with the intended client.
-  apiRef.current ??= configuredApi(mode ?? 'guest');
+  apiRef.current ??= configuredApi(mode ?? 'guest', returnToChoices);
 
   return <MatchApiContext.Provider value={apiRef.current}>{children}</MatchApiContext.Provider>;
 }

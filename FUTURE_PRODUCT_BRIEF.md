@@ -196,11 +196,14 @@ the product decisions below remain the policy inputs to that checklist.
   Do not show `Lineup not ready`, formation generation/editing, or match-role controls after
   cancellation; those actions and placeholders imply a cancelled match can still progress.
   Mobile now exits into that terminal presentation before rendering the normal match sections.
-- **Parked signed-out entry routing defect (owner device test, 2026-08-22):** signing out
+- **Implemented locally, pending merge/device confirmation — signed-out entry routing defect
+  (owner device test, 2026-08-22):** signing out
   must return to the new top-level entry choices: sign in to the real app or browse the demo.
   The legacy sign-in screen must not appear after sign-out, and no signed-out entry or sign-in
   surface may retain the authenticated tab bar. Verify direct launch after a prior sign-out as
   well as an in-session sign-out, so persisted experience state cannot reopen the legacy path.
+  The real/demo choice now has its own top-level route; explicit sign-out, account deletion, and
+  every real-API 401 reset the experience boundary to it and clear account-owned history.
 - **Parked match display-name control (owner device test, 2026-08-22):** Account must let a
   signed-in player change their account display name, and the stored result must be reflected
   anywhere that player appears in matches: rosters, lineups, role assignments, ratings, and

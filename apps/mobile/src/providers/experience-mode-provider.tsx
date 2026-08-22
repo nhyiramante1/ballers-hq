@@ -2,8 +2,9 @@ import { useGlobalSearchParams, usePathname } from 'expo-router';
 import { createContext, type PropsWithChildren, useContext, useEffect, useState } from 'react';
 
 import { useAuthClient } from '@/providers/auth-session-provider';
+import type { ExperienceMode } from '@/view-models/experience-entry';
 
-export type ExperienceMode = 'real' | 'guest';
+export type { ExperienceMode } from '@/view-models/experience-entry';
 
 type ExperienceModeContextValue = {
   mode: ExperienceMode | null;

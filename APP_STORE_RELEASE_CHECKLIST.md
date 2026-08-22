@@ -47,7 +47,8 @@ These checks say the mechanisms exist. They do not certify every path below.
     host-only rejection implemented locally (2026-08-22; still needs device confirmation);
   - [x] a cancelled-match terminal state with no lineup, formation or role controls,
     implemented and statically verified locally (2026-08-22; still needs device confirmation);
-  - signed-out routing to the new real-app/demo entry surface with no tab bar;
+  - [x] signed-out routing to the new real-app/demo entry surface with no tab bar,
+    implemented and statically verified locally (2026-08-22; still needs device confirmation);
   - Account display-name editing and propagation across match surfaces;
   - centered rotating-ball loading states on Home, Profile and Squad;
   - Call Ball from the viewed Squad, with that squad preselected;

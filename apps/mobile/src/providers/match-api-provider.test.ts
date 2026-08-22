@@ -66,6 +66,20 @@ describe('mobile match API selection', () => {
     });
   });
 
+  it('connects an unauthorized response to the experience boundary', async () => {
+    process.env.EXPO_PUBLIC_MATCH_API = 'real';
+    const onUnauthorized = vi.fn();
+    const { configuredApi } = await import('./match-api-provider');
+
+    configuredApi('real', onUnauthorized);
+
+    expect(mocks.createHttpMatchApi).toHaveBeenCalledWith({
+      baseUrl: SITE_URL,
+      getCookie: mocks.getAuthCookie,
+      onUnauthorized,
+    });
+  });
+
   it('honours an explicit API origin in real mode', async () => {
     process.env.EXPO_PUBLIC_MATCH_API = 'real';
     process.env.EXPO_PUBLIC_API_URL = 'https://preview.ball.example';

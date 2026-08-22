@@ -239,6 +239,21 @@ describe('createHttpMatchApi', () => {
     });
   });
 
+  it.each([
+    Response.json({ error: 'unauthorized', message: 'Sign in required' }, { status: 401 }),
+    new Response(null, { status: 401 }),
+  ])('announces every 401 before surfacing its error', async (response) => {
+    const onUnauthorized = vi.fn();
+    const api = createHttpMatchApi({
+      baseUrl: 'https://ball.example',
+      fetcher: async () => response.clone(),
+      onUnauthorized,
+    });
+
+    await expect(api.me()).rejects.toMatchObject({ code: 'unauthorized' });
+    expect(onUnauthorized).toHaveBeenCalledOnce();
+  });
+
   it('rejects a successful response that violates the contract', async () => {
     const fetcher = vi.fn(async () => Response.json({ id: 'not-a-match' }));
     const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
