@@ -4,12 +4,10 @@ import type { ConfigContext, ExpoConfig } from "expo/config";
 // barrel's extensionless re-exports fail there. config.ts has no imports of its own,
 // so it loads cleanly. See WORKPLAN.md §7.0.
 import { APP_NAME, APP_SCHEME, BUNDLE_ID, SITE_URL } from "@campus-ball/shared/config";
-// A package subpath for the same reason `/config` is one, and deliberately not a relative
-// import of `apps/mobile/src/**`: the note above records that this file is evaluated by a
-// different loader than the app, and `src/linking/index.ts` has no imports of its own, so it
-// resolves as cleanly as `config.ts` does. The Expo CLI is not materialised in this worktree,
-// so evaluation could not be re-run here — flagged for the reviewer rather than assumed.
-import { SHARE_PATH_PREFIX } from "@campus-ball/shared/linking";
+// A package subpath for the same reason `/config` is one. It deliberately exposes only the
+// import-free config constant; the runtime linking helpers use bundler-style imports that
+// Node cannot evaluate while Expo is loading this file.
+import { SHARE_PATH_PREFIX } from "@campus-ball/shared/linking-config";
 
 /**
  * Static defaults live in app.json; this layer supplies the identity values so the

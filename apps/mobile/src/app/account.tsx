@@ -1,8 +1,8 @@
-import type { PlayerSummary } from '@campus-ball/shared/contract';
+import type { MyProfile } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Switch, View } from 'react-native';
 
 import { ProfileFields } from '@/components/account/profile-fields';
 import {
@@ -20,6 +20,7 @@ import { Screen } from '@/components/ui/screen';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
+import { useTheme } from '@/hooks/use-theme';
 import { useAuthClient } from '@/providers/auth-session-provider';
 import { useThemePreference } from '@/providers/theme-preference-provider';
 import { isSignedOut } from '@/view-models/sign-in';
@@ -45,11 +46,12 @@ import { isSignedOut } from '@/view-models/sign-in';
 export default function AccountScreen() {
   const api = useMatchApi();
   const authClient = useAuthClient();
+  const theme = useTheme();
   // Read, not owned. §11's theme seam: this screen consumes the mechanism and must not
   // edit it. `persists` is the same question `ThemeToggle` asks itself — see the section
   // below for why the heading has to ask it too.
   const { persists: themePersists } = useThemePreference();
-  const [player, setPlayer] = useState<PlayerSummary | null>(null);
+  const [player, setPlayer] = useState<MyProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -58,6 +60,7 @@ export default function AccountScreen() {
   // and put back.
   const [form, setForm] = useState<ProfileForm | null>(null);
   const [saving, setSaving] = useState(false);
+  const [notificationSaving, setNotificationSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
   const errors = form ? profileFormErrors(form) : [];
@@ -73,7 +76,7 @@ export default function AccountScreen() {
    */
   const controls = accountControls({
     signingOut: pending,
-    saving,
+    saving: saving || notificationSaving,
     hasChanges: update !== null,
     errorCount: errors.length,
   });
@@ -81,7 +84,7 @@ export default function AccountScreen() {
   async function save() {
     // Guarded here as well as by `disabled`, because a disabled prop is a rendering
     // concern and this is the function that writes.
-    if (!update || saving) return;
+    if (!update || saving || notificationSaving) return;
     setSaving(true);
     setError(null);
     try {
@@ -134,6 +137,23 @@ export default function AccountScreen() {
     // Home, replaced rather than pushed: there is nothing to go back to once the session
     // is gone, and Home is the screen that already knows how to be signed out.
     router.replace('/');
+  }
+
+  async function setMatchNotifications(enabled: boolean) {
+    if (!player || notificationSaving || saving || player.matchNotificationsEnabled === enabled) return;
+    setNotificationSaving(true);
+    setError(null);
+    try {
+      // Use the stored response rather than an optimistic flip. The toggle is the control for
+      // every match push in V1, so showing on when the server refused the write would be worse
+      // than a brief wait in the old state.
+      setPlayer(await api.updateProfile({ matchNotificationsEnabled: enabled }));
+    } catch (cause) {
+      if (isSignedOut(cause)) { router.replace('/sign-in'); return; }
+      setError(cause instanceof ApiClientError ? cause.message : 'Could not update notifications.');
+    } finally {
+      setNotificationSaving(false);
+    }
   }
 
   return (
@@ -199,6 +219,27 @@ export default function AccountScreen() {
         </ThemedText>
       )}
 
+      {player && (
+        <View style={[styles.notificationCard, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+          <View style={styles.notificationCopy}>
+            <ThemedText type="caption" themeColor="primary">MATCH NOTIFICATIONS</ThemedText>
+            <ThemedText type="section">Keep me updated</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              New balls, lock status, lineups, cancellations, and kickoff reminders.
+            </ThemedText>
+          </View>
+          <Switch
+            accessibilityLabel="Match notifications"
+            accessibilityHint="Receive important match updates and kickoff reminders"
+            value={player.matchNotificationsEnabled}
+            disabled={notificationSaving || saving || pending}
+            onValueChange={(value) => void setMatchNotifications(value)}
+            trackColor={{ false: theme.backgroundSelected, true: theme.primary }}
+            thumbColor={player.matchNotificationsEnabled ? theme.onPrimary : theme.textSecondary}
+          />
+        </View>
+      )}
+
       {/*
         CV-51. The theme control's home. `app-tabs.web.tsx` was the only thing mounting
         `ThemeToggle`, and React Native never resolves a `.web.tsx` on a phone, so light
@@ -243,8 +284,8 @@ export default function AccountScreen() {
         It routes rather than acting: the destructive step is behind a screen that names the
         four consequences, which is what "immediate" was decided *with* rather than despite.
 
-        Still genuinely absent: match notification preferences, which need a column `schema.ts`
-        does not have.
+        Match notification preferences now live above as a first-class setting. The stored
+        field and partial profile endpoint already existed; this screen was the missing seam.
       */}
       <View style={styles.danger}>
         <ThemedText type="caption" themeColor="textSecondary">
@@ -275,4 +316,15 @@ const styles = StyleSheet.create({
   // `space-between` so the control sits at the trailing edge, where every other tappable
   // thing on a settings row lives, rather than crowding the word it belongs to.
   appearanceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  notificationCard: {
+    minHeight: 104,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.three,
+    padding: Spacing.three,
+    borderWidth: 1,
+    borderRadius: 16,
+  },
+  notificationCopy: { flex: 1, gap: Spacing.one },
 });

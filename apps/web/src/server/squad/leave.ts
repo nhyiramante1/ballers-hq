@@ -11,7 +11,6 @@ import {
   type Db,
 } from "@campus-ball/db";
 import { acceptsMatchActions } from "@campus-ball/shared/match-rules";
-import { LEGACY_SQUAD_HANDLE } from "@campus-ball/shared/squad";
 import type { LeaveSquadOutcome } from "@campus-ball/shared";
 import { ApiError } from "../errors";
 import { loadMatchForUpdate, recordEvent, type DbLike } from "../match/repository";
@@ -93,7 +92,7 @@ export type SquadDeparture = {
 /** Remove a membership and apply the owner-approved succession rule under one squad lock. */
 export async function removeSquadMembershipLocked(
   tx: DbLike,
-  args: { squadId: string; userId: string; now: Date; allowLegacyDeparture?: boolean },
+  args: { squadId: string; userId: string; now: Date },
 ): Promise<SquadDeparture> {
   const [squad] = await tx
     .select({
@@ -106,10 +105,6 @@ export async function removeSquadMembershipLocked(
     .where(eq(squads.id, args.squadId))
     .for("update");
   if (!squad) throw new ApiError("squad_not_found", "Squad not found");
-  if (!args.allowLegacyDeparture && squad.normalizedHandle === LEGACY_SQUAD_HANDLE) {
-    throw new ApiError("validation_failed", "You cannot leave the squad everyone starts in.");
-  }
-
   const removed = await tx.delete(squadMembers).where(and(
     eq(squadMembers.squadId, args.squadId),
     eq(squadMembers.userId, args.userId),

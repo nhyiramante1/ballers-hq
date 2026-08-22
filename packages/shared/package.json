@@ -19,6 +19,7 @@
     "./time": "./src/time/index.ts",
     "./squad": "./src/squad/index.ts",
     "./linking": "./src/linking/index.ts",
+    "./linking-config": "./src/linking-config.ts",
     "./lineup": "./src/lineup/index.ts",
     "./handles": "./src/handles/index.ts"
   },

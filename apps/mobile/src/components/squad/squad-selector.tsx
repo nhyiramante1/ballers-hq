@@ -1,0 +1,186 @@
+import { initialsFor } from '@campus-ball/shared/avatar';
+import type { Squad } from '@campus-ball/shared/contract';
+import { useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+
+import { ThemedText } from '@/components/themed-text';
+import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+
+export function SquadSelector({
+  squads,
+  selectedId,
+  onSelect,
+  prompt = 'Which squad do you want to view?',
+}: {
+  squads: Squad[];
+  selectedId: string | null;
+  onSelect: (squadId: string) => void;
+  prompt?: string;
+}) {
+  const theme = useTheme();
+  const [open, setOpen] = useState(false);
+  const selected = squads.find((squad) => squad.id === selectedId) ?? squads[0];
+  if (!selected) return null;
+
+  const canChange = squads.length > 1;
+  const memberLabel = squadMemberLabel(selected);
+
+  return (
+    <>
+      <Pressable
+        accessibilityRole={canChange ? 'button' : undefined}
+        accessibilityState={canChange ? { expanded: open } : undefined}
+        accessibilityLabel={canChange
+          ? `${selected.name}, ${memberLabel}. Change squad.`
+          : `${selected.name}, ${memberLabel}`}
+        disabled={!canChange}
+        onPress={() => setOpen(true)}
+        style={({ pressed }) => [
+          styles.trigger,
+          { borderColor: theme.border, backgroundColor: theme.backgroundElement },
+          pressed && styles.pressed,
+        ]}>
+        <SquadAvatar name={selected.name} />
+        <View style={styles.copy}>
+          <ThemedText>{selected.name}</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">{memberLabel}</ThemedText>
+        </View>
+        {canChange && <ThemedText type="smallBold" themeColor="primary">Change</ThemedText>}
+      </Pressable>
+
+      <Modal
+        animationType="fade"
+        onRequestClose={() => setOpen(false)}
+        presentationStyle="overFullScreen"
+        transparent
+        visible={open}>
+        <View style={styles.overlay}>
+          <View style={[styles.sheet, { backgroundColor: theme.background, borderColor: theme.border }]}>
+            <View style={styles.sheetHeader}>
+              <View style={styles.copy}>
+                <ThemedText type="section">Choose squad</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">{prompt}</ThemedText>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close squad selector"
+                onPress={() => setOpen(false)}
+                style={({ pressed }) => [styles.close, { borderColor: theme.border }, pressed && styles.pressed]}>
+                <ThemedText type="smallBold">Close</ThemedText>
+              </Pressable>
+            </View>
+            <ScrollView contentContainerStyle={styles.options}>
+              <View accessibilityRole="radiogroup" style={styles.options}>
+                {squads.map((squad) => {
+                  const isSelected = squad.id === selected.id;
+                  const count = squadMemberLabel(squad);
+                  return (
+                    <Pressable
+                      key={squad.id}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: isSelected }}
+                      aria-checked={isSelected}
+                      accessibilityLabel={`${squad.name}, ${count}`}
+                      onPress={() => {
+                        onSelect(squad.id);
+                        setOpen(false);
+                      }}
+                      style={({ pressed }) => [
+                        styles.option,
+                        {
+                          borderColor: isSelected ? theme.primary : theme.border,
+                          backgroundColor: isSelected ? theme.backgroundSelected : theme.backgroundElement,
+                        },
+                        pressed && styles.pressed,
+                      ]}>
+                      <SquadAvatar name={squad.name} />
+                      <View style={styles.copy}>
+                        <ThemedText themeColor={isSelected ? 'primary' : 'text'}>{squad.name}</ThemedText>
+                        <ThemedText type="small" themeColor="textSecondary">{count}</ThemedText>
+                      </View>
+                      {isSelected && <ThemedText type="smallBold" themeColor="primary">Selected</ThemedText>}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+    </>
+  );
+}
+
+function squadMemberLabel(squad: Squad): string {
+  return `${squad.memberCount} ${squad.memberCount === 1 ? 'member' : 'members'}`;
+}
+
+/** Reserved avatar slot: initials today, a squad image when the contract gains one. */
+function SquadAvatar({ name }: { name: string }) {
+  const theme = useTheme();
+  return (
+    <View
+      aria-hidden
+      style={[styles.avatar, { backgroundColor: theme.backgroundSelected, borderColor: theme.border }]}>
+      <ThemedText type="smallBold" themeColor="textSecondary">{initialsFor(name)}</ThemedText>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  trigger: {
+    minHeight: 60,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    borderWidth: 1,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.one,
+  },
+  avatar: {
+    width: 40,
+    height: 40,
+    flexShrink: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderRadius: 20,
+  },
+  copy: { flex: 1, minWidth: 0 },
+  pressed: { opacity: 0.7 },
+  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.66)' },
+  sheet: {
+    width: '100%',
+    maxWidth: 460,
+    maxHeight: '72%',
+    alignSelf: 'center',
+    gap: Spacing.three,
+    borderWidth: 1,
+    borderTopLeftRadius: Radius.lg,
+    borderTopRightRadius: Radius.lg,
+    paddingHorizontal: Spacing.three,
+    paddingTop: Spacing.three,
+    paddingBottom: Spacing.four,
+  },
+  sheetHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  close: {
+    minHeight: MinTouchTarget,
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderRadius: Radius.pill,
+    paddingHorizontal: Spacing.compact,
+  },
+  options: { gap: Spacing.one },
+  option: {
+    minHeight: 64,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    borderWidth: 1,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.one,
+  },
+});

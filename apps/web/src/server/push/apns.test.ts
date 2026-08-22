@@ -61,6 +61,7 @@ describe("notificationBody", () => {
 
     expect(body).toMatchObject({
       aps: { alert: { title: "Ball in 2 hours", body: "Phi Chi Field at 6:00 PM. Still in?" } },
+      url: "/m/friday-ball",
       slug: "friday-ball",
     });
   });

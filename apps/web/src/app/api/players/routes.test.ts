@@ -28,7 +28,7 @@ const mocks = vi.hoisted(() => ({
   parseId: vi.fn<(value: string) => string>(),
   get: vi.fn<(playerId: string) => Promise<typeof player>>(),
   getMine: vi.fn<(playerId: string) => Promise<typeof mine>>(),
-  list: vi.fn<(squadId?: string, viewerId?: string) => Promise<(typeof player)[]>>(),
+  list: vi.fn<(squadId?: string, viewerId?: string, query?: string) => Promise<(typeof player)[]>>(),
 }));
 
 vi.mock("@/server/http", () => ({
@@ -66,7 +66,7 @@ describe("player routes", () => {
     const response = await listPlayers(request);
 
     expect(mocks.requireUserId).toHaveBeenCalledWith(request);
-    expect(mocks.list).toHaveBeenCalledWith(undefined, USER_ID);
+    expect(mocks.list).toHaveBeenCalledWith(undefined, USER_ID, undefined);
     await expect(response.json()).resolves.toEqual([player]);
   });
 
@@ -75,7 +75,21 @@ describe("player routes", () => {
     await listPlayers(request);
 
     expect(mocks.parseId).toHaveBeenCalledWith(PLAYER_ID);
-    expect(mocks.list).toHaveBeenCalledWith(PLAYER_ID, USER_ID);
+    expect(mocks.list).toHaveBeenCalledWith(PLAYER_ID, USER_ID, undefined);
+  });
+
+  it("passes a trimmed player search to the service", async () => {
+    const request = new Request("https://ball.example/api/players?q=%20Ada%20");
+    await listPlayers(request);
+
+    expect(mocks.list).toHaveBeenCalledWith(undefined, USER_ID, "Ada");
+  });
+
+  it("does not turn a one-character search into a global player listing", async () => {
+    const response = await listPlayers(new Request("https://ball.example/api/players?q=A"));
+
+    expect(mocks.list).not.toHaveBeenCalled();
+    await expect(response.json()).resolves.toEqual([]);
   });
 
   it("validates a player id before loading its detail", async () => {

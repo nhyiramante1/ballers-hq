@@ -215,13 +215,13 @@ describe("squad lifecycle", () => {
     await expectCode(api.renameSquad(created.id, { name: "Too late" }), "squad_archived");
   });
 
-  it("protects the bootstrap squad while new accounts still auto-join it", async () => {
+  it("lets the owner archive the original squad now that membership is explicit", async () => {
     const seed = createFixtureState();
     const squad = seed.squads[0];
     if (!squad) throw new Error("Missing squad fixture");
     squad.createdBy = seed.currentUserId;
 
-    await expectCode(createMockApi(seed).archiveSquad(squad.id), "validation_failed");
+    await expect(createMockApi(seed).archiveSquad(squad.id)).resolves.toMatchObject({ isArchived: true });
   });
 
   it("does not consume an invitation when the squad was archived before acceptance", async () => {

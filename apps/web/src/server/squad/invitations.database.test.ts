@@ -3,7 +3,12 @@ import { accounts, squadInvitations, squadMembers, squads, users } from "@campus
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { inviteToSquad, listMyInvitations, respondToInvitation } from "./invitations";
+import {
+  inviteToSquad,
+  listMyInvitations,
+  listSquadPendingInvitations,
+  respondToInvitation,
+} from "./invitations";
 import { ApiError } from "../errors";
 
 describe("squad invitations against a real database", () => {
@@ -60,6 +65,39 @@ describe("squad invitations against a real database", () => {
     expect(invitations[0]?.squad.name).toBe("Mandem FC");
     expect(invitations[0]?.invitedByName).toBe("Host");
     expect(invitations[0]?.squad.memberCount).toBe(1);
+  });
+
+  it("shows squad members the pending invitations their squad sent", async () => {
+    const host = await seedUser("Host");
+    const teammate = await seedUser("Teammate");
+    const invitee = await seedUser("Invitee");
+    const squad = await seedSquad(host.id, [host.id, teammate.id]);
+    await inviteToSquad(harness.db, {
+      squadId: squad.id, inviterId: teammate.id, inviteeId: invitee.id,
+    });
+
+    const pending = await listSquadPendingInvitations(harness.db, {
+      squadId: squad.id,
+      viewerId: host.id,
+    });
+
+    expect(pending).toHaveLength(1);
+    expect(pending[0]?.invitee).toMatchObject({ id: invitee.id, displayName: "Invitee" });
+  });
+
+  it("does not expose a squad's pending invitations to a non-member", async () => {
+    const host = await seedUser("Host");
+    const outsider = await seedUser("Outsider");
+    const invitee = await seedUser("Invitee");
+    const squad = await seedSquad(host.id, [host.id]);
+    await inviteToSquad(harness.db, {
+      squadId: squad.id, inviterId: host.id, inviteeId: invitee.id,
+    });
+
+    await expect(listSquadPendingInvitations(harness.db, {
+      squadId: squad.id,
+      viewerId: outsider.id,
+    })).rejects.toMatchObject({ code: "not_a_squad_member" });
   });
 
   /**

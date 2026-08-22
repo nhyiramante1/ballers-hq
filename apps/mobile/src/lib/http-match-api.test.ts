@@ -131,6 +131,7 @@ describe('createHttpMatchApi', () => {
       memberCount: 8,
       isArchived: false,
       isOwner: true,
+      viewerRole: 'owner' as const,
     };
     const archived = { ...renamed, isArchived: true };
     const fetcher = vi.fn()

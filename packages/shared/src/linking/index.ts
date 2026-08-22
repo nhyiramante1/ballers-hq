@@ -7,6 +7,7 @@
  */
 
 import { SITE_URL } from "../config";
+export { SHARE_PATH_PREFIX } from "../linking-config";
 
 /**
  * The canonical link for a match, shared into a chat and typed into "Open in app".
@@ -42,8 +43,6 @@ export function publicMatchUrl(slug: string): string {
  * segment-anchored. The two platforms specify path matching differently, which is exactly
  * how one of them ends up quietly wider than the other.
  */
-export const SHARE_PATH_PREFIX = "/m/";
-
 /**
  * Android's rule, as a function, so a test can ask about real paths instead of about a
  * string. Deliberately literal `startsWith` rather than a regex or a segment split: the

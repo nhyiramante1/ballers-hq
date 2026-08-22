@@ -27,6 +27,7 @@ const squad = {
   memberCount: 8,
   isArchived: false,
   isOwner: true,
+  viewerRole: "owner" as const,
 };
 const context = { params: Promise.resolve({ id: squadId }) };
 

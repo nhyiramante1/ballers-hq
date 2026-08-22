@@ -81,8 +81,8 @@ describe('orderMySquads', () => {
 });
 
 describe("canLeaveSquad", () => {
-  it("refuses the squad everyone is backfilled onto", () => {
-    expect(canLeaveSquad({ handle: LEGACY_SQUAD_HANDLE })).toBe(false);
+  it("allows the original squad now that joining it is explicit", () => {
+    expect(canLeaveSquad({ handle: LEGACY_SQUAD_HANDLE })).toBe(true);
   });
 
   it("allows an ordinary squad", () => {

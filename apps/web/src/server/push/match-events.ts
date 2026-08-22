@@ -1,16 +1,17 @@
 import { eq } from "drizzle-orm";
-import { matchPlayers, matches, venues, type Db } from "@campus-ball/db";
+import { matchPlayers, matches, squadMembers, venues, type Db } from "@campus-ball/db";
 import { countsAsConfirmed } from "@campus-ball/shared/match-rules";
 import type { ApnsSender, PushNotification } from "./apns";
 import { sendMatchNotification, type PushDeliveryResult } from "./transactional";
 
-type MatchPushFacts = { slug: string; venueName: string; hostId: string };
+type MatchPushFacts = { slug: string; venueName: string; hostId: string; squadId: string };
 
 async function matchFacts(db: Db, matchId: string): Promise<MatchPushFacts | null> {
   const [row] = await db.select({
     slug: matches.slug,
     venueName: venues.name,
     hostId: matches.hostId,
+    squadId: matches.squadId,
   }).from(matches)
     .innerJoin(venues, eq(venues.id, matches.venueId))
     .where(eq(matches.id, matchId));
@@ -52,6 +53,51 @@ export async function notifyMatchLocked(
     return sendMatchNotification(db, sender, await confirmedUserIds(db, matchId), {
       title: "Match is on",
       body: `${facts.venueName} has enough players. Your place is confirmed.`,
+      slug: facts.slug,
+    });
+  });
+}
+
+export async function notifyMatchCreated(
+  db: Db,
+  sender: ApnsSender | null,
+  matchId: string,
+  creatorId: string,
+): Promise<PushDeliveryResult> {
+  return bestEffort(async () => {
+    const facts = await matchFacts(db, matchId);
+    if (!facts) return nothing();
+    const members = await db.select({ userId: squadMembers.userId })
+      .from(squadMembers)
+      .where(eq(squadMembers.squadId, facts.squadId));
+    return sendMatchNotification(
+      db,
+      sender,
+      members.flatMap((member) => member.userId === creatorId ? [] : [member.userId]),
+      {
+        title: "New ball called",
+        body: `${facts.venueName} needs players. Tap to RSVP.`,
+        slug: facts.slug,
+      },
+    );
+  });
+}
+
+export async function notifyLineupReleased(
+  db: Db,
+  sender: ApnsSender | null,
+  matchId: string,
+  userIds: readonly string[],
+  updated = false,
+): Promise<PushDeliveryResult> {
+  return bestEffort(async () => {
+    const facts = await matchFacts(db, matchId);
+    if (!facts) return nothing();
+    return sendMatchNotification(db, sender, userIds, {
+      title: updated ? "Your lineup changed" : "Lineup is ready",
+      body: updated
+        ? `${facts.venueName} has an updated formation. Tap to see your place.`
+        : `${facts.venueName} has teams and a formation. Tap to see your place.`,
       slug: facts.slug,
     });
   });

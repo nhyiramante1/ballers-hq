@@ -6,6 +6,8 @@ import type {
   LeaveSquadOutcome,
   Squad,
   SquadInvitation,
+  SquadPendingInvitation,
+  SquadMember,
   SquadSearchResult,
   CheckInInput,
   ClaimRoleInput,
@@ -46,6 +48,7 @@ import { LEGACY_SQUAD_HANDLE, normalizeSquadHandle } from "../squad";
 import { balanceLineup } from "../lineup";
 import {
   createFixtureState,
+  createReviewFixtureState,
   fixtureVenues,
   type MockPlayerFixture,
   type MockPushToken,
@@ -55,7 +58,7 @@ import {
 } from "./fixtures";
 
 export type { MockPushToken, MockRating, MockState } from "./fixtures";
-export { createFixtureState, FIXTURE_ANCHOR } from "./fixtures";
+export { createFixtureState, createReviewFixtureState, FIXTURE_ANCHOR } from "./fixtures";
 
 /*
  * NOTE — cross-lane edit, 2026-08-13.
@@ -154,6 +157,7 @@ export interface MatchApi {
   updateProfile(input: UpdateProfileInput): Promise<MyProfile>;
   /** CV-79: unfiltered is every registered profile; a squad id narrows it to that squad. */
   listPlayers(squadId?: string): Promise<PlayerSummary[]>;
+  searchPlayers(query: string): Promise<PlayerSummary[]>;
   /** CV-82. One player's card, for the profile a squadmate can open. */
   getPlayer(playerId: string): Promise<PlayerSummary>;
   registerPushToken(input: RegisterPushTokenInput): Promise<PushTokenRegistration>;
@@ -176,6 +180,14 @@ export interface MatchApi {
   joinSquad(squadId: string): Promise<Squad>;
   /** CV-77. Ask somebody into a squad you are in. `inviteeId` is a user id. */
   inviteToSquad(squadId: string, inviteeId: string): Promise<void>;
+  /** Pending invitations sent by a squad. Any current member may read this list. */
+  listSquadPendingInvitations(squadId: string): Promise<SquadPendingInvitation[]>;
+  /** Private squad roster including each member's authority. */
+  listSquadMembers(squadId: string): Promise<SquadMember[]>;
+  /** Owner-only manager promotion/demotion. */
+  updateSquadMemberRole(squadId: string, userId: string, role: "manager" | "member"): Promise<SquadMember[]>;
+  /** Owner/manager removal, subject to role hierarchy. */
+  removeSquadMember(squadId: string, userId: string): Promise<SquadMember[]>;
   /** CV-77. The invitations waiting on you — never anybody else's. */
   listMyInvitations(): Promise<SquadInvitation[]>;
   /** Accepting joins the squad; declining records the no so nobody is asked on a loop. */
@@ -240,6 +252,8 @@ function copy<T>(value: T): T {
  * re-derived per surface, which is how `canApproveGuest` drifted from the server in CV-30.
  */
 function toSquad(squad: MockSquad, viewerId: string): Squad {
+  const viewerRole = squad.memberRoles?.[viewerId]
+    ?? (squad.createdBy === viewerId ? "owner" : "member");
   return {
     id: squad.id,
     name: squad.name,
@@ -247,7 +261,19 @@ function toSquad(squad: MockSquad, viewerId: string): Squad {
     memberCount: squad.memberIds.length,
     isArchived: squad.archivedAt !== null,
     isOwner: squad.createdBy === viewerId,
+    viewerRole,
   };
+}
+
+function mockSquadRole(squad: MockSquad, userId: string): "owner" | "manager" | "member" {
+  return squad.memberRoles?.[userId] ?? (squad.createdBy === userId ? "owner" : "member");
+}
+
+function mockSquadMembers(state: MockState, squad: MockSquad): SquadMember[] {
+  return squad.memberIds.flatMap((userId) => {
+    const player = state.players.find((candidate) => candidate.id === userId);
+    return player ? [{ player: copy(player), role: mockSquadRole(squad, userId) }] : [];
+  });
 }
 
 function cloneState(seed: MockState): MockState {
@@ -327,6 +353,12 @@ function recompute(
 
   return {
     ...match,
+    players: match.players.map((player) => ({
+      ...player,
+      rating: players.find((profile) => profile.id === player.userId)?.rating ?? null,
+      jerseyNo: players.find((profile) => profile.id === player.userId)?.jerseyNo ?? null,
+      preferredPositions: players.find((profile) => profile.id === player.userId)?.positions ?? [],
+    })),
     lineup: { ...match.lineup, isStale: lineupIsStale },
     ratingReceived: receivedRatingResult({
       eligible: ratingResultEligible,
@@ -480,8 +512,10 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
   }
 
   function assertLineupWriteAllowed(match: MatchDetail): void {
-    if (match.hostId !== state.currentUserId) {
-      throw new ApiClientError("forbidden", "Only the host can change the lineup");
+    const squad = state.squads.find((candidate) => candidate.id === match.squad.id);
+    const viewerRole = squad === undefined ? null : mockSquadRole(squad, state.currentUserId);
+    if (match.hostId !== state.currentUserId && viewerRole !== "owner" && viewerRole !== "manager") {
+      throw new ApiClientError("forbidden", "Only the match host, squad owner, or squad manager can change the lineup");
     }
     if (match.status === "cancelled") {
       throw new ApiClientError("match_cancelled", "This match was cancelled");
@@ -491,9 +525,6 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
     }
     if (match.lockedAt === null) {
       throw new ApiClientError("validation_failed", "The match must lock before teams are generated");
-    }
-    if (match.teamMode !== "auto") {
-      throw new ApiClientError("validation_failed", "This match is not using automatic teams");
     }
   }
 
@@ -527,9 +558,6 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
     }
     for (const team of ["a", "b"] as const) {
       const rows = input.assignments.filter((assignment) => assignment.team === team);
-      if (rows.length > 0 && rows.filter((assignment) => assignment.slot.position === "gk").length !== 1) {
-        throw new ApiClientError("validation_failed", "Each team needs one goalkeeper slot");
-      }
       for (const position of ["gk", "def", "mid", "fwd"] as const) {
         const ordinals = rows.filter((row) => row.slot.position === position)
           .map((row) => row.slot.ordinal).sort((left, right) => left - right);
@@ -540,7 +568,12 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
     }
   }
 
-  function storeLineup(match: MatchDetail, assignments: SaveLineupInput["assignments"], generated: boolean): MatchDetail {
+  function storeLineup(
+    match: MatchDetail,
+    assignments: SaveLineupInput["assignments"],
+    generated: boolean,
+    teamColours?: SaveLineupInput["teamColours"],
+  ): MatchDetail {
     const byPlayer = new Map(assignments.map((assignment) => [assignment.playerId, assignment]));
     for (const player of match.players) {
       const assignment = byPlayer.get(player.id);
@@ -550,10 +583,12 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
     const now = state.now.toISOString();
     match.lineup = {
       revision: match.lineup.revision + 1,
-      generatedAt: generated ? now : match.lineup.generatedAt,
+      generatedAt: match.lineup.generatedAt ?? now,
       updatedAt: now,
       isStale: false,
+      teamColours: teamColours ?? match.lineup.teamColours,
     };
+    match.teamMode = generated ? "auto" : "draft";
     return updated(match);
   }
 
@@ -683,7 +718,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
         notes: input.notes,
         counts: { confirmed: 1, guestsPending: 0, expectedTurnout: null, checkedIn: 0 },
         ratingReceived: null,
-        lineup: { revision: 0, generatedAt: null, updatedAt: null, isStale: false },
+        lineup: { revision: 0, generatedAt: null, updatedAt: null, isStale: false, teamColours: { a: "green", b: "white" } },
         players: [{
           id: createId(),
           userId: host.id,
@@ -814,14 +849,11 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
     async saveLineup(matchId, input) {
       const match = findMatch(matchId);
       assertLineupWriteAllowed(match);
-      if (match.lineup.generatedAt === null) {
-        throw new ApiClientError("validation_failed", "Generate teams before adjusting the lineup");
-      }
       if (input.expectedRevision !== match.lineup.revision) {
         throw new ApiClientError("lineup_conflict", "The lineup changed. Refresh before saving");
       }
       validateCompleteLineup(match, input);
-      return storeLineup(match, input.assignments, false);
+      return storeLineup(match, input.assignments, false, input.teamColours);
     },
 
     async cancelMatch(matchId) {
@@ -1233,6 +1265,16 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       );
     },
 
+    async searchPlayers(query: string) {
+      const normalized = query.trim().toLocaleLowerCase();
+      if (normalized.length < 2) return [];
+      const players = await this.listPlayers();
+      return players.filter((player) => (
+        player.displayName.toLocaleLowerCase().includes(normalized)
+        || player.snapHandle?.toLocaleLowerCase().includes(normalized)
+      )).slice(0, 20);
+    },
+
     /**
      * Registration is an upsert keyed on the **token**, not on the user, and the mock
      * models that deliberately because it is the half that can leak.
@@ -1331,6 +1373,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
         handle,
         createdBy: state.currentUserId,
         memberIds: [state.currentUserId],
+        memberRoles: { [state.currentUserId]: "owner" as const },
         archivedAt: null,
       };
       state.squads.push(squad);
@@ -1363,12 +1406,6 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       if (!squad) throw new ApiClientError("squad_not_found", "Squad not found");
       if (squad.createdBy !== state.currentUserId) {
         throw new ApiClientError("forbidden", "Only the squad owner can archive it");
-      }
-      if (squad.handle === LEGACY_SQUAD_HANDLE) {
-        throw new ApiClientError(
-          "validation_failed",
-          "The original squad cannot be archived while new accounts still join it automatically",
-        );
       }
       squad.archivedAt ??= state.now.toISOString();
       return toSquad(squad, state.currentUserId);
@@ -1428,6 +1465,81 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       void invitee;
     },
 
+    async listSquadPendingInvitations(squadId) {
+      const squad = state.squads.find((row) => row.id === squadId);
+      if (!squad) throw new ApiClientError("squad_not_found", "Squad not found");
+      if (!squad.memberIds.includes(state.currentUserId)) {
+        throw new ApiClientError("not_a_squad_member", "You are not in this squad");
+      }
+      return copy(state.squadInvitations.flatMap((invitation) => {
+        if (invitation.view.squad.id !== squadId || invitation.status !== "pending") return [];
+        const invitee = state.players.find((player) => player.id === invitation.inviteeId);
+        if (!invitee) return [];
+        return [{
+          id: invitation.id,
+          invitee: {
+            id: invitee.id,
+            displayName: invitee.displayName,
+            avatarUrl: invitee.avatarUrl,
+          },
+          createdAt: invitation.view.createdAt,
+        }];
+      }));
+    },
+
+    async listSquadMembers(squadId) {
+      const squad = state.squads.find((row) => row.id === squadId);
+      if (!squad) throw new ApiClientError("squad_not_found", "Squad not found");
+      if (!squad.memberIds.includes(state.currentUserId)) {
+        throw new ApiClientError("not_a_squad_member", "You are not in this squad");
+      }
+      return mockSquadMembers(state, squad);
+    },
+
+    async updateSquadMemberRole(squadId, userId, role) {
+      const squad = state.squads.find((row) => row.id === squadId);
+      if (!squad) throw new ApiClientError("squad_not_found", "Squad not found");
+      if (squad.createdBy !== state.currentUserId) {
+        throw new ApiClientError("forbidden", "Only the squad owner can change managers");
+      }
+      if (!squad.memberIds.includes(userId)) {
+        throw new ApiClientError("not_found", "Squad member not found");
+      }
+      if (userId === squad.createdBy) {
+        throw new ApiClientError("validation_failed", "The squad owner cannot be demoted");
+      }
+      squad.memberRoles ??= { [squad.createdBy]: "owner" };
+      squad.memberRoles[userId] = role;
+      return mockSquadMembers(state, squad);
+    },
+
+    async removeSquadMember(squadId, userId) {
+      const squad = state.squads.find((row) => row.id === squadId);
+      if (!squad) throw new ApiClientError("squad_not_found", "Squad not found");
+      const actorRole = mockSquadRole(squad, state.currentUserId);
+      const targetRole = mockSquadRole(squad, userId);
+      if (actorRole === "member" || (actorRole === "manager" && targetRole !== "member")) {
+        throw new ApiClientError("forbidden", "You cannot remove this squad member");
+      }
+      if (targetRole === "owner") {
+        throw new ApiClientError("validation_failed", "Transfer ownership before removing the owner");
+      }
+      if (!squad.memberIds.includes(userId)) {
+        throw new ApiClientError("not_found", "Squad member not found");
+      }
+      squad.memberIds = squad.memberIds.filter((id) => id !== userId);
+      if (squad.memberRoles) delete squad.memberRoles[userId];
+      for (const match of state.matches) {
+        if (match.squad.id !== squadId || !acceptsMatchActions(match.status)) continue;
+        const removed = match.players.find((player) => player.userId === userId);
+        if (!removed) continue;
+        match.players = match.players.filter((player) => player.userId !== userId);
+        if (removed.team !== null || removed.lineupSlot !== null) match.lineup.isStale = true;
+        updated(match);
+      }
+      return mockSquadMembers(state, squad);
+    },
+
     async listMyInvitations() {
       return state.squadInvitations
         .filter((invitation) => invitation.inviteeId === state.currentUserId
@@ -1465,6 +1577,8 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
         }
         if (!squad.memberIds.includes(state.currentUserId)) {
           squad.memberIds.push(state.currentUserId);
+          squad.memberRoles ??= { [squad.createdBy]: "owner" };
+          squad.memberRoles[state.currentUserId] = "member";
         }
       }
       invitation.status = accept ? "accepted" : "declined";
@@ -1478,6 +1592,8 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       }
       if (!squad.memberIds.includes(state.currentUserId)) {
         squad.memberIds.push(state.currentUserId);
+        squad.memberRoles ??= { [squad.createdBy]: "owner" };
+        squad.memberRoles[state.currentUserId] = "member";
       }
       return toSquad(squad, state.currentUserId);
     },

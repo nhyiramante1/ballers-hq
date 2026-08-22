@@ -1,7 +1,7 @@
 import { APP_NAME } from '@campus-ball/shared/config';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { AppleSignInButton } from '@/components/auth/apple-sign-in-button';
 import { ThemedText } from '@/components/themed-text';
@@ -9,7 +9,10 @@ import { ActionButton } from '@/components/ui/action-button';
 import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { useAuthClient } from '@/providers/auth-session-provider';
+import { useMatchApi } from '@/hooks/use-match-api';
+import { useExperienceMode } from '@/providers/experience-mode-provider';
 import { PROVIDER_LABEL, signInLanding, startSocialSignIn, type SocialProvider } from '@/view-models/sign-in';
+import { needsOnboarding } from '@/view-models/onboarding';
 
 /**
  * Signing in, on the phone.
@@ -29,10 +32,17 @@ import { PROVIDER_LABEL, signInLanding, startSocialSignIn, type SocialProvider }
  */
 export default function SignInScreen() {
   const authClient = useAuthClient();
+  const api = useMatchApi();
+  const { browseAsGuest, returnToChoices } = useExperienceMode();
   const [pending, setPending] = useState<SocialProvider | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const localBrowserPreview = Platform.OS === 'web' && __DEV__ && !process.env.EXPO_PUBLIC_API_URL;
 
   async function signIn(provider: SocialProvider) {
+    if (localBrowserPreview) {
+      setError(`Sign-in is not connected in this local browser preview. Use an installed ${APP_NAME} development build.`);
+      return;
+    }
     setPending(provider);
     setError(null);
     // Both wrapped, and the asymmetry that used to be here is settled rather than tidied.
@@ -52,6 +62,16 @@ export default function SignInScreen() {
       setError(outcome.message);
       setPending(null);
       return;
+    }
+    try {
+      const profile = await api.me();
+      if (needsOnboarding(profile.onboardingVersion)) {
+        router.replace('/onboarding');
+        return;
+      }
+    } catch {
+      // The normal landing screens already explain a profile/network load failure. A valid
+      // session should not be held on the sign-in screen after the provider completed.
     }
     // The path CV-13 never wrote. Everything in that branch reasoned about failure —
     // clearing pending, staying silent on cancellation, not stranding anyone — and left
@@ -87,12 +107,18 @@ export default function SignInScreen() {
           and Apple renders first. Both disable while either is in flight, because two
           concurrent OAuth flows overwrite each other's `state` and would open two browsers
           over the app. */}
-      <AppleSignInButton disabled={pending !== null} onPress={() => signIn('apple')} />
+      <AppleSignInButton disabled={pending !== null || localBrowserPreview} onPress={() => signIn('apple')} />
       <ActionButton
         label={pending === 'google' ? 'Opening…' : PROVIDER_LABEL.google}
-        disabled={pending !== null}
+        disabled={pending !== null || localBrowserPreview}
         onPress={() => signIn('google')}
       />
+
+      {localBrowserPreview && (
+        <ThemedText type="small" themeColor="textSecondary">
+          This local browser is for UI review. Google and Apple sign-in open from an installed development build.
+        </ThemedText>
+      )}
 
       {error && (
         <ThemedText accessibilityRole="alert" themeColor="warning">
@@ -102,24 +128,20 @@ export default function SignInScreen() {
 
       <View style={styles.footnote}>
         <ThemedText type="small" themeColor="textSecondary">
-          Only here to see a match someone shared? You do not need an account — open their
-          link and tap in as a guest.
+          Not ready to join a squad? Browse the complete fictional demo app first.
         </ThemedText>
       </View>
 
-      <ActionButton label="Not now" tone="secondary" onPress={() => router.back()} />
+      <ActionButton
+        label="Browse the demo app"
+        tone="secondary"
+        onPress={() => {
+          browseAsGuest();
+          router.replace('/');
+        }}
+      />
+      <ActionButton label="Back to entry choices" tone="secondary" onPress={returnToChoices} />
 
-      {/* The OAuth round-trip diagnostic, kept after CV-15 rather than removed with it —
-          `APPLE_CLIENT_SECRET` expires every six months with no failing test, and the
-          symptom will look exactly like CV-15 did. Development builds only, so it cannot
-          ship, and it has to be reachable from a phone with no Metro console. */}
-      {__DEV__ && (
-        <ActionButton
-          label="Trace sign-in (dev)"
-          tone="secondary"
-          onPress={() => router.push('/sign-in-trace')}
-        />
-      )}
     </Screen>
   );
 }

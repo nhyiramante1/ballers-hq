@@ -14,7 +14,9 @@ import type { ApnsSender, PushNotification } from "./apns";
 import {
   notifyGuestRequest,
   notifyHostTransferred,
+  notifyLineupReleased,
   notifyMatchCancelled,
+  notifyMatchCreated,
   notifyMatchLocked,
 } from "./match-events";
 
@@ -61,6 +63,7 @@ describe("transactional match notifications against a real database", () => {
   async function seededMatch() {
     const host = await player("Host");
     const optedOut = await player("Quiet", false);
+    const audience = await player("Audience");
     const [squad] = await harness.db.insert(squads).values({
       name: "Squad",
       normalizedHandle: `squad-${crypto.randomUUID().slice(0, 8)}`,
@@ -76,6 +79,7 @@ describe("transactional match notifications against a real database", () => {
     await harness.db.insert(squadMembers).values([
       { squadId: squad.id, userId: host.id },
       { squadId: squad.id, userId: optedOut.id },
+      { squadId: squad.id, userId: audience.id },
     ]);
     const [match] = await harness.db.insert(matches).values({
       slug: `ball-${crypto.randomUUID().slice(0, 8)}`,
@@ -92,7 +96,7 @@ describe("transactional match notifications against a real database", () => {
       { matchId: match.id, userId: host.id, rsvp: "in", source: "app", isVerified: true },
       { matchId: match.id, userId: optedOut.id, rsvp: "in", source: "app", isVerified: true },
     ]);
-    return { host, optedOut, match };
+    return { host, optedOut, audience, match };
   }
 
   it("sends lock and cancellation only to opted-in confirmed accounts", async () => {
@@ -121,6 +125,31 @@ describe("transactional match notifications against a real database", () => {
     );
 
     expect(fake.calls[0]?.notification.body).toContain("previous host dropped out");
+  });
+
+  it("announces a new match to opted-in squadmates but not its creator", async () => {
+    const { host, match } = await seededMatch();
+    const fake = sender();
+
+    await notifyMatchCreated(harness.db, fake.send, match.id, host.id);
+
+    expect(fake.calls[0]?.tokens).toEqual(["token-Audience"]);
+    expect(fake.calls[0]?.notification).toMatchObject({
+      title: "New ball called",
+      slug: match.slug,
+    });
+  });
+
+  it("sends lineup release and update copy only to the supplied opted-in players", async () => {
+    const { host, optedOut, match } = await seededMatch();
+    const fake = sender();
+
+    await notifyLineupReleased(harness.db, fake.send, match.id, [host.id, optedOut.id]);
+    await notifyLineupReleased(harness.db, fake.send, match.id, [host.id], true);
+
+    expect(fake.calls.map((call) => call.tokens)).toEqual([["token-Host"], ["token-Host"]]);
+    expect(fake.calls.map((call) => call.notification.title))
+      .toEqual(["Lineup is ready", "Your lineup changed"]);
   });
 
   it("sends a guest request to the host without pretending the guest has a device", async () => {

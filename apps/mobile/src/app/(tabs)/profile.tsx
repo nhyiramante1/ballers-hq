@@ -12,7 +12,7 @@ import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { createRefreshTracker } from '@/hooks/use-match-refresh';
-import { badgeLabel, punctualityCopy, showRateCopy } from '@/view-models/player';
+import { punctualityCopy, showRateCopy } from '@/view-models/player';
 import { isSignedOutFailure, loadFailureMessage } from '@/view-models/load-failure';
 
 /**
@@ -130,13 +130,11 @@ export default function ProfileScreen() {
 
           <View style={styles.reliability}>
             <ReliabilityBadge badge={player.badge} />
-            <ThemedText themeColor="textSecondary">{badgeLabel(player.badge)}</ThemedText>
           </View>
 
           <View style={styles.stats}>
             <StatTile label="Turning up" value={showRateCopy(player.showRate, player.matchesPlayed)} />
             <StatTile label="Timing" value={punctualityCopy(player.punctualityMinutes)} />
-            <StatTile label="Matches played" value={String(player.matchesPlayed)} />
           </View>
 
           {/* Below the card, not beside it. This tab's subject is how you are doing;
@@ -156,5 +154,5 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   reliability: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
-  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  stats: { flexDirection: 'row', gap: Spacing.two },
 });

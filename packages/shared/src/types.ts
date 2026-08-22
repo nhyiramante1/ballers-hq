@@ -49,6 +49,10 @@ export type Position = (typeof POSITION)[number];
 export const RELIABILITY_BADGE = ["new", "always", "usually", "flaky"] as const;
 export type ReliabilityBadge = (typeof RELIABILITY_BADGE)[number];
 
+/** Squad authority. Ownership is singular; managers may maintain ordinary members. */
+export const SQUAD_ROLE = ["owner", "manager", "member"] as const;
+export type SquadRole = (typeof SQUAD_ROLE)[number];
+
 /** Rating bounds. Everyone starts at START_RATING; no seeding. */
 export const MIN_RATING = 50;
 export const MAX_RATING = 99;
@@ -74,7 +78,7 @@ export const STARS_MIN = 1;
 export const STARS_MAX = 5;
 
 /** Below this many completed matches a player's rating is provisional. */
-export const PROVISIONAL_MATCHES = 5;
+export const PROVISIONAL_MATCHES = 3;
 
 /** Check-in opens this long before kickoff and stays open until the match ends. */
 export const CHECKIN_OPENS_MINUTES_BEFORE = 30;

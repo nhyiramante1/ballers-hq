@@ -33,7 +33,7 @@ import { excludeDemoMatches } from "../demo-match/config";
 import { scheduleMatchReminders } from "../qstash/service";
 import { loadHistories, toPlayerSummary } from "../player/service";
 import { ratingWindowIsOpen, scheduledRatingRevealAt } from "../rating/service";
-import { isLockEffect, notifyMatchLocked } from "../push/match-events";
+import { isLockEffect, notifyMatchCreated, notifyMatchLocked } from "../push/match-events";
 import { bestEffortApnsSender } from "../push/runtime";
 import { loadMatchForUpdate, recordEvent, type DbLike } from "./repository";
 import { applyStatusTransition } from "./transition";
@@ -195,6 +195,9 @@ function toMatchPlayer(
       ? { position: row.lineupPosition, ordinal: row.lineupOrdinal }
       : null,
     badge: summary?.badge ?? "new",
+    rating: summary?.rating ?? null,
+    jerseyNo: summary?.jerseyNo ?? null,
+    preferredPositions: summary?.positions ?? [],
   };
 }
 
@@ -296,6 +299,10 @@ async function loadDetail(
     .from(matches)
     .where(and(eq(matches.id, matchId), visibleToViewer(db, userId)));
   if (!visible) throw new ApiError("not_found", "Match not found");
+  const [viewerMembership] = await db
+    .select({ role: squadMembers.role })
+    .from(squadMembers)
+    .where(and(eq(squadMembers.squadId, base.match.squadId), eq(squadMembers.userId, userId)));
 
   /**
    * CV-85. Only this viewer's rows: ratings are double-blind until the reveal, so a query that
@@ -430,9 +437,11 @@ async function loadDetail(
         eligibleLineupIds.size !== assignedLineupIds.size ||
         [...eligibleLineupIds].some((id) => !assignedLineupIds.has(id))
       ),
+      teamColours: { a: base.match.teamAColour, b: base.match.teamBColour },
     },
     viewer: {
       isHost: base.match.hostId === userId,
+      canEditLineup: base.match.hostId === userId || viewerMembership?.role === "owner" || viewerMembership?.role === "manager",
       rsvp: viewerPlayer?.rsvp ?? null,
       canCheckIn:
         canCheckInStatus &&
@@ -666,6 +675,9 @@ export function createMatchService(db: Db = getDb()): MatchService {
           throw error;
         }
       }
+      // Creation and mandatory reminder scheduling are both complete. Notify only now: if
+      // scheduling failed above, the compensating delete means there is no match to announce.
+      await notifyMatchCreated(db, bestEffortApnsSender(), id, userId);
       return loadDetail(db, id, userId);
     },
 

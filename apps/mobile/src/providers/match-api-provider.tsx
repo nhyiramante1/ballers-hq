@@ -1,14 +1,20 @@
-import { createFixtureState, createMockApi, type MatchApi } from '@campus-ball/shared/mock';
+import { createMockApi, createReviewFixtureState, type MatchApi } from '@campus-ball/shared/mock';
 import { SITE_URL } from '@campus-ball/shared/config';
 import { createContext, type PropsWithChildren, useRef } from 'react';
 
 import { createHttpMatchApi } from '@/lib/http-match-api';
-import { AuthSessionProvider, getAuthCookie } from '@/providers/auth-session-provider';
+import { getAuthCookie } from '@/providers/auth-session-provider';
+import { type ExperienceMode, useExperienceMode } from '@/providers/experience-mode-provider';
 
 export const MatchApiContext = createContext<MatchApi | null>(null);
 
-export function configuredApi(): MatchApi {
+export function configuredApi(experienceMode: ExperienceMode = 'real'): MatchApi {
   const mode = process.env.EXPO_PUBLIC_MATCH_API;
+  // Guest mode is a hard data boundary, not merely a visual label. Even a production build
+  // configured for the live API receives a fresh in-memory world here.
+  if (experienceMode === 'guest') {
+    return createMockApi(createReviewFixtureState(new Date()));
+  }
   // Development remains demoable offline. Set EXPO_PUBLIC_MATCH_API=real to exercise
   // the server locally; production builds use HTTP unless explicitly set to mock.
   // Anchored to the real clock, not to the fixtures' historic default. CB-29: the demo
@@ -17,7 +23,7 @@ export function configuredApi(): MatchApi {
   // whether there is a ball on. Tests still call `createFixtureState()` bare and get the
   // fixed anchor, so this moves the app without moving their determinism.
   if (mode === 'mock' || (__DEV__ && mode !== 'real')) {
-    return createMockApi(createFixtureState(new Date()));
+    return createMockApi(createReviewFixtureState(new Date()));
   }
 
   // SITE_URL is the deployed API origin, so real mode works in a native build without
@@ -28,12 +34,12 @@ export function configuredApi(): MatchApi {
 }
 
 export function MatchApiProvider({ children }: PropsWithChildren) {
+  const { mode } = useExperienceMode();
   const apiRef = useRef<MatchApi | null>(null);
-  apiRef.current ??= configuredApi();
+  // While the entry choice is visible, keep the navigator on mock data underneath it. That
+  // preserves Expo Router's always-mounted root without letting a pre-choice screen make a
+  // live request. Choosing either mode remounts this provider with the intended client.
+  apiRef.current ??= configuredApi(mode ?? 'guest');
 
-  return (
-    <AuthSessionProvider>
-      <MatchApiContext.Provider value={apiRef.current}>{children}</MatchApiContext.Provider>
-    </AuthSessionProvider>
-  );
+  return <MatchApiContext.Provider value={apiRef.current}>{children}</MatchApiContext.Provider>;
 }

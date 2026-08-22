@@ -89,36 +89,36 @@ describe("Better Auth application bootstrap against a real database", () => {
     return userId;
   }
 
-  it("creates the profile and legacy membership in the adapter transaction", async () => {
-    const { squad } = await seedLegacySquad();
+  it("creates the profile without assigning a squad", async () => {
+    await seedLegacySquad();
     const userId = await createNewAccount();
 
     await expect(harness.db.select().from(profiles).where(eq(profiles.userId, userId)))
       .resolves.toMatchObject([{ userId, displayName: "New Player" }]);
     await expect(harness.db.select().from(squadMembers).where(eq(squadMembers.userId, userId)))
-      .resolves.toMatchObject([{ squadId: squad.id, userId }]);
+      .resolves.toEqual([]);
   });
 
-  it("lets a brand-new account list a legacy match immediately", async () => {
+  it("does not show legacy matches until the new account joins that squad", async () => {
     const { owner, squad } = await seedLegacySquad();
     const match = await seedLegacyMatch(squad.id, owner.id);
     const userId = await createNewAccount();
 
-    await expect(createMatchService(harness.db).list(userId)).resolves.toEqual(
+    await expect(createMatchService(harness.db).list(userId)).resolves.not.toEqual(
       expect.arrayContaining([expect.objectContaining({ id: match.id })]),
     );
   });
 
-  it("lets a brand-new account open a legacy match by shared slug immediately", async () => {
+  it("does not open a private legacy match until the new account joins that squad", async () => {
     const { owner, squad } = await seedLegacySquad();
     const match = await seedLegacyMatch(squad.id, owner.id);
     const userId = await createNewAccount();
 
     await expect(createMatchService(harness.db).getBySlug(match.slug, userId))
-      .resolves.toMatchObject({ id: match.id });
+      .rejects.toMatchObject({ code: "not_found" });
   });
 
-  it("rolls the profile back when the required legacy squad is missing", async () => {
+  it("creates the account when no squad exists yet", async () => {
     const userId = crypto.randomUUID();
     const adapter = profileAwareDrizzleAdapter(harness.db)({} as BetterAuthOptions);
 
@@ -133,10 +133,10 @@ describe("Better Auth application bootstrap against a real database", () => {
         updatedAt: new Date(),
       },
       forceAllowId: true,
-    })).rejects.toMatchObject({ code: "internal_error" });
+    })).resolves.toBeDefined();
 
-    await expect(harness.db.select().from(users).where(eq(users.id, userId))).resolves.toEqual([]);
+    await expect(harness.db.select().from(users).where(eq(users.id, userId))).resolves.toHaveLength(1);
     await expect(harness.db.select().from(profiles).where(eq(profiles.userId, userId)))
-      .resolves.toEqual([]);
+      .resolves.toHaveLength(1);
   });
 });

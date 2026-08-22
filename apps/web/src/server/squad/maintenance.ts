@@ -1,7 +1,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { accounts, events, squadMembers, squads, type Db } from "@campus-ball/db";
 import type { RenameSquadInput, Squad } from "@campus-ball/shared";
-import { LEGACY_SQUAD_HANDLE, normalizeSquadHandle } from "@campus-ball/shared/squad";
+import { normalizeSquadHandle } from "@campus-ball/shared/squad";
 import { ApiError } from "../errors";
 import type { DbLike } from "../match/repository";
 
@@ -23,6 +23,7 @@ async function ownerSquadView(
     memberCount: counted?.value ?? 0,
     isArchived: squad.archivedAt !== null,
     isOwner: squad.createdBy === ownerId,
+    viewerRole: "owner",
   };
 }
 
@@ -76,12 +77,6 @@ export async function archiveSquad(
     if (!squad) throw new ApiError("squad_not_found", "Squad not found");
     if (squad.createdBy !== args.ownerId) {
       throw new ApiError("forbidden", "Only the squad owner can archive it");
-    }
-    if (squad.normalizedHandle === LEGACY_SQUAD_HANDLE) {
-      throw new ApiError(
-        "validation_failed",
-        "The original squad cannot be archived while new accounts still join it automatically",
-      );
     }
     if (squad.archivedAt !== null) return ownerSquadView(tx, squad, args.ownerId);
 

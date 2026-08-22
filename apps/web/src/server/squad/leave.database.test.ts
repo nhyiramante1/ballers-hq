@@ -337,7 +337,7 @@ describe("leaveSquad against a real database", () => {
    * Unreachable until the squad surface shipped a way to leave anything, which is why the guard
    * lands with the control rather than after it.
    */
-  it("refuses to let anybody leave the squad everyone starts in", async () => {
+  it("lets a member leave the original squad now that joining is explicit", async () => {
     const leaver = await seedUser("Backfilled");
     const [legacy] = await harness.db.insert(squads).values({
       name: LEGACY_SQUAD_NAME,
@@ -347,11 +347,11 @@ describe("leaveSquad against a real database", () => {
     await harness.db.insert(squadMembers).values({ squadId: legacy!.id, userId: leaver.id });
 
     await expect(leaveSquad(harness.db, { squadId: legacy!.id, userId: leaver.id }))
-      .rejects.toThrow(ApiError);
+      .resolves.toMatchObject({ transferred: [], cancelled: [] });
 
     const rows = await harness.db.select().from(squadMembers)
       .where(and(eq(squadMembers.squadId, legacy!.id), eq(squadMembers.userId, leaver.id)));
-    expect(rows).toHaveLength(1);
+    expect(rows).toHaveLength(0);
   });
 
   /**

@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AddPlayerControl } from '@/components/match/add-player-control';
+import { FormationPitch } from '@/components/lineup/formation-pitch';
+import { MatchLockProgress } from '@/components/match/match-lock-progress';
 import { AttendanceRow } from '@/components/match/attendance-row';
 import { RoleRow } from '@/components/match/role-row';
 import { RosterRow } from '@/components/match/roster-row';
@@ -10,11 +12,11 @@ import { RsvpControl } from '@/components/match/rsvp-control';
 import { ShareMatchButton } from '@/components/match/share-match-button';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
-import { CountStrip } from '@/components/ui/count-strip';
 import { Screen } from '@/components/ui/screen';
 import { StatusPill } from '@/components/ui/status-pill';
 import { Spacing } from '@/constants/theme';
 import { useMatch } from '@/hooks/use-match';
+import { useTheme } from '@/hooks/use-theme';
 import { canShareMatch } from '@/lib/share-match';
 import { loadFailureMessage } from '@/view-models/load-failure';
 import { addPlayerAvailability, attendanceReview, canRemovePlayer } from '@campus-ball/shared/match-rules';
@@ -23,7 +25,8 @@ import { acceptsActions, canApproveGuest, cancelAvailability, closedCopy, countd
 export default function MatchDetailScreen() {
   const params = useLocalSearchParams<{ id: string }>();
   const matchId = typeof params.id === 'string' ? params.id : '';
-  const { match, viewerId, loading, pending, error, refresh, setRsvp, transferHost, claimRole, releaseRole, cancelMatch, approveGuest, addPlayer, removePlayer, vouchForPlayer } = useMatch(matchId);
+  const theme = useTheme();
+  const { match, viewerId, loading, pending, error, refresh, setRsvp, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, approveGuest, addPlayer, removePlayer, vouchForPlayer } = useMatch(matchId);
   // Held here rather than in RsvpControl so that control stays a pure function of props —
   // the mobile test project has no renderer. Declared above the early returns; it is a hook.
   const [handingOff, setHandingOff] = useState(false);
@@ -96,13 +99,53 @@ export default function MatchDetailScreen() {
         <ActionButton label="Back" tone="secondary" onPress={() => router.back()} />
         <StatusPill status={match.status} />
       </View>
-      {/* CV-84. "~2 likely" is a forecast, and a played match has an outcome instead. */}
-      {live && <CountStrip counts={match.counts} />}
+      {live && <MatchLockProgress match={match} />}
     </>
   );
+  const canEditLineup = match.viewer.canEditLineup ?? match.viewer.isHost;
   return (
     <Screen pinnedHeader={pinnedHeader}>
       <View style={styles.heading}><ThemedText type="title">{match.venue.name}</ThemedText><ThemedText themeColor="textSecondary">{live ? countdownLabel(match.kickoffAt, now) : playedOnLabel(match.kickoffAt)}</ThemedText></View>
+      <View style={styles.lineup}>
+        <View style={styles.lineupHeading}>
+          <ThemedText type="section">Lineup</ThemedText>
+          {match.lineup.generatedAt !== null && match.lineup.isStale && <ThemedText type="small" themeColor="warning">Needs refreshing</ThemedText>}
+        </View>
+        <FormationPitch players={match.players} viewerId={viewerId} generated={match.lineup.generatedAt !== null} teamColours={match.lineup.teamColours} />
+        {live && canEditLineup && match.lockedAt === null && (
+          <View style={styles.lineupActions}>
+            <ThemedText type="small" themeColor="textSecondary">
+              {Math.max(0, match.minPlayers - match.counts.confirmed)} more confirmations are needed before teams can be saved.
+            </ThemedText>
+            <ActionButton label="Generate balanced lineup" disabled />
+            <ActionButton label="Build manually" tone="secondary" disabled />
+          </View>
+        )}
+        {live && canEditLineup && match.lockedAt !== null && match.lineup.generatedAt === null && (
+          <View style={[styles.lineupChoice, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+            <ThemedText type="label">Choose how to build the lineup</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              Automatic balances the confirmed players now. Manual opens the pitch editor so you stay in control.
+            </ThemedText>
+            <ActionButton
+              label={pending ? 'Balancing teams…' : 'Automatic · Balance teams'}
+              disabled={pending}
+              onPress={() => { void generateLineup({ expectedRevision: match.lineup.revision }); }}
+            />
+            <ActionButton label="Manual · Build it myself" tone="secondary" onPress={() => router.push(`/lineup/${match.id}` as never)} />
+          </View>
+        )}
+        {live && canEditLineup && match.lineup.generatedAt !== null && (
+          <View style={styles.lineupActions}>
+            <ActionButton label="Edit lineup" tone="secondary" onPress={() => router.push(`/lineup/${match.id}` as never)} />
+            <ActionButton
+              label={pending ? 'Regenerating…' : 'Regenerate balanced lineup'}
+              disabled={pending}
+              onPress={() => { void generateLineup({ expectedRevision: match.lineup.revision }); }}
+            />
+          </View>
+        )}
+      </View>
       {canShareMatch(match.status) && <ShareMatchButton match={match} />}
       {match.notes && <ThemedText>{match.notes}</ThemedText>}
       {error !== null && <View style={styles.error}><ThemedText>{loadFailureMessage(error, 'Could not load this match.')}</ThemedText><ActionButton label="Reload" tone="secondary" onPress={refresh} /></View>}
@@ -292,6 +335,10 @@ export default function MatchDetailScreen() {
 
 const styles = StyleSheet.create({
   heading: { gap: Spacing.two },
+  lineup: { gap: Spacing.two },
+  lineupHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  lineupActions: { gap: Spacing.two },
+  lineupChoice: { gap: Spacing.two, borderWidth: 1, borderRadius: 18, padding: Spacing.three },
   error: { gap: Spacing.two },
   attendance: { gap: Spacing.two },
   cancelZone: { gap: Spacing.two, marginTop: Spacing.four },

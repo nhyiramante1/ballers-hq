@@ -21,6 +21,7 @@ import {
   PLAYER_SOURCE,
   TEAM,
   TEAM_MODE,
+  SQUAD_ROLE,
   MIN_RATERS_TO_APPLY,
 } from "./types";
 
@@ -75,6 +76,16 @@ export const lineupSlotSchema = z.object({
 });
 export type LineupSlot = z.infer<typeof lineupSlotSchema>;
 
+/** Match-specific shirt colours chosen by a lineup editor. */
+export const TEAM_COLOUR = ["green", "white", "blue", "red", "yellow", "black"] as const;
+export const teamColourSchema = z.enum(TEAM_COLOUR);
+export type TeamColour = z.infer<typeof teamColourSchema>;
+export const teamColoursSchema = z.object({ a: teamColourSchema, b: teamColourSchema }).refine(
+  (colours) => colours.a !== colours.b,
+  { message: "Teams must use different colours" },
+);
+export type TeamColours = z.infer<typeof teamColoursSchema>;
+
 export const matchPlayerSchema = z.object({
   id,
   /** Null for guests and host-added players who have no account yet. */
@@ -91,6 +102,12 @@ export const matchPlayerSchema = z.object({
   team: z.enum(TEAM).nullable(),
   lineupSlot: lineupSlotSchema.nullable(),
   badge: z.enum(RELIABILITY_BADGE),
+  /** Rounded display rating. Older cached match payloads may omit it; the lineup falls back to 80. */
+  rating: z.number().int().nullable().optional(),
+  /** Squad shirt number for the back of the lineup jersey. */
+  jerseyNo: z.number().int().nullable().optional(),
+  /** Ordered primary and secondary preferences; independent from the assigned lineup slot. */
+  preferredPositions: z.array(z.enum(POSITION)).max(2).optional(),
 }).refine((player) => (player.team === null) === (player.lineupSlot === null), {
   message: "Team and lineup slot must be assigned together",
 });
@@ -120,6 +137,8 @@ export type MatchCounts = z.infer<typeof matchCountsSchema>;
 /** Viewer-relative state. Lets the UI render without re-deriving permissions. */
 export const matchViewerSchema = z.object({
   isHost: z.boolean(),
+  /** Match hosts, squad owners, and squad managers may create or revise the lineup. */
+  canEditLineup: z.boolean().optional(),
   rsvp: z.enum(RSVP).nullable(),
   canCheckIn: z.boolean(),
   hasCheckedIn: z.boolean(),
@@ -221,6 +240,7 @@ export const matchDetailSchema = matchSummarySchema.extend({
     updatedAt: isoDateTime.nullable(),
     /** True when the confirmed roster no longer matches the roster last saved. */
     isStale: z.boolean(),
+    teamColours: teamColoursSchema,
   }),
   /** Present only on a check-in response; true means distance was recorded but not enforced. */
   checkInVerificationSkipped: z.boolean().optional(),
@@ -293,8 +313,21 @@ export const squadSchema = z.object({
    * `decideGuestApproval` in CV-30. This is the server's answer, carried.
    */
   isOwner: z.boolean(),
+  viewerRole: z.enum(SQUAD_ROLE),
 });
 export type Squad = z.infer<typeof squadSchema>;
+
+/** A private roster row for squad maintenance. */
+export const squadMemberSchema = z.object({
+  player: playerSummarySchema,
+  role: z.enum(SQUAD_ROLE),
+});
+export type SquadMember = z.infer<typeof squadMemberSchema>;
+
+export const updateSquadMemberRoleInput = z.object({
+  role: z.enum(["manager", "member"]),
+});
+export type UpdateSquadMemberRoleInput = z.infer<typeof updateSquadMemberRoleInput>;
 
 /**
  * What a stranger searching sees, and **deliberately narrower than `Squad`**.
@@ -345,6 +378,18 @@ export const squadInvitationSchema = z.object({
   createdAt: isoDateTime,
 });
 export type SquadInvitation = z.infer<typeof squadInvitationSchema>;
+
+/** A pending invitation visible to members of the squad that sent it. */
+export const squadPendingInvitationSchema = z.object({
+  id,
+  invitee: z.object({
+    id,
+    displayName: z.string(),
+    avatarUrl: z.string().nullable(),
+  }),
+  createdAt: isoDateTime,
+});
+export type SquadPendingInvitation = z.infer<typeof squadPendingInvitationSchema>;
 
 /** Accepting joins the squad; declining records the answer so nobody is asked on a loop. */
 export const respondToInvitationInput = z.object({
@@ -460,6 +505,7 @@ export const saveLineupInput = z.object({
   /** Prevents two host devices from silently overwriting each other. */
   expectedRevision: z.number().int().nonnegative(),
   assignments: z.array(lineupAssignmentSchema),
+  teamColours: teamColoursSchema.optional(),
 }).superRefine((input, context) => {
   const players = new Set<string>();
   const slots = new Set<string>();
@@ -669,6 +715,7 @@ export const routes = {
    */
   players: (squadId?: string) =>
     squadId ? `/api/players?squadId=${encodeURIComponent(squadId)}` : "/api/players",
+  searchPlayers: (query: string) => `/api/players?q=${encodeURIComponent(query)}`,
   player: (playerId: string) => `/api/players/${playerId}`,
   venues: "/api/venues",
 
@@ -753,5 +800,7 @@ export const routes = {
    */
   myInvitations: "/api/invitations",
   inviteToSquad: (squadId: string) => `/api/squads/${squadId}/invitations`,
+  squadMembers: (squadId: string) => `/api/squads/${squadId}/members`,
+  squadMember: (squadId: string, userId: string) => `/api/squads/${squadId}/members/${userId}`,
   respondToInvitation: (invitationId: string) => `/api/invitations/${invitationId}`,
 } as const;

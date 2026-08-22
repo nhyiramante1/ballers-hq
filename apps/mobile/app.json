@@ -25,6 +25,13 @@
     "plugins": [
       "expo-router",
       [
+        "expo-notifications",
+        {
+          "color": "#55d982",
+          "defaultChannel": "match-updates"
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#0f1612",

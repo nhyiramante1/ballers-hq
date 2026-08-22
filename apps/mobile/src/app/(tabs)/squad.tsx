@@ -1,96 +1,78 @@
-import type { PlayerSummary, Squad} from '@campus-ball/shared/contract';
+import type { MatchDetail, PlayerSummary, Squad } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { PlayerRow } from '@/components/player/player-row';
+import { SquadNextMatch } from '@/components/squad/squad-next-match';
+import { SquadSelector } from '@/components/squad/squad-selector';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
+import { Avatar } from '@/components/ui/avatar';
+import { MatchRowCompact } from '@/components/ui/match-row-compact';
 import { Screen } from '@/components/ui/screen';
-import { Spacing } from '@/constants/theme';
+import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { createRefreshTracker } from '@/hooks/use-match-refresh';
+import { useTheme } from '@/hooks/use-theme';
 import { readSelectedSquad, writeSelectedSquad } from '@/lib/selected-squad-store';
+import { orderMatches, recentMatches } from '@/view-models/match';
 import { sortPlayers, squadSummary } from '@/view-models/player';
-import { resolveSelectedSquad, showsSquadSwitcher } from '@/view-models/selected-squad';
+import { resolveSelectedSquad } from '@/view-models/selected-squad';
 import { isSignedOut } from '@/view-models/sign-in';
 
+type SquadView = 'overview' | 'members';
+
 /**
- * The team sheet.
+ * One squad's home rather than a roster with a title.
  *
- * Reliability is the squad screen's subject, but it is carried by *order* rather than
- * by labelled sections. An earlier pass grouped players under headings like
- * "SOMETIMES MISSES · 3"; the owner ruled against it on 2026-08-13. Informationally
- * the two headings were symmetric, socially they were not — "always shows" reads as
- * celebration and "sometimes misses" reads as a callout, permanent, in caps, about
- * real friends who all see this screen.
- *
- * Order is the softer carrier of the same fact: legible to anyone looking for it,
- * invisible to anyone who is not, and there is no line to point at. A heading for the
- * top tier alone was rejected for the same reason — everyone beneath it becomes "the
- * ones who did not make it", which is a callout by omission.
- *
- * The summary line counts who always shows rather than just the headcount, mirroring
- * the confirmed-versus-likely distinction the match screens make. It is where the
- * aggregate now lives, and it names nobody.
+ * Overview answers what is happening next, who is here, and what just happened. Members keeps
+ * the full reliability-ordered team sheet one tap away without turning every visit into a long
+ * roster scroll. The formation itself deliberately lands in the next review pass; this pass
+ * establishes the hierarchy and the truthful empty state it will replace.
  */
 export default function SquadScreen() {
   const api = useMatchApi();
+  const theme = useTheme();
   const [players, setPlayers] = useState<PlayerSummary[]>([]);
+  const [matches, setMatches] = useState<MatchDetail[]>([]);
   const [mine, setMine] = useState<Squad[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [switching, setSwitching] = useState(false);
+  const [viewerId, setViewerId] = useState<string | null>(null);
+  const [view, setView] = useState<SquadView>('overview');
+  const [showAllUpcoming, setShowAllUpcoming] = useState(false);
+  const [showAllRecent, setShowAllRecent] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [signedOut, setSignedOut] = useState(false);
-  /**
-   * **Decided, not overlooked: a quiet refresh renders nothing.** CV-17 asked for this call
-   * and it is mine.
-   *
-   * The point of CB-26 was that a refresh must not disturb content that is already correct.
-   * A spinner on every tab focus reintroduces the disturbance in a smaller form — it fires
-   * constantly, usually resolves in milliseconds, and usually changes nothing, so it would
-   * train the reader to ignore it. Failure stays visible: an error still renders, and a
-   * `401` still routes to sign-in.
-   *
-   * Tracked anyway, rather than dropped, so this screen keeps the exact shape of
-   * `use-matches` — the brief asked for the shared convention, not a local variant of it,
-   * and rendering an indicator later becomes one line in a known place.
-   */
-  const [refreshing, setRefreshing] = useState(false);
-
+  const [, setRefreshing] = useState(false);
   const refreshTracker = useRef(createRefreshTracker());
 
   const load = useCallback(async () => {
-    // CB-26's tracker rather than a second convention of my own. `useFocusEffect` alone
-    // fixed staleness and introduced a flicker: every return to this tab set `loading`
-    // and cleared a roster that was already correct on screen. Blocking only until the
-    // first load succeeds; every later pass is quiet.
     const token = refreshTracker.current.begin();
     setLoading(token.initial);
     setRefreshing(!token.initial);
     setError(null);
     setSignedOut(false);
     try {
-      /**
-       * **Squads first, then the members of the one selected — CV-79.** The tab used to call
-       * `listPlayers()` bare, which returned every registered profile: true while one squad held
-       * everybody, and expired the moment a second existed.
-       */
       const squads = await api.listMySquads();
       const stored = await readSelectedSquad();
       const selected = resolveSelectedSquad(squads, selectedId ?? stored);
-      const loaded = await api.listPlayers(selected?.id);
+      const [loadedPlayers, summaries, viewer] = await Promise.all([
+        api.listPlayers(selected?.id),
+        api.listMatches(),
+        api.me(),
+      ]);
+      const loadedMatches = await Promise.all(summaries.map((match) => api.getMatch(match.id)));
       if (!refreshTracker.current.markLoaded(token)) return;
       setMine(squads);
       setSelectedId(selected?.id ?? null);
-      setPlayers(loaded);
+      setViewerId(viewer.id);
+      setPlayers(loadedPlayers);
+      setMatches(loadedMatches);
     } catch (cause) {
       if (!refreshTracker.current.isCurrent(token)) return;
-      // Separated from every other failure because retrying it cannot work. CB-21 caught
-      // that CV-13 answered this for the profile tab and left this screen offering a
-      // control that fails identically forever — the shape that commit argued against.
       if (isSignedOut(cause)) {
         setSignedOut(true);
       } else {
@@ -104,94 +86,61 @@ export default function SquadScreen() {
     }
   }, [api, selectedId]);
 
-  /**
-   * **Written before the reload, not after.** The stored value is what survives a restart, and
-   * CV-79's whole persistence point is that an unstored selection lets the tab drift when
-   * somebody else joins a squad. Writing first means a crash between the two leaves the choice
-   * made rather than half-made.
-   */
   const choose = useCallback(async (squadId: string) => {
     setSelectedId(squadId);
-    setSwitching(false);
+    setShowAllUpcoming(false);
+    setShowAllRecent(false);
     await writeSelectedSquad(squadId);
   }, []);
 
-  // On focus, not on mount — see the note in `profile.tsx`. This tab is still mounted
-  // behind the sign-in screen it sent someone to, so a mount effect never runs again and
-  // the "Sign in" state persists after they have. Leaving invalidates work in flight, so
-  // a slow response cannot land on a screen the reader has already left.
   useFocusEffect(useCallback(() => {
     void load();
     return () => refreshTracker.current.invalidate();
   }, [load]));
 
   const selected = mine.find((squad) => squad.id === selectedId) ?? null;
+  const squadMatches = matches.filter((match) => match.squad.id === selectedId);
+  const ordered = orderMatches(squadMatches);
+  const next = ordered[0] ?? null;
+  const upcoming = ordered.slice(1);
+  const recent = recentMatches(squadMatches);
   const roster = sortPlayers(players);
+  const memberPreview = roster.slice(0, 5);
+  const reliableCount = players.filter((player) => player.badge === 'always').length;
 
   return (
     <Screen>
-      {/*
-        **The brand caption stays the brand caption.** It reads "Calvin Ballers" because that is
-        the app's name — CV-45's collision made that ambiguous above a roster, and the fix is the
-        line below naming the squad rather than removing the brand.
-      */}
-      <ThemedText type="caption" themeColor="primary">
-        CALVIN BALLERS
-      </ThemedText>
-      <View style={styles.titleRow}>
-        {/*
-          **The squad's own name, which is the point of CV-79.** The tab used to say "Squad" over
-          every registered profile; it now says which squad, and the members below are that
-          squad's.
-        */}
-        <ThemedText type="title">{selected?.name ?? 'Squad'}</ThemedText>
-        {/*
-          The way into the squad surface, and the reason it is a link rather than a section.
-          This screen is the team sheet — one squad's roster, ordered by reliability, with an
-          argument behind that ordering. Finding and joining squads is a different job, and
-          folding a search field into a roster would make the screen answer two questions at
-          once. `/squads` is where membership is managed; this stays the sheet.
-        */}
-        <ActionButton label="Squads" onPress={() => router.push('/squads' as never)} />
+      <View style={styles.eyebrowRow}>
+        <ThemedText type="caption" themeColor="primary">SQUAD</ThemedText>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/squad/manage' as never)}
+          style={({ pressed }) => [styles.manage, { borderColor: theme.border }, pressed && styles.pressed]}>
+          <ThemedText type="smallBold">Manage</ThemedText>
+        </Pressable>
       </View>
 
-      {!loading && !error && !signedOut && (
-        <ThemedText themeColor="textSecondary">{squadSummary(players)}</ThemedText>
+      {!loading && selected && (
+        <SquadSelector
+          squads={mine}
+          selectedId={selected.id}
+          onSelect={(squadId) => { void choose(squadId); }}
+        />
       )}
 
-      {/*
-        **The switcher — CV-79 constraint 3.** Hidden at one squad, which is where everybody is
-        today: a control offering a single choice reads as broken rather than as absent, which is
-        the stranded-label mistake CV-51's toggle already paid for.
-
-        **Its own block, not a branch inside another**, per §12's reachability rule — a control
-        placed inside somebody else's ternary is exactly how CV-72 rendered for nobody.
-      */}
-      {showsSquadSwitcher(mine) && (
-        <View style={styles.switcher}>
-          <ActionButton
-            label={switching ? 'Close' : 'Switch squad'}
-            tone="secondary"
-            onPress={() => setSwitching((open) => !open)}
-          />
-          {switching && mine.map((squad) => (
-            <ActionButton
-              key={squad.id}
-              label={squad.id === selectedId ? `${squad.name} · showing` : squad.name}
-              tone="secondary"
-              disabled={squad.id === selectedId}
-              onPress={() => { void choose(squad.id); }}
-            />
-          ))}
+      {!loading && !error && !signedOut && selected && (
+        <View accessibilityRole="tablist" style={[styles.tabs, { backgroundColor: theme.backgroundElement }]}>
+          <SquadTab label="Overview" selected={view === 'overview'} onPress={() => setView('overview')} />
+          <SquadTab label="Members" selected={view === 'members'} onPress={() => setView('members')} />
         </View>
       )}
 
-      {loading && <ThemedText themeColor="textSecondary">Loading players…</ThemedText>}
+      {loading && <ThemedText themeColor="textSecondary">Loading squad…</ThemedText>}
 
       {signedOut && (
         <>
           <ThemedText themeColor="textSecondary">
-            The squad is who you have actually played with. Sign in to see it.
+            Sign in to see your squad, its matches, and its members.
           </ThemedText>
           <ActionButton label="Sign in" onPress={() => router.push('/sign-in')} />
         </>
@@ -204,25 +153,194 @@ export default function SquadScreen() {
         </>
       )}
 
-      {!loading && !error && !signedOut && players.length === 0 && (
+      {!loading && !error && !signedOut && !selected && (
         <ThemedText themeColor="textSecondary">
-          Nobody has joined yet. Call a ball and the squad builds itself.
+          Join or create a squad to build your team home.
         </ThemedText>
       )}
 
-      {roster.length > 0 && (
-        <View style={styles.roster}>
-          {roster.map((player) => (
-            <PlayerRow key={player.id} player={player} />
-          ))}
-        </View>
+      {!loading && !error && !signedOut && selected && view === 'overview' && (
+        <>
+          <SectionHeading title="Next match" />
+          {next ? (
+            <SquadNextMatch match={next} viewerId={viewerId} onPress={() => openMatch(next.id)} />
+          ) : (
+            <EmptyPanel copy="No upcoming matches for this squad." />
+          )}
+
+          <SectionHeading title="Upcoming" />
+          {upcoming.length > 0 ? (
+            <View style={styles.list}>
+              {(showAllUpcoming ? upcoming : upcoming.slice(0, 3)).map((match) => (
+                <MatchRowCompact key={match.id} match={match} onPress={() => openMatch(match.id)} />
+              ))}
+              {upcoming.length > 3 && (
+                <InlineAction
+                  label={showAllUpcoming ? 'Show fewer' : `Show all ${upcoming.length}`}
+                  onPress={() => setShowAllUpcoming((shown) => !shown)}
+                />
+              )}
+            </View>
+          ) : (
+            <ThemedText type="small" themeColor="textSecondary">Nothing else scheduled.</ThemedText>
+          )}
+
+          <SectionHeading title="Squad members" action={`View all ${players.length}`} onAction={() => setView('members')} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="View squad members"
+            onPress={() => setView('members')}
+            style={({ pressed }) => [
+              styles.memberPreview,
+              { borderColor: theme.border, backgroundColor: theme.backgroundElement },
+              pressed && styles.pressed,
+            ]}>
+            <View style={styles.avatarRow}>
+              {memberPreview.map((player) => (
+                <Avatar
+                  key={player.id}
+                  displayName={player.displayName}
+                  avatarUrl={player.avatarUrl}
+                  size="md"
+                  nameIsVisible={false}
+                />
+              ))}
+              {players.length > memberPreview.length && (
+                <View style={[styles.remainingMembers, { borderColor: theme.border, backgroundColor: theme.backgroundSelected }]}>
+                  <ThemedText type="smallBold" themeColor="textSecondary">+{players.length - memberPreview.length}</ThemedText>
+                </View>
+              )}
+            </View>
+            <View style={styles.memberCopy}>
+              <ThemedText>{players.length} {players.length === 1 ? 'player' : 'players'} in this squad</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {players.length === 0
+                  ? 'Nobody has joined yet.'
+                  : `${reliableCount} ${reliableCount === 1 ? 'player always shows' : 'players always show'}. Open the roster for positions and ratings.`}
+              </ThemedText>
+            </View>
+          </Pressable>
+
+          <SectionHeading title="Recent matches" />
+          {recent.length > 0 ? (
+            <View style={styles.list}>
+              {(showAllRecent ? recent : recent.slice(0, 3)).map((match) => (
+                <MatchRowCompact key={match.id} match={match} onPress={() => openMatch(match.id)} />
+              ))}
+              {recent.length > 3 && (
+                <InlineAction
+                  label={showAllRecent ? 'Show fewer' : `Show all ${recent.length}`}
+                  onPress={() => setShowAllRecent((shown) => !shown)}
+                />
+              )}
+            </View>
+          ) : (
+            <ThemedText type="small" themeColor="textSecondary">Played matches will collect here.</ThemedText>
+          )}
+        </>
+      )}
+
+      {!loading && !error && !signedOut && selected && view === 'members' && (
+        <>
+          <View style={styles.memberHeading}>
+            <View style={styles.memberCopy}>
+              <ThemedText type="section">Squad members</ThemedText>
+              <ThemedText themeColor="textSecondary">{squadSummary(players)}</ThemedText>
+            </View>
+          </View>
+          {roster.length === 0 ? (
+            <EmptyPanel copy="Nobody has joined yet. Call a ball and the squad builds itself." />
+          ) : (
+            <View style={styles.list}>
+              {roster.map((player) => <PlayerRow key={player.id} player={player} />)}
+            </View>
+          )}
+        </>
       )}
     </Screen>
   );
 }
 
+function openMatch(matchId: string) {
+  router.push(`/match/${matchId}` as never);
+}
+
+function SquadTab({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={[styles.tab, selected && { backgroundColor: theme.backgroundSelected }]}>
+      <ThemedText type="smallBold" themeColor={selected ? 'primary' : 'textSecondary'}>{label}</ThemedText>
+    </Pressable>
+  );
+}
+
+function SectionHeading({
+  title,
+  action,
+  onAction,
+}: {
+  title: string;
+  action?: string;
+  onAction?: () => void;
+}) {
+  return (
+    <View style={styles.sectionHeading}>
+      <ThemedText type="section">{title}</ThemedText>
+      {action && onAction && <InlineAction label={action} onPress={onAction} />}
+    </View>
+  );
+}
+
+function InlineAction({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => pressed && styles.pressed}>
+      <ThemedText type="smallBold" themeColor="primary">{label}</ThemedText>
+    </Pressable>
+  );
+}
+
+function EmptyPanel({ copy }: { copy: string }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.emptyPanel, { borderColor: theme.border }]}>
+      <ThemedText type="small" themeColor="textSecondary">{copy}</ThemedText>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  roster: { gap: Spacing.one, marginTop: Spacing.two },
-  switcher: { gap: Spacing.one, marginTop: Spacing.two },
+  eyebrowRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  manage: {
+    minHeight: MinTouchTarget,
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderRadius: Radius.pill,
+    paddingHorizontal: Spacing.compact,
+  },
+  tabs: { flexDirection: 'row', borderRadius: Radius.md, padding: Spacing.half },
+  tab: { minHeight: MinTouchTarget, flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: Radius.sm },
+  sectionHeading: {
+    marginTop: Spacing.one,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+  },
+  list: { gap: Spacing.one },
+  memberPreview: {
+    gap: Spacing.three,
+    borderWidth: 1,
+    borderRadius: Radius.md,
+    padding: Spacing.three,
+  },
+  avatarRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one },
+  remainingMembers: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 20 },
+  memberCopy: { flex: 1, minWidth: 0, gap: Spacing.half },
+  memberHeading: { flexDirection: 'row', alignItems: 'center' },
+  emptyPanel: { borderWidth: 1, borderRadius: Radius.md, padding: Spacing.three },
+  pressed: { opacity: 0.72 },
 });

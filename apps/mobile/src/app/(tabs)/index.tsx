@@ -5,7 +5,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ShareMatchButton } from '@/components/match/share-match-button';
 import { ActionButton } from '@/components/ui/action-button';
 import { ExampleMatch } from '@/components/ui/example-match';
-import { MatchCard } from '@/components/ui/match-card';
+import { SquadNextMatch } from '@/components/squad/squad-next-match';
 import { MatchRowCompact } from '@/components/ui/match-row-compact';
 import { CornerActionButton } from '@/components/ui/corner-action-button';
 import { Screen } from '@/components/ui/screen';
@@ -15,9 +15,11 @@ import { canShareMatch } from '@/lib/share-match';
 import { LoadingBall } from '@/components/ui/loading-ball';
 import { orderMatches, recentMatches, statusLabel } from '@/view-models/match';
 import { isSignedOutFailure, loadFailureMessage } from '@/view-models/load-failure';
+import { useExperienceMode } from '@/providers/experience-mode-provider';
 
 export default function HomeScreen() {
-  const { matches, loading, error, refresh } = useMatches();
+  const { browseAsGuest } = useExperienceMode();
+  const { matches, viewerId, loading, error, refresh } = useMatches();
   const signedOut = isSignedOutFailure(error);
   const ordered = orderMatches(matches);
   const next = ordered[0];
@@ -61,6 +63,7 @@ export default function HomeScreen() {
             Your next ball is whatever the squad has called. Sign in to see it.
           </ThemedText>
           <ActionButton label="Sign in" onPress={() => router.push('/sign-in' as never)} />
+          <ActionButton label="Browse the demo app" tone="secondary" onPress={browseAsGuest} />
         </View>
       )}
       {/* Said, not just offered. This was a bare button with no text: a failed load
@@ -95,13 +98,7 @@ export default function HomeScreen() {
       )}
       {next && (
         <View style={styles.hero}>
-          {/*
-            No status line here. `MatchCard` renders a `StatusPill` from the same value,
-            so this printed "AT RISK" immediately above a card already saying "AT RISK" —
-            twice, in two weights, for one fact. The pill is the right home: it sits with
-            the match it describes rather than floating above the card as a second voice.
-          */}
-          <MatchCard match={next} onPress={() => router.push(`/match/${next.id}` as never)} />
+          <SquadNextMatch match={next} viewerId={viewerId} onPress={() => router.push(`/match/${next.id}` as never)} />
           <ActionButton label="View match" onPress={() => router.push(`/match/${next.id}` as never)} />
           {canShareMatch(next.status) && <ShareMatchButton match={next} />}
         </View>

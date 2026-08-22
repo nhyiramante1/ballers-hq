@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { saveLineupInput } from "../contract";
+import { balanceLineup } from "../lineup";
+import { countsAsConfirmed } from "../match-rules";
 import { createFixtureState } from "./fixtures";
 import { ApiClientError, createMockApi } from "./index";
 
@@ -37,15 +39,17 @@ describe("mock lineup seam", () => {
     const saved = await api.saveLineup(matchId, {
       expectedRevision: generated.lineup.revision,
       assignments,
+      teamColours: { a: "blue", b: "yellow" },
     });
     expect(saved.lineup.revision).toBe(2);
+    expect(saved.lineup.teamColours).toEqual({ a: "blue", b: "yellow" });
     await expectCode(api.saveLineup(matchId, {
       expectedRevision: generated.lineup.revision,
       assignments,
     }), "lineup_conflict");
   });
 
-  it("refuses generation before lock or when auto teams were not selected", async () => {
+  it("refuses generation before lock and lets a locked host choose auto at lineup time", async () => {
     const state = createFixtureState();
     const filling = state.matches.find((match) => match.status === "filling");
     const locked = state.matches.find((match) => match.status === "locked");
@@ -54,7 +58,8 @@ describe("mock lineup seam", () => {
     const api = createMockApi(state);
 
     await expectCode(api.generateLineup(filling.id, { expectedRevision: 0 }), "validation_failed");
-    await expectCode(api.generateLineup(locked.id, { expectedRevision: 0 }), "validation_failed");
+    const generated = await api.generateLineup(locked.id, { expectedRevision: 0 });
+    expect(generated.teamMode).toBe("auto");
   });
 
   it("rejects duplicate players and duplicate slots at the contract boundary", () => {
@@ -89,8 +94,18 @@ describe("mock lineup seam", () => {
     await expectCode(api.generateLineup(matchId, { expectedRevision: 1 }), "lineup_conflict");
   });
 
-  it("matches production by refusing a save before initial generation", async () => {
-    const { api, matchId } = lockedAutoApi();
-    await expectCode(api.saveLineup(matchId, { expectedRevision: 0, assignments: [] }), "validation_failed");
+  it("starts a manual lineup directly from the locked roster", async () => {
+    const state = createFixtureState();
+    const match = state.matches.find((candidate) => candidate.status === "locked");
+    if (!match) throw new Error("Missing locked fixture");
+    const api = createMockApi(state);
+    const assignments = balanceLineup(match.players.filter(countsAsConfirmed).map((player) => ({
+      playerId: player.id,
+      rating: player.rating ?? null,
+      positions: [],
+    })));
+    const saved = await api.saveLineup(match.id, { expectedRevision: 0, assignments });
+    expect(saved.lineup.generatedAt).not.toBeNull();
+    expect(saved.teamMode).toBe("draft");
   });
 });

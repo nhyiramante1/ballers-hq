@@ -9,7 +9,6 @@ import { Screen } from '@/components/ui/screen';
 import { Radius, Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
-import { canLeaveSquad } from '@campus-ball/shared/squad';
 import {
   markJoined,
   orderMySquads,
@@ -262,14 +261,12 @@ export default function SquadsScreen() {
                   />
                   {/* Absent on the legacy squad — `canLeaveSquad` is the constant the server
                       refuses on, so the control cannot offer what the server would reject. */}
-                  {canLeaveSquad(squad) && (
-                    <ActionButton
-                      label={leaving === squad.id ? 'Tap again to leave' : 'Leave'}
-                      tone={leaving === squad.id ? 'warning' : 'secondary'}
-                      disabled={pending}
-                      onPress={() => { void leave(squad.id); }}
-                    />
-                  )}
+                  <ActionButton
+                    label={leaving === squad.id ? 'Tap again to leave' : 'Leave'}
+                    tone={leaving === squad.id ? 'warning' : 'secondary'}
+                    disabled={pending}
+                    onPress={() => { void leave(squad.id); }}
+                  />
                 </View>
               </View>
               {inviteFor === squad.id && (

@@ -4,12 +4,14 @@ import { Image, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 
-export type AvatarSize = 'sm' | 'md' | 'lg';
+export type AvatarSize = 'sm' | 'md' | 'roster' | 'lg' | 'xl';
 
 const dimensions: Record<AvatarSize, { box: number; type: number }> = {
   sm: { box: 28, type: 11 },
   md: { box: 40, type: 15 },
+  roster: { box: 52, type: 18 },
   lg: { box: 72, type: 26 },
+  xl: { box: 88, type: 30 },
 };
 
 /**

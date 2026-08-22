@@ -11,6 +11,36 @@ import {
   type PushRegistrationDeps,
 } from '@/view-models/push-registration';
 
+const MATCH_CHANNEL_ID = 'match-updates';
+
+async function ensureAndroidChannel(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  // Android 13 does not surface its notification permission prompt until a channel exists.
+  // This also gives match notifications a named home in Android's system settings.
+  await Notifications.setNotificationChannelAsync(MATCH_CHANNEL_ID, {
+    name: 'Match updates',
+    importance: Notifications.AndroidImportance.HIGH,
+    vibrationPattern: [0, 250, 150, 250],
+    lightColor: '#55d982',
+  });
+}
+
+function permissionState(status: Notifications.NotificationPermissionsStatus): PushPermission {
+  if (Platform.OS === 'ios' && status.ios) {
+    switch (status.ios.status) {
+      case Notifications.IosAuthorizationStatus.AUTHORIZED:
+      case Notifications.IosAuthorizationStatus.PROVISIONAL:
+      case Notifications.IosAuthorizationStatus.EPHEMERAL:
+        return 'granted';
+      case Notifications.IosAuthorizationStatus.DENIED:
+        return 'denied';
+      case Notifications.IosAuthorizationStatus.NOT_DETERMINED:
+        return 'undetermined';
+    }
+  }
+  return status.status as PushPermission;
+}
+
 /**
  * Registers this device for the reminders CB-14's transport sends — the mobile half.
  *
@@ -61,9 +91,12 @@ export function usePushRegistration() {
   const deps = useRef<PushRegistrationDeps>({
     isDevice: () => Device.isDevice,
     getUserId: async () => null,
-    getPermission: async () => (await Notifications.getPermissionsAsync()).status as PushPermission,
+    getPermission: async () => {
+      await ensureAndroidChannel();
+      return permissionState(await Notifications.getPermissionsAsync());
+    },
     requestPermission: async () =>
-      (await Notifications.requestPermissionsAsync()).status as PushPermission,
+      permissionState(await Notifications.requestPermissionsAsync()),
     getDeviceToken: async () => {
       const { data } = await Notifications.getDevicePushTokenAsync();
       return typeof data === 'string' ? data : null;

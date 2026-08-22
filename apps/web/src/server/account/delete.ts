@@ -301,7 +301,6 @@ async function deleteAccountOnce(
         squadId: membership.squadId,
         userId: args.userId,
         now,
-        allowLegacyDeparture: true,
       });
       squadDepartures.push({
         squadId: membership.squadId,

@@ -131,7 +131,7 @@ describe("squad maintenance against a real database", () => {
     ))).toHaveLength(1);
   });
 
-  it("protects the bootstrap squad while new accounts still auto-join it", async () => {
+  it("lets the owner archive the original squad now that membership is explicit", async () => {
     const owner = await seedUser("Owner");
     const [legacy] = await harness.db.insert(squads).values({
       name: "Calvin Ballers", normalizedHandle: LEGACY_SQUAD_HANDLE, createdBy: owner.id,
@@ -141,6 +141,6 @@ describe("squad maintenance against a real database", () => {
 
     await expect(archiveSquad(harness.db, {
       squadId: legacy.id, ownerId: owner.id,
-    })).rejects.toMatchObject({ code: "validation_failed" });
+    })).resolves.toMatchObject({ isArchived: true });
   });
 });

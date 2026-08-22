@@ -8,7 +8,6 @@ import type {
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { profiles, schema, users, type Db } from "@campus-ball/db";
 import { profileSeed, type ProfileIdentity, type ProfileSeed } from "./model";
-import { ensureLegacySquadMembership } from "../squad/bootstrap";
 import type { DbLike } from "../match/repository";
 
 export { profileDisplayName } from "./model";
@@ -62,10 +61,6 @@ export function withProfileCreation(
 /** Application rows that must exist before a newly authenticated account can be used. */
 export async function bootstrapApplicationUser(db: DbLike, seed: ProfileSeed): Promise<void> {
   await db.insert(profiles).values(seed);
-  // Better Auth creates the OAuth account immediately after this user hook, inside this same
-  // transaction. The explicit flag is narrower than allowing ordinary joins to bypass the
-  // active-account lock that protects concurrent account deletion.
-  await ensureLegacySquadMembership(db, seed.userId, { accountIsBeingCreated: true });
 }
 
 /**

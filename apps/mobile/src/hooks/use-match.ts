@@ -1,4 +1,4 @@
-import type { AddPlayerInput, ClaimRoleInput, MatchDetail, RsvpInput, TransferHostInput } from '@campus-ball/shared/contract';
+import type { AddPlayerInput, ClaimRoleInput, GenerateLineupInput, MatchDetail, RsvpInput, SaveLineupInput, TransferHostInput } from '@campus-ball/shared/contract';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
@@ -77,6 +77,8 @@ export function useMatch(matchId: string) {
     refresh,
     setRsvp: (input: RsvpInput) => mutate(() => api.setRsvp(matchId, input)),
     transferHost: (input: TransferHostInput) => mutate(() => api.transferHost(matchId, input)),
+    generateLineup: (input: GenerateLineupInput) => mutate(() => api.generateLineup(matchId, input)),
+    saveLineup: (input: SaveLineupInput) => mutate(() => api.saveLineup(matchId, input)),
     claimRole: (input: ClaimRoleInput) => mutate(() => api.claimRole(matchId, input)),
     releaseRole: (input: ClaimRoleInput) => mutate(() => api.releaseRole(matchId, input)),
     cancelMatch: () => mutate(() => api.cancelMatch(matchId)),

@@ -1,5 +1,52 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-21 notification experience pass (N1 + N2)
+
+The owner authorised N1 and N2 together. They are implemented locally with **no schema change
+and no migration**:
+
+- Expo now includes the `expo-notifications` config plugin and the `match-updates` Android
+  channel. This is native configuration and therefore requires a new development/TestFlight
+  build before device behavior can be certified.
+- The real-account app presents foreground alerts and handles both cold-start and warm
+  notification taps. New payloads carry `/m/{slug}` and old slug-only payloads remain readable
+  during rollout; external and malformed routes are refused.
+- iOS `authorized`, `provisional`, and `ephemeral` permission states are treated as usable.
+  Android creates its channel before asking for permission or reading a token.
+- Account now exposes the existing private `matchNotificationsEnabled` preference as one
+  clearly described V1 switch. It gates all current match pushes through the existing server
+  recipient filter.
+- A newly called match notifies opted-in squadmates except the creator, only after mandatory
+  reminder scheduling has succeeded.
+- A first lineup release notifies confirmed, opted-in players except the editor. Later lineup
+  saves notify only players whose team or pitch slot changed; colour-only saves stay quiet.
+  Every send remains post-commit and best effort.
+
+Verification at this checkpoint: mobile and web TypeScript pass; the focused notification and
+stale-squad regression set passes **87 tests in 12 files**; the complete suite passes **1,531
+tests in 130 files** when the shared in-memory database suites run serially. The Account switch
+was rendered and exercised at the 390×844 phone viewport; Expo's resolved public config contains
+the Calvin Ballers identity, notification plugin, native scheme, and match channel.
+
+**Notification work still open:**
+
+1. **N3 — state-aware scheduled copy.** T−2h and T−20m currently fire for `filling`,
+   `locked`, and `at_risk`; their words must stop implying certainty for a match that has not
+   locked or has fallen at risk. Decide whether an unlocked T−20m job warns the host/confirmed
+   players or stays silent.
+2. **N4 — physical-device certification.** Verify permission prompt, foreground banner,
+   background receipt, terminated-app tap, direct match routing, APNs sandbox in a development
+   build, and APNs production in TestFlight. Confirm production QStash signing/callback and
+   APNs environment without printing credentials.
+3. **Android transport.** Android tokens and the notification channel exist, but no FCM sender
+   does. Android rows are deliberately preserved rather than misrouted to APNs.
+4. **Delivery visibility.** Scheduled reminders have durable due/duplicate markers; immediate
+   pushes remain best-effort counts/logs rather than a retrying per-device outbox. Add an
+   operator-facing delivery audit before push volume makes log-only diagnosis inadequate.
+5. **Optional later events.** Rating reveal/result-ready and squad role/invitation changes need
+   separate product decisions. Do not add per-RSVP or per-drag pushes; those are intentionally
+   excluded as notification noise.
+
 ## 2026-08-20 owner-directed solo backend ledger — current resume point
 
 **2026-08-21 migration and merge update:** the owner authorised the live migration and the

@@ -1,13 +1,14 @@
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import {
   accounts,
+  profiles,
   squadInvitations,
   squadMembers,
   squads,
   users,
   type Db,
 } from "@campus-ball/db";
-import type { SquadInvitation } from "@campus-ball/shared/contract";
+import type { SquadInvitation, SquadPendingInvitation } from "@campus-ball/shared/contract";
 import { ApiError } from "../errors";
 import { joinSquadMembership } from "./membership";
 
@@ -138,6 +139,54 @@ export async function listMyInvitations(db: Db, userId: string): Promise<SquadIn
       memberCount: row.memberCount,
     },
     invitedByName: row.invitedByName,
+    createdAt: row.createdAt.toISOString(),
+  }));
+}
+
+/** Pending invitations sent by one squad, visible to every current member of that squad. */
+export async function listSquadPendingInvitations(
+  db: Db,
+  args: { squadId: string; viewerId: string },
+): Promise<SquadPendingInvitation[]> {
+  const [squad] = await db.select({ id: squads.id, archivedAt: squads.archivedAt })
+    .from(squads)
+    .where(eq(squads.id, args.squadId));
+  if (!squad) throw new ApiError("squad_not_found", "Squad not found");
+  if (squad.archivedAt !== null) throw new ApiError("squad_archived", "This squad has been archived");
+
+  const [membership] = await db.select({ id: squadMembers.id })
+    .from(squadMembers)
+    .where(and(
+      eq(squadMembers.squadId, args.squadId),
+      eq(squadMembers.userId, args.viewerId),
+    ));
+  if (!membership) throw new ApiError("not_a_squad_member", "You are not in this squad");
+
+  const rows = await db.select({
+    id: squadInvitations.id,
+    inviteeId: users.id,
+    displayName: profiles.displayName,
+    accountName: users.name,
+    avatarUrl: users.image,
+    createdAt: squadInvitations.createdAt,
+  })
+    .from(squadInvitations)
+    .innerJoin(users, eq(users.id, squadInvitations.inviteeId))
+    .innerJoin(accounts, eq(accounts.userId, users.id))
+    .leftJoin(profiles, eq(profiles.userId, users.id))
+    .where(and(
+      eq(squadInvitations.squadId, args.squadId),
+      eq(squadInvitations.status, "pending"),
+    ))
+    .orderBy(desc(squadInvitations.createdAt));
+
+  return rows.map((row) => ({
+    id: row.id,
+    invitee: {
+      id: row.inviteeId,
+      displayName: row.displayName ?? row.accountName ?? "Player",
+      avatarUrl: row.avatarUrl,
+    },
     createdAt: row.createdAt.toISOString(),
   }));
 }

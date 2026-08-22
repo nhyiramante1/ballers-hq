@@ -43,6 +43,20 @@
       "when": 1787332746163,
       "tag": "0005_wooden_domino",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1787355485256,
+      "tag": "0006_white_red_ghost",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1787360593395,
+      "tag": "0007_parallel_xavin",
+      "breakpoints": true
     }
   ]
 }

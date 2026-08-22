@@ -85,7 +85,7 @@ describe("player projection", () => {
       displayName: "Nhyira",
       avatarUrl: "https://example.com/avatar.png",
       rating: 83,
-      isProvisional: true,
+      isProvisional: false,
       matchesPlayed: 3,
       badge: "usually",
     });

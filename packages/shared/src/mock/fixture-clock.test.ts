@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createFixtureState, FIXTURE_ANCHOR } from "./index";
+import { createFixtureState, createReviewFixtureState, FIXTURE_ANCHOR } from "./index";
 
 /**
  * CB-29. The demo world used to be five hardcoded instants, and on 2026-08-15 the first of
@@ -71,5 +71,14 @@ describe("fixture clock", () => {
   it("is unchanged when called with no anchor", () => {
     expect(createFixtureState()).toEqual(createFixtureState(FIXTURE_ANCHOR));
     expect(createFixtureState().now.toISOString()).toBe("2026-08-12T15:00:00.000Z");
+  });
+
+  it("gives the running review a visible squad switcher and full generated lineup", () => {
+    const state = createReviewFixtureState(new Date("2028-01-09T06:00:00.000Z"));
+    const generated = state.matches.find((match) => match.lineup.generatedAt !== null);
+
+    expect(state.squads).toHaveLength(2);
+    expect(generated?.players).toHaveLength(14);
+    expect(generated?.players.every((player) => player.team !== null && player.lineupSlot !== null)).toBe(true);
   });
 });

@@ -36,8 +36,10 @@ import type {
   Position,
   ReportKind,
   RoleKind,
+  SquadRole,
   Rsvp,
   Team,
+  TeamColour,
   TeamMode,
 } from "@campus-ball/shared";
 
@@ -214,6 +216,7 @@ export const squadMembers = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
+    role: text("role").$type<SquadRole>().notNull().default("member"),
     joinedAt: timestamp("joined_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -319,6 +322,9 @@ export const matches = pgTable(
     lineupRevision: integer("lineup_revision").notNull().default(0),
     lineupGeneratedAt: timestamp("lineup_generated_at", { withTimezone: true }),
     lineupUpdatedAt: timestamp("lineup_updated_at", { withTimezone: true }),
+    /** Match-specific shirt colours, edited with the saved lineup. */
+    teamAColour: text("team_a_colour").$type<TeamColour>().notNull().default("green"),
+    teamBColour: text("team_b_colour").$type<TeamColour>().notNull().default("white"),
     createdAt,
     updatedAt,
   },

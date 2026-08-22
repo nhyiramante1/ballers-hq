@@ -1,7 +1,8 @@
 import { getDb } from "@campus-ball/db";
 import { z } from "zod";
 import { apiResponse, parseId, parseJson, requireUserId } from "@/server/http";
-import { inviteToSquad } from "@/server/squad/invitations";
+import { squadPendingInvitationSchema } from "@campus-ball/shared";
+import { inviteToSquad, listSquadPendingInvitations } from "@/server/squad/invitations";
 
 /**
  * `POST /api/squads/{id}/invitations` — ask somebody into a squad — CV-77.
@@ -14,6 +15,17 @@ import { inviteToSquad } from "@/server/squad/invitations";
  * and spending it on a one-field input would have widened the amendment for nothing.
  */
 const inviteInput = z.object({ inviteeId: z.string().uuid() });
+
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  return apiResponse(async () => {
+    const viewerId = await requireUserId(request);
+    const { id } = await params;
+    return squadPendingInvitationSchema.array().parse(await listSquadPendingInvitations(getDb(), {
+      squadId: parseId(id),
+      viewerId,
+    }));
+  });
+}
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   return apiResponse(async () => {

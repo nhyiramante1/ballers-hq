@@ -1,3 +1,5 @@
+import { PROVISIONAL_MATCHES, type Position } from "../types";
+import { balanceLineup } from "../lineup";
 import type {
   SquadInvitation,
   MatchDetail,
@@ -67,6 +69,8 @@ export type MockSquad = {
    */
   createdBy: string;
   memberIds: string[];
+  /** Roles are sparse for backwards-compatible fixtures: creator implies owner, others member. */
+  memberRoles?: Record<string, "owner" | "manager" | "member">;
   archivedAt: string | null;
 };
 
@@ -250,7 +254,7 @@ function makePlayers(clock: FixtureClock): MockPlayerFixture[] {
     positions: [...positions],
     jerseyNo,
     rating: index < 12 ? 76 + (index % 8) * 2 : 80,
-    isProvisional: pattern.length < 5,
+    isProvisional: pattern.length < PROVISIONAL_MATCHES,
     matchesPlayed: pattern.length,
     badge,
     showRate: pattern.length === 0 ? null : badge === "flaky" ? 0.62 : badge === "usually" ? 0.78 : 0.94,
@@ -287,6 +291,7 @@ function rosterPlayer(
     team: null,
     lineupSlot: null,
     badge: player.badge,
+    preferredPositions: [...player.positions],
     ...options,
   };
 }
@@ -309,7 +314,7 @@ function makeMatch(
   index: number,
   status: MatchDetail["status"],
   confirmed: number,
-  options: { unclaimedBall?: boolean; guest?: boolean; minPlayers?: number } = {},
+  options: { unclaimedBall?: boolean; guest?: boolean; minPlayers?: number; generatedLineup?: boolean } = {},
 ): MatchDetail {
   const minPlayers = options.minPlayers ?? 10;
   const roster = Array.from({ length: confirmed }, (_, playerIndex) =>
@@ -331,7 +336,25 @@ function makeMatch(
       team: null,
       lineupSlot: null,
       badge: "new",
+      preferredPositions: [],
     });
+  }
+
+  if (options.generatedLineup) {
+    const assignments = balanceLineup(roster.filter((player) => player.isVerified).map((player) => {
+      const profile = players.find((candidate) => candidate.id === player.userId);
+      return {
+        playerId: player.id,
+        rating: profile?.rating ?? null,
+        positions: profile?.positions ?? [],
+      };
+    }));
+    const byPlayer = new Map(assignments.map((assignment) => [assignment.playerId, assignment]));
+    for (const player of roster) {
+      const assignment = byPlayer.get(player.id);
+      player.team = assignment?.team ?? null;
+      player.lineupSlot = assignment?.slot ?? null;
+    }
   }
 
   return {
@@ -345,13 +368,15 @@ function makeMatch(
     durationMin: 90,
     minPlayers,
     maxPlayers: 14,
-    lockedAt: status === "locked" ? clock.lockedAt : null,
-    teamMode: "none",
+    lockedAt: status === "locked" || options.generatedLineup ? clock.lockedAt : null,
+    teamMode: options.generatedLineup ? "auto" : "none",
     notes: index === 0 ? "Bring water. Meet by the south goal." : null,
     counts: { confirmed: 0, guestsPending: 0, expectedTurnout: null, checkedIn: 0 },
     players: roster,
     ratingReceived: null,
-    lineup: { revision: 0, generatedAt: null, updatedAt: null, isStale: false },
+    lineup: options.generatedLineup
+      ? { revision: 1, generatedAt: clock.lockedAt, updatedAt: clock.lockedAt, isStale: false, teamColours: { a: "green", b: "white" } }
+      : { revision: 0, generatedAt: null, updatedAt: null, isStale: false, teamColours: { a: "green", b: "white" } },
     roles: [
       role("ball", true, options.unclaimedBall ? undefined : players[1]),
       role("cones", false, players[3]),
@@ -392,7 +417,9 @@ export function createFixtureState(anchor: Date = FIXTURE_ANCHOR): MockState {
       makeMatch(clock, players, 0, "filling", 6, { unclaimedBall: true, guest: true }),
       makeMatch(clock, players, 1, "filling", 9),
       makeMatch(clock, players, 2, "locked", 10),
-      makeMatch(clock, players, 3, "at_risk", 8),
+      // The next-match fixture carries a generated formation so the default review surface
+      // exercises the lineup-first state rather than only its placeholder.
+      makeMatch(clock, players, 3, "at_risk", 8, { generatedLineup: true }),
     ],
     /**
      * One squad, holding everyone — the state migration `0001` leaves a real database in.
@@ -412,6 +439,10 @@ export function createFixtureState(anchor: Date = FIXTURE_ANCHOR): MockState {
         // concept, so its owner is whoever the backfill attached it to.
         createdBy: players[0]?.id ?? fixtureId(1, 1),
         memberIds: players.map((player) => player.id),
+        memberRoles: {
+          [players[0]?.id ?? fixtureId(1, 1)]: "owner",
+          [players[1]?.id ?? fixtureId(1, 2)]: "manager",
+        },
         archivedAt: null,
       },
     ],
@@ -422,4 +453,78 @@ export function createFixtureState(anchor: Date = FIXTURE_ANCHOR): MockState {
     ratings: [],
     now: clock.now,
   };
+}
+
+/**
+ * The richer world used by the running UI review, kept separate from the deterministic
+ * single-squad fixture tests. It deliberately exercises the two states that otherwise stay
+ * invisible in a fresh mock: a visible squad switcher and a full 7v7 generated formation.
+ */
+export function createReviewFixtureState(anchor: Date = new Date()): MockState {
+  const state = createFixtureState(anchor);
+  const clock = fixtureClock(anchor);
+  const players = state.players;
+  const discoveryPlayers: MockPlayerFixture[] = [
+    ["Akosua Mensah", "akosuam", ["mid", "fwd"] as Position[], 17],
+    ["Kwame Boateng", "kwameb", ["def"] as Position[], 22],
+    ["Maya Brooks", "mayab", ["gk"] as Position[], 30],
+  ].map(([displayName, snapHandle, positions, jerseyNo], index) => ({
+    id: fixtureId(7, index + 1),
+    displayName: displayName as string,
+    avatarUrl: null,
+    snapHandle: snapHandle as string,
+    positions: positions as Position[],
+    jerseyNo: jerseyNo as number,
+    rating: 80,
+    isProvisional: true,
+    matchesPlayed: 0,
+    badge: "new",
+    showRate: null,
+    punctualityMinutes: null,
+    matchNotificationsEnabled: true,
+    onboardingVersion: CURRENT_ONBOARDING_VERSION,
+    history: [],
+  }));
+  players.push(...discoveryPlayers);
+  state.matches = [
+    makeMatch(clock, players, 0, "filling", 6, { unclaimedBall: true, guest: true }),
+    makeMatch(clock, players, 1, "filling", 9),
+    // Locked without a lineup so the review build exposes the automatic/manual decision.
+    makeMatch(clock, players, 2, "locked", 10),
+    makeMatch(clock, players, 3, "locked", 14, { generatedLineup: true }),
+  ];
+  state.squads.push({
+    id: fixtureId(6, 2),
+    name: "Friday Night FC",
+    handle: "friday-night-fc",
+    createdBy: players[1]?.id ?? state.currentUserId,
+    memberIds: players.slice(0, 6).map((player) => player.id),
+    memberRoles: {
+      [players[1]?.id ?? state.currentUserId]: "owner",
+      [state.currentUserId]: "member",
+    },
+    archivedAt: null,
+  });
+  const primarySquad = state.squads[0];
+  const pendingPlayer = discoveryPlayers[0];
+  if (primarySquad && pendingPlayer) {
+    state.squadInvitations.push({
+      id: "invitation-review-pending",
+      inviteeId: pendingPlayer.id,
+      status: "pending",
+      view: {
+        id: "invitation-review-pending",
+        squad: {
+          id: primarySquad.id,
+          name: primarySquad.name,
+          handle: primarySquad.handle,
+          memberCount: primarySquad.memberIds.length,
+        },
+        invitedByName: players.find((player) => player.id === state.currentUserId)?.displayName
+          ?? "A squad member",
+        createdAt: state.now.toISOString(),
+      },
+    });
+  }
+  return state;
 }

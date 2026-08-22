@@ -12,6 +12,8 @@ import {
   routes,
   squadSchema,
   squadInvitationSchema,
+  squadMemberSchema,
+  squadPendingInvitationSchema,
   squadSearchResultSchema,
   venueSchema,
   type CheckInInput,
@@ -252,6 +254,8 @@ export function createHttpMatchApi({
       request(routes.player(encodeURIComponent(playerId)), playerSummarySchema),
     listPlayers: (squadId?: string) =>
       request(routes.players(squadId), playerSummarySchema.array()),
+    searchPlayers: (query: string) =>
+      request(routes.searchPlayers(query), playerSummarySchema.array()),
     registerPushToken: (input: RegisterPushTokenInput) =>
       post(routes.registerPushToken, input, pushTokenRegistrationSchema),
 
@@ -282,6 +286,24 @@ export function createHttpMatchApi({
     inviteToSquad: async (squadId: string, inviteeId: string) => {
       await post(routes.inviteToSquad(encodeURIComponent(squadId)), { inviteeId }, okSchema);
     },
+    listSquadPendingInvitations: (squadId: string) =>
+      request(
+        routes.inviteToSquad(encodeURIComponent(squadId)),
+        squadPendingInvitationSchema.array(),
+      ),
+    listSquadMembers: (squadId: string) =>
+      request(routes.squadMembers(encodeURIComponent(squadId)), squadMemberSchema.array()),
+    updateSquadMemberRole: (squadId: string, userId: string, role: "manager" | "member") =>
+      request(
+        routes.squadMember(encodeURIComponent(squadId), encodeURIComponent(userId)),
+        squadMemberSchema.array(),
+        { method: 'PATCH', body: JSON.stringify({ role }) },
+      ),
+    removeSquadMember: (squadId: string, userId: string) =>
+      del(
+        routes.squadMember(encodeURIComponent(squadId), encodeURIComponent(userId)),
+        squadMemberSchema.array(),
+      ),
     listMyInvitations: () => request(routes.myInvitations, squadInvitationSchema.array()),
     /**
      * The route answers `{ ok: true }` and the method returns nothing: the caller's next move is

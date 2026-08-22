@@ -40,6 +40,7 @@ export async function listMySquads(db: Db, userId: string): Promise<Squad[]> {
       name: squads.name,
       handle: squads.normalizedHandle,
       createdBy: squads.createdBy,
+      role: squadMembers.role,
       archivedAt: squads.archivedAt,
       memberCount,
     })
@@ -55,6 +56,7 @@ export async function listMySquads(db: Db, userId: string): Promise<Squad[]> {
     memberCount: row.memberCount,
     isArchived: row.archivedAt !== null,
     isOwner: row.createdBy === userId,
+    viewerRole: row.createdBy === userId ? "owner" : row.role,
   }));
 }
 
@@ -149,7 +151,7 @@ export async function createSquad(
         createdBy: args.userId,
       }).returning();
       if (!squad) throw new Error("Squad insert returned no row");
-      await tx.insert(squadMembers).values({ squadId: squad.id, userId: args.userId });
+      await tx.insert(squadMembers).values({ squadId: squad.id, userId: args.userId, role: "owner" });
 
       return {
         id: squad.id,
@@ -158,6 +160,7 @@ export async function createSquad(
         memberCount: 1,
         isArchived: false,
         isOwner: true,
+        viewerRole: "owner",
       };
     });
   } catch (error) {
@@ -212,6 +215,7 @@ export async function joinSquad(
       memberCount: counted?.value ?? 0,
       isArchived: false,
       isOwner: squad.createdBy === args.userId,
+      viewerRole: squad.createdBy === args.userId ? "owner" : "member",
     };
   });
 }

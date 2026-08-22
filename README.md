@@ -168,7 +168,15 @@ product and architecture reasoning.
 **Shipped:** monorepo, schema (14 tables, live on Neon), API contract, Better Auth
 (Google/GitHub/Apple), rating engine, reliability math, share card generator.
 
-**Next:** match state machine, RSVP write path, push, check-in — the MVP loop.
+**Current:** the core match, RSVP, lineup, check-in, reliability, multi-squad, guest-demo,
+onboarding, and direct-iOS-push loops are built. Notification N1/N2 now add foreground display,
+match-opening taps, an Account preference, new-match announcements, and formation release/change
+events. See the current ledger at the top of [WORKPLAN.md](./WORKPLAN.md).
+
+**Before the next mobile release:** review and apply the pending database migrations as a
+separate owner-directed operation, then make a new native build and run the APNs sandbox and
+TestFlight production checks in `WORKPLAN.md`. Android FCM and state-aware filling/at-risk
+reminder copy remain open.
 
 **Not being built yet:** fantasy. It needs dense per-match stats that won't exist for a
 long time. The schema leaves room; nothing else does.

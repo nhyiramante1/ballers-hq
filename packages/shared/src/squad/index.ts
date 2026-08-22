@@ -116,6 +116,11 @@ export function orderMySquads(squads: readonly Squad[]): Squad[] {
   );
 }
 
+/** Every explicitly joined squad can be left; confirmation belongs to the calling surface. */
+export function canLeaveSquad(_squad: { handle: string }): boolean {
+  return true;
+}
+
 /**
  * Whether a squad can be left at all — CV-67.
  *
@@ -129,6 +134,3 @@ export function orderMySquads(squads: readonly Squad[]): Squad[] {
  * day CV-45's rename happens, and would also catch an ordinary squad somebody named after the
  * app — which `createSquad` permits, since it only rejects a handle collision.
  */
-export function canLeaveSquad(squad: { handle: string }): boolean {
-  return squad.handle !== LEGACY_SQUAD_HANDLE;
-}

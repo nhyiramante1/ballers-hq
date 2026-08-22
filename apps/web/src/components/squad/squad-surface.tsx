@@ -4,7 +4,6 @@ import { useState } from "react";
 import type { Squad, SquadSearchResult } from "@campus-ball/shared/contract";
 import { routes } from "@campus-ball/shared/contract";
 import {
-  canLeaveSquad,
   markJoined,
   orderMySquads,
   squadNameRefusal,
@@ -157,11 +156,9 @@ export function SquadSurface({ initialSquads }: { initialSquads: Squad[] }) {
                 {squad.memberCount} {squad.memberCount === 1 ? "member" : "members"}
               </span>
               {/* Hidden on the legacy squad via the same constant the server refuses on. */}
-              {canLeaveSquad(squad) ? (
-                <Button variant="secondary" disabled={busy} onClick={() => void leave(squad.id)}>
-                  {leaving === squad.id ? "Click again to leave" : "Leave"}
-                </Button>
-              ) : null}
+              <Button variant="secondary" disabled={busy} onClick={() => void leave(squad.id)}>
+                {leaving === squad.id ? "Click again to leave" : "Leave"}
+              </Button>
             </div>
           </div>
         ))}

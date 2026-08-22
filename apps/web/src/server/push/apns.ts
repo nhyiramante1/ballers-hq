@@ -64,6 +64,9 @@ export function notificationBody(notification: PushNotification): string {
       alert: { title: notification.title, body: notification.body },
       sound: "default",
     },
+    // Expo Router reads this when a notification is tapped. Keep `slug` beside it so an
+    // older installed build can still understand notifications created during the rollout.
+    url: `/m/${notification.slug}`,
     slug: notification.slug,
   });
 }

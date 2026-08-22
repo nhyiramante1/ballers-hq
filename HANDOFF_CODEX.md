@@ -14,6 +14,26 @@
 
 ## 2026-08-20 resume delta
 
+### 2026-08-21 notification UI/event completion
+
+N1 and N2 are now implemented locally. Do not repeat the historical gap analysis farther down
+this file: push registration, direct APNs delivery, T−2h/T−20m reminders, lock/cancel/host/
+guest-request events, foreground presentation, tap navigation, the Account preference, new-match
+announcement, and lineup release/change notifications all exist.
+
+New-match delivery excludes its creator and waits until mandatory QStash scheduling succeeds.
+Lineup delivery happens after commit: first release reaches confirmed players except the editor;
+later edits reach only players whose team or pitch slot changed. Payloads now carry `/m/{slug}`
+while retaining `slug` for installed-build compatibility. Mobile accepts only those internal
+match routes.
+
+There is no migration in this pass. The `expo-notifications` config plugin is a native-build
+change, so do not call device delivery verified from the web preview. The next build must run the
+N4 physical-device matrix recorded at the top of `WORKPLAN.md`. Remaining implementation is N3
+state-aware reminder wording, Android FCM transport, and delivery observability. The focused
+regression set passed 87 tests in 12 files; the serial complete suite passed 1,531 tests in 130
+files; and both mobile/web TypeScript projects passed at handoff.
+
 Read the new ledger at the top of `WORKPLAN.md` before the historical handoff below. The solo
 backend pass completed multi-squad Call Ball, unique primary/secondary positions, persisted
 tactical lineups, received-rating reveal, and the notification-completion branch. The owner
@@ -129,13 +149,9 @@ origin/main` before every task, not once per session.
 Neither is assigned yet. Flagging them here because they're squarely backend and change
 what "nearly done" means for anyone picking up the next large piece:
 
-- **Push notifications do not exist.** Zero references to `expo-notifications` or
-  `push_tokens` anywhere outside `packages/db/src/schema.ts` — the table exists, nothing
-  reads or writes it. `PLAN.md` calls this load-bearing: the loop is *call ball → push →
-  tap in → threshold → MATCH IS ON*. QStash scheduling and the reminder webhook exist
-  (CB-5), but there's nothing to deliver the reminder *through*. This is task 1.4, and it's
-  been blocked on Apple Developer Program approval all session — check `QUESTIONS.md` §2
-  for current status before assuming it's still blocked.
+- **Historical only — push was absent at this handoff and is now implemented.** The current
+  scope and remaining physical-device/Android work are recorded in the 2026-08-21 update above
+  and at the top of `WORKPLAN.md`. Do not use this old finding as current status.
 - **Mobile has never talked to the real API by default.** `match-api-provider.tsx` returns
   `createMockApi()` unless explicitly set to `mode === 'real'` — verified directly in the
   provider. Every route you've built exists and none has been exercised from the running

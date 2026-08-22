@@ -3,19 +3,22 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   createMockApi: vi.fn(() => ({ kind: 'mock' })),
-  createFixtureState: vi.fn((anchor?: Date) => ({ kind: 'state', anchor })),
+  createReviewFixtureState: vi.fn((anchor?: Date) => ({ kind: 'state', anchor })),
   createHttpMatchApi: vi.fn(() => ({ kind: 'http' })),
   getAuthCookie: vi.fn(() => null),
 }));
 
 vi.mock('@campus-ball/shared/mock', () => ({
   createMockApi: mocks.createMockApi,
-  createFixtureState: mocks.createFixtureState,
+  createReviewFixtureState: mocks.createReviewFixtureState,
 }));
 vi.mock('@/lib/http-match-api', () => ({ createHttpMatchApi: mocks.createHttpMatchApi }));
 vi.mock('@/providers/auth-session-provider', () => ({
   AuthSessionProvider: ({ children }: { children: unknown }) => children,
   getAuthCookie: mocks.getAuthCookie,
+}));
+vi.mock('@/providers/experience-mode-provider', () => ({
+  useExperienceMode: () => ({ mode: 'real' }),
 }));
 
 describe('mobile match API selection', () => {
@@ -46,8 +49,8 @@ describe('mobile match API selection', () => {
 
     configuredApi();
 
-    expect(mocks.createFixtureState).toHaveBeenCalledTimes(1);
-    const anchor = mocks.createFixtureState.mock.calls[0]?.[0];
+    expect(mocks.createReviewFixtureState).toHaveBeenCalledTimes(1);
+    const anchor = mocks.createReviewFixtureState.mock.calls[0]?.[0];
     expect(anchor).toBeInstanceOf(Date);
     expect(anchor?.getTime()).toBeGreaterThanOrEqual(before);
   });
@@ -86,5 +89,14 @@ describe('mobile match API selection', () => {
       baseUrl: SITE_URL,
       getCookie: mocks.getAuthCookie,
     });
+  });
+
+  it('always isolates guest mode in the in-memory demo world', async () => {
+    vi.stubGlobal('__DEV__', false);
+    process.env.EXPO_PUBLIC_MATCH_API = 'real';
+    const { configuredApi } = await import('./match-api-provider');
+
+    expect(configuredApi('guest')).toEqual({ kind: 'mock' });
+    expect(mocks.createHttpMatchApi).not.toHaveBeenCalled();
   });
 });

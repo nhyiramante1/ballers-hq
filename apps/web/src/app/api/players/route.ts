@@ -12,6 +12,9 @@ export async function GET(request: Request) {
      */
     const rawSquadId = new URL(request.url).searchParams.get("squadId");
     const squadId = rawSquadId === null ? undefined : parseId(rawSquadId);
-    return playerSummarySchema.array().parse(await createPlayerService().list(squadId, userId));
+    const rawQuery = new URL(request.url).searchParams.get("q")?.trim();
+    if (rawQuery !== undefined && rawQuery.length < 2) return [];
+    const query = rawQuery && rawQuery.length >= 2 ? rawQuery : undefined;
+    return playerSummarySchema.array().parse(await createPlayerService().list(squadId, userId, query));
   });
 }

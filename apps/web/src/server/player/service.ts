@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, ne, or } from "drizzle-orm";
 import {
   accounts,
   getDb,
@@ -11,6 +11,7 @@ import {
 } from "@campus-ball/db";
 import type { MyProfile, PlayerSummary, Position, UpdateProfileInput } from "@campus-ball/shared";
 import { displayRating } from "@campus-ball/shared/rating";
+import { PROVISIONAL_MATCHES } from "@campus-ball/shared";
 import {
   punctualityMinutes,
   reliabilityBadge,
@@ -62,7 +63,7 @@ export function toPlayerSummary(
     positions: view.profile?.positions ?? [],
     jerseyNo: view.profile?.jerseyNo ?? null,
     rating: view.profile ? displayRating(view.profile.rating) : null,
-    isProvisional: matchesPlayed < 5,
+    isProvisional: matchesPlayed < PROVISIONAL_MATCHES,
     matchesPlayed,
     badge: reliabilityBadge(rate ?? 0.8, matchesPlayed),
     showRate: rate,
@@ -200,7 +201,7 @@ export type PlayerService = {
   /** Private account view; the preference is intentionally absent from public player cards. */
   getMine(playerId: string): Promise<MyProfile>;
   /** CV-79: absent lists every registered profile; a `squadId` lists that viewer's squad. */
-  list(squadId?: string, viewerId?: string): Promise<PlayerSummary[]>;
+  list(squadId?: string, viewerId?: string, query?: string): Promise<PlayerSummary[]>;
   /** CB-31. Editing your own profile; the caller is the session user, never a path parameter. */
   update(playerId: string, input: UpdateProfileInput): Promise<MyProfile>;
 };
@@ -293,7 +294,7 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
       return service.getMine(playerId);
     },
 
-    async list(squadId?: string, viewerId?: string) {
+    async list(squadId?: string, viewerId?: string, query?: string) {
       /**
        * **Unfiltered means every registered profile, and that is no longer "the squad" — CV-79.**
        *
@@ -336,8 +337,16 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
             ? inArray(users.id, db.select({ userId: squadMembers.userId })
                 .from(squadMembers).where(eq(squadMembers.squadId, squadId)))
             : undefined,
+          query
+            ? or(
+                ilike(profiles.displayName, `%${query}%`),
+                ilike(users.name, `%${query}%`),
+                ilike(profiles.snapHandle, `%${query}%`),
+              )
+            : undefined,
         ))
-        .orderBy(asc(profiles.displayName));
+        .orderBy(asc(profiles.displayName))
+        .limit(query ? 20 : 10_000);
       const userIds = views.map((view) => view.userId);
       const histories = await loadHistories(db, userIds, new Date());
       return toPlayerSummaries(views, histories);

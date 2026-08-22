@@ -1,7 +1,6 @@
 import * as AppleAuthentication from 'expo-apple-authentication';
-import { Platform, StyleSheet } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text } from 'react-native';
 
-import { ActionButton } from '@/components/ui/action-button';
 import { MinTouchTarget, Radius } from '@/constants/theme';
 import { PROVIDER_LABEL } from '@/view-models/sign-in';
 
@@ -36,8 +35,21 @@ export function AppleSignInButton({
   disabled: boolean;
   onPress: () => void;
 }) {
-  if (Platform.OS !== 'ios') {
-    return <ActionButton label={PROVIDER_LABEL.apple} disabled={disabled} onPress={onPress} />;
+  if (Platform.OS === 'android') return null;
+
+  // Expo's proprietary Apple control has no web implementation. This black preview keeps
+  // browser review visually honest; the iOS build below always uses Apple's native asset.
+  if (Platform.OS === 'web') {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={PROVIDER_LABEL.apple}
+        disabled={disabled}
+        onPress={onPress}
+        style={styles.webButton}>
+        <Text style={styles.webLabel}>{PROVIDER_LABEL.apple}</Text>
+      </Pressable>
+    );
   }
 
   return (
@@ -58,4 +70,16 @@ const styles = StyleSheet.create({
   // Height matches `ActionButton`'s 48 so prominence parity with Google — measured in
   // CV-19 and still required — survives the switch to Apple's own renderer.
   button: { width: '100%', minHeight: MinTouchTarget, height: 48 },
+  webButton: {
+    width: '100%',
+    minHeight: MinTouchTarget,
+    height: 48,
+    borderRadius: Radius.md,
+    backgroundColor: '#000000',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  webLabel: { color: '#ffffff', fontSize: 15, lineHeight: 20, fontWeight: '600' },
 });

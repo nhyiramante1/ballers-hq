@@ -1,20 +1,23 @@
 import type { RoleKind, TeamMode } from '@campus-ball/shared';
 import { LOCALE, TIMEZONE } from '@campus-ball/shared/config';
-import type { Venue } from '@campus-ball/shared/contract';
+import type { Squad, Venue } from '@campus-ball/shared/contract';
 import { createMatchInput } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { SquadSelector } from '@/components/squad/squad-selector';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { Screen } from '@/components/ui/screen';
 import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
+import { readSelectedSquad, writeSelectedSquad } from '@/lib/selected-squad-store';
 import { useTheme } from '@/hooks/use-theme';
 import { defaultKickoffParts, kickoffIsoFromParts, type KickoffParts } from '@/view-models/match';
 import { KickoffPicker } from '@/components/create/kickoff-picker';
+import { resolveSelectedSquad } from '@/view-models/selected-squad';
 import { isSignedOut } from '@/view-models/sign-in';
 
 const roleOptions: RoleKind[] = ['ball', 'cones', 'bibs'];
@@ -46,6 +49,10 @@ export default function CreateMatchScreen() {
   const [venueId, setVenueId] = useState<string | null>(null);
   const [venuesFailed, setVenuesFailed] = useState(false);
   const [venuesLoading, setVenuesLoading] = useState(true);
+  const [squads, setSquads] = useState<Squad[]>([]);
+  const [squadId, setSquadId] = useState<string | null>(null);
+  const [squadsFailed, setSquadsFailed] = useState(false);
+  const [squadsLoading, setSquadsLoading] = useState(true);
   // Wall-clock parts, not a `Date`. A carrier whose local fields meant squad time was the
   // cause of three separate defects in the withdrawn first attempt.
   const [kickoffAt, setKickoffAt] = useState(defaultKickoffParts);
@@ -60,6 +67,7 @@ export default function CreateMatchScreen() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [signedOut, setSignedOut] = useState(false);
   const venueRequestGeneration = useRef(0);
+  const squadRequestGeneration = useRef(0);
 
   const fieldStyle = [styles.input, { color: theme.text, borderColor: theme.border, backgroundColor: theme.backgroundElement }];
   // Shown under the duration field. Check-in closes at kickoff + this, and CB-6 marks a
@@ -91,14 +99,46 @@ export default function CreateMatchScreen() {
     );
   }, [api]);
 
+  const loadSquads = useCallback(() => {
+    const generation = ++squadRequestGeneration.current;
+    setSquadsLoading(true);
+    setSquadsFailed(false);
+    Promise.all([api.listMySquads(), readSelectedSquad()]).then(
+      ([mine, stored]) => {
+        if (generation !== squadRequestGeneration.current) return;
+        setSquads(mine);
+        setSquadId((current) => resolveSelectedSquad(mine, current ?? stored)?.id ?? null);
+        setSquadsLoading(false);
+      },
+      () => {
+        if (generation !== squadRequestGeneration.current) return;
+        setSquadsFailed(true);
+        setSquadsLoading(false);
+      },
+    );
+  }, [api]);
+
   useEffect(() => {
     loadVenues();
-    return () => { venueRequestGeneration.current += 1; };
-  }, [loadVenues]);
+    loadSquads();
+    return () => {
+      venueRequestGeneration.current += 1;
+      squadRequestGeneration.current += 1;
+    };
+  }, [loadSquads, loadVenues]);
+
+  const chooseSquad = useCallback((nextSquadId: string) => {
+    setSquadId(nextSquadId);
+    void writeSelectedSquad(nextSquadId);
+  }, []);
 
   async function submit() {
     setServerError(null);
     setSignedOut(false);
+    if (squadId === null) {
+      setIssues({ squadId: 'Pick which squad is playing.' });
+      return;
+    }
     if (venueId === null) {
       setIssues({ venueId: 'Pick where you are playing.' });
       return;
@@ -125,7 +165,7 @@ export default function CreateMatchScreen() {
       setIssues({ maxPlayers: 'Maximum players cannot be lower than players to lock.' });
       return;
     }
-    const parsed = createMatchInput.safeParse({ venueId, kickoffAt: kickoffIsoValue, durationMin: duration, minPlayers: minimum, maxPlayers: maximum, teamMode, requiredRoles, notes: notes.trim() === '' ? null : notes.trim() });
+    const parsed = createMatchInput.safeParse({ squadId, venueId, kickoffAt: kickoffIsoValue, durationMin: duration, minPlayers: minimum, maxPlayers: maximum, teamMode, requiredRoles, notes: notes.trim() === '' ? null : notes.trim() });
     if (!parsed.success) {
       const nextIssues: Record<string, string> = {};
       for (const issue of parsed.error.issues) {
@@ -156,6 +196,24 @@ export default function CreateMatchScreen() {
       <ActionButton label="Cancel" tone="secondary" onPress={() => router.back()} />
       <ThemedText type="caption" themeColor="primary">CALL A BALL</ThemedText>
       <ThemedText type="title">New match</ThemedText>
+      <Field label="Squad" error={issues.squadId}>
+        {squadsFailed ? (
+          <>
+            <ThemedText themeColor="warning">Could not load your squads.</ThemedText>
+            <ActionButton label="Try again" tone="secondary" onPress={loadSquads} />
+          </>
+        ) : squadsLoading ? (
+          <ThemedText themeColor="textSecondary">Loading squads…</ThemedText>
+        ) : squads.length === 0 ? (
+          <ThemedText themeColor="warning">Join a squad before calling a ball.</ThemedText>
+        ) : (
+          <SquadSelector
+            squads={squads}
+            selectedId={squadId}
+            onSelect={chooseSquad}
+          />
+        )}
+      </Field>
       <Field label="Venue" error={issues.venueId}>
         {venuesFailed ? (
           // Was a sentence saying "try again in a moment" with nothing to try it with —
@@ -271,4 +329,5 @@ function Choice({ label, selected, onPress }: { label: string; selected: boolean
 }
 
 const styles = StyleSheet.create({ field: { gap: Spacing.one }, fieldSide: { flex: 1, justifyContent: 'flex-end' }, input: { minHeight: 48, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.compact, fontSize: 16 }, notes: { minHeight: 96, paddingVertical: Spacing.compact, textAlignVertical: 'top' }, twoColumns: { flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-end' }, options: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two }, venues: { gap: Spacing.one }, venue: { gap: 2, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.compact, paddingVertical: Spacing.two }, // minHeight rather than padding so the chip stays legal when its label is short.
-  choice: { minHeight: MinTouchTarget, justifyContent: 'center', borderWidth: 1, borderRadius: Radius.pill, paddingHorizontal: Spacing.compact } });
+  choice: { minHeight: MinTouchTarget, justifyContent: 'center', borderWidth: 1, borderRadius: Radius.pill, paddingHorizontal: Spacing.compact },
+});
