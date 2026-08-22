@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from 'react';
 
 import { useMatchApi } from '@/hooks/use-match-api';
 import { createRefreshTracker } from '@/hooks/use-match-refresh';
+import { subscribeToMatchNotifications } from '@/lib/match-notification-events';
 
 export function useMatch(matchId: string) {
   const api = useMatchApi();
@@ -18,8 +19,9 @@ export function useMatch(matchId: string) {
   const [error, setError] = useState<unknown>(null);
   const refreshTracker = useRef(createRefreshTracker());
 
-  const refresh = useCallback(async () => {
+  const refreshMatch = useCallback(async (source: 'focus' | 'manual' | 'notification') => {
     const token = refreshTracker.current.begin();
+    console.info('[match-refresh] started', { matchId, source, generation: token.generation });
     setLoading(token.initial);
     setRefreshing(!token.initial);
     setError(null);
@@ -28,6 +30,7 @@ export function useMatch(matchId: string) {
       if (!refreshTracker.current.markLoaded(token)) return;
       setMatch(loadedMatch);
       setViewerId(viewer.id);
+      console.info('[match-refresh] applied', { matchId, source, generation: token.generation });
     } catch (cause) {
       if (!refreshTracker.current.isCurrent(token)) return;
       setError(cause);
@@ -38,13 +41,26 @@ export function useMatch(matchId: string) {
     }
   }, [api, matchId]);
 
+  const refresh = useCallback(() => refreshMatch('manual'), [refreshMatch]);
+
   // Match screens remain mounted underneath check-in and sign-in routes. Refreshing on
   // focus makes the detail reflect those completed actions when the user comes back;
   // a mount-only effect left the old RSVP/check-in/session state on screen indefinitely.
   useFocusEffect(useCallback(() => {
-    void refresh();
+    void refreshMatch('focus');
     return () => refreshTracker.current.invalidate();
-  }, [refresh]));
+  }, [refreshMatch]));
+
+  useFocusEffect(useCallback(() => {
+    const slug = match?.slug;
+    if (!slug) return;
+    return subscribeToMatchNotifications((notifiedSlug) => {
+      if (notifiedSlug !== slug) return false;
+      console.info('[match-refresh] notification matched focused screen', { matchId, slug });
+      void refreshMatch('notification');
+      return true;
+    });
+  }, [match?.slug, matchId, refreshMatch]));
 
   const mutate = useCallback(async (operation: () => Promise<MatchDetail>) => {
     // A refresh that began before this write must not overwrite the mutation's result.

@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { notificationRoute } from './notification-navigation';
+import { notificationDestination, notificationRoute } from './notification-navigation';
 
 describe('notificationRoute', () => {
   it('opens the explicit internal match route', () => {
@@ -16,5 +16,20 @@ describe('notificationRoute', () => {
     expect(notificationRoute({ url: '/account' })).toBeNull();
     expect(notificationRoute({ slug: '../account' })).toBeNull();
     expect(notificationRoute(null)).toBeNull();
+  });
+});
+
+describe('notificationDestination', () => {
+  it('refreshes a focused matching screen instead of stacking the same match route', () => {
+    const refresh = vi.fn(() => true);
+
+    expect(notificationDestination({ url: '/m/phi-chi-tonight' }, refresh)).toBeNull();
+    expect(refresh).toHaveBeenCalledWith('phi-chi-tonight');
+  });
+
+  it('keeps the safe route when no focused screen handles the match', () => {
+    const refresh = vi.fn(() => false);
+
+    expect(notificationDestination({ slug: 'another-match' }, refresh)).toBe('/m/another-match');
   });
 });
