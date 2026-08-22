@@ -1,13 +1,49 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
-import { matchPlayers, matches, profiles, pushTokens, squadMembers, squads, users, venues } from "@campus-ball/db";
+import { events, matchPlayers, matches, profiles, pushTokens, squadMembers, squads, users, venues } from "@campus-ball/db";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { ApnsSender, DeviceResult, PushNotification } from "./apns";
-import { reminderNotification, reminderRecipients, sendReminderPush, type RecipientDevice } from "./notify";
+import {
+  recordReminderDeliveryEvent,
+  reminderNotification,
+  reminderRecipients,
+  sendReminderPush,
+  type RecipientDevice,
+} from "./notify";
 
 /** Recipients carry `lastSeenAt` now, so retirement can compare-and-delete. */
 const tokensOf = (devices: RecipientDevice[]) => devices.map((device) => device.token);
+
+describe("state-aware reminder copy", () => {
+  const match = {
+    slug: "phi-chi",
+    venueName: "Phi Chi Field",
+    kickoffAt: new Date("2026-08-14T20:00:00.000Z"),
+  };
+
+  it.each([
+    ["filling", "Ball has not locked yet"],
+    ["locked", "Kickoff in 20 minutes"],
+    ["at_risk", "Ball is still at risk"],
+  ] as const)("gives final-20m %s matches honest copy", (state, title) => {
+    expect(reminderNotification("final_20m", match, state)?.title).toBe(title);
+  });
+
+  it("reserves check-in instructions for a locked match", () => {
+    expect(reminderNotification("final_20m", match, "locked")?.body).toContain("Check in");
+    expect(reminderNotification("final_20m", match, "filling")?.body).not.toContain("Check in");
+    expect(reminderNotification("final_20m", match, "at_risk")?.body).not.toContain("Check in");
+  });
+
+  it.each([
+    ["filling", "Ball is still filling"],
+    ["locked", "Ball is on in 2 hours"],
+    ["at_risk", "Ball is at risk"],
+  ] as const)("gives two-hour %s matches distinct copy", (state, title) => {
+    expect(reminderNotification("reconfirm_2h", match, state)?.title).toBe(title);
+  });
+});
 
 /**
  * CB-14 part 3, against real SQL and a fake transport.
@@ -191,7 +227,7 @@ describe("reminder push against a real database", () => {
       const sender = fakeSender(delivered);
 
       const result = await sendReminderPush(harness.db, {
-        matchId: match.id, kind: "reconfirm_2h", sender,
+        matchId: match.id, kind: "reconfirm_2h", status: "locked", sender,
       });
 
       expect(result).toMatchObject({ sent: 1, failed: 0, retired: 0 });
@@ -212,14 +248,14 @@ describe("reminder push against a real database", () => {
       const sender = fakeSender(delivered);
 
       const result = await sendReminderPush(harness.db, {
-        matchId: match.id, kind: "attendance_close", sender,
+        matchId: match.id, kind: "attendance_close", status: "locked", sender,
       });
 
       expect(result).toMatchObject({ sent: 0 });
       expect(sender.calls).toEqual([]);
       expect(reminderNotification("attendance_close", {
         slug: "s", venueName: "v", kickoffAt: new Date(),
-      })).toBeNull();
+      }, "locked")).toBeNull();
     });
 
     /**
@@ -236,7 +272,7 @@ describe("reminder push against a real database", () => {
           : delivered(token));
 
       const result = await sendReminderPush(harness.db, {
-        matchId: match.id, kind: "final_20m", sender,
+        matchId: match.id, kind: "final_20m", status: "locked", sender,
       });
 
       expect(result).toMatchObject({ sent: 1, retired: 1 });
@@ -270,7 +306,7 @@ describe("reminder push against a real database", () => {
       };
 
       const result = await sendReminderPush(harness.db, {
-        matchId: match.id, kind: "final_20m", sender,
+        matchId: match.id, kind: "final_20m", status: "locked", sender,
       });
 
       // Apple said retire; the row is newer than the snapshot, so it stays and the count is
@@ -291,10 +327,16 @@ describe("reminder push against a real database", () => {
         ({ token, status: 503, reason: "ServiceUnavailable", outcome: "failed" }));
 
       const result = await sendReminderPush(harness.db, {
-        matchId: match.id, kind: "final_20m", sender,
+        matchId: match.id, kind: "final_20m", status: "locked", sender,
       });
 
-      expect(result).toMatchObject({ sent: 0, failed: 1, retired: 0 });
+      expect(result).toMatchObject({
+        sent: 0,
+        failed: 1,
+        retired: 0,
+        outcome: "failed",
+        failureReasons: [{ status: 503, reason: "ServiceUnavailable", count: 1 }],
+      });
       const remaining = await harness.db.select({ token: pushTokens.token }).from(pushTokens);
       expect(remaining.map((row) => row.token)).toEqual(["device-flaky"]);
     });
@@ -305,11 +347,77 @@ describe("reminder push against a real database", () => {
       const sender = fakeSender(delivered);
 
       const result = await sendReminderPush(harness.db, {
-        matchId: match.id, kind: "reconfirm_2h", sender,
+        matchId: match.id, kind: "reconfirm_2h", status: "locked", sender,
       });
 
       expect(result).toMatchObject({ sent: 0, failed: 0, retired: 0 });
-      expect(sender.calls[0]?.tokens).toEqual([]);
+      expect(result.outcome).toBe("zero_recipients");
+      expect(sender.calls).toEqual([]);
+    });
+
+    it("re-checks cancellation after the due claim and remains silent", async () => {
+      const { match } = await seedMatch();
+      await addPlayer(match.id, "In", "in", { token: "device-in" });
+      await harness.db.update(matches)
+        .set({ status: "cancelled", cancelledAt: new Date() })
+        .where(eq(matches.id, match.id));
+      const sender = fakeSender(delivered);
+
+      const result = await sendReminderPush(harness.db, {
+        matchId: match.id, kind: "final_20m", status: "locked", sender,
+      });
+
+      expect(result).toMatchObject({ outcome: "skipped", skipReason: "cancelled", sent: 0 });
+      expect(sender.calls).toEqual([]);
+    });
+
+    it("records aggregate failed and zero-recipient outcomes without device tokens", async () => {
+      const { match } = await seedMatch();
+      await recordReminderDeliveryEvent(harness.db, {
+        matchId: match.id,
+        kind: "final_20m",
+        status: "at_risk",
+        confirmed: 8,
+        minPlayers: 10,
+        scheduledFor: "2026-08-14T19:40:00.000Z",
+        result: {
+          recipients: 2,
+          sent: 0,
+          failed: 2,
+          retired: 0,
+          outcome: "failed",
+          failureReasons: [{ status: 503, reason: "ServiceUnavailable", count: 2 }],
+        },
+      });
+      await recordReminderDeliveryEvent(harness.db, {
+        matchId: match.id,
+        kind: "reconfirm_2h",
+        status: "filling",
+        confirmed: 6,
+        minPlayers: 10,
+        result: {
+          recipients: 0,
+          sent: 0,
+          failed: 0,
+          retired: 0,
+          outcome: "zero_recipients",
+          failureReasons: [],
+        },
+      });
+
+      const rows = await harness.db.select({ payload: events.payload }).from(events)
+        .where(eq(events.kind, "notification.reminder.delivery"));
+      expect(rows).toHaveLength(2);
+      expect(rows[0]?.payload).toMatchObject({
+        status: "at_risk",
+        outcome: "failed",
+        recipients: 2,
+        failureReasons: [{ status: 503, reason: "ServiceUnavailable", count: 2 }],
+      });
+      expect(rows[1]?.payload).toMatchObject({
+        status: "filling", outcome: "zero_recipients", recipients: 0,
+      });
+      expect(JSON.stringify(rows)).not.toContain("device-");
     });
   });
 });

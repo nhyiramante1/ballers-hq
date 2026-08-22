@@ -1,6 +1,7 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
 import { events, matches, squads, users, venues } from "@campus-ball/db";
 import { eq } from "drizzle-orm";
+import { reminderTimes } from "@campus-ball/shared/reminders";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { QStashClient } from "./client";
@@ -62,7 +63,7 @@ describe("recordReminderDue against a real database", () => {
     const matchId = await seedFillingMatch();
 
     await expect(recordReminderDue(harness.db, { matchId, kind: "reconfirm_2h" }))
-      .resolves.toBe("due");
+      .resolves.toMatchObject({ disposition: "due", status: "filling" });
   });
 
   /**
@@ -77,9 +78,9 @@ describe("recordReminderDue against a real database", () => {
     const retry = await recordReminderDue(harness.db, { matchId, kind: "reconfirm_2h" });
     const thirdAttempt = await recordReminderDue(harness.db, { matchId, kind: "reconfirm_2h" });
 
-    expect(first).toBe("due");
-    expect(retry).toBe("duplicate");
-    expect(thirdAttempt).toBe("duplicate");
+    expect(first.disposition).toBe("due");
+    expect(retry.disposition).toBe("duplicate");
+    expect(thirdAttempt.disposition).toBe("duplicate");
   });
 
   it("keeps each reminder kind independent, so one firing does not silence another", async () => {
@@ -90,7 +91,7 @@ describe("recordReminderDue against a real database", () => {
     // `final_20m` has its own event kind. Sharing one would mean the 2h reminder suppressed
     // the 20m one — a match going quiet exactly when it matters most.
     await expect(recordReminderDue(harness.db, { matchId, kind: "final_20m" }))
-      .resolves.toBe("due");
+      .resolves.toMatchObject({ disposition: "due" });
   });
 
   it("keeps two matches independent", async () => {
@@ -100,7 +101,7 @@ describe("recordReminderDue against a real database", () => {
     await recordReminderDue(harness.db, { matchId: first, kind: "reconfirm_2h" });
 
     await expect(recordReminderDue(harness.db, { matchId: second, kind: "reconfirm_2h" }))
-      .resolves.toBe("due");
+      .resolves.toMatchObject({ disposition: "due" });
   });
 
   /**
@@ -114,8 +115,49 @@ describe("recordReminderDue against a real database", () => {
     const first = await recordReminderDue(harness.db, { matchId, kind: "attendance_close" });
     const retry = await recordReminderDue(harness.db, { matchId, kind: "attendance_close" });
 
-    expect(first).toBe("skipped");
-    expect(retry).toBe("skipped");
+    expect(first.disposition).toBe("skipped");
+    expect(retry.disposition).toBe("skipped");
+  });
+
+  it("silences a stale schedule without suppressing the current schedule", async () => {
+    const matchId = await seedFillingMatch();
+    const [match] = await harness.db.select({
+      kickoffAt: matches.kickoffAt,
+      durationMin: matches.durationMin,
+    }).from(matches).where(eq(matches.id, matchId));
+    if (!match) throw new Error("Missing match fixture");
+    const current = reminderTimes(match.kickoffAt, match.durationMin).final_20m.toISOString();
+    const stale = new Date(new Date(current).getTime() - 60_000).toISOString();
+
+    await expect(recordReminderDue(harness.db, {
+      matchId, kind: "final_20m", scheduledFor: stale,
+    })).resolves.toMatchObject({ disposition: "skipped", reason: "stale_schedule" });
+    await expect(recordReminderDue(harness.db, {
+      matchId, kind: "final_20m", scheduledFor: current,
+    })).resolves.toMatchObject({ disposition: "due", status: "filling" });
+
+    const recorded = await harness.db.select({ kind: events.kind, payload: events.payload })
+      .from(events).where(eq(events.matchId, matchId));
+    expect(recorded).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        kind: "reminder.final_20m.skipped",
+        payload: expect.objectContaining({ scheduledFor: stale, reason: "stale_schedule" }),
+      }),
+      expect.objectContaining({
+        kind: "reminder.final_20m.due",
+        payload: expect.objectContaining({ scheduledFor: current, status: "filling" }),
+      }),
+    ]));
+  });
+
+  it("records but never releases a cancelled match reminder", async () => {
+    const matchId = await seedFillingMatch();
+    await harness.db.update(matches)
+      .set({ status: "cancelled", cancelledAt: new Date() })
+      .where(eq(matches.id, matchId));
+
+    await expect(recordReminderDue(harness.db, { matchId, kind: "final_20m" }))
+      .resolves.toMatchObject({ disposition: "skipped", status: "cancelled", reason: "status" });
   });
 
   it("serializes concurrent cleanup and records each cancellation once", async () => {

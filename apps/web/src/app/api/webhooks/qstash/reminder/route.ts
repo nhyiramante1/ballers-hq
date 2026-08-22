@@ -1,7 +1,14 @@
 import { getDb } from "@campus-ball/db";
 import { apiResponse } from "@/server/http";
 import { adjudicateNoShows } from "@/server/match/attendance";
-import { sendReminderPush, sendsPush } from "@/server/push/notify";
+import {
+  failedReminderPushResult,
+  isReminderMatchState,
+  recordReminderDeliveryEvent,
+  sendReminderPush,
+  sendsPush,
+  type ReminderPushResult,
+} from "@/server/push/notify";
 import { apnsSender } from "@/server/push/runtime";
 import { qstashClientFromEnv } from "@/server/qstash/client";
 import {
@@ -32,12 +39,12 @@ export async function POST(request: Request) {
     const sender = sendsPush(reminder.kind) ? apnsSender() : null;
     const ratingScheduler = reminder.kind === "attendance_close" ? qstashClientFromEnv() : null;
 
-    const status = await recordReminderDue(db, reminder);
+    const claim = await recordReminderDue(db, reminder);
     if (reminder.kind === "attendance_close" && ratingScheduler &&
-        (status === "due" || status === "duplicate")) {
+        (claim.disposition === "due" || claim.disposition === "duplicate")) {
       await scheduleRatingReveal(db, ratingScheduler, reminder.matchId);
     }
-    if (status === "due" && reminder.kind === "attendance_close") {
+    if (claim.disposition === "due" && reminder.kind === "attendance_close") {
       await adjudicateNoShows(db, { matchId: reminder.matchId });
     }
     /**
@@ -50,9 +57,37 @@ export async function POST(request: Request) {
      * `push` is reported in the response so a QStash log distinguishes "sent to nobody" from
      * "not configured" — the two look identical from outside and only one is a problem.
      */
-    const push = status === "due" && sender
-      ? await sendReminderPush(db, { matchId: reminder.matchId, kind: reminder.kind, sender })
-      : null;
-    return { status, push };
+    let push: ReminderPushResult | null = null;
+    if (claim.disposition === "due" && sender && isReminderMatchState(claim.status)) {
+      try {
+        push = await sendReminderPush(db, {
+          matchId: reminder.matchId,
+          kind: reminder.kind,
+          status: claim.status,
+          sender,
+        });
+      } catch {
+        // The due marker has committed, so a 500 cannot retry this fan-out. Contain the
+        // failure, record it below, and keep the webhook's response honest about what happened.
+        console.error("[push] Reminder delivery failed before APNs results were available", {
+          matchId: reminder.matchId,
+          kind: reminder.kind,
+        });
+        push = failedReminderPushResult();
+      }
+    }
+    if (claim.disposition === "due" && sendsPush(reminder.kind) &&
+        isReminderMatchState(claim.status)) {
+      await recordReminderDeliveryEvent(db, {
+        matchId: reminder.matchId,
+        kind: reminder.kind,
+        status: claim.status,
+        confirmed: claim.confirmed,
+        minPlayers: claim.minPlayers,
+        ...(reminder.scheduledFor ? { scheduledFor: reminder.scheduledFor } : {}),
+        result: push,
+      });
+    }
+    return { status: claim.disposition, push };
   });
 }

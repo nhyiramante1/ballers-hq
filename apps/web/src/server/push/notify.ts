@@ -1,5 +1,5 @@
 import { and, eq, inArray, lte } from "drizzle-orm";
-import { matchPlayers, matches, profiles, pushTokens, venues, type Db } from "@campus-ball/db";
+import { events, matchPlayers, matches, profiles, pushTokens, venues, type Db } from "@campus-ball/db";
 import { LOCALE, TIMEZONE } from "@campus-ball/shared/config";
 import { countsAsConfirmed } from "@campus-ball/shared/match-rules";
 import type { ReminderKind } from "@campus-ball/shared/reminders";
@@ -23,6 +23,11 @@ import type { ApnsSender, PushNotification } from "./apns";
  * decision first.
  */
 type MatchFacts = { slug: string; venueName: string; kickoffAt: Date };
+export type ReminderMatchState = "filling" | "locked" | "at_risk";
+
+export function isReminderMatchState(status: string): status is ReminderMatchState {
+  return status === "filling" || status === "locked" || status === "at_risk";
+}
 
 function kickoffTime(match: MatchFacts): string {
   return new Intl.DateTimeFormat(LOCALE, {
@@ -42,17 +47,31 @@ function kickoffTime(match: MatchFacts): string {
  * from the sender's "is there anything to say" answer — CN-16's lesson, applied before there
  * are two copies rather than after.
  */
-const PUSH_COPY: Record<ReminderKind, ((match: MatchFacts) => PushNotification) | null> = {
-  reconfirm_2h: (match) => ({
-    title: "Ball in 2 hours",
-    // Names the place and the time rather than asking a question the notification cannot
-    // answer: the tap target is the match screen, where the answer actually lives.
-    body: `${match.venueName} at ${kickoffTime(match)}. Still in?`,
+const PUSH_COPY: Record<ReminderKind, ((match: MatchFacts, state: ReminderMatchState) => PushNotification) | null> = {
+  reconfirm_2h: (match, state) => ({
+    title: state === "locked"
+      ? "Ball is on in 2 hours"
+      : state === "at_risk"
+        ? "Ball is at risk"
+        : "Ball is still filling",
+    body: state === "locked"
+      ? `${match.venueName} at ${kickoffTime(match)}. Still in?`
+      : state === "at_risk"
+        ? `${match.venueName} at ${kickoffTime(match)}. It has dropped below the line—check the match before heading out.`
+        : `${match.venueName} at ${kickoffTime(match)}. It has not locked yet—check the match before heading out.`,
     slug: match.slug,
   }),
-  final_20m: (match) => ({
-    title: "Kickoff in 20 minutes",
-    body: `${match.venueName} at ${kickoffTime(match)}. Check in when you get there.`,
+  final_20m: (match, state) => ({
+    title: state === "locked"
+      ? "Kickoff in 20 minutes"
+      : state === "at_risk"
+        ? "Ball is still at risk"
+        : "Ball has not locked yet",
+    body: state === "locked"
+      ? `${match.venueName} at ${kickoffTime(match)}. Check in when you get there.`
+      : state === "at_risk"
+        ? `${match.venueName} at ${kickoffTime(match)}. It is no longer confirmed—check the match before heading out.`
+        : `${match.venueName} at ${kickoffTime(match)}. Check the match before heading out.`,
     slug: match.slug,
   }),
   attendance_close: null,
@@ -74,9 +93,10 @@ export function sendsPush(kind: ReminderKind): boolean {
 export function reminderNotification(
   kind: ReminderKind,
   match: MatchFacts,
+  state: ReminderMatchState,
 ): PushNotification | null {
   const build = PUSH_COPY[kind];
-  return build ? build(match) : null;
+  return build ? build(match, state) : null;
 }
 
 /**
@@ -134,10 +154,108 @@ export async function reminderRecipients(db: Db, matchId: string): Promise<Recip
 }
 
 export type ReminderPushResult = {
+  recipients: number;
   sent: number;
   failed: number;
   retired: number;
+  outcome: "delivered" | "partial_failure" | "failed" | "zero_recipients" | "retired_only" | "skipped";
+  failureReasons: Array<{ status: number; reason: string; count: number }>;
+  skipReason?: "cancelled" | "match_missing";
 };
+
+function skippedResult(skipReason: "cancelled" | "match_missing"): ReminderPushResult {
+  return {
+    recipients: 0,
+    sent: 0,
+    failed: 0,
+    retired: 0,
+    outcome: "skipped",
+    failureReasons: [],
+    skipReason,
+  };
+}
+
+export function failedReminderPushResult(reason = "internal_error"): ReminderPushResult {
+  return {
+    recipients: 0,
+    sent: 0,
+    failed: 1,
+    retired: 0,
+    outcome: "failed",
+    failureReasons: [{ status: 0, reason, count: 1 }],
+  };
+}
+
+function failureReasons(results: readonly { outcome: string; status: number; reason?: string }[]) {
+  const grouped = new Map<string, { status: number; reason: string; count: number }>();
+  for (const result of results) {
+    if (result.outcome !== "failed") continue;
+    const reason = result.reason ?? "unknown";
+    const key = `${result.status}:${reason}`;
+    const current = grouped.get(key);
+    if (current) current.count += 1;
+    else grouped.set(key, { status: result.status, reason, count: 1 });
+  }
+  return [...grouped.values()];
+}
+
+export async function recordReminderDeliveryEvent(
+  db: Db,
+  args: {
+    matchId: string;
+    kind: ReminderKind;
+    status: ReminderMatchState;
+    confirmed: number;
+    minPlayers: number;
+    scheduledFor?: string;
+    result: ReminderPushResult | null;
+  },
+): Promise<void> {
+  const payload = args.result
+    ? {
+        kind: args.kind,
+        status: args.status,
+        confirmed: args.confirmed,
+        minPlayers: args.minPlayers,
+        ...(args.scheduledFor ? { scheduledFor: args.scheduledFor } : {}),
+        recipients: args.result.recipients,
+        sent: args.result.sent,
+        failed: args.result.failed,
+        retired: args.result.retired,
+        outcome: args.result.outcome,
+        failureReasons: args.result.failureReasons,
+        ...(args.result.skipReason ? { skipReason: args.result.skipReason } : {}),
+      }
+    : {
+        kind: args.kind,
+        status: args.status,
+        confirmed: args.confirmed,
+        minPlayers: args.minPlayers,
+        ...(args.scheduledFor ? { scheduledFor: args.scheduledFor } : {}),
+        recipients: 0,
+        sent: 0,
+        failed: 0,
+        retired: 0,
+        outcome: "not_configured",
+        failureReasons: [],
+      };
+  try {
+    await db.insert(events).values({
+      kind: "notification.reminder.delivery",
+      matchId: args.matchId,
+      payload,
+    });
+  } catch {
+    // Delivery has already happened (or deliberately not happened). Turning an audit-write
+    // failure into a webhook retry would not recreate the missing row; the due marker makes
+    // that retry a duplicate, and surfacing a 500 would falsely imply delivery is retryable.
+    console.error("[push] Failed to record reminder delivery event", {
+      matchId: args.matchId,
+      kind: args.kind,
+      outcome: payload.outcome,
+    });
+  }
+}
 
 /**
  * Sends one due reminder, and retires the tokens Apple says are dead.
@@ -157,19 +275,42 @@ export type ReminderPushResult = {
  */
 export async function sendReminderPush(
   db: Db,
-  args: { matchId: string; kind: ReminderKind; sender: ApnsSender },
+  args: {
+    matchId: string;
+    kind: ReminderKind;
+    status: ReminderMatchState;
+    sender: ApnsSender;
+  },
 ): Promise<ReminderPushResult> {
   const [row] = await db
-    .select({ slug: matches.slug, kickoffAt: matches.kickoffAt, venueName: venues.name })
+    .select({
+      slug: matches.slug,
+      kickoffAt: matches.kickoffAt,
+      venueName: venues.name,
+      cancelledAt: matches.cancelledAt,
+    })
     .from(matches)
     .innerJoin(venues, eq(venues.id, matches.venueId))
     .where(eq(matches.id, args.matchId));
-  if (!row) return { sent: 0, failed: 0, retired: 0 };
+  if (!row) return skippedResult("match_missing");
+  // Re-check the irreversible cancellation fact after the due claim. This closes the useful
+  // part of the claim/send race without holding a database lock across an APNs network call.
+  if (row.cancelledAt) return skippedResult("cancelled");
 
-  const notification = reminderNotification(args.kind, row);
-  if (!notification) return { sent: 0, failed: 0, retired: 0 };
+  const notification = reminderNotification(args.kind, row, args.status);
+  if (!notification) return skippedResult("match_missing");
 
   const devices = await reminderRecipients(db, args.matchId);
+  if (devices.length === 0) {
+    return {
+      recipients: 0,
+      sent: 0,
+      failed: 0,
+      retired: 0,
+      outcome: "zero_recipients",
+      failureReasons: [],
+    };
+  }
   const results = await args.sender(devices.map((device) => device.token), notification);
 
   /**
@@ -210,9 +351,19 @@ export async function sendReminderPush(
     }
   }
 
+  const sent = results.filter((result) => result.outcome === "delivered").length;
+  const failed = results.filter((result) => result.outcome === "failed").length;
+  const outcome = failed > 0
+    ? sent > 0 ? "partial_failure" as const : "failed" as const
+    : sent > 0
+      ? "delivered" as const
+      : "retired_only" as const;
   return {
-    sent: results.filter((result) => result.outcome === "delivered").length,
-    failed: results.filter((result) => result.outcome === "failed").length,
+    recipients: devices.length,
+    sent,
+    failed,
     retired,
+    outcome,
+    failureReasons: failureReasons(results),
   };
 }

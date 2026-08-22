@@ -3,7 +3,7 @@ import { events, matches, type Db } from "@campus-ball/db";
 import { ApiError } from "../errors";
 import { recordEvent } from "../match/repository";
 import { loadMatchForUpdate } from "../match/repository";
-import { deriveStatus } from "../match/state";
+import { confirmedCount, deriveStatus } from "../match/state";
 import { notifyMatchCancelled } from "../push/match-events";
 import { bestEffortApnsSender } from "../push/runtime";
 import {
@@ -51,7 +51,8 @@ export async function publishReminderPair(client: Pick<QStashClient, "publish" |
   const scheduled: Scheduled[] = [];
   try {
     for (const kind of ["reconfirm_2h", "final_20m", "attendance_close"] as const) {
-      const body = JSON.stringify({ matchId: args.matchId, kind });
+      const scheduledFor = times[kind].toISOString();
+      const body = JSON.stringify({ matchId: args.matchId, kind, scheduledFor });
       const messageId = await client.publish({
         destination: args.destination,
         body,
@@ -292,7 +293,14 @@ export async function cancelMatch(db: Db, client: QStashClient | null, args: {
   }
 }
 
-export function parseReminderBody(body: string): { matchId: string; kind: ReminderKind } {
+export type ReminderDelivery = {
+  matchId: string;
+  kind: ReminderKind;
+  /** Missing only on jobs published before N3 added schedule identity. */
+  scheduledFor?: string;
+};
+
+export function parseReminderBody(body: string): ReminderDelivery {
   let value: unknown;
   try {
     value = JSON.parse(body);
@@ -304,7 +312,18 @@ export function parseReminderBody(body: string): { matchId: string; kind: Remind
       (value.kind !== "reconfirm_2h" && value.kind !== "final_20m" && value.kind !== "attendance_close")) {
     throw new ApiError("validation_failed", "Invalid reminder payload");
   }
-  return { matchId: value.matchId, kind: value.kind };
+  const scheduledFor = "scheduledFor" in value ? value.scheduledFor : undefined;
+  if (scheduledFor !== undefined &&
+      (typeof scheduledFor !== "string" || Number.isNaN(Date.parse(scheduledFor)))) {
+    throw new ApiError("validation_failed", "Invalid reminder payload");
+  }
+  return {
+    matchId: value.matchId,
+    kind: value.kind,
+    ...(typeof scheduledFor === "string"
+      ? { scheduledFor: new Date(scheduledFor).toISOString() }
+      : {}),
+  };
 }
 
 export function reminderDisposition(kind: ReminderKind, status: string): "due" | "skipped" {
@@ -334,24 +353,71 @@ export function reminderDisposition(kind: ReminderKind, status: string): "due" |
  * one transaction with the match locked, so two simultaneous deliveries cannot both find no
  * event and both insert one.
  */
-export async function recordReminderDue(db: Db, reminder: { matchId: string; kind: ReminderKind }): Promise<"due" | "duplicate" | "skipped"> {
+export type ReminderClaim = {
+  disposition: "due" | "duplicate" | "skipped";
+  status: string;
+  confirmed: number;
+  minPlayers: number;
+  reason?: "stale_schedule" | "status";
+};
+
+function payloadScheduledFor(payload: unknown): string | undefined {
+  if (!payload || typeof payload !== "object" || !("scheduledFor" in payload) ||
+      typeof payload.scheduledFor !== "string") return undefined;
+  return Number.isNaN(Date.parse(payload.scheduledFor))
+    ? undefined
+    : new Date(payload.scheduledFor).toISOString();
+}
+
+function isSameReminderSchedule(payload: unknown, scheduledFor: string | undefined): boolean {
+  return payloadScheduledFor(payload) === scheduledFor;
+}
+
+export async function recordReminderDue(db: Db, reminder: ReminderDelivery): Promise<ReminderClaim> {
   return db.transaction(async (tx) => {
     const loaded = await loadMatchForUpdate(tx, reminder.matchId);
     const status = deriveStatus(loaded.facts, loaded.players, loaded.roles, new Date());
-    const disposition = reminderDisposition(reminder.kind, status);
+    const confirmed = confirmedCount(loaded.players);
+    const expectedFor = reminderTimes(
+      loaded.facts.kickoffAt,
+      loaded.facts.durationMin,
+    )[reminder.kind].toISOString();
+    const staleSchedule = reminder.scheduledFor !== undefined && reminder.scheduledFor !== expectedFor;
+    const disposition = staleSchedule ? "skipped" : reminderDisposition(reminder.kind, status);
     const dueKind = `reminder.${reminder.kind}.due`;
     const skippedKind = `reminder.${reminder.kind}.skipped`;
-    const [existing] = await tx.select({ kind: events.kind }).from(events).where(and(
+    const rows = await tx.select({ kind: events.kind, payload: events.payload }).from(events).where(and(
       eq(events.matchId, reminder.matchId), inArray(events.kind, [dueKind, skippedKind]),
     ));
+    const existing = rows.find((row) => isSameReminderSchedule(row.payload, reminder.scheduledFor));
     // A repeat of something already recorded due is a retry, not a second occasion. A repeat
     // of a skip stays `skipped`, which already means "do nothing".
-    if (existing) return existing.kind === dueKind ? "duplicate" : "skipped";
+    if (existing) {
+      return {
+        disposition: existing.kind === dueKind ? "duplicate" : "skipped",
+        status,
+        confirmed,
+        minPlayers: loaded.facts.minPlayers,
+      };
+    }
+    const reason = staleSchedule ? "stale_schedule" as const : "status" as const;
     await tx.insert(events).values({
       kind: disposition === "due" ? dueKind : skippedKind,
       matchId: reminder.matchId,
-      payload: disposition === "skipped" ? { status } : null,
+      payload: {
+        status,
+        confirmed,
+        minPlayers: loaded.facts.minPlayers,
+        ...(reminder.scheduledFor ? { scheduledFor: reminder.scheduledFor } : {}),
+        ...(disposition === "skipped" ? { reason } : {}),
+      },
     });
-    return disposition;
+    return {
+      disposition,
+      status,
+      confirmed,
+      minPlayers: loaded.facts.minPlayers,
+      ...(disposition === "skipped" ? { reason } : {}),
+    };
   });
 }

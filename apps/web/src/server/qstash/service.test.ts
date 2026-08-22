@@ -89,6 +89,11 @@ describe("publishReminderPair", () => {
       reminderDeduplicationId("match-1", "final_20m"),
       reminderDeduplicationId("match-1", "attendance_close"),
     ]);
+    expect(publish.mock.calls.map(([call]) => JSON.parse(call.body))).toEqual([
+      { matchId: "match-1", kind: "reconfirm_2h", scheduledFor: "2026-08-14T18:00:00.000Z" },
+      { matchId: "match-1", kind: "final_20m", scheduledFor: "2026-08-14T19:40:00.000Z" },
+      { matchId: "match-1", kind: "attendance_close", scheduledFor: "2026-08-14T21:30:00.000Z" },
+    ]);
   });
 });
 
@@ -103,6 +108,21 @@ describe("parseReminderBody", () => {
     expect(() => parseReminderBody("{")).toThrowError(
       expect.objectContaining({ code: "validation_failed" }),
     );
+  });
+
+  it("canonicalizes a schedule identity while accepting legacy jobs without one", () => {
+    expect(parseReminderBody(
+      '{"matchId":"m","kind":"final_20m","scheduledFor":"2026-08-14T15:40:00-04:00"}',
+    )).toEqual({
+      matchId: "m",
+      kind: "final_20m",
+      scheduledFor: "2026-08-14T19:40:00.000Z",
+    });
+    expect(parseReminderBody('{"matchId":"m","kind":"final_20m"}'))
+      .toEqual({ matchId: "m", kind: "final_20m" });
+    expect(() => parseReminderBody(
+      '{"matchId":"m","kind":"final_20m","scheduledFor":"tomorrow-ish"}',
+    )).toThrowError(expect.objectContaining({ code: "validation_failed" }));
   });
 });
 
