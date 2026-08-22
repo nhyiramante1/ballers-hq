@@ -198,6 +198,36 @@ proven.
   retain an accessible textual fallback, account for differing in-app-browser chrome and safe
   areas, and remove or properly gate the current `debugInAppBrowser=1` scratch preview before
   production merge.
+- **Parked direct pitch editing and drag correctness (owner device test, 2026-08-22):** edit
+  lineup must support dragging a player directly between tactical zones, both within the same
+  team and across teams, with the same final capabilities as the manual team/slot dropdowns.
+  The current drag is confirmed broken on device: moving a held player upward also scrolls the
+  page, so the player gesture and parent scroll gesture run together. While that happens, the
+  yellow drop-zone indicator renders above the finger and advertises the wrong destination,
+  even though releasing the card currently places the player under the finger. Fix gesture
+  arbitration and put the indicator and hit-testing in one scroll-aware coordinate space;
+  do not change the currently correct final drop target merely to match the incorrect marker.
+  Verify upward/downward drags, same-team moves, cross-team moves, and dragging after the page
+  has already been scrolled.
+- **Parked match-screen freeze after guest notification (owner device test, 2026-08-22):**
+  reproduction sequence: create a match, land on its match/lineup surface, share it, submit a
+  guest tap-in through the public link, and receive the guest-request push. The native app then
+  became completely unresponsive on its current screen. Reproduce with logging around match
+  refresh, notification receipt/navigation, focus refresh, and lineup gesture state; identify
+  the exact screen/route during reproduction rather than assuming the notification itself is
+  the cause. Acceptance requires that the visible match refreshes without navigation loops,
+  blocked touches, runaway renders, or a stuck drag overlay.
+- **Parked Squad-tab Call Ball entry (owner device test, 2026-08-22):** each viewed squad needs
+  a visible Call Ball action so match creation is not available only from Home. Launch the
+  existing create flow with that squad preselected; do not create a second creation form or
+  silently switch to another squad.
+- **Parked missing-position fallback and guest metadata (owner device test, 2026-08-22):** demo
+  players and pending guests without a preferred position currently render malformed/weird
+  characters. Render a deliberate `No position preference` fallback instead. Extend public
+  guest tap-in with optional jersey number and preferred position fields, carry them through
+  validation, persistence, public/private match reads, lineup generation, and roster display,
+  and keep name as the only required guest field. Use the existing position vocabulary,
+  including Goalkeeper, rather than creating guest-only position values.
 - Squad reporting/moderation and anti-name-squatting rules
 - Invite-only/private squads and join requests
 - Granular notification preferences
