@@ -13,9 +13,9 @@ behavioural analytics SDK.
 
 All three affected project typechecks pass. Focused policy, link, public-match and theme coverage
 passes 20 tests across four files. The pages are not counted as published until the web branch is
-deployed. TestFlight's Send Beta Feedback is the active Build 13 support route; Gate 3 still needs
-one owner-supplied direct public support email (or another durable contact method) before App
-Store submission. Production account deletion must also be rerun from the app against the policy.
+deployed. TestFlight's Send Beta Feedback is the active Build 13 support route, and the owner
+supplied `https://nhyiramante.com` as the durable public developer contact. Production account
+deletion must still be rerun from the app against the policy.
 
 ## 2026-08-22 Gate 2 moderation start
 

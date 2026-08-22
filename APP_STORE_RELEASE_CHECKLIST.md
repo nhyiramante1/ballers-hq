@@ -99,8 +99,8 @@ Treat that as user-generated content for release planning. Before public submiss
   The allowlisted `/moderation` queue records review ownership and can suspend either target;
   suspended targets are rejected centrally and removed from public/product reads.
 - [ ] Publish community standards and a reachable moderation/support contact. The standards and
-  Support pages are implemented locally and TestFlight feedback covers Build 13; a direct public
-  support address and production deployment are still required before submission.
+  Support pages are implemented locally; TestFlight feedback covers Build 13 and the supplied
+  developer contact is `https://nhyiramante.com`. Production deployment remains.
 - [x] Test that reports and blocks cannot be forged for another signed-in account. Both routes
   derive actor authority only from the authenticated session; focused route and database tests
   cover the boundary.
@@ -118,8 +118,8 @@ operator review, community standards, or support.
 - [ ] Publish `https://ball.nhyiramante.com/privacy`. Implemented and linked locally 2026-08-22;
   awaiting web deployment.
 - [ ] Publish `https://ball.nhyiramante.com/support` with a working contact method. Implemented
-  and linked locally; TestFlight feedback is the Build 13 channel, but a direct public support
-  address is still required for App Store users.
+  and linked locally with TestFlight feedback and the supplied `https://nhyiramante.com`
+  developer contact; awaiting web deployment.
 - [ ] Publish terms/community standards, or link clearly to them from Support. Community standards
   are implemented and linked locally; awaiting web deployment.
 - [x] Privacy policy must accurately describe:

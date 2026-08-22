@@ -48,11 +48,11 @@ export default function SupportPage() {
           <li><strong>Check-in is refused:</strong> it opens 30 minutes before kickoff and closes when the scheduled match ends.</li>
         </ul>
       </PolicySection>
-      <PolicySection title="Public contact before App Store release">
+      <PolicySection title="Contact the developer">
         <p>
-          TestFlight feedback is the active support channel for Build 13. A direct public support
-          email must be added here before App Store submission so people who no longer have access
-          to TestFlight can still contact the operator.
+          For support outside TestFlight, contact the developer through
+          {" "}<a className="font-semibold text-primary underline" href="https://nhyiramante.com">nhyiramante.com</a>.
+          Include “Calvin Ballers” and enough detail to identify the account, squad, or match.
         </p>
       </PolicySection>
     </PolicyShell>
