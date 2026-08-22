@@ -48,6 +48,7 @@ describe("player projection", () => {
     const profile = {
       userId: USER_ID,
       displayName: "Nhyira",
+      nickname: null,
       snapHandle: "nhyira",
       positions: ["mid" as const],
       jerseyNo: 8,

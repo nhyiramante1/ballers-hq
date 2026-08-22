@@ -29,6 +29,21 @@ describe("updateProfile", () => {
     expect((await client.me()).jerseyNo).toBe(7);
   });
 
+  it("uses a changed nickname in match lineups and falls back after it is cleared", async () => {
+    const client = api();
+    const mine = await client.me();
+    const matchId = (await client.listMatches())[0]?.id;
+    if (!matchId) throw new Error("Missing fixture match");
+
+    await client.updateProfile({ nickname: "Magic" });
+    expect((await client.getMatch(matchId)).players.find((player) => player.userId === mine.id)?.displayName)
+      .toBe("Magic");
+
+    await client.updateProfile({ nickname: null });
+    expect((await client.getMatch(matchId)).players.find((player) => player.userId === mine.id)?.displayName)
+      .toBe(mine.displayName);
+  });
+
   it("starts enabled and persists an explicit notification opt-out", async () => {
     const client = api();
     expect((await client.me()).matchNotificationsEnabled).toBe(true);

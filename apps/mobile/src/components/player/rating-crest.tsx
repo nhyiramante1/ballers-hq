@@ -59,7 +59,13 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
   },
   identity: { flex: 1, minWidth: 0, gap: Spacing.one },
-  numberColumn: { minWidth: 58, alignItems: 'flex-end', gap: 2 },
-  number: { fontVariant: ['tabular-nums'], fontSize: 52, lineHeight: 56 },
+  numberColumn: { minWidth: 76, flexShrink: 0, alignItems: 'flex-end', gap: 2, paddingRight: Spacing.one },
+  number: {
+    minWidth: 68,
+    fontVariant: ['tabular-nums'],
+    fontSize: 52,
+    lineHeight: 64,
+    textAlign: 'right',
+  },
   qualifier: { fontSize: 9, lineHeight: 11, fontWeight: '800', letterSpacing: 0.6 },
 });

@@ -17,10 +17,11 @@ import { orderMatches, recentMatches, statusLabel } from '@/view-models/match';
 import { isSignedOutFailure, loadFailureMessage } from '@/view-models/load-failure';
 import { useExperienceMode } from '@/providers/experience-mode-provider';
 import { tabScreenState } from '@/view-models/tab-screen-state';
+import { homeTitle } from '@/view-models/home-title';
 
 export default function HomeScreen() {
   const { browseAsGuest } = useExperienceMode();
-  const { matches, viewerId, loading, error, refresh } = useMatches();
+  const { matches, viewer, viewerId, loading, error, refresh } = useMatches();
   const signedOut = isSignedOutFailure(error);
   const ordered = orderMatches(matches);
   const next = ordered[0];
@@ -36,7 +37,7 @@ export default function HomeScreen() {
     <Screen>
       <ThemedText type="caption" themeColor="primary">CALVIN BALLERS</ThemedText>
       <View style={styles.titleRow}>
-        <ThemedText type="title">Next ball</ThemedText>
+        <ThemedText type="title">{homeTitle(viewer)}</ThemedText>
         {/*
           Calling a new ball belongs here, not in the hero's button stack. Those buttons
           act on the next match; this changes which match the screen is about. In the

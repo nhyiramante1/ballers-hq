@@ -82,6 +82,16 @@ describe("profile updates against a real database", () => {
     expect(row?.snapHandle).toBe("amaserwaa");
   });
 
+  it("stores and clears the optional football nickname independently of the account name", async () => {
+    const userId = await seedPlayer();
+    const service = createPlayerService(harness.db);
+
+    expect(await service.update(userId, { nickname: "Magic" }))
+      .toMatchObject({ displayName: "Ama Serwaa", nickname: "Magic" });
+    expect(await service.update(userId, { nickname: null }))
+      .toMatchObject({ displayName: "Ama Serwaa", nickname: null });
+  });
+
   it("persists positions as JSON in the order given", async () => {
     const userId = await seedPlayer();
     const service = createPlayerService(harness.db);

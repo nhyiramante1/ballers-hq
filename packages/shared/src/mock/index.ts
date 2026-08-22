@@ -46,6 +46,7 @@ import {
 } from "../rating";
 import { LEGACY_SQUAD_HANDLE, normalizeSquadHandle } from "../squad";
 import { balanceLineup } from "../lineup";
+import { footballDisplayName } from "../player-name";
 import {
   createFixtureState,
   createReviewFixtureState,
@@ -349,18 +350,31 @@ function recompute(
   const receivedRatings = ratings
     .filter((rating) => rating.matchId === match.id && rating.rateeId === currentUserId)
     .map((rating) => ({
-      raterName: players.find((player) => player.id === rating.raterId)?.displayName ?? "Player",
+      raterName: (() => {
+        const rater = players.find((player) => player.id === rating.raterId);
+        return rater ? footballDisplayName(rater) : "Player";
+      })(),
       stars: engineScoreToRatingStars(rating.overall),
     }));
 
   return {
     ...match,
-    players: match.players.map((player) => ({
-      ...player,
-      rating: players.find((profile) => profile.id === player.userId)?.rating ?? null,
-      jerseyNo: players.find((profile) => profile.id === player.userId)?.jerseyNo ?? null,
-      preferredPositions: players.find((profile) => profile.id === player.userId)?.positions ?? [],
-    })),
+    players: match.players.map((player) => {
+      const profile = players.find((candidate) => candidate.id === player.userId);
+      return {
+        ...player,
+        displayName: profile ? footballDisplayName(profile) : player.displayName,
+        rating: profile?.rating ?? null,
+        jerseyNo: profile?.jerseyNo ?? null,
+        preferredPositions: profile?.positions ?? [],
+      };
+    }),
+    roles: match.roles.map((role) => {
+      const profile = players.find((candidate) => candidate.id === role.claimedBy?.id);
+      return profile && role.claimedBy
+        ? { ...role, claimedBy: { ...role.claimedBy, displayName: footballDisplayName(profile) } }
+        : role;
+    }),
     lineup: { ...match.lineup, isStale: lineupIsStale },
     ratingReceived: receivedRatingResult({
       eligible: ratingResultEligible,
@@ -795,7 +809,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
         rosterPlayer = {
           id: createId(),
           userId: player.id,
-          displayName: player.displayName,
+          displayName: footballDisplayName(player),
           avatarUrl: player.avatarUrl,
           rsvp: input.rsvp,
           rsvpAt: state.now.toISOString(),
@@ -954,7 +968,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       if (!player) {
         throw new ApiClientError("unauthorized", "No signed-in player");
       }
-      matchRole.claimedBy = { id: player.id, displayName: player.displayName };
+      matchRole.claimedBy = { id: player.id, displayName: footballDisplayName(player) };
       return updated(match);
     },
 
@@ -1236,6 +1250,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
        * collapse null into "leave it" and make clearing a jersey number impossible.
        */
       if (update.displayName !== undefined) player.displayName = update.displayName;
+      if (update.nickname !== undefined) player.nickname = update.nickname;
       if (update.snapHandle !== undefined) player.snapHandle = update.snapHandle;
       if (update.positions !== undefined) player.positions = [...update.positions];
       if (update.jerseyNo !== undefined) player.jerseyNo = update.jerseyNo;
@@ -1294,8 +1309,9 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       if (normalized.length < 2) return [];
       const players = await this.listPlayers();
       return players.filter((player) => (
-        player.displayName.toLocaleLowerCase().includes(normalized)
-        || player.snapHandle?.toLocaleLowerCase().includes(normalized)
+        player.displayName.toLocaleLowerCase().includes(normalized) ||
+        player.nickname?.toLocaleLowerCase().includes(normalized) ||
+        player.snapHandle?.toLocaleLowerCase().includes(normalized)
       )).slice(0, 20);
     },
 

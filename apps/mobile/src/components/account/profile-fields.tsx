@@ -21,6 +21,7 @@ import type { ProfileForm, ProfileFormError } from '@/view-models/profile-edit';
  */
 const ERROR_COPY: Record<ProfileFormError, string> = {
   display_name_too_short: 'A name needs 2–40 characters.',
+  nickname_too_long: 'A nickname can be up to 24 characters, or leave it empty.',
   snap_handle_too_short: 'A Snap handle needs 2–40 characters, or leave it empty.',
   jersey_not_a_number: 'A shirt number is a whole number, like 9.',
   jersey_out_of_range: 'Shirt numbers run from 1 to 99.',
@@ -76,6 +77,24 @@ export function ProfileFields({ form, errors, disabled = false, onChange, onTogg
           style={fieldStyle}
         />
         {errorFor('display_name_too_short')}
+      </View>
+
+      <View style={styles.field_group}>
+        <ThemedText type="caption" themeColor="textSecondary">NICKNAME / DISPLAY NAME</ThemedText>
+        <TextInput
+          accessibilityLabel="Your football nickname"
+          autoCapitalize="words"
+          value={form.nickname}
+          onChangeText={(nickname) => onChange({ nickname })}
+          placeholder="Optional"
+          placeholderTextColor={theme.textSecondary}
+          editable={!disabled}
+          style={fieldStyle}
+        />
+        <ThemedText type="small" themeColor="textSecondary">
+          Shown on Home and in match lineups. Your name is used when this is empty.
+        </ThemedText>
+        {errorFor('nickname_too_long')}
       </View>
 
       <View style={styles.field_group}>

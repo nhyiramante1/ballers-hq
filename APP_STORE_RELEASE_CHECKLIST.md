@@ -51,8 +51,11 @@ These checks say the mechanisms exist. They do not certify every path below.
     implemented and statically verified locally (2026-08-22; still needs device confirmation);
   - [x] signed-out routing to the new real-app/demo entry surface with no tab bar,
     implemented and statically verified locally (2026-08-22; still needs device confirmation);
-  - [x] Account display-name editing and live propagation across match surfaces audited on
-    the existing implementation (2026-08-22; still needs device confirmation);
+  - [x] separate optional football nickname implemented for Account, onboarding, Home, and
+    match/formation labels with account-name fallback (2026-08-22; migration and device
+    confirmation still required);
+  - [x] Profile rating crest reserves non-shrinking trailing width and safer line height so
+    two-digit ratings are not cropped (2026-08-22; still needs device confirmation);
   - [x] centered rotating-ball loading states on Home, Profile and Squad implemented locally
     with shared loader/state regressions (2026-08-22; still needs device confirmation);
   - [x] Call Ball from the viewed Squad with explicit route-priority preselection implemented
@@ -97,7 +100,7 @@ operator review, community standards, or support.
 - [ ] Publish terms/community standards, or link clearly to them from Support.
 - [ ] Privacy policy must accurately describe:
   - Apple/Google account identity and email;
-  - display name, positions, jersey number and Snapchat handle;
+  - account name, optional football nickname, positions, jersey number and Snapchat handle;
   - squads, matches, RSVP, attendance/check-in, ratings and guest data;
   - device push tokens and notification preferences;
   - any location use for check-in and the fact that background location is not used;
@@ -119,7 +122,8 @@ Build only when Gates 1–3's binary-affecting work is consolidated and locally 
 - [ ] Install fresh through TestFlight on a real iPhone.
 - [ ] Test first launch, real/demo choice, onboarding, sign-out and relaunch after sign-out.
 - [ ] Test Apple and Google login round trips, persisted session and expired-session recovery.
-- [ ] Test profile edits, primary/secondary positions, display name and notification toggle.
+- [ ] Test profile edits, primary/secondary positions, account name, football nickname and
+  notification toggle.
 - [ ] Test create/search/join/view/leave/manage squad and Call Ball from Home and Squad.
 - [ ] Test Call Ball, RSVP, lock, at-risk, cancellation, guest request/approval/removal,
   lineup generation/editing and role behavior.

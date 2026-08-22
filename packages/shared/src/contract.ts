@@ -45,6 +45,11 @@ export type Venue = z.infer<typeof venueSchema>;
 export const playerSummarySchema = z.object({
   id,
   displayName: z.string(),
+  /**
+   * Optional football nickname. Match and formation labels prefer it over the account name.
+   * Explicit owner amendment, 2026-08-22: this corrects the earlier one-name interpretation.
+   */
+  nickname: z.string().nullable().default(null),
   avatarUrl: z.string().nullable(),
   snapHandle: z.string().nullable(),
   positions: z.array(z.enum(POSITION)),
@@ -577,6 +582,8 @@ export type RatingSubmission = z.infer<typeof ratingSubmissionSchema>;
  */
 export const updateProfileInput = z.object({
   displayName: z.string().min(2).max(40).optional(),
+  /** Empty in the UI is sent as null so the account name becomes the football-label fallback. */
+  nickname: z.string().trim().min(1).max(24).nullable().optional(),
   /**
    * **A join key, not a display field** — `claimShadowProfiles` matches it against
    * `matchPlayers.guestSnap` to attach a guest's roster history to an account. Editable per

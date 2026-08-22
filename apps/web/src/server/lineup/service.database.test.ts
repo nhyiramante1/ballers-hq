@@ -141,6 +141,25 @@ describe("saved lineups against a real database", () => {
     expect(event?.payload).toEqual({ revision: 1 });
   });
 
+  it("projects the optional nickname into a saved formation without replacing the account name", async () => {
+    const fixture = await seed();
+    await harness.db.update(profiles).set({ nickname: "Skipper" })
+      .where(eq(profiles.userId, fixture.host.id));
+    await generateLineup(harness.db, {
+      matchId: fixture.match.id,
+      hostId: fixture.host.id,
+      input: { expectedRevision: 0 },
+      now: fixture.now,
+    });
+
+    const detail = await createMatchService(harness.db).get(fixture.match.id, fixture.host.id);
+    expect(detail.players.find((player) => player.userId === fixture.host.id)?.displayName)
+      .toBe("Skipper");
+    const [profile] = await harness.db.select().from(profiles)
+      .where(eq(profiles.userId, fixture.host.id));
+    expect(profile?.displayName).toBe("Host");
+  });
+
   it("saves a complete adjustment and refuses an old revision", async () => {
     const fixture = await seed();
     await generateLineup(harness.db, {

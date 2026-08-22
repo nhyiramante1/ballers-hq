@@ -140,9 +140,9 @@ proven.
 
 - The app-feature walkthrough is client-owned, versioned, replayable, and skippable. It does not
   need server progress for each slide.
-- Account setup may edit the existing display name, primary/secondary positions, jersey number,
-  and Snapchat handle fields. Optional fields may be skipped without leaving setup permanently
-  due.
+- Account setup may edit the existing account/player name, optional football nickname,
+  primary/secondary positions, jersey number, and Snapchat handle fields. Optional fields may be
+  skipped without leaving setup permanently due.
 - The client marks version `1` only after finish or explicit skip, so completion survives device
   changes and reinstall.
 - Avatar upload is explicitly outside this slice and needs its own storage/upload brief.
@@ -204,15 +204,13 @@ the product decisions below remain the policy inputs to that checklist.
   well as an in-session sign-out, so persisted experience state cannot reopen the legacy path.
   The real/demo choice now has its own top-level route; explicit sign-out, account deletion, and
   every real-API 401 reset the experience boundary to it and clear account-owned history.
-- **Already implemented, pending device confirmation — match display-name control (audited
-  2026-08-22):** Account lets a
-  signed-in player change their account display name, and the stored result must be reflected
-  anywhere that player appears in matches: rosters, lineups, role assignments, ratings, and
-  host labels. V1 uses one profile display name rather than introducing per-match aliases.
-  Preserve existing server validation and keep anonymous guest-submitted names separate.
-  The Account form, partial profile write, and live profile joins already satisfy this: match
-  roster/lineup rows, roles, received-rating identities, and host roster labels resolve the
-  current profile name instead of storing a second match-scoped alias.
+- **Implemented locally, pending merge/migration/device confirmation — account name plus football
+  nickname (owner correction, 2026-08-22):** the earlier audit treated the required profile name
+  as the requested display-name control. The intended control is a separate optional nickname.
+  Account and first-run setup now edit it alongside name, Snapchat, shirt number, and positions.
+  Home and match-facing labels prefer the nickname and fall back to the required account name;
+  anonymous guest-submitted names remain separate. Migration `0008_chilly_phalanx.sql` adds the
+  nullable profile column locally and has not been applied to production.
 - **Resume the in-app-browser handoff redesign (owner device test, 2026-08-22):** CV-92's
   user-agent detection and universal-link fallback already exist. Uncommitted continuation
   work is preserved in `C:/Users/nhyir/Experiments/campus-ball` on `main-tracking`, in

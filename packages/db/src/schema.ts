@@ -127,6 +127,8 @@ export const profiles = pgTable("profiles", {
     .primaryKey()
     .references(() => users.id, { onDelete: "cascade" }),
   displayName: text("display_name").notNull(),
+  /** Optional short football name used on formations and other match-facing labels. */
+  nickname: text("nickname"),
   snapHandle: text("snap_handle"),
   positions: jsonb("positions").$type<Position[]>().notNull().default([]),
   jerseyNo: integer("jersey_no"),

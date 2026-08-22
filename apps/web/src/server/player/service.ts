@@ -58,6 +58,7 @@ export function toPlayerSummary(
   return {
     id: userId,
     displayName: view.profile?.displayName ?? view.userName ?? "Player",
+    nickname: view.profile?.nickname ?? null,
     avatarUrl: view.userImage,
     snapHandle: view.profile?.snapHandle ?? null,
     positions: view.profile?.positions ?? [],
@@ -147,6 +148,7 @@ export async function loadHistories(
  */
 type ProfilePatch = {
   displayName?: string;
+  nickname?: string | null;
   snapHandle?: string | null;
   positions?: Position[];
   jerseyNo?: number | null;
@@ -166,6 +168,7 @@ type ProfilePatch = {
 export function profilePatch(input: UpdateProfileInput): ProfilePatch {
   const patch: ProfilePatch = {};
   if (input.displayName !== undefined) patch.displayName = input.displayName;
+  if (input.nickname !== undefined) patch.nickname = input.nickname;
   /**
    * Normalised with the same function the guest tap-in uses on `matchPlayers.guestSnap` —
    * trimmed, `@` stripped, lower-cased. Two spellings of one handle stored in two columns is
@@ -340,6 +343,7 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
           query
             ? or(
                 ilike(profiles.displayName, `%${query}%`),
+                ilike(profiles.nickname, `%${query}%`),
                 ilike(users.name, `%${query}%`),
                 ilike(profiles.snapHandle, `%${query}%`),
               )

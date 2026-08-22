@@ -14,6 +14,7 @@ function player(overrides: Partial<PlayerSummary> = {}): PlayerSummary {
   return {
     id: 'user-1',
     displayName: 'Ama',
+    nickname: null,
     avatarUrl: null,
     snapHandle: 'ama.b',
     positions: ['mid'],
@@ -67,6 +68,14 @@ describe('profileUpdateFrom', () => {
     // `""` is a handle of length zero and the schema's .min(2) refuses it, so the reader
     // would be told their input was invalid when they had asked to remove it.
     expect(profileUpdateFrom(p, formFor(p, { snapHandle: '' }))).toEqual({ snapHandle: null });
+  });
+
+  it('sets and clears the optional football nickname without rewriting the account name', () => {
+    const p = player();
+    expect(profileUpdateFrom(p, formFor(p, { nickname: 'Magic' }))).toEqual({ nickname: 'Magic' });
+
+    const named = player({ nickname: 'Magic' });
+    expect(profileUpdateFrom(named, formFor(named, { nickname: '' }))).toEqual({ nickname: null });
   });
 
   it('sends null, not zero, when a jersey number is cleared', () => {
@@ -135,6 +144,7 @@ describe('profileFormErrors', () => {
     expect(profileFormErrors(formFor(p, { jerseyNo: '0' }))).toContain('jersey_out_of_range');
     expect(profileFormErrors(formFor(p, { jerseyNo: '100' }))).toContain('jersey_out_of_range');
     expect(profileFormErrors(formFor(p, { snapHandle: 'a' }))).toContain('snap_handle_too_short');
+    expect(profileFormErrors(formFor(p, { nickname: 'x'.repeat(25) }))).toContain('nickname_too_long');
   });
 
   it('measures the handle the SERVER will keep, not the text that was typed', () => {

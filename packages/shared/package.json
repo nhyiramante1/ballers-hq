@@ -21,7 +21,8 @@
     "./linking": "./src/linking/index.ts",
     "./linking-config": "./src/linking-config.ts",
     "./lineup": "./src/lineup/index.ts",
-    "./handles": "./src/handles/index.ts"
+    "./handles": "./src/handles/index.ts",
+    "./player-name": "./src/player-name/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

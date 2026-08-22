@@ -5,6 +5,7 @@ const PLAYER_ID = "10000000-0000-4000-8000-000000000002";
 const player = {
   id: PLAYER_ID,
   displayName: "Ada",
+  nickname: null,
   avatarUrl: null,
   snapHandle: null,
   positions: [],

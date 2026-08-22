@@ -249,6 +249,7 @@ function makePlayers(clock: FixtureClock): MockPlayerFixture[] {
   return playerSpecs.map(([displayName, snapHandle, positions, jerseyNo, badge, pattern], index) => ({
     id: playerIds[index] ?? fixtureId(1, index + 1),
     displayName,
+    nickname: null,
     avatarUrl: null,
     snapHandle,
     positions: [...positions],
@@ -471,6 +472,7 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
   ].map(([displayName, snapHandle, positions, jerseyNo], index) => ({
     id: fixtureId(7, index + 1),
     displayName: displayName as string,
+    nickname: null,
     avatarUrl: null,
     snapHandle: snapHandle as string,
     positions: positions as Position[],

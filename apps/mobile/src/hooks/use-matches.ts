@@ -1,4 +1,4 @@
-import type { MatchDetail } from '@campus-ball/shared/contract';
+import type { MatchDetail, MyProfile } from '@campus-ball/shared/contract';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
@@ -8,7 +8,7 @@ import { createRefreshTracker } from '@/hooks/use-match-refresh';
 export function useMatches() {
   const api = useMatchApi();
   const [matches, setMatches] = useState<MatchDetail[]>([]);
-  const [viewerId, setViewerId] = useState<string | null>(null);
+  const [viewer, setViewer] = useState<MyProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   // Held as `unknown` rather than coerced to an `ApiClientError`. The previous shape
@@ -27,7 +27,7 @@ export function useMatches() {
       const loadedMatches = await Promise.all(summaries.map((match) => api.getMatch(match.id)));
       if (!refreshTracker.current.markLoaded(token)) return;
       setMatches(loadedMatches);
-      setViewerId(viewer.id);
+      setViewer(viewer);
     } catch (cause) {
       if (!refreshTracker.current.isCurrent(token)) return;
       setError(cause);
@@ -45,5 +45,5 @@ export function useMatches() {
     void refresh();
     return () => refreshTracker.current.invalidate();
   }, [refresh]));
-  return { matches, viewerId, loading, refreshing, error, refresh };
+  return { matches, viewer, viewerId: viewer?.id ?? null, loading, refreshing, error, refresh };
 }

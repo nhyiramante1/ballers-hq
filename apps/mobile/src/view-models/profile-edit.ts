@@ -18,6 +18,7 @@ import { normalizeSnapHandle } from '@campus-ball/shared/handles';
 
 export type ProfileForm = {
   displayName: string;
+  nickname: string;
   snapHandle: string;
   jerseyNo: string;
   positions: readonly (typeof POSITION)[number][];
@@ -27,6 +28,7 @@ export type ProfileForm = {
 export function profileFormFrom(player: PlayerSummary): ProfileForm {
   return {
     displayName: player.displayName,
+    nickname: player.nickname ?? '',
     snapHandle: player.snapHandle ?? '',
     jerseyNo: player.jerseyNo === null ? '' : String(player.jerseyNo),
     positions: player.positions,
@@ -35,6 +37,7 @@ export function profileFormFrom(player: PlayerSummary): ProfileForm {
 
 export type ProfileFormError =
   | 'display_name_too_short'
+  | 'nickname_too_long'
   | 'snap_handle_too_short'
   | 'jersey_not_a_number'
   | 'jersey_out_of_range'
@@ -55,6 +58,7 @@ export function profileFormErrors(form: ProfileForm): ProfileFormError[] {
   const errors: ProfileFormError[] = [];
   const name = form.displayName.trim();
   if (name.length < 2 || name.length > 40) errors.push('display_name_too_short');
+  if (form.nickname.trim().length > 24) errors.push('nickname_too_long');
 
   /**
    * **Normalised before it is measured, and that is the blocker Codex New found.** `"@@"` is
@@ -117,6 +121,10 @@ export function profileUpdateFrom(
 
   const name = form.displayName.trim();
   if (name !== original.displayName) update.displayName = name;
+
+  const nickname = form.nickname.trim();
+  const nextNickname = nickname === '' ? null : nickname;
+  if (nextNickname !== original.nickname) update.nickname = nextNickname;
 
   /**
    * Emptied means cleared, and the contract distinguishes the two: `snapHandle` is

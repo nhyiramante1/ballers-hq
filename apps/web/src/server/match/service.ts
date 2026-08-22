@@ -27,6 +27,7 @@ import {
   type MatchOutcome,
 } from "@campus-ball/shared/reliability";
 import { latestSchedulableEnd, remindersAreSchedulable } from "@campus-ball/shared/reminders";
+import { footballDisplayName } from "@campus-ball/shared/player-name";
 import { ApiError } from "../errors";
 import { qstashClientFromEnv } from "../qstash/client";
 import { excludeDemoMatches } from "../demo-match/config";
@@ -182,7 +183,7 @@ function toMatchPlayer(
   return {
     id: row.id,
     userId: row.userId,
-    displayName: summary?.displayName ?? row.guestName ?? "Guest",
+    displayName: summary ? footballDisplayName(summary) : row.guestName ?? "Guest",
     avatarUrl: summary?.avatarUrl ?? null,
     rsvp: row.rsvp,
     rsvpAt: row.rsvpAt.toISOString(),
@@ -333,12 +334,15 @@ async function loadDetail(
   );
 
   const roleRows = await db
-    .select({ role: matchRoles, userName: users.name, profileName: profiles.displayName })
+    .select({ role: matchRoles, userName: users.name, profileName: profiles.displayName, nickname: profiles.nickname })
     .from(matchRoles)
     .leftJoin(users, eq(users.id, matchRoles.claimedBy))
     .leftJoin(profiles, eq(profiles.userId, matchRoles.claimedBy))
     .where(eq(matchRoles.matchId, matchId));
-  const roles = roleRows.map((row) => toRole(row.role, row.profileName ?? row.userName));
+  const roles = roleRows.map((row) => toRole(row.role, footballDisplayName({
+    displayName: row.profileName ?? row.userName ?? "Player",
+    nickname: row.nickname,
+  })));
 
   const facts = {
     publishedAt: base.match.status === "draft" ? null : base.match.createdAt,
@@ -384,6 +388,7 @@ async function loadDetail(
     ? await db.select({
         overall: ratings.overall,
         profileName: profiles.displayName,
+        nickname: profiles.nickname,
         userName: users.name,
       }).from(ratings)
         .leftJoin(profiles, eq(profiles.userId, ratings.raterId))
@@ -394,7 +399,10 @@ async function loadDetail(
     eligible: ratingResultEligible,
     revealed: base.match.ratingsRevealedAt !== null,
     ratings: receivedRows.map((rating) => ({
-      raterName: rating.profileName ?? rating.userName ?? "Player",
+      raterName: footballDisplayName({
+        displayName: rating.profileName ?? rating.userName ?? "Player",
+        nickname: rating.nickname,
+      }),
       stars: engineScoreToRatingStars(rating.overall),
     })),
   });
