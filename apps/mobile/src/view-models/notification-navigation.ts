@@ -20,3 +20,17 @@ export function notificationRoute(data: unknown): `/m/${string}` | null {
   }
   return null;
 }
+
+/**
+ * Refreshes an already-focused match in place; otherwise returns the safe route to open.
+ * Keeping the choice pure makes foreground receipt and notification taps obey one rule.
+ */
+export function notificationDestination(
+  data: unknown,
+  refreshFocusedMatch: (slug: string) => boolean,
+): `/m/${string}` | null {
+  const route = notificationRoute(data);
+  if (!route) return null;
+  const slug = route.slice('/m/'.length);
+  return refreshFocusedMatch(slug) ? null : route;
+}
