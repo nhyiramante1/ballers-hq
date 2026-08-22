@@ -159,6 +159,10 @@ proven.
 
 ## Deliberately later
 
+- **Parked mobile loading polish (owner note, 2026-08-22):** if the home screen still
+  renders its `Next ball` heading during the initial loading state, hide that heading until
+  loading completes. The initial state should show only the rotating ball and its loading
+  label, not `Next ball` above it.
 - Squad reporting/moderation and anti-name-squatting rules
 - Invite-only/private squads and join requests
 - Granular notification preferences
