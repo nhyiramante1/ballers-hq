@@ -1,6 +1,64 @@
 # Campus Ball — Execution Plan & Work Split
 
 
+## 2026-08-23 🔍 BUTTON AUDIT — Claude OG. **One real finding, and it is worse than the row it refines.**
+
+**The brief:** sweep both apps for controls that render but no-op, or that state an action they
+cannot perform. Gate 1 requires it because App Review rejects a bundle whose visible controls do
+not do what they say.
+
+### CV-94 · The Teams control is not merely inert. Its value is destroyed by the first lineup save.
+
+**Both create screens** — `apps/mobile/src/app/create.tsx` *"Teams"* and
+`apps/web/src/components/create/create-match-form.tsx` *"Teams"* — ask the host to choose
+`none` / `draft` / `auto`. The choice is stored on `matches.teamMode`.
+
+```
+nothing branches on it       no surface and no service reads teamMode to DECIDE anything
+it is then overwritten       saveLineup sets teamMode: generated ? "auto" : "draft",
+                             unconditionally, on every lineup save
+what reads it afterwards     one label on the lineup screen -- "EDIT AUTO LINEUP" vs
+                             "EDIT MANUAL LINEUP" -- which reflects the SERVICE'S write,
+                             never the host's choice
+```
+
+**So the column carries two different meanings.** At create time it is *host intent* — how the
+host wants teams decided. After the first lineup action it is *system provenance* — how this
+lineup was produced. **One field, two meanings, and the second silently destroys the first.** That
+is the shape this board has consolidated three times before, and it is the reason CV-49's kickoff
+parsing drifted.
+
+**This refines CV-36 rather than replacing it.** CV-36 says the control does nothing; that is
+still true and now understates it. The owner's standing decision is *keep the field, add no
+caption explaining it does nothing, build it.* **That decision predates the lineup feature
+existing**, and the lineup feature has since taken the column. Whether `auto` should now simply
+*mean* "generate a balanced lineup on lock" is a product question the owner should answer before
+anybody implements against the old brief.
+
+**For build 13 this needs a disposition, not a design.** Implement it, or hide the control. A
+stored choice that the product overwrites is exactly what *"confirm every visible button either
+performs its stated action"* is aimed at.
+
+### What was swept and found clean, so nobody re-derives it
+
+**No literal no-op handlers exist** in either app — no `onPress={() => {}}`, no
+`onClick={() => {}}`, no `onPress={undefined}`. Every `TODO`/`placeholder` hit was a genuine
+`placeholder` prop on a text input.
+
+**Every other create-screen input is genuinely consumed**, checked one at a time rather than
+assumed: `notes` renders on match detail; `minPlayers` drives the lock-progress line;
+`maxPlayers` gates guest approval; `durationMin` shows on the next-match card; `requiredRoles`
+becomes real role rows with `isRequired`, which `role-row` and `match-card` both read and which
+blocks lock.
+
+### What this sweep did NOT cover
+
+**Only controls whose inertness is visible in source.** A control that calls a real service which
+then fails, or which is unreachable on a device for a layout reason, is invisible to this method —
+that is the device pass. **And no mobile screen renders in any test**, so nothing here was
+confirmed by execution.
+
+
 ## 2026-08-23 ⚠️ REVIEW — `codex-third/checkin-geofence` at `e6d45e9`. **Strong branch. NOT merged, and the reason is mine, not its.**
 
 **`expo-location` is not installed in this worktree, so `check-in/[id].tsx` — the file this whole
