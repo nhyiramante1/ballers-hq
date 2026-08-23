@@ -1,6 +1,60 @@
 # Campus Ball — Execution Plan & Work Split
 
 
+## 2026-08-23 ⚠️ REVIEW — `codex-third/checkin-geofence` at `e6d45e9`. **Strong branch. NOT merged, and the reason is mine, not its.**
+
+**`expo-location` is not installed in this worktree, so `check-in/[id].tsx` — the file this whole
+branch exists for — does not typecheck here.** Everything below about that screen is read, not
+compiled. **This is the second branch running where a new dependency blocks the reviewer**, and
+the last time I merged past that limit `main` went red for hours and nobody knew. I am not doing
+it twice.
+
+### What the brief asked, and what the branch did
+
+```
+delete the coordinate fields, do not gate them     done -- gone, not __DEV__'d
+decide and defend the permission-denied path       REFUSES check-in, with a Settings escape.
+                                                   The stronger of the two options: it keeps
+                                                   "checked in" meaning something
+the rest of the dev-surface strip                  design-system and formations deleted; the
+                                                   ?preview=1 scratch flag removed from
+                                                   onboarding AND the experience-mode provider.
+                                                   sign-in-trace was already gone from main
+Production check-ins require location verification.
+```
+
+**The accuracy rule is better than the brief asked for.** A fix is refused when its own reported
+accuracy exceeds the venue radius — a ±200 m reading cannot prove you are inside a 120 m circle,
+and accepting it would have made the geofence look enforced while enforcing nothing. Mutating that
+comparison away fails a test. `finally` resets `pending` on every early return; the native config
+carries the usage description on both the plugin and `infoPlist`, and Android fine/coarse deduped.
+
+### The claim that still cannot be made
+
+**Nothing in this repository can show that check-in now refuses from off-site.** The server half is
+proven and pre-existing — `check-in.test.ts` refuses `outside_checkin_radius` against the venue's
+*own* radius rather than a global default. The client half is `Location.getCurrentPositionAsync`,
+and no test here can prove the device's real position is what gets sent.
+
+**So the brief's acceptance — a refusal watched from outside the radius — is a build 13 device
+test and cannot be anything else.** An on-site success proves nothing: it passed before this
+branch too, with the venue's own coordinates prefilled.
+
+### ⛔ The launch-blocking item, and it is not code
+
+Production check-ins require location verification.
+an invalid value fails loudly; **`true` makes every check-in pass regardless of location.** If it
+is `true` in production then this entire branch is theatre and "verified attendance" is a claim
+the product cannot support. The authoring session could not read Vercel and said so. **Owner: this
+is a two-minute check and it gates the meaning of the feature.**
+
+### Verdict
+
+**Merge once (a) `pnpm install` has run so the screen can be typechecked by somebody, and (b) that
+Vercel value is confirmed.** I have no findings against the code. The hold is the reviewer's blind
+spot, not a defect.
+
+
 ## 2026-08-23 ⚠️ REVIEW — `codex-third/match-freeze-fix` at `89c0508`. **Sound code. Unproven cause. Do not tick Gate 1 for it.**
 
 **The state machine is correct and I traced it rather than trusting the docblock.** Coalescing
