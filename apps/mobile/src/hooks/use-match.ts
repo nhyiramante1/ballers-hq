@@ -3,6 +3,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
 import { useMatchApi } from '@/hooks/use-match-api';
+import { createMatchNotificationRefresh } from '@/hooks/match-notification-refresh';
 import { createRefreshTracker } from '@/hooks/use-match-refresh';
 import { subscribeToMatchNotifications } from '@/lib/match-notification-events';
 
@@ -54,12 +55,17 @@ export function useMatch(matchId: string) {
   useFocusEffect(useCallback(() => {
     const slug = match?.slug;
     if (!slug) return;
-    return subscribeToMatchNotifications((notifiedSlug) => {
+    const notificationRefresh = createMatchNotificationRefresh(() => refreshMatch('notification'));
+    const unsubscribe = subscribeToMatchNotifications((notifiedSlug) => {
       if (notifiedSlug !== slug) return false;
       console.info('[match-refresh] notification matched focused screen', { matchId, slug });
-      void refreshMatch('notification');
+      notificationRefresh.request();
       return true;
     });
+    return () => {
+      unsubscribe();
+      notificationRefresh.dispose();
+    };
   }, [match?.slug, matchId, refreshMatch]));
 
   const mutate = useCallback(async (operation: () => Promise<MatchDetail>) => {
