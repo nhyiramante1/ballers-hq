@@ -142,6 +142,12 @@ operator review, community standards, or support.
 
 ## Gate 4 — quota slot 13: consolidated beta certification
 
+> **Slot 13 includes the geofence. Owner decision, 2026-08-23.** It is a native change, so it is
+> invisible to every local check in this repo and slot 13 is the only chance to device-test it
+> before the release candidate. Test check-in **from outside the venue radius** as well as inside;
+> an on-site pass alone cannot distinguish a working geofence from the prefilled-coordinate
+> behaviour it replaces.
+
 Build only when Gates 1–3's binary-affecting work is consolidated and locally green.
 
 - [ ] Record the exact Git commit built and confirm the worktree is clean.

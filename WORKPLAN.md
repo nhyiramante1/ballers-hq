@@ -1,6 +1,72 @@
 # Campus Ball — Execution Plan & Work Split
 
 
+## 2026-08-23 DISPATCH — check-in becomes real, as one brief. **Codex Third.**
+
+> **This supersedes two earlier assignments on this board.** The geofence brief and the
+> dev-surface strip were written separately and both addressed to Claude New. **They are one
+> brief now and they belong to Codex Third**, by the owner's instruction, 2026-08-23. Where the
+> entries below this one disagree with this one, **this one wins.**
+
+**Why they merged:** the dev-only coordinate boxes on the check-in panel are *exactly* what the
+real geofence replaces. As two briefs, one seat strips a control and then rebuilds a control in
+the same component — the second edit undoing the first's reasoning. **One change: check-in stops
+being a typed stand-in and starts being a measurement.**
+
+### The brief
+
+**1 · Ship real device location.** `expo-location` is authorised. Add the iOS usage description
+and the Android permission in `app.config.ts`. **This is native configuration, so nothing here is
+testable without a build** — see the sequencing note below.
+
+**2 · Delete the coordinate fields, do not gate them.** They are a development affordance whose
+reason for existing ends with this change. `__DEV__` would leave a typed-coordinate path in the
+tree next to a real one, and the next person cannot tell which is authoritative.
+
+**3 · The permission-denied path is the part worth arguing about.** A player who refuses location
+cannot be measured. **Decide and defend one of:** check-in refuses outright; or check-in proceeds
+and records `verificationSkipped` the way the server bypass already does. The second reuses a
+concept that exists; the first is the one that keeps "checked in" meaning something. **Name the
+choice in the branch entry — do not let it be settled by whichever branch of the `if` you wrote
+first.**
+
+Production check-ins require location verification.
+rather than assuming the default. Unset also enforces; an invalid value fails loudly.
+
+**5 · While you are in there: the rest of the dev-surface strip.** `dev/design-system.tsx`,
+`sign-in-trace.tsx`, scratch query flags, placeholder copy, and any screen nothing routes to.
+**Confirm each rather than trusting this list** — it was assembled by grep, not by walking the
+app.
+
+### What this fixes, stated so the branch entry can claim it honestly
+
+**Today "checked in" means "tapped the button".** The client prefills the *venue's own*
+coordinates, so the measured distance is ~0 and the radius check cannot fail. The server geofence
+has always been real and fail-closed; it has never had a truthful number to judge. **The claim to
+earn here is that a check-in from off-site now fails** — and the way to show it is to submit a
+coordinate outside the radius and watch the refusal, not to assert that the maths is right.
+
+### Sequencing — this is the constraint, not a footnote
+
+**Build 13 includes the geofence. Owner's decision, 2026-08-23.** Three EAS builds remain. Native
+changes are invisible to every local check in this repo, so **slot 13 is the only opportunity to
+device-test this before the release candidate.** If it slips, the first real exercise of the
+geofence would be the binary being submitted.
+
+### Review and privacy
+
+**Claude OG reviews.** The server half already exists and is fail-closed, so the risk is
+concentrated in the client and the permission path.
+
+**App Privacy changes the day this lands in a submitted binary:** Location → **Precise**, purpose
+*App Functionality*, linked, **not** tracking. Not Coarse — Apple's threshold is three decimal
+places, roughly 111 m, against seeded radii of 120/120/220 m.
+
+### Still Claude New's, unchanged
+
+Squad-level timezone, and the button audit. **Neither moved.**
+
+
 ## 2026-08-23 OWNER DECISIONS — v1 ships the real geofence, and squads carry their own timezone
 
 **Both decided by the owner on 2026-08-23.** Both change the binary, so both land **before quota
@@ -56,8 +122,9 @@ it will still look surprising the first time.
 
 ### Assignments
 
-**Both to Claude New**, reviewed by **Claude OG**; the geofence's server half already exists and is
-fail-closed, so neither piece is backend-shaped enough to need Codex.
+**⚪ Amended 2026-08-23.** The **geofence half moved to Codex Third** and merged with the dev-surface
+strip — see the combined brief at the top of this file. **Squad-level timezone remains Claude
+New's.** Both still review to Claude OG.
 
 **Frozen files authorised by this entry**, for these two changes only: `schema.ts`, `migrations/**`,
 `contract.ts`, `config.ts`, and `pnpm-lock.yaml` for `expo-location`. **The production migration
@@ -90,7 +157,9 @@ does when the payload lands.
 state. `42da351` made focused matches refresh on notification; that is the newest thing touching
 this seam and the first place to look for a render loop or a state write during render.
 
-### 📥 CLAUDE NEW — **strip the development-only surfaces from the production experience.**
+### ⚪ SUPERSEDED 2026-08-23 — folded into the combined check-in brief at the top of this file, and reassigned to **Codex Third**. Do not action this copy.
+
+### ~~📥 CLAUDE NEW — strip the development-only surfaces from the production experience.~~
 
 App Review rejects a bundle with visibly non-functional or obviously internal controls. **Known
 candidates, to be confirmed rather than assumed:** `apps/mobile/src/app/dev/design-system.tsx`,
