@@ -1,4 +1,4 @@
-import { useGlobalSearchParams, usePathname } from 'expo-router';
+import { usePathname } from 'expo-router';
 import { createContext, type PropsWithChildren, useContext, useEffect, useState } from 'react';
 
 import { useAuthClient } from '@/providers/auth-session-provider';
@@ -26,17 +26,10 @@ const ExperienceModeContext = createContext<ExperienceModeContextValue | null>(n
 export function ExperienceModeProvider({ children }: PropsWithChildren) {
   const authClient = useAuthClient();
   const pathname = usePathname();
-  const params = useGlobalSearchParams<{ preview?: string }>();
-  const previewsOnboarding = __DEV__ && pathname === '/onboarding' && params.preview === '1';
-  const [mode, setMode] = useState<ExperienceMode | null>(previewsOnboarding ? 'real' : null);
-  const [checkingSession, setCheckingSession] = useState(!previewsOnboarding);
+  const [mode, setMode] = useState<ExperienceMode | null>(null);
+  const [checkingSession, setCheckingSession] = useState(true);
 
   useEffect(() => {
-    if (previewsOnboarding) {
-      setMode('real');
-      setCheckingSession(false);
-      return;
-    }
     let active = true;
     // The entry screen must remain useful when the auth service is asleep or unreachable.
     // A retained session normally resolves immediately; after this short window, show the
@@ -55,7 +48,7 @@ export function ExperienceModeProvider({ children }: PropsWithChildren) {
         if (active) setCheckingSession(false);
       });
     return () => { active = false; };
-  }, [authClient, previewsOnboarding]);
+  }, [authClient]);
 
   return (
     <ExperienceModeContext.Provider

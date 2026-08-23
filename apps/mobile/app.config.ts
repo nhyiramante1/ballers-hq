@@ -36,8 +36,21 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   scheme: APP_SCHEME,
   owner: EXPO_OWNER,
   extra: { ...config.extra, eas: { projectId: EAS_PROJECT_ID } },
+  plugins: [
+    ...(config.plugins ?? []),
+    [
+      "expo-location",
+      {
+        locationWhenInUsePermission: `${APP_NAME} uses your precise location only when you check in, to verify that you are at the match venue.`,
+      },
+    ],
+  ],
   ios: {
     ...config.ios,
+    infoPlist: {
+      ...config.ios?.infoPlist,
+      NSLocationWhenInUseUsageDescription: `${APP_NAME} uses your precise location only when you check in, to verify that you are at the match venue.`,
+    },
     bundleIdentifier: BUNDLE_ID,
     supportsTablet: false,
     // Adds the `com.apple.developer.applesignin` entitlement, without which
@@ -97,6 +110,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   android: {
     ...config.android,
     package: BUNDLE_ID,
+    permissions: [
+      ...new Set([
+        ...(config.android?.permissions ?? []),
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+      ]),
+    ],
     /**
      * The Android half, written now because the cost is one block and the alternative is
      * discovering on the day somebody joins the beta on a Pixel that shared links do not
