@@ -26,6 +26,7 @@ describe("mock lineup seam", () => {
 
     expect(result.lineup).toMatchObject({ revision: 1, isStale: false });
     expect(result.lineup.generatedAt).not.toBeNull();
+    expect(result.lineup.generated).toBe(true);
     expect(eligible.every((player) => player.team !== null && player.lineupSlot !== null)).toBe(true);
   });
 
@@ -42,6 +43,8 @@ describe("mock lineup seam", () => {
       teamColours: { a: "blue", b: "yellow" },
     });
     expect(saved.lineup.revision).toBe(2);
+    expect(saved.lineup.generated).toBe(false);
+    expect(saved.teamMode).toBe("auto");
     expect(saved.lineup.teamColours).toEqual({ a: "blue", b: "yellow" });
     await expectCode(api.saveLineup(matchId, {
       expectedRevision: generated.lineup.revision,
@@ -49,7 +52,7 @@ describe("mock lineup seam", () => {
     }), "lineup_conflict");
   });
 
-  it("refuses generation before lock and lets a locked host choose auto at lineup time", async () => {
+  it("refuses generation before lock without rewriting a locked match's standing intent", async () => {
     const state = createFixtureState();
     const filling = state.matches.find((match) => match.status === "filling");
     const locked = state.matches.find((match) => match.status === "locked");
@@ -59,7 +62,8 @@ describe("mock lineup seam", () => {
 
     await expectCode(api.generateLineup(filling.id, { expectedRevision: 0 }), "validation_failed");
     const generated = await api.generateLineup(locked.id, { expectedRevision: 0 });
-    expect(generated.teamMode).toBe("auto");
+    expect(generated.teamMode).toBe("none");
+    expect(generated.lineup.generated).toBe(true);
   });
 
   it("rejects duplicate players and duplicate slots at the contract boundary", () => {
@@ -106,6 +110,7 @@ describe("mock lineup seam", () => {
     })));
     const saved = await api.saveLineup(match.id, { expectedRevision: 0, assignments });
     expect(saved.lineup.generatedAt).not.toBeNull();
-    expect(saved.teamMode).toBe("draft");
+    expect(saved.lineup.generated).toBe(false);
+    expect(saved.teamMode).toBe("none");
   });
 });

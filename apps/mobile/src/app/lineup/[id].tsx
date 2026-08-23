@@ -13,6 +13,7 @@ import { ActionButton } from '@/components/ui/action-button';
 import { Screen } from '@/components/ui/screen';
 import { Radius, Spacing } from '@/constants/theme';
 import { useMatch } from '@/hooks/use-match';
+import { lineupEditorLabel } from '@/lib/lineup-label';
 import { useTheme } from '@/hooks/use-theme';
 import { loadFailureMessage } from '@/view-models/load-failure';
 import {
@@ -363,7 +364,7 @@ export default function LineupEditorScreen() {
       <View style={styles.header}>
         <ActionButton label="Back" tone="secondary" onPress={() => router.back()} />
         <ThemedText type="caption" themeColor="primary">
-          {match.lineup.generatedAt === null ? 'MANUAL LINEUP' : match.teamMode === 'auto' ? 'EDIT AUTO LINEUP' : 'EDIT MANUAL LINEUP'}
+          {lineupEditorLabel(match.lineup)}
         </ThemedText>
       </View>
       <ThemedText type="title">Build the teams</ThemedText>

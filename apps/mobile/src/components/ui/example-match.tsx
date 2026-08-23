@@ -66,7 +66,7 @@ export function exampleMatch(now: Date = new Date()): MatchDetail {
     notes: null,
     counts: { confirmed: 10, guestsPending: 2, expectedTurnout: 8, checkedIn: 0 },
     ratingReceived: null,
-    lineup: { revision: 0, generatedAt: null, updatedAt: null, isStale: false, teamColours: { a: 'green', b: 'white' } },
+    lineup: { revision: 0, generatedAt: null, updatedAt: null, generated: false, isStale: false, teamColours: { a: 'green', b: 'white' } },
     // `in` rather than null: the card renders the viewer's own status, and the state worth
     // demonstrating is the one the product exists to produce — you are in, and it is on.
     viewer: { isHost: false, rsvp: 'in', canCheckIn: false, hasCheckedIn: false, canRate: false, attendance: "unknown", ratingsGiven: [] },

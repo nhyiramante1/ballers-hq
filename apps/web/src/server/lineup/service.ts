@@ -140,7 +140,6 @@ async function storeAssignments(
     lineupRevision: revision,
     lineupGeneratedAt: match.lineupGeneratedAt ?? now,
     lineupUpdatedAt: now,
-    teamMode: generated ? "auto" : "draft",
     ...(teamColours ? {
       teamAColour: teamColours.a,
       teamBColour: teamColours.b,
@@ -153,6 +152,32 @@ async function storeAssignments(
     payload: { revision },
   });
   return revision;
+}
+
+/**
+ * Fulfil an automatic team choice inside the transaction that locks the match.
+ *
+ * Keeping this on the caller's transaction is deliberate: `auto` promises that a locked
+ * match has a balanced lineup. Committing the lock first and generating afterwards would
+ * create a visible locked-without-lineup state and could leave it permanent on failure.
+ */
+export async function generateAutomaticLineupOnLock(
+  tx: DbLike,
+  matchId: string,
+  now: Date,
+): Promise<number | null> {
+  const match = await lockedMatch(tx, matchId);
+  if (match.teamMode !== "auto") return null;
+
+  const rows = await roster(tx, match.id);
+  const eligible = rows.filter((row) => countsAsConfirmed(row.player));
+  const assignments = balanceLineup(eligible.map((row) => ({
+    playerId: row.player.id,
+    rating: row.profile?.rating ?? null,
+    positions: row.profile?.positions ?? [],
+  })));
+  assertCompleteAssignments(eligible.map((row) => row.player.id), assignments);
+  return storeAssignments(tx, match, assignments, now, true);
 }
 
 async function lockedMatch(tx: DbLike, matchId: string): Promise<MatchRow> {

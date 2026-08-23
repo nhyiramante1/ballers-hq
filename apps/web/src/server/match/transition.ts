@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { matchPlayers, matches } from "@campus-ball/db";
 import type { MatchStatus } from "@campus-ball/shared";
+import { generateAutomaticLineupOnLock } from "../lineup/service";
 import { lockSnapshotPayload } from "./attendance";
 import { recordEvent, type DbLike, type LoadedMatch } from "./repository";
 import { countsAsConfirmed, shouldConvertConditionals } from "./state";
@@ -134,6 +135,10 @@ export async function applyStatusTransition(
         args.after.players.filter(countsAsConfirmed).map((player) => player.id),
       ),
     });
+
+    // `auto` is part of the lock transition, not follow-up work. If generation fails,
+    // the surrounding transaction rolls back the lock and its attendance conversion too.
+    await generateAutomaticLineupOnLock(tx, args.matchId, args.now);
   } else {
     await tx
       .update(matches)
