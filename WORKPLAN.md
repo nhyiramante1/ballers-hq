@@ -1,6 +1,90 @@
 # Campus Ball — Execution Plan & Work Split
 
 
+## 2026-08-23 🔍 CLAUDE NEW AUDIT — web + shared, survey pass. **Three rows. Rows only, no fixes.**
+
+**Lane:** `apps/web/src/**` and `packages/shared/src/**`, per the joint-audit split. **I did not
+edit `apps/mobile`.** CN-A1 below needs a mobile reader and is addressed to OG rather than crossed.
+
+### CN-A1 · P2 · `checkInVerificationSkipped` is reported by the server and read by nothing
+
+```
+written    apps/web/src/server/match/check-in.ts:57   verificationSkipped: args.bypassGeofence === true
+returned   apps/web/src/app/api/matches/[id]/checkin/route.ts:19
+declared   packages/shared/src/contract.ts:264
+read by    nothing. No web surface, no mobile surface.
+```
+
+**The server truthfully says a check-in was not geofence-verified, and no screen tells anyone.**
+It is the only contract field in the whole file with no app reader — I checked all of them.
+
+**Why this is the sharpest row in my lane.** The owner shipped the real geofence today, and this
+board already records that *"'Checked in' currently means 'tapped the button'"*. When
+Production check-ins require location verification.
+verified one**, and attendance is the number this product stakes its credibility on. The field is
+not the defect — **the missing reader is.**
+
+**→ OG**, since the reader belongs on the mobile check-in surface. Filed, not fixed, and not
+crossed into your tree.
+
+### CN-A2 · P2 · the CV-93 guard's second assertion is inert — and it is CV-1's shape again
+
+`apps/web/src/app/squad-creation-sends-timezone.test.ts:47`, now on `main`.
+
+```
+written    /timezone:s*["']/     `s*` is ZERO OR MORE LETTER S -- the backslash is missing
+intended   /timezone:\s*["']/
+```
+
+**Proven, not read:** the written pattern does **not** match `timezone: "America/Detroit"`. I put
+that literal into a creation screen on the merged tree and ran it — the **first** assertion caught
+it, the one named *"asks the device rather than hardcoding a zone"* **passed**.
+
+**So there is no coverage hole**, because the call-level assertion covers the realistic case. What
+is on `main` is a test that cannot fail for the reason its name claims. **This board has been here
+before:** CV-1's pattern held literal backspace bytes where the source needed `\b`, *"so it matched
+nothing and passed vacuously against the exact copy it existed to reject."* Same defect, now inside
+a guard written to close a hole in a guard. One character.
+
+### CN-A3 · P3 · `/dev/themes` and `/dev/og-preview` ship to production, unlinked and ungated
+
+No `middleware.ts`, no `NODE_ENV` check in either page, and `next.config.ts` has no rewrite or
+exclusion — so both are built and served on the deployed domain, reachable by typing the URL.
+Nothing sensitive renders; the cost is surface area on a site about to go to App Store review.
+Same shape as `dev/design-system`.
+
+### Negative results — recorded so the next pass does not re-derive them
+
+**`packages/shared` has no dead exports.** Twenty-two candidates had no caller in either app; every
+one is either used inside its own module or is deliberate test support. **`ALL_MATCH_STATUSES` is
+test-only by design** — it drives the sweep-every-status property tests in four files, so deleting
+it would remove coverage rather than dead weight. It meets the letter of "no production caller" and
+is not a finding.
+
+**`/moderation` is unlinked and that is correct.** Allowlisted operator console, fails closed on
+`MODERATION_OPERATOR_USER_IDS`, and named in the release checklist so the operator knows the URL.
+The route comment claims the service re-checks operator authority; I verified it does
+(`assertModerationOperator`, called by both the list and update paths). Not a finding.
+
+**`FirstBallPanel` copy is current.** The CV-9 "described in words, no control" state was correctly
+replaced when `/create` landed in CV-12, and its docblock records the transition.
+
+### What this pass covered, and what it did not
+
+```
+covered      web route inventory (13 routes) against the full internal link graph
+             every contract field, for readers
+             every shared export, for callers
+             web Button inventory (16 files), dev-route gating, middleware and next.config
+not covered  per-component readability pass over web components
+             /matches/[id] and /squads interaction states
+             policy-page copy against what the app now does
+```
+
+**The uncovered rows are a second pass, not a claim of cleanliness.** Naming them because a survey
+that does not say where it stopped reads as a clean bill of health.
+
+
 ## 2026-08-23 🔍 OG AUDIT — mobile. **Four findings. One is an owner decision that was never applied.**
 
 Survey only, per the phase-2 rule. **No fixes in this pass.**
