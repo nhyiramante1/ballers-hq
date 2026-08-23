@@ -34,10 +34,16 @@ describe("squad creation offers the device timezone", () => {
 
     expect(call, `${file} does not call api.createSquad`).not.toBeNull();
     expect(call?.[0]).toContain("timezone");
+    // **The value, not just the key.** `timezone: undefined` satisfies the line above and is the
+    // original defect exactly: resolveSquadTimeZone(undefined) returns the default, so every squad
+    // is seated in Detroit again. Found by Claude New reviewing round 2 -- the guard that exists to
+    // catch this defect admitted it.
+    expect(call?.[0]).toContain("deviceTimeZone");
   });
 
   it.each(CREATION_SCREENS)("%s asks the device rather than hardcoding a zone", (file) => {
-    // A literal zone here would seat every squad created on any device in one country.
-    expect(screenSource(file)).toContain("deviceTimeZone");
+    // A literal zone here would seat every squad created on any device in one country. This reads
+    // the whole file and so cannot police the call itself -- the assertion above does that.
+    expect(screenSource(file)).not.toMatch(/timezone:s*["']/);
   });
 });

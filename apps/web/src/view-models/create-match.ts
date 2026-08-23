@@ -70,7 +70,10 @@ export function defaultKickoffDate(now = new Date()): string {
    * Still a week-ish, because the reason for it stands — a desk reader is planning next
    * week's game, not tonight's.
    */
-  return zonedDateText(new Date(now.getTime() + 6 * 24 * 60 * 60_000));
+  // Explicit, for the same reason `kickoffIso` is: a silent default is how a forgotten call site
+  // renders the wrong country, which is this branch’s whole argument. This form has no squad to
+  // read — see the note on `kickoffIso` — so it names the default rather than inheriting it quietly.
+  return zonedDateText(new Date(now.getTime() + 6 * 24 * 60 * 60_000), TIMEZONE);
 }
 
 /** 16:00 in the squad's zone — after classes, same as the mobile default. */
