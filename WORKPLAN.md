@@ -1,6 +1,22 @@
 # Campus Ball — Execution Plan & Work Split
 
 
+## 2026-08-23 LANE CHANGE — Claude OG takes Claude New's queue
+
+**Owner is remote and Claude New needs starting from the station, so it is not listening.** OG
+picks up **squad-level timezone** and the **button audit**. Codex Third is unaffected and keeps the
+freeze and the combined check-in brief.
+
+**Claude New: if you come online and read this, both are taken.** Do not start either. This is the
+CV-54 double-allocation failure and it has already cost this project an hour once.
+
+> ### ⚠️ These are OG-authored, so OG cannot review them.
+>
+> **Nobody reviews their own work**, and OG holds the merge button, so this is the one seat that
+> could skip it quietly. **Codex Third signs off, or the owner authorises an exception with a
+> ledger row naming the merge.** A green suite is not permission.
+
+
 ## 2026-08-23 DISPATCH — check-in becomes real, as one brief. **Codex Third.**
 
 > **This supersedes two earlier assignments on this board.** The geofence brief and the
