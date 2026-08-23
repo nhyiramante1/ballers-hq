@@ -1,7 +1,7 @@
 import { ALL_MATCH_STATUSES, acceptsMatchActions } from "@campus-ball/shared/match-rules";
 import { describe, expect, it } from "vitest";
 
-import { decideAddPlayer } from "./add-player";
+import { decideAddPlayer, normalizeHostAddedName } from "./add-player";
 import { ApiError } from "../errors";
 
 const decide = (over: Partial<Parameters<typeof decideAddPlayer>[0]> = {}) =>
@@ -18,6 +18,13 @@ function codeOf(run: () => unknown): string {
 }
 
 describe("decideAddPlayer", () => {
+  it("moderates and trims the host-entered guest identity before any write", () => {
+    expect(normalizeHostAddedName("  Alex  ")).toBe("Alex");
+    expect(() => normalizeHostAddedName("sh1t club")).toThrowError(
+      expect.objectContaining({ code: "validation_failed" }),
+    );
+  });
+
   it("adds as in when there is room", () => {
     expect(decide()).toEqual({ rsvp: "in" });
   });

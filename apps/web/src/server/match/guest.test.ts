@@ -37,6 +37,12 @@ describe("guest tap-in guards", () => {
     expect(normalizeGuestName("  Alex  ")).toBe("Alex");
   });
 
+  it("rejects objectionable guest names after normalization", () => {
+    expect(() => normalizeGuestName("s.h.i.t club")).toThrowError(
+      expect.objectContaining({ code: "validation_failed" }),
+    );
+  });
+
   it("keeps out and waitlisted players off the public coming roster", () => {
     // `RSVP` rather than a written-out list, so an answer added to the vocabulary arrives
     // here without anyone remembering to widen an array — the case a literal cannot cover.

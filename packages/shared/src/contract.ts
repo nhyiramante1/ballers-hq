@@ -1,8 +1,8 @@
 /**
  * API contract — the single interface both front ends and the server code against.
  *
- * FROZEN FILE. Codex must not edit this. If a screen needs a field that isn't here,
- * stop and ask rather than inventing one or widening a type to make it compile.
+ * FROZEN FILE unless the owner explicitly authorizes a contract pass. Gate 2 moderation
+ * shapes and routes were authorized on 2026-08-22; unrelated widening remains frozen.
  *
  * Wire format note: all timestamps cross the wire as ISO-8601 strings, never Date
  * objects. Parse at the boundary. (The pure functions in `@campus-ball/shared/reliability`
@@ -415,6 +415,63 @@ export const renameSquadInput = z.object({
 });
 export type RenameSquadInput = z.infer<typeof renameSquadInput>;
 
+/* ------------------------------------------------------------------ *
+ * Public-safety moderation
+ * ------------------------------------------------------------------ */
+
+export const MODERATION_REPORT_TARGET = ["user", "squad"] as const;
+export const MODERATION_REPORT_CATEGORY = [
+  "abusive_content",
+  "harassment",
+  "impersonation",
+  "spam",
+  "other",
+] as const;
+export const MODERATION_REPORT_STATUS = ["open", "reviewing", "resolved", "dismissed"] as const;
+
+export const createModerationReportInput = z.object({
+  targetType: z.enum(MODERATION_REPORT_TARGET),
+  targetId: id,
+  category: z.enum(MODERATION_REPORT_CATEGORY),
+  details: z.string().trim().min(1).max(500).nullable().optional(),
+});
+export type CreateModerationReportInput = z.infer<typeof createModerationReportInput>;
+
+export const moderationReportSchema = z.object({
+  id,
+  reporterId: id,
+  targetType: z.enum(MODERATION_REPORT_TARGET),
+  targetId: id,
+  targetLabel: z.string().min(1).max(120),
+  category: z.enum(MODERATION_REPORT_CATEGORY),
+  details: z.string().nullable(),
+  status: z.enum(MODERATION_REPORT_STATUS),
+  reviewedBy: id.nullable(),
+  reviewedAt: isoDateTime.nullable(),
+  resolutionNote: z.string().nullable(),
+  createdAt: isoDateTime,
+  updatedAt: isoDateTime,
+});
+export type ModerationReport = z.infer<typeof moderationReportSchema>;
+
+export const updateModerationReportInput = z.object({
+  status: z.enum(MODERATION_REPORT_STATUS),
+  resolutionNote: z.string().trim().min(1).max(500).nullable().optional(),
+});
+export type UpdateModerationReportInput = z.infer<typeof updateModerationReportInput>;
+
+export const userBlockSchema = z.object({
+  blockedUserId: id,
+  createdAt: isoDateTime,
+});
+export type UserBlock = z.infer<typeof userBlockSchema>;
+
+export const moderationEnforcementInput = z.object({
+  suspended: z.boolean(),
+  reason: z.string().trim().min(1).max(500).nullable().optional(),
+});
+export type ModerationEnforcementInput = z.infer<typeof moderationEnforcementInput>;
+
 /**
  * What happened to the leaver's hosted matches, returned so the client can say so
  * immediately.
@@ -791,6 +848,15 @@ export const routes = {
   ogCard: (slug: string) => `/api/og/match/${slug}`,
 
   registerPushToken: "/api/push/register",
+
+  /* ---- Public-safety moderation (Gate 2) ---- */
+
+  moderationReports: "/api/moderation/reports",
+  moderationReport: (reportId: string) => `/api/moderation/reports/${reportId}`,
+  userBlocks: "/api/blocks",
+  userBlock: (userId: string) => `/api/blocks/${userId}`,
+  moderateUser: (userId: string) => `/api/moderation/users/${userId}`,
+  moderateSquad: (squadId: string) => `/api/moderation/squads/${squadId}`,
 
   /* ---- Squads (CB-28) ---- */
 

@@ -1,5 +1,5 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
-import { accounts, profiles, squadMembers, squads, users } from "@campus-ball/db";
+import { accounts, profiles, squadMembers, squads, userBlocks, users } from "@campus-ball/db";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -88,6 +88,31 @@ describe("the players list, scoped to a squad", () => {
     const listed = await createPlayerService(harness.db).list();
 
     expect(listed.map((player) => player.displayName).sort()).toEqual(["Ada", "Outsider"]);
+  });
+
+  it("removes both sides of a block from discovery and squad roster responses", async () => {
+    const ada = await seedPerson("Ada");
+    const grace = await seedPerson("Grace");
+    const squad = await seedSquad("Mandem", [ada.id, grace.id], ada.id);
+    await harness.db.insert(userBlocks).values({ blockerId: grace.id, blockedUserId: ada.id });
+
+    await expect(createPlayerService(harness.db).list(squad.id, ada.id))
+      .resolves.toEqual([expect.objectContaining({ id: ada.id })]);
+    await expect(createPlayerService(harness.db).list(undefined, ada.id))
+      .resolves.toEqual([expect.objectContaining({ id: ada.id })]);
+  });
+
+  it("does not return suspended profiles in either discovery mode", async () => {
+    const ada = await seedPerson("Ada");
+    const suspended = await seedPerson("Suspended");
+    const squad = await seedSquad("Mandem", [ada.id, suspended.id], ada.id);
+    await harness.db.update(profiles).set({ suspendedAt: new Date() })
+      .where(eq(profiles.userId, suspended.id));
+
+    expect((await createPlayerService(harness.db).list(squad.id, ada.id)).map((row) => row.id))
+      .toEqual([ada.id]);
+    expect((await createPlayerService(harness.db).list(undefined, ada.id)).map((row) => row.id))
+      .toEqual([ada.id]);
   });
 
   it("does not offer an anonymised account tombstone in live roster pickers", async () => {

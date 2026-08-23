@@ -4,6 +4,7 @@ import { normalizeSquadHandle } from "@campus-ball/shared/squad";
 import type { CreateSquadInput, Squad, SquadSearchResult } from "@campus-ball/shared";
 import { ApiError } from "../errors";
 import type { DbLike } from "../match/repository";
+import { acceptableName } from "../moderation/name-filter";
 
 /**
  * Discovery and membership — CB-34, the server half of CB-28's four operations.
@@ -46,7 +47,7 @@ export async function listMySquads(db: Db, userId: string): Promise<Squad[]> {
     })
     .from(squads)
     .innerJoin(squadMembers, eq(squadMembers.squadId, squads.id))
-    .where(eq(squadMembers.userId, userId))
+    .where(and(eq(squadMembers.userId, userId), isNull(squads.suspendedAt)))
     .orderBy(squads.name);
 
   return rows.map((row) => ({
@@ -101,6 +102,7 @@ export async function searchSquads(db: Db, query: string): Promise<SquadSearchRe
     .from(squads)
     .where(and(
       isNull(squads.archivedAt),
+      isNull(squads.suspendedAt),
       or(ilike(squads.name, pattern), ilike(squads.normalizedHandle, pattern)),
     ))
     .orderBy(squads.name)
@@ -129,7 +131,7 @@ export async function createSquad(
   db: Db,
   args: { userId: string; input: CreateSquadInput },
 ): Promise<Squad> {
-  const name = args.input.name.trim();
+  const name = acceptableName(args.input.name, "Squad name");
   const handle = normalizeSquadHandle(name);
   if (handle === "") {
     throw new ApiError("validation_failed", "That name has no letters or numbers in it");
@@ -265,6 +267,9 @@ export async function joinSquadMembership(
   const [squad] = await db.select().from(squads).where(eq(squads.id, args.squadId))
     .for("update");
   if (!squad) throw new ApiError("squad_not_found", "Squad not found");
+  if (squad.suspendedAt !== null) {
+    throw new ApiError("squad_not_found", "Squad not found");
+  }
   if (squad.archivedAt !== null) {
     throw new ApiError("squad_archived", "This squad has been archived");
   }

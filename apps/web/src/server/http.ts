@@ -9,6 +9,11 @@ export async function requireUserId(request: Request): Promise<string> {
   const { auth } = await import("@/lib/auth");
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session) throw new ApiError("unauthorized", "Sign in required");
+  const [{ getDb }, { assertActiveAccount }] = await Promise.all([
+    import("@campus-ball/db"),
+    import("./moderation/service"),
+  ]);
+  await assertActiveAccount(getDb(), session.user.id);
   return session.user.id;
 }
 

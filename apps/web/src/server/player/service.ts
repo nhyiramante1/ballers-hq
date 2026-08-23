@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ilike, inArray, ne, or } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import {
   accounts,
   getDb,
@@ -6,6 +6,7 @@ import {
   matches,
   profiles,
   squadMembers,
+  userBlocks,
   users,
   type Db,
 } from "@campus-ball/db";
@@ -21,6 +22,7 @@ import {
 import { DEMO_HOST_ID, excludeDemoMatches, isDemoHost } from "../demo-match/config";
 import { ApiError } from "../errors";
 import { normalizedSnapHandle } from "../match/guest";
+import { acceptableName } from "../moderation/name-filter";
 
 export type PlayerProfileView = {
   userId: string | null;
@@ -51,6 +53,7 @@ export function toPlayerSummary(
 ): PlayerSummary | null {
   const userId = view.userId;
   if (!userId) return null;
+  if (view.profile?.suspendedAt) return null;
   const history = historyFor(userId, histories);
   const rate = history.length === 0 ? null : showRate(history);
   const matchesPlayed = Math.max(view.profile?.matchesPlayed ?? 0, history.length);
@@ -167,8 +170,12 @@ type ProfilePatch = {
  */
 export function profilePatch(input: UpdateProfileInput): ProfilePatch {
   const patch: ProfilePatch = {};
-  if (input.displayName !== undefined) patch.displayName = input.displayName;
-  if (input.nickname !== undefined) patch.nickname = input.nickname;
+  if (input.displayName !== undefined) {
+    patch.displayName = acceptableName(input.displayName, "Account name");
+  }
+  if (input.nickname !== undefined) {
+    patch.nickname = input.nickname === null ? null : acceptableName(input.nickname, "Nickname");
+  }
   /**
    * Normalised with the same function the guest tap-in uses on `matchPlayers.guestSnap` —
    * trimmed, `@` stripped, lower-cased. Two spellings of one handle stored in two columns is
@@ -332,6 +339,7 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
         .innerJoin(profiles, eq(profiles.userId, users.id))
         .where(and(
           ne(users.id, DEMO_HOST_ID),
+          isNull(profiles.suspendedAt),
           // Account deletion anonymises the user/profile rows for history but removes every
           // OAuth account. A tombstone is therefore not a registered profile for either the
           // invite picker or a live squad roster.
@@ -347,6 +355,13 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
                 ilike(users.name, `%${query}%`),
                 ilike(profiles.snapHandle, `%${query}%`),
               )
+            : undefined,
+          viewerId
+            ? sql`not exists (
+                select 1 from ${userBlocks}
+                where (${userBlocks.blockerId} = ${viewerId} and ${userBlocks.blockedUserId} = ${users.id})
+                   or (${userBlocks.blockerId} = ${users.id} and ${userBlocks.blockedUserId} = ${viewerId})
+              )`
             : undefined,
         ))
         .orderBy(asc(profiles.displayName))

@@ -15,6 +15,11 @@ describe("profileDisplayName", () => {
     expect(profileDisplayName({ name: "  ", email: "campus.keeper@example.com" })).toBe("campus.keeper");
     expect(profileDisplayName({ name: null, email: "baller@example.com" })).toBe("baller");
   });
+
+  it("does not publish an objectionable provider name or email fallback", () => {
+    expect(profileDisplayName({ name: "shit club", email: "owner@example.com" })).toBe("owner");
+    expect(profileDisplayName({ name: " ", email: "sh1t@example.com" })).toBe("Player");
+  });
 });
 
 describe("withProfileCreation", () => {
@@ -43,6 +48,35 @@ describe("withProfileCreation", () => {
     await adapter.create({ model: "session", data: { token: "token" } });
 
     expect(insertProfile).not.toHaveBeenCalled();
+  });
+
+  it("sanitizes the underlying account write as well as the public profile seed", async () => {
+    const create = vi.fn().mockImplementation(async ({ data }) => ({
+      id: "10000000-0000-4000-8000-000000000001",
+      ...data,
+    }));
+    const update = vi.fn().mockResolvedValue({ id: "10000000-0000-4000-8000-000000000001" });
+    const insertProfile = vi.fn().mockResolvedValue(undefined);
+    const adapter = withProfileCreation(
+      { create, update } as unknown as DBTransactionAdapter,
+      insertProfile,
+    );
+
+    await adapter.create({
+      model: "user",
+      data: { name: "shit club", email: "safe.owner@example.com" },
+    });
+    await adapter.update({
+      model: "user",
+      where: [{ field: "id", value: "10000000-0000-4000-8000-000000000001" }],
+      update: { name: "sh1t club" },
+    });
+
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({
+      data: { name: "safe.owner", email: "safe.owner@example.com" },
+    }));
+    expect(insertProfile).toHaveBeenCalledWith(expect.objectContaining({ displayName: "safe.owner" }));
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ update: { name: "Player" } }));
   });
 });
 

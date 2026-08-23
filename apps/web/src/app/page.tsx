@@ -11,6 +11,7 @@ import { getDb } from "@campus-ball/db";
 import { getDemoMatchHref } from "@/server/demo-match/service";
 import { sessionSummary } from "@/lib/session-summary";
 import { loadHomeMatches } from "@/lib/home-matches";
+import { PublicFooter } from "@/components/legal/public-footer";
 
 /**
  * Landing page, and — once you are signed in — the home screen.
@@ -53,6 +54,7 @@ export default async function Home() {
         <SignedInHome
           matches={await loadHomeMatches(session.user.id)}
         />
+        <PublicFooter />
       </div>
     );
   }
@@ -183,11 +185,7 @@ export default async function Home() {
         </section>
       </main>
 
-      <footer className="mx-auto w-full max-w-5xl border-t border-divider px-6 py-6">
-        <p className="text-xs text-foreground-muted">
-          {APP_NAME} · campus football, organised
-        </p>
-      </footer>
+      <PublicFooter />
     </div>
   );
 }

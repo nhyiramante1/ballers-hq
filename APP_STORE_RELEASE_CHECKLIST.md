@@ -84,14 +84,26 @@ ledger and the three live nullable columns.
 Calvin Ballers accepts and exposes user-created display names, squad names and guest names.
 Treat that as user-generated content for release planning. Before public submission:
 
-- [ ] Filter objectionable content server-side at every name write boundary; client-only
-  filtering is insufficient.
-- [ ] Add Report User and Report Squad actions with durable report records.
-- [ ] Add a Block User action and define its V1 effect consistently across discovery,
-  rosters and direct interaction.
-- [ ] Provide an operator path to review reports and suspend/remove abusive users or squads.
-- [ ] Publish community standards and a reachable moderation/support contact.
-- [ ] Test that reports and blocks cannot be forged for another signed-in account.
+- [x] Filter objectionable content server-side at every name write boundary; client-only
+  filtering is insufficient. Implemented locally 2026-08-22 for account/provider names,
+  football nicknames, squad create/rename, public guest tap-in and host-added guests; the
+  shared refusal also normalises common accent, leetspeak and separator bypasses.
+- [x] Add Report User and Report Squad actions with durable report records. Implemented locally
+  2026-08-22 with server-captured target-name evidence; migration `0010` was applied to production
+  and its tables, suspension columns and uniqueness indexes were verified the same day.
+- [x] Add a Block User action and define its V1 effect consistently across discovery,
+  rosters and direct interaction. V1 hides either party from discovery and roster identity,
+  stops direct squad invitations, and masks identity where existing match state must retain
+  operational counts.
+- [x] Provide an operator path to review reports and suspend/remove abusive users or squads.
+  The allowlisted `/moderation` queue records review ownership and can suspend either target;
+  suspended targets are rejected centrally and removed from public/product reads.
+- [ ] Publish community standards and a reachable moderation/support contact. The standards and
+  Support pages are implemented locally; TestFlight feedback covers Build 13 and the supplied
+  developer contact is `https://nhyiramante.com`. Production deployment remains.
+- [x] Test that reports and blocks cannot be forged for another signed-in account. Both routes
+  derive actor authority only from the authenticated session; focused route and database tests
+  cover the boundary.
 
 If the team chooses not to build this baseline, globally searchable/open user-created squads
 must be narrowed before submission. Do not silently submit the current UGC surface and hope
@@ -103,10 +115,14 @@ operator review, community standards, or support.
 
 ## Gate 3 — public legal and support pages
 
-- [ ] Publish `https://ball.nhyiramante.com/privacy`.
-- [ ] Publish `https://ball.nhyiramante.com/support` with a working contact method.
-- [ ] Publish terms/community standards, or link clearly to them from Support.
-- [ ] Privacy policy must accurately describe:
+- [ ] Publish `https://ball.nhyiramante.com/privacy`. Implemented and linked locally 2026-08-22;
+  awaiting web deployment.
+- [ ] Publish `https://ball.nhyiramante.com/support` with a working contact method. Implemented
+  and linked locally with TestFlight feedback and the supplied `https://nhyiramante.com`
+  developer contact; awaiting web deployment.
+- [ ] Publish terms/community standards, or link clearly to them from Support. Community standards
+  are implemented and linked locally; awaiting web deployment.
+- [x] Privacy policy must accurately describe:
   - Apple/Google account identity and email;
   - account name, optional football nickname, positions, jersey number and Snapchat handle;
   - squads, matches, RSVP, attendance/check-in, ratings and guest data;
@@ -115,7 +131,7 @@ operator review, community standards, or support.
   - retention, account deletion and moderation/report handling;
   - processors actually used in production, such as hosting, database, authentication,
     notification and scheduling providers.
-- [ ] Inventory every production SDK and backend collection before answering App Store
+- [x] Inventory every production SDK and backend collection before answering App Store
   Connect's App Privacy questionnaire. Do not infer “Data Not Collected” merely because
   there is no advertising SDK.
 - [ ] Confirm account deletion works against production from the app and removes/reassigns

@@ -69,6 +69,25 @@ describe("squad maintenance against a real database", () => {
       .toHaveLength(1);
   });
 
+  it("refuses an objectionable rename without changing the squad or audit log", async () => {
+    const owner = await seedUser("Owner");
+    const squad = await createSquad(harness.db, {
+      userId: owner.id,
+      input: { name: "Monday 5v5s" },
+    });
+
+    await expect(renameSquad(harness.db, {
+      squadId: squad.id,
+      ownerId: owner.id,
+      input: { name: "s.h.i.t club" },
+    })).rejects.toMatchObject({ code: "validation_failed" });
+
+    const [stored] = await harness.db.select().from(squads).where(eq(squads.id, squad.id));
+    expect(stored?.name).toBe("Monday 5v5s");
+    await expect(harness.db.select().from(events).where(eq(events.kind, "squad.renamed")))
+      .resolves.toHaveLength(0);
+  });
+
   it("does not mutate when a member who is not the owner tries maintenance", async () => {
     const owner = await seedUser("Owner");
     const member = await seedUser("Member");

@@ -9,6 +9,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { profiles, schema, users, type Db } from "@campus-ball/db";
 import { profileSeed, type ProfileIdentity, type ProfileSeed } from "./model";
 import type { DbLike } from "../match/repository";
+import { containsObjectionableName } from "../moderation/name-filter";
 
 export { profileDisplayName } from "./model";
 
@@ -34,6 +35,24 @@ function profileIdentity(value: unknown): ProfileIdentity {
   return { id: record["id"], email: record["email"], name };
 }
 
+function moderatedAccountWrite(
+  model: string,
+  data: Record<string, unknown>,
+): Record<string, unknown> {
+  if (model !== "user" || typeof data["name"] !== "string") return data;
+  const candidate = data["name"].trim();
+  if (candidate && !containsObjectionableName(candidate)) {
+    return candidate === data["name"] ? data : { ...data, name: candidate };
+  }
+
+  // A create has email available, so preserve a safe identity when possible. Better Auth's
+  // update-user path need not carry email; in that case the neutral fallback is deliberate.
+  const email = typeof data["email"] === "string" ? data["email"] : "";
+  const localPart = email.split("@", 1)[0]?.trim();
+  const fallback = localPart && !containsObjectionableName(localPart) ? localPart : "Player";
+  return { ...data, name: fallback };
+}
+
 /** Adds the application profile write to the adapter currently inside a DB transaction. */
 export function withProfileCreation(
   adapter: DBTransactionAdapter,
@@ -48,14 +67,31 @@ export function withProfileCreation(
     select?: string[];
     forceAllowId?: boolean;
   }): Promise<R> => {
-    const created = await adapter.create<T, R>(input);
+    const created = await adapter.create<T, R>({
+      ...input,
+      data: moderatedAccountWrite(input.model, input.data) as Omit<T, "id">,
+    });
     if (input.model === "user") {
       await insertProfile(profileSeed(profileIdentity(created)));
     }
     return created;
   };
 
-  return { ...adapter, create };
+  const update: DBTransactionAdapter["update"] = async <T>(input: {
+    model: string;
+    where: Parameters<DBTransactionAdapter["update"]>[0]["where"];
+    update: Record<string, unknown>;
+  }): Promise<T | null> => adapter.update<T>({
+    ...input,
+    update: moderatedAccountWrite(input.model, input.update),
+  });
+
+  const updateMany: DBTransactionAdapter["updateMany"] = async (input) => adapter.updateMany({
+    ...input,
+    update: moderatedAccountWrite(input.model, input.update),
+  });
+
+  return { ...adapter, create, update, updateMany };
 }
 
 /** Application rows that must exist before a newly authenticated account can be used. */
@@ -71,6 +107,22 @@ export async function bootstrapApplicationUser(db: DbLike, seed: ProfileSeed): P
 export function profileAwareDrizzleAdapter(db: Db): DBAdapterInstance {
   return (options: BetterAuthOptions): DBAdapter => {
     const base = drizzleAdapter(db, { provider: "pg", schema: authSchema })(options);
+
+    // Better Auth may update the account row outside its create transaction (for example,
+    // provider sync or the public update-user endpoint), so the outer adapter needs the same
+    // boundary as the transaction adapter below.
+    const update: DBAdapter["update"] = async <T>(input: {
+      model: string;
+      where: Parameters<DBAdapter["updateMany"]>[0]["where"];
+      update: Record<string, unknown>;
+    }): Promise<T | null> => base.update<T>({
+      ...input,
+      update: moderatedAccountWrite(input.model, input.update),
+    });
+    const updateMany: DBAdapter["updateMany"] = async (input) => base.updateMany({
+      ...input,
+      update: moderatedAccountWrite(input.model, input.update),
+    });
 
     const transaction: DBAdapter["transaction"] = async (callback) => db.transaction(
       async (tx) => {
@@ -89,7 +141,7 @@ export function profileAwareDrizzleAdapter(db: Db): DBAdapterInstance {
       (transactionAdapter) => transactionAdapter.create(input),
     );
 
-    return { ...base, create, transaction };
+    return { ...base, create, update, updateMany, transaction };
   };
 }
 

@@ -1,5 +1,6 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
-import { matchPlayers, matches, squadMembers, squads, users, venues } from "@campus-ball/db";
+import { matchPlayers, matches, squadMembers, squads, userBlocks, users, venues } from "@campus-ball/db";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { createMatchService } from "./service";
@@ -190,5 +191,30 @@ describe("match visibility against a real database", () => {
     const listed = await createMatchService(harness.db).list(insider.id);
 
     expect(listed.map((match) => match.id)).toContain(theirMatch.id);
+  });
+
+  it("masks a blocked squadmate without changing the operational roster count", async () => {
+    const { insider, squadmateMatch } = await twoSquads();
+    const [hostRow] = await harness.db.select({ userId: matches.hostId }).from(matches)
+      .where(eq(matches.id, squadmateMatch.id));
+    await harness.db.insert(userBlocks).values({ blockerId: insider.id, blockedUserId: hostRow!.userId });
+
+    const detail = await createMatchService(harness.db).get(squadmateMatch.id, insider.id);
+    const blocked = detail.players.find((player) => player.userId === hostRow!.userId);
+
+    expect(blocked).toMatchObject({ displayName: "Blocked player", avatarUrl: null, rating: null });
+    expect(detail.counts.confirmed).toBe(1);
+  });
+
+  it("removes a suspended squad from lists and direct match reads", async () => {
+    const { insider, squadmateMatch } = await twoSquads();
+    await harness.db.update(squads).set({ suspendedAt: new Date(), suspensionReason: "Moderation" })
+      .where(eq(squads.id, squadmateMatch.squadId));
+
+    await expect(createMatchService(harness.db).list(insider.id)).resolves.not.toContainEqual(
+      expect.objectContaining({ id: squadmateMatch.id }),
+    );
+    await expect(createMatchService(harness.db).get(squadmateMatch.id, insider.id))
+      .rejects.toMatchObject({ code: "not_found" });
   });
 });

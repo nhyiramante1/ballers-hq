@@ -57,6 +57,9 @@ export const APP_SCHEME = "realballers";
  * a wrong value here is visible in every group chat the link reaches.
  */
 export const SITE_URL = "https://ball.nhyiramante.com";
+export const PRIVACY_URL = `${SITE_URL}/privacy`;
+export const SUPPORT_URL = `${SITE_URL}/support`;
+export const COMMUNITY_STANDARDS_URL = `${SITE_URL}/community-standards`;
 
 /**
  * Where the squad actually plays. Every kickoff time is formatted in this zone.

@@ -1,5 +1,5 @@
-import { and, asc, eq } from "drizzle-orm";
-import { matchPlayers, matchRoles, matches, events } from "@campus-ball/db";
+import { and, asc, eq, isNull } from "drizzle-orm";
+import { matchPlayers, matchRoles, matches, events, squads } from "@campus-ball/db";
 import type { Db } from "@campus-ball/db";
 import { ApiError } from "../errors";
 import type { MatchFacts, PlayerFacts, RoleFacts } from "./state";
@@ -33,6 +33,15 @@ export async function loadMatchForUpdate(
     .for("update");
 
   if (!row) throw new ApiError("not_found", "Match not found");
+
+  const [activeSquad] = await tx
+    .select({ id: squads.id })
+    .from(squads)
+    .where(and(eq(squads.id, row.squadId), isNull(squads.suspendedAt)));
+
+  // Moderation removes a squad from every surface, including write paths addressed by a
+  // previously known match id. List filtering alone would leave RSVP and guest actions live.
+  if (!activeSquad) throw new ApiError("not_found", "Match not found");
 
   const playerRows = await tx
     .select()

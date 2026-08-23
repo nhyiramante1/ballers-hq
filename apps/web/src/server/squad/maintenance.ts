@@ -4,6 +4,7 @@ import type { RenameSquadInput, Squad } from "@campus-ball/shared";
 import { normalizeSquadHandle } from "@campus-ball/shared/squad";
 import { ApiError } from "../errors";
 import type { DbLike } from "../match/repository";
+import { acceptableName } from "../moderation/name-filter";
 
 async function ownerSquadView(
   db: DbLike,
@@ -32,7 +33,7 @@ export async function renameSquad(
   db: Db,
   args: { squadId: string; ownerId: string; input: RenameSquadInput },
 ): Promise<Squad> {
-  const name = args.input.name.trim();
+  const name = acceptableName(args.input.name, "Squad name");
   if (normalizeSquadHandle(name) === "") {
     throw new ApiError("validation_failed", "That name has no letters or numbers in it");
   }
@@ -42,6 +43,7 @@ export async function renameSquad(
       .where(eq(squads.id, args.squadId))
       .for("update");
     if (!squad) throw new ApiError("squad_not_found", "Squad not found");
+    if (squad.suspendedAt !== null) throw new ApiError("squad_not_found", "Squad not found");
     if (squad.createdBy !== args.ownerId) {
       throw new ApiError("forbidden", "Only the squad owner can rename it");
     }
@@ -75,6 +77,7 @@ export async function archiveSquad(
       .where(eq(squads.id, args.squadId))
       .for("update");
     if (!squad) throw new ApiError("squad_not_found", "Squad not found");
+    if (squad.suspendedAt !== null) throw new ApiError("squad_not_found", "Squad not found");
     if (squad.createdBy !== args.ownerId) {
       throw new ApiError("forbidden", "Only the squad owner can archive it");
     }

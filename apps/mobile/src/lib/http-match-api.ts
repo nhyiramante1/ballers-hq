@@ -2,6 +2,7 @@ import {
   apiErrorSchema,
   matchDetailSchema,
   matchSummarySchema,
+  moderationReportSchema,
   myProfileSchema,
   playerSummarySchema,
   publicMatchSchema,
@@ -15,11 +16,13 @@ import {
   squadMemberSchema,
   squadPendingInvitationSchema,
   squadSearchResultSchema,
+  userBlockSchema,
   venueSchema,
   type CheckInInput,
   type AddPlayerInput,
   type ClaimRoleInput,
   type CreateMatchInput,
+  type CreateModerationReportInput,
   type CreateSquadInput,
   type GuestTapInInput,
   type GenerateLineupInput,
@@ -257,6 +260,14 @@ export function createHttpMatchApi({
         method: 'PATCH',
         body: JSON.stringify(input),
       }),
+    createModerationReport: (input: CreateModerationReportInput) =>
+      post(routes.moderationReports, input, moderationReportSchema),
+    listUserBlocks: () => request(routes.userBlocks, userBlockSchema.array()),
+    blockUser: (userId: string) =>
+      request(routes.userBlock(encodeURIComponent(userId)), userBlockSchema, { method: 'PUT' }),
+    unblockUser: async (userId: string) => {
+      await del(routes.userBlock(encodeURIComponent(userId)), okSchema);
+    },
     /** CV-79: no argument lists everybody — the invite picker. A squad id lists its members. */
     /** CV-82. `playerId` is a user id, which `PlayerSummary.id` already is. */
     getPlayer: (playerId: string) =>

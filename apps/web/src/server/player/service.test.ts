@@ -57,6 +57,8 @@ describe("player projection", () => {
       rating: 82.6,
       matchesPlayed: 3,
       claimedShadowAt: null,
+      suspendedAt: null,
+      suspensionReason: null,
       createdAt: NOW,
       updatedAt: NOW,
     };

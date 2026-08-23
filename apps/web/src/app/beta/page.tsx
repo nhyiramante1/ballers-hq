@@ -4,6 +4,7 @@ import { APP_NAME, APP_TAGLINE } from "@campus-ball/shared/config";
 import { BallMark } from "@/components/brand/ball-mark";
 import { PitchBackdrop } from "@/components/brand/pitch-backdrop";
 import { Panel } from "@/components/ui/surfaces";
+import { PublicFooter } from "@/components/legal/public-footer";
 
 export const metadata: Metadata = {
   title: `Be a tester — ${APP_NAME}`,
@@ -176,6 +177,7 @@ export default function BetaPage() {
           Questions before you agree are welcome — better now than after you have installed it.
         </p>
       </main>
+      <PublicFooter />
     </div>
   );
 }

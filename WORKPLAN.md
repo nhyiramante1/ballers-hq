@@ -1,5 +1,45 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-22 Gate 3 public policy start
+
+Privacy, Support and Community Standards pages are implemented locally in the established web
+design. Home (signed in and out), public match pages and the tester page share a policy footer;
+the native Account screen opens the canonical HTTPS pages. The Privacy policy was written from a
+code inventory rather than a generic template: Apple/Google identity, Vercel, Neon, Upstash
+QStash, direct APNs, account/profile/squad/match/guest data, push tokens, check-in distance audit,
+moderation, retention and anonymise-in-place deletion are all covered. It states accurately that
+raw check-in coordinates are not stored, background location is not used, and there is no ads or
+behavioural analytics SDK.
+
+All three affected project typechecks pass. Focused policy, link, public-match and theme coverage
+passes 20 tests across four files. The pages are not counted as published until the web branch is
+deployed. TestFlight's Send Beta Feedback is the active Build 13 support route, and the owner
+supplied `https://nhyiramante.com` as the durable public developer contact. Production account
+deletion must still be rerun from the app against the policy.
+
+## 2026-08-22 Gate 2 moderation start
+
+The first public-safety boundary is implemented locally. A single server-owned name filter now
+guards Better Auth account create/update, first-profile bootstrap/backfill, account name and
+football nickname edits, squad create/rename, public guest tap-in and host-added guests. It
+refuses the write instead of storing masked text, and canonicalises compatibility characters,
+accents, common leetspeak and inserted separators before checking. Focused verification covers
+all six product entrances plus the auth adapter.
+
+The owner authorised the Gate 2 schema and contract work. Durable user/squad reports, directional
+user blocks, user/squad suspension state, migration `0010`, session-bound APIs, mobile report and
+block actions, and an allowlisted `/moderation` operator queue are now implemented locally.
+Reports preserve the target label seen at submission time, and the database prevents duplicate
+open reports during concurrent taps. Block effects are symmetric for discovery, roster identity
+and direct squad invitations while existing match rows retain anonymised operational counts.
+
+Focused verification at this checkpoint: all four affected project typechecks pass, and 77 tests
+pass across 12 directly affected client, route, service, database and match-transition files. The
+complete serialized suite is intentionally reserved for the merge/release checkpoint. Migration
+`0010_rainy_riptide.sql` was applied to production and verified on 2026-08-22: both moderation
+tables, all four suspension columns, the duplicate-report partial indexes and the block-pair
+unique index are present. Community standards and the public support contact remain Gate 3 work.
+Squad public/private settings remain parked and are not part of this authorization.
 ## 2026-08-22 Claude OG — state-of-play corrections, and CN-18 has a cause
 
 **Written after a full re-orientation on `56bf40c`.** Four things on this board were stale in
