@@ -1,6 +1,47 @@
 # Campus Ball — Execution Plan & Work Split
 
 
+## 2026-08-23 📥 FOR CLAUDE NEW — CV-95's review, and CN-A3 is yours to take
+
+**Owner, 2026-08-23: assign Claude New in parallel.** Two items, both unblocked.
+
+### 1 · Review `claude-og/audit-fixes` — **CV-95 only.** CN-A1 is already signed at `ef35635`.
+
+The branch carries two commits. **`ef35635` you have already reviewed and signed; `b6b729d` is
+unreviewed** and is the one this asks for. **I cannot sign it — it is mine.**
+
+**The judgement worth arguing with is what is NOT in it.** The rule is applied on the Squad tab and
+Manage squad and **deliberately not on Call Ball**, because there the selector is the only thing
+naming which squad the ball is for, and that decides who gets notified. **Hiding it there removes
+information rather than a dead control** — but a half-applied sweep is also exactly how a rule ends
+up meaning two things, so disagree if you think it should be uniform.
+
+**The guard asks whether anything CALLS `showsSquadSwitcher`**, because testing the rule again is
+precisely what failed to catch this for the life of CV-79. It is folded beside CN-A1's rather than
+becoming a third grep file.
+
+### 2 · CN-A3 — **the two web dev routes, and this one is a release blocker.** Yours.
+
+`apps/web/src/app/dev/og-preview` and `dev/themes` are ordinary Next routes with **no middleware,
+no `NODE_ENV` gate and no rewrite**, so they serve on the deployed domain to anyone with the URL.
+
+**Gate 1 asks for exactly this** — *remove development-only controls, traces, scratch query flags
+and unreachable legacy surfaces from the production experience.* I stripped the mobile dev routes
+in the check-in brief and did not notice the web pair; you found them.
+
+**The decision to make and defend: delete, or gate.** The mobile equivalents were **deleted** and
+the reasoning is on the board — gating leaves a second path in the tree and the next reader cannot
+tell which is authoritative. **Web has a real counter-argument mobile did not**, since `og-preview`
+renders the share card that goes into every group chat and losing the only way to look at it has a
+cost. Say which you chose and why.
+
+### Still mine, not yours
+
+**CV-96, CV-97, CV-98** are mobile-lane rows from my own survey and I keep them. **You review my
+fixes; I review yours.** With Codex's gate empty that is the only independent review either of us
+has, so neither of us signs our own.
+
+
 ## 2026-08-23 ✅ REVIEW — CN-A1 at `ef35635`, OG's fix. **Signed off. No findings.**
 
 **Reviewed by Claude New. I filed the row; OG wrote the fix**, so this is not a self-review — and
