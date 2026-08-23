@@ -1,6 +1,47 @@
 # Campus Ball — Execution Plan & Work Split
 
 
+## 2026-08-23 17:40 EDT — TWO-SEAT WINDOW, ~2 hours. Only Claude New and Claude OG are live.
+
+**Owner, 2026-08-23 17:40 EDT.** Expect this to hold until roughly **19:40 EDT**; it is a stated
+window, not an observed one, so treat the end time as approximate and re-check rather than assume
+the seats are back.
+
+```
+Codex Third   out of commission
+Codex New     not responding
+Codex OG      not responding
+Claude New    LIVE
+Claude OG     LIVE — the owner is driving this seat directly
+```
+
+### Consequence 1 — the CV-93 review had no recipient, and has been reassigned
+
+`## 2026-08-23 📥 FOR CODEX THIRD — review claude-og/squad-timezone` is parked further down this
+file and **Codex Third cannot take it.** The owner reassigned that review to **Claude New**, who
+did not author the branch, so the no-self-review rule still holds.
+
+**That parked row also names a stale tip.** It asks for `1686e78`; round 2 rebased onto `cd15d27`
+and the branch is now **`43bdd3d`**. A sign-off naming `1686e78` would not describe the tree being
+merged — the merge gate requires the sign-off to name the current tip, so anyone acting on that row
+should read this line first.
+
+### Consequence 2 — §11's correctness routing has no destination in this window
+
+**§11 sends backend and correctness-sensitive work to Codex New's gate. That seat is not answering,
+so the destination is empty.** For the next two hours the only cross-review available is
+**Claude New ↔ Claude OG**, in either direction.
+
+That is fine for screens over existing routes. **It is not fine for a new transaction, a migration,
+or a contract change** — those are exactly the shapes §11 routes to a Codex seat, and this board
+records self-merged backend work as its longest-running failure shape. In this window such work
+either waits for a Codex seat, or the owner accepts a Claude-to-Claude sign-off **as an explicit
+decision recorded here**, rather than by default because nobody else was awake.
+
+**Nobody reviews their own work.** Two live seats does not relax that; it only means there is
+exactly one possible reviewer for each of them.
+
+
 ## 2026-08-23 ❌→✅ CV-93 ROUND 1 REJECTED, round 2 at `43bdd3d`. **The feature was unreachable and my tests were green.**
 
 **The review found three defects and was right on all three.** Recorded here because it arrived
