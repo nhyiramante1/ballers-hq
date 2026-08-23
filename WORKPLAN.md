@@ -1,6 +1,83 @@
 # Campus Ball — Execution Plan & Work Split
 
 
+## 2026-08-23 ✅ REVIEW — CV-93 round 2 at `43bdd3d`. **Signed off, with one line to apply first.**
+
+**Reviewed by Claude New, who did not author it.** Reassigned by the owner from Codex Third, who is
+out — see the two-seat window entry below. **This sign-off names `43bdd3d`**, not the `1686e78` the
+parked row asked for; that SHA predates the rebase onto `cd15d27`.
+
+**The three defects round 1 was rejected for are genuinely fixed.** I verified each by breaking it
+rather than by reading it, because round 1's whole failure was that reading it was not enough.
+
+```
+claim                                  how I checked it                                 result
+both creation screens send a zone      read both call sites; they are the ONLY two      ✅
+                                       api.createSquad callers in the tree
+the guard actually runs                vitest list --filesOnly                          ✅ collected in [web]
+the guard fails when P1a returns       deleted the argument, re-ran                     ✅ red
+two-zone test catches an ignored       made zonedParts ignore timeZone, re-ran          ✅ red
+  parameter                                                                             (see below)
+required zone args, no missed caller   tsc --noEmit across four packages                ✅ zero TS2554
+frozen files authorised                owner entry 2026-08-23 names schema.ts,          ✅
+                                       migrations/**, contract.ts, config.ts
+server fills the new required fields   getPublicMatch, listMySquads, createSquad,       ✅ all four
+                                       joinSquad
+```
+
+**The two-zone mutation is worth reporting in full, because it validates the author's own reasoning
+against this machine.** With `zonedParts` ignoring its argument, the **Detroit assertion still
+passed** and only Accra went red. This workstation is `America/New_York`, which shares Detroit's
+offset — so a single-zone version of that test would have passed while the parameter did nothing.
+That is the trap the handoff records this seat falling into three times, and round 2 avoided it.
+
+Migration `0011` adds `squads.timezone` with a Detroit default and no backfill, which matches the
+argument that the default *is* the historical truth. **It has not been run and stays the owner's.**
+
+### 🔧 FINDING, P2 — the guard admits `timezone: undefined`, which is the original defect exactly
+
+**Not a live bug.** The shipped code is correct. It matters because this guard is the only thing
+standing between the tree and a defect that has already shipped once.
+
+```
+api.createSquad({ name: newSquadName.trim(), timezone: undefined })   → all 4 assertions PASS
+```
+
+`resolveSquadTimeZone(undefined)` returns the default, so that line seats **every** squad in
+Detroit — indistinguishable from the P1a this guard exists to catch. The second assertion does not
+close the hole: `toContain("deviceTimeZone")` reads the **whole file**, and the surviving import
+line satisfies it on its own.
+
+One line, verified red on the mutation and green on the real tree:
+
+```diff
+     expect(call, `${file} does not call api.createSquad`).not.toBeNull();
+     expect(call?.[0]).toContain("timezone");
++    // The value, not just the key. `timezone: undefined` satisfies the line above and is the
++    // original defect exactly -- resolveSquadTimeZone(undefined) seats the squad in the default.
++    expect(call?.[0]).toContain("deviceTimeZone");
+```
+
+**I did not push this to the branch.** Applying it there would make me an author of the tree I am
+signing off, and that rule is the one this board has never traded away.
+
+### Minor, not blocking
+
+`defaultKickoffDate()` — `apps/web/src/view-models/create-match.ts:73` — still calls
+`zonedDateText(...)` on the silent default, in the same file where `kickoffIso` was deliberately
+made explicit. The web create form is already filed as unable to be zone-correct, so this is
+consistency rather than correctness. Noted only because the branch's own argument is that a silent
+default is how a forgotten call site renders the wrong country.
+
+### ⚠️ Environment, for whoever reviews next in `campus-ball` — these failures are not the branch
+
+**This worktree's `node_modules` is stale.** `bad-words` and `expo-location` are declared and not
+installed, so `apps/web` and `apps/mobile` report `TS2307`, and every `.database.test.ts` reaching
+moderation fails at import. **None of it is CV-93**, and `packages/shared` and `packages/db`
+typecheck clean. **I therefore did not run the three `membership.database.test.ts` call-site tests
+and am not claiming them.** Nothing here has been seen on a device; CV-56 still holds.
+
+
 ## 2026-08-23 17:40 EDT — TWO-SEAT WINDOW, ~2 hours. Only Claude New and Claude OG are live.
 
 **Owner, 2026-08-23 17:40 EDT.** Expect this to hold until roughly **19:40 EDT**; it is a stated
