@@ -15,6 +15,12 @@ import type { KickoffParts } from '@/view-models/match';
 export type KickoffPickerProps = {
   value: KickoffParts;
   onChange: (next: KickoffParts) => void;
+  /**
+   * The squad's zone. Whether a typed wall time exists at all is a question about the squad's
+   * clock -- 02:30 on a spring-forward morning is real in Accra and does not happen in Detroit --
+   * so the native pickers take it too even though only the web fallback validates text.
+   */
+  timeZone: string;
 };
 
 /**

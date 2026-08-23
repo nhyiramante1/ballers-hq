@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { TIMEZONE } from "@campus-ball/shared/config";
 import { useRouter } from "next/navigation";
 import type { RoleKind, TeamMode } from "@campus-ball/shared";
 import { createMatchInput } from "@campus-ball/shared/contract";
@@ -68,7 +69,17 @@ export function CreateMatchForm() {
     };
   }, []);
 
-  const kickoffAt = kickoffIso(kickoffDate, kickoffTime);
+  /**
+   * **The shared default, and this form cannot currently do better.**
+   *
+   * It submits no `squadId` at all -- the server resolves the squad -- so there is no selected
+   * squad here whose zone could be read. Passing the default explicitly rather than letting it
+   * default silently, so the limit is visible at the call site instead of hiding in a signature.
+   *
+   * Filed as the web create form needing a squad selector before it can be zone-correct. Until
+   * then a host using the web form to call a ball for a non-Detroit squad enters the wrong clock.
+   */
+  const kickoffAt = kickoffIso(kickoffDate, kickoffTime, TIMEZONE);
   const endsAt = matchEndsLabel(kickoffAt, durationMin);
 
   const toggleRole = (role: RoleKind) =>

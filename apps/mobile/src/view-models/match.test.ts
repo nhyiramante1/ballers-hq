@@ -444,15 +444,15 @@ describe('kickoffIsoFromDate', () => {
     // The `Date`-taking wrapper cannot be asserted meaningfully here — this machine shares an
     // offset with the app's zone and Node ignores `TZ` on this platform — so the rule is
     // tested where it is testable and the wrapper is six getters.
-    expect(kickoffIsoFromParts({ year: 2026, month: 8, day: 22, hour: 16, minute: 30 }))
+    expect(kickoffIsoFromParts({ year: 2026, month: 8, day: 22, hour: 16, minute: 30 }, "America/Detroit"))
       .toBe('2026-08-22T20:30:00.000Z');
   });
 
   it('agrees with the typed path across a DST boundary', () => {
     // January and July land on opposite sides of the offset change.
-    expect(kickoffIsoFromParts({ year: 2026, month: 1, day: 15, hour: 16, minute: 0 }))
+    expect(kickoffIsoFromParts({ year: 2026, month: 1, day: 15, hour: 16, minute: 0 }, "America/Detroit"))
       .toBe('2026-01-15T21:00:00.000Z');
-    expect(kickoffIsoFromParts({ year: 2026, month: 7, day: 15, hour: 16, minute: 0 }))
+    expect(kickoffIsoFromParts({ year: 2026, month: 7, day: 15, hour: 16, minute: 0 }, "America/Detroit"))
       .toBe('2026-07-15T20:00:00.000Z');
   });
 
@@ -463,7 +463,7 @@ describe('kickoffIsoFromDate', () => {
    * a control that cannot show an error.
    */
   it('refuses a wall time that does not exist at the pitch', () => {
-    expect(kickoffIsoFromParts({ year: 2026, month: 3, day: 8, hour: 2, minute: 30 })).toBeNull();
+    expect(kickoffIsoFromParts({ year: 2026, month: 3, day: 8, hour: 2, minute: 30 }, "America/Detroit")).toBeNull();
   });
 
   /**
@@ -472,18 +472,18 @@ describe('kickoffIsoFromDate', () => {
    * the same question through the same function.
    */
   it('gives the typed path the same answer, since it is the live one', () => {
-    expect(kickoffPartsFromText('2026-03-08', '2:30 AM')).toBeNull();
-    expect(kickoffPartsFromText('2026-03-08', '3:30 AM')).not.toBeNull();
+    expect(kickoffPartsFromText('2026-03-08', '2:30 AM', "America/Detroit")).toBeNull();
+    expect(kickoffPartsFromText('2026-03-08', '3:30 AM', "America/Detroit")).not.toBeNull();
   });
 
   /** The autumn repeat is two real times, not a gap; picking one is a choice, not a fault. */
   it('accepts the hour that happens twice', () => {
-    expect(kickoffIsoFromParts({ year: 2026, month: 11, day: 1, hour: 1, minute: 30 })).not.toBeNull();
+    expect(kickoffIsoFromParts({ year: 2026, month: 11, day: 1, hour: 1, minute: 30 }, "America/Detroit")).not.toBeNull();
   });
 
   /** February 30th cannot be offered by any picker, and is not this function's job to police. */
   it('produces an instant for an ordinary date', () => {
-    expect(kickoffIsoFromParts({ year: 2026, month: 2, day: 28, hour: 9, minute: 5 }))
+    expect(kickoffIsoFromParts({ year: 2026, month: 2, day: 28, hour: 9, minute: 5 }, "America/Detroit"))
       .toMatch(/^\d{4}-\d{2}-\d{2}T/);
   });
 });
@@ -500,16 +500,16 @@ describe('kickoffIsoFromDate', () => {
  */
 describe('kickoffPartsFromText', () => {
   it('reads a 12-hour wall time into parts', () => {
-    expect(kickoffPartsFromText('2026-08-22', '4:30 PM'))
+    expect(kickoffPartsFromText('2026-08-22', '4:30 PM', "America/Detroit"))
       .toEqual({ year: 2026, month: 8, day: 22, hour: 16, minute: 30 });
-    expect(kickoffPartsFromText('2026-08-22', '12:05 AM'))
+    expect(kickoffPartsFromText('2026-08-22', '12:05 AM', "America/Detroit"))
       .toEqual({ year: 2026, month: 8, day: 22, hour: 0, minute: 5 });
   });
 
   /** CV-49's drift: mobile's typed surface takes `4:00 PM`, and 24-hour text is web's spelling. */
   it('rejects impossible or malformed kickoff values', () => {
-    expect(kickoffPartsFromText('2026-02-30', '4:00 PM')).toBeNull();
-    expect(kickoffPartsFromText('2026-08-22', '16:00')).toBeNull();
+    expect(kickoffPartsFromText('2026-02-30', '4:00 PM', "America/Detroit")).toBeNull();
+    expect(kickoffPartsFromText('2026-08-22', '16:00', "America/Detroit")).toBeNull();
   });
 
   /**
@@ -517,11 +517,11 @@ describe('kickoffPartsFromText', () => {
    * above; what is checked here is that the text path still reaches it, in both offsets.
    */
   it('produces parts that convert across a daylight-saving boundary', () => {
-    const january = kickoffPartsFromText('2026-01-15', '4:00 PM');
-    const july = kickoffPartsFromText('2026-07-15', '4:00 PM');
+    const january = kickoffPartsFromText('2026-01-15', '4:00 PM', "America/Detroit");
+    const july = kickoffPartsFromText('2026-07-15', '4:00 PM', "America/Detroit");
 
-    expect(january && kickoffIsoFromParts(january)).toBe('2026-01-15T21:00:00.000Z');
-    expect(july && kickoffIsoFromParts(july)).toBe('2026-07-15T20:00:00.000Z');
+    expect(january && kickoffIsoFromParts(january, "America/Detroit")).toBe('2026-01-15T21:00:00.000Z');
+    expect(july && kickoffIsoFromParts(july, "America/Detroit")).toBe('2026-07-15T20:00:00.000Z');
   });
 });
 
@@ -580,15 +580,15 @@ describe('canRejectGuest', () => {
 describe('playedOnLabel', () => {
   /** Replaces "Kickoff time reached", which said only that time had passed. */
   it('says which evening the match was', () => {
-    expect(playedOnLabel('2026-08-22T20:30:00.000Z')).toMatch(/Aug 22/);
-    expect(playedOnLabel('2026-08-22T20:30:00.000Z')).toMatch(/4:30/);
+    expect(playedOnLabel('2026-08-22T20:30:00.000Z', "America/Detroit")).toMatch(/Aug 22/);
+    expect(playedOnLabel('2026-08-22T20:30:00.000Z', "America/Detroit")).toMatch(/4:30/);
   });
 });
 
 describe('defaultKickoffParts', () => {
   it('opens on today when the default hour is still ahead', () => {
     // 09:00 Detroit.
-    const at = defaultKickoffParts(new Date('2026-08-22T13:00:00.000Z'));
+    const at = defaultKickoffParts("America/Detroit", new Date('2026-08-22T13:00:00.000Z'));
 
     expect(at).toMatchObject({ year: 2026, month: 8, day: 22, hour: DEFAULT_KICKOFF_HOUR, minute: DEFAULT_KICKOFF_MINUTE });
   });
@@ -599,11 +599,11 @@ describe('defaultKickoffParts', () => {
    */
   it('rolls to tomorrow once the default hour has passed', () => {
     // 19:00 Detroit.
-    expect(defaultKickoffParts(new Date('2026-08-22T23:00:00.000Z'))).toMatchObject({ day: 23 });
+    expect(defaultKickoffParts("America/Detroit", new Date('2026-08-22T23:00:00.000Z'))).toMatchObject({ day: 23 });
   });
 
   it('rolls the month, not just the day', () => {
-    expect(defaultKickoffParts(new Date('2026-08-31T23:00:00.000Z'))).toMatchObject({ month: 9, day: 1 });
+    expect(defaultKickoffParts("America/Detroit", new Date('2026-08-31T23:00:00.000Z'))).toMatchObject({ month: 9, day: 1 });
   });
 
   /**
@@ -620,7 +620,7 @@ describe('defaultKickoffParts', () => {
    * how three vacuous tests reached review earlier today.
    */
   it('agrees with the squad-zone day for an ordinary afternoon instant', () => {
-    expect(defaultKickoffParts(new Date('2026-08-21T15:00:00.000Z'))).toMatchObject({
+    expect(defaultKickoffParts("America/Detroit", new Date('2026-08-21T15:00:00.000Z'))).toMatchObject({
       year: 2026, month: 8, day: 21,
     });
   });
@@ -630,7 +630,38 @@ describe('defaultKickoffParts', () => {
    * successor did not already cover, so it moved here rather than being deleted with it.
    */
   it('rolls the year, not just the month', () => {
-    expect(defaultKickoffParts(new Date('2026-12-31T23:00:00.000Z')))
+    expect(defaultKickoffParts("America/Detroit", new Date('2026-12-31T23:00:00.000Z')))
       .toMatchObject({ year: 2027, month: 1, day: 1 });
+  });
+});
+
+describe('kickoffIsoFromParts reads the entered time in the squad zone', () => {
+  /**
+   * **The defect: the same typed time stored as two different instants.**
+   *
+   * Before this, the conversion defaulted to Detroit, so a host calling a ball for an Accra
+   * squad typed 4:00 PM and the product stored 4:00 PM *Detroit* — 8:00 PM in Accra. Display
+   * was already zone-correct, which made it worse: the screen would show 8:00 PM and the host
+   * would have typed 4:00.
+   *
+   * A single-zone assertion cannot see this. Only two zones can.
+   */
+  const fourPm = { year: 2026, month: 8, day: 15, hour: 16, minute: 0 };
+
+  it('stores a different instant for the same wall time in a different zone', () => {
+    const detroit = kickoffIsoFromParts(fourPm, 'America/Detroit');
+    const accra = kickoffIsoFromParts(fourPm, 'Africa/Accra');
+
+    expect(detroit).not.toBeNull();
+    expect(accra).not.toBeNull();
+    expect(detroit).not.toEqual(accra);
+    // Detroit is UTC-4 in August; Accra is UTC+0 year round.
+    expect(detroit).toBe('2026-08-15T20:00:00.000Z');
+    expect(accra).toBe('2026-08-15T16:00:00.000Z');
+  });
+
+  it('round-trips the entered time back to itself in that same zone', () => {
+    const iso = kickoffIsoFromParts(fourPm, 'Africa/Accra');
+    expect(playedOnLabel(iso!, 'Africa/Accra')).toContain('4:00');
   });
 });

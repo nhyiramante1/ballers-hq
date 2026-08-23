@@ -197,3 +197,22 @@ export function resolveSquadTimeZone(offered: string | undefined | null): string
   const trimmed = offered?.trim();
   return trimmed && isSupportedTimeZone(trimmed) ? trimmed : TIMEZONE;
 }
+
+/**
+ * The zone this device believes it is in, or `null` when it will not say.
+ *
+ * **Squad creation is the only caller and it does not ask the person.** Whoever creates a squad
+ * is, in practice, where that squad plays, so the device answers correctly without a picker
+ * nobody wants to fill in. `resolveSquadTimeZone` still validates it server-side: this is an
+ * offer, not a fact.
+ *
+ * Named rather than inlined because it had two call sites the day it was written, and a spelling
+ * that drifts between them is a squad seated in the wrong country.
+ */
+export function deviceTimeZone(): string | null {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+  } catch {
+    return null;
+  }
+}

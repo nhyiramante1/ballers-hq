@@ -10,7 +10,7 @@ import { zonedDateText, zonedWallTimeToUtc } from "@campus-ball/shared/time";
  * type "4pm" and mean something the parser does not. Returns null only for an incomplete
  * form or an impossible calendar date.
  */
-export function kickoffIso(dateText: string, timeText: string): string | null {
+export function kickoffIso(dateText: string, timeText: string, timeZone: string): string | null {
   const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateText.trim());
   const timeMatch = /^(\d{1,2}):(\d{2})$/.exec(timeText.trim());
   if (!dateMatch || !timeMatch) return null;
@@ -32,7 +32,7 @@ export function kickoffIso(dateText: string, timeText: string): string | null {
   if (probe.getUTCFullYear() !== year || probe.getUTCMonth() !== month - 1 || probe.getUTCDate() !== day) {
     return null;
   }
-  return zonedWallTimeToUtc({ year, month, day, hour, minute }).toISOString();
+  return zonedWallTimeToUtc({ year, month, day, hour, minute }, timeZone).toISOString();
 }
 
 /**

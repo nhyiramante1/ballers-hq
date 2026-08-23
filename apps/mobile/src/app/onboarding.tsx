@@ -1,4 +1,5 @@
 import { CURRENT_ONBOARDING_VERSION } from '@campus-ball/shared/config';
+import { deviceTimeZone } from '@campus-ball/shared/time';
 import type { MyProfile, Squad, SquadInvitation, SquadSearchResult } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
 import { router } from 'expo-router';
@@ -138,7 +139,7 @@ export default function OnboardingScreen() {
     setPending(true);
     setError(null);
     try {
-      const created = await api.createSquad({ name: newSquadName.trim() });
+      const created = await api.createSquad({ name: newSquadName.trim(), timezone: deviceTimeZone() ?? undefined });
       await writeSelectedSquad(created.id);
       setNewSquadName('');
       await loadMembership();

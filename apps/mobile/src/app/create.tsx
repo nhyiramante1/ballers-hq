@@ -28,8 +28,8 @@ const roleOptions: RoleKind[] = ['ball', 'cones', 'bibs'];
  * Deliberately silent rather than showing an error: the kickoff fields have their own
  * validation, and a second complaint about the same half-typed input is noise.
  */
-function matchEndsLabel(kickoff: KickoffParts, durationText: string): string {
-  const kickoffAt = kickoffIsoFromParts(kickoff);
+function matchEndsLabel(kickoff: KickoffParts, durationText: string, timeZone: string): string {
+  const kickoffAt = kickoffIsoFromParts(kickoff, timeZone);
   const minutes = Number(durationText);
   if (kickoffAt === null || !Number.isInteger(minutes) || minutes <= 0) return '';
   const ends = new Date(new Date(kickoffAt).getTime() + minutes * 60_000);
@@ -57,7 +57,11 @@ export default function CreateMatchScreen() {
   const [squadsLoading, setSquadsLoading] = useState(true);
   // Wall-clock parts, not a `Date`. A carrier whose local fields meant squad time was the
   // cause of three separate defects in the withdrawn first attempt.
-  const [kickoffAt, setKickoffAt] = useState(defaultKickoffParts);
+  // The shared default seeds the SUGGESTION only -- the squad list has not loaded yet, and the
+  // conversion that actually stores an instant uses the selected squad zone at submit. Residual,
+  // named rather than hidden: near midnight a squad many hours away can be offered the wrong
+  // “today” until the host looks at the field, which is visible and editable.
+  const [kickoffAt, setKickoffAt] = useState(() => defaultKickoffParts(TIMEZONE));
   const [durationMin, setDurationMin] = useState('90');
   const [minPlayers, setMinPlayers] = useState('10');
   const [maxPlayers, setMaxPlayers] = useState('14');
@@ -76,7 +80,15 @@ export default function CreateMatchScreen() {
   // confirmed player who never checked in as no_show at the same moment — so a wrong
   // duration does not just mislabel the match, it marks people absent who were still
   // playing. Showing the resulting end time makes that consequence visible up front.
-  const endsAtLabel = matchEndsLabel(kickoffAt, durationMin);
+  /**
+   * The clock the host is typing in: the selected squad's, not the device's.
+   *
+   * Falls back to the shared default only while no squad is selected yet, which is a state the
+   * submit path refuses anyway. Derived once so the preview label and the stored instant cannot
+   * disagree about which zone the entered time meant.
+   */
+  const createTimeZone = squads.find((squad) => squad.id === squadId)?.timezone ?? TIMEZONE;
+  const endsAtLabel = matchEndsLabel(kickoffAt, durationMin, createTimeZone);
 
   const toggleRole = (role: RoleKind) => setRequiredRoles((current) => current.includes(role) ? current.filter((item) => item !== role) : [...current, role]);
 
@@ -151,7 +163,7 @@ export default function CreateMatchScreen() {
      * 8 March 2026 does not exist in Detroit. `kickoffIsoFromParts` refuses it rather than
      * silently scheduling 01:30, so this message survives with different words.
      */
-    const kickoffIsoValue = kickoffIsoFromParts(kickoffAt);
+    const kickoffIsoValue = kickoffIsoFromParts(kickoffAt, createTimeZone);
     if (kickoffIsoValue === null) {
       setIssues({ kickoffAt: 'That time does not exist on that day. Pick another.' });
       return;
@@ -255,7 +267,7 @@ export default function CreateMatchScreen() {
         which is worth saying precisely because a picker shows the device's own numbers.
       */}
       <Field label="Kickoff">
-        <KickoffPicker value={kickoffAt} onChange={setKickoffAt} />
+        <KickoffPicker value={kickoffAt} onChange={setKickoffAt} timeZone={createTimeZone} />
       </Field>
       <ThemedText type="caption" themeColor="textSecondary">Local time</ThemedText>
       {issues.kickoffAt ? <ThemedText type="caption" themeColor="warning">{issues.kickoffAt}</ThemedText> : null}

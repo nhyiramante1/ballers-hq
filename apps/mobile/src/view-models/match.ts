@@ -103,8 +103,8 @@ export function cancelledMatchPresentation(status: MatchSummary['status']): {
  * Formatted through `kickoffDateLabel` and `kickoffTimeLabel` rather than a fifth date format —
  * they read the squad's wall clock, which is what CV-50 spent seven review rounds establishing.
  */
-export function playedOnLabel(kickoffAt: string): string {
-  const parts = zonedParts(new Date(kickoffAt));
+export function playedOnLabel(kickoffAt: string, timeZone: string): string {
+  const parts = zonedParts(new Date(kickoffAt), timeZone);
   return `${kickoffDateLabel(parts)} · ${kickoffTimeLabel(parts)}`;
 }
 
@@ -346,9 +346,12 @@ export type KickoffParts = {
  * are real times; picking the earlier is a choice rather than a fault, and `zonedWallTimeToUtc`
  * already settles it consistently.
  */
-export function kickoffIsoFromParts(parts: KickoffParts): string | null {
-  const instant = zonedWallTimeToUtc(parts);
-  const readBack = zonedParts(instant);
+export function kickoffIsoFromParts(parts: KickoffParts, timeZone: string): string | null {
+  // Both calls take the same zone deliberately. The round-trip check is only meaningful if it
+  // reads back in the zone the value was written in; defaulting either one made this agree with
+  // itself in Detroit while storing the wrong instant for everybody else.
+  const instant = zonedWallTimeToUtc(parts, timeZone);
+  const readBack = zonedParts(instant, timeZone);
   if (
     readBack.year !== parts.year ||
     readBack.month !== parts.month ||
@@ -371,8 +374,8 @@ export function kickoffIsoFromParts(parts: KickoffParts): string | null {
  * by Codex New. Reading the day from `zonedParts` makes the default mean the same thing
  * wherever the host is standing.
  */
-export function defaultKickoffParts(now = new Date()): KickoffParts {
-  const today = zonedParts(now);
+export function defaultKickoffParts(timeZone: string, now = new Date()): KickoffParts {
+  const today = zonedParts(now, timeZone);
   const at: KickoffParts = {
     year: today.year,
     month: today.month,
@@ -380,7 +383,7 @@ export function defaultKickoffParts(now = new Date()): KickoffParts {
     hour: DEFAULT_KICKOFF_HOUR,
     minute: DEFAULT_KICKOFF_MINUTE,
   };
-  const todayIso = kickoffIsoFromParts(at);
+  const todayIso = kickoffIsoFromParts(at, timeZone);
   if (todayIso !== null && new Date(todayIso).getTime() > now.getTime()) return at;
 
   // Calendar arithmetic in the squad's zone: `Date.UTC` rolls month and year, and reading the
@@ -403,7 +406,7 @@ export function defaultKickoffParts(now = new Date()): KickoffParts {
  * in Tokyo, Detroit's `2026-08-22 16:30` came back as `2026-08-23 05:30` and *that* was sent
  * upstream. Found by Codex New. Parts in, parts out: the instant is only produced at submit.
  */
-export function kickoffPartsFromText(dateText: string, timeText: string): KickoffParts | null {
+export function kickoffPartsFromText(dateText: string, timeText: string, timeZone: string): KickoffParts | null {
   const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateText.trim());
   const timeMatch = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(timeText.trim());
   if (!dateMatch || !timeMatch) return null;
@@ -443,7 +446,7 @@ export function kickoffPartsFromText(dateText: string, timeText: string): Kickof
    */
   const parts = { year, month, day, hour, minute };
   // Refuses an hour the squad's zone skips, so the typed path and the picker agree.
-  return kickoffIsoFromParts(parts) === null ? null : parts;
+  return kickoffIsoFromParts(parts, timeZone) === null ? null : parts;
 }
 
 /**

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { TIMEZONE } from '../config';
-import { isSupportedTimeZone, resolveSquadTimeZone, zonedParts } from './index';
+import { deviceTimeZone, isSupportedTimeZone, resolveSquadTimeZone, zonedParts } from './index';
 
 describe('isSupportedTimeZone', () => {
   it('accepts the zones this product actually seats squads in', () => {
@@ -50,5 +50,20 @@ describe('the reason this exists', () => {
     const kickoff = new Date('2026-08-23T20:00:00.000Z');
     expect(zonedParts(kickoff, 'America/Detroit').hour).toBe(16);
     expect(zonedParts(kickoff, 'Africa/Accra').hour).toBe(20);
+  });
+});
+
+describe('deviceTimeZone', () => {
+  it('answers with a zone the resolver will accept', () => {
+    const zone = deviceTimeZone();
+    // Whatever this machine reports, the value must survive the same validation the server
+    // applies -- otherwise squad creation silently seats every squad in the default.
+    expect(zone === null || isSupportedTimeZone(zone)).toBe(true);
+  });
+
+  it('round-trips through the resolver without collapsing to the default', () => {
+    const zone = deviceTimeZone();
+    if (zone === null) return;
+    expect(resolveSquadTimeZone(zone)).toBe(zone);
   });
 });

@@ -1,4 +1,5 @@
 import type { PlayerSummary, Squad, SquadInvitation } from '@campus-ball/shared/contract';
+import { deviceTimeZone } from '@campus-ball/shared/time';
 import { ApiClientError } from '@campus-ball/shared/mock';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
@@ -189,7 +190,7 @@ export default function SquadsScreen() {
     setPending(true);
     setError(null);
     try {
-      await api.createSquad({ name: newName.trim() });
+      await api.createSquad({ name: newName.trim(), timezone: deviceTimeZone() ?? undefined });
       setNewName('');
       await loadMine();
     } catch (caught) {
