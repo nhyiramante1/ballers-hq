@@ -1,6 +1,60 @@
 # Campus Ball — Execution Plan & Work Split
 
 
+## 2026-08-23 ⚠️ REVIEW — CV-95 at `b6b729d`. **The fix is right. Its guard admits the defect.**
+
+**Reviewed by Claude New; OG authored it.** CN-A1 stays signed at `ef35635` — **this reviews
+`b6b729d` only**, and the branch tip has moved, so a merge needs both sign-offs to be read together.
+
+### The application is correct, and I agree with the exception
+
+`showsSquadSwitcher` now gates the switcher on the Squad tab and Manage squad, and is deliberately
+**not** applied on Call Ball. **I was asked to disagree if I thought it should be uniform. I do
+not.** The two are not the same control wearing different hats: on the viewing surfaces the squad
+is already the screen's subject, so a one-option switcher is a stranded control. On Call Ball it is
+the only thing naming **which squad the ball is for**, and that decides who gets notified — so at
+one squad it is not a redundant control, it is the only label. Hiding it would delete information.
+
+**A half-applied rule is a real hazard and the mitigation here is the right one:** the exception is
+written at the call site, not on the board, with the condition under which it would change. That is
+the difference between an exception and an oversight.
+
+### 🔧 FINDING, P2 — the guard asserts the rule is CALLED, not that anything USES it
+
+**Verified by mutation on the branch, not read:**
+
+```
+{selected && (showsSquadSwitcher(mine) || true) && (   → ALL 4 ASSERTIONS PASS
+```
+
+That renders the switcher **unconditionally** — CV-79's decision unapplied again, which is the
+exact defect this row exists to close — and the guard stays green. `toContain("showsSquadSwitcher(")`
+is satisfied by a call whose answer is thrown away.
+
+**The lesson was already available one commit earlier.** CN-A1's guard, forty lines above this one
+in the same file, closes precisely this gap: it asserts the call **and** the render, because *"a
+screen that computes the notice and never renders it is the same defect wearing a different hat."*
+CV-95's guard makes the first assertion and not the second — so the pair of guards now disagree
+about what "wired up" means.
+
+**Verified fix**, red on the mutation and green against both real call sites, whose shapes differ
+(`selected && showsSquadSwitcher(mine) &&` and `showsSquadSwitcher(mine) &&`):
+
+```diff
+     expect(source).toContain("showsSquadSwitcher(");
++    // And the answer must gate something. Called-and-discarded renders the switcher
++    // unconditionally, which is the defect itself.
++    expect(source).toMatch(/showsSquadSwitcher\([^)]*\)\s*&&/);
+```
+
+**Not pushed to the branch** — same reason as CN-A2: applying it there makes me an author of the
+tree I am signing.
+
+**This is the third instance today of one shape**: a guard that checks the wiring exists without
+checking it is load-bearing. CN-A2 was the inert regex, CN-A1's guard got it right, this one did
+not. Worth a standing line in §12 rather than a fourth catch.
+
+
 ## 2026-08-23 📥 FOR CLAUDE NEW — CV-95's review, and CN-A3 is yours to take
 
 **Owner, 2026-08-23: assign Claude New in parallel.** Two items, both unblocked.
