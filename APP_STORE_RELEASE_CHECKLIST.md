@@ -44,7 +44,7 @@ Release implementation stack consolidated and pushed to `origin/main` at `a8b1d5
 ledger and the three live nullable columns.
 
 Production check-ins require location verification.
-- [ ] **Squad-level timezone** — column, contract field, ~8 call sites off the `TIMEZONE` default, validated against the runtime zone list. Blocks the Ghana storefront.
+- [x] **Squad-level timezone** — merged `2822f98`, migration `0011` applied to production and verified on 2026-08-23: `squads.timezone text NOT NULL DEFAULT 'America/Detroit'`, 12 rows in the migration ledger, and both existing squads carrying the historical default. **The Ghana storefront is no longer blocked by code**; ticking the territory is now a decision, not a dependency.
 - [ ] Implement and verify the parked owner device findings in
   `FUTURE_PRODUCT_BRIEF.md`, especially:
   - the locked match-detail freeze after a guest request/notification;
