@@ -18,4 +18,3 @@ export async function PATCH(request: Request, { params }: Context) {
     return okSchema.parse({ ok: true });
   });
 }
-

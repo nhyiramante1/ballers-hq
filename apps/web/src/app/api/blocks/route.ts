@@ -9,4 +9,3 @@ export async function GET(request: Request) {
     await listUserBlocks(getDb(), await requireUserId(request)),
   ));
 }
-

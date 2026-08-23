@@ -13,11 +13,9 @@ export async function POST(request: Request) {
     input: await parseJson(request, createModerationReportInput),
   })));
 }
-
 /** Operator queue. The service re-checks operator authority next to the database read. */
 export async function GET(request: Request) {
   return apiResponse(async () => moderationReportSchema.array().parse(
     await listModerationReports(getDb(), await requireUserId(request)),
   ));
 }
-

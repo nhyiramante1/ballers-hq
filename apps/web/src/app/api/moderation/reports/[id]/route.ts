@@ -13,4 +13,3 @@ export async function PATCH(request: Request, { params }: Context) {
     input: await parseJson(request, updateModerationReportInput),
   })));
 }
-

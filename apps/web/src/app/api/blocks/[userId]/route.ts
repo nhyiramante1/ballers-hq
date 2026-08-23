@@ -14,7 +14,6 @@ export async function PUT(request: Request, { params }: Context) {
     blockedUserId: parseId((await params).userId),
   })));
 }
-
 export async function DELETE(request: Request, { params }: Context) {
   return apiResponse(async () => {
     await unblockUser(getDb(), {
@@ -24,4 +23,3 @@ export async function DELETE(request: Request, { params }: Context) {
     return okSchema.parse({ ok: true });
   });
 }
-
