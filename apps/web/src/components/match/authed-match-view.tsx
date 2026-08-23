@@ -53,7 +53,7 @@ export function AuthedMatchView({ match, viewerId }: {
         </p>
         <h1 className="text-3xl font-semibold text-foreground">{match.venue.name}</h1>
         <p className="text-foreground-muted">
-          {match.venue.area} · {formatKickoff(match.kickoffAt)}
+          {match.venue.area} · {formatKickoff(match.kickoffAt, match.squad.timezone)}
         </p>
       </header>
 

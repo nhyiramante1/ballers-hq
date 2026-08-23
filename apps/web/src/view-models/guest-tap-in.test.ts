@@ -19,7 +19,8 @@ describe("guest tap-in view model", () => {
   it("posts the exact endpoint and payload", async () => {
     const submit = vi.fn(async () => new Response(JSON.stringify({
       slug: "friday-fill", status: "filling", venueName: "Phi Chi", venueArea: "Calvin University",
-      kickoffAt: "2026-08-15T16:00:00.000Z", minPlayers: 10,
+      kickoffAt: "2026-08-15T16:00:00.000Z",
+    timezone: "America/Detroit", minPlayers: 10,
       counts: { confirmed: 6, guestsPending: 2, expectedTurnout: 5.2, checkedIn: 0 }, players: [], roles: [],
     }), { status: 200, headers: { "Content-Type": "application/json" } }));
     await submitGuestTapIn("friday-fill", { name: "Ama Mensah", snapHandle: "amam" }, submit);
@@ -50,7 +51,8 @@ describe("guest tap-in view model", () => {
   it("increments pending guests without increasing confirmed", () => {
     const base = {
       slug: "match", status: "filling" as const, venueName: "Phi Chi", venueArea: "Calvin University",
-      kickoffAt: "2026-08-15T16:00:00.000Z", minPlayers: 10,
+      kickoffAt: "2026-08-15T16:00:00.000Z",
+    timezone: "America/Detroit", minPlayers: 10,
       counts: { confirmed: 6, guestsPending: 1, expectedTurnout: 5, checkedIn: 0 }, players: [], roles: [],
     };
     const updated = { ...base, counts: { ...base.counts, confirmed: 7, guestsPending: 2 } };

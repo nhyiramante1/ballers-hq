@@ -158,12 +158,12 @@ export function rsvpCopy(value: MatchDetail['viewer']['rsvp']): string {
 }
 
 /** The wall-clock time, in the squad's zone, after which a drop-out is recorded. */
-export function dropOutDeadlineLabel(kickoffAt: string): string {
+export function dropOutDeadlineLabel(kickoffAt: string, timeZone: string): string {
   return new Intl.DateTimeFormat(LOCALE, {
     hour: 'numeric',
     minute: '2-digit',
     hour12: true,
-    timeZone: TIMEZONE,
+    timeZone,
   }).format(dropOutCutoff(new Date(kickoffAt)));
 }
 
@@ -202,7 +202,7 @@ export type DropOutNotice = { tone: 'secondary' | 'warning'; text: string };
  * without asking first.
  */
 export function dropOutNotice(
-  match: Pick<MatchDetail, 'status' | 'lockedAt' | 'kickoffAt' | 'viewer'>,
+  match: Pick<MatchDetail, 'status' | 'lockedAt' | 'kickoffAt' | 'viewer' | 'squad'>,
   now = new Date(),
 ): DropOutNotice | null {
   // Adjudication has already run or will never run; there is no consequence to describe.
@@ -218,7 +218,7 @@ export function dropOutNotice(
   }
   return {
     tone: 'secondary',
-    text: `Free to drop out until ${dropOutDeadlineLabel(match.kickoffAt)}. After that it counts as a no-show.`,
+    text: `Free to drop out until ${dropOutDeadlineLabel(match.kickoffAt, match.squad.timezone)}. After that it counts as a no-show.`,
   };
 }
 

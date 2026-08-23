@@ -87,7 +87,7 @@ export function PublicMatchView({
         <span className="text-foreground-muted"> · {match.venueArea}</span>
       </p>
       <p className="text-lg text-foreground-muted">
-        {formatKickoff(match.kickoffAt)}
+        {formatKickoff(match.kickoffAt, match.timezone)}
       </p>
 
       {/* Question 3. */}

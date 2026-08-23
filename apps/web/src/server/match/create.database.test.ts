@@ -88,7 +88,13 @@ describe("multi-squad match creation against a real database", () => {
 
     const created = await createMatchService(harness.db).create(input(venue.id, selected.id), host.id);
 
-    expect(created.squad).toEqual({ id: selected.id, name: selected.name });
+    // The seeded squad takes the column default, so this also pins that a squad created
+        // without an offered zone is still readable rather than carrying an empty string.
+        expect(created.squad).toEqual({
+          id: selected.id,
+          name: selected.name,
+          timezone: "America/Detroit",
+        });
     const rows = await harness.db.select().from(matches);
     expect(rows).toHaveLength(1);
     expect(rows[0]?.squadId).toBe(selected.id);

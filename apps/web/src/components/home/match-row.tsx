@@ -48,7 +48,7 @@ export function MatchRow({ match }: { match: HomeMatch }) {
               {match.venue.name}
             </h3>
             <p className="text-sm text-foreground-muted">
-              {formatKickoff(match.kickoffAt)}
+              {formatKickoff(match.kickoffAt, match.squad.timezone)}
             </p>
           </div>
           <div className="flex flex-col items-start gap-1.5 sm:items-end">

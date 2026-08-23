@@ -226,7 +226,7 @@ async function loadHistories(db: Db, userIds: string[], now: Date): Promise<Map<
 export async function getPublicMatch(db: Db, slug: string): Promise<PublicMatch> {
   const now = new Date();
   const [base] = await db
-    .select({ match: matches, venue: venues })
+    .select({ match: matches, venue: venues, squadTimezone: squads.timezone })
     .from(matches)
     .innerJoin(venues, eq(venues.id, matches.venueId))
     .innerJoin(squads, eq(squads.id, matches.squadId))
@@ -309,6 +309,7 @@ export async function getPublicMatch(db: Db, slug: string): Promise<PublicMatch>
     venueName: base.venue.name,
     venueArea: base.venue.area,
     kickoffAt: base.match.kickoffAt.toISOString(),
+    timezone: base.squadTimezone,
     minPlayers: base.match.minPlayers,
     counts: {
       confirmed,

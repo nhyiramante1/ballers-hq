@@ -196,6 +196,20 @@ export const squads = pgTable("squads", {
    * people search for and join must stay unambiguous. Uniqueness lives here, not on `name`.
    */
   normalizedHandle: text("normalized_handle").notNull().unique(),
+  /**
+   * The IANA zone every one of this squad kickoffs is read in -- not the readers zone.
+   *
+   * A pickup match happens at a place and a time, and the people organising it think in that
+   * places wall clock. Formatting in the readers zone would show a travelling player a kickoff
+   * nobody else in the squad sees.
+   *
+   * Defaulted rather than backfilled: every squad that existed before this column played in
+   * America/Detroit, so the default IS the historical truth and no data migration is owed.
+   *
+   * Validated on write by resolveSquadTimeZone. An unusable string here throws inside
+   * Intl.DateTimeFormat on every surface that renders a kickoff.
+   */
+  timezone: text("timezone").notNull().default("America/Detroit"),
   createdBy: uuid("created_by")
     .notNull()
     .references(() => users.id),

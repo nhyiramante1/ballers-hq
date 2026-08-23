@@ -28,6 +28,7 @@ const squad = {
   isArchived: false,
   isOwner: true,
   viewerRole: "owner" as const,
+  timezone: "America/Detroit",
 };
 const context = { params: Promise.resolve({ id: squadId }) };
 

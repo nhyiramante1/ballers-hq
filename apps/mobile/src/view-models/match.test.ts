@@ -3,6 +3,8 @@ import type { MatchStatus } from '@campus-ball/shared';
 import { createMockApi } from '@campus-ball/shared/mock';
 import { describe, expect, it } from 'vitest';
 
+import { TIMEZONE } from '@campus-ball/shared/config';
+
 import type { MatchPlayer } from '@campus-ball/shared/contract';
 import { showsPreMatchSections, playedOnLabel, kickoffIsoFromParts, kickoffPartsFromText, defaultKickoffParts, DEFAULT_KICKOFF_HOUR, DEFAULT_KICKOFF_MINUTE, acceptsActions, canApproveGuest, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, orderMatches, requiredRoleBlocker, roleCopy, rsvpCopy, separateRoster, statusLabel, viewerOwnsRole, recentMatches } from './match';
 
@@ -11,7 +13,8 @@ const KICKOFF = '2026-08-22T20:30:00.000Z';
 const CUTOFF = '2026-08-22T18:30:00.000Z';
 const viewer = (rsvp: MatchDetail['viewer']['rsvp']): MatchDetail['viewer'] =>
   ({ isHost: false, rsvp, canCheckIn: false, hasCheckedIn: false, canRate: false, attendance: "unknown", ratingsGiven: [] });
-const lockedMatch = { status: 'locked' as const, lockedAt: '2026-08-22T12:00:00.000Z', kickoffAt: KICKOFF, viewer: viewer('in') };
+const squadRef = { id: 'squad-1', name: 'Calvin Ballers', timezone: TIMEZONE };
+const lockedMatch = { status: 'locked' as const, lockedAt: '2026-08-22T12:00:00.000Z', kickoffAt: KICKOFF, viewer: viewer('in'), squad: squadRef };
 
 function player(overrides: Partial<MatchPlayer> = {}): MatchPlayer {
   return {
@@ -226,7 +229,7 @@ describe('match view model', () => {
   it('promises no consequence on a match that never locked', () => {
     // `attendance.ts` returns early when `lockedAt` is null, and only members of the lock
     // snapshot are ever marked — so naming a deadline here would invent one.
-    const notice = dropOutNotice({ status: 'filling', lockedAt: null, kickoffAt: KICKOFF, viewer: viewer('in') }, new Date(CUTOFF));
+    const notice = dropOutNotice({ status: 'filling', lockedAt: null, kickoffAt: KICKOFF, viewer: viewer('in'), squad: squadRef }, new Date(CUTOFF));
     expect(notice?.tone).toBe('secondary');
     expect(notice?.text).not.toContain('no-show');
   });

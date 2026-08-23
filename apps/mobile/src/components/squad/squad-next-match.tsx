@@ -36,7 +36,7 @@ export function SquadNextMatch({
       </View>
       <View style={styles.heading}>
         <ThemedText type="section">{match.venue.name}</ThemedText>
-        <ThemedText themeColor="textSecondary">{kickoffLabel(match.kickoffAt)}</ThemedText>
+        <ThemedText themeColor="textSecondary">{kickoffLabel(match.kickoffAt, match.squad.timezone)}</ThemedText>
       </View>
       <FormationTurnout counts={match.counts} />
       <FormationPitch players={match.players} viewerId={viewerId} generated={generated} teamColours={match.lineup.teamColours} />

@@ -16,19 +16,19 @@ export const runtime = "nodejs";
 
 const cardRoles = ["ball", "cones", "bibs"] as const;
 
-function formatKickoff(kickoffAt: string): Pick<MatchCardProps, "dayLabel" | "kickoffTime"> {
+function formatKickoff(kickoffAt: string, timeZone: string): Pick<MatchCardProps, "dayLabel" | "kickoffTime"> {
   const date = new Date(kickoffAt);
   const dayLabel = new Intl.DateTimeFormat(LOCALE, {
     weekday: "short",
     day: "numeric",
     month: "short",
-    timeZone: TIMEZONE,
+    timeZone,
   }).format(date);
   const kickoffTime = new Intl.DateTimeFormat(LOCALE, {
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
-    timeZone: TIMEZONE,
+    timeZone,
   }).format(date);
 
   return { dayLabel, kickoffTime };
@@ -56,7 +56,7 @@ function cardProps(match: PublicMatch): MatchCardProps {
   return {
     competition: APP_NAME,
     venueName: match.venueName,
-    ...formatKickoff(match.kickoffAt),
+    ...formatKickoff(match.kickoffAt, match.timezone),
     confirmedCount: match.counts.confirmed,
     state: cardState(match),
     playersNeeded,

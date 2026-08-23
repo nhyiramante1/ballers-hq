@@ -33,7 +33,7 @@ export function MatchRowCompact({ match, onPress }: { match: MatchDetail; onPres
       <View style={styles.copy}>
         <ThemedText numberOfLines={1}>{match.venue.name}</ThemedText>
         <ThemedText type="caption" themeColor="textSecondary">
-          {kickoffLabel(match.kickoffAt)} · {match.counts.confirmed} confirmed
+          {kickoffLabel(match.kickoffAt, match.squad.timezone)} · {match.counts.confirmed} confirmed
         </ThemedText>
       </View>
       <View style={styles.marks}>

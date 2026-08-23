@@ -10,7 +10,7 @@ import type {
 } from "../contract";
 import type { MatchOutcome } from "../reliability";
 import { LEGACY_SQUAD_HANDLE, LEGACY_SQUAD_NAME } from "../squad";
-import { CURRENT_ONBOARDING_VERSION } from "../config";
+import { CURRENT_ONBOARDING_VERSION, TIMEZONE } from "../config";
 
 export type MockPlayerFixture = PlayerSummary & {
   /** Private account preference; stripped from roster and player-card responses. */
@@ -62,6 +62,8 @@ export type MockSquad = {
   id: string;
   name: string;
   handle: string;
+  /** The zone this squad kickoffs are read in — mirrors `squads.timezone`. */
+  timezone: string;
   /**
    * The creator, who is the squad owner for rename and archive — and explicitly *not* an
    * approval role: everybody still joins and leaves freely. Held here because `Squad.isOwner`
@@ -213,7 +215,7 @@ function fixtureId(group: number, item: number): string {
  *
  * Group 6 continues the file's convention: 1 is players, 2 is matches, 5 is the guest.
  */
-const FIXTURE_SQUAD_REF = { id: fixtureId(6, 1), name: LEGACY_SQUAD_NAME } as const;
+const FIXTURE_SQUAD_REF = { id: fixtureId(6, 1), name: LEGACY_SQUAD_NAME, timezone: TIMEZONE } as const;
 
 function history(clock: FixtureClock, showPattern: boolean[]): MatchOutcome[] {
   return showPattern.map((showed, index) => {
@@ -451,6 +453,7 @@ export function createFixtureState(anchor: Date = FIXTURE_ANCHOR): MockState {
           [players[1]?.id ?? fixtureId(1, 2)]: "manager",
         },
         archivedAt: null,
+        timezone: TIMEZONE,
       },
     ],
     // No device has registered in a fresh fixture state, which is the true starting point:
@@ -503,6 +506,7 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
   ];
   state.squads.push({
     id: fixtureId(6, 2),
+    timezone: TIMEZONE,
     name: "Friday Night FC",
     handle: "friday-night-fc",
     createdBy: players[1]?.id ?? state.currentUserId,

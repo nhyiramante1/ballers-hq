@@ -20,6 +20,7 @@ describe("state-aware reminder copy", () => {
     slug: "phi-chi",
     venueName: "Phi Chi Field",
     kickoffAt: new Date("2026-08-14T20:00:00.000Z"),
+    timezone: "America/Detroit",
   };
 
   it.each([
@@ -254,7 +255,7 @@ describe("reminder push against a real database", () => {
       expect(result).toMatchObject({ sent: 0 });
       expect(sender.calls).toEqual([]);
       expect(reminderNotification("attendance_close", {
-        slug: "s", venueName: "v", kickoffAt: new Date(),
+        slug: "s", venueName: "v", kickoffAt: new Date(), timezone: "America/Detroit",
       }, "locked")).toBeNull();
     });
 

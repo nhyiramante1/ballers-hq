@@ -1,0 +1,1 @@
+ALTER TABLE "squads" ADD COLUMN "timezone" text DEFAULT 'America/Detroit' NOT NULL;

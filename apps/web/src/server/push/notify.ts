@@ -1,6 +1,6 @@
 import { and, eq, inArray, lte } from "drizzle-orm";
-import { events, matchPlayers, matches, profiles, pushTokens, venues, type Db } from "@campus-ball/db";
-import { LOCALE, TIMEZONE } from "@campus-ball/shared/config";
+import { events, matchPlayers, matches, profiles, pushTokens, squads, venues, type Db } from "@campus-ball/db";
+import { LOCALE } from "@campus-ball/shared/config";
 import { countsAsConfirmed } from "@campus-ball/shared/match-rules";
 import type { ReminderKind } from "@campus-ball/shared/reminders";
 import type { ApnsSender, PushNotification } from "./apns";
@@ -22,7 +22,7 @@ import type { ApnsSender, PushNotification } from "./apns";
  * writes and the screen CV-35 built are the surface for that today; a push here needs a
  * decision first.
  */
-type MatchFacts = { slug: string; venueName: string; kickoffAt: Date };
+type MatchFacts = { slug: string; venueName: string; kickoffAt: Date; timezone: string };
 export type ReminderMatchState = "filling" | "locked" | "at_risk";
 
 export function isReminderMatchState(status: string): status is ReminderMatchState {
@@ -34,7 +34,9 @@ function kickoffTime(match: MatchFacts): string {
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
-    timeZone: TIMEZONE,
+    // A push says "kick-off at 4:00 PM". In the wrong zone that is a lie delivered to a lock
+    // screen, which is worse than the same error inside the app -- nobody opens it to check.
+    timeZone: match.timezone,
   }).format(match.kickoffAt);
 }
 
@@ -288,9 +290,11 @@ export async function sendReminderPush(
       kickoffAt: matches.kickoffAt,
       venueName: venues.name,
       cancelledAt: matches.cancelledAt,
+      timezone: squads.timezone,
     })
     .from(matches)
     .innerJoin(venues, eq(venues.id, matches.venueId))
+    .innerJoin(squads, eq(squads.id, matches.squadId))
     .where(eq(matches.id, args.matchId));
   if (!row) return skippedResult("match_missing");
   // Re-check the irreversible cancellation fact after the due claim. This closes the useful

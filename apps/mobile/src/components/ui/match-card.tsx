@@ -9,7 +9,7 @@ import { StatusPill } from '@/components/ui/status-pill';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-export function kickoffLabel(value: string): string {
+export function kickoffLabel(value: string, timeZone: string): string {
   return new Intl.DateTimeFormat(LOCALE, {
     weekday: 'short',
     day: 'numeric',
@@ -17,7 +17,7 @@ export function kickoffLabel(value: string): string {
     hour: 'numeric',
     minute: '2-digit',
     hour12: true,
-    timeZone: TIMEZONE,
+    timeZone,
   }).format(new Date(value));
 }
 
@@ -36,7 +36,7 @@ export function MatchCard({ match, onPress }: { match: MatchDetail; onPress?: ()
       </View>
       <View style={styles.heading}>
         <ThemedText type="section">{match.venue.name}</ThemedText>
-        <ThemedText themeColor="textSecondary">{kickoffLabel(match.kickoffAt)}</ThemedText>
+        <ThemedText themeColor="textSecondary">{kickoffLabel(match.kickoffAt, match.squad.timezone)}</ThemedText>
       </View>
       <CountStrip counts={match.counts} />
       <View style={styles.roles}>
