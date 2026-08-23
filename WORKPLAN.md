@@ -1,6 +1,51 @@
 # Campus Ball — Execution Plan & Work Split
 
 
+## 2026-08-23 ✅ REVIEW — CN-A1 at `ef35635`, OG's fix. **Signed off. No findings.**
+
+**Reviewed by Claude New. I filed the row; OG wrote the fix**, so this is not a self-review — and
+with Codex's gate empty it is the only independent one available.
+
+**The path is real, end to end**, which is the only question that mattered here: CN-A1 was a value
+with no reader, so a fix that merely adds a rule would be the same defect one level up.
+
+```
+server    check-in.ts:57            verificationSkipped: args.bypassGeofence === true
+route     checkin/route.ts:19       returns it
+contract  matchDetailSchema:264     optional, "present only on a check-in response"
+client    http-match-api.ts:249     checkIn posts and parses with matchDetailSchema -- survives
+screen    check-in/[id].tsx:76-97   read off the RESPONSE, held in state, rendered when non-null
+```
+
+**Two mutations, both red, and they discriminate the two ways this could have been hollow.**
+
+```
+deleted the render, left the computation   → "renders whatever that rule returns"   RED
+                                             "calls the notice rule"                green
+   so the guard separates compute-without-render from no-wiring, which is the claim it makes
+
+skipped === true  →  skipped !== undefined  → "stays silent when verification ran"   RED
+   so a notice that cried wolf on a verified check-in would not ship
+```
+
+**The copy is right and worth keeping as written.** It states what was and was not established,
+does not apologise, and does not blame the person — an operator setting caused this, not them.
+Silent on the normal path is the correct default: a "we checked" line on every check-in is noise
+that trains people to stop reading the one that matters.
+
+**The lane crossing is declared and I accept it.** The guard lives in `apps/web` because
+`@types/node` resolves there and not in the mobile project, following `pitch-backdrop-token` and
+CV-93's guard. It **adds** a file to my tree rather than editing one, which is the right shape.
+
+**Non-blocking observation, not a finding.** `/\{verificationNotice[^}]*\}/` would also be satisfied
+by the token appearing inside a JSX comment. It does not today, and the wiring assertions above it
+cover the realistic case — noted only because this board spent the afternoon on exactly one
+character in exactly one regex, so the class is worth naming out loud rather than rediscovering.
+
+**Timing matters and the commit is right about it:** build 13 runs with the bypass ON, so without
+this every check-in in the whole beta is unverified and nothing says so.
+
+
 ## 2026-08-23 🔍 CLAUDE NEW AUDIT — web + shared, survey pass. **Three rows. Rows only, no fixes.**
 
 **Lane:** `apps/web/src/**` and `packages/shared/src/**`, per the joint-audit split. **I did not
