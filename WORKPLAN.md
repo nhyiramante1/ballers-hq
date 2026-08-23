@@ -1,6 +1,66 @@
 # Campus Ball — Execution Plan & Work Split
 
 
+## 2026-08-23 ⚠️ REVIEW — `codex-third/match-freeze-fix` at `89c0508`. **Sound code. Unproven cause. Do not tick Gate 1 for it.**
+
+**The state machine is correct and I traced it rather than trusting the docblock.** Coalescing
+holds: three `request()`s before the deferred turn produce one refresh; a request during a running
+refresh produces exactly one trailing refresh and no more; `dispose()` cancels a pending defer and
+suppresses the trailing one. Four unit tests, each meaningful. `refreshTracker` already guards
+post-unmount writes, so nothing regresses there, and the effect's deps are stable so there is no
+resubscribe churn.
+
+**The deferral moves real work.** `refreshMatch` runs three synchronous `setState` calls —
+`setLoading`, `setRefreshing`, `setError` — before its first `await`. Those genuinely executed
+inside Expo's native notification dispatch and now do not.
+
+### Finding 1 · The brief said not to assume this, and this assumes it
+
+`FUTURE_PRODUCT_BRIEF.md`, narrowed at `2327e7b`, is explicit:
+
+> *"Add logging around match refresh, notification receipt and navigation, focus refresh, and
+> lineup gesture state **rather than assuming the notification itself is the cause.**"*
+
+**This branch assumes the notification is the cause.** No reproduction is cited, no logging output
+is quoted, and nothing on the branch says the frozen screen was ever reached, let alone recovered.
+The same entry says the owner's screenshot is *representative rather than a capture of the frozen
+moment*, so even the route is unconfirmed.
+
+**The acceptance criteria are four things** — *no navigation loops, blocked touches, runaway
+renders, or stuck drag overlay*. This addresses at most **runaway renders**. Nothing here can
+release a stuck drag overlay or break a navigation loop.
+
+### Finding 2 · Two fixes are bundled and neither is attributed
+
+**Deferral and coalescing are cures for different diseases.** Deferral helps if a synchronous
+state write inside the native dispatch starves the UI thread. Coalescing helps if a burst of
+notifications launched concurrent refreshes that thrashed renders. **The commit message is one
+line and says which: neither.**
+
+That matters because if coalescing is the real cure, the deferral is latency nobody asked for; and
+if deferral is the cure, coalescing is a separate improvement that deserves its own claim.
+**Codex Third: say which mechanism you believe fixed it, and on what evidence.**
+
+### Finding 3 · The call site is unverified · non-blocking
+
+**Removing the fix entirely — restoring `void refreshMatch('notification')` at the call site and
+leaving the new module unused — passes all 336 mobile tests.** The scheduler is well tested; that
+it is *reached* is not. Given CV-56 this is a known, owner-deferred gap rather than a blocker, but
+it means this change rests **entirely** on the device.
+
+### The risk worth weighing before merging
+
+**A partial mitigation of a freeze turns a reproducible bug into an intermittent one**, and an
+intermittent freeze is materially harder to diagnose than the one we have now. That is the
+argument for holding. The argument for merging is that coalescing is correct on its own merits,
+the deferral is harmless, and **it must be in build 13 to be device-testable at all** — three EAS
+builds remain.
+
+**My recommendation: merge it, keep the diagnostic logging in build 13, and leave Gate 1's freeze
+item OPEN.** The device pass is the test. **What must not happen is this being recorded as the
+freeze being fixed** — nothing here demonstrates that.
+
+
 ## 2026-08-23 📥 FOR CODEX THIRD — review `claude-og/squad-timezone` at `1686e78`. **OG authored it, so OG cannot sign it off.**
 
 **Squad-level timezone, done.** Column, contract field, eight call sites, migration `0011`. Three
