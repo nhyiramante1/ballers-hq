@@ -56,3 +56,28 @@ describe('app.config.ts — the Android share filter it actually emits', () => {
     expect(config.ios?.associatedDomains).toEqual(['applinks:ball.nhyiramante.com']);
   });
 });
+
+describe('app.config.ts — production check-in permissions', () => {
+  it('explains foreground precise location to iOS', () => {
+    expect(config.ios?.infoPlist?.NSLocationWhenInUseUsageDescription).toContain(
+      'only when you check in',
+    );
+  });
+
+  it('emits both Android foreground location permissions', () => {
+    expect(config.android?.permissions).toEqual(expect.arrayContaining([
+      'android.permission.ACCESS_COARSE_LOCATION',
+      'android.permission.ACCESS_FINE_LOCATION',
+    ]));
+  });
+
+  it('runs the Expo Location config plugin with the same user-facing purpose', () => {
+    const locationPlugin = config.plugins?.find(
+      (plugin) => Array.isArray(plugin) && plugin[0] === 'expo-location',
+    );
+    expect(locationPlugin).toEqual([
+      'expo-location',
+      expect.objectContaining({ locationWhenInUsePermission: expect.stringContaining('only when you check in') }),
+    ]);
+  });
+});

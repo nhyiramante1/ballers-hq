@@ -1,7 +1,7 @@
 import { CURRENT_ONBOARDING_VERSION } from '@campus-ball/shared/config';
 import type { MyProfile, Squad, SquadInvitation, SquadSearchResult } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
@@ -32,8 +32,6 @@ import { squadNameRefusal } from '@/view-models/squads';
 export default function OnboardingScreen() {
   const api = useMatchApi();
   const theme = useTheme();
-  const { preview } = useLocalSearchParams<{ preview?: string }>();
-  const isPreview = __DEV__ && preview === '1';
   const [step, setStep] = useState<OnboardingStep>('identity');
   const [profile, setProfile] = useState<MyProfile | null>(null);
   const [form, setForm] = useState<ProfileForm | null>(null);
@@ -57,16 +55,13 @@ export default function OnboardingScreen() {
     Promise.all([api.me(), api.listMySquads(), api.listMyInvitations()])
       .then(([mine, memberships, waiting]) => {
         if (!active) return;
-        if (!isPreview && !needsOnboarding(mine.onboardingVersion)) {
+        if (!needsOnboarding(mine.onboardingVersion)) {
           router.replace('/');
           return;
         }
         setProfile(mine);
         setForm(profileFormFrom(mine));
-        // The development preview represents a genuinely new account. The shared demo API
-        // intentionally starts inside two squads for the rest of the app, so carrying that
-        // fixture through here would reintroduce the auto-membership behavior this flow removes.
-        setSquads(isPreview ? [] : memberships);
+        setSquads(memberships);
         setInvitations(waiting);
       })
       .catch((cause) => {
@@ -74,7 +69,7 @@ export default function OnboardingScreen() {
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [api, isPreview]);
+  }, [api]);
 
   async function saveIdentity() {
     if (!profile || !form || profileFormErrors(form).length > 0) return;
@@ -115,8 +110,7 @@ export default function OnboardingScreen() {
     try {
       const joined = await api.joinSquad(squadId);
       await writeSelectedSquad(joined.id);
-      if (isPreview) setSquads((current) => [...current, joined]);
-      else await loadMembership();
+      await loadMembership();
       setResults((current) => current.filter((candidate) => candidate.id !== squadId));
     } catch (cause) {
       setError(cause instanceof ApiClientError ? cause.message : 'Could not join that squad.');
@@ -147,8 +141,7 @@ export default function OnboardingScreen() {
       const created = await api.createSquad({ name: newSquadName.trim() });
       await writeSelectedSquad(created.id);
       setNewSquadName('');
-      if (isPreview) setSquads((current) => [...current, created]);
-      else await loadMembership();
+      await loadMembership();
     } catch (cause) {
       setError(cause instanceof ApiClientError ? cause.message : 'Could not create that squad.');
     } finally {
@@ -180,7 +173,7 @@ export default function OnboardingScreen() {
     <Screen>
       <View style={styles.progressHeading}>
         <ThemedText type="caption" themeColor="primary">
-          {isPreview ? 'ONBOARDING PREVIEW' : `SETUP · ${onboardingStepNumber(step)} OF 2`}
+          SETUP · {onboardingStepNumber(step)} OF 2
         </ThemedText>
         <View style={styles.progressTrack}>
           <View style={[styles.progressPart, { backgroundColor: theme.primary }]} />
