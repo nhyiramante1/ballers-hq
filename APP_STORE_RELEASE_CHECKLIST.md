@@ -71,7 +71,7 @@ ledger and the three live nullable columns.
   - [x] embedded-browser visual handoff now identifies the captured bottom-bar open-in-browser
     icon with concise escape instructions while preserving the ordinary-browser primary CTA
     (2026-08-22; still needs Snapchat/device confirmation).
-- [ ] Merge and deploy N3 state-aware scheduled reminders. Filling, locked and at-risk
+- [ ] **Deploy** N3 state-aware scheduled reminders. **Merged 2026-08-22 at `ab79a99`** (`6036807`, `60487b7` beneath it); deploy remains open, which is why this box stays unticked. Filling, locked and at-risk
   matches must receive truthful copy; cancelled or stale jobs must remain silent.
 - [ ] Remove development-only controls, traces, scratch query flags, placeholder copy and
   unreachable legacy surfaces from the production experience.

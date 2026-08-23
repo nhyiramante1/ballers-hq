@@ -28,16 +28,26 @@
 > tour itself stays local, replayable from Account, and does not need one server write per page.
 > Use the existing profile fields; avatar selection/upload is a later separate feature.
 
-**`claude-new/cv-80-ui-pass` (`5fd43b4`) is the only unmerged work.** It is good and I did not
-merge it: **the owner parked CV-80's implementation** and nothing on the board unparks it. Do not
-merge it on the strength of it being ready. **Ask.**
-
-If the owner says yes, the judgement worth arguing with is whether the two *openers* — "Cancel
-this ball", "Delete account" — should carry the destructive tone when neither tap is itself
-irreversible. The two confirms are not arguable.
-
-**Everything else is on `main`.** The other branches listed as unmerged are stale pointers whose
-content already landed; they were checked file by file on 2026-08-17.
+> **⚠️ Corrected 2026-08-22 by Claude OG. Everything in this section below the line was four days
+> stale and said the opposite of the truth.** CV-80 **merged** — `5fd43b4`, then `66bdf41` split
+> `danger` into two weights on the owner's call, then `92e59e0` added the gloss. CV-84 and CV-85
+> merged with it at `510c702`. **The review queue is empty**; every unmerged remote ref is a stale
+> pointer.
+>
+> **Where the project actually is: an App Store release run.** Read
+> `APP_STORE_RELEASE_CHECKLIST.md` first — it is the current plan and this file is not. EAS quota
+> is the binding constraint: **12 of 15 monthly builds are spent.**
+>
+> **The live work is not on `origin`.** `codex-third/guest-metadata-position-fallback` carries
+> Gate 2 and Gate 3 — moderation, blocking, the policy pages — **local to this machine only.**
+>
+> **`main` is green** at `56bf40c`: 142 files / 1616 tests with `--no-file-parallelism`. Without
+> that flag 16 `*.database.test.ts` files fail; that is CN-18 and it is parallelism, not the tree.
+>
+> **Mobile typecheck lies on a cold checkout.** `apps/mobile/.expo/types/router.d.ts` is generated
+> and gitignored, so routes added since your last Metro run report as unknown — three `/entry`
+> errors on 2026-08-22 that vanished once Metro regenerated it. **Run Metro before believing a
+> route-typing error.**
 
 ## What is waiting, in the order it will bite
 
