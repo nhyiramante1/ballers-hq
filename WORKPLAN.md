@@ -1,6 +1,90 @@
 # Campus Ball — Execution Plan & Work Split
 
 
+## 2026-08-23 🔍 OG AUDIT — mobile. **Four findings. One is an owner decision that was never applied.**
+
+Survey only, per the phase-2 rule. **No fixes in this pass.**
+
+### CV-95 · The one-squad switcher rule is tested, correct, and never called · **inert control**
+
+**`showsSquadSwitcher(mine) => mine.length > 1` has no production caller.** `SquadSelector` renders
+at **three** call sites — the Squad tab, Manage squad, and Call Ball — and every one gates on *a
+squad exists*, never on *more than one exists*.
+
+**So a person in exactly one squad is offered a switcher with one option, in three places.** The
+function's own docblock names the consequence: *"a control that cannot change anything reads as
+broken rather than as absent"* — the stranded-control mistake **CV-51's theme toggle already paid
+for**, repeated by the rule written to prevent it.
+
+**CV-79's decision was explicit — *hide the switcher at one squad* — and it is not in effect.**
+This is not dead code; it is a decision that never reached the screen.
+
+**One nuance for whoever fixes it, not for this row to settle:** Call Ball may want the selector
+even at one squad, because `97587e9` requires *an honest squad choice, no silent first-squad
+guess*. With one squad there is no guess to make, but that is an argument to have rather than
+assume.
+
+### CV-96 · `requiredRoleBlocker` is uncalled while a screen hand-rolls the same sentence · **duplicated rule**
+
+`requiredRoleBlocker` builds `"{roles} required before lock"` and **nothing calls it**.
+`components/ui/match-card.tsx:57` builds the same sentence inline from the same fields.
+
+**One rule, two declarations, and the tested one is the one nobody uses.** This is CN-16's shape
+(twenty copies of the confirmed-count predicate) and CV-49's (kickoff parsing drifted between two
+copies). It agrees today; it drifts the moment either is tuned, and the copy that renders is the
+copy with no test.
+
+### CV-97 · `rsvpCopy` has no production caller · **dead code**
+
+Describes a viewer's own RSVP — *"You're in" / "In if it locks" / "Waitlisted"*. Nothing renders
+it. `rsvp-control.tsx` has *"In if it locks"* as a **button label**, which is a different job:
+choosing an RSVP rather than describing the one you hold.
+
+**Most likely orphaned by CV-84**, which removed the *"Your RSVP"* heading from the finished-match
+screen — the section this function existed to fill. Worth confirming before deleting, since a
+describer with no describee may equally mean a surface that lost its label.
+
+### CV-98 · Eleven symbols exported that only their own file uses · **hygiene, lowest priority**
+
+`SELECTED_SQUAD_KEY`, `ogCardUrl`, `shareStatusCopy`, `isThemePreference`, `createWebThemeStore`,
+`createSecureStoreThemeStore`, `createMemoryThemeStore`, `dropOutDeadlineLabel`,
+`DEFAULT_KICKOFF_HOUR`, `DEFAULT_KICKOFF_MINUTE`, `pushRegistrationStep`.
+
+Each is used **inside** its own file, so none is dead. `export` on them widens the surface other
+code may reach into without any caller asking for it. **Several are deliberate** — the theme-store
+factories are exported so tests can build each adapter, which is a real reason. **Do not sweep this
+blindly**; it is a row so the next person knows it was looked at.
+
+### Reachability: clean, and the method is why that sentence is worth anything
+
+**All 19 mobile routes are reachable.** Two nearly reported otherwise:
+
+```
+/report    reached by router.push({ pathname: '/report', params }) -- the OBJECT form, which a
+           grep for router.push('/report') does not see
+/entry     reached by router.replace(redirect) where redirect is a VARIABLE returned from
+           experienceEntryRedirect. No literal appears at the navigation site at all
+/m/[slug]  reached from outside the app entirely, by universal link
+```
+
+**A reachability sweep by grep would have filed all three as unreachable.** Naming it because the
+web half of this audit will hit the same shapes.
+
+### ⚠️ Method note — two of my own audit scripts were broken and the instrument check caught both
+
+**The first reported every export in the app as orphaned.** `execSync` runs `cmd.exe` on this
+machine, where `grep` does not exist, so every lookup threw and every symbol looked dead.
+
+**The second reported the same thing for a different reason:** a heredoc collapsed `\b` to `\b`
+inside a template literal, where it is a **backspace character** rather than a word boundary, so
+the regex could never match anything.
+
+**Both produced a confident, complete, entirely false list of ~100 findings.** What caught them was
+asserting a known-used symbol comes back used *before* trusting the output. **A sweep whose
+instrument is unverified does not produce a small error; it produces a whole document of them** —
+and this board's rule about a check that cannot fail applies to the checker as much as the code.
+
+
 ## 2026-08-23 ✅ RATIFIED — CV-94's contract amendment. **Owner: *"1 is good for contract amendment."***
 
 `matchDetailSchema.lineup.generated` stands. **The fifth frozen-file amendment, ratified after the
