@@ -13,7 +13,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
 import { readSelectedSquad, writeSelectedSquad } from '@/lib/selected-squad-store';
-import { resolveSelectedSquad } from '@/view-models/selected-squad';
+import { resolveSelectedSquad, showsSquadSwitcher } from '@/view-models/selected-squad';
 import { squadNameRefusal } from '@campus-ball/shared/squad';
 
 export default function ManageSquadScreen() {
@@ -177,7 +177,10 @@ export default function ManageSquadScreen() {
       <ThemedText type="title">Manage squad</ThemedText>
       {squad && (
         <>
-          <SquadSelector squads={mine} selectedId={squad.id} onSelect={(id) => { void chooseSquad(id); }} />
+          {/* Hidden at one squad — CV-79. */}
+          {showsSquadSwitcher(mine) && (
+            <SquadSelector squads={mine} selectedId={squad.id} onSelect={(id) => { void chooseSquad(id); }} />
+          )}
           <ThemedText type="small" themeColor="textSecondary">{members.length} members · You are {viewerRole}</ThemedText>
         </>
       )}

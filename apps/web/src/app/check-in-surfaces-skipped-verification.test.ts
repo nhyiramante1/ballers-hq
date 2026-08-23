@@ -42,3 +42,29 @@ describe("the check-in screen reports an unverified check-in", () => {
     expect(source).toMatch(/\{verificationNotice[^}]*\}/);
   });
 });
+
+/**
+ * **The one-squad switcher rule must be invoked — CV-95.**
+ *
+ * `showsSquadSwitcher` was tested, correct and called by nothing, so CV-79's decision never
+ * reached a screen: a person in one squad was offered a switcher with one option in three
+ * places. Testing the rule again would not have caught that; only asking whether anything calls
+ * it does.
+ *
+ * Call Ball is deliberately excluded. There the selector names which squad the ball is for,
+ * which decides who gets notified, so hiding it removes information rather than a dead control.
+ */
+const VIEWING_SURFACES = [
+  join(process.cwd(), "apps", "mobile", "src", "app", "(tabs)", "squad.tsx"),
+  join(process.cwd(), "apps", "mobile", "src", "app", "squad", "manage.tsx"),
+];
+
+describe("the squad-viewing surfaces hide a one-option switcher", () => {
+  it.each(VIEWING_SURFACES)("%s gates SquadSelector on showsSquadSwitcher", (file) => {
+    const source = readFileSync(file, "utf8");
+
+    expect(source).toContain("showsSquadSwitcher");
+    // Imported and never applied is the exact state this row was filed against.
+    expect(source).toContain("showsSquadSwitcher(");
+  });
+});
