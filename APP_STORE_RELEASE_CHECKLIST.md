@@ -6,7 +6,7 @@ release the app. Re-check Apple's live requirements when the release candidate i
 
 ## Release decisions already made
 
-- Initial storefront: **United States only**.
+- Initial storefront: **United States and Ghana** — owner decision 2026-08-23. Ghana is a two-minute availability tick in App Store Connect; the work that makes it *honest* is the squad-timezone change recorded in the board entry of the same date. **Do not tick Ghana until that ships**, or every Ghanaian kickoff renders in Michigan time.
 - Price: **free**, with no V1 purchases or subscriptions.
 - First public version supports iPhone; the Expo config deliberately sets
   `supportsTablet: false`.
@@ -43,6 +43,8 @@ Release implementation stack consolidated and pushed to `origin/main` at `a8b1d5
 `0009_strong_wiccan.sql` were then applied and verified against both the Neon migration
 ledger and the three live nullable columns.
 
+Production check-ins require location verification.
+- [ ] **Squad-level timezone** — column, contract field, ~8 call sites off the `TIMEZONE` default, validated against the runtime zone list. Blocks the Ghana storefront.
 - [ ] Implement and verify the parked owner device findings in
   `FUTURE_PRODUCT_BRIEF.md`, especially:
   - the locked match-detail freeze after a guest request/notification;
@@ -131,6 +133,7 @@ operator review, community standards, or support.
   - retention, account deletion and moderation/report handling;
   - processors actually used in production, such as hosting, database, authentication,
     notification and scheduling providers.
+- [ ] **App Privacy: declare Precise Location** once the geofence ships — App Functionality, linked to the user, not used for tracking. Coarse cannot drive a 120 m radius. Until `expo-location` is in the submitted binary the honest answer is Not Collected, because the app cannot read device location at all.
 - [x] Inventory every production SDK and backend collection before answering App Store
   Connect's App Privacy questionnaire. Do not infer “Data Not Collected” merely because
   there is no advertising SDK.
@@ -170,7 +173,7 @@ Build only when Gates 1–3's binary-affecting work is consolidated and locally 
 - [ ] Verify the App Store Connect app record uses the production bundle identifier.
 - [ ] Finalize app name (30 characters maximum), subtitle, description and keywords.
 - [ ] Choose the Sports category and complete the age-rating questionnaire honestly.
-- [ ] Set availability to United States only and confirm the app is free.
+- [ ] Set availability to **United States and Ghana** and confirm the app is free. Gated on squad-level timezone landing; US-only is the fallback if it slips.
 - [ ] Supply privacy-policy URL, support URL, copyright and content-rights answers.
 - [ ] Complete App Privacy labels from the Gate 3 inventory, including third-party SDK data.
 - [ ] Capture 5–6 representative iPhone screenshots using fictional/test identities rather

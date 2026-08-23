@@ -1,6 +1,73 @@
 # Campus Ball — Execution Plan & Work Split
 
 
+## 2026-08-23 OWNER DECISIONS — v1 ships the real geofence, and squads carry their own timezone
+
+**Both decided by the owner on 2026-08-23.** Both change the binary, so both land **before quota
+slot 13**, not after. Recorded here because each is the kind of decision that gets silently
+re-argued a fortnight later.
+
+### 1 · Check-in is geofenced in v1. `expo-location` is authorised.
+
+**Reversing brief 1.9b's deferral.** The coordinate boxes on the check-in panel are a *development
+affordance standing in for device location* — the component's own docblock says so — and the owner
+has decided v1 ships the real thing rather than the stand-in.
+
+**What this means today, stated plainly so nobody discovers it in review:** the client prefills the
+**venue's own** coordinates, so measured distance is ~0 and the radius check cannot fail. The
+Production check-ins require location verification.
+an invalid value fails loudly — but it has nothing truthful to measure. **"Checked in" currently
+means "tapped the button".**
+
+**App Privacy consequence:** Location becomes **Precise**, purpose *App Functionality*, linked,
+**not** used for tracking. Coarse is not an option — Apple's threshold is three decimal places,
+about 111 m, and the seeded venue radii are 120/120/220 m, so coarse resolution is the same size as
+the fence it is meant to enforce.
+
+**This is a native change** — a new dependency and a new usage-description string — so it needs a
+build to be testable at all. **Sequencing risk, and it is the real one:** three EAS builds remain.
+If this misses slot 13, the only build that can exercise a real geofence is the release candidate,
+which leaves nothing in reserve. It goes in 13 or it does not go in v1.
+
+### 2 · Timezone moves onto the squad. Ghana becomes a real storefront.
+
+**`TIMEZONE = "America/Detroit"` in `config.ts` currently formats every kickoff in both apps**, so a
+Ghana squad would read every match in Michigan time with nothing on screen saying so.
+
+**The seam already exists and this is why the work is small.** Every function in
+`packages/shared/src/time/index.ts` — `zonedParts`, `tzOffsetMs`, `zonedDateText` and the two
+conversions — already takes `timeZone` as a parameter and merely *defaults* to `TIMEZONE`. **That
+module does not change.** The work is a column, a contract field, and roughly eight call sites that
+stop taking the default.
+
+**Squad-level, not venue-level, and the module's own docblock is the argument:** *"it is a fact
+about the squad's timezone."* Venue-level also reads plausibly and is worse here — the create
+screen converts a typed wall-clock time to an instant, and if the zone arrives with the venue then
+choosing a venue after a time silently re-points the kickoff. The squad is known before the screen
+opens, so squad-level has no such ordering hazard.
+
+**The history is not hypothetical.** `time/index.ts` records an earlier version that read
+`"4:30 PM"` as `16:30Z`, *"right only because Accra is UTC+0"*, storing every Eastern match four or
+five hours out. This project has already shipped a Ghana timezone bug once.
+
+**Worth stating rather than discovering:** changing a squad's timezone re-labels its historical
+kickoffs. Stored instants do not move — only their wall-clock rendering does. That is correct and
+it will still look surprising the first time.
+
+### Assignments
+
+**Both to Claude New**, reviewed by **Claude OG**; the geofence's server half already exists and is
+fail-closed, so neither piece is backend-shaped enough to need Codex.
+
+**Frozen files authorised by this entry**, for these two changes only: `schema.ts`, `migrations/**`,
+`contract.ts`, `config.ts`, and `pnpm-lock.yaml` for `expo-location`. **The production migration
+stays the owner's to run**, as every migration on this board has been.
+
+**Timezone validation is not optional**: an unchecked string in that column is a crash in
+`Intl.DateTimeFormat` on every surface that renders a kickoff. Validate against the runtime's own
+zone list on write.
+
+
 ## 2026-08-23 DISPATCH — the three code items standing between here and build 13
 
 **Owner's instruction, 2026-08-23: assign these.** Gates 2 and 3 merged at `310f35c`; the web is
