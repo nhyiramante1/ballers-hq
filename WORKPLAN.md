@@ -1,5 +1,54 @@
 # Campus Ball — Execution Plan & Work Split
 
+
+## 2026-08-23 DISPATCH — the three code items standing between here and build 13
+
+**Owner's instruction, 2026-08-23: assign these.** Gates 2 and 3 merged at `310f35c`; the web is
+deployed, `MODERATION_OPERATOR_USER_IDS` is set, and the three policy URLs are live. **These three
+are the only code work the release checklist still names before quota slot 13.** Everything else
+outstanding is the owner's, in a browser.
+
+### 📥 CODEX THIRD — **the locked match-detail freeze.** The one Gate 1 finding with no fix.
+
+**Why this seat:** it is a state/lifecycle bug across a notification boundary, which is the lane's
+definition. `codex-third/match-freeze-diagnostics` already narrowed the reproduction — **start from
+that, not from scratch.**
+
+**The reproduction, as the owner reported it:** a locked match-detail screen freezes after a guest
+request arrives / its notification lands. **Name the route a real person walks before calling it
+fixed** — a locked match, a guest request arriving while that screen is open, and what the screen
+does when the payload lands.
+
+**What to attack:** the notification-driven refresh path meeting a screen already holding match
+state. `42da351` made focused matches refresh on notification; that is the newest thing touching
+this seam and the first place to look for a render loop or a state write during render.
+
+### 📥 CLAUDE NEW — **strip the development-only surfaces from the production experience.**
+
+App Review rejects a bundle with visibly non-functional or obviously internal controls. **Known
+candidates, to be confirmed rather than assumed:** `apps/mobile/src/app/dev/design-system.tsx`,
+`apps/mobile/src/app/sign-in-trace.tsx`, any scratch query flags, placeholder copy, and legacy
+screens nothing routes to any more.
+
+**The judgement worth arguing with:** whether these are *deleted* or *gated behind `__DEV__`*.
+Gating keeps the design catalogue useful for the next UI pass; deleting is what guarantees no
+route reaches them in a release binary. **Say which you chose and why in the branch entry.**
+
+### 📥 CLAUDE NEW — **audit that every visible control does what it says.**
+
+Sweep both apps for controls that render but no-op, or that state an action they cannot perform.
+**CV-36's team mode is the known one** — the owner's standing decision is *keep the field, add no
+caption explaining it does nothing, build it* — so it needs implementing or hiding for V1, and
+that is the owner's call rather than this brief's.
+
+**Each finding is a register row before it is a fix** — the phase-2 rule, unchanged. A sweep that
+silently fixes things leaves nothing for the next person to check against.
+
+### Reviewer
+
+**Claude OG for all three.** Codex Third's freeze fix routes to OG for scope and register accuracy;
+if the fix turns out to be concurrency rather than lifecycle, it wants a second backend eye first.
+
 ## 2026-08-22 Gate 3 public policy start
 
 Privacy, Support and Community Standards pages are implemented locally in the established web
