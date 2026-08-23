@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+import { SUPPORT_EMAIL } from "@campus-ball/shared/config";
+
 import { PolicySection, PolicyShell } from "@/components/legal/policy-shell";
 
 export const metadata: Metadata = {
@@ -50,9 +52,16 @@ export default function SupportPage() {
       </PolicySection>
       <PolicySection title="Contact the developer">
         <p>
-          For support outside TestFlight, contact the developer through
-          {" "}<a className="font-semibold text-primary underline" href="https://nhyiramante.com">nhyiramante.com</a>.
-          Include “Calvin Ballers” and enough detail to identify the account, squad, or match.
+          Email{" "}
+          <a className="font-semibold text-primary underline" href={`mailto:${SUPPORT_EMAIL}`}>
+            {SUPPORT_EMAIL}
+          </a>
+          . Include “Calvin Ballers” and enough detail to identify the account, squad, or match —
+          the squad name and the match date are usually enough.
+        </p>
+        <p>
+          The developer also keeps a site at{" "}
+          <a className="font-semibold text-primary underline" href="https://nhyiramante.com">nhyiramante.com</a>.
         </p>
       </PolicySection>
     </PolicyShell>

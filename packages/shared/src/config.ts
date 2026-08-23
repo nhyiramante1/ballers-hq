@@ -62,6 +62,18 @@ export const SUPPORT_URL = `${SITE_URL}/support`;
 export const COMMUNITY_STANDARDS_URL = `${SITE_URL}/community-standards`;
 
 /**
+ * **The reachable human, which App Review requires and a portfolio link is not.**
+ *
+ * The support page previously pointed at `nhyiramante.com` and offered no way to actually reach
+ * anybody. Apple wants a working contact method on the support URL, and a reviewer who cannot
+ * find one has a reason to reject that costs a build slot to answer.
+ *
+ * Declared here rather than typed into the page so the store listing, the support page and any
+ * later in-app link cannot drift to three different addresses.
+ */
+export const SUPPORT_EMAIL = "nhyiramante1@gmail.com";
+
+/**
  * Where the squad actually plays. Every kickoff time is formatted in this zone.
  *
  * ⚠️ CONFIRM THIS. An earlier version of the codebase had "Africa/Accra" hardcoded in
