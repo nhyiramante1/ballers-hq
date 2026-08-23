@@ -1,6 +1,62 @@
 # Campus Ball — Execution Plan & Work Split
 
 
+## 2026-08-23 ❌→✅ CV-93 ROUND 1 REJECTED, round 2 at `43bdd3d`. **The feature was unreachable and my tests were green.**
+
+**The review found three defects and was right on all three.** Recorded here because it arrived
+out of band and nothing on this board would otherwise show that CV-93 was reviewed, rejected, and
+why — which is the same failure as a brief that lives on a branch.
+
+```
+P1  nothing sent a timezone      onboarding.tsx and squads.tsx called createSquad({ name })
+                                 only, so resolveSquadTimeZone always got undefined and EVERY
+                                 squad took the default, including one created in Accra
+P1  entered times read as        kickoffIsoFromParts and the web kickoffIso converted wall-clock
+    Detroit                      input with no zone. An Accra squad's 4:00 PM stored as 20:00Z,
+                                 then rendered back as 8:00 PM by the display half already fixed
+P2  finished-match heading       playedOnLabel formatted through the default zone
+```
+
+### The lesson, stated against myself
+
+**I had seven unit tests on `resolveSquadTimeZone` and three database tests on the server call
+site. All ten passed while no client ever supplied a value.** I tested the extract, then tested
+the seam *below* it, and never asked whether anything *above* invoked it.
+
+**That is the failure this seat's handoff names as its own** — *"you extract a rule, test the
+extract, and leave the caller unverified"* — and it is the one I spent this session finding in
+`codex-third/match-freeze-fix`, where deleting the wiring passed 336 tests. **I filed that finding
+against someone else and shipped the same shape myself within the hour.**
+
+**The second defect is worse than the first and easier to miss.** A display bug is visible to
+whoever looks; that one *corrupted what was stored*, and the already-fixed display half would have
+shown the host 8:00 PM for a 4:00 PM they typed. Its round-trip check defaulted too, so it agreed
+with itself in Detroit and validated the wrong instant.
+
+### What round 2 adds, each shown to fail when its defect is reinstated
+
+**A source-level assertion that both creation screens pass a timezone.** Crude, and the only kind
+available while CV-56 means no mobile screen renders — CV-74's precedent, living in the web
+project where `@types/node` resolves.
+
+**A two-zone conversion test.** A single-zone assertion cannot tell a working parameter from an
+ignored one; that trap was already found once on the public poster this session and it caught me
+again here.
+
+**Required arguments, not defaults**, on every zone-taking function: `kickoffIsoFromParts`,
+`kickoffIso`, `defaultKickoffParts`, `kickoffPartsFromText`, `playedOnLabel`, and the picker prop.
+
+### Named rather than fixed — the web create form cannot be zone-correct
+
+**It submits no `squadId` at all**, so there is no selected squad whose zone it could read. It now
+passes the default *explicitly*, with the limit written at the call site rather than hiding in a
+signature. **It needs a squad selector before it can be right**, which belongs with the
+web-is-outdated work rather than with this branch.
+
+**Round 2 is rebased onto `cd15d27`. Three typechecks clean, 154 files / 1688 tests serially.
+Still needs an independent sign-off — it is still mine.**
+
+
 ## 2026-08-23 ✅ REVIEW — CV-94 merged at `af05c5c`. Two findings, neither held against it.
 
 **The brief said fix the defect before building the feature on it, and that is what happened.**
