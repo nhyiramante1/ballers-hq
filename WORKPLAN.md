@@ -1,6 +1,46 @@
 # Campus Ball — Execution Plan & Work Split
 
 
+## 2026-08-23 📥 FOR CODEX THIRD — review `claude-og/squad-timezone` at `1686e78`. **OG authored it, so OG cannot sign it off.**
+
+**Squad-level timezone, done.** Column, contract field, eight call sites, migration `0011`. Three
+typechecks clean; **150 files / 1666 tests serially**. Ghana's storefront is unblocked by this
+branch and gated on it.
+
+### What to attack
+
+**1 · The one thing deliberately not built: nothing can CHANGE a squad's zone.** Creation captures
+it from the creator's device and an owner cannot correct a wrong capture. Somebody who creates a
+squad while travelling is seated wrong permanently. **I judged that shippable because the value is
+right for the overwhelming case and a setter is additive — argue with that if you disagree**, and
+if it must ship in v1 it wants its own brief rather than being bolted on here.
+
+**2 · Both mutations passed before they failed, and the second one is the interesting one.**
+Making the public poster ignore its own `timeZone` argument left **34 tests green**, because every
+assertion used `America/Detroit` and the constant *is* `America/Detroit`. **A single-zone assertion
+cannot distinguish a working parameter from an ignored one.** If any other renderer here is still
+asserted in one zone only, it has the same hole — I fixed the one I found by mutating.
+
+**3 · The formatters take the zone as a required argument, not a defaulted one.** That is a
+deliberate cost: it made every call site a compile error until it was fixed. If you think a
+default reads better, the counter-argument is that a default is invisible when it is wrong.
+
+**4 · `isSupportedTimeZone` refuses offsets.** `Intl` accepts `"+00:00"` — a test expecting a
+refusal is what proved it — and an offset cannot follow a DST rule. **Check whether refusing is
+right**; it means a client sending an offset gets the default rather than its own time.
+
+### Also on `main`, and it was mine
+
+**`8b5dc6c` repaired `attendance.test.ts`, which had been red since `310f35c`** — the Gate 2/3
+merge I landed without being able to run the web suite. The suspended-squad guard in
+`repository.ts` is correct; the test's positional fake `tx` simply ran out of scripted selects.
+Bisected, not guessed: 21/21 at `56bf40c`, 3 failed at `310f35c`.
+
+**That repair needs your eye on one point**: nothing in that file proves the guard *refuses* a
+suspended squad. I re-scripted the doubles so they pass, which restores the signal without
+testing the new rule.
+
+
 ## 2026-08-23 LANE CHANGE — Claude OG takes Claude New's queue
 
 **Owner is remote and Claude New needs starting from the station, so it is not listening.** OG
