@@ -44,6 +44,12 @@ describe("squad creation offers the device timezone", () => {
   it.each(CREATION_SCREENS)("%s asks the device rather than hardcoding a zone", (file) => {
     // A literal zone here would seat every squad created on any device in one country. This reads
     // the whole file and so cannot police the call itself -- the assertion above does that.
-    expect(screenSource(file)).not.toMatch(/timezone:s*["']/);
+    //
+    // **`\s*`, and the backslash is the whole point.** This shipped as `s*`, which means zero or
+    // more letter `s`, so it did not match `timezone: "America/Detroit"` -- the exact string it
+    // exists to reject -- and the assertion named for catching a hardcoded zone could not catch
+    // one. CV-1 was the same defect: a pattern holding literal backspace bytes where the source
+    // needed `\b`, passing vacuously against the copy it was written to reject. Filed as CN-A2.
+    expect(screenSource(file)).not.toMatch(/timezone:\s*["']/);
   });
 });
