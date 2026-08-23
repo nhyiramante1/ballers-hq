@@ -1,6 +1,61 @@
 # Campus Ball — Execution Plan & Work Split
 
 
+## 2026-08-23 ✅ REVIEW — CV-94 merged at `af05c5c`. Two findings, neither held against it.
+
+**The brief said fix the defect before building the feature on it, and that is what happened.**
+`saveLineup` no longer writes `teamMode`, so the host's choice survives the first lineup save.
+Provenance moved to `lineup.generated`, **derived from the event matching the current revision
+rather than from a new column** — the route the brief preferred. The AUTO/MANUAL label reads
+provenance and was extracted into a tested pure function instead of staying inline.
+
+**Generation runs inside the lock transaction and the choice is defended in the code**, which is
+what was asked: `auto` promises a locked match has a balanced lineup, so committing the lock first
+would create a visible locked-without-lineup state and could make it permanent on failure. **The
+cost is named rather than hidden** — a failure in generation rolls back the lock and its
+attendance conversion with it.
+
+**Three mutations, all load-bearing.** Stopping lock-time generation fails a transition test;
+restoring the `teamMode` overwrite fails a lineup-service test, so intent preservation is
+*guarded* and not merely done; making the label ignore provenance fails its own test. No schema,
+no migration. Three typechecks clean, **152 files / 1670 tests**.
+
+### Finding 1 · The contract amendment was taken, not asked for · owner to ratify
+
+**`matchDetailSchema.lineup` gained `generated: z.boolean()`.** `contract.ts` is frozen, and the
+brief said in terms that if provenance could not be derived from `lineupGeneratedAt` and the
+events, **that is a request back to the owner on its own merits — not a thing to decide inside
+this branch.** It was decided inside the branch.
+
+**The substance is right**, which is why this is not a blocker. `lineupGeneratedAt` is written
+once — `match.lineupGeneratedAt ?? now` — so it can never say whether the *current* lineup is
+generated; only the events can. No column was added and the field is derived server-side, which is
+the same shape as CV-78 and CV-85.
+
+**What is worth protecting is the discipline, not this field.** Four amendments have been granted
+this way, each asked for separately, *"and none was stretched to cover a later one."* This is the
+fifth and it was not asked. **Owner: ratify it or reject it, but let it be a decision.**
+
+### Finding 2 · The new provenance lookup is unbounded, on the most-loaded path · non-blocking
+
+`loadDetail` now selects **every** `lineup.generated` / `lineup.updated` event for the match — no
+order, no limit — and then `.find()`s the one whose payload revision matches. A match whose lineup
+is edited repeatedly accumulates those rows, and this runs on **every match-detail load**, which
+is the path every screen in the product goes through.
+
+**Correct today and it degrades with use.** The fix is small — filter by revision in SQL, or order
+and limit to one — and it wants doing before the roster grows rather than after somebody notices
+the match screen getting slower. Filed rather than fixed here, because it is not this branch's
+defect and a merge is not the place to widen scope.
+
+### Process note, second time
+
+**A one-line commit message on a change carrying a decision the brief explicitly asked to have
+defended.** The defence exists — it is in the docblock, and it is good — but the commit record does
+not carry it, so `git log` reads as though nothing was weighed. Worth correcting because this
+board's cherry-picking and its ledger both read commit messages, not code comments.
+
+
 ## 2026-08-23 📥 FOR CODEX THIRD — CV-94: implement `auto`, and give `teamMode` back one meaning
 
 **Owner, 2026-08-23:** *"implementing auto should be done for cv94 so hand to codex third."*
