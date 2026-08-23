@@ -1,6 +1,50 @@
 # Campus Ball — Execution Plan & Work Split
 
 
+## 2026-08-23 ✅ OWNER DECISION — `auto` means *generate a balanced lineup on lock*. CV-36 and CV-94 resolve together.
+
+**Owner, 2026-08-23:** *"auto means generate a balanced lineup on lock."*
+
+**This supersedes CV-36's older standing decision** — *keep the field, add no caption, build it* —
+which was taken before the lineup feature existed. The lineup feature has since taken the column,
+which is CV-94. **One decision now settles both.**
+
+### What it means concretely
+
+```
+none      no lineup is generated. Teams are whatever people arrange on the pitch
+auto      on lock, the server generates a balanced lineup -- balanceLineup already exists
+          and is what "Regenerate Balanced Lineup" calls today
+draft     unchanged and still unbuilt. A live pick flow is much larger and is NOT
+          authorised by this entry
+```
+
+### The collision this has to resolve, and it is the whole reason CV-94 was filed
+
+**`saveLineup` currently overwrites `teamMode` unconditionally** — `generated ? "auto" : "draft"`
+— so the host's choice is destroyed by the first lineup save, and the column then means *how this
+lineup was produced* rather than *how the host wanted teams decided*.
+
+**Those are two different facts and they now both need to exist.** `teamMode` becomes the host's
+standing intent and must stop being written by `saveLineup`; how a given lineup was produced is
+already recorded by `lineupGeneratedAt` and by the `lineup.generated` / `lineup.updated` events,
+which is where the lineup screen's label should read from instead.
+
+**The label is the tell.** `lineup/[id].tsx` currently prints `EDIT AUTO LINEUP` when
+`match.teamMode === 'auto'`, which today reflects the service's own write. Once `teamMode` is
+intent, that label must come from provenance or it will start lying in the other direction.
+
+### Not authorised by this entry
+
+**No schema change, no migration, no `draft` implementation.** If the implementer concludes a
+separate provenance column is needed rather than deriving it from `lineupGeneratedAt`, that is a
+frozen-file request and comes back to the owner on its own merits.
+
+**Assignment is open.** Both Codex Third's queue and OG's are live; the owner picks. **This is a
+build 13 item only if the Teams control ships visible** — the alternative disposition, hiding the
+control for v1, needs no code beyond the hide.
+
+
 ## 2026-08-23 🔍 BUTTON AUDIT — Claude OG. **One real finding, and it is worse than the row it refines.**
 
 **The brief:** sweep both apps for controls that render but no-op, or that state an action they
