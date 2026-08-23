@@ -92,8 +92,18 @@ const HOST_ID = "20000000-0000-4000-8000-000000000001";
 const KICKOFF_AT = new Date("2026-08-15T20:00:00Z");
 const CLOSED_AT = new Date("2026-08-15T22:00:00Z");
 
+const SQUAD_ID = "60000000-0000-4000-8000-000000000001";
+/**
+ * The active-squad row the write path now loads. repository.ts refuses a match whose squad is
+ * suspended, so every scripted adjudication has to answer that query before it reaches the
+ * roster. The script is positional: a missing answer shifts every later result by one, which
+ * is how one correct new guard turned into three unrelated-looking failures.
+ */
+const activeSquadRow = [{ id: SQUAD_ID }];
+
 const matchRow = {
   id: MATCH_ID,
+  squadId: SQUAD_ID,
   hostId: HOST_ID,
   status: "locked",
   createdAt: new Date("2026-08-14T20:00:00Z"),
@@ -224,6 +234,7 @@ describe("no-show adjudication transaction", () => {
     const harness = scriptedAdjudicationDb([{
       selectResults: [
         [matchRow],
+        activeSquadRow,
         [absentPlayer, checkedPlayer],
         [],
         [],
@@ -267,6 +278,7 @@ describe("no-show adjudication transaction", () => {
     );
     const normalSelects: DeferredResult[] = [
       [matchRow],
+      activeSquadRow,
       [absentPlayer, checkedPlayer],
       [],
       [],
@@ -286,6 +298,7 @@ describe("no-show adjudication transaction", () => {
       {
         selectResults: [
           [matchRow],
+          activeSquadRow,
           [absentPlayer, checkedPlayer],
           [],
           () => {
@@ -312,6 +325,7 @@ describe("no-show adjudication transaction", () => {
     const harness = scriptedAdjudicationDb([{
       selectResults: [
         [{ ...matchRow, hostId: DEMO_HOST_ID }],
+        activeSquadRow,
         [absentPlayer],
         [],
         [],
