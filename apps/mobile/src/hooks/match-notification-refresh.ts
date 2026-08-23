@@ -67,3 +67,29 @@ export function createMatchNotificationRefresh(
     },
   };
 }
+
+/** Wires the focused-slug event boundary to the deferred refresh scheduler. */
+export function subscribeToFocusedMatchRefresh({
+  slug,
+  refresh,
+  onMatched,
+  defer,
+}: {
+  slug: string;
+  refresh: () => Promise<void>;
+  onMatched?: () => void;
+  defer?: DeferRefresh;
+}): () => void {
+  const scheduler = createMatchNotificationRefresh(refresh, defer);
+  const unsubscribe = subscribeToMatchNotifications((notifiedSlug) => {
+    if (notifiedSlug !== slug) return false;
+    onMatched?.();
+    scheduler.request();
+    return true;
+  });
+  return () => {
+    unsubscribe();
+    scheduler.dispose();
+  };
+}
+import { subscribeToMatchNotifications } from '@/lib/match-notification-events';

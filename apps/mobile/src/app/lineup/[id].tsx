@@ -249,6 +249,7 @@ export default function LineupEditorScreen() {
     colour?: TeamColour,
   ) {
     const generation = ++dragGeneration.current;
+    console.info('[lineup-drag] started', { matchId, playerId: player.id, generation });
     dragPoint.setValue(dragGhostPoint(pageX, pageY, DRAG_GHOST_WIDTH, DRAG_GHOST_TOP_OFFSET));
     webDragPoint.current = { x: pageX, y: pageY };
     webDragCleanup.current?.();
@@ -276,7 +277,15 @@ export default function LineupEditorScreen() {
       measureTargets(pitchTargets.current, 'pitch'),
       measureTargets(sectionTargets.current, 'section'),
     ]);
-    if (dragGeneration.current === generation) dragTargetRects.current = { ...pitchRects, ...sectionRects };
+    if (dragGeneration.current === generation) {
+      dragTargetRects.current = { ...pitchRects, ...sectionRects };
+      console.info('[lineup-drag] targets measured', {
+        matchId,
+        playerId,
+        generation,
+        targetCount: Object.keys(dragTargetRects.current).length,
+      });
+    }
   }
 
   function moveDrag(pageX: number, pageY: number) {
@@ -284,11 +293,22 @@ export default function LineupEditorScreen() {
     dragPoint.setValue(dragGhostPoint(pageX, pageY, DRAG_GHOST_WIDTH, DRAG_GHOST_TOP_OFFSET));
     const nextTarget = lineupTargetFromKey(lineupTargetKeyAt(dragTargetRects.current, pageX, pageY));
     const nextTargetKey = nextTarget ? lineupTargetKey(nextTarget) : null;
-    setHoveredTargetKey((current) => current === nextTargetKey ? current : nextTargetKey);
+    setHoveredTargetKey((current) => {
+      if (current !== nextTargetKey) {
+        console.info('[lineup-drag] target changed', { matchId, from: current, to: nextTargetKey });
+      }
+      return current === nextTargetKey ? current : nextTargetKey;
+    });
   }
 
   function endDrag() {
     dragGeneration.current += 1;
+    console.info('[lineup-drag] ended', {
+      matchId,
+      playerId: draggingPlayerId,
+      hoveredTargetKey,
+      nextGeneration: dragGeneration.current,
+    });
     webDragCleanup.current?.();
     setDraggingPlayerId(null);
     setDragGhost(null);

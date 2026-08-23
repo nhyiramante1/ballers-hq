@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { createMatchNotificationRefresh } from './match-notification-refresh';
+import { notifyFocusedMatch } from '@/lib/match-notification-events';
+import { createMatchNotificationRefresh, subscribeToFocusedMatchRefresh } from './match-notification-refresh';
 
 function deferredQueue() {
   const callbacks: Array<() => void> = [];
@@ -20,6 +21,26 @@ function deferredQueue() {
 }
 
 describe('match notification refresh scheduling', () => {
+  it('reaches the scheduler through the focused-match subscription used by useMatch', async () => {
+    const queue = deferredQueue();
+    const refresh = vi.fn(async () => undefined);
+    const unsubscribe = subscribeToFocusedMatchRefresh({
+      slug: 'phi-chi-tonight',
+      refresh,
+      defer: queue.defer,
+    });
+
+    expect(notifyFocusedMatch('another-match')).toBe(false);
+    expect(notifyFocusedMatch('phi-chi-tonight')).toBe(true);
+    expect(refresh).not.toHaveBeenCalled();
+    queue.runNext();
+    await Promise.resolve();
+    expect(refresh).toHaveBeenCalledOnce();
+
+    unsubscribe();
+    expect(notifyFocusedMatch('phi-chi-tonight')).toBe(false);
+  });
+
   it('returns from notification dispatch before starting React-facing refresh work', async () => {
     const queue = deferredQueue();
     const refresh = vi.fn(async () => undefined);
