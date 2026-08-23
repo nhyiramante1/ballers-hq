@@ -109,8 +109,17 @@ describe("public match view model", () => {
     expect(publicRoleBlocker(await createMockApi().getPublicMatch("friday-fill"))).toBe("ball required before lock");
   });
 
-  it("formats kickoff in the squad timezone", () => {
-    expect(formatKickoff("2026-08-15T20:00:00.000Z").toUpperCase()).toContain("4:00 PM");
+  /**
+   * **The same instant, read as two different wall clocks.** A single-zone assertion here
+   * passed while the function ignored its own parameter and formatted in the constant --
+   * proved by mutation, not assumed. Only a second zone can tell those apart, and this is the
+   * surface that most needs it: the public poster is opened cold from a shared link by
+   * someone who may be nowhere near the pitch.
+   */
+  it("formats kickoff in the squad timezone, not a fixed one", () => {
+    const kickoff = "2026-08-15T20:00:00.000Z";
+    expect(formatKickoff(kickoff, "America/Detroit").toUpperCase()).toContain("4:00 PM");
+    expect(formatKickoff(kickoff, "Africa/Accra").toUpperCase()).toContain("8:00 PM");
   });
 });
 

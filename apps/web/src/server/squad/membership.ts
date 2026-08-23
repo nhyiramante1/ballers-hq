@@ -1,6 +1,7 @@
 import { and, asc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { accounts, squadMembers, squads, type Db } from "@campus-ball/db";
 import { normalizeSquadHandle } from "@campus-ball/shared/squad";
+import { resolveSquadTimeZone } from "@campus-ball/shared/time";
 import type { CreateSquadInput, Squad, SquadSearchResult } from "@campus-ball/shared";
 import { ApiError } from "../errors";
 import type { DbLike } from "../match/repository";
@@ -43,6 +44,7 @@ export async function listMySquads(db: Db, userId: string): Promise<Squad[]> {
       createdBy: squads.createdBy,
       role: squadMembers.role,
       archivedAt: squads.archivedAt,
+      timezone: squads.timezone,
       memberCount,
     })
     .from(squads)
@@ -58,6 +60,7 @@ export async function listMySquads(db: Db, userId: string): Promise<Squad[]> {
     isArchived: row.archivedAt !== null,
     isOwner: row.createdBy === userId,
     viewerRole: row.createdBy === userId ? "owner" : row.role,
+    timezone: row.timezone,
   }));
 }
 
@@ -151,6 +154,10 @@ export async function createSquad(
         name,
         normalizedHandle: handle,
         createdBy: args.userId,
+        // Resolved, never taken as given. The client offers its own zone and this is the only
+        // place that decides whether it is usable; an unusable one seats the squad in the
+        // default rather than refusing a creation over a field nobody was asked to fill in.
+        timezone: resolveSquadTimeZone(args.input.timezone),
       }).returning();
       if (!squad) throw new Error("Squad insert returned no row");
       await tx.insert(squadMembers).values({ squadId: squad.id, userId: args.userId, role: "owner" });
@@ -163,6 +170,7 @@ export async function createSquad(
         isArchived: false,
         isOwner: true,
         viewerRole: "owner",
+        timezone: squad.timezone,
       };
     });
   } catch (error) {
@@ -218,6 +226,7 @@ export async function joinSquad(
       isArchived: false,
       isOwner: squad.createdBy === args.userId,
       viewerRole: squad.createdBy === args.userId ? "owner" : "member",
+      timezone: squad.timezone,
     };
   });
 }

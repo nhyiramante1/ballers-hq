@@ -10,7 +10,7 @@ import { zonedDateText, zonedWallTimeToUtc } from "@campus-ball/shared/time";
  * type "4pm" and mean something the parser does not. Returns null only for an incomplete
  * form or an impossible calendar date.
  */
-export function kickoffIso(dateText: string, timeText: string): string | null {
+export function kickoffIso(dateText: string, timeText: string, timeZone: string): string | null {
   const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateText.trim());
   const timeMatch = /^(\d{1,2}):(\d{2})$/.exec(timeText.trim());
   if (!dateMatch || !timeMatch) return null;
@@ -32,7 +32,7 @@ export function kickoffIso(dateText: string, timeText: string): string | null {
   if (probe.getUTCFullYear() !== year || probe.getUTCMonth() !== month - 1 || probe.getUTCDate() !== day) {
     return null;
   }
-  return zonedWallTimeToUtc({ year, month, day, hour, minute }).toISOString();
+  return zonedWallTimeToUtc({ year, month, day, hour, minute }, timeZone).toISOString();
 }
 
 /**
@@ -70,7 +70,10 @@ export function defaultKickoffDate(now = new Date()): string {
    * Still a week-ish, because the reason for it stands — a desk reader is planning next
    * week's game, not tonight's.
    */
-  return zonedDateText(new Date(now.getTime() + 6 * 24 * 60 * 60_000));
+  // Explicit, for the same reason `kickoffIso` is: a silent default is how a forgotten call site
+  // renders the wrong country, which is this branch’s whole argument. This form has no squad to
+  // read — see the note on `kickoffIso` — so it names the default rather than inheriting it quietly.
+  return zonedDateText(new Date(now.getTime() + 6 * 24 * 60 * 60_000), TIMEZONE);
 }
 
 /** 16:00 in the squad's zone — after classes, same as the mobile default. */

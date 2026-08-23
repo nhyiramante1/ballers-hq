@@ -25,6 +25,7 @@ async function ownerSquadView(
     isArchived: squad.archivedAt !== null,
     isOwner: squad.createdBy === ownerId,
     viewerRole: "owner",
+    timezone: squad.timezone,
   };
 }
 

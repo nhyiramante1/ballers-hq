@@ -54,6 +54,7 @@ import {
   receivedRatingResult,
 } from "../rating";
 import { LEGACY_SQUAD_HANDLE, normalizeSquadHandle } from "../squad";
+import { resolveSquadTimeZone } from "../time";
 import { balanceLineup } from "../lineup";
 import { footballDisplayName } from "../player-name";
 import {
@@ -274,6 +275,7 @@ function toSquad(squad: MockSquad, viewerId: string): Squad {
     handle: squad.handle,
     memberCount: squad.memberIds.length,
     isArchived: squad.archivedAt !== null,
+    timezone: squad.timezone,
     isOwner: squad.createdBy === viewerId,
     viewerRole,
   };
@@ -460,6 +462,7 @@ function publicMatch(match: MatchDetail): PublicMatch {
     venueName: match.venue.name,
     venueArea: match.venue.area,
     kickoffAt: match.kickoffAt,
+    timezone: match.squad.timezone,
     minPlayers: match.minPlayers,
     counts: match.counts,
     players: match.players.map((player) => ({
@@ -737,7 +740,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
         // The real create endpoint publishes in the same transaction. Keeping the mock
         // aligned prevents UI work from succeeding against an unreachable draft state.
         status: "filling",
-        squad: { id: squad.id, name: squad.name },
+        squad: { id: squad.id, name: squad.name, timezone: squad.timezone },
         hostId: host.id,
         venue: selectedVenue,
         kickoffAt: input.kickoffAt,
@@ -1496,6 +1499,9 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
         memberIds: [state.currentUserId],
         memberRoles: { [state.currentUserId]: "owner" as const },
         archivedAt: null,
+        // Mirrors the server: the offer is resolved rather than trusted, so the mock cannot
+        // hold a zone the real one would have rejected.
+        timezone: resolveSquadTimeZone(input.timezone),
       };
       state.squads.push(squad);
       return toSquad(squad, state.currentUserId);

@@ -48,7 +48,7 @@ export function NextMatchCard({ match }: { match: HomeMatch }) {
             {match.venue.name}
           </h2>
           <p className="text-sm text-foreground-muted">
-            {formatKickoff(match.kickoffAt)} · {match.durationMin} minutes
+            {formatKickoff(match.kickoffAt, match.squad.timezone)} · {match.durationMin} minutes
           </p>
         </div>
         <div className="flex flex-col items-start gap-2 sm:items-end">

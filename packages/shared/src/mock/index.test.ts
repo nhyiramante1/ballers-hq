@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { TIMEZONE } from "../config";
+
 import {
   createMatchInput,
   matchDetailSchema,
@@ -276,7 +278,7 @@ describe("a match belongs to a squad", () => {
 
     const hostSquad = seed.squads.find((squad) => squad.memberIds.includes(seed.currentUserId));
     expect(hostSquad).toBeDefined();
-    expect(match.squad).toEqual({ id: hostSquad!.id, name: hostSquad!.name });
+    expect(match.squad).toEqual({ id: hostSquad!.id, name: hostSquad!.name, timezone: hostSquad!.timezone });
   });
 
   it("uses the explicitly selected squad when the host belongs to more than one", async () => {
@@ -288,6 +290,7 @@ describe("a match belongs to a squad", () => {
       createdBy: seed.currentUserId,
       memberIds: [seed.currentUserId],
       archivedAt: null,
+      timezone: TIMEZONE,
     };
     seed.squads.push(secondSquad);
     const api = createMockApi(seed);
@@ -297,7 +300,7 @@ describe("a match belongs to a squad", () => {
 
     const match = await api.createMatch({ ...draft(venue.id), squadId: secondSquad.id });
 
-    expect(match.squad).toEqual({ id: secondSquad.id, name: secondSquad.name });
+    expect(match.squad).toEqual({ id: secondSquad.id, name: secondSquad.name, timezone: secondSquad.timezone });
   });
 
   it("refuses to guess between multiple joined squads", async () => {
@@ -309,6 +312,7 @@ describe("a match belongs to a squad", () => {
       createdBy: seed.currentUserId,
       memberIds: [seed.currentUserId],
       archivedAt: null,
+      timezone: TIMEZONE,
     });
     const api = createMockApi(seed);
     const venues = await api.listVenues();
@@ -332,6 +336,7 @@ describe("a match belongs to a squad", () => {
         createdBy: seed.currentUserId,
         memberIds: [seed.currentUserId],
         archivedAt: "2026-08-19T12:00:00.000Z",
+        timezone: TIMEZONE,
       },
       {
         id: "60000000-0000-4000-8000-000000000003",
@@ -340,6 +345,7 @@ describe("a match belongs to a squad", () => {
         createdBy: seed.players[1]?.id ?? "10000000-0000-4000-8000-000000000002",
         memberIds: [],
         archivedAt: null,
+        timezone: TIMEZONE,
       },
     );
     const api = createMockApi(seed);
@@ -377,12 +383,13 @@ describe("a match belongs to a squad", () => {
       createdBy: other.id,
       memberIds: [other.id],
       archivedAt: null,
+      timezone: TIMEZONE,
     };
     const foreignMatch = {
       ...template,
       id: "20000000-0000-4000-8000-000000000099",
       slug: "foreign-ball",
-      squad: { id: foreignSquad.id, name: foreignSquad.name },
+      squad: { id: foreignSquad.id, name: foreignSquad.name, timezone: TIMEZONE },
       hostId: other.id,
       players: template.players.filter((player) => player.userId !== seed.currentUserId),
     };

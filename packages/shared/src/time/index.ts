@@ -151,3 +151,68 @@ export function zonedDateText(instant: Date, timeZone: string = TIMEZONE): strin
   const pad = (value: number) => String(value).padStart(2, '0');
   return `${year}-${pad(month)}-${pad(day)}`;
 }
+
+/**
+ * **Is this string a timezone this runtime can actually format in?**
+ *
+ * The squad timezone is a `text` column, and an unchecked value in it is not a bad label —
+ * it is a thrown `RangeError` inside `Intl.DateTimeFormat` on **every surface that renders a
+ * kickoff**, on both apps and the share card. The column is written far less often than it is
+ * read, so the check belongs at the write.
+ *
+ * Asks the runtime rather than carrying a list. A hardcoded set of zone names would be wrong
+ * the first time the IANA database gains one, and this file already refuses to keep a second
+ * copy of anything it can derive — the reason the module exists at all.
+ */
+export function isSupportedTimeZone(value: string): boolean {
+  const candidate = value.trim();
+  if (candidate === '') return false;
+  // **A named zone, not an offset.** `Intl` accepts `"+00:00"` -- a test written expecting a
+  // refusal is what proved it -- and an offset cannot follow a DST rule. A Detroit squad stored
+  // as `-04:00` would read correctly all summer and be an hour wrong every winter, which is the
+  // exact class of bug this module was extracted to stop. Named zones start with a letter;
+  // offsets start with a sign.
+  if (!/^[A-Za-z]/.test(candidate)) return false;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: candidate });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The timezone a squad should be stored with, given whatever a client offered.
+ *
+ * **Falls back rather than throwing**, because the caller is squad creation and the offer comes
+ * from `Intl.DateTimeFormat().resolvedOptions().timeZone` on the creator's device. A device
+ * that reports something this runtime cannot parse is a reason to seat the squad in the default
+ * zone, not a reason to refuse to create it — and the owner can correct a wrong zone later,
+ * whereas a refused creation is just a dead end.
+ *
+ * `undefined` and an unusable string collapse to the same answer deliberately: both mean *we
+ * were not told anything we can trust*.
+ */
+export function resolveSquadTimeZone(offered: string | undefined | null): string {
+  const trimmed = offered?.trim();
+  return trimmed && isSupportedTimeZone(trimmed) ? trimmed : TIMEZONE;
+}
+
+/**
+ * The zone this device believes it is in, or `null` when it will not say.
+ *
+ * **Squad creation is the only caller and it does not ask the person.** Whoever creates a squad
+ * is, in practice, where that squad plays, so the device answers correctly without a picker
+ * nobody wants to fill in. `resolveSquadTimeZone` still validates it server-side: this is an
+ * offer, not a fact.
+ *
+ * Named rather than inlined because it had two call sites the day it was written, and a spelling
+ * that drifts between them is a squad seated in the wrong country.
+ */
+export function deviceTimeZone(): string | null {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+  } catch {
+    return null;
+  }
+}

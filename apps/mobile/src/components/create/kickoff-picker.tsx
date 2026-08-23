@@ -25,7 +25,7 @@ import type { KickoffPickerProps } from './kickoff-picker-props';
  * native picker on this target to delete it. The web *app* has its own form with real
  * `<input type="date">` elements, so the path a person actually uses is covered.
  */
-export function KickoffPicker({ value, onChange }: KickoffPickerProps) {
+export function KickoffPicker({ value, onChange, timeZone }: KickoffPickerProps) {
   const theme = useTheme();
   const [dateText, setDateText] = useState(() =>
     `${value.year}-${String(value.month).padStart(2, '0')}-${String(value.day).padStart(2, '0')}`);
@@ -40,7 +40,7 @@ export function KickoffPicker({ value, onChange }: KickoffPickerProps) {
     // (CV-59) and then read the
     // resulting instant back with device-local getters, so in Tokyo a Detroit
     // `2026-08-22 16:30` was sent upstream as `2026-08-23 05:30`. Found by Codex New.
-    const parts = kickoffPartsFromText(nextDate, nextTime);
+    const parts = kickoffPartsFromText(nextDate, nextTime, timeZone);
     if (parts === null) return;
     onChange(parts);
   }

@@ -47,7 +47,7 @@ export function isInAppBrowser(userAgent: string | null): boolean {
   return IN_APP_BROWSER_SIGNATURES.some((signature) => userAgent.includes(signature));
 }
 
-export function formatKickoff(value: string): string {
+export function formatKickoff(value: string, timeZone: string): string {
   return new Intl.DateTimeFormat(LOCALE, {
     weekday: "long",
     day: "numeric",
@@ -55,7 +55,9 @@ export function formatKickoff(value: string): string {
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
-    timeZone: TIMEZONE,
+    // Required, not defaulted. A default is how one forgotten call site renders a kickoff in
+    // the wrong country and still compiles.
+    timeZone,
   }).format(new Date(value));
 }
 

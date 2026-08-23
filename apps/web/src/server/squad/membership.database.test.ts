@@ -62,6 +62,47 @@ describe("squad membership against a real database", () => {
       await expect(listMySquads(harness.db, owner.id)).resolves.toHaveLength(1);
     });
 
+    /**
+     * **These exercise the CALL SITE, not the rule.** `resolveSquadTimeZone` has its own unit
+     * tests and they all passed while squad creation ignored the offer entirely -- replacing
+     * the call with a hardcoded "America/Detroit" kept the whole suite green. A Ghanaian squad
+     * would have been seated in Michigan and nothing would have said so.
+     */
+    it("seats the squad in the zone the creator offered", async () => {
+      const owner = await seedUser("Owner");
+
+      const squad = await createSquad(harness.db, {
+        userId: owner.id,
+        input: { name: "Accra Ballers", timezone: "Africa/Accra" },
+      });
+
+      expect(squad.timezone).toBe("Africa/Accra");
+      // Read back through a second path, so this cannot pass on the returned object alone.
+      const [listed] = await listMySquads(harness.db, owner.id);
+      expect(listed?.timezone).toBe("Africa/Accra");
+    });
+
+    it("falls back to the default zone rather than refusing an unusable one", async () => {
+      const owner = await seedUser("Owner");
+
+      const squad = await createSquad(harness.db, {
+        userId: owner.id,
+        input: { name: "Nowhere FC", timezone: "Mars/Olympus_Mons" },
+      });
+
+      // A device reporting a zone this runtime cannot parse is a reason to seat the squad
+      // somewhere readable, not a reason to fail the creation.
+      expect(squad.timezone).toBe("America/Detroit");
+    });
+
+    it("defaults the zone when a client offers none", async () => {
+      const owner = await seedUser("Owner");
+
+      const squad = await createSquad(harness.db, { userId: owner.id, input: { name: "Old Client FC" } });
+
+      expect(squad.timezone).toBe("America/Detroit");
+    });
+
     it("trims display whitespace before storing the squad", async () => {
       const owner = await seedUser("Owner");
 

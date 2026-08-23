@@ -132,6 +132,7 @@ describe('createHttpMatchApi', () => {
       isArchived: false,
       isOwner: true,
       viewerRole: 'owner' as const,
+      timezone: 'America/Detroit',
     };
     const archived = { ...renamed, isArchived: true };
     const fetcher = vi.fn()

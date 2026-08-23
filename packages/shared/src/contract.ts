@@ -212,6 +212,17 @@ export type ReceivedRatingResult = z.infer<typeof receivedRatingResultSchema>;
 export const squadRefSchema = z.object({
   id,
   name: z.string(),
+  /**
+   * **The zone this squad kickoffs are read in.** Added deliberately, against the paragraph
+   * above, which asks that anything joining this shape be argued for.
+   *
+   * The argument: every consumer of a match renders its kickoff, and a kickoff cannot be
+   * rendered truthfully without knowing which wall clock it belongs to. This is not an answer
+   * to a question nobody asks -- it is the one field here without which the label above it is
+   * potentially a lie. The alternative was a second lookup from every surface that already
+   * holds the match.
+   */
+  timezone: z.string(),
 });
 export type SquadRef = z.infer<typeof squadRefSchema>;
 
@@ -264,6 +275,15 @@ export const publicMatchSchema = z.object({
   venueName: z.string(),
   venueArea: z.string(),
   kickoffAt: isoDateTime,
+  /**
+   * **The squad zone, carried even though no squad is exposed here.**
+   *
+   * This page is opened cold, from a shared link, by someone who may be anywhere -- it is the
+   * one surface in the product whose reader is least likely to share the squad wall clock.
+   * Rendering it in the reader zone, or in a single hardcoded one, is how a stranger arrives
+   * at the wrong hour. The zone is not squad identity and leaks nothing the venue does not.
+   */
+  timezone: z.string(),
   minPlayers: z.number().int().positive(),
   counts: matchCountsSchema,
   players: z.array(
@@ -323,6 +343,8 @@ export const squadSchema = z.object({
    */
   isOwner: z.boolean(),
   viewerRole: z.enum(SQUAD_ROLE),
+  /** The zone this squad kickoffs are read in. See squadRefSchema. */
+  timezone: z.string(),
 });
 export type Squad = z.infer<typeof squadSchema>;
 
@@ -408,6 +430,18 @@ export type RespondToInvitationInput = z.infer<typeof respondToInvitationInput>;
 
 export const createSquadInput = z.object({
   name: z.string().trim().min(2).max(40),
+  /**
+   * **Optional, and read from the creator device rather than asked for.**
+   *
+   * The person creating a squad is, in practice, where the squad plays -- so
+   * Intl.DateTimeFormat().resolvedOptions().timeZone answers this correctly without a picker
+   * nobody wants to fill in. Optional because an older client that does not send it must still
+   * be able to create a squad; the server resolves the absence to the default zone.
+   *
+   * Not trusted. resolveSquadTimeZone validates it server-side, because this arrives from a
+   * client like any other input.
+   */
+  timezone: z.string().trim().min(1).max(64).optional(),
 });
 export type CreateSquadInput = z.infer<typeof createSquadInput>;
 

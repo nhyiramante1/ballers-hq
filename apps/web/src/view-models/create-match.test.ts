@@ -12,25 +12,25 @@ describe("create-match view model", () => {
     // 22 Aug is EDT (UTC-4), so 4:00 PM local is 20:00Z. Treating the fields as UTC would
     // store every match four or five hours wrong, which is the bug the mobile screen was
     // fixed for — a football app that lies about kickoff is worse than no app.
-    expect(kickoffIso("2026-08-22", "16:00")).toBe("2026-08-22T20:00:00.000Z");
-    expect(kickoffIso("2026-08-22", "00:05")).toBe("2026-08-22T04:05:00.000Z");
+    expect(kickoffIso("2026-08-22", "16:00", "America/Detroit")).toBe("2026-08-22T20:00:00.000Z");
+    expect(kickoffIso("2026-08-22", "00:05", "America/Detroit")).toBe("2026-08-22T04:05:00.000Z");
   });
 
   it("respects daylight saving — one wall time, two instants", () => {
     // January is EST (UTC-5), July is EDT (UTC-4). A fixed offset gets one of these wrong,
     // and the two-pass conversion is the only reason both come out right.
-    expect(kickoffIso("2026-01-15", "16:00")).toBe("2026-01-15T21:00:00.000Z");
-    expect(kickoffIso("2026-07-15", "16:00")).toBe("2026-07-15T20:00:00.000Z");
+    expect(kickoffIso("2026-01-15", "16:00", "America/Detroit")).toBe("2026-01-15T21:00:00.000Z");
+    expect(kickoffIso("2026-07-15", "16:00", "America/Detroit")).toBe("2026-07-15T20:00:00.000Z");
   });
 
   it("rejects impossible dates and incomplete input", () => {
-    expect(kickoffIso("2026-02-30", "16:00")).toBeNull();
-    expect(kickoffIso("2026-08-22", "")).toBeNull();
-    expect(kickoffIso("", "16:00")).toBeNull();
-    expect(kickoffIso("2026-08-22", "24:00")).toBeNull();
+    expect(kickoffIso("2026-02-30", "16:00", "America/Detroit")).toBeNull();
+    expect(kickoffIso("2026-08-22", "", "America/Detroit")).toBeNull();
+    expect(kickoffIso("", "16:00", "America/Detroit")).toBeNull();
+    expect(kickoffIso("2026-08-22", "24:00", "America/Detroit")).toBeNull();
     // The mobile field took "4:00 PM"; these inputs are native and always 24-hour, so the
     // 12-hour form is not a format this parser should quietly accept.
-    expect(kickoffIso("2026-08-22", "4:00 PM")).toBeNull();
+    expect(kickoffIso("2026-08-22", "4:00 PM", "America/Detroit")).toBeNull();
   });
 
   it("defaults six days out, in the squad's zone", () => {
@@ -73,7 +73,7 @@ describe("create-match view model", () => {
   });
 
   it("shows when check-in closes, and stays silent on half-typed input", () => {
-    const kickoff = kickoffIso("2026-08-22", "16:00");
+    const kickoff = kickoffIso("2026-08-22", "16:00", "America/Detroit");
     expect(matchEndsLabel(kickoff, "90")).toBe("Ends around 5:30 PM — check-in closes then");
     expect(matchEndsLabel(kickoff, "")).toBeNull();
     expect(matchEndsLabel(kickoff, "0")).toBeNull();

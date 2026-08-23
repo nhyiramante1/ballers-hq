@@ -461,7 +461,7 @@ async function loadDetail(
     id: base.match.id,
     slug: base.match.slug,
     status,
-    squad: { id: base.squad.id, name: base.squad.name },
+    squad: { id: base.squad.id, name: base.squad.name, timezone: base.squad.timezone },
     hostId: base.match.hostId,
     venue: {
       id: base.venue.id,

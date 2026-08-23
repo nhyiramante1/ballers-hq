@@ -118,7 +118,7 @@ export default function MatchDetailScreen() {
   const canEditLineup = match.viewer.canEditLineup ?? match.viewer.isHost;
   return (
     <Screen pinnedHeader={pinnedHeader}>
-      <View style={styles.heading}><ThemedText type="title">{match.venue.name}</ThemedText><ThemedText themeColor="textSecondary">{live ? countdownLabel(match.kickoffAt, now) : playedOnLabel(match.kickoffAt)}</ThemedText></View>
+      <View style={styles.heading}><ThemedText type="title">{match.venue.name}</ThemedText><ThemedText themeColor="textSecondary">{live ? countdownLabel(match.kickoffAt, now) : playedOnLabel(match.kickoffAt, match.squad.timezone)}</ThemedText></View>
       <View style={styles.lineup}>
         <View style={styles.lineupHeading}>
           <ThemedText type="section">Lineup</ThemedText>
