@@ -1,6 +1,76 @@
 # Campus Ball — Execution Plan & Work Split
 
 
+## 2026-08-23 ✅ RATIFIED — CV-94's contract amendment. **Owner: *"1 is good for contract amendment."***
+
+`matchDetailSchema.lineup.generated` stands. **The fifth frozen-file amendment, ratified after the
+fact rather than before** — recorded that way round because that is what happened, and this board
+keeps the count honest. No schema, no migration; the value is derived server-side from the lineup
+event matching the current revision.
+
+## 2026-08-23 🔍 JOINT AUDIT — UI correctness, readability, reachability, and stale code. **OG and Claude New, in parallel.**
+
+**Owner, 2026-08-23:** a UI correctness and readability pass over the **entire** app, plus the
+button audit, plus an audit for **unreachable UI and stale code** — both seats.
+
+### The split, so two seats do not edit one file
+
+```
+Claude OG      apps/mobile/src/**        every screen, flow and mobile component
+Claude New     apps/web/src/**           every page and web component
+               packages/shared/src/**    dead exports, contract fields nothing reads
+```
+
+**Neither seat edits the other's tree.** A finding in the other lane is written as a register row
+addressed to that seat, not fixed across the boundary. **Say so in your entry if you cross it and
+why**, because §11's file ownership exists precisely so a sweep does not become two people
+restyling the same primitives.
+
+### What counts as a finding
+
+```
+unreachable      a screen, control or route nothing links to. NAME THE ROUTE A PERSON WALKS --
+                 if the answer is "type the URL", it is unreachable
+inert            a control that renders and does nothing, or states an action it cannot perform
+stale            an export with no production caller, a contract field nothing reads, copy that
+                 describes behaviour that has since changed, a comment that claims a guarantee
+                 the code no longer provides
+readability      a label that lies, a count that cannot be true, a status shown by colour alone,
+                 copy in the wrong tense for the state it describes
+```
+
+### The rule that governs the output
+
+**Each finding is a register row before it is a fix.** Phase 2, unchanged. A sweep that silently
+fixes things leaves the next person nothing to check against, and this board has three rows that
+exist only because somebody wrote the finding down before touching it.
+
+**Do not fix and audit in one commit.** Survey first, push the rows, then take fixes in separate
+changes that can be reviewed as changes.
+
+### Method, and the thing that will otherwise waste the pass
+
+**Grep finds inert controls. It does not find unreachable ones.** `dev/design-system` was found by
+reading a route list; CV-68's web squads page was correct, tested, and linked from nothing. **For
+every screen, ask what renders a link to it** — and for every conditional control, **ask what makes
+the condition false**, which is the question that would have caught four of the seven defects the
+handoff lists.
+
+**Known and already filed — do not re-file:** CV-36/CV-94's Teams control (resolved, `auto`
+implemented), the web create form's missing squad selector (filed, blocks web timezone
+correctness), CV-59's three kickoff exports with no production caller, CV-81's Recent show-more,
+CV-53's `/beta` freshness.
+
+**Verified clean on 2026-08-23 and not worth re-deriving:** no literal no-op handlers exist in
+either app, and every create-screen input traces to a real consumer.
+
+### Reviewers
+
+**Each seat reviews the other's findings and fixes.** Neither signs off its own, and with Codex's
+gate empty this is the only independent review available — so a correctness-sensitive fix that
+comes out of this either waits for Codex or becomes an explicitly recorded owner decision.
+
+
 ## 2026-08-23 ✅ REVIEW — CV-93 round 2 at `43bdd3d`. **Signed off, with one line to apply first.**
 
 **Reviewed by Claude New, who did not author it.** Reassigned by the owner from Codex Third, who is
