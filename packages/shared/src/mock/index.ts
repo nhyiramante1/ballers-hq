@@ -616,10 +616,10 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       revision: match.lineup.revision + 1,
       generatedAt: match.lineup.generatedAt ?? now,
       updatedAt: now,
+      generated,
       isStale: false,
       teamColours: teamColours ?? match.lineup.teamColours,
     };
-    match.teamMode = generated ? "auto" : "draft";
     return updated(match);
   }
 
@@ -749,7 +749,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
         notes: input.notes,
         counts: { confirmed: 1, guestsPending: 0, expectedTurnout: null, checkedIn: 0 },
         ratingReceived: null,
-        lineup: { revision: 0, generatedAt: null, updatedAt: null, isStale: false, teamColours: { a: "green", b: "white" } },
+        lineup: { revision: 0, generatedAt: null, updatedAt: null, generated: false, isStale: false, teamColours: { a: "green", b: "white" } },
         players: [{
           id: createId(),
           userId: host.id,

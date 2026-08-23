@@ -139,6 +139,8 @@ describe("saved lineups against a real database", () => {
       eq(events.kind, "lineup.generated"),
     ));
     expect(event?.payload).toEqual({ revision: 1 });
+    const detail = await createMatchService(harness.db).get(fixture.match.id, fixture.host.id);
+    expect(detail.lineup.generated).toBe(true);
   });
 
   it("projects the optional nickname into a saved formation without replacing the account name", async () => {
@@ -181,7 +183,13 @@ describe("saved lineups against a real database", () => {
       now: new Date(fixture.now.getTime() + 1_000),
     })).resolves.toBe(2);
     const [recoloured] = await harness.db.select().from(matches).where(eq(matches.id, fixture.match.id));
-    expect(recoloured).toMatchObject({ teamAColour: "blue", teamBColour: "yellow" });
+    expect(recoloured).toMatchObject({
+      teamAColour: "blue",
+      teamBColour: "yellow",
+      teamMode: "auto",
+    });
+    const edited = await createMatchService(harness.db).get(fixture.match.id, fixture.host.id);
+    expect(edited.lineup.generated).toBe(false);
     await expectCode(saveLineup(harness.db, {
       matchId: fixture.match.id,
       hostId: fixture.host.id,

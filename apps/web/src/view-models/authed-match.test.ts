@@ -42,7 +42,7 @@ const match = (overrides: Partial<MatchDetail> = {}): MatchDetail => ({
   notes: null,
   counts: { confirmed: 1, guestsPending: 0, expectedTurnout: null, checkedIn: 0 },
   ratingReceived: null,
-  lineup: { revision: 0, generatedAt: null, updatedAt: null, isStale: false, teamColours: { a: "green", b: "white" } },
+  lineup: { revision: 0, generatedAt: null, updatedAt: null, generated: false, isStale: false, teamColours: { a: "green", b: "white" } },
   viewer: { isHost: false, rsvp: null, canCheckIn: false, hasCheckedIn: false, canRate: false, attendance: "unknown", ratingsGiven: [] },
   players: [],
   roles: [],

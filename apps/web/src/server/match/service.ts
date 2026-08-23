@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { engineScoreToRatingStars, receivedRatingResult } from "@campus-ball/shared/rating";
 import {
   getDb,
+  events,
   matchPlayers,
   ratings,
   matchRoles,
@@ -445,6 +446,16 @@ async function loadDetail(
       stars: engineScoreToRatingStars(rating.overall),
     })),
   });
+  const lineupEvents = base.match.lineupGeneratedAt === null
+    ? []
+    : await db.select({ kind: events.kind, payload: events.payload })
+        .from(events)
+        .where(and(
+          eq(events.matchId, matchId),
+          inArray(events.kind, ["lineup.generated", "lineup.updated"]),
+        ));
+  const currentLineupEvent = lineupEvents.find((event) =>
+    (event.payload as { revision?: unknown } | null)?.revision === base.match.lineupRevision);
 
   return {
     id: base.match.id,
@@ -480,6 +491,7 @@ async function loadDetail(
       revision: base.match.lineupRevision,
       generatedAt: base.match.lineupGeneratedAt?.toISOString() ?? null,
       updatedAt: base.match.lineupUpdatedAt?.toISOString() ?? null,
+      generated: currentLineupEvent?.kind === "lineup.generated",
       isStale: base.match.lineupGeneratedAt !== null && (
         eligibleLineupIds.size !== assignedLineupIds.size ||
         [...eligibleLineupIds].some((id) => !assignedLineupIds.has(id))

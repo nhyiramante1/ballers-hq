@@ -43,7 +43,7 @@ describe("applyStatusTransition against a real database", () => {
   }
 
   /** A published match with one `in` member and one `conditional` member. */
-  async function seedMatch(options: { lockedAt?: Date } = {}) {
+  async function seedMatch(options: { lockedAt?: Date; teamMode?: "auto" | "none" } = {}) {
     const host = await seedUser("Host");
     const [squad] = await harness.db.insert(squads).values({
       name: "Temu Ballers",
@@ -69,6 +69,7 @@ describe("applyStatusTransition against a real database", () => {
       maxPlayers: 10,
       lockedAt: options.lockedAt ?? null,
       status: options.lockedAt ? "locked" : "filling",
+      teamMode: options.teamMode ?? "none",
     }).returning();
     if (!match) throw new Error("seed match inserted no row");
 
@@ -184,6 +185,54 @@ describe("applyStatusTransition against a real database", () => {
     const userIds = [seeded.firm.id, seeded.maybe.id];
     expect([...snapshot].sort()).toEqual([...rosterIds].sort());
     expect(snapshot.some((id) => userIds.includes(id))).toBe(false);
+  });
+
+  it("atomically generates a balanced lineup when an auto match locks", async () => {
+    const seeded = await seedMatch({ teamMode: "auto" });
+    const now = new Date();
+
+    await harness.db.transaction((tx) => applyStatusTransition(tx, {
+      matchId: seeded.match.id,
+      statusBefore: "filling",
+      lockedAtBefore: null,
+      statusAfter: "locked",
+      after: loaded(seeded.rows),
+      now,
+    }));
+
+    const [match] = await harness.db.select().from(matches).where(eq(matches.id, seeded.match.id));
+    const assigned = await harness.db.select().from(matchPlayers)
+      .where(eq(matchPlayers.matchId, seeded.match.id));
+    const generated = await harness.db.select().from(events).where(and(
+      eq(events.matchId, seeded.match.id),
+      eq(events.kind, "lineup.generated"),
+    ));
+
+    expect(match).toMatchObject({
+      status: "locked",
+      teamMode: "auto",
+      lineupRevision: 1,
+      lineupGeneratedAt: now,
+    });
+    expect(assigned.every((player) => player.team !== null && player.lineupPosition !== null))
+      .toBe(true);
+    expect(generated).toHaveLength(1);
+  });
+
+  it("does not generate a lineup when a none match locks", async () => {
+    const seeded = await seedMatch({ teamMode: "none" });
+
+    await harness.db.transaction((tx) => applyStatusTransition(tx, {
+      matchId: seeded.match.id,
+      statusBefore: "filling",
+      lockedAtBefore: null,
+      statusAfter: "locked",
+      after: loaded(seeded.rows),
+      now: new Date(),
+    }));
+
+    const [match] = await harness.db.select().from(matches).where(eq(matches.id, seeded.match.id));
+    expect(match).toMatchObject({ teamMode: "none", lineupRevision: 0, lineupGeneratedAt: null });
   });
 
   it("leaves lockedAt alone on a transition that is not a lock", async () => {

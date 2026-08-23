@@ -315,7 +315,13 @@ function makeMatch(
   index: number,
   status: MatchDetail["status"],
   confirmed: number,
-  options: { unclaimedBall?: boolean; guest?: boolean; minPlayers?: number; generatedLineup?: boolean } = {},
+  options: {
+    unclaimedBall?: boolean;
+    guest?: boolean;
+    minPlayers?: number;
+    generatedLineup?: boolean;
+    teamMode?: MatchDetail["teamMode"];
+  } = {},
 ): MatchDetail {
   const minPlayers = options.minPlayers ?? 10;
   const roster = Array.from({ length: confirmed }, (_, playerIndex) =>
@@ -370,14 +376,14 @@ function makeMatch(
     minPlayers,
     maxPlayers: 14,
     lockedAt: status === "locked" || options.generatedLineup ? clock.lockedAt : null,
-    teamMode: options.generatedLineup ? "auto" : "none",
+    teamMode: options.teamMode ?? "none",
     notes: index === 0 ? "Bring water. Meet by the south goal." : null,
     counts: { confirmed: 0, guestsPending: 0, expectedTurnout: null, checkedIn: 0 },
     players: roster,
     ratingReceived: null,
     lineup: options.generatedLineup
-      ? { revision: 1, generatedAt: clock.lockedAt, updatedAt: clock.lockedAt, isStale: false, teamColours: { a: "green", b: "white" } }
-      : { revision: 0, generatedAt: null, updatedAt: null, isStale: false, teamColours: { a: "green", b: "white" } },
+      ? { revision: 1, generatedAt: clock.lockedAt, updatedAt: clock.lockedAt, generated: true, isStale: false, teamColours: { a: "green", b: "white" } }
+      : { revision: 0, generatedAt: null, updatedAt: null, generated: false, isStale: false, teamColours: { a: "green", b: "white" } },
     roles: [
       role("ball", true, options.unclaimedBall ? undefined : players[1]),
       role("cones", false, players[3]),
