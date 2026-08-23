@@ -1,6 +1,98 @@
 # Campus Ball — Execution Plan & Work Split
 
 
+## 2026-08-23 📥 FOR CODEX THIRD — CV-94: implement `auto`, and give `teamMode` back one meaning
+
+**Owner, 2026-08-23:** *"implementing auto should be done for cv94 so hand to codex third."*
+`auto` means **generate a balanced lineup on lock**.
+
+### The defect first, because the feature cannot be built on top of it
+
+**`saveLineup` overwrites `teamMode` on every save** — `teamMode: generated ? "auto" : "draft"` in
+`apps/web/src/server/lineup/service.ts`, mirrored in the mock. So the host picks a mode at create
+time and the first lineup action destroys it. **The column currently holds host intent before a
+lineup exists and lineup provenance afterwards**, and no surface reads it to decide anything.
+
+**Implementing `auto` against that column without fixing it would branch on a value the product
+overwrites.** Fix the meaning first.
+
+```
+teamMode        the HOST'S STANDING INTENT. saveLineup must stop writing it
+provenance      already recorded -- lineupGeneratedAt, plus the lineup.generated /
+                lineup.updated events. Derive from those; do not add a column
+```
+
+**The label is the tell.** `lineup/[id].tsx` prints `EDIT AUTO LINEUP` when
+`match.teamMode === 'auto'`. Today that reflects the service's own write. **Once `teamMode` is
+intent, that label must read provenance instead** — otherwise the same line that lies now starts
+lying in the other direction, which is a worse outcome than leaving it alone.
+
+### Then the feature
+
+**On lock, when `teamMode === 'auto'`, generate a balanced lineup.** `balanceLineup` already
+exists and is what *Regenerate Balanced Lineup* calls, so this is wiring an existing engine to an
+existing transition, not new algorithm work.
+
+**Where "on lock" happens is the decision worth arguing with.** `applyStatusTransition` owns the
+lock and its SQL has been verified once already; generation is a second write against the same
+roster. **Say whether you put it inside that transaction or after it, and why.** Inside risks
+lengthening a transaction that adjudicates attendance; after risks a locked match briefly having
+no lineup, and a failure leaving one permanently without.
+
+**`none` generates nothing. `draft` stays unbuilt** — a live pick flow is a much larger feature
+and this brief does not authorise it. If `draft` currently reaches a code path that assumes a
+lineup, say so rather than implementing around it.
+
+### Constraints
+
+**No schema change and no migration are authorised.** If you conclude provenance genuinely cannot
+be derived from `lineupGeneratedAt` and the events, that is a frozen-file request back to the
+owner on its own merits — not a thing to decide inside this branch.
+
+**Mutation proof, not a green suite.** Break the lock-time generation and show a test failing;
+break the intent/provenance split and show the label test failing. **The reason CV-94 exists is
+that a stored value nothing branches on looks identical to a working feature**, and a suite that
+only asserts the write would not have caught it.
+
+**Reviewer: Claude OG.**
+
+
+Production check-ins require location verification.
+
+Production check-ins require location verification.
+me."* **They are right and my review entry overstated it.** Recorded as a correction rather than
+quietly edited, because the wrong version is already on this board.
+
+**What I wrote:** that the flag must be `false` in production, framed as a build 13 gate, and that
+otherwise the geofence branch "is theatre".
+
+**What is actually true:** the second half holds *at release*. The build 13 framing does not.
+
+```
+build 13 = a TestFlight BETA, exercised by the owner and three testers, none of whom are
+           standing at Phi Chi Field on demand. Enforcing a 120m radius makes check-in
+           untestable off-site -- which is most of the testing
+the bypass is not a hole  it still enforces the check-in TIME window, still measures and
+           records the real distance, and still writes verificationSkipped=true, so a
+           bypassed check-in is auditable as bypassed rather than looking verified
+.env.example already said so:  "Return this to false before the on-campus geofence
+           verification pass" -- a specific later step, which I conflated with the beta
+```
+
+### The gate that actually matters, stated correctly
+
+1. **Build 13 may run with the bypass on.** That is what makes the rest of the flow testable.
+2. **One on-campus pass with it `false` must happen before the release candidate** — check in from
+   inside the radius and, more importantly, **watch a refusal from outside it.** Without that,
+   nothing has ever demonstrated the geofence rejects anything, and an on-site success cannot
+   distinguish a working geofence from the prefilled-coordinate behaviour it replaced.
+3. **It must be `false` at release.** `true` in a shipped build means every check-in passes
+   regardless of location, and "verified attendance" becomes a claim the product cannot support.
+
+**The Gate 4 note is amended to match.** The off-site refusal test moves to the release-candidate
+pass where it belongs, rather than sitting in the beta where it would block ordinary testing.
+
+
 ## 2026-08-23 ✅ OWNER DECISION — `auto` means *generate a balanced lineup on lock*. CV-36 and CV-94 resolve together.
 
 **Owner, 2026-08-23:** *"auto means generate a balanced lineup on lock."*

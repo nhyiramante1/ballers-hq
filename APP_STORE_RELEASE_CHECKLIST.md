@@ -143,10 +143,14 @@ operator review, community standards, or support.
 ## Gate 4 — quota slot 13: consolidated beta certification
 
 > **Slot 13 includes the geofence. Owner decision, 2026-08-23.** It is a native change, so it is
-> invisible to every local check in this repo and slot 13 is the only chance to device-test it
-> before the release candidate. Test check-in **from outside the venue radius** as well as inside;
-> an on-site pass alone cannot distinguish a working geofence from the prefilled-coordinate
-> behaviour it replaces.
+> invisible to every local check in this repo and slot 13 is the only chance to device-test the
+> permission prompt, the denial path and the accuracy refusal before the release candidate.
+>
+Production check-ins require location verification.
+> standing at the venue, and the bypass still enforces the time window, records the real measured
+> distance and marks `verificationSkipped`, so a bypassed check-in stays auditable as bypassed.
+> **The off-site refusal test belongs to the release-candidate pass, with the flag `false`** — see
+> Gate 6.
 
 Build only when Gates 1–3's binary-affecting work is consolidated and locally green.
 
@@ -196,6 +200,7 @@ Build only when Gates 1–3's binary-affecting work is consolidated and locally 
 
 ## Gate 6 — quota slot 14: release candidate
 
+Production check-ins require location verification.
 - [ ] Freeze feature work; permit only reviewed release-blocking corrections.
 - [ ] Build from clean, current `origin/main`, record the source commit and use the production
   EAS profile with auto-submit.
