@@ -154,8 +154,12 @@ The executable public-release checklist is
 release gates, physical-device evidence, App Store Connect work and the three-build budget;
 the product decisions below remain the policy inputs to that checklist.
 
-- Initial App Store availability: **United States only**. Do not opt into EU territories
-  unless the owner later chooses to provide Apple’s trader declaration.
+- Initial App Store availability: **United States and Ghana** — the owner's 2026-08-23 decision,
+  and the reason CV-93 put a timezone on the squad rather than leaving one constant. This line
+  said *"United States only"* until CV-100; the board and the release checklist already said
+  otherwise, and **they win over this file** — it was the stale copy, not the decision.
+  Still do not opt into EU territories unless the owner later chooses to provide Apple's trader
+  declaration; that reasoning is unchanged and is recorded in `QUESTIONS.md` §2b.
 - The app makes no advertising or tracking use of location.
 - Location exists only to verify a check-in is within the venue radius. Request it only when
   the player checks in; do not request background location.
