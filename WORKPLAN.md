@@ -1,5 +1,76 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-24 📥 FOR CLAUDE NEW — CV-102: the feature walkthrough, a card carousel. **Owner-decided shape and timing; ships in build 13.**
+
+The owner's concern: *"features users never know exist that would genuinely help them."* Today's
+`onboarding.tsx` is **setup, not a tour** — it fills fields and joins a squad and ends. This adds a
+short feature walkthrough on top.
+
+**Shape and timing are the owner's calls, made 2026-08-24:** a **full-screen card carousel**, not
+spotlight coach-marks, and **in build 13**. The spotlight approach was rejected on cost — it needs
+live-element measurement, which is the same `onLayout`/ResizeObserver unreliability that just bit
+the jersey card on web (`JerseyCard` had to abandon `onLayout` for `useWindowDimensions`). A card
+carousel needs no measurement and is reliable on web preview and device alike.
+
+### What it is
+
+A few swipeable full-screen cards, shown **once after setup completes** (first entry to the app,
+before Home), **skippable at any point**, and **replayable** from Account. Per
+`FUTURE_PRODUCT_BRIEF.md`: *"client-owned, versioned, replayable, and skippable. It does not need
+server progress for each slide."*
+
+**Persist a LOCAL seen-flag, not a server field.** `onboardingVersion` (server) gates *setup* and
+must not be reused for this. The tour's "seen" state is client-owned — use the theme-store pattern
+(`lib/theme-store.ts`, `lib/secure-store.ts`): a versioned key like `tour-seen-version`, so bumping
+the tour's version re-shows it and Account can reset it to replay. No migration, no contract, no
+frozen files.
+
+### Proposed cards — 4, owner to confirm the copy
+
+The copy below is a starting point; **confirm the final wording and card set with the owner** — it
+is product voice, not settled. Drawn from the real features and DESIGN_DIRECTION's product truth
+(turning up is what the app is about).
+
+```
+1  Call Ball        "Start a match — pick a pitch and a time, and your squad gets the call."
+2  Say if you're in "Tap in, tap out. Turning up is the one thing this app remembers about you."
+3  Your squad       "Find your group or start one. Everything you play runs through it."
+4  Your player card "Your shirt, your reliability, your rating. Show up and it shows."
+```
+
+Keep it to 4–5. A carousel that outlasts its welcome gets skipped, which defeats the point.
+
+### Treatment — type-forward, no new art, inside the tone rules
+
+**No illustration assets exist and DESIGN_DIRECTION rejects "generic football imagery."** So each
+card is one dominant `SymbolView` icon in the accent (`expo-symbols`, pattern in
+`components/ui/collapsible.tsx:21`, web maps through the installed material-symbols), a `title`, one
+line of body, progress dots, and the controls. Do **not** invent a sixth button tone — Skip is
+`secondary`, Next/Done is `primary`, per `action-button.tsx`. Reusing a real app element as a card
+hero (a mini match card, the jersey) is a nicer version if the budget is there, but the icon+type
+version is the one that ships in a day.
+
+### Entry points
+
+```
+auto     after setup, gate on the local seen-version, then route to Home when done or skipped
+replay   a "Show me around" control in Account (account.tsx already hosts ThemeToggle and the
+         other secondary controls) that clears/ignores the seen-flag and reopens the tour
+```
+
+### What to attack
+
+**Skip must be reachable on every card, including the first** — the owner's whole point is that a
+tour must never trap. Mutation-check: a tour that cannot be skipped from card 1 is the failure.
+**The seen-flag must survive a reload and a reinstall path the same way the theme preference does**
+— assert it is read on mount and that a bumped version re-shows, so a future card addition actually
+reaches existing users rather than only new ones.
+
+**Do not gate app entry on the tour.** Setup is required (you need a squad); the tour is not. A
+failure to read or write the seen-flag must fall through to the app, never block it — the theme
+store's "degrade to no stored preference" behaviour is the model.
+
+
 ## 2026-08-24 📥 FOR CLAUDE NEW — CV-101: button semantics on the RSVP flow, and a share icon. **Owner-reported, grounded in the files.**
 
 Two settled fixes the owner asked for while previewing. Both are narrow and pre-build-13 appropriate. A third item (photo upload) was raised and **deferred past 13 by the owner** — do not build it; see the note at the bottom so it is not re-derived.
