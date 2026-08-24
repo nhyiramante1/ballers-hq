@@ -1,6 +1,7 @@
 import { APP_NAME } from "@campus-ball/shared/config";
 import type { PublicMatch } from "@campus-ball/shared/contract";
 import { publicMatchUrl } from "@campus-ball/shared/linking";
+import { isFinished } from "@campus-ball/shared/match-rules";
 import type { ReactNode } from "react";
 
 import { PublicPlayerRow } from "./public-player-row";
@@ -57,7 +58,26 @@ export function PublicMatchView({
   inAppBrowser?: boolean;
 }) {
   const rosters = publicRosters(match);
-  const blocker = publicRoleBlocker(match);
+  /**
+   * **CN-B1. A match that is over stops being described as one that still needs things.**
+   *
+   * `publicHeadline` already says *"Match finished"* and *"Match cancelled"* correctly, and
+   * `page.tsx` already withholds the guest form — `acceptsGuestTapIn` refuses those statuses. The
+   * action was gated and the **framing was not**, because nothing in this component read status:
+   * a cancelled match whose ball was never claimed rendered *"ball required before lock"*, a
+   * requirement in the present tense for an event that can never lock, directly beneath a
+   * headline saying it was cancelled.
+   *
+   * **CV-84 settled this shape and fixed it on mobile.** This is the surface it never reached,
+   * and the one where it matters most: a shared link outlives the match by design, so somebody
+   * opens Saturday's link on Sunday and is told what it still needs.
+   *
+   * **The roster below is left alone deliberately** — it is the record of who actually turned up,
+   * which is exactly what a finished match should still answer. What goes is the lock *progress*,
+   * because "8 of 10 to lock" frames a settled fact as an open question.
+   */
+  const stillOpen = !isFinished(match.status);
+  const blocker = stillOpen ? publicRoleBlocker(match) : null;
   const slots = thresholdSlots(match);
   const { headline, tone } = publicHeadline(match);
 
@@ -90,7 +110,8 @@ export function PublicMatchView({
         {formatKickoff(match.kickoffAt, match.timezone)}
       </p>
 
-      {/* Question 3. */}
+      {/* Question 3 — and only while it is still a question. See `stillOpen`. */}
+      {stillOpen ? (
       <div className="mt-8">
         <SlotMeter
           filled={slots.filled}
@@ -99,6 +120,7 @@ export function PublicMatchView({
           tone={tone === "warning" ? "warning" : "primary"}
         />
       </div>
+      ) : null}
 
       {/* The three numbers stay visually separate. Merging verified players, guests and
           a prediction into one figure is the specific dishonesty this product exists to
