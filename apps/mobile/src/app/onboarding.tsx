@@ -156,7 +156,11 @@ export default function OnboardingScreen() {
     setError(null);
     try {
       await api.updateProfile({ onboardingVersion: CURRENT_ONBOARDING_VERSION });
-      router.replace('/');
+      // CV-102. Straight to the tour rather than Home — "shown once after setup completes
+      // (first entry to the app, before Home)," per the brief. The tour screen itself
+      // routes home when it finishes or is skipped, so this account never lands on Home
+      // with the walkthrough still owed to it.
+      router.replace('/tour');
     } catch (cause) {
       setError(cause instanceof ApiClientError ? cause.message : 'Could not finish setup.');
       setPending(false);

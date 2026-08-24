@@ -7,6 +7,7 @@ import { PushRegistration } from '@/components/push-registration';
 import { NotificationRuntime } from '@/components/notification-runtime';
 import { ExperienceEntry } from '@/components/experience-entry';
 import { OnboardingRedirect } from '@/components/onboarding-redirect';
+import { TourRedirect } from '@/components/tour-redirect';
 import { AuthSessionProvider } from '@/providers/auth-session-provider';
 import { ExperienceModeProvider, useExperienceMode } from '@/providers/experience-mode-provider';
 import { MatchApiProvider } from '@/providers/match-api-provider';
@@ -64,6 +65,10 @@ function ExperienceRoot() {
             </>
           )}
           <OnboardingRedirect />
+          {/* CV-102. Runs after OnboardingRedirect's own check, effectively — it refuses to
+              fire until setup is already done, so the two never compete for the same
+              navigation. */}
+          <TourRedirect />
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="entry" />
