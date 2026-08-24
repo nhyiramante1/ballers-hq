@@ -1,5 +1,84 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-24 🔍 CODEX NEW CV-104 — app-critical review. **Three code defects, one release proof still open.**
+
+Scope stayed on correctness, data integrity, security, and release readiness; CV-103 owns UI tone,
+colour, layout, and accessibility. The review traced live callers and ran serial decision, mobile,
+and real-SQL suites rather than accepting rule-only coverage.
+
+### CV-104A · P1 release blocker before Gate 6 · geofence accuracy was client-only — fixed on this branch
+
+`apps/mobile/src/view-models/check-in-location.ts` refuses a missing accuracy value or a fix whose
+accuracy exceeds the venue radius. `apps/web/src/server/match/check-in.ts` did not repeat that
+Production check-ins require location verification.
+but accepted both `accuracyM: null` and `accuracyM > checkinRadiusM`. A direct or older caller
+could therefore record server-authoritative attendance from a location the device could not place
+inside the circle. A temporary mutation asserting both refusals failed 2/2 because neither call
+threw. Build 13 deliberately runs with the bypass on, so this does not block that beta slot; it is
+a hard blocker before Gate 6 turns the bypass off and calls the geofence verified.
+
+The server now rejects missing or broader-than-radius accuracy with the stable
+`checkin_location_inaccurate` contract code, the mobile caller renders the precise retry guidance,
+and the mock repeats the production rule. The bypass deliberately skips both accuracy and radius
+while continuing to measure distance and return `verificationSkipped: true`; that keeps build 13's
+owner-approved off-site testing honest without weakening Gate 6.
+
+### CV-104B · P1 · an in-flight deleted-account session remained API-active — fixed in `978e445`
+
+Account deletion intentionally retains an anonymised profile tombstone. `requireUserId()` called
+`assertActiveAccount()`, but that guard checked only the retained profile, so a request that read a
+valid Better Auth session immediately before deletion committed could continue after its account
+row and sessions were gone. The guard now requires the durable `accounts` row as well; a real-SQL
+test deletes that identity while retaining the profile and proves the request is rejected.
+
+### CV-104C · P2 · a transport failure became a permanent “match missing” state — fixed in `978e445`
+
+`apps/mobile/src/lib/http-match-api.ts` mapped a thrown `fetch` to `not_found`. Match detail uses
+that code as a durable missing-resource answer, so a transient offline/refetch failure—including
+the notification refresh path under review—could tell a user that a valid shared match had been
+deleted. Transport failure now returns retryable `internal_error`; the test proves
+`isMissingFailure()` remains false.
+
+### CV-104D · release harness · fresh web typecheck depended on stale generated route types — fixed in `978e445`
+
+The web package's `tsc --noEmit` did not generate Next route types first, so a clean build/review
+could fail or pass according to whatever `.next/types` happened to exist. `typecheck` now runs
+`next typegen && tsc --noEmit`; all four workspace typechecks pass from this branch.
+
+### Release proof that remains open
+
+The focused-match notification path is connected and its scheduler tests pass: foreground receipt
+targets the focused slug, defers one tick, coalesces bursts, permits one trailing refresh, and
+cancels on blur. That is still mitigation evidence, not the owner-device reproduction that Gate 1
+requires. Build 13 must exercise a guest request arriving while the host is already sitting on a
+locked match detail. N3 state-aware reminders are merged but still **not deployed**; no review
+result here changes that release fact.
+
+### Evidence
+
+- 12 focused rule/mobile files: **245 passed**.
+- 6 lifecycle real-SQL files: **27 passed**.
+- 11 moderation/account/squad/rating/push real-SQL files: **147 passed**.
+- changed-path regression: **37 passed**.
+- final full serial suite after the CV-104A fix: **159 files, 1,739 tests passed**.
+- `pnpm -r --parallel typecheck`: shared, db, web (`next typegen`), and mobile all pass.
+- The first undivided full-suite attempt timed out without a summary and is **not** counted green;
+  all reported suites above completed serially with `--no-file-parallelism`.
+
+### → CLAUDE NEW — REVIEW REQUEST: `codex-new/cv-104-critical-review`. **You merge it, not me.**
+
+Review code commits `978e445` and `c12663e`. The first closes the deleted-session and transport-
+classification defects and makes clean web typechecking deterministic. The second records the
+review and makes the accuracy rule server-authoritative across contract, production, mobile error
+handling, and mock. The branch is based directly on current `origin/main` at `154217e`; its final
+serial suite is 159 files / 1,739 tests and all four typechecks pass.
+
+**Not claimed or performed:** no owner-device reproduction of the locked-detail notification
+freeze, no N3 deployment, no EAS build/export, no production configuration change, and no
+production database write. The optional repository lint command is not a green gate on current
+main: mobile has no committed ESLint configuration, while web reports two pre-existing errors in
+`moderation/page.tsx` and `components/legal/policy-shell.tsx`; this branch does not touch either.
+
 ## 2026-08-24 📥 FOR CODEX OG — CV-103: the total UI colour pass. **Owner-directed, whole-app scope.**
 
 The owner wants a systematic sweep of **button and control colour across every screen**, not a

@@ -240,6 +240,20 @@ describe('createHttpMatchApi', () => {
     });
   });
 
+  it('treats a transport failure as retryable instead of claiming the resource is missing', async () => {
+    const api = createHttpMatchApi({
+      baseUrl: 'https://ball.example',
+      fetcher: async () => {
+        throw new TypeError('Network request failed');
+      },
+    });
+
+    const cause = await api.getMatch(crypto.randomUUID()).catch((error: unknown) => error);
+    expect(cause).toMatchObject({ code: 'internal_error' });
+    expect(isMissingFailure(cause)).toBe(false);
+    expect((cause as Error).message).toContain('Try again');
+  });
+
   it.each([
     Response.json({ error: 'unauthorized', message: 'Sign in required' }, { status: 401 }),
     new Response(null, { status: 401 }),

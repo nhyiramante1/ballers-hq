@@ -13,7 +13,7 @@ function decide(overrides: Partial<Parameters<typeof decideCheckIn>[0]> = {}) {
     now: kickoffAt,
     kickoffAt,
     durationMin: 90,
-    submitted: { lat: phiChi.lat, lng: phiChi.lng, accuracyM: null },
+    submitted: { lat: phiChi.lat, lng: phiChi.lng, accuracyM: 8 },
     venue: phiChi,
     ...overrides,
   });
@@ -61,8 +61,17 @@ describe("check-in rules", () => {
     expect(decide().verificationSkipped).toBe(false);
   });
 
+  it.each([
+    ["missing", null],
+    ["broader than the venue radius", phiChi.checkinRadiusM + 1],
+  ])("refuses a %s accuracy fix when geofence verification is active", (_label, accuracyM) => {
+    expect(() => decide({
+      submitted: { lat: phiChi.lat, lng: phiChi.lng, accuracyM },
+    })).toThrowError(expect.objectContaining({ code: "checkin_location_inaccurate" }));
+  });
+
   it("bypasses only the radius comparison while preserving the measured distance", () => {
-    const submitted = { lat: 40.7128, lng: -74.006, accuracyM: 12 };
+    const submitted = { lat: 40.7128, lng: -74.006, accuracyM: null };
     const expectedDistance = distanceMetres(submitted, phiChi);
 
     expect(decide({ submitted, bypassGeofence: true })).toMatchObject({

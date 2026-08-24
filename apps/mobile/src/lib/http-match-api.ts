@@ -137,7 +137,10 @@ export function createHttpMatchApi({
         },
       });
     } catch {
-      throw new ApiClientError('not_found', 'Could not reach the match server');
+      // A transport failure says nothing about whether the requested resource exists.
+      // `not_found` drives permanent missing-resource UI, so using it here made an
+      // offline phone claim that a valid shared match had been deleted.
+      throw new ApiClientError('internal_error', 'Could not reach the match server. Try again.');
     }
 
     const body: unknown = await response.json().catch(() => null);

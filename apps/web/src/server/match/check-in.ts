@@ -47,8 +47,19 @@ export function decideCheckIn(args: {
   }
 
   const distanceM = distanceMetres(args.submitted, args.venue);
-  if (!args.bypassGeofence && distanceM > args.venue.checkinRadiusM) {
-    throw new ApiError("outside_checkin_radius", "You are too far from this venue");
+  if (!args.bypassGeofence) {
+    if (
+      args.submitted.accuracyM === null ||
+      args.submitted.accuracyM > args.venue.checkinRadiusM
+    ) {
+      throw new ApiError(
+        "checkin_location_inaccurate",
+        "Your location is not precise enough to verify check-in",
+      );
+    }
+    if (distanceM > args.venue.checkinRadiusM) {
+      throw new ApiError("outside_checkin_radius", "You are too far from this venue");
+    }
   }
 
   return {

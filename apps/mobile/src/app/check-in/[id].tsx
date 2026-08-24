@@ -15,6 +15,7 @@ import { checkInInputFromLocation, checkInVerificationNotice } from '@/view-mode
 const checkInErrors: Partial<Record<ApiClientError['code'], string>> = {
   outside_checkin_window: 'Check-in is not open. It begins 30 minutes before kickoff.',
   outside_checkin_radius: 'You are too far from the venue to check in.',
+  checkin_location_inaccurate: 'Your location is not precise enough yet. Move into an open area and try again.',
   already_checked_in: 'You have already checked in for this match.',
 };
 

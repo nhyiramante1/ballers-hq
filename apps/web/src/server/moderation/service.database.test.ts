@@ -1,5 +1,6 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
 import { accounts, moderationReports, profiles, squads, users } from "@campus-ball/db";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -163,5 +164,17 @@ describe("Gate 2 moderation against a real database", () => {
     });
     const [stored] = await harness.db.select().from(squads);
     expect(stored).toMatchObject({ suspendedAt: expect.any(Date), suspensionReason: "Abusive identity" });
+  });
+
+  it("rejects an in-flight session after its durable account identity is deleted", async () => {
+    const subject = await seedUser("Deleted player");
+
+    // Account deletion retains the anonymised profile as an audit tombstone. A request can
+    // have read its Better Auth session immediately before deletion committed, so this gate
+    // must not treat the retained profile alone as a live account.
+    await harness.db.delete(accounts).where(eq(accounts.userId, subject.id));
+
+    await expect(assertActiveAccount(harness.db, subject.id))
+      .rejects.toMatchObject({ code: "not_found" });
   });
 });

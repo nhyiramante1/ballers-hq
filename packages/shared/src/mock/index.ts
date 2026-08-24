@@ -1018,6 +1018,12 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       if (state.now < opensAt || state.now > closesAt) {
         throw new ApiClientError("outside_checkin_window", "Check-in is not open");
       }
+      if (input.accuracyM === null || input.accuracyM > match.venue.checkinRadiusM) {
+        throw new ApiClientError(
+          "checkin_location_inaccurate",
+          "Location is not precise enough to verify check-in",
+        );
+      }
       if (
         distanceMetres(input.lat, input.lng, match.venue.lat, match.venue.lng) >
         match.venue.checkinRadiusM
