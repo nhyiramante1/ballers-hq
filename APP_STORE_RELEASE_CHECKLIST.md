@@ -215,8 +215,10 @@ it is a Vercel env change plus a redeploy.
    opens 30 minutes before kickoff and closes at kickoff + duration** (`CHECKIN_LEAD_MS`); outside
    that you get *"Check-in is not open"* and learn nothing about the fence.
 Production check-ins require location verification.
-3. **Tell any off-site testers first.** With the flag off, nobody away from a venue can check in —
-   this is production, and it affects everyone, not just you.
+3. **Coordinate the window with the testers.** With the flag off, nobody away from a venue can check
+   in — this is production and it affects every account, not just yours. **Owner, 2026-08-24: the
+   testers are on campus and can be on-site**, so this is a scheduling question rather than a
+   blocker — see the note below on running the geofence inside the build 13 beta.
 
 **At the pitch, in this order.** Test 2 is the one the gate exists for.
 
@@ -248,11 +250,39 @@ Production check-ins require location verification.
 
 **After the pass**
 
-- If off-site beta testing still needs to continue, the flag may go back **on** temporarily — but
+- The flag may go back **on** afterwards if the beta still needs check-ins from off-site — but
   **the release candidate must be built and shipped with it off**, and this protocol must have
   passed before that.
 - Record which venue, which radius, and the actual outcome of test 2. *"Checked in fine"* is not
   the evidence this gate wants; the refusal is.
+
+### Run the geofence inside the build 13 beta, not only at Gate 6 — owner update 2026-08-24
+
+**The premise behind deferring this has changed.** The bypass was set ON for build 13 because
+*"testers are not at the pitch."* The owner has since confirmed the **testers are on campus and can
+be on-site**. Because the flag is server-side, it can be flipped **more than once, cheaply, against
+the same binary** — so the geofence no longer has to wait for Gate 6.
+
+**Do not simply turn it off for the whole beta.** CB-39 recorded exactly why: *the geofence blocks
+testing everything behind it* — attendance, no-shows, vouching and ratings all sit downstream of a
+check-in, and with the fence live those flows can only be exercised by physically standing at a
+venue inside a match window. Turning it off for the duration would trade broad coverage for one
+narrow proof.
+
+**The shape that gets both:**
+
+```
+most of the beta   bypass ON  — testers exercise attendance, ratings, no-shows, reliability
+                              from anywhere, which is the coverage CB-39 protects
+one scheduled slot bypass OFF — the on-site protocol above, run at the pitch with the testers
+                              who are already on campus. Then flip back ON if more downstream
+                              testing remains
+before the RC      bypass OFF — permanently, and it stays off through Gate 6 and submission
+```
+
+**Why this is worth the scheduling effort:** proving the fence during the beta means a failure has a
+whole build cycle to be fixed in. Discovering it at Gate 6 leaves only quota slot 15 — the single
+contingency — to absorb both the fix and a new binary.
 - [ ] Freeze feature work; permit only reviewed release-blocking corrections.
 - [ ] Build from clean, current `origin/main`, record the source commit and use the production
   EAS profile with auto-submit.
