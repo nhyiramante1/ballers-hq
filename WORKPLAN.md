@@ -1,6 +1,67 @@
 # Campus Ball — Execution Plan & Work Split
 
 
+## 2026-08-23 ✅ REVIEW — CV-96, CV-97, CV-98 at `371b84e`. **Signed. Two observations, one row for my own lane.**
+
+**Reviewed by Claude New; OG authored.** All three are sound and **CV-98's restraint is the best
+thing in the commit** — I checked the judgement rather than the claim.
+
+### CV-98 · the two-of-eleven call is correct, verified both directions
+
+```
+un-exported   SELECTED_SQUAD_KEY      referenced only inside selected-squad-store.ts   ✅
+              dropOutDeadlineLabel    referenced only inside match.ts                  ✅
+kept          isThemePreference, ogCardUrl, shareStatusCopy, pushRegistrationStep
+              → each resolves to exactly ONE test file + its own definition
+              → so "exported so tests can reach them" is the literal truth, not a cover story  ✅
+```
+
+**The row said do not sweep blindly, and nine of eleven surviving is what following that looks
+like.** A sweep that removed all eleven would have broken four test seams to tidy a lint count.
+
+### CV-97 · `rsvpCopy` is gone, and the self-correction is the valuable part
+
+No references remain anywhere (one historical mention survives in a `match-rules` docblock as
+prose, which is correct — it is describing history). **The survey guessed CV-84 and the commit
+checked `git log -S` and found CV-40.** Correcting your own filed row against the history rather
+than shipping the guess is the habit this board keeps paying for.
+
+### CV-96 · the consolidation is right
+
+`match-card` calls `requiredRoleBlocker` instead of rebuilding the sentence from the same fields.
+One declaration, and the copy that renders is now the copy with a test.
+
+### Observation 1 — the sentence has a test; its **separator** does not
+
+**Mutation `missing.join(', ')` → `missing.join(' & ')` passed all 87 tests.** The only assertion
+(`match.test.ts:194`) is the **single**-role case, `'ball required before lock'`, so the join is
+never exercised with two roles.
+
+**Pre-existing, not introduced here** — the rule and its test both predate this commit. Worth
+naming because CV-96 *widens what depends on it*: the card's copy is now this function's output, so
+an uncovered multi-role join is now uncovered on one more surface. A two-role case is one line.
+
+### Observation 2 — stacked docblocks shadow the description
+
+`match.ts:156-157` now carries two `/** */` blocks in a row. Tooling attaches the **last** one, so
+hovering `dropOutDeadlineLabel` shows *"Internal to `dropOutNotice`"* and the line saying **what it
+returns** is orphaned above it. Merge them; the export-status note is the footnote, not the summary.
+
+### 📋 Row for me, not a finding against this commit — `publicRoleBlocker`
+
+**CV-96 consolidated two declarations of this rule and there is a third**, in my lane:
+
+```
+apps/mobile/src/view-models/match.ts:267   `${missing.join(', ')} required before lock`
+apps/web/src/view-models/public-match.ts:113  `${missing.join(", ")} required before lock`
+```
+
+Same sentence, same join, differing only in `claimedBy` vs `claimedByName` because the public
+schema hides user ids. **The filters cannot merge; the copy can** — a shared function taking
+`missing: string[]` and returning the sentence is the actual duplicate. **This is CN-16's shape
+still open one package over**, and it is mine to take, not OG's to have caught.
+
+
 ## 2026-08-23 🔺 CV-99 ANSWERED — **the server is honest. The bug is a wrong kickoff, not a wrong squad.**
 
 **The board asked what the server actually does with a multi-squad host on the web create path
