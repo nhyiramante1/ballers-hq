@@ -9,7 +9,9 @@ import { describe, expect, it, vi } from 'vitest';
  * renders a real asset, so the value import is unavoidable here and gets stubbed instead.
  */
 vi.mock('expo-image', () => ({ Image: 'Image' }));
-
+// CV-117: the manager mark is now an expo-symbols icon, same trap, same fix — see its use
+// across this codebase (action-button.test.tsx, roster-row.test.tsx, and others).
+vi.mock('expo-symbols', () => ({ SymbolView: (props: unknown) => ({ type: 'symbol-view', props }) }));
 
 vi.mock('@/hooks/use-theme', () => ({
   useTheme: () => ({ border: '#cccccc', backgroundElement: '#ffffff' }),
