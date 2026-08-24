@@ -6,9 +6,11 @@ import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { Avatar } from '@/components/ui/avatar';
 import { ReliabilityBadge } from '@/components/ui/reliability-badge';
+import { PlayerBadge } from '@/components/player/player-badge';
 import { SquadRoleMark, squadRoleLabel } from '@/components/player/squad-role-mark';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { showsFoundingBadge } from '@/view-models/founding-member';
 import { ratingCopy, showsReliabilityMark, squadShowRateCopy } from '@/view-models/player';
 
 /** A balanced squad tile: identity left, live stats through the middle, actions right. */
@@ -24,10 +26,7 @@ export function PlayerRow({ player, squadRole }: { player: PlayerSummary; squadR
       accessibilityLabel={`${player.displayName}${roleLabel ? `, ${roleLabel}` : ''}, ${positions}, ${ratingCopy(player)}, ${showRate}`}>
       <Avatar displayName={player.displayName} avatarUrl={player.avatarUrl} size="roster" />
       <View style={styles.copy}>
-        <View style={styles.nameRow}>
-          <ThemedText style={styles.name}>{player.displayName}</ThemedText>
-          <SquadRoleMark role={squadRole} />
-        </View>
+        <ThemedText style={styles.name}>{player.displayName}</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
           {positions}{player.jerseyNo === null ? '' : ` · #${player.jerseyNo}`}
         </ThemedText>
@@ -43,7 +42,24 @@ export function PlayerRow({ player, squadRole }: { player: PlayerSummary; squadR
         </View>
       </View>
       <View style={styles.actions}>
-        {showsReliabilityMark(player.badge) && <ReliabilityBadge badge={player.badge} />}
+        {/*
+          **One marks row, top-aligned — CV-116, owner-reported 2026-08-24.**
+
+          The role mark used to sit inside `nameRow` in the middle column while the reliability
+          badge sat here in the right one. **Two columns cannot agree on a vertical position**, and
+          a name that wraps to two lines moved one of them and not the other — which is exactly
+          what the owner saw: "the manager icon is not on the same vertical position as the always
+          there".
+
+          They belong together because they are the same kind of thing: standing beside a name.
+          The founding mark joins them for the same reason, and because CV-110 wired it only into
+          the profile crest, so it was missing from every roster row until now.
+        */}
+        <View style={styles.marks}>
+          {showsFoundingBadge(player) && <PlayerBadge kind="founder" />}
+          <SquadRoleMark role={squadRole} />
+          {showsReliabilityMark(player.badge) && <ReliabilityBadge badge={player.badge} />}
+        </View>
         <ActionButton
           label="View profile"
           tone="secondary"
@@ -66,7 +82,9 @@ const styles = StyleSheet.create({
     padding: Spacing.compact,
   },
   copy: { flex: 1, minWidth: 0, gap: Spacing.half },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  // Centre-aligned so a pill, a round badge and a square-ish mark of different heights share one
+  // baseline rather than each sitting where its own box happens to put it.
+  marks: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, flexWrap: 'wrap', justifyContent: 'flex-end' },
   name: { fontSize: 18, lineHeight: 22, fontWeight: '800' },
   stats: { flexDirection: 'row', gap: Spacing.three, marginTop: Spacing.one },
   stat: { flex: 1, minWidth: 0, gap: Spacing.half },

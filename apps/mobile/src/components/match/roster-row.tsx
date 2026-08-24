@@ -35,13 +35,24 @@ export function RosterRow({ player, squadRole, onApprove, onReject, onRemove, di
     <View accessibilityLabel={`${player.displayName}${roleLabel ? `, ${roleLabel}` : ''}, ${player.isVerified ? 'verified' : 'pending guest'}`} style={styles.row}>
       <Avatar displayName={player.displayName} avatarUrl={player.avatarUrl} size="sm" />
       <View style={styles.identity}>
-        <View style={styles.nameRow}>
-          <ThemedText>{player.displayName}</ThemedText>
-          <SquadRoleMark role={squadRole} />
-        </View>
+        <ThemedText>{player.displayName}</ThemedText>
         <ThemedText type="caption" themeColor="textSecondary">{player.isVerified ? player.rsvp : 'Pending approval'}</ThemedText>
       </View>
-      <ReliabilityBadge badge={player.badge} />
+      {/*
+        **One marks row — CV-116, matching `player-row`.** The role mark used to sit inline with
+        the name while the reliability badge sat out here, so the two never agreed on a vertical
+        position. They say the same kind of thing about a person and now sit together.
+
+        **The founding badge is deliberately absent here**, unlike the squad roster: `MatchPlayer`
+        carries no `isFoundingMember` — it is on `PlayerSummary` only — so putting it on a match
+        roster needs a contract addition, which is the owner's to grant and has not been asked for.
+        Rendering nothing is the honest answer until it is; guessing from `userId` would be a second
+        source for a fact the server already owns.
+      */}
+      <View style={styles.marks}>
+        <SquadRoleMark role={squadRole} />
+        <ReliabilityBadge badge={player.badge} />
+      </View>
       {/*
         CV-82. **Only for somebody who has an account.** `MatchPlayer.userId` is null for guests
         and host-added names — they have no profile to open, and `/api/players/[id]` would answer
@@ -71,5 +82,6 @@ export function RosterRow({ player, squadRole, onApprove, onReject, onRemove, di
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   identity: { flex: 1 },
+  marks: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
 });

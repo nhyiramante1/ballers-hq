@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -31,5 +33,46 @@ describe('SquadRoleMark', () => {
   it('does not decorate ordinary members', () => {
     expect(SquadRoleMark({ role: 'member' })).toBeNull();
     expect(squadRoleLabel('member')).toBeNull();
+  });
+});
+
+/**
+ * **CV-116: the marks live together, not in two columns.** The owner reported the manager icon and
+ * "always there" sitting at different heights. The cause was structural — the role mark was inside
+ * the name column and the reliability badge in the actions column, so a name wrapping to two lines
+ * moved one and not the other. Asserted against the source because CV-56 means nothing here renders
+ * a mobile screen, so a layout test cannot be written to replace it.
+ */
+describe('CV-116 — role marks and the reliability badge share one row', () => {
+  const rows = ['apps/mobile/src/components/player/player-row.tsx',
+                'apps/mobile/src/components/match/roster-row.tsx'];
+
+  it('keeps no role mark inside a name row in either roster', () => {
+    for (const file of rows) {
+      const source = readFileSync(join(process.cwd(), file), 'utf8');
+      const nameRowUse = source.indexOf('styles.nameRow');
+      // Either nameRow is gone entirely, or it no longer wraps the mark.
+      if (nameRowUse !== -1) {
+        const after = source.slice(nameRowUse, nameRowUse + 400);
+        expect(after).not.toContain('<SquadRoleMark');
+      }
+    }
+  });
+
+  it('puts the marks in one shared container in both rosters', () => {
+    for (const file of rows) {
+      const source = readFileSync(join(process.cwd(), file), 'utf8');
+      const marks = source.indexOf('styles.marks');
+      expect(marks, `${file} has no marks row`).toBeGreaterThan(-1);
+      const block = source.slice(marks, marks + 500);
+      expect(block).toContain('<SquadRoleMark');
+      expect(block).toContain('<ReliabilityBadge');
+    }
+  });
+
+  it('shows the founding badge on the squad roster, which had none before CV-116', () => {
+    const source = readFileSync(join(process.cwd(), rows[0]), 'utf8');
+    expect(source).toContain('showsFoundingBadge(player)');
+    expect(source).toContain('kind="founder"');
   });
 });
