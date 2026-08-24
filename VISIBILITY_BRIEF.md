@@ -141,19 +141,17 @@ visibility is a point in favour at review.
 
 ---
 
-## Owner decision points
+## Owner decisions — settled 2026-08-24
 
-These change the design and are yours, not mine. Recommendations given; none block writing the
-brief, all block the migration.
+All four resolved by the owner. These are now the design, not open questions.
 
-1. **User default — public or private?** Recommend **public** (least surprise, keeps discovery).
-   Private-by-default is more cautious but hides every existing player until they opt in.
-2. **Squad join for private — invite-only now, request-to-join later?** Recommend **invite-only**
-   for 13 (reuses CV-77), request-to-join as a later stage.
-3. **Member notification on a squad visibility flip?** Recommend **yes, low-key** — members should
-   know their squad's exposure changed. Deferrable to stage 3 if it adds weight.
-4. **Audit of who changed visibility?** The parked brief asked for it. Recommend a `changed_by` /
-   `changed_at` pair on the squad, or skip for MVP and add with the notification.
+1. **User default — `public`.** Least surprise, keeps discovery working; private is opt-in.
+2. **Squad private join — invite-only.** Reuses `squad_invitations` (CV-77). Request-to-join is a
+   later stage, not in this cut.
+3. **Member notification on a squad visibility flip — yes.** Members are notified when their squad's
+   exposure changes. Low-key, through the existing notification path.
+4. **Audit — `changed_by` / `changed_at` on the squad.** Record who flipped the visibility and when.
+   This pairs with the notification in the squad-privacy stage.
 
 ---
 
