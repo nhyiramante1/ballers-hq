@@ -1,5 +1,36 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-24 ✅ CV-117 BUILT — Claude New. **The manager mark is a briefcase icon, not the letter "M".**
+
+`player-badge.tsx`'s `manager` entry now renders `SymbolView` — `briefcase.fill` on iOS, `work` on
+Android/web (Material Symbols' own briefcase name) — tinted with the same dark text colour the
+letter used, inside the same flat pale circle. `founder` and its asset pipeline are untouched.
+
+**Stayed inside the one file the brief granted.** `player-row.tsx` is CV-116's placement work,
+landed on `main` at `b2cae18` while this was in flight — read, not touched, and nothing here
+collides with it.
+
+**Hit CV-101's `expo-symbols`/`__DEV__` trap a second time, same fix each time.** Importing
+`SymbolView`'s real module pulls in `expo-font` at collection time, which reads a React Native
+global vitest never defines. `roster-row.test.tsx` and `action-button.test.tsx` already carry the
+`vi.mock('expo-symbols', ...)` stub for this; `rating-crest.test.tsx` and `squad-role-mark.test.tsx`
+now do too, since both transitively import `PlayerBadge` and previously only stubbed `expo-image`.
+
+**Verified per the owner's instruction — focused suites and typechecks, not the full run.** All
+four suites that import `PlayerBadge` (`squad-role-mark`, `roster-row`, `rating-crest`,
+`action-button`) pass, 11 tests. `tsc --noEmit` on `apps/mobile`, diffed byte-for-byte against
+unmodified `main` — identical output, zero new errors.
+
+**No test asserted the old `'M'` glyph literally** (`squad-role-mark.test.tsx` and
+`roster-row.test.tsx` both check `kind: 'manager'`, never the rendered label), so nothing needed
+updating on that front — worth naming since it means CV-108's own tests were already written
+against the right thing.
+
+Branch: `claude-new/cv-117-manager-icon`, off current `main` rather than continuing the retired
+`board-cv-109-pointer` line — that branch's own useful parts (the badge asset, the gate logic)
+are already on `main` via `1747a71` and the ninth-amendment work; nothing on it is still owed.
+
+
 ## 2026-08-24 📣 OWNER PREVIEW PASS — six findings, split four ways. **CV-116 through CV-119.**
 
 Owner reviewed the running preview and reported six things. **Five are real and confirmed against

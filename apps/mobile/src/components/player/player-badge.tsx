@@ -1,7 +1,6 @@
 import { Image } from 'expo-image';
+import { SymbolView } from 'expo-symbols';
 import { StyleSheet, View } from 'react-native';
-
-import { ThemedText } from '@/components/themed-text';
 
 /**
  * A small round badge worn on a player — CV-110.
@@ -17,8 +16,13 @@ import { ThemedText } from '@/components/themed-text';
  * without a native dependency, so the fix is not a third layer: it is a real photograph-quality
  * asset (`assets/images/og-badge.webp`, generated to spec — single gold tone, no gradient bands,
  * transparent background — and trimmed/compressed with `sharp`), rendered through `expo-image`
- * exactly as `jersey-card.tsx` already renders its shirt art. `manager` stays drawn: it is
- * deliberately plain (see below), so it never needed the treatment that founder did.
+ * exactly as `jersey-card.tsx` already renders its shirt art. `manager` stays a drawn circle: it
+ * is deliberately plain (see below), so it never needed the asset treatment founder did.
+ *
+ * **`manager` reads as an icon, not the letter "M" — CV-117, owner-reported.** A briefcase
+ * (`ActionButtonIcon`'s tri-platform pattern: `briefcase.fill` on iOS, `work` on Android/web —
+ * Material Symbols' own name for a briefcase) rather than a glyph someone has to learn stands
+ * for "a job you currently hold". Still flat, still not gold — see below for why.
  *
  * **Why the founding mark was never green.** `DESIGN_DIRECTION.md` gives colour meaning in this
  * app — green is live/action, amber is risk, red is danger. A badge describing *who somebody is*
@@ -44,7 +48,7 @@ const FOUNDER_ACCESSIBILITY_LABEL = 'Founding member';
  * gives the founding mark.
  */
 const MANAGER = {
-  label: 'M',
+  icon: { ios: 'briefcase.fill', android: 'work', web: 'work' } as const,
   accessibilityLabel: 'Squad manager',
   background: '#cfd8d3',
   border: '#0f1612',
@@ -109,14 +113,14 @@ export function PlayerBadge({
         },
       ]}
     >
-      <ThemedText
-        style={[styles.label, { fontSize: type, lineHeight: type * 1.15, color: MANAGER.text }]}
-        // The mark is announced by the wrapper's label; repeating "M" after "Squad manager"
-        // makes a screen reader say the same fact twice in two vocabularies.
+      <SymbolView
+        name={MANAGER.icon}
+        size={type}
+        tintColor={MANAGER.text}
+        // The mark is announced by the wrapper's label; a second spoken "manager" from the icon
+        // itself would make a screen reader say the same fact twice in two vocabularies.
         aria-hidden
-      >
-        {MANAGER.label}
-      </ThemedText>
+      />
     </View>
   );
 }
@@ -124,5 +128,4 @@ export function PlayerBadge({
 const styles = StyleSheet.create({
   badge: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   founderImage: { width: '100%', height: '100%' },
-  label: { fontWeight: '900', letterSpacing: 0.2, textAlign: 'center' },
 });
