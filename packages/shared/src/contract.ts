@@ -745,6 +745,7 @@ export const API_ERROR = [
   "rsvp_closed",
   "outside_checkin_window",
   "outside_checkin_radius",
+  "checkin_location_inaccurate",
   "already_checked_in",
   "role_already_claimed",
   "rate_limited",

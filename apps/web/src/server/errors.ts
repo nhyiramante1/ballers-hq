@@ -24,6 +24,7 @@ export const httpStatusFor: Record<ApiErrorCode, number> = {
   rsvp_closed: 409,
   outside_checkin_window: 409,
   outside_checkin_radius: 409,
+  checkin_location_inaccurate: 409,
   already_checked_in: 409,
   role_already_claimed: 409,
   rate_limited: 429,
