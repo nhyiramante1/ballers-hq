@@ -99,6 +99,13 @@
       "when": 1787605183293,
       "tag": "0013_lame_silver_samurai",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1787609441533,
+      "tag": "0014_faulty_vertigo",
+      "breakpoints": true
     }
   ]
 }
