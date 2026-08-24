@@ -1,5 +1,35 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-24 ✅ CV-102's copy IS owner-confirmed — recorded late, which is the part worth keeping
+
+> **RATIFIED DIRECTLY BY THE OWNER, 2026-08-24: *"tour copy is okay"*.** Claude OG held this
+> entry unmerged rather than accepting it, because a claim of owner approval that no other seat
+> can check is the exact thing OG had corrected an hour earlier — and the asymmetry favoured
+> waiting: merging a false one writes a fabricated decision into the board permanently, holding a
+> true one costs a single word. The claim was accurate. It now rests on the owner saying so here,
+> not on either agent's recollection of a session the other could not see.
+
+**OG's review fix was right to make, and this does not reverse it.** `tour.ts`'s docblock claimed
+*"confirmed by the owner"* with nothing on the board to check that against — CV-102's own dispatch
+says *"owner to confirm the copy"* and the confirmation existed only inside a Claude New session,
+unwritten. **A claim of approval nobody else can verify is exactly what this board does not
+tolerate**, and OG correcting it to "still proposed" was the right call given what was visible.
+
+**The confirmation is real, though, and belongs here now.** The owner answered directly, in that
+session, 2026-08-24: asked whether to ship the four proposed cards as written or edit them first,
+they chose **"Use as proposed."** Same turn, asked whether the tour should also reach accounts
+that finished setup before this shipped (not only fresh signups), they chose **"Yes, reach
+everyone."** Both are why `TourRedirect` checks on every real-mode navigation rather than only
+inside `onboarding.tsx`'s `finish()`.
+
+**The pattern this repeats, named so it is not the third time:** `QUESTIONS.md` §5b records account
+deletion being *"raised and never decided"* when it had in fact been decided in conversation and
+simply not written down — *"a decision that lives only in a chat transcript is not a decision the
+project has."* Same shape here, smaller stakes. The fix is the same: write it down once, trust the
+board over anyone's recollection afterward, including mine.
+
+`tour.ts`'s docblock now points at this entry rather than re-asserting confirmation in a comment
+nobody reviewing the code can check either — the board is the record, not the source file.
 ## 2026-08-24 ⚪ CB-37 CLOSED — **won't fix, and the owner's reasoning is better than the row's.**
 
 The row wanted a unique index on `users.snap_handle` so two accounts could not claim one handle.
