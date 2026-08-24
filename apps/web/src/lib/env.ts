@@ -118,6 +118,28 @@ export const env = {
   get appStoreRelease() {
     return explicitBoolean("APP_STORE_RELEASE");
   },
+  /**
+   * The founding-member cutoff — CV-110. Anyone whose profile was created strictly before this
+   * instant carries the badge.
+   *
+   * **A server value on purpose.** The owner asked for a date they could move later; putting it
+   * here makes "later" a Vercel change and a redeploy, where a shared constant or an
+   * `EXPO_PUBLIC_*` variable would be baked into the binary and cost an App Store release.
+   *
+   * Unset means **nobody** is a founding member rather than everybody — the same direction the
+   * contract's `.default(false)` takes, because a badge that arrives late is merely late while
+   * one that arrives on the wrong people is a claim about them. An unparseable value throws
+   * rather than silently degrading, matching `explicitBoolean`'s stance on a permissive default.
+   */
+  get foundingMemberCutoff(): Date | null {
+    const raw = process.env["FOUNDING_MEMBER_CUTOFF"];
+    if (raw === undefined || raw.trim() === "") return null;
+    const parsed = new Date(raw);
+    if (Number.isNaN(parsed.getTime())) {
+      throw new Error(`FOUNDING_MEMBER_CUTOFF is not a valid date: ${raw}`);
+    }
+    return parsed;
+  },
   get databaseUrl() {
     return required("DATABASE_URL");
   },

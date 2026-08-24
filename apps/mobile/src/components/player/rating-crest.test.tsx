@@ -25,6 +25,7 @@ describe('RatingCrest rating layout', () => {
         badge: 'always',
         showRate: 0.9,
         punctualityMinutes: 1,
+        isFoundingMember: false,
       },
     }) as ReactElement<{ children: ReactElement[] }>;
     const numberColumn = output.props.children[2] as ReactElement<{ children: ReactElement[]; style: object }>;

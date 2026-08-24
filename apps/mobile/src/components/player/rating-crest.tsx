@@ -3,8 +3,10 @@ import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Avatar } from '@/components/ui/avatar';
+import { PlayerBadge } from '@/components/player/player-badge';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { showsFoundingBadge } from '@/view-models/founding-member';
 import { ratingParts } from '@/view-models/player';
 
 /**
@@ -35,7 +37,19 @@ export function RatingCrest({ player, nameShown = true }: { player: PlayerSummar
         ? `${player.displayName}, rating hidden`
         : `${player.displayName}, rating ${value}${qualifier ? `, ${qualifier}` : ''}`}
       style={[styles.crest, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
-      <Avatar displayName={player.displayName} avatarUrl={player.avatarUrl} size="xl" />
+      {/*
+        CV-110. Clipped to the avatar's corner rather than placed in the identity column, so the
+        mark travels with the face instead of competing with the positions line. The wrapper
+        exists only to anchor it — `Avatar` owns its own circle and must not learn about badges.
+      */}
+      <View>
+        <Avatar displayName={player.displayName} avatarUrl={player.avatarUrl} size="xl" />
+        {showsFoundingBadge(player) && (
+          <View style={styles.badgeSlot}>
+            <PlayerBadge kind="founder" />
+          </View>
+        )}
+      </View>
 
       <View style={styles.identity}>
         {nameShown && <ThemedText type="section">{player.displayName}</ThemedText>}
@@ -69,6 +83,8 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
   },
   identity: { flex: 1, minWidth: 0, gap: Spacing.one },
+  // Overhangs the edge deliberately: fully inside, an 88pt circle swallows a 20pt mark.
+  badgeSlot: { position: 'absolute', right: -2, bottom: -2 },
   numberColumn: { minWidth: 76, flexShrink: 0, alignItems: 'flex-end', gap: 2, paddingRight: Spacing.one },
   number: {
     minWidth: 68,

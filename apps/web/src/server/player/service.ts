@@ -23,6 +23,7 @@ import { DEMO_HOST_ID, excludeDemoMatches, isDemoHost } from "../demo-match/conf
 import { ApiError } from "../errors";
 import { normalizedSnapHandle } from "../match/guest";
 import { acceptableName } from "../moderation/name-filter";
+import { env } from "@/lib/env";
 
 export type PlayerProfileView = {
   userId: string | null;
@@ -72,7 +73,25 @@ export function toPlayerSummary(
     badge: reliabilityBadge(rate ?? 0.8, matchesPlayed),
     showRate: rate,
     punctualityMinutes: punctualityMinutes(history),
+    isFoundingMember: isFoundingMember(view.profile?.createdAt ?? null),
   };
+}
+
+/**
+ * Whether a profile predates the founding-member cutoff — CV-110.
+ *
+ * **Strictly before.** A cutoff of "end of September" means someone who signed up during
+ * September qualifies and someone who signed up in October does not; an inclusive comparison at
+ * the exact instant is a coin-flip nobody can predict, so the boundary is stated once here.
+ *
+ * **No cutoff configured means nobody qualifies.** The alternative — treating an unset value as
+ * "everybody" — would light the badge across the whole app the moment the feature deployed and
+ * before anyone chose a date, which is a claim about people rather than a missing feature.
+ */
+export function isFoundingMember(createdAt: Date | null): boolean {
+  const cutoff = env.foundingMemberCutoff;
+  if (cutoff === null || createdAt === null) return false;
+  return createdAt.getTime() < cutoff.getTime();
 }
 
 export function toPlayerSummaries(

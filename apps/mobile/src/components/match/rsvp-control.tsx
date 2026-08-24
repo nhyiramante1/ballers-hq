@@ -46,6 +46,31 @@ export function RsvpControl({ value, disabled, onChange, host }: {
               disabled={disabled}
               onPress={() => host.onHandOff(null)}
             />
+            {/*
+              **The way to stay in sits above the candidate list, and does not look like one —
+              owner-reported twice, 2026-08-24.**
+
+              It was last in the control, below every candidate, wearing `secondary` — the same
+              grey as the name tiles it followed. So the one control that preserves the status quo
+              was both the hardest to find and indistinguishable from the choices that end it.
+              **That is the identical defect CV-101 fixed on the RSVP row**, reported at the same
+              time, and left standing here because this early-return branch was never revisited.
+
+              Three changes, one per half of the report: it moves **above** the list so it is
+              reachable without scrolling past every name; it takes `primary`, because the owner's
+              standing rule is that the stay/return control is the findable one; and it is **not a
+              tile** — a pill only as wide as its label, so its silhouette differs from the stack
+              of full-width rectangles before colour is even read.
+            */}
+            <View style={styles.escapeRow}>
+              <ActionButton
+                label="Never mind, I'm staying in"
+                accessibilityLabel="Stay in the match and keep hosting"
+                disabled={disabled}
+                style={styles.escape}
+                onPress={host.onCancel}
+              />
+            </View>
           </>
         ) : (
           <>
@@ -59,6 +84,31 @@ export function RsvpControl({ value, disabled, onChange, host }: {
               disabled={disabled}
               onPress={() => host.onHandOff(null)}
             />
+            {/*
+              **The way to stay in sits above the candidate list, and does not look like one —
+              owner-reported twice, 2026-08-24.**
+
+              It was last in the control, below every candidate, wearing `secondary` — the same
+              grey as the name tiles it followed. So the one control that preserves the status quo
+              was both the hardest to find and indistinguishable from the choices that end it.
+              **That is the identical defect CV-101 fixed on the RSVP row**, reported at the same
+              time, and left standing here because this early-return branch was never revisited.
+
+              Three changes, one per half of the report: it moves **above** the list so it is
+              reachable without scrolling past every name; it takes `primary`, because the owner's
+              standing rule is that the stay/return control is the findable one; and it is **not a
+              tile** — a pill only as wide as its label, so its silhouette differs from the stack
+              of full-width rectangles before colour is even read.
+            */}
+            <View style={styles.escapeRow}>
+              <ActionButton
+                label="Never mind, I'm staying in"
+                accessibilityLabel="Stay in the match and keep hosting"
+                disabled={disabled}
+                style={styles.escape}
+                onPress={host.onCancel}
+              />
+            </View>
             <ThemedText type="label" themeColor="textSecondary">Or hand it to someone specific</ThemedText>
             {host.candidates.map((candidate) => (
               <ActionButton
@@ -72,12 +122,6 @@ export function RsvpControl({ value, disabled, onChange, host }: {
             ))}
           </>
         )}
-        <ActionButton
-          label="Never mind, I'm staying in"
-          tone="secondary"
-          disabled={disabled}
-          onPress={host.onCancel}
-        />
       </View>
     );
   }
@@ -126,4 +170,10 @@ export function RsvpControl({ value, disabled, onChange, host }: {
   );
 }
 
-const styles = StyleSheet.create({ controls: { gap: Spacing.two } });
+const styles = StyleSheet.create({
+  controls: { gap: Spacing.two },
+  // Left-aligned and only as wide as its label, so it reads as a different kind of thing from the
+  // full-width tiles below it rather than as the first of them.
+  escapeRow: { flexDirection: 'row' },
+  escape: { paddingHorizontal: Spacing.four, borderRadius: 999 },
+});

@@ -63,6 +63,21 @@ export const playerSummarySchema = z.object({
   showRate: z.number().nullable(),
   /** Median minutes relative to kickoff; negative is early. Null with no data. */
   punctualityMinutes: z.number().nullable(),
+  /**
+   * Whether this player signed up before the founding-member cutoff — CV-110, eighth amendment,
+   * owner-authorised 2026-08-24.
+   *
+   * **A boolean rather than the date, deliberately.** The server compares `profiles.created_at`
+   * to its own configured cutoff and sends the answer; the client never learns the date. That is
+   * what makes the cutoff movable after release — it becomes a server env value beside
+   * `CHECKIN_GEOFENCE_BYPASS`, a redeploy rather than an App Store submission. A constant in
+   * shared config or an `EXPO_PUBLIC_*` variable would both be baked into the binary.
+   *
+   * **Defaulted false so an older server cannot light the badge for everyone.** A payload without
+   * the field parses to `false`, which is the safe direction: a badge that appears late is merely
+   * late, while one that appears on people who did not earn it is wrong about them.
+   */
+  isFoundingMember: z.boolean().default(false),
 });
 export type PlayerSummary = z.infer<typeof playerSummarySchema>;
 

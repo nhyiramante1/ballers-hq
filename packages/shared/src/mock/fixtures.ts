@@ -256,6 +256,12 @@ function makePlayers(clock: FixtureClock): MockPlayerFixture[] {
     snapHandle,
     positions: [...positions],
     jerseyNo,
+    /**
+     * CV-110. The first four fixture players are founding members so the demo shows the badge
+     * both present and absent — a fixture where everyone qualifies proves nothing about a rule
+     * whose whole job is telling two groups apart.
+     */
+    isFoundingMember: index < 4,
     rating: index < 12 ? 76 + (index % 8) * 2 : 80,
     isProvisional: pattern.length < PROVISIONAL_MATCHES,
     matchesPlayed: pattern.length,
@@ -480,6 +486,8 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
     ["Maya Brooks", "mayab", ["gk"] as Position[], 30],
   ].map(([displayName, snapHandle, positions, jerseyNo], index) => ({
     id: fixtureId(7, index + 1),
+    // Discovery players are later joiners by construction — they exist to be found, not founded.
+    isFoundingMember: false,
     displayName: displayName as string,
     nickname: null,
     avatarUrl: null,

@@ -82,6 +82,46 @@ describe('RsvpControl', () => {
     }
   });
 
+  /**
+   * **The stay-in control must be findable and must not look like a candidate — owner-reported
+   * twice.** It sat last, below every successor tile, wearing the same `secondary` grey as them.
+   * That is CV-101's defect on the branch CV-101 did not touch: the control preserving the status
+   * quo was both buried and camouflaged.
+   *
+   * Asserted by position and by tone, in both arms, because fixing one arm and not the other is
+   * exactly how this survived the first report.
+   */
+  it("puts staying in above the successor list and gives it the primary tone", () => {
+    const withCandidates = buttons(RsvpControl({
+      value: 'in', disabled: false, onChange: vi.fn(),
+      host: { choosing: true, candidates: [
+        { userId: 'u1', displayName: 'Danny Okafor' },
+        { userId: 'u2', displayName: 'Theo Brandt' },
+      ], onStart: vi.fn(), onCancel: vi.fn(), onHandOff: vi.fn() },
+    }));
+
+    const labels = withCandidates.map((b) => b.props.label);
+    const stay = labels.indexOf("Never mind, I'm staying in");
+    const firstCandidate = labels.indexOf('Danny Okafor');
+
+    expect(stay).toBeGreaterThan(-1);
+    expect(firstCandidate).toBeGreaterThan(-1);
+    expect(stay).toBeLessThan(firstCandidate);
+
+    const stayButton = withCandidates.find((b) => b.props.label === "Never mind, I'm staying in");
+    // Not `secondary`: that is the grey every candidate wears, which is what made it invisible.
+    expect(stayButton?.props.tone).toBeUndefined();
+  });
+
+  it("offers the same escape when there is nobody to hand over to", () => {
+    const noCandidates = buttons(RsvpControl({
+      value: 'in', disabled: false, onChange: vi.fn(),
+      host: { choosing: true, candidates: [], onStart: vi.fn(), onCancel: vi.fn(), onHandOff: vi.fn() },
+    }));
+
+    expect(noCandidates.map((b) => b.props.label)).toContain("Never mind, I'm staying in");
+  });
+
   it("drops a non-host out in one interaction, with no extra step", () => {
     const onChange = vi.fn();
     const output = RsvpControl({ value: 'in', disabled: false, onChange });

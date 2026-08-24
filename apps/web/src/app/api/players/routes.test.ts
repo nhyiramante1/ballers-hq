@@ -16,6 +16,9 @@ const player = {
   badge: "new" as const,
   showRate: null,
   punctualityMinutes: null,
+  // CV-110. No FOUNDING_MEMBER_CUTOFF is set in the test env, and unset means nobody qualifies —
+  // so false here is the rule's real answer, not a fixture convenience.
+  isFoundingMember: false,
 };
 const mine = {
   ...player,
