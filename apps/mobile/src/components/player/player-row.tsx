@@ -31,8 +31,9 @@ export function PlayerRow({ player, squadRole }: { player: PlayerSummary; squadR
         fixed fact about when they arrived. A corner seal says that; a third pill in a row of
         status marks reads as another status.
 
-        Overhangs the corner slightly so it sits on the card rather than inside its padding. The
-        row sets no `overflow`, so nothing clips it.
+        Sits a little inside the card's top-left rather than overhanging it — owner's correction.
+        Overhanging read as a sticker stuck onto the card; inset, it reads as printed on it, and it
+        cannot be clipped by a parent that sets `overflow` later.
       */}
       {showsFoundingBadge(player) && (
         <View style={styles.founderCorner} pointerEvents="none">
@@ -96,7 +97,7 @@ const styles = StyleSheet.create({
     padding: Spacing.compact,
   },
   copy: { flex: 1, minWidth: 0, gap: Spacing.half },
-  founderCorner: { position: 'absolute', top: -6, left: -6, zIndex: 1 },
+  founderCorner: { position: 'absolute', top: 5, left: 5, zIndex: 1 },
   // Centre-aligned so a pill, a round badge and a square-ish mark of different heights share one
   // baseline rather than each sitting where its own box happens to put it.
   marks: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, flexWrap: 'wrap', justifyContent: 'flex-end' },
