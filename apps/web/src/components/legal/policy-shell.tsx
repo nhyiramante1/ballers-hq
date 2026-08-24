@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { APP_NAME } from "@campus-ball/shared/config";
 import type { ReactNode } from "react";
 
@@ -15,14 +16,14 @@ export function PolicyShell({ eyebrow, title, intro, children }: {
     <div className="relative flex min-h-screen flex-col">
       <PitchBackdrop className="pointer-events-none fixed inset-0 -z-10 h-full w-full text-border opacity-[0.24]" />
       <header className="mx-auto flex w-full max-w-3xl items-center justify-between gap-4 px-6 py-6">
-        <a href="/" className="flex items-center gap-2.5">
+        <Link href="/" className="flex items-center gap-2.5">
           <BallMark size={26} className="text-primary" />
           <span className="text-sm font-bold uppercase tracking-[0.2em]">{APP_NAME}</span>
-        </a>
+        </Link>
         <nav aria-label="Policies" className="hidden gap-4 text-sm text-foreground-muted sm:flex">
-          <a className="hover:text-foreground" href="/privacy">Privacy</a>
-          <a className="hover:text-foreground" href="/support">Support</a>
-          <a className="hover:text-foreground" href="/community-standards">Standards</a>
+          <Link className="hover:text-foreground" href="/privacy">Privacy</Link>
+          <Link className="hover:text-foreground" href="/support">Support</Link>
+          <Link className="hover:text-foreground" href="/community-standards">Standards</Link>
         </nav>
       </header>
       <main className="mx-auto flex w-full max-w-[68ch] flex-1 flex-col gap-10 px-6 pb-20 pt-8 text-[1.035rem] leading-[1.72] text-foreground">

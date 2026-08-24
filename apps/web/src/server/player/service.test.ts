@@ -54,6 +54,9 @@ describe("player projection", () => {
       jerseyNo: 8,
       matchNotificationsEnabled: true,
       onboardingVersion: 0,
+      // Migration 0012's column. `public` is the row default, so this fixture keeps
+      // representing an ordinary existing account rather than opting into a new state.
+      visibility: "public" as const,
       rating: 82.6,
       matchesPlayed: 3,
       claimedShadowAt: null,
