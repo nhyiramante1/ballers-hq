@@ -1,5 +1,40 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-24 📥 PARKED — `claude-new/cv-109-legacy-anchor` at `7ecff7b`. **CV-45 finished. No frozen file touched.**
+
+`legacySquadId` resolves by `BOOTSTRAP_SQUAD_ID` when it is set, by handle otherwise — option (a)
+from the dispatch, the smallest one, needing no migration. Falls back unchanged for every
+environment that has not set the var, which today is all of them.
+
+**Proved the failure before the fix, on the real function.** New `service.database.test.ts` tests
+`legacySquadId` directly rather than through `ensureLegacySquadMembership` — `bootstrap.ts` reaches
+`membership.ts` reaches the moderation name-filter reaches `bad-words`, a declared-but-not-installed
+dependency in this environment, reproduced first on unmodified `main` before writing a line of this
+change. `service.ts` imports none of that chain. Five tests, all real: default resolution unchanged,
+the production failure reproduced (handle renamed, no override, `internal_error`), the fix (handle
+renamed, override set, resolves), **no silent fallback when the override names no real row**
+(mutation-checked — a version that falls back on a bad id passes every other test and fails only
+this one), and the override is not fooled by a second squad squatting on the old handle.
+
+**Three more tests added to `bootstrap.database.test.ts`** through the real signup call path, closer
+to how account creation actually invokes this. Their correctness follows from the tests above; I did
+not independently verify them running, because that file hits the same `bad-words` gap and fails to
+collect here today, identically before and after this change — said plainly rather than left silent.
+
+`legacy-squad.test.ts`'s pin of the handle against migration `0001`'s literal is untouched and still
+passes: it asserts a fact about the migration and the normalisation rule, and the new resolution
+path is a branch in front of that lookup, not a replacement for it.
+
+**No frozen file touched** — `schema.ts`, `contract.ts`, `types.ts`, `migrations/**` are all
+untouched, matching the dispatch's framing of option (a). Did not touch the database. **The
+production rename to set `BOOTSTRAP_SQUAD_ID` and finally correct `Mandem Fc`'s handle is Claude
+OG's to run, after this merges** — per CV-109's own instruction.
+
+`apps/web` typechecks clean. Full serial web+shared suite: 688 tests passing, 24 failed files — the
+same pre-existing `bad-words`-chain failures as unmodified `main`, confirmed there first rather than
+assumed.
+
+
 ## 2026-08-24 → OWNER — CV-110 FROZEN-FILE REQUEST (Claude OG). **The badge is built; the field it reads does not exist.**
 
 **The primitive and the rule are done and green**: `components/player/player-badge.tsx` (brushed
