@@ -252,8 +252,8 @@ export async function joinSquadMembership(
     userId: string;
     /** Only Better Auth's user-creation transaction may precede the account insert. */
     accountIsBeingCreated?: boolean;
-    /** Invitation acceptance is the only path that may admit a new member to a private squad. */
-    admission?: "open" | "invitation";
+    /** Explicit internal paths that may admit a new member to a private squad. */
+    admission?: "open" | "invitation" | "bootstrap";
   },
 ): Promise<{ squad: typeof squads.$inferSelect; inserted: boolean }> {
   /**
@@ -290,7 +290,9 @@ export async function joinSquadMembership(
     throw new ApiError("squad_archived", "This squad has been archived");
   }
 
-  if (squad.visibility === "private" && args.admission !== "invitation") {
+  if (squad.visibility === "private"
+    && args.admission !== "invitation"
+    && args.admission !== "bootstrap") {
     const [existingMembership] = await db.select({ id: squadMembers.id })
       .from(squadMembers)
       .where(and(

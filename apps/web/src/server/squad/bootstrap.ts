@@ -27,6 +27,7 @@ export async function ensureLegacySquadMembership(
   const result = await joinSquadMembership(db, {
     squadId,
     userId,
+    admission: "bootstrap",
     ...(options?.accountIsBeingCreated ? { accountIsBeingCreated: true } : {}),
   });
   return result.inserted;

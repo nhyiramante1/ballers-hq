@@ -157,6 +157,47 @@ describe("squad maintenance against a real database", () => {
       .where(eq(events.kind, "squad.visibility_changed"))).toHaveLength(2);
   });
 
+  it("recognizes the recorded creator as owner even without a membership row", async () => {
+    const owner = await seedUser("Owner");
+    const squad = await createSquad(harness.db, {
+      userId: owner.id,
+      input: { name: "Mandem FC" },
+    });
+    await harness.db.delete(squadMembers).where(and(
+      eq(squadMembers.squadId, squad.id),
+      eq(squadMembers.userId, owner.id),
+    ));
+
+    await expect(updateSquadVisibility(harness.db, {
+      squadId: squad.id,
+      actorId: owner.id,
+      input: { visibility: "private" },
+    })).resolves.toMatchObject({
+      squad: { isOwner: true, viewerRole: "owner", visibility: "private" },
+    });
+  });
+
+  it("authorizes before revealing that a squad is archived", async () => {
+    const owner = await seedUser("Owner");
+    const outsider = await seedUser("Outsider");
+    const squad = await createSquad(harness.db, {
+      userId: owner.id,
+      input: { name: "Mandem FC" },
+    });
+    await archiveSquad(harness.db, { squadId: squad.id, ownerId: owner.id });
+
+    await expect(updateSquadVisibility(harness.db, {
+      squadId: squad.id,
+      actorId: outsider.id,
+      input: { visibility: "private" },
+    })).rejects.toMatchObject({ code: "forbidden" });
+    await expect(updateSquadVisibility(harness.db, {
+      squadId: squad.id,
+      actorId: owner.id,
+      input: { visibility: "private" },
+    })).rejects.toMatchObject({ code: "squad_archived" });
+  });
+
   it("reopens direct joining without consuming an outstanding invitation", async () => {
     const owner = await seedUser("Owner");
     const invitee = await seedUser("Invitee");

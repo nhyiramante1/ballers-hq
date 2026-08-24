@@ -135,9 +135,6 @@ export async function updateSquadVisibility(
       .for("update");
     if (!squad) throw new ApiError("squad_not_found", "Squad not found");
     if (squad.suspendedAt !== null) throw new ApiError("squad_not_found", "Squad not found");
-    if (squad.archivedAt !== null) {
-      throw new ApiError("squad_archived", "This squad has been archived");
-    }
 
     const [membership] = await tx.select({ role: squadMembers.role })
       .from(squadMembers)
@@ -145,11 +142,14 @@ export async function updateSquadVisibility(
         eq(squadMembers.squadId, args.squadId),
         eq(squadMembers.userId, args.actorId),
       ));
-    const actorRole: SquadRole = squad.createdBy === args.actorId
+    const actorRole: SquadRole | null = squad.createdBy === args.actorId
       ? "owner"
-      : membership?.role ?? "member";
-    if (!membership || (actorRole !== "owner" && actorRole !== "manager")) {
+      : membership?.role ?? null;
+    if (actorRole !== "owner" && actorRole !== "manager") {
       throw new ApiError("forbidden", "Only squad owners and managers can change visibility");
+    }
+    if (squad.archivedAt !== null) {
+      throw new ApiError("squad_archived", "This squad has been archived");
     }
 
     if (squad.visibility === args.input.visibility) {

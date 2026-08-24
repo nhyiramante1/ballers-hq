@@ -61,6 +61,17 @@ describe("legacy squad membership against a real database", () => {
     expect(rows.filter((row) => row.userId === newcomer.id)).toHaveLength(1);
   });
 
+  it("admits account bootstrap when the legacy squad is private", async () => {
+    const { squad } = await seedLegacySquad();
+    const newcomer = await seedUser("Newcomer");
+    await harness.db.update(squads).set({ visibility: "private" })
+      .where(eq(squads.id, squad.id));
+
+    await expect(ensureLegacySquadMembership(harness.db, newcomer.id)).resolves.toBe(true);
+    expect(await harness.db.select().from(squadMembers)
+      .where(eq(squadMembers.userId, newcomer.id))).toHaveLength(1);
+  });
+
   it("audits counts without returning personal account fields", async () => {
     await seedLegacySquad();
     await seedUser("MissingOne");
