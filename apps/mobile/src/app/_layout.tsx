@@ -77,6 +77,7 @@ function ExperienceRoot() {
             <Stack.Screen name="onboarding" />
             <Stack.Screen name="create" options={{ presentation: 'modal' }} />
             <Stack.Screen name="report" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="og-badge-reveal" options={{ presentation: 'modal' }} />
           </Stack>
         </MatchApiProvider>
       </View>

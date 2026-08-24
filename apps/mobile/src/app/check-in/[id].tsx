@@ -1,5 +1,5 @@
 import type { MatchDetail } from '@campus-ball/shared/contract';
-import { ApiClientError } from '@campus-ball/shared/mock';
+import { ApiClientError, type MatchApi } from '@campus-ball/shared/mock';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -10,7 +10,10 @@ import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { Screen } from '@/components/ui/screen';
 import { useMatchApi } from '@/hooks/use-match-api';
+import { useOgRevealStore } from '@/hooks/use-og-reveal-store';
+import type { OgRevealStore } from '@/lib/og-reveal-store';
 import { checkInInputFromLocation, checkInVerificationNotice } from '@/view-models/check-in-location';
+import { ogRevealedAt, shouldShowOgRevealPopup } from '@/view-models/og-reveal';
 
 const checkInErrors: Partial<Record<ApiClientError['code'], string>> = {
   outside_checkin_window: 'Check-in is not open. It begins 30 minutes before kickoff.',
@@ -19,10 +22,36 @@ const checkInErrors: Partial<Record<ApiClientError['code'], string>> = {
   already_checked_in: 'You have already checked in for this match.',
 };
 
+/**
+ * New brief, 2026-08-24. Fetches the viewer's own profile after a successful check-in and,
+ * if the server says this check-in just revealed the OG badge, marks it shown and pushes the
+ * celebration screen.
+ *
+ * **Inert today, by construction, not by a flag.** `ogRevealedAt` reads a field
+ * (`ogBadgeRevealedAt`) the contract does not carry yet — see `view-models/og-reveal.ts` —
+ * so `shouldShowOgRevealPopup` returns `false` for every real profile until that amendment
+ * ships. Nothing here needs to change when it does.
+ */
+async function revealOgBadgeIfEarned(api: MatchApi, store: OgRevealStore): Promise<void> {
+  try {
+    const profile = await api.me();
+    const lastShown = await store.read();
+    if (!shouldShowOgRevealPopup(profile, lastShown)) return;
+    const revealedAt = ogRevealedAt(profile);
+    if (revealedAt) await store.write(revealedAt);
+    router.push('/og-badge-reveal' as never);
+  } catch {
+    // Never worth interrupting a successful check-in over. Worst case the popup is missed
+    // once; the badge itself is unaffected, since it is read from the server on every visit
+    // to wherever CV-110 eventually wires it in.
+  }
+}
+
 export default function CheckInScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const matchId = typeof id === 'string' ? id : '';
   const api = useMatchApi();
+  const ogRevealStore = useOgRevealStore();
   const [match, setMatch] = useState<MatchDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
@@ -79,6 +108,9 @@ export default function CheckInScreen() {
       // Read off the response, which is the only place this field is ever present.
       setVerificationNotice(checkInVerificationNotice(updated.checkInVerificationSkipped));
       setResult(checkedIn?.attendance === 'late' ? 'late' : 'present');
+      // Best-effort and never awaited into `finally` — a slow or failed profile fetch must
+      // never hold up "You are present", which is the thing that actually matters here.
+      void revealOgBadgeIfEarned(api, ogRevealStore);
     } catch (cause) {
       if (cause instanceof ApiClientError) setError(checkInErrors[cause.code] ?? cause.message);
       else setError('Check-in failed. Try again.');
