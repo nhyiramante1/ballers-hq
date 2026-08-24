@@ -1,3 +1,4 @@
+import { useFonts } from 'expo-font';
 import { DarkTheme, router, Stack, ThemeProvider, usePathname } from 'expo-router';
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -13,6 +14,12 @@ import { ThemePreferenceProvider } from '@/providers/theme-preference-provider';
 import { experienceEntryOverlayVisible, experienceEntryRedirect } from '@/view-models/experience-entry';
 
 export default function RootLayout() {
+  // The script face for the jersey signature. Loaded non-blocking on purpose: the app must not
+  // wait on a decorative font, so the signature falls back to the system face for the instant
+  // before it registers, then swaps. Referencing the family before it loads is safe on both
+  // platforms — it renders the fallback, it does not throw.
+  useFonts({ DancingScript: require('@/assets/fonts/DancingScript.ttf') });
+
   return (
     // Two providers, two jobs: React Navigation's ThemeProvider styles the navigator
     // chrome, while ThemePreferenceProvider owns the app's own Floodlit palette. The

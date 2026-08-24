@@ -113,7 +113,9 @@ export function JerseyCard({ player }: { player: PlayerSummary }) {
               )}
 
               {face.signature && (
-                <ThemedText style={[styles.signature, { fontSize: 3.6 * u, marginTop: 2.2 * u }]} numberOfLines={1}>
+                // Script faces carry a smaller x-height, so this is sized up from the old italic,
+                // with a line height that leaves the descenders' curl room instead of shearing it.
+                <ThemedText style={[styles.signature, { fontSize: 5 * u, lineHeight: 6.5 * u, marginTop: 1.8 * u }]}>
                   {face.signature}
                 </ThemedText>
               )}
@@ -179,9 +181,11 @@ const styles = StyleSheet.create({
     textShadowRadius: 5,
   },
   signature: {
-    fontStyle: 'italic',
-    fontWeight: '500',
-    color: 'rgba(239,228,207,0.92)',
+    // A real script face — the curl at the bottom of the descenders is the point, which the
+    // system italic could not give. Falls back to a system serif/cursive stack until the bundled
+    // font registers (see _layout), so it degrades to a slanted face rather than to nothing.
+    fontFamily: 'DancingScript',
+    color: 'rgba(239,228,207,0.94)',
     textAlign: 'center',
     textShadowColor: 'rgba(0,0,0,0.55)',
     textShadowOffset: { width: 0, height: 1 },
