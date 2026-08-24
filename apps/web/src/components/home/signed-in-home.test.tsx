@@ -137,7 +137,7 @@ describe("SignedInHome", () => {
     // updated on purpose rather than quietly deleted when it went red — which is what
     // shipping the honest empty state bought.
     expect(html).toContain('href="/create"');
-    expect(html).toContain("Call a ball");
+    expect(html).toContain("Call a match");
   });
 
   it("keeps the compact action out of the empty state, where the full one leads", () => {

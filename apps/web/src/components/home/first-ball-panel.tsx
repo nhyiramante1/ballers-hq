@@ -37,7 +37,7 @@ export function FirstBallPanel() {
         </p>
         <div>
           <Link href="/create">
-            <Button size="lg">Call a ball</Button>
+            <Button size="lg">Call a match</Button>
           </Link>
         </div>
       </div>

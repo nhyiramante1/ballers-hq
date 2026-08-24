@@ -140,8 +140,8 @@ export default function SquadScreen() {
       {state === 'ready' && selected && (
         <View style={styles.callBallAction}>
           <ActionButton
-            label="Call Ball"
-            accessibilityLabel={`Call Ball for ${selected.name}`}
+            label="Call a match"
+            accessibilityLabel={`Call a match for ${selected.name}`}
             disabled={selected.isArchived}
             onPress={() => router.push(`/create?squadId=${encodeURIComponent(selected.id)}` as never)}
           />
@@ -282,7 +282,7 @@ export default function SquadScreen() {
             </View>
           </View>
           {roster.length === 0 ? (
-            <EmptyPanel copy="Nobody has joined yet. Call a ball and the squad builds itself." />
+            <EmptyPanel copy="Nobody has joined yet. Call a match and the squad builds itself." />
           ) : (
             <View style={styles.list}>
               {roster.map((player) => <PlayerRow key={player.id} player={player} />)}

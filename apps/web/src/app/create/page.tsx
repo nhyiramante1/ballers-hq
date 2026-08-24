@@ -8,7 +8,7 @@ import { CreateMatchForm } from "@/components/create/create-match-form";
 import { SessionNav } from "@/components/auth/session-nav";
 import { getSession } from "@/lib/session";
 
-export const metadata: Metadata = { title: "Call a ball" };
+export const metadata: Metadata = { title: "Call a match" };
 
 /**
  * Calling a ball on the web.
@@ -41,7 +41,7 @@ export default async function CreateMatchPage() {
 
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-6 pb-24 pt-4 sm:pt-8">
         <div className="flex flex-col gap-3">
-          <p className="label-caps">Call a ball</p>
+          <p className="label-caps">Call a match</p>
           <h1 className="text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
             New match
           </h1>

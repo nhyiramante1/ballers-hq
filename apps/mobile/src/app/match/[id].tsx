@@ -342,7 +342,7 @@ export default function MatchDetailScreen() {
               />
               {/* An explicit way out. The confirmation is a state this screen enters, so it
                   needs a door as well as a trigger — otherwise the only exit is leaving. */}
-              <ActionButton label="Keep the ball on" tone="secondary" onPress={() => setConfirmingCancel(false)} />
+              <ActionButton label="Keep the match on" tone="secondary" onPress={() => setConfirmingCancel(false)} />
             </>
           ) : (
             <>
@@ -357,7 +357,7 @@ export default function MatchDetailScreen() {
                 intent rather than the mechanism — but calling a match off is not the same loss
                 as deleting an account, so it no longer carries `danger`'s full weight either.
               */}
-              <ActionButton label="Cancel this ball" tone="dangerSoft" onPress={() => setConfirmingCancel(true)} />
+              <ActionButton label="Cancel this match" tone="dangerSoft" onPress={() => setConfirmingCancel(true)} />
             </>
           )}
         </View>

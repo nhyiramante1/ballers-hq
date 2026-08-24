@@ -50,8 +50,8 @@ export default function HomeScreen() {
         {next && (
           <CornerActionButton
             glyph="+"
-            label="NEW BALL"
-            accessibleLabel="Call for a new ball"
+            label="NEW MATCH"
+            accessibleLabel="Call a new match"
             onPress={() => router.push('/create' as never)}
           />
         )}

@@ -46,7 +46,7 @@ export const CURRENT_TOUR_VERSION = 1;
 export const TOUR_CARDS: readonly TourCard[] = [
   {
     id: 'call-ball',
-    title: 'Call Ball',
+    title: 'Call a match',
     body: 'Start a match — pick a pitch and a time, and your squad gets the call.',
     icon: { ios: 'sportscourt', android: 'sports_soccer', web: 'sports_soccer' },
   },

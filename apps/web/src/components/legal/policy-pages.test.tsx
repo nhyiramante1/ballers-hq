@@ -1,5 +1,17 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+/**
+ * `next/link` resolves its own React copy under `node_modules/next/node_modules/react` and reads
+ * router context on render, so `renderToStaticMarkup` outside a Next request sees a null
+ * dispatcher and throws. These suites assert the HTML these pages produce, not Next's client
+ * navigation, so the link is stubbed to the anchor it degrades to anyway — which keeps the
+ * assertions about hrefs and copy exactly as true as they were before CV-103's link change.
+ */
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...rest }: { href: string; children?: unknown }) =>
+    <a href={href} {...rest}>{children as never}</a>,
+}));
 
 import CommunityStandardsPage from "@/app/community-standards/page";
 import PrivacyPage from "@/app/privacy/page";

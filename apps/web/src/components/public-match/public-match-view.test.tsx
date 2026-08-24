@@ -1,7 +1,18 @@
 import { createMockApi } from "@campus-ball/shared/mock";
 import { publicMatchUrl } from "@campus-ball/shared/linking";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+/**
+ * `next/link` reads router context on render and resolves its own React copy, so
+ * `renderToStaticMarkup` outside a Next request throws. This suite asserts produced HTML rather
+ * than client navigation, so the link degrades to the anchor it renders anyway — see the same
+ * stub in `legal/policy-pages.test.tsx`, added when the shared footer moved to next/link.
+ */
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...rest }: { href: string; children?: unknown }) =>
+    <a href={href} {...rest}>{children as never}</a>,
+}));
 
 import { PublicMatchView } from "./public-match-view";
 
