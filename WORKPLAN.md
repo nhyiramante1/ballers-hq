@@ -1,6 +1,69 @@
 # Campus Ball — Execution Plan & Work Split
 
 
+## 2026-08-23 🔍 CLAUDE NEW AUDIT — web readability. **One row, four negatives, and an honest scope.**
+
+**Scoped to the brief rather than to the whole app**: `/m/[slug]`, which is the surface a stranger
+opens cold from a shared link, and the policy pages a reviewer reads. **Not a parity chase.** What
+I did not cover is at the bottom, named rather than implied.
+
+### CN-B1 · P2 · `/m/[slug]` tells a finished match it still needs a ball
+
+**The headline is right and everything under it is not.** `publicHeadline` correctly returns
+*"Match finished"* and *"Match cancelled"*, and `page.tsx` correctly hides the guest form —
+`acceptsGuestTapIn` is `acceptsMatchActions`, which excludes `completed`, `settled` and
+`cancelled`. **So the action is gated and the framing is not**, because nothing in
+`public-match-view.tsx` reads status at all:
+
+```
+line  95   <SlotMeter …/>        lock progress, on a match that already happened
+line 131   {blocker ? …}          publicRoleBlocker → "ball required before lock"
+                                  …on a match that can never lock again
+```
+
+**The second is the worse one.** A cancelled match whose ball was never claimed renders *"ball
+required before lock"* — a requirement, in the present tense, for an event that is over. The meter
+merely implies places are still fillable; the blocker states an obligation that cannot be met.
+
+**This is CV-84's shape on the one surface it never reached.** CV-84 established that *a finished
+match stops showing live sections* and fixed it on mobile. The public page kept them — and it is
+the page where it matters most, because **a shared link outlives the match by design**. Somebody
+opens a Snapchat link on Sunday for Saturday's game and is told what it still needs.
+
+**Row, not a fix**, per the standing rule. The fix is one predicate, and `isFinished` already
+exists in `@campus-ball/shared/match-rules` — this is a gating gap, not a new rule.
+
+### Negative results — checked, correct, do not re-derive
+
+**The privacy policy's location section is accurate and current.** It describes coordinates used
+per-request and not stored, names the audit fields, and **already documents the bypass flag** —
+*"whether distance enforcement was bypassed for testing"* — which is `verificationSkipped`, shipped
+today. It also states no background location. Nothing to correct before submission.
+
+**Status is never colour alone.** The headline carries it in words, with a comment saying so, and
+the tone class is decoration on top of that.
+
+**The public kickoff already reads the squad's zone** — `formatKickoff(match.kickoffAt,
+match.timezone)`. CV-93 wired this surface correctly.
+
+**`publicHeadline` covers all eight statuses**, including both finished states and `draft`, and
+refuses to print a zero count — the CV-1 lesson is still held.
+
+### What this pass did not cover
+
+```
+/community-standards and /support   read for existence, not audited line by line against behaviour
+/matches/[id] and /squads           not covered at all
+signed-in home                       not covered
+every screen's spacing and rhythm    explicitly out of scope per the brief
+```
+
+**The owner's report was that the web "serves a very outdated looking version".** This pass found a
+truthfulness defect on the highest-traffic page; **it did not answer the visual question**, which
+needs a signed-in browser session no agent here has. Saying so rather than letting one row read as
+a clean bill of health.
+
+
 ## 2026-08-23 ✅ REVIEW ADDENDUM — CV-96's two observations are closed at `11b4d39`. **Signed.**
 
 **My earlier sign-off names `371b84e`; the tip is now `11b4d39`.** Both follow-up changes are a test
