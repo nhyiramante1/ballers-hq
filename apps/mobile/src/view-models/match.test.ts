@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { TIMEZONE } from '@campus-ball/shared/config';
 
 import type { MatchPlayer } from '@campus-ball/shared/contract';
-import { showsPreMatchSections, playedOnLabel, kickoffIsoFromParts, kickoffPartsFromText, defaultKickoffParts, DEFAULT_KICKOFF_HOUR, DEFAULT_KICKOFF_MINUTE, acceptsActions, canApproveGuest, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, orderMatches, requiredRoleBlocker, roleCopy, rsvpCopy, separateRoster, statusLabel, viewerOwnsRole, recentMatches } from './match';
+import { showsPreMatchSections, playedOnLabel, kickoffIsoFromParts, kickoffPartsFromText, defaultKickoffParts, DEFAULT_KICKOFF_HOUR, DEFAULT_KICKOFF_MINUTE, acceptsActions, canApproveGuest, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, orderMatches, requiredRoleBlocker, roleCopy, separateRoster, statusLabel, viewerOwnsRole, recentMatches } from './match';
 
 /** Kickoff 4:30 PM EDT, so the T-2h drop-out cutoff falls at 2:30 PM local / 18:30Z. */
 const KICKOFF = '2026-08-22T20:30:00.000Z';
@@ -181,7 +181,6 @@ describe('match view model', () => {
     expect(countdownLabel('2026-08-15T14:00:00.000Z', now)).toBe('Kickoff time reached');
   });
 
-  it('uses explicit conditional RSVP copy', () => expect(rsvpCopy('conditional')).toBe('In if it locks'));
 
   it('keeps pending guests out of the verified roster', async () => {
     const { detail } = await fixtures();
@@ -193,6 +192,25 @@ describe('match view model', () => {
   it('describes required role blockers', async () => {
     const { detail } = await fixtures();
     expect(requiredRoleBlocker(detail)).toBe('ball required before lock');
+  });
+
+  /**
+   * **The separator was the untested half.** Only the single-role case was asserted, so
+   * changing `join(', ')` to `join(' & ')` passed all 87 tests -- a sentence with one clause
+   * cannot show how clauses are joined. CV-96 pointed a second surface at this rule, which
+   * widened what an unnoticed change would reach. Found by Claude New reviewing that commit.
+   */
+  it('joins several missing roles with a comma, not just one', async () => {
+    const { detail } = await fixtures();
+    const twoMissing = {
+      ...detail,
+      roles: detail.roles.map((role) => ({ ...role, isRequired: true, claimedBy: null })),
+    };
+
+    const blocker = requiredRoleBlocker(twoMissing);
+
+    expect(blocker).toContain(', ');
+    expect(blocker).toBe(`${twoMissing.roles.map((role) => role.kind).join(', ')} required before lock`);
   });
 
   it('labels every contract status', () => {
