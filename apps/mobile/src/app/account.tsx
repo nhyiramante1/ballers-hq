@@ -293,6 +293,18 @@ export default function AccountScreen() {
 
       <View style={styles.help}>
         <ThemedText type="caption" themeColor="primary">HELP &amp; POLICIES</ThemedText>
+        {/*
+          CV-102. Unconditional, unlike the APPEARANCE section above — this always has
+          something to open, where ThemeToggle hides when a choice would not persist.
+          `?replay=1` tells the tour screen to return here rather than to Home when it
+          finishes, so replaying from Account does not strand you on the home screen.
+        */}
+        <ActionButton
+          label="Show me around"
+          tone="secondary"
+          accessibilityLabel="Replay the feature walkthrough"
+          onPress={() => router.push('/tour?replay=1' as never)}
+        />
         <ActionButton
           label="Support"
           tone="secondary"
