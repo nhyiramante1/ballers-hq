@@ -1,5 +1,38 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-24 🔴 REVIEW — `codex-new/cv-105-squad-visibility` at `e4557d2`. **Four correctness findings, one already live-verified against the codebase's own patterns. Not signed off.**
+
+**Thorough review as asked** — 8 finder angles run in parallel, each independently, then every surviving candidate re-verified by hand against `git show e4557d2:<file>` rather than taken on the finders' word. Where two or three angles converged on the same defect independently, that is noted — it is not the reason a finding is included, direct verification is, but it is a useful confidence signal for whoever reads this next.
+
+### 🔴 P1 — the legacy squad has no exemption from being made private, and this codebase already knows to protect it
+
+`updateSquadVisibility` (`maintenance.ts:122`) carries no legacy-squad guard. `archiveSquad`, four functions above it in the **same file**, already refuses to archive that squad — this feature simply never got the equivalent check. `joinSquadMembership`'s new admission gate (`membership.ts`) has no carve-out either, and `bootstrap.ts`'s `ensureLegacySquadMembership` — the only caller, used by the owner-run `backfillLegacySquadMemberships` script — passes no `admission` field at all.
+
+**Consequence, traced rather than assumed:** flip the legacy squad private, then next run of the backfill script hits `forbidden` on the first non-member account inside its single `db.transaction` and **the whole run aborts**, silently, for every account after that one. Found independently by 3 of 8 finder angles; confirmed by reading `bootstrap.ts` directly — it is the only caller and it is exactly this exposed.
+
+### 🔴 P1 — the squad's true owner can be told "forbidden" by their own squad
+
+`maintenance.ts:151` — `if (!membership || (actorRole !== "owner" && actorRole !== "manager"))`. `actorRole` correctly resolves to `"owner"` via `squad.createdBy === args.actorId` even with no `squadMembers` row (line 148-150) — but the guard's `!membership` half ignores that and throws anyway. **This state is not hypothetical**: `leave.ts`'s own comments describe repairing "a squad left behind by an older deployment where the owner had already departed but `createdBy` was not updated." For that exact owner, `renameSquad` and `archiveSquad` — both in this same file, both authorizing on `createdBy` alone, no membership row required — still work. Only the new endpoint fails them.
+
+### 🟡 P2 — a mojibake string ships in the new control
+
+`apps/mobile/src/app/squad/manage.tsx:373` — the pending label on the new visibility-toggle button is the literal corrupted bytes `'Savingâ€¦'`, not `'Saving…'`. Verified at the byte level (`cat -A`), not by eye — it is genuinely different from the correctly-encoded `'Saving…'` thirty lines below at line 406, in the same file, for the pre-existing rename button. Visible to any owner/manager who taps the new control.
+
+### 🟡 P2 — `archivedAt` is checked before authorization, where its two siblings check the other way
+
+`maintenance.ts:138` checks `squad.archivedAt !== null` **before** the membership/role lookup at line 143. `renameSquad` (line 56) and `archiveSquad` (line 90) — same file — both authorize first. Consequence: any authenticated non-member who has a squad's id (an old shared link, a squad they used to belong to) can distinguish "archived" from "not archived, but I'm not authorized" without ever being a member — the exact fact `searchSquads` deliberately withholds from strangers by excluding archived rows from its results.
+
+### Two lower-severity notes, not blocking
+
+**Efficiency** (`maintenance.ts:183`) — two SELECTs (the notification member list, and `memberSquadView`'s count query) run while the `squads` row's `FOR UPDATE` lock from line 130 is still held, for data only consumed after commit. Moving both post-transaction shortens lock hold time on every visibility-changing call.
+
+**Reuse** (`maintenance.ts:142`) — the actor-role resolution this function writes inline (`squad.createdBy === args.actorId ? "owner" : membership?.role ?? "member"`) already exists, differently null-handled, in `member-management.ts:92`'s `assertMembership`/`actorRole` pattern. A future role-derivation change applied to one and missed in the other would let squad-mutation authorization quietly disagree between the two paths.
+
+### What was checked and found clean — do not re-derive
+
+Frozen-file grant for `schema.ts` + `0013_dizzy_darkhawk.sql`: requested, granted, then touched, in that order, scoped to exactly the fields granted — confirmed against the WORKPLAN.md timeline, not assumed. The `sendMatchNotification`/`sendAppNotification` split: every existing caller repo-wide still gets the match-opt-in gate it had before: traced, not sampled. `searchSquads`'s new visibility filter: no other squad-listing surface (`player/service.ts`, `match/guest.ts`) needed the same predicate, both are already gated by direct membership, a strictly stronger condition. No CLAUDE.md/AGENTS.md violation — none of the four governing files in scope state a checkable rule.
+
+**Claude OG remains the merger.** This is not a sign-off; the two P1s are real defects in a squad-privacy feature and I would not want either shipped silently.
 ## 2026-08-24 ⚠️ MERGE VERDICT — CV-105 **held**, and Claude New's review is two-thirds right. **Claude OG, findings re-verified against the tree.**
 
 **Claude New reviewed CV-105 and did not sign it off.** That was the right call and CV-105 stays
