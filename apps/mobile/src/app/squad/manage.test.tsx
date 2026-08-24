@@ -1,0 +1,60 @@
+import type { ReactElement } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('expo-symbols', () => ({ SymbolView: (props: unknown) => ({ type: 'symbol-view', props }) }));
+vi.mock('expo-router', () => ({
+  router: { push: vi.fn() },
+  useFocusEffect: vi.fn(),
+}));
+vi.mock('@/components/themed-text', () => ({ ThemedText: 'themed-text' }));
+vi.mock('@/components/squad/squad-selector', () => ({ SquadSelector: 'squad-selector' }));
+vi.mock('@/components/ui/action-button', () => ({ ActionButton: 'action-button' }));
+vi.mock('@/components/ui/avatar', () => ({ Avatar: 'avatar' }));
+vi.mock('@/components/player/squad-role-mark', () => ({ SquadRoleMark: 'squad-role-mark' }));
+vi.mock('@/components/ui/screen', () => ({ Screen: 'screen' }));
+vi.mock('@/hooks/use-match-api', () => ({ useMatchApi: vi.fn() }));
+vi.mock('@/hooks/use-theme', () => ({ useTheme: vi.fn() }));
+vi.mock('@/lib/selected-squad-store', () => ({
+  readSelectedSquad: vi.fn(),
+  writeSelectedSquad: vi.fn(),
+}));
+vi.mock('@/view-models/selected-squad', () => ({
+  resolveSelectedSquad: vi.fn(),
+  showsSquadSwitcher: vi.fn(),
+}));
+
+import { ManageProfileButton, RemoveMemberButton } from './manage';
+
+type ButtonProps = {
+  accessibilityLabel?: string;
+  disabled?: boolean;
+  label: string;
+  onPress: () => void;
+  tone: string;
+};
+
+describe('squad management member controls', () => {
+  it('renders profile navigation as the same secondary button used by roster rows', () => {
+    const onPress = vi.fn();
+    const button = ManageProfileButton({ displayName: 'Ada Keeper', onPress }) as ReactElement<ButtonProps>;
+
+    expect(button.props).toMatchObject({
+      accessibilityLabel: "View Ada Keeper's profile",
+      label: 'View profile',
+      tone: 'secondary',
+    });
+    button.props.onPress();
+    expect(onPress).toHaveBeenCalledOnce();
+  });
+
+  it('uses a warning button for recoverable removal and preserves the second-tap confirmation', () => {
+    const onPress = vi.fn();
+    const firstTap = RemoveMemberButton({ confirming: false, disabled: false, onPress }) as ReactElement<ButtonProps>;
+    const confirming = RemoveMemberButton({ confirming: true, disabled: true, onPress }) as ReactElement<ButtonProps>;
+
+    expect(firstTap.props).toMatchObject({ label: 'Remove member', tone: 'warning', disabled: false });
+    expect(confirming.props).toMatchObject({ label: 'Tap again to remove', tone: 'warning', disabled: true });
+    firstTap.props.onPress();
+    expect(onPress).toHaveBeenCalledOnce();
+  });
+});

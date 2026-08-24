@@ -17,6 +17,37 @@ import { readSelectedSquad, writeSelectedSquad } from '@/lib/selected-squad-stor
 import { resolveSelectedSquad, showsSquadSwitcher } from '@/view-models/selected-squad';
 import { squadNameRefusal } from '@campus-ball/shared/squad';
 
+export function ManageProfileButton({ displayName, onPress }: {
+  displayName: string;
+  onPress: () => void;
+}) {
+  return (
+    <ActionButton
+      label="View profile"
+      accessibilityLabel={`View ${displayName}'s profile`}
+      tone="secondary"
+      onPress={onPress}
+      style={styles.memberControlButton}
+    />
+  );
+}
+
+export function RemoveMemberButton({ confirming, disabled, onPress }: {
+  confirming: boolean;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <ActionButton
+      label={confirming ? 'Tap again to remove' : 'Remove member'}
+      tone="warning"
+      disabled={disabled}
+      onPress={onPress}
+      style={styles.memberControlButton}
+    />
+  );
+}
+
 export default function ManageSquadScreen() {
   const api = useMatchApi();
   const theme = useTheme();
@@ -322,13 +353,10 @@ export default function ManageSquadScreen() {
                       {member.player.positions.length > 0 ? member.player.positions.join(' · ').toUpperCase() : 'No position'}
                       {member.player.jerseyNo === null ? '' : ` · #${member.player.jerseyNo}`}
                     </ThemedText>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`View ${member.player.displayName}'s profile`}
+                    <ManageProfileButton
+                      displayName={member.player.displayName}
                       onPress={() => router.push(`/player/${member.player.id}` as never)}
-                      style={styles.memberInlineAction}>
-                      <ThemedText type="smallBold" themeColor="primary">View profile</ThemedText>
-                    </Pressable>
+                    />
                   </View>
                   <View style={styles.memberActions}>
                     {member.role === 'member' && (
@@ -347,16 +375,11 @@ export default function ManageSquadScreen() {
                       </Pressable>
                     )}
                     {canRemove && (
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityState={{ disabled: pending }}
+                      <RemoveMemberButton
+                        confirming={confirmRemove === member.player.id}
                         disabled={pending}
                         onPress={() => { void remove(member); }}
-                        style={styles.memberInlineAction}>
-                        <ThemedText type="caption" themeColor={confirmRemove === member.player.id ? 'warning' : 'textSecondary'}>
-                          {confirmRemove === member.player.id ? 'Tap again to remove' : 'Remove member'}
-                        </ThemedText>
-                      </Pressable>
+                      />
                     )}
                   </View>
                 </View>
@@ -502,7 +525,8 @@ const styles = StyleSheet.create({
   inviteRow: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderBottomWidth: 1, paddingVertical: Spacing.one },
   memberCard: { minHeight: 126, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: Radius.md, padding: Spacing.compact },
   name: { fontSize: 18, lineHeight: 22, fontWeight: '800' },
-  memberActions: { maxWidth: 112, alignItems: 'flex-end', justifyContent: 'space-between' },
+  memberActions: { maxWidth: 128, alignItems: 'flex-end', justifyContent: 'space-between', gap: Spacing.one },
+  memberControlButton: { width: 128, paddingHorizontal: Spacing.one },
   memberInlineAction: { minHeight: 48, justifyContent: 'center' },
   memberToggle: { minHeight: 48, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: Radius.md },
   settingsPanel: { gap: Spacing.two, borderWidth: 1, borderRadius: Radius.md, padding: Spacing.two },

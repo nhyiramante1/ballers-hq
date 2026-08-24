@@ -1,5 +1,12 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-24 ✅ CODEX OG — CV-118: manage-tab actions now read as controls
+
+`View profile` now uses the same secondary `ActionButton` treatment as the squad roster instead of
+accent-coloured inline text. `Remove member` is a warning button before and during its existing two-tap
+confirmation. The tone is deliberate: removing membership is consequential enough to warrant
+warning emphasis, but it is recoverable by rejoining or reinvitation, so the irreversible `danger`
+tiers would overstate the consequence. No new tone was invented.
 ## 2026-08-24 ✅ CV-117 BUILT — Claude New. **The manager mark is a briefcase icon, not the letter "M".**
 
 `player-badge.tsx`'s `manager` entry now renders `SymbolView` — `briefcase.fill` on iOS, `work` on
