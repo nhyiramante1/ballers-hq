@@ -1,5 +1,38 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-24 🔍 CODEX OG CV-103 — findings before fixes. **Tone follows consequence, not verbs.**
+
+The inventory covered every `ActionButton` caller in `apps/mobile`, the raw `Pressable` controls
+on the named screens, and the web button variants. CV-101's RSVP re-join and share-icon slot are
+explicitly excluded. Palette and token files remain frozen.
+
+| Row | Finding | Intended correction |
+| --- | --- | --- |
+| CV-103A · P1 | `ExperienceEntry` renders **two primary buttons** at once. The same demo action is already secondary on Home and Sign in. | Keep real-account sign-in primary; demote the demo entrance consistently. |
+| CV-103B · P1 | Check-in's unavailable and success states paint **Back / Back to match** primary; missing-match paints **Back home** primary. These are exits, which is exactly what `secondary` means. | Make all three exits secondary. |
+| CV-103C · P1 | A denied location permission leaves **I'm here** primary even though it can only fail again, while the only action that can repair the state—**Open Settings**—is secondary. | Render one viable primary: Open Settings. Restore I'm here after permission can be requested again. |
+| CV-103D · P1 | Rejecting a pending guest uses `dangerSoft`, the irreversible shared tier. Rejection deletes a request the guest can make again; it is serious but reversible. | Use `warning`; keep recoverable Remove neutral per CV-80's explicit non-finding. |
+| CV-103E · P1 | **Block player** is secondary beside warning-coloured Report. Blocking changes mutual discovery and invitations, but can be reversed. | Use `warning`, matching “serious, not irreversible.” |
+| CV-103F · P1 | The host-successor step gives green to **Drop out anyway / pass to most reliable**, encouraging departure and producing a second meaning for primary immediately after the RSVP control. | Use `warning` for the consequential departure choices; keep Never mind as the secondary escape. |
+| CV-103G · P2 | Create's two dependency **Try again** controls are secondary—the known leftover from CV-80—while the unusable Call the ball remains primary below them. Both dependencies can fail together, so flipping both tones would create two primaries. | Coalesce the visible recovery to one primary at the first failed dependency and hide the unusable submit until required resources recover. |
+
+### Deliberate non-findings / owner rows
+
+- **CV-101-owned:** the out-state re-join tone and share button stay untouched.
+- **Recoverable row actions:** Remove, Approve, View profile, Claim/Release, Vouch, Invite, and named
+  successor choices remain low-emphasis. Recolouring them from a verb would repeat CV-80's exact
+  mistake; making every repeated row action green or amber would make the hierarchy worse.
+- **Neutral inline-action gap:** the locked five-tone vocabulary has no separate neutral inline
+  tier, and this brief forbids inventing a sixth. Existing low-emphasis row actions therefore keep
+  the secondary visual treatment even though they are not literal exits. Solving the naming gap is
+  a primitive/API decision, not permission to hand-tune colours at call sites.
+- **External policy/account navigation:** Support, Privacy, Community standards, Account, and View
+  profile leave the current subject and remain secondary. They are not the screen's purpose.
+- **Selection controls:** position, RSVP, venue, team mode, and lineup choices use green as a
+  selected-state carrier with explicit spoken selected/checked state. They are not competing
+  primary actions and are not recoloured.
+- **Irreversible tiers are correct:** account deletion stays `danger`; match cancellation and squad
+  archival stay `dangerSoft`; squad departure stays `warning`.
 ## 2026-08-24 ✅ CV-102's copy IS owner-confirmed — recorded late, which is the part worth keeping
 
 > **RATIFIED DIRECTLY BY THE OWNER, 2026-08-24: *"tour copy is okay"*.** Claude OG held this
