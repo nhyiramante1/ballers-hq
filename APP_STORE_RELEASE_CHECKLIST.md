@@ -73,8 +73,7 @@ Production check-ins require location verification.
   - [x] embedded-browser visual handoff now identifies the captured bottom-bar open-in-browser
     icon with concise escape instructions while preserving the ordinary-browser primary CTA
     (2026-08-22; still needs Snapchat/device confirmation).
-- [ ] **Deploy** N3 state-aware scheduled reminders. **Merged 2026-08-22 at `ab79a99`** (`6036807`, `60487b7` beneath it); deploy remains open, which is why this box stays unticked. Filling, locked and at-risk
-  matches must receive truthful copy; cancelled or stale jobs must remain silent.
+- [x] **Deploy** N3 state-aware scheduled reminders. **Merged 2026-08-22 at `ab79a99`** (`6036807`, `60487b7` beneath it) and **deployed — verified against production 2026-08-24**, which is the correction: this box read unticked for two days on nothing but its own stale prose, and CV-104 then inherited the error and re-reported "not deployed" from the checklist rather than from the world. `GET /api/webhooks/qstash/reminder` answers **405** in production — the route exists and refuses the method — while a route that does not exist answers **404** (`/api/health`, used as the control). N3 is `apps/web` only, so a web deploy carries it; nothing here waits on an EAS build. **Still unproven by observation:** that filling, locked and at-risk matches receive truthful copy and that cancelled or stale jobs stay silent — deployment is not delivery, and that is a device-pass observation.
 - [x] **Development-only surfaces removed from both apps** — mobile `dev/design-system`, `dev/formations`, `sign-in-trace`, the typed check-in coordinates and the `?preview=1` flag (`d6a40dc`); web `dev/og-preview` and `dev/themes` (CN-A3). Verified nothing links to `/dev/` in either app.
 - [x] ~~Remove development-only controls, traces, scratch query flags, placeholder copy and~~
   unreachable legacy surfaces from the production experience.
