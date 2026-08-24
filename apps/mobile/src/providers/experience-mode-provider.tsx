@@ -23,6 +23,12 @@ const ExperienceModeContext = createContext<ExperienceModeContextValue | null>(n
  * route without being asked again, while reopening the app gives an unsigned visitor the
  * honest choice again. An existing authenticated session skips the choice altogether.
  */
+/**
+ * How long the entry screen waits before offering the choices anyway. The session request is
+ * **not** cancelled when this elapses — see the effect below.
+ */
+const SESSION_PROBE_MS = 1500;
+
 export function ExperienceModeProvider({ children }: PropsWithChildren) {
   const authClient = useAuthClient();
   const pathname = usePathname();
@@ -31,23 +37,41 @@ export function ExperienceModeProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     let active = true;
-    // The entry screen must remain useful when the auth service is asleep or unreachable.
-    // A retained session normally resolves immediately; after this short window, show the
-    // choices and let an actual sign-in surface any connectivity issue explicitly.
-    Promise.race([
-      authClient.getSession(),
-      new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500)),
-    ])
+
+    /**
+     * **A slow answer is not a missing session — CV-114, owner-reported 2026-08-24.**
+     *
+     * This raced `getSession()` against a 1500 ms timer and treated the timer winning exactly
+     * like "no session": `setMode('real')` never fired, so the entry screen appeared and the
+     * person signed in again. **The account was never signed out.** Production shows the
+     * damage — one account with eleven session rows created every day or two, almost all with
+     * `updated_at === created_at`, meaning they were issued and then never used again.
+     *
+     * The window exists for a real reason and is kept: the entry screen must stay usable when
+     * the auth service is unreachable. What changes is that **losing the race no longer decides
+     * anything.** The real request stays alive, and if it comes back with a session the app
+     * switches to the real account then — so a cold serverless start or a slow phone network
+     * costs a moment on the choices screen instead of a login.
+     */
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (active && !settled) setCheckingSession(false);
+    }, SESSION_PROBE_MS);
+
+    authClient.getSession()
       .then((session: { data?: unknown } | null | undefined) => {
+        settled = true;
         if (active && session?.data) setMode('real');
       })
       .catch(() => {
         // A visitor can still browse the bundled demo if the auth service is unavailable.
+        settled = true;
       })
       .finally(() => {
+        clearTimeout(timer);
         if (active) setCheckingSession(false);
       });
-    return () => { active = false; };
+    return () => { active = false; clearTimeout(timer); };
   }, [authClient]);
 
   return (

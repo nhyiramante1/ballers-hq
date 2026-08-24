@@ -1,5 +1,58 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-24 🔴 CV-114 — **the phone was never signed out. It timed out and gave up.** Owner-reported, and my first diagnosis was wrong.
+
+**Correcting CV-113 before it misleads anyone.** I diagnosed the logout as Better Auth's seven-day
+default expiry, and the owner said no — *"sometimes I have less than 7 day logout, like 2 day or
+maybe a day."* That killed the theory, and looking at production instead of the config found the
+real one.
+
+### The evidence, before the explanation
+
+```
+Nhyira Mante   11 session rows      every other user   1 each
+almost every row   updated_at === created_at  -> issued, then never used again
+created           Aug 15, 15, 17, 22, 22, 23, 24, 24 ...
+```
+
+**Eleven sign-ins is eleven times the app decided there was no session.** And sessions that are
+never refreshed are sessions the server was never successfully asked about.
+
+### The cause
+
+`experience-mode-provider.tsx` raced the session lookup against a 1500 ms timer:
+
+```ts
+Promise.race([ authClient.getSession(), timeout(1500) → null ])
+  .then((session) => { if (session?.data) setMode('real'); })
+```
+
+**Losing the race is indistinguishable from having no account.** The timer resolves `null`,
+`session?.data` is falsy, `setMode('real')` never fires, the entry screen appears — and a person who
+was signed in the whole time signs in again, minting the twelfth session row.
+
+**1500 ms is not a generous budget for this call.** Warm, the endpoint answers in 0.21–0.57 s
+(measured against production just now). Cold, a serverless function that has not been hit for a day
+is seconds, and a phone on campus wifi adds more. The comment above the race even says it exists for
+*"when the auth service is asleep"* — the case it was written for is the case it mishandles.
+
+### The fix
+
+The window stays, because the entry screen must remain usable when auth is unreachable. **What
+changes is that losing the race no longer decides anything**: the real request is no longer
+cancelled, and if it returns a session the app switches to the real account then. A cold start now
+costs a moment on the choices screen instead of a login.
+
+### What this means for CV-113
+
+**The ninety-day session is still worth having and is not the fix.** It addresses a real seven-day
+ceiling; it would not have stopped a single one of those eleven re-logins, because none of them were
+expiries. Both ship — one raises the ceiling, this one stops the app forgetting a session it holds.
+
+**Not reviewed by anyone but its author.** Same rule I opened CV-112 about; this needs an
+independent look before it can be called done.
+
+
 ## 2026-08-24 → OWNER — CV-113: **you are being logged out every 7 days, and it is one missing config block.** Tenth amendment requested.
 
 **Owner-reported: the phone logs out after a while.** Diagnosed against production rather than
