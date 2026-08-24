@@ -346,8 +346,14 @@ export default function MatchDetailScreen() {
             </>
           ) : (
             <>
+              {/*
+                Owner copy change 2026-08-24. The old line — "Nobody can be un-cancelled, so this
+                asks first" — explained the confirmation dialog rather than the decision, and its
+                subject was wrong: nobody is being cancelled, a match is. This states what calling
+                it off does to the people expecting to play, which is the thing worth pausing over.
+              */}
               <ThemedText themeColor="textSecondary">
-                Nobody can be un-cancelled, so this asks first.
+                Calling this off tells everyone the match is not happening. It cannot be undone.
               </ThemedText>
               {/*
                 **`dangerSoft`, though this tap only opens the confirmation — CV-80 finding 1,

@@ -85,6 +85,22 @@ export function ActionButton({
           : tone === 'dangerSoft' ? theme.onDangerSoft
             : theme.onWarning;
 
+  /**
+   * **`secondary` carries a border; the filled tones do not — owner-reported 2026-08-24.**
+   *
+   * `secondary`'s fill is `backgroundSelected` (`panelRaised`, `#35403b`), which reads as a
+   * control against the screen's own `background` (`#0f1612`) and **disappears against a panel**
+   * (`backgroundElement`, `#242e29`) — one lightness step apart. CV-103A correctly demoted the
+   * demo entrance to `secondary` to stop two primaries competing, but that button sits inside a
+   * raised card, so the demotion made it read as plain text rather than as a button.
+   *
+   * The fix belongs here rather than on that screen: **any** `secondary` on a panel had the same
+   * problem, and the surface a button lands on is not something its caller should have to reason
+   * about. The border costs the filled tones nothing — they carry their own contrast — so it is
+   * scoped to the one tone that needs it.
+   */
+  const outlined = tone === 'secondary';
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -94,6 +110,7 @@ export function ActionButton({
       style={(state) => [
         styles.button,
         { backgroundColor },
+        outlined && { borderWidth: 1, borderColor: theme.border },
         (state.pressed || disabled) && styles.dimmed,
         typeof style === 'function' ? style(state) : style,
       ]}
