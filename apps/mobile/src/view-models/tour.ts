@@ -14,26 +14,16 @@
  * could disagree.
  */
 
-/**
- * **A type-only import, deliberately.** `SymbolViewProps['name']` is the strict union
- * `ActionButtonIcon` also aliases — CV-101's review found that a loose `{ ios: string, ... }`
- * mapping lets a caller name a symbol that does not exist, and this module wants that same
- * compile-time guarantee. `import type` is erased entirely before this file reaches a runner,
- * unlike a value import of `SymbolView` itself — CV-101 found that reading `__DEV__` at module
- * load breaks vitest's test *collection* for anything that transitively imports it, which is
- * why `rsvp-control.test.tsx` needs `vi.mock('expo-symbols', …)`. A type-only import triggers
- * none of that: it is erased before this file reaches a runner, so this keeps the "no React
- * Native imports" promise the docblock above makes while still getting the strict typing.
- */
-import type { SymbolViewProps } from 'expo-symbols';
+import type { MatchPlayer, PlayerSummary, Squad } from '@campus-ball/shared/contract';
 
-export type TourIcon = SymbolViewProps['name'];
+export const TOUR_PREVIEW = ['match', 'rsvp', 'squad', 'player', 'lineup'] as const;
+export type TourPreview = (typeof TOUR_PREVIEW)[number];
 
 export type TourCard = {
   id: string;
   title: string;
   body: string;
-  icon: TourIcon;
+  preview: TourPreview;
 };
 
 /**
@@ -41,34 +31,113 @@ export type TourCard = {
  * version — the dispatch's own acceptance test: "assert a bumped version re-shows, so a future
  * card addition actually reaches existing users rather than only new ones."
  */
-export const CURRENT_TOUR_VERSION = 1;
+export const CURRENT_TOUR_VERSION = 2;
 
 export const TOUR_CARDS: readonly TourCard[] = [
   {
     id: 'call-ball',
     title: 'Call a match',
     body: 'Start a match — pick a pitch and a time, and your squad gets the call.',
-    icon: { ios: 'sportscourt', android: 'sports_soccer', web: 'sports_soccer' },
+    preview: 'match',
   },
   {
     id: 'say-if-in',
     title: "Say if you're in",
     body: "Tap in, tap out. Turning up is the one thing this app remembers about you.",
-    icon: { ios: 'checkmark.circle', android: 'check_circle', web: 'check_circle' },
+    preview: 'rsvp',
   },
   {
     id: 'your-squad',
     title: 'Your squad',
     body: 'Find your group or start one. Everything you play runs through it.',
-    icon: { ios: 'person.3', android: 'groups', web: 'groups' },
+    preview: 'squad',
   },
   {
     id: 'your-player-card',
     title: 'Your player card',
     body: 'Your shirt, your reliability, your rating. Show up and it shows.',
-    icon: { ios: 'person.crop.square', android: 'badge', web: 'badge' },
+    preview: 'player',
+  },
+  {
+    // CV-107's proposed fifth card. The owner must confirm this copy before the branch ships.
+    id: 'build-lineup',
+    title: 'Build the lineup',
+    body: 'Generate balanced teams, then move players into the shape your match needs.',
+    preview: 'lineup',
   },
 ] as const;
+
+/** Static, local-only subjects for the real components rendered by the tour. */
+export const TOUR_PLAYER: PlayerSummary = {
+  id: '00000000-0000-4000-8000-00000000a001',
+  displayName: 'Jordan Mensah',
+  nickname: 'Jords',
+  avatarUrl: null,
+  snapHandle: null,
+  positions: ['mid', 'fwd'],
+  jerseyNo: 10,
+  rating: 84,
+  isProvisional: false,
+  matchesPlayed: 18,
+  badge: 'usually',
+  showRate: 0.83,
+  punctualityMinutes: -3,
+};
+
+export const TOUR_SQUADS: Squad[] = [
+  tourSquad('b001', 'Calvin Ballers', 'calvin-ballers', 24),
+  tourSquad('b002', 'Monday 5v5', 'monday-5v5', 12),
+];
+
+export const TOUR_LINEUP: MatchPlayer[] = [
+  tourLineupPlayer('1', 'Jordan Mensah', 'a', 'gk', 1, ['mid']),
+  tourLineupPlayer('2', 'Ama Boateng', 'a', 'def', 4, ['def']),
+  tourLineupPlayer('3', 'Micah Owens', 'a', 'fwd', 9, ['fwd']),
+  tourLineupPlayer('4', 'Noah Mensimah', 'b', 'gk', 12, ['gk']),
+  tourLineupPlayer('5', 'Samira Cole', 'b', 'def', 6, ['def', 'mid']),
+  tourLineupPlayer('6', 'Eli Parker', 'b', 'fwd', 11, ['fwd']),
+];
+
+function tourSquad(suffix: string, name: string, handle: string, memberCount: number): Squad {
+  return {
+    id: `00000000-0000-4000-8000-00000000${suffix}`,
+    name,
+    handle,
+    memberCount,
+    isArchived: false,
+    isOwner: false,
+    viewerRole: 'member',
+    timezone: 'America/Detroit',
+  };
+}
+
+function tourLineupPlayer(
+  suffix: string,
+  displayName: string,
+  team: 'a' | 'b',
+  position: 'gk' | 'def' | 'mid' | 'fwd',
+  jerseyNo: number,
+  preferredPositions: Array<'gk' | 'def' | 'mid' | 'fwd'>,
+): MatchPlayer {
+  return {
+    id: `00000000-0000-4000-8000-00000000c00${suffix}`,
+    userId: `00000000-0000-4000-8000-00000000d00${suffix}`,
+    displayName,
+    avatarUrl: null,
+    rsvp: 'in',
+    rsvpAt: '2026-08-24T16:00:00.000Z',
+    source: 'app',
+    isVerified: true,
+    checkedInAt: null,
+    attendance: 'unknown',
+    team,
+    lineupSlot: { position, ordinal: 1 },
+    badge: 'usually',
+    rating: 80 + Number(suffix),
+    jerseyNo,
+    preferredPositions,
+  };
+}
 
 /**
  * Whether this device should be shown the tour.

@@ -1,3 +1,4 @@
+import { matchPlayerSchema, playerSummarySchema, squadSchema } from '@campus-ball/shared/contract';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -10,6 +11,9 @@ import {
   previousTourIndex,
   primaryControlLabel,
   TOUR_CARDS,
+  TOUR_LINEUP,
+  TOUR_PLAYER,
+  TOUR_SQUADS,
   tourStepNumber,
 } from './tour';
 
@@ -38,31 +42,25 @@ describe('needsTour', () => {
 });
 
 describe('TOUR_CARDS', () => {
-  it('stays within the brief\'s 4–5 card range', () => {
-    // "Keep it to 4–5. A carousel that outlasts its welcome gets skipped, which defeats the
-    // point." A sixth card added without revisiting that constraint is a finding, not a feature.
-    expect(TOUR_CARDS.length).toBeGreaterThanOrEqual(4);
-    expect(TOUR_CARDS.length).toBeLessThanOrEqual(5);
+  it('stays within CV-107\'s five-or-six-card range', () => {
+    expect(TOUR_CARDS.length).toBeGreaterThanOrEqual(5);
+    expect(TOUR_CARDS.length).toBeLessThanOrEqual(6);
   });
 
-  /**
-   * **What this cannot assert, and why that is the stronger check rather than a gap.**
-   * `TourIcon` is `SymbolViewProps['name']` — a union of a tri-platform object and a bare SF
-   * Symbol string — so a runtime test cannot narrow it to read `.ios`/`.android`/`.web` without
-   * defeating the type the way a loose `{ ios: string, … }` mapping already was found to. The
-   * real guarantee — no card names a symbol that does not exist on its platform — is enforced
-   * by `tsc` checking every literal in `TOUR_CARDS` against that same strict union at this
-   * file's own definition site, which a runtime length check could never catch (a typo that
-   * still produces a non-empty string would pass one and fail the other). This just asserts
-   * every card actually has an icon at all.
-   */
-  it('gives every card an icon', () => {
-    for (const card of TOUR_CARDS) expect(card.icon).toBeDefined();
+  it('gives every card one real-component preview', () => {
+    const previews = TOUR_CARDS.map((card) => card.preview);
+    expect(new Set(previews).size).toBe(previews.length);
   });
 
   it('has a unique id per card, since the screen will key React lists on it', () => {
     const ids = TOUR_CARDS.map((card) => card.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('keeps every real-component preview subject on the production contract', () => {
+    expect(playerSummarySchema.safeParse(TOUR_PLAYER).success).toBe(true);
+    expect(squadSchema.array().safeParse(TOUR_SQUADS).success).toBe(true);
+    expect(matchPlayerSchema.array().safeParse(TOUR_LINEUP).success).toBe(true);
   });
 });
 
@@ -93,7 +91,7 @@ describe('nextTourIndex / previousTourIndex — clamped, not wrapped', () => {
    * **A carousel that loops from the last card back to the first reads as broken, not as a
    * feature.** This is the property that rules that out: advancing from the last index must
    * stay put, and retreating from the first index must stay put. A wrap would send someone who
-   * just finished reading card 4 straight back to card 1 with no visual cue that anything
+   * just finished reading the last card straight back to card 1 with no visual cue that anything
    * different happened.
    */
   it('refuses to advance past the last card', () => {
