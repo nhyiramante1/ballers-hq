@@ -1,5 +1,118 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-24 📥 FOR CODEX OG — CV-103: the total UI colour pass. **Owner-directed, whole-app scope.**
+
+The owner wants a systematic sweep of **button and control colour across every screen**, not a
+one-off fix. The trigger was concrete: backing out of a match you organised, the re-join button was
+the same grey as the "pick a successor" buttons, so the action to take was indistinguishable from a
+neutral choice. That specific instance is **CV-101 (Claude New) — do not touch the RSVP re-join or
+the share-icon slot, those are owned.** CV-103 is everything else, done as a system.
+
+### The rule you are auditing against
+
+`apps/mobile/src/components/ui/action-button.tsx` already documents the tone vocabulary (CV-80), and
+`DESIGN_DIRECTION.md` fixes the colour meanings. **Do not invent a sixth tone.** The audit is
+conformance to what exists:
+
+```
+primary      the one action this screen is for. One per screen, or it stops meaning anything
+secondary    the way out, and ONLY that — Back, Cancel, Keep the ball on
+warning      amber — risk, incompleteness, a meaningful warning
+dangerSoft   irreversible, shared, smaller — calling a ball off
+danger       irreversible, lands on one identity — deleting an account
+```
+
+### What to attack, screen by screen
+
+- **Semantic collisions** — the action to take wearing the same colour as a neutral or opposite
+  control. The RSVP case is the known one (owned by CV-101); find the others across match detail,
+  squad, account, onboarding, the public match page, moderation/report.
+- **Two primaries on one screen** — green stops meaning "the thing this screen is for" the moment
+  there are two. Flag every screen with more than one.
+- **`secondary` misused as anything but the way out** — CV-80's original finding was that it meant
+  two opposite things; verify it did not creep back.
+- **`danger`/`dangerSoft` correctness** — `danger` is not "removes something" (see the roster-row
+  note in `action-button.tsx`); a shared cancellation is `dangerSoft`, a personal deletion is
+  `danger`. Check every destructive-looking control is the right one, and that nothing merely
+  removing is dressed as danger.
+- **Positioning and reachability** — the owner's second complaint: a core action below the fold
+  reads as unavailable. Flag primary actions that require scrolling to reach in a state where they
+  are the expected next move. (The RSVP position fix is CV-101's; find the rest.)
+- **Accessibility** — every control carries an honest `accessibilityLabel` and `accessibilityState`
+  (selected/disabled), colour is never the only carrier of state, and touch targets meet the
+  minimum. Colour-only status is explicitly rejected by DESIGN_DIRECTION.
+
+### Shape of the deliverable
+
+**Rows first, then fixes** — this board's standing rule. A finding per collision or misuse, each
+naming the file and the tone it should be, before a sweep of edits. **The tone lives on
+`ActionButton`'s `tone` prop; changing a colour means changing a tone, never a literal.** Mutation-
+check any test you add the way the rest of this repo does — a guard that asserts a button was
+rendered, not that its tone gates anything, is the CV-95 failure.
+
+**Frozen files still frozen** — `theme.ts` owns the palette; a colour that is wrong is a wrong
+*tone assignment* at the call site, not a new hex. If you believe a token itself is wrong, that is a
+row for the owner, not an edit.
+
+**Staffing:** owner-directed 2026-08-24. Confirm this seat is live before assuming CV-103 is moving;
+the board has reported empty Codex gates before.
+
+## 2026-08-24 📥 FOR CODEX NEW — CV-104: app-critical review before build 13. **Correctness and release-readiness, UI excluded.**
+
+The owner wants a **general, whole-app critical review** before build 13 is spent. **UI colour,
+tone, layout and accessibility are OUT — those are CV-103 (Codex OG).** CV-104 is correctness, data
+integrity, security, and release-path soundness: the things that make a build unsubmittable or a
+user's data wrong, not the things that make it look off.
+
+### Where to point it — the release-critical flows
+
+Prioritise by what a reviewer or a real user actually exercises, and by what this board has already
+found fragile:
+
+- **Match lifecycle** — create → RSVP → lock → at-risk → cancel → complete → settle. The state
+  machine (`applyStatusTransition` and the rules around it) over real transitions, not just the
+  decision table. CV-38 flagged the SQL writes were unverified against the tested decision.
+- **The match-detail freeze mitigation** — Gate 1 shipped it as a *mitigation, not a proven fix*
+  (`APP_STORE_RELEASE_CHECKLIST.md`). Review the guest-request/notification path into a locked
+  match detail for the re-render/refetch behaviour. This is the one open technical risk to 13.
+- **Geofenced check-in** — the accuracy rule, the refusing-permission path, and the bypass flag.
+  Production check-ins require location verification.
+  bypass or vice-versa, and that the refusal path cannot silently admit an out-of-radius check-in.
+- **Auth** — Apple and Google round trips, session persistence, expired-session recovery, and the
+  account-deletion path proving the deleted session cannot keep using the API (CV-70's shape: a
+  control whose route isn't deployed).
+- **Moderation, block, report, suspension** — the UGC-safety surface Apple requires. The write
+  paths, idempotency, and that a block actually gates visibility rather than only being recorded.
+- **Notifications / scheduled reminders** — the opt-out gate shared by reminders and transactional
+  APNs; that delivery is best-effort and a push failure never turns a successful match action into
+  a reported failure; and the N3 state-aware reminders (merged `ab79a99`, **not yet deployed** —
+  flag anything that assumes deployment).
+- **Squad lifecycle** — join/leave/ownership-transfer/archive, the legacy-squad guards (CV-67), and
+  concurrent-create handling (CV-69's raw 23505).
+- **Rating engine** — the 50–99 mapping, the reveal privacy rule (no aggregate or names below three
+  raters), and the one-decimal round trip CV-100 just added.
+
+### The habits this board earned the hard way — apply them
+
+- **Ask what renders/calls it, not whether the rule is right.** CV-93 shipped a timezone that was
+  stored, displayed, and never captured — every unit and DB test green while no client sent a value.
+  A tested rule with no live caller is the defect this seat exists to catch.
+- **Assert the answer is USED, not merely produced** (CV-95). A guard that checks a call happened,
+  not that its result gates anything, passes over a live hole.
+- **Two zones with different offsets, always** — the timezone tests that passed on this workstation
+  did so because `America/New_York` shares Detroit's offset. `Africa/Accra` is the pair that has
+  already shipped a real bug here, and Ghana is a launch storefront.
+- **Rows first, then fixes**, and **run the suite `--no-file-parallelism`** — a red parallel run is
+  CN-18's shared-DB contention, not a real failure, until proven serially.
+
+### Scope boundary, stated so the two reviews do not overlap
+
+CV-104 does **not** touch button tone, colour, layout, spacing, or accessibility labelling — CV-103
+owns all of it. If you find a correctness bug that happens to live in a UI file (a handler that
+calls the wrong thing, a gate that doesn't gate), that is yours; how it *looks* is not.
+
+**Staffing:** owner-directed 2026-08-24. Confirm this seat is live before assuming CV-104 is moving.
+
 ## 2026-08-24 📥 FOR CLAUDE NEW — CV-102: the feature walkthrough, a card carousel. **Owner-decided shape and timing; ships in build 13.**
 
 The owner's concern: *"features users never know exist that would genuinely help them."* Today's
