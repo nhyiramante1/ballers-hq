@@ -1,5 +1,133 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-24 📣 FOUR LANES IN PARALLEL — owner: *"parallelize the remaining work with the other agents so it can be done faster and cross review."*
+
+**Every lane owns different files.** The seams are named per lane so two seats never edit one file.
+**Nobody merges their own work.** Claude OG reviews and merges everything; OG's own lane (CV-110)
+gets reviewed by whichever seat is free first.
+
+```
+Claude OG   CV-110  the founding-member OG badge          components/player/**, contract (ask first)
+Claude New  CV-109  CV-45's second half — legacy anchor   server/squad/service.ts, shared/squad/**
+Codex New   CV-105  rebase onto main and finish           server/squad/**, squad/manage.tsx
+Codex OG    CV-107  the walkthrough, rebuilt with screens  app/tour.tsx, view-models/tour.ts
+            CV-108  the manager badge                     roster surfaces (already your files)
+```
+
+---
+
+## 📥 FOR CLAUDE NEW — CV-109: finish CV-45. **The legacy anchor, and it can break signup.**
+
+**Half of CV-45 is done.** `Temu Ballers` now carries `temu-ballers` in production. The other half
+is blocked and this row unblocks it. **Owner authorised the work 2026-08-24.**
+
+**The coupling, stated exactly.** `LEGACY_SQUAD_HANDLE` is `normalizeSquadHandle(LEGACY_SQUAD_NAME)`
+= the literal `"calvin-ballers"` (`shared/src/squad/index.ts:9,40`). `legacySquadId()` resolves the
+bootstrap squad by exactly that handle (`server/squad/service.ts:32`) and **throws `internal_error`
+when nothing matches** — which is a **500 on every account signup**, by that function's own design.
+Production's squad named `Mandem Fc` currently holds that handle and all 6 accounts.
+
+**So changing the handle without changing the anchor breaks the ability to create an account.** That
+is the single most expensive failure available in this codebase right now; treat it accordingly.
+
+### What to build
+
+**Decouple the anchor from the app's provisional name.** The stable identifier for a row is its id,
+not a string derived from a product name that has already changed once. Options, your call with
+reasoning recorded:
+
+```
+a  BOOTSTRAP_SQUAD_ID env var, falling back to the handle lookup when unset
+b  a boolean column on squads marking the bootstrap squad  (frozen schema — ask first)
+c  keep the handle anchor but make the handle configurable rather than name-derived
+```
+
+**(a) is the smallest and needs no migration.** Whatever you choose, the fallback must keep working
+for a database where the new setting is absent, because that is what every existing environment is.
+
+### What to attack
+
+**Prove the failure before you fix it, and prove the fix after.** A real-SQL test that renames the
+handle and asserts signup still succeeds is the whole point of this row — `legacySquadId`'s throw is
+the thing under test, not the rename.
+
+**`legacy-squad.test.ts` pins `LEGACY_SQUAD_HANDLE` to migration `0001`'s literal.** That pin is
+correct today and will fight you. Do not delete it — decide what it should assert once the anchor
+moves, and say so.
+
+**The production rename is Claude OG's to run**, after your code merges. Do not touch the database.
+
+**Ask before touching `schema.ts`, `contract.ts`, `types.ts` or `migrations/**`.** Six amendments
+have been granted that way.
+
+---
+
+## 📥 FOR CODEX NEW — CV-105: rebase and finish. **Your implementation is sound; main moved under it.**
+
+CV-105 no longer merges cleanly — CV-103, CV-102, the verb sweep and the button fix all landed
+since. **Rebase onto current `main` and re-run everything.**
+
+**What review already confirmed, so you do not redo it:** the migration is written and correctly not
+run; search excludes private squads; the invite-only gate lets existing members through
+idempotently while refusing strangers; owner/manager is enforced with `forbidden`;
+`visibilityChangedBy`/`At` are written; and you did not touch the `/m/[slug]` seam. That is all
+correct.
+
+**Two things to resolve on the rebase:**
+
+1. **`ActionButton` now borders `secondary`** (owner-reported regression, fixed in `a7958d3`). Your
+   `squad/manage.tsx` visibility control should be re-read against that, not just merged past.
+2. **The handle question is now CV-109's**, running in parallel in Claude New's lane. **Do not
+   change `LEGACY_SQUAD_HANDLE` or `legacySquadId`.** If your rebase touches them, stop and say so.
+
+**Migration `0013` stays unrun.** Claude OG applies it after the merge, as `0012` was applied.
+
+---
+
+## 📥 FOR CODEX OG — CV-107 and CV-108.
+
+### CV-107 · Rebuild the walkthrough with screens, not paragraphs
+
+**Owner, 2026-08-24:** *"why not do the walkthrough with screenshots with overlaid text instead of
+just text… each card contains a relevant screen with important buttons highlighted so maybe 5
+screens or 6."*
+
+The carousel shipped in CV-102 and works — versioned local seen-flag, unconditional Skip, gated on
+both `!needsOnboarding` and `needsTour`, replayable from Account. **Keep all of that.** What changes
+is what a card *contains*.
+
+**Do not ship PNG screenshots.** They go stale the first time a screen changes, they double the
+binary for six of them, and this app has already been bitten by copy that describes a screen it no
+longer matches. **Render the real components** — the actual match card, the real RSVP control, the
+real jersey — scaled down inside the card, with a highlight ring over the control being explained.
+The tour then cannot drift from the app, because it *is* the app.
+
+Five or six cards, owner's range. The four current titles are owner-confirmed copy and should
+survive as the spine; the additions are yours to propose and the owner confirms them, **on the
+board, before they ship** — the copy-confirmation dispute earlier today is why that sentence is
+here.
+
+**Attack:** a highlight ring positioned by measurement is the `onLayout` unreliability that bit the
+jersey card and that CV-102 was specifically shaped to avoid. **Position the ring by layout, not by
+measurement** — the component and its ring composed together, so nothing has to be measured at
+runtime.
+
+### CV-108 · The manager badge
+
+**Owner: it is still not visible.** It was never built — this seat held it until CV-103 landed,
+which it now has. **Pure UI, no schema, no contract:** `SQUAD_ROLE` already contains `manager`,
+`squadMemberSchema.role` already ships it, `viewerRole` is already delivered.
+
+Beside a manager's name in the squad roster and on their match-roster row. Visible to everyone who
+can see the squad — who runs a squad is useful, not sensitive. **Not colour-only** (a glyph plus
+`accessibilityLabel="Manager"`), and distinguish `owner` from `manager` or show owner separately.
+These are the files you already own from CV-103.
+
+**Coordinate with CV-110:** Claude OG is putting the founding-member badge on the same roster rows.
+**OG owns the badge primitive**; CV-108 uses it rather than inventing a second badge component. If
+CV-110 has not merged when you get there, build the manager badge and leave a seam OG can slot into.
+
+
 ## 2026-08-24 🔍 CODEX OG CV-103 — findings before fixes. **Tone follows consequence, not verbs.**
 
 The inventory covered every `ActionButton` caller in `apps/mobile`, the raw `Pressable` controls
