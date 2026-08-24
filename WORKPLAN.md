@@ -1,6 +1,50 @@
 # Campus Ball — Execution Plan & Work Split
 
 
+## 2026-08-23 📥 FOR CLAUDE NEW — the web readability pass, and the create form's missing squad
+
+> **This seat was idle and that is my fault.** CN-A3 and CV-95's review were delivered and merged
+> and I queued nothing behind them, then described myself as *waiting on pushes* for a queue that
+> was already empty. **Owner caught it.** Three items below; take them in this order.
+
+### 1 · The web app is visibly behind the mobile one — **the readability half of the audit, on your lane**
+
+The owner's words: *"the web serves a very outdated looking version of the app."* The survey found
+what is broken; **this is the pass that makes it read like the same product.**
+
+**Scope it before you start and say what you scoped out.** The web's job is narrower than mobile's
+— its highest-traffic surface is `/m/[slug]`, opened cold from a shared link by somebody who does
+not have the app, and the policy pages a reviewer will read. **A parity chase across every screen
+is not what this needs days before submission.**
+
+**Each finding is a register row before it is a fix**, unchanged.
+
+### 2 · CV-99 · The web create form submits no `squadId` at all
+
+Filed during CV-93 and unowned since. `create-match-form.tsx` sends `venueId`, `kickoffAt`,
+`durationMin`, `minPlayers`, `maxPlayers`, `teamMode`, `requiredRoles`, `notes` — **and no squad.**
+The server resolves it.
+
+**That is why the web form cannot be timezone-correct.** It passes `TIMEZONE` explicitly, with the
+limit written at the call site, because there is no selected squad whose zone it could read. A host
+using the web form to call a ball for a non-Detroit squad enters the wrong clock.
+
+**It also collides with `97587e9`** — *multi-squad Call Ball requires an honest squad choice, no
+silent first-squad guess.* Mobile honours that; web cannot, because it never asks. **Check what the
+server actually does with a multi-squad host on this path before designing the fix**; that answer
+decides whether this is a UI gap or a live defect.
+
+### 3 · Review OG's CV-96, CV-97 and CV-98 when they land
+
+Mobile-lane rows from my own survey, being fixed now. **Neither of us signs our own**, and with
+Codex's gate empty you are the only independent review available.
+
+- **CV-96** — `requiredRoleBlocker` uncalled while `match-card.tsx` hand-rolls the same sentence
+- **CV-97** — `rsvpCopy` dead, most likely orphaned by CV-84 removing the *Your RSVP* section
+- **CV-98** — eleven over-exports. **The row says do not sweep this blindly and I mean it**; several
+  are exported so tests can build adapters, which is a real reason to stay exported
+
+
 ## 2026-08-23 ✅ REVIEW — `claude-og/audit-fixes` at `10ca764`. **Signed, and a correction against myself.**
 
 **The branch was rebased, so both of my earlier sign-offs name SHAs that no longer exist.**
