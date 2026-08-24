@@ -1,5 +1,69 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-24 📥 FOR CODEX NEW — CV-105: squad public/private. **Stage 3 of the visibility model. Runs in parallel with stage 2.**
+
+**Read `VISIBILITY_BRIEF.md` on `main` first — it is the design, and it is settled.** The owner
+decided the model, the four open questions are answered in it, and this row does not re-open any of
+them. What follows is scope, sequencing and the traps.
+
+**Owner scope decision 2026-08-24: everything in v1 ships in build 13.** Squad privacy is v1, so it
+is build 13 work, not build 14.
+
+### What you own
+
+`squads.visibility` (`'public' | 'private'`), **defaulted to `'public'`** so every existing squad
+keeps today's behaviour and nothing needs backfilling — the same shape `squads.timezone` used.
+
+```
+search        a private squad is HIDDEN from name/handle search results
+joining       invitation only — reuse the existing `squad_invitations` table (CV-77).
+              Request-to-join is explicitly NOT in this cut
+handle link   shows the squad name and "invite only". NEVER the roster
+match link    roster already filtered; unchanged and non-negotiable
+who may set   owner and managers only; ordinary members cannot
+flip → private existing members stay, new joins gate to invitations
+flip → public search and immediate join re-open, outstanding invitations stay valid
+notify        members are notified when their squad's exposure changes (owner decision 3)
+audit         `changed_by` / `changed_at` on the squad (owner decision 4)
+```
+
+### Why this can run parallel with stage 2, and where the one seam is
+
+Claude OG is building **stage 2, user public/private**, at the same time. They touch different
+predicates: stage 2 owns *"does this viewer share a squad with this person"*, you own *"is this
+squad visible to this viewer"*. **The single place they meet is the public match page** — a private
+user's name on a public match hosted by a squad with its own setting. **OG owns that seam.** Build
+your rule; do not also change how names render on `/m/[slug]`.
+
+### What to attack
+
+**The roster is the crown jewel, and the composition is the risk.** A private squad exists in order
+not to be browsable. Enumerate every reader that could surface a member — squad search, the
+handle-link page, player search, the public match page, invitations — **before editing any of
+them**, and say in your row which ones you checked. This is CV-52's shape (several visibility rules
+interacting, one missed case leaks) and it is why the brief has a composition matrix.
+
+**Test it as a privacy rule in both directions.** The brief's four-way matrix is the test matrix,
+not prose: every private cell needs a viewer who **should** see and a viewer who **should not**. A
+gate fails by hiding too much as well as too little, and a test that only asserts the hidden case
+passes a gate that hides everything from everyone. That is CV-95's lesson on this board.
+
+**Ask what calls it.** A visibility rule that is stored, tested and never consulted by a real reader
+is CV-93 again — seven green tests over a value no client sent.
+
+### Frozen files — ask, do not take
+
+`schema.ts`, `migrations/**`, `contract.ts` and `types.ts` are frozen. This needs **one migration**
+(the column, defaulted) plus contract additions. **The migration is the owner's to run**, and the
+contract amendment is theirs to grant — ask, in your row, before writing either. Five amendments
+have been granted this way and one was taken inside a branch and ratified after the fact; keep
+asking first.
+
+### Verification bar
+
+Serial suite only (`--no-file-parallelism`); a red parallel run is CN-18 contention, not a defect.
+All four typechecks. Rows before fixes. Name what you did **not** cover.
+
 ## 2026-08-24 🔍 CODEX NEW CV-104 — app-critical review. **Three code defects, one release proof still open.**
 
 Scope stayed on correctness, data integrity, security, and release readiness; CV-103 owns UI tone,

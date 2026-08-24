@@ -202,6 +202,57 @@ Build only when Gates 1–3's binary-affecting work is consolidated and locally 
 ## Gate 6 — quota slot 14: release candidate
 
 Production check-ins require location verification.
+
+### The on-site protocol — run this at the pitch with the build 13 binary
+
+**The flag is server-side only** (`apps/web/src/lib/env.ts`; the app never reads it, it only renders
+what the server returns). So this runs against **build 13 — no new binary, no EAS slot.** Flipping
+it is a Vercel env change plus a redeploy.
+
+**Before leaving for the pitch**
+
+1. Create a match at that venue whose kickoff is timed so you arrive inside the window. **Check-in
+   opens 30 minutes before kickoff and closes at kickoff + duration** (`CHECKIN_LEAD_MS`); outside
+   that you get *"Check-in is not open"* and learn nothing about the fence.
+Production check-ins require location verification.
+3. **Tell any off-site testers first.** With the flag off, nobody away from a venue can check in —
+   this is production, and it affects everyone, not just you.
+
+**At the pitch, in this order.** Test 2 is the one the gate exists for.
+
+```
+1  INSIDE, success      Stand on the pitch. Check in.
+                        PASS: it succeeds AND the notice "Recorded without a location check"
+                        is ABSENT. That absence is how you know the flag actually took effect —
+                        it is the only on-screen difference between verified and bypassed.
+
+2  OUTSIDE, refusal     Walk well clear — 300 m+, not 130 m. Attempt check-in.
+   ** the whole gate **  PASS: "You are too far from this venue."
+                        Go well outside deliberately: the radii are 120 / 120 / 220 m and GPS
+                        drift near the boundary produces an ambiguous result that proves nothing.
+
+3  POOR ACCURACY        Indoors or under heavy cover, attempt check-in.
+                        PASS: "Your location is not precise enough yet. Move into an open area
+                        and try again."
+                        NOTE: accuracy is checked BEFORE distance, so in a bad-signal spot you
+                        will see this instead of "too far". That is correct, not a bug — and
+                        since CV-104 the server enforces it independently of the app.
+
+4  PERMISSION DENIED    Deny location permission, attempt check-in.
+                        PASS: "Location permission is required to verify that you are at the
+                        venue," with a working Settings escape.
+
+5  BOUNDARY (optional)  Around 100-110 m out, note what happens. Informational only — never
+                        treat a boundary result as pass or fail.
+```
+
+**After the pass**
+
+- If off-site beta testing still needs to continue, the flag may go back **on** temporarily — but
+  **the release candidate must be built and shipped with it off**, and this protocol must have
+  passed before that.
+- Record which venue, which radius, and the actual outcome of test 2. *"Checked in fine"* is not
+  the evidence this gate wants; the refusal is.
 - [ ] Freeze feature work; permit only reviewed release-blocking corrections.
 - [ ] Build from clean, current `origin/main`, record the source commit and use the production
   EAS profile with auto-submit.
