@@ -114,6 +114,8 @@ function tourSquad(suffix: string, name: string, handle: string, memberCount: nu
     isArchived: false,
     isOwner: false,
     viewerRole: 'member',
+    // CV-105's column. The tour's sample squads are ordinary public ones.
+    visibility: 'public',
     timezone: 'America/Detroit',
   };
 }
