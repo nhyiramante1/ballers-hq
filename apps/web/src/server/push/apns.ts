@@ -44,12 +44,23 @@ export function apnsHost(environment: ApnsEnvironment): string {
   return APNS_HOSTS[environment];
 }
 
-export type PushNotification = {
+type PushNotificationCopy = {
   title: string;
   body: string;
-  /** Deep-link target, read by the app when the notification is tapped. */
-  slug: string;
 };
+
+export type PushNotification = PushNotificationCopy & (
+  | {
+      /** Match slug retained for installed builds that predate URL payloads. */
+      slug: string;
+      url?: string;
+    }
+  | {
+      /** Non-match deep-link target. */
+      url: string;
+      slug?: never;
+    }
+);
 
 /**
  * Apple's envelope.
@@ -59,6 +70,7 @@ export type PushNotification = {
  * sense Apple means, and claiming otherwise is how an app earns a summary demotion.
  */
 export function notificationBody(notification: PushNotification): string {
+  const url = notification.url ?? `/m/${notification.slug}`;
   return JSON.stringify({
     aps: {
       alert: { title: notification.title, body: notification.body },
@@ -66,8 +78,8 @@ export function notificationBody(notification: PushNotification): string {
     },
     // Expo Router reads this when a notification is tapped. Keep `slug` beside it so an
     // older installed build can still understand notifications created during the rollout.
-    url: `/m/${notification.slug}`,
-    slug: notification.slug,
+    url,
+    ...(notification.slug ? { slug: notification.slug } : {}),
   });
 }
 

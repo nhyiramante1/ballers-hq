@@ -166,7 +166,24 @@ export default function ManageSquadScreen() {
     } finally { setPending(false); }
   }
 
+  async function changeVisibility() {
+    if (!squad || (squad.viewerRole !== 'owner' && squad.viewerRole !== 'manager')) return;
+    const visibility = squad.visibility === 'public' ? 'private' : 'public';
+    setPending(true); setError(null); setNotice(null);
+    try {
+      const updated = await api.updateSquadVisibility(squad.id, { visibility });
+      setSquad(updated);
+      setMine((current) => current.map((candidate) => candidate.id === updated.id ? updated : candidate));
+      setNotice(visibility === 'private'
+        ? `${updated.name} is now invite only and hidden from squad search.`
+        : `${updated.name} is now searchable and open to immediate joins.`);
+    } catch (caught) {
+      setError(caught instanceof ApiClientError ? caught.message : 'Could not change squad visibility.');
+    } finally { setPending(false); }
+  }
+
   const viewerRole = squad?.viewerRole ?? (squad?.isOwner ? 'owner' : 'member');
+  const canManageVisibility = viewerRole === 'owner' || viewerRole === 'manager';
   const visibleMembers = showAllMembers ? members : members.slice(0, 4);
 
   return (
@@ -356,6 +373,32 @@ export default function ManageSquadScreen() {
                 {showAllMembers ? 'View less' : `View more · ${members.length - 4} remaining`}
               </ThemedText>
             </Pressable>
+          )}
+
+          {canManageVisibility && (
+            <View style={[styles.settingsPanel, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
+              <View style={styles.settingsCopy}>
+                <ThemedText type="section">Squad visibility</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {squad.visibility === 'private'
+                    ? 'Private squads stay out of search. New members must accept an invitation.'
+                    : 'Public squads appear in search and players can join immediately.'}
+                </ThemedText>
+              </View>
+              <ThemedText type="caption" themeColor={squad.visibility === 'private' ? 'warning' : 'primary'}>
+                {squad.visibility.toUpperCase()}
+              </ThemedText>
+              <ActionButton
+                label={pending
+                  ? 'Saving…'
+                  : squad.visibility === 'private'
+                    ? 'Make squad public'
+                    : 'Make squad private'}
+                tone="warning"
+                disabled={pending || squad.isArchived}
+                onPress={() => { void changeVisibility(); }}
+              />
+            </View>
           )}
 
           {squad.isOwner && (

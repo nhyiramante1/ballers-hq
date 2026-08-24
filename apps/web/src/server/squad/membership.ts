@@ -45,6 +45,7 @@ export async function listMySquads(db: Db, userId: string): Promise<Squad[]> {
       role: squadMembers.role,
       archivedAt: squads.archivedAt,
       timezone: squads.timezone,
+      visibility: squads.visibility,
       memberCount,
     })
     .from(squads)
@@ -61,15 +62,16 @@ export async function listMySquads(db: Db, userId: string): Promise<Squad[]> {
     isOwner: row.createdBy === userId,
     viewerRole: row.createdBy === userId ? "owner" : row.role,
     timezone: row.timezone,
+    visibility: row.visibility,
   }));
 }
 
 /**
  * Global search over name and handle.
  *
- * **Returns `SquadSearchResult`, never `Squad`.** This answers a stranger — the brief makes
- * squads searchable so joining needs no invitation — so it carries a name, a handle and a
- * size, and nothing about who is in it. The two are separate schemas rather than one being a
+ * **Returns `SquadSearchResult`, never `Squad`.** This answers a stranger about public squads,
+ * so it carries a name, a handle and a size, and nothing about who is in it. Private squads are
+ * excluded before shaping. The two are separate schemas rather than one being a
  * subset of the other precisely so a field added to the member view cannot arrive here by
  * accident, which is how `publicMatchSchema` was nearly widened in CB-12.
  *
@@ -106,6 +108,7 @@ export async function searchSquads(db: Db, query: string): Promise<SquadSearchRe
     .where(and(
       isNull(squads.archivedAt),
       isNull(squads.suspendedAt),
+      eq(squads.visibility, "public"),
       or(ilike(squads.name, pattern), ilike(squads.normalizedHandle, pattern)),
     ))
     .orderBy(squads.name)
@@ -171,6 +174,7 @@ export async function createSquad(
         isOwner: true,
         viewerRole: "owner",
         timezone: squad.timezone,
+        visibility: squad.visibility,
       };
     });
   } catch (error) {
@@ -190,7 +194,7 @@ export function isUniqueConstraintViolation(error: unknown): boolean {
 }
 
 /**
- * Joining, which is immediate and needs nobody's permission — the brief's v1 decision.
+ * Public joining is immediate; private joining is admitted only by invitation acceptance.
  *
  * **Idempotent by conflict clause rather than by a read-then-write.** `schema.ts` declares a
  * unique `(squad_id, user_id)` index, so `onConflictDoNothing` lets the database settle a
@@ -227,6 +231,7 @@ export async function joinSquad(
       isOwner: squad.createdBy === args.userId,
       viewerRole: squad.createdBy === args.userId ? "owner" : "member",
       timezone: squad.timezone,
+      visibility: squad.visibility,
     };
   });
 }
@@ -236,7 +241,7 @@ export async function joinSquad(
  * existing-account backfill.
  *
  * Kept transaction-safe rather than making the bootstrap insert `squad_members` directly:
- * immediate membership, archived-squad refusal, and idempotency are one operation. The
+ * admission policy, archived-squad refusal, and idempotency are one operation. The
  * caller owns the transaction because Better Auth must create the user, profile, and first
  * membership atomically, while the public `joinSquad` operation opens its own transaction.
  */
@@ -247,6 +252,8 @@ export async function joinSquadMembership(
     userId: string;
     /** Only Better Auth's user-creation transaction may precede the account insert. */
     accountIsBeingCreated?: boolean;
+    /** Explicit internal paths that may admit a new member to a private squad. */
+    admission?: "open" | "invitation" | "bootstrap";
   },
 ): Promise<{ squad: typeof squads.$inferSelect; inserted: boolean }> {
   /**
@@ -281,6 +288,20 @@ export async function joinSquadMembership(
   }
   if (squad.archivedAt !== null) {
     throw new ApiError("squad_archived", "This squad has been archived");
+  }
+
+  if (squad.visibility === "private"
+    && args.admission !== "invitation"
+    && args.admission !== "bootstrap") {
+    const [existingMembership] = await db.select({ id: squadMembers.id })
+      .from(squadMembers)
+      .where(and(
+        eq(squadMembers.squadId, args.squadId),
+        eq(squadMembers.userId, args.userId),
+      ));
+    if (!existingMembership) {
+      throw new ApiError("forbidden", "This squad is invite only");
+    }
   }
 
   const inserted = await db.insert(squadMembers)

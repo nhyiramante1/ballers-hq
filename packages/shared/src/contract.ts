@@ -22,6 +22,7 @@ import {
   TEAM,
   TEAM_MODE,
   SQUAD_ROLE,
+  SQUAD_VISIBILITY,
   MIN_RATERS_TO_APPLY,
   PROFILE_VISIBILITY,
 } from "./types";
@@ -378,6 +379,8 @@ export const squadSchema = z.object({
    */
   isOwner: z.boolean(),
   viewerRole: z.enum(SQUAD_ROLE),
+  /** The squad's discovery and admission rule. */
+  visibility: z.enum(SQUAD_VISIBILITY),
   /** The zone this squad kickoffs are read in. See squadRefSchema. */
   timezone: z.string(),
 });
@@ -485,6 +488,12 @@ export const renameSquadInput = z.object({
   name: z.string().trim().min(2).max(40),
 });
 export type RenameSquadInput = z.infer<typeof renameSquadInput>;
+
+/** Owner/manager update of whether a squad is discoverable and open-join. */
+export const updateSquadVisibilityInput = z.object({
+  visibility: z.enum(SQUAD_VISIBILITY),
+});
+export type UpdateSquadVisibilityInput = z.infer<typeof updateSquadVisibilityInput>;
 
 /* ------------------------------------------------------------------ *
  * Public-safety moderation
@@ -936,14 +945,15 @@ export const routes = {
   /** `GET` lists the squads you belong to; `POST` creates one and joins you to it. */
   squads: "/api/squads",
   /**
-   * Global, and that is the product decision rather than an implementation detail: the brief
-   * makes squads searchable by anybody so joining needs no invitation. The response is
+   * Global discovery of public squads. Private squads never reach this response. The response is
    * `squadSearchResultSchema`, which is deliberately narrower than `Squad` — a stranger sees
    * a name, a handle and a size, never a roster.
    */
   searchSquads: (query: string) => `/api/squads/search?q=${encodeURIComponent(query)}`,
   /** `PATCH` renames; `DELETE` performs the one-way V1 archive. */
   squad: (squadId: string) => `/api/squads/${squadId}`,
+  /** Owner/manager visibility update, separated from owner-only rename. */
+  squadVisibility: (squadId: string) => `/api/squads/${squadId}/visibility`,
   joinSquad: (squadId: string) => `/api/squads/${squadId}/join`,
   leaveSquad: (squadId: string) => `/api/squads/${squadId}/leave`,
   /**

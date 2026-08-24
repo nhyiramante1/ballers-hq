@@ -1,15 +1,22 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { accounts, events, squadMembers, squads, type Db } from "@campus-ball/db";
-import type { RenameSquadInput, Squad } from "@campus-ball/shared";
+import type {
+  RenameSquadInput,
+  Squad,
+  SquadRole,
+  SquadVisibility,
+  UpdateSquadVisibilityInput,
+} from "@campus-ball/shared";
 import { normalizeSquadHandle } from "@campus-ball/shared/squad";
 import { ApiError } from "../errors";
 import type { DbLike } from "../match/repository";
 import { acceptableName } from "../moderation/name-filter";
 
-async function ownerSquadView(
+async function memberSquadView(
   db: DbLike,
   squad: typeof squads.$inferSelect,
-  ownerId: string,
+  viewerId: string,
+  viewerRole: SquadRole,
 ): Promise<Squad> {
   const [counted] = await db.select({ value: sql<number>`count(*)::int` })
     .from(squadMembers)
@@ -23,9 +30,10 @@ async function ownerSquadView(
     handle: squad.normalizedHandle,
     memberCount: counted?.value ?? 0,
     isArchived: squad.archivedAt !== null,
-    isOwner: squad.createdBy === ownerId,
-    viewerRole: "owner",
+    isOwner: squad.createdBy === viewerId,
+    viewerRole,
     timezone: squad.timezone,
+    visibility: squad.visibility,
   };
 }
 
@@ -51,7 +59,7 @@ export async function renameSquad(
     if (squad.archivedAt !== null) {
       throw new ApiError("squad_archived", "This squad has been archived");
     }
-    if (squad.name === name) return ownerSquadView(tx, squad, args.ownerId);
+    if (squad.name === name) return memberSquadView(tx, squad, args.ownerId, "owner");
 
     await tx.update(squads).set({ name }).where(eq(squads.id, args.squadId));
     await tx.insert(events).values({
@@ -60,7 +68,7 @@ export async function renameSquad(
       userId: args.ownerId,
       payload: { squadId: args.squadId, before: squad.name, after: name },
     });
-    return ownerSquadView(tx, { ...squad, name }, args.ownerId);
+    return memberSquadView(tx, { ...squad, name }, args.ownerId, "owner");
   });
 }
 
@@ -82,7 +90,7 @@ export async function archiveSquad(
     if (squad.createdBy !== args.ownerId) {
       throw new ApiError("forbidden", "Only the squad owner can archive it");
     }
-    if (squad.archivedAt !== null) return ownerSquadView(tx, squad, args.ownerId);
+    if (squad.archivedAt !== null) return memberSquadView(tx, squad, args.ownerId, "owner");
 
     await tx.update(squads).set({ archivedAt: now }).where(eq(squads.id, args.squadId));
     await tx.insert(events).values({
@@ -91,6 +99,100 @@ export async function archiveSquad(
       userId: args.ownerId,
       payload: { squadId: args.squadId },
     });
-    return ownerSquadView(tx, { ...squad, archivedAt: now }, args.ownerId);
+    return memberSquadView(tx, { ...squad, archivedAt: now }, args.ownerId, "owner");
+  });
+}
+
+export type SquadVisibilityChange = {
+  squad: Squad;
+  notification: {
+    memberIds: string[];
+    squadName: string;
+    visibility: SquadVisibility;
+  } | null;
+};
+
+/**
+ * Changes discovery and admission together under the squad lock.
+ *
+ * The same lock is taken by `joinSquadMembership`, so a concurrent public join either commits
+ * before the flip and remains an existing member, or observes `private` and is refused. There is
+ * no interval where search says private while admission still behaves as public.
+ */
+export async function updateSquadVisibility(
+  db: Db,
+  args: {
+    squadId: string;
+    actorId: string;
+    input: UpdateSquadVisibilityInput;
+    now?: Date;
+  },
+): Promise<SquadVisibilityChange> {
+  const now = args.now ?? new Date();
+  return db.transaction(async (tx) => {
+    const [squad] = await tx.select().from(squads)
+      .where(eq(squads.id, args.squadId))
+      .for("update");
+    if (!squad) throw new ApiError("squad_not_found", "Squad not found");
+    if (squad.suspendedAt !== null) throw new ApiError("squad_not_found", "Squad not found");
+
+    const [membership] = await tx.select({ role: squadMembers.role })
+      .from(squadMembers)
+      .where(and(
+        eq(squadMembers.squadId, args.squadId),
+        eq(squadMembers.userId, args.actorId),
+      ));
+    const actorRole: SquadRole | null = squad.createdBy === args.actorId
+      ? "owner"
+      : membership?.role ?? null;
+    if (actorRole !== "owner" && actorRole !== "manager") {
+      throw new ApiError("forbidden", "Only squad owners and managers can change visibility");
+    }
+    if (squad.archivedAt !== null) {
+      throw new ApiError("squad_archived", "This squad has been archived");
+    }
+
+    if (squad.visibility === args.input.visibility) {
+      return {
+        squad: await memberSquadView(tx, squad, args.actorId, actorRole),
+        notification: null,
+      };
+    }
+
+    const updated = {
+      ...squad,
+      visibility: args.input.visibility,
+      visibilityChangedBy: args.actorId,
+      visibilityChangedAt: now,
+    };
+    await tx.update(squads).set({
+      visibility: args.input.visibility,
+      visibilityChangedBy: args.actorId,
+      visibilityChangedAt: now,
+    }).where(eq(squads.id, args.squadId));
+    await tx.insert(events).values({
+      kind: "squad.visibility_changed",
+      matchId: null,
+      userId: args.actorId,
+      payload: {
+        squadId: args.squadId,
+        before: squad.visibility,
+        after: args.input.visibility,
+      },
+    });
+    const memberIds = await tx.select({ userId: squadMembers.userId })
+      .from(squadMembers)
+      .where(eq(squadMembers.squadId, args.squadId));
+
+    return {
+      squad: await memberSquadView(tx, updated, args.actorId, actorRole),
+      notification: {
+        memberIds: memberIds
+          .map((member) => member.userId)
+          .filter((userId) => userId !== args.actorId),
+        squadName: squad.name,
+        visibility: args.input.visibility,
+      },
+    };
   });
 }

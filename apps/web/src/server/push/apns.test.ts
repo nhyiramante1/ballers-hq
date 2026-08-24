@@ -77,6 +77,17 @@ describe("notificationBody", () => {
     };
     expect(body.aps).not.toHaveProperty("slug");
   });
+
+  it("supports a non-match route without inventing a legacy match slug", () => {
+    const body = JSON.parse(notificationBody({
+      title: "Squad updated",
+      body: "Mandem FC is now private.",
+      url: "/squads",
+    })) as Record<string, unknown>;
+
+    expect(body.url).toBe("/squads");
+    expect(body).not.toHaveProperty("slug");
+  });
 });
 
 describe("apnsHost", () => {

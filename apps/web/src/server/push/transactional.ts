@@ -4,33 +4,38 @@ import type { ApnsSender, PushNotification } from "./apns";
 
 export type PushDeliveryResult = { sent: number; failed: number; retired: number };
 
-/** The shared recipient gate: live profile, opted in, and registered for Apple's transport. */
+/** The shared recipient gate: live profile and Apple's transport, plus match opt-in when asked. */
 export async function enabledIosDevices(
   db: Db,
   userIds: readonly string[],
+  options: { requiresMatchOptIn?: boolean } = {},
 ): Promise<{ token: string; lastSeenAt: Date }[]> {
   const uniqueUserIds = [...new Set(userIds)];
   if (uniqueUserIds.length === 0) return [];
+  const eligibility = [
+    inArray(pushTokens.userId, uniqueUserIds),
+    eq(pushTokens.platform, "ios"),
+    ...(options.requiresMatchOptIn === false
+      ? []
+      : [eq(profiles.matchNotificationsEnabled, true)]),
+  ];
   return db.select({ token: pushTokens.token, lastSeenAt: pushTokens.lastSeenAt })
     .from(pushTokens)
     .innerJoin(profiles, eq(profiles.userId, pushTokens.userId))
-    .where(and(
-      inArray(pushTokens.userId, uniqueUserIds),
-      eq(pushTokens.platform, "ios"),
-      eq(profiles.matchNotificationsEnabled, true),
-    ));
+    .where(and(...eligibility));
 }
 
 /** Best-effort post-commit delivery, including guarded retirement of dead tokens. */
-export async function sendMatchNotification(
+export async function sendAppNotification(
   db: Db,
   sender: ApnsSender | null,
   userIds: readonly string[],
   notification: PushNotification,
+  options: { requiresMatchOptIn?: boolean } = {},
 ): Promise<PushDeliveryResult> {
   if (!sender) return { sent: 0, failed: 0, retired: 0 };
   try {
-    const devices = await enabledIosDevices(db, userIds);
+    const devices = await enabledIosDevices(db, userIds, options);
     if (devices.length === 0) return { sent: 0, failed: 0, retired: 0 };
     const results = await sender(devices.map((device) => device.token), notification);
     const seenAt = new Map(devices.map((device) => [device.token, device.lastSeenAt]));
@@ -53,4 +58,14 @@ export async function sendMatchNotification(
     // The durable action has already committed; notification failure cannot undo it.
     return { sent: 0, failed: 1, retired: 0 };
   }
+}
+
+/** Match events obey the Account screen's match-notification preference. */
+export function sendMatchNotification(
+  db: Db,
+  sender: ApnsSender | null,
+  userIds: readonly string[],
+  notification: PushNotification,
+): Promise<PushDeliveryResult> {
+  return sendAppNotification(db, sender, userIds, notification, { requiresMatchOptIn: true });
 }

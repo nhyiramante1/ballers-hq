@@ -29,6 +29,7 @@ const squad = {
   isOwner: true,
   viewerRole: "owner" as const,
   timezone: "America/Detroit",
+  visibility: "public" as const,
 };
 const context = { params: Promise.resolve({ id: squadId }) };
 

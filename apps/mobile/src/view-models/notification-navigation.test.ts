@@ -11,9 +11,14 @@ describe('notificationRoute', () => {
     expect(notificationRoute({ slug: 'ball-123' })).toBe('/m/ball-123');
   });
 
+  it('opens the one non-match route used for squad-change notices', () => {
+    expect(notificationRoute({ url: '/squads' })).toBe('/squads');
+  });
+
   it('refuses unrelated and malformed destinations', () => {
     expect(notificationRoute({ url: 'https://example.com' })).toBeNull();
     expect(notificationRoute({ url: '/account' })).toBeNull();
+    expect(notificationRoute({ url: '/squads/private-team' })).toBeNull();
     expect(notificationRoute({ slug: '../account' })).toBeNull();
     expect(notificationRoute(null)).toBeNull();
   });
@@ -31,5 +36,12 @@ describe('notificationDestination', () => {
     const refresh = vi.fn(() => false);
 
     expect(notificationDestination({ slug: 'another-match' }, refresh)).toBe('/m/another-match');
+  });
+
+  it('does not pass a squad route to the focused-match refresh seam', () => {
+    const refresh = vi.fn(() => false);
+
+    expect(notificationDestination({ url: '/squads' }, refresh)).toBe('/squads');
+    expect(refresh).not.toHaveBeenCalled();
   });
 });

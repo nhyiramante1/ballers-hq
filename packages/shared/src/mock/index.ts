@@ -31,6 +31,7 @@ import type {
   RsvpInput,
   TransferHostInput,
   UpdateProfileInput,
+  UpdateSquadVisibilityInput,
   UserBlock,
   Venue,
 } from "../contract";
@@ -39,6 +40,7 @@ import {
   createSquadInput,
   guestTapInInput,
   renameSquadInput,
+  updateSquadVisibilityInput,
   updateProfileInput,
 } from "../contract";
 import { expectedTurnout, showRate } from "@campus-ball/shared/reliability";
@@ -189,9 +191,11 @@ export interface MatchApi {
   createSquad(input: CreateSquadInput): Promise<Squad>;
   /** Owner-only display rename. The stable handle is immutable. */
   renameSquad(squadId: string, input: RenameSquadInput): Promise<Squad>;
+  /** Owner/manager discovery and admission update. */
+  updateSquadVisibility(squadId: string, input: UpdateSquadVisibilityInput): Promise<Squad>;
   /** Owner-only one-way archival; memberships and match history remain. */
   archiveSquad(squadId: string): Promise<Squad>;
-  /** Immediate and unconditional in v1: no invitation, no approval, no permission. */
+  /** Immediate for public squads; private squads admit new members through invitations. */
   joinSquad(squadId: string): Promise<Squad>;
   /** CV-77. Ask somebody into a squad you are in. `inviteeId` is a user id. */
   inviteToSquad(squadId: string, inviteeId: string): Promise<void>;
@@ -278,6 +282,7 @@ function toSquad(squad: MockSquad, viewerId: string): Squad {
     timezone: squad.timezone,
     isOwner: squad.createdBy === viewerId,
     viewerRole,
+    visibility: squad.visibility,
   };
 }
 
@@ -1505,6 +1510,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       return state.squads
         .filter((squad) =>
           squad.archivedAt === null &&
+          squad.visibility === "public" &&
           (squad.name.toLowerCase().includes(needle) || squad.handle.includes(needle)))
         .map((squad) => ({
           id: squad.id,
@@ -1548,6 +1554,9 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
         memberIds: [state.currentUserId],
         memberRoles: { [state.currentUserId]: "owner" as const },
         archivedAt: null,
+        visibility: "public" as const,
+        visibilityChangedBy: null,
+        visibilityChangedAt: null,
         // Mirrors the server: the offer is resolved rather than trusted, so the mock cannot
         // hold a zone the real one would have rejected.
         timezone: resolveSquadTimeZone(input.timezone),
@@ -1577,6 +1586,32 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       return toSquad(squad, state.currentUserId);
     },
 
+    async updateSquadVisibility(squadId, input) {
+      const squad = state.squads.find((candidate) => candidate.id === squadId);
+      if (!squad) throw new ApiClientError("squad_not_found", "Squad not found");
+      if (squad.archivedAt !== null) {
+        throw new ApiClientError("squad_archived", "This squad has been archived");
+      }
+      const actorRole = mockSquadRole(squad, state.currentUserId);
+      if (!squad.memberIds.includes(state.currentUserId) ||
+        (actorRole !== "owner" && actorRole !== "manager")) {
+        throw new ApiClientError(
+          "forbidden",
+          "Only squad owners and managers can change visibility",
+        );
+      }
+      const parsed = updateSquadVisibilityInput.safeParse(input);
+      if (!parsed.success) {
+        throw new ApiClientError("validation_failed", "Visibility must be public or private");
+      }
+      if (squad.visibility !== parsed.data.visibility) {
+        squad.visibility = parsed.data.visibility;
+        squad.visibilityChangedBy = state.currentUserId;
+        squad.visibilityChangedAt = state.now.toISOString();
+      }
+      return toSquad(squad, state.currentUserId);
+    },
+
     async archiveSquad(squadId) {
       const squad = state.squads.find((candidate) => candidate.id === squadId);
       if (!squad) throw new ApiClientError("squad_not_found", "Squad not found");
@@ -1587,13 +1622,6 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       return toSquad(squad, state.currentUserId);
     },
 
-    /**
-     * Joining is immediate and needs nobody's permission — the brief's v1 decision.
-     *
-     * Idempotent: joining twice is one membership, not two. The database enforces that with
-     * a unique `(squad_id, user_id)` index and the mock has to agree, because a duplicate
-     * here would inflate `memberCount` and every screen reading it.
-     */
     /**
      * **Mirrors `invitations.ts` on the two things a screen can observe** — an invitation does not
      * make you a member, and answering removes it from the list. The mock holds no invitations
@@ -1765,6 +1793,9 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       if (!squad) throw new ApiClientError("squad_not_found", "Squad not found");
       if (squad.archivedAt !== null) {
         throw new ApiClientError("squad_archived", "This squad has been archived");
+      }
+      if (squad.visibility === "private" && !squad.memberIds.includes(state.currentUserId)) {
+        throw new ApiClientError("forbidden", "This squad is invite only");
       }
       if (!squad.memberIds.includes(state.currentUserId)) {
         squad.memberIds.push(state.currentUserId);
