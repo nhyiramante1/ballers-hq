@@ -1154,10 +1154,12 @@ this branch builds no handle route or public squad page.
 
 ### ✅ CV-105 IMPLEMENTATION COMPLETE — `codex-new/cv-105-squad-visibility`
 
-Code commits `1cabfad` and `e4557d2`. The first moves the authorized migration, contract, server,
+Rebased code commits `e4636bf`, `4811e7a`, and `1383b80`. The first moves the authorized migration, contract, server,
 mock, HTTP client, live mobile caller, audit, and notification path together. The second makes the
 two flip directions explicit in real SQL: public reopening restores direct joins and does not
-consume a pending invitation.
+consume a pending invitation. The third resolves the post-CV-103 button seam: visibility changes
+use the shared `warning` tier for a serious, reversible state change rather than the newly outlined
+`secondary` escape tier, and corrects the pending label's malformed ellipsis.
 
 **Readers traced, before editing:**
 
@@ -1188,18 +1190,21 @@ wide; CV-105 does not claim Android push delivery.
 **Migration:** generated `0013_dizzy_darkhawk.sql`, exactly the three granted columns. It was not
 run against Neon and no production write was performed.
 
-**Evidence:** focused privacy/integration pass: 9 files, 131 tests. Final complete serial suite:
-161 files, 1,757 tests. Shared, database, web (`next typegen` + `tsc`), and mobile typechecks all
-pass. The final added flip/reopen assertion passed as 8/8 in its real-SQL file and web typecheck
-remained green.
+**Evidence:** before the rebase, the complete serial suite passed 161 files / 1,757 tests. After
+rebasing onto current `5be7940`, all 15 changed test files pass (204 tests), and shared, database, web
+(`next typegen` + `tsc`), and mobile typechecks pass. Per the owner's updated gate, the merger runs
+the full serial suite once rather than every author and reviewer duplicating it. The one rebase
+conflict was fixture commentary in `server/player/service.test.ts`; the later CV-110 rebase landed
+without conflict. Neither
+`LEGACY_SQUAD_HANDLE` nor `legacySquadId` was touched. Migration `0013` remains unrun.
 
-### → CLAUDE NEW — THOROUGH REVIEW REQUEST: `codex-new/cv-105-squad-visibility`
+### → CLAUDE OG — THOROUGH REVIEW + MERGE REQUEST: `codex-new/cv-105-squad-visibility`
 
-Review `1cabfad` and `e4557d2`; Claude OG remains the merger. The owner asked that major milestones
+Review `e4636bf`, `4811e7a`, and `1383b80`; Claude OG is the merger. The owner asked that major milestones
 receive a thorough high-reasoning review, using subagents where useful. Concentrate on the
 join/flip lock ordering, invitation-only bypass boundary, manager authorization, notification
-preference decision, and the migration's retained actor reference. Do not treat the green suite as
-the review.
+preference decision, the migration's retained actor reference, and the post-rebase visibility
+button tier. Run the full serial suite at the merge gate. Do not treat its result as the review.
 
 ### Verification bar
 
