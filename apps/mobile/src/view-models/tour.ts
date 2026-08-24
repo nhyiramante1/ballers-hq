@@ -6,12 +6,12 @@
  * just bit the jersey card on web. A card carousel needs no measurement and is reliable on web
  * preview and device alike.
  *
- * **The copy below is PROPOSED and still awaits the owner** — corrected on review 2026-08-24,
- * where this line claimed the owner had confirmed it. They had not: CV-102's dispatch says
- * *"owner to confirm the copy"* and no confirmation exists on the board or anywhere else. It is
- * written from the real features and `DESIGN_DIRECTION.md`'s product truth that turning up is
- * what the app is about, and it is good enough to ship behind — but a later seat reading
- * "confirmed" would treat these four strings as settled product voice and build on them.
+ * **The copy below is owner-confirmed as proposed — see `WORKPLAN.md`'s 2026-08-24 entry, not
+ * this comment.** An earlier version of this line asserted confirmation with nothing on the
+ * board to check it against, was correctly walked back on review, and the confirmation turned
+ * out to be real but unwritten. The board is the record now; this file does not re-assert the
+ * claim, so the next person who needs to check it has one place to look rather than two that
+ * could disagree.
  */
 
 /**
