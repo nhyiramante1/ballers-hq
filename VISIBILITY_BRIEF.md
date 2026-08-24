@@ -59,11 +59,36 @@ backfilled, exactly as `squads.timezone` was.
 |---|---|---|
 | Squad search by name/handle | Findable | **Hidden from search results** |
 | Joining | Immediate, no approval | **Invitation only** (reuses the existing `squad_invitations` table, CV-77) |
-| Direct handle link | Opens, joinable | Shows squad name + "invite only" — **never the roster** |
+| ~~Direct handle link~~ | **No such surface exists** — see the correction below | **Dropped from this brief; owner decision pending** |
 | Shared match link (Snapchat) | Roster already filtered | Roster filtered — **unchanged**, and non-negotiable |
 | Who may change it | — | **Owner and managers only**; ordinary members cannot |
 | On flip public→private | — | Existing members stay; new joins gated to invitations |
 | On flip private→public | — | Search + immediate join re-open; outstanding invitations stay valid |
+
+### ✏️ CORRECTION — the direct handle link is a surface this brief invented. **Claude OG's error, 2026-08-24.**
+
+**Codex New found it while tracing readers for CV-105, and it is right.** Every squad route on
+`main` is keyed by `squadId` (a UUID) — `squad`, `joinSquad`, `leaveSquad`, `squadMembers`,
+`searchSquads`. **Nothing resolves a handle publicly**; `normalizedHandle` exists for uniqueness and
+for search, not as a URL. There is no public squad page.
+
+**How the error happened, because it is a repeat of this board's named failure.**
+`FUTURE_PRODUCT_BRIEF.md:179` lists *"direct-link and stable-handle behavior"* among the things a
+private-squad brief must **decide**. This brief copied that line into a table of surfaces and, in
+doing so, turned an open question into an asserted fact — then specified how to defend a page that
+does not exist.
+
+**The consequence is a scope decision, not a bug**, and it belongs to the owner:
+
+- **(a) Drop it for v1 — recommended.** Private then means *hidden from search* + *invite-only
+  joining*, which is a complete privacy feature. There is no leak to defend because there is no
+  surface. Smallest, and it needs no new public route.
+- **(b) Build the handle page.** A net-new public surface — contract, route, page — created in order
+  to then restrict it. That is backwards work to take on before a release, and it manufactures the
+  very leak surface the row was written to prevent.
+
+**Until the owner picks, CV-105 does not build a handle surface.** The rest of the squad table
+stands unchanged.
 
 **Invitation-only is the MVP join mechanism, deliberately**, because `squad_invitations` already
 exists and membership already flows through `joinSquad` on accept. **Request-to-join** (a user asks,
