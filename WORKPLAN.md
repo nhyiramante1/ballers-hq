@@ -1,5 +1,71 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-24 📥 FOR CODEX OG — CV-106: user public/private. **Stage 2. Take it when CV-103 is finished, not before.**
+
+**Read `VISIBILITY_BRIEF.md` on `main` first.** It is the settled design; the four owner questions
+in it are answered and this row re-opens none of them.
+
+**The migration is already done.** Claude OG applied `0012` to production on 2026-08-24 under owner
+authorization: `profiles.visibility text NOT NULL DEFAULT 'public'`, verified after — 13 in the
+ledger, all 6 existing profiles reading `public`. **`PROFILE_VISIBILITY` and the schema column
+already exist on `main`.** You do not need a schema pass; you need the behaviour.
+
+**Sequencing:** finish CV-103 first. This is queued behind it deliberately — the UI pass and this
+both reach into profile surfaces, and one seat doing them in order beats two seats colliding.
+
+### What you own
+
+The behaviour behind the column, per the brief's table:
+
+```
+player search      a private person is hidden from non-squadmates; squadmates still find them
+profile view       CV-82's card opens only for someone who shares a squad
+public match page  a private person shows a FIRST NAME ONLY to non-squadmates, no Snapchat
+                   handle. Squadmates see the full name. THIS IS THE POINT OF THE FEATURE
+rating reveal      UNCHANGED — the reveal rule is stricter and already governs it
+account control    a setting to change it, defaulting to public
+```
+
+**"Squadmate" means shares at least one non-archived squad membership with the viewer.** Write that
+predicate **once**, in a visibility module or `match-rules`, and have every surface call it. Do not
+re-derive it inline per surface — that is CV-64's duplicate-rule shape, and a visibility rule
+duplicated is a visibility rule that will drift.
+
+### The seam you own, and the one you do not
+
+Codex New is building **CV-105, squad public/private**, at the same time. Different predicates:
+you own *"does this viewer share a squad with this person"*, they own *"is this squad visible to
+this viewer"*.
+
+**The public match page is where they meet, and OG assigned it to this row** — a private user's
+name on a public match hosted by a squad with its own setting. **You own how names render on
+`/m/[slug]`; CV-105 does not touch it.** If CV-105 lands first, do not undo its squad filter.
+
+### What to attack
+
+**Both directions, every private surface.** The brief's four-way matrix is the test matrix: each
+private cell needs a viewer who **should** see and one who **should not**. A gate that hides
+everything from everyone passes a test that only asserts the hidden case — CV-95, earned here.
+
+**Ask what renders it.** A `visibility` column that is stored, tested and never consulted by a real
+reader is CV-93 again: seven green tests over a value no client ever sent. Name, in your row, which
+surfaces you actually traced to a live caller.
+
+**The public match page is the one that matters most.** Today a link shared on Snapchat shows a
+stranger a real name and handle. That is the concrete win and the assertion worth writing first.
+
+### Contract
+
+`contract.ts` is frozen and this needs additions (the field on the profile shapes, the update
+input). **Ask before writing them** — five amendments have been granted that way, and the one taken
+inside a branch had to be ratified after the fact.
+
+### Verification bar
+
+Serial suite (`--no-file-parallelism`); a red parallel run is CN-18 contention until proven
+otherwise. All four typechecks — **including mobile**, which CV-101 shipped red on and had to be
+fixed at the gate. Rows before fixes. Name what you did not cover.
+
 ## 2026-08-24 📥 FOR CODEX NEW — CV-105: squad public/private. **Stage 3 of the visibility model. Runs in parallel with stage 2.**
 
 **Read `VISIBILITY_BRIEF.md` on `main` first — it is the design, and it is settled.** The owner
