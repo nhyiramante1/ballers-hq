@@ -13,7 +13,7 @@ import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { createSquad, joinSquad, listMySquads, searchSquads } from "./membership";
-import { inviteToSquad } from "./invitations";
+import { inviteToSquad, listMyInvitations } from "./invitations";
 import { archiveSquad, renameSquad, updateSquadVisibility } from "./maintenance";
 
 describe("squad maintenance against a real database", () => {
@@ -135,6 +135,9 @@ describe("squad maintenance against a real database", () => {
       visibility: "private",
     });
     expect(madePrivate.notification?.memberIds).not.toContain(owner.id);
+    await expect(listMySquads(harness.db, manager.id)).resolves.toEqual([
+      expect.objectContaining({ id: squad.id, visibility: "private" }),
+    ]);
     const [storedPrivate] = await harness.db.select().from(squads)
       .where(eq(squads.id, squad.id));
     expect(storedPrivate).toMatchObject({
@@ -152,6 +155,38 @@ describe("squad maintenance against a real database", () => {
     expect(madePublic.squad).toMatchObject({ visibility: "public", viewerRole: "manager" });
     expect(await harness.db.select().from(events)
       .where(eq(events.kind, "squad.visibility_changed"))).toHaveLength(2);
+  });
+
+  it("reopens direct joining without consuming an outstanding invitation", async () => {
+    const owner = await seedUser("Owner");
+    const invitee = await seedUser("Invitee");
+    const joiner = await seedUser("Joiner");
+    const squad = await createSquad(harness.db, {
+      userId: owner.id,
+      input: { name: "Mandem FC" },
+    });
+    await inviteToSquad(harness.db, {
+      squadId: squad.id,
+      inviterId: owner.id,
+      inviteeId: invitee.id,
+    });
+    await updateSquadVisibility(harness.db, {
+      squadId: squad.id,
+      actorId: owner.id,
+      input: { visibility: "private" },
+    });
+    await expect(joinSquad(harness.db, { squadId: squad.id, userId: joiner.id }))
+      .rejects.toMatchObject({ code: "forbidden" });
+
+    await updateSquadVisibility(harness.db, {
+      squadId: squad.id,
+      actorId: owner.id,
+      input: { visibility: "public" },
+    });
+
+    await expect(joinSquad(harness.db, { squadId: squad.id, userId: joiner.id }))
+      .resolves.toMatchObject({ visibility: "public" });
+    await expect(listMyInvitations(harness.db, invitee.id)).resolves.toHaveLength(1);
   });
 
   it("rejects an ordinary member and makes a repeated visibility value a no-op", async () => {
