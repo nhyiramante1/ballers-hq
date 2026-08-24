@@ -44,6 +44,7 @@ export function AppleSignInButton({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={PROVIDER_LABEL.apple}
+        accessibilityState={{ disabled }}
         disabled={disabled}
         onPress={onPress}
         style={styles.webButton}>
@@ -61,6 +62,7 @@ export function AppleSignInButton({
       // redrawing the logo.
       cornerRadius={Radius.md}
       style={styles.button}
+      accessibilityState={{ disabled }}
       onPress={disabled ? () => {} : onPress}
     />
   );

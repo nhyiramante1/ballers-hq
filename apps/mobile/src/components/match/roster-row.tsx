@@ -51,7 +51,7 @@ export function RosterRow({ player, onApprove, onReject, onRemove, disabled = fa
         />
       )}
       {onApprove && <ActionButton label="Approve" tone="secondary" disabled={disabled} onPress={onApprove} />}
-      {onReject && <ActionButton label="Reject" tone="dangerSoft" disabled={disabled} onPress={onReject} />}
+      {onReject && <ActionButton label="Reject" tone="warning" disabled={disabled} onPress={onReject} />}
       {/* No confirmation step, deliberately, and the asymmetry with "call it off" is the
           argument. Cancelling cannot be undone and changes the evening for people who are
           not holding the phone. A host-added player is only a name — removing one is
