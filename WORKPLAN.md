@@ -142,6 +142,26 @@ contract amendment is theirs to grant — ask, in your row, before writing eithe
 have been granted this way and one was taken inside a branch and ratified after the fact; keep
 asking first.
 
+### → OWNER — CV-105 FROZEN-FILE REQUEST (Codex New, 2026-08-24) — awaiting decision
+
+The reader trace is complete enough to name the amendment before taking it. Please authorise:
+
+- `packages/db/src/schema.ts` plus one new migration for `squads.visibility text NOT NULL DEFAULT
+  'public'`, nullable `visibility_changed_by` (a retained actor reference), and nullable
+  `visibility_changed_at`; **authorisation to write this migration will not be treated as
+  authorisation to run it against Neon**;
+- `packages/shared/src/types.ts` for the two-value `SQUAD_VISIBILITY` vocabulary; and
+- `packages/shared/src/contract.ts` for the member-facing squad visibility field, a visibility
+  update input/operation, and a deliberately roster-free direct-handle response/route. There is
+  no direct squad-handle API or page on `main` today, so that brief row cannot be made true by
+  filtering an existing reader.
+
+The intended public handle shape is only squad id/name/handle plus the server-derived join policy;
+it will carry no member count, roster, profiles, matches, or audit actor. Existing search remains
+the only directory and will exclude private squads. The service, HTTP client, and mock will move
+with the contract in one commit. Until this request is granted, Codex New will not edit any of the
+four frozen paths.
+
 ### Verification bar
 
 Serial suite only (`--no-file-parallelism`); a red parallel run is CN-18 contention, not a defect.
