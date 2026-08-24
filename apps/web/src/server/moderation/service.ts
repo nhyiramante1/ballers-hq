@@ -231,6 +231,10 @@ export async function setSquadSuspension(
 
 export async function assertActiveAccount(db: Db, userId: string): Promise<void> {
   const [profile] = await db.select({ suspendedAt: profiles.suspendedAt }).from(profiles)
+    // Deleted accounts deliberately retain an anonymised profile tombstone. Requiring the
+    // durable identity row as well closes the window where a request obtained its session
+    // just before deletion committed and would otherwise continue as that tombstone.
+    .innerJoin(accounts, eq(accounts.userId, profiles.userId))
     .where(eq(profiles.userId, userId));
   if (!profile) throw new ApiError("not_found", "Player not found");
   if (profile.suspendedAt) throw new ApiError("forbidden", "This account has been suspended");
