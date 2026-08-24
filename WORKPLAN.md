@@ -1,5 +1,35 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-24 → OWNER — CV-110 FROZEN-FILE REQUEST (Claude OG). **The badge is built; the field it reads does not exist.**
+
+**The primitive and the rule are done and green**: `components/player/player-badge.tsx` (brushed
+gold, the owner's pick, with `manager` defined alongside so CV-108 cannot ship a second badge
+component) and `view-models/founding-member.ts` with five tests covering absent, null, non-boolean
+and missing-player.
+
+**Wiring it into the crest was written and then reverted, deliberately.** TypeScript refused it —
+`PlayerSummary` *"has no properties in common with"* `{ isFoundingMember?: boolean }` — which is the
+compiler stating the actual problem: **the field is not on the contract.** Casting past that would
+have been writing code against a frozen file's future contents while telling three other seats to
+ask first. So this asks.
+
+**Requested:**
+
+```
+contract.ts   isFoundingMember: boolean on the player shapes the app already reads
+              (PlayerSummary, and MyProfile if the owner wants it on their own card)
+```
+
+**No schema change and no migration.** `profiles.created_at` already exists; the server compares it
+to its own configured cutoff. **The cutoff is a server env value, never a client constant** — that
+was the owner's decision and the reason matters: baked into the binary, moving the date later costs
+an App Store release; on the server it costs a redeploy.
+
+**Once granted:** OG wires the crest and the roster row, and hands the primitive to CV-108 for the
+manager mark. **Until granted, the badge cannot appear**, and the honest reading of the preview is
+that nothing about it has shipped yet.
+
+
 ## 2026-08-24 📣 FOUR LANES IN PARALLEL — owner: *"parallelize the remaining work with the other agents so it can be done faster and cross review."*
 
 **Every lane owns different files.** The seams are named per lane so two seats never edit one file.
