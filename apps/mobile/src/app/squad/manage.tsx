@@ -390,11 +390,11 @@ export default function ManageSquadScreen() {
               </ThemedText>
               <ActionButton
                 label={pending
-                  ? 'Savingâ€¦'
+                  ? 'Saving…'
                   : squad.visibility === 'private'
                     ? 'Make squad public'
                     : 'Make squad private'}
-                tone="secondary"
+                tone="warning"
                 disabled={pending || squad.isArchived}
                 onPress={() => { void changeVisibility(); }}
               />
