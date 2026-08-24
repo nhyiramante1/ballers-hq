@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { matchPlayers, matches, squadMembers, venues, type Db } from "@campus-ball/db";
 import { countsAsConfirmed } from "@campus-ball/shared/match-rules";
-import type { ApnsSender, PushNotification } from "./apns";
+import type { ApnsSender } from "./apns";
 import { sendMatchNotification, type PushDeliveryResult } from "./transactional";
 
 type MatchPushFacts = { slug: string; venueName: string; hostId: string; squadId: string };

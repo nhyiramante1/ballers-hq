@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEMO_HOST_ID } from "../demo-match/config";
 import {
   assertVisiblePlayerId,
   historiesFromRows,
+  isFoundingMember,
   toPlayerSummaries,
   toPlayerSummary,
   type PlayerHistoryRow,
@@ -10,6 +11,27 @@ import {
 
 const USER_ID = "10000000-0000-4000-8000-000000000001";
 const NOW = new Date("2026-08-15T22:00:00.000Z");
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe("founding-member cutoff", () => {
+  it("qualifies only profiles created strictly before the configured instant", () => {
+    vi.stubEnv("FOUNDING_MEMBER_CUTOFF", "2026-09-01T00:00:00.000Z");
+
+    expect(isFoundingMember(new Date("2026-08-31T23:59:59.999Z"))).toBe(true);
+    expect(isFoundingMember(new Date("2026-09-01T00:00:00.000Z"))).toBe(false);
+    expect(isFoundingMember(new Date("2026-09-01T00:00:00.001Z"))).toBe(false);
+    expect(isFoundingMember(null)).toBe(false);
+  });
+
+  it("qualifies nobody while the cutoff is unset", () => {
+    vi.stubEnv("FOUNDING_MEMBER_CUTOFF", "");
+
+    expect(isFoundingMember(new Date("2020-01-01T00:00:00.000Z"))).toBe(false);
+  });
+});
 
 function historyRow(overrides: Partial<PlayerHistoryRow> = {}): PlayerHistoryRow {
   return {

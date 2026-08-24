@@ -184,3 +184,26 @@ describe("CHECKIN_GEOFENCE_BYPASS", () => {
     expect(() => env.checkInGeofenceBypass).toThrowError(/must be either/);
   });
 });
+
+describe("FOUNDING_MEMBER_CUTOFF", () => {
+  it("treats an unset or blank cutoff as disabled", async () => {
+    vi.stubEnv("FOUNDING_MEMBER_CUTOFF", "   ");
+    const { env } = await import("./env");
+
+    expect(env.foundingMemberCutoff).toBeNull();
+  });
+
+  it("parses a configured instant", async () => {
+    vi.stubEnv("FOUNDING_MEMBER_CUTOFF", "2026-09-01T00:00:00.000Z");
+    const { env } = await import("./env");
+
+    expect(env.foundingMemberCutoff?.toISOString()).toBe("2026-09-01T00:00:00.000Z");
+  });
+
+  it("throws on an unparseable cutoff instead of silently disabling every badge", async () => {
+    vi.stubEnv("FOUNDING_MEMBER_CUTOFF", "after orientation week");
+    const { env } = await import("./env");
+
+    expect(() => env.foundingMemberCutoff).toThrowError(/not a valid date/);
+  });
+});
