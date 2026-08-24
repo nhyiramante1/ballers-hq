@@ -1,4 +1,5 @@
 import { LOCALE, TIMEZONE } from '@campus-ball/shared/config';
+import { requiredRoleBlocker } from '@/view-models/match';
 import type { MatchDetail } from '@campus-ball/shared/contract';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -23,7 +24,10 @@ export function kickoffLabel(value: string, timeZone: string): string {
 
 export function MatchCard({ match, onPress }: { match: MatchDetail; onPress?: () => void }) {
   const theme = useTheme();
-  const requiredMissing = match.roles.filter((role) => role.isRequired && role.claimedBy === null);
+  // CV-96. The sentence used to be built here from the same fields the view-model already
+  // filters, so one rule had two declarations and the copy that rendered was the copy with no
+  // test. `requiredRoleBlocker` is that rule, and it was sitting uncalled.
+  const roleBlocker = requiredRoleBlocker(match);
   const card = (
     <View style={styles.content}>
       <View style={styles.topLine}>
@@ -52,9 +56,9 @@ export function MatchCard({ match, onPress }: { match: MatchDetail; onPress?: ()
           );
         })}
       </View>
-      {requiredMissing.length > 0 && (
+      {roleBlocker !== null && (
         <ThemedText type="label" style={{ color: theme.warning }}>
-          {requiredMissing.map((role) => role.kind).join(', ')} required before lock
+          {roleBlocker}
         </ThemedText>
       )}
     </View>

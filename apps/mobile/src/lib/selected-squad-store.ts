@@ -16,7 +16,8 @@ import { nativeSecureStore } from './secure-store';
  */
 
 /** Namespaced like `THEME_PREFERENCE_KEY`, so nothing on a shared origin can collide. */
-export const SELECTED_SQUAD_KEY = 'campus-ball.selected-squad';
+/** Internal. Both readers live in this file and no test names it — CV-98. */
+const SELECTED_SQUAD_KEY = 'campus-ball.selected-squad';
 
 export async function readSelectedSquad(): Promise<string | null> {
   const store = nativeSecureStore();
