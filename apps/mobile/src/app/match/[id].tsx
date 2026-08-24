@@ -1,5 +1,6 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import type { SquadMember } from '@campus-ball/shared/contract';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AddPlayerControl } from '@/components/match/add-player-control';
@@ -16,6 +17,7 @@ import { Screen } from '@/components/ui/screen';
 import { StatusPill } from '@/components/ui/status-pill';
 import { Spacing } from '@/constants/theme';
 import { useMatch } from '@/hooks/use-match';
+import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
 import { canShareMatch } from '@/lib/share-match';
 import { loadFailureMessage } from '@/view-models/load-failure';
@@ -26,6 +28,7 @@ export default function MatchDetailScreen() {
   const params = useLocalSearchParams<{ id: string }>();
   const matchId = typeof params.id === 'string' ? params.id : '';
   const theme = useTheme();
+  const api = useMatchApi();
   const { match, viewerId, loading, pending, error, refresh, setRsvp, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer } = useMatch(matchId);
   // Held here rather than in RsvpControl so that control stays a pure function of props —
   // the mobile test project has no renderer. Declared above the early returns; it is a hook.
@@ -39,6 +42,24 @@ export default function MatchDetailScreen() {
   // no renderer at all (CN-15) and props are the only thing a test can reason about.
   const [addingPlayer, setAddingPlayer] = useState(false);
   const [newPlayerName, setNewPlayerName] = useState('');
+  const [squadRoles, setSquadRoles] = useState<Map<string, SquadMember['role']>>(() => new Map());
+
+  // Role marks are supplemental: a failed member-list read must never make the match itself
+  // unavailable. Every squad member may read this endpoint; guests simply render no mark.
+  useFocusEffect(useCallback(() => {
+    const squadId = match?.squad.id;
+    setSquadRoles(new Map());
+    if (!squadId) {
+      return;
+    }
+    let current = true;
+    void api.listSquadMembers(squadId).then((members) => {
+      if (current) setSquadRoles(new Map(members.map((member) => [member.player.id, member.role])));
+    }).catch(() => {
+      if (current) setSquadRoles(new Map());
+    });
+    return () => { current = false; };
+  }, [api, match?.squad.id]));
 
   /**
    * A clock, because this screen states two things that decay while it sits open: the
@@ -287,7 +308,7 @@ export default function MatchDetailScreen() {
       {live && (
         <>
           <ThemedText type="section">Verified squad · {roster.verified.length}</ThemedText>
-          {roster.verified.map((player) => <RosterRow key={player.id} player={player} disabled={pending}
+          {roster.verified.map((player) => <RosterRow key={player.id} player={player} squadRole={player.userId ? squadRoles.get(player.userId) : undefined} disabled={pending}
             onRemove={canRemovePlayer({ status: match.status, isHost: match.viewer.isHost, source: player.source })
               ? () => { void removePlayer(player.id); }
               : undefined} />)}

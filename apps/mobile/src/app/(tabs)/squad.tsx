@@ -1,4 +1,4 @@
-import type { MatchDetail, PlayerSummary, Squad } from '@campus-ball/shared/contract';
+import type { MatchDetail, Squad, SquadMember } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
@@ -37,7 +37,7 @@ type SquadView = 'overview' | 'members';
 export default function SquadScreen() {
   const api = useMatchApi();
   const theme = useTheme();
-  const [players, setPlayers] = useState<PlayerSummary[]>([]);
+  const [members, setMembers] = useState<SquadMember[]>([]);
   const [matches, setMatches] = useState<MatchDetail[]>([]);
   const [mine, setMine] = useState<Squad[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -61,8 +61,8 @@ export default function SquadScreen() {
       const squads = await api.listMySquads();
       const stored = await readSelectedSquad();
       const selected = resolveSelectedSquad(squads, selectedId ?? stored);
-      const [loadedPlayers, summaries, viewer] = await Promise.all([
-        api.listPlayers(selected?.id),
+      const [loadedMembers, summaries, viewer] = await Promise.all([
+        selected ? api.listSquadMembers(selected.id) : Promise.resolve([]),
         api.listMatches(),
         api.me(),
       ]);
@@ -71,7 +71,7 @@ export default function SquadScreen() {
       setMine(squads);
       setSelectedId(selected?.id ?? null);
       setViewerId(viewer.id);
-      setPlayers(loadedPlayers);
+      setMembers(loadedMembers);
       setMatches(loadedMatches);
     } catch (cause) {
       if (!refreshTracker.current.isCurrent(token)) return;
@@ -101,6 +101,8 @@ export default function SquadScreen() {
   }, [load]));
 
   const selected = mine.find((squad) => squad.id === selectedId) ?? null;
+  const players = members.map((member) => member.player);
+  const roles = new Map(members.map((member) => [member.player.id, member.role]));
   const squadMatches = matches.filter((match) => match.squad.id === selectedId);
   const ordered = orderMatches(squadMatches);
   const next = ordered[0] ?? null;
@@ -285,7 +287,9 @@ export default function SquadScreen() {
             <EmptyPanel copy="Nobody has joined yet. Call a match and the squad builds itself." />
           ) : (
             <View style={styles.list}>
-              {roster.map((player) => <PlayerRow key={player.id} player={player} />)}
+              {roster.map((player) => (
+                <PlayerRow key={player.id} player={player} squadRole={roles.get(player.id)} />
+              ))}
             </View>
           )}
         </>

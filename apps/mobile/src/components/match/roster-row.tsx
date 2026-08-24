@@ -1,10 +1,11 @@
-import type { MatchPlayer } from '@campus-ball/shared/contract';
+import type { MatchPlayer, SquadMember } from '@campus-ball/shared/contract';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { Avatar } from '@/components/ui/avatar';
 import { ReliabilityBadge } from '@/components/ui/reliability-badge';
+import { SquadRoleMark, squadRoleLabel } from '@/components/player/squad-role-mark';
 import { Spacing } from '@/constants/theme';
 import { router } from 'expo-router';
 import { canViewProfile } from '@campus-ball/shared/match-rules';
@@ -15,8 +16,9 @@ import { canViewProfile } from '@campus-ball/shared/match-rules';
  * props because the mobile test project has no renderer, so any logic placed here would
  * be unreachable to a test. Same reason `RsvpControl` takes `choosing` as a prop.
  */
-export function RosterRow({ player, onApprove, onReject, onRemove, disabled = false }: {
+export function RosterRow({ player, squadRole, onApprove, onReject, onRemove, disabled = false }: {
   player: MatchPlayer;
+  squadRole?: SquadMember['role'];
   onApprove?: (() => void) | undefined;
   onReject?: (() => void) | undefined;
   /**
@@ -28,11 +30,15 @@ export function RosterRow({ player, onApprove, onReject, onRemove, disabled = fa
   onRemove?: (() => void) | undefined;
   disabled?: boolean;
 }) {
+  const roleLabel = squadRoleLabel(squadRole);
   return (
-    <View accessibilityLabel={`${player.displayName}, ${player.isVerified ? 'verified' : 'pending guest'}`} style={styles.row}>
+    <View accessibilityLabel={`${player.displayName}${roleLabel ? `, ${roleLabel}` : ''}, ${player.isVerified ? 'verified' : 'pending guest'}`} style={styles.row}>
       <Avatar displayName={player.displayName} avatarUrl={player.avatarUrl} size="sm" />
       <View style={styles.identity}>
-        <ThemedText>{player.displayName}</ThemedText>
+        <View style={styles.nameRow}>
+          <ThemedText>{player.displayName}</ThemedText>
+          <SquadRoleMark role={squadRole} />
+        </View>
         <ThemedText type="caption" themeColor="textSecondary">{player.isVerified ? player.rsvp : 'Pending approval'}</ThemedText>
       </View>
       <ReliabilityBadge badge={player.badge} />
@@ -62,4 +68,8 @@ export function RosterRow({ player, onApprove, onReject, onRemove, disabled = fa
   );
 }
 
-const styles = StyleSheet.create({ row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two }, identity: { flex: 1 } });
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  identity: { flex: 1 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+});
