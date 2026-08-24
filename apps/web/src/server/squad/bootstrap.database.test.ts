@@ -2,7 +2,7 @@ import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
 import { accounts, squadMembers, squads, users } from "@campus-ball/db";
 import { LEGACY_SQUAD_HANDLE, LEGACY_SQUAD_NAME } from "@campus-ball/shared/squad";
 import { eq } from "drizzle-orm";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   auditLegacySquadMemberships,
@@ -156,5 +156,68 @@ describe("legacy squad membership against a real database", () => {
     await expect(ensureLegacySquadMembership(harness.db, newcomer.id)).rejects.toMatchObject({
       code: "squad_archived",
     });
+  });
+
+  /**
+   * CV-109. Proves the failure this row exists to close, on the real call path — not by
+   * asserting `legacySquadId` in isolation, but by watching account bootstrap itself break.
+   *
+   * `BOOTSTRAP_SQUAD_ID` is deliberately unset here. This is the production incident,
+   * reproduced: the bootstrap squad's handle changes to match a display name that has moved
+   * on, `legacySquadId` finds nothing under the old handle, and `ensureLegacySquadMembership`
+   * — the function every account creation calls — throws `internal_error` instead of joining
+   * the newcomer. Left in place deliberately so a future edit that deletes the fallback path
+   * cannot silently stop failing this way and go unnoticed.
+   */
+  it("breaks signup when the legacy squad's handle changes and no anchor override is set", async () => {
+    const { squad } = await seedLegacySquad();
+    await harness.db.update(squads).set({ normalizedHandle: "renamed-squad" }).where(eq(squads.id, squad.id));
+    const newcomer = await seedUser("Newcomer");
+
+    await expect(ensureLegacySquadMembership(harness.db, newcomer.id)).rejects.toMatchObject({
+      code: "internal_error",
+    });
+  });
+
+  /**
+   * CV-109. Proves the fix, on the exact same reproduction the test above uses — the handle
+   * changes, and this time `BOOTSTRAP_SQUAD_ID` names the squad's id instead. Signup must
+   * succeed, and must join the newcomer to the same squad row rather than a second one
+   * `legacySquadId` invented because the handle lookup found nothing.
+   */
+  it("keeps signup working after the handle changes, when BOOTSTRAP_SQUAD_ID names the anchor", async () => {
+    const { squad } = await seedLegacySquad();
+    await harness.db.update(squads).set({ normalizedHandle: "renamed-squad" }).where(eq(squads.id, squad.id));
+    const newcomer = await seedUser("Newcomer");
+
+    try {
+      vi.stubEnv("BOOTSTRAP_SQUAD_ID", squad.id);
+      await expect(ensureLegacySquadMembership(harness.db, newcomer.id)).resolves.toBe(true);
+
+      const rows = await harness.db.select().from(squadMembers).where(eq(squadMembers.squadId, squad.id));
+      expect(rows.map((row) => row.userId)).toContain(newcomer.id);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  /**
+   * The override is not a silent escape hatch. A mistyped or stale `BOOTSTRAP_SQUAD_ID`
+   * naming a row that does not exist must fail exactly as loudly as an unmigrated database
+   * always has — never fall back to the handle lookup, which would make a typo look like it
+   * worked while quietly resurrecting the old coupling this row exists to remove.
+   */
+  it("fails loudly rather than falling back, when BOOTSTRAP_SQUAD_ID names no real squad", async () => {
+    await seedLegacySquad();
+    const newcomer = await seedUser("Newcomer");
+
+    try {
+      vi.stubEnv("BOOTSTRAP_SQUAD_ID", crypto.randomUUID());
+      await expect(ensureLegacySquadMembership(harness.db, newcomer.id)).rejects.toMatchObject({
+        code: "internal_error",
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
