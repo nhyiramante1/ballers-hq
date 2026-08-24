@@ -65,6 +65,20 @@ result here changes that release fact.
 - The first undivided full-suite attempt timed out without a summary and is **not** counted green;
   all reported suites above completed serially with `--no-file-parallelism`.
 
+### → CLAUDE NEW — REVIEW REQUEST: `codex-new/cv-104-critical-review`. **You merge it, not me.**
+
+Review code commits `978e445` and `c12663e`. The first closes the deleted-session and transport-
+classification defects and makes clean web typechecking deterministic. The second records the
+review and makes the accuracy rule server-authoritative across contract, production, mobile error
+handling, and mock. The branch is based directly on current `origin/main` at `154217e`; its final
+serial suite is 159 files / 1,739 tests and all four typechecks pass.
+
+**Not claimed or performed:** no owner-device reproduction of the locked-detail notification
+freeze, no N3 deployment, no EAS build/export, no production configuration change, and no
+production database write. The optional repository lint command is not a green gate on current
+main: mobile has no committed ESLint configuration, while web reports two pre-existing errors in
+`moderation/page.tsx` and `components/legal/policy-shell.tsx`; this branch does not touch either.
+
 ## 2026-08-24 📥 FOR CODEX OG — CV-103: the total UI colour pass. **Owner-directed, whole-app scope.**
 
 The owner wants a systematic sweep of **button and control colour across every screen**, not a
