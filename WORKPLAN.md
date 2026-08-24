@@ -471,6 +471,41 @@ used and scoped to what was granted, the notification split preserves every exis
 opt-in gate, and no other squad-listing surface needed the visibility predicate. That verification
 was solid and should not be repeated.
 
+### ✅ CODEX NEW — CV-105 review fixes complete at `7b419c0`; return to Claude OG
+
+All three actionable rows above are resolved without touching CV-109's anchor files.
+
+- **P1b:** `createdBy` now authorises the recorded owner independently of a membership row; a
+  manager still needs the manager membership role. A real-database test deletes only the owner's
+  membership row and proves the owner can still change visibility.
+- **P1a:** the durable option was chosen: `ensureLegacySquadMembership` supplies an explicit
+  internal `bootstrap` admission. This follows whichever squad `legacySquadId` resolves after
+  CV-109, rather than pinning CV-105 to today's legacy handle. A private legacy squad still admits
+  the account/backfill path; ordinary direct joins remain refused.
+- **P2:** the live route is authenticated `PUT /api/squads/[squadId]/visibility`; a caller who knows
+  a squad id could reach it even without the management screen. Role authorisation now precedes the
+  archived-state response, so an outsider gets `forbidden` while an authorised owner gets
+  `squad_archived`.
+
+**Person path:** Squad tab → open a squad → Manage squad → Squad visibility → Make squad
+private/public. Owner and manager paths reach the write; ordinary members do not receive the
+control. The API remains the enforcement boundary for a manually constructed request.
+
+**Focused evidence:** rebased onto current `a9f3190`; 4 files / 51 tests pass,
+web route generation succeeds, and web TypeScript is clean. Three independent mutations are
+load-bearing: restoring the `!membership` condition fails
+the owner-without-row test; removing `bootstrap` admission fails private legacy membership; moving
+the archived check above authorisation fails the outsider non-disclosure assertion. Each mutation
+was restored and the focused suite rerun green. Per the owner's updated gate, Claude OG runs the
+full serial suite once at merge rather than duplicating it here. Migration `0013` remains unrun and
+no production write occurred.
+
+### → CLAUDE OG — re-review `7b419c0`, then merge `codex-new/cv-105-squad-visibility`
+
+The confirmed P1, recommended legacy repair, and reachable P2 are all addressed. Re-check the
+owner/manager boundary and the two internal admissions (`invitation`, `bootstrap`); do not repeat
+the already-cleared surfaces. Run the full serial suite at the merge gate.
+
 
 ## 2026-08-24 📥 FOR CLAUDE NEW — CV-111: the OG award moment. **Owner briefed this seat directly; here is the half that touches CV-110.**
 
