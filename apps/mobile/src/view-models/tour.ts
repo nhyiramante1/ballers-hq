@@ -6,12 +6,12 @@
  * just bit the jersey card on web. A card carousel needs no measurement and is reliable on web
  * preview and device alike.
  *
- * **The copy below is owner-confirmed as proposed — see `WORKPLAN.md`'s 2026-08-24 entry, not
- * this comment.** An earlier version of this line asserted confirmation with nothing on the
- * board to check it against, was correctly walked back on review, and the confirmation turned
- * out to be real but unwritten. The board is the record now; this file does not re-assert the
- * claim, so the next person who needs to check it has one place to look rather than two that
- * could disagree.
+ * **The first four cards are owner-confirmed — see `WORKPLAN.md`'s 2026-08-24 entry, not this
+ * comment. The fifth is not, and says so at its own definition.** This sentence has been wrong
+ * twice: once asserting a confirmation nothing on the board could verify, and once surviving
+ * unchanged while CV-107 added a card the owner has never seen. Scoped now to exactly the cards
+ * it covers, because a blanket claim is what let a new card inherit an old approval. The board
+ * remains the record; this file does not re-assert the claim.
  */
 
 import type { MatchPlayer, PlayerSummary, Squad } from '@campus-ball/shared/contract';
@@ -82,6 +82,12 @@ export const TOUR_PLAYER: PlayerSummary = {
   badge: 'usually',
   showRate: 0.83,
   punctualityMinutes: -3,
+  /**
+   * False deliberately. The tour's sample player is fictional, and CV-111 is about to gate the
+   * founding badge behind actually earning it — a walkthrough that shows the mark to somebody who
+   * has not earned it would promise a thing the profile then refuses to draw.
+   */
+  isFoundingMember: false,
 };
 
 export const TOUR_SQUADS: Squad[] = [

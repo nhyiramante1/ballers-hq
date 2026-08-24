@@ -132,7 +132,21 @@ export const env = {
    * this change working unchanged.
    */
   get bootstrapSquadId() {
-    return optional("BOOTSTRAP_SQUAD_ID");
+    const raw = optional("BOOTSTRAP_SQUAD_ID");
+    if (raw === undefined) return undefined;
+    /**
+     * **Shape-checked here so a typo fails where it can be explained — added on merge, CV-109.**
+     *
+     * The branch's own tests cover a *valid* uuid naming no row, which fails cleanly. A
+     * *malformed* one is the likelier mistake when a human sets a new variable by hand, and it
+     * would otherwise reach Postgres as `invalid input syntax for type uuid` — still a 500, but
+     * a driver error rather than the diagnosable failure `legacySquadId`'s docblock promises.
+     * Refusing it here keeps that promise true.
+     */
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw.trim())) {
+      throw new Error(`BOOTSTRAP_SQUAD_ID is not a valid uuid: ${raw}`);
+    }
+    return raw.trim();
   },
   get appStoreRelease() {
     return explicitBoolean("APP_STORE_RELEASE");
