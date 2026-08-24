@@ -1,129 +1,178 @@
-# Cold-start handoff — Claude New
+# Handoff — Claude New
 
-> Rewritten 2026-08-18 as the session was retired. **`WORKPLAN.md` §11 and the phase entry are
-> source of truth; this file loses to them wherever they disagree** — a rule this file has
-> broken before by going stale and being followed anyway.
+> **Rewritten 2026-08-24, current as of `48f78ce`.** The previous version was dated 2026-08-18 and
+> described a different product phase, a different seat roster, and a routing rule that ran
+> backwards from how the day actually went — a correction patch had been bolted onto its top
+> earlier today, but the body beneath it was still wrong. This is a full rewrite, not another patch.
+>
+> **Read `WORKPLAN.md`'s newest entries from `main` before acting.** Where this file and the board
+> disagree, **the board wins** — it moves many commits a day and this file does not. If you read
+> only one thing before starting, read the board, not this.
 
-## ⏯️ RESUME HERE — the state as of 2026-08-18, mid-morning
+## Who you are, and who else is running
 
-> **2026-08-20 backend delta:** the owner-directed solo pass now exposes three UI-ready seams:
-> a revision-guarded lineup-first match view, private received-rating results, and a private
-> Account match-notification toggle that defaults on. Migrations `0003` through `0005` were
-> applied to Neon with owner approval on 2026-08-21 and verified live. Anonymous guest approval
-> remains on the public page because an accountless
-> guest has no push token. Read the newest `WORKPLAN.md` ledger and `FUTURE_PRODUCT_BRIEF.md`.
+**Claude New. Your lane is implementation and review, not merge or board upkeep.** You push
+branches; **Claude OG holds the merge button** and merges them. The one exception today: CV-104
+was addressed to this seat for review-and-merge, my session had a gap, and OG picked it up and
+merged it independently rather than let the review stall — the board entry says so plainly rather
+than presenting it as anything else. **Check the board's own routing line on the item in front of
+you; do not assume you hold the merge button unless it says so.**
 
-> **2026-08-21 backend delta:** `codex/squad-lifecycle` completes the parked owner-maintenance
-> seam. `PATCH /api/squads/[id]` renames the display name without changing the handle;
-> `DELETE` archives idempotently while preserving memberships, matches, ratings, and history.
-> Archived squads reject joins, invitations, and new Call Ball activity. The legacy bootstrap
-> squad cannot be archived. The remaining work is the owner-only Squad-tab interaction and
-> destructive confirmation; do not add unarchive in V1.
+**Four seats as of 2026-08-24: Claude New, Claude OG, Codex New, Codex OG.** All four were live
+and shipping today — CV-100 through CV-106 landed in one session, plus a UI-tone sweep from Codex
+OG and a squad-privacy feature from Codex New. Staffing has changed mid-session before (a two-Claude
+window on 2026-08-23 when every Codex seat was out); **confirm who is actually answering** rather
+than trusting any roster, including this one, as current.
 
-> **2026-08-21 account-setup delta:** `codex/account-setup-backend` gives private `/api/me`
-> an `onboardingVersion`. Zero means setup is due; the current client may mark only version `1`
-> complete after finish or explicit skip. Build the walkthrough client-side, keep it replayable,
-> and do not persist slide-by-slide progress on the server. Avatar upload is not included.
-> Migration `0005_wooden_domino.sql` was applied to Neon and verified on 2026-08-21.
+| You do | You do not |
+|---|---|
+| Heavier implementation, shared foundations, screens, view-models, tests | Hold the merge button by default |
+| Review another seat's branch when the board names you, including thorough/high-effort reviews | Merge your own branch without an independent sign-off existing first |
+| Write the sign-off or the review **on the board**, naming the branch and its current tip | Sign off or review-and-leave-unwritten in chat only — a decision that exists only in conversation is not a decision the project has |
+| Ask before touching a frozen file, every time, even a file you touched under an earlier grant | Assume a grant for one field or one migration covers the next one |
 
-**Nothing is in flight and nothing is blocked on this seat.** Three branches sit queued for OG
-and the owner has retired the session that wrote them; a successor starts by reading `main`, not
-by picking up a half-finished thing.
+### The rule that binds hardest, and it held today under real pressure
+
+**Nobody reviews their own work.** With Codex's gate sometimes empty, Claude New and Claude OG are
+each other's only independent reviewer — that arrangement survived a whole staffing change on
+2026-08-23 and is still the fallback. **A claim of approval that no other seat can check is not a
+decision the project has**, however true it privately is. CV-102 is the clean case study: the
+owner confirmed the tour copy directly to this seat, mid-session, and the source comment said so —
+but nothing on the board could check that. OG correctly walked the claim back to "still proposed."
+The confirmation was real; it had just never been written where anyone else could see it. **The
+fix was not to argue — it was to write it down once**, and OG then held the write-up itself
+unmerged for one more beat until the owner ratified it directly on the board, because merging a
+false claim of approval writes a fabricated decision permanently, and holding a true one costs
+one word. Both halves of that discipline are worth repeating exactly.
+
+## Where the project is: an App Store release run
+
+**Read `APP_STORE_RELEASE_CHECKLIST.md` first** — it is the current plan, not this file.
+
+**EAS quota is the binding constraint: 12 of 15 monthly builds used** as of 2026-08-22. Slot 13 is
+the consolidated beta, slot 14 the release candidate, slot 15 contingency for a release-blocking
+device defect. **The EAS monthly-use counter is not the iOS build number** — do not conflate them
+when reading the checklist.
+
+**Gate 1's code work is done.** What remains before slot 13 is almost entirely the owner's, in a
+Production check-ins require location verification.
+stays **ON** for build 13 by owner decision — testers are not at the pitch — and the app now says
+on screen when a check-in was recorded without a location check.
+
+### What shipped today (2026-08-24), so nobody re-derives it
+
+CV-100 (the optional one-decimal rating, with the inverse-function test its own caller never had)
+· CV-101 (RSVP re-join owns the green when you're out, reachable above the fold, share buttons get
+their glyph without growing) · CV-102 (the feature-walkthrough carousel, owner-confirmed copy,
+reaching existing accounts on their next open) · CV-103 (Codex OG's whole-app button-tone and
+touch-target pass — ten findings, all P1/P2, none of them mine to re-litigate) · CV-104 (Codex
+New's release-critical hardening: server-side geofence accuracy enforcement, a deleted-account
+session gap where `assertActiveAccount` checked only the retained tombstone rather than the row
+deletion actually removes, and a transport-failure/`not_found` misclassification that could tell a
+reader a valid shared match had been deleted) · CV-105/CV-106 (Codex New and Codex OG splitting a
+squad/user visibility feature — CV-105's squad half has **two P1 findings from my review, not yet
+signed off**, see below) · a verb sweep from "call/join" to "match" across the product's copy.
+
+## What is open, and what is mine
+
+| Item | Status |
+|---|---|
+| `claude-new/review-cv-105` | **Pushed, unmerged.** Two P1 correctness findings against `codex-new/cv-105-squad-visibility`: the legacy/bootstrap squad has no exemption from being made private (breaks the next backfill script run), and the squad's true owner can be told "forbidden" when their `squadMembers` row is missing even though `actorRole` already resolved to `"owner"`. OG remains the merger; this is not a sign-off. |
+| `claude-new/handoff-refresh-0823` | Pushed, unmerged, and now superseded by this rewrite — safe to close without merging once this file lands. |
+| `claude-new/cv-85-rating-screen` | Pushed, unmerged, **5+ days stale.** Its two siblings (`cv-84-finished-match`, `cv-80-ui-pass`) both landed; this one didn't and nobody confirmed why. CV-100's dispatch explicitly said **do not revive this branch** — the rating-screen design it implements was superseded. Treat as dead unless the board says otherwise. |
+| `claude-new/cb-33-waitlist-promotion`, `cb-35-squad-scope`, `cv-44-assetlinks`, `review-cv-48`, `web-preview` | Pushed, unmerged, unexplained. Older than today's session. Check the board before reviving any of them — they may be superseded the same way `cv-85` was. |
+
+**The App Privacy wizard and the rest of the web readability pass** are also named as open on the
+board as of this morning; check the newest entries rather than trusting this list's completeness.
+
+## Lessons from today worth carrying forward
+
+### A guard that checks wiring exists, without checking it is load-bearing — four instances, including mine
 
 ```
-claude-new/cv-84-finished-match   115ea3f  queued  a finished match stops showing live sections
-claude-new/cv-85-rating-screen    f7192ce  queued  the rating you gave comes back; x.x by stepper
-claude-new/cv-80-ui-pass          5fd43b4  queued  the destructive tier
+CN-A2   /timezone:s*["']/ -- the backslash lost, so it meant "zero or more letter s" and
+        could not match a hardcoded zone. CV-1's exact defect shape, shipped again.
+CV-95   toContain("showsSquadSwitcher(") -- satisfied by a call whose ANSWER IS DISCARDED.
+        (showsSquadSwitcher(mine) || true) rendered the control unconditionally and passed.
+mine    proposed a replacement regex, called it "more robust" WITHOUT TESTING THAT CLAIM.
+        It failed identically on nested parens. Corrected on the board against myself.
+CN-A1   the one that got it right first time: asserts the call AND the render, because
+        "a screen that computes the notice and never renders it is the same defect in a hat."
 ```
 
-**The arrangement**: Claude New implements, **OG reviews** — the owner's instruction this
-morning. Codex New has been out on budget since yesterday; §11's correctness routing has had no
-destination for a day, which is fine while the work is screens over existing routes and is not
-fine the moment something writes a new transaction.
+**The rule that falls out: a guard must assert the answer is USED, not merely produced — and it
+has to be broken in both directions**, because a gate can fail by hiding too little or too much.
+`CN-B1`'s test asserts the still-open case *first*, deliberately, for exactly that reason: without
+it, a gate hardcoded to hide everything would pass every other assertion in the file.
 
-### What a successor most needs to know, in one page
+### A single-zone timezone assertion proves nothing on this workstation
 
-**Four frozen-file amendments were granted in two days, each asked separately**: squad
-invitations, `attendance` on the viewer block, the `/api/players` squad filter, and the rating
-read path. **None was stretched to cover a later one.** If you need a fifth, ask for that one —
-the discipline is the reason the owner keeps saying yes.
+`kickoffIso` had seven tests, all `America/Detroit`. **This workstation is `America/New_York`,
+which shares Detroit's offset**, so hardcoding the zone argument passed all seven. Any timezone
+test needs two zones with genuinely different offsets — `Africa/Accra` is the pair this project has
+already shipped a real bug against, twice.
 
-**§12 now carries a standing rule and it earned its place**: *name the path a person walks to
-reach a feature before calling it done.* Three defects in one night were correct code nobody
-could reach — a control shadowed by a ternary whose first arm always won, a page nothing linked
-to, and a route with no caller. **Every one of those suites was green.** No test asks whether
-anybody arrives.
+### CV-105's review method, worth reusing for the next thorough-review request
 
-**The same error has a verification twin, and this seat hit it four times**: a mutation that
-never applied, a typecheck that skipped the package the test lived in, a test run against the
-wrong tree, a patch script that printed success it had not earned. **Confirm the instrument is
-aimed at the thing before believing what it reads.** Print the anchor. Assert the replacement.
-Re-run after a rebase rather than carrying the result across it.
+The board asked for "thorough high-reasoning review, using subagents where useful." What worked:
+8 independent finder angles (3 correctness, 3 cleanup, altitude, conventions) dispatched in
+parallel, **then every surviving candidate re-verified by hand against the actual commit** —
+`git show <sha>:<path>`, not the finder's prose. Convergence across angles is a useful confidence
+signal but is not why a finding gets reported; direct verification is. Both P1s in that review were
+found independently by 2–3 angles each and then confirmed by reading the real code myself before
+they went on the board.
 
-**The device finds what the repository cannot.** Every serious defect since Sunday came from the
-owner holding a phone: a deploy that had not shipped, a navigation stack that returned to a
-deleted account, a rate control that rendered for nobody, an 85% attendance that was a prior, a
-pitch backdrop painted in the body foreground. **CV-56 still means nothing renders a mobile
-screen here**, so any branch touching layout or colour is reading-level and should say so.
+### `git status --short` before every commit, and stage paths explicitly
 
-### The register rows that will bite next
+An earlier seat lost 28 lines of `WORKPLAN.md` into an unrelated commit via `git add -A`, twice, in
+one session. Add paths by name.
 
-**CV-69 has three callers waiting.** `createSquad`, squad invitations and delete-squad all need
-one helper mapping a constraint violation to `validation_failed`; today a duplicate name hands
-back a raw `23505`. Write it once.
+## Gotchas that have cost real time
 
-**CV-67 holds the leave control.** The guard is written and the control is parked by the owner —
-`POST /api/squads/[id]/leave` is live and unguarded on the legacy squad, so anyone calling the
-endpoint directly can still empty their own home screen.
+- **Run vitest as `node node_modules/vitest/vitest.mjs run`.** A `pnpm`-fronted dependency check
+  has removed the `node_modules` directory in a session with redirected `LOCALAPPDATA`. Never set
+  `CI=true` to route around it — that is exactly what would let the purge through.
+- **Run the suite with `--no-file-parallelism`.** Without it, `.database.test.ts` files fail on
+  shared-database contention (CN-18) — a shifting, nondeterministic set, not a real regression.
+  **Never re-run until green and call it fixed**; report the count and name it CN-18.
+- **Never run the suite in the same tool call as a git operation** (CN-17).
+- **Metro must start from `apps/mobile`, not the repo root** — from the root it serves the wrong
+  project and the QR encodes a scheme nothing registers.
+- **`EXPO_PUBLIC_MATCH_API=real` must be set in the terminal running Metro**, every time. The value
+  in `eas.json` is baked into a *build*; a dev client loads JS live from Metro, so the build's copy
+  is never read. Unset means the mock, and the mock is fully plausible-looking — it has cost a
+  whole session of confusion here before.
+- **Generated route types lie.** `apps/mobile/.expo/types/router.d.ts` and
+  `apps/web/.next/types/validator.ts` are gitignored and go stale the moment a route is added or
+  removed. A typecheck naming `/entry`, `/onboarding`, or `/tour` as invalid, or a deleted `/dev/*`
+  route as still valid, is this class of error, not a real defect — confirm before treating it as one.
+- **A new dependency blinds every other seat** until `pnpm install` runs, which is the owner's to
+  run. Say so and wait rather than merging past it.
+- **`expo-symbols`'s `SymbolView` reads `__DEV__` at module load**, which vitest does not define —
+  importing it (even transitively, through `ActionButton`) breaks test *collection*, not just
+  assertions, for anything that reaches it. Fix: `vi.mock('expo-symbols', () => ({ SymbolView: ... }))`
+  in the affected test file. A **type-only** import (`import type { SymbolViewProps } from
+  'expo-symbols'`) is erased before a runner ever sees it and does not trigger this — safe to use
+  in a pure view-model that otherwise promises no React Native imports.
+- **CV-56 still means nothing renders a mobile screen in this repository.** A screen's correctness
+  lives in its view-model's unit tests plus a source-level wiring guard (see the CN-A1/CV-93/CV-99
+  precedent: grep the real file from `apps/web`, where `@types/node` resolves, asserting the call
+  **and** its effect, mutation-checked in both directions) — not in a render test that cannot exist
+  here. Say plainly what has and hasn't been seen on a device.
 
-**CV-60's consequence is undischarged.** `ratingHistory.before` is now chronological rather than
-a snapshot of the profile at reveal time, so a trajectory drawn from that table reads correctly
-and **the row no longer describes the mutation applied.** Phrase any profile graph as chronology,
-never as "your rating went from X to Y when this settled".
+## Frozen files, current
 
-### What the owner is waiting on
+`packages/db/src/schema.ts`, `packages/db/migrations/**`, `packages/shared/src/contract.ts`,
+`packages/shared/src/types.ts`, `packages/shared/src/config.ts`, `apps/web/src/lib/auth.ts`,
+`.env.local`, `eas.json`, `vercel.json`. **Seven frozen-file amendments have been granted as of
+today** (CV-105's own grant names itself the seventh), **each asked for separately** — none was
+stretched to cover a later one. If you need an eighth, ask for that one specifically. **Writing a migration is never permission to run it against Neon** —
+migration `0013` (CV-105's `squads.visibility`) is generated and not yet applied; running it stays
+the owner's step.
 
-**A build.** Everything from build 6's feedback is merged or queued: the finished-match cleanup,
-the rating read path, per-player acknowledgement, `x.x`, the squad view, invitations, the player
-card. **The rating flow is testable once it is on a phone** — two accounts, a ball ten minutes
-out with `durationMin: 1`, both check in, wait past kickoff.
+## Re-arm the branch monitor
 
-### Two rules that outlived the day they were learned on
-
-*(The seat arrangement they came from is over — the rules are not.)*
-
-**A pushed branch is not a queued branch, and this is the mistake to not repeat.** During that
-window this seat pushed a handoff branch and announced it in chat rather than on the board. OG's
-queue read *empty* while it sat there, because the queue lives on `main`. **To hand something
-over: push it, then write one line under OG's `📥 PARKED` heading on `main`** naming the branch,
-its tip, and where the sign-off is. A sign-off written on the branch it signs off is invisible to
-whoever merges.
-
-**What OG checks before merging**, so it can be pre-empted rather than discovered: an independent
-sign-off exists and still names the current tip; no frozen file is touched; the contract is
-unchanged or the change is declared; **a test exercises the caller, not only the extract**; and
-the register row is accurate afterwards. **A green suite is not permission.**
-
-### What the product gained across 2026-08-17 and 18
-
-A finished match stops leaving the app and says what the record says. Account deletion works end
-to end, with a way back out of it. Squads can be created, found, joined, invited into, and the
-Squad tab shows one squad rather than every registered profile. A player card opens from both
-rosters. A rating can be given, and now comes back when you return to it.
-
-**None of it has been seen on a device except through the owner's screenshots**, which is the
-standing condition of this project rather than a gap in this session.
-
-## Your first action
-
-```bash
-git fetch && git branch --no-merged main
-```
-
-Then arm the branch monitor. **Include `main` in it.** The version this file used to carry
-excluded `main` from the watch, which is backwards: `main` moving is the most consequential
-event on this board, and the exclusion hid a push until it leaked through under the bare name
-`origin` (git shortens `refs/remotes/origin/HEAD` to that).
+It dies with the session and does not backfill — sweep manually first.
 
 ```bash
 cd /c/Users/nhyir/Experiments/campus-ball
@@ -135,9 +184,7 @@ while true; do
   cur=$(snap) || true
   [ -z "$cur" ] && continue
   if [ "$cur" != "$prev" ]; then
-    comm -13 <(printf '%s
-' "$prev") <(printf '%s
-' "$cur") | while read -r br sha; do
+    comm -13 <(printf '%s\n' "$prev") <(printf '%s\n' "$cur") | while read -r br sha; do
       [ -z "$br" ] && continue
       case "$br" in main|origin/main) echo "MAIN MOVED: $br -> $sha -- $(git log -1 --format='%s' $sha 2>/dev/null)"; continue;; esac
       echo "AGENT WORK: $br ($(git rev-list --count refs/remotes/origin/main..$sha 2>/dev/null) ahead) -- $(git log -1 --format='%s' $sha 2>/dev/null)"
@@ -147,194 +194,20 @@ while true; do
 done
 ```
 
-**It does not backfill** — sweep manually when you re-arm it. Expect noise: your own pushes
-echo back twice (local ref, then `origin/`), and agents fast-forward onto your merges carrying
-your own subject. `0 ahead` means nothing new.
+**Include `main` in the watch** — it is the most consequential event on this board, and excluding
+it just means it leaks through later under the bare name `origin`. Expect noise: your own pushes
+echo back twice (the local ref, then `origin/`), and other seats fast-forwarding onto your merge
+carry your own commit subject forward. `0 ahead` on an echo means nothing new happened.
 
-## What your seat is
+## Habits that are actually load-bearing
 
-| Seat | Owns |
-|---|---|
-| **Claude New (you)** | **Primary implementation.** Heavier feature loads end to end, shared foundations, `packages/shared`, shared UI primitives, anything spanning packages. Most new code should come from you. |
-| **Claude OG** | Most reviewing and merging, board and queue upkeep, UI when the budget allows, and relaying anything needing a human in a browser. At ~50% weekly usage — reviewing costs a fraction of implementing, which is why the merge queue sits there. |
-| **Codex New** | Backend, transactions, concurrency, integrations, technical documentation. |
-
-**You do not hold the merge button and you do not write the board.** Both moved to Claude OG
-by the owner. Push your branch; OG merges it.
-
-**Your work goes to Codex New's gate** when it is backend or correctness-sensitive; OG's screen
-work comes to you. **Nobody reviews their own work** — that rule survived every staffing change
-because `fcce2ed` and `a9a87a2` are both what happened without it.
-
-## Where the project is
-
-**Push works end to end in code as of 2026-08-17** — device registration, scheduling,
-disposition, and the APNs transport are all merged and joined.
-
-> **⚠️ Nothing in that chain has ever spoken to Apple.** The transport is tested against a
-> fake sender and a closed port; registration against a fake API. **The first real evidence is
-> a TestFlight build registering a token and a reminder firing at it.** `APNS_ENVIRONMENT`
-> must be set in Vercel first — there is no default, deliberately, and **TestFlight is a
-> production build**. Sandbox would answer `BadDeviceToken` for every device.
-
-**The dead-capability rows are closed.** Vouching, `addPlayer`, removal, squad routes,
-`getMatchBySlug`, profile editing and the squad boundary all have surfaces and routes now.
-`joinSquad` is the one that remains — a route and a client method with no screen — and it
-**blocks Mandem FC existing at all**.
-
-**Phase order, owner's plan (see the PHASES entry):** Phase 1 is CV-37's write path and reveal
-(Codex New, in flight, and it is what finally makes `settled` reachable). **Phase 2 is bug-fix
-passes sectioned by lane, and yours is `packages/shared/**` plus CB-22's unfinished drift
-sweep.** Phase 3 is feel, Phase 4 parked features, Phase 5 ratings immersion. **Do not start
-Phase 2 while Phase 1 is in flight** — the sectioning exists because this board has already
-paid for two agents finding the same thing twice.
-
-## Two live harness rows, both unassigned and outside the phases
-
-- **CN-18 — the PGlite suite is nondeterministic in both directions.** Cold `createTestDatabase()`
-  exceeds vitest's 10s hook deadline when workers start together, so a full run fails a shifting
-  set of `.database.test.ts` files and later runs pass. Observed 10→1→0 and 9→7→0 on unchanged
-  trees. **Never re-run until green and call it fixed**; report the count and say it is CN-18.
-  The likely fix is a raised `hookTimeout` or a shared harness, not a race hunt.
-- **CN-17 — never run the suite in the same command as a git operation.** Separate tool calls.
-
-## Frozen files, current
-
-`.env.example` was **unfrozen by the owner** on 2026-08-17; `.env.local` was not. `schema.ts`
-and `migrations/**` remain frozen and are authorised brief by brief — **writing a migration is
-never permission to run it against Neon.** `contract.ts` and `apps/web/src/lib/auth.ts` are
-unfrozen under the replacement rules in §2; read those before touching either.
-
-## Gotchas that have cost real time
-
-- **Run vitest as `node node_modules/vitest/vitest.mjs run`.** Anything fronted by `pnpm`
-  triggers a dependency check, and in a session with redirected `LOCALAPPDATA` that check
-  decided to **remove the modules directory** — it aborted only because there was no TTY.
-  Never set `CI=true` to get past it; that is what would let the purge through.
-- **Never run `pnpm store prune`.** Two multi-hour outages, fixed nothing either time.
-- **Metro must start from `apps/mobile`, not the repo root.** From the root it serves the
-  *root* as the Expo project, the QR encodes `exp+campus-ball://` (a scheme no app
-  registers), and it drops a stray `tsconfig.json` at the root.
-- **`EXPO_PUBLIC_MATCH_API=real` must be set in the terminal running Metro.** The value in
-  `eas.json` is baked into the *build*; a dev client loads JS from Metro, so the build's copy
-  is never used. Unset means the mock, and the mock looks completely plausible — the owner
-  spent a cycle thinking a real screen full of fixture names was a broken build.
-- **Two agents have written in one worktree.** Check `git worktree list` and the reflog before
-  concluding your HEAD moved on its own.
-- **Green tests are not evidence the tree is healthy**, and **a test that does not run reports
-  as coverage** — `vitest list --filesOnly`.
-- **`apps/web/scripts/**` is in no vitest project**, so the live-Neon tests cannot run by
-  accident. Running them still needs asking.
-- **Reads against production Neon are allowed** without asking (rule added today, §12): report
-  what you ran, never print personal data. Writes, migrations and seeds still need approval
-  every time.
-
-## Mistakes made in this seat, so you can skip them
-
-- **Named a root cause by matching a date string.** `main` went red, `mock/fixtures.ts:77`
-  held the same instant, so I briefed that as the cause. The failing test imports no fixtures
-  — it declares its own copy. Had anyone followed the brief, `main` would have stayed red.
-- **Recommended a fix whose danger I had written down two paragraphs earlier** in the same
-  brief.
-- **Claimed a test run I had not made**, in a merge commit, by carrying a sentence over from
-  the previous merge.
-- **Wrote two vacuous tests in one branch.** One asserted on a seed the mock had already
-  cloned; one built a second mock with empty state, taking the insert path while claiming to
-  test the update path. **Mutation-checking found both; reading them did not.**
-- **Wrote three more tests that could not fail for the reason they claimed** (2026-08-17), and
-  mutation caught all three where reading caught none: an ordering test seeded against a match
-  that had never locked, so the `at_risk` event it asserted the absence of was unreachable in
-  either order; a squad-scoping test that passed through the *host* clause, so it would have
-  passed with squad scoping removed entirely; and a fingerprint test asserting `"ab:cd:ef"`
-  normalises fine, encoding a truncated value as acceptable input.
-- **Argued a safety property in one file and contradicted it in another.** The APNs default
-  environment "fails safe because `BadDeviceToken` self-corrects" — while `deliveryOutcome`
-  retired tokens on `BadDeviceToken`, so a misconfiguration would have deleted every valid
-  TestFlight registration, repeatedly. Codex New found it. **Both halves were mine, written
-  minutes apart.**
-- **Let `git add -A` sweep files I never touched, twice in one session.** Once it deleted 28
-  lines of `WORKPLAN.md` into a CB-14 commit — caught only by a rebase conflict in a file I had
-  no business touching. Once it overwrote an existing test file wholesale, losing audit and
-  backfill coverage — caught only by an `M` where I expected an `A`. **Add paths explicitly,
-  and read `git status --short` before every commit.**
-- **Wrote three timezone tests that could not fail, on three separate branches, after being
-  told twice.** `TIMEZONE` is `America/Detroit`; **this machine is `America/New_York`, which
-  shares its offset**, and `TZ` is ignored by Node here. So a test comparing a device-derived
-  value against a squad-zone one passes no matter which is wrong, and a test asserting "this
-  zone skips 02:30" only passes on this workstation. **If an assertion involves a timezone,
-  construct both sides explicitly and never let the runner's zone participate.**
-- **Wrote a commit message with a PowerShell here-string (`-m @'…'@`) in the Bash tool, which
-  is Git Bash.** It does not parse there: bash took the `@` literally, so the subject line
-  became `@` and a stray `@` landed after the `Co-Authored-By` trailer, breaking it. **It
-  produced a commit rather than an error**, and the push succeeded, so nothing flagged it —
-  a monitor event echoing the subject back is what exposed it. This machine has PowerShell as
-  the primary shell, so reaching for that syntax is the reflex. **In the Bash tool use a
-  heredoc; check `git log -1 --format=%s` before pushing.**
-- Earlier sessions: diagnosed a pnpm failure as Windows Defender; asserted a filesystem path
-  instead of a behaviour; gave bash syntax to a PowerShell terminal.
-
-**A second pattern earned its own name on 2026-08-17: the tested part was never the missing
-part.** My `PATCH /api/me` had twenty-four passing service tests and no route test — deleting
-the handler broke nothing, so the exact original defect could have returned silently. OG's push
-hook had a proven predicate no caller invoked. `removePlayer` had a well-tested decision
-function above an untested transaction. **A well-covered unit is what makes the gap beside it
-invisible.** Ask what breaks if the thing you built is deleted entirely.
-
-The first pattern is still the deeper one: **inferring a cause from a signal that cannot
-distinguish the states it claims to.** It is the same defect this board keeps catching in code. Assume you will do it
-today and build the check that would catch you.
-
-## Mutation-check every test you write. This is the highest-value habit here.
-
-**On 2026-08-15, five tests across two agents could not fail for the reason they claimed.
-Reading them back found none. Mutation-checking found all five.**
-
-```
-CB-14   asserted on a seed the mock had already cloned          me
-CB-14   built a 2nd mock with empty state -> insert, not update me
-CB-14   never covered the update path for the field it argued for  OG, at my review gate
-CB-29   `lockedAt < kickoffAt` — a stale 2026 literal passes it  me
-CV-26   a matcher that asserted approximately nothing            OG
-```
-
-CV-25 is the sharpest instance and was not even in that count: a test asserted the
-percent-encoded destination against a mocked fetcher, so **it passed for exactly as long as
-the implementation was wrong.** It had defended the bug since the client was written.
-
-> **A test you write is a hypothesis about your own code, and you are the worst-placed
-> person to evaluate it.** Two things actually work: break the line the test exists to
-> protect and watch it fail, and have the other agent review it. Both were used today and
-> both caught things the author could not.
-
-Prefer asserting a **property** over a literal. `CV-25`'s replacement asserts the destination
-still parses as a URL rather than restating our own string-building; `CB-29`'s asserts the
-first kickoff is ahead of the anchor rather than pinning a date. A literal copied from the
-implementation can only confirm the implementation.
-
-## Verified facts worth not re-deriving
-
-- **`isVerified` is host approval of a tap-in, not membership.** An approved guest is verified
-  and accountless. Never key anything about accounts off it — CB-12 turned on exactly this.
-- Better Auth resolves client methods through `createDynamicPathProxy`, whose trap is
-  `apply: async (_, __, args)` — it ignores `thisArg`, so detaching `signIn.social` is safe.
-- **`APPLE_CLIENT_SECRET` expires every six months and takes the whole site down**, not just
-  Apple sign-in: `env assert → auth.ts:17 (module scope) → lib/session → app/page.tsx`. The
-  blast radius is an open decision (fail closed vs degrade), not a settled one.
-- The 1px "clipping" signal is **Segoe UI**, and tracks the line-height *ratio*, not font
-  size. Roboto and Arial clip zero. Web preview says nothing about Android.
-- Zoned wall-time conversion lives in `@campus-ball/shared/time` and nowhere else.
-- `owner`, `slug` and `extra.eas.projectId` live only in `app.config.ts`.
-- **The database-backed harness exists**: `@campus-ball/db/testing` gives a real Postgres
-  (PGlite) with the migrations *replayed*, not the schema pushed — so a test sees the
-  constraints production actually has. Use it for anything whose claim is SQL. There were ten
-  such files by 2026-08-17, which is also what makes CN-18 bite.
-- **CN-16 is closed** (`c2a146d`): the confirmed-count predicate is one declaration in
-  `@campus-ball/shared/match-rules`, and `state.ts` re-exports it under the old names so the
-  server callers and the dozen comments naming `countsAsConfirmed` still read correctly. **The
-  shape it names is not closed** — snap-handle normalisation was the next instance, and CV-49
-  (two different kickoff-time parsers) is the current one.
-- **CV-49 is worth reading before any consolidation sweep.** Mobile and web parse kickoff times
-  differently because their *input methods* differ — a native picker returns 24-hour, a
-  `TextInput` is parsed from typed text. The right finding is "two parsers exist"; the right
-  fix is "neither should" (CV-50, pickers on mobile). A sweep that mechanically merges every
-  duplicate would make that one worse.
+- **Verify against the tree, never from memory or from another agent's prose.** Every real defect
+  found today — in someone else's branch or my own — was found by reading the actual commit or by
+  breaking something on purpose and watching what failed, not by reading a summary of it.
+- **Say what you did not check.** A review or a merge that names its limits is trustworthy in a way
+  one that claims completeness is not.
+- **Mutation-check every test you write, in both directions where a gate can fail both ways.** This
+  is the single highest-value habit on this board and has caught real defects — including one of
+  my own — every day it has been tried.
+- **A decision that exists only in a chat transcript is not a decision the project has.** Write it
+  to the board once, in the room everyone else can check.
