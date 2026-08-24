@@ -57,6 +57,14 @@ describe("updateProfile", () => {
     expect(player).toBeDefined();
     expect(player).not.toHaveProperty("matchNotificationsEnabled");
     expect(player).not.toHaveProperty("onboardingVersion");
+    expect(player).not.toHaveProperty("visibility");
+  });
+
+  it("persists profile visibility while keeping the setting out of public summaries", async () => {
+    const client = api();
+    expect((await client.me()).visibility).toBe("public");
+    expect((await client.updateProfile({ visibility: "private" })).visibility).toBe("private");
+    expect((await client.me()).visibility).toBe("private");
   });
 
   it("persists current account-setup completion and rejects invented future versions", async () => {

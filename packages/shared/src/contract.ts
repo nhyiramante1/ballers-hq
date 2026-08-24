@@ -23,6 +23,7 @@ import {
   TEAM_MODE,
   SQUAD_ROLE,
   MIN_RATERS_TO_APPLY,
+  PROFILE_VISIBILITY,
 } from "./types";
 
 const id = z.uuid();
@@ -84,6 +85,8 @@ export type PlayerSummary = z.infer<typeof playerSummarySchema>;
 /** Private account shape. Notification preferences never belong on another player's card. */
 export const myProfileSchema = playerSummarySchema.extend({
   matchNotificationsEnabled: z.boolean(),
+  /** Private account setting. Public player cards must not reveal it. */
+  visibility: z.enum(PROFILE_VISIBILITY),
   /** Private first-run state. Never expose it on PlayerSummary or roster surfaces. */
   onboardingVersion: z.number().int().nonnegative(),
 });
@@ -315,6 +318,8 @@ export const publicMatchSchema = z.object({
       isVerified: z.boolean(),
       jerseyNo: z.number().int().nullable().default(null),
       preferredPosition: z.enum(POSITION).nullable().default(null),
+      /** Visible only when this reader may see the member's full identity. */
+      snapHandle: z.string().nullable().default(null),
     }),
   ),
   roles: z.array(
@@ -716,6 +721,7 @@ export const updateProfileInput = z.object({
   ).optional(),
   jerseyNo: z.number().int().min(1).max(99).nullable().optional(),
   matchNotificationsEnabled: z.boolean().optional(),
+  visibility: z.enum(PROFILE_VISIBILITY).optional(),
   /** A client may complete only the setup flow version it actually understands. */
   onboardingVersion: z.literal(CURRENT_ONBOARDING_VERSION).optional(),
 });

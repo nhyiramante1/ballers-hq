@@ -30,7 +30,7 @@ describe("the players list, scoped to a squad", () => {
     await harness?.close();
   });
 
-  async function seedPerson(name: string) {
+  async function seedPerson(name: string, visibility: "public" | "private" = "public") {
     const [user] = await harness.db.insert(users).values({
       id: crypto.randomUUID(),
       name,
@@ -38,7 +38,7 @@ describe("the players list, scoped to a squad", () => {
       emailVerified: true,
     }).returning();
     if (!user) throw new Error("failed to seed user");
-    await harness.db.insert(profiles).values({ userId: user.id, displayName: name });
+    await harness.db.insert(profiles).values({ userId: user.id, displayName: name, visibility });
     await harness.db.insert(accounts).values({
       id: crypto.randomUUID(),
       userId: user.id,
@@ -80,7 +80,7 @@ describe("the players list, scoped to a squad", () => {
    * would return everybody — and so does this one, correctly. Asserting both is what separates
    * "the filter works" from "the filter is never applied".
    */
-  it("still returns every registered profile when no squad is asked for", async () => {
+  it("still returns every visible registered profile when no squad is asked for", async () => {
     const ada = await seedPerson("Ada");
     await seedPerson("Outsider");
     await seedSquad("Mandem", [ada.id], ada.id);
@@ -138,5 +138,39 @@ describe("the players list, scoped to a squad", () => {
 
     await expect(createPlayerService(harness.db).list(squad.id, outsider.id))
       .rejects.toMatchObject({ code: "not_a_squad_member" });
+  });
+
+  it("hides a private profile from an unrelated viewer in discovery and direct reads", async () => {
+    const viewer = await seedPerson("Viewer");
+    const privatePlayer = await seedPerson("Private Player", "private");
+
+    expect((await createPlayerService(harness.db).list(undefined, viewer.id)).map((row) => row.id))
+      .not.toContain(privatePlayer.id);
+    await expect(createPlayerService(harness.db).get(privatePlayer.id, viewer.id))
+      .rejects.toMatchObject({ code: "not_found" });
+  });
+
+  it("keeps a private profile visible to itself and an active squadmate", async () => {
+    const privatePlayer = await seedPerson("Private Player", "private");
+    const squadmate = await seedPerson("Squadmate");
+    await seedSquad("Shared", [privatePlayer.id, squadmate.id], privatePlayer.id);
+    const service = createPlayerService(harness.db);
+
+    await expect(service.get(privatePlayer.id, privatePlayer.id))
+      .resolves.toMatchObject({ id: privatePlayer.id });
+    await expect(service.get(privatePlayer.id, squadmate.id))
+      .resolves.toMatchObject({ id: privatePlayer.id });
+    expect((await service.list(undefined, squadmate.id)).map((row) => row.id))
+      .toContain(privatePlayer.id);
+  });
+
+  it("does not let an archived shared squad grant private-profile visibility", async () => {
+    const privatePlayer = await seedPerson("Private Player", "private");
+    const formerSquadmate = await seedPerson("Former Squadmate");
+    const squad = await seedSquad("Archived", [privatePlayer.id, formerSquadmate.id], privatePlayer.id);
+    await harness.db.update(squads).set({ archivedAt: new Date() }).where(eq(squads.id, squad.id));
+
+    await expect(createPlayerService(harness.db).get(privatePlayer.id, formerSquadmate.id))
+      .rejects.toMatchObject({ code: "not_found" });
   });
 });

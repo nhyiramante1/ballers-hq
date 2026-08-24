@@ -455,7 +455,17 @@ function summary(match: MatchDetail): MatchSummary {
   };
 }
 
-function publicMatch(match: MatchDetail): PublicMatch {
+function mockMaySeeIdentity(
+  state: MockState,
+  profile: MockPlayerFixture | undefined,
+  viewerId: string | null,
+): boolean {
+  return !profile || profile.visibility === "public" || profile.id === viewerId ||
+    state.squads.some((squad) => squad.archivedAt === null && viewerId !== null &&
+      squad.memberIds.includes(viewerId) && squad.memberIds.includes(profile.id));
+}
+
+function publicMatch(match: MatchDetail, state: MockState, viewerId: string | null): PublicMatch {
   return {
     slug: match.slug,
     status: match.status,
@@ -465,19 +475,37 @@ function publicMatch(match: MatchDetail): PublicMatch {
     timezone: match.squad.timezone,
     minPlayers: match.minPlayers,
     counts: match.counts,
-    players: match.players.map((player) => ({
-      displayName: player.displayName,
-      avatarUrl: player.avatarUrl,
-      badge: player.badge,
-      isVerified: player.isVerified,
-      jerseyNo: player.jerseyNo ?? null,
-      preferredPosition: player.preferredPositions?.[0] ?? null,
-    })),
-    roles: match.roles.map((matchRole) => ({
-      kind: matchRole.kind,
-      isRequired: matchRole.isRequired,
-      claimedByName: matchRole.claimedBy?.displayName ?? null,
-    })),
+    players: match.players.map((player) => {
+      const profile = player.userId
+        ? state.players.find((candidate) => candidate.id === player.userId)
+        : undefined;
+      const maySeeIdentity = mockMaySeeIdentity(state, profile, viewerId);
+      return {
+        displayName: maySeeIdentity
+          ? player.displayName
+          : profile?.displayName.trim().split(/\s+/)[0] || "Player",
+        avatarUrl: player.avatarUrl,
+        badge: player.badge,
+        isVerified: player.isVerified,
+        jerseyNo: player.jerseyNo ?? null,
+        preferredPosition: player.preferredPositions?.[0] ?? null,
+        snapHandle: profile && maySeeIdentity ? profile.snapHandle : null,
+      };
+    }),
+    roles: match.roles.map((matchRole) => {
+      const profile = matchRole.claimedBy
+        ? state.players.find((candidate) => candidate.id === matchRole.claimedBy?.id)
+        : undefined;
+      return {
+        kind: matchRole.kind,
+        isRequired: matchRole.isRequired,
+        claimedByName: !matchRole.claimedBy
+          ? null
+          : mockMaySeeIdentity(state, profile, viewerId)
+            ? matchRole.claimedBy.displayName
+            : profile?.displayName.trim().split(/\s+/)[0] || "Player",
+      };
+    }),
   };
 }
 
@@ -684,7 +712,11 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
 
     async getPublicMatch(slug) {
       return copy(
-        publicMatch(recompute(findBySlug(slug), state.players, state.currentUserId, state.now, state.ratings)),
+        publicMatch(
+          recompute(findBySlug(slug), state.players, state.currentUserId, state.now, state.ratings),
+          state,
+          state.currentUserId,
+        ),
       );
     },
 
@@ -1252,7 +1284,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
         jerseyNo: guest.jerseyNo ?? null,
         preferredPositions: guest.preferredPosition ? [guest.preferredPosition] : [],
       });
-      return copy(publicMatch(updated(match)));
+      return copy(publicMatch(updated(match), state, null));
     },
 
     async me() {
@@ -1288,6 +1320,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       if (update.matchNotificationsEnabled !== undefined) {
         player.matchNotificationsEnabled = update.matchNotificationsEnabled;
       }
+      if (update.visibility !== undefined) player.visibility = update.visibility;
       if (update.onboardingVersion !== undefined) {
         player.onboardingVersion = update.onboardingVersion;
       }
@@ -1361,10 +1394,15 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
      */
     async getPlayer(playerId: string) {
       const player = state.players.find((row) => row.id === playerId);
-      if (!player) throw new ApiClientError("not_found", "Player not found");
+      const sharesActiveSquad = state.squads.some((squad) =>
+        squad.archivedAt === null && squad.memberIds.includes(state.currentUserId) && squad.memberIds.includes(playerId));
+      if (!player || (player.visibility === "private" && playerId !== state.currentUserId && !sharesActiveSquad)) {
+        throw new ApiClientError("not_found", "Player not found");
+      }
       const {
         history: _history,
         matchNotificationsEnabled: _matchNotificationsEnabled,
+        visibility: _visibility,
         onboardingVersion: _onboardingVersion,
         ...summary
       } = player;
@@ -1380,14 +1418,19 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
           .map(({
             history: _history,
             matchNotificationsEnabled: _preference,
+            visibility: _visibility,
             onboardingVersion: _onboardingVersion,
             ...player
           }) => player));
       }
       return copy(
-        state.players.map(({
+        state.players.filter((player) => player.visibility === "public" ||
+          player.id === state.currentUserId || state.squads.some((squad) =>
+            squad.archivedAt === null && squad.memberIds.includes(state.currentUserId) && squad.memberIds.includes(player.id)))
+        .map(({
           history: _history,
           matchNotificationsEnabled: _preference,
+          visibility: _visibility,
           onboardingVersion: _onboardingVersion,
           ...player
         }) => player),

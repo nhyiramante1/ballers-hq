@@ -10,7 +10,13 @@ import {
   users,
   type Db,
 } from "@campus-ball/db";
-import type { MyProfile, PlayerSummary, Position, UpdateProfileInput } from "@campus-ball/shared";
+import type {
+  MyProfile,
+  PlayerSummary,
+  Position,
+  ProfileVisibility,
+  UpdateProfileInput,
+} from "@campus-ball/shared";
 import { displayRating } from "@campus-ball/shared/rating";
 import { PROVISIONAL_MATCHES } from "@campus-ball/shared";
 import {
@@ -24,6 +30,7 @@ import { ApiError } from "../errors";
 import { normalizedSnapHandle } from "../match/guest";
 import { acceptableName } from "../moderation/name-filter";
 import { env } from "@/lib/env";
+import { profileVisibleTo } from "./visibility";
 
 export type PlayerProfileView = {
   userId: string | null;
@@ -175,6 +182,7 @@ type ProfilePatch = {
   positions?: Position[];
   jerseyNo?: number | null;
   matchNotificationsEnabled?: boolean;
+  visibility?: ProfileVisibility;
   onboardingVersion?: UpdateProfileInput["onboardingVersion"];
 };
 
@@ -219,6 +227,7 @@ export function profilePatch(input: UpdateProfileInput): ProfilePatch {
   if (input.matchNotificationsEnabled !== undefined) {
     patch.matchNotificationsEnabled = input.matchNotificationsEnabled;
   }
+  if (input.visibility !== undefined) patch.visibility = input.visibility;
   if (input.onboardingVersion !== undefined) {
     patch.onboardingVersion = input.onboardingVersion;
   }
@@ -226,10 +235,10 @@ export function profilePatch(input: UpdateProfileInput): ProfilePatch {
 }
 
 export type PlayerService = {
-  get(playerId: string): Promise<PlayerSummary>;
+  get(playerId: string, viewerId: string): Promise<PlayerSummary>;
   /** Private account view; the preference is intentionally absent from public player cards. */
   getMine(playerId: string): Promise<MyProfile>;
-  /** CV-79: absent lists every registered profile; a `squadId` lists that viewer's squad. */
+  /** Absent lists profiles visible to the viewer; a `squadId` lists that viewer's squad. */
   list(squadId?: string, viewerId?: string, query?: string): Promise<PlayerSummary[]>;
   /** CB-31. Editing your own profile; the caller is the session user, never a path parameter. */
   update(playerId: string, input: UpdateProfileInput): Promise<MyProfile>;
@@ -239,7 +248,7 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
   // Named rather than `this.get`, so `update` still works for a caller who destructures the
   // service — which the route does not do today and should not have to know not to.
   const service: PlayerService = {
-    async get(playerId) {
+    async get(playerId, viewerId) {
       assertVisiblePlayerId(playerId);
       const [view] = await db
         .select({
@@ -250,7 +259,7 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
         })
         .from(users)
         .leftJoin(profiles, eq(profiles.userId, users.id))
-        .where(eq(users.id, playerId));
+        .where(and(eq(users.id, playerId), profileVisibleTo(db, viewerId)));
       if (!view) throw new ApiError("not_found", "Player not found");
 
       const histories = await loadHistories(db, [playerId], new Date());
@@ -261,10 +270,11 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
 
     async getMine(playerId) {
       const [summary, preference] = await Promise.all([
-        service.get(playerId),
+        service.get(playerId, playerId),
         db.select({
           notificationsEnabled: profiles.matchNotificationsEnabled,
           onboardingVersion: profiles.onboardingVersion,
+          visibility: profiles.visibility,
         })
           .from(profiles)
           .where(eq(profiles.userId, playerId)),
@@ -275,6 +285,7 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
         ...summary,
         matchNotificationsEnabled: row.notificationsEnabled,
         onboardingVersion: row.onboardingVersion,
+        visibility: row.visibility,
       };
     },
 
@@ -332,6 +343,8 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
        * expire.** So the unfiltered form survives for the caller that genuinely wants everybody —
        * the invite picker — and the Squad tab passes a `squadId`.
        *
+       * CV-106 narrows "everybody" at the discovery boundary: the unscoped form now means
+       * every profile visible to this viewer, not every profile stored in the system.
        * The demo account stays excluded either way: it is not a person in either reading.
        */
       if (squadId) {
@@ -366,7 +379,7 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
           squadId
             ? inArray(users.id, db.select({ userId: squadMembers.userId })
                 .from(squadMembers).where(eq(squadMembers.squadId, squadId)))
-            : undefined,
+            : profileVisibleTo(db, viewerId ?? null),
           query
             ? or(
                 ilike(profiles.displayName, `%${query}%`),

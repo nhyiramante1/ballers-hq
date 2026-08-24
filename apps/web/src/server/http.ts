@@ -17,6 +17,12 @@ export async function requireUserId(request: Request): Promise<string> {
   return session.user.id;
 }
 
+/** Optional counterpart for public readers that may receive a valid session cookie. */
+export async function optionalUserId(request: Request): Promise<string | null> {
+  const { getActiveUserIdFromHeaders } = await import("@/lib/session");
+  return getActiveUserIdFromHeaders(request.headers);
+}
+
 export async function parseJson<T>(request: Request, schema: ZodType<T>): Promise<T> {
   let body: unknown;
   try {

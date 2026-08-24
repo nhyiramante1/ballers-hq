@@ -69,6 +69,7 @@ export default function AccountScreen() {
   const [form, setForm] = useState<ProfileForm | null>(null);
   const [saving, setSaving] = useState(false);
   const [notificationSaving, setNotificationSaving] = useState(false);
+  const [visibilitySaving, setVisibilitySaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
   const errors = form ? profileFormErrors(form) : [];
@@ -84,7 +85,7 @@ export default function AccountScreen() {
    */
   const controls = accountControls({
     signingOut: pending,
-    saving: saving || notificationSaving,
+    saving: saving || notificationSaving || visibilitySaving,
     hasChanges: update !== null,
     errorCount: errors.length,
   });
@@ -153,7 +154,7 @@ export default function AccountScreen() {
   }
 
   async function setMatchNotifications(enabled: boolean) {
-    if (!player || notificationSaving || saving || player.matchNotificationsEnabled === enabled) return;
+    if (!player || notificationSaving || visibilitySaving || saving || player.matchNotificationsEnabled === enabled) return;
     setNotificationSaving(true);
     setError(null);
     try {
@@ -166,6 +167,21 @@ export default function AccountScreen() {
       setError(cause instanceof ApiClientError ? cause.message : 'Could not update notifications.');
     } finally {
       setNotificationSaving(false);
+    }
+  }
+
+  async function setProfileVisibility(isPublic: boolean) {
+    const visibility = isPublic ? 'public' : 'private';
+    if (!player || visibilitySaving || notificationSaving || saving || player.visibility === visibility) return;
+    setVisibilitySaving(true);
+    setError(null);
+    try {
+      setPlayer(await api.updateProfile({ visibility }));
+    } catch (cause) {
+      if (isSignedOut(cause)) { leaveToChoices(); return; }
+      setError(cause instanceof ApiClientError ? cause.message : 'Could not update profile visibility.');
+    } finally {
+      setVisibilitySaving(false);
     }
   }
 
@@ -253,10 +269,31 @@ export default function AccountScreen() {
             accessibilityLabel="Match notifications"
             accessibilityHint="Receive important match updates and kickoff reminders"
             value={player.matchNotificationsEnabled}
-            disabled={notificationSaving || saving || pending}
+            disabled={notificationSaving || visibilitySaving || saving || pending}
             onValueChange={(value) => void setMatchNotifications(value)}
             trackColor={{ false: theme.backgroundSelected, true: theme.primary }}
             thumbColor={player.matchNotificationsEnabled ? theme.onPrimary : theme.textSecondary}
+          />
+        </View>
+      )}
+
+      {player && (
+        <View style={[styles.notificationCard, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+          <View style={styles.notificationCopy}>
+            <ThemedText type="caption" themeColor="primary">PROFILE VISIBILITY</ThemedText>
+            <ThemedText type="section">Public profile</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              When off, only squadmates can find or open your profile. Shared match links show others only your first name.
+            </ThemedText>
+          </View>
+          <Switch
+            accessibilityLabel="Public profile"
+            accessibilityHint="Let players outside your squads find and open your profile"
+            value={player.visibility === 'public'}
+            disabled={visibilitySaving || notificationSaving || saving || pending}
+            onValueChange={(value) => void setProfileVisibility(value)}
+            trackColor={{ false: theme.backgroundSelected, true: theme.primary }}
+            thumbColor={player.visibility === 'public' ? theme.onPrimary : theme.textSecondary}
           />
         </View>
       )}
