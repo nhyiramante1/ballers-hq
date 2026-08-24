@@ -44,6 +44,15 @@ describe("listMySquads", () => {
     await expect(api.listMySquads()).resolves.toEqual([]);
   });
 
+  it("still returns a private squad to its own member", async () => {
+    const seed = createFixtureState();
+    seed.squads[0]!.visibility = "private";
+
+    await expect(createMockApi(seed).listMySquads()).resolves.toEqual([
+      expect.objectContaining({ visibility: "private" }),
+    ]);
+  });
+
   /**
    * `isOwner` is viewer-relative, so the same squad answers differently to two people. That
    * is the point of carrying it on the wire rather than shipping an `ownerId` for each
@@ -108,6 +117,16 @@ describe("searchSquads", () => {
     const api = createMockApi(seed);
 
     await expect(api.searchSquads("calvin")).resolves.toEqual([]);
+  });
+
+  it("hides a private squad while leaving a public squad discoverable", async () => {
+    const privateSeed = createFixtureState();
+    privateSeed.squads[0]!.visibility = "private";
+    await expect(createMockApi(privateSeed).searchSquads("calvin")).resolves.toEqual([]);
+
+    const publicSeed = createFixtureState();
+    publicSeed.squads[0]!.visibility = "public";
+    await expect(createMockApi(publicSeed).searchSquads("calvin")).resolves.toHaveLength(1);
   });
 });
 
@@ -193,6 +212,35 @@ describe("squad lifecycle", () => {
     await expectCode(api.archiveSquad(squad.id), "forbidden");
   });
 
+  it("allows owners and managers, but not members, to change visibility", async () => {
+    const ownerSeed = createFixtureState();
+    await expect(createMockApi(ownerSeed).updateSquadVisibility(
+      ownerSeed.squads[0]!.id,
+      { visibility: "private" },
+    )).resolves.toMatchObject({ visibility: "private" });
+
+    const managerSeed = createFixtureState();
+    const managerSquad = managerSeed.squads[0]!;
+    managerSquad.createdBy = managerSeed.players[1]!.id;
+    managerSquad.memberRoles = {
+      [managerSquad.createdBy]: "owner",
+      [managerSeed.currentUserId]: "manager",
+    };
+    await expect(createMockApi(managerSeed).updateSquadVisibility(
+      managerSquad.id,
+      { visibility: "private" },
+    )).resolves.toMatchObject({ viewerRole: "manager", visibility: "private" });
+
+    const memberSeed = createFixtureState();
+    const memberSquad = memberSeed.squads[0]!;
+    memberSquad.createdBy = memberSeed.players[1]!.id;
+    memberSquad.memberRoles = { [memberSquad.createdBy]: "owner" };
+    await expectCode(createMockApi(memberSeed).updateSquadVisibility(
+      memberSquad.id,
+      { visibility: "private" },
+    ), "forbidden");
+  });
+
   it("applies the same rename bounds as the production contract", async () => {
     const api = createMockApi();
     const created = await api.createSquad({ name: "Monday 5v5s" });
@@ -248,7 +296,7 @@ describe("squad lifecycle", () => {
 });
 
 describe("joinSquad", () => {
-  it("joins immediately, with nobody's permission", async () => {
+  it("joins a public squad immediately", async () => {
     const seed = createFixtureState();
     seed.squads[0]!.memberIds = seed.squads[0]!.memberIds.filter((id) => id !== seed.currentUserId);
     const api = createMockApi(seed);
@@ -275,6 +323,47 @@ describe("joinSquad", () => {
     const squad = await api.joinSquad(seed.squads[0]!.id);
 
     expect(squad.memberCount).toBe(before + 1);
+  });
+
+  it("refuses a new direct join to a private squad but keeps an existing member", async () => {
+    const outsiderSeed = createFixtureState();
+    outsiderSeed.squads[0]!.visibility = "private";
+    outsiderSeed.squads[0]!.memberIds = outsiderSeed.squads[0]!.memberIds
+      .filter((id) => id !== outsiderSeed.currentUserId);
+    await expectCode(
+      createMockApi(outsiderSeed).joinSquad(outsiderSeed.squads[0]!.id),
+      "forbidden",
+    );
+
+    const memberSeed = createFixtureState();
+    memberSeed.squads[0]!.visibility = "private";
+    await expect(createMockApi(memberSeed).joinSquad(memberSeed.squads[0]!.id))
+      .resolves.toMatchObject({ visibility: "private" });
+  });
+
+  it("admits an invited player to a private squad only through acceptance", async () => {
+    const seed = createFixtureState();
+    const squad = seed.squads[0]!;
+    squad.visibility = "private";
+    squad.memberIds = squad.memberIds.filter((id) => id !== seed.currentUserId);
+    seed.squadInvitations.push({
+      id: "private-invitation",
+      inviteeId: seed.currentUserId,
+      status: "pending",
+      view: {
+        id: "private-invitation",
+        squad: { id: squad.id, name: squad.name, handle: squad.handle, memberCount: squad.memberIds.length },
+        invitedByName: "Owner",
+        createdAt: seed.now.toISOString(),
+      },
+    });
+    const api = createMockApi(seed);
+
+    await expectCode(api.joinSquad(squad.id), "forbidden");
+    await api.respondToInvitation("private-invitation", true);
+    await expect(api.listMySquads()).resolves.toEqual([
+      expect.objectContaining({ id: squad.id, visibility: "private" }),
+    ]);
   });
 
   it("refuses an archived squad", async () => {

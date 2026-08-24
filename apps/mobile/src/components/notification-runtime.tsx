@@ -25,7 +25,9 @@ function receiveNotification(notification: Notifications.Notification): void {
     console.info('[notifications] match event', { source: 'received', action: 'ignored' });
     return;
   }
-  const handled = notifyFocusedMatch(route.slice('/m/'.length));
+  const handled = route.startsWith('/m/')
+    ? notifyFocusedMatch(route.slice('/m/'.length))
+    : false;
   console.info('[notifications] match event', {
     source: 'received',
     action: handled ? 'refreshed_current_match' : 'banner_only',

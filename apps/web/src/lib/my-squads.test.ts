@@ -4,7 +4,17 @@ import type { Squad } from "@campus-ball/shared/contract";
 import { loadMySquads } from "./my-squads";
 
 const squad = (name: string, memberCount: number): Squad =>
-  ({ id: name, name, handle: name, memberCount, isArchived: false, isOwner: false }) as Squad;
+  ({
+    id: name,
+    name,
+    handle: name,
+    memberCount,
+    isArchived: false,
+    isOwner: false,
+    viewerRole: "member",
+    timezone: "America/Detroit",
+    visibility: "public",
+  }) as Squad;
 
 describe("loadMySquads", () => {
   /**

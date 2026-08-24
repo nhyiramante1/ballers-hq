@@ -14,7 +14,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { createSquad, joinSquad, listMySquads, searchSquads } from "./membership";
 import { inviteToSquad } from "./invitations";
-import { archiveSquad, renameSquad } from "./maintenance";
+import { archiveSquad, renameSquad, updateSquadVisibility } from "./maintenance";
 
 describe("squad maintenance against a real database", () => {
   let harness: TestDatabase;
@@ -103,6 +103,86 @@ describe("squad maintenance against a real database", () => {
 
     const [stored] = await harness.db.select().from(squads).where(eq(squads.id, squad.id));
     expect(stored).toMatchObject({ name: "Mandem FC", archivedAt: null });
+  });
+
+  it("lets owners and managers change visibility, and records the actor and time", async () => {
+    const owner = await seedUser("Owner");
+    const manager = await seedUser("Manager");
+    const member = await seedUser("Member");
+    const squad = await createSquad(harness.db, {
+      userId: owner.id,
+      input: { name: "Mandem FC" },
+    });
+    await joinSquad(harness.db, { squadId: squad.id, userId: manager.id });
+    await joinSquad(harness.db, { squadId: squad.id, userId: member.id });
+    await harness.db.update(squadMembers).set({ role: "manager" }).where(and(
+      eq(squadMembers.squadId, squad.id),
+      eq(squadMembers.userId, manager.id),
+    ));
+    const privateAt = new Date("2026-08-24T14:00:00.000Z");
+
+    const madePrivate = await updateSquadVisibility(harness.db, {
+      squadId: squad.id,
+      actorId: owner.id,
+      input: { visibility: "private" },
+      now: privateAt,
+    });
+
+    expect(madePrivate.squad).toMatchObject({ visibility: "private", viewerRole: "owner" });
+    expect(madePrivate.notification).toEqual({
+      memberIds: expect.arrayContaining([manager.id, member.id]),
+      squadName: "Mandem FC",
+      visibility: "private",
+    });
+    expect(madePrivate.notification?.memberIds).not.toContain(owner.id);
+    const [storedPrivate] = await harness.db.select().from(squads)
+      .where(eq(squads.id, squad.id));
+    expect(storedPrivate).toMatchObject({
+      visibility: "private",
+      visibilityChangedBy: owner.id,
+      visibilityChangedAt: privateAt,
+    });
+
+    const madePublic = await updateSquadVisibility(harness.db, {
+      squadId: squad.id,
+      actorId: manager.id,
+      input: { visibility: "public" },
+      now: new Date("2026-08-24T14:05:00.000Z"),
+    });
+    expect(madePublic.squad).toMatchObject({ visibility: "public", viewerRole: "manager" });
+    expect(await harness.db.select().from(events)
+      .where(eq(events.kind, "squad.visibility_changed"))).toHaveLength(2);
+  });
+
+  it("rejects an ordinary member and makes a repeated visibility value a no-op", async () => {
+    const owner = await seedUser("Owner");
+    const member = await seedUser("Member");
+    const squad = await createSquad(harness.db, {
+      userId: owner.id,
+      input: { name: "Mandem FC" },
+    });
+    await joinSquad(harness.db, { squadId: squad.id, userId: member.id });
+
+    await expect(updateSquadVisibility(harness.db, {
+      squadId: squad.id,
+      actorId: member.id,
+      input: { visibility: "private" },
+    })).rejects.toMatchObject({ code: "forbidden" });
+    const repeated = await updateSquadVisibility(harness.db, {
+      squadId: squad.id,
+      actorId: owner.id,
+      input: { visibility: "public" },
+    });
+
+    expect(repeated.notification).toBeNull();
+    expect(await harness.db.select().from(events)
+      .where(eq(events.kind, "squad.visibility_changed"))).toHaveLength(0);
+    const [stored] = await harness.db.select().from(squads).where(eq(squads.id, squad.id));
+    expect(stored).toMatchObject({
+      visibility: "public",
+      visibilityChangedBy: null,
+      visibilityChangedAt: null,
+    });
   });
 
   it("archives once, retains history, and closes every new-activity entrance", async () => {

@@ -53,6 +53,10 @@ export type ReliabilityBadge = (typeof RELIABILITY_BADGE)[number];
 export const SQUAD_ROLE = ["owner", "manager", "member"] as const;
 export type SquadRole = (typeof SQUAD_ROLE)[number];
 
+/** Whether a squad may be discovered and joined without an invitation. */
+export const SQUAD_VISIBILITY = ["public", "private"] as const;
+export type SquadVisibility = (typeof SQUAD_VISIBILITY)[number];
+
 /**
  * Who may see a person beyond the squads they share — `VISIBILITY_BRIEF.md`, stage 2.
  *

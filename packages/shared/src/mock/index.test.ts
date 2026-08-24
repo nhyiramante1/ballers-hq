@@ -304,6 +304,9 @@ describe("a match belongs to a squad", () => {
       memberIds: [seed.currentUserId],
       archivedAt: null,
       timezone: TIMEZONE,
+      visibility: "public" as const,
+      visibilityChangedBy: null,
+      visibilityChangedAt: null,
     };
     seed.squads.push(secondSquad);
     const api = createMockApi(seed);
@@ -326,6 +329,9 @@ describe("a match belongs to a squad", () => {
       memberIds: [seed.currentUserId],
       archivedAt: null,
       timezone: TIMEZONE,
+      visibility: "public",
+      visibilityChangedBy: null,
+      visibilityChangedAt: null,
     });
     const api = createMockApi(seed);
     const venues = await api.listVenues();
@@ -350,6 +356,9 @@ describe("a match belongs to a squad", () => {
         memberIds: [seed.currentUserId],
         archivedAt: "2026-08-19T12:00:00.000Z",
         timezone: TIMEZONE,
+        visibility: "public",
+        visibilityChangedBy: null,
+        visibilityChangedAt: null,
       },
       {
         id: "60000000-0000-4000-8000-000000000003",
@@ -359,6 +368,9 @@ describe("a match belongs to a squad", () => {
         memberIds: [],
         archivedAt: null,
         timezone: TIMEZONE,
+        visibility: "public",
+        visibilityChangedBy: null,
+        visibilityChangedAt: null,
       },
     );
     const api = createMockApi(seed);
@@ -397,6 +409,9 @@ describe("a match belongs to a squad", () => {
       memberIds: [other.id],
       archivedAt: null,
       timezone: TIMEZONE,
+      visibility: "public" as const,
+      visibilityChangedBy: null,
+      visibilityChangedAt: null,
     };
     const foreignMatch = {
       ...template,

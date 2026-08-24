@@ -10,7 +10,17 @@ import {
 } from "./index";
 
 const squad = (overrides: Partial<Squad> & { id: string }): Squad =>
-  ({ name: overrides.id, handle: overrides.id, memberCount: 1, isArchived: false, isOwner: false, ...overrides }) as Squad;
+  ({
+    name: overrides.id,
+    handle: overrides.id,
+    memberCount: 1,
+    isArchived: false,
+    isOwner: false,
+    viewerRole: "member",
+    timezone: "America/Detroit",
+    visibility: "public",
+    ...overrides,
+  }) as Squad;
 
 const result = (overrides: Partial<SquadSearchResult> & { id: string }): SquadSearchResult =>
   ({ name: overrides.id, handle: overrides.id, memberCount: 1, ...overrides }) as SquadSearchResult;

@@ -33,6 +33,7 @@ import {
   type SaveLineupInput,
   type TransferHostInput,
   type UpdateProfileInput,
+  type UpdateSquadVisibilityInput,
 } from '@campus-ball/shared/contract';
 import { ApiClientError, type MatchApi } from '@campus-ball/shared/mock';
 import type { ZodType } from 'zod';
@@ -297,6 +298,11 @@ export function createHttpMatchApi({
     renameSquad: (squadId: string, input: RenameSquadInput) =>
       request(routes.squad(encodeURIComponent(squadId)), squadSchema, {
         method: 'PATCH',
+        body: JSON.stringify(input),
+      }),
+    updateSquadVisibility: (squadId: string, input: UpdateSquadVisibilityInput) =>
+      request(routes.squadVisibility(encodeURIComponent(squadId)), squadSchema, {
+        method: 'PUT',
         body: JSON.stringify(input),
       }),
     archiveSquad: (squadId: string) =>

@@ -38,6 +38,7 @@ import type {
   ReportKind,
   RoleKind,
   SquadRole,
+  SquadVisibility,
   Rsvp,
   Team,
   TeamColour,
@@ -235,6 +236,12 @@ export const squads = pgTable("squads", {
    * Intl.DateTimeFormat on every surface that renders a kickoff.
    */
   timezone: text("timezone").notNull().default("America/Detroit"),
+  /** Public squads are discoverable and open-join; private squads are invitation-only. */
+  visibility: text("visibility").$type<SquadVisibility>().notNull().default("public"),
+  /** The most recent actor to change visibility. Null until the first change. */
+  visibilityChangedBy: uuid("visibility_changed_by").references(() => users.id),
+  /** The time of the most recent visibility change. Null until the first change. */
+  visibilityChangedAt: timestamp("visibility_changed_at", { withTimezone: true }),
   createdBy: uuid("created_by")
     .notNull()
     .references(() => users.id),
@@ -247,7 +254,7 @@ export const squads = pgTable("squads", {
 });
 
 /**
- * Membership. Public and immediate in v1 — no invitation, approval, or permission.
+ * Membership. Public squads are open-join; private squads admit through accepted invitations.
  *
  * Cascades on both sides: deleting a squad should not leave memberships behind, and the
  * account-deletion decision in `QUESTIONS.md` §5b anonymises a user in place rather than

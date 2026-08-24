@@ -249,7 +249,11 @@ export async function respondToInvitation(
       .where(eq(squadInvitations.id, args.invitationId));
 
     if (args.accept) {
-      await joinSquadMembership(tx, { squadId: invitation.squadId, userId: args.userId });
+      await joinSquadMembership(tx, {
+        squadId: invitation.squadId,
+        userId: args.userId,
+        admission: "invitation",
+      });
     }
   });
 }

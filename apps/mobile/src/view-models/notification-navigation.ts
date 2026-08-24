@@ -6,11 +6,14 @@
  * mistake into navigation outside the intended match flow. Old payloads carried only `slug`;
  * new ones also carry `url`, so both forms remain usable across an app rollout.
  */
-export function notificationRoute(data: unknown): `/m/${string}` | null {
+export type NotificationRoute = `/m/${string}` | "/squads";
+
+export function notificationRoute(data: unknown): NotificationRoute | null {
   if (!data || typeof data !== 'object') return null;
   const value = data as Record<string, unknown>;
 
   if (typeof value.url === 'string') {
+    if (value.url === '/squads') return '/squads';
     const match = /^\/m\/([A-Za-z0-9_-]+)$/.exec(value.url);
     if (match?.[1]) return `/m/${match[1]}`;
   }
@@ -28,9 +31,10 @@ export function notificationRoute(data: unknown): `/m/${string}` | null {
 export function notificationDestination(
   data: unknown,
   refreshFocusedMatch: (slug: string) => boolean,
-): `/m/${string}` | null {
+): NotificationRoute | null {
   const route = notificationRoute(data);
   if (!route) return null;
+  if (route === '/squads') return route;
   const slug = route.slice('/m/'.length);
   return refreshFocusedMatch(slug) ? null : route;
 }

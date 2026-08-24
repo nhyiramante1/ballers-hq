@@ -5,7 +5,17 @@ import { describe, expect, it } from 'vitest';
 import { resolveCreateSquad, resolveSelectedSquad, showsSquadSwitcher } from './selected-squad';
 
 const squad = (id: string, handle: string, memberCount = 1): Squad =>
-  ({ id, name: handle, handle, memberCount, isArchived: false, isOwner: false }) as Squad;
+  ({
+    id,
+    name: handle,
+    handle,
+    memberCount,
+    isArchived: false,
+    isOwner: false,
+    viewerRole: "member",
+    timezone: "America/Detroit",
+    visibility: "public",
+  }) as Squad;
 
 const legacy = squad('b-legacy', LEGACY_SQUAD_HANDLE, 12);
 const mandem = squad('a-mandem', 'mandem-fc', 1);

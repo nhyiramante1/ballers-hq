@@ -1,4 +1,4 @@
-import { PROVISIONAL_MATCHES, type Position } from "../types";
+import { PROVISIONAL_MATCHES, type Position, type SquadVisibility } from "../types";
 import { balanceLineup } from "../lineup";
 import type {
   SquadInvitation,
@@ -64,11 +64,14 @@ export type MockSquad = {
   id: string;
   name: string;
   handle: string;
+  visibility: SquadVisibility;
+  visibilityChangedBy: string | null;
+  visibilityChangedAt: string | null;
   /** The zone this squad kickoffs are read in — mirrors `squads.timezone`. */
   timezone: string;
   /**
    * The creator, who is the squad owner for rename and archive — and explicitly *not* an
-   * approval role: everybody still joins and leaves freely. Held here because `Squad.isOwner`
+   * admission role: visibility controls joining, not ownership. Held here because `Squad.isOwner`
    * is viewer-relative on the wire, so the mock needs the fact to compute it from.
    */
   createdBy: string;
@@ -465,6 +468,9 @@ export function createFixtureState(anchor: Date = FIXTURE_ANCHOR): MockState {
         },
         archivedAt: null,
         timezone: TIMEZONE,
+        visibility: "public",
+        visibilityChangedBy: null,
+        visibilityChangedAt: null,
       },
     ],
     // No device has registered in a fresh fixture state, which is the true starting point:
@@ -531,6 +537,9 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
       [state.currentUserId]: "member",
     },
     archivedAt: null,
+    visibility: "public",
+    visibilityChangedBy: null,
+    visibilityChangedAt: null,
   });
   const primarySquad = state.squads[0];
   const pendingPlayer = discoveryPlayers[0];

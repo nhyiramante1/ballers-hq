@@ -133,6 +133,7 @@ describe('createHttpMatchApi', () => {
       isOwner: true,
       viewerRole: 'owner' as const,
       timezone: 'America/Detroit',
+      visibility: 'public' as const,
     };
     const archived = { ...renamed, isArchived: true };
     const fetcher = vi.fn()
@@ -152,6 +153,32 @@ describe('createHttpMatchApi', () => {
       2,
       `https://ball.example/api/squads/${squadId}`,
       expect.objectContaining({ method: 'DELETE' }),
+    );
+  });
+
+  it('puts a squad visibility change on its manager-capable route', async () => {
+    const squad = {
+      id: crypto.randomUUID(),
+      name: 'Monday Night Football',
+      handle: 'monday-5v5s',
+      memberCount: 8,
+      isArchived: false,
+      isOwner: false,
+      viewerRole: 'manager' as const,
+      timezone: 'America/Detroit',
+      visibility: 'private' as const,
+    };
+    const fetcher = vi.fn(async () => Response.json(squad));
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+
+    await expect(api.updateSquadVisibility(squad.id, { visibility: 'private' }))
+      .resolves.toEqual(squad);
+    expect(fetcher).toHaveBeenCalledWith(
+      `https://ball.example/api/squads/${squad.id}/visibility`,
+      expect.objectContaining({
+        method: 'PUT',
+        body: JSON.stringify({ visibility: 'private' }),
+      }),
     );
   });
 

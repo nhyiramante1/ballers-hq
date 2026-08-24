@@ -5,7 +5,17 @@ import type { Squad } from "@campus-ball/shared/contract";
 import { SquadSurface } from "./squad-surface";
 
 const squad = (name: string, memberCount = 1): Squad =>
-  ({ id: name, name, handle: name, memberCount, isArchived: false, isOwner: false }) as Squad;
+  ({
+    id: name,
+    name,
+    handle: name,
+    memberCount,
+    isArchived: false,
+    isOwner: false,
+    viewerRole: "member",
+    timezone: "America/Detroit",
+    visibility: "public",
+  }) as Squad;
 
 /**
  * **Rendered, which the mobile surface cannot be.** CV-56 records that no mobile screen is

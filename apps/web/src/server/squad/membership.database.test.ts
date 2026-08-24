@@ -55,7 +55,8 @@ describe("squad membership against a real database", () => {
       const squad = await createSquad(harness.db, { userId: owner.id, input: { name: "Monday 5v5s" } });
 
       expect(squad).toMatchObject({
-        name: "Monday 5v5s", handle: "monday-5v5s", memberCount: 1, isOwner: true, isArchived: false,
+        name: "Monday 5v5s", handle: "monday-5v5s", memberCount: 1, isOwner: true,
+        isArchived: false, visibility: "public",
       });
       // A squad whose creator is not a member is one they would have to find in search and
       // join themselves, and `listMySquads` would not show it until they did.
@@ -267,10 +268,25 @@ describe("squad membership against a real database", () => {
 
       await expect(searchSquads(harness.db, "calvin")).resolves.toEqual([]);
     });
+
+    it("hides a private squad while keeping it visible to its members", async () => {
+      const owner = await seedUser("Owner");
+      const squad = await createSquad(harness.db, {
+        userId: owner.id,
+        input: { name: "Calvin Ballers" },
+      });
+      await harness.db.update(squads).set({ visibility: "private" })
+        .where(eq(squads.id, squad.id));
+
+      await expect(searchSquads(harness.db, "calvin")).resolves.toEqual([]);
+      await expect(listMySquads(harness.db, owner.id)).resolves.toEqual([
+        expect.objectContaining({ id: squad.id, visibility: "private" }),
+      ]);
+    });
   });
 
   describe("joinSquad", () => {
-    it("joins immediately, with nobody's permission", async () => {
+    it("joins a public squad immediately", async () => {
       const owner = await seedUser("Owner");
       const joiner = await seedUser("Joiner");
       const squad = await createSquad(harness.db, { userId: owner.id, input: { name: "Calvin Ballers" } });
@@ -311,6 +327,22 @@ describe("squad membership against a real database", () => {
       expect(second.memberCount).toBe(2);
       const rows = await harness.db.select().from(squadMembers).where(eq(squadMembers.squadId, squad.id));
       expect(rows).toHaveLength(2);
+    });
+
+    it("refuses a new direct join to a private squad but remains idempotent for a member", async () => {
+      const owner = await seedUser("Owner");
+      const outsider = await seedUser("Outsider");
+      const squad = await createSquad(harness.db, {
+        userId: owner.id,
+        input: { name: "Invite Only FC" },
+      });
+      await harness.db.update(squads).set({ visibility: "private" })
+        .where(eq(squads.id, squad.id));
+
+      await expect(joinSquad(harness.db, { squadId: squad.id, userId: outsider.id }))
+        .rejects.toMatchObject({ code: "forbidden" });
+      await expect(joinSquad(harness.db, { squadId: squad.id, userId: owner.id }))
+        .resolves.toMatchObject({ memberCount: 1, visibility: "private" });
     });
 
     it("refuses an archived squad", async () => {

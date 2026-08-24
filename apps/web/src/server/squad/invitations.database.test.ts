@@ -128,6 +128,31 @@ describe("squad invitations against a real database", () => {
     expect(after).toHaveLength(1);
   });
 
+  it("acceptance remains the admission path when the squad is private", async () => {
+    const host = await seedUser("Host");
+    const invitee = await seedUser("Invitee");
+    const squad = await seedSquad(host.id, [host.id]);
+    await harness.db.update(squads).set({ visibility: "private" })
+      .where(eq(squads.id, squad.id));
+    await inviteToSquad(harness.db, {
+      squadId: squad.id,
+      inviterId: host.id,
+      inviteeId: invitee.id,
+    });
+    const [invitation] = await listMyInvitations(harness.db, invitee.id);
+
+    await respondToInvitation(harness.db, {
+      invitationId: invitation!.id,
+      userId: invitee.id,
+      accept: true,
+    });
+
+    await expect(harness.db.select().from(squadMembers).where(and(
+      eq(squadMembers.squadId, squad.id),
+      eq(squadMembers.userId, invitee.id),
+    ))).resolves.toHaveLength(1);
+  });
+
   it("cannot accept after the invitee deletes their account", async () => {
     const host = await seedUser("Host");
     const invitee = await seedUser("Invitee");
