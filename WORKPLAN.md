@@ -71,6 +71,17 @@ alone.
 
 ## 📥 CV-118 — CODEX OG: the manage tab's controls are not controls
 
+> **Added 2026-08-24 after the owner's second pass: also place the founding badge on the manage
+> tab's member cards, in the *top-left corner*.** OG has done this for the members tab
+> (`player-row.tsx` — `styles.founderCorner`, `showsFoundingBadge(player)`); copy that placement
+> rather than inventing a second one. **The corner is deliberate and not decoration:** the role and
+> reliability marks describe how somebody is doing *now* and sit together on the right, while the
+> founding mark is a fixed fact about when they arrived — a corner seal says that, a third pill in
+> a row of status marks would read as another status.
+>
+> **This lands in `manage.tsx`, which is why it is yours rather than OG's** — you are already in
+> that file for the two control fixes below, and two seats editing it would collide.
+
 Your CV-103 lane, continued — the owner found two more instances of the same class.
 
 **View profile is inconsistent between tabs.** `player-row.tsx:47` renders a real

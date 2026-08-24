@@ -24,6 +24,21 @@ export function PlayerRow({ player, squadRole }: { player: PlayerSummary; squadR
     <View
       style={[styles.row, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}
       accessibilityLabel={`${player.displayName}${roleLabel ? `, ${roleLabel}` : ''}, ${positions}, ${ratingCopy(player)}, ${showRate}`}>
+      {/*
+        **Top-left corner of the card — owner's placement, 2026-08-24.** It sat in the marks row
+        with the role and reliability marks, and the owner moved it here deliberately: those two
+        describe a person's standing *right now* and belong together, while the founding mark is a
+        fixed fact about when they arrived. A corner seal says that; a third pill in a row of
+        status marks reads as another status.
+
+        Overhangs the corner slightly so it sits on the card rather than inside its padding. The
+        row sets no `overflow`, so nothing clips it.
+      */}
+      {showsFoundingBadge(player) && (
+        <View style={styles.founderCorner} pointerEvents="none">
+          <PlayerBadge kind="founder" />
+        </View>
+      )}
       <Avatar displayName={player.displayName} avatarUrl={player.avatarUrl} size="roster" />
       <View style={styles.copy}>
         <ThemedText style={styles.name}>{player.displayName}</ThemedText>
@@ -56,7 +71,6 @@ export function PlayerRow({ player, squadRole }: { player: PlayerSummary; squadR
           the profile crest, so it was missing from every roster row until now.
         */}
         <View style={styles.marks}>
-          {showsFoundingBadge(player) && <PlayerBadge kind="founder" />}
           <SquadRoleMark role={squadRole} />
           {showsReliabilityMark(player.badge) && <ReliabilityBadge badge={player.badge} />}
         </View>
@@ -82,6 +96,7 @@ const styles = StyleSheet.create({
     padding: Spacing.compact,
   },
   copy: { flex: 1, minWidth: 0, gap: Spacing.half },
+  founderCorner: { position: 'absolute', top: -6, left: -6, zIndex: 1 },
   // Centre-aligned so a pill, a round badge and a square-ish mark of different heights share one
   // baseline rather than each sitting where its own box happens to put it.
   marks: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, flexWrap: 'wrap', justifyContent: 'flex-end' },
