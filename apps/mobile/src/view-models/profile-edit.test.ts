@@ -26,6 +26,7 @@ function player(overrides: Partial<PlayerSummary> = {}): PlayerSummary {
     showRate: 0.8,
     punctualityMinutes: 0,
     isFoundingMember: false,
+  ogBadgeRevealedAt: null,
     ...overrides,
   };
 }

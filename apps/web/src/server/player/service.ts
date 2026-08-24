@@ -81,6 +81,7 @@ export function toPlayerSummary(
     showRate: rate,
     punctualityMinutes: punctualityMinutes(history),
     isFoundingMember: isFoundingMember(view.profile?.createdAt ?? null),
+    ogBadgeRevealedAt: view.profile?.ogBadgeRevealedAt?.toISOString() ?? null,
   };
 }
 

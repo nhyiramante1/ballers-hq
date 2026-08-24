@@ -5,7 +5,7 @@ import { punctualityCopy, ratingCopy, showRateCopy, sortPlayers, ratingParts, sh
 import { RELIABILITY_MIN_MATCHES } from '@campus-ball/shared/reliability';
 
 function player(displayName: string, badge: PlayerSummary['badge']): PlayerSummary {
-  return { id: crypto.randomUUID(), displayName, nickname: null, avatarUrl: null, snapHandle: null, positions: [], jerseyNo: null, rating: 80, isProvisional: false, matchesPlayed: 5, badge, showRate: 0.8, punctualityMinutes: 0, isFoundingMember: false };
+  return { id: crypto.randomUUID(), displayName, nickname: null, avatarUrl: null, snapHandle: null, positions: [], jerseyNo: null, rating: 80, isProvisional: false, matchesPlayed: 5, badge, showRate: 0.8, punctualityMinutes: 0, isFoundingMember: false, ogBadgeRevealedAt: null };
 }
 
 describe('player view model', () => {

@@ -20,7 +20,17 @@
  * which is CV-64's duplicate-rule shape and how two answers to one question get shipped.
  */
 export function showsFoundingBadge(
-  player: { isFoundingMember?: boolean | null } | null | undefined,
+  player: { isFoundingMember?: boolean | null; ogBadgeRevealedAt?: string | null } | null | undefined,
 ): boolean {
-  return player?.isFoundingMember === true;
+  /**
+   * **Both halves, and the second is the owner's rule — CV-111.** *"The OG badge would not be
+   * rendered until after this step"*: a founding member's badge stays invisible everywhere until
+   * they have completed a check-in and the reveal has fired. Eligibility alone is not enough.
+   *
+   * Extended here rather than at each render site on purpose. The crest, the roster and the
+   * reveal popup all ask this one function, so they cannot disagree about whether somebody has
+   * earned it — which is what would happen the first time a second condition was added in one
+   * place and forgotten in another.
+   */
+  return player?.isFoundingMember === true && typeof player.ogBadgeRevealedAt === 'string';
 }

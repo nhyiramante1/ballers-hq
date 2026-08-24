@@ -58,6 +58,7 @@ describe("player projection", () => {
       // representing an ordinary existing account rather than opting into a new state.
       // A duplicate of this key arrived with CV-106's rebase and was removed on merge.
       visibility: "public" as const,
+      ogBadgeRevealedAt: null,
       rating: 82.6,
       matchesPlayed: 3,
       claimedShadowAt: null,

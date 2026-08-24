@@ -19,6 +19,8 @@ const player = {
   // CV-110. No FOUNDING_MEMBER_CUTOFF is set in the test env, and unset means nobody qualifies —
   // so false here is the rule's real answer, not a fixture convenience.
   isFoundingMember: false,
+  // CV-111. Null until a founding member completes a check-in and the reveal stamps it.
+  ogBadgeRevealedAt: null,
 };
 const mine = {
   ...player,

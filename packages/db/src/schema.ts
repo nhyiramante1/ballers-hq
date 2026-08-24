@@ -153,6 +153,16 @@ export const profiles = pgTable("profiles", {
   visibility: text("visibility").$type<ProfileVisibility>().notNull().default("public"),
 
   /**
+   * When this player's founding badge was revealed to them — CV-111. Null until it happens.
+   *
+   * **Storage is what makes the ninth amendment's field mean anything.** `ogBadgeRevealedAt` is
+   * a server timestamp precisely so the reveal survives a reinstall and a second device; that
+   * promise needs a column, not a client store. Set once, on the first check-in a founding member
+   * completes, and never moved after.
+   */
+  ogBadgeRevealedAt: timestamp("og_badge_revealed_at", { withTimezone: true }),
+
+  /**
    * Stored as a float on purpose. Rounding to an integer would let a sub-0.5 delta
    * round to zero every match and freeze a player's rating permanently. Rounding is
    * a display concern only — see displayRating() in @campus-ball/shared/rating.

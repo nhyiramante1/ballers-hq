@@ -26,6 +26,7 @@ describe('RatingCrest rating layout', () => {
         showRate: 0.9,
         punctualityMinutes: 1,
         isFoundingMember: false,
+        ogBadgeRevealedAt: null,
       },
     }) as ReactElement<{ children: ReactElement[] }>;
     const numberColumn = output.props.children[2] as ReactElement<{ children: ReactElement[]; style: object }>;

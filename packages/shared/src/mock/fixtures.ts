@@ -264,6 +264,8 @@ function makePlayers(clock: FixtureClock): MockPlayerFixture[] {
      * whose whole job is telling two groups apart.
      */
     isFoundingMember: index < 4,
+    // Founders who have already checked in once, so the demo shows the revealed state.
+    ogBadgeRevealedAt: index < 4 ? clock.lockedAt : null,
     rating: index < 12 ? 76 + (index % 8) * 2 : 80,
     isProvisional: pattern.length < PROVISIONAL_MATCHES,
     matchesPlayed: pattern.length,
@@ -491,6 +493,7 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
     id: fixtureId(7, index + 1),
     // Discovery players are later joiners by construction — they exist to be found, not founded.
     isFoundingMember: false,
+    ogBadgeRevealedAt: null,
     displayName: displayName as string,
     nickname: null,
     avatarUrl: null,

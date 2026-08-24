@@ -1,11 +1,12 @@
-import { and, eq } from "drizzle-orm";
-import { matchPlayers, matches, venues } from "@campus-ball/db";
+import { and, eq, isNull } from "drizzle-orm";
+import { matchPlayers, matches, profiles, venues } from "@campus-ball/db";
 import type { Db } from "@campus-ball/db";
 import type { Attendance, CheckInInput, Rsvp } from "@campus-ball/shared";
 import { env } from "@/lib/env";
 import { ApiError } from "../errors";
 import { loadMatchForUpdate, recordEvent } from "./repository";
 import { countsAsConfirmed } from "./state";
+import { isFoundingMember } from "../player/service";
 
 const EARTH_RADIUS_M = 6_371_000;
 const CHECKIN_LEAD_MS = 30 * 60_000;
@@ -142,6 +143,31 @@ export async function checkIn(
         updatedAt: now,
       })
       .where(eq(matchPlayers.id, player.id));
+
+    /**
+     * **The founding badge is revealed by a completed check-in — CV-111.** Stamped inside the
+     * same transaction as the check-in it rewards, so the two cannot disagree: there is no state
+     * where somebody checked in and the reveal was lost, or was revealed without checking in.
+     *
+     * **`isNull` makes it set-once.** A second check-in must not move the timestamp — the reveal
+     * is a moment, and re-stamping it would re-fire the popup for somebody who has already seen
+     * it. The condition lives in the WHERE clause rather than in a read-then-write, so two
+     * concurrent check-ins cannot both decide they were first.
+     *
+     * Eligibility is still the server's own `isFoundingMember` rule; a non-founder's row simply
+     * does not match.
+     */
+    const [profile] = await tx
+      .select({ createdAt: profiles.createdAt })
+      .from(profiles)
+      .where(eq(profiles.userId, args.userId));
+    if (isFoundingMember(profile?.createdAt ?? null)) {
+      await tx
+        .update(profiles)
+        .set({ ogBadgeRevealedAt: now, updatedAt: now })
+        .where(and(eq(profiles.userId, args.userId), isNull(profiles.ogBadgeRevealedAt)));
+    }
+
     await recordEvent(tx, {
       kind: `attendance.${decision.attendance}`,
       matchId: args.matchId,

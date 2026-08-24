@@ -3,9 +3,22 @@ import { describe, expect, it } from 'vitest';
 import { showsFoundingBadge } from './founding-member';
 
 describe('showsFoundingBadge — CV-110', () => {
-  it('draws the badge only when the server says the player is a founding member', () => {
-    expect(showsFoundingBadge({ isFoundingMember: true })).toBe(true);
-    expect(showsFoundingBadge({ isFoundingMember: false })).toBe(false);
+  const REVEALED = '2026-08-24T16:00:00.000Z';
+
+  it('draws the badge only once the player is eligible AND the reveal has fired', () => {
+    expect(showsFoundingBadge({ isFoundingMember: true, ogBadgeRevealedAt: REVEALED })).toBe(true);
+    expect(showsFoundingBadge({ isFoundingMember: false, ogBadgeRevealedAt: REVEALED })).toBe(false);
+  });
+
+  /**
+   * **The owner's rule, and the half most likely to be dropped — CV-111.** *"The OG badge would
+   * not be rendered until after this step."* A founding member who has never checked in is
+   * eligible and must still see nothing: the badge is the reward for the check-in, so showing it
+   * before would spend the moment the reveal exists to create.
+   */
+  it('hides the badge from an eligible player who has not been revealed yet', () => {
+    expect(showsFoundingBadge({ isFoundingMember: true, ogBadgeRevealedAt: null })).toBe(false);
+    expect(showsFoundingBadge({ isFoundingMember: true })).toBe(false);
   });
 
   /**

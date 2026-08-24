@@ -88,6 +88,7 @@ export const TOUR_PLAYER: PlayerSummary = {
    * has not earned it would promise a thing the profile then refuses to draw.
    */
   isFoundingMember: false,
+  ogBadgeRevealedAt: null,
 };
 
 export const TOUR_SQUADS: Squad[] = [

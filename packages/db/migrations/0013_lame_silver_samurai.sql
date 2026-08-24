@@ -1,0 +1,1 @@
+ALTER TABLE "profiles" ADD COLUMN "og_badge_revealed_at" timestamp with time zone;

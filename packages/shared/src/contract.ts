@@ -79,6 +79,21 @@ export const playerSummarySchema = z.object({
    * late, while one that appears on people who did not earn it is wrong about them.
    */
   isFoundingMember: z.boolean().default(false),
+  /**
+   * When this player's founding badge was revealed to them — CV-111, ninth amendment,
+   * owner-authorised 2026-08-24. Null until it happens.
+   *
+   * **A timestamp, not a boolean, and set by the server.** The owner's rule is that the badge
+   * stays invisible until a founding member has completed a check-in, at which point a one-time
+   * popup announces it. A client-held flag would re-fire that popup on a second device and — the
+   * worse failure — read as "never shown" after a reinstall, permanently hiding a badge the
+   * person had already earned. A server timestamp is correct across devices by construction.
+   *
+   * **Deliberately not derived from `matchesPlayed`**, which advances when a match *settles*
+   * rather than when somebody checks in, so a client watching it go 0→1 would stay false through
+   * the entire match the reveal exists for.
+   */
+  ogBadgeRevealedAt: z.string().datetime().nullable().default(null),
 });
 export type PlayerSummary = z.infer<typeof playerSummarySchema>;
 
