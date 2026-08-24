@@ -28,7 +28,18 @@ export function ShareMatchButton({ match }: { match: MatchSummary }) {
 
   return (
     <>
-      <ActionButton label={pending ? 'Opening share…' : 'Share match'} tone="secondary" disabled={pending} onPress={share} />
+      {/*
+        CV-101c. The share glyph belongs on every share button, and this is the single share
+        component — every caller inherits it. Passed as a mapping rather than a component so the
+        button controls sizing and tint; icon is inside the existing padding, per ActionButton.
+      */}
+      <ActionButton
+        label={pending ? 'Opening share…' : 'Share match'}
+        tone="secondary"
+        icon={{ ios: 'square.and.arrow.up', android: 'share', web: 'share' }}
+        disabled={pending}
+        onPress={share}
+      />
       {fallbackUrl ? <ThemedText selectable themeColor="textSecondary">Share unavailable. Copy this link: {fallbackUrl}</ThemedText> : null}
     </>
   );

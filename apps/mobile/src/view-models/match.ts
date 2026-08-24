@@ -1,6 +1,6 @@
 import { LOCALE, TIMEZONE } from '@campus-ball/shared/config';
 import type { MatchDetail, MatchPlayer, MatchRole, MatchSummary } from '@campus-ball/shared/contract';
-import { countsAsConfirmed, isFinished, rsvpCountsAsConfirmed, showsInRecent } from '@campus-ball/shared/match-rules';
+import { acceptsMatchActions, countsAsConfirmed, isFinished, rsvpCountsAsConfirmed, showsInRecent } from '@campus-ball/shared/match-rules';
 import { dropOutCountsAsNoShow, dropOutCutoff } from '@campus-ball/shared/reminders';
 import { zonedParts, zonedWallTimeToUtc } from '@campus-ball/shared/time';
 
@@ -36,6 +36,24 @@ const statusPriority: Record<MatchSummary['status'], number> = {
  * about `live` is fixed as of this change; it is no longer a live drift.
  */
 export { acceptsMatchActions as acceptsActions } from '@campus-ball/shared/match-rules';
+
+/**
+ * Whether to surface a prominent re-join near the top of the match screen — CV-101b.
+ *
+ * The RSVP control sits below the lineup, so after backing out the re-join was a full scroll
+ * away and read as *unavailable* — the owner said they might think they could not opt back in at
+ * all. This is the condition for an above-the-fold affordance that duplicates the action without
+ * replacing the control below.
+ *
+ * Both halves are load-bearing. `out`, because there is nothing to re-join otherwise; and the
+ * match still **accepting actions**, because a re-join prompt on a locked or finished match would
+ * offer a tap the server refuses — the same live-vs-finished mistake CV-84 and CN-B1 corrected on
+ * other surfaces. It shares `acceptsMatchActions` with the control below rather than re-deriving,
+ * so the prompt cannot outlive the control it points at.
+ */
+export function showsRejoinPrompt(status: MatchSummary['status'], rsvp: string | null): boolean {
+  return rsvp === 'out' && acceptsMatchActions(status);
+}
 
 /** Why the controls are gone, in the reader's terms rather than the server's. */
 export function closedCopy(status: MatchSummary['status']): string {

@@ -1,8 +1,24 @@
+import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, View, type PressableProps } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+
+/**
+ * A leading icon for a button — CV-101c.
+ *
+ * A tri-platform name mapping, same shape `SymbolView` already takes in
+ * `components/ui/collapsible.tsx`. Optional, and the button renders identically without it —
+ * the icon sits inline before the label inside the existing padding, sized to match the label,
+ * so a share button gains its glyph **without growing**. Callers pass the mapping, not the
+ * component, so the size and tint stay this file's decision and cannot drift per caller.
+ *
+ * ```ts
+ * icon={{ ios: 'square.and.arrow.up', android: 'share', web: 'share' }}
+ * ```
+ */
+export type ActionButtonIcon = { ios: string; android: string; web: string };
 
 /**
  * **What each tone means, so a person can learn it — CV-80.**
@@ -31,9 +47,10 @@ import { useTheme } from '@/hooks/use-theme';
 type ActionButtonProps = PressableProps & {
   label: string;
   tone?: 'primary' | 'secondary' | 'warning' | 'danger' | 'dangerSoft';
+  icon?: ActionButtonIcon;
 };
 
-export function ActionButton({ label, tone = 'primary', disabled, style, ...props }: ActionButtonProps) {
+export function ActionButton({ label, tone = 'primary', icon, disabled, style, ...props }: ActionButtonProps) {
   const theme = useTheme();
   const backgroundColor =
     tone === 'primary' ? theme.primary
@@ -76,6 +93,21 @@ export function ActionButton({ label, tone = 'primary', disabled, style, ...prop
         half, not an actual gradient. Pointer-events none: it is paint, not a second control.
       */}
       {tone === 'danger' && <View pointerEvents="none" style={styles.gloss} />}
+      {/*
+        CV-101c. Icon inside the existing padding rather than in a wrapping row that would push
+        the label taller — the button keeps `minHeight: 48` and `paddingVertical: Spacing.compact`,
+        both unchanged, so the hit target does not grow. Sized to the label's 18pt line-height so
+        it sits on the same baseline. Web renders through `@expo-google-fonts/material-symbols`,
+        which the mobile package already installs, so the icon appears in preview and on device.
+      */}
+      {icon && (
+        <SymbolView
+          name={icon}
+          size={16}
+          weight="semibold"
+          tintColor={color}
+        />
+      )}
       <ThemedText type="label" style={{ color }}>
         {label}
       </ThemedText>
@@ -86,8 +118,13 @@ export function ActionButton({ label, tone = 'primary', disabled, style, ...prop
 const styles = StyleSheet.create({
   button: {
     minHeight: 48,
+    // Row rather than a stack, so the optional leading icon sits inline before the label
+    // WITHOUT pushing content taller — CV-101c's constraint is that the button height must not
+    // grow. `alignItems: 'center'` keeps both children on the same baseline.
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: Spacing.compact,
     borderRadius: Radius.md,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.compact,

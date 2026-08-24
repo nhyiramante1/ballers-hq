@@ -20,7 +20,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { canShareMatch } from '@/lib/share-match';
 import { loadFailureMessage } from '@/view-models/load-failure';
 import { addPlayerAvailability, attendanceReview, canRemovePlayer } from '@campus-ball/shared/match-rules';
-import { acceptsActions, canApproveGuest, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, separateRoster, showsPreMatchSections, playedOnLabel } from '@/view-models/match';
+import { acceptsActions, canApproveGuest, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, separateRoster, showsPreMatchSections, showsRejoinPrompt, playedOnLabel } from '@/view-models/match';
 
 export default function MatchDetailScreen() {
   const params = useLocalSearchParams<{ id: string }>();
@@ -119,6 +119,25 @@ export default function MatchDetailScreen() {
   return (
     <Screen pinnedHeader={pinnedHeader}>
       <View style={styles.heading}><ThemedText type="title">{match.venue.name}</ThemedText><ThemedText themeColor="textSecondary">{live ? countdownLabel(match.kickoffAt, now) : playedOnLabel(match.kickoffAt, match.squad.timezone)}</ThemedText></View>
+      {/*
+        CV-101b. When you are out, the re-join lives above the fold too, not only in the RSVP
+        control below the lineup — a full scroll away, where the owner read it as unavailable.
+        This does not replace the control below; it makes the action reachable without hunting,
+        and it is green per CV-101a because re-join is the action to take from the out state.
+        Gated on `showsRejoinPrompt`, which shares `acceptsMatchActions` with the control so it
+        cannot offer a tap the server would refuse.
+      */}
+      {showsRejoinPrompt(match.status, match.viewer.rsvp) && (
+        <View style={styles.rejoin}>
+          <ThemedText themeColor="textSecondary">You are out of this match.</ThemedText>
+          <ActionButton
+            label="I'm in — back in the match"
+            accessibilityLabel="Re-join this match"
+            disabled={pending}
+            onPress={() => setRsvp({ rsvp: 'in' })}
+          />
+        </View>
+      )}
       <View style={styles.lineup}>
         <View style={styles.lineupHeading}>
           <ThemedText type="section">Lineup</ThemedText>
@@ -349,6 +368,7 @@ export default function MatchDetailScreen() {
 
 const styles = StyleSheet.create({
   heading: { gap: Spacing.two },
+  rejoin: { gap: Spacing.one },
   lineup: { gap: Spacing.two },
   lineupHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   lineupActions: { gap: Spacing.two },
