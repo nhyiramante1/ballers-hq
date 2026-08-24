@@ -3,6 +3,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { JerseyCard } from '@/components/player/jersey-card';
 import { RatingCrest } from '@/components/player/rating-crest';
 import { StatTile } from '@/components/player/stat-tile';
 import { ThemedText } from '@/components/themed-text';
@@ -108,9 +109,14 @@ export default function ProfileScreen() {
 
   return (
     <Screen>
-      <ThemedText type="caption" themeColor="primary">
-        PLAYER CARD
-      </ThemedText>
+      {/* The caption only introduces the empty and error states. When the card is real the
+          jersey is the first thing on screen and introduces itself, so the label would just
+          be a smaller, weaker restatement of the shirt below it. */}
+      {!player && (
+        <ThemedText type="caption" themeColor="primary">
+          PLAYER CARD
+        </ThemedText>
+      )}
 
       {state === 'signed-out' && (
         <>
@@ -132,7 +138,9 @@ export default function ProfileScreen() {
 
       {player && (
         <>
-          <RatingCrest player={player} />
+          <JerseyCard player={player} />
+
+          <RatingCrest player={player} nameShown={false} />
 
           <View style={styles.reliability}>
             <ReliabilityBadge badge={player.badge} />

@@ -1,0 +1,211 @@
+import type { PlayerSummary } from '@campus-ball/shared/contract';
+import { Image } from 'expo-image';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
+
+import { ThemedText } from '@/components/themed-text';
+import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { useThemePreference } from '@/providers/theme-preference-provider';
+import { jerseyFace } from '@/view-models/jersey';
+
+/**
+ * The player's shirt, hung in a case, as the first thing on their card.
+ *
+ * **Two treatments, one per resolved theme — the owner's choice from the comparison pass.**
+ * In dark the case dissolves into the near-black page (the "floating panel"): full-bleed, no
+ * border, the artwork's own black surround doing the blending. In light a dark case on a pale
+ * screen cannot dissolve, so it is owned as an object instead (the "framed card"): inset,
+ * rounded, bordered, with a soft shadow. Same render underneath; different edge.
+ *
+ * **The name and number are live text over a blank render, not baked in.** The artwork's back
+ * panel carries no lettering; this positions the name, number and signature as a percentage of
+ * the image, matched to the flat red panel measured off the asset. A slight `rotateY`/`rotate`
+ * lays the text onto the fabric's plane rather than flat on top of it — the residual of the
+ * render's own camera angle, so the letters read as printed rather than pasted.
+ *
+ * **Everything the shirt shows, the crest below must stop showing.** `RatingCrest` used to head
+ * the screen with the name and the `#9` fragment; both move here, so the crest keeps only what a
+ * shirt cannot say — the avatar, positions, matches, handle and the rating itself.
+ */
+export function JerseyCard({ player }: { player: PlayerSummary }) {
+  const theme = useTheme();
+  const { mode } = useThemePreference();
+  const face = jerseyFace(player);
+  const floating = mode === 'dark';
+
+  // The overlay text needs pixel sizes, and the two treatments render the image at different
+  // widths: full-bleed spans the whole screen, inset sits inside the Screen's padding. Derive
+  // both from the window width rather than `onLayout` — a ResizeObserver on an aspect-sized box
+  // proved unreliable on web, and the geometry here is fully determined without measuring. The
+  // Screen caps content at MaxContentWidth and pads it by Spacing.three each side.
+  const { width: windowWidth } = useWindowDimensions();
+  const contentWidth = Math.min(windowWidth, MaxContentWidth) - Spacing.three * 2;
+  const imageWidth = floating ? contentWidth + Spacing.three * 2 : contentWidth;
+  const u = imageWidth / 100; // one percent of the image width, the unit the overlay is written in
+
+  const source = floating
+    ? require('@/assets/images/jersey-case-dark.webp')
+    : require('@/assets/images/jersey-case-light.webp');
+
+  const a11yName = face.number === null
+    ? `${face.name}'s shirt`
+    : `${face.name}'s shirt, number ${face.number}`;
+
+  // Height is derived from the measured width and the asset's aspect ratio, rather than left to
+  // `aspectRatio` on the image box — expo-image's web element does not give its parent a height,
+  // which collapsed the overlay. onLayout sits on the outer wrapper, whose width is definite on
+  // mount and does not wait for the image to decode.
+  const stageHeight = imageWidth * (1412 / 1080);
+
+  return (
+    // Full-bleed in dark: a negative horizontal margin escapes the Screen's padding so the case
+    // reaches the phone's edges and its black surround meets the page black. Inset in light.
+    <View style={floating ? styles.bleed : styles.inset}>
+      <View
+        style={[
+          styles.stage,
+          { height: stageHeight },
+          floating ? null : [styles.frame, { borderColor: theme.border }],
+        ]}
+        accessibilityRole="image"
+        accessibilityLabel={a11yName}
+      >
+        <Image
+          source={source}
+          style={styles.image}
+          contentFit="contain"
+          // The asset is authored for the app's palette; no tint. `transition` off so it does
+          // not fade in on every focus of the profile tab.
+          transition={0}
+        />
+
+        {imageWidth > 0 && (
+          <View style={[styles.overlay, { pointerEvents: 'none' }]}>
+            <View
+              style={[
+                styles.group,
+                // A slight tilt lays the text onto the fabric's plane. The values are the
+                // residual of the render's own camera angle, measured off the asset's light bar.
+                { transform: [{ perspective: 700 }, { rotateY: '4deg' }, { rotate: '2.2deg' }] },
+              ]}
+            >
+              <ThemedText
+                style={[styles.name, { fontSize: 5.2 * u }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.6}
+              >
+                {face.name.toUpperCase()}
+              </ThemedText>
+
+              {face.number !== null ? (
+                // No `numberOfLines`: a shirt number never wraps, and the single-line clamp RN
+                // Web applies for it sets `overflow:hidden` on a line box shorter than a 100px+
+                // glyph, which sheared the digit top and bottom. The explicit line height is a
+                // touch over the font size so the glyph has room instead of being clipped to it.
+                <ThemedText style={[styles.number, { fontSize: 30 * u, lineHeight: 40 * u, marginTop: 3 * u }]}>
+                  {face.number}
+                </ThemedText>
+              ) : (
+                <ThemedText style={[styles.hintBig, { fontSize: 3.4 * u, marginTop: 6.8 * u }]}>
+                  {face.prompt}
+                </ThemedText>
+              )}
+
+              {face.signature && (
+                <ThemedText style={[styles.signature, { fontSize: 3.6 * u, marginTop: 2.2 * u }]} numberOfLines={1}>
+                  {face.signature}
+                </ThemedText>
+              )}
+
+              {face.number !== null && face.prompt && (
+                <ThemedText style={[styles.hint, { fontSize: 2.9 * u, marginTop: 2.2 * u }]}>
+                  {face.prompt}
+                </ThemedText>
+              )}
+            </View>
+          </View>
+        )}
+      </View>
+    </View>
+  );
+}
+
+// The cream lettering the reference uses, plus a hard shadow so it reads on the mid-red panel
+// without a mask (React Native has no blend modes; a plain text shadow is the whole effect).
+const INK = '#efe4cf';
+
+const styles = StyleSheet.create({
+  bleed: { marginHorizontal: -Spacing.three, marginTop: -Spacing.two },
+  inset: { marginTop: -Spacing.one },
+  // The aspect ratio lives on the wrapper, not the image: expo-image's web element does not
+  // propagate its own aspectRatio to the parent, which collapsed this box to zero height and
+  // took the percentage-positioned overlay down with it. The wrapper owns the height; the image
+  // fills it absolutely.
+  stage: { width: '100%', position: 'relative', overflow: 'hidden' },
+  frame: {
+    borderWidth: 1,
+    borderRadius: Radius.lg,
+    overflow: 'hidden',
+  },
+  image: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  overlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center' },
+  group: {
+    position: 'absolute',
+    top: '27.8%',
+    // Width 56% of the image, centred: (100 − 56) / 2 = 22% inset each side. The flat red panel
+    // the text sits on spans ~24%–78% of the image, measured off the asset.
+    left: '22%',
+    width: '56%',
+    alignItems: 'center',
+  },
+  name: {
+    fontWeight: '900',
+    color: INK,
+    letterSpacing: 0.5,
+    textAlign: 'center',
+    textShadowColor: 'rgba(0,0,0,0.7)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
+  },
+  number: {
+    fontWeight: '900',
+    color: INK,
+    letterSpacing: -1,
+    textAlign: 'center',
+    fontVariant: ['tabular-nums'],
+    textShadowColor: 'rgba(0,0,0,0.62)',
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 5,
+  },
+  signature: {
+    fontStyle: 'italic',
+    fontWeight: '500',
+    color: 'rgba(239,228,207,0.92)',
+    textAlign: 'center',
+    textShadowColor: 'rgba(0,0,0,0.55)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
+  },
+  // A quiet aside, not a label. Sentence case, no tracking, light weight and a soft italic so
+  // it reads as a gentle nudge printed on the shirt rather than a shouted instruction — the
+  // uppercase, letter-spaced version competed with the name above it.
+  hint: {
+    fontWeight: '400',
+    fontStyle: 'italic',
+    color: 'rgba(239,228,207,0.72)',
+    textAlign: 'center',
+    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
+  },
+  hintBig: {
+    fontWeight: '400',
+    fontStyle: 'italic',
+    color: 'rgba(239,228,207,0.78)',
+    textAlign: 'center',
+    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
+  },
+});

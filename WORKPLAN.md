@@ -1,5 +1,74 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-24 📥 FOR CLAUDE NEW — CV-101: button semantics on the RSVP flow, and a share icon. **Owner-reported, grounded in the files.**
+
+Two settled fixes the owner asked for while previewing. Both are narrow and pre-build-13 appropriate. A third item (photo upload) was raised and **deferred past 13 by the owner** — do not build it; see the note at the bottom so it is not re-derived.
+
+### CV-101a · The re-join button is grey, and it is the same grey as "pick another player"
+
+**`apps/mobile/src/components/match/rsvp-control.tsx:104`.** The three RSVP options render
+`tone={selected ? 'primary' : 'secondary'}`. So once you are **out**, "I'm out" is the green
+(selected) button and **"I'm in" is `secondary` grey — the identical grey to the host-handoff
+candidate buttons** ("hand it to someone specific", same file, line ~64). The owner backed out of
+a match they organised and could not tell the re-join control from the pick-a-successor controls.
+
+**The conflict is real, not cosmetic.** `action-button.tsx` documents green as *"the thing this
+screen is for"* (CV-80), and the segmented control also uses green for *"your current selection"*.
+Those two meanings collide exactly in the out state. **Owner's decision: re-join is green.** When
+the viewer's status is `out`, "I'm in" should read as the primary action to take, not as one
+unselected chip among three.
+
+**Do not just flip the tone in the map** — that would put two greens on screen (selected "I'm out"
++ primary "I'm in") and break "one primary per screen". Decide the interaction: likely the selected
+state stops being the green when you are out, so the *action* (re-join) owns the green and your
+*current* state is shown some other way (a check, a label). This is a small design call; make it
+and write down why, the way that file already documents its tones.
+
+### CV-101b · You have to scroll to the bottom to opt back in
+
+Same control, but the **placement** is the worse half. The RSVP control sits low on the
+match-detail screen (below the lineup), so after backing out the re-join is a full scroll away and
+reads as *unavailable* — the owner said they might think they could not opt back in at all.
+
+**Surface a prominent re-join near the top of the match-detail screen when the viewer's status is
+`out`.** Find the match-detail screen (the one that hosts `RsvpControl` — start from its import
+site) and add an above-the-fold affordance in the out state only. It does not replace the control
+below; it makes the action reachable without hunting. Green, per CV-101a.
+
+### CV-101c · Share buttons get the share glyph, without growing
+
+**`apps/mobile/src/components/match/share-match-button.tsx:31`** is the single share component —
+fix it here and every share button inherits it. **`ActionButton` has no icon slot today**
+(`components/ui/action-button.tsx`), so add an optional leading icon to it rather than hand-rolling
+one per caller. The pattern is `SymbolView` from `expo-symbols`, already used in
+`components/ui/collapsible.tsx:21` — `name={{ ios: 'square.and.arrow.up', android: 'share',
+web: 'share' }}`, sized to the label, `tintColor` = the button's resolved text colour. **Web maps
+through the installed `@expo-google-fonts/material-symbols`, so it renders in the preview too.**
+
+**"Without changing the size of the button itself"** is the owner's constraint and the point of
+putting the slot on `ActionButton`: the icon sits inline before the label inside the existing
+padding, it does not add a row or a taller hit target. Mutation-check that the button height is
+unchanged with and without an icon.
+
+### What NOT to build — photo upload, deferred past build 13 by the owner 2026-08-24
+
+Raised, analysed, deferred. Reasons on the record so nobody reopens it under the freeze:
+`expo-image-picker` is a new native dependency (forces a build), Neon has no blob store (needs
+object storage — Vercel Blob is the fit), and **user images are a new UGC vector Apple Guideline
+1.2 requires filtering** — the text path (report + block + `bad-words`) does not cover images. It
+also flips the App Privacy label's "Photos or Videos → Not Collected", which is why it stays out of
+the not-yet-published label. Squad photo and profile photo share one storage+moderation pipeline;
+they are one post-release slice done properly, not a narrow field add. CB-38 already deferred the
+storage half.
+
+### Negative / context — do not re-derive
+
+`avatarUrl` is already on the contract; the initials `Avatar` (`components/ui/avatar.tsx`) is a
+designed monochrome choice, not a placeholder gap, so shipping 13 without photo upload leaves no
+hole. The tone vocabulary is fixed in `action-button.tsx` — primary / secondary / warning /
+dangerSoft / danger — and CV-101 must stay inside it, not invent a sixth.
+
+
 ## 2026-08-23 📥 FOR CLAUDE NEW — CV-100: the optional one-decimal rating. **A spec line, not a new idea.**
 
 **Owner, this session: *"I clearly stated before that I wanted this system optionally."*** They had.
