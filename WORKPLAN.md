@@ -1,5 +1,119 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-24 📣 OWNER PREVIEW PASS — six findings, split four ways. **CV-116 through CV-119.**
+
+Owner reviewed the running preview and reported six things. **Five are real and confirmed against
+the files**; one is already handled and is answered rather than dispatched. Split so no two seats
+touch one file.
+
+```
+Claude OG    CV-116  the founding badge is missing from every roster row, and the
+                     role mark and reliability badge sit in different columns
+Claude New   CV-117  the manager mark is the letter M, not an icon
+Codex OG     CV-118  manage.tsx: View profile is a text link, Remove is grey text
+Codex New    CV-119  drag and drop on the formation list, not only the dropdown
+```
+
+**Owner instruction: do not run the full suite for these.** Run the focused suites for the files
+you touch and the typechecks. The merger runs the full one.
+
+---
+
+### ✅ Answered, not dispatched — the tour card width
+
+Owner asked whether "Start a match…" could bleed on a narrower phone. **It cannot.** `tour.tsx`
+sizes its preview canvas at `PREVIEW_CANVAS_WIDTH = 360` and then scales it:
+
+```ts
+const fitScale = Math.max(0, Math.min(1, (stageWidth - Spacing.two * 2) / PREVIEW_CANVAS_WIDTH));
+```
+
+Clamped at 1, so a narrow phone scales the canvas **down** and never overflows; the title and body
+are centred text that wraps. Worth a look on device anyway — it is in `DEVICE_PASS.md` — but the
+design already handles it.
+
+---
+
+## 📥 CV-116 — CLAUDE OG: the badge is missing from rosters, and nothing lines up
+
+**Two findings, one file, because they fight each other.**
+
+**The founding badge appears nowhere but the crest.** `player-row.tsx` renders `SquadRoleMark` at
+line 29 and never asks `showsFoundingBadge`. So the squad list and the manage tab show the manager
+mark but not the OG mark — the owner is right that it is missing. CV-110 wired only the profile
+crest; the roster was left to CV-108 and CV-108 only added its own mark.
+
+**The alignment is structural, not a spacing tweak.** `SquadRoleMark` lives inside `nameRow` in the
+middle column; `ReliabilityBadge` lives in `actions`, the right column, under
+`justifyContent: 'space-between'` across a 96 pt minimum. **They are in different columns, so they
+can never agree on a vertical position** — and a name that wraps to two lines ("Marcus Hale") moves
+one of them and not the other, which is exactly the inconsistency in the owner's screenshot.
+
+Decide where role marks and the reliability badge belong **together**, and put them there. OG owns
+`player-badge.tsx` and `player-row.tsx` for this.
+
+## 📥 CV-117 — CLAUDE NEW: the manager mark should be an icon
+
+`squad-role-mark.tsx:23` renders `<PlayerBadge kind="manager" />`, and that variant draws the
+**letter `M`** — `player-badge.tsx`'s `manager` palette has `label: 'M'`. The owner intended an
+icon.
+
+**You own this because you own the badge asset pipeline** — you produced `og-badge.webp` to spec and
+trimmed it. Same treatment for the manager mark: an icon rather than a glyph.
+
+**Keep it visually distinct from the founder mark.** The existing comment states the reason and it
+still holds: *"one is earned by when you arrived, the other is a job you currently hold — so they
+must not look alike."* Gold is the founder's; the manager wants its own language.
+
+**Coordinate with CV-116**, which is changing where these marks sit in the row. **OG owns placement,
+you own the mark itself.** Take `player-badge.tsx`'s `manager` entry only; leave `player-row.tsx`
+alone.
+
+## 📥 CV-118 — CODEX OG: the manage tab's controls are not controls
+
+Your CV-103 lane, continued — the owner found two more instances of the same class.
+
+**View profile is inconsistent between tabs.** `player-row.tsx:47` renders a real
+`<ActionButton label="View profile" tone="secondary" />`. `manage.tsx:330` renders a bare
+`<ThemedText type="smallBold" themeColor="primary">View profile</ThemedText>` — **the same action,
+one a button and one coloured text.** The owner reads the manage-tab one as regressed; it was never
+a button.
+
+**Remove member is grey text.** `manage.tsx:356-357` is a `ThemedText` in `textSecondary`, switching
+to `warning` only after the first tap ("Tap again to remove"). A destructive-ish action rendered as
+muted text is the opposite of the tone vocabulary you spent CV-103 establishing.
+
+**The tone question is yours to answer, not mine.** CV-103 correctly recorded that `Remove` is
+recoverable and rejected recolouring by verb — but that finding was about a *button already reading
+as a control*. This is grey text. Decide what it should be and record why, and mind the row you
+already wrote: the five-tone vocabulary has no neutral inline tier and this brief does not authorise
+inventing one.
+
+## 📥 CV-119 — CODEX NEW: drag and drop on the formation list
+
+**Owner: *"I still can't move a player around the formation pitch to different sections without
+selecting from the drop down list… would want to be able to drag and drop cards on the formation
+list view as well."***
+
+The pitch already has drag arbitration (the drag-versus-scroll work merged 2026-08-22). **The list
+view does not** — it only offers the dropdown. Add dragging there.
+
+**`react-native-gesture-handler` and `react-native-reanimated` are both already installed**, so this
+needs no new dependency.
+
+**What to attack.** Drag-versus-scroll is the whole problem and this codebase has already paid for
+it once: a list that scrolls and whose rows drag will fight unless the gesture is disambiguated
+deliberately. `Screen` exposes `scrollEnabled` precisely so a child owning a drag can suspend it —
+that seam exists, use it rather than inventing a second one. And the displaced-drop-indicator defect
+from the pitch work is the shape to avoid repeating.
+
+**Do not touch the pitch.** It works; this is the list.
+
+---
+
+**Claude OG merges all four.** CV-116 is OG's own, so it needs an independent look from whichever
+seat frees up first — the CV-112 precedent.
+
 ## 2026-08-24 🔴 CV-114 — **the phone was never signed out. It timed out and gave up.** Owner-reported, and my first diagnosis was wrong.
 
 **Correcting CV-113 before it misleads anyone.** I diagnosed the logout as Better Auth's seven-day
