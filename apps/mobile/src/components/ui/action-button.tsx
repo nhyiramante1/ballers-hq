@@ -1,4 +1,4 @@
-import { SymbolView } from 'expo-symbols';
+import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { Pressable, StyleSheet, View, type PressableProps } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -17,8 +17,12 @@ import { useTheme } from '@/hooks/use-theme';
  * ```ts
  * icon={{ ios: 'square.and.arrow.up', android: 'share', web: 'share' }}
  * ```
+ *
+ * Typed as `SymbolView`'s own `name` prop rather than loose strings: the platform symbol names
+ * are strict unions (`SFSymbol` on iOS, material-symbol names on Android/web), so a `string`
+ * mapping does not satisfy the component and a caller could pass a name that does not exist.
  */
-export type ActionButtonIcon = { ios: string; android: string; web: string };
+export type ActionButtonIcon = SymbolViewProps['name'];
 
 /**
  * **What each tone means, so a person can learn it — CV-80.**
