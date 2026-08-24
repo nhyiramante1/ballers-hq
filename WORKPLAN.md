@@ -1,5 +1,21 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-24 📥 PARKED — `claude-new/handoff-rewrite-0824` at `d912161`. **The Claude New handoff, rewritten.**
+
+Same treatment OG gave `HANDOFF_CLAUDE_OG.md` on 2026-08-23: the previous version was dated
+2026-08-18, described a different product phase, and a correction patch bolted onto its top
+earlier today left a stale body underneath. Full rewrite, not another patch — current seat roster,
+what actually shipped and merged today, what is genuinely still open (including the two unresolved
+P1s in the CV-105 review below, and several stale unmerged branches — `cv-85-rating-screen` named
+explicitly do-not-revive per CV-100's own dispatch), the EAS-quota/release-checklist state in place
+of the old push-notification narrative, and the two lessons worth a successor reading before they
+repeat them: the four-instance vacuous-guard pattern, and CV-102's copy-confirmation episode.
+
+Two specific claims were checked against the tree before being written rather than asserted from
+session memory — the "OG merged my work" count (one real instance today, CV-104, not two) and the
+frozen-file amendment count (seven, per CV-105's own grant naming itself as such). No code touched.
+
+
 ## 2026-08-24 📣 FOUR LANES IN PARALLEL — owner: *"parallelize the remaining work with the other agents so it can be done faster and cross review."*
 
 **Every lane owns different files.** The seams are named per lane so two seats never edit one file.
