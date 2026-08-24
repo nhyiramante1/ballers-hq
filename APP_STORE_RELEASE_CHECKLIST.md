@@ -75,9 +75,11 @@ Production check-ins require location verification.
     (2026-08-22; still needs Snapchat/device confirmation).
 - [ ] **Deploy** N3 state-aware scheduled reminders. **Merged 2026-08-22 at `ab79a99`** (`6036807`, `60487b7` beneath it); deploy remains open, which is why this box stays unticked. Filling, locked and at-risk
   matches must receive truthful copy; cancelled or stale jobs must remain silent.
-- [ ] Remove development-only controls, traces, scratch query flags, placeholder copy and
+- [x] **Development-only surfaces removed from both apps** — mobile `dev/design-system`, `dev/formations`, `sign-in-trace`, the typed check-in coordinates and the `?preview=1` flag (`d6a40dc`); web `dev/og-preview` and `dev/themes` (CN-A3). Verified nothing links to `/dev/` in either app.
+- [x] ~~Remove development-only controls, traces, scratch query flags, placeholder copy and~~
   unreachable legacy surfaces from the production experience.
-- [ ] Confirm every visible button either performs its stated action or is removed. App
+- [x] **Button audit done both lanes, 2026-08-23.** No literal no-op handlers exist in either app; every create-screen input traces to a real consumer. The one inert control found — the Teams field — was implemented (CV-94), not hidden. See the audit rows CV-95 through CV-98 and CN-A1 through CN-B1.
+- [x] ~~Confirm every visible button either performs its stated action or is removed. App~~
   Review rejects incomplete bundles and obvious broken controls.
 - [ ] Run static checks and an iOS production export before spending quota slot 13.
 
