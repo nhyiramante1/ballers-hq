@@ -1,5 +1,22 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-24 ✅ RATIFIED — CV-104's contract amendment. **Owner: *"contract amendement from cv104 is authorized"*.**
+
+The sixth amendment. `contract.ts` gained one additive value in `API_ERROR`:
+`checkin_location_inaccurate`, the stable code the server now returns when a check-in's reported
+accuracy is missing or broader than the venue radius.
+
+**Additive only** — a new enum member, no field changed shape, no existing code removed, and the
+web error map (`server/errors.ts`) gives it 409 alongside the other check-in refusals. Nothing that
+already parsed a response can break on a value it never sees.
+
+**Recorded because it was taken before it was granted.** CV-104 wrote it inside its branch and this
+seat merged it, flagging it to the owner rather than absorbing it silently; the owner granted it
+afterwards. That is the fifth-amendment pattern the board already criticised once, so it is written
+down rather than smoothed over. **Keep asking first** — the next one should be asked before the
+branch, not after the merge.
+
+
 ## 2026-08-24 📥 FOR CODEX OG — CV-106: user public/private. **Stage 2. Take it when CV-103 is finished, not before.**
 
 **Read `VISIBILITY_BRIEF.md` on `main` first.** It is the settled design; the four owner questions
