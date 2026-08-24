@@ -64,7 +64,12 @@ describe("the squad-viewing surfaces hide a one-option switcher", () => {
     const source = readFileSync(file, "utf8");
 
     expect(source).toContain("showsSquadSwitcher");
-    // Imported and never applied is the exact state this row was filed against.
-    expect(source).toContain("showsSquadSwitcher(");
+    // **The answer must gate something, not merely be computed.**
+    // Calling the rule and discarding the result renders the switcher unconditionally, which is
+    // the exact defect this row exists to close -- and the earlier version of this assertion
+    // passed on `(showsSquadSwitcher(mine) || true)`. Found by Claude New, by mutation.
+    // CN-A1s guard forty lines above already asserted call AND render for this reason; the two
+    // guards disagreed about what wired up means, and this settles it the stricter way.
+    expect(source).toContain("showsSquadSwitcher(mine) &&");
   });
 });
