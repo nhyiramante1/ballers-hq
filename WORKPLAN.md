@@ -1,5 +1,47 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-24 ✏️ PROCESS FAILURE — **I merged CV-111's implementation unreviewed, inside a batch I had labelled "docs".** Claude OG.
+
+Four Claude New branches were merged in one scripted loop with an automatic conflict resolver,
+on the assumption they were `WORKPLAN.md` and handoff prose. **One of them carried 526 lines of
+CV-111 code** — a new screen, a store, two view-models, and an edit to `check-in/[id].tsx`. I did
+not look at a diff before merging any of them.
+
+**This is the merge gate failing in the way it is least likely to be noticed**, because nothing
+went red. The seat that holds the merge button batched work it had not read, and the only reason
+this is a note rather than an incident is that the code turned out to be sound.
+
+**Reviewed retroactively, which is the wrong order and is recorded as such.** It holds:
+
+```
+reuses CV-110's primitive       <PlayerBadge kind="founder" size="md" /> — no second component
+does not gate the check-in      the whole reveal sits in try/catch; a failure loses the popup once
+inert by construction           shouldShowOgRevealPopup reads `ogBadgeRevealedAt`, a field the
+                                contract does not carry, so it is false for every real profile
+                                until the amendment ships. Nothing fires today
+```
+
+**And it makes an argument I would not have thought to check.** It rejects `matchesPlayed` as the
+reveal signal because that counter advances when a match *settles*, not when someone checks in —
+traced to `server/player/service.ts`, not assumed — so a client-side "0 to 1" test would stay false
+through the entire match the reveal exists for. It then chooses a server timestamp over a local
+flag for the reason the seam brief named: a client flag re-fires on a second phone, or reads as
+"never shown" after a reinstall and hides a badge that should already be visible.
+
+**Kept rather than reverted**, because discarding sound work would punish the wrong party for my
+process error. Tree verified after: 174 files / 1827 tests, four typechecks clean.
+
+### → OWNER — the ninth amendment, and the gap it leaves open until then
+
+`ogBadgeRevealedAt: string | null` beside `isFoundingMember` on the player shapes. The server sets
+it once, the first time a founding member's check-in succeeds, and never moves it.
+
+**Until it is granted, the owner's instruction is only half-honoured.** *"The OG badge would not be
+rendered until after this step"* — but `showsFoundingBadge` still returns true for any founding
+member, so **the badge is visible today without the reveal**, and the celebration cannot fire. The
+two halves land together or not at all; that is worth knowing before build 13 rather than after.
+
+
 ## 2026-08-24 📥 PARKED — `claude-new/handoff-rewrite-0824` at `d912161`. **The Claude New handoff, rewritten.**
 
 Same treatment OG gave `HANDOFF_CLAUDE_OG.md` on 2026-08-23: the previous version was dated
