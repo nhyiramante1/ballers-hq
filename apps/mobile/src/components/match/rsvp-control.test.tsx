@@ -118,6 +118,26 @@ describe('RsvpControl', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('warns on host departure choices instead of encouraging them as primary', () => {
+    const withCandidates = buttons(RsvpControl({
+      value: 'in',
+      disabled: false,
+      onChange: vi.fn(),
+      host: handoff({ choosing: true }),
+    }));
+    const withoutCandidates = buttons(RsvpControl({
+      value: 'in',
+      disabled: false,
+      onChange: vi.fn(),
+      host: handoff({ choosing: true, candidates: [] }),
+    }));
+
+    expect(withCandidates.find((button) => button.props.label === 'Drop out, pass to the most reliable')?.props.tone)
+      .toBe('warning');
+    expect(withoutCandidates.find((button) => button.props.label === 'Drop out anyway')?.props.tone)
+      .toBe('warning');
+  });
+
   it('hands off to a named successor by userId, not by roster-row id', () => {
     const host = handoff({
       choosing: true,

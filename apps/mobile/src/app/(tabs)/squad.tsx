@@ -330,7 +330,10 @@ function SectionHeading({
 
 function InlineAction({ label, onPress }: { label: string; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => pressed && styles.pressed}>
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.inlineAction, pressed && styles.pressed]}>
       <ThemedText type="smallBold" themeColor="primary">{label}</ThemedText>
     </Pressable>
   );
@@ -357,6 +360,7 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', borderRadius: Radius.md, padding: Spacing.half },
   callBallAction: { gap: Spacing.one },
   tab: { minHeight: MinTouchTarget, flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: Radius.sm },
+  inlineAction: { minHeight: MinTouchTarget, justifyContent: 'center' },
   sectionHeading: {
     marginTop: Spacing.one,
     flexDirection: 'row',

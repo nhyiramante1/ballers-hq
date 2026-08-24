@@ -422,6 +422,14 @@ four frozen paths.
 Serial suite only (`--no-file-parallelism`); a red parallel run is CN-18 contention, not a defect.
 All four typechecks. Rows before fixes. Name what you did **not** cover.
 
+**Implemented on `codex-og/cv-103-ui-colour`.** The focused regression set is green (7 files,
+20 tests). A full serial run completed 1,438 assertions across 140 passing files; 25 additional
+files could not collect because the only dependency tree available to this worktree is missing the
+already-locked `bad-words` package and one package-local workspace link. Direct mobile typecheck
+reaches one environment-only missing import (`expo-location`); direct web typecheck reaches the
+same missing `bad-words` package plus Next's ungenerated `LayoutProps`. No lockfile, manifest,
+palette, database, deployment, or remote state changed.
+
 ## 2026-08-24 🔍 CODEX NEW CV-104 — app-critical review. **Three code defects, one release proof still open.**
 
 Scope stayed on correctness, data integrity, security, and release readiness; CV-103 owns UI tone,

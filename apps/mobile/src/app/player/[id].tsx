@@ -127,7 +127,7 @@ export default function PlayerProfileScreen() {
         />
         <ActionButton
           label={blocking ? 'Blocking…' : 'Block player'}
-          tone="secondary"
+          tone="warning"
           disabled={blocking}
           onPress={() => Alert.alert(
             `Block ${player.displayName}?`,

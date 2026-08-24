@@ -42,6 +42,7 @@ export function RsvpControl({ value, disabled, onChange, host }: {
             <ActionButton
               label="Drop out anyway"
               accessibilityLabel="Drop out without handing over hosting"
+              tone="warning"
               disabled={disabled}
               onPress={() => host.onHandOff(null)}
             />
@@ -54,6 +55,7 @@ export function RsvpControl({ value, disabled, onChange, host }: {
             <ActionButton
               label="Drop out, pass to the most reliable"
               accessibilityLabel="Drop out and hand hosting to the most reliable confirmed player"
+              tone="warning"
               disabled={disabled}
               onPress={() => host.onHandOff(null)}
             />

@@ -37,6 +37,7 @@ export function CornerActionButton({
   accessibleLabel,
   tone = 'secondary',
   disabled,
+  accessibilityState,
   style,
   ...props
 }: CornerActionButtonProps) {
@@ -48,6 +49,7 @@ export function CornerActionButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibleLabel ?? label}
+      accessibilityState={{ ...accessibilityState, disabled: Boolean(disabled) }}
       disabled={disabled}
       style={(state) => [
         styles.button,

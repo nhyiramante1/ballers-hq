@@ -54,7 +54,15 @@ type ActionButtonProps = PressableProps & {
   icon?: ActionButtonIcon;
 };
 
-export function ActionButton({ label, tone = 'primary', icon, disabled, style, ...props }: ActionButtonProps) {
+export function ActionButton({
+  label,
+  tone = 'primary',
+  icon,
+  disabled,
+  accessibilityState,
+  style,
+  ...props
+}: ActionButtonProps) {
   const theme = useTheme();
   const backgroundColor =
     tone === 'primary' ? theme.primary
@@ -81,6 +89,7 @@ export function ActionButton({ label, tone = 'primary', icon, disabled, style, .
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ ...accessibilityState, disabled: Boolean(disabled) }}
       disabled={disabled}
       style={(state) => [
         styles.button,

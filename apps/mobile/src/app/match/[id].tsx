@@ -59,7 +59,7 @@ export default function MatchDetailScreen() {
   }, []);
 
   if (loading) return <Screen><ThemedText>Loading match…</ThemedText></Screen>;
-  if (!match) return <Screen><ThemedText type="section">Match unavailable</ThemedText><ThemedText themeColor="textSecondary">{loadFailureMessage(error, 'This match could not be found.')}</ThemedText><ActionButton label="Back home" onPress={() => router.replace('/')} /></Screen>;
+  if (!match) return <Screen><ThemedText type="section">Match unavailable</ThemedText><ThemedText themeColor="textSecondary">{loadFailureMessage(error, 'This match could not be found.')}</ThemedText><ActionButton label="Back home" tone="secondary" onPress={() => router.replace('/')} /></Screen>;
 
   /**
    * CV-84. One question — *is this match still ahead of us* — asked once and answered for every

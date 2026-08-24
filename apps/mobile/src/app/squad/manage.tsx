@@ -301,21 +301,35 @@ export default function ManageSquadScreen() {
                       {member.player.positions.length > 0 ? member.player.positions.join(' · ').toUpperCase() : 'No position'}
                       {member.player.jerseyNo === null ? '' : ` · #${member.player.jerseyNo}`}
                     </ThemedText>
-                    <Pressable accessibilityRole="button" onPress={() => router.push(`/player/${member.player.id}` as never)}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`View ${member.player.displayName}'s profile`}
+                      onPress={() => router.push(`/player/${member.player.id}` as never)}
+                      style={styles.memberInlineAction}>
                       <ThemedText type="smallBold" themeColor="primary">View profile</ThemedText>
                     </Pressable>
                   </View>
                   <View style={styles.memberActions}>
                     <RoleBadge role={member.role} />
                     {canChangeRole && (
-                      <Pressable accessibilityRole="button" disabled={pending} onPress={() => { void changeRole(member); }}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityState={{ disabled: pending }}
+                        disabled={pending}
+                        onPress={() => { void changeRole(member); }}
+                        style={styles.memberInlineAction}>
                         <ThemedText type="caption" themeColor="primary">
                           {member.role === 'manager' ? 'Remove manager' : 'Make manager'}
                         </ThemedText>
                       </Pressable>
                     )}
                     {canRemove && (
-                      <Pressable accessibilityRole="button" disabled={pending} onPress={() => { void remove(member); }}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityState={{ disabled: pending }}
+                        disabled={pending}
+                        onPress={() => { void remove(member); }}
+                        style={styles.memberInlineAction}>
                         <ThemedText type="caption" themeColor={confirmRemove === member.player.id ? 'warning' : 'textSecondary'}>
                           {confirmRemove === member.player.id ? 'Tap again to remove' : 'Remove member'}
                         </ThemedText>
@@ -448,7 +462,8 @@ const styles = StyleSheet.create({
   inviteRow: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderBottomWidth: 1, paddingVertical: Spacing.one },
   memberCard: { minHeight: 126, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: Radius.md, padding: Spacing.compact },
   name: { fontSize: 18, lineHeight: 22, fontWeight: '800' },
-  memberActions: { minHeight: 92, maxWidth: 112, alignItems: 'flex-end', justifyContent: 'space-between' },
+  memberActions: { maxWidth: 112, alignItems: 'flex-end', justifyContent: 'space-between' },
+  memberInlineAction: { minHeight: 48, justifyContent: 'center' },
   memberToggle: { minHeight: 48, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: Radius.md },
   roleBadge: { minHeight: 28, flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: Radius.pill, paddingHorizontal: Spacing.two },
   settingsPanel: { gap: Spacing.two, borderWidth: 1, borderRadius: Radius.md, padding: Spacing.two },

@@ -17,6 +17,7 @@ import { readSelectedSquad, writeSelectedSquad } from '@/lib/selected-squad-stor
 import { useTheme } from '@/hooks/use-theme';
 import { defaultKickoffParts, kickoffIsoFromParts, type KickoffParts } from '@/view-models/match';
 import { KickoffPicker } from '@/components/create/kickoff-picker';
+import { ResourceRetry } from '@/components/create/resource-retry';
 import { resolveCreateSquad } from '@/view-models/selected-squad';
 import { isSignedOut } from '@/view-models/sign-in';
 
@@ -214,7 +215,13 @@ export default function CreateMatchScreen() {
         {squadsFailed ? (
           <>
             <ThemedText themeColor="warning">Could not load your squads.</ThemedText>
-            <ActionButton label="Try again" tone="secondary" onPress={loadSquads} />
+            <ResourceRetry
+              slot="squads"
+              squadsFailed={squadsFailed}
+              venuesFailed={venuesFailed}
+              onRetrySquads={loadSquads}
+              onRetryVenues={loadVenues}
+            />
           </>
         ) : squadsLoading ? (
           <ThemedText themeColor="textSecondary">Loading squads…</ThemedText>
@@ -244,7 +251,13 @@ export default function CreateMatchScreen() {
           // and the venue is required, so the whole form was unusable from there.
           <>
             <ThemedText themeColor="warning">Could not load the pitches.</ThemedText>
-            <ActionButton label="Try again" tone="secondary" onPress={loadVenues} />
+            <ResourceRetry
+              slot="venues"
+              squadsFailed={squadsFailed}
+              venuesFailed={venuesFailed}
+              onRetrySquads={loadSquads}
+              onRetryVenues={loadVenues}
+            />
           </>
         ) : venuesLoading ? (
           <ThemedText themeColor="textSecondary">Loading pitches…</ThemedText>
@@ -298,7 +311,9 @@ export default function CreateMatchScreen() {
         </>
       )}
       {serverError && <ThemedText themeColor="warning">{serverError}</ThemedText>}
-      <ActionButton label={pending ? 'Calling ball…' : 'Call the ball'} disabled={pending} onPress={submit} />
+      {!squadsFailed && !venuesFailed && (
+        <ActionButton label={pending ? 'Calling ball…' : 'Call the ball'} disabled={pending} onPress={submit} />
+      )}
     </Screen>
   );
 }

@@ -41,13 +41,16 @@ export function CheckInPanel({
 
       {error && <ThemedText themeColor="warning">{error}</ThemedText>}
 
-      <ActionButton
-        label={pending ? 'Finding your location…' : "I'm here"}
-        disabled={pending}
-        onPress={onSubmit}
-      />
-      {permissionDenied && (
-        <ActionButton label="Open Settings" tone="secondary" onPress={onOpenSettings} />
+      {permissionDenied ? (
+        // Once permission is denied, retrying the same request cannot repair the state.
+        // Give the green to the only action that can: opening system settings.
+        <ActionButton label="Open Settings" onPress={onOpenSettings} />
+      ) : (
+        <ActionButton
+          label={pending ? 'Finding your location…' : "I'm here"}
+          disabled={pending}
+          onPress={onSubmit}
+        />
       )}
     </View>
   );

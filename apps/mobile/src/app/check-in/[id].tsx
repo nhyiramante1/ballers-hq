@@ -88,7 +88,7 @@ export default function CheckInScreen() {
   }
 
   if (loading) return <Screen><ThemedText>Loading check-in…</ThemedText></Screen>;
-  if (!match) return <Screen><ThemedText type="section">Check-in unavailable</ThemedText><ThemedText themeColor="warning">{error}</ThemedText><ActionButton label="Back" onPress={() => router.back()} /></Screen>;
+  if (!match) return <Screen><ThemedText type="section">Check-in unavailable</ThemedText><ThemedText themeColor="warning">{error}</ThemedText><ActionButton label="Back" tone="secondary" onPress={() => router.back()} /></Screen>;
   if (result) return (
     <Screen>
       <ThemedText type="caption" themeColor="primary">CHECKED IN</ThemedText>
@@ -96,7 +96,7 @@ export default function CheckInScreen() {
       <ThemedText themeColor="textSecondary">Your attendance at {match.venue.name} has been recorded.</ThemedText>
       {/* CN-A1. Only when the geofence did not actually run — see checkInVerificationNotice. */}
       {verificationNotice !== null && <ThemedText themeColor="warning">{verificationNotice}</ThemedText>}
-      <ActionButton label="Back to match" onPress={() => router.back()} />
+      <ActionButton label="Back to match" tone="secondary" onPress={() => router.back()} />
     </Screen>
   );
 

@@ -62,7 +62,7 @@ export function ExperienceEntry() {
             Explore the whole app with made-up squads, players, and matches. Nothing you see is real,
             and your demo changes never affect anyone.
           </ThemedText>
-          <ActionButton label="Browse the demo app" onPress={enterDemoApp} />
+          <ActionButton label="Browse the demo app" tone="secondary" onPress={enterDemoApp} />
         </View>
       </View>
     </SafeAreaView>
