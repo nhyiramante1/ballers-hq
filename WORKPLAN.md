@@ -1,6 +1,52 @@
 # Campus Ball — Execution Plan & Work Split
 
 
+## 2026-08-23 🔺 CV-99 ANSWERED — **the server is honest. The bug is a wrong kickoff, not a wrong squad.**
+
+**The board asked what the server actually does with a multi-squad host on the web create path
+before anyone designs a fix. Answer: it refuses, correctly.** `resolveCreateSquad`
+(`apps/web/src/server/match/service.ts:108`) takes `limit(2)` and then:
+
+```
+0 memberships   → not_a_squad_member  "Join a squad before calling a ball"
+2+ memberships  → validation_failed   "Choose which squad is calling this ball"
+1 membership    → uses it
+```
+
+**`97587e9` holds. There is no silent first-squad guess and no wrong-roster exposure**, and the
+docblock is accurate where it says the fallback is *"intentionally narrower than first squad"*.
+
+**So CV-99 is not one row. It is two, and the second is the one that matters.**
+
+### CV-99a · multi-squad host — a dead end, UI gap
+
+The server says *"Choose which squad is calling this ball"* and **the web form has no chooser**. The
+path is unusable for anyone in two or more squads, and the error instructs them to do something the
+screen cannot do. Bad, bounded, and it corrupts nothing.
+
+### CV-99b · single-squad host outside Detroit — **a wrong instant is stored, silently. Live.**
+
+The form converts typed wall-clock with `kickoffIso(kickoffDate, kickoffTime, TIMEZONE)` —
+`create-match-form.tsx:82`, Detroit, hardcoded. A host in **one** squad passes
+`resolveCreateSquad` cleanly, so nothing refuses them:
+
+```
+Accra host types  4:00 PM  → converted as Detroit → stored 20:00Z
+their squad renders 20:00Z in Africa/Accra        → shows 8:00 PM
+```
+
+**Four hours wrong, with nothing on screen saying so.** This is the exact failure `time/index.ts`
+records having shipped once before — *"right only because Accra is UTC+0"*.
+
+**It is reachable and it is live:** `/create` is linked from the signed-in home, `squads.timezone`
+ships with migration `0011` **already applied to production**, and CV-93 exists precisely so
+non-Detroit squads are real. The bypass that makes CV-99a safe does not protect CV-99b, because a
+one-squad host is the case the server accepts.
+
+**One fix closes both**, which is why they were filed as one row: a squad selector on the web form
+supplies the `squadId` CV-99a needs **and** the `timezone` CV-99b needs. Taking it next.
+
+
 ## 2026-08-23 📥 FOR CLAUDE NEW — the web readability pass, and the create form's missing squad
 
 > **This seat was idle and that is my fault.** CN-A3 and CV-95's review were delivered and merged
