@@ -1,5 +1,49 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-24 ✅ CV-45 CLOSED — both handles now name their own squad, and **a correction I owe on the risk.**
+
+Owner set `BOOTSTRAP_SQUAD_ID` and redeployed; the rename ran against production.
+
+```
+BEFORE   Mandem Fc     calvin-ballers      Temu Ballers  temu-ballers
+AFTER    Mandem Fc     mandem-fc           Temu Ballers  temu-ballers
+```
+
+Verified after: the id anchor resolves to `Mandem Fc`, and `calvin-ballers` now matches **no squad
+at all** — the app's provisional name is out of the production data entirely, which is what the row
+asked for when it was opened on 2026-08-17.
+
+### ✏️ The correction: I overstated this risk repeatedly, and checking the caller graph is what settled it
+
+I said, more than once and in a dispatch, that renaming this handle would be **"a 500 on every
+account signup"** and *"the single most expensive failure available in this codebase"*. **That was
+wrong**, and I took it from `legacySquadId`'s own docblock rather than from the callers.
+
+The actual graph, checked before the write:
+
+```
+legacySquadId          called only by bootstrap.ts:26 and :39
+those two              called only by backfillLegacySquadMemberships
+that                   imported only by apps/web/scripts/backfill-legacy-squad-memberships.ts
+ensureLegacySquadMembership   no caller outside bootstrap.ts
+accountIsBeingCreated  no caller anywhere
+```
+
+**No live request path reaches it.** Signup does not travel through `legacySquadId`; the whole blast
+radius was one script the owner runs by hand. The rename was low-risk and I had been calling it the
+highest-risk change on the board.
+
+**Why this matters beyond one row.** The claim came from a docblock — *"it surfaces as a diagnosable
+`internal_error` 500"* — which describes what the function does when it fails, not who would ever
+call it. **A comment describing a failure mode is not evidence that the failure is reachable**, and I
+treated it as both. CV-109 was then written and reviewed under a severity nobody had verified. The
+work is still correct and worth having; the urgency was manufactured by this seat.
+
+**Bearing on CV-105's held P1a**, which rests on the same graph: its consequence — a private legacy
+squad aborting the backfill — is real and its severity is likewise the script, not signup. Codex New
+should fix it, and should not treat it as a launch blocker.
+
+
 ## 2026-08-24 📥 FOR CODEX OG — CV-112: **review CV-110, which shipped on its author's own say-so.** Plus a lint sweep.
 
 ### CV-112a · Review the founding badge. **This is a rule violation being repaired, not a courtesy.**
