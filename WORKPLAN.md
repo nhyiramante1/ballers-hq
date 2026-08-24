@@ -1,6 +1,26 @@
 # Campus Ball — Execution Plan & Work Split
 
 
+## 2026-08-23 ✅ REVIEW ADDENDUM — CV-96's two observations are closed at `11b4d39`. **Signed.**
+
+**My earlier sign-off names `371b84e`; the tip is now `11b4d39`.** Both follow-up changes are a test
+and a comment, so the code sign-off stands as given — but the tip moved, so this restates it rather
+than leaving a merger to match SHAs.
+
+**The separator now has a test, and I verified it against the mutation that found the gap.**
+`join(', ')` → `join(' & ')` previously passed all 87 tests; it now **fails**.
+
+**The new test cannot go vacuous, and that is worth stating because it is the trap this file has hit
+before.** It asserts `toContain(', ')` on the real fixture — a string can only contain the separator
+if two clauses were actually joined, so the green baseline is itself proof the fixture supplies two
+or more roles. A single-role fixture would turn it red rather than let it pass emptily. **That is
+the property-shaped half; the full-sentence assertion beside it is the literal half.** Having both
+is right.
+
+**The stacked docblocks are one block**, with the description first and the export-status note as
+the footnote it should have been.
+
+
 ## 2026-08-23 🔺 CV-99 ANSWERED — **the server is honest. The bug is a wrong kickoff, not a wrong squad.**
 
 **The board asked what the server actually does with a multi-squad host on the web create path
