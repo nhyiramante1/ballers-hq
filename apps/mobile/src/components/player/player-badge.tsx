@@ -27,19 +27,33 @@ const PALETTE: Record<PlayerBadgeKind, {
   background: string;
   border: string;
   text: string;
+  sheenTop: string | null;
+  sheenBottom: string | null;
 }> = {
   /**
-   * Brushed gold — the owner's pick from eight designs, 2026-08-24. Rendered as a flat
-   * mid-tone rather than a gradient: React Native has no gradient without a native dependency,
-   * and at 20pt a gradient is three pixels of ramp nobody can see. The dark ring is what makes
-   * it read as an object at that size, not the fill.
+   * Brushed gold — the owner's pick from eight designs, 2026-08-24.
+   *
+   * **The first version was flat and the owner rejected it on sight**: *"just a yellow badge"*.
+   * The judgement was right and the reasoning behind the flat version was wrong — it argued a
+   * gradient would be invisible at this size, when what was actually invisible was the *object*.
+   * The fill is layered now; see `sheenTop`.
    */
   founder: {
     label: 'OG',
     accessibilityLabel: 'Founding member',
-    background: '#d8ae3f',
+    background: '#c8992f',
     border: '#0f1612',
     text: '#2a1e05',
+    /**
+     * **Metallic, faked in three layers — owner-reported 2026-08-24: a flat fill read as "just a
+     * yellow badge".** The design the owner picked was a four-stop gold ramp, and React Native
+     * has no gradient without a native dependency, which is the owner's call and not a styling
+     * one. So the ramp is approximated: a light wedge over the top, a dark cap at the bottom, and
+     * a hairline inner highlight where they meet. What sells metal is that light and shade sit on
+     * opposite edges of a curved thing — three flat layers do that; one flat fill cannot.
+     */
+    sheenTop: 'rgba(255, 243, 205, 0.62)',
+    sheenBottom: 'rgba(58, 38, 4, 0.30)',
   },
   /**
    * CV-108's, defined here so the manager mark cannot arrive as a second component with its own
@@ -52,12 +66,16 @@ const PALETTE: Record<PlayerBadgeKind, {
     background: '#cfd8d3',
     border: '#0f1612',
     text: '#16221d',
+    // Flat on purpose: the manager mark is a job, not an honour, and giving it the same metal
+    // would make the two read as the same kind of thing at a glance.
+    sheenTop: null,
+    sheenBottom: null,
   },
 };
 
 const SIZES = {
-  sm: { box: 20, type: 8.5, border: 2 },
-  md: { box: 22, type: 9.5, border: 2 },
+  sm: { box: 24, type: 10, border: 2 },
+  md: { box: 27, type: 11.5, border: 2 },
 } as const;
 
 export function PlayerBadge({
@@ -89,6 +107,13 @@ export function PlayerBadge({
         },
       ]}
     >
+      {/* Paint, not controls — below the label so the letters stay the brightest thing. */}
+      {palette.sheenTop && (
+        <View pointerEvents="none" style={[styles.sheenTop, { backgroundColor: palette.sheenTop }]} />
+      )}
+      {palette.sheenBottom && (
+        <View pointerEvents="none" style={[styles.sheenBottom, { backgroundColor: palette.sheenBottom }]} />
+      )}
       <ThemedText
         style={[styles.label, { fontSize: type, lineHeight: type * 1.15, color: palette.text }]}
         // The mark is announced by the wrapper's label; repeating "OG" after "Founding member"
@@ -103,5 +128,10 @@ export function PlayerBadge({
 
 const styles = StyleSheet.create({
   badge: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  // Slightly past halfway and offset left, so the lit edge sits where a light above-left would
+  // put it rather than splitting the disc symmetrically, which reads as two colours, not one lit
+  // object.
+  sheenTop: { position: 'absolute', top: 0, left: -2, right: 4, height: '54%' },
+  sheenBottom: { position: 'absolute', bottom: 0, left: 0, right: 0, height: '34%' },
   label: { fontWeight: '900', letterSpacing: 0.2, textAlign: 'center' },
 });

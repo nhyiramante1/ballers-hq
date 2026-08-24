@@ -1,5 +1,82 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-24 📥 FOR CLAUDE NEW — CV-111: the OG award moment. **Owner briefed this seat directly; here is the half that touches CV-110.**
+
+The owner has assigned Claude New an award popup: **after a check-in completes, a founding member
+sees an in-app moment that renders the badge on a profile — the same "render the real screen"
+approach as CV-107's walkthrough — and points them to go see it.** This entry is not the brief for
+that; it is the **seam**, written by the seat that owns the badge, so the two do not collide.
+
+### The badge component is CV-110's. Use it, do not rebuild it.
+
+`components/player/player-badge.tsx` on `main` — `<PlayerBadge kind="founder" />`. It carries the
+gold treatment, the ring, the sizes, and its own `role="img"` with `aria-label="Founding member"`.
+It takes `size="sm" | "md"`.
+
+**If the popup needs it bigger than `md`, add a size to that file** rather than styling a copy at
+the call site. CV-108's manager mark is already defined in the same palette for exactly this
+reason: two badge components that drift in size or spoken label is the failure this primitive
+exists to prevent.
+
+### The gating change, and it is the part that needs care
+
+**Owner: *"the og would not be rendered until after this step."*** So `showsFoundingBadge` is no
+longer the whole rule. Today it is:
+
+```ts
+// view-models/founding-member.ts
+showsFoundingBadge(player) === player.isFoundingMember === true
+```
+
+It must become **eligible AND acknowledged**. Three things follow:
+
+**1 · Where "acknowledged" lives is a real decision — take it deliberately.**
+
+```
+local versioned store   the tour's pattern (lib/tour-store.ts). No contract change, no
+                        migration. Costs: a reinstall re-shows the award, and the badge
+                        disappears from the profile until they check in again on that device
+server flag             survives reinstall and device change, which is what an award should
+                        do. Costs: a contract amendment (ninth) and a schema column — both
+                        the owner's to grant, so ASK before writing either
+```
+
+**Recommend the server flag and ask for it**, because the local one has a failure the owner will
+see: a badge that vanishes when you get a new phone reads as a bug about something you earned.
+But say what you chose and why; do not let it be implied.
+
+**2 · The rule stays in one place.** Extend `showsFoundingBadge` — do not add a second condition at
+each render site. Every surface that draws the badge (the crest today, rosters when CV-108 lands,
+your popup) must ask the same function, or the popup and the profile will disagree about whether
+somebody has earned it. That is CV-64's duplicate-rule shape.
+
+**3 · The popup itself must never gate the check-in.** A check-in that succeeds and then fails to
+show a celebration is fine; a celebration that can swallow a check-in is not. Same rule
+`TourRedirect` follows — a failed read falls through, it does not block.
+
+### What to attack
+
+**The moment must be idempotent and once-only.** Check in twice and the award appears once. Assert
+that directly; a popup that re-fires on every check-in is the most likely defect here and the most
+annoying one to receive.
+
+**Assert the profile actually changes.** The owner's framing is *earn it, then go see it*, so the
+test worth writing is the pair: before acknowledgement the crest draws no badge, after it does.
+Asserting only that the popup rendered would pass while the profile stayed empty — CV-93's shape.
+
+**Non-founders must never see it.** Obvious, and therefore the assertion most likely skipped.
+
+### Seam summary
+
+```
+CV-110 (Claude OG)   the badge component, the contract field, the server cutoff
+CV-111 (Claude New)  the award moment, the acknowledged flag, and the gate that reads both
+```
+
+**OG merges both.** If `showsFoundingBadge` changes shape, say so in your row — the crest calls it
+and OG owns that call site.
+
+
 ## 2026-08-24 → OWNER — CV-110 FROZEN-FILE REQUEST (Claude OG). **The badge is built; the field it reads does not exist.**
 
 **The primitive and the rule are done and green**: `components/player/player-badge.tsx` (brushed
