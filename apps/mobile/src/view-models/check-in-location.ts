@@ -30,3 +30,23 @@ export function checkInInputFromLocation(
     input: { lat: latitude, lng: longitude, accuracyM: accuracy },
   };
 }
+
+/**
+ * What a check-in says when its location was never actually enforced.
+ *
+ * `CHECKIN_GEOFENCE_BYPASS` exists so testers who are not standing at the venue can exercise the
+ * flow, and the server already does the honest half: it measures the real distance, stores it,
+ * and marks the row `verificationSkipped`. **Nothing rendered that.** A bypassed check-in was
+ * pixel-identical to a verified one, on the number this product stakes its credibility on.
+ *
+ * **Silent when verification ran.** A line saying "we checked" on every normal check-in is noise
+ * that trains people to stop reading it; the exception is the case that carries information.
+ *
+ * Deliberately does not apologise or alarm. The person did nothing wrong — an operator setting
+ * decided this — so it states what was and was not established and stops.
+ */
+export function checkInVerificationNotice(skipped: boolean | undefined): string | null {
+  return skipped === true
+    ? 'Recorded without a location check — nobody confirmed you were at the venue.'
+    : null;
+}

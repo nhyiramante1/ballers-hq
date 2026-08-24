@@ -10,7 +10,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { Screen } from '@/components/ui/screen';
 import { useMatchApi } from '@/hooks/use-match-api';
-import { checkInInputFromLocation } from '@/view-models/check-in-location';
+import { checkInInputFromLocation, checkInVerificationNotice } from '@/view-models/check-in-location';
 
 const checkInErrors: Partial<Record<ApiClientError['code'], string>> = {
   outside_checkin_window: 'Check-in is not open. It begins 30 minutes before kickoff.',
@@ -28,6 +28,7 @@ export default function CheckInScreen() {
   const [error, setError] = useState<string | null>(null);
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [result, setResult] = useState<'present' | 'late' | null>(null);
+  const [verificationNotice, setVerificationNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -74,6 +75,8 @@ export default function CheckInScreen() {
         (player) => !previouslyCheckedIn.has(player.id) && player.checkedInAt !== null,
       );
       setMatch(updated);
+      // Read off the response, which is the only place this field is ever present.
+      setVerificationNotice(checkInVerificationNotice(updated.checkInVerificationSkipped));
       setResult(checkedIn?.attendance === 'late' ? 'late' : 'present');
     } catch (cause) {
       if (cause instanceof ApiClientError) setError(checkInErrors[cause.code] ?? cause.message);
@@ -85,7 +88,16 @@ export default function CheckInScreen() {
 
   if (loading) return <Screen><ThemedText>Loading check-in…</ThemedText></Screen>;
   if (!match) return <Screen><ThemedText type="section">Check-in unavailable</ThemedText><ThemedText themeColor="warning">{error}</ThemedText><ActionButton label="Back" onPress={() => router.back()} /></Screen>;
-  if (result) return <Screen><ThemedText type="caption" themeColor="primary">CHECKED IN</ThemedText><ThemedText type="title">{result === 'late' ? 'Marked late' : 'You are present'}</ThemedText><ThemedText themeColor="textSecondary">Your attendance at {match.venue.name} has been recorded.</ThemedText><ActionButton label="Back to match" onPress={() => router.back()} /></Screen>;
+  if (result) return (
+    <Screen>
+      <ThemedText type="caption" themeColor="primary">CHECKED IN</ThemedText>
+      <ThemedText type="title">{result === 'late' ? 'Marked late' : 'You are present'}</ThemedText>
+      <ThemedText themeColor="textSecondary">Your attendance at {match.venue.name} has been recorded.</ThemedText>
+      {/* CN-A1. Only when the geofence did not actually run — see checkInVerificationNotice. */}
+      {verificationNotice !== null && <ThemedText themeColor="warning">{verificationNotice}</ThemedText>}
+      <ActionButton label="Back to match" onPress={() => router.back()} />
+    </Screen>
+  );
 
   return (
     <Screen>

@@ -221,6 +221,16 @@ export default function CreateMatchScreen() {
         ) : squads.length === 0 ? (
           <ThemedText themeColor="warning">Join a squad before calling a ball.</ThemedText>
         ) : (
+          /*
+            **CV-79's one-squad rule is deliberately NOT applied here**, and that is a decision
+            rather than an oversight.
+            On the Squad tab the squad is the screen's subject, so a switcher offering one choice
+            is a stranded control. Here it is the only thing naming **which squad this ball is
+            for**, and that decides who gets notified. Hiding it at one squad would remove
+            information rather than a useless control.
+            If this ever grows a static "calling a ball for X" line, the switcher can hide behind
+            `showsSquadSwitcher` here too — but not before.
+          */
           <SquadSelector
             squads={squads}
             selectedId={squadId}

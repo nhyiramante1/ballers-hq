@@ -20,7 +20,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { readSelectedSquad, writeSelectedSquad } from '@/lib/selected-squad-store';
 import { orderMatches, recentMatches } from '@/view-models/match';
 import { sortPlayers, squadSummary } from '@/view-models/player';
-import { resolveSelectedSquad } from '@/view-models/selected-squad';
+import { resolveSelectedSquad, showsSquadSwitcher } from '@/view-models/selected-squad';
 import { isSignedOut } from '@/view-models/sign-in';
 import { tabScreenState } from '@/view-models/tab-screen-state';
 
@@ -127,7 +127,9 @@ export default function SquadScreen() {
         </Pressable>
       </View>
 
-      {selected && (
+      {/* CV-79's decision, finally applied: hidden at one squad. A switcher offering a single
+          choice reads as broken rather than as absent -- CV-51's stranded theme toggle. */}
+      {selected && showsSquadSwitcher(mine) && (
         <SquadSelector
           squads={mine}
           selectedId={selected.id}
