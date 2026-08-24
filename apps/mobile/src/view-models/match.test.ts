@@ -194,6 +194,25 @@ describe('match view model', () => {
     expect(requiredRoleBlocker(detail)).toBe('ball required before lock');
   });
 
+  /**
+   * **The separator was the untested half.** Only the single-role case was asserted, so
+   * changing `join(', ')` to `join(' & ')` passed all 87 tests -- a sentence with one clause
+   * cannot show how clauses are joined. CV-96 pointed a second surface at this rule, which
+   * widened what an unnoticed change would reach. Found by Claude New reviewing that commit.
+   */
+  it('joins several missing roles with a comma, not just one', async () => {
+    const { detail } = await fixtures();
+    const twoMissing = {
+      ...detail,
+      roles: detail.roles.map((role) => ({ ...role, isRequired: true, claimedBy: null })),
+    };
+
+    const blocker = requiredRoleBlocker(twoMissing);
+
+    expect(blocker).toContain(', ');
+    expect(blocker).toBe(`${twoMissing.roles.map((role) => role.kind).join(', ')} required before lock`);
+  });
+
   it('labels every contract status', () => {
     const statuses: MatchStatus[] = ['draft', 'filling', 'locked', 'at_risk', 'live', 'completed', 'settled', 'cancelled'];
     expect(statuses.map(statusLabel)).toEqual([

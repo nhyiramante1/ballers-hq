@@ -153,8 +153,11 @@ export function statusLabel(status: MatchSummary['status']): string {
   return ({ draft: 'DRAFT', filling: 'FILLING', locked: 'MATCH IS ON', at_risk: 'AT RISK', live: 'LIVE', completed: 'COMPLETED', settled: 'SETTLED', cancelled: 'CANCELLED' })[status];
 }
 
-/** The wall-clock time, in the squad's zone, after which a drop-out is recorded. */
-/** Internal to `dropOutNotice`, which is the only thing that has ever wanted it — CV-98. */
+/**
+ * The wall-clock time, in the squad's zone, after which a drop-out is recorded.
+ *
+ * Not exported: `dropOutNotice` is the only thing that has ever wanted it — CV-98.
+ */
 function dropOutDeadlineLabel(kickoffAt: string, timeZone: string): string {
   return new Intl.DateTimeFormat(LOCALE, {
     hour: 'numeric',
