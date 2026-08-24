@@ -120,4 +120,50 @@ describe("guest action placement", () => {
     // being shown who else is coming.
     expect(html.indexOf("guest-slot-marker")).toBeLessThan(html.indexOf("Coming"));
   });
+
+  /**
+   * **CN-B1. A shared link outlives the match, so this page has to survive its own subject.**
+   *
+   * `friday-fill` is the fixture with an unclaimed required ball, so `publicRoleBlocker` returns
+   * *"ball required before lock"* on it — which is exactly the sentence that must not survive
+   * into a status where locking is no longer possible.
+   *
+   * **The open case is asserted first and deliberately.** A gate is two failures, not one: it can
+   * fail to hide, and it can hide too much. Without the open case a `stillOpen` hardcoded to
+   * `false` would pass every assertion below it.
+   */
+  it("still shows lock progress and the blocker while the match is open", async () => {
+    const match = await createMockApi().getPublicMatch("friday-fill");
+    const html = renderToStaticMarkup(<PublicMatchView match={match} />);
+
+    expect(html).toContain("places filled");
+    expect(html).toContain("required before lock");
+  });
+
+  for (const status of ["cancelled", "completed", "settled"] as const) {
+    it(`stops describing what a ${status} match still needs`, async () => {
+      const open = await createMockApi().getPublicMatch("friday-fill");
+      const match = { ...open, status };
+
+      const html = renderToStaticMarkup(<PublicMatchView match={match} />);
+
+      // The requirement is the worse of the two: an obligation, in the present tense, for an
+      // event that can never lock again.
+      expect(html).not.toContain("required before lock");
+      // And the meter frames a settled fact as an open question.
+      expect(html).not.toContain("places filled");
+    });
+  }
+
+  it("keeps the roster on a finished match, because that is the record", async () => {
+    const open = await createMockApi().getPublicMatch("friday-fill");
+    const match = { ...open, status: "completed" as const };
+
+    const html = renderToStaticMarkup(<PublicMatchView match={match} />);
+
+    // What goes is the lock *progress*. Who actually turned up is the one thing a finished
+    // match should still answer, so over-gating this would trade one defect for another.
+    expect(html).toContain("Coming");
+    expect(html).toContain(open.players[0]?.displayName ?? "");
+  });
 });
