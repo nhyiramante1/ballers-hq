@@ -1,6 +1,17 @@
 import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+/**
+ * **The third file to need this, so it is worth naming the pattern.** `expo-image` and
+ * `expo-symbols` both read `__DEV__` at *module load*, which vitest does not define — so any suite
+ * that transitively imports `PlayerBadge` fails at **collection**, not in a test, with a stack that
+ * points at the library rather than at what pulled it in. This suite started needing it the moment
+ * the founding badge landed on the manage tab.
+ */
+vi.mock('expo-image', () => ({ Image: 'Image' }));
+vi.mock('expo-symbols', () => ({ SymbolView: (props: unknown) => ({ type: 'symbol-view', props }) }));
+
+
 vi.mock('expo-symbols', () => ({ SymbolView: (props: unknown) => ({ type: 'symbol-view', props }) }));
 vi.mock('expo-router', () => ({
   router: { push: vi.fn() },

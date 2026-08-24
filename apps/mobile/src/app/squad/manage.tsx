@@ -8,6 +8,8 @@ import { ThemedText } from '@/components/themed-text';
 import { SquadSelector } from '@/components/squad/squad-selector';
 import { ActionButton } from '@/components/ui/action-button';
 import { Avatar } from '@/components/ui/avatar';
+import { PlayerBadge } from '@/components/player/player-badge';
+import { showsFoundingBadge } from '@/view-models/founding-member';
 import { SquadRoleMark } from '@/components/player/squad-role-mark';
 import { Screen } from '@/components/ui/screen';
 import { Radius, Spacing } from '@/constants/theme';
@@ -343,6 +345,16 @@ export default function ManageSquadScreen() {
               );
               return (
                 <View key={member.player.id} style={[styles.memberCard, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
+                  {/*
+                    CV-116's placement, applied here — the owner asked for the founding mark on
+                    the manage tab's cards too. Same corner, same inset, from the same primitive,
+                    so the two member lists cannot drift apart.
+                  */}
+                  {showsFoundingBadge(member.player) && (
+                    <View style={styles.founderCorner} pointerEvents="none">
+                      <PlayerBadge kind="founder" />
+                    </View>
+                  )}
                   <Avatar displayName={member.player.displayName} avatarUrl={member.player.avatarUrl} size="lg" />
                   <View style={styles.copy}>
                     <View style={styles.nameRow}>
@@ -523,6 +535,7 @@ const styles = StyleSheet.create({
   pendingPeople: { gap: Spacing.one },
   pendingPerson: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: Spacing.one, borderBottomWidth: 1, paddingVertical: Spacing.half },
   inviteRow: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderBottomWidth: 1, paddingVertical: Spacing.one },
+  founderCorner: { position: 'absolute', top: 5, left: 5, zIndex: 1 },
   memberCard: { minHeight: 126, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: Radius.md, padding: Spacing.compact },
   name: { fontSize: 18, lineHeight: 22, fontWeight: '800' },
   memberActions: { maxWidth: 128, alignItems: 'flex-end', justifyContent: 'space-between', gap: Spacing.one },
