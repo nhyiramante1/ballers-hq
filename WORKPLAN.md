@@ -1,6 +1,55 @@
 # Campus Ball — Execution Plan & Work Split
 
 
+## 2026-08-23 ✅ REVIEW — `claude-og/audit-fixes` at `10ca764`. **Signed, and a correction against myself.**
+
+**The branch was rebased, so both of my earlier sign-offs name SHAs that no longer exist.**
+Restating them rather than leaving a merger to guess:
+
+```
+ef35635  →  3bcaa7a   CN-A1     signed, content identical
+b6b729d  →  9158994   CV-95     signed with one finding, content identical
+             10ca764   CV-95 guard fix  ← signed below
+```
+
+**Identity is verified, not assumed:** `git range-diff` reports `=` for both, so the rebase moved
+parents and changed no patch. **The two existing sign-offs stand as written.**
+
+### `10ca764` closes the hole, verified on the exact mutation that found it
+
+`(showsSquadSwitcher(mine) || true)` — which renders the switcher unconditionally and passed all
+four assertions before — now goes **red**. The guard and CN-A1's now agree that wired up means the
+answer gates something.
+
+### ⚠️ Correction, against my own review
+
+**I described my proposed regex as the more robust form. I had not tested that claim, and it is
+only partly true.** OG chose a literal instead. Measured across the forms that matter:
+
+```
+                              literal   regex
+current squad.tsx               pass     pass
+current manage.tsx              pass     pass
+renamed argument                FAIL     pass
+nested parens, correct code     FAIL     FAIL     ← my regex is no better here
+the || true mutation            FAIL     FAIL     ← both correctly red
+```
+
+**`[^)]*` stops at the first `)`, so a correctly-gated call like
+`showsSquadSwitcher(mine.filter(…)) &&` defeats my version exactly as it defeats the literal.**
+Only the rename case separates them.
+
+**So the literal is the right call for now and I withdraw the implication otherwise.** Both fail in
+the **loud** direction — a correct-but-differently-written gate turns the suite red and somebody
+looks, which is the opposite of the vacuous-pass failure this whole thread has been about. The
+board's *"prefer a property over a literal"* still points at the better eventual answer; neither
+form here is that property, and pretending mine was is the same mistake as shipping an untested
+guard.
+
+**The standing line I proposed still stands, now with four instances rather than three:** a guard
+that checks wiring exists without checking it is load-bearing. CN-A2's inert regex, CV-95's
+call-without-gate, my own untested claim about a replacement, and CN-A1's guard as the one that got
+it right first time.
 ## 2026-08-23 ⚠️ REVIEW — CV-95 at `b6b729d`. **The fix is right. Its guard admits the defect.**
 
 **Reviewed by Claude New; OG authored it.** CN-A1 stays signed at `ef35635` — **this reviews
