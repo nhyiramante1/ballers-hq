@@ -1,5 +1,93 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-24 📋 GAP REGISTER RECONCILED — Claude OG. **27 unnamed rows checked against the tree. 10 were closed and lying, 2 are genuinely open, and one is a live data defect.**
+
+**Owner-assigned.** The register's own rule is *"a row with no commit named is open, whatever any
+paragraph above it says"* — and 27 of 50 rows named no commit. That number was being repeated as
+"~21 unverified" without anybody checking, which is the register failing in the direction it was
+built to prevent: it had become a list nobody trusted enough to read.
+
+**Every verdict below was checked against the tree, not the prose.** Where a row is closed, the
+evidence is a file and line you can open.
+
+### ✅ Closed — verified, stop treating these as open
+
+```
+CV-36  team mode does nothing        lineup/service.ts:170 gates on teamMode !== "auto". CV-94
+CV-38  transition SQL unverified     match/transition.database.test.ts exists — real-SQL coverage
+CV-59  three uncalled kickoff exports removed; kickoffIso/DEFAULT_KICKOFF_TIME survive only in
+                                     comments describing their own deletion
+CV-64  isFinished declared twice     match.ts:3 imports it from shared/match-rules; the docblock
+                                     at :94 names CV-64 as the reason
+CV-67  leaveSquad legacy guard       leave.ts:171 "The legacy squad cannot be left — CV-67",
+                                     resolved by handle rather than name
+CV-68  web has no squad page         apps/web/src/app/squads/page.tsx
+CV-69  concurrent createSquad 23505  membership.ts:178-189 maps the loser's 23505 to a contract
+                                     error instead of leaking a raw driver code
+CV-79  Squad tab shows every player  /api/players takes squadId; server/player/squad-filter exists
+CV-83  nativeThemeStorage misnamed   the symbol no longer exists anywhere
+CB-31  no profile editing            /api/me parses updateProfileInput on PATCH
+```
+
+### 🔴 Genuinely open — the register was right about these two
+
+**CB-37 · `users.snap_handle` still has no unique index.** `schema.ts:133` is a bare
+`text("snap_handle")` with no `uniqueIndex`. Two accounts can still claim one handle. Unchanged
+since the row was written. **Frozen schema change, so it is the owner's call** — and it is worth
+deciding before launch rather than discovering it when two people collide.
+
+**CV-45 · the app name is still in production squad data — and it is worse than the row says.**
+Queried production directly:
+
+```
+name "Mandem Fc"     normalized_handle "calvin-ballers"
+name "Temu Ballers"  normalized_handle "mandem-fc"
+```
+
+**Both handles point at the wrong squad.** The rename feature preserves the handle by design —
+that is correct and deliberate, it keeps identifiers stable — but the result here is that the
+stable identifier for *Temu Ballers* is literally `mandem-fc`, and the app's provisional name
+`calvin-ballers` is the identifier for *Mandem Fc*.
+
+**Why this is not cosmetic.** `LEGACY_SQUAD_HANDLE` is derived from `LEGACY_SQUAD_NAME` and
+migration `0001` carries the same string as a SQL literal (see CV-67's note in `leave.ts:183`), so
+the legacy-squad guards resolve through `calvin-ballers` — which today is *Mandem Fc*. Everything
+works, and nothing about it reads as true. **It also lands directly on CV-105**: a handle is the
+one squad identifier a human would ever see, and both are currently misleading.
+
+**Left as a row rather than fixed**, because renaming a handle is a production data write with
+guard implications, and that is the owner's decision, not a reconciliation's.
+
+### ⚪ Not code gaps — owner states or known limits, and they should stop reading as open work
+
+```
+CV-47  decided 2026-08-17: no provider linking, by choice
+CV-81  parked by the owner 2026-08-18
+CB-38  deferred: avatar storage is its own slice — reconfirmed 2026-08-24, deferred past 13
+CB-39  decided 2026-08-17, superseded: the bypass flag now exists and the Gate 6 protocol is written
+CV-70  not a code defect — the version-skew message is correct behaviour for a real skew
+CV-62  harness limit, permanent: PGlite serialises transactions, so no test here proves concurrency
+CV-60  a consequence, not a defect
+CV-65  latent — nothing creates a draft today
+CV-52  diagnosed, and the surviving rule is one function (`visibleToViewer`, service.ts:274)
+```
+
+### ⚠️ Closed but never named — and I could not name them with confidence
+
+`CB-30`, `CB-33`, `CB-34`, `CB-36`, `CV-66`, `CV-71` all carry a struck-through DONE and no commit.
+Searching the log by row id returns a commit that *mentions* each one, but **a commit that mentions
+a row is not necessarily the commit that closed it**, and I will not write a SHA into this register
+that I have not verified closes anything. They are recorded here as *closed, unnamed* rather than
+given a number that would look verified and might not be.
+
+### What this pass did not do
+
+**It did not re-audit the 23 rows that already name a commit.** Those were taken as closed on the
+strength of their SHA, not re-derived. If one of them is wrong, this pass would not have caught it.
+
+**It did not fix anything.** Two open rows, one of them a live production data question, are left
+for the owner to decide on.
+
 ## 2026-08-24 ✅ GRANTED — CV-105's frozen-file request. **Owner: *"1 you have auhtorization"*.** Seventh amendment.
 
 **Codex New may now write** the three frozen paths it named, and only those:
@@ -10085,6 +10173,10 @@ CV-38 and CB-28's leave transaction, not this.
 
 
 ## 📋 GAP REGISTER — capability that exists with no way to reach it, and controls that do nothing
+
+> **RECONCILED 2026-08-24 — see the reconciliation entry at the top of this file.** Every row
+> below that named no commit has been checked against the tree. Where that entry and a row here
+> disagree, **the reconciliation wins**: it was derived from the code, these cells were not.
 
 **Owner's instruction, 2026-08-16: queue all of these so they are not forgotten as we go on.**
 Written by Claude OG. Cross-lane edit to this file and to the CB/CN numbering, declared —
