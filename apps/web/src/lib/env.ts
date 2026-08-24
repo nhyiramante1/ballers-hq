@@ -115,6 +115,25 @@ export const env = {
   get checkInGeofenceBypass() {
     return explicitBoolean("CHECKIN_GEOFENCE_BYPASS");
   },
+  /**
+   * The bootstrap squad's stable id — CV-109. Overrides the handle-based lookup in
+   * `legacySquadId()` when set, `undefined` when not.
+   *
+   * **Why an id and not the handle itself.** The handle is derived from
+   * `LEGACY_SQUAD_NAME`, a display string that has already been wrong once in production —
+   * `Mandem Fc` holds the handle `calvin-ballers` today because that squad *is* the
+   * pre-squads backfill target and its handle cannot move without breaking every future
+   * lookup. An id sidesteps the coupling entirely rather than trading one derived string
+   * for another.
+   *
+   * Optional and falls back to the handle lookup when unset, because every existing
+   * environment — local, preview, and production until this is set there — has no such
+   * variable. The fallback is not a courtesy; it is what keeps every database that predates
+   * this change working unchanged.
+   */
+  get bootstrapSquadId() {
+    return optional("BOOTSTRAP_SQUAD_ID");
+  },
   get appStoreRelease() {
     return explicitBoolean("APP_STORE_RELEASE");
   },
