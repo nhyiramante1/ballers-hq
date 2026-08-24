@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
@@ -101,5 +103,46 @@ describe("CreateMatchForm", () => {
     // An empty radiogroup reads as "no pitches exist"; this is the case where the fetch
     // has not resolved, and the two must not look the same.
     expect(html).toContain("Loading pitches…");
+  });
+
+  it("asks which squad, and states its loading case too", () => {
+    const html = renderToStaticMarkup(<CreateMatchForm />);
+
+    expect(html).toContain("Which squad");
+    expect(html).toContain("Loading your squads…");
+  });
+});
+
+/**
+ * **The wiring, which the renderer above cannot reach — CV-99.**
+ *
+ * Effects do not run under `renderToStaticMarkup`, so the squad list never resolves here and no
+ * assertion above can observe what `submit` sends or which zone the kickoff is converted through.
+ * **Those two are the entire defect**: the form sent no `squadId`, and converted a typed wall
+ * clock through a hardcoded zone, storing an Accra squad's 4:00 PM as 20:00Z.
+ *
+ * So this reads the source, for the same reason CV-93's and CN-A1's guards do. It is crude, and
+ * the alternative is a fix whose load-bearing half nothing checks — which is the shape this board
+ * has caught four times today.
+ *
+ * **It asserts the answer is USED, not merely computed.** A `zone` that is derived and then not
+ * passed to `kickoffIso` is the same defect wearing a different hat, and a guard that only proved
+ * the derivation exists would pass straight through it.
+ */
+describe("the create form sends the squad and converts in its zone", () => {
+  const source = readFileSync(join(process.cwd(), "apps", "web", "src", "components", "create", "create-match-form.tsx"), "utf8");
+
+  it("submits a squadId rather than letting the server resolve one", () => {
+    // The server refuses a multi-squad host outright, so a form that sends nothing is a dead
+    // end rather than a convenience — 97587e9.
+    expect(source).toMatch(/safeParse\(\{\s*squadId,/);
+  });
+
+  it("converts the kickoff through the selected squad's zone, not a constant", () => {
+    expect(source).toContain("selectedSquad?.timezone");
+    // Used, not merely derived.
+    expect(source).toContain("kickoffIso(kickoffDate, kickoffTime, zone)");
+    // The constant survives only as the pre-load fallback, never as the conversion argument.
+    expect(source).not.toContain("kickoffIso(kickoffDate, kickoffTime, TIMEZONE)");
   });
 });

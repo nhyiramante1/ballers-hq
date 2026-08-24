@@ -5,7 +5,7 @@ import { TIMEZONE } from "@campus-ball/shared/config";
 import { useRouter } from "next/navigation";
 import type { RoleKind, TeamMode } from "@campus-ball/shared";
 import { createMatchInput } from "@campus-ball/shared/contract";
-import type { Venue } from "@campus-ball/shared/contract";
+import type { Squad, Venue } from "@campus-ball/shared/contract";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/surfaces";
 import {
@@ -42,6 +42,9 @@ export function CreateMatchForm() {
   const [venues, setVenues] = useState<Venue[] | null>(null);
   const [venuesFailed, setVenuesFailed] = useState(false);
   const [venueId, setVenueId] = useState<string | null>(null);
+  const [squads, setSquads] = useState<Squad[] | null>(null);
+  const [squadsFailed, setSquadsFailed] = useState(false);
+  const [squadId, setSquadId] = useState<string | null>(null);
   const [kickoffDate, setKickoffDate] = useState(defaultKickoffDate);
   const [kickoffTime, setKickoffTime] = useState(DEFAULT_KICKOFF_TIME);
   const [durationMin, setDurationMin] = useState("90");
@@ -70,17 +73,48 @@ export function CreateMatchForm() {
   }, []);
 
   /**
-   * **The shared default, and this form cannot currently do better.**
+   * **CV-99. The squad decides two things, and this form used to send neither.**
    *
-   * It submits no `squadId` at all -- the server resolves the squad -- so there is no selected
-   * squad here whose zone could be read. Passing the default explicitly rather than letting it
-   * default silently, so the limit is visible at the call site instead of hiding in a signature.
+   * It decides **who gets notified** — the server refuses rather than guessing, so a host in two
+   * squads was told *"Choose which squad is calling this ball"* by a screen with no chooser — and
+   * it decides **which wall clock the typed kickoff means**, which is the half that silently
+   * stored a wrong instant for any squad outside the default zone.
    *
-   * Filed as the web create form needing a squad selector before it can be zone-correct. Until
-   * then a host using the web form to call a ball for a non-Detroit squad enters the wrong clock.
+   * **Preselected only at exactly one squad.** With two or more the host picks, deliberately:
+   * `97587e9` settled that a silent first-squad guess is not acceptable, and the server enforces
+   * it. This screen now agrees with the server instead of walking into its refusal.
    */
-  const kickoffAt = kickoffIso(kickoffDate, kickoffTime, TIMEZONE);
-  const endsAt = matchEndsLabel(kickoffAt, durationMin);
+  useEffect(() => {
+    let active = true;
+    fetch("/api/squads")
+      .then((response) => (response.ok ? response.json() : Promise.reject(new Error("squads"))))
+      .then((body: Squad[]) => {
+        if (!active) return;
+        setSquads(body);
+        if (body.length === 1) setSquadId(body[0]?.id ?? null);
+      })
+      .catch(() => active && setSquadsFailed(true));
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  /**
+   * **The selected squad's zone — CV-99b, and this is the line that was storing a wrong instant.**
+   *
+   * The host types a wall-clock time and means it in **their squad's** zone. Converting it through
+   * a hardcoded default meant an Accra squad's 4:00 PM was stored as 20:00Z and read back to them
+   * as 8:00 PM: four hours wrong, with nothing on screen saying so. `time/index.ts` records this
+   * project shipping that exact bug once already.
+   *
+   * The fallback is only ever used before the squad list has loaded or when the account has no
+   * squad — in both cases `submit` refuses before anything is stored, so no kickoff is ever
+   * converted through a zone nobody chose.
+   */
+  const selectedSquad = squads?.find((squad) => squad.id === squadId) ?? null;
+  const zone = selectedSquad?.timezone ?? TIMEZONE;
+  const kickoffAt = kickoffIso(kickoffDate, kickoffTime, zone);
+  const endsAt = matchEndsLabel(kickoffAt, durationMin, zone);
 
   const toggleRole = (role: RoleKind) =>
     setRequiredRoles((current) =>
@@ -91,6 +125,13 @@ export function CreateMatchForm() {
     event.preventDefault();
     setServerError(null);
 
+    // Before the venue check, because the squad decides who this reaches and which clock the
+    // kickoff below is read in. Refusing here rather than letting the server refuse means the
+    // host is told by the screen that can actually fix it.
+    if (squadId === null) {
+      setIssues({ squadId: "Choose which squad is calling this ball." });
+      return;
+    }
     if (venueId === null) {
       setIssues({ venueId: "Pick where you are playing." });
       return;
@@ -112,6 +153,7 @@ export function CreateMatchForm() {
     }
 
     const parsed = createMatchInput.safeParse({
+      squadId,
       venueId,
       kickoffAt,
       durationMin: duration,
@@ -159,6 +201,46 @@ export function CreateMatchForm() {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-8" noValidate>
+      {/*
+        CV-99. Rendered even when there is exactly one squad, following CV-95's Call Ball
+        reasoning rather than its Squad-tab reasoning: on a viewing surface a one-option switcher
+        is a stranded control, but here it is the only thing naming **which squad this ball is
+        for**, and that decides who gets notified. At one squad it is a label, not a chooser.
+      */}
+      <Field label="Which squad" error={issues.squadId}>
+        {squadsFailed ? (
+          <p className="text-sm text-warning">Could not load your squads. Try again in a moment.</p>
+        ) : squads === null ? (
+          <p className="text-sm text-foreground-muted">Loading your squads…</p>
+        ) : squads.length === 0 ? (
+          <p className="text-sm text-warning">Join a squad before calling a ball.</p>
+        ) : (
+          <div role="radiogroup" aria-label="Squad" className="flex flex-col gap-2">
+            {squads.map((squad) => (
+              <button
+                type="button"
+                key={squad.id}
+                role="radio"
+                aria-checked={squad.id === squadId}
+                onClick={() => setSquadId(squad.id)}
+                className={[
+                  "flex flex-col items-start gap-0.5 rounded-xl border px-4 py-3 text-left transition-colors",
+                  squad.id === squadId
+                    ? "border-primary bg-panel-raised"
+                    : "border-border bg-panel hover:border-primary/60",
+                ].join(" ")}
+              >
+                <span className="text-[0.9375rem] font-semibold">{squad.name}</span>
+                {/* The zone is shown, not merely used. The kickoff typed below is read in it,
+                    and a host calling a ball for a squad in another country should be able to
+                    see which clock they are typing in rather than infer it. */}
+                <span className="text-sm text-foreground-muted">Kickoff times in {squad.timezone}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </Field>
+
       <Field label="Where" error={issues.venueId}>
         {venuesFailed ? (
           <p className="text-sm text-warning">Could not load the pitches. Try again in a moment.</p>

@@ -70,9 +70,15 @@ export function defaultKickoffDate(now = new Date()): string {
    * Still a week-ish, because the reason for it stands — a desk reader is planning next
    * week's game, not tonight's.
    */
-  // Explicit, for the same reason `kickoffIso` is: a silent default is how a forgotten call site
-  // renders the wrong country, which is this branch’s whole argument. This form has no squad to
-  // read — see the note on `kickoffIso` — so it names the default rather than inheriting it quietly.
+  // Explicit rather than inherited, for the same reason `kickoffIso` is: a silent default is how
+  // a forgotten call site renders the wrong country.
+  //
+  // **Still the shared default even now that the form knows the squad — CV-99b, deliberately.**
+  // This is the value the date field *starts* on, computed at mount, before the squad list has
+  // loaded and therefore before any zone is known. It is a suggestion the host can change, and
+  // the only thing it can be wrong about is which calendar day to propose near midnight. The
+  // conversion that decides the stored instant reads the squad's zone; that one is truth and this
+  // one is a starting point, which is why they legitimately differ.
   return zonedDateText(new Date(now.getTime() + 6 * 24 * 60 * 60_000), TIMEZONE);
 }
 
@@ -90,7 +96,11 @@ export const DEFAULT_KICKOFF_TIME = "16:00";
  * so a wrong duration does not merely mislabel the match, it marks people absent who were
  * still on the pitch.
  */
-export function matchEndsLabel(kickoffAt: string | null, durationText: string): string | null {
+export function matchEndsLabel(
+  kickoffAt: string | null,
+  durationText: string,
+  timeZone: string,
+): string | null {
   const minutes = Number(durationText);
   if (kickoffAt === null || !Number.isInteger(minutes) || minutes <= 0) return null;
   const ends = new Date(new Date(kickoffAt).getTime() + minutes * 60_000);
@@ -98,7 +108,10 @@ export function matchEndsLabel(kickoffAt: string | null, durationText: string): 
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
-    timeZone: TIMEZONE,
+    // Required, not defaulted — CV-99b. This read `TIMEZONE`, so an Accra host who typed a
+    // 4:00 PM kickoff was told it ends at 1:30 PM: the sentence disagreed with the field
+    // directly above it. Same defect as the conversion, one line further down the screen.
+    timeZone,
   }).format(ends);
   return `Ends around ${time} — check-in closes then`;
 }

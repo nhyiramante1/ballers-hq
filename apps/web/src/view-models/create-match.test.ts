@@ -16,6 +16,26 @@ describe("create-match view model", () => {
     expect(kickoffIso("2026-08-22", "00:05", "America/Detroit")).toBe("2026-08-22T04:05:00.000Z");
   });
 
+  /**
+   * **Two zones, because one cannot tell a working parameter from an ignored one — CV-99b.**
+   *
+   * Every other assertion in this file uses `America/Detroit`, and **this workstation is
+   * `America/New_York`, which shares its offset**. Replacing `timeZone` with a hardcoded
+   * `"America/Detroit"` passed all seven of them. The same wall time in two genuinely different
+   * zones is the only shape that fails when the argument stops being read.
+   *
+   * Accra is UTC+0 year round, so 4:00 PM there is 16:00Z while Detroit's is 20:00Z — and it is
+   * the pair this project has already shipped a real bug against.
+   */
+  it("converts one wall time differently in two different zones", () => {
+    const detroit = kickoffIso("2026-08-22", "16:00", "America/Detroit");
+    const accra = kickoffIso("2026-08-22", "16:00", "Africa/Accra");
+
+    expect(detroit).toBe("2026-08-22T20:00:00.000Z");
+    expect(accra).toBe("2026-08-22T16:00:00.000Z");
+    expect(detroit).not.toBe(accra);
+  });
+
   it("respects daylight saving — one wall time, two instants", () => {
     // January is EST (UTC-5), July is EDT (UTC-4). A fixed offset gets one of these wrong,
     // and the two-pass conversion is the only reason both come out right.
@@ -74,10 +94,24 @@ describe("create-match view model", () => {
 
   it("shows when check-in closes, and stays silent on half-typed input", () => {
     const kickoff = kickoffIso("2026-08-22", "16:00", "America/Detroit");
-    expect(matchEndsLabel(kickoff, "90")).toBe("Ends around 5:30 PM — check-in closes then");
-    expect(matchEndsLabel(kickoff, "")).toBeNull();
-    expect(matchEndsLabel(kickoff, "0")).toBeNull();
-    expect(matchEndsLabel(kickoff, "abc")).toBeNull();
-    expect(matchEndsLabel(null, "90")).toBeNull();
+    expect(matchEndsLabel(kickoff, "90", "America/Detroit")).toBe("Ends around 5:30 PM — check-in closes then");
+    expect(matchEndsLabel(kickoff, "", "America/Detroit")).toBeNull();
+    expect(matchEndsLabel(kickoff, "0", "America/Detroit")).toBeNull();
+    expect(matchEndsLabel(kickoff, "abc", "America/Detroit")).toBeNull();
+    expect(matchEndsLabel(null, "90", "America/Detroit")).toBeNull();
+  });
+
+  /**
+   * **The end time is read in the squad's zone too — CV-99b's second half.**
+   *
+   * This formatted through the constant, so an Accra host who typed a 4:00 PM kickoff was told
+   * *"Ends around 1:30 PM"* — a sentence contradicting the field directly above it. Two zones
+   * again, for the same reason: one cannot tell a live argument from an ignored one here.
+   */
+  it("reads the end time in the squad's zone, not a constant", () => {
+    const accraKickoff = kickoffIso("2026-08-22", "16:00", "Africa/Accra");
+
+    expect(matchEndsLabel(accraKickoff, "90", "Africa/Accra")).toBe("Ends around 5:30 PM — check-in closes then");
+    expect(matchEndsLabel(accraKickoff, "90", "America/Detroit")).toBe("Ends around 1:30 PM — check-in closes then");
   });
 });
