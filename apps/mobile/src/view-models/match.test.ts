@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { TIMEZONE } from '@campus-ball/shared/config';
 
 import type { MatchPlayer } from '@campus-ball/shared/contract';
-import { showsPreMatchSections, playedOnLabel, kickoffIsoFromParts, kickoffPartsFromText, defaultKickoffParts, DEFAULT_KICKOFF_HOUR, DEFAULT_KICKOFF_MINUTE, acceptsActions, canApproveGuest, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, orderMatches, requiredRoleBlocker, roleCopy, separateRoster, statusLabel, viewerOwnsRole, recentMatches } from './match';
+import { showsPreMatchSections, showsRejoinPrompt, playedOnLabel, kickoffIsoFromParts, kickoffPartsFromText, defaultKickoffParts, DEFAULT_KICKOFF_HOUR, DEFAULT_KICKOFF_MINUTE, acceptsActions, canApproveGuest, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, orderMatches, requiredRoleBlocker, roleCopy, separateRoster, statusLabel, viewerOwnsRole, recentMatches } from './match';
 
 /** Kickoff 4:30 PM EDT, so the T-2h drop-out cutoff falls at 2:30 PM local / 18:30Z. */
 const KICKOFF = '2026-08-22T20:30:00.000Z';
@@ -563,6 +563,36 @@ describe('showsPreMatchSections', () => {
    */
   it('keeps them during the match itself, not only before it', () => {
     expect(showsPreMatchSections('live')).toBe(true);
+  });
+});
+
+describe('showsRejoinPrompt — CV-101b', () => {
+  const ACCEPTING = ['filling', 'locked', 'at_risk', 'live'] as const;
+  const CLOSED = ['draft', 'cancelled', 'completed', 'settled'] as const;
+
+  it('offers the above-the-fold re-join only when you are out and the match still accepts it', () => {
+    for (const status of ACCEPTING) {
+      expect(showsRejoinPrompt(status, 'out'), `${status} out`).toBe(true);
+    }
+  });
+
+  it('stays hidden while you are not out, whatever the status', () => {
+    for (const status of [...ACCEPTING, ...CLOSED]) {
+      for (const rsvp of ['in', 'conditional', null]) {
+        expect(showsRejoinPrompt(status, rsvp), `${status} ${rsvp}`).toBe(false);
+      }
+    }
+  });
+
+  /**
+   * The half that is easy to drop: a re-join prompt on a finished or cancelled match would offer
+   * a tap the server refuses — the live-vs-finished mistake CV-84 and CN-B1 fixed elsewhere. So
+   * being `out` is not enough; the match has to still be accepting actions.
+   */
+  it('does not offer a re-join the server would refuse, even when you are out', () => {
+    for (const status of CLOSED) {
+      expect(showsRejoinPrompt(status, 'out'), `${status} out`).toBe(false);
+    }
   });
 });
 

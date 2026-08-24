@@ -86,6 +86,20 @@ export function RsvpControl({ value, disabled, onChange, host }: {
     { label: "I'm out", rsvp: 'out' },
   ];
 
+  // CV-101a. When you are out, the green belongs to the ACTION, not to your current state.
+  //
+  // `primary` means "the thing this screen is for" and the segmented control also gave green to
+  // "your current selection" — two meanings that collide exactly in the out state, where the
+  // green landed on "I'm out" and re-join ("I'm in") dropped to the same grey as the host-handoff
+  // candidate buttons. The owner backed out of their own match and could not tell the re-join
+  // from the pick-a-successor controls, and read the grey as unavailable.
+  //
+  // So when the viewer is `out`, re-join owns the primary and the current `out` state is carried
+  // by the ✓ Selected marker in the label rather than by colour. Every other state keeps
+  // selected==primary, because there the current selection IS the state worth affirming. The
+  // invariant that holds in all cases: exactly one primary when anything is selected, so "one
+  // primary per screen" is never broken — flipping the map instead would have put two greens up.
+  const isOut = value === 'out';
   return (
     <View accessibilityLabel={`Current RSVP: ${value ?? 'none'}`} style={styles.controls}>
       {options.map((option) => {
@@ -93,13 +107,14 @@ export function RsvpControl({ value, disabled, onChange, host }: {
         // A host's drop-out opens the successor step; every other tap is unchanged and
         // immediate. The step never blocks the drop — every path out of it still drops.
         const handOff = option.rsvp === 'out' && host != null;
+        const primary = isOut ? option.rsvp === 'in' : selected;
         return (
           <ActionButton
             key={option.rsvp}
             label={selected ? `✓ ${option.label} · Selected` : option.label}
             accessibilityLabel={`${option.label}${selected ? ', selected' : ''}`}
             accessibilityState={{ selected, disabled }}
-            tone={selected ? 'primary' : 'secondary'}
+            tone={primary ? 'primary' : 'secondary'}
             disabled={disabled}
             onPress={() => (handOff ? host.onStart() : onChange({ rsvp: option.rsvp }))}
           />
