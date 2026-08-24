@@ -216,7 +216,7 @@ describe("profile updates against a real database", () => {
 
     await expect(service.update(userId, { snapHandle: value })).rejects.toThrow(ApiError);
     // And the stored handle is untouched, rather than half-written before the refusal.
-    expect((await service.get(userId)).snapHandle).toBe("amaserwaa");
+    expect((await service.get(userId, userId)).snapHandle).toBe("amaserwaa");
   });
 
   it("treats an empty body as a no-op and does not touch updatedAt", async () => {
@@ -229,6 +229,16 @@ describe("profile updates against a real database", () => {
     const [after] = await harness.db.select().from(profiles).where(eq(profiles.userId, userId));
     expect(summary.displayName).toBe("Ama Serwaa");
     expect(after?.updatedAt).toEqual(before?.updatedAt);
+  });
+
+  it("defaults visibility to public and persists an explicit private choice", async () => {
+    const userId = await seedPlayer();
+    const service = createPlayerService(harness.db);
+
+    expect((await service.getMine(userId)).visibility).toBe("public");
+    expect((await service.update(userId, { visibility: "private" })).visibility).toBe("private");
+    const [row] = await harness.db.select().from(profiles).where(eq(profiles.userId, userId));
+    expect(row?.visibility).toBe("private");
   });
 });
 

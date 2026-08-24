@@ -9,18 +9,20 @@ import { GuestTapInForm } from "@/components/public-match/guest-tap-in-form";
 import { acceptsGuestTapIn, isInAppBrowser } from "@/view-models/public-match";
 import { ApiError } from "@/server/errors";
 import { getPublicMatch } from "@/server/match/guest";
+import { getActiveSessionUserId } from "@/lib/session";
 
 type Props = { params: Promise<{ slug: string }> };
 
 /**
  * Wrapped in `cache` because Next calls this twice per request — once for
- * generateMetadata and once for the page body. Un-cached that is two lookups on the
- * most-shared page in the product, which is the one posted into the group chat.
- * The cache is per-request, so counts stay live between requests.
+ * generateMetadata and once for the page body. Metadata deliberately asks as a stranger so
+ * personalized names can never enter Open Graph output; an authenticated page body asks with
+ * its viewer id. Those are different privacy projections and therefore different cache keys.
+ * Counts remain live between requests.
  */
-const getMatch = cache(async (slug: string) => {
+const getMatch = cache(async (slug: string, viewerId: string | null) => {
   try {
-    return await getPublicMatch(getDb(), slug);
+    return await getPublicMatch(getDb(), slug, viewerId);
   } catch (cause) {
     if (cause instanceof ApiError && cause.code === "not_found") notFound();
     throw cause;
@@ -29,7 +31,7 @@ const getMatch = cache(async (slug: string) => {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const match = await getMatch(slug);
+  const match = await getMatch(slug, null);
   const title = `${match.venueName} match`;
   const description = `${match.counts.confirmed} confirmed for football at ${match.venueName}.`;
   return { title, description, openGraph: { title, description, images: [`/api/og/match/${slug}`] } };
@@ -37,7 +39,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function PublicMatchPage({ params }: Props) {
   const { slug } = await params;
-  const match = await getMatch(slug);
+  const match = await getMatch(slug, await getActiveSessionUserId());
   // Passed as a slot rather than rendered beside the view. As a sibling it sat outside
   // the `main` landmark, so the one action a visitor without the app can take was
   // unreachable by landmark navigation — on the page whose entire premise is that its

@@ -653,6 +653,32 @@ Serial suite (`--no-file-parallelism`); a red parallel run is CN-18 contention u
 otherwise. All four typechecks — **including mobile**, which CV-101 shipped red on and had to be
 fixed at the gate. Rows before fixes. Name what you did not cover.
 
+### 2026-08-24 🔍 CODEX OG CV-106 — reader inventory before fixes
+
+| Row | Live reader traced | Finding and intended correction |
+| --- | --- | --- |
+| CV-106A · P0 | `GET /api/public/matches/[slug]`, `/m/[slug]`, the OG route, guest tap-in responses, and mobile `getPublicMatch` all reach `getPublicMatch`. | The public payload has no Snapchat field and always emits a full football name. Add a viewer-aware identity projection: private people become first-name-only with no handle for strangers/non-squadmates; public people and authorized squadmates retain full identity. OG metadata stays stranger-scoped. |
+| CV-106B · P0 | `GET /api/players` feeds global search plus both invite pickers; `squadId` feeds the signed-in squad roster. | Global results currently expose every active profile. Apply one centralized visibility predicate so public, self, and active-squadmate profiles remain discoverable; private non-squadmates do not. Squad-scoped roster reads still include their own private members. |
+| CV-106C · P0 | `GET /api/players/[id]` feeds the mobile player card. | The route authenticates but discards the viewer id, so any signed-in user can open any card. Pass the viewer through and return `not_found` for a private non-squadmate while preserving self and active-squadmate access. |
+| CV-106D · P1 | `GET/PATCH /api/me`, `MatchApi.me/updateProfile`, the mock API, and mobile Account are the complete settings path. | The stored column has no contract field or caller. Add `MyProfile.visibility` and `UpdateProfileInput.visibility`, map them explicitly in the player service/mock, and add one Account switch whose stored response remains authoritative. |
+| CV-106E · P0 | The three readers above need the same relationship test. | Implement the active-squadmate rule once in a server visibility module. Archived squads do not grant access; invitation rows never grant access; rating reveal remains untouched. Test both allow and deny directions, not only hiding. |
+
+### 2026-08-24 ✅ CODEX OG CV-106 — implemented locally
+
+- One SQL rule in `server/player/visibility.ts` now governs public/self/active-squadmate access;
+  archived squads grant nothing and invitations are outside the predicate by construction.
+- Global player discovery and direct profile cards consume that rule. Squad-scoped rosters retain
+  their own members, including private members.
+- Public match payloads are viewer-aware across the API and server-rendered page. Private members
+  become first-name-only with no Snapchat handle for strangers/non-squadmates; public members and
+  active squadmates retain full football identity. Roles use the same projection, and OG metadata
+  remains stranger-scoped.
+- `/api/me`, the shared/mock contracts, player service, and mobile Account now read and persist the
+  public/private setting. The stored response is authoritative; public player summaries do not
+  expose the setting.
+- Focused verification covers both allow and deny directions with real Postgres, the route seams,
+  contract/mock persistence, and public-row rendering. Rating reveal code was not changed.
+
 ## 2026-08-24 📥 FOR CODEX NEW — CV-105: squad public/private. **Stage 3 of the visibility model. Runs in parallel with stage 2.**
 
 **Read `VISIBILITY_BRIEF.md` on `main` first — it is the design, and it is settled.** The owner

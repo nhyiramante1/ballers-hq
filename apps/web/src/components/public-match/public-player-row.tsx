@@ -29,9 +29,10 @@ export function PublicPlayerRow({ player }: { player: PublicPlayer }) {
         <Avatar displayName={player.displayName} avatarUrl={player.avatarUrl} size="sm" />
         <span className="min-w-0">
           <span className="block truncate font-medium">{player.displayName}</span>
-          {(player.jerseyNo !== null || player.preferredPosition !== null) ? (
+          {(player.snapHandle !== null || player.jerseyNo !== null || player.preferredPosition !== null) ? (
             <span className="block truncate text-xs text-foreground-muted">
               {[
+                player.snapHandle === null ? null : `@${player.snapHandle}`,
                 player.jerseyNo === null ? null : `#${player.jerseyNo}`,
                 player.preferredPosition === null ? null : positionLabel[player.preferredPosition],
               ].filter(Boolean).join(" · ")}

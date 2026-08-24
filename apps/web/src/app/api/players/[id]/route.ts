@@ -7,8 +7,8 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   return apiResponse(async () => {
-    await requireUserId(request);
+    const viewerId = await requireUserId(request);
     const { id: rawId } = await params;
-    return playerSummarySchema.parse(await createPlayerService().get(parseId(rawId)));
+    return playerSummarySchema.parse(await createPlayerService().get(parseId(rawId), viewerId));
   });
 }

@@ -47,6 +47,7 @@ const summary = {
   showRate: null,
   punctualityMinutes: null,
   matchNotificationsEnabled: true,
+  visibility: "public",
   onboardingVersion: 0,
 };
 

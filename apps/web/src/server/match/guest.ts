@@ -28,6 +28,7 @@ import { promoteFromWaitlist } from "./rsvp";
 import { profileSeed } from "../profile/model";
 import { excludeDemoMatches, isDemoMatchSlug } from "../demo-match/config";
 import { acceptableName } from "../moderation/name-filter";
+import { fullIdentityUserIds } from "../player/visibility";
 import {
   countsAsConfirmed,
   deriveStatus,
@@ -223,7 +224,15 @@ async function loadHistories(db: Db, userIds: string[], now: Date): Promise<Map<
   return histories;
 }
 
-export async function getPublicMatch(db: Db, slug: string): Promise<PublicMatch> {
+function firstName(displayName: string | null): string {
+  return displayName?.trim().split(/\s+/)[0] || "Player";
+}
+
+export async function getPublicMatch(
+  db: Db,
+  slug: string,
+  viewerId: string | null = null,
+): Promise<PublicMatch> {
   const now = new Date();
   const [base] = await db
     .select({ match: matches, venue: venues, squadTimezone: squads.timezone })
@@ -248,6 +257,7 @@ export async function getPublicMatch(db: Db, slug: string): Promise<PublicMatch>
       userImage: users.image,
       profileName: profiles.displayName,
       nickname: profiles.nickname,
+      snapHandle: profiles.snapHandle,
       suspendedAt: profiles.suspendedAt,
       matchesPlayed: profiles.matchesPlayed,
     })
@@ -270,6 +280,10 @@ export async function getPublicMatch(db: Db, slug: string): Promise<PublicMatch>
     .where(eq(matchRoles.matchId, base.match.id));
   const visiblePlayerRows = playerRows.filter((row) => isPublicRosterPlayer(row.player));
   const userIds = visiblePlayerRows.flatMap((row) => row.player.userId ? [row.player.userId] : []);
+  const identityUserIds = await fullIdentityUserIds(db, viewerId, [
+    ...userIds,
+    ...roleRows.flatMap((row) => row.role.claimedBy ? [row.role.claimedBy] : []),
+  ]);
   const histories = await loadHistories(db, userIds, now);
 
   const playerFacts = visiblePlayerRows.map((row) => ({
@@ -320,14 +334,19 @@ export async function getPublicMatch(db: Db, slug: string): Promise<PublicMatch>
     players: visiblePlayerRows.map((row) => {
       const history = row.player.userId ? histories.get(row.player.userId) ?? [] : [];
       const matchesPlayed = Math.max(row.matchesPlayed ?? 0, history.length);
+      const maySeeIdentity = row.player.userId
+        ? identityUserIds.has(row.player.userId)
+        : true;
       return {
         displayName: row.suspendedAt
           ? "Unavailable player"
           : row.player.userId
-          ? footballDisplayName({
-              displayName: row.profileName ?? row.userName ?? "Player",
-              nickname: row.nickname,
-            })
+          ? maySeeIdentity
+            ? footballDisplayName({
+                displayName: row.profileName ?? row.userName ?? "Player",
+                nickname: row.nickname,
+              })
+            : firstName(row.profileName ?? row.userName)
           : row.player.guestName ?? "Guest",
         // Comes from the joined `users` row, so it is null for a guest without a branch
         // saying so. See the note on `publicMatchSchema`.
@@ -336,6 +355,9 @@ export async function getPublicMatch(db: Db, slug: string): Promise<PublicMatch>
         isVerified: row.player.isVerified,
         jerseyNo: row.player.userId ? null : row.player.guestJerseyNo,
         preferredPosition: row.player.userId ? null : row.player.guestPreferredPosition,
+        snapHandle: row.suspendedAt || !row.player.userId || !maySeeIdentity
+          ? null
+          : row.snapHandle,
       };
     }),
     roles: roleRows.map((row) => ({
@@ -344,10 +366,12 @@ export async function getPublicMatch(db: Db, slug: string): Promise<PublicMatch>
       claimedByName: row.role.claimedBy
         ? row.suspendedAt
           ? "Unavailable player"
-          : footballDisplayName({
-              displayName: row.profileName ?? row.userName ?? "Player",
-              nickname: row.nickname,
-            })
+          : identityUserIds.has(row.role.claimedBy)
+            ? footballDisplayName({
+                displayName: row.profileName ?? row.userName ?? "Player",
+                nickname: row.nickname,
+              })
+            : firstName(row.profileName ?? row.userName)
         : null,
     })),
   };

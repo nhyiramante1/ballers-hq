@@ -24,13 +24,14 @@ const mine = {
   ...player,
   id: USER_ID,
   matchNotificationsEnabled: true,
+  visibility: "public" as const,
   onboardingVersion: 0,
 };
 
 const mocks = vi.hoisted(() => ({
   requireUserId: vi.fn<() => Promise<string>>(),
   parseId: vi.fn<(value: string) => string>(),
-  get: vi.fn<(playerId: string) => Promise<typeof player>>(),
+  get: vi.fn<(playerId: string, viewerId: string) => Promise<typeof player>>(),
   getMine: vi.fn<(playerId: string) => Promise<typeof mine>>(),
   list: vi.fn<(squadId?: string, viewerId?: string, query?: string) => Promise<(typeof player)[]>>(),
 }));
@@ -102,7 +103,7 @@ describe("player routes", () => {
 
     expect(mocks.requireUserId).toHaveBeenCalledWith(request);
     expect(mocks.parseId).toHaveBeenCalledWith(PLAYER_ID);
-    expect(mocks.get).toHaveBeenCalledWith(PLAYER_ID);
+    expect(mocks.get).toHaveBeenCalledWith(PLAYER_ID, USER_ID);
     await expect(response.json()).resolves.toEqual(player);
   });
 });

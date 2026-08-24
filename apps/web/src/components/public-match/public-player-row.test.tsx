@@ -14,6 +14,7 @@ function player(overrides: Partial<PublicPlayer> = {}): PublicPlayer {
     isVerified: true,
     jerseyNo: null,
     preferredPosition: null,
+    snapHandle: null,
     ...overrides,
   };
 }
@@ -24,6 +25,13 @@ function player(overrides: Partial<PublicPlayer> = {}): PublicPlayer {
  * guest's row leaking an image would be a privacy regression rather than a visual one.
  */
 describe("PublicPlayerRow", () => {
+  it("shows an allowed Snapchat handle and omits a withheld one", () => {
+    expect(renderToStaticMarkup(<PublicPlayerRow player={player({ snapHandle: "marcus" })} />))
+      .toContain("@marcus");
+    expect(renderToStaticMarkup(<PublicPlayerRow player={player({ snapHandle: null })} />))
+      .not.toContain("@marcus");
+  });
+
   it("shows a member's photo", () => {
     const html = renderToStaticMarkup(
       <PublicPlayerRow player={player({ avatarUrl: "https://example.test/marcus.jpg" })} />,

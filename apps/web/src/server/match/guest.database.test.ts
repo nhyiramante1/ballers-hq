@@ -1,9 +1,9 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
-import { events, matchPlayers, matches, profiles, squadMembers, squads, users, venues } from "@campus-ball/db";
+import { events, matchPlayers, matchRoles, matches, profiles, squadMembers, squads, users, venues } from "@campus-ball/db";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { rejectGuest, tapInAsGuest } from "./guest";
+import { getPublicMatch, rejectGuest, tapInAsGuest } from "./guest";
 import { createMatchService } from "./service";
 
 describe("guest request truthfulness against a real database", () => {
@@ -48,7 +48,30 @@ describe("guest request truthfulness against a real database", () => {
       maxPlayers: 14,
       status: "filling",
     }).returning();
-    return { host: host!, match: match! };
+    return { host: host!, squad: squad!, match: match! };
+  }
+
+  async function addMemberToMatch(
+    matchId: string,
+    name: string,
+    visibility: "public" | "private",
+  ) {
+    const [user] = await harness.db.insert(users).values({
+      id: crypto.randomUUID(),
+      name,
+      email: `${crypto.randomUUID()}@example.com`,
+      emailVerified: true,
+    }).returning();
+    if (!user) throw new Error("failed to seed public-match member");
+    await harness.db.insert(profiles).values({
+      userId: user.id,
+      displayName: name,
+      nickname: "Ace",
+      snapHandle: "secret-snap",
+      visibility,
+    });
+    await harness.db.insert(matchPlayers).values({ matchId, userId: user.id, rsvp: "in" });
+    return user;
   }
 
   it("preserves the entered tap-in name through the authenticated match read", async () => {
@@ -105,5 +128,86 @@ describe("guest request truthfulness against a real database", () => {
     const recorded = await harness.db.select().from(events).where(eq(events.matchId, match.id));
     expect(remaining).toBeUndefined();
     expect(recorded.map((event) => event.kind)).toContain("guest.rejected");
+  });
+
+  it("shows a private member's first name without Snapchat to strangers and unrelated users", async () => {
+    const { match } = await seedMatch();
+    const member = await addMemberToMatch(match.id, "Private Person", "private");
+    await harness.db.insert(matchRoles).values({
+      matchId: match.id,
+      kind: "ball",
+      isRequired: false,
+      claimedBy: member.id,
+    });
+    const [unrelated] = await harness.db.insert(users).values({
+      id: crypto.randomUUID(),
+      name: "Unrelated",
+      email: `${crypto.randomUUID()}@example.com`,
+      emailVerified: true,
+    }).returning();
+    if (!unrelated) throw new Error("failed to seed unrelated viewer");
+    await harness.db.insert(profiles).values({ userId: unrelated.id, displayName: "Unrelated" });
+
+    for (const viewerId of [null, unrelated.id]) {
+      const row = (await getPublicMatch(harness.db, match.slug, viewerId)).players
+        .find((player) => player.displayName === "Private");
+      expect(row).toMatchObject({ displayName: "Private", snapHandle: null });
+      expect(row?.displayName).not.toBe("Ace");
+      expect((await getPublicMatch(harness.db, match.slug, viewerId)).roles[0]?.claimedByName)
+        .toBe("Private");
+    }
+    expect(member.id).toBeDefined();
+  });
+
+  it("shows a private member's full football identity to an active squadmate", async () => {
+    const { match, squad } = await seedMatch();
+    const member = await addMemberToMatch(match.id, "Private Person", "private");
+    const squadmate = await addMemberToMatch(match.id, "Squad Mate", "public");
+    await harness.db.insert(squadMembers).values([
+      { squadId: squad.id, userId: member.id },
+      { squadId: squad.id, userId: squadmate.id },
+    ]);
+    await harness.db.insert(matchRoles).values({
+      matchId: match.id,
+      kind: "ball",
+      isRequired: false,
+      claimedBy: member.id,
+    });
+
+    const row = (await getPublicMatch(harness.db, match.slug, squadmate.id)).players
+      .find((player) => player.snapHandle === "secret-snap");
+    expect(row).toMatchObject({ displayName: "Ace", snapHandle: "secret-snap" });
+    expect((await getPublicMatch(harness.db, match.slug, squadmate.id)).roles[0]?.claimedByName)
+      .toBe("Ace");
+  });
+
+  it("keeps a public member's full identity visible to a stranger", async () => {
+    const { match } = await seedMatch();
+    await addMemberToMatch(match.id, "Public Person", "public");
+
+    const row = (await getPublicMatch(harness.db, match.slug)).players
+      .find((player) => player.snapHandle === "secret-snap");
+    expect(row).toMatchObject({ displayName: "Ace", snapHandle: "secret-snap" });
+  });
+
+  it("does not let an archived shared squad reveal a private match identity", async () => {
+    const { match } = await seedMatch();
+    const member = await addMemberToMatch(match.id, "Private Person", "private");
+    const viewer = await addMemberToMatch(match.id, "Former Mate", "public");
+    const [archived] = await harness.db.insert(squads).values({
+      name: "Old Squad",
+      normalizedHandle: `old-${crypto.randomUUID().slice(0, 8)}`,
+      createdBy: member.id,
+      archivedAt: new Date(),
+    }).returning();
+    if (!archived) throw new Error("failed to seed archived squad");
+    await harness.db.insert(squadMembers).values([
+      { squadId: archived.id, userId: member.id },
+      { squadId: archived.id, userId: viewer.id },
+    ]);
+
+    const row = (await getPublicMatch(harness.db, match.slug, viewer.id)).players
+      .find((player) => player.displayName === "Private");
+    expect(row).toMatchObject({ displayName: "Private", snapHandle: null });
   });
 });

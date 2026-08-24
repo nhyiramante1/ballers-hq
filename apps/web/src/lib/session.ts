@@ -21,3 +21,31 @@ import { auth, type Session } from "./auth";
 export const getSession = cache(async (): Promise<Session | null> => {
   return auth.api.getSession({ headers: await headers() });
 });
+
+async function activeUserId(session: Session | null): Promise<string | null> {
+  if (!session) return null;
+  const [{ getDb }, { assertActiveAccount }, { ApiError }] = await Promise.all([
+    import("@campus-ball/db"),
+    import("@/server/moderation/service"),
+    import("@/server/errors"),
+  ]);
+  try {
+    await assertActiveAccount(getDb(), session.user.id);
+    return session.user.id;
+  } catch (cause) {
+    if (cause instanceof ApiError && (cause.code === "not_found" || cause.code === "forbidden")) {
+      return null;
+    }
+    throw cause;
+  }
+}
+
+/** Request-header form for public Route Handlers. */
+export async function getActiveUserIdFromHeaders(requestHeaders: Headers): Promise<string | null> {
+  return activeUserId(await auth.api.getSession({ headers: requestHeaders }));
+}
+
+/** Public pages may personalize only for a session whose account is still active. */
+export const getActiveSessionUserId = cache(async (): Promise<string | null> => {
+  return activeUserId(await getSession());
+});
