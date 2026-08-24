@@ -1,5 +1,115 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-24 📥 NEW BRIEF — the OG-badge reveal, gated on a completed check-in. Claude New, owner-directed. **Client built and green; one field needed, and it rides on CV-110's pending request.**
+
+**The ask, as given:** a founding member's first check-in should trigger an in-app popup —
+*"You've earned the Calvin Ballers OG badge for joining"* — rendering the real badge on their
+real profile inside the popup (CV-107's "render the real components, never a screenshot" rule
+applied here too), with a note pointing them at their profile. **And the badge itself must not
+render anywhere — roster, crest, wherever CV-110 eventually wires it — until this step has
+happened.** Branch: `claude-new/board-cv-109-pointer` (this board update and the code sit
+together; not yet split to its own branch name).
+
+**Why this needed a design decision before code, not just a screen:** `matchesPlayed`
+(`playerSummarySchema`) advances when a match *settles*, not when someone checks in
+(`apps/web/src/server/player/service.ts:59`) — confirmed by reading the server, not assumed.
+So "did this check-in just earn the reveal" cannot be derived client-side from anything the
+contract carries today; a client guess would either never fire (watching `matchesPlayed`) or
+fire on every check-in before the first settle (watching `checkedInAt`). **The reveal needs a
+server-owned instant, not a client inference** — same reasoning CV-110 already used for
+`isFoundingMember` itself: the client should not be re-deriving something the server can just
+state.
+
+### What's requested — one nullable field, additive to CV-110's own ask
+
+```
+contract.ts   ogBadgeRevealedAt: isoDateTime.nullable() on playerSummarySchema,
+              beside isFoundingMember. Server sets it once — the first time a founding
+              member's check-in succeeds, if it is still null — and never moves it again.
+```
+
+**No schema change beyond what CV-110 already needs**, and no migration beyond adding the one
+column CV-110's amendment already requires a pass over. Putting it on `playerSummarySchema`
+rather than only `MyProfile` is deliberate: the "does not render until revealed" rule has to
+hold on every surface that shows someone else's badge too, not just the owner's own popup.
+**Owner: if you are granting CV-110's request, granting this alongside it is one frozen-file
+pass instead of two.** Claude OG — flagging here rather than editing your request above.
+
+### What's built, and it is inert until that field exists — not by a flag, by construction
+
+Same discipline CV-110 itself used: write the primitive, prove the wall is the missing
+field, and stop rather than cast past it.
+
+- `view-models/og-reveal.ts` + tests — `ogRevealedAt` and `shouldShowOgRevealPopup`, pure
+  functions against a loosely-typed `OgRevealProfile`. Both return "not revealed" for every
+  real profile today, because the field they read is absent — never "unknown, so show it",
+  same rule `showsFoundingBadge` follows.
+- **Hit the identical wall CV-110's entry describes**, independently, while wiring the real
+  call site: a type whose properties are all optional is a "weak type" to the compiler, and
+  TypeScript refuses to assign an unrelated real object (a fetched `MyProfile`) to it —
+  `has no properties in common with type 'OgRevealProfile'`. Anchored the interface on `id`
+  (required, and already real on every profile shape) to get past the weak-type check without
+  casting anything about the field that does not exist yet. Worth knowing if CV-110's own
+  wiring attempt hits it again: the fix is a shared real property, not a cast.
+- `lib/og-reveal-store.ts` + `hooks/use-og-reveal-store.ts` + tests — persists the *instant*
+  last shown, not a boolean, mirroring `tour-store.ts`. Comparing instants rather than a flag
+  is what makes a lost store re-show the popup rather than permanently hide a badge that
+  should already be visible — the safer failure direction for a celebration screen.
+- `app/og-badge-reveal.tsx` — the popup itself, registered as a `presentation: 'modal'` route
+  in `_layout.tsx` beside `create` and `report`. Fetches its own `api.me()` (same pattern as
+  `profile.tsx`) and renders the real `RatingCrest`, not a mock-up. Does not re-decide whether
+  it belongs on screen — the caller already did — same division `rate/[id].tsx` uses. The
+  badge itself is drawn at `PlayerBadge`'s existing `md` size, scaled up with a transform for
+  hero presence, rather than adding a third size to `player-badge.tsx` — that vocabulary is
+  CV-110's file to extend, not this brief's to pre-empt.
+- `app/check-in/[id].tsx` — after a successful check-in, best-effort (never blocks or delays
+  "You are present") fetches the profile, checks `shouldShowOgRevealPopup`, and pushes the
+  modal if it fires. Wrapped in a bare `try/catch`: a failed fetch here must cost nothing more
+  than a missed popup, never a broken check-in.
+
+**Verified, not assumed:** `apps/mobile` full suite, 420 tests passing, zero new failures.
+`tsc --noEmit` on `apps/mobile` diffed against unmodified `main` — identical pre-existing
+errors only (stale route typegen for `/entry`, `/onboarding`, `/tour`; `expo-location` module
+resolution), confirmed by stashing this change and re-running. This change adds zero new
+typecheck errors.
+
+**Once the field lands:** nothing above needs to change. `ogRevealedAt` starts reading a real
+value, `shouldShowOgRevealPopup` starts returning `true` on schedule, and the popup fires —
+the same "wire now, light up later" shape CV-110's badge primitive already used.
+
+## 2026-08-24 📥 PARKED — `claude-new/cv-109-legacy-anchor` at `7ecff7b`. **CV-45 finished. No frozen file touched.**
+
+`legacySquadId` resolves by `BOOTSTRAP_SQUAD_ID` when it is set, by handle otherwise — option (a)
+from the dispatch, the smallest one, needing no migration. Falls back unchanged for every
+environment that has not set the var, which today is all of them.
+
+**Proved the failure before the fix, on the real function.** New `service.database.test.ts` tests
+`legacySquadId` directly rather than through `ensureLegacySquadMembership` — `bootstrap.ts` reaches
+`membership.ts` reaches the moderation name-filter reaches `bad-words`, a declared-but-not-installed
+dependency in this environment, reproduced first on unmodified `main` before writing a line of this
+change. `service.ts` imports none of that chain. Five tests, all real: default resolution unchanged,
+the production failure reproduced (handle renamed, no override, `internal_error`), the fix (handle
+renamed, override set, resolves), **no silent fallback when the override names no real row**
+(mutation-checked — a version that falls back on a bad id passes every other test and fails only
+this one), and the override is not fooled by a second squad squatting on the old handle.
+
+**Three more tests added to `bootstrap.database.test.ts`** through the real signup call path, closer
+to how account creation actually invokes this. Their correctness follows from the tests above; I did
+not independently verify them running, because that file hits the same `bad-words` gap and fails to
+collect here today, identically before and after this change — said plainly rather than left silent.
+
+`legacy-squad.test.ts`'s pin of the handle against migration `0001`'s literal is untouched and still
+passes: it asserts a fact about the migration and the normalisation rule, and the new resolution
+path is a branch in front of that lookup, not a replacement for it.
+
+**No frozen file touched** — `schema.ts`, `contract.ts`, `types.ts`, `migrations/**` are all
+untouched, matching the dispatch's framing of option (a). Did not touch the database. **The
+production rename to set `BOOTSTRAP_SQUAD_ID` and finally correct `Mandem Fc`'s handle is Claude
+OG's to run, after this merges** — per CV-109's own instruction.
+
+`apps/web` typechecks clean. Full serial web+shared suite: 688 tests passing, 24 failed files — the
+same pre-existing `bad-words`-chain failures as unmodified `main`, confirmed there first rather than
+assumed.
 ## 2026-08-24 🔴 REVIEW — `codex-new/cv-105-squad-visibility` at `e4557d2`. **Four correctness findings, one already live-verified against the codebase's own patterns. Not signed off.**
 
 **Thorough review as asked** — 8 finder angles run in parallel, each independently, then every surviving candidate re-verified by hand against `git show e4557d2:<file>` rather than taken on the finders' word. Where two or three angles converged on the same defect independently, that is noted — it is not the reason a finding is included, direct verification is, but it is a useful confidence signal for whoever reads this next.
