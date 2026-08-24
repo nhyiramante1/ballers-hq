@@ -1,5 +1,61 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-24 ⚪ CB-37 CLOSED — **won't fix, and the owner's reasoning is better than the row's.**
+
+The row wanted a unique index on `users.snap_handle` so two accounts could not claim one handle.
+**The owner refused it, 2026-08-24, on a threat model the row never considered:**
+
+> *"what if someone genuinely claims someone elses handle and so we prevent the right person
+> claiming their handle someone maybe maliciously or unintentionally did"*
+
+**A unique index does not protect a handle; it awards it, permanently, to whoever typed it first.**
+There is no verification step behind `snapHandle` — it is a free-text field somebody types about an
+account on another service entirely. Uniqueness would turn a typo or a squat into an unappealable
+claim, and the person with the actual Snapchat account would have no way to take it back short of a
+database write. **Duplicates are the recoverable failure; a locked-out rightful owner is not.**
+
+This is the right call and it is worth writing down because the instinct in the register was the
+ordinary engineering one — *an identifier should be unique* — applied to a field that is not an
+identifier. `snapHandle` identifies nothing in this system. It is a note about where to find
+somebody.
+
+**Closed as a decision, not as done.** Nothing was implemented; the row is retired.
+
+## 2026-08-24 🔧 CV-45 PARTIALLY FIXED in production — **and the other half is blocked on a real coupling.**
+
+Owner authorized the production write. **One handle fixed, one deliberately not.**
+
+```
+BEFORE   Mandem Fc     handle calvin-ballers   6 members
+         Temu Ballers  handle mandem-fc        2 members
+AFTER    Mandem Fc     handle calvin-ballers   (unchanged, and see why)
+         Temu Ballers  handle temu-ballers     ✅ fixed
+```
+
+**Why `Mandem Fc` keeps `calvin-ballers`.** `LEGACY_SQUAD_HANDLE` is `normalizeSquadHandle(
+LEGACY_SQUAD_NAME)` = the literal string `"calvin-ballers"` (`shared/src/squad/index.ts:9,40`), and
+`legacySquadId()` resolves the bootstrap squad by exactly that handle (`server/squad/service.ts:32`).
+**`Mandem Fc` *is* the legacy squad** — all 6 accounts are on it. Change its handle and
+`legacySquadId()` finds nothing and throws `internal_error`, which is a **500 on every account
+bootstrap**, by that function's own design.
+
+Verified after the write: the legacy anchor still resolves, to `Mandem Fc`.
+
+**Finishing it is a code change, not a data change**, and it is the owner's call:
+
+- **(a) Leave it.** One misleading handle on a squad, invisible today because no surface renders a
+  handle. Zero risk. Revisit if a handle ever becomes user-visible — which is exactly what CV-105's
+  handle-page question was about, and that was already answered *no*.
+- **(b) Decouple the legacy anchor** from the app's provisional name — store the bootstrap squad's
+  id in config, or flag it on the row — then the handle is free to change. A real slice, and it
+  touches account bootstrap, the path where a mistake locks everyone out of signing up.
+- **(c) Ask whether the legacy squad should still exist at all.** Every new account is auto-joined
+  to it. With two real squads now, auto-joining a stranger to `Mandem Fc` may itself be the defect,
+  and (b) would be solving the wrong problem.
+
+**Recommend (a) now, (c) as a product question after release.**
+
+
 ## 2026-08-24 📋 GAP REGISTER RECONCILED — Claude OG. **27 unnamed rows checked against the tree. 10 were closed and lying, 2 are genuinely open, and one is a live data defect.**
 
 **Owner-assigned.** The register's own rule is *"a row with no commit named is open, whatever any

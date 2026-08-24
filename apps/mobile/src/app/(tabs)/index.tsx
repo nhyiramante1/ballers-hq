@@ -92,9 +92,15 @@ export default function HomeScreen() {
       )}
       {state === 'ready' && !next && (
         <View style={styles.empty}>
-          <ThemedText type="section">No ball called yet</ThemedText>
+          {/*
+            Owner copy change 2026-08-24. "No ball called yet" described the absence of an
+            action; "No matches upcoming" describes the absence of the thing a person actually
+            came to look for. The distinction matters on the one screen somebody opens to find
+            out whether they are playing this week.
+          */}
+          <ThemedText type="section">No matches upcoming</ThemedText>
           <ThemedText themeColor="textSecondary">Set a venue, time, and threshold to get the squad moving.</ThemedText>
-          <ActionButton label="Call for ball" onPress={() => router.push('/create' as never)} />
+          <ActionButton label="Call for a match" onPress={() => router.push('/create' as never)} />
           {/*
             Below the action, never above it. Someone who already knows what this app does
             wants the button, and an example pushed ahead of it would make them scroll past
@@ -125,7 +131,7 @@ export default function HomeScreen() {
         upcoming list it would answer the second question first.
 
         Rendered even when `next` is absent and the empty state is showing. That reads oddly
-        for a moment and it is the honest arrangement: "No ball called yet" is a true statement
+        for a moment and it is the honest arrangement: "No matches upcoming" is a true statement
         about the future, and it stays true while a match you played this morning is still
         rateable. The web half needed a real fix for the same situation — `FirstBallPanel`
         claims you have never played, which a recent match falsifies.
