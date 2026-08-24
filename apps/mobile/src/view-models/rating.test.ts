@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MatchDetail, MatchPlayer } from '@campus-ball/shared/contract';
 
-import { canRateMatch, rateableTeammates, starRefusal } from './rating';
+import { canRateMatch, canStepStars, rateableTeammates, starRefusal, starsLabel, stepStars } from './rating';
 
 const player = (overrides: Partial<MatchPlayer> & { id: string }): MatchPlayer =>
   ({
@@ -101,5 +101,51 @@ describe('starRefusal', () => {
 
   it('refuses a missing value rather than sending NaN', () => {
     expect(starRefusal(Number.NaN)).toBe('Pick a rating.');
+  });
+});
+
+describe('the one-decimal stepper — CV-100', () => {
+  /**
+   * **The test the obvious implementation fails.** `current + 0.1` gives
+   * `4.199999999999999` for 4.1, which `starRefusal` rejects as not a whole tenth — so a
+   * stepper written that way is refused by the rule that exists to allow it, and only at some
+   * values. Asserting the refusal rather than only the number is the point: the two are the
+   * same requirement and a bare `toBe(4.2)` would not say why.
+   */
+  it('produces values the submit rule actually accepts, across the whole scale', () => {
+    let value = 1;
+    for (let i = 0; i < 40; i += 1) {
+      value = stepStars(value, 1);
+      expect(starRefusal(value), `stepping up reached an unsubmittable ${value}`).toBeNull();
+    }
+    // Forty tenths from 1.0 lands exactly on the top of the scale, not near it.
+    expect(value).toBe(5);
+  });
+
+  it('reaches the value the brief names, which naive addition cannot', () => {
+    expect(stepStars(stepStars(stepStars(4, 1), 1), 1)).toBe(4.3);
+    // The defect this guards, stated so it cannot be re-introduced quietly.
+    expect(4.1 + 0.1).not.toBe(4.2);
+  });
+
+  it('clamps at both ends rather than wrapping or overshooting', () => {
+    expect(stepStars(5, 1)).toBe(5);
+    expect(stepStars(1, -1)).toBe(1);
+    expect(canStepStars(5, 1)).toBe(false);
+    expect(canStepStars(1, -1)).toBe(false);
+    expect(canStepStars(5, -1)).toBe(true);
+    expect(canStepStars(1, 1)).toBe(true);
+  });
+
+  it('steps down in tenths too, not only up', () => {
+    expect(stepStars(4.3, -1)).toBe(4.2);
+    expect(starRefusal(stepStars(4.3, -1))).toBeNull();
+  });
+
+  it('shows a whole tap as whole and a stepped value as a decimal', () => {
+    expect(starsLabel(4)).toBe('4');
+    expect(starsLabel(4.3)).toBe('4.3');
+    // A trailing zero would make a plain tap look like a measurement.
+    expect(starsLabel(5)).toBe('5');
   });
 });

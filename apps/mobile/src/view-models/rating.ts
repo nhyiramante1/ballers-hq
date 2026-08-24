@@ -1,3 +1,4 @@
+import { STARS_MAX, STARS_MIN } from '@campus-ball/shared';
 import type { MatchDetail, MatchPlayer } from '@campus-ball/shared/contract';
 
 /**
@@ -9,8 +10,50 @@ import type { MatchDetail, MatchPlayer } from '@campus-ball/shared/contract';
  * client rule that drifted from a server one costs.
  */
 
-/** The star values the control offers. A subset of the contract — see {@link starRefusal}. */
+/** The whole-star values the tap row offers — the fast path. Tenths come from {@link stepStars}. */
 export const STAR_CHOICES = [1, 2, 3, 4, 5] as const;
+
+/**
+ * One tenth of a star, up or down, clamped to the scale — CV-100.
+ *
+ * **The owner asked for this when the rating flow was written** and
+ * `FUTURE_PRODUCT_BRIEF.md` has carried it since: *"A tap on a star is the fast path for whole
+ * stars. They may optionally specify a one-decimal score such as `4.3` when they want to be
+ * precise."* The read path shipped and the control did not, so this is the missing half rather
+ * than a new idea.
+ *
+ * **It counts in tenths and divides once, and that is the whole reason this is a function.**
+ * The obvious implementation is `current + 0.1`, and in binary floating point
+ * `4.1 + 0.1 === 4.199999999999999` — which {@link starRefusal} correctly rejects, because it is
+ * not a whole tenth. A stepper written the obvious way would be refused by the exact rule that
+ * exists to permit it, and would do so only at some values, which is the kind of defect that
+ * reaches a device before it reaches a test.
+ *
+ * Clamped rather than wrapped or refused: a `+` at 5.0 that silently does nothing is honest,
+ * where one that jumps to 1.0 is not.
+ */
+export function stepStars(current: number, direction: 1 | -1): number {
+  const tenths = Math.round(current * 10) + direction;
+  const lowest = STARS_MIN * 10;
+  const highest = STARS_MAX * 10;
+  return Math.min(highest, Math.max(lowest, tenths)) / 10;
+}
+
+/** Whether a step in this direction would change anything — the control disables itself at the ends. */
+export function canStepStars(current: number, direction: 1 | -1): boolean {
+  return stepStars(current, direction) !== current;
+}
+
+/**
+ * How a star value reads back to the person who chose it.
+ *
+ * Whole values stay whole — *"4 stars"*, not *"4.0 stars"* — because the fast path is most of the
+ * traffic and a trailing zero makes a plain tap look like a measurement. A tenth shows its
+ * decimal, since that is the only reason somebody used the stepper.
+ */
+export function starsLabel(stars: number): string {
+  return Number.isInteger(stars) ? String(stars) : stars.toFixed(1);
+}
 
 /**
  * Whether the rating surface should exist for this viewer at all.
@@ -80,7 +123,10 @@ export function ratingsAlreadyGiven(detail: MatchDetail): Record<string, number>
 /**
  * What the screen can honestly say about a rating once it is stored.
  *
- * **CB-36 is why this exists.** `MIN_RATERS_TO_APPLY` is 2 on anonymity grounds, and rating is
+ * **CB-36 is why this exists.** `MIN_RATERS_TO_APPLY` is **3** on anonymity grounds — this
+ * comment said 2, which the code never did (`types.ts:65`), and the owner's 2026-08-15
+ * correction is the reason it is 3: at two raters an average binds the pair narrowly enough to
+ * leak. Only the comment was wrong; fixed in passing under CV-100. Rating is also
  * optional — so a rating from one person moves nothing, and the board's own warning is that
  * ratings may almost never move. **A screen that implies otherwise is lying**, and one that says
  * nothing leaves somebody wondering whether the tap registered.

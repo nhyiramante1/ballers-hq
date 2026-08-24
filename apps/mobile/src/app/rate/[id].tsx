@@ -7,16 +7,19 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { Screen } from '@/components/ui/screen';
-import { MinTouchTarget, Spacing } from '@/constants/theme';
+import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
 import {
   STAR_CHOICES,
   canRateMatch,
+  canStepStars,
   rateableTeammates,
   ratingsAlreadyGiven,
   ratingStoredNotice,
   starRefusal,
+  starsLabel,
+  stepStars,
 } from '@/view-models/rating';
 
 const BACK = <ActionButton label="Back" tone="secondary" onPress={() => router.back()} />;
@@ -181,13 +184,57 @@ export default function RateMatchScreen() {
               })}
             </View>
             {/*
+              CV-100. The one-decimal score the owner asked for when this flow was written, and
+              `FUTURE_PRODUCT_BRIEF.md` has carried since: the star tap is the fast path, and
+              this is the opt-in beside it rather than a replacement for it.
+
+              **Shown only once a rating exists**, because ±0.1 has nothing to adjust before
+              then — the first act is still a tap, which is what keeps the fast path fast.
+
+              Each press saves, like every star tap on this screen. That is deliberate and not
+              an oversight about chattiness: the screen has no Save button on purpose, because
+              the server's unique `(match, rater, ratee)` makes a second write a correction
+              rather than a duplicate, and a batched draft would create exactly the state this
+              screen refuses — a rating that exists on screen and not in the database.
+            */}
+            {isRated && (
+              <View style={styles.stepper}>
+                {([-1, 1] as const).map((direction) => {
+                  const enabled = canStepStars(given, direction) && pending !== player.id;
+                  return (
+                    <Pressable
+                      key={direction}
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        `${direction === 1 ? 'Increase' : 'Decrease'} ${player.displayName}'s rating by one tenth`
+                      }
+                      accessibilityState={{ disabled: !enabled }}
+                      disabled={!enabled}
+                      onPress={() => { void rate(player.id, stepStars(given, direction)); }}
+                      style={[styles.step, { borderColor: theme.border }]}
+                    >
+                      <ThemedText style={{ color: enabled ? theme.text : theme.border }}>
+                        {direction === 1 ? '+0.1' : '−0.1'}
+                      </ThemedText>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            )}
+
+            {/*
               Per player, because a single line at the top of the screen said nothing about
               the tap just made. Muted while unrated so it does not compete with the stars;
               switches to the affirming primary colour the moment one is given, which is the
               nudge to keep going down the list rather than a report card.
+
+              `starsLabel` so a stepped 4.3 reads as itself while a plain tap stays "4" — a
+              trailing zero would make the fast path look like a measurement.
             */}
             <ThemedText type="caption" themeColor={isRated ? 'primary' : 'textSecondary'}>
-              {isRated ? `Recorded · ${given} ${given === 1 ? 'star' : 'stars'}` : 'Not rated yet'}
+              {isRated
+                ? `Recorded · ${starsLabel(given)} ${given === 1 ? 'star' : 'stars'}`
+                : 'Not rated yet'}
             </ThemedText>
           </View>
         );
@@ -206,4 +253,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   starGlyph: { fontSize: 28, lineHeight: 32 },
+  stepper: { flexDirection: 'row', gap: Spacing.one },
+  // Full touch target, like the stars. These are tapped outdoors in a hurry, and CV-80 records
+  // 32pt controls as a finding on this codebase rather than a matter of taste.
+  step: {
+    minWidth: MinTouchTarget,
+    minHeight: MinTouchTarget,
+    paddingHorizontal: Spacing.one,
+    borderWidth: 1,
+    borderRadius: Radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });
