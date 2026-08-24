@@ -1,5 +1,57 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-24 → OWNER — CV-113: **you are being logged out every 7 days, and it is one missing config block.** Tenth amendment requested.
+
+**Owner-reported: the phone logs out after a while.** Diagnosed against production rather than
+guessed.
+
+### It is the server's session lifetime, not the phone's storage
+
+**Storage is fine and was the first thing checked** — `auth-session-provider.tsx` wires
+`expoClient` with `storage: SecureStore`, a `storagePrefix`, and `storageAdapter(SecureStore)`. The
+token survives app restarts correctly. Ruling that out first matters, because extending an expiry
+would have done nothing if the token were being dropped on relaunch.
+
+**`auth.ts` configures no `session` block at all**, so Better Auth's defaults apply. Production
+confirms it — every session row is exactly seven days:
+
+```
+created Aug 24 17:45 | expires Aug 31 17:45 | 7.00d
+created Aug 23 10:19 | expires Aug 30 10:19 | 7.00d
+created Aug 18 16:12 | expires Aug 26 21:18 | 8.21d   <- refreshed by use, so sliding works
+15 sessions, 5 already expired
+```
+
+The 8.21-day row is the useful one: `updateAge` **is** extending sessions when the app is opened. So
+the mechanism works; the window is just short enough that a few quiet days end it.
+
+### The fix, and what to weigh
+
+```ts
+session: {
+  expiresIn: 60 * 60 * 24 * 90,  // 90 days
+  updateAge: 60 * 60 * 24,       // slide it forward once a day of use
+}
+```
+
+**With that, anyone who opens the app at least once every 90 days never sees a login screen again.**
+Testers stop being logged out mid-beta, which is worth having before build 13 puts the app in more
+hands.
+
+**The cost, stated rather than buried:** a longer session is a longer window in which a stolen device
+stays signed in. Mitigating facts — the token is in the device keychain, not `AsyncStorage`; account
+deletion already invalidates sessions immediately (CV-104B made `requireUserId` require the durable
+`accounts` row); and there is no in-app "sign out everywhere". **90 days is a judgement, not a
+standard.** 30 is the conservative pick and still fixes the reported problem.
+
+### Frozen file — asking first
+
+`apps/web/src/lib/auth.ts` is on the frozen list, and its own docblock says the auth core is
+load-bearing. **This is a purely additive config block**, no provider or adapter change. Say which
+window you want and it ships; it is a redeploy, not a build, so it reaches the phones already in
+testers' hands.
+
+
 ## 2026-08-24 ✅ CV-45 CLOSED — both handles now name their own squad, and **a correction I owe on the risk.**
 
 Owner set `BOOTSTRAP_SQUAD_ID` and redeployed; the rename ran against production.
