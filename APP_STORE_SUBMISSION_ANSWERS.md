@@ -37,6 +37,33 @@ tracking.
 | Usage Data | **Product Interaction** | RSVPs, check-ins, attendance |
 | Diagnostics | **Other Diagnostic Data** | sessions store `ip_address` and `user_agent` |
 
+### The per-type wizard — four screens, same answers every time
+
+**Confirmed against the live form 2026-08-23.** App Store Connect asks each data type an identical
+sequence, and for this app every one of the nine gets the same answers:
+
+```
+1  Purposes            tick APP FUNCTIONALITY only. Leave Third-Party Advertising,
+                       Developer's Advertising or Marketing, Analytics, Product
+                       Personalization and Other Purposes unticked
+2  Linked to identity  YES
+3  Tracking examples   informational only -- Next
+4  Used for tracking   NO -> Save
+```
+
+**The one tick that tempts you wrong is Product Interaction.** *Analytics* reads like the natural
+home for RSVPs and check-ins. It is not: Analytics means **measuring** behaviour, and nothing here
+measures it — the RSVPs and check-ins **are** the product. App Functionality is both the honest box
+and the one that keeps an Analytics entry off the label that no SDK could justify.
+
+**Verify by the Product Page Preview, not by reopening nine tiles.** It is generated from the
+answers, so *Data Linked to You* listing six categories with **no *Data Used to Track You* section**
+is proof the tracking answer came through as No on all nine at once.
+
+**Publish only once all nine are set up**, and only against a binary the answers are true of —
+Precise Location is honest from build 13 onward because that is the first binary containing
+`expo-location`.
+
 ### Location — **Precise**
 
 ⚠️ **This answer changed.** Earlier in the build it was *Not Collected*, because `expo-location`

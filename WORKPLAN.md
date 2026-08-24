@@ -1,5 +1,89 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-23 📥 FOR CLAUDE NEW — CV-100: the optional one-decimal rating. **A spec line, not a new idea.**
+
+**Owner, this session: *"I clearly stated before that I wanted this system optionally."*** They had.
+`FUTURE_PRODUCT_BRIEF.md:17` has carried it since the rating flow was written:
+
+> A tap on a star is the fast path for whole stars. They may optionally specify a one-decimal
+> score such as `4.3` when they want to be precise.
+
+**This seat treated it as an open product question in conversation and was corrected.** Recording
+that here because the reason it went missing is the same shape: `510c702` ported CV-85's read path
+and left the `±0.1` stepper behind, correctly for that session's narrower ask — and **no row was
+opened for the half that did not come**, so it stopped being tracked rather than being decided
+against.
+
+### Everything except the control already exists. Verified against the tree, not from memory.
+
+```
+contract      ratingsGiven carries `stars` as z.number(), not an integer
+engine in     ratingStarsToEngineScore REFUSES anything that is not a whole tenth
+              (rating/index.ts:31) -- the narrowing was never at this layer
+engine out    engineScoreToRatingStars returns one decimal, and 41 star values map to
+              41 distinct stored integers because the step is 49/40 = 1.225
+client rule   starRefusal already validates tenths, with a docblock saying so:
+              "if a half-star control lands, this function is already correct for it"
+missing       STAR_CHOICES = [1,2,3,4,5], and a star row that can only be tapped whole
+```
+
+### What to build
+
+**A `±0.1` stepper, not a slider.** React Native has no built-in slider and an install is the
+owner's call, so a stepper reaches every admissible value exactly and adds no dependency. That was
+`f7192ce`'s design and it matches the brief's wording — **the whole-star tap stays the fast path**
+and the decimal is opt-in beside it, not a replacement for it.
+
+**Do not revive `claude-new/cv-85-rating-screen`.** It is five days stale and conflicts in seven
+files, and its read path is already on `main` by another route. Take the design, not the branch.
+
+### The test that is missing, and it matters more than it looks
+
+**`inverse.test.ts` never landed either.** CV-37's sign-off measured the injectivity property and
+filed it as *incidental, no caller*. **The seeded screen is the caller now** — it turns a stored
+integer back into the number somebody tapped — and nothing pins it. A narrower engine band would
+start quietly attributing ratings nobody chose, with every existing test green.
+
+`rating/index.test.ts` covers `ratingStarsToEngineScore` in the forward direction only.
+
+### What to attack
+
+**Break the control both ways.** A stepper that cannot reach `4.3` and a stepper that lets `4.25`
+through are both defects, and only one of them is the obvious one. `starRefusal` is the guard —
+assert its answer **gates** the submit, not merely that it was called. That is CV-95's lesson and
+it was earned on this same file.
+
+**Two zones is not the only pairing rule that bites.** The star scale's trap is the same shape:
+seven tests at whole stars pass whether or not tenths work at all.
+
+### Two minor things found in the same sweep, neither worth a branch of its own
+
+```
+stale comment   rating.ts's ratingStoredNotice docblock says MIN_RATERS_TO_APPLY "is 2 on
+                anonymity grounds". It is 3 (types.ts:65). The CODE is right and matches the
+                owner's 2026-08-15 correction -- only the comment is wrong. Fix in passing
+doc drift       FUTURE_PRODUCT_BRIEF's release policy still says "United States only". The
+                owner's 2026-08-23 decision is US AND Ghana, and the checklist already says
+                so. Board and checklist win; the brief is the stale copy
+```
+
+### Negative results from the same pass — checked, correct, do not re-derive
+
+**The reveal privacy rule is right.** `receivedRatingResult` returns `not_enough` below
+`MIN_RATERS_TO_APPLY = 3` and returns **no aggregate and no rater names** in that branch — which is
+the owner's 2026-08-15 correction, the one that closed the leak where two raters bound the average
+to a narrow pair.
+
+**Squad ownership transfer is implemented**, including archive when nobody remains
+(`server/squad/leave.ts:126-141`), with a database test naming the longest-standing member.
+
+**Auto-balance consumes positions, not only rating** — `lineup/index.ts` assigns a position line
+and ordinal per player, tested for GK spread across both teams.
+
+**The notification toggle is real and private** — `account.tsx` writes
+`matchNotificationsEnabled` through `updateProfile`.
+
+
 
 ## 2026-08-23 🔍 CLAUDE NEW AUDIT — web readability. **One row, four negatives, and an honest scope.**
 
