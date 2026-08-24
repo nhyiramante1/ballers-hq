@@ -15,6 +15,9 @@ explicitly excluded. Palette and token files remain frozen.
 | CV-103E · P1 | **Block player** is secondary beside warning-coloured Report. Blocking changes mutual discovery and invitations, but can be reversed. | Use `warning`, matching “serious, not irreversible.” |
 | CV-103F · P1 | The host-successor step gives green to **Drop out anyway / pass to most reliable**, encouraging departure and producing a second meaning for primary immediately after the RSVP control. | Use `warning` for the consequential departure choices; keep Never mind as the secondary escape. |
 | CV-103G · P2 | Create's two dependency **Try again** controls are secondary—the known leftover from CV-80—while the unusable Call the ball remains primary below them. Both dependencies can fail together, so flipping both tones would create two primaries. | Coalesce the visible recovery to one primary at the first failed dependency and hide the unusable submit until required resources recover. |
+| CV-103H · P1 | The shared mobile `ActionButton` and `CornerActionButton` dim disabled controls visually but do not explicitly expose `accessibilityState.disabled`; the web Apple preview has the same omission. | Merge the caller's accessibility state with the real disabled value in the shared controls, so every caller inherits an honest spoken state. |
+| CV-103I · P1 | Squad management's **View profile**, role change, and remove controls—and the Squad tab's reusable inline action—are text-sized `Pressable`s below the minimum touch target. | Give the reusable inline action and management links a minimum touch height; expose disabled state on the role/remove controls. |
+| CV-103J · P1 | The web button system's `sm` size is `h-9` (36 px), below the 44 px web/mobile minimum used elsewhere in the product. | Raise `sm` to 44 px centrally; keep its compact horizontal padding and typography. |
 
 ### Deliberate non-findings / owner rows
 
