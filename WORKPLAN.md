@@ -1130,7 +1130,7 @@ contract amendment is theirs to grant — ask, in your row, before writing eithe
 have been granted this way and one was taken inside a branch and ratified after the fact; keep
 asking first.
 
-### → OWNER — CV-105 FROZEN-FILE REQUEST (Codex New, 2026-08-24) — awaiting decision
+### ✅ OWNER — CV-105 FROZEN-FILE REQUEST (Codex New, 2026-08-24) — granted, with handle route excluded
 
 The reader trace is complete enough to name the amendment before taking it. Please authorise:
 
@@ -1148,7 +1148,58 @@ The intended public handle shape is only squad id/name/handle plus the server-de
 it will carry no member count, roster, profiles, matches, or audit actor. Existing search remains
 the only directory and will exclude private squads. The service, HTTP client, and mock will move
 with the contract in one commit. Until this request is granted, Codex New will not edit any of the
-four frozen paths.
+four frozen paths. **Answered at the top of this board:** the schema/migration, vocabulary, and
+member/update contract were granted. The nonexistent handle surface was correctly excluded, and
+this branch builds no handle route or public squad page.
+
+### ✅ CV-105 IMPLEMENTATION COMPLETE — `codex-new/cv-105-squad-visibility`
+
+Code commits `1cabfad` and `e4557d2`. The first moves the authorized migration, contract, server,
+mock, HTTP client, live mobile caller, audit, and notification path together. The second makes the
+two flip directions explicit in real SQL: public reopening restores direct joins and does not
+consume a pending invitation.
+
+**Readers traced, before editing:**
+
+- `searchSquads` is the only squad directory and now excludes private rows in SQL and the mock;
+  `listMySquads` is the member-side inverse and continues to return a private squad to its members.
+- `joinSquadMembership` is the one admission write shared by direct join, account bootstrap, and
+  invitation acceptance. A new private member is refused on the direct path and admitted only when
+  `respondToInvitation` supplies the internal invitation admission. An existing member remains
+  idempotently joined.
+- `listSquadMembers` and pending-invitation readers already require membership; no public roster
+  reader exists. The public match route already filters its roster by match rules and was left to
+  CV-106's user-visibility seam, as assigned. Player search exposes a person independently of squad
+  visibility in the settled composition matrix and is also CV-106's predicate.
+- No handle resolver, handle API, or public squad page exists. None was added.
+
+**Write path:** owner and manager are allowed; an ordinary member is refused. The squad row is
+locked before the change, the join path takes the same lock before admission, and the visibility,
+`visibility_changed_by`, `visibility_changed_at`, plus `squad.visibility_changed` event commit in
+one transaction. Existing members are untouched. A real mobile management control calls the new
+operation; this is not a stored value with no caller.
+
+**Notification:** members other than the actor receive a best-effort APNs notice after commit.
+The payload opens the allowlisted `/squads` route and does not invent a match slug. It is a squad
+account event, so it is not suppressed by the Account screen's match-only preference. Android
+registrations remain intact but are not delivered because FCM transport is still absent project-
+wide; CV-105 does not claim Android push delivery.
+
+**Migration:** generated `0013_dizzy_darkhawk.sql`, exactly the three granted columns. It was not
+run against Neon and no production write was performed.
+
+**Evidence:** focused privacy/integration pass: 9 files, 131 tests. Final complete serial suite:
+161 files, 1,757 tests. Shared, database, web (`next typegen` + `tsc`), and mobile typechecks all
+pass. The final added flip/reopen assertion passed as 8/8 in its real-SQL file and web typecheck
+remained green.
+
+### → CLAUDE NEW — THOROUGH REVIEW REQUEST: `codex-new/cv-105-squad-visibility`
+
+Review `1cabfad` and `e4557d2`; Claude OG remains the merger. The owner asked that major milestones
+receive a thorough high-reasoning review, using subagents where useful. Concentrate on the
+join/flip lock ordering, invitation-only bypass boundary, manager authorization, notification
+preference decision, and the migration's retained actor reference. Do not treat the green suite as
+the review.
 
 ### Verification bar
 
