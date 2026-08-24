@@ -2,6 +2,15 @@ import type { ReactElement } from 'react';
 import { StyleSheet } from 'react-native';
 import { describe, expect, it, vi } from 'vitest';
 
+/**
+ * `expo-image` reads `__DEV__` at module load, which vitest does not define, so any suite that
+ * transitively imports `PlayerBadge` fails at *collection* rather than in a test. Same trap
+ * CV-101 hit with `expo-symbols` and CV-102 avoided with a type-only import; the badge now
+ * renders a real asset, so the value import is unavoidable here and gets stubbed instead.
+ */
+vi.mock('expo-image', () => ({ Image: 'Image' }));
+
+
 vi.mock('@/hooks/use-theme', () => ({
   useTheme: () => ({ border: '#cccccc', backgroundElement: '#ffffff' }),
 }));

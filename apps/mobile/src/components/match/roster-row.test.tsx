@@ -1,6 +1,10 @@
 import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+// `expo-image` reads __DEV__ at module load; PlayerBadge now renders a real asset through it.
+vi.mock('expo-image', () => ({ Image: 'Image' }));
+
+
 vi.mock('expo-symbols', () => ({ SymbolView: (props: unknown) => ({ type: 'symbol-view', props }) }));
 vi.mock('expo-router', () => ({ router: { push: vi.fn() } }));
 vi.mock('@/components/ui/avatar', () => ({ Avatar: (props: unknown) => ({ type: 'avatar', props }) }));
