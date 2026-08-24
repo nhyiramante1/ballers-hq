@@ -1,7 +1,6 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
 import { accounts, squads, users } from "@campus-ball/db";
 import { LEGACY_SQUAD_HANDLE, LEGACY_SQUAD_NAME } from "@campus-ball/shared/squad";
-import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { legacySquadId } from "./service";

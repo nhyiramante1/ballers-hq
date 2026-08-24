@@ -105,7 +105,7 @@ export function notificationBody(notification: PushNotification): string {
  */
 export type DeliveryOutcome = "delivered" | "retire_token" | "failed";
 
-export function deliveryOutcome(status: number, reason?: string): DeliveryOutcome {
+export function deliveryOutcome(status: number): DeliveryOutcome {
   if (status === 200) return "delivered";
   if (status === 410) return "retire_token";
   return "failed";
@@ -159,7 +159,7 @@ function requestOne(
         token: args.deviceToken,
         status,
         reason,
-        outcome: deliveryOutcome(status, reason),
+        outcome: deliveryOutcome(status),
       });
     });
     stream.on("error", (error: Error) => {

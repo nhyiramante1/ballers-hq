@@ -3,6 +3,7 @@ import {
   events,
   matchPlayers,
   matches,
+  profiles,
   squads,
   users,
   venues,
@@ -101,5 +102,35 @@ describe("check-in geofence bypass against a real database", () => {
       radiusM: 120,
       verificationSkipped: true,
     });
+  });
+
+  it("stamps an eligible profile once and does not move the reveal on a later check-in", async () => {
+    vi.stubEnv("CHECKIN_GEOFENCE_BYPASS", "true");
+    vi.stubEnv("FOUNDING_MEMBER_CUTOFF", "2026-09-01T00:00:00.000Z");
+    const firstCheckIn = new Date("2026-08-17T20:00:00.000Z");
+    const secondCheckIn = new Date("2026-08-17T20:01:00.000Z");
+    const { match, user } = await seedCheckIn(firstCheckIn);
+    await harness.db.insert(profiles).values({
+      userId: user.id,
+      displayName: "Founding Tester",
+      createdAt: new Date("2026-08-01T00:00:00.000Z"),
+    });
+    const input = { lat: 42.928627, lng: -85.58033, accuracyM: 8 };
+
+    await checkIn(harness.db, { matchId: match.id, userId: user.id, input, now: firstCheckIn });
+    await expect(harness.db.select({ revealedAt: profiles.ogBadgeRevealedAt })
+      .from(profiles).where(eq(profiles.userId, user.id)))
+      .resolves.toEqual([{ revealedAt: firstCheckIn }]);
+
+    // This is deliberately sequential. PGlite serialises transactions and cannot prove the
+    // concurrent case; the production guarantee comes from `WHERE og_badge_revealed_at IS NULL`.
+    await harness.db.update(matchPlayers)
+      .set({ checkedInAt: null, attendance: "unknown" })
+      .where(eq(matchPlayers.matchId, match.id));
+    await checkIn(harness.db, { matchId: match.id, userId: user.id, input, now: secondCheckIn });
+
+    await expect(harness.db.select({ revealedAt: profiles.ogBadgeRevealedAt })
+      .from(profiles).where(eq(profiles.userId, user.id)))
+      .resolves.toEqual([{ revealedAt: firstCheckIn }]);
   });
 });

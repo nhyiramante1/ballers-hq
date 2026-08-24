@@ -66,7 +66,7 @@ describe("the players list, scoped to a squad", () => {
   it("returns only that squad's members", async () => {
     const ada = await seedPerson("Ada");
     const grace = await seedPerson("Grace");
-    const outsider = await seedPerson("Outsider");
+    await seedPerson("Outsider");
     const squad = await seedSquad("Mandem", [ada.id, grace.id], ada.id);
 
     const listed = await createPlayerService(harness.db).list(squad.id, ada.id);

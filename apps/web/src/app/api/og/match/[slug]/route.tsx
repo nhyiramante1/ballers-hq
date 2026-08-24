@@ -1,6 +1,6 @@
 import { getDb } from "@campus-ball/db";
 import { publicMatchSchema, type PublicMatch } from "@campus-ball/shared/contract";
-import { APP_NAME, LOCALE, TIMEZONE } from "@campus-ball/shared/config";
+import { APP_NAME, LOCALE } from "@campus-ball/shared/config";
 import { ImageResponse } from "next/og";
 
 import {

@@ -2,7 +2,7 @@
 
 import { moderationReportSchema, type ModerationReport } from "@campus-ball/shared";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { BallMark } from "@/components/brand/ball-mark";
 import { Button } from "@/components/ui/button";
@@ -28,18 +28,27 @@ export default function ModerationPage() {
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setError(null);
-    try {
-      setReports(moderationReportSchema.array().parse(await apiRequest("/api/moderation/reports")));
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load reports.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  useEffect(() => {
+    let active = true;
 
-  useEffect(() => { void load(); }, [load]);
+    async function load(): Promise<void> {
+      try {
+        const loaded = moderationReportSchema.array().parse(
+          await apiRequest("/api/moderation/reports"),
+        );
+        if (active) setReports(loaded);
+      } catch (cause) {
+        if (active) {
+          setError(cause instanceof Error ? cause.message : "Could not load reports.");
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    void load();
+    return () => { active = false; };
+  }, []);
 
   async function setStatus(report: ModerationReport, status: "reviewing" | "resolved" | "dismissed") {
     const resolutionNote = status === "reviewing"

@@ -148,7 +148,36 @@ work is still correct and worth having; the urgency was manufactured by this sea
 squad aborting the backfill — is real and its severity is likewise the script, not signup. Codex New
 should fix it, and should not treat it as a launch blocker.
 
+## 2026-08-24 ✅ CODEX OG REVIEW — CV-112. **CV-110 has no correctness finding; the lint debt is cleared.**
 
+CV-110's founding-member rule holds under independent review:
+
+```
+gate       both halves are live: removing eligibility fails the false-founder assertion; removing
+           the reveal timestamp fails the unrevealed-founder assertion
+stamp      `UPDATE profiles ... WHERE og_badge_revealed_at IS NULL` is an atomic set-once write
+           inside the check-in transaction; the added database test proves sequential stability,
+           not concurrency — PGlite serialises transactions and cannot prove that claim
+cutoff     strictly-before, exact-boundary and unset cases are now pinned; malformed configuration
+           throws instead of silently disabling the feature
+fixtures   the first four players are founders with reveal timestamps and the remaining ten are
+           not, so the demo exercises both sides rather than painting everybody gold
+```
+
+No defect was manufactured to justify the review. The only gap was proof: cutoff parsing/boundary
+and sequential set-once behavior had no direct tests, so CV-112 adds them and labels the concurrency
+limit instead of overstating PGlite.
+
+CV-112b found **eight** warnings, not seven. All eight unused imports/locals are removed. The
+moderation `set-state-in-effect` error was worth fixing now: its callback was used only by the
+mount effect, so one cancellable async effect is smaller, avoids an update after unmount, and
+preserves the same loading behavior. Focused ESLint is clean.
+
+Focused verification: the gate mutations each made the intended assertion red; 39 targeted tests
+passed. Three server suites could not load because the shared install is still missing the declared
+`bad-words` package. The scoped web typecheck is likewise blocked by that package and stale installed
+workspace types (`snapHandle`, `ogBadgeRevealedAt`, `visibility`); no install was attempted from this
+shared-junction worktree. The reviewer/merger owns the full clean-install suite.
 ## 2026-08-24 📥 FOR CODEX OG — CV-112: **review CV-110, which shipped on its author's own say-so.** Plus a lint sweep.
 
 ### CV-112a · Review the founding badge. **This is a rule violation being repaired, not a courtesy.**

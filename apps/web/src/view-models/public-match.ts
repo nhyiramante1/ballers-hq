@@ -1,4 +1,4 @@
-import { LOCALE, TIMEZONE } from "@campus-ball/shared/config";
+import { LOCALE } from "@campus-ball/shared/config";
 import type { PublicMatch } from "@campus-ball/shared/contract";
 
 /**

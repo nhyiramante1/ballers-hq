@@ -1,6 +1,6 @@
 // The `/config` subpath, not the package barrel: the barrel re-exports the zod
 // contract, and ImageResponse has a 500KB budget covering JSX, CSS and fonts.
-import { APP_NAME, SITE_URL } from "@campus-ball/shared/config";
+import { SITE_URL } from "@campus-ball/shared/config";
 
 export type MatchCardState = "filling" | "locked" | "at_risk";
 

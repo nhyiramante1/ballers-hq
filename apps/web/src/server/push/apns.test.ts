@@ -31,8 +31,8 @@ describe("deliveryOutcome", () => {
    * the next reminder deletes the row again. A genuinely malformed token just keeps failing,
    * which is visible in the logs and costs nothing.
    */
-  it("does NOT retire on BadDeviceToken, which is usually the wrong environment", () => {
-    expect(deliveryOutcome(400, "BadDeviceToken")).toBe("failed");
+  it("does not retire 400 responses such as BadDeviceToken", () => {
+    expect(deliveryOutcome(400)).toBe("failed");
   });
 
   /**
@@ -43,12 +43,6 @@ describe("deliveryOutcome", () => {
     expect(deliveryOutcome(status)).toBe("failed");
   });
 
-  it("does not retire on a 400 that means something else", () => {
-    // `PayloadTooLarge` is our bug, not a dead device. Retiring here would delete every
-    // token in the squad on a single bad notification.
-    expect(deliveryOutcome(400, "PayloadTooLarge")).toBe("failed");
-    expect(deliveryOutcome(400)).toBe("failed");
-  });
 });
 
 describe("notificationBody", () => {
