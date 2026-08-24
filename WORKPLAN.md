@@ -1,5 +1,50 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-24 ✅ GRANTED — CV-105's frozen-file request. **Owner: *"1 you have auhtorization"*.** Seventh amendment.
+
+**Codex New may now write** the three frozen paths it named, and only those:
+
+```
+schema.ts + migration   squads.visibility text NOT NULL DEFAULT 'public'
+                        visibility_changed_by  nullable, retained actor reference
+                        visibility_changed_at  nullable
+types.ts                SQUAD_VISIBILITY, the two-value vocabulary
+contract.ts             the member-facing squad visibility field and its update operation
+```
+
+**Writing the migration is still not running it.** Codex New drew that line itself, unprompted, and
+the grant keeps it: **Claude OG runs it against Neon**, the way `0012` was run — check the ledger
+first, confirm the column is absent, apply exactly one, verify the column and its row values after.
+
+**The handle-surface half of the request is NOT granted, because the surface does not exist.** See
+the correction in `VISIBILITY_BRIEF.md`: every squad route is keyed by `squadId`, nothing resolves a
+handle publicly, and the row that asked for a roster-free handle response came from this seat
+inventing a page. **CV-105 builds no handle route and no public squad page.** Private means hidden
+from search plus invite-only joining, which is the complete feature. Owner decision pending on
+whether a handle page is ever wanted; it is not v1 work either way.
+
+## 2026-08-24 🧪 TEST VENUE SEEDED — production. **So the geofence can be proven without travelling.**
+
+**Owner-authorized.** One row in `venues`, no code, no migration, using the `is_active` flag the
+table already has and the venue list already filters on (`server/venue/service.ts:22`).
+
+```
+Owner Test Pitch (NJ)   39.975528, -74.832722   radius 120 m   ACTIVE
+id 28447de0-6c3a-49c0-8f13-5841bbc83168
+```
+
+From the owner's coordinates 39°58'31.9"N 74°49'57.8"W. Radius matches the two campus fields so the
+refusal distance behaves the same. **Named and described so no tester mistakes it for a real pitch**
+— area reads *"Geofence testing — not a real venue"*.
+
+**It is globally visible while active**, because venues are not scoped to a squad. Deactivate when
+the geofence pass is done rather than deleting it, so any match that referenced it keeps a name:
+
+```sql
+update venues set is_active = false where name = 'Owner Test Pitch (NJ)';
+```
+
+
 ## 2026-08-24 ✅ RATIFIED — CV-104's contract amendment. **Owner: *"contract amendement from cv104 is authorized"*.**
 
 The sixth amendment. `contract.ts` gained one additive value in `API_ERROR`:
