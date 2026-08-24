@@ -8,6 +8,7 @@ import { ThemedText } from '@/components/themed-text';
 import { SquadSelector } from '@/components/squad/squad-selector';
 import { ActionButton } from '@/components/ui/action-button';
 import { Avatar } from '@/components/ui/avatar';
+import { SquadRoleMark } from '@/components/player/squad-role-mark';
 import { Screen } from '@/components/ui/screen';
 import { Radius, Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
@@ -296,7 +297,10 @@ export default function ManageSquadScreen() {
                 <View key={member.player.id} style={[styles.memberCard, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
                   <Avatar displayName={member.player.displayName} avatarUrl={member.player.avatarUrl} size="lg" />
                   <View style={styles.copy}>
-                    <ThemedText style={styles.name}>{member.player.displayName}</ThemedText>
+                    <View style={styles.nameRow}>
+                      <ThemedText style={styles.name}>{member.player.displayName}</ThemedText>
+                      <SquadRoleMark role={member.role} />
+                    </View>
                     <ThemedText type="small" themeColor="textSecondary">
                       {member.player.positions.length > 0 ? member.player.positions.join(' · ').toUpperCase() : 'No position'}
                       {member.player.jerseyNo === null ? '' : ` · #${member.player.jerseyNo}`}
@@ -310,7 +314,9 @@ export default function ManageSquadScreen() {
                     </Pressable>
                   </View>
                   <View style={styles.memberActions}>
-                    <RoleBadge role={member.role} />
+                    {member.role === 'member' && (
+                      <ThemedText type="caption" themeColor="textSecondary">MEMBER</ThemedText>
+                    )}
                     {canChangeRole && (
                       <Pressable
                         accessibilityRole="button"
@@ -438,19 +444,10 @@ export default function ManageSquadScreen() {
   );
 }
 
-function RoleBadge({ role }: { role: SquadMember['role'] }) {
-  const theme = useTheme();
-  return (
-    <View style={[styles.roleBadge, { borderColor: role === 'member' ? theme.border : theme.primary }]}>
-      {role !== 'member' && <ThemedText type="caption" themeColor="primary">✦</ThemedText>}
-      <ThemedText type="caption" themeColor={role === 'member' ? 'textSecondary' : 'primary'}>{role.toUpperCase()}</ThemedText>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   copy: { flex: 1, minWidth: 0, gap: Spacing.half },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   sectionHeading: { marginTop: Spacing.two, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   list: { gap: Spacing.two },
   invitePanel: { gap: Spacing.two, borderWidth: 1, borderRadius: Radius.md, padding: Spacing.two },
@@ -465,7 +462,6 @@ const styles = StyleSheet.create({
   memberActions: { maxWidth: 112, alignItems: 'flex-end', justifyContent: 'space-between' },
   memberInlineAction: { minHeight: 48, justifyContent: 'center' },
   memberToggle: { minHeight: 48, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: Radius.md },
-  roleBadge: { minHeight: 28, flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: Radius.pill, paddingHorizontal: Spacing.two },
   settingsPanel: { gap: Spacing.two, borderWidth: 1, borderRadius: Radius.md, padding: Spacing.two },
   settingsCopy: { minWidth: 0, gap: Spacing.half },
   ownerDescription: { lineHeight: 20 },

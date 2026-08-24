@@ -34,4 +34,26 @@ describe('RosterRow action consequences', () => {
     reject?.props.onPress();
     expect(onReject).toHaveBeenCalledOnce();
   });
+
+  it('carries the manager role in both the visible mark and spoken row label', () => {
+    const player = createFixtureState().matches[0]?.players.find((candidate) => candidate.isVerified);
+    if (!player) throw new Error('Missing verified player fixture');
+
+    const row = RosterRow({ player, squadRole: 'manager' }) as ReactElement<{
+      accessibilityLabel: string;
+      children: unknown;
+    }>;
+    const roles = findProps(row, 'role');
+
+    expect(row.props.accessibilityLabel).toContain('squad manager');
+    expect(roles).toContain('manager');
+  });
 });
+
+function findProps(node: unknown, name: string): unknown[] {
+  if (Array.isArray(node)) return node.flatMap((child) => findProps(child, name));
+  if (node === null || typeof node !== 'object') return [];
+  const element = node as ReactElement<Record<string, unknown> & { children?: unknown }>;
+  const own = name in element.props ? [element.props[name]] : [];
+  return [...own, ...findProps(element.props.children, name)];
+}
