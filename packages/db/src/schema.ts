@@ -34,6 +34,7 @@ import type {
   MatchStatus,
   PlayerSource,
   Position,
+  ProfileVisibility,
   ReportKind,
   RoleKind,
   SquadRole,
@@ -136,6 +137,20 @@ export const profiles = pgTable("profiles", {
   matchNotificationsEnabled: boolean("match_notifications_enabled").notNull().default(true),
   /** Zero until the account completes or deliberately skips the current setup flow. */
   onboardingVersion: integer("onboarding_version").notNull().default(0),
+
+  /**
+   * Who may see this person beyond the squads they share — `VISIBILITY_BRIEF.md`, stage 2.
+   *
+   * **Defaulted, never backfilled**, exactly as `squads.timezone` was: every account that
+   * existed before this column already behaved as `public`, so the default *is* the truthful
+   * historical value rather than a guess standing in for one.
+   *
+   * The rule this column feeds is the most restrictive one that applies to a surface — a
+   * `private` person keeps their full name off the public match page for anyone who is not a
+   * squadmate, while squadmates are unaffected. The reveal rules for ratings are stricter still
+   * and are not governed by this.
+   */
+  visibility: text("visibility").$type<ProfileVisibility>().notNull().default("public"),
 
   /**
    * Stored as a float on purpose. Rounding to an integer would let a sub-0.5 delta

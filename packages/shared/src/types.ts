@@ -53,6 +53,19 @@ export type ReliabilityBadge = (typeof RELIABILITY_BADGE)[number];
 export const SQUAD_ROLE = ["owner", "manager", "member"] as const;
 export type SquadRole = (typeof SQUAD_ROLE)[number];
 
+/**
+ * Who may see a person beyond the squads they share — `VISIBILITY_BRIEF.md`, stage 2.
+ *
+ * **A text enum rather than a boolean**, deliberately: the brief anticipates a third state
+ * later (fully hidden versus squadmates-only), and widening an enum costs nothing where
+ * flipping a boolean to a string is a migration and a contract break.
+ *
+ * **`public` is the default** — the owner's decision, and it is what every existing account
+ * already behaves like, so the column defaults rather than backfills.
+ */
+export const PROFILE_VISIBILITY = ["public", "private"] as const;
+export type ProfileVisibility = (typeof PROFILE_VISIBILITY)[number];
+
 /** Rating bounds. Everyone starts at START_RATING; no seeding. */
 export const MIN_RATING = 50;
 export const MAX_RATING = 99;
