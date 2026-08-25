@@ -240,6 +240,38 @@ describe("squad membership against a real database", () => {
       expect(Object.keys(result!).sort()).toEqual(["handle", "id", "memberCount", "name"]);
     });
 
+    /**
+     * CV-134. The search row is the evidence a stranger uses before joining. The member view
+     * already counted correctly, while the discovery path once rendered `0 members` for a
+     * populated squad and revealed the real count only after membership changed the surface.
+     */
+    it("reports the existing membership count before the searcher joins", async () => {
+      const owner = await seedUser("Owner");
+      const searcher = await seedUser("Searcher");
+      const squad = await createSquad(harness.db, {
+        userId: owner.id,
+        input: { name: "Mandem FC" },
+      });
+      await harness.db.insert(accounts).values({
+        id: crypto.randomUUID(),
+        userId: owner.id,
+        accountId: `apple-${crypto.randomUUID()}`,
+        providerId: "apple",
+      });
+      for (let index = 1; index < 7; index += 1) {
+        const member = await seedUser(`Member ${index}`);
+        await joinSquad(harness.db, { squadId: squad.id, userId: member.id });
+      }
+
+      const [result] = await searchSquads(harness.db, "mandem");
+
+      expect(result?.memberCount).toBe(7);
+      await joinSquad(harness.db, { squadId: squad.id, userId: searcher.id });
+      await expect(listMySquads(harness.db, searcher.id)).resolves.toEqual([
+        expect.objectContaining({ memberCount: 8 }),
+      ]);
+    });
+
     it("returns nothing for an empty query rather than every squad", async () => {
       const owner = await seedUser("Owner");
       await createSquad(harness.db, { userId: owner.id, input: { name: "Calvin Ballers" } });
