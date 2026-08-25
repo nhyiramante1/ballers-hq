@@ -5,6 +5,13 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { FormationPitch, compactPreferredPosition, type PlayerMarkerInteraction } from './formation-pitch';
 
+// Gesture Handler's native entry point is not executable in Vitest. The formation tests only
+// inspect the pitch's React element ordering, so a transparent detector is the correct boundary.
+vi.mock('react-native-gesture-handler', () => ({
+  GestureDetector: ({ children }: { children: ReactElement }) => children,
+  Gesture: { Pan: vi.fn() },
+}));
+
 describe('compactPreferredPosition', () => {
   it('uses a deliberate readable fallback instead of a dash glyph', () => {
     expect(compactPreferredPosition(null)).toBe('NO PREF');
