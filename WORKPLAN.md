@@ -189,6 +189,31 @@ and the guest-mode `demoBar` into a three-deep stack of chrome on one screen.
 
 </details>
 
+## 📥 CV-137 — nothing announces the lineup when it becomes final
+
+**Found reviewing CV-136 and merged around rather than blocked on**, because the gap predates it.
+
+`generateAutomaticLineupOnLock` is what produces the **final** lineup at lock, and it has never
+called `notifyLineupReleased` — not before CV-136 and not after. What CV-136 changed is that
+`generateLineup` and `saveLineup` now notify only when `lockedAt !== null`, which is right for a
+provisional lineup that is still moving.
+
+**The two together leave a hole.** A host on an `auto` match now has every reason to generate
+early and never touch it again. That lineup is provisional, so it is silent; lock then regenerates
+it silently. `notifyLineupReleased` never fires, and the squad's only signal is
+`notifyMatchLocked` — *"Match is on. Your place is confirmed."* — which says nothing about teams.
+**People find out what team they are on by opening the app and looking.**
+
+**The fix is not simply "notify on lock".** Whoever takes this has to decide what the notification
+claims when the lineup has visibly existed for an hour already: "your lineup is ready" is false in
+that case, and CV-136's own copy has already promised the reader that proposals *"become final when
+the match locks"* — so the honest message is about *finality*, not novelty. Match that promise
+rather than restating the provisional release.
+
+Mind `notifyLineupReleased`'s existing `!firstRelease` argument, which already distinguishes a
+first release from a revision; that distinction is close to the one needed here and may be the
+whole answer.
+
 ## 📥 CV-136 — CODEX OG: the lineup should fill before the match locks
 
 **Owner, 2026-08-25:** *"maybe when the match creator selects auto generate lineup the lineup
