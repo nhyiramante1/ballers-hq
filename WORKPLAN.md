@@ -120,6 +120,35 @@ and the guest-mode `demoBar` into a three-deep stack of chrome on one screen.
 
 </details>
 
+## 📥 CV-127 — the `/android` APK download page. **Blocked until the first build exists.**
+
+**Owner is shipping an APK to one Android tester.** The EAS build page already works as a download
+link and is enough on its own — this brief is the optional stable page at
+`ball.nhyiramante.com/android`. Full context, and the tester-facing caveats, are in `ANDROID.md`.
+
+**Do not start this before the owner's first Android build has finished.** The page's whole content
+is facts that do not exist yet: the blob URL, the `versionCode` EAS assigns, the build date and the
+SHA-256 of the artifact. Writing it early means writing placeholders, and a download page with a
+stale checksum is worse than no page.
+
+**Scope.** A route under `apps/web/src/app/android/`. Version, `versionCode`, build date, download
+button, SHA-256, install instructions, an explicit "Android will warn you about unknown apps, this
+is expected" line, and a note that updates are manual.
+
+**The APK does not go in the repository.** Not `apps/web/public`, not anywhere under git. It is
+tens of megabytes of binary that would enter history permanently and ride every Vercel deploy.
+Vercel Blob is the least friction given the web app is already there. The page references an
+immutable versioned URL — `calvin-ballers-android-1.0.0-<versionCode>.apk` — and never overwrites
+one in place.
+
+**Two things to get right.** The page is public and reachable by strangers, so it must not imply
+this is the real released app — iOS is the product, this is a tester build. And the three known
+Android gaps in `ANDROID.md` (Google sign-in only, no push delivery, unverified app links) belong
+on the page, not just in a message the tester will lose.
+
+**Adjacent and not included:** `/.well-known/assetlinks.json` is the fix for the third gap and is
+its own job — CV-44 already holds it. Do not fold it in here.
+
 ## 📥 CV-124 — CLAUDE OG: squad discovery is built and unreachable. **Three entry points, owner's call.**
 
 **`/squads` is a complete, working surface** — search, join, create, with `searchSquads` and
