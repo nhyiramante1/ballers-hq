@@ -23,10 +23,15 @@ Result at the branch point:
 | `mobile` | 47 |
 | Named `*.database.test.*` | 24 |
 | Actual `createTestDatabase()` consumers | 25 |
+| Test source files outside configured projects | 5 |
 
 The 25th PGlite consumer is `packages/db/src/testing.test.ts`. Therefore a future database lane
 must classify by declared file list or actual harness use, not only the `.database.test` suffix.
 Otherwise a database-backed test remains in the nominal fast packages lane.
+
+The five source files outside configured projects are intentionally explicit script/live-operation
+tests under `apps/web/scripts/**`. Their exclusion is a safety property, not a request to place them
+in the release lane. Batch 0 keeps them visible so future files cannot become silently uncollected.
 
 ## Harness cost map
 

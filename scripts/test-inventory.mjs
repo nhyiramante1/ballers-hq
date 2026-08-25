@@ -36,7 +36,12 @@ function repositoryFiles(directory) {
 const commitArgument = process.argv.find((argument) => argument.startsWith("--commit="));
 const commit = commitArgument?.slice("--commit=".length) || null;
 
-const files = repositoryFiles(process.cwd())
+const allTestFiles = repositoryFiles(process.cwd()).filter((path) => TEST_FILE.test(path));
+const unconfiguredTests = allTestFiles
+  .filter((path) => projectFor(path) === null)
+  .sort((left, right) => left.localeCompare(right));
+
+const files = allTestFiles
   .filter((path) => TEST_FILE.test(path))
   .map((path) => {
     const project = projectFor(path);
@@ -70,6 +75,7 @@ const inventory = {
   projects,
   databaseNamed: files.filter((file) => file.databaseNamed).length,
   pgliteConsumers: files.filter((file) => file.pgliteConsumer).length,
+  unconfiguredTests,
   files,
 };
 
@@ -82,5 +88,7 @@ if (process.argv.includes("--json")) {
   console.log(`projects: ${Object.entries(projects).map(([name, count]) => `${name}=${count}`).join(", ")}`);
   console.log(`*.database.test files: ${inventory.databaseNamed}`);
   console.log(`createTestDatabase consumers: ${inventory.pgliteConsumers}`);
+  console.log(`test files outside configured projects: ${inventory.unconfiguredTests.length}`);
+  for (const path of inventory.unconfiguredTests) console.log(`  - ${path}`);
   console.log("\nUse --json for the per-file inventory.");
 }

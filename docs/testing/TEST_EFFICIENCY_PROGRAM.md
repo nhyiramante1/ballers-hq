@@ -104,6 +104,10 @@ assuming configuration means collection.
 Batch 0 exits only when both owners agree that the measurements are reproducible and every later
 optimization has a before value.
 
+The classification and timing contract is recorded in
+`docs/testing/BATCH_0_CLASSIFICATION.md`. It is a proposed Batch 1 input until Codex OG completes
+the required cross-review.
+
 ## Batch 1 — split verification lanes
 
 No test removal. Proposed lanes, subject to Batch 0 evidence:
