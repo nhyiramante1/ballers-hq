@@ -1,6 +1,6 @@
 # Batch 0 non-database audit — 2026-08-25
 
-Program commit: `c0edfbc28807f1307afc6f9a0e94295035bad841`
+Program commit: `c0edfbc14db7e0144d92d61b73aa72204e45f6e0`
 
 Source state before this report: clean
 
@@ -13,7 +13,7 @@ Scope: non-database tests only; no test deletion, runner change, product change,
 Command:
 
 ```powershell
-node scripts/test-inventory.mjs --commit=c0edfbc28807f1307afc6f9a0e94295035bad841
+node scripts/test-inventory.mjs --commit=c0edfbc14db7e0144d92d61b73aa72204e45f6e0
 ```
 
 Result:
@@ -103,15 +103,17 @@ not recommended.
 
 ## Exact or near-exact evidence overlaps
 
-### 1. Squad discovery aggregate assertion — exact duplicate
+### 1. Squad discovery aggregate assertion — keep
 
 `apps/web/src/app/squad-discovery-is-reachable.test.ts` uses `it.each(ENTRY_POINTS)` to assert all
-three required paths. Its final `keeps all three entry points` test filters the same three sources
-with the same string predicate and asserts the resulting count is three. Any missing route already
-fails its named table row, so the aggregate adds no boundary, mutation, reachability, or diagnostic
-value.
+three required paths. Its final `keeps all three entry points` test also pins the required set's
+cardinality. That is distinct evidence: deleting an entire parameter row and its production entry
+point removes the named test along with the behavior, while the fixed count still fails. The count
+does add maintenance when a legitimate fourth entry point arrives, but it must remain unless the
+required set moves to an independently exhaustive declaration rather than deriving from the same
+array as the parameterized rows.
 
-**Batch 3 candidate:** remove the aggregate test after cross-review; retain the three named rows.
+**Decision:** keep the aggregate test. It is not an exact-overlap removal candidate.
 
 ### 2. RSVP tone source guard — runtime component coverage supersedes it
 
@@ -302,7 +304,7 @@ where that happened.
    setup files; prove at least one real-adapter seam remains.
 3. **Mobile composition additions, High author:** match detail first, then lineup gesture/save,
    account/onboarding, and rating submission. This improves confidence before any deletion.
-4. **Exact-overlap removals, High/High:** squad aggregate, RSVP source block, public assertion
+4. **Exact-overlap removals, High/High:** RSVP source block, public assertion
    self-test, mobile action-status repeats, authenticated positive status repeats, and theme flag
    overlaps—one independent change at a time with mutation notes.
 5. **Measure each change:** use Codex New's cold/warm baseline. Do not claim savings from line count
