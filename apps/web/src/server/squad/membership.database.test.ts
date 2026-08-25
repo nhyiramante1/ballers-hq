@@ -3,14 +3,7 @@ import { accounts, matches, squadMembers, squads, users, venues } from "@campus-
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import {
-  createSquad,
-  isUniqueConstraintViolation,
-  joinSquad,
-  listMySquads,
-  popularSquads,
-  searchSquads,
-} from "./membership";
+import { MAX_POPULAR_SQUADS, createSquad, isUniqueConstraintViolation, joinSquad, listMySquads, popularSquads, searchSquads } from "./membership";
 import { ApiError } from "../errors";
 
 /**
@@ -428,6 +421,13 @@ describe("squad membership against a real database", () => {
       await expect(popularSquads(harness.db, -1)).rejects.toMatchObject({ code: "validation_failed" });
       await expect(popularSquads(harness.db, 1.5)).rejects.toMatchObject({ code: "validation_failed" });
       await expect(popularSquads(harness.db, Number.NaN)).rejects.toMatchObject({ code: "validation_failed" });
+      /**
+       * The ceiling, added on merge. A lower bound alone left `?limit=100000` returning the
+       * whole ranked public index — the very thing the route's session gate exists to withhold.
+       */
+      await expect(popularSquads(harness.db, MAX_POPULAR_SQUADS + 1))
+        .rejects.toMatchObject({ code: "validation_failed" });
+      await expect(popularSquads(harness.db, MAX_POPULAR_SQUADS)).resolves.toBeInstanceOf(Array);
     });
   });
 

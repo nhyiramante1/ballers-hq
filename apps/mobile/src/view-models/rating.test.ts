@@ -156,7 +156,7 @@ describe('the one-decimal stepper — CV-100', () => {
  */
 describe('matchAwaitingRating', () => {
   const match = (id: string, canRate: boolean, hasRatedTeammates?: boolean) =>
-    ({ id, viewer: { canRate, hasRatedTeammates } }) as Parameters<typeof matchAwaitingRating>[0][number];
+    ({ id, viewer: { canRate, hasRatedTeammates } });
 
   it('offers the most recent match the viewer can still rate', () => {
     expect(matchAwaitingRating([match('a', true), match('b', true)])?.id).toBe('a');

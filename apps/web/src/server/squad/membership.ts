@@ -41,6 +41,18 @@ function liveMemberCounts(db: Db) {
 /** A squad name is at most 40 characters, so a longer discovery needle cannot add a match. */
 export const MAX_SQUAD_SEARCH_LENGTH = 40;
 
+/**
+ * **The ceiling `popularSquads` was missing.** The route's own docblock explains that it is
+ * session-gated so as not to *"publish a ranked index of every group in the product"* — but
+ * `limit` arrives from the query string, and the guard only rejected values below 1. Any signed-in
+ * caller could ask for `?limit=100000` and receive exactly the ranked index the gating exists to
+ * withhold, which is the same defect a lower bound alone always leaves.
+ *
+ * Ten rather than three: the caller asks for three, and a ceiling should bound abuse rather than
+ * hard-code one screen's appetite.
+ */
+export const MAX_POPULAR_SQUADS = 10;
+
 export async function listMySquads(db: Db, userId: string): Promise<Squad[]> {
   const counts = liveMemberCounts(db);
   const rows = await db
@@ -149,8 +161,11 @@ export async function popularSquads(db: Db, limit = 3): Promise<SquadSearchResul
   // `limit` crosses the wire as an optional query param, so it needs the same boundary check
   // `searchSquads` gives its own input: a non-finite or non-positive value reaching `.limit()`
   // is a driver-level error with no useful message, not a validation one this caller can act on.
-  if (!Number.isInteger(limit) || limit < 1) {
-    throw new ApiError("validation_failed", "Squad popularity limit must be a positive integer");
+  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_POPULAR_SQUADS) {
+    throw new ApiError(
+      "validation_failed",
+      `Squad popularity limit must be a positive integer no greater than ${MAX_POPULAR_SQUADS}`,
+    );
   }
 
   const hasHostedAMatch = sql<boolean>`exists (

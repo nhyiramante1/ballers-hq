@@ -275,7 +275,7 @@ export default function OnboardingScreen() {
                 <View key={squad.id} style={[styles.card, { borderColor: theme.border }]}>
                   <View style={styles.cardCopy}>
                     <ThemedText type="smallBold">{squad.name}</ThemedText>
-                    <ThemedText type="small" themeColor="textSecondary">@{squad.handle} · {squad.memberCount} members</ThemedText>
+                    <ThemedText type="small" themeColor="textSecondary">@{squad.handle} · {squad.memberCount} {squad.memberCount === 1 ? 'member' : 'members'}</ThemedText>
                   </View>
                   <ActionButton label="Join" disabled={pending} onPress={() => { void join(squad.id); }} />
                 </View>
