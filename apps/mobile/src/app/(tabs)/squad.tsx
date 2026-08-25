@@ -123,6 +123,24 @@ export default function SquadScreen() {
         <ThemedText type="caption" themeColor="primary">SQUAD</ThemedText>
         <View style={styles.eyebrowActions}>
           {/*
+            **CV-128. Inviting had no entry point of its own.** Owner, walking build 13: *"the only
+            place I see an invite is find squad on home page or find in the squads page."* Both of
+            those are *discovery* — for somebody without a squad. The action that grows a squad you
+            already have sat inside Manage, which reads as administration, so the most common
+            social act in the product was the hardest one to find.
+
+            **First, and the only primary here.** Every squad member can invite — `manage.tsx` says
+            so in as many words — so this is not an owner's tool being promoted. Find drops to the
+            default tone rather than competing: CV-124 put it here for reachability, which it keeps.
+          */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Invite a player to this squad"
+            onPress={() => router.push('/squad/manage?invite=1' as never)}
+            style={({ pressed }) => [styles.manage, { borderColor: theme.primary }, pressed && styles.pressed]}>
+            <ThemedText type="smallBold" themeColor="primary">Invite</ThemedText>
+          </Pressable>
+          {/*
             CV-124. The second of three ways into `/squads`, which had none. Beside Manage
             because that is where somebody already looks to act on squads rather than read one,
             and worded "Find" rather than "Join" — the screen it opens also creates.
@@ -132,7 +150,7 @@ export default function SquadScreen() {
             accessibilityLabel="Find a squad to join or create a new one"
             onPress={() => router.push('/squads' as never)}
             style={({ pressed }) => [styles.manage, { borderColor: theme.border }, pressed && styles.pressed]}>
-            <ThemedText type="smallBold" themeColor="primary">Find</ThemedText>
+            <ThemedText type="smallBold">Find</ThemedText>
           </Pressable>
           <Pressable
             accessibilityRole="button"

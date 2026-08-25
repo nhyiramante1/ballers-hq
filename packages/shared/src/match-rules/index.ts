@@ -142,6 +142,33 @@ export function showsInRecent(
  * still ask the server. A test in `apps/web` binds this to `decideRsvp` so the two cannot
  * drift, which is the check that survives a status being added later.
  */
+/**
+ * **When a match is scheduled to be over.** Owner decision 2026-08-25: the things that used to
+ * stop at kickoff — editing the lineup, sharing the match — now run until here instead, which is
+ * already the instant check-in closes at. One boundary in the product rather than three.
+ *
+ * **Written down once because it was already written down four times.** `check-in.ts` computed
+ * `closesAt`, `reminders` computed `attendance_close`, and `mock` computed it twice — all the same
+ * expression, none of them able to tell if another drifted. A rule that decides whether somebody
+ * can still change the teams should not be re-derived per caller.
+ *
+ * **Scheduled, not actual.** Nothing in the product observes a real final whistle, so this is the
+ * only end a match has. A game running long does not extend it, which is correct: the alternative
+ * is a boundary nobody can predict.
+ */
+export function matchScheduledEnd(kickoffAt: Date, durationMin: number): Date {
+  return new Date(kickoffAt.getTime() + durationMin * 60_000);
+}
+
+/** True once a match's scheduled end has passed. The shared closing rule for lineup and sharing. */
+export function isPastScheduledEnd(
+  now: Date,
+  kickoffAt: Date,
+  durationMin: number,
+): boolean {
+  return now >= matchScheduledEnd(kickoffAt, durationMin);
+}
+
 export function acceptsMatchActions(status: MatchStatus): boolean {
   return !CLOSED_STATUSES.includes(status);
 }

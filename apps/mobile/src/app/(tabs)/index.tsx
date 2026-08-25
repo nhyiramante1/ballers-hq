@@ -127,7 +127,7 @@ export default function HomeScreen() {
         <View style={styles.hero}>
           <SquadNextMatch match={next} viewerId={viewerId} onPress={() => router.push(`/match/${next.id}` as never)} />
           <ActionButton label="View match" onPress={() => router.push(`/match/${next.id}` as never)} />
-          {canShareMatch(next.status) && <ShareMatchButton match={next} />}
+          {canShareMatch(next) && <ShareMatchButton match={next} />}
         </View>
       )}
       {rest.length > 0 && (

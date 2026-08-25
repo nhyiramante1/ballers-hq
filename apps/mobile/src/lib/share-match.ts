@@ -1,5 +1,6 @@
 import { SITE_URL } from '@campus-ball/shared/config';
 import { routes, type MatchSummary } from '@campus-ball/shared/contract';
+import { isPastScheduledEnd } from '@campus-ball/shared/match-rules';
 // Moved to the shared package once the web public-match page needed the identical
 // string for "Open in Calvin Ballers" — see the docblock at the shared declaration.
 // Re-exported so every existing import of `publicMatchUrl` from this file keeps working.
@@ -22,8 +23,24 @@ export function ogCardUrl(slug: string): string {
   return new URL(routes.ogCard(slug), SITE_URL).toString();
 }
 
-export function canShareMatch(status: MatchSummary['status']): boolean {
-  return status === 'filling' || status === 'locked' || status === 'at_risk';
+/**
+ * **Sharing runs until the match is scheduled to end — owner 2026-08-25.** It used to stop at
+ * kickoff by way of a status list (`filling | locked | at_risk`), so the moment a match went
+ * `live` the share button vanished from a game people were still arriving at.
+ *
+ * **Expressed as the boundary, not as a second list.** A list would have needed `live` adding to
+ * it, and would then have been a separate thing to keep in step with the lineup and check-in
+ * rules that close at the same instant. `isPastScheduledEnd` is that instant, once.
+ *
+ * `draft` and `cancelled` are excluded on their own terms rather than by time: there is nothing
+ * to share yet, and nothing to share any more.
+ */
+export function canShareMatch(
+  match: Pick<MatchSummary, 'status' | 'kickoffAt' | 'durationMin'>,
+  now: Date = new Date(),
+): boolean {
+  if (match.status === 'draft' || match.status === 'cancelled') return false;
+  return !isPastScheduledEnd(now, new Date(match.kickoffAt), match.durationMin);
 }
 
 export function shareStatusCopy(match: Pick<MatchSummary, 'status' | 'venue' | 'minPlayers' | 'counts'>): string {

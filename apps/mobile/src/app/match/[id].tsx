@@ -199,7 +199,7 @@ export default function MatchDetailScreen() {
           </View>
         )}
       </View>
-      {canShareMatch(match.status) && <ShareMatchButton match={match} />}
+      {canShareMatch(match) && <ShareMatchButton match={match} />}
       {match.notes && <ThemedText>{match.notes}</ThemedText>}
       {error !== null && <View style={styles.error}><ThemedText>{loadFailureMessage(error, 'Could not load this match.')}</ThemedText><ActionButton label="Reload" tone="secondary" onPress={refresh} /></View>}
       {/*

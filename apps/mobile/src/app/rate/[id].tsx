@@ -162,7 +162,23 @@ export default function RateMatchScreen() {
         const isRated = saved[player.id] !== undefined;
         return (
           <View key={player.id} style={styles.row}>
-            <ThemedText>{player.displayName}</ThemedText>
+            <View style={styles.who}>
+              <ThemedText numberOfLines={1}>{player.displayName}</ThemedText>
+              {/*
+                **The rating they already carry — owner 2026-08-25.** You are being asked for a
+                number about somebody with no sense of where they currently stand, which makes a
+                rating a guess against nothing.
+                
+                **This is their published rating, deliberately, and not this match's running
+                average.** The docblock at the top of this screen explains why nothing about *this*
+                match is shown back: `MIN_RATERS_TO_APPLY` is 2 precisely so a rating cannot be
+                attributed to a person, and a live tally here would undo that. The published number
+                is already on their card and their profile, so showing it reveals nothing new.
+              */}
+              {player.rating != null && (
+                <ThemedText type="small" themeColor="textSecondary">Now {player.rating}</ThemedText>
+              )}
+            </View>
             <View style={styles.stars}>
               {STAR_CHOICES.map((stars) => {
                 const filled = stars <= given;
@@ -244,6 +260,9 @@ export default function RateMatchScreen() {
 }
 
 const styles = StyleSheet.create({
+  // `row` is a column (name, then the star strip), so this only groups the name with the
+  // rating beneath it. No `flex` — in a column parent that would stretch the group vertically.
+  who: { minWidth: 0, gap: 1 },
   row: { gap: Spacing.one },
   stars: { flexDirection: 'row' },
   star: {

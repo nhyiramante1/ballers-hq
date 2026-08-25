@@ -336,7 +336,7 @@ describe("saved lineups against a real database", () => {
     expect(stale.lineup.isStale).toBe(true);
   });
 
-  it("enforces host, lock and kickoff boundaries while letting the host choose teams later", async () => {
+  it("enforces host, lock and scheduled-end boundaries while letting the host choose teams later", async () => {
     const unlocked = await seed({ locked: false });
     await expectCode(generateLineup(harness.db, {
       matchId: unlocked.match.id,
@@ -359,11 +359,26 @@ describe("saved lineups against a real database", () => {
       input: { expectedRevision: 0 },
       now: manual.now,
     }), "forbidden");
+    /**
+     * **Kickoff no longer closes the lineup — owner 2026-08-25.** Teams get rearranged after the
+     * whistle, so the boundary moved to the match's scheduled end, which is the same instant
+     * check-in closes at. This used to assert `rsvp_closed` here.
+     */
+    await expect(generateLineup(harness.db, {
+      matchId: manual.match.id,
+      hostId: manual.host.id,
+      input: { expectedRevision: 1 },
+      now: manual.match.kickoffAt,
+    })).resolves.toBe(2);
+
+    const scheduledEnd = new Date(
+      manual.match.kickoffAt.getTime() + manual.match.durationMin * 60_000,
+    );
     await expectCode(generateLineup(harness.db, {
       matchId: manual.match.id,
       hostId: manual.host.id,
-      input: { expectedRevision: 0 },
-      now: manual.match.kickoffAt,
+      input: { expectedRevision: 2 },
+      now: scheduledEnd,
     }), "rsvp_closed");
   });
 

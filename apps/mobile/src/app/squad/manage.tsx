@@ -1,6 +1,6 @@
 import type { PlayerSummary, Squad, SquadMember, SquadPendingInvitation } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
@@ -67,7 +67,18 @@ export default function ManageSquadScreen() {
   const [pendingInvitations, setPendingInvitations] = useState<SquadPendingInvitation[]>([]);
   const [searched, setSearched] = useState(false);
   const [searching, setSearching] = useState(false);
-  const [showInvites, setShowInvites] = useState(false);
+  /**
+   * **Opened directly by the squad tab's Invite action — CV-128.** Inviting lived only inside
+   * this screen, behind a button labelled Manage, so the one action that grows a squad was
+   * filed under administration. The `invite=1` parameter lets that entry point land on the
+   * panel itself rather than on a screen where it still has to be found.
+   *
+   * Initial state only. `chooseSquad` still closes it when the viewer switches squads, which is
+   * right — the panel would otherwise be open against a different roster than the one it opened
+   * for.
+   */
+  const { invite: inviteParam } = useLocalSearchParams<{ invite?: string }>();
+  const [showInvites, setShowInvites] = useState(inviteParam === '1');
   const [showAllMembers, setShowAllMembers] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const [squadName, setSquadName] = useState('');

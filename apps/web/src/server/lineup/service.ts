@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { matchPlayers, matches, profiles, squadMembers, type Db } from "@campus-ball/db";
 import type { GenerateLineupInput, LineupAssignment, SaveLineupInput } from "@campus-ball/shared";
 import { balanceLineup } from "@campus-ball/shared/lineup";
-import { countsAsConfirmed } from "@campus-ball/shared/match-rules";
+import { countsAsConfirmed, isPastScheduledEnd } from "@campus-ball/shared/match-rules";
 
 import { ApiError } from "../errors";
 import { recordEvent, type DbLike } from "../match/repository";
@@ -25,8 +25,16 @@ async function assertWriteAllowed(tx: DbLike, match: MatchRow, actorId: string, 
   if (match.cancelledAt !== null) {
     throw new ApiError("match_cancelled", "This match was cancelled");
   }
-  if (now >= match.kickoffAt) {
-    throw new ApiError("rsvp_closed", "The lineup closes at kickoff");
+  /**
+   * **The lineup stays editable through the match — owner 2026-08-25.** It used to close at
+   * kickoff, which is wrong about football: teams get rearranged after the whistle, and the
+   * person doing the rearranging is exactly the host this guard is protecting the lineup for.
+   *
+   * It closes at the *scheduled end* instead, which is already the instant check-in closes at, so
+   * the product now has one boundary rather than three. See `matchScheduledEnd`.
+   */
+  if (isPastScheduledEnd(now, match.kickoffAt, match.durationMin)) {
+    throw new ApiError("rsvp_closed", "The lineup closes when the match ends");
   }
   if (match.lockedAt === null) {
     throw new ApiError("validation_failed", "The match must lock before teams are generated");

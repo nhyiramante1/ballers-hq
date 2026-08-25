@@ -2,7 +2,7 @@ import { SITE_URL } from '@campus-ball/shared/config';
 import { createMockApi } from '@campus-ball/shared/mock';
 import { describe, expect, it, vi } from 'vitest';
 
-import { buildSharePayload, executeShare, ogCardUrl, publicMatchUrl, shareStatusCopy } from './share-match';
+import { buildSharePayload, canShareMatch, executeShare, ogCardUrl, publicMatchUrl, shareStatusCopy } from './share-match';
 
 async function match(slug: string) {
   const found = (await createMockApi().listMatches()).find((candidate) => candidate.slug === slug);
@@ -48,5 +48,41 @@ describe('match sharing', () => {
     });
     expect(result).toBe('text');
     expect(shareText).toHaveBeenCalledWith(expect.objectContaining({ publicUrl: publicMatchUrl('friday-fill') }));
+  });
+});
+
+/**
+ * Owner 2026-08-25: a match could not be shared after kickoff. It used to be a status list that
+ * stopped at `filling | locked | at_risk`, so the button vanished the moment a match went `live` —
+ * on a game people were still turning up to.
+ */
+describe('canShareMatch', () => {
+  const kickoff = '2026-08-25T18:00:00.000Z';
+  const match = (status: string) =>
+    ({ status, kickoffAt: kickoff, durationMin: 90 }) as Parameters<typeof canShareMatch>[0];
+
+  it('shares a match that has kicked off but is not over', () => {
+    const duringPlay = new Date('2026-08-25T18:45:00.000Z');
+    expect(canShareMatch(match('live'), duringPlay)).toBe(true);
+    expect(canShareMatch(match('locked'), duringPlay)).toBe(true);
+  });
+
+  it('still shares before kickoff', () => {
+    const before = new Date('2026-08-25T17:00:00.000Z');
+    for (const status of ['filling', 'locked', 'at_risk']) {
+      expect(canShareMatch(match(status), before), status).toBe(true);
+    }
+  });
+
+  /** The scheduled end, which is the same instant check-in and the lineup close at. */
+  it('stops exactly at the scheduled end, not at kickoff', () => {
+    expect(canShareMatch(match('live'), new Date('2026-08-25T19:29:59.000Z'))).toBe(true);
+    expect(canShareMatch(match('live'), new Date('2026-08-25T19:30:00.000Z'))).toBe(false);
+  });
+
+  it('never shares a draft or a cancelled match, whatever the clock says', () => {
+    const before = new Date('2026-08-25T17:00:00.000Z');
+    expect(canShareMatch(match('draft'), before)).toBe(false);
+    expect(canShareMatch(match('cancelled'), before)).toBe(false);
   });
 });
