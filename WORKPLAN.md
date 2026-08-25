@@ -189,9 +189,13 @@ and the guest-mode `demoBar` into a three-deep stack of chrome on one screen.
 
 </details>
 
-## 📥 CV-137 — nothing announces the lineup when it becomes final
+## 📥 CV-137 — CLAUDE NEW: nothing announces the lineup when it becomes final
 
-**Found reviewing CV-136 and merged around rather than blocked on**, because the gap predates it.
+**Assigned to Claude New 2026-08-25.** Found reviewing CV-136 and merged around rather than
+blocked on, because the gap predates it.
+
+**Owner instruction, standing: no full suite.** Run the focused suites for the files you touch
+plus both typechecks; the merger runs the full one.
 
 `generateAutomaticLineupOnLock` is what produces the **final** lineup at lock, and it has never
 called `notifyLineupReleased` — not before CV-136 and not after. What CV-136 changed is that
