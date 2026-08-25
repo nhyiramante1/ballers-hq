@@ -719,7 +719,15 @@ export type AddPlayerInput = z.infer<typeof addPlayerInput>;
  * score. One decimal place keeps the control quick while still allowing a considered 4.3.
  */
 export const ratePlayerInput = z.object({
-  stars: z.number().min(1).max(5).multipleOf(0.1),
+  /**
+   * **Increments of 0.05, owner-authorised 2026-08-25.** The rate screen offers a typed value on
+   * football's ten-point scale beside the stars, and the two must land on the same number —
+   * ten-scale halves to stars, so `8.7` is `4.35★`, which tenths reject.
+   *
+   * Widening only admits values; every rating already stored is a multiple of 0.1 and therefore
+   * still valid. `ratings.overall` was widened from `integer` in the same pass to hold them.
+   */
+  stars: z.number().min(1).max(5).multipleOf(0.05),
 });
 export type RatePlayerInput = z.infer<typeof ratePlayerInput>;
 

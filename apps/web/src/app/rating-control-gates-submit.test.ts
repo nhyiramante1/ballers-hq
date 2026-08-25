@@ -32,10 +32,18 @@ import { describe, expect, it } from "vitest";
 const SCREEN = join(process.cwd(), "apps", "mobile", "src", "app", "rate", "[id].tsx");
 
 describe("the rating screen's decimal control", () => {
-  it("delegates the step to the rule rather than adding 0.1 itself", () => {
+  /**
+   * The ±0.1 stepper this guarded was replaced by a typed ten-point box on 2026-08-25 — the owner
+   * judged the stepper insufficient. The guard's point is unchanged and is the reason it exists:
+   * the screen must ask the rule what a typed figure means rather than dividing by two itself.
+   * An inline conversion is how the two surfaces would drift into disagreeing, which is precisely
+   * what the owner asked this feature to prevent.
+   */
+  it("delegates the typed rating to the rule rather than converting it itself", () => {
     const source = readFileSync(SCREEN, "utf8");
 
-    expect(source).toContain("stepStars(");
+    expect(source).toContain("tenScaleRefusal(");
+    expect(source).not.toContain("/ 2)");
   });
 
   it("lets the refusal stop the submit, not merely compute one", () => {

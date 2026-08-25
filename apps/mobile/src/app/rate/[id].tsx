@@ -2,7 +2,7 @@ import type { MatchDetail } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
@@ -13,13 +13,13 @@ import { useTheme } from '@/hooks/use-theme';
 import {
   STAR_CHOICES,
   canRateMatch,
-  canStepStars,
   rateableTeammates,
   ratingsAlreadyGiven,
   ratingStoredNotice,
   starRefusal,
+  starsAsTenScale,
+  tenScaleRefusal,
   starsLabel,
-  stepStars,
 } from '@/view-models/rating';
 
 const BACK = <ActionButton label="Back" tone="secondary" onPress={() => router.back()} />;
@@ -55,6 +55,8 @@ export default function RateMatchScreen() {
   const [viewerUserId, setViewerUserId] = useState<string | null>(null);
   const [saved, setSaved] = useState<Record<string, number>>({});
   const [pending, setPending] = useState<string | null>(null);
+  /** What is currently typed per player, before it is accepted or refused. */
+  const [draft, setDraft] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -105,6 +107,20 @@ export default function RateMatchScreen() {
       setPending(null);
     }
   }, [api, id]);
+
+  /**
+   * Reads the typed ten-point figure and stores it as stars. Silent when the box is untouched or
+   * unchanged, so tabbing past a field nobody edited never writes and never scolds.
+   */
+  const submitTyped = useCallback(async (playerId: string) => {
+    const raw = draft[playerId];
+    if (raw === undefined) return;
+    const parsed = tenScaleRefusal(raw);
+    if ('message' in parsed) { setError(parsed.message); return; }
+    setDraft((current) => { const next = { ...current }; delete next[playerId]; return next; });
+    if (saved[playerId] === parsed.stars) return;
+    await rate(playerId, parsed.stars);
+  }, [draft, rate, saved]);
 
   if (loading) {
     return <Screen pinnedHeader={BACK}><ThemedText themeColor="textSecondary">Loading…</ThemedText></Screen>;
@@ -200,43 +216,43 @@ export default function RateMatchScreen() {
               })}
             </View>
             {/*
-              CV-100. The one-decimal score the owner asked for when this flow was written, and
-              `FUTURE_PRODUCT_BRIEF.md` has carried since: the star tap is the fast path, and
-              this is the opt-in beside it rather than a replacement for it.
+              **The typed ten-point rating — CV-130, owner 2026-08-25.** It replaces the ±0.1
+              stepper, which the owner judged insufficient: *"it should be a box where I can type
+              in the rating like 8.7 … as an alternative to the star clicking."*
 
-              **Shown only once a rating exists**, because ±0.1 has nothing to adjust before
-              then — the first act is still a tap, which is what keeps the fast path fast.
+              **Units, not a second opinion.** Ten-scale halves to stars, so 5★ and 10.0 are the
+              same number reaching the server — the owner's condition, in as many words: *"the
+              same looking rating on both surfaces must be applied the same in the backend."*
+              `ratings.overall` was widened from `integer` and stars from tenths to 0.05 in the
+              same pass, precisely so an odd figure like 8.7 survives storage instead of coming
+              back as 8.6.
 
-              Each press saves, like every star tap on this screen. That is deliberate and not
-              an oversight about chattiness: the screen has no Save button on purpose, because
-              the server's unique `(match, rater, ratee)` makes a second write a correction
-              rather than a duplicate, and a batched draft would create exactly the state this
-              screen refuses — a rating that exists on screen and not in the database.
+              **Available before any rating exists**, unlike the stepper it replaces. A stepper
+              had nothing to adjust until a star was tapped; a box is the alternative path in, so
+              gating it behind the fast path would defeat the point of offering it.
+
+              Saves on submit, like every star tap here — the screen has no Save button on
+              purpose, because the server's unique `(match, rater, ratee)` makes a second write a
+              correction rather than a duplicate.
             */}
-            {isRated && (
-              <View style={styles.stepper}>
-                {([-1, 1] as const).map((direction) => {
-                  const enabled = canStepStars(given, direction) && pending !== player.id;
-                  return (
-                    <Pressable
-                      key={direction}
-                      accessibilityRole="button"
-                      accessibilityLabel={
-                        `${direction === 1 ? 'Increase' : 'Decrease'} ${player.displayName}'s rating by one tenth`
-                      }
-                      accessibilityState={{ disabled: !enabled }}
-                      disabled={!enabled}
-                      onPress={() => { void rate(player.id, stepStars(given, direction)); }}
-                      style={[styles.step, { borderColor: theme.border }]}
-                    >
-                      <ThemedText style={{ color: enabled ? theme.text : theme.border }}>
-                        {direction === 1 ? '+0.1' : '−0.1'}
-                      </ThemedText>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            )}
+            <View style={styles.tenScale}>
+              <ThemedText type="small" themeColor="textSecondary">or type</ThemedText>
+              <TextInput
+                accessibilityLabel={`Type ${player.displayName}'s rating out of 10`}
+                keyboardType="decimal-pad"
+                inputMode="decimal"
+                maxLength={4}
+                editable={pending !== player.id}
+                placeholder="8.7"
+                placeholderTextColor={theme.border}
+                value={draft[player.id] ?? (isRated ? starsAsTenScale(given).toFixed(1) : '')}
+                onChangeText={(text) => setDraft((current) => ({ ...current, [player.id]: text }))}
+                onSubmitEditing={() => { void submitTyped(player.id); }}
+                onBlur={() => { void submitTyped(player.id); }}
+                style={[styles.tenInput, { borderColor: theme.border, color: theme.text }]}
+              />
+              <ThemedText type="small" themeColor="textSecondary">/ 10</ThemedText>
+            </View>
 
             {/*
               Per player, because a single line at the top of the screen said nothing about
@@ -262,6 +278,8 @@ export default function RateMatchScreen() {
 const styles = StyleSheet.create({
   // `row` is a column (name, then the star strip), so this only groups the name with the
   // rating beneath it. No `flex` — in a column parent that would stretch the group vertically.
+  tenScale: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  tenInput: { minWidth: 72, borderWidth: 1, borderRadius: Radius.sm, paddingHorizontal: Spacing.two, paddingVertical: Spacing.one, fontSize: 18, fontWeight: '800', textAlign: 'center' },
   who: { minWidth: 0, gap: 1 },
   row: { gap: Spacing.one },
   stars: { flexDirection: 'row' },

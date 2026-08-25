@@ -4,6 +4,7 @@ import { MAX_RATING, START_RATING } from "../types.js";
 import {
   computePlayerRating,
   displayRating,
+  engineScoreToRatingStars,
   receivedRatingResult,
   ratingMatchWeight,
   ratingStarsToEngineScore,
@@ -49,7 +50,12 @@ describe("ratingStarsToEngineScore", () => {
     expect(ratingStarsToEngineScore(stars)).toBeCloseTo(expected);
   });
 
-  it.each([0.9, 5.1, 4.35, Number.NaN])("refuses invalid star input %s", (stars) => {
+  /**
+   * `4.35` moved from this list to the one below on 2026-08-25: it is `8.7` on the ten-point
+   * scale the owner wanted typeable, and 0.05 increments now admit it. `4.33` does not divide
+   * into 0.05 and is still refused, so the guard has been widened rather than removed.
+   */
+  it.each([0.9, 5.1, 4.33, 4.375, Number.NaN])("refuses invalid star input %s", (stars) => {
     expect(() => ratingStarsToEngineScore(stars)).toThrow(RangeError);
   });
 });
@@ -140,5 +146,27 @@ describe("displayRating", () => {
   it("never shows a number outside the scale", () => {
     expect(displayRating(99.6)).toBe(99);
     expect(displayRating(50.4)).toBe(50);
+  });
+});
+
+describe('the typed ten-point scale', () => {
+  /**
+   * The owner's rule: *"the same looking rating on both surfaces must be applied the same in the
+   * backend"* — 5★ is 10.0 and 2★ is 4.0, so ten-scale simply halves to stars.
+   */
+  it('accepts every tenth of the ten-point scale, including the odd ones', () => {
+    for (let ten = 2.0; ten <= 10.0 + 1e-9; ten = Math.round((ten + 0.1) * 10) / 10) {
+      const stars = ten / 2;
+      expect(() => ratingStarsToEngineScore(stars), `${ten}/10`).not.toThrow();
+    }
+  });
+
+  /** The reason `ratings.overall` was widened: 81 values could not survive 50 integer slots. */
+  it('round-trips every one of them through the engine score', () => {
+    for (let ten = 2.0; ten <= 10.0 + 1e-9; ten = Math.round((ten + 0.1) * 10) / 10) {
+      const stars = Math.round((ten / 2) * 100) / 100;
+      const recovered = engineScoreToRatingStars(ratingStarsToEngineScore(stars));
+      expect(Math.round(recovered * 2 * 10) / 10, `${ten}/10`).toBe(ten);
+    }
   });
 });

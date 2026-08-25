@@ -1,0 +1,1 @@
+ALTER TABLE "ratings" ALTER COLUMN "overall" SET DATA TYPE double precision;

@@ -93,6 +93,18 @@ export const PRIOR_WEIGHT = 1;
 /** Player-facing rating input bounds; keep scale conversion derived from this pair. */
 export const STARS_MIN = 1;
 export const STARS_MAX = 5;
+/**
+ * **The smallest step a rating may move — 0.05, owner-authorised 2026-08-25.**
+ *
+ * It was 0.1. The owner wants a typed `x.x` box on football's conventional ten-point scale as an
+ * alternative to tapping stars, and insisted the two agree exactly: *"the same looking rating on
+ * both surfaces must be applied the same in the backend."* Ten-scale halves to stars, so `8.7`
+ * is `4.35★` — which 0.1 increments reject outright.
+ *
+ * `ratings.overall` was widened from `integer` in the same pass, because 0.05 gives 81 star
+ * values and the 50–99 engine scale offered only 50 integer slots to hold them.
+ */
+export const STARS_STEP = 0.05;
 
 /** Below this many completed matches a player's rating is provisional. */
 export const PROVISIONAL_MATCHES = 3;

@@ -103,8 +103,41 @@ export function rateableTeammates(
 export function starRefusal(stars: number): string | null {
   if (!Number.isFinite(stars)) return 'Pick a rating.';
   if (stars < 1 || stars > 5) return 'A rating is between 1 and 5 stars.';
-  if (Math.round(stars * 10) !== stars * 10) return 'Ratings go in tenths of a star.';
+  // 0.05 since 2026-08-25, so the typed ten-point value (which halves to stars) always lands on
+  // a legal figure. `Math.round` first because 8.7 / 2 is 4.35 only approximately in binary.
+  if (Math.round(stars * 1000) % 50 !== 0) return 'Ratings go in steps of 0.1 out of 10.';
   return null;
+}
+
+/** The ten-point figure a star rating is shown as: 5★ is 10.0 and 2★ is 4.0. */
+export function starsAsTenScale(stars: number): number {
+  return Math.round(stars * 2 * 10) / 10;
+}
+
+/**
+ * **Reads what somebody typed into the ten-point box — CV-130.**
+ *
+ * The owner wanted football's conventional notation available beside the stars, and was explicit
+ * that the two must agree: *"the same looking rating on both surfaces must be applied the same in
+ * the backend."* So this is only a change of units — ten-scale halves to stars — never a second
+ * opinion about what a rating is worth.
+ *
+ * **The floor is 2.0, not 0.** `STARS_MIN` is 1, so one star is the worst rating the scale can
+ * express and `2.0/10` is its ten-point name. A box captioned "/10" that quietly accepted `1.5`
+ * would be promising a range the rest of the product cannot store; refusing it and saying so is
+ * the honest half of offering the control at all.
+ */
+export function tenScaleRefusal(raw: string): { stars: number } | { message: string } {
+  const trimmed = raw.trim();
+  if (trimmed === '') return { message: 'Type a rating out of 10.' };
+  if (!/^\d{1,2}(\.\d)?$/.test(trimmed)) return { message: 'Use a number like 8.7.' };
+  const ten = Number(trimmed);
+  if (ten < STARS_MIN * 2 || ten > STARS_MAX * 2) {
+    return { message: `A rating is between ${(STARS_MIN * 2).toFixed(1)} and ${(STARS_MAX * 2).toFixed(1)}.` };
+  }
+  const stars = Math.round((ten / 2) * 100) / 100;
+  const refusal = starRefusal(stars);
+  return refusal ? { message: refusal } : { stars };
 }
 
 /**

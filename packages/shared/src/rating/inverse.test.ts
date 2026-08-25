@@ -67,9 +67,12 @@ describe('the star ↔ engine round trip', () => {
     for (const gap of gaps) expect(gap).toBeGreaterThan(1);
   });
 
-  it('refuses a value off the tenths grid rather than rounding it into one', () => {
-    // 4.25 is between two admissible ratings. Accepting it would store a score nobody chose.
-    expect(() => ratingStarsToEngineScore(4.25)).toThrow(RangeError);
+  it('refuses a value off the grid rather than rounding it into one', () => {
+    // The grid became 0.05 on 2026-08-25 so the owner's typed ten-point figures land on it —
+    // 4.25 is 8.5/10 and is now admissible, where it was not before. 4.23 is still between two
+    // ratings, and accepting it would store a score nobody chose.
+    expect(() => ratingStarsToEngineScore(4.25)).not.toThrow();
+    expect(() => ratingStarsToEngineScore(4.23)).toThrow(RangeError);
     expect(() => ratingStarsToEngineScore(0.9)).toThrow(RangeError);
     expect(() => ratingStarsToEngineScore(5.1)).toThrow(RangeError);
   });

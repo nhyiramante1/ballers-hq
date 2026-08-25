@@ -5,9 +5,10 @@ import {
   PRIOR_WEIGHT,
   RATER_SHRINK,
   RATING_WINDOW_MATCHES,
-  START_RATING,
   STARS_MAX,
   STARS_MIN,
+  STARS_STEP,
+  START_RATING,
 } from "../types";
 import type { ReceivedRatingResult } from "../contract";
 
@@ -16,6 +17,9 @@ export type MatchRatingAggregate = {
   score: number;
   raterCount: number;
 };
+
+/** 20. The integer number of legal steps in one star, so rounding never multiplies 0.05 back. */
+const STEPS_PER_STAR = Math.round(1 / STARS_STEP);
 
 function clamp(value: number, minimum: number, maximum: number): number {
   return Math.min(maximum, Math.max(minimum, value));
@@ -33,10 +37,10 @@ export function ratingStarsToEngineScore(stars: number): number {
     !Number.isFinite(stars) ||
     stars < STARS_MIN ||
     stars > STARS_MAX ||
-    !Number.isInteger(stars * 10)
+    !Number.isInteger(Math.round(stars * 1000) / 50)
   ) {
     throw new RangeError(
-      `stars must be between ${STARS_MIN.toFixed(1)} and ${STARS_MAX.toFixed(1)} in one-decimal increments`,
+      `stars must be between ${STARS_MIN.toFixed(1)} and ${STARS_MAX.toFixed(1)} in increments of ${STARS_STEP}`,
     );
   }
 
@@ -66,7 +70,10 @@ export function engineScoreToRatingStars(score: number): number {
     (score - MIN_RATING) * (STARS_MAX - STARS_MIN)
     / (MAX_RATING - MIN_RATING)
   );
-  return Math.round(stars * 10) / 10;
+  // Divide, never multiply back: `Math.round(1.2 / 0.05) * 0.05` is `1.2000000000000002`, because
+  // 0.05 has no exact binary form. Scaling by the integer number of steps and dividing keeps every
+  // legal star value exactly representable, which the round-trip test asserts value by value.
+  return Math.round(stars * STEPS_PER_STAR) / STEPS_PER_STAR;
 }
 
 /**

@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { MatchDetail, MatchPlayer } from '@campus-ball/shared/contract';
 
-import { canRateMatch, canStepStars, matchAwaitingRating, rateableTeammates, starRefusal, starsLabel, stepStars } from './rating';
+import {
+  canRateMatch,
+  canStepStars,
+  matchAwaitingRating,
+  rateableTeammates,
+  starRefusal,
+  starsAsTenScale,
+  starsLabel,
+  stepStars,
+  tenScaleRefusal,
+} from './rating';
 
 const player = (overrides: Partial<MatchPlayer> & { id: string }): MatchPlayer =>
   ({
@@ -94,9 +104,15 @@ describe('starRefusal', () => {
     expect(starRefusal(5.1)).not.toBeNull();
   });
 
-  /** `multipleOf(0.1)` on the contract. Asserted because floating point makes it easy to break. */
+  /**
+   * `multipleOf(0.05)` on the contract since 2026-08-25. Asserted because floating point makes
+   * it easy to break — and `3.25` moved from refused to accepted in that pass, since it is
+   * `6.5/10` on the ten-point scale the owner wanted typeable.
+   */
   it('refuses a precision the server would reject', () => {
-    expect(starRefusal(3.25)).toBe('Ratings go in tenths of a star.');
+    expect(starRefusal(3.25)).toBeNull();
+    expect(starRefusal(3.23)).toBe('Ratings go in steps of 0.1 out of 10.');
+    expect(starRefusal(4.375)).toBe('Ratings go in steps of 0.1 out of 10.');
   });
 
   it('refuses a missing value rather than sending NaN', () => {
@@ -176,5 +192,41 @@ describe('matchAwaitingRating', () => {
   /** An older server omits the field; a prompt that shows is better than a match nobody rates. */
   it('treats an absent answer as not yet rated', () => {
     expect(matchAwaitingRating([match('a', true, undefined)])?.id).toBe('a');
+  });
+});
+
+/**
+ * CV-130. The owner wanted football's conventional notation beside the stars and was explicit
+ * that the two must agree: *"the same looking rating on both surfaces must be applied the same
+ * in the backend."* So this is a change of units, never a second opinion.
+ */
+describe('tenScaleRefusal', () => {
+  it('halves the ten-point figure to stars, so 10.0 is five stars and 4.0 is two', () => {
+    expect(tenScaleRefusal('10.0')).toEqual({ stars: 5 });
+    expect(tenScaleRefusal('4.0')).toEqual({ stars: 2 });
+    expect(tenScaleRefusal('2')).toEqual({ stars: 1 });
+  });
+
+  /** The whole reason the column and the contract were widened in the same pass. */
+  it('accepts an odd tenth like 8.7, which tenths of a star could not express', () => {
+    expect(tenScaleRefusal('8.7')).toEqual({ stars: 4.35 });
+  });
+
+  /** STARS_MIN is 1, so one star is the worst rating the scale can hold and 2.0 is its name. */
+  it('refuses anything below 2.0 rather than promising a range it cannot store', () => {
+    expect(tenScaleRefusal('1.5')).toMatchObject({ message: expect.stringContaining('2.0') });
+    expect(tenScaleRefusal('0')).toMatchObject({ message: expect.stringContaining('2.0') });
+    expect(tenScaleRefusal('10.5')).toMatchObject({ message: expect.stringContaining('10.0') });
+  });
+
+  it('refuses what is not a one-decimal number', () => {
+    expect(tenScaleRefusal('8.75')).toMatchObject({ message: expect.any(String) });
+    expect(tenScaleRefusal('eight')).toMatchObject({ message: expect.any(String) });
+    expect(tenScaleRefusal('')).toMatchObject({ message: expect.any(String) });
+  });
+
+  it('round-trips a stored rating back to the figure that was typed', () => {
+    const parsed = tenScaleRefusal('8.7');
+    expect('stars' in parsed && starsAsTenScale(parsed.stars)).toBe(8.7);
   });
 });

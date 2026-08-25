@@ -481,7 +481,19 @@ export const ratings = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
 
-    overall: integer("overall").notNull(),
+    /**
+     * **Widened from `integer` on 2026-08-25, owner-authorised.**
+     *
+     * The engine scale runs 50–99, so an integer column offered exactly 50 distinct values. That
+     * was enough while a rating was one of 41 star values (1.0–5.0 in tenths), and it is why
+     * `engineScoreToRatingStars` could promise a lossless round trip. The owner's typed `x.x`
+     * input needs 0.05-star increments — 81 values — and 81 does not fit in 50: measured, 31 of
+     * them collided, so somebody typing `2.1` would come back to `2.2`.
+     *
+     * The limit was the column, not the arithmetic. Widening changes no stored value, since every
+     * integer is already exactly representable here.
+     */
+    overall: doublePrecision("overall").notNull(),
     note: text("note"),
 
     // Reserved for a possible future split into attributes if single-number ratings

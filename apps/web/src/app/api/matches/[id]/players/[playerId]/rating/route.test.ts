@@ -59,10 +59,15 @@ describe("rating route", () => {
     });
   });
 
-  it("rejects a body outside the one-decimal star contract before the service", async () => {
+  /**
+   * 4.35 is 8.7 on the ten-point scale and became admissible on 2026-08-25, so the refused value
+   * moved to one that is still off the 0.05 grid. The point of the test is unchanged: the route
+   * refuses a malformed rating before the service is reached.
+   */
+  it("rejects a body outside the star contract before the service", async () => {
     const response = await POST(new Request("https://ball.example/rating", {
       method: "POST",
-      body: JSON.stringify({ stars: 4.35 }),
+      body: JSON.stringify({ stars: 4.33 }),
       headers: { "content-type": "application/json" },
     }), {
       params: Promise.resolve({
