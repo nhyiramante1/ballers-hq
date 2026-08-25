@@ -1,5 +1,65 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-24 🔴 CV-121 — the formation drag still does not work, **and CV-119's brief was mine to get wrong.**
+
+**Owner, after CV-119 merged: *"still can't drag the player I have selected on the formation tab"*,
+with the pitch on screen and a player selected.**
+
+### The briefing error, first
+
+The owner's original words were *"I still can't move a player around the formation **pitch** to
+different sections without selecting from the drop down list"* — **and then** *"would want to be
+able to drag and drop cards on the formation list view **as well**."* Two surfaces. I dispatched
+CV-119 as list-only and wrote *"the pitch already has drag arbitration… it works. Do not touch the
+pitch."*
+
+**Codex New did exactly as briefed and the brief was wrong.** CV-119's list work is sound and stays.
+This row is the half I excluded.
+
+### What is already verified — do not re-derive
+
+```
+pitch HAS drag        formation-pitch.tsx:153 PanResponder, 7px threshold on
+                      onMoveShouldSetPanResponder AND ...Capture
+interaction wired     playerInteraction is passed unconditionally for every player
+                      (lineup/[id].tsx:408), so `interaction !== undefined` always holds —
+                      selection is NOT a precondition for the drag
+touchAction set       formation-pitch.tsx:187 sets it on web when interaction exists
+web path differs      onPanResponderMove RETURNS EARLY on web (formation-pitch.tsx:163).
+                      Movement instead comes from a window pointermove tracker installed by
+                      beginDrag (lineup/[id].tsx:244-257) writing webDragPoint.current
+```
+
+**The owner is testing in the browser preview**, so the web path is the one failing. The pitch and
+the list now use two different mechanisms — CV-119 moved the list to Gesture Handler with a 220 ms
+hold, the pitch still uses PanResponder plus a manual pointer tracker.
+
+### Start here rather than reading more
+
+`beginDrag` logs `console.info('[lineup-drag] started', { matchId, playerId, generation })`
+(`lineup/[id].tsx:239`). **The first question is whether it fires at all** when the owner drags a
+pitch marker in the browser:
+
+- **it does not fire** → the gesture never wins. PanResponder is losing to the enclosing ScrollView,
+  which is precisely the race CV-119 diagnosed for the list, unfixed here. The list's fix is the
+  shape to reuse
+- **it fires but nothing moves** → the window `pointermove` tracker is not landing, or
+  `moveDrag`/`measureTargets` is resolving after the generation check
+
+**Static analysis is exhausted** — the obvious causes are all already correct, which is why this
+needs the running app rather than another read.
+
+**Consider making both surfaces use one mechanism.** Two drag implementations on one screen, one
+Gesture Handler and one PanResponder-plus-manual-tracker, is a maintenance trap even once this
+works.
+
+### Owner instruction
+
+**Targeted suites only, not the full serial run**, for this and the other visual work in flight.
+And **verify by starting the dev server**, not by a green suite: CV-120 shipped with 178 files
+passing while the app would not compile at all.
+
+
 ## 2026-08-24 ✅ CODEX OG — CV-118: manage-tab actions now read as controls
 
 `View profile` now uses the same secondary `ActionButton` treatment as the squad roster instead of
