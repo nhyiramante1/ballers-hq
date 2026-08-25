@@ -8,6 +8,7 @@ import { ThemedText } from '@/components/themed-text';
 import { SquadSelector } from '@/components/squad/squad-selector';
 import { ActionButton } from '@/components/ui/action-button';
 import { Avatar } from '@/components/ui/avatar';
+import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
 import { PlayerBadge } from '@/components/player/player-badge';
 import { showsFoundingBadge } from '@/view-models/founding-member';
 import { SquadRoleMark } from '@/components/player/squad-role-mark';
@@ -17,7 +18,26 @@ import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
 import { readSelectedSquad, writeSelectedSquad } from '@/lib/selected-squad-store';
 import { resolveSelectedSquad, showsSquadSwitcher } from '@/view-models/selected-squad';
+import { tabScreenState } from '@/view-models/tab-screen-state';
 import { squadNameRefusal } from '@campus-ball/shared/squad';
+
+export function manageSquadForegroundState({
+  loading,
+  hasSquad,
+  hasError,
+}: {
+  loading: boolean;
+  hasSquad: boolean;
+  hasError: boolean;
+}) {
+  return tabScreenState({
+    // Keep a settled roster visible while a focus refresh runs. Only an unresolved screen needs
+    // the loading foreground; otherwise every tab return would flash back to an empty page.
+    loading: loading && !hasSquad,
+    signedOut: false,
+    hasError,
+  });
+}
 
 export function ManageProfileButton({ displayName, onPress }: {
   displayName: string;
@@ -87,6 +107,7 @@ export default function ManageSquadScreen() {
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
   const loadSquad = useCallback(async (selected: Squad) => {
     const [roster, invitations] = await Promise.all([
@@ -100,6 +121,7 @@ export default function ManageSquadScreen() {
   }, [api]);
 
   const load = useCallback(async () => {
+    setLoading(true);
     setError(null);
     try {
       const mine = await api.listMySquads();
@@ -109,6 +131,8 @@ export default function ManageSquadScreen() {
       await loadSquad(selected);
     } catch (caught) {
       setError(caught instanceof ApiClientError ? caught.message : 'Could not load squad management.');
+    } finally {
+      setLoading(false);
     }
   }, [api, loadSquad]);
 
@@ -133,6 +157,15 @@ export default function ManageSquadScreen() {
     () => new Set(pendingInvitations.map((invitation) => invitation.invitee.id)),
     [pendingInvitations],
   );
+  const foregroundState = manageSquadForegroundState({
+    loading,
+    hasSquad: squad !== null,
+    hasError: error !== null,
+  });
+
+  if (foregroundState === 'loading') {
+    return <CenteredLoadingScreen label="Loading squad…" />;
+  }
 
   async function search() {
     const term = query.trim();
@@ -255,7 +288,9 @@ export default function ManageSquadScreen() {
 
       {error && <ThemedText themeColor="warning">{error}</ThemedText>}
       {notice && <ThemedText themeColor="primary">{notice}</ThemedText>}
-      {!squad && !error && <ThemedText themeColor="textSecondary">Choose a squad first.</ThemedText>}
+      {foregroundState === 'ready' && !squad && (
+        <ThemedText themeColor="textSecondary">Choose a squad first.</ThemedText>
+      )}
 
       {squad && (
         <>

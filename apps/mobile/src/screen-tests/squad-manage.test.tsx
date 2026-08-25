@@ -32,6 +32,7 @@ vi.mock('@/components/themed-text', () => ({ ThemedText: 'themed-text' }));
 vi.mock('@/components/squad/squad-selector', () => ({ SquadSelector: 'squad-selector' }));
 vi.mock('@/components/ui/action-button', () => ({ ActionButton: 'action-button' }));
 vi.mock('@/components/ui/avatar', () => ({ Avatar: 'avatar' }));
+vi.mock('@/components/ui/loading-ball', () => ({ CenteredLoadingScreen: 'centered-loading-screen' }));
 vi.mock('@/components/player/squad-role-mark', () => ({ SquadRoleMark: 'squad-role-mark' }));
 vi.mock('@/components/ui/screen', () => ({ Screen: 'screen' }));
 vi.mock('@/hooks/use-match-api', () => ({ useMatchApi: vi.fn() }));
@@ -45,7 +46,11 @@ vi.mock('@/view-models/selected-squad', () => ({
   showsSquadSwitcher: vi.fn(),
 }));
 
-import { ManageProfileButton, RemoveMemberButton } from '@/app/squad/manage';
+import {
+  ManageProfileButton,
+  manageSquadForegroundState,
+  RemoveMemberButton,
+} from '@/app/squad/manage';
 
 type ButtonProps = {
   accessibilityLabel?: string;
@@ -80,5 +85,19 @@ describe('squad management member controls', () => {
     expect(confirming.props).toMatchObject({ label: 'Tap again to remove', tone: 'dangerSoft', disabled: true });
     firstTap.props.onPress();
     expect(onPress).toHaveBeenCalledOnce();
+  });
+});
+
+describe('squad management foreground state', () => {
+  it('does not call an unresolved squad selection empty', () => {
+    expect(manageSquadForegroundState({ loading: true, hasSquad: false, hasError: false }))
+      .toBe('loading');
+    expect(manageSquadForegroundState({ loading: false, hasSquad: false, hasError: false }))
+      .toBe('ready');
+  });
+
+  it('keeps a settled squad visible during focus refreshes', () => {
+    expect(manageSquadForegroundState({ loading: true, hasSquad: true, hasError: false }))
+      .toBe('ready');
   });
 });
