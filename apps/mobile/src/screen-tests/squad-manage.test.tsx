@@ -69,13 +69,15 @@ describe('squad management member controls', () => {
     expect(onPress).toHaveBeenCalledOnce();
   });
 
-  it('uses a warning button for recoverable removal and preserves the second-tap confirmation', () => {
+  it('uses a warning button for the recoverable first tap, red for the committing second tap', () => {
     const onPress = vi.fn();
     const firstTap = RemoveMemberButton({ confirming: false, disabled: false, onPress }) as ReactElement<ButtonProps>;
     const confirming = RemoveMemberButton({ confirming: true, disabled: true, onPress }) as ReactElement<ButtonProps>;
 
     expect(firstTap.props).toMatchObject({ label: 'Remove member', tone: 'warning', disabled: false });
-    expect(confirming.props).toMatchObject({ label: 'Tap again to remove', tone: 'warning', disabled: true });
+    // Owner-reported 2026-08-24: the confirmation step should read red like this app's other
+    // red tones. `dangerSoft`, not `danger` — removal is still recoverable by re-invite.
+    expect(confirming.props).toMatchObject({ label: 'Tap again to remove', tone: 'dangerSoft', disabled: true });
     firstTap.props.onPress();
     expect(onPress).toHaveBeenCalledOnce();
   });
