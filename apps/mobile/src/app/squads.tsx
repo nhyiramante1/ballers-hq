@@ -231,9 +231,32 @@ export default function SquadsScreen() {
                   */}
                   {/* Absent on the legacy squad — `canLeaveSquad` is the constant the server
                       refuses on, so the control cannot offer what the server would reject. */}
+                  {/*
+                    **Tones, and a way back out — owner 2026-08-25.**
+
+                    Leaving is amber at rest and red once armed. It used to be `secondary` then
+                    `warning`, which said "ordinary control" about the one action here that
+                    removes you from a squad, and then said "risk" about the confirmation that
+                    actually performs it. Green means live, amber means risk, red means danger —
+                    so an armed, irreversible leave is the red case, not the amber one.
+
+                    **The confirmation had no exit**, which is the same trap `manage.tsx` fixed
+                    for Remove member: once armed, the only ways out were completing a leave you
+                    may have opened by accident, or navigating away. Cancel appears only while
+                    armed, so the resting row keeps its single control.
+                  */}
+                  {leaving === squad.id && (
+                    <ActionButton
+                      label="Cancel"
+                      tone="secondary"
+                      disabled={pending}
+                      accessibilityLabel={`Cancel leaving ${squad.name}`}
+                      onPress={() => setLeaving(null)}
+                    />
+                  )}
                   <ActionButton
                     label={leaving === squad.id ? 'Tap again to leave' : 'Leave'}
-                    tone={leaving === squad.id ? 'warning' : 'secondary'}
+                    tone={leaving === squad.id ? 'danger' : 'warning'}
                     disabled={pending}
                     onPress={() => { void leave(squad.id); }}
                   />

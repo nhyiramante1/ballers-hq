@@ -120,6 +120,46 @@ and the guest-mode `demoBar` into a three-deep stack of chrome on one screen.
 
 </details>
 
+## 📥 CV-136 — CODEX OG: the lineup should fill before the match locks
+
+**Owner, 2026-08-25:** *"maybe when the match creator selects auto generate lineup the lineup
+should start filling before the match is locked instead of lineup not ready… the last person may
+tap in late and so the lineup may always not be ready until close to match start time and the
+owner is gated from doing a lineup when just one person is not showing up."*
+
+**The gate is `lineup/service.ts:39`** — `if (match.lockedAt === null) throw validation_failed
+"The match must lock before teams are generated"`. So a host with `teamMode: "auto"` and one
+missing player sees *"Lineup not ready"* right up until kickoff, which is the moment the lineup
+stops being useful.
+
+**What the owner asked for, in three parts:**
+
+1. A host on an unfilled match can generate — the lock stops being the precondition.
+2. The formation renders instead of the "not ready" placeholder, carrying a **transitional label**
+   that says it is provisional. `formation-pitch.tsx` already has an `editing` mode that keeps the
+   full pitch visible before the first assignment; that is the shape to reuse, not a new one.
+3. It re-generates as more people tap in.
+
+**On part 3, use the seam that exists.** `matchDetail.lineup.isStale` is already *"true when the
+confirmed roster no longer matches the roster last saved"* (`service.ts:495`). Roster drift is
+therefore already detected and already surfaced — *"Lineup needs refreshing after a roster
+change."* Do not build a second mechanism to notice the same fact.
+
+**Recommendation, and the owner has the final call: regenerate automatically only while the match
+is unlocked.** Once a lineup has been released to a squad, silently rearranging it is a different
+act — people have seen their team, and `notifyLineupReleased` exists precisely because that moment
+matters. Before lock the lineup is provisional and nobody has been told; after lock, prefer the
+existing stale prompt so a human decides. **Whatever you choose, write down which and why.**
+
+**Do not let a provisional lineup look final.** The distinction between "these are the teams" and
+"these are the teams so far" is the whole risk in this change; if the screen cannot tell those
+apart, the feature has made things worse rather than better.
+
+**Owner instruction, standing: no full suite. Focused suites for the files you touch, plus the
+typechecks.**
+
+---
+
 ## 📣 OWNER WALKTHROUGH ROUND 2, 2026-08-25 — **CV-132 to CV-135, split three ways.**
 
 Owner is mid device pass on build 13. **Claude OG has already shipped the two small ones** — the
