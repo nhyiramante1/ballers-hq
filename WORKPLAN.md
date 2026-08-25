@@ -1,5 +1,155 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-24 📣 OWNER PREVIEW PASS 2 — **four owner decisions recorded, three lanes dispatched (CV-123/124/125), and one fix that was wrong twice.** Claude New.
+
+**Owner reviewed the preview again and reported five things.** Two were mine to fix and are on
+`claude-new/cv-122-preview-followups` at `106c0fa` (**pending — the CV-122 merge at `24c2ee5`
+took only the first commit; this one is still queued**). Three are dispatched below. The
+remaining item needs an asset from the owner and is parked with a request.
+
+### ⚠️ The centring fix was wrong twice, and the reason generalises
+
+**Owner reported "Remove member is not centred". I stretched the *column*. That was never the
+problem.** A `Pressable` with `justifyContent`/`alignItems: 'center'` centres the text **block**;
+it says nothing about how lines sit **inside** that block. Both manage-tab labels wrap in a 128pt
+column, so their second line rendered hard against the block's left edge — the button was always
+centred, its second line was not. `textAlign: 'center'` on the label is the fix.
+
+**The generalisable part: when a fix does not take, check whether it was aimed at the right
+axis before applying more of the same.** Two rounds of column geometry could never have moved a
+line inside a text block. Now pinned in `action-button.test.tsx` and **mutation-checked** —
+strip `textAlign` and the test fails.
+
+**Also fixed: the removal confirmation had no way out.** Once the button turned red the only
+exits were completing a removal you may have opened by accident, or leaving the screen. A
+`Cancel` control now takes the role-control slot for the confirming row — same slot, so the card
+does not change height, and it stops the UI offering "Make manager" and "Tap again to remove"
+about one person simultaneously.
+
+### 🔴 Not verified in a browser, and nobody should assume otherwise
+
+**This worktree cannot run the mobile app** — `expo-location` is not installed here, so
+`expo start` dies at config resolution. `pnpm install` was **not** run: the handoff records that
+check removing the modules directory twice, and this is not the session to find out if it is
+fixed.
+
+**The dev server on `:8092` serves `campus-ball-og`, not this worktree** (verified from the
+process command line, not assumed). Ports 8091–8095 are all held by other seats. **Reading a
+preview served from another agent's tree and calling it verification is exactly the instrument
+error this board keeps paying for**, so it was not done. Whoever has a working mobile worktree
+should eyeball the manage tab; it is a two-line style change and a control swap, and
+`DEVICE_PASS.md` is the right home for it.
+
+---
+
+### ✅ Four owner decisions, recorded the day they were made
+
+```
+theme switch     a persistent app header carries it on phone. The sun icon the owner sees
+                 is app-tabs.web.tsx, which React Native never resolves on a device — so
+                 today the ONLY phone route to it is Profile > Account > APPEARANCE
+squad discovery  ALL THREE entry points: the Choose-squad modal, the Squad tab, and Home's
+                 empty state
+player card      another player's card gets the FULL jersey, same treatment as your own
+manager icon     a real asset, no circle, transparent — see the parked row at the end
+```
+
+**Answered without dispatching — the player search already exists.** The owner asked how hard it
+would be to add player search for inviting people to a squad. **It is built and shipping**:
+`manage.tsx:131` calls `api.searchPlayers`, which is unscoped across all players, and it is the
+"Invite members / INVITE" panel visible in the owner's own screenshot. Nothing to do.
+
+---
+
+## 📥 CV-123 — CLAUDE NEW: the persistent app header, and the phone's only theme switch
+
+**Owner decision: a persistent header carrying the theme toggle.** `ThemeToggle` is mounted in
+exactly two places — `app-tabs.web.tsx` and `account.tsx` — and **React Native never resolves a
+`.web.tsx` on a device**, so on a phone the control exists only three levels deep in Account.
+`account.tsx`'s own docblock already says this in as many words; the gap was known and never
+closed.
+
+**Verified before dispatching, because CV-51's entry says otherwise and is stale:**
+`theme-store.ts:157` now reads *"No longer reached on native — `createDefaultThemeStore` now
+prefers the secure store there"*. So `persists` is **true** on device and `ThemeToggle` will
+actually render rather than hiding itself. The old "built, persisted and unreachable" caveat is
+resolved; do not re-derive it.
+
+**Mine because it is app shell** — a header spans every screen and lands next to `screen.tsx`,
+which is a shared primitive. Keep `account.tsx`'s copy: a settings screen listing Theme beside
+the other preferences is not a duplicate, it is where someone looks deliberately.
+
+**Attack:** every pinned pixel is paid on every screen forever — `screen.tsx`'s own `pinnedHeader`
+comment makes exactly this argument. Do not let the header push `Screen`'s existing `pinnedHeader`
+and the guest-mode `demoBar` into a three-deep stack of chrome on one screen.
+
+## 📥 CV-124 — CLAUDE OG: squad discovery is built and unreachable. **Three entry points, owner's call.**
+
+**`/squads` is a complete, working surface** — search, join, create, with `searchSquads` and
+`joinSquad` both wired — and **the only link to it in the entire app is the "Done" button on the
+leave-squad confirmation** (`squad/leave/[id].tsx:58`). You can reach the find-a-squad screen only
+by leaving a squad first. Its own docblock calls it *"the surface the product has been missing"*,
+which it still is, because nothing points at it.
+
+**This is §12's standing rule landing again — name the path a person walks to reach a feature
+before calling it done.** The route, the client methods and the screen all exist and pass their
+tests. No test asks whether anybody arrives.
+
+**Owner picked all three:**
+
+```
+components/squad/squad-selector.tsx   a last row in the Choose-squad sheet, "+ Find a squad"
+app/(tabs)/squad.tsx                  a control near Manage
+app/(tabs)/index.tsx                  an entry from Home's signed-in empty state
+```
+
+**Yours because all three are screens.** None collides with CV-123 (shell) or CV-125
+(`player/[id].tsx`). The owner's own words for the first one: *"maybe a plus as the last icon in
+the squad list that allows you to search for already existing squads"*.
+
+**Attack:** Home's empty state is the one with a rule attached — `page.tsx`'s docblock and QUESTIONS
+§5 both hold that **a dead call-to-action is worse than no button**. Point it at `/squads`, which
+is real, and it stays honest.
+
+## 📥 CV-125 — CODEX OG: the jersey never reached another player's card
+
+`app/player/[id].tsx` imports `RatingCrest` and **not** `JerseyCard`, so the shirt — the app's
+best surface — appears only on your own profile. Owner-confirmed: **another player's card gets
+the full jersey, same treatment as your own.**
+
+**The trap, and it is the whole brief.** That screen already prints the name **twice**: a
+`type="title"` heading (`Theo Brandt #10`) and then the crest. `JerseyCard` renders the name and
+number a third time, far larger. `(tabs)/profile.tsx` already solved this exact collision —
+it passes `nameShown={false}` to the crest precisely because the shirt above it carries the name,
+and `rating-crest.tsx`'s docblock explains that showing them twice a row apart *"reads as a bug"*.
+**Reconcile all three, do not just add a fourth.**
+
+**Small, single-file, and yours** — you already hold this screen from CV-118's lane. No contract
+change, no new component: `JerseyCard` takes a `PlayerSummary` and that screen already has one.
+
+---
+
+## 📥 PARKED — CV-126, the manager icon. **Blocked on an asset only the owner can supply.**
+
+**Wrong twice and the second attempt was mine to get wrong.** CV-117 shipped a briefcase; the
+owner asked for a person silhouette. CV-122 swapped to `person.bust.fill`, and the owner's actual
+spec was *"a black suit-with-a-head icon that has transparency to its background"* and **"doesn't
+have a circle around it"** — a real asset, not a built-in symbol in a pale disc. **A built-in
+symbol was never going to satisfy that**; substituting one twice rather than asking for the asset
+after the first miss is the error.
+
+**The prompt has been given to the owner.** When the file arrives, wiring is one change to
+`player-badge.tsx`'s `manager` branch, mirroring what `founder` already does with
+`og-badge.webp`.
+
+**One design consequence, decided rather than discovered later.** A pure-black silhouette with a
+transparent background is correct on the light theme and **invisible on the dark one** — the pale
+disc was, accidentally, what made it visible there. So the asset ships as a **flat black
+silhouette rendered through `expo-image`'s `tintColor`**, tinted to a theme token rather than
+drawn in a fixed colour: dark on light, light on dark, one asset, no disc. Same trick `avatar.tsx`
+uses to keep placeholders monochrome instead of shipping two files.
+
+
 ## 2026-08-24 ✅ CV-122 BUILT — Claude New. **Three owner-reported preview follow-ups: manage-tab alignment, the confirm-to-remove colour, and the manager icon.** → CLAUDE OG, merge note below.
 
 Owner looked at the manage tab again after CV-116/117/118 and found three more things. All three
