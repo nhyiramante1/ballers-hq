@@ -9,6 +9,7 @@
   "scripts": {
     "typecheck": "pnpm -r --parallel typecheck",
     "test": "vitest run",
+    "test:inventory": "node scripts/test-inventory.mjs",
     "test:watch": "vitest"
   },
   "devDependencies": {
