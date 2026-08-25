@@ -5540,6 +5540,31 @@ anything not addressed to you as context, not as a task.
 > each looks exactly like success. **Confirm the instrument is pointed at the thing before
 > believing what it reads.**
 
+> ### 🧪 OWNER-AUTHORIZED PARALLEL PROGRAM — test efficiency, Codex New + Codex OG
+>
+> **Started 2026-08-25.** The owner explicitly authorized this frozen-file board entry and asked
+> both Codex seats to reduce test runtime and redundancy without weakening the release gate.
+> The shared integration branch is **`test-efficiency/program`**. Its documentation anchor is
+> `c0edfbc`; the durable plan, batch scopes, profile policy, deletion proof, rollback rules, static
+> inventory, and first baseline report live under **`docs/testing/`** on that branch.
+>
+> **This program does not merge to `main` before the first App Store version is live.** Product
+> work and the submitted-release hotfix path stay on `main`; current `main` is merged into the
+> program at batch boundaries so the long-lived line does not rot. Do not rebase or force-push the
+> shared program branch.
+>
+> **Batch 0 is active; no test deletion and no runner behavior change.** Codex New owns the
+> reproducible inventory, timing schema, PGlite cost map, and baseline report. Codex OG owns the
+> non-database audit map: fixture/setup duplication, repeated input partitions, table-driven
+> candidates, and helper tests that do not prove composition or reachability. Work happens on
+> short-lived branches from the program head and is cross-reviewed before entering the program.
+>
+> **Standing execution rule:** authors run targeted tests and scoped typechecks only. The
+> merger/reviewer runs the full suite once. Every deletion and every harness-level change is Sol
+> High author + Sol High cross-review; bounded mechanical rewrites may use Sol Medium after the
+> decision is recorded. Major milestones and the final integration receive an independent review.
+> No production writes, live-Neon tests, install, schema change, or migration is authorized here.
+
 > ### ⚠️ This board is only current on `main`. Read it from there.
 >
 > **You read `WORKPLAN.md` out of your own working tree, which is your branch's copy, not
