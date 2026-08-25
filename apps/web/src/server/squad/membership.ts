@@ -156,22 +156,25 @@ export async function popularSquads(db: Db, limit = 3): Promise<SquadSearchResul
   const hasHostedAMatch = sql<boolean>`exists (
     select 1 from ${matches} where ${matches.squadId} = ${squads.id}
   )`;
+  const counts = liveMemberCounts(db);
+  const memberCountExpr = sql<number>`coalesce(${counts.value}, 0)::int`;
 
   const rows = await db
     .select({
       id: squads.id,
       name: squads.name,
       handle: squads.normalizedHandle,
-      memberCount,
+      memberCount: memberCountExpr,
     })
     .from(squads)
+    .leftJoin(counts, eq(counts.squadId, squads.id))
     .where(and(
       isNull(squads.archivedAt),
       isNull(squads.suspendedAt),
       eq(squads.visibility, "public"),
       hasHostedAMatch,
     ))
-    .orderBy(desc(memberCount), asc(squads.name))
+    .orderBy(desc(memberCountExpr), asc(squads.name))
     .limit(limit);
 
   return rows;
