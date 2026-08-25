@@ -179,7 +179,22 @@ same in the backend."*** So `stars = tenScale / 2` — 5★ ≡ 10.0, 2★ ≡ 4
 10.0/10  = 5.00*  ->  engine 99.00
 ```
 
-**Two edges the owner must rule on. Do not pick either silently.**
+**⚠️ THE 0.05 APPROVAL IS NOT SUFFICIENT ON ITS OWN — measured 2026-08-25, after approval.**
+`ratings.overall` is an **`integer`** column (`schema.ts:494`) and the engine range is 50–99, so
+storage offers exactly **50 distinct slots**. The present 0.1 scale has 41 star values, which is
+why `engineScoreToRatingStars`'s docblock can claim the round trip is lossless — 41 fits in 50.
+**0.05 needs 81, and 81 does not fit in 50.** Measured: 50 of 81 round-trip exactly and **31 drift
+by 0.1 on the ten-scale** — type `2.1`, come back, see `2.2`. That is precisely the disagreement
+between surfaces the owner asked this feature to prevent, so shipping the widening alone would
+defeat its own purpose.
+
+**No amount of client work fixes it.** The limit is the column, not the maths. Either
+`ratings.overall` stops being an integer — an `ALTER COLUMN TYPE` under `migrations/**`, which is
+frozen and needs its own permission — or the typed box admits only even tenths and the 0.05 change
+is pointless. **Owner has approved 0.05 but has not been asked about the column.** Ask before
+writing either.
+
+**Two further edges, both already ruled on by the owner:**
 
 **① Odd tenths need finer stars.** `8.7/10` is `4.35★`, and both `contract.ts:701`
 (`multipleOf(0.1)`) and `ratingStarsToEngineScore`'s `Number.isInteger(stars * 10)` **reject** it —
@@ -189,10 +204,9 @@ existing 0.1 value is also a 0.05 value and no stored rating changes. **`contrac
 owner permission required.** The alternative is snapping a typed `8.7` to `8.6`, which is worse
 than not offering the box.
 
-**② The box cannot accept anything below 2.0.** `STARS_MIN` is 1, not 0, so 1★ is the floor and
-`2.0/10` is the lowest expressible rating. A box captioned "/10" that refuses `1.5` needs either
-that caption to be honest or `STARS_MIN` to move to 0 — and the owner said *"from 0 star to 5
-star"*, which the contract does not currently allow. **Confirm which they meant.**
+**② Nothing below 2.0. Settled.** Owner 2026-08-25: *"0 stars not possible and so text box should
+also not allow <2.0."* `STARS_MIN` stays 1, so `2.0/10` is the floor and the box refuses anything
+under it — with a caption that says so rather than implying the full 0–10 range is available.
 
 **On the "approximation grace" the owner floated** — a non-linear curve, since people give 5★ more
 readily than 10.0. **The recommendation is not to.** It is unfalsifiable right now: production
