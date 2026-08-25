@@ -120,6 +120,83 @@ and the guest-mode `demoBar` into a three-deep stack of chrome on one screen.
 
 </details>
 
+## 📥 OWNER WALKTHROUGH, 2026-08-25 — six items. **CV-128 to CV-131.**
+
+From the owner's build-13 walkthrough, paused partway. A seventh item — *"where do I see
+reports"* — is **answered, not dispatched**: reports are stored in `moderation_reports` (two rows
+are already there) and read at `SITE_URL/moderation`, gated on `MODERATION_OPERATOR_USER_IDS`.
+**No email is sent by any path**, which is why the owner's inbox was empty.
+
+---
+
+## 📥 CV-128 — invite is buried
+
+**Owner: *"the only place I see an invite is find squad on home page or find in the squads page."***
+
+Inviting lives in `squad/manage.tsx`, reachable only from the **Manage** button on the squad tab
+(`(tabs)/squad.tsx:139`). The two surfaces the owner *did* find — the home empty-state's "Find a
+squad" (CV-124) and `/squads` — are **discovery**, for people without a squad. Neither invites
+anyone. So the action for growing a squad you already have is behind a button labelled for
+administration.
+
+Note CV-124 deliberately **removed** an invite control from `/squads` at the owner's instruction,
+because it dumped an unfiltered candidate list. **Do not restore that.** The gap is a way to
+invite *from where a squad is already in view*, not a list of strangers.
+
+## 📥 CV-129 — kickoff closes two things too early
+
+**Two findings, one cause, one owner.**
+
+**The lineup.** `lineup/service.ts:28` — `if (now >= match.kickoffAt) throw ApiError("rsvp_closed",
+"The lineup closes at kickoff")`. Owner: *"lineup shouldn't close at kickoff, it should be editable
+after kickoff."* Real football reason: teams get rearranged after the whistle.
+
+**Sharing.** `share-match.ts` — `canShareMatch` allows only `filling`, `locked`, `at_risk`. Owner:
+*"also can't share a match after kickoff, should be able to?"* — their own question mark, so the
+answer is genuinely open.
+
+**Decide the boundary, do not just delete the check.** Something must still close eventually, or a
+settled match from last month is editable forever. `attendance.close` and the settle step are the
+candidates. Whatever you pick, the error copy has to stop saying "at kickoff" when it no longer is.
+
+## 📥 CV-130 — the rating input, and showing what the rating already is
+
+**⚠️ ONE THING NEEDS THE OWNER BEFORE ANY CODE. The scale.** Owner: *"it should be a box where I
+can type in the rating like 8.7."* **The scale is 1–5**, not 1–10 — `contract.ts:701` is
+`z.number().min(1).max(5).multipleOf(0.1)` and `averageStars` at :228 is the same. `8.7` is not a
+valid rating today. Either the owner wants a **10-point scale** — a contract change, a migration,
+and a decision about every rating already stored — or they meant "a typed decimal" and `4.3` is
+the example. **Ask. Do not assume**; these are very different jobs.
+
+**The typed input itself** replaces the ±0.1 stepper the owner has now judged insufficient. It
+should sit *beside* the stars, not replace them — the owner asked for it "as an alternative to the
+star clicking".
+
+**Showing the current rating** — owner: *"the players current rating should be displayed on the
+rating screen."* **Read `rate/[id].tsx`'s docblock first.** It states that nothing is shown back
+deliberately: *"No running average, no other people's stars, no indication of who else has rated"*,
+because `MIN_RATERS_TO_APPLY = 2` exists so a rating cannot be attributed to a person. **The safe
+reading, and almost certainly the intent, is the player's existing published rating** — already
+public on their card and profile — **not this match's running tally**, which is the thing anonymity
+protects. Ship the first; do not ship the second without the owner explicitly weighing it.
+
+## 📥 CV-131 — nobody knows they can rate
+
+**Owner: *"the only way to rate it is to click the completed icon in recent matches, so a user who
+doesn't know they can rate players wouldn't rate."***
+
+Ratings are the product's memory and they are behind an unlabelled affordance on a row most people
+scroll past. The owner suggested a popup; a popup is one option and not obviously the right one —
+`home/index.tsx` already renders a **Recent** section, and an unrated recent match is a fact that
+section could state plainly.
+
+**Constraint from the existing design.** `MIN_RATERS_TO_APPLY = 2` and rating is optional, so the
+copy must never promise that rating changes anything. `rate/[id].tsx`'s docblock records why: it
+says a rating was *recorded*, never that a number moved. A prompt that oversells this is worse than
+no prompt.
+
+---
+
 ## 📥 CV-127 — the `/android` APK download page. **Blocked until the first build exists.**
 
 **Owner is shipping an APK to one Android tester.** The EAS build page already works as a download
