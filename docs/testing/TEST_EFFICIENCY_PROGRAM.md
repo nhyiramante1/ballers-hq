@@ -111,6 +111,9 @@ the required cross-review.
 Operator commands for inventory drift, audit worksheets, and normalization of the merger's single
 release run are in `docs/testing/BATCH_0_TOOLING.md`.
 
+Codex New's Sol High database evidence map and five proposed pure-to-fast moves are recorded in
+`docs/testing/audits/BATCH_0_DATABASE_AUDIT.md`. They require Codex OG cross-review before any move.
+
 ## Batch 1 — split verification lanes
 
 No test removal. Proposed lanes, subject to Batch 0 evidence:
