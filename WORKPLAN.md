@@ -158,6 +158,32 @@ from the pitch work is the shape to avoid repeating.
 
 **Do not touch the pitch.** It works; this is the list.
 
+### ✅ CV-119 implementation ready for Claude OG review — `codex-new/cv-119-formation-list-drag`
+
+The apparent “list has drag” state was misleading: every card carried a `PanResponder`, but its
+move threshold raced the enclosing vertical `ScrollView`, so the phone could hand the gesture to
+scrolling before the card ever owned it. The list cards now use Gesture Handler's pan gesture with
+a **220 ms hold before activation**. Moving immediately remains an ordinary screen scroll; holding
+first starts the card drag, sets `draggingPlayerId`, and the existing
+`<Screen scrollEnabled={draggingPlayerId === null}>` seam suspends scrolling until finalization.
+
+The drop indicator is still the destination section itself. No floating indicator or copied
+scroll offset was introduced: both hover and drop use the same measured viewport rectangles, and
+the active border/background stay composed inside that section's own layout. The pitch component
+was not edited.
+
+**Owner/device path:** host opens a locked match → **Edit lineup** → scrolls to the team formation
+list → presses and holds a player card, then drags it into another labelled team/position section.
+A normal swipe starting on a card must still scroll. Tapping a card and then a section remains the
+accessible fallback.
+
+**Focused verification (owner explicitly forbade the full suite here):**
+
+- `vitest run apps/mobile/src/view-models/lineup-editor.test.ts apps/mobile/src/components/lineup/formation-pitch.test.ts` — **2 files, 9 tests passed**.
+- focused TypeScript compile rooted at `apps/mobile/src/app/lineup/[id].tsx` — **passed**.
+- `pnpm --filter @campus-ball/mobile typecheck` — **passed** after rebasing the four converged lanes.
+  Claude OG still owns the full-suite gate.
+
 ---
 
 **Claude OG merges all four.** CV-116 is OG's own, so it needs an independent look from whichever

@@ -3,7 +3,8 @@ import type { LineupAssignment, MatchPlayer, TeamColour, TeamColours } from '@ca
 import { countsAsConfirmed } from '@campus-ball/shared/match-rules';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, PanResponder, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { DragPreviewLayer } from '@/components/lineup/drag-preview-layer';
 import { FormationPitch, compactLineupName } from '@/components/lineup/formation-pitch';
@@ -33,25 +34,9 @@ const teams: Team[] = ['a', 'b'];
 const positionLabel: Record<Position, string> = { gk: 'GK', def: 'DEF', mid: 'MID', fwd: 'ATT' };
 const DRAG_GHOST_WIDTH = 164;
 const DRAG_GHOST_TOP_OFFSET = 12;
+const LIST_DRAG_HOLD_MS = 220;
 
 type TargetRefs = Record<string, View | null>;
-
-function screenPoint(nativeEvent: unknown, fallbackX: number, fallbackY: number): { x: number; y: number } {
-  if (Platform.OS === 'web') {
-    const pointer = nativeEvent as { clientX?: number; clientY?: number; pageX?: number; pageY?: number };
-    if (Number.isFinite(pointer.clientX) && Number.isFinite(pointer.clientY)) {
-      return { x: pointer.clientX as number, y: pointer.clientY as number };
-    }
-    // React Native Web omits client coordinates from its responder event, but
-    // preserves the browser's raw page coordinates. The document itself does
-    // not scroll (the Screen's internal container does), so these are the
-    // viewport coordinates the fixed drag preview and measureInWindow expect.
-    if (Number.isFinite(pointer.pageX) && Number.isFinite(pointer.pageY)) {
-      return { x: pointer.pageX as number, y: pointer.pageY as number };
-    }
-  }
-  return { x: fallbackX, y: fallbackY };
-}
 
 function initialAssignments(players: MatchPlayer[]): LineupAssignment[] {
   const eligible = players.filter(countsAsConfirmed);
@@ -128,59 +113,61 @@ function DraggablePlayerCard({
   fullWidth?: boolean;
 }) {
   const theme = useTheme();
-  const panResponder = useMemo(() => PanResponder.create({
-    onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dx) > 7 || Math.abs(gesture.dy) > 7,
-    onMoveShouldSetPanResponderCapture: (_, gesture) => Math.abs(gesture.dx) > 7 || Math.abs(gesture.dy) > 7,
-    onPanResponderTerminationRequest: () => false,
-    onShouldBlockNativeResponder: () => true,
-    onPanResponderGrant: (event, gesture) => {
-      const point = screenPoint(event.nativeEvent, gesture.x0, gesture.y0);
-      onDragStart(point.x, point.y);
-    },
-    onPanResponderMove: (event, gesture) => {
-      if (Platform.OS === 'web') return;
-      const point = screenPoint(event.nativeEvent, gesture.moveX, gesture.moveY);
-      onDragMove(point.x, point.y);
-    },
-    onPanResponderRelease: (event, gesture) => {
-      const point = screenPoint(event.nativeEvent, gesture.moveX, gesture.moveY);
-      onDrop(point.x, point.y);
+  const dragActive = useRef(false);
+  const dragGesture = useMemo(() => Gesture.Pan()
+    // A normal vertical movement fails this gesture and remains a Screen scroll. Holding first
+    // makes the intent unambiguous; only then does onDragStart suspend Screen scrolling.
+    .activateAfterLongPress(LIST_DRAG_HOLD_MS)
+    .minDistance(4)
+    .onStart((event) => {
+      dragActive.current = true;
+      onDragStart(event.absoluteX, event.absoluteY);
+    })
+    .onUpdate((event) => {
+      // beginDrag installs the browser pointer tracker used by the pitch too. Native receives
+      // reliable viewport coordinates directly from Gesture Handler.
+      if (Platform.OS !== 'web') onDragMove(event.absoluteX, event.absoluteY);
+    })
+    .onEnd((event) => onDrop(event.absoluteX, event.absoluteY))
+    .onFinalize(() => {
+      if (!dragActive.current) return;
+      dragActive.current = false;
       onDragEnd();
-    },
-    onPanResponderTerminate: onDragEnd,
-  }), [onDragEnd, onDragMove, onDragStart, onDrop]);
+    })
+    .runOnJS(true), [onDragEnd, onDragMove, onDragStart, onDrop]);
   const teamColors = teamCardColors(colour);
 
   return (
-    <View
-      style={[
-        styles.dragCard,
-        fullWidth && styles.sectionDragCard,
-        dragging && styles.dragSource,
-        Platform.OS === 'web' && ({ touchAction: 'none' } as never),
-      ]}
-      {...panResponder.panHandlers}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${compactLineupName(player.displayName)}, ${subtitle}`}
-        accessibilityHint="Drag to a lineup section, or tap and then tap a section."
-        accessibilityState={{ selected }}
-        onPress={onPress}
-        style={({ pressed }) => [
-          styles.player,
-          teamColors
-            ? {
-                borderColor: selected ? '#f7dd42' : teamColors.borderColor,
-                backgroundColor: teamColors.backgroundColor,
-                borderLeftWidth: 6,
-              }
-            : { borderColor: selected ? theme.primary : theme.border, backgroundColor: selected ? theme.backgroundSelected : theme.backgroundElement },
-          pressed && styles.pressed,
+    <GestureDetector gesture={dragGesture}>
+      <View
+        style={[
+          styles.dragCard,
+          fullWidth && styles.sectionDragCard,
+          dragging && styles.dragSource,
+          Platform.OS === 'web' && ({ touchAction: 'none' } as never),
         ]}>
-        <ThemedText numberOfLines={1} style={[styles.playerName, teamColors && { color: teamColors.textColor }]}>{compactLineupName(player.displayName)}</ThemedText>
-        <ThemedText type="caption" themeColor={teamColors ? undefined : 'textSecondary'} style={teamColors && { color: teamColors.mutedColor }}>{subtitle}</ThemedText>
-      </Pressable>
-    </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${compactLineupName(player.displayName)}, ${subtitle}`}
+          accessibilityHint="Press and hold, then drag to a lineup section; or tap and then tap a section."
+          accessibilityState={{ selected }}
+          onPress={onPress}
+          style={({ pressed }) => [
+            styles.player,
+            teamColors
+              ? {
+                  borderColor: selected ? '#f7dd42' : teamColors.borderColor,
+                  backgroundColor: teamColors.backgroundColor,
+                  borderLeftWidth: 6,
+                }
+              : { borderColor: selected ? theme.primary : theme.border, backgroundColor: selected ? theme.backgroundSelected : theme.backgroundElement },
+            pressed && styles.pressed,
+          ]}>
+          <ThemedText numberOfLines={1} style={[styles.playerName, teamColors && { color: teamColors.textColor }]}>{compactLineupName(player.displayName)}</ThemedText>
+          <ThemedText type="caption" themeColor={teamColors ? undefined : 'textSecondary'} style={teamColors && { color: teamColors.mutedColor }}>{subtitle}</ThemedText>
+        </Pressable>
+      </View>
+    </GestureDetector>
   );
 }
 
@@ -360,7 +347,8 @@ export default function LineupEditorScreen() {
   );
 
   return (
-    <Screen scrollEnabled={draggingPlayerId === null}>
+    <GestureHandlerRootView style={styles.gestureRoot}>
+      <Screen scrollEnabled={draggingPlayerId === null}>
       <View style={styles.header}>
         <ActionButton label="Back" tone="secondary" onPress={() => router.back()} />
         <ThemedText type="caption" themeColor="primary">
@@ -370,8 +358,8 @@ export default function LineupEditorScreen() {
       <ThemedText type="title">Build the teams</ThemedText>
       <ThemedText themeColor="textSecondary">
         {complete
-          ? 'Drag players onto a pitch zone or between the team sections below. Every move updates the formation.'
-          : `Assign every player to Green or White and a pitch section. ${unassigned.length} left.`}
+          ? 'Press and hold a player, then drag onto a pitch zone or between the team sections below. Every move updates the formation.'
+          : `Assign every player to Green or White and a pitch section. Press and hold a card to drag it. ${unassigned.length} left.`}
       </ThemedText>
 
       <View style={[styles.colourEditor, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
@@ -551,8 +539,9 @@ export default function LineupEditorScreen() {
       {complete && !balanced && <ThemedText type="small" themeColor="warning">Move players until the teams differ by no more than one.</ThemedText>}
       {error !== null && <ThemedText themeColor="warning">{loadFailureMessage(error, 'Could not save the lineup.')}</ThemedText>}
       <DragPreviewLayer visible={dragGhost !== null}>{dragPreview}</DragPreviewLayer>
-      <ActionButton label={pending ? 'Saving…' : 'Save lineup'} disabled={pending || !saveReady} onPress={() => { void save(); }} />
-    </Screen>
+        <ActionButton label={pending ? 'Saving…' : 'Save lineup'} disabled={pending || !saveReady} onPress={() => { void save(); }} />
+      </Screen>
+    </GestureHandlerRootView>
   );
 }
 
@@ -568,6 +557,7 @@ const pitchZoneLayout: Array<{ target: Target; top: `${number}%`; height: `${num
 ];
 
 const styles = StyleSheet.create({
+  gestureRoot: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   colourEditor: { gap: Spacing.two, borderWidth: 1, borderRadius: Radius.md, padding: Spacing.two },
   colourRow: { gap: Spacing.one },
