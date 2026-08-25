@@ -131,6 +131,19 @@ export function computePlayerRating(matches: readonly MatchRatingAggregate[]): n
   return clamp(weightedScores / totalWeight, MIN_RATING, MAX_RATING);
 }
 
+/**
+ * **Floors, and does not round — owner 2026-08-25.** *"if your rating is 80.5 it remains 80 until
+ * it crosses 81."* So the stored score keeps its full precision and the shown number is the
+ * threshold you have actually passed: `80.5` and `80.9` both read `80`, `81.9` reads `81`.
+ *
+ * **Rounding also let the shown number leave the scale.** `MAX_RATING` is 99, so a stored `99.6`
+ * rounded to `100` — a value the rating system says cannot exist — on the one surface a player
+ * reads about themselves. Flooring cannot produce it.
+ *
+ * **A displayed number that only ever goes up when a threshold is truly crossed is the honest
+ * one.** Rounding made half a point of progress look like a whole one, and then made the next
+ * half-point look like none at all.
+ */
 export function displayRating(rating: number): number {
-  return Math.round(rating);
+  return Math.floor(rating);
 }

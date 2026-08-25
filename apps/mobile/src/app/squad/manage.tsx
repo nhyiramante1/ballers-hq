@@ -563,7 +563,11 @@ export default function ManageSquadScreen() {
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   copy: { flex: 1, minWidth: 0, gap: Spacing.half },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  // **`minWidth: 0` is what stops the role mark escaping the column.** Owner-reported
+  // 2026-08-25: with a long name ("Jeremy Vince Antwi-Dadzie") the manager icon rode out of the
+  // middle column and sat on top of REMOVE MANAGER. A flex row's default `min-width: auto` lets
+  // it grow past its parent to fit its children, so the name pushed rather than wrapped.
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, minWidth: 0 },
   sectionHeading: { marginTop: Spacing.two, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   list: { gap: Spacing.two },
   invitePanel: { gap: Spacing.two, borderWidth: 1, borderRadius: Radius.md, padding: Spacing.two },
@@ -575,7 +579,7 @@ const styles = StyleSheet.create({
   inviteRow: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderBottomWidth: 1, paddingVertical: Spacing.one },
   founderCorner: { position: 'absolute', top: 5, left: 5, zIndex: 1 },
   memberCard: { minHeight: 126, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: Radius.md, padding: Spacing.compact },
-  name: { fontSize: 18, lineHeight: 22, fontWeight: '800' },
+  name: { flexShrink: 1, minWidth: 0, fontSize: 18, lineHeight: 22, fontWeight: '800' },
   /**
    * Owner-reported 2026-08-24: "View profile" and "Remove member" didn't line up. Both columns
    * were centred as independent blocks, so a column with a "MEMBER" caption and a "Make manager"

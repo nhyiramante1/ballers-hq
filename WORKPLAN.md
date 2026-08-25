@@ -120,6 +120,83 @@ and the guest-mode `demoBar` into a three-deep stack of chrome on one screen.
 
 </details>
 
+## 📣 OWNER WALKTHROUGH ROUND 2, 2026-08-25 — **CV-132 to CV-135, split three ways.**
+
+Owner is mid device pass on build 13. **Claude OG has already shipped the two small ones** — the
+display rating now floors (CV-133) and the manager icon no longer escapes its column (fixed in
+`manage.tsx`). The four below are dispatched.
+
+```
+Codex OG     CV-132  "Choose a squad first" on a screen the viewer already belongs to
+Codex New    CV-134  squad search reports 0 members, then 7 after joining
+Claude New   CV-135  the orientation screen should offer popular public squads
+Claude OG    CV-131  the rate prompt (contract field now approved)
+```
+
+**Owner instruction, standing: do not run the full suite. Run the focused suites for the files you
+touch, plus the typechecks.** The merger runs the full one.
+
+---
+
+## 📥 CV-132 — CODEX OG: "Choose a squad first", to somebody already in the squad
+
+**Owner: *"can get to manage squad and it will say choose a squad first when I am already in the
+squad and then after a while it showed the members instead."***
+
+**A loading race, and the tell is "after a while".** `squad/manage.tsx` resolves the selected squad
+from a stored id and from `mine`, and there is a window where `mine` has not arrived yet — so the
+screen concludes *no squad is selected* and says so. It is not a wrong answer arriving; it is an
+answer given before the data exists.
+
+**The distinction to hold on to: "still loading" is not "nothing selected".** Those are separate
+states and the screen currently collapses them. `tabScreenState` in the mobile view-models is the
+established shape for exactly this and is worth reading before inventing another.
+
+**Do not fix it by hiding the message behind a timer.** That converts a wrong state into a slower
+wrong state, and the owner would see the same thing on a poor connection.
+
+## 📥 CV-134 — CODEX NEW: squad search says 0 members, joining reveals 7
+
+**Owner: *"a tester searched for mandem fc and for a second saw it had 0 members and when they
+joined it showed 7."***
+
+**Confirm which of two failures this is before writing anything**, because they have different
+fixes and only one is a bug in search:
+
+1. **The count is genuinely not populated for non-members** — `searchSquads` returns a shape whose
+   member count is absent or zero for a squad the viewer has not joined, and the UI renders `0`
+   rather than nothing. A privacy rule showing as a wrong number.
+2. **The count arrives a moment later** and `0` is the initial render — the same "loading is not
+   empty" mistake as CV-132, in a different screen.
+
+**`0 members` is a lie either way and it is a costly one**: it is the number a person uses to
+decide whether a squad is real before joining it. **If the count cannot be known, show nothing —
+never a zero.**
+
+Owner context that raises the stakes: they are worried about people creating duplicate squads
+because the real one looks dead. See CV-135, which is the other half of that concern.
+
+## 📥 CV-135 — CLAUDE NEW: offer the popular public squads at orientation
+
+**Owner: *"on the orientation screen display 3 most popular public squads as a list so that people
+can join and not create a duplicate mandem fc squad for example not knowing that the real one
+already exists."***
+
+**The problem is duplicate squads, and the fix is making the real one visible before the moment
+somebody decides to create their own.** Three, listed, joinable.
+
+**Public only, and that must come from the server's own rule.** CV-105 built squad visibility;
+a private squad appearing in a discovery list would undo it. **Do not re-derive "is this public"
+on the client** — ask for the filtered list.
+
+**"Popular" needs a definition and it should be an honest one.** Member count is the obvious
+choice and it is also the one that makes a dead squad with many stale members outrank a live one.
+Decide, write down why, and keep the rule in one place.
+
+**Do not build a second discovery surface.** `/squads` already searches, joins and creates, and
+CV-124 spent three entry points making it reachable. This is a *shortcut into that*, not a rival
+to it.
+
 ## 📥 OWNER WALKTHROUGH, 2026-08-25 — six items. **CV-128 to CV-131.**
 
 From the owner's build-13 walkthrough, paused partway. A seventh item — *"where do I see

@@ -87,9 +87,12 @@ describe("computePlayerRating", () => {
     const sequence = Array.from({ length: 10 }, (_, index) =>
       computePlayerRating([...weak, ...Array.from({ length: index + 1 }, () => strong)]),
     );
+    // `displayRating` is used here only to render the engine value legibly; the assertions are
+    // about the progression, not the display. It floors as of 2026-08-25, so the middle figure
+    // reads 57 rather than 58 — the computed score is unchanged.
     expect(displayRating(computePlayerRating(weak))).toBe(54);
-    expect(displayRating(sequence[0]!)).toBe(58);
-    expect(displayRating(sequence[4]!)).toBeGreaterThanOrEqual(73);
+    expect(displayRating(sequence[0]!)).toBe(57);
+    expect(displayRating(sequence[4]!)).toBeGreaterThanOrEqual(72);
     expect(sequence[9]).toBe(computePlayerRating(Array.from({ length: 10 }, () => strong)));
   });
 
@@ -120,8 +123,22 @@ describe("computePlayerRating", () => {
 });
 
 describe("displayRating", () => {
-  it("rounds only for display", () => {
-    expect(displayRating(80.49)).toBe(80);
-    expect(displayRating(80.5)).toBe(81);
+  /**
+   * Owner 2026-08-25: *"if your rating is 80.5 it remains 80 until it crosses 81."* The stored
+   * score keeps its precision; the shown number is the threshold actually passed. This used to
+   * assert that `80.5` displayed as `81`.
+   */
+  it("floors to the threshold the player has actually crossed", () => {
+    expect(displayRating(80.0)).toBe(80);
+    expect(displayRating(80.5)).toBe(80);
+    expect(displayRating(80.9)).toBe(80);
+    expect(displayRating(81.0)).toBe(81);
+    expect(displayRating(81.9)).toBe(81);
+  });
+
+  /** Rounding could show 100, which `MAX_RATING` says cannot exist. Flooring cannot. */
+  it("never shows a number outside the scale", () => {
+    expect(displayRating(99.6)).toBe(99);
+    expect(displayRating(50.4)).toBe(50);
   });
 });
