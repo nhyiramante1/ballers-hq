@@ -325,6 +325,16 @@ export default function LineupEditorScreen() {
     </View>
   );
 
+  /**
+   * **Nothing is drawn on the pitch until a player is in hand — owner 2026-08-24.** The bands are
+   * drop targets: with no card selected there is nothing to drop, so their borders and the
+   * GK/DEF/MID/ATT labels are decoration sitting on top of the real pitch markings. They stay
+   * *mounted* either way — `pitchTargets` measures these very views to resolve a drop — so this
+   * governs visibility only, never presence.
+   */
+  const placing = selectedPlayerId !== null || draggingPlayerId !== null;
+  const selectedPlayer = eligible.find((player) => player.id === selectedPlayerId) ?? null;
+
   return (
     <GestureHandlerRootView style={styles.gestureRoot}>
       <Screen scrollEnabled={draggingPlayerId === null}>
@@ -378,6 +388,22 @@ export default function LineupEditorScreen() {
         })}
       </View>
 
+      {/*
+        **The way out — owner 2026-08-24: "no way to exit the lines view… I thought tapping
+        elsewhere on the screen would do it".** Selecting a card now changes the whole pitch, so
+        it needs a visible exit. There was only a passive line of text, and it sat *below* the
+        team lists — the same scroll-to-the-bottom problem the opt-back-in control had.
+        It belongs directly above the pitch it describes, where you are already looking.
+      */}
+      {selectedPlayer && (
+        <View style={[styles.placingBar, { borderColor: theme.primary }]}>
+          <ThemedText type="small" themeColor="primary" numberOfLines={1} style={styles.placingText}>
+            Placing {compactLineupName(selectedPlayer.displayName)} — tap a section
+          </ThemedText>
+          <ActionButton label="Cancel" tone="secondary" onPress={() => setSelectedPlayerId(null)} />
+        </View>
+      )}
+
       <FormationPitch
         players={preview}
         viewerId={viewerId}
@@ -403,6 +429,20 @@ export default function LineupEditorScreen() {
         })}
         overlay={(
           <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+            {/*
+              Catches the "tap away to cancel" instinct. First child, so the bands render on top
+              of it and still place; `FormationPitch` draws the player markers *after* the
+              overlay, so they stay above this too and keep their own taps. Only mounted while
+              placing, so it never sits between a finger and the pitch the rest of the time.
+            */}
+            {placing && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Cancel placing"
+                onPress={() => setSelectedPlayerId(null)}
+                style={StyleSheet.absoluteFill}
+              />
+            )}
             {pitchZoneLayout.map(({ target, top, height }) => {
               const key = lineupTargetKey(target);
               const active = draggingPlayerId !== null && hoveredTargetKey === key;
@@ -418,12 +458,12 @@ export default function LineupEditorScreen() {
                     {
                       top,
                       height,
-                      borderColor: active ? '#f7dd42' : selectedPlayerId ? 'rgba(255,255,255,0.42)' : 'rgba(255,255,255,0.2)',
-                      backgroundColor: active ? 'rgba(247,221,66,0.13)' : 'rgba(7,28,16,0.08)',
+                      borderColor: active ? '#f7dd42' : placing ? 'rgba(255,255,255,0.42)' : 'transparent',
+                      backgroundColor: active ? 'rgba(247,221,66,0.13)' : 'transparent',
                     },
                     pressed && styles.zonePressed,
                   ]}>
-                  <ThemedText style={styles.zoneLabel}>{positionLabel[target.position]}</ThemedText>
+                  {placing && <ThemedText style={styles.zoneLabel}>{positionLabel[target.position]}</ThemedText>}
                 </Pressable>
               );
             })}
@@ -461,14 +501,23 @@ export default function LineupEditorScreen() {
               key={team}
               style={[
                 styles.team,
-                {
-                  borderColor: TEAM_COLOUR_STYLE[teamColours[team]].border,
-                  backgroundColor: TEAM_COLOUR_STYLE[teamColours[team]].card,
-                },
+                // **Outline, not a slab — owner 2026-08-24: "colour swaps from card to background".**
+                // The panel used to be filled with the same `card` colour the player cards use, so
+                // the cards were the exact shade of the thing behind them and only a border kept
+                // them apart. Unfilling the panel makes the cards the only filled elements, which
+                // is the right way round: the cards are the content, the panel is just the boundary.
+                { borderColor: TEAM_COLOUR_STYLE[teamColours[team]].border },
               ]}>
               <View style={styles.teamHeading}>
                 <View style={[styles.teamSwatch, { backgroundColor: TEAM_COLOUR_STYLE[teamColours[team]].jersey, borderColor: TEAM_COLOUR_STYLE[teamColours[team]].border }]} />
-                <ThemedText type="label" style={{ color: TEAM_COLOUR_STYLE[teamColours[team]].text }}>{TEAM_COLOUR_STYLE[teamColours[team]].label} team · {teamCounts[team === 'a' ? 0 : 1]}</ThemedText>
+                {/*
+                  **Theme text, not team text.** `TEAM_COLOUR_STYLE.text` is the colour to write *on*
+                  a filled card — for the white team it is `#102019`, near-black, which was legible
+                  only because the panel was filled light. With the panel unfilled that would be
+                  near-black on the dark app background. The swatch beside it already carries the
+                  team's identity, so the label does not need to.
+                */}
+                <ThemedText type="label">{TEAM_COLOUR_STYLE[teamColours[team]].label} team · {teamCounts[team === 'a' ? 0 : 1]}</ThemedText>
               </View>
               {positions.map((position) => {
                 const target = { team, position };
@@ -479,7 +528,14 @@ export default function LineupEditorScreen() {
                   <View
                     key={key}
                     ref={(view) => { sectionTargets.current[key] = view; }}
-                    style={[styles.positionSection, { borderColor: active ? theme.primary : theme.border, backgroundColor: active ? theme.backgroundSelected : theme.backgroundElement }]}>
+                    style={[
+                      styles.positionSection,
+                      // The middle ring of the three nested boxes. It carried a border *and* a
+                      // neutral `backgroundElement` fill, which is what reversed the colour
+                      // between the team panel and the cards inside it. It is a labelled group,
+                      // not an object — so it draws nothing until it is a live drop target.
+                      active && { borderColor: theme.primary, backgroundColor: theme.backgroundSelected },
+                    ]}>
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={`Move selected player to ${TEAM_COLOUR_STYLE[teamColours[team]].label} ${positionLabel[position]}`}
@@ -513,7 +569,6 @@ export default function LineupEditorScreen() {
         </View>
       )}
 
-      {selectedPlayerId && <ThemedText type="small" themeColor="primary">Player selected. Tap any labelled section to place them.</ThemedText>}
       {builderNotice && <ThemedText type="small" themeColor="warning">{builderNotice}</ThemedText>}
       {complete && !balanced && <ThemedText type="small" themeColor="warning">Move players until the teams differ by no more than one.</ThemedText>}
       {error !== null && <ThemedText themeColor="warning">{loadFailureMessage(error, 'Could not save the lineup.')}</ThemedText>}
@@ -524,15 +579,27 @@ export default function LineupEditorScreen() {
   );
 }
 
+/**
+ * **The eight drop bands, rebalanced — owner-reported 2026-08-24: "the gk section is too long so
+ * it squashes the space for the att, mid, def".**
+ *
+ * It was: `gk 11 · def 14 · mid 10 · fwd 9`. A goalkeeper zone holding **one** player had more
+ * room than the attack, and nearly as much as a defence holding several — the band sizes had
+ * drifted from how many people stand in them.
+ *
+ * Now `gk 7 · def 14 · mid 12 · fwd 11`. GK gives up four points, which go to the two bands that
+ * carry the most movement during an edit. Mirrored exactly across the halfway line, so the pitch
+ * still reads as two symmetrical teams rather than one squeezed end.
+ */
 const pitchZoneLayout: Array<{ target: Target; top: `${number}%`; height: `${number}%` }> = [
-  { target: { team: 'b', position: 'gk' }, top: '2%', height: '11%' },
-  { target: { team: 'b', position: 'def' }, top: '14%', height: '14%' },
-  { target: { team: 'b', position: 'mid' }, top: '29%', height: '10%' },
-  { target: { team: 'b', position: 'fwd' }, top: '40%', height: '9%' },
-  { target: { team: 'a', position: 'fwd' }, top: '51%', height: '9%' },
-  { target: { team: 'a', position: 'mid' }, top: '61%', height: '10%' },
-  { target: { team: 'a', position: 'def' }, top: '72%', height: '14%' },
-  { target: { team: 'a', position: 'gk' }, top: '87%', height: '11%' },
+  { target: { team: 'b', position: 'gk' }, top: '2%', height: '7%' },
+  { target: { team: 'b', position: 'def' }, top: '10%', height: '14%' },
+  { target: { team: 'b', position: 'mid' }, top: '25%', height: '12%' },
+  { target: { team: 'b', position: 'fwd' }, top: '38%', height: '11%' },
+  { target: { team: 'a', position: 'fwd' }, top: '51%', height: '11%' },
+  { target: { team: 'a', position: 'mid' }, top: '63%', height: '12%' },
+  { target: { team: 'a', position: 'def' }, top: '76%', height: '14%' },
+  { target: { team: 'a', position: 'gk' }, top: '91%', height: '7%' },
 ];
 
 const styles = StyleSheet.create({
@@ -557,9 +624,11 @@ const styles = StyleSheet.create({
   zoneLabel: { color: 'rgba(255,255,255,0.76)', fontSize: 8, lineHeight: 10, fontWeight: '900' },
   zonePressed: { backgroundColor: 'rgba(247,221,66,0.24)' },
   teams: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
-  team: { flex: 1, minWidth: 0, gap: Spacing.two, borderWidth: 2, borderRadius: Radius.md, padding: Spacing.one },
+  team: { flex: 1, minWidth: 0, gap: Spacing.two, borderWidth: 1, borderRadius: Radius.md, padding: Spacing.one },
   teamHeading: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   teamSwatch: { width: 16, height: 16, borderWidth: 1, borderRadius: 4 },
-  positionSection: { minHeight: 64, gap: Spacing.one, borderWidth: 1, borderRadius: Radius.md, padding: Spacing.one, overflow: 'visible' },
+  positionSection: { minHeight: 64, gap: Spacing.one, borderWidth: 1, borderColor: 'transparent', borderRadius: Radius.md, padding: Spacing.one, overflow: 'visible' },
+  placingBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.two, paddingVertical: Spacing.one },
+  placingText: { flex: 1, minWidth: 0 },
   pressed: { opacity: 0.8 },
 });

@@ -130,7 +130,18 @@ function horizontalPosition(index: number, rowSize: number, position: Position):
 function verticalPosition(team: Team, position: Position): number {
   // These compact bands make each side read as a unit while retaining a full marker box
   // between neighbouring positional lines at the 390px review width.
-  const upper: Record<Position, number> = { gk: 8, def: 23.5, mid: 34, fwd: 44.5 };
+  //
+  // **Re-centred 2026-08-24 to follow the rebalanced drop bands in `lineup/[id].tsx`.** Those
+  // bands moved (gk 11%→7%, the space going to mid and fwd), and `def` at 23.5 was left half a
+  // point from the bottom edge of a band ending at 24 — drawn as if it were spilling into
+  // midfield. Every marker now sits at least 2 points inside its own band.
+  //
+  // `gk` is the one that is *not* its band's centre. Centring it would put it at 5.5, and since
+  // `top` is the marker's middle (`markerBoxStyle` carries a negative half-height margin), a
+  // roomy 58px box would then start 1.4px from the top of the pitch and clip. 7 keeps ~10px of
+  // clearance. The minimum gap between neighbouring lines rises to 61px, so the promise the
+  // first sentence makes still holds — by more than it did before.
+  const upper: Record<Position, number> = { gk: 7, def: 18, mid: 31, fwd: 43.5 };
   return team === 'b' ? upper[position] : 100 - upper[position];
 }
 
