@@ -57,6 +57,18 @@ export function shouldShowOgRevealPopup(
   profile: OgRevealProfile | null | undefined,
   lastShownRevealedAt: string | null,
 ): boolean {
+  /**
+   * **Eligibility is checked here too, not just the timestamp — 2026-08-25.** The server only
+   * stamps `ogBadgeRevealedAt` for a founding member, so today the timestamp alone implies it.
+   * That stops being true the moment the cutoff moves, which is a thing the owner deliberately
+   * kept changeable: pull `FOUNDING_MEMBER_CUTOFF` earlier and somebody already stamped becomes
+   * a non-founder, at which point `showsFoundingBadge` correctly hides their badge while this
+   * would still have congratulated them on earning it.
+   *
+   * Two functions answering one question in different ways is the exact shape `showsFoundingBadge`
+   * warns about. They now agree by construction.
+   */
+  if (profile?.isFoundingMember !== true) return false;
   const revealedAt = ogRevealedAt(profile);
   if (revealedAt === null) return false;
   return revealedAt !== lastShownRevealedAt;

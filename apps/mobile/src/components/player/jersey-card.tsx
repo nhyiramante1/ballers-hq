@@ -91,7 +91,7 @@ export function JerseyCard({ player }: { player: PlayerSummary }) {
               ]}
             >
               <ThemedText
-                style={[styles.name, { fontSize: 5.2 * u }]}
+                style={[styles.name, { fontSize: 6 * u }]}
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 minimumFontScale={0.6}
@@ -100,11 +100,17 @@ export function JerseyCard({ player }: { player: PlayerSummary }) {
               </ThemedText>
 
               {face.number !== null ? (
+                // **Sized up ~15% 2026-08-25.** The owner compared the app's shirt against a real
+                // one and the number read small against the standard. `jerseyNo` is capped at 99
+                // by the contract, so two digits is the widest this ever gets: at this size they
+                // span roughly 41% of the image against the 56% the text panel gives, which
+                // leaves room rather than relying on a clamp this element deliberately has none of.
+                //
                 // No `numberOfLines`: a shirt number never wraps, and the single-line clamp RN
                 // Web applies for it sets `overflow:hidden` on a line box shorter than a 100px+
                 // glyph, which sheared the digit top and bottom. The explicit line height is a
                 // touch over the font size so the glyph has room instead of being clipped to it.
-                <ThemedText style={[styles.number, { fontSize: 30 * u, lineHeight: 40 * u, marginTop: 3 * u }]}>
+                <ThemedText style={[styles.number, { fontSize: 34.5 * u, lineHeight: 46 * u, marginTop: 3.4 * u }]}>
                   {face.number}
                 </ThemedText>
               ) : (
