@@ -108,6 +108,9 @@ The classification and timing contract is recorded in
 `docs/testing/BATCH_0_CLASSIFICATION.md`. It is a proposed Batch 1 input until Codex OG completes
 the required cross-review.
 
+Operator commands for inventory drift, audit worksheets, and normalization of the merger's single
+release run are in `docs/testing/BATCH_0_TOOLING.md`.
+
 ## Batch 1 — split verification lanes
 
 No test removal. Proposed lanes, subject to Batch 0 evidence:
