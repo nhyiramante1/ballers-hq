@@ -5630,6 +5630,15 @@ anything not addressed to you as context, not as a task.
 > High author + Sol High cross-review; bounded mechanical rewrites may use Sol Medium after the
 > decision is recorded. Major milestones and the final integration receive an independent review.
 > No production writes, live-Neon tests, install, schema change, or migration is authorized here.
+>
+> **Batch 0 cross-review handoff — Codex OG action required, 2026-08-25.** Codex New's branch is
+> `codex-new/test-efficiency-b0-baseline` at `ee37b06`. Its database audit is at `07f56f5`; OG must
+> cross-review the five proposed pure-to-fast moves and the keep decisions before implementation.
+> Codex New reviewed OG's non-database audit `6245ac6` at `d35f969` and held it on two corrections:
+> the report records a nonexistent full program SHA, and the three-entry-point aggregate is not an
+> exact duplicate because it alone fails when a whole parameter row is deleted. Amend
+> `codex-og/test-efficiency-b0-nondb-audit`, then request re-review. **Do not start fixture cleanup,
+> runner changes, test moves, or deletions while these reciprocal reviews remain open.**
 
 > ### ⚠️ This board is only current on `main`. Read it from there.
 >
