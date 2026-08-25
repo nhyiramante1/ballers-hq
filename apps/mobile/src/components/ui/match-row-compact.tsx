@@ -23,7 +23,7 @@ export function MatchRowCompact({ match, onPress }: { match: MatchDetail; onPres
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Open ${match.venue.name} match`}
+      accessibilityLabel={`Open ${match.squad.name} match at ${match.venue.name}`}
       onPress={onPress}
       style={({ pressed }) => [
         styles.row,
@@ -32,8 +32,19 @@ export function MatchRowCompact({ match, onPress }: { match: MatchDetail; onPres
       ]}>
       <View style={styles.copy}>
         <ThemedText numberOfLines={1}>{match.venue.name}</ThemedText>
-        <ThemedText type="caption" themeColor="textSecondary">
-          {kickoffLabel(match.kickoffAt, match.squad.timezone)} · {match.counts.confirmed} confirmed
+        {/*
+          **The squad, which the contract has been carrying for this the whole time.**
+          `squadRefSchema`'s own docblock states the requirement — *"every card identifies its
+          squad, so a combined feed is never ambiguous"* — and Home is exactly that combined feed.
+          Owner-reported 2026-08-25: two matches on the same pitch were indistinguishable, because
+          the pitch name was the only thing identifying either of them.
+
+          Second line rather than first: the venue is what a reader scans for, and the squad is
+          what disambiguates once two rows share one. Ahead of the kickoff for the same reason —
+          it separates the rows that the time alone does not.
+        */}
+        <ThemedText type="caption" themeColor="textSecondary" numberOfLines={1}>
+          {match.squad.name} · {kickoffLabel(match.kickoffAt, match.squad.timezone)} · {match.counts.confirmed} confirmed
         </ThemedText>
       </View>
       <View style={styles.marks}>

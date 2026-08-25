@@ -197,6 +197,7 @@ export default function SquadScreen() {
       {state === 'ready' && selected && (
         <InlineAction
           label="Report this squad"
+          tone="warning"
           onPress={() => router.push({
             pathname: '/report',
             params: { targetType: 'squad', targetId: selected.id, label: selected.name },
@@ -364,13 +365,29 @@ function SectionHeading({
   );
 }
 
-function InlineAction({ label, onPress }: { label: string; onPress: () => void }) {
+/**
+ * **`tone` exists for one caller and the reason is the tone vocabulary, not taste.** Green means
+ * live/action; amber means risk. Reporting is neither routine nor encouraged — it is the control
+ * you reach for when something is wrong — and it was rendering in the same green as "Show all".
+ *
+ * `ActionButton`'s "Report player" on the player screen was already `warning`. **The same act
+ * against a squad answered differently**, which is how a reader learns the colours mean nothing.
+ * Owner asked for it 2026-08-25; the inconsistency is the argument.
+ *
+ * Default stays `primary` because the other two callers — Show all, Show fewer — really are
+ * ordinary navigation.
+ */
+function InlineAction({ label, onPress, tone = 'primary' }: {
+  label: string;
+  onPress: () => void;
+  tone?: 'primary' | 'warning';
+}) {
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => [styles.inlineAction, pressed && styles.pressed]}>
-      <ThemedText type="smallBold" themeColor="primary">{label}</ThemedText>
+      <ThemedText type="smallBold" themeColor={tone}>{label}</ThemedText>
     </Pressable>
   );
 }

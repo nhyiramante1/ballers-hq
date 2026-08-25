@@ -117,7 +117,31 @@ export function JerseyCard({ player }: { player: PlayerSummary }) {
                 // Web applies for it sets `overflow:hidden` on a line box shorter than a 100px+
                 // glyph, which sheared the digit top and bottom. The explicit line height is a
                 // touch over the font size so the glyph has room instead of being clipped to it.
-                <ThemedText style={[styles.number, { fontSize: 33 * u, lineHeight: 41 * u, marginTop: 1.5 * u }]}>
+                <ThemedText
+                  style={[
+                    styles.number,
+                    {
+                      fontSize: 33 * u,
+                      lineHeight: 41 * u,
+                      marginTop: 1.5 * u,
+                      /**
+                       * **Tracking has to scale with the glyph — owner 2026-08-25: double digits
+                       * "look further apart" on the phone than in the preview.** It was a flat
+                       * `-1`, an absolute pixel against a font sized in `u`. The bigger the shirt
+                       * renders, the less that single pixel does, so the digits drifted apart on
+                       * exactly the wider screens where the number is largest. Everything else on
+                       * this overlay is expressed in `u`; this was the one measurement that was not.
+                       */
+                      letterSpacing: -1.2 * u,
+                      /**
+                       * **Taller than it is wide, which is how a real shirt number is drawn.**
+                       * Applied as a transform rather than by raising `fontSize`, because the
+                       * width is already right — two digits sit at about 40% of the image against
+                       * the 56% the panel gives, and growing the point size would eat that margin.
+                       */
+                      transform: [{ scaleY: 1.1 }],
+                    },
+                  ]}>
                   {face.number}
                 </ThemedText>
               ) : (
@@ -129,7 +153,11 @@ export function JerseyCard({ player }: { player: PlayerSummary }) {
               {face.signature && (
                 // Script faces carry a smaller x-height, so this is sized up from the old italic,
                 // with a line height that leaves the descenders' curl room instead of shearing it.
-                <ThemedText style={[styles.signature, { fontSize: 5 * u, lineHeight: 6.5 * u, marginTop: 1.8 * u }]}>
+                //
+                // Owner 2026-08-25: the signature sat too close under the number. `scaleY` on the
+                // digits above pushes their visual base down without changing the layout box they
+                // occupy, so the gap needed opening by more than the eye first suggests.
+                <ThemedText style={[styles.signature, { fontSize: 5 * u, lineHeight: 6.5 * u, marginTop: 4 * u }]}>
                   {face.signature}
                 </ThemedText>
               )}
@@ -207,7 +235,6 @@ const styles = StyleSheet.create({
   number: {
     fontWeight: '900',
     color: INK,
-    letterSpacing: -1,
     textAlign: 'center',
     fontVariant: ['tabular-nums'],
     textShadowColor: 'rgba(0,0,0,0.62)',

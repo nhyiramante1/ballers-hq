@@ -23,7 +23,7 @@ export function SquadNextMatch({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Open ${match.venue.name} match`}
+      accessibilityLabel={`Open ${match.squad.name} match at ${match.venue.name}`}
       onPress={onPress}
       style={({ pressed }) => [
         styles.card,
@@ -35,6 +35,18 @@ export function SquadNextMatch({
         <RsvpBadge match={match} />
       </View>
       <View style={styles.heading}>
+        {/*
+          **Which squad this match belongs to — owner 2026-08-25.** Home is a combined feed across
+          every squad the viewer is in, so the biggest card on the screen was the one card that did
+          not say whose match it was. `squadRefSchema` exists for precisely this and says so.
+
+          An eyebrow above the venue, in the same caption/primary form the rest of the app uses for
+          "who or what is this" — so it labels the card without competing with the pitch name,
+          which is still the thing a reader scans for.
+        */}
+        <ThemedText type="caption" themeColor="primary" numberOfLines={1}>
+          {match.squad.name.toUpperCase()}
+        </ThemedText>
         <ThemedText type="section">{match.venue.name}</ThemedText>
         <ThemedText themeColor="textSecondary">{kickoffLabel(match.kickoffAt, match.squad.timezone)}</ThemedText>
       </View>

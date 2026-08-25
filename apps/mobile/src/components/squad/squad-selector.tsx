@@ -44,7 +44,14 @@ export function SquadSelector({
         ]}>
         <SquadAvatar name={selected.name} />
         <View style={styles.copy}>
-          <ThemedText>{selected.name}</ThemedText>
+          {/*
+            **Weight, not size — owner 2026-08-25: "a little bit more bold".** This is the squad
+            name, the thing the whole screen is about, and it was rendering at `default`'s weight
+            500, lighter than the section headings beneath it. `type="section"` would have carried
+            the right weight and the wrong size; the selector is a control, not a heading, and
+            enlarging it would push the member count and Change out of line.
+          */}
+          <ThemedText style={styles.squadName} numberOfLines={1}>{selected.name}</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">{memberLabel}</ThemedText>
         </View>
         {canChange && <ThemedText type="smallBold" themeColor="primary">Change</ThemedText>}
@@ -165,6 +172,7 @@ function SquadAvatar({ name }: { name: string }) {
 }
 
 const styles = StyleSheet.create({
+  squadName: { fontWeight: '800' },
   trigger: {
     minHeight: 60,
     flexDirection: 'row',
