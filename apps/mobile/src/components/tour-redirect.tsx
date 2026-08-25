@@ -7,7 +7,7 @@ import { useExperienceMode } from '@/providers/experience-mode-provider';
 import { needsOnboarding } from '@/view-models/onboarding';
 import { needsTour } from '@/view-models/tour';
 
-const EXCLUDED = new Set(['/sign-in', '/onboarding', '/tour']);
+const EXCLUDED = new Set(['/entry', '/sign-in', '/onboarding', '/tour']);
 
 /**
  * Shows the feature walkthrough to anyone who has finished setup and has not seen the

@@ -5,7 +5,7 @@ import { useMatchApi } from '@/hooks/use-match-api';
 import { useExperienceMode } from '@/providers/experience-mode-provider';
 import { needsOnboarding } from '@/view-models/onboarding';
 
-const EXCLUDED = new Set(['/sign-in', '/onboarding']);
+const EXCLUDED = new Set(['/entry', '/sign-in', '/onboarding']);
 
 /** Resumes an unfinished setup after an authenticated app restart. */
 export function OnboardingRedirect() {

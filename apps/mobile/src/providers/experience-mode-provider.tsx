@@ -1,8 +1,8 @@
 import { usePathname } from 'expo-router';
-import { createContext, type PropsWithChildren, useContext, useEffect, useState } from 'react';
+import { createContext, type PropsWithChildren, useContext, useEffect, useRef, useState } from 'react';
 
 import { useAuthClient } from '@/providers/auth-session-provider';
-import type { ExperienceMode } from '@/view-models/experience-entry';
+import { type ExperienceMode, unauthorizedClearsMode } from '@/view-models/experience-entry';
 
 export type { ExperienceMode } from '@/view-models/experience-entry';
 
@@ -12,6 +12,8 @@ type ExperienceModeContextValue = {
   browseAsGuest(): void;
   useRealAccount(): void;
   returnToChoices(): void;
+  /** A 401 from the API. Distinct from `returnToChoices`, which is a person pressing a button. */
+  sessionExpired(): void;
 };
 
 const ExperienceModeContext = createContext<ExperienceModeContextValue | null>(null);
@@ -34,6 +36,13 @@ export function ExperienceModeProvider({ children }: PropsWithChildren) {
   const pathname = usePathname();
   const [mode, setMode] = useState<ExperienceMode | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
+  /**
+   * Read through a ref because `MatchApiProvider` builds its client once (`apiRef.current ??=`)
+   * and holds whichever `sessionExpired` existed at that moment. A value captured directly
+   * would be the pathname at mount and never move.
+   */
+  const pathnameRef = useRef(pathname);
+  pathnameRef.current = pathname;
 
   useEffect(() => {
     let active = true;
@@ -82,6 +91,7 @@ export function ExperienceModeProvider({ children }: PropsWithChildren) {
         browseAsGuest: () => setMode('guest'),
         useRealAccount: () => setMode('real'),
         returnToChoices: () => setMode(null),
+        sessionExpired: () => { if (unauthorizedClearsMode(pathnameRef.current)) setMode(null); },
       }}>
       {children}
     </ExperienceModeContext.Provider>

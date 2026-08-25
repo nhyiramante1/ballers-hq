@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions, type NativeSyntheticEvent, type NativeScrollEvent } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FormationPitch } from '@/components/lineup/formation-pitch';
 import { RsvpControl } from '@/components/match/rsvp-control';
@@ -52,6 +53,7 @@ import {
  */
 export default function TourScreen() {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { replay } = useLocalSearchParams<{ replay?: string }>();
   const isReplay = replay === '1';
@@ -90,7 +92,14 @@ export default function TourScreen() {
         tone vocabulary — the way out, and only that — never `primary`, which this screen
         reserves for Next/Done.
       */}
-      <View style={styles.topRow}>
+      {/*
+        **Inset by hand, because this screen deliberately is not a `Screen`.** The paging deck
+        below needs the full window width to page correctly, so the root is a bare `View` and
+        nothing applies a safe-area inset — which put Skip underneath the status bar and the
+        Dynamic Island. Owner-reported on build 13: "skip for the walkthrough is too high."
+        Padding the row rather than wrapping the root keeps the deck full-bleed.
+      */}
+      <View style={[styles.topRow, { paddingTop: insets.top + Spacing.two }]}>
         <ActionButton
           label="Skip"
           tone="secondary"

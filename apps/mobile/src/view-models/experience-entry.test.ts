@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { experienceEntryOverlayVisible, experienceEntryRedirect, postSessionNavigation } from './experience-entry';
+import { experienceEntryOverlayVisible, experienceEntryRedirect, postSessionNavigation, unauthorizedClearsMode } from './experience-entry';
 
 describe('experienceEntryRedirect', () => {
   it('moves a resolved signed-out session outside the tab tree', () => {
@@ -34,5 +34,29 @@ describe('postSessionNavigation', () => {
   it('clears account history and lands on the choice route', () => {
     expect(postSessionNavigation(true)).toEqual({ dismissAll: true, href: '/entry' });
     expect(postSessionNavigation(false)).toEqual({ dismissAll: false, href: '/entry' });
+  });
+});
+
+describe('unauthorizedClearsMode', () => {
+  /**
+   * The build-13 device bug. Choosing "Sign in" sets the mode to `real` before navigating, so
+   * both of these routes run a real API client with no session — and every 401 used to reset
+   * the mode, which `experienceEntryRedirect` then turned into a bounce back to `/entry`.
+   */
+  it('ignores a 401 on the two screens where being signed out is normal', () => {
+    expect(unauthorizedClearsMode('/entry')).toBe(false);
+    expect(unauthorizedClearsMode('/sign-in')).toBe(false);
+  });
+
+  it('still clears the mode when a session dies during real use', () => {
+    expect(unauthorizedClearsMode('/')).toBe(true);
+    expect(unauthorizedClearsMode('/account')).toBe(true);
+    expect(unauthorizedClearsMode('/onboarding')).toBe(true);
+  });
+
+  /** The bounce itself: suppressing the reset is only worth anything if this stays put. */
+  it('leaves no redirect once the mode survives the 401', () => {
+    expect(experienceEntryRedirect('real', false, '/sign-in')).toBeNull();
+    expect(experienceEntryRedirect(null, false, '/sign-in')).toBe('/entry');
   });
 });

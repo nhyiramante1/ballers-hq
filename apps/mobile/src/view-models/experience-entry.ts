@@ -17,6 +17,26 @@ export function experienceEntryOverlayVisible(
   return mode === null && pathname !== '/entry';
 }
 
+/**
+ * **A 401 while you are signing in is not an expired session — owner-reported 2026-08-24,
+ * build 13 on device: "sign in to calvin ballers is broken… flashes for half a second and
+ * then I am on the how do you want to enter screen again".**
+ *
+ * `MatchApiProvider` wires the API's `onUnauthorized` to the mode reset, which is right for a
+ * session that dies mid-use and wrong for the two screens where being signed out is the normal
+ * state. Choosing "Sign in" sets the mode to `real` *before* navigating, so on `/entry` and
+ * `/sign-in` there is a live real API client and no session yet — every background call
+ * (`OnboardingRedirect`'s `me()`, `PushRegistration`'s token POST) answers 401, each one reset
+ * the mode to `null`, and `experienceEntryRedirect` then bounced the screen back to `/entry`.
+ * The half-second the owner saw is the round trip.
+ *
+ * Only the *automatic* reset is suppressed. The explicit "Back to entry choices" button on the
+ * sign-in screen calls `returnToChoices` directly and is unaffected.
+ */
+export function unauthorizedClearsMode(pathname: string): boolean {
+  return pathname !== '/entry' && pathname !== '/sign-in';
+}
+
 /** Clears account-owned history before the entry choices replace it. */
 export function postSessionNavigation(canDismiss: boolean): {
   dismissAll: boolean;

@@ -41,12 +41,12 @@ export function configuredApi(
 }
 
 export function MatchApiProvider({ children }: PropsWithChildren) {
-  const { mode, returnToChoices } = useExperienceMode();
+  const { mode, sessionExpired } = useExperienceMode();
   const apiRef = useRef<MatchApi | null>(null);
   // While the entry choice is visible, keep the navigator on mock data underneath it. That
   // preserves Expo Router's always-mounted root without letting a pre-choice screen make a
   // live request. Choosing either mode remounts this provider with the intended client.
-  apiRef.current ??= configuredApi(mode ?? 'guest', returnToChoices);
+  apiRef.current ??= configuredApi(mode ?? 'guest', sessionExpired);
 
   return <MatchApiContext.Provider value={apiRef.current}>{children}</MatchApiContext.Provider>;
 }
