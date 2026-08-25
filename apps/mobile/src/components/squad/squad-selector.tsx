@@ -1,6 +1,7 @@
 import { initialsFor } from '@campus-ball/shared/avatar';
 import type { Squad } from '@campus-ball/shared/contract';
 import { useState } from 'react';
+import { router } from 'expo-router';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -103,6 +104,41 @@ export function SquadSelector({
                     </Pressable>
                   );
                 })}
+
+                {/*
+                  **CV-124. The last row in the sheet, and the app's first real way in.** `/squads`
+                  — search, join, create — has existed and worked for weeks, and the only link to
+                  it anywhere was the Done button on the leave-squad confirmation: you could reach
+                  find-a-squad only by leaving a squad first. Its own docblock calls it "the
+                  surface the product has been missing", which it still was, because nothing
+                  pointed at it.
+
+                  A row rather than a header button, because this list is already the place
+                  somebody is looking when the squad they want is not on it. Not a radio: it
+                  navigates rather than selecting, so it takes `button` and sits outside the
+                  group's checked semantics.
+                */}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Find a squad to join or create a new one"
+                  onPress={() => {
+                    setOpen(false);
+                    router.push('/squads' as never);
+                  }}
+                  style={({ pressed }) => [
+                    styles.option,
+                    styles.findRow,
+                    { borderColor: theme.border },
+                    pressed && styles.pressed,
+                  ]}>
+                  <View style={[styles.findGlyph, { borderColor: theme.primary }]}>
+                    <ThemedText type="smallBold" themeColor="primary">+</ThemedText>
+                  </View>
+                  <View style={styles.copy}>
+                    <ThemedText themeColor="primary">Find a squad</ThemedText>
+                    <ThemedText type="small" themeColor="textSecondary">Search for one, or start your own</ThemedText>
+                  </View>
+                </Pressable>
               </View>
             </ScrollView>
           </View>
@@ -173,6 +209,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.compact,
   },
   options: { gap: Spacing.one },
+  // Dashed rather than solid so the row reads as "add one" instead of "one more squad you are in".
+  findRow: { borderStyle: 'dashed' },
+  findGlyph: {
+    width: 40, height: 40, borderRadius: 20, borderWidth: 1,
+    alignItems: 'center', justifyContent: 'center',
+  },
   option: {
     minHeight: 64,
     flexDirection: 'row',

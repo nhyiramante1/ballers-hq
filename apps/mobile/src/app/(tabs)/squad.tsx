@@ -121,12 +121,26 @@ export default function SquadScreen() {
     <Screen>
       <View style={styles.eyebrowRow}>
         <ThemedText type="caption" themeColor="primary">SQUAD</ThemedText>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.push('/squad/manage' as never)}
-          style={({ pressed }) => [styles.manage, { borderColor: theme.border }, pressed && styles.pressed]}>
-          <ThemedText type="smallBold">Manage</ThemedText>
-        </Pressable>
+        <View style={styles.eyebrowActions}>
+          {/*
+            CV-124. The second of three ways into `/squads`, which had none. Beside Manage
+            because that is where somebody already looks to act on squads rather than read one,
+            and worded "Find" rather than "Join" — the screen it opens also creates.
+          */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Find a squad to join or create a new one"
+            onPress={() => router.push('/squads' as never)}
+            style={({ pressed }) => [styles.manage, { borderColor: theme.border }, pressed && styles.pressed]}>
+            <ThemedText type="smallBold" themeColor="primary">Find</ThemedText>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/squad/manage' as never)}
+            style={({ pressed }) => [styles.manage, { borderColor: theme.border }, pressed && styles.pressed]}>
+            <ThemedText type="smallBold">Manage</ThemedText>
+          </Pressable>
+        </View>
       </View>
 
       {/* CV-79's decision, finally applied: hidden at one squad. A switcher offering a single
@@ -354,6 +368,7 @@ function EmptyPanel({ copy }: { copy: string }) {
 
 const styles = StyleSheet.create({
   eyebrowRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  eyebrowActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   manage: {
     minHeight: MinTouchTarget,
     justifyContent: 'center',

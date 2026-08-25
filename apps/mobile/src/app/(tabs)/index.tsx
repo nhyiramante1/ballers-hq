@@ -102,6 +102,19 @@ export default function HomeScreen() {
           <ThemedText themeColor="textSecondary">Set a venue, time, and threshold to get the squad moving.</ThemedText>
           <ActionButton label="Call for a match" onPress={() => router.push('/create' as never)} />
           {/*
+            CV-124. The third way into `/squads`. **Deliberately secondary and deliberately real** —
+            `page.tsx`'s docblock and QUESTIONS §5 both hold that a dead call-to-action is worse
+            than no button, and this points at a screen that genuinely searches, joins and creates.
+            Below the primary action, because somebody with a squad wants to call a match and
+            somebody without one is the reason this row exists.
+          */}
+          <ActionButton
+            label="Find a squad"
+            tone="secondary"
+            accessibilityLabel="Find a squad to join or create a new one"
+            onPress={() => router.push('/squads' as never)}
+          />
+          {/*
             Below the action, never above it. Someone who already knows what this app does
             wants the button, and an example pushed ahead of it would make them scroll past
             an explanation they did not ask for every time the squad is between matches.
