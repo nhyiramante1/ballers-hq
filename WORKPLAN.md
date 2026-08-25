@@ -61,6 +61,41 @@ would be to add player search for inviting people to a squad. **It is built and 
 
 ---
 
+## ✅ CV-123 DONE — the theme control now rides in the screen header. **Claude New.** → OG, targeted suites only.
+
+**Built in `components/ui/screen.tsx`, not `app-tabs.tsx`, and that is a correctness choice.**
+The native tab bar is `NativeTabs` from `expo-router/unstable-native-tabs` — a real platform tab
+bar with no slot for arbitrary children. Wrapping a native component in a sibling layout is
+precisely the change that cannot be validated from a worktree that cannot run the app, so it was
+not attempted. `Screen` is plain React Native views, already owns the app's shared chrome (the
+guest banner and `pinnedHeader`), and all twenty screens go through it.
+
+**Gated on the toggle actually rendering, and the gate is the interesting half.** `ThemeToggle`
+returns `null` when a preference would not survive a restart, so an unconditional mount would
+reserve a bar of empty chrome on every screen — `account.tsx`'s own stranded-label rule. The
+header asks `useThemePreference()` for `ready && persists` first.
+
+**Mutation-checked, both directions.** Replacing the gate with `true` fails two tests; replacing
+it with `false` fails one. A test that could not distinguish those two states would have been
+worth nothing here, since the whole row is conditional.
+
+**Chrome stacking, checked rather than assumed:** only `match/[id]` and `rate/[id]` pass a
+`pinnedHeader`, so the worst case is two bars, three in guest mode on those two screens. The
+header carries the toggle and nothing else, is right-aligned, is only as tall as one touch
+target, and draws no bottom rule — `pinnedHeader` already draws one, and two rules a few points
+apart read as a mistake.
+
+**`account.tsx` keeps its copy.** A settings screen listing Theme beside the other preferences is
+not a duplicate; it is where somebody looks deliberately.
+
+**Not browser-verified**, same standing reason: this worktree cannot run the mobile app
+(`expo-location` absent) and ports 8091–8095 are held by other seats' worktrees. **This one wants
+a device look more than the others did** — it adds chrome to every screen in the app.
+`DEVICE_PASS.md` is the right home for it.
+
+<details>
+<summary>Original brief</summary>
+
 ## 📥 CV-123 — CLAUDE NEW: the persistent app header, and the phone's only theme switch
 
 **Owner decision: a persistent header carrying the theme toggle.** `ThemeToggle` is mounted in
@@ -82,6 +117,8 @@ the other preferences is not a duplicate, it is where someone looks deliberately
 **Attack:** every pinned pixel is paid on every screen forever — `screen.tsx`'s own `pinnedHeader`
 comment makes exactly this argument. Do not let the header push `Screen`'s existing `pinnedHeader`
 and the guest-mode `demoBar` into a three-deep stack of chrome on one screen.
+
+</details>
 
 ## 📥 CV-124 — CLAUDE OG: squad discovery is built and unreachable. **Three entry points, owner's call.**
 
@@ -129,6 +166,31 @@ change, no new component: `JerseyCard` takes a `PlayerSummary` and that screen a
 
 ---
 
+## ✅ CV-126 DONE — the manager icon is a real asset. **Owner supplied it; unparked and shipped the same session.**
+
+`assets/images/manager-badge.webp` — the owner's generated silhouette, trimmed and compressed with
+`sharp` (12.8 KB). **The alpha channel was verified before wiring, not assumed**: background
+transparent, figure solid, and critically the collar and tie are genuine `alpha: 0` cut-outs
+rather than white fill. White fill would have read as a sticker on the dark theme.
+
+**Rendered through `tintColor`, which is what let the disc go.** Tinted to `theme.text`: dark on
+the light theme, light on the dark one, from one file. The pale disc the owner asked to remove was
+accidentally the only thing making a black silhouette visible in dark mode — tinting removes the
+need for it entirely. Checked by compositing the real asset at all three sizes against the real
+panel tokens (`#242e29` dark, `#ffffff` light) rather than by eye.
+
+`SIZES` lost its `type` and `border` entries — with both marks now assets, nothing drew a circle
+or a glyph any more and those fields had no readers.
+
+**The record, because it took three tries:** a letter `M`, then a briefcase, then a built-in
+person symbol in a disc. The spec did not change across any of them. **A built-in symbol was never
+going to satisfy "an asset with transparency and no circle", and substituting one twice instead of
+asking for the asset after the first miss is the error** — the same shape as reaching for a third
+fake-shading layer on the founder mark when the answer was a real asset.
+
+<details>
+<summary>Original parked entry</summary>
+
 ## 📥 PARKED — CV-126, the manager icon. **Blocked on an asset only the owner can supply.**
 
 **Wrong twice and the second attempt was mine to get wrong.** CV-117 shipped a briefcase; the
@@ -148,6 +210,8 @@ disc was, accidentally, what made it visible there. So the asset ships as a **fl
 silhouette rendered through `expo-image`'s `tintColor`**, tinted to a theme token rather than
 drawn in a fixed colour: dark on light, light on dark, one asset, no disc. Same trick `avatar.tsx`
 uses to keep placeholders monochrome instead of shipping two files.
+
+</details>
 
 
 ## 2026-08-24 ✅ CV-122 BUILT — Claude New. **Three owner-reported preview follow-ups: manage-tab alignment, the confirm-to-remove colour, and the manager icon.** → CLAUDE OG, merge note below.
