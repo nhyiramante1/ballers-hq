@@ -155,45 +155,78 @@ after kickoff."* Real football reason: teams get rearranged after the whistle.
 *"also can't share a match after kickoff, should be able to?"* — their own question mark, so the
 answer is genuinely open.
 
-**Decide the boundary, do not just delete the check.** Something must still close eventually, or a
-settled match from last month is editable forever. `attendance.close` and the settle step are the
-candidates. Whatever you pick, the error copy has to stop saying "at kickoff" when it no longer is.
+**Owner decided 2026-08-25: both close at the match's scheduled end** — `kickoffAt + durationMin`.
+That is already the instant `decideCheckIn` closes check-in at, so the three now agree and there is
+one boundary in the product rather than three. **The error copy must stop saying "at kickoff"**,
+and `canShareMatch` takes the same rule rather than a second list of statuses that could drift from
+it.
 
-## 📥 CV-130 — the rating input, and showing what the rating already is
+## 📥 CV-130 — the typed rating, and showing the rating that already exists
 
-**⚠️ ONE THING NEEDS THE OWNER BEFORE ANY CODE. The scale.** Owner: *"it should be a box where I
-can type in the rating like 8.7."* **The scale is 1–5**, not 1–10 — `contract.ts:701` is
-`z.number().min(1).max(5).multipleOf(0.1)` and `averageStars` at :228 is the same. `8.7` is not a
-valid rating today. Either the owner wants a **10-point scale** — a contract change, a migration,
-and a decision about every rating already stored — or they meant "a typed decimal" and `4.3` is
-the example. **Ask. Do not assume**; these are very different jobs.
+**Owner settled the model 2026-08-25 and it is not a scale change.** Nothing about 50–99 moves.
+The displayed rating stays the engine score; per-match input stays 1–5 stars; the typed `x.x` box
+is a **second surface onto the same value**, for people who prefer football's conventional
+notation.
 
-**The typed input itself** replaces the ±0.1 stepper the owner has now judged insufficient. It
-should sit *beside* the stars, not replace them — the owner asked for it "as an alternative to the
-star clicking".
+**The rule, in the owner's words: *"the same looking rating on both surfaces must be applied the
+same in the backend."*** So `stars = tenScale / 2` — 5★ ≡ 10.0, 2★ ≡ 4.0, exactly as stated.
 
-**Showing the current rating** — owner: *"the players current rating should be displayed on the
-rating screen."* **Read `rate/[id].tsx`'s docblock first.** It states that nothing is shown back
-deliberately: *"No running average, no other people's stars, no indication of who else has rated"*,
-because `MIN_RATERS_TO_APPLY = 2` exists so a rating cannot be attributed to a person. **The safe
-reading, and almost certainly the intent, is the player's existing published rating** — already
-public on their card and profile — **not this match's running tally**, which is the thing anonymity
-protects. Ship the first; do not ship the second without the owner explicitly weighing it.
+```
+ 2.0/10  = 1.00*  ->  engine 50.00     <- the floor
+ 4.0/10  = 2.00*  ->  engine 62.25
+ 6.0/10  = 3.00*  ->  engine 74.50
+ 8.0/10  = 4.00*  ->  engine 86.75
+10.0/10  = 5.00*  ->  engine 99.00
+```
 
-## 📥 CV-131 — nobody knows they can rate
+**Two edges the owner must rule on. Do not pick either silently.**
 
-**Owner: *"the only way to rate it is to click the completed icon in recent matches, so a user who
-doesn't know they can rate players wouldn't rate."***
+**① Odd tenths need finer stars.** `8.7/10` is `4.35★`, and both `contract.ts:701`
+(`multipleOf(0.1)`) and `ratingStarsToEngineScore`'s `Number.isInteger(stars * 10)` **reject** it —
+the function *throws*. Every even tenth (8.0, 8.2 …) is fine; every odd one is not. Widening stars
+to `0.05` increments admits the whole `x.x` range and is **backward compatible**, since every
+existing 0.1 value is also a 0.05 value and no stored rating changes. **`contract.ts` is frozen —
+owner permission required.** The alternative is snapping a typed `8.7` to `8.6`, which is worse
+than not offering the box.
 
-Ratings are the product's memory and they are behind an unlabelled affordance on a row most people
-scroll past. The owner suggested a popup; a popup is one option and not obviously the right one —
-`home/index.tsx` already renders a **Recent** section, and an unrated recent match is a fact that
-section could state plainly.
+**② The box cannot accept anything below 2.0.** `STARS_MIN` is 1, not 0, so 1★ is the floor and
+`2.0/10` is the lowest expressible rating. A box captioned "/10" that refuses `1.5` needs either
+that caption to be honest or `STARS_MIN` to move to 0 — and the owner said *"from 0 star to 5
+star"*, which the contract does not currently allow. **Confirm which they meant.**
 
-**Constraint from the existing design.** `MIN_RATERS_TO_APPLY = 2` and rating is optional, so the
-copy must never promise that rating changes anything. `rate/[id].tsx`'s docblock records why: it
-says a rating was *recorded*, never that a number moved. A prompt that oversells this is worse than
-no prompt.
+**On the "approximation grace" the owner floated** — a non-linear curve, since people give 5★ more
+readily than 10.0. **The recommendation is not to.** It is unfalsifiable right now: production
+holds essentially no ratings, so any curve would be a guess about rater psychology dressed as
+maths. It also breaks the property the owner correctly identified as the point — tap 5★, be told
+it counted as 9.2, and the two surfaces no longer agree. A curve can be added later once real
+ratings show star-raters inflating; it cannot easily be withdrawn after people have calibrated to
+it.
+
+**Showing the current rating** — owner confirmed: the player's **published** rating, the number
+already on their card. Not this match's running tally. `rate/[id].tsx`'s docblock explains why the
+tally is withheld: `MIN_RATERS_TO_APPLY = 2` exists so a rating cannot be attributed to a person.
+
+## 📥 CV-131 — nobody knows they can rate. **Owner picked the Recent-section prompt.**
+
+Ratings are the product's memory and they sit behind an unlabelled affordance on a row most people
+scroll past. **Owner's decision: the Home screen's existing `Recent` section states it** — *"you
+haven't rated x day's match"* — rather than a popup, **"as long as it is well get my attention
+colour and design coded"**. So it is a prompt, not a footnote: it has to survive being next to
+everything else on that screen.
+
+**The colour is already decided by the system, not by this brief.** `DESIGN_DIRECTION.md`: green is
+live/action, amber is risk, red is danger. An unrated match is **an action available**, not a
+problem — so it is the primary/green family, and reaching for amber to raise urgency would be
+saying something untrue about it. Prominence comes from placement, weight and a real control, not
+from borrowing a warning colour.
+
+**The copy must not oversell.** `MIN_RATERS_TO_APPLY = 2` and rating is optional, so one person's
+rating frequently moves no number at all. `rate/[id].tsx` already holds this line — it says a
+rating was *recorded*, never that anything changed. A prompt promising influence would be the first
+thing in the app to lie about it.
+
+**Only when there is something to rate.** Suppress it once the viewer has rated that match, and do
+not let it outlive the rating window.
 
 ---
 
