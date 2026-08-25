@@ -114,6 +114,10 @@ release run are in `docs/testing/BATCH_0_TOOLING.md`.
 Codex New's Sol High database evidence map and five proposed pure-to-fast moves are recorded in
 `docs/testing/audits/BATCH_0_DATABASE_AUDIT.md`. They require Codex OG cross-review before any move.
 
+Codex New's review of Codex OG's first non-database audit is held on two corrections in
+`docs/testing/reviews/BATCH_0_NON_DATABASE_AUDIT_REVIEW.md`; no deletion is authorized by either
+audit.
+
 ## Batch 1 — split verification lanes
 
 No test removal. Proposed lanes, subject to Batch 0 evidence:
