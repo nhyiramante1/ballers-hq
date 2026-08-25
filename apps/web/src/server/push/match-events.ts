@@ -83,6 +83,15 @@ export async function notifyMatchCreated(
   });
 }
 
+/**
+ * **Every caller of this already only fires once the match is locked** — `generateLineup` and
+ * `saveLineup` both gate their notification on `outcome.isFinal` (`lockedAt !== null`), and
+ * `notifyLineupFinalized` below is the automatic-lock path's equivalent. So a lineup this
+ * function announces is never provisional, and the copy says so — CV-137, owner-reported: a
+ * host who let `auto` fill in early got no signal at all when it became final, and even the
+ * paths that did notify only ever said "ready" or "changed", neither of which is the fact that
+ * actually matters at this point: **this is the lineup, not one more draft of it.**
+ */
 export async function notifyLineupReleased(
   db: Db,
   sender: ApnsSender | null,
@@ -94,12 +103,43 @@ export async function notifyLineupReleased(
     const facts = await matchFacts(db, matchId);
     if (!facts) return nothing();
     return sendMatchNotification(db, sender, userIds, {
-      title: updated ? "Your lineup changed" : "Lineup is ready",
+      title: updated ? "Your final lineup changed" : "Your lineup is final",
       body: updated
         ? `${facts.venueName} has an updated formation. Tap to see your place.`
-        : `${facts.venueName} has teams and a formation. Tap to see your place.`,
+        : `${facts.venueName} has your final teams and formation. Tap to see your place.`,
       slug: facts.slug,
     });
+  });
+}
+
+/**
+ * CV-137. `generateAutomaticLineupOnLock` (`lineup/service.ts`) produces the final lineup for
+ * every `auto`-mode match the moment it locks and never told anyone — not before CV-136, not
+ * after. Call this beside `notifyMatchLocked`, unconditionally: it is its own gate, exactly the
+ * way `notifyMatchLocked` and every other notifier here already re-reads its own facts rather
+ * than trusting what a caller's transaction happened to have in scope.
+ *
+ * **Deliberately does not distinguish a first release from a regeneration.** Unlike
+ * `generateLineup`/`saveLineup`, this fires from a lock a match player did not necessarily
+ * cause — the confirmation that tipped the match over could have been anybody's — so there is
+ * no single actor to exclude and no reason to read the pre-lock roster just to compute a
+ * "changed" diff nobody asked for. Every confirmed player gets the same fact: **the lineup is
+ * final.** That is true whether this is the first time it existed or the tenth regeneration
+ * while confirmations moved, and re-confirming an unchanged assignment is the safer failure
+ * than staying silent because nothing happened to change.
+ */
+export async function notifyLineupFinalized(
+  db: Db,
+  sender: ApnsSender | null,
+  matchId: string,
+): Promise<PushDeliveryResult> {
+  return bestEffort(async () => {
+    const [row] = await db.select({
+      teamMode: matches.teamMode,
+      lineupGeneratedAt: matches.lineupGeneratedAt,
+    }).from(matches).where(eq(matches.id, matchId));
+    if (!row || row.teamMode !== "auto" || row.lineupGeneratedAt === null) return nothing();
+    return notifyLineupReleased(db, sender, matchId, await confirmedUserIds(db, matchId));
   });
 }
 
