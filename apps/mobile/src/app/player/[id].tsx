@@ -4,10 +4,10 @@ import { useLocalSearchParams, router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
+import { JerseyCard } from '@/components/player/jersey-card';
 import { RatingCrest } from '@/components/player/rating-crest';
 import { StatTile } from '@/components/player/stat-tile';
 import { ThemedText } from '@/components/themed-text';
-import { Avatar } from '@/components/ui/avatar';
 import { ActionButton } from '@/components/ui/action-button';
 import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
@@ -69,33 +69,14 @@ export default function PlayerProfileScreen() {
     );
   }
 
-  const positions = player.positions.length > 0
-    ? player.positions.join(' · ').toUpperCase()
-    : 'NO POSITION SET';
-
-  /**
-   * **The name line carries the shirt number, because that is where a team sheet puts it.**
-   * `jerseyNo` is nullable and a missing number is not worth a placeholder — an absent number
-   * reads as "not set", where "NO NUMBER" would read as a field somebody failed to fill in.
-   */
-  const nameLine = player.jerseyNo === null
-    ? player.displayName
-    : `${player.displayName} #${player.jerseyNo}`;
-
   return (
     <Screen>
       <ActionButton label="Back" tone="secondary" onPress={() => router.back()} />
-      <ThemedText type="caption" themeColor="primary">PLAYER CARD</ThemedText>
 
-      <View style={styles.identity}>
-        <Avatar displayName={player.displayName} avatarUrl={player.avatarUrl} />
-        <View>
-          <ThemedText type="title">{nameLine}</ThemedText>
-          <ThemedText type="caption" themeColor="textSecondary">{positions}</ThemedText>
-        </View>
-      </View>
-
-      <RatingCrest player={player} />
+      {/* The jersey owns the player's name and number. Repeating either in a page heading or
+          the crest below makes the card read as though two profile designs were stacked. */}
+      <JerseyCard player={player} />
+      <RatingCrest player={player} nameShown={false} />
       <ThemedText themeColor="textSecondary">{badgeLabel(player.badge)}</ThemedText>
 
       <View style={styles.stats}>
@@ -160,7 +141,6 @@ export default function PlayerProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  identity: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   stats: { gap: Spacing.one },
   safetyActions: { gap: Spacing.one, marginTop: Spacing.two },
 });
