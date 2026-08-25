@@ -1,3 +1,15 @@
+/**
+ * **Lives outside `src/app/` on purpose — it broke the app when it did not.**
+ *
+ * Expo Router treats **every** file under `src/app/` as a route, so a `*.test.tsx` beside a screen
+ * is bundled into the application, and its `import { vi } from 'vitest'` fails the *build* with
+ * "Vitest failed to access its internal state". The owner hit exactly that: the dev server would
+ * not compile at all.
+ *
+ * Screen tests therefore live here. `vitest.config.ts` includes `apps/mobile/src/**` so this is
+ * still collected, and `screen-tests-are-outside-the-router.test.ts` in `apps/web` now fails if
+ * another one is ever added under `src/app/`.
+ */
 import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -12,7 +24,6 @@ vi.mock('expo-image', () => ({ Image: 'Image' }));
 vi.mock('expo-symbols', () => ({ SymbolView: (props: unknown) => ({ type: 'symbol-view', props }) }));
 
 
-vi.mock('expo-symbols', () => ({ SymbolView: (props: unknown) => ({ type: 'symbol-view', props }) }));
 vi.mock('expo-router', () => ({
   router: { push: vi.fn() },
   useFocusEffect: vi.fn(),
@@ -34,7 +45,7 @@ vi.mock('@/view-models/selected-squad', () => ({
   showsSquadSwitcher: vi.fn(),
 }));
 
-import { ManageProfileButton, RemoveMemberButton } from './manage';
+import { ManageProfileButton, RemoveMemberButton } from '@/app/squad/manage';
 
 type ButtonProps = {
   accessibilityLabel?: string;
