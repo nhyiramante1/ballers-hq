@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { setRsvp } from "./rsvp";
+import { generateLineup, saveLineup } from "../lineup/service";
 
 describe("RSVP squad authorization against a real database", () => {
   let harness: TestDatabase;
@@ -55,6 +56,7 @@ describe("RSVP squad authorization against a real database", () => {
       durationMin: 90,
       minPlayers: 5,
       status: "filling",
+      teamMode: "none",
     }).returning();
     if (!match) throw new Error("failed to seed match");
     await harness.db.insert(matchPlayers).values({
@@ -72,6 +74,55 @@ describe("RSVP squad authorization against a real database", () => {
       eq(matchPlayers.matchId, match.id), eq(matchPlayers.userId, member.id),
     ));
     expect(rows).toHaveLength(1);
+  });
+
+  it("refreshes an already-started automatic proposal when an unlocked RSVP joins", async () => {
+    const { host, member, match } = await seedMatch();
+    await generateLineup(harness.db, {
+      matchId: match.id,
+      hostId: host.id,
+      input: { expectedRevision: 0 },
+    }, null);
+
+    await setRsvp(harness.db, { matchId: match.id, userId: member.id, requested: "in" });
+
+    const [saved] = await harness.db.select().from(matches).where(eq(matches.id, match.id));
+    const assigned = await harness.db.select().from(matchPlayers).where(eq(matchPlayers.matchId, match.id));
+    expect(saved).toMatchObject({ lockedAt: null, lineupRevision: 2 });
+    expect(assigned.filter((player) => player.team !== null && player.lineupPosition !== null))
+      .toHaveLength(2);
+  });
+
+  it("does not overwrite a provisional lineup after the host edits it manually", async () => {
+    const { host, member, match } = await seedMatch();
+    await generateLineup(harness.db, {
+      matchId: match.id,
+      hostId: host.id,
+      input: { expectedRevision: 0 },
+    }, null);
+    const before = await harness.db.select().from(matchPlayers).where(eq(matchPlayers.matchId, match.id));
+    const assignments = before.flatMap((player) =>
+      player.team && player.lineupPosition && player.lineupOrdinal !== null
+        ? [{
+            playerId: player.id,
+            team: player.team,
+            slot: { position: player.lineupPosition, ordinal: player.lineupOrdinal },
+          }]
+        : []);
+    await saveLineup(harness.db, {
+      matchId: match.id,
+      hostId: host.id,
+      input: { expectedRevision: 1, assignments },
+    }, null);
+
+    await setRsvp(harness.db, { matchId: match.id, userId: member.id, requested: "in" });
+
+    const [saved] = await harness.db.select().from(matches).where(eq(matches.id, match.id));
+    const [joined] = await harness.db.select().from(matchPlayers).where(and(
+      eq(matchPlayers.matchId, match.id), eq(matchPlayers.userId, member.id),
+    ));
+    expect(saved?.lineupRevision).toBe(2);
+    expect(joined).toMatchObject({ team: null, lineupPosition: null, lineupOrdinal: null });
   });
 
   it("does not let a non-member turn a leaked match id into roster access", async () => {

@@ -301,7 +301,6 @@ export default function LineupEditorScreen() {
   if (loading) return <Screen><ThemedText>Loading lineup…</ThemedText></Screen>;
   if (!match || !assignments || !teamColours) return <Screen><ActionButton label="Back" tone="secondary" onPress={() => router.back()} /><ThemedText type="section">Lineup unavailable</ThemedText></Screen>;
   if (!(match.viewer.canEditLineup ?? match.viewer.isHost)) return <Screen><ActionButton label="Back" tone="secondary" onPress={() => router.back()} /><ThemedText type="section">Only the match host, squad owner, or squad manager can edit this lineup.</ThemedText></Screen>;
-  if (match.lockedAt === null) return <Screen><ActionButton label="Back" tone="secondary" onPress={() => router.back()} /><ThemedText type="section">The match must lock first.</ThemedText></Screen>;
 
   const dragPreview = (
     <View
@@ -345,6 +344,11 @@ export default function LineupEditorScreen() {
         </ThemedText>
       </View>
       <ThemedText type="title">Build the teams</ThemedText>
+      {match.lockedAt === null && (
+        <ThemedText type="small" themeColor="warning">
+          Provisional lineup · it can change as confirmations change before lock.
+        </ThemedText>
+      )}
       <ThemedText themeColor="textSecondary">
         {complete
           ? 'Press and hold a player, then drag onto a pitch zone or between the team sections below. Every move updates the formation.'
@@ -407,7 +411,7 @@ export default function LineupEditorScreen() {
       <FormationPitch
         players={preview}
         viewerId={viewerId}
-        generated
+        generated={match.lineup.generatedAt !== null}
         editing
         teamColours={teamColours}
         playerInteraction={(player) => ({

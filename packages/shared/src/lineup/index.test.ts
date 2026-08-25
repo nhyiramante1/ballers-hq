@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { balanceLineup, lineupSlots, type LineupCandidate } from "./index";
+import { balanceLineup, lineupRosterIsStale, lineupSlots, type LineupCandidate } from "./index";
 
 function player(playerId: string, rating: number, positions: LineupCandidate["positions"] = []): LineupCandidate {
   return { playerId, rating, positions };
@@ -17,6 +17,14 @@ describe("lineupSlots", () => {
       { position: "fwd", ordinal: 1 },
     ]);
     expect(new Set(slots.map((slot) => `${slot.position}:${slot.ordinal}`)).size).toBe(5);
+  });
+});
+
+describe("lineupRosterIsStale", () => {
+  it("compares the roster as a set rather than depending on order", () => {
+    expect(lineupRosterIsStale(["one", "two"], ["two", "one"])).toBe(false);
+    expect(lineupRosterIsStale(["one", "two"], ["one", "three"])).toBe(true);
+    expect(lineupRosterIsStale(["one", "two"], ["one"])).toBe(true);
   });
 });
 

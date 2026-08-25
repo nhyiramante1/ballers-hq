@@ -23,6 +23,18 @@ describe('compactPreferredPosition', () => {
 });
 
 describe('FormationPitch editing layers', () => {
+  it('shows the full pitch before the first assignment when it is being edited', () => {
+    const pending = FormationPitch({
+      players: [], viewerId: null, generated: false,
+    }) as ReactElement<{ children: ReactElement[] }>;
+    const editing = FormationPitch({
+      players: [], viewerId: null, generated: false, editing: true,
+    }) as ReactElement<{ children: ReactElement[] }>;
+
+    expect(Children.toArray(editing.props.children)).toHaveLength(1);
+    expect(Children.toArray(pending.props.children)).toHaveLength(2);
+  });
+
   it('keeps tactical-zone hit targets behind directly interactive player markers', () => {
     const player = {
       id: 'player-1',
