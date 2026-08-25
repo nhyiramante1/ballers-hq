@@ -17,8 +17,22 @@ function optional(name: string): string | undefined {
   return process.env[name] || undefined;
 }
 
+/**
+ * **Case and surrounding whitespace are normalised — production incident 2026-08-25.**
+ *
+ * `CHECKIN_GEOFENCE_BYPASS` was set to `TRUE` in Vercel. That matched neither `"true"` nor
+ * `"false"`, so this threw — and because it is read inside the check-in request rather than at
+ * boot, the throw surfaced as `internal_error` on that one endpoint and nowhere else. Every
+ * check-in in production had failed with "Something went wrong on the match server", which in
+ * turn meant no `ogBadgeRevealedAt` was ever stamped and no founding badge could appear.
+ *
+ * **Normalising is not the same as being permissive**, which is the stance the callers rely on.
+ * `TRUE` and ` true ` state the same unambiguous intent as `true`; what stays refused is a value
+ * that genuinely does not say which it is — `yes`, `1`, `on` — and, above all, *absence*, which
+ * still means `false` rather than being guessed at.
+ */
 function explicitBoolean(name: string): boolean {
-  const value = optional(name);
+  const value = optional(name)?.trim().toLowerCase();
   if (!value || value === "false") return false;
   if (value === "true") return true;
   throw new Error(`${name} must be either \"true\" or \"false\". See .env.example.`);

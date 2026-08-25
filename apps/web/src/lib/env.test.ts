@@ -207,3 +207,37 @@ describe("FOUNDING_MEMBER_CUTOFF", () => {
     expect(() => env.foundingMemberCutoff).toThrowError(/not a valid date/);
   });
 });
+
+/**
+ * The 2026-08-25 production incident. `CHECKIN_GEOFENCE_BYPASS=TRUE` threw inside the check-in
+ * request, so every check-in returned `internal_error` and no founding badge could ever be
+ * stamped. Casing and stray whitespace must not be able to take an endpoint down.
+ */
+describe("explicitBoolean normalisation", () => {
+  it("accepts a value whose casing or padding differs", async () => {
+    for (const raw of ["TRUE", "True", " true ", "	true"]) {
+      vi.stubEnv("CHECKIN_GEOFENCE_BYPASS", raw);
+      const { env } = await import("./env");
+      expect(env.checkInGeofenceBypass, raw).toBe(true);
+    }
+    for (const raw of ["FALSE", "False", " false "]) {
+      vi.stubEnv("CHECKIN_GEOFENCE_BYPASS", raw);
+      const { env } = await import("./env");
+      expect(env.checkInGeofenceBypass, raw).toBe(false);
+    }
+  });
+
+  it("still refuses a value that does not say which it is", async () => {
+    for (const raw of ["yes", "1", "on"]) {
+      vi.stubEnv("CHECKIN_GEOFENCE_BYPASS", raw);
+      const { env } = await import("./env");
+      expect(() => env.checkInGeofenceBypass, raw).toThrowError(/must be either/);
+    }
+  });
+
+  it("still treats absence as false rather than guessing", async () => {
+    vi.stubEnv("CHECKIN_GEOFENCE_BYPASS", "");
+    const { env } = await import("./env");
+    expect(env.checkInGeofenceBypass).toBe(false);
+  });
+});
