@@ -21,6 +21,65 @@ Tick as you go. Anything that fails, write down what you actually saw — not "b
 
 ---
 
+## 0 · Landed 2026-08-25, after the build you last tested
+
+**Do the first row before anything else.** If it fails, the rest of the pass is unreachable.
+
+### Sign-in — this was completely broken on the last build
+
+- [ ] Entry → **Sign in to Calvin Ballers** → the sign-in screen **stays up**. It must not flash
+      and bounce back to "How do you want to enter?"
+- [ ] Complete a Google sign-in and land in the app
+- [ ] Complete an **Apple** sign-in on a second account and land in the app
+- [ ] "Back to entry choices" on the sign-in screen still works — that button was deliberately
+      left alone and should behave exactly as before
+- [ ] Sign out, then sign in again — twice in a row, since the failure was a race
+
+> The cause was a 401 during sign-in being read as "your session expired", which reset the
+> experience mode and bounced the screen. Every background call on that screen 401s by
+> definition, so it could never succeed. **Watch for a repeat of the eleven-stale-sessions
+> pattern in the database** — if signing in now stops creating unused session rows, that
+> confirms the fix at the source.
+
+### The walkthrough
+
+- [ ] **Skip is clear of the status bar and the Dynamic Island** — it sat underneath them
+- [ ] Skip still works from card 1
+
+### The jersey
+
+- [ ] The shirt no longer fills most of the screen — the crest below should be visible without
+      a long scroll
+- [ ] The **number** sits high on the shirt, not low, and reads close to a real jersey's
+      proportions
+- [ ] The **name** across the shoulders is legible and does not collide with the number
+- [ ] A **two-digit** number (10–99) still fits inside the printed panel with room each side
+- [ ] Check both a short name and a long one — long names shrink to fit rather than clipping
+
+### The lineup editor
+
+- [ ] Formation tab with **nothing selected**: no dividing lines and no GK/DEF/MID/ATT labels —
+      just the pitch markings
+- [ ] Tap a player → the bands and labels appear, and a **Cancel** control shows above the pitch
+- [ ] **Cancel exits.** Tapping the pitch away from a band or a player also exits
+- [ ] The **GK band is no longer taller than the attack** — ATT/MID/DEF have real room
+- [ ] Drag still works on both the pitch and the team lists
+- [ ] Team lists read as one outline with filled cards inside, not three nested boxes
+
+### The founding badge — it will be absent until you do this
+
+`FOUNDING_MEMBER_CUTOFF` is set and correct. The badge still needs a **completed check-in**,
+which is the rule from CV-111 — the timestamp that unlocks it is written by check-in and by
+nothing else.
+
+- [ ] Create a match kicking off **within the next 30 minutes** and RSVP in
+Production check-ins require location verification.
+- [ ] The reveal popup fires **once**
+- [ ] The badge then appears on your crest, and on your row in Manage and Members
+- [ ] Check in to a **second** match → the popup does **not** fire again
+
+---
+
 ## 1 · Never run on a device before — do these first
 
 Everything here was written on 2026-08-24 and has only ever been seen in a browser.
