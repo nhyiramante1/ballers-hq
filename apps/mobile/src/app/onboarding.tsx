@@ -38,6 +38,7 @@ export default function OnboardingScreen() {
   const [form, setForm] = useState<ProfileForm | null>(null);
   const [squads, setSquads] = useState<Squad[]>([]);
   const [invitations, setInvitations] = useState<SquadInvitation[]>([]);
+  const [popular, setPopular] = useState<SquadSearchResult[]>([]);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SquadSearchResult[]>([]);
   const [newSquadName, setNewSquadName] = useState('');
@@ -53,8 +54,8 @@ export default function OnboardingScreen() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([api.me(), api.listMySquads(), api.listMyInvitations()])
-      .then(([mine, memberships, waiting]) => {
+    Promise.all([api.me(), api.listMySquads(), api.listMyInvitations(), api.popularSquads()])
+      .then(([mine, memberships, waiting, topSquads]) => {
         if (!active) return;
         if (!needsOnboarding(mine.onboardingVersion)) {
           router.replace('/');
@@ -64,6 +65,7 @@ export default function OnboardingScreen() {
         setForm(profileFormFrom(mine));
         setSquads(memberships);
         setInvitations(waiting);
+        setPopular(topSquads);
       })
       .catch((cause) => {
         if (active) setError(cause instanceof ApiClientError ? cause.message : 'Could not start setup.');
@@ -113,6 +115,7 @@ export default function OnboardingScreen() {
       await writeSelectedSquad(joined.id);
       await loadMembership();
       setResults((current) => current.filter((candidate) => candidate.id !== squadId));
+      setPopular((current) => current.filter((candidate) => candidate.id !== squadId));
     } catch (cause) {
       setError(cause instanceof ApiClientError ? cause.message : 'Could not join that squad.');
     } finally {
@@ -251,6 +254,30 @@ export default function OnboardingScreen() {
                     <ThemedText type="small" themeColor="textSecondary">{squad.memberCount} members</ThemedText>
                   </View>
                   <ThemedText type="caption" themeColor="primary">JOINED ✓</ThemedText>
+                </View>
+              ))}
+            </View>
+          )}
+
+          {/*
+            CV-135. Owner: people were creating a duplicate "Mandem FC" not knowing the real
+            one already existed. Placed before Search and Start, not after — the point is to
+            put the real squad in front of someone before they decide to type a name or tap
+            Create, not to give them one more list to find on their own.
+          */}
+          {popular.length > 0 && (
+            <View style={styles.section}>
+              <ThemedText type="section">Popular squads</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                Join one of these instead of starting a duplicate, if one already looks right.
+              </ThemedText>
+              {popular.map((squad) => (
+                <View key={squad.id} style={[styles.card, { borderColor: theme.border }]}>
+                  <View style={styles.cardCopy}>
+                    <ThemedText type="smallBold">{squad.name}</ThemedText>
+                    <ThemedText type="small" themeColor="textSecondary">@{squad.handle} · {squad.memberCount} members</ThemedText>
+                  </View>
+                  <ActionButton label="Join" disabled={pending} onPress={() => { void join(squad.id); }} />
                 </View>
               ))}
             </View>

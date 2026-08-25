@@ -188,6 +188,12 @@ export interface MatchApi {
    * this answers a stranger: a name, a handle and a size, and nothing about who is in it.
    */
   searchSquads(query: string): Promise<SquadSearchResult[]>;
+  /**
+   * CV-135. The `n` (default 3) most popular public squads, so orientation can offer them
+   * before someone creates a duplicate not knowing the real one exists. Same narrow shape as
+   * `searchSquads` and the same reason.
+   */
+  popularSquads(limit?: number): Promise<SquadSearchResult[]>;
   createSquad(input: CreateSquadInput): Promise<Squad>;
   /** Owner-only display rename. The stable handle is immutable. */
   renameSquad(squadId: string, input: RenameSquadInput): Promise<Squad>;
@@ -1512,6 +1518,33 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
           squad.archivedAt === null &&
           squad.visibility === "public" &&
           (squad.name.toLowerCase().includes(needle) || squad.handle.includes(needle)))
+        .map((squad) => ({
+          id: squad.id,
+          name: squad.name,
+          handle: squad.handle,
+          memberCount: squad.memberIds.length,
+        }));
+    },
+
+    /**
+     * The `n` most popular public squads — CV-135, offered at orientation so someone does not
+     * create a duplicate "Mandem FC" not knowing the real one already exists.
+     *
+     * **"Popular" is member count, restricted to squads that have hosted at least one match
+     * ever.** Same rule as the server's `popularSquads`, and it is not a detail: ranking on
+     * `memberCount` alone rewards a squad that accumulated members and never organised a game
+     * over a smaller squad that plays every week. Ties break on name, matching `searchSquads`'s
+     * own determinism reasoning.
+     */
+    async popularSquads(limit = 3) {
+      const squadsWithAMatch = new Set(state.matches.map((match) => match.squad.id));
+      return state.squads
+        .filter((squad) =>
+          squad.archivedAt === null &&
+          squad.visibility === "public" &&
+          squadsWithAMatch.has(squad.id))
+        .sort((a, b) => b.memberIds.length - a.memberIds.length || a.name.localeCompare(b.name))
+        .slice(0, limit)
         .map((squad) => ({
           id: squad.id,
           name: squad.name,

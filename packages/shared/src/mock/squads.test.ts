@@ -130,6 +130,98 @@ describe("searchSquads", () => {
   });
 });
 
+describe("popularSquads", () => {
+  /** A minimal public squad with no matches — the shape every test below starts from. */
+  function idleSquad(seed: ReturnType<typeof createFixtureState>, id: string, memberCount: number) {
+    seed.squads.push({
+      id,
+      name: `Squad ${id}`,
+      handle: `squad-${id}`,
+      createdBy: seed.currentUserId,
+      memberIds: Array.from({ length: memberCount }, (_, index) => `member-${id}-${index}`),
+      memberRoles: {},
+      archivedAt: null,
+      timezone: "America/Detroit",
+      visibility: "public",
+      visibilityChangedBy: null,
+      visibilityChangedAt: null,
+    });
+  }
+
+  /** Gives a squad exactly one hosted match, by cloning the fixture's own. */
+  function givenAMatch(seed: ReturnType<typeof createFixtureState>, squadId: string, matchId: string) {
+    seed.matches.push({
+      ...seed.matches[0]!,
+      id: matchId,
+      slug: matchId,
+      squad: { id: squadId, name: `Squad ${squadId}`, timezone: "America/Detroit" },
+    });
+  }
+
+  it("returns the fixture's own squad, which has both members and matches", async () => {
+    const results = await createMockApi().popularSquads();
+
+    expect(results.map((squad) => squad.handle)).toEqual([LEGACY_SQUAD_HANDLE]);
+  });
+
+  /**
+   * **The whole point of this function, mutation-checked**: ranking by `memberCount` alone —
+   * the version reviewed and rejected while writing this — passes every other test here and
+   * fails only this one.
+   */
+  it("ranks a smaller squad that has played over a bigger one that never has", async () => {
+    const seed = createFixtureState();
+    seed.squads = [];
+    seed.matches = [];
+    idleSquad(seed, "big", 10);
+    idleSquad(seed, "small", 2);
+    givenAMatch(seed, "small", "match-small");
+
+    const results = await createMockApi(seed).popularSquads();
+
+    expect(results.map((squad) => squad.id)).toEqual(["small"]);
+  });
+
+  it("excludes a squad that has never hosted a match at all", async () => {
+    const seed = createFixtureState();
+    seed.squads = [];
+    seed.matches = [];
+    idleSquad(seed, "never-played", 5);
+
+    await expect(createMockApi(seed).popularSquads()).resolves.toEqual([]);
+  });
+
+  it("orders qualifying squads by member count, most first, and respects the limit", async () => {
+    const seed = createFixtureState();
+    seed.squads = [];
+    seed.matches = [];
+    for (const [id, memberCount] of [["a", 1], ["b", 3], ["c", 2]] as const) {
+      idleSquad(seed, id, memberCount);
+      givenAMatch(seed, id, `match-${id}`);
+    }
+
+    const results = await createMockApi(seed).popularSquads(2);
+
+    expect(results.map((squad) => squad.id)).toEqual(["b", "c"]);
+  });
+
+  it("hides an archived or a private squad, same rule as searchSquads", async () => {
+    const seed = createFixtureState();
+    idleSquad(seed, "archived", 5);
+    givenAMatch(seed, "archived", "match-archived");
+    seed.squads.find((squad) => squad.id === "archived")!.archivedAt = "2026-08-01T00:00:00.000Z";
+
+    idleSquad(seed, "private", 5);
+    givenAMatch(seed, "private", "match-private");
+    seed.squads.find((squad) => squad.id === "private")!.visibility = "private";
+
+    const results = await createMockApi(seed).popularSquads();
+
+    expect(results.map((squad) => squad.id)).not.toContain("archived");
+    expect(results.map((squad) => squad.id)).not.toContain("private");
+  });
+});
+
 describe("createSquad", () => {
   it("creates the squad, joins the creator, and makes them the owner", async () => {
     const api = createMockApi();
