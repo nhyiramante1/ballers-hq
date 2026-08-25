@@ -102,6 +102,9 @@ Every timing sample records:
 - slowest files;
 - every timeout/retry/flaky signature.
 
+The timing normalizer requires the identity fields and preserves failed assertion messages plus an
+operator-notes field for timeout, retry, and simultaneous-agent context.
+
 Use at least three comparable samples before choosing database worker count or claiming an
 optimization. Report median and range; do not select only the fastest run. A rerun after a timeout
 is a separate flaky sample, not a replacement for the failed one.

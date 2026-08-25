@@ -58,11 +58,14 @@ normalize without rerunning tests:
 ```powershell
 node scripts/test-timing-report.mjs $testEfficiencyReport `
   "--commit=<exact-sha>" `
+  "--source-state=<clean-or-dirty>" `
   "--command=node node_modules/vitest/vitest.mjs run" `
   "--sample=cold" `
   "--workers=<worker-count>" `
   "--wall-ms=<measured-wall-time>" `
   "--machine-load=<idle-or-shared-notes>" `
+  "--vitest-version=<exact-version>" `
+  "--notes=<timeouts-retries-or-other-context>" `
   "--transform-ms=<default-reporter-value>" `
   "--collect-ms=<default-reporter-value>" `
   "--setup-ms=<default-reporter-value>" `
@@ -71,8 +74,10 @@ node scripts/test-timing-report.mjs $testEfficiencyReport `
   "--prepare-ms=<default-reporter-value>"
 ```
 
-Stage flags are optional because Vitest may omit a stage. Identity fields are required. The output
-is normalized JSON with lane totals, the 20 slowest files, and every file's assertion/status data.
+Stage and notes flags are optional because Vitest may omit a stage and a clean run may have no
+extra context. Commit, source state, command, sample, worker count, wall time, machine load, and
+Vitest version are required. The output is normalized JSON with the report start timestamp, lane
+totals, the 20 slowest files, every file's assertion/status data, and failed assertion messages.
 
 `fileTestSpanMs` means Vitest JSON's `endTime - startTime`. Files overlap across workers and setup
 or collection can fall outside that span, so summing it is not wall time. The report states this
