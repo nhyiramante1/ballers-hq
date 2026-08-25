@@ -20,7 +20,7 @@ import {
   type MatchOutcome,
 } from "@campus-ball/shared/reliability";
 import { ApiError } from "../errors";
-import { isLockEffect, notifyGuestRequest, notifyMatchLocked } from "../push/match-events";
+import { isLockEffect, notifyGuestRequest, notifyLineupFinalized, notifyMatchLocked } from "../push/match-events";
 import { bestEffortApnsSender } from "../push/runtime";
 import { loadMatchForUpdate, recordEvent } from "./repository";
 import { applyStatusTransition } from "./transition";
@@ -488,6 +488,9 @@ export async function approveGuest(
   });
   if (isLockEffect(effects)) {
     await notifyMatchLocked(db, bestEffortApnsSender(), args.matchId);
+    // CV-137. `applyStatusTransition`'s lock branch runs `generateAutomaticLineupOnLock`
+    // unconditionally; this is that generation's own notification, self-gated on `auto` mode.
+    await notifyLineupFinalized(db, bestEffortApnsSender(), args.matchId);
   }
 }
 

@@ -37,7 +37,7 @@ import { excludeDemoMatches } from "../demo-match/config";
 import { scheduleMatchReminders } from "../qstash/service";
 import { loadHistories, toPlayerSummary } from "../player/service";
 import { ratingWindowIsOpen, scheduledRatingRevealAt } from "../rating/service";
-import { isLockEffect, notifyMatchCreated, notifyMatchLocked } from "../push/match-events";
+import { isLockEffect, notifyLineupFinalized, notifyMatchCreated, notifyMatchLocked } from "../push/match-events";
 import { bestEffortApnsSender } from "../push/runtime";
 import { loadMatchForUpdate, recordEvent, type DbLike } from "./repository";
 import { applyStatusTransition } from "./transition";
@@ -779,6 +779,9 @@ export function createMatchService(db: Db = getDb()): MatchService {
       const effects = await roleWrite(db, { matchId, kind: input.kind, userId, action: "claim" });
       if (isLockEffect(effects)) {
         await notifyMatchLocked(db, bestEffortApnsSender(), matchId);
+        // CV-137. `applyStatusTransition`'s lock branch runs `generateAutomaticLineupOnLock`
+        // unconditionally; this is that generation's own notification, self-gated on `auto` mode.
+        await notifyLineupFinalized(db, bestEffortApnsSender(), matchId);
       }
       return loadDetail(db, matchId, userId);
     },
@@ -787,6 +790,8 @@ export function createMatchService(db: Db = getDb()): MatchService {
       const effects = await roleWrite(db, { matchId, kind: input.kind, userId, action: "release" });
       if (isLockEffect(effects)) {
         await notifyMatchLocked(db, bestEffortApnsSender(), matchId);
+        // CV-137. Same as claimRole above.
+        await notifyLineupFinalized(db, bestEffortApnsSender(), matchId);
       }
       return loadDetail(db, matchId, userId);
     },

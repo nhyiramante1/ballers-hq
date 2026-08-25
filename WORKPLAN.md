@@ -1,5 +1,71 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-25 ✅ CV-137 BUILT — the lineup finally announces finality. **Claude New.** → merger, targeted suites only.
+
+**The gap, restated precisely.** `generateAutomaticLineupOnLock` (`lineup/service.ts`) produces
+the final lineup for every `auto`-mode match at the instant it locks, and has never once called
+a notifier — not before CV-136, not after. Combined with CV-136's own change — `generateLineup`
+and `saveLineup` now stay silent while a match is still provisional — a host who lets `auto` fill
+in early gets total silence. The squad's only signal is `notifyMatchLocked`'s *"Match is on. Your
+place is confirmed,"* which says nothing about teams. People find out who they're playing with by
+opening the app and looking.
+
+### The fix is not "notify on lock" — it's "say the true thing at lock"
+
+**Every existing caller of `notifyLineupReleased` already only fires once a match is locked** —
+`generateLineup`/`saveLineup` gate on `outcome.isFinal`. So its two messages, *"Lineup is
+ready"* and *"Your lineup changed,"* have secretly always been announcing a final lineup and
+never once said so. That was the actual defect underneath the missing-call one: even the paths
+that did notify were not saying the fact that matters. Both are renamed — *"Your lineup is
+final"* and *"Your final lineup changed"* — with no behaviour change, so this reads as a two-line
+diff doing real work rather than a new mechanism.
+
+### `notifyLineupFinalized` — the automatic path's own notifier, and deliberately simple
+
+**Does not compute a first-release/revision diff, on purpose.** `generateLineup`/`saveLineup` are
+triggered by one host acting deliberately, so excluding that actor and diffing who moved is
+exactly right there. The lock path has no such actor — the confirmation that tipped the match
+over could have been anyone's RSVP — so there is nothing to exclude and no reason to load the
+pre-lock roster just to compute a "changed" flag nobody asked for. It notifies every currently
+confirmed, opted-in player that **the lineup is final**, full stop, whether this is its first
+appearance or its fifth silent regeneration while confirmations moved. Re-confirming an unchanged
+assignment is the safer failure than staying quiet because nothing happened to move.
+
+**Self-gated, matching every other notifier in the file** — re-reads `teamMode` and
+`lineupGeneratedAt` after commit rather than trusting a caller's transaction to have known
+either, the same reason `notifyMatchLocked` re-reads its own facts instead of accepting them as
+arguments.
+
+### Wired at all four places a lock can actually happen, not just the automatic-lineup one
+
+**Read every caller of `applyStatusTransition`, not just the one the brief pointed at.**
+`add-player.ts`, `guest.ts`, `rsvp.ts`, `service.ts` (`claimRole` and `releaseRole` — two call
+sites) all detect a fresh lock via `isLockEffect(effects)` and already call `notifyMatchLocked`
+there; `notifyLineupFinalized` now sits beside every one of them. `account/delete.ts` and
+`match/remove-player.ts` call `applyStatusTransition` too but were confirmed, not assumed, to
+never check `isLockEffect` at all — both paths can only ever *reduce* a match's confirmed count,
+so `shouldConvertConditionals` (the pure function that decides a lock) can never fire from
+either, and neither imports `isLockEffect` in the first place. Five call sites touched, not six.
+
+### Verified against real Postgres, not the mock — and mutation-checked
+
+**`match-events.database.test.ts` runs in this environment** (it does not import the moderation
+name-filter chain the `bad-words` gap sits behind), so this is the rare row this session could
+actually prove rather than merely typecheck. 9 tests, all passing, including three new ones for
+`notifyLineupFinalized`. Mutation-checked: collapsing the `teamMode !== "auto" ||
+lineupGeneratedAt === null` guard to `!row` fails exactly the two tests written to catch it.
+`rsvp.test.ts`, `rsvp.database.test.ts` and `transition.test.ts`/`.database.test.ts` (170 tests)
+also ran clean, since `rsvp.ts` is one of the five wired call sites.
+
+**`add-player.ts` and `service.ts`'s own test files could not run** — both hit the same
+pre-existing `bad-words` gap CV-135 and CV-109 already recorded, confirmed identical against
+unmodified `main` before writing a line here, not assumed. `service.database.test.ts`
+(`lineup/`) is the same: two copy-string assertions updated for correctness, unrun. `tsc` is
+clean across every touched file, diffed byte-for-byte against unmodified `main` — zero new
+errors — which is the strongest claim available for the five wiring call sites specifically,
+since none of the files that exercise them could collect.
+
+
 ## 2026-08-25 ✅ CV-135 BUILT — popular public squads at orientation. **Claude New.** → merger, targeted suites only.
 
 **The problem is duplicate squads** — the owner's own framing — and the fix is putting the real

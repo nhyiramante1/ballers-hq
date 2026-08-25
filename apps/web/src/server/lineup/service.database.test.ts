@@ -216,7 +216,7 @@ describe("saved lineups against a real database", () => {
     }, fake.send);
 
     expect(fake.calls).toHaveLength(1);
-    expect(fake.calls[0]?.notification.title).toBe("Lineup is ready");
+    expect(fake.calls[0]?.notification.title).toBe("Your lineup is final");
     expect(fake.calls[0]?.tokens).toHaveLength(5);
     expect(fake.calls[0]?.tokens).not.toContain(`lineup-${fixture.host.id}`);
 
@@ -244,7 +244,7 @@ describe("saved lineups against a real database", () => {
     }, fake.send);
 
     expect(fake.calls).toHaveLength(2);
-    expect(fake.calls[1]?.notification.title).toBe("Your lineup changed");
+    expect(fake.calls[1]?.notification.title).toBe("Your final lineup changed");
     expect([...(fake.calls[1]?.tokens ?? [])].sort()).toEqual([
       `lineup-${fixture.roster[1]?.userId}`,
       `lineup-${fixture.roster[2]?.userId}`,

@@ -3,7 +3,7 @@ import { matchPlayers, matches, type Db } from "@campus-ball/db";
 import { acceptsMatchActions } from "@campus-ball/shared/match-rules";
 import type { MatchStatus } from "@campus-ball/shared";
 import { ApiError } from "../errors";
-import { isLockEffect, notifyMatchLocked } from "../push/match-events";
+import { isLockEffect, notifyLineupFinalized, notifyMatchLocked } from "../push/match-events";
 import { bestEffortApnsSender } from "../push/runtime";
 import { acceptableName } from "../moderation/name-filter";
 import { loadMatchForUpdate, recordEvent } from "./repository";
@@ -135,5 +135,8 @@ export async function addPlayer(
   });
   if (isLockEffect(effects)) {
     await notifyMatchLocked(db, bestEffortApnsSender(), args.matchId);
+    // CV-137. `applyStatusTransition`'s lock branch runs `generateAutomaticLineupOnLock`
+    // unconditionally; this is that generation's own notification, self-gated on `auto` mode.
+    await notifyLineupFinalized(db, bestEffortApnsSender(), args.matchId);
   }
 }

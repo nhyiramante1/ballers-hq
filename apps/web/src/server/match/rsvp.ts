@@ -3,7 +3,7 @@ import { matchPlayers, matchRoles, matches, squadMembers } from "@campus-ball/db
 import type { Db } from "@campus-ball/db";
 import type { MatchStatus, Rsvp } from "@campus-ball/shared";
 import { ApiError } from "../errors";
-import { isLockEffect, notifyHostTransferred, notifyMatchLocked } from "../push/match-events";
+import { isLockEffect, notifyHostTransferred, notifyLineupFinalized, notifyMatchLocked } from "../push/match-events";
 import { bestEffortApnsSender } from "../push/runtime";
 import { transferHostLocked } from "./host";
 import { loadMatchForUpdate, recordEvent, type DbLike } from "./repository";
@@ -186,6 +186,9 @@ export async function setRsvp(
   });
   if (isLockEffect(result.effects)) {
     await notifyMatchLocked(db, bestEffortApnsSender(), args.matchId);
+    // CV-137. `applyStatusTransition`'s lock branch runs `generateAutomaticLineupOnLock`
+    // unconditionally; this is that generation's own notification, self-gated on `auto` mode.
+    await notifyLineupFinalized(db, bestEffortApnsSender(), args.matchId);
   }
   if (result.hostTransferredTo) {
     await notifyHostTransferred(
