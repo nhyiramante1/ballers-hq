@@ -91,7 +91,7 @@ export function JerseyCard({ player }: { player: PlayerSummary }) {
               ]}
             >
               <ThemedText
-                style={[styles.name, { fontSize: 6 * u }]}
+                style={[styles.name, { fontSize: 6.5 * u }]}
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 minimumFontScale={0.6}
@@ -100,17 +100,24 @@ export function JerseyCard({ player }: { player: PlayerSummary }) {
               </ThemedText>
 
               {face.number !== null ? (
-                // **Sized up ~15% 2026-08-25.** The owner compared the app's shirt against a real
-                // one and the number read small against the standard. `jerseyNo` is capped at 99
-                // by the contract, so two digits is the widest this ever gets: at this size they
-                // span roughly 41% of the image against the 56% the text panel gives, which
-                // leaves room rather than relying on a clamp this element deliberately has none of.
+                // **Sized against a real shirt, 2026-08-25.** `jerseyNo` is capped at 99 by the
+                // contract, so two digits is the widest this ever gets: at this size they span
+                // roughly 40% of the image against the 56% the text panel gives, which leaves
+                // room rather than relying on a clamp this element deliberately has none of.
+                //
+                // **Three numbers move together, which is why the digit drifted low.** `lineHeight`
+                // is deliberately above `fontSize` so the glyph is not clipped, and *half* that
+                // excess sits above the digit as leading. Taking the font from 30 to 34.5 at a
+                // fixed 1.33 ratio therefore pushed the digit down by itself, before the taller
+                // name pushed it further. Trimming the ratio to ~1.24 buys the height back without
+                // going anywhere near the glyph: a 900-weight digit caps around 0.73em, so a
+                // 1.24em line box still clears it comfortably.
                 //
                 // No `numberOfLines`: a shirt number never wraps, and the single-line clamp RN
                 // Web applies for it sets `overflow:hidden` on a line box shorter than a 100px+
                 // glyph, which sheared the digit top and bottom. The explicit line height is a
                 // touch over the font size so the glyph has room instead of being clipped to it.
-                <ThemedText style={[styles.number, { fontSize: 34.5 * u, lineHeight: 46 * u, marginTop: 3.4 * u }]}>
+                <ThemedText style={[styles.number, { fontSize: 33 * u, lineHeight: 41 * u, marginTop: 1.5 * u }]}>
                   {face.number}
                 </ThemedText>
               ) : (
