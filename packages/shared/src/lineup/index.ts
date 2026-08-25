@@ -16,6 +16,16 @@ type SlottedTeam = {
 const POSITION_COST_WEIGHT = 2;
 const OUTFIELD_ORDER: readonly Position[] = ["mid", "def", "fwd"];
 
+/** The canonical comparison between the confirmed roster and saved lineup assignments. */
+export function lineupRosterIsStale(
+  eligiblePlayerIds: Iterable<string>,
+  assignedPlayerIds: Iterable<string>,
+): boolean {
+  const eligible = new Set(eligiblePlayerIds);
+  const assigned = new Set(assignedPlayerIds);
+  return eligible.size !== assigned.size || [...eligible].some((id) => !assigned.has(id));
+}
+
 function playerRating(player: LineupCandidate): number {
   return player.rating ?? START_RATING;
 }

@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { engineScoreToRatingStars, receivedRatingResult } from "@campus-ball/shared/rating";
+import { lineupRosterIsStale } from "@campus-ball/shared/lineup";
 import {
   getDb,
   events,
@@ -400,10 +401,10 @@ async function loadDetail(
     claimedBy: role.claimedBy?.id ?? null,
   })), now);
   const confirmedPlayers = players.filter(countsAsConfirmed);
-  const eligibleLineupIds = new Set(confirmedPlayers.map((player) => player.id));
-  const assignedLineupIds = new Set(players
+  const eligibleLineupIds = confirmedPlayers.map((player) => player.id);
+  const assignedLineupIds = players
     .filter((player) => player.team !== null && player.lineupSlot !== null)
-    .map((player) => player.id));
+    .map((player) => player.id);
   const hasHistoricalRate = confirmedPlayers.some((player) => {
     if (!player.userId) return false;
     const rate = summaries.get(player.userId)?.showRate;
@@ -492,10 +493,8 @@ async function loadDetail(
       generatedAt: base.match.lineupGeneratedAt?.toISOString() ?? null,
       updatedAt: base.match.lineupUpdatedAt?.toISOString() ?? null,
       generated: currentLineupEvent?.kind === "lineup.generated",
-      isStale: base.match.lineupGeneratedAt !== null && (
-        eligibleLineupIds.size !== assignedLineupIds.size ||
-        [...eligibleLineupIds].some((id) => !assignedLineupIds.has(id))
-      ),
+      isStale: base.match.lineupGeneratedAt !== null &&
+        lineupRosterIsStale(eligibleLineupIds, assignedLineupIds),
       teamColours: { a: base.match.teamAColour, b: base.match.teamBColour },
     },
     viewer: {

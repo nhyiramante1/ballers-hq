@@ -52,7 +52,7 @@ describe("mock lineup seam", () => {
     }), "lineup_conflict");
   });
 
-  it("refuses generation before lock without rewriting a locked match's standing intent", async () => {
+  it("allows a provisional lineup before lock without rewriting a locked match's standing intent", async () => {
     const state = createFixtureState();
     const filling = state.matches.find((match) => match.status === "filling");
     const locked = state.matches.find((match) => match.status === "locked");
@@ -60,10 +60,28 @@ describe("mock lineup seam", () => {
     filling.teamMode = "auto";
     const api = createMockApi(state);
 
-    await expectCode(api.generateLineup(filling.id, { expectedRevision: 0 }), "validation_failed");
+    const provisional = await api.generateLineup(filling.id, { expectedRevision: 0 });
+    expect(provisional.lineup).toMatchObject({ revision: 1, isStale: false });
+    expect(provisional.lockedAt).toBeNull();
     const generated = await api.generateLineup(locked.id, { expectedRevision: 0 });
     expect(generated.teamMode).toBe("none");
     expect(generated.lineup.generated).toBe(true);
+  });
+
+  it("keeps a started automatic proposal current while the match is unlocked", async () => {
+    const state = createFixtureState();
+    const filling = state.matches.find((match) => match.status === "filling");
+    if (!filling) throw new Error("Missing filling fixture");
+    filling.teamMode = "auto";
+    const api = createMockApi(state);
+
+    const generated = await api.generateLineup(filling.id, { expectedRevision: 0 });
+    const changed = await api.setRsvp(filling.id, { rsvp: "out" });
+
+    expect(changed.lineup.revision).toBe(generated.lineup.revision + 1);
+    expect(changed.lineup.isStale).toBe(false);
+    expect(changed.players.filter(countsAsConfirmed).every((player) =>
+      player.team !== null && player.lineupSlot !== null)).toBe(true);
   });
 
   it("rejects duplicate players and duplicate slots at the contract boundary", () => {

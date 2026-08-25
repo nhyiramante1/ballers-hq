@@ -48,6 +48,7 @@ import {
   acceptsMatchActions,
   confirmedCount,
   countsAsConfirmed,
+  isPastScheduledEnd,
   rsvpCountsAsConfirmed,
 } from "../match-rules";
 import {
@@ -57,7 +58,7 @@ import {
 } from "../rating";
 import { LEGACY_SQUAD_HANDLE, normalizeSquadHandle } from "../squad";
 import { resolveSquadTimeZone } from "../time";
-import { balanceLineup } from "../lineup";
+import { balanceLineup, lineupRosterIsStale } from "../lineup";
 import { footballDisplayName } from "../player-name";
 import {
   createFixtureState,
@@ -360,13 +361,12 @@ function recompute(
   const rates = confirmedPlayers.map((entry) =>
     playerRate(players.find((player) => player.id === entry.userId)),
   );
-  const eligibleIds = new Set(confirmedPlayers.map((player) => player.id));
-  const assignedIds = new Set(match.players
+  const eligibleIds = confirmedPlayers.map((player) => player.id);
+  const assignedIds = match.players
     .filter((player) => player.team !== null && player.lineupSlot !== null)
-    .map((player) => player.id));
-  const lineupIsStale = match.lineup.generatedAt !== null && (
-    eligibleIds.size !== assignedIds.size || [...eligibleIds].some((id) => !assignedIds.has(id))
-  );
+    .map((player) => player.id);
+  const lineupIsStale = match.lineup.generatedAt !== null &&
+    lineupRosterIsStale(eligibleIds, assignedIds);
   const ratingResultEligible =
     currentPlayer?.checkedInAt !== null &&
     currentPlayer !== undefined &&
@@ -575,6 +575,22 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
 
   function updated(match: MatchDetail): MatchDetail {
     const result = recompute(match, state.players, state.currentUserId, state.now, state.ratings);
+    if (
+      result.lockedAt === null &&
+      result.lineup.generatedAt !== null &&
+      result.lineup.generated &&
+      result.lineup.isStale
+    ) {
+      const assignments = balanceLineup(eligibleLineupPlayers(result).map((row) => {
+        const profile = state.players.find((player) => player.id === row.userId);
+        return {
+          playerId: row.id,
+          rating: profile?.rating ?? null,
+          positions: profile?.positions ?? [],
+        };
+      }));
+      return storeLineup(match, assignments, true);
+    }
     const index = state.matches.findIndex((candidate) => candidate.id === match.id);
     state.matches[index] = result;
     return copy(result);
@@ -593,11 +609,8 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
     if (match.status === "cancelled") {
       throw new ApiClientError("match_cancelled", "This match was cancelled");
     }
-    if (state.now >= new Date(match.kickoffAt)) {
-      throw new ApiClientError("rsvp_closed", "The lineup closes at kickoff");
-    }
-    if (match.lockedAt === null) {
-      throw new ApiClientError("validation_failed", "The match must lock before teams are generated");
+    if (isPastScheduledEnd(state.now, new Date(match.kickoffAt), match.durationMin)) {
+      throw new ApiClientError("rsvp_closed", "The lineup closes when the match ends");
     }
   }
 

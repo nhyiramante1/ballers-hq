@@ -1,7 +1,10 @@
 import { and, eq } from "drizzle-orm";
 import { matchPlayers, matches } from "@campus-ball/db";
 import type { MatchStatus } from "@campus-ball/shared";
-import { generateAutomaticLineupOnLock } from "../lineup/service";
+import {
+  generateAutomaticLineupOnLock,
+  refreshProvisionalAutomaticLineup,
+} from "../lineup/service";
 import { lockSnapshotPayload } from "./attendance";
 import { recordEvent, type DbLike, type LoadedMatch } from "./repository";
 import { countsAsConfirmed, shouldConvertConditionals } from "./state";
@@ -144,6 +147,10 @@ export async function applyStatusTransition(
       .update(matches)
       .set({ status: plan.status, updatedAt: args.now })
       .where(eq(matches.id, args.matchId));
+
+    // Only an already-started automatic proposal follows the unlocked roster. The helper
+    // is a no-op when the existing read-model drift predicate says it is already current.
+    await refreshProvisionalAutomaticLineup(tx, args.matchId, args.now);
   }
 
   if (plan.announceAtRisk) {

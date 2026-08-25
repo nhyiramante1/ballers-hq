@@ -336,14 +336,23 @@ describe("saved lineups against a real database", () => {
     expect(stale.lineup.isStale).toBe(true);
   });
 
-  it("enforces host, lock and scheduled-end boundaries while letting the host choose teams later", async () => {
+  it("allows provisional teams before lock and enforces host and scheduled-end boundaries", async () => {
     const unlocked = await seed({ locked: false });
-    await expectCode(generateLineup(harness.db, {
+    const provisionalRecipient = unlocked.roster[1];
+    if (!provisionalRecipient?.userId) throw new Error("Missing provisional recipient");
+    await harness.db.insert(pushTokens).values({
+      userId: provisionalRecipient.userId,
+      token: `provisional-${provisionalRecipient.userId}`,
+      platform: "ios",
+    });
+    const provisionalSender = pushSender();
+    await expect(generateLineup(harness.db, {
       matchId: unlocked.match.id,
       hostId: unlocked.host.id,
       input: { expectedRevision: 0 },
       now: unlocked.now,
-    }), "validation_failed");
+    }, provisionalSender.send)).resolves.toBe(1);
+    expect(provisionalSender.calls).toHaveLength(0);
 
     await harness.reset();
     const manual = await seed({ teamMode: "none" });

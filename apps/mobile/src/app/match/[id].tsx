@@ -162,16 +162,31 @@ export default function MatchDetailScreen() {
       <View style={styles.lineup}>
         <View style={styles.lineupHeading}>
           <ThemedText type="section">Lineup</ThemedText>
-          {match.lineup.generatedAt !== null && match.lineup.isStale && <ThemedText type="small" themeColor="warning">Needs refreshing</ThemedText>}
+          {match.lockedAt === null
+            ? <ThemedText type="small" themeColor="warning">Provisional</ThemedText>
+            : match.lineup.generatedAt !== null && match.lineup.isStale
+              ? <ThemedText type="small" themeColor="warning">Needs refreshing</ThemedText>
+              : null}
         </View>
-        <FormationPitch players={match.players} viewerId={viewerId} generated={match.lineup.generatedAt !== null} teamColours={match.lineup.teamColours} />
-        {live && canEditLineup && match.lockedAt === null && (
-          <View style={styles.lineupActions}>
+        <FormationPitch
+          players={match.players}
+          viewerId={viewerId}
+          generated={match.lineup.generatedAt !== null}
+          editing={match.lockedAt === null}
+          teamColours={match.lineup.teamColours}
+        />
+        {live && canEditLineup && match.lockedAt === null && match.lineup.generatedAt === null && (
+          <View style={[styles.lineupChoice, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+            <ThemedText type="label">Start a provisional lineup</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
-              {Math.max(0, match.minPlayers - match.counts.confirmed)} more confirmations are needed before teams can be saved.
+              Build with the confirmed players now. Automatic proposals update as confirmations change, then become final when the match locks.
             </ThemedText>
-            <ActionButton label="Generate balanced lineup" disabled />
-            <ActionButton label="Build manually" tone="secondary" disabled />
+            <ActionButton
+              label={pending ? 'Balancing teams…' : 'Automatic · Balance teams'}
+              disabled={pending}
+              onPress={() => { void generateLineup({ expectedRevision: match.lineup.revision }); }}
+            />
+            <ActionButton label="Manual · Build it myself" tone="secondary" onPress={() => router.push(`/lineup/${match.id}` as never)} />
           </View>
         )}
         {live && canEditLineup && match.lockedAt !== null && match.lineup.generatedAt === null && (

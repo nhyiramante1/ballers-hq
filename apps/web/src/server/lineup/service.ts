@@ -1,7 +1,7 @@
-import { and, eq } from "drizzle-orm";
-import { matchPlayers, matches, profiles, squadMembers, type Db } from "@campus-ball/db";
+import { and, eq, inArray } from "drizzle-orm";
+import { events, matchPlayers, matches, profiles, squadMembers, type Db } from "@campus-ball/db";
 import type { GenerateLineupInput, LineupAssignment, SaveLineupInput } from "@campus-ball/shared";
-import { balanceLineup } from "@campus-ball/shared/lineup";
+import { balanceLineup, lineupRosterIsStale } from "@campus-ball/shared/lineup";
 import { countsAsConfirmed, isPastScheduledEnd } from "@campus-ball/shared/match-rules";
 
 import { ApiError } from "../errors";
@@ -35,9 +35,6 @@ async function assertWriteAllowed(tx: DbLike, match: MatchRow, actorId: string, 
    */
   if (isPastScheduledEnd(now, match.kickoffAt, match.durationMin)) {
     throw new ApiError("rsvp_closed", "The lineup closes when the match ends");
-  }
-  if (match.lockedAt === null) {
-    throw new ApiError("validation_failed", "The match must lock before teams are generated");
   }
 }
 
@@ -188,6 +185,52 @@ export async function generateAutomaticLineupOnLock(
   return storeAssignments(tx, match, assignments, now, true);
 }
 
+/**
+ * Keep an already-started automatic lineup useful while confirmations are still moving.
+ * The host starts the first proposal. Lock is the finalisation boundary, after which the
+ * existing stale prompt leaves roster changes to a human instead of silently moving teams.
+ */
+export async function refreshProvisionalAutomaticLineup(
+  tx: DbLike,
+  matchId: string,
+  now: Date,
+): Promise<number | null> {
+  const match = await lockedMatch(tx, matchId);
+  if (
+    match.lineupGeneratedAt === null ||
+    match.lockedAt !== null ||
+    match.cancelledAt !== null ||
+    isPastScheduledEnd(now, match.kickoffAt, match.durationMin)
+  ) return null;
+
+  const lineupEvents = await tx.select({ kind: events.kind, payload: events.payload })
+    .from(events)
+    .where(and(
+      eq(events.matchId, matchId),
+      inArray(events.kind, ["lineup.generated", "lineup.updated"]),
+    ));
+  const currentEvent = lineupEvents.find((event) =>
+    (event.payload as { revision?: unknown } | null)?.revision === match.lineupRevision);
+  // A manual edit deliberately ends automatic movement for this provisional revision.
+  if (currentEvent?.kind !== "lineup.generated") return null;
+
+  const rows = await roster(tx, match.id);
+  const eligible = rows.filter((row) => countsAsConfirmed(row.player));
+  const assignedIds = rows.flatMap((row) =>
+    row.player.team && row.player.lineupPosition && row.player.lineupOrdinal !== null
+      ? [row.player.id]
+      : []);
+  if (!lineupRosterIsStale(eligible.map((row) => row.player.id), assignedIds)) return null;
+
+  const assignments = balanceLineup(eligible.map((row) => ({
+    playerId: row.player.id,
+    rating: row.profile?.rating ?? null,
+    positions: row.profile?.positions ?? [],
+  })));
+  assertCompleteAssignments(eligible.map((row) => row.player.id), assignments);
+  return storeAssignments(tx, match, assignments, now, true);
+}
+
 async function lockedMatch(tx: DbLike, matchId: string): Promise<MatchRow> {
   const [match] = await tx.select().from(matches).where(eq(matches.id, matchId)).for("update");
   if (!match) throw new ApiError("not_found", "Match not found");
@@ -217,9 +260,11 @@ export async function generateLineup(
     const firstRelease = match.lineupGeneratedAt === null;
     const userIds = lineupNotificationUserIds(rows, assignments, args.hostId, firstRelease);
     const revision = await storeAssignments(tx, match, assignments, now, true);
-    return { revision, firstRelease, userIds };
+    return { revision, firstRelease, userIds, isFinal: match.lockedAt !== null };
   });
-  await notifyLineupReleased(db, sender, args.matchId, outcome.userIds, !outcome.firstRelease);
+  if (outcome.isFinal) {
+    await notifyLineupReleased(db, sender, args.matchId, outcome.userIds, !outcome.firstRelease);
+  }
   return outcome.revision;
 }
 
@@ -248,8 +293,10 @@ export async function saveLineup(
       false,
       args.input.teamColours,
     );
-    return { revision, firstRelease, userIds };
+    return { revision, firstRelease, userIds, isFinal: match.lockedAt !== null };
   });
-  await notifyLineupReleased(db, sender, args.matchId, outcome.userIds, !outcome.firstRelease);
+  if (outcome.isFinal) {
+    await notifyLineupReleased(db, sender, args.matchId, outcome.userIds, !outcome.firstRelease);
+  }
   return outcome.revision;
 }
