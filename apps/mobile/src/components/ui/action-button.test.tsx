@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import type { PressableProps } from 'react-native';
+import { StyleSheet, type PressableProps } from 'react-native';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('expo-symbols', () => ({ SymbolView: (props: unknown) => ({ type: 'symbol-view', props }) }));
@@ -39,5 +39,24 @@ describe('shared button accessibility state', () => {
     }) as ReactElement<PressableProps>;
 
     expect(output.props.accessibilityState).toEqual({ disabled: false });
+  });
+});
+
+/**
+ * **Owner-reported twice, and fixed on the wrong axis the first time.** A button whose label
+ * wraps — "Remove member" and "Tap again to remove" in the manage tab's 128pt column — centred
+ * its text *block* but left the second line hard against that block's left edge. The Pressable's
+ * `justifyContent`/`alignItems` cannot fix this: they position the block, not the lines inside
+ * it. Only `textAlign` on the label does, so it is pinned here rather than left to a style
+ * anyone could tidy away.
+ */
+describe('a wrapping label stays centred', () => {
+  it('centres every line of the label, not just the text block', () => {
+    const output = ActionButton({ label: 'Tap again to remove' }) as ReactElement<{
+      children: ReactElement<{ style: object }>[];
+    }>;
+    const label = output.props.children.filter(Boolean).at(-1) as ReactElement<{ style: object }>;
+
+    expect(StyleSheet.flatten(label.props.style)).toMatchObject({ textAlign: 'center' });
   });
 });
