@@ -129,6 +129,31 @@ change, no new component: `JerseyCard` takes a `PlayerSummary` and that screen a
 
 ---
 
+## ✅ CV-126 DONE — the manager icon is a real asset. **Owner supplied it; unparked and shipped the same session.**
+
+`assets/images/manager-badge.webp` — the owner's generated silhouette, trimmed and compressed with
+`sharp` (12.8 KB). **The alpha channel was verified before wiring, not assumed**: background
+transparent, figure solid, and critically the collar and tie are genuine `alpha: 0` cut-outs
+rather than white fill. White fill would have read as a sticker on the dark theme.
+
+**Rendered through `tintColor`, which is what let the disc go.** Tinted to `theme.text`: dark on
+the light theme, light on the dark one, from one file. The pale disc the owner asked to remove was
+accidentally the only thing making a black silhouette visible in dark mode — tinting removes the
+need for it entirely. Checked by compositing the real asset at all three sizes against the real
+panel tokens (`#242e29` dark, `#ffffff` light) rather than by eye.
+
+`SIZES` lost its `type` and `border` entries — with both marks now assets, nothing drew a circle
+or a glyph any more and those fields had no readers.
+
+**The record, because it took three tries:** a letter `M`, then a briefcase, then a built-in
+person symbol in a disc. The spec did not change across any of them. **A built-in symbol was never
+going to satisfy "an asset with transparency and no circle", and substituting one twice instead of
+asking for the asset after the first miss is the error** — the same shape as reaching for a third
+fake-shading layer on the founder mark when the answer was a real asset.
+
+<details>
+<summary>Original parked entry</summary>
+
 ## 📥 PARKED — CV-126, the manager icon. **Blocked on an asset only the owner can supply.**
 
 **Wrong twice and the second attempt was mine to get wrong.** CV-117 shipped a briefcase; the
@@ -148,6 +173,8 @@ disc was, accidentally, what made it visible there. So the asset ships as a **fl
 silhouette rendered through `expo-image`'s `tintColor`**, tinted to a theme token rather than
 drawn in a fixed colour: dark on light, light on dark, one asset, no disc. Same trick `avatar.tsx`
 uses to keep placeholders monochrome instead of shipping two files.
+
+</details>
 
 
 ## 2026-08-24 ✅ CV-122 BUILT — Claude New. **Three owner-reported preview follow-ups: manage-tab alignment, the confirm-to-remove colour, and the manager icon.** → CLAUDE OG, merge note below.

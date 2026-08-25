@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
-import { SymbolView } from 'expo-symbols';
 import { StyleSheet, View } from 'react-native';
+
+import { useTheme } from '@/hooks/use-theme';
 
 /**
  * A small round badge worn on a player — CV-110.
@@ -16,16 +17,19 @@ import { StyleSheet, View } from 'react-native';
  * without a native dependency, so the fix is not a third layer: it is a real photograph-quality
  * asset (`assets/images/og-badge.webp`, generated to spec — single gold tone, no gradient bands,
  * transparent background — and trimmed/compressed with `sharp`), rendered through `expo-image`
- * exactly as `jersey-card.tsx` already renders its shirt art. `manager` stays a drawn circle: it
- * is deliberately plain (see below), so it never needed the asset treatment founder did.
+ * exactly as `jersey-card.tsx` already renders its shirt art.
  *
- * **`manager` reads as an icon, not the letter "M" — CV-117, owner-reported.** First tried a
- * briefcase; the owner asked for a person-in-silhouette mark instead, closer to a business-card
- * or ID-badge portrait than a job-object icon. `person.bust.fill` (iOS) / `person` (Android and
- * web, Material Symbols' own name for the same head-and-shoulders bust) is the closest built-in
- * match to the reference the owner pasted — no SF Symbol or Material Symbol depicts a necktie
- * specifically, and the reference itself is a watermarked stock vector that cannot be used as an
- * asset in the app. Still flat, still not gold — see below for why.
+ * **`manager` is also a real asset now, and it took three tries — CV-126.** A letter "M", then a
+ * briefcase, then a built-in person symbol in a pale disc; the owner's actual spec throughout was
+ * *"a black suit-with-a-head icon that has transparency to its background"* with **no circle
+ * around it**. **A built-in symbol was never going to satisfy that, and substituting one twice
+ * rather than asking for the asset after the first miss is the mistake worth recording.** It is
+ * now `manager-badge.webp` — a flat silhouette with the collar and tie as real transparent
+ * cut-outs — tinted at render time; see `tintColor` below for why that is what removes the disc.
+ *
+ * **The two marks still must not look alike**, and now they differ in kind rather than degree:
+ * the founder mark is a struck gold object, the manager mark a flat monochrome silhouette. One is
+ * earned by when you arrived, the other is a job you currently hold.
  *
  * **Why the founding mark was never green.** `DESIGN_DIRECTION.md` gives colour meaning in this
  * app — green is live/action, amber is risk, red is danger. A badge describing *who somebody is*
@@ -43,30 +47,17 @@ export type PlayerBadgeKind = 'founder' | 'manager';
 
 const FOUNDER_ACCESSIBILITY_LABEL = 'Founding member';
 
-/**
- * CV-108's, kept here so the manager mark cannot arrive as a second component with its own size
- * and shape. Deliberately flat and drawn, not a matching asset: the two marks say different
- * kinds of thing — one is earned by when you arrived, the other is a job you currently hold —
- * so they must not look alike, and a job badge does not need the weight a photorealistic asset
- * gives the founding mark.
- */
-const MANAGER = {
-  icon: { ios: 'person.bust.fill', android: 'person', web: 'person' } as const,
-  accessibilityLabel: 'Squad manager',
-  background: '#cfd8d3',
-  border: '#0f1612',
-  text: '#16221d',
-};
+const MANAGER_ACCESSIBILITY_LABEL = 'Squad manager';
 
 const SIZES = {
   // Owner, 2026-08-24: "make og badge a little bigger" — all three tiers up ~15% from CV-110's
   // originals, same proportions, so the corner mark, the roster mark and the popup hero move
   // together.
-  sm: { box: 28, type: 11.5, border: 2 },
-  md: { box: 31, type: 13, border: 2 },
+  sm: { box: 28 },
+  md: { box: 31 },
   // CV-111. A hero mark that suddenly reads at a different weight than the one on the profile it
   // is announcing would undercut the moment.
-  hero: { box: 112, type: 47, border: 5 },
+  hero: { box: 112 },
 } as const;
 
 export function PlayerBadge({
@@ -76,7 +67,8 @@ export function PlayerBadge({
   kind: PlayerBadgeKind;
   size?: keyof typeof SIZES;
 }) {
-  const { box, type, border } = SIZES[size];
+  const theme = useTheme();
+  const { box } = SIZES[size];
 
   if (kind === 'founder') {
     return (
@@ -90,7 +82,7 @@ export function PlayerBadge({
       >
         <Image
           source={require('@/assets/images/og-badge.webp')}
-          style={styles.founderImage}
+          style={styles.markImage}
           contentFit="contain"
           // Static asset; nothing to fade in from, and CV-108's manager mark does not transition
           // either — a badge popping in on every render would read as a flicker on a roster list.
@@ -103,32 +95,31 @@ export function PlayerBadge({
   return (
     <View
       role="img"
-      aria-label={MANAGER.accessibilityLabel}
-      style={[
-        styles.badge,
-        {
-          width: box,
-          height: box,
-          borderRadius: box / 2,
-          backgroundColor: MANAGER.background,
-          borderColor: MANAGER.border,
-          borderWidth: border,
-        },
-      ]}
+      aria-label={MANAGER_ACCESSIBILITY_LABEL}
+      style={{ width: box, height: box }}
     >
-      <SymbolView
-        name={MANAGER.icon}
-        size={type}
-        tintColor={MANAGER.text}
-        // The mark is announced by the wrapper's label; a second spoken "manager" from the icon
-        // itself would make a screen reader say the same fact twice in two vocabularies.
-        aria-hidden
+      <Image
+        source={require('@/assets/images/manager-badge.webp')}
+        style={styles.markImage}
+        contentFit="contain"
+        /**
+         * **Tinted, not drawn in a fixed colour — and that is what lets the disc go.** The asset
+         * is a flat pure-black silhouette with the collar and tie as genuine transparent
+         * cut-outs (verified in the alpha channel, not assumed), so recolouring it is a single
+         * `tintColor` rather than a second export. Black-on-transparent is correct on the light
+         * theme and **invisible on the dark one** — the pale disc the owner asked to remove was,
+         * accidentally, the only thing making it visible there. Tinting to `theme.text` gives
+         * dark-on-light and light-on-dark from one file, so the disc is no longer load-bearing.
+         *
+         * Same reasoning `avatar.tsx` uses to stay monochrome instead of shipping per-theme art.
+         */
+        tintColor={theme.text}
+        transition={0}
       />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  badge: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  founderImage: { width: '100%', height: '100%' },
+  markImage: { width: '100%', height: '100%' },
 });
