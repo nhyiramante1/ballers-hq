@@ -114,7 +114,9 @@ describe("player projection", () => {
       id: USER_ID,
       displayName: "Nhyira",
       avatarUrl: "https://example.com/avatar.png",
-      rating: 83,
+      // Stored 82.6. `displayRating` floors as of 2026-08-25 — a rating holds its number until
+      // the next whole one is genuinely crossed — so this reads 82 rather than the rounded 83.
+      rating: 82,
       isProvisional: false,
       matchesPlayed: 3,
       badge: "usually",
