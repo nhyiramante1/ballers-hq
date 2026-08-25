@@ -24,18 +24,25 @@ import { acceptableName } from "../moderation/name-filter";
  * a join or a leave misses it, and nothing ever tells you. The mock derives it from
  * `memberIds` for the same reason, so the two agree by construction rather than by upkeep.
  */
-const memberCount = sql<number>`(
-  select count(*)::int from ${squadMembers}
-  where ${squadMembers.squadId} = ${squads.id}
-    and exists (
-      select 1 from ${accounts} where ${accounts.userId} = ${squadMembers.userId}
-    )
-)`;
+function liveMemberCounts(db: Db) {
+  return db
+    .select({
+      squadId: squadMembers.squadId,
+      // One person may have more than one provider account. Accounts establish that the
+      // membership is live, while the membership id keeps that person counted only once.
+      value: sql<number>`count(distinct ${squadMembers.id})::int`.as("member_count"),
+    })
+    .from(squadMembers)
+    .innerJoin(accounts, eq(accounts.userId, squadMembers.userId))
+    .groupBy(squadMembers.squadId)
+    .as("live_member_counts");
+}
 
 /** A squad name is at most 40 characters, so a longer discovery needle cannot add a match. */
 export const MAX_SQUAD_SEARCH_LENGTH = 40;
 
 export async function listMySquads(db: Db, userId: string): Promise<Squad[]> {
+  const counts = liveMemberCounts(db);
   const rows = await db
     .select({
       id: squads.id,
@@ -46,10 +53,11 @@ export async function listMySquads(db: Db, userId: string): Promise<Squad[]> {
       archivedAt: squads.archivedAt,
       timezone: squads.timezone,
       visibility: squads.visibility,
-      memberCount,
+      memberCount: sql<number>`coalesce(${counts.value}, 0)::int`,
     })
     .from(squads)
     .innerJoin(squadMembers, eq(squadMembers.squadId, squads.id))
+    .leftJoin(counts, eq(counts.squadId, squads.id))
     .where(and(eq(squadMembers.userId, userId), isNull(squads.suspendedAt)))
     .orderBy(squads.name);
 
@@ -97,14 +105,16 @@ export async function searchSquads(db: Db, query: string): Promise<SquadSearchRe
   // directory of every squad. PostgreSQL uses backslash as LIKE's default escape character.
   const literalNeedle = needle.replace(/[\\%_]/g, "\\$&");
   const pattern = `%${literalNeedle}%`;
+  const counts = liveMemberCounts(db);
   const rows = await db
     .select({
       id: squads.id,
       name: squads.name,
       handle: squads.normalizedHandle,
-      memberCount,
+      memberCount: sql<number>`coalesce(${counts.value}, 0)::int`,
     })
     .from(squads)
+    .leftJoin(counts, eq(counts.squadId, squads.id))
     .where(and(
       isNull(squads.archivedAt),
       isNull(squads.suspendedAt),
