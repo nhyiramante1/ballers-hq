@@ -1,5 +1,74 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-25 ✅ CV-135 BUILT — popular public squads at orientation. **Claude New.** → merger, targeted suites only.
+
+**The problem is duplicate squads** — the owner's own framing — and the fix is putting the real
+one in front of somebody before they decide to search or create. `onboarding.tsx`'s squad step
+now shows up to three, joinable with one tap, placed *before* Search and Start rather than after:
+the point is to intercept the decision, not add one more list to find.
+
+### "Popular" is member count, restricted to squads that have ever hosted a match
+
+**Decided and written down, per the brief's own instruction.** Member count alone rewards a
+squad that accumulated members — through the legacy-squad migration, say — and never actually
+organised a game, over a smaller squad that plays every week. A squad with zero matches has no
+evidence it is "the real one" for anybody. No recency window on top of that: "has this squad
+ever played" already answers the question this feature exists to ask, and a time threshold would
+be one more number to justify for no reason it needs. Ranking is member count only among that
+qualifying set; ties break on name, the same determinism reason `searchSquads` orders by it.
+
+**Public-only comes from the server's own rule, not re-derived on the client** — same visibility
+predicate `searchSquads` already enforces (archived and private squads excluded identically), so
+CV-105's work cannot be undone by a second discovery path forgetting to ask.
+
+**Not a second discovery surface.** `/squads` still owns search, join and create; this is a
+`popularSquads` server function beside `searchSquads`, the same narrow `SquadSearchResult` shape,
+one new route, and a few lines calling `join()` — the handler onboarding already had.
+
+### Rebased onto CV-134 mid-build, and it changed the exact function this reused
+
+**`membership.ts`'s `memberCount` constant — which this row's `ORDER BY` depends on — was
+replaced by CV-134 while this was in flight**, with `liveMemberCounts(db)` (a joined subquery
+correcting a real double-counting bug) taking its place in both `listMySquads` and `searchSquads`.
+Caught by `tsc`, not by reading: rebasing turned two lines in `popularSquads` into compile errors
+(`memberCount` no longer exists). Rewritten onto the new pattern — `leftJoin(counts, ...)` plus
+`coalesce(counts.value, 0)`, ordered by that same expression — so all three functions compute a
+member count exactly one way.
+
+### Owner-authorized: one line in the frozen contract
+
+**Asked before the client could compile at all**, not as a courtesy after the fact — a required
+`MatchApi` method needs every implementer to have it, and the real HTTP client needs a route
+constant to call. Granted 2026-08-25: `routes.popularSquads: "/api/squads/popular"`, no schema
+change, reusing `squadSearchResultSchema` unchanged. Noted in the file's own frozen-file docblock
+alongside the 2026-08-22 Gate 2 authorization, so the next reader does not have to ask whether it
+happened.
+
+### 🔴 The database suite could not run, and it is not new
+
+**`membership.database.test.ts` cannot collect in this environment** — `bad-words`, imported
+transitively through `moderation/name-filter.ts`, is declared in `package.json` and the lockfile
+but genuinely absent from `node_modules`. **Confirmed identical on unmodified `main` before
+writing a line**, the same gap CV-109's entry recorded days ago. Did not attempt `pnpm install`;
+the handoff records that removing the `node_modules` directory twice.
+
+**What stands in for it:** the mock's `popularSquads` — a separate, array-based implementation,
+not the same code path — is fully tested and passing (5 new tests, 38 total in the file) and
+**mutation-checked**: reverting the "has ever hosted a match" filter to `true` fails exactly the
+two tests that exist to catch it. Five SQL-side tests are written in
+`membership.database.test.ts` and will run the moment anyone has a working `node_modules`, but
+they have not been run by me and that is stated plainly rather than implied.
+
+**The one genuinely unverified piece: ordering by a computed `coalesce(...)` expression is new to
+this codebase.** CV-134's own rewrite never orders by the joined count in either of its two
+functions, so there is no existing passing test proving Postgres accepts `ORDER BY` on that exact
+shape here. `tsc` is clean and the pattern is standard drizzle, but "compiles" is not "runs
+correctly" — flagging this as the row most worth a real run before anyone trusts the ordering.
+
+Typechecked clean across `apps/web`, `apps/mobile` and `packages/shared`, diffed against
+unmodified `main` to confirm zero new errors in every case.
+
+
 ## 2026-08-24 📣 OWNER PREVIEW PASS 2 — **four owner decisions recorded, three lanes dispatched (CV-123/124/125), and one fix that was wrong twice.** Claude New.
 
 **Owner reviewed the preview again and reported five things.** Two were mine to fix and are on

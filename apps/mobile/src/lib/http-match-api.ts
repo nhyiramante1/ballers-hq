@@ -294,6 +294,7 @@ export function createHttpMatchApi({
     listMySquads: () => request(routes.squads, squadSchema.array()),
     searchSquads: (query: string) =>
       request(routes.searchSquads(query), squadSearchResultSchema.array()),
+    popularSquads: () => request(routes.popularSquads, squadSearchResultSchema.array()),
     createSquad: (input: CreateSquadInput) => post(routes.squads, input, squadSchema),
     renameSquad: (squadId: string, input: RenameSquadInput) =>
       request(routes.squad(encodeURIComponent(squadId)), squadSchema, {

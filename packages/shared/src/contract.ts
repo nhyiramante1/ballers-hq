@@ -2,7 +2,8 @@
  * API contract — the single interface both front ends and the server code against.
  *
  * FROZEN FILE unless the owner explicitly authorizes a contract pass. Gate 2 moderation
- * shapes and routes were authorized on 2026-08-22; unrelated widening remains frozen.
+ * shapes and routes were authorized on 2026-08-22; the CV-135 `popularSquads` route was
+ * authorized on 2026-08-25; unrelated widening remains frozen.
  *
  * Wire format note: all timestamps cross the wire as ISO-8601 strings, never Date
  * objects. Parse at the boundary. (The pure functions in `@campus-ball/shared/reliability`
@@ -970,6 +971,12 @@ export const routes = {
    * a name, a handle and a size, never a roster.
    */
   searchSquads: (query: string) => `/api/squads/search?q=${encodeURIComponent(query)}`,
+  /**
+   * CV-135, owner-authorized 2026-08-25. The `n` most popular public squads, so orientation
+   * can offer them before someone creates a duplicate not knowing the real one exists. Same
+   * response shape as `searchSquads` — `squadSearchResultSchema` — and the same reason.
+   */
+  popularSquads: "/api/squads/popular",
   /** `PATCH` renames; `DELETE` performs the one-way V1 archive. */
   squad: (squadId: string) => `/api/squads/${squadId}`,
   /** Owner/manager visibility update, separated from owner-only rename. */

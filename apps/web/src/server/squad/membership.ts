@@ -1,5 +1,5 @@
-import { and, asc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
-import { accounts, squadMembers, squads, type Db } from "@campus-ball/db";
+import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import { accounts, matches, squadMembers, squads, type Db } from "@campus-ball/db";
 import { normalizeSquadHandle } from "@campus-ball/shared/squad";
 import { resolveSquadTimeZone } from "@campus-ball/shared/time";
 import type { CreateSquadInput, Squad, SquadSearchResult } from "@campus-ball/shared";
@@ -123,6 +123,59 @@ export async function searchSquads(db: Db, query: string): Promise<SquadSearchRe
     ))
     .orderBy(squads.name)
     .limit(20);
+
+  return rows;
+}
+
+/**
+ * The `n` most popular public squads — CV-135, offered at orientation so someone does not
+ * create a duplicate "Mandem FC" not knowing the real one already exists.
+ *
+ * **"Popular" is member count, restricted to squads that have hosted at least one match ever.**
+ * That restriction is the whole point and it is not a detail: `memberCount` alone rewards a
+ * squad that accumulated members — through the legacy-squad migration, say — and never actually
+ * organised a game, over a smaller squad that plays every week. A squad with zero matches has no
+ * evidence it is "the real one" for anybody, regardless of how many rows sit in
+ * `squad_members`. Ranking is member count only among that qualifying set — no recency window,
+ * because "has this squad ever played" already answers the question this row exists to ask, and
+ * a time threshold would be one more number to justify for no reason this feature needs.
+ *
+ * **Same shape as `searchSquads` on purpose**, and reviewed against the same three rules before
+ * writing a line: `SquadSearchResult`, never `Squad` — this still answers a stranger, before
+ * they have joined anything. Archived and private squads excluded the identical way. Ties break
+ * on name, for the same determinism reason `searchSquads` orders by it.
+ */
+export async function popularSquads(db: Db, limit = 3): Promise<SquadSearchResult[]> {
+  // `limit` crosses the wire as an optional query param, so it needs the same boundary check
+  // `searchSquads` gives its own input: a non-finite or non-positive value reaching `.limit()`
+  // is a driver-level error with no useful message, not a validation one this caller can act on.
+  if (!Number.isInteger(limit) || limit < 1) {
+    throw new ApiError("validation_failed", "Squad popularity limit must be a positive integer");
+  }
+
+  const hasHostedAMatch = sql<boolean>`exists (
+    select 1 from ${matches} where ${matches.squadId} = ${squads.id}
+  )`;
+  const counts = liveMemberCounts(db);
+  const memberCountExpr = sql<number>`coalesce(${counts.value}, 0)::int`;
+
+  const rows = await db
+    .select({
+      id: squads.id,
+      name: squads.name,
+      handle: squads.normalizedHandle,
+      memberCount: memberCountExpr,
+    })
+    .from(squads)
+    .leftJoin(counts, eq(counts.squadId, squads.id))
+    .where(and(
+      isNull(squads.archivedAt),
+      isNull(squads.suspendedAt),
+      eq(squads.visibility, "public"),
+      hasHostedAMatch,
+    ))
+    .orderBy(desc(memberCountExpr), asc(squads.name))
+    .limit(limit);
 
   return rows;
 }

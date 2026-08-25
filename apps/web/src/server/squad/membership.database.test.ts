@@ -1,5 +1,5 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
-import { accounts, squadMembers, squads, users } from "@campus-ball/db";
+import { accounts, matches, squadMembers, squads, users, venues } from "@campus-ball/db";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -8,6 +8,7 @@ import {
   isUniqueConstraintViolation,
   joinSquad,
   listMySquads,
+  popularSquads,
   searchSquads,
 } from "./membership";
 import { ApiError } from "../errors";
@@ -46,6 +47,25 @@ describe("squad membership against a real database", () => {
       providerId: "google",
     });
     return user!;
+  }
+
+  /** Only what `popularSquads`'s "has ever hosted a match" check needs — nothing about the game. */
+  async function seedMatch(squadId: string, hostId: string) {
+    const [venue] = await harness.db.insert(venues).values({
+      name: "Test Field",
+      area: "Test Area",
+      lat: 42.9,
+      lng: -85.6,
+      checkinRadiusM: 100,
+    }).returning();
+    await harness.db.insert(matches).values({
+      slug: crypto.randomUUID().slice(0, 12),
+      squadId,
+      hostId,
+      venueId: venue!.id,
+      kickoffAt: new Date(),
+      minPlayers: 1,
+    });
   }
 
   describe("createSquad", () => {
@@ -314,6 +334,100 @@ describe("squad membership against a real database", () => {
       await expect(listMySquads(harness.db, owner.id)).resolves.toEqual([
         expect.objectContaining({ id: squad.id, visibility: "private" }),
       ]);
+    });
+  });
+
+  describe("popularSquads", () => {
+    /**
+     * **The whole point of this function, mutation-checked**: a squad with more members but
+     * zero matches must rank below a smaller squad that has actually played. Ordering by
+     * `memberCount` alone — the version reviewed and rejected while writing this — passes every
+     * other test here and fails only this one.
+     */
+    it("ranks a smaller squad that has played over a bigger one that never has", async () => {
+      const bigOwner = await seedUser("Big Owner");
+      const bigJoiner1 = await seedUser("Big Joiner 1");
+      const bigJoiner2 = await seedUser("Big Joiner 2");
+      const big = await createSquad(harness.db, { userId: bigOwner.id, input: { name: "Big Idle Squad" } });
+      await joinSquad(harness.db, { squadId: big.id, userId: bigJoiner1.id });
+      await joinSquad(harness.db, { squadId: big.id, userId: bigJoiner2.id });
+
+      const smallOwner = await seedUser("Small Owner");
+      const small = await createSquad(harness.db, { userId: smallOwner.id, input: { name: "Small Active Squad" } });
+      await seedMatch(small.id, smallOwner.id);
+
+      const results = await popularSquads(harness.db);
+
+      expect(results.map((squad) => squad.id)).toEqual([small.id]);
+    });
+
+    it("excludes a squad that has never hosted a match at all", async () => {
+      const owner = await seedUser("Owner");
+      await createSquad(harness.db, { userId: owner.id, input: { name: "Never Played FC" } });
+
+      await expect(popularSquads(harness.db)).resolves.toEqual([]);
+    });
+
+    it("orders qualifying squads by member count, most first", async () => {
+      const oneOwner = await seedUser("One Owner");
+      const one = await createSquad(harness.db, { userId: oneOwner.id, input: { name: "One Member Squad" } });
+      await seedMatch(one.id, oneOwner.id);
+
+      const threeOwner = await seedUser("Three Owner");
+      const threeJoiner1 = await seedUser("Three Joiner 1");
+      const threeJoiner2 = await seedUser("Three Joiner 2");
+      const three = await createSquad(harness.db, { userId: threeOwner.id, input: { name: "Three Member Squad" } });
+      await joinSquad(harness.db, { squadId: three.id, userId: threeJoiner1.id });
+      await joinSquad(harness.db, { squadId: three.id, userId: threeJoiner2.id });
+      await seedMatch(three.id, threeOwner.id);
+
+      const results = await popularSquads(harness.db);
+
+      expect(results.map((squad) => squad.id)).toEqual([three.id, one.id]);
+    });
+
+    it("hides an archived or a private squad, same rule as searchSquads", async () => {
+      const archivedOwner = await seedUser("Archived Owner");
+      const archived = await createSquad(harness.db, { userId: archivedOwner.id, input: { name: "Archived Squad" } });
+      await seedMatch(archived.id, archivedOwner.id);
+      await harness.db.update(squads).set({ archivedAt: new Date() }).where(eq(squads.id, archived.id));
+
+      const privateOwner = await seedUser("Private Owner");
+      const priv = await createSquad(harness.db, { userId: privateOwner.id, input: { name: "Private Squad" } });
+      await seedMatch(priv.id, privateOwner.id);
+      await harness.db.update(squads).set({ visibility: "private" }).where(eq(squads.id, priv.id));
+
+      await expect(popularSquads(harness.db)).resolves.toEqual([]);
+    });
+
+    it("respects the limit argument", async () => {
+      for (const name of ["Squad A", "Squad B", "Squad C", "Squad D"]) {
+        const owner = await seedUser(`${name} Owner`);
+        const squad = await createSquad(harness.db, { userId: owner.id, input: { name } });
+        await seedMatch(squad.id, owner.id);
+      }
+
+      await expect(popularSquads(harness.db, 2)).resolves.toHaveLength(2);
+      await expect(popularSquads(harness.db)).resolves.toHaveLength(3);
+    });
+
+    /** Same shape check `searchSquads` runs — a stranger's row, never a roster. */
+    it("returns only safe discovery data", async () => {
+      const owner = await seedUser("Owner");
+      const squad = await createSquad(harness.db, { userId: owner.id, input: { name: "Calvin Ballers" } });
+      await seedMatch(squad.id, owner.id);
+
+      const [result] = await popularSquads(harness.db);
+
+      expect(Object.keys(result!).sort()).toEqual(["handle", "id", "memberCount", "name"]);
+    });
+
+    /** `limit` crosses the wire as a query param, so it gets the same boundary check as a query string. */
+    it("rejects a non-positive or non-integer limit before it reaches SQL", async () => {
+      await expect(popularSquads(harness.db, 0)).rejects.toMatchObject({ code: "validation_failed" });
+      await expect(popularSquads(harness.db, -1)).rejects.toMatchObject({ code: "validation_failed" });
+      await expect(popularSquads(harness.db, 1.5)).rejects.toMatchObject({ code: "validation_failed" });
+      await expect(popularSquads(harness.db, Number.NaN)).rejects.toMatchObject({ code: "validation_failed" });
     });
   });
 
