@@ -40,7 +40,8 @@ export function JerseyCard({ player }: { player: PlayerSummary }) {
   // Screen caps content at MaxContentWidth and pads it by Spacing.three each side.
   const { width: windowWidth } = useWindowDimensions();
   const contentWidth = Math.min(windowWidth, MaxContentWidth) - Spacing.three * 2;
-  const imageWidth = floating ? contentWidth + Spacing.three * 2 : contentWidth;
+  const naturalWidth = floating ? contentWidth + Spacing.three * 2 : contentWidth;
+  const imageWidth = Math.round(naturalWidth * JERSEY_SCALE);
   const u = imageWidth / 100; // one percent of the image width, the unit the overlay is written in
 
   const source = floating
@@ -64,7 +65,7 @@ export function JerseyCard({ player }: { player: PlayerSummary }) {
       <View
         style={[
           styles.stage,
-          { height: stageHeight },
+          { width: imageWidth, height: stageHeight },
           floating ? null : [styles.frame, { borderColor: theme.border }],
         ]}
         accessibilityRole="image"
@@ -137,6 +138,24 @@ export function JerseyCard({ player }: { player: PlayerSummary }) {
 // without a mask (React Native has no blend modes; a plain text shadow is the whole effect).
 const INK = '#efe4cf';
 
+/**
+ * **How much of its natural width the shirt takes — owner-reported 2026-08-25 on build 13:
+ * "it takes up most of the screen… should be a bit smaller".**
+ *
+ * At `1` the dark treatment spans the full window, and with the asset's 1412×1080 aspect that is
+ * about 60% of a 390×844 screen in height before the crest below it has drawn anything. At `0.85`
+ * it is roughly 51%.
+ *
+ * **One knob on purpose.** Every overlay measurement is written in `u`, one percent of the image
+ * width, so the nickname, the number and the signature all follow this without separate tuning —
+ * changing this number is the whole adjustment.
+ *
+ * **The dark treatment still dissolves.** That effect comes from the asset's black surround
+ * meeting the page black, not from touching the screen edges, so it survives the card no longer
+ * reaching them.
+ */
+const JERSEY_SCALE = 0.85;
+
 const styles = StyleSheet.create({
   bleed: { marginHorizontal: -Spacing.three, marginTop: -Spacing.two },
   inset: { marginTop: -Spacing.one },
@@ -144,7 +163,9 @@ const styles = StyleSheet.create({
   // propagate its own aspectRatio to the parent, which collapsed this box to zero height and
   // took the percentage-positioned overlay down with it. The wrapper owns the height; the image
   // fills it absolutely.
-  stage: { width: '100%', position: 'relative', overflow: 'hidden' },
+  // Width is set inline from `imageWidth` and the box is centred. It used to be `width: '100%'`,
+  // which meant the card always filled its wrapper and the scale below could not shrink it.
+  stage: { alignSelf: 'center', position: 'relative', overflow: 'hidden' },
   frame: {
     borderWidth: 1,
     borderRadius: Radius.lg,
