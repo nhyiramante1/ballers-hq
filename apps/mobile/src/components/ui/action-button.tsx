@@ -138,7 +138,16 @@ export function ActionButton({
           tintColor={color}
         />
       )}
-      <ThemedText type="label" style={{ color }}>
+      {/*
+        **`textAlign: 'center'` is load-bearing, owner-reported 2026-08-24.** The Pressable's
+        `justifyContent`/`alignItems` centre the text *block* within the button, but they say
+        nothing about how lines sit inside that block — so a label that wraps ("Remove member" in
+        a 128pt column, "Tap again to remove" in the same) rendered its second line hard against
+        the block's left edge and read as un-centred. Every previous attempt to fix this by
+        adjusting the *column* was fixing the wrong axis: the button was always centred; its
+        second line was not.
+      */}
+      <ThemedText type="label" style={[styles.label, { color }]}>
         {label}
       </ThemedText>
     </Pressable>
@@ -160,6 +169,9 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.compact,
     overflow: 'hidden',
   },
+  // `flexShrink` so a long label wraps inside the button's padding rather than pushing the
+  // button wider than the column that sized it.
+  label: { textAlign: 'center', flexShrink: 1 },
   dimmed: { opacity: 0.58 },
   gloss: {
     position: 'absolute',

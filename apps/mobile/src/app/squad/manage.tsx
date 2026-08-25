@@ -380,7 +380,28 @@ export default function ManageSquadScreen() {
                     {member.role === 'member' && (
                       <ThemedText type="caption" themeColor="textSecondary">MEMBER</ThemedText>
                     )}
-                    {canChangeRole && (
+                    {/*
+                      **The way out of the confirmation — owner-reported 2026-08-24: once the
+                      button turned red there was no way back to amber.** A two-tap confirm with
+                      no cancel is a trap: the only exits were completing a removal you may have
+                      opened by accident, or leaving the screen.
+
+                      It takes the role control's slot rather than adding a third row, so the
+                      card does not change height while confirming. Offering "Make manager" and
+                      "Tap again to remove" simultaneously would also be offering two opposite
+                      decisions about one person at the same moment.
+                    */}
+                    {canRemove && confirmRemove === member.player.id ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Cancel removing ${member.player.displayName}`}
+                        accessibilityState={{ disabled: pending }}
+                        disabled={pending}
+                        onPress={() => setConfirmRemove(null)}
+                        style={styles.memberInlineAction}>
+                        <ThemedText type="caption" themeColor="primary">Cancel</ThemedText>
+                      </Pressable>
+                    ) : canChangeRole && (
                       <Pressable
                         accessibilityRole="button"
                         accessibilityState={{ disabled: pending }}
