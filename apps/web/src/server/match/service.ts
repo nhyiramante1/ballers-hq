@@ -526,6 +526,12 @@ async function loadDetail(
           ? [{ playerId: row.matchPlayer.id, stars: engineScoreToRatingStars(rating.overall) }]
           : [];
       }),
+      /**
+       * CV-131. `canRate` answers "is the window open"; this answers "has this person answered".
+       * Home needs the second to know when to stop prompting, and `ratingsGiven` below cannot
+       * serve it because the prompt reads summaries, not details.
+       */
+      hasRatedTeammates: viewerRatings.length > 0,
       canRate: ratingWindowIsOpen({
         status,
         ratingsRevealAt: base.match.ratingsRevealAt ? new Date(base.match.ratingsRevealAt) : null,

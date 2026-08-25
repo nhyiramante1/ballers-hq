@@ -12,7 +12,7 @@ import { showsPreMatchSections, showsRejoinPrompt, playedOnLabel, kickoffIsoFrom
 const KICKOFF = '2026-08-22T20:30:00.000Z';
 const CUTOFF = '2026-08-22T18:30:00.000Z';
 const viewer = (rsvp: MatchDetail['viewer']['rsvp']): MatchDetail['viewer'] =>
-  ({ isHost: false, rsvp, canCheckIn: false, hasCheckedIn: false, canRate: false, attendance: "unknown", ratingsGiven: [] });
+  ({ isHost: false, rsvp, canCheckIn: false, hasCheckedIn: false, canRate: false, hasRatedTeammates: false, attendance: "unknown", ratingsGiven: [] });
 const squadRef = { id: 'squad-1', name: 'Calvin Ballers', timezone: TIMEZONE };
 const lockedMatch = { status: 'locked' as const, lockedAt: '2026-08-22T12:00:00.000Z', kickoffAt: KICKOFF, viewer: viewer('in'), squad: squadRef };
 

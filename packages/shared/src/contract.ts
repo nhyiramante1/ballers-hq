@@ -183,6 +183,26 @@ export const matchViewerSchema = z.object({
   hasCheckedIn: z.boolean(),
   canRate: z.boolean(),
   /**
+   * **Whether this viewer has already rated anybody in this match — CV-131, owner-authorised
+   * 2026-08-25.**
+   *
+   * `canRate` is the *window*: status, reveal time, and whether the viewer checked in. It stays
+   * true after somebody has rated, which is correct for the rating screen and useless for a
+   * prompt — Home needs to stop asking once the answer is given, and had no way to know.
+   *
+   * **On the summary rather than only the detail**, because the prompt lives on Home, which reads
+   * summaries. `ratingsGiven` already carries this information on `MatchDetail` and cannot serve
+   * it: fetching a detail per recent match to render one line would be a request per card.
+   *
+   * **Optional, and deliberately without a zod `.default()`.** A default makes the *output* type
+   * required, which would force every fixture in three packages to restate a field they do not
+   * care about — churn that teaches nothing. Absent therefore reads as "this server does not
+   * say", and a consumer treats that as not-yet-rated: an older server produces a prompt that
+   * appears when it should not, rather than one that hides a match nobody has rated. The person
+   * who has already rated simply finds the screen filled in.
+   */
+  hasRatedTeammates: z.boolean().optional(),
+  /**
    * What the record says you did — CV-78, and the owner's second amendment.
    *
    * **`hasCheckedIn` could never answer this.** Not checked in means `no_show` *or* never

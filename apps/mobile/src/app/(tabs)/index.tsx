@@ -9,11 +9,13 @@ import { SquadNextMatch } from '@/components/squad/squad-next-match';
 import { MatchRowCompact } from '@/components/ui/match-row-compact';
 import { CornerActionButton } from '@/components/ui/corner-action-button';
 import { Screen } from '@/components/ui/screen';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useMatches } from '@/hooks/use-matches';
+import { useTheme } from '@/hooks/use-theme';
 import { canShareMatch } from '@/lib/share-match';
 import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
-import { orderMatches, recentMatches, statusLabel } from '@/view-models/match';
+import { orderMatches, playedOnLabel, recentMatches, statusLabel } from '@/view-models/match';
+import { matchAwaitingRating } from '@/view-models/rating';
 import { isSignedOutFailure, loadFailureMessage } from '@/view-models/load-failure';
 import { useExperienceMode } from '@/providers/experience-mode-provider';
 import { tabScreenState } from '@/view-models/tab-screen-state';
@@ -21,12 +23,14 @@ import { homeTitle } from '@/view-models/home-title';
 
 export default function HomeScreen() {
   const { browseAsGuest } = useExperienceMode();
+  const theme = useTheme();
   const { matches, viewer, viewerId, loading, error, refresh } = useMatches();
   const signedOut = isSignedOutFailure(error);
   const ordered = orderMatches(matches);
   const next = ordered[0];
   const rest = ordered.slice(1);
   const recent = recentMatches(matches);
+  const awaitingRating = matchAwaitingRating(recent);
   const state = tabScreenState({ loading, signedOut, hasError: error !== null });
 
   if (state === 'loading') {
@@ -152,6 +156,38 @@ export default function HomeScreen() {
       {recent.length > 0 && (
         <View style={styles.upcoming}>
           <ThemedText type="section">Recent</ThemedText>
+          {/*
+            **CV-131. Rating was reachable only by tapping an unlabelled icon on a row.**
+
+            Stated here rather than as a popup — the owner's choice, and the better one: a popup
+            arrives when somebody is not thinking about the match, while this sits exactly where
+            they are already looking at it.
+
+            **Primary, not warning.** An unrated match is an action available, not a problem, and
+            `DESIGN_DIRECTION.md` reserves amber for risk. Prominence comes from the panel, the
+            weight and a real button.
+
+            **The copy never claims the rating moves anything.** `MIN_RATERS_TO_APPLY` is 2 and
+            rating is optional, so one person's rating often changes no number at all — the same
+            line `rate/[id].tsx` already holds, which says a rating was *recorded* and never that
+            something shifted.
+          */}
+          {awaitingRating && (
+            <View style={[styles.ratePrompt, { borderColor: theme.primary, backgroundColor: theme.backgroundSelected }]}>
+              <ThemedText type="smallBold" themeColor="primary">RATE YOUR TEAMMATES</ThemedText>
+              <ThemedText numberOfLines={2}>
+                You have not rated {playedOnLabel(awaitingRating.kickoffAt, awaitingRating.squad.timezone)} at {awaitingRating.venue.name}.
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                Ratings are anonymous and take a moment.
+              </ThemedText>
+              <ActionButton
+                label="Rate players"
+                accessibilityLabel={`Rate teammates from the match at ${awaitingRating.venue.name}`}
+                onPress={() => router.push(`/rate/${awaitingRating.id}` as never)}
+              />
+            </View>
+          )}
           {recent.map((match) => (
             <MatchRowCompact key={match.id} match={match} onPress={() => router.push(`/match/${match.id}` as never)} />
           ))}
@@ -167,4 +203,5 @@ const styles = StyleSheet.create({
   upcoming: { gap: Spacing.two },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   playerName: { flex: 1, minWidth: 0 },
+  ratePrompt: { gap: Spacing.two, borderWidth: 1, borderRadius: Radius.md, padding: Spacing.three },
 });

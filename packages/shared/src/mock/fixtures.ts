@@ -411,6 +411,7 @@ function makeMatch(
       canCheckIn: false,
       hasCheckedIn: false,
       canRate: false,
+      hasRatedTeammates: false,
       attendance: "unknown" as const,
       ratingsGiven: [],
     },

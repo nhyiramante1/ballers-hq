@@ -138,3 +138,24 @@ export function ratingsAlreadyGiven(detail: MatchDetail): Record<string, number>
 export function ratingStoredNotice(): string {
   return 'Saved. Ratings stay hidden until everyone has had their say.';
 }
+
+/**
+ * **The recent match this viewer could rate and has not — CV-131.**
+ *
+ * Owner, walking build 13: *"the only way to rate it is to click the completed icon in recent
+ * matches, so a user who doesn't know they can rate players wouldn't rate."* Ratings are the
+ * product's memory and they sat behind an unlabelled affordance on a row most people scroll past.
+ *
+ * **Both halves are required and they are different questions.** `canRate` is the window — the
+ * match is rateable, the reveal has not passed, and this viewer checked in. `hasRatedTeammates`
+ * is whether they have answered. Prompting on the window alone would keep asking somebody who
+ * has already rated, which is the fastest way to make a prompt worth ignoring.
+ *
+ * **One at a time, the most recent first.** The caller hands in `recentMatches`' output, which is
+ * already ordered and already bounded to the recent window; a list of nags is not a prompt.
+ */
+export function matchAwaitingRating<T extends {
+  viewer: { canRate: boolean; hasRatedTeammates?: boolean };
+}>(recent: readonly T[]): T | null {
+  return recent.find((match) => match.viewer.canRate && !match.viewer.hasRatedTeammates) ?? null;
+}

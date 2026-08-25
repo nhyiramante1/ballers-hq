@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MatchDetail, MatchPlayer } from '@campus-ball/shared/contract';
 
-import { canRateMatch, canStepStars, rateableTeammates, starRefusal, starsLabel, stepStars } from './rating';
+import { canRateMatch, canStepStars, matchAwaitingRating, rateableTeammates, starRefusal, starsLabel, stepStars } from './rating';
 
 const player = (overrides: Partial<MatchPlayer> & { id: string }): MatchPlayer =>
   ({
@@ -147,5 +147,34 @@ describe('the one-decimal stepper — CV-100', () => {
     expect(starsLabel(4.3)).toBe('4.3');
     // A trailing zero would make a plain tap look like a measurement.
     expect(starsLabel(5)).toBe('5');
+  });
+});
+
+/**
+ * CV-131. Rating was reachable only by tapping an unlabelled icon on a recent row, so somebody
+ * who did not already know the feature existed would never rate at all.
+ */
+describe('matchAwaitingRating', () => {
+  const match = (id: string, canRate: boolean, hasRatedTeammates?: boolean) =>
+    ({ id, viewer: { canRate, hasRatedTeammates } }) as Parameters<typeof matchAwaitingRating>[0][number];
+
+  it('offers the most recent match the viewer can still rate', () => {
+    expect(matchAwaitingRating([match('a', true), match('b', true)])?.id).toBe('a');
+  });
+
+  /** `canRate` is the window and stays true afterwards, so the prompt needs the second question. */
+  it('stops asking once the viewer has rated that match', () => {
+    expect(matchAwaitingRating([match('a', true, true)])).toBeNull();
+    expect(matchAwaitingRating([match('a', true, true), match('b', true, false)])?.id).toBe('b');
+  });
+
+  it('says nothing when the rating window is shut', () => {
+    expect(matchAwaitingRating([match('a', false)])).toBeNull();
+    expect(matchAwaitingRating([])).toBeNull();
+  });
+
+  /** An older server omits the field; a prompt that shows is better than a match nobody rates. */
+  it('treats an absent answer as not yet rated', () => {
+    expect(matchAwaitingRating([match('a', true, undefined)])?.id).toBe('a');
   });
 });

@@ -806,7 +806,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
           badge: host.badge,
         }],
         roles: input.requiredRoles.map((kind) => ({ kind, isRequired: true, claimedBy: null })),
-        viewer: { isHost: true, rsvp: "in", canCheckIn: false, hasCheckedIn: false, canRate: false, attendance: "unknown", ratingsGiven: [] },
+        viewer: { isHost: true, rsvp: "in", canCheckIn: false, hasCheckedIn: false, canRate: false, hasRatedTeammates: false, attendance: "unknown", ratingsGiven: [] },
       };
       state.matches.push(match);
       return copy(match);
