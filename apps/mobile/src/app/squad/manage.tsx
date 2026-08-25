@@ -42,7 +42,13 @@ export function RemoveMemberButton({ confirming, disabled, onPress }: {
   return (
     <ActionButton
       label={confirming ? 'Tap again to remove' : 'Remove member'}
-      tone="warning"
+      // Owner-reported 2026-08-24: the confirmation step should read red like this app's other
+      // red tones, not amber. `dangerSoft` rather than `danger` — CV-118's own reasoning still
+      // holds for the first tap (removal is recoverable by re-invite, so the full irreversible
+      // tier would overstate it), but the owner asked specifically for the *second*, committing
+      // tap to carry the stronger colour. `warning` stays on the first tap, which is the state
+      // CV-118's test still pins.
+      tone={confirming ? 'dangerSoft' : 'warning'}
       disabled={disabled}
       onPress={onPress}
       style={styles.memberControlButton}
@@ -356,7 +362,7 @@ export default function ManageSquadScreen() {
                     </View>
                   )}
                   <Avatar displayName={member.player.displayName} avatarUrl={member.player.avatarUrl} size="lg" />
-                  <View style={styles.copy}>
+                  <View style={[styles.copy, styles.memberCopy]}>
                     <View style={styles.nameRow}>
                       <ThemedText style={styles.name}>{member.player.displayName}</ThemedText>
                       <SquadRoleMark role={member.role} />
@@ -538,7 +544,18 @@ const styles = StyleSheet.create({
   founderCorner: { position: 'absolute', top: 5, left: 5, zIndex: 1 },
   memberCard: { minHeight: 126, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: Radius.md, padding: Spacing.compact },
   name: { fontSize: 18, lineHeight: 22, fontWeight: '800' },
-  memberActions: { maxWidth: 128, alignItems: 'flex-end', justifyContent: 'space-between', gap: Spacing.one },
+  /**
+   * Owner-reported 2026-08-24: "View profile" and "Remove member" didn't line up. Both columns
+   * were centred as independent blocks, so a column with a "MEMBER" caption and a "Make manager"
+   * line above its button (2 extra lines) centred differently from one with neither (0 lines) or
+   * just "Remove manager" (1 line) — the button drifted with however much text happened to
+   * precede it. `alignSelf: 'stretch'` gives each column the card's full height instead of just
+   * its own content height, so `justifyContent: 'space-between'` — already set below, previously
+   * inert because there was no extra height to distribute — can actually pin the trailing button
+   * to the bottom of both columns, regardless of what stacks above it.
+   */
+  memberCopy: { justifyContent: 'space-between', alignSelf: 'stretch' },
+  memberActions: { maxWidth: 128, alignItems: 'flex-end', justifyContent: 'space-between', alignSelf: 'stretch', gap: Spacing.one },
   memberControlButton: { width: 128, paddingHorizontal: Spacing.one },
   memberInlineAction: { minHeight: 48, justifyContent: 'center' },
   memberToggle: { minHeight: 48, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: Radius.md },

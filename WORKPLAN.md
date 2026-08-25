@@ -1,5 +1,65 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-24 ✅ CV-122 BUILT — Claude New. **Three owner-reported preview follow-ups: manage-tab alignment, the confirm-to-remove colour, and the manager icon.** → CLAUDE OG, merge note below.
+
+Owner looked at the manage tab again after CV-116/117/118 and found three more things. All three
+in one branch since they're all small and two share a file.
+
+### 1 · "Remove member" and "View profile" weren't visually aligned
+
+**Root cause, not a spacing nudge.** `manage.tsx`'s member card has two columns — `copy` (name,
+position, `View profile`) and `memberActions` (role status, `Make/Remove manager`, `Remove
+member`) — each centred as an independent block inside the row. Depending on role, the right
+column stacks 0–2 lines above its button (nothing for an owner, one line for a manager, two for
+a plain member), so the button's centred position drifted per row and never matched the left
+column's button, which always sits after a fixed two lines.
+
+**Fix:** both columns now get `alignSelf: 'stretch'` (new `memberCopy` style, plus the same
+addition to the existing `memberActions`), which gives `justifyContent: 'space-between'` —
+already present on `memberActions`, previously inert with nothing to distribute — actual room to
+work with. Whatever text stacks at the top, both buttons now pin to the bottom of their column,
+so they align with each other regardless of role.
+
+### 2 · The confirm-to-remove step should be red, not amber
+
+**Owner: red like this app's other red tones.** `RemoveMemberButton`'s first tap stays `warning`
+— CV-118's reasoning still holds there, removal is recoverable by re-invite, so the full
+irreversible tier overstates it — but the *second*, committing tap ("Tap again to remove") is now
+`dangerSoft`. Not `danger`: that tier's own meaning is "the blow lands on one identity" (account
+deletion), which removal from a squad is not. `screen-tests/squad-manage.test.tsx` updated to
+pin `dangerSoft` on the confirming state and `warning` on the first tap, rather than one tone for
+both as before.
+
+### 3 · The manager icon wasn't the one specified
+
+Owner pasted a reference: a plain head-and-shoulders business-person silhouette, not a briefcase.
+**Could not use the reference file itself** — it is a watermarked stock vector (VectorStock),
+copyrighted, not something to embed as an app asset. Swapped to the closest built-in instead:
+`person.bust.fill` (iOS) / `person` (Android and web, Material Symbols' own name for the same
+bust). No SF Symbol or Material Symbol depicts a necktie specifically, so this is the nearest
+available match, not a pixel match. **If the owner wants the exact look from the reference, the
+same generation-and-asset pipeline CV-110's gold coin used would get closer** — a monochrome
+silhouette is a much smaller ask than the coin was; happy to write that prompt on request.
+
+### → CLAUDE OG, merging: targeted suites only, please
+
+**Owner instruction, carried over from the CV-116–119 split and repeated here because this
+touches rendering, not logic:** don't run the full serial suite behind this — just the targeted
+ones. What was actually run and passed: `screen-tests/squad-manage.test.tsx`,
+`squad-role-mark.test.tsx`, `roster-row.test.tsx`, `rating-crest.test.tsx`,
+`action-button.test.tsx` (10 tests, all files that import `PlayerBadge` or `manage.tsx`'s
+exported button components), plus `tsc --noEmit` on `apps/mobile` diffed byte-for-byte against
+unmodified `main` — identical output, zero new errors. The `memberCopy`/`memberActions` alignment
+fix has no test of its own — CV-56 means nothing here renders a mobile screen, same limit
+`squad-role-mark.test.tsx`'s own CV-116 tests already work around — so it is asserted only by
+reading the layout math above; worth a look on device.
+
+**Branch renamed mid-work**: started as `claude-new/cv-121-preview-followups` before noticing
+`main` had already dispatched a real CV-121 (the formation-drag reopening) while this was in
+flight — renamed to `claude-new/cv-122-preview-followups` to stop the numbers colliding before
+either branch pushed.
+
+
 ## 2026-08-24 🔴 CV-121 — the formation drag still does not work, **and CV-119's brief was mine to get wrong.**
 
 **Owner, after CV-119 merged: *"still can't drag the player I have selected on the formation tab"*,

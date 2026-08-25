@@ -19,10 +19,13 @@ import { StyleSheet, View } from 'react-native';
  * exactly as `jersey-card.tsx` already renders its shirt art. `manager` stays a drawn circle: it
  * is deliberately plain (see below), so it never needed the asset treatment founder did.
  *
- * **`manager` reads as an icon, not the letter "M" — CV-117, owner-reported.** A briefcase
- * (`ActionButtonIcon`'s tri-platform pattern: `briefcase.fill` on iOS, `work` on Android/web —
- * Material Symbols' own name for a briefcase) rather than a glyph someone has to learn stands
- * for "a job you currently hold". Still flat, still not gold — see below for why.
+ * **`manager` reads as an icon, not the letter "M" — CV-117, owner-reported.** First tried a
+ * briefcase; the owner asked for a person-in-silhouette mark instead, closer to a business-card
+ * or ID-badge portrait than a job-object icon. `person.bust.fill` (iOS) / `person` (Android and
+ * web, Material Symbols' own name for the same head-and-shoulders bust) is the closest built-in
+ * match to the reference the owner pasted — no SF Symbol or Material Symbol depicts a necktie
+ * specifically, and the reference itself is a watermarked stock vector that cannot be used as an
+ * asset in the app. Still flat, still not gold — see below for why.
  *
  * **Why the founding mark was never green.** `DESIGN_DIRECTION.md` gives colour meaning in this
  * app — green is live/action, amber is risk, red is danger. A badge describing *who somebody is*
@@ -48,7 +51,7 @@ const FOUNDER_ACCESSIBILITY_LABEL = 'Founding member';
  * gives the founding mark.
  */
 const MANAGER = {
-  icon: { ios: 'briefcase.fill', android: 'work', web: 'work' } as const,
+  icon: { ios: 'person.bust.fill', android: 'person', web: 'person' } as const,
   accessibilityLabel: 'Squad manager',
   background: '#cfd8d3',
   border: '#0f1612',
