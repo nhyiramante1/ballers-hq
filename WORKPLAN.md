@@ -333,6 +333,26 @@ works.
 And **verify by starting the dev server**, not by a green suite: CV-120 shipped with 178 files
 passing while the app would not compile at all.
 
+### ✅ CV-121 built — Codex New. Pitch and list now share one drag mechanism → merger/reviewer
+
+The running 8091 preview answered the branch's first question before implementation: dragging the
+selected Owen marker emitted no `[lineup-drag] started` event, so the pitch's PanResponder never won
+the enclosing scroll gesture. The web pointer tracker was not reached and was not the root cause.
+
+`formation-pitch.tsx` now uses the same Gesture Handler hold-then-drag contract as CV-119's list
+cards. That contract lives in `use-lineup-drag-gesture.ts` and both surfaces call it, removing the
+two-mechanism maintenance trap while preserving the editor's existing web pointer tracker and native
+absolute-coordinate path. The marker's accessibility hint now states the required press-and-hold.
+
+**Running-app proof:** started this branch's Expo web build on a separate port and exercised it with
+isolated headless Chromium. Owen moved from White MID (`y=92.6875`) to Green ATT (`y=234.78125`).
+The browser emitted `started`, measured all 8 targets, changed the target to `a:fwd`, and ended with
+`hoveredTargetKey: a:fwd`. Mobile `tsc --noEmit` passed; focused `formation-pitch.test.ts` and
+`lineup-editor.test.ts` passed **9/9**. Per owner instruction, the full serial suite was not run and
+remains the merger/reviewer's gate.
+
+**Branch:** `codex-new/cv-121-formation-pitch-drag`.
+
 
 ## 2026-08-24 ✅ CODEX OG — CV-118: manage-tab actions now read as controls
 

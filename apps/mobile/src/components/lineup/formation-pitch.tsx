@@ -1,11 +1,13 @@
 import { START_RATING, type Position, type Team } from '@campus-ball/shared';
 import type { MatchPlayer, TeamColours } from '@campus-ball/shared/contract';
 import type { ReactNode } from 'react';
-import { PanResponder, Platform, Pressable, StyleSheet, View, type DimensionValue } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type DimensionValue } from 'react-native';
+import { GestureDetector } from 'react-native-gesture-handler';
 
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { TEAM_COLOUR_STYLE } from '@/components/lineup/team-colours';
+import { useLineupDragGesture } from '@/components/lineup/use-lineup-drag-gesture';
 
 const PITCH = '#174a2b';
 const PITCH_DARK = '#10391f';
@@ -150,71 +152,45 @@ function PlayerMarker({
   const position = markerPosition(player, peers);
   const preferredPosition = player.preferredPositions?.[0] ?? null;
   const preferredLabel = compactPreferredPosition(preferredPosition);
-  const panResponder = PanResponder.create({
-    onMoveShouldSetPanResponder: (_, gesture) => interaction !== undefined && (Math.abs(gesture.dx) > 7 || Math.abs(gesture.dy) > 7),
-    onMoveShouldSetPanResponderCapture: (_, gesture) => interaction !== undefined && (Math.abs(gesture.dx) > 7 || Math.abs(gesture.dy) > 7),
-    onPanResponderTerminationRequest: () => false,
-    onShouldBlockNativeResponder: () => true,
-    onPanResponderGrant: (event, gesture) => {
-      const point = markerScreenPoint(event.nativeEvent, gesture.x0, gesture.y0);
-      interaction?.onDragStart(point.x, point.y);
-    },
-    onPanResponderMove: (event, gesture) => {
-      if (Platform.OS === 'web') return;
-      const point = markerScreenPoint(event.nativeEvent, gesture.moveX, gesture.moveY);
-      interaction?.onDragMove(point.x, point.y);
-    },
-    onPanResponderRelease: (event, gesture) => {
-      const point = markerScreenPoint(event.nativeEvent, gesture.moveX, gesture.moveY);
-      interaction?.onDrop(point.x, point.y);
-      interaction?.onDragEnd();
-    },
-    onPanResponderTerminate: () => interaction?.onDragEnd(),
+  const dragGesture = useLineupDragGesture({
+    enabled: interaction !== undefined,
+    onDrop: interaction?.onDrop,
+    onDragStart: interaction?.onDragStart,
+    onDragMove: interaction?.onDragMove,
+    onDragEnd: interaction?.onDragEnd,
   });
   return (
-    <Pressable
-      accessibilityRole={interaction ? 'button' : undefined}
-      accessibilityLabel={`${compactLineupName(player.displayName)}, rating ${player.rating ?? START_RATING}, prefers ${preferredPosition ?? 'no position'}${isViewer ? ', you' : ''}`}
-      accessibilityHint={interaction ? 'Drag to another tactical position, or tap and then tap a position.' : undefined}
-      accessibilityState={interaction ? { selected: interaction.selected } : undefined}
-      onPress={interaction?.onPress}
-      style={[
-        styles.markerBox,
-        markerBoxStyle[density],
-        position,
-        interaction?.selected && styles.markerSelected,
-        interaction?.dragging && styles.markerDragging,
-        Platform.OS === 'web' && interaction && ({ touchAction: 'none' } as never),
-      ]}
-      {...panResponder.panHandlers}>
-      <View style={[styles.markerContent, markerContentStyle[density]]}>
-        <View style={styles.jerseyWrap}>
-          <Jersey colour={teamColours[player.team]} number={player.jerseyNo} />
-          {isViewer && (
-            <View accessibilityLabel="You" style={styles.viewerMark}>
-              <ThemedText style={styles.viewerStar}>★</ThemedText>
-            </View>
-          )}
+    <GestureDetector gesture={dragGesture}>
+      <Pressable
+        accessibilityRole={interaction ? 'button' : undefined}
+        accessibilityLabel={`${compactLineupName(player.displayName)}, rating ${player.rating ?? START_RATING}, prefers ${preferredPosition ?? 'no position'}${isViewer ? ', you' : ''}`}
+        accessibilityHint={interaction ? 'Press and hold, then drag to another tactical position; or tap and then tap a position.' : undefined}
+        accessibilityState={interaction ? { selected: interaction.selected } : undefined}
+        onPress={interaction?.onPress}
+        style={[
+          styles.markerBox,
+          markerBoxStyle[density],
+          position,
+          interaction?.selected && styles.markerSelected,
+          interaction?.dragging && styles.markerDragging,
+          Platform.OS === 'web' && interaction && ({ touchAction: 'none' } as never),
+        ]}>
+        <View style={[styles.markerContent, markerContentStyle[density]]}>
+          <View style={styles.jerseyWrap}>
+            <Jersey colour={teamColours[player.team]} number={player.jerseyNo} />
+            {isViewer && (
+              <View accessibilityLabel="You" style={styles.viewerMark}>
+                <ThemedText style={styles.viewerStar}>★</ThemedText>
+              </View>
+            )}
+          </View>
+          <ThemedText style={styles.positionLabel}>{preferredLabel}</ThemedText>
+          <ThemedText style={styles.ratingText}>{player.rating ?? START_RATING}</ThemedText>
+          <ThemedText numberOfLines={1} style={styles.playerName}>{compactLineupName(player.displayName)}</ThemedText>
         </View>
-        <ThemedText style={styles.positionLabel}>{preferredLabel}</ThemedText>
-        <ThemedText style={styles.ratingText}>{player.rating ?? START_RATING}</ThemedText>
-        <ThemedText numberOfLines={1} style={styles.playerName}>{compactLineupName(player.displayName)}</ThemedText>
-      </View>
-    </Pressable>
+      </Pressable>
+    </GestureDetector>
   );
-}
-
-function markerScreenPoint(nativeEvent: unknown, fallbackX: number, fallbackY: number): { x: number; y: number } {
-  if (Platform.OS === 'web') {
-    const pointer = nativeEvent as { clientX?: number; clientY?: number; pageX?: number; pageY?: number };
-    if (Number.isFinite(pointer.clientX) && Number.isFinite(pointer.clientY)) {
-      return { x: pointer.clientX as number, y: pointer.clientY as number };
-    }
-    if (Number.isFinite(pointer.pageX) && Number.isFinite(pointer.pageY)) {
-      return { x: pointer.pageX as number, y: pointer.pageY as number };
-    }
-  }
-  return { x: fallbackX, y: fallbackY };
 }
 
 const markerBoxStyle = StyleSheet.create({

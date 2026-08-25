@@ -4,11 +4,12 @@ import { countsAsConfirmed } from '@campus-ball/shared/match-rules';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
-import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import { GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { DragPreviewLayer } from '@/components/lineup/drag-preview-layer';
 import { FormationPitch, compactLineupName } from '@/components/lineup/formation-pitch';
 import { TEAM_COLOUR_OPTIONS, TEAM_COLOUR_STYLE } from '@/components/lineup/team-colours';
+import { useLineupDragGesture } from '@/components/lineup/use-lineup-drag-gesture';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { Screen } from '@/components/ui/screen';
@@ -34,7 +35,6 @@ const teams: Team[] = ['a', 'b'];
 const positionLabel: Record<Position, string> = { gk: 'GK', def: 'DEF', mid: 'MID', fwd: 'ATT' };
 const DRAG_GHOST_WIDTH = 164;
 const DRAG_GHOST_TOP_OFFSET = 12;
-const LIST_DRAG_HOLD_MS = 220;
 
 type TargetRefs = Record<string, View | null>;
 
@@ -113,28 +113,7 @@ function DraggablePlayerCard({
   fullWidth?: boolean;
 }) {
   const theme = useTheme();
-  const dragActive = useRef(false);
-  const dragGesture = useMemo(() => Gesture.Pan()
-    // A normal vertical movement fails this gesture and remains a Screen scroll. Holding first
-    // makes the intent unambiguous; only then does onDragStart suspend Screen scrolling.
-    .activateAfterLongPress(LIST_DRAG_HOLD_MS)
-    .minDistance(4)
-    .onStart((event) => {
-      dragActive.current = true;
-      onDragStart(event.absoluteX, event.absoluteY);
-    })
-    .onUpdate((event) => {
-      // beginDrag installs the browser pointer tracker used by the pitch too. Native receives
-      // reliable viewport coordinates directly from Gesture Handler.
-      if (Platform.OS !== 'web') onDragMove(event.absoluteX, event.absoluteY);
-    })
-    .onEnd((event) => onDrop(event.absoluteX, event.absoluteY))
-    .onFinalize(() => {
-      if (!dragActive.current) return;
-      dragActive.current = false;
-      onDragEnd();
-    })
-    .runOnJS(true), [onDragEnd, onDragMove, onDragStart, onDrop]);
+  const dragGesture = useLineupDragGesture({ onDrop, onDragStart, onDragMove, onDragEnd });
   const teamColors = teamCardColors(colour);
 
   return (
