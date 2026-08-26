@@ -49,14 +49,17 @@ would increase PGlite startup/migration count, so file size alone is not a reaso
 | `squad/leave.database.test.ts` | Membership/ownership transaction, empty-squad archive, match transfer/cancellation, event payload and rollback | Keep; account deletion enters through a different transaction and has different history rules. |
 | `squad/maintenance.database.test.ts` | Owner/manager authorization, audit events, no-op behavior, archive history and closed activity entrances | Keep. |
 | `squad/member-management.database.test.ts` | Role authority and private roster projection | Keep. Its one broad test is less diagnostic, but splitting would add resets without removing duplication; this program should not rewrite it without a correctness reason. |
-| `squad/membership.database.test.ts` | Create/list/search/popular/join SQL, safe projection, live-member counts, visibility, wildcard handling, limits and unique writes | Keep database sections together. Move only unique-error classification to fast. Do not split by `describe`; that would multiply migrations. |
+| `squad/membership.database.test.ts` | Create/list/search/popular/join SQL, safe projection, live-member counts, visibility, wildcard handling, limits and unique writes | Keep database sections together. Move unique-error classification and the pre-SQL validation decisions to fast. Do not split the remaining database evidence by `describe`; that would multiply migrations. |
 | `squad/service.database.test.ts` | Environment-selected legacy squad lookup against real rows and absence/fallback behavior | Keep; bootstrap tests prove the caller, these prove the lookup boundary. |
 | `packages/db/src/testing.test.ts` | Migrations ran, production constraints exist, transactions roll back and reset actually empties state | Keep as an explicit database member; it validates the instrument every other file trusts. |
 
 ## Approved lane-move candidates, pending cross-review
 
-These are moves, not deletions. Each test currently executes in a file whose `beforeEach` starts or
-resets PGlite even though the test body never uses the harness.
+These are moves, not deletions. DB-MOVE-01, DB-MOVE-04, and DB-MOVE-05 currently inherit a
+database `beforeEach`, so each executes after PGlite starts or resets even though its body never
+uses the harness. DB-MOVE-02 and DB-MOVE-03 are top-level sibling `describe` blocks outside their
+files' database hooks; moving them does not remove a reset or startup from those focused cases.
+Their value is honest fast-lane ownership and keeping pure evidence out of database-named files.
 
 ### DB-MOVE-01 — account deadlock helpers
 
@@ -103,6 +106,22 @@ resets PGlite even though the test body never uses the harness.
 - Destination: a fast `squad/membership.test.ts`.
 - Database survivors: actual normalized-handle collision, absence of partial rows and every
   membership query/write case.
+
+### DB-MOVE-06 — membership pre-SQL validation
+
+- Current: four production-service decisions in `squad/membership.database.test.ts`:
+  - a name with no letters or numbers is rejected before `createSquad` opens its transaction;
+  - an empty search query returns before constructing SQL;
+  - an over-length search query is rejected before constructing SQL; and
+  - invalid `popularSquads` limits are rejected before constructing SQL.
+- Destination: the fast `squad/membership.test.ts` proposed by DB-MOVE-05, using a fail-on-access
+  database stand-in. If a guard disappears, the test must fail when production first touches the
+  stand-in rather than silently accepting a mocked query path.
+- Split the valid `MAX_POPULAR_SQUADS` assertion from the invalid-limit matrix and keep it in the
+  database suite because the valid boundary proceeds through the real query.
+- Database survivors: objectionable-name rejection with proof that neither a squad nor membership
+  row is written; wildcard escaping; archived/private filtering; counts and safe result shapes;
+  the valid maximum limit; normalized-handle collision; and partial-write protection.
 
 ### Expected effect
 
