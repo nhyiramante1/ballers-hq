@@ -339,6 +339,16 @@ function makeMatch(
     guest?: boolean;
     minPlayers?: number;
     generatedLineup?: boolean;
+    /**
+     * **A lineup on a match that has not locked yet — the "Provisional" state.**
+     *
+     * `generatedLineup` also stamps `lockedAt`, which is right for a finished team sheet and
+     * wrong for the demo's soonest matches: they are still filling, and forcing a lock to get a
+     * populated pitch would make the fixture say two contradictory things at once. This produces
+     * the lineup without the lock, which is a real product state rather than a fixture-only one
+     * — `formation-pitch` labels exactly this case "Provisional" and keeps the pitch editable.
+     */
+    provisionalLineup?: boolean;
     teamMode?: MatchDetail["teamMode"];
   } = {},
 ): MatchDetail {
@@ -366,7 +376,7 @@ function makeMatch(
     });
   }
 
-  if (options.generatedLineup) {
+  if (options.generatedLineup || options.provisionalLineup) {
     const assignments = balanceLineup(roster.filter((player) => player.isVerified).map((player) => {
       const profile = players.find((candidate) => candidate.id === player.userId);
       return {
@@ -400,8 +410,13 @@ function makeMatch(
     counts: { confirmed: 0, guestsPending: 0, expectedTurnout: null, checkedIn: 0 },
     players: roster,
     ratingReceived: null,
-    lineup: options.generatedLineup
-      ? { revision: 1, generatedAt: clock.lockedAt, updatedAt: clock.lockedAt, generated: true, isStale: false, teamColours: { a: "green", b: "white" } }
+    lineup: options.generatedLineup || options.provisionalLineup
+      // A locked sheet was generated at lock; a provisional one was generated while people were
+      // still answering, so it cannot borrow a lock timestamp the match does not have.
+      ? (() => {
+        const at = options.generatedLineup ? clock.lockedAt : clock.rsvpAt;
+        return { revision: 1, generatedAt: at, updatedAt: at, generated: true, isStale: false, teamColours: { a: "green" as const, b: "white" as const } };
+      })()
       : { revision: 0, generatedAt: null, updatedAt: null, generated: false, isStale: false, teamColours: { a: "green", b: "white" } },
     roles: [
       role("ball", true, options.unclaimedBall ? undefined : players[1]),
@@ -523,9 +538,27 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
     history: [],
   }));
   players.push(...discoveryPlayers);
+  /**
+   * **The demo opens on a pitch with players on it — owner's call 2026-08-26.**
+   *
+   * The two soonest matches shipped with no lineup, so the first thing anybody browsing the demo
+   * saw on the app's best screen was the empty pitch and the words *"Lineup not ready"*. That is
+   * an honest state for a real match nobody has built teams for yet, and a poor advertisement for
+   * a fixture set whose entire job is to show what the product does — the owner asked for the
+   * squad instead.
+   *
+   * **Provisional rather than locked**, because these matches are still filling and a lineup is
+   * genuinely allowed before lock. The pitch shows the squad and labels itself "Provisional",
+   * which is a real product state rather than a fixture pretending the match is further along
+   * than it is.
+   *
+   * **Index 2 deliberately keeps its empty pitch.** It is locked without a lineup so the demo
+   * still exposes the automatic-versus-manual decision, which is a screen worth showing and the
+   * reason that match exists. That is one match you can navigate to, not the state you land on.
+   */
   state.matches = [
-    makeMatch(clock, players, 0, "filling", 6, { unclaimedBall: true, guest: true }),
-    makeMatch(clock, players, 1, "filling", 9),
+    makeMatch(clock, players, 0, "filling", 6, { unclaimedBall: true, guest: true, provisionalLineup: true }),
+    makeMatch(clock, players, 1, "filling", 9, { provisionalLineup: true }),
     // Locked without a lineup so the review build exposes the automatic/manual decision.
     makeMatch(clock, players, 2, "locked", 10),
     makeMatch(clock, players, 3, "locked", 14, { generatedLineup: true }),

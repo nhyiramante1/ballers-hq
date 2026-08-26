@@ -1,5 +1,5 @@
 import type { PropsWithChildren, ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
@@ -96,8 +96,28 @@ export function Screen({ children, scroll = true, scrollEnabled = true, pinnedHe
           <View style={styles.pinnedInner}>{pinnedHeader}</View>
         </View>
       )}
+      {/*
+        **`showsVerticalScrollIndicator` is a layout fix on web, not a cosmetic choice — owner
+        reported the pinned card "misaligned with the scrollable card below it".**
+
+        `pinnedHeader` is a sibling of this ScrollView, so `pinnedInner` centres its 460pt column
+        inside the *full* screen width while `content` centres the same column inside the
+        ScrollView's width **minus the scrollbar**. A 15pt scrollbar at a 484pt viewport puts the
+        two columns 7.5pt apart, and the pinned card visibly fails to line up with everything
+        under it. Nothing is wrong with either measurement; they are just measured against
+        different boxes.
+
+        On web, react-native-web implements this prop by removing the scrollbar from layout
+        entirely, so both columns measure against the same width. Kept on for native, where the
+        scroll indicator is an overlay that never occupied layout width and so never caused this
+        — hiding it there would give up a real affordance to fix a bug that platform does not
+        have.
+      */}
       {scroll ? (
-        <ScrollView scrollEnabled={scrollEnabled} contentContainerStyle={styles.scrollContent}>{content}</ScrollView>
+        <ScrollView
+          scrollEnabled={scrollEnabled}
+          showsVerticalScrollIndicator={Platform.OS !== 'web'}
+          contentContainerStyle={styles.scrollContent}>{content}</ScrollView>
       ) : (
         <View style={styles.fixedContent}>{content}</View>
       )}
