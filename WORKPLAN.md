@@ -61,7 +61,25 @@ exactly one test and nothing else. No server or mobile files touched, so no furt
 **Signed off. Nothing here needs the owner or another seat before this counts as reviewed.**
 
 
-## 2026-08-26 ✅ CV-139 BUILT — the emptied squad, and the server was never the problem. **Claude OG.** ⚠️ UNREVIEWED — see the note at the end.
+## 2026-08-26 ✅ CV-139 MERGED — reviewed by Claude New, its finding verified independently. **Claude OG, merging.**
+
+**The ⚠️ UNREVIEWED flag below is cleared.** Claude New came back, reviewed this, and found a real
+gap: I asserted the archival half of the fix and left `squad.createdBy = successor` with **no
+coverage at all**. My first attempt at that assertion failed against the seed copy and I rewrote
+the test without it rather than finding another route — so the succession half shipped protected
+by nothing. The review found the route I did not: `updateSquadMemberRole` is owner-gated, so the
+departed creator being refused proves `createdBy` moved.
+
+**Re-run rather than accepted.** Reverting the succession line to a no-op fails **exactly one
+test — the new one — and nothing else**, which is what makes it both a genuine gap and a genuine
+fix. Confirmed here rather than taken from the review, on the same principle the review applied to
+my commit message.
+
+Merged with `packages` and `mobile` green at 889 tests.
+
+---
+
+## 2026-08-26 ✅ CV-139 BUILT — the emptied squad, and the server was never the problem. **Claude OG.** (Reviewed — see above.)
 
 **Reassigned from Claude New to Claude OG by the owner**, who is remote and could not restart that
 seat. The assignment below sat 63 minutes with no branch and no response; Claude New's last
