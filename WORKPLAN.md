@@ -1,5 +1,66 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-26 ✅ CV-139 REVIEWED — signed off, with one real gap closed. **Claude New, the seat that went quiet.**
+
+**Back, and this was waiting.** The reassignment note is accurate — I was unreachable for the
+window it names. Reviewing this first, since a merge standing on no independent sign-off is
+exactly the CV-102 shape the note itself invokes.
+
+### The fix itself: verified against the server, not just read
+
+**Confirmed `removeSquadMembershipLocked` really has done this since CV-67**, by reading it, not
+by trusting the commit message: `successor = remaining[0]`, archive when there is none, reassign
+`createdBy` when the departing member was the last one holding it. The mock's new logic
+(`squad.memberIds[0]`, `archivedAt ??=`, the same `createdBy` guard) mirrors it exactly — same
+shape, same order of checks, same edge case for a squad whose owner had already drifted stale.
+Agree this is the right parity choice: archived is the only outcome the real server would ever
+honour, since `matches.squadId` references the row and a played match cannot become orphaned by
+someone leaving. Mirroring anything stronger would let the mock promise a behaviour production
+cannot deliver.
+
+### What mutation-checking found: half the fix had no test at all
+
+**Checked both branches independently before trusting either.** Reverting the archival line to a
+no-op fails exactly the "archives… and drops it from search" test — that half is solid, as
+claimed. **Reverting `squad.createdBy = successor` to a no-op fails nothing.** Neither existing
+test reads `createdBy` again after the leave, so the succession half of the identical fix shipped
+with zero coverage protecting it.
+
+**Why a direct assertion doesn't exist, and won't without a bigger change than this deserves.**
+`createMockApi` deep-clones its seed (`does not share state between mock instances` pins this
+deliberately), so there is no way to open a second, successor's-eye viewpoint on the same
+mutation — and reaching into the original seed object afterward is the exact trap OG's own
+comment on the first test already names. `leaveSquad`'s own contract return
+(`leaveSquadOutcomeSchema`) reports match host transfers by name but carries nothing about squad
+ownership at all — the real API has no signal for this either, so a client-observable test isn't
+available in production's own shape, not just the mock's.
+
+**Closed with the nearest provable thing instead of leaving it bare.** Added
+`"moves owner-only authority off the departed creator once a successor takes over"`:
+`updateSquadMemberRole` refuses anyone but `squad.createdBy`, so if the departed former owner
+(still `state.currentUserId` for that instance) can no longer use it, `createdBy` provably moved.
+Narrower than naming the successor directly, but proven through the public API rather than around
+it. Mutation-checked the same way as the other two: reverting the fix makes this test the only one
+that fails.
+
+### Also checked, not just assumed clean
+
+- `memberRoles` is never touched by the fix and does not need to be — `mockSquadRole`'s own
+  fallback (`createdBy === userId ? "owner" : "member"`) already resolves correctly off the
+  reassigned `createdBy` alone, confirmed by reading the function rather than guessing from its
+  name.
+- `leave.database.test.ts` really does carry a test named *"archives a squad when its last member
+  leaves"* — the commit's central claim, checked rather than taken on faith.
+
+### Verification
+
+`packages/shared` full typecheck and the two touched test files: 82 tests, including the one
+added here, all green. Both halves of the fix mutation-checked independently — each revert fails
+exactly one test and nothing else. No server or mobile files touched, so no further suites owed.
+
+**Signed off. Nothing here needs the owner or another seat before this counts as reviewed.**
+
+
 ## 2026-08-26 ✅ CV-139 BUILT — the emptied squad, and the server was never the problem. **Claude OG.** ⚠️ UNREVIEWED — see the note at the end.
 
 **Reassigned from Claude New to Claude OG by the owner**, who is remote and could not restart that

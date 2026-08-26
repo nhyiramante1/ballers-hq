@@ -585,4 +585,33 @@ describe("leaving a squad the mock owns", () => {
     const [found] = await api.searchSquads("Solo");
     expect(found).toMatchObject({ id: SOLO_ID, memberCount: 1 });
   });
+
+  /**
+   * **CV-139 review finding: the owner-succession half of the same fix had no test at all.**
+   * Mutation-checked before writing this — reverting `squad.createdBy = successor` to a no-op
+   * left all existing tests (this file's and the two above) passing, because neither one reads
+   * `createdBy` again after the leave.
+   *
+   * `createMockApi` deep-clones its seed (`does not share state between mock instances`,
+   * above), so there is no seam here for a genuine second viewpoint to check `isOwner` as the
+   * successor would see it — reaching into the copied seed afterward is the exact trap the
+   * comment above this describe block already names. `updateSquadMemberRole` is the nearest
+   * thing the public API offers to an indirect read: it is refused unless the caller is
+   * `squad.createdBy`, so the departed former owner succeeding at it would mean `createdBy`
+   * never actually moved. Narrower than asserting the successor's id directly, but it is
+   * provable through the API rather than around it.
+   */
+  it("moves owner-only authority off the departed creator once a successor takes over", async () => {
+    const seed = soloSquad();
+    const other = seed.players.find((player) => player.id !== seed.currentUserId);
+    seed.squads.find((squad) => squad.id === SOLO_ID)!.memberIds.push(other!.id);
+    const api = createMockApi(seed);
+
+    await api.leaveSquad(SOLO_ID);
+
+    // Still `state.currentUserId` for this instance — the departed creator. If `createdBy`
+    // had not moved to `other`, this would still succeed instead of being refused.
+    await expect(api.updateSquadMemberRole(SOLO_ID, other!.id, "manager"))
+      .rejects.toMatchObject({ code: "forbidden" });
+  });
 });
