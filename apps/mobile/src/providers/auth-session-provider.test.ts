@@ -23,7 +23,11 @@ vi.mock('@better-auth/expo/client', () => ({
   getCookie: mocks.parseStoredCookie,
   storageAdapter: mocks.storageAdapter,
 }));
-vi.mock('expo-secure-store', () => ({ getItem: mocks.getItem, setItem: mocks.setItem }));
+vi.mock('expo-secure-store', () => ({
+  getItem: mocks.getItem,
+  setItem: mocks.setItem,
+  AFTER_FIRST_UNLOCK: 'after-first-unlock',
+}));
 vi.mock('react-native', () => ({ Platform: mocks.platform }));
 
 describe('mobile auth session', () => {
@@ -42,12 +46,34 @@ describe('mobile auth session', () => {
     expect(mocks.expoClient).toHaveBeenCalledWith({
       scheme: APP_SCHEME,
       storagePrefix: APP_SCHEME,
-      storage: expect.objectContaining({ getItem: mocks.getItem, setItem: mocks.setItem }),
+      storage: expect.objectContaining({
+        getItem: expect.any(Function),
+        setItem: expect.any(Function),
+      }),
     });
     expect(mocks.createAuthClient).toHaveBeenCalledWith(expect.objectContaining({
       baseURL: SITE_URL,
       plugins: [expect.objectContaining({ id: 'expo' })],
     }));
+  });
+
+  /**
+   * **The build-13 sign-outs.** SecureStore defaults to `WHEN_UNLOCKED`, so the session cookie
+   * could not be read while the phone was locked — background work then made unauthenticated
+   * requests, and the 401s came back looking exactly like an expired session. The storage handed
+   * to Better Auth must therefore write with `AFTER_FIRST_UNLOCK`, and asserting it here is the
+   * only place that can: the accessibility is an argument to a call nothing else observes, and
+   * getting it wrong is silent until somebody's phone locks.
+   */
+  it('stores the session cookie so it survives a locked phone', async () => {
+    await import('./auth-session-provider');
+
+    const storage = mocks.expoClient.mock.calls[0]?.[0]?.storage;
+    storage?.setItem('realballers_cookie', 'issued');
+
+    expect(mocks.setItem).toHaveBeenCalledWith('realballers_cookie', 'issued', {
+      keychainAccessible: 'after-first-unlock',
+    });
   });
 
   it('honours the configured API origin for local or preview environments', async () => {

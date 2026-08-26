@@ -6,6 +6,10 @@ const mocks = vi.hoisted(() => ({
   createReviewFixtureState: vi.fn((anchor?: Date) => ({ kind: 'state', anchor })),
   createHttpMatchApi: vi.fn(() => ({ kind: 'http' })),
   getAuthCookie: vi.fn(() => null),
+  // Mutable so a test can choose the platform. Vitest resolves `react-native` to
+  // `react-native-web`, whose `Platform.OS` is `'web'` — so without this the whole file would
+  // have been asserting the browser branch while reading as though it described a phone.
+  platform: { OS: 'ios' as string },
 }));
 
 vi.mock('@campus-ball/shared/mock', () => ({
@@ -20,11 +24,13 @@ vi.mock('@/providers/auth-session-provider', () => ({
 vi.mock('@/providers/experience-mode-provider', () => ({
   useExperienceMode: () => ({ mode: 'real' }),
 }));
+vi.mock('react-native', () => ({ Platform: mocks.platform }));
 
 describe('mobile match API selection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.resetModules();
+    mocks.platform.OS = 'ios';
     vi.stubGlobal('__DEV__', true);
     delete process.env.EXPO_PUBLIC_API_URL;
     delete process.env.EXPO_PUBLIC_MATCH_API;
@@ -103,6 +109,24 @@ describe('mobile match API selection', () => {
       baseUrl: SITE_URL,
       getCookie: mocks.getAuthCookie,
     });
+  });
+
+  /**
+   * **Its absence on web is the point, not an omission.** `http-match-api` reads a wired
+   * `getCookie` that returns null as "this request went out with no credential", and withholds
+   * the sign-out on the 401 that follows — the fix for the owner's build-13 sign-outs, where a
+   * keychain unreadable behind a locked phone made every background request anonymous. The
+   * browser attaches its own cookie without being asked, so a 401 there really does mean the
+   * session ended, and wiring `getCookie` would suppress a sign-out that should happen.
+   */
+  it('leaves the cookie to the browser on web', async () => {
+    process.env.EXPO_PUBLIC_MATCH_API = 'real';
+    mocks.platform.OS = 'web';
+    const { configuredApi } = await import('./match-api-provider');
+
+    configuredApi();
+
+    expect(mocks.createHttpMatchApi).toHaveBeenCalledWith({ baseUrl: SITE_URL });
   });
 
   it('always isolates guest mode in the in-memory demo world', async () => {

@@ -1,11 +1,11 @@
 import type { MatchDetail } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { ActionButton } from '@/components/ui/action-button';
+import { BackButton } from '@/components/ui/back-button';
 import { Screen } from '@/components/ui/screen';
 import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
@@ -22,7 +22,7 @@ import {
   starsLabel,
 } from '@/view-models/rating';
 
-const BACK = <ActionButton label="Back" tone="secondary" onPress={() => router.back()} />;
+const BACK = <BackButton />;
 
 /**
  * Rate the people you played with — CV-37's screen half, and the first surface a rating has.

@@ -22,6 +22,7 @@ import {
 import { ThemedText } from '@/components/themed-text';
 import { Avatar } from '@/components/ui/avatar';
 import { ActionButton } from '@/components/ui/action-button';
+import { BackButton } from '@/components/ui/back-button';
 import { Screen } from '@/components/ui/screen';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { Spacing } from '@/constants/theme';
@@ -197,7 +198,7 @@ export default function AccountScreen() {
   return (
     <Screen>
       <View style={styles.pinnedRow}>
-        <ActionButton label="Back" tone="secondary" onPress={() => router.back()} />
+        <BackButton />
       </View>
 
       <ThemedText type="caption" themeColor="primary">ACCOUNT</ThemedText>

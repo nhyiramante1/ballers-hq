@@ -9,6 +9,7 @@ import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
+import { BackButton } from '@/components/ui/back-button';
 import { Screen } from '@/components/ui/screen';
 import { Radius, Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
@@ -67,7 +68,7 @@ export default function ReportScreen() {
 
   return (
     <Screen>
-      <ActionButton label="Back" tone="secondary" onPress={() => router.back()} />
+      <BackButton />
       <ThemedText type="caption" themeColor="primary">SAFETY</ThemedText>
       <ThemedText type="title">Report {params.label || 'content'}</ThemedText>
       <ThemedText themeColor="textSecondary">What should we review?</ThemedText>

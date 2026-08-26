@@ -9,6 +9,8 @@ import { SquadCrestMark, SquadCrestPicker } from '@/components/squad/squad-crest
 
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
+import { BackButton } from '@/components/ui/back-button';
+import { Section } from '@/components/ui/section';
 import { Screen } from '@/components/ui/screen';
 import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
@@ -182,10 +184,15 @@ export default function SquadsScreen() {
   }, [api, newName, newCrest, loadMine]);
 
   const field = { borderColor: theme.border, color: theme.text };
-  const card = { backgroundColor: theme.backgroundElement, borderColor: theme.border };
 
   return (
     <Screen>
+      {/*
+        **This screen is a route, not a tab, and had no way out** — owner-reported. Reached from
+        Home and from the Squads tab, it left the system back gesture as the only exit, which is
+        not an affordance on iOS and is a different one on Android.
+      */}
+      <BackButton />
       <View style={styles.heading}>
         <ThemedText type="caption" themeColor="primary">SQUADS</ThemedText>
         <ThemedText type="title">Your squads</ThemedText>
@@ -202,8 +209,7 @@ export default function SquadsScreen() {
         feature you are not using is the stranded-label mistake CV-51's mount already paid for.
       */}
       {invitations.length > 0 && (
-        <View style={[styles.card, card]}>
-          <ThemedText type="section">Invitations</ThemedText>
+        <Section title="Invitations">
           {invitations.map((invitation, index) => (
             <View
               key={invitation.id}
@@ -225,11 +231,10 @@ export default function SquadsScreen() {
               </View>
             </View>
           ))}
-        </View>
+        </Section>
       )}
 
-      <View style={[styles.card, card]}>
-        <ThemedText type="section">In your squads</ThemedText>
+      <Section title="In your squads">
         {mine.length === 0
           ? <ThemedText type="small" themeColor="textSecondary">You are not in a squad yet.</ThemedText>
           : mine.map((squad, index) => (
@@ -314,10 +319,9 @@ export default function SquadsScreen() {
               )}
             </View>
           ))}
-      </View>
+      </Section>
 
-      <View style={[styles.card, card]}>
-        <ThemedText type="section">Find a squad</ThemedText>
+      <Section title="Find a squad">
         {/*
           Field and button on one line. A full-width primary button under the field made searching
           look like the most important thing this screen does, competing with Create for the one
@@ -378,10 +382,9 @@ export default function SquadsScreen() {
             </View>
           </View>
         ))}
-      </View>
+      </Section>
 
-      <View style={[styles.card, card]}>
-        <ThemedText type="section">Start a squad</ThemedText>
+      <Section title="Start a squad">
         <TextInput
           accessibilityLabel="New squad name"
           value={newName}
@@ -402,7 +405,7 @@ export default function SquadsScreen() {
           disabled={pending}
         />
         <ActionButton label="Create squad" disabled={pending} onPress={() => { void create(); }} />
-      </View>
+      </Section>
     </Screen>
   );
 }
@@ -446,18 +449,6 @@ function RowAction({ label, tone = 'secondary', disabled, accessibilityLabel, on
 
 const styles = StyleSheet.create({
   heading: { gap: Spacing.half },
-  /**
-   * **Each job gets a surface.** The sections used to be headings in one flat column with
-   * identical weight and nothing between them, so "squads you are in", "squads you could join"
-   * and "start a new one" read as one continuous run of controls. A panel per section is the
-   * cheapest thing that says these are separate jobs.
-   */
-  card: {
-    borderWidth: 1,
-    borderRadius: Radius.lg,
-    padding: Spacing.three,
-    gap: Spacing.two,
-  },
   entry: { gap: Spacing.two },
   // A rule between entries, never above the first — a line directly under the section heading
   // would read as a second heading rule.

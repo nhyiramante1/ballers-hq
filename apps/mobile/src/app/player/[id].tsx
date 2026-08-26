@@ -9,6 +9,7 @@ import { RatingCrest } from '@/components/player/rating-crest';
 import { StatTile } from '@/components/player/stat-tile';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
+import { BackButton } from '@/components/ui/back-button';
 import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
@@ -63,7 +64,7 @@ export default function PlayerProfileScreen() {
   if (!player) {
     return (
       <Screen>
-        <ActionButton label="Back" tone="secondary" onPress={() => router.back()} />
+        <BackButton />
         <ThemedText themeColor="warning">{error ?? 'Could not load that player.'}</ThemedText>
       </Screen>
     );
@@ -71,7 +72,7 @@ export default function PlayerProfileScreen() {
 
   return (
     <Screen>
-      <ActionButton label="Back" tone="secondary" onPress={() => router.back()} />
+      <BackButton />
 
       {/* The jersey owns the player's name and number. Repeating either in a page heading or
           the crest below makes the card read as though two profile designs were stacked. */}

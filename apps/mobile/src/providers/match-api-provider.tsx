@@ -1,6 +1,7 @@
 import { createMockApi, createReviewFixtureState, type MatchApi } from '@campus-ball/shared/mock';
 import { SITE_URL } from '@campus-ball/shared/config';
 import { createContext, type PropsWithChildren, useRef } from 'react';
+import { Platform } from 'react-native';
 
 import { createHttpMatchApi } from '@/lib/http-match-api';
 import { getAuthCookie } from '@/providers/auth-session-provider';
@@ -35,7 +36,12 @@ export function configuredApi(
   const baseUrl = process.env.EXPO_PUBLIC_API_URL ?? SITE_URL;
   return createHttpMatchApi({
     baseUrl,
-    getCookie: getAuthCookie,
+    // **Native only, and its absence is load-bearing.** `getAuthCookie` already returns null on
+    // web, so passing it there was harmless but indistinguishable from a native read that failed
+    // — and `http-match-api`'s 401 rule needs to tell those two apart to avoid signing somebody
+    // out over a request that never carried a credential. Wired here, "getCookie exists" means
+    // "this platform must attach the cookie itself".
+    ...(Platform.OS === 'web' ? {} : { getCookie: getAuthCookie }),
     ...(onUnauthorized ? { onUnauthorized } : {}),
   });
 }

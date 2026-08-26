@@ -286,7 +286,7 @@ describe('createHttpMatchApi', () => {
   it.each([
     Response.json({ error: 'unauthorized', message: 'Sign in required' }, { status: 401 }),
     new Response(null, { status: 401 }),
-  ])('announces every 401 before surfacing its error', async (response) => {
+  ])('announces a 401 before surfacing its error, whatever the body', async (response) => {
     const onUnauthorized = vi.fn();
     const api = createHttpMatchApi({
       baseUrl: 'https://ball.example',
@@ -296,6 +296,40 @@ describe('createHttpMatchApi', () => {
 
     await expect(api.me()).rejects.toMatchObject({ code: 'unauthorized' });
     expect(onUnauthorized).toHaveBeenCalledOnce();
+  });
+
+  it('announces a 401 on a native request that carried its cookie', async () => {
+    const onUnauthorized = vi.fn();
+    const api = createHttpMatchApi({
+      baseUrl: 'https://ball.example',
+      fetcher: async () => Response.json({ error: 'unauthorized', message: 'no' }, { status: 401 }),
+      getCookie: () => 'better-auth.session_token=abc',
+      onUnauthorized,
+    });
+
+    await expect(api.me()).rejects.toMatchObject({ code: 'unauthorized' });
+    expect(onUnauthorized).toHaveBeenCalledOnce();
+  });
+
+  /**
+   * **The sign-out the owner kept hitting on build 13.** `getCookie` wired and returning null is
+   * a native request that went out with no credential at all — most often because the keychain is
+   * unreadable while the phone is locked. The server refusing an anonymous request is the correct
+   * answer to the question that was actually asked, and it is not evidence that the stored session
+   * has ended, so it must not drop the person back to the entry screen. The error still surfaces;
+   * only the sign-out is withheld.
+   */
+  it('does not announce a 401 when the cookie could not be read', async () => {
+    const onUnauthorized = vi.fn();
+    const api = createHttpMatchApi({
+      baseUrl: 'https://ball.example',
+      fetcher: async () => Response.json({ error: 'unauthorized', message: 'no' }, { status: 401 }),
+      getCookie: () => null,
+      onUnauthorized,
+    });
+
+    await expect(api.me()).rejects.toMatchObject({ code: 'unauthorized' });
+    expect(onUnauthorized).not.toHaveBeenCalled();
   });
 
   it('rejects a successful response that violates the contract', async () => {

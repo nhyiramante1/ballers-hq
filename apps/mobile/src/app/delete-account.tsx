@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
+import { BackButton } from '@/components/ui/back-button';
 import { Screen } from '@/components/ui/screen';
 import { Radius, Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
@@ -132,7 +133,7 @@ export default function DeleteAccountScreen() {
         *"I have read what this does and I am not doing it"*, at the decision. The lower control is
         also the one adjacent to the destructive button, which is where a hand hesitates.
       */}
-      <ActionButton label="Back" tone="secondary" onPress={() => router.back()} />
+      <BackButton />
       <ThemedText type="caption" themeColor="primary">ACCOUNT</ThemedText>
       <ThemedText type="title">Delete your account</ThemedText>
 

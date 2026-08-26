@@ -7,6 +7,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { SquadSelector } from '@/components/squad/squad-selector';
 import { ActionButton } from '@/components/ui/action-button';
+import { BackButton } from '@/components/ui/back-button';
 import { Avatar } from '@/components/ui/avatar';
 import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
 import { PlayerBadge } from '@/components/player/player-badge';
@@ -327,7 +328,7 @@ export default function ManageSquadScreen() {
   return (
     <Screen>
       <View style={styles.header}>
-        <ActionButton label="Back" tone="secondary" onPress={() => router.back()} />
+        <BackButton />
         <ThemedText type="caption" themeColor="primary">SQUAD MANAGEMENT</ThemedText>
       </View>
       <ThemedText type="title">Manage squad</ThemedText>

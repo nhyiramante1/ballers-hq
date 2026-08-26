@@ -8,6 +8,7 @@ import { Linking } from 'react-native';
 import { CheckInPanel } from '@/components/match/check-in-panel';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
+import { BackButton } from '@/components/ui/back-button';
 import { Screen } from '@/components/ui/screen';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { useOgRevealStore } from '@/hooks/use-og-reveal-store';
@@ -120,7 +121,7 @@ export default function CheckInScreen() {
   }
 
   if (loading) return <Screen><ThemedText>Loading check-in…</ThemedText></Screen>;
-  if (!match) return <Screen><ThemedText type="section">Check-in unavailable</ThemedText><ThemedText themeColor="warning">{error}</ThemedText><ActionButton label="Back" tone="secondary" onPress={() => router.back()} /></Screen>;
+  if (!match) return <Screen><ThemedText type="section">Check-in unavailable</ThemedText><ThemedText themeColor="warning">{error}</ThemedText><BackButton /></Screen>;
   if (result) return (
     <Screen>
       <ThemedText type="caption" themeColor="primary">CHECKED IN</ThemedText>
@@ -134,7 +135,7 @@ export default function CheckInScreen() {
 
   return (
     <Screen>
-      <ActionButton label="Back" tone="secondary" onPress={() => router.back()} />
+      <BackButton />
       <CheckInPanel
         match={match}
         pending={pending}

@@ -13,6 +13,8 @@ import { RsvpControl } from '@/components/match/rsvp-control';
 import { ShareMatchButton } from '@/components/match/share-match-button';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
+import { BackButton } from '@/components/ui/back-button';
+import { Section } from '@/components/ui/section';
 import { Screen } from '@/components/ui/screen';
 import { StatusPill } from '@/components/ui/status-pill';
 import { Spacing } from '@/constants/theme';
@@ -91,7 +93,7 @@ export default function MatchDetailScreen() {
   const pinnedHeader = (
     <>
       <View style={styles.pinnedRow}>
-        <ActionButton label="Back" tone="secondary" onPress={() => router.back()} />
+        <BackButton />
         <StatusPill status={match.status} />
       </View>
       {live && <MatchLockProgress match={match} />}
@@ -159,15 +161,13 @@ export default function MatchDetailScreen() {
           />
         </View>
       )}
-      <View style={styles.lineup}>
-        <View style={styles.lineupHeading}>
-          <ThemedText type="section">Lineup</ThemedText>
-          {match.lockedAt === null
-            ? <ThemedText type="small" themeColor="warning">Provisional</ThemedText>
-            : match.lineup.generatedAt !== null && match.lineup.isStale
-              ? <ThemedText type="small" themeColor="warning">Needs refreshing</ThemedText>
-              : null}
-        </View>
+      <Section
+        title="Lineup"
+        trailing={match.lockedAt === null
+          ? <ThemedText type="small" themeColor="warning">Provisional</ThemedText>
+          : match.lineup.generatedAt !== null && match.lineup.isStale
+            ? <ThemedText type="small" themeColor="warning">Needs refreshing</ThemedText>
+            : null}>
         <FormationPitch
           players={match.players}
           viewerId={viewerId}
@@ -176,7 +176,7 @@ export default function MatchDetailScreen() {
           teamColours={match.lineup.teamColours}
         />
         {live && canEditLineup && match.lockedAt === null && match.lineup.generatedAt === null && (
-          <View style={[styles.lineupChoice, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+          <View style={[styles.lineupChoice, { backgroundColor: theme.backgroundSelected, borderColor: theme.border }]}>
             <ThemedText type="label">Start a provisional lineup</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
               Build with the confirmed players now. Automatic proposals update as confirmations change, then become final when the match locks.
@@ -190,7 +190,7 @@ export default function MatchDetailScreen() {
           </View>
         )}
         {live && canEditLineup && match.lockedAt !== null && match.lineup.generatedAt === null && (
-          <View style={[styles.lineupChoice, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+          <View style={[styles.lineupChoice, { backgroundColor: theme.backgroundSelected, borderColor: theme.border }]}>
             <ThemedText type="label">Choose how to build the lineup</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
               Automatic balances the confirmed players now. Manual opens the pitch editor so you stay in control.
@@ -213,7 +213,7 @@ export default function MatchDetailScreen() {
             />
           </View>
         )}
-      </View>
+      </Section>
       {canShareMatch(match) && <ShareMatchButton match={match} />}
       {match.notes && <ThemedText>{match.notes}</ThemedText>}
       {error !== null && <View style={styles.error}><ThemedText>{loadFailureMessage(error, 'Could not load this match.')}</ThemedText><ActionButton label="Reload" tone="secondary" onPress={refresh} /></View>}
@@ -233,17 +233,15 @@ export default function MatchDetailScreen() {
         match; rating is a different question with its own window.
       */}
       {match.viewer.canRate && (
-        <>
-          <ThemedText type="section">Rate players</ThemedText>
+        <Section title="Rate players">
           <ThemedText themeColor="textSecondary">Rate the people you played with.</ThemedText>
           <ActionButton label="Rate players" onPress={() => router.push(`/rate/${match.id}` as never)} />
-        </>
+        </Section>
       )}
       {/* Above the RSVP section on purpose — the record of what happened belongs before
           the now-closed controls that used to decide it, not after them. */}
       {review && (
-        <View style={styles.attendance}>
-          <ThemedText type="section">Recap</ThemedText>
+        <Section title="Recap">
           {review.summary && <ThemedText themeColor="textSecondary">{review.summary}</ThemedText>}
           {review.rows.length === 0 ? (
             /* Says what is missing and not why. The client cannot tell "never locked" from
@@ -282,14 +280,21 @@ export default function MatchDetailScreen() {
               )}
             </>
           )}
-        </View>
+        </Section>
       )}
       {/*
         CV-84. **Gone at full time rather than restated.** This section's whole content used to
         be a pointer back to Recap, above it — which is the duplication the owner reported, in
         its purest form.
       */}
-      {live && <ThemedText type="section">Your RSVP</ThemedText>}
+      {/*
+        **The panel is unconditional; the heading is not.** Every child here keeps the condition
+        it already had — the heading on `live`, the terms on `dropOutTerms`, the closed copy on
+        `!open`, the control on `open` — because they are genuinely independent and collapsing
+        them into one gate would change which of them appear on a finished match. `Section`
+        accepts a null title for exactly this.
+      */}
+      <Section title={live ? 'Your RSVP' : null}>
       {dropOutTerms && <ThemedText themeColor={dropOutTerms.tone === 'warning' ? 'warning' : 'textSecondary'}>{dropOutTerms.text}</ThemedText>}
       {/* The controls below are hidden rather than disabled once the server stops
           accepting them. A disabled button still says "this is a thing you could do";
@@ -311,27 +316,28 @@ export default function MatchDetailScreen() {
           onHandOff: (nomineeId) => { setHandingOff(false); void transferHost({ nomineeId }); },
         } : null}
       />}
-      <ThemedText type="section">Match roles</ThemedText>
+      </Section>
       {/* Roles stay *visible* when closed — who brought the ball is a fact about the
           match worth reading afterwards — but stop being claimable, which is the part
           the server refuses. */}
-      {match.roles.map((role) => <RoleRow key={role.kind} role={role} viewerId={viewerId} disabled={pending} open={open} onClaim={() => claimRole({ kind: role.kind })} onRelease={() => releaseRole({ kind: role.kind })} />)}
+      <Section title="Match roles">
+        {match.roles.map((role) => <RoleRow key={role.kind} role={role} viewerId={viewerId} disabled={pending} open={open} onClaim={() => claimRole({ kind: role.kind })} onRelease={() => releaseRole({ kind: role.kind })} />)}
+      </Section>
       {/*
         CV-84. **The same two people as Recap, tagged `IN`** — an RSVP state that stops
         meaning anything at kickoff. The record of who played is the one worth keeping.
       */}
       {live && (
-        <>
-          <ThemedText type="section">Verified squad · {roster.verified.length}</ThemedText>
+        <Section title={`Verified squad · ${roster.verified.length}`}>
           {roster.verified.map((player) => <RosterRow key={player.id} player={player} squadRole={player.userId ? squadRoles.get(player.userId) : undefined} disabled={pending}
             onRemove={canRemovePlayer({ status: match.status, isHost: match.viewer.isHost, source: player.source })
               ? () => { void removePlayer(player.id); }
               : undefined} />)}
-        </>
+        </Section>
       )}
-      {roster.pendingGuests.length > 0 && <><ThemedText type="section">Pending guests · {roster.pendingGuests.length}</ThemedText>{roster.pendingGuests.map((player) => <RosterRow key={player.id} player={player} disabled={pending}
+      {roster.pendingGuests.length > 0 && <Section title={`Pending guests · ${roster.pendingGuests.length}`}>{roster.pendingGuests.map((player) => <RosterRow key={player.id} player={player} disabled={pending}
         onApprove={canApproveGuest(match.status, match.viewer.isHost, player, { maxPlayers: match.maxPlayers, confirmed: match.counts.confirmed }) ? () => { void approveGuest(player.id); } : undefined}
-        onReject={canRejectGuest(match.status, match.viewer.isHost, player) ? () => { void rejectGuest(player.id); } : undefined} />)}</>}
+        onReject={canRejectGuest(match.status, match.viewer.isHost, player) ? () => { void rejectGuest(player.id); } : undefined} />)}</Section>}
       <AddPlayerControl
         availability={addOffer}
         open={addingPlayer}
@@ -353,20 +359,22 @@ export default function MatchDetailScreen() {
         tense — about a match that had ended. Attendance is already stated as fact in Recap,
         so the honest fix is removal rather than a rewording.
       */}
-      {live && <ThemedText type="section">Check-in</ThemedText>}
-      {live && (match.viewer.hasCheckedIn ? (
-        <ThemedText themeColor="textSecondary">You are checked in.</ThemedText>
-      ) : match.viewer.canCheckIn ? (
-        <>
-          <ThemedText themeColor="textSecondary">Check-in is open.</ThemedText>
-          <ActionButton label="Open check-in" onPress={() => router.push(`/check-in/${match.id}` as never)} />
-        </>
-      ) : (
-        <ThemedText themeColor="textSecondary">Check-in opens 30 minutes before kickoff.</ThemedText>
-      ))}
+      {live && (
+        <Section title="Check-in">
+          {match.viewer.hasCheckedIn ? (
+            <ThemedText themeColor="textSecondary">You are checked in.</ThemedText>
+          ) : match.viewer.canCheckIn ? (
+            <>
+              <ThemedText themeColor="textSecondary">Check-in is open.</ThemedText>
+              <ActionButton label="Open check-in" onPress={() => router.push(`/check-in/${match.id}` as never)} />
+            </>
+          ) : (
+            <ThemedText themeColor="textSecondary">Check-in opens 30 minutes before kickoff.</ThemedText>
+          )}
+        </Section>
+      )}
       {cancelOffer && (
-        <View style={styles.cancelZone}>
-          <ThemedText type="section">Call it off</ThemedText>
+        <Section title="Call it off" style={styles.cancelZone}>
           {confirmingCancel ? (
             <>
               <ThemedText themeColor="warning">{cancelOffer.warning}</ThemedText>
@@ -402,7 +410,7 @@ export default function MatchDetailScreen() {
               <ActionButton label="Cancel this match" tone="dangerSoft" onPress={() => setConfirmingCancel(true)} />
             </>
           )}
-        </View>
+        </Section>
       )}
     </Screen>
   );
@@ -411,12 +419,12 @@ export default function MatchDetailScreen() {
 const styles = StyleSheet.create({
   heading: { gap: Spacing.two },
   rejoin: { gap: Spacing.one },
-  lineup: { gap: Spacing.two },
-  lineupHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   lineupActions: { gap: Spacing.two },
+  // Filled with `backgroundSelected` by its callers, not `backgroundElement`: this card sits
+  // *inside* the Lineup panel, and a panel on a panel of the same fill has no edge to read.
   lineupChoice: { gap: Spacing.two, borderWidth: 1, borderRadius: 18, padding: Spacing.three },
   error: { gap: Spacing.two },
-  attendance: { gap: Spacing.two },
-  cancelZone: { gap: Spacing.two, marginTop: Spacing.four },
+  // Only the extra breathing room above it; `Section` owns the gap and the padding now.
+  cancelZone: { marginTop: Spacing.four },
   pinnedRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
 });

@@ -12,6 +12,7 @@ import { TEAM_COLOUR_OPTIONS, TEAM_COLOUR_STYLE } from '@/components/lineup/team
 import { useLineupDragGesture } from '@/components/lineup/use-lineup-drag-gesture';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
+import { BackButton } from '@/components/ui/back-button';
 import { Screen } from '@/components/ui/screen';
 import { Radius, Spacing } from '@/constants/theme';
 import { useMatch } from '@/hooks/use-match';
@@ -299,8 +300,8 @@ export default function LineupEditorScreen() {
   }
 
   if (loading) return <Screen><ThemedText>Loading lineup…</ThemedText></Screen>;
-  if (!match || !assignments || !teamColours) return <Screen><ActionButton label="Back" tone="secondary" onPress={() => router.back()} /><ThemedText type="section">Lineup unavailable</ThemedText></Screen>;
-  if (!(match.viewer.canEditLineup ?? match.viewer.isHost)) return <Screen><ActionButton label="Back" tone="secondary" onPress={() => router.back()} /><ThemedText type="section">Only the match host, squad owner, or squad manager can edit this lineup.</ThemedText></Screen>;
+  if (!match || !assignments || !teamColours) return <Screen><BackButton /><ThemedText type="section">Lineup unavailable</ThemedText></Screen>;
+  if (!(match.viewer.canEditLineup ?? match.viewer.isHost)) return <Screen><BackButton /><ThemedText type="section">Only the match host, squad owner, or squad manager can edit this lineup.</ThemedText></Screen>;
 
   const dragPreview = (
     <View
@@ -338,7 +339,7 @@ export default function LineupEditorScreen() {
     <GestureHandlerRootView style={styles.gestureRoot}>
       <Screen scrollEnabled={draggingPlayerId === null}>
       <View style={styles.header}>
-        <ActionButton label="Back" tone="secondary" onPress={() => router.back()} />
+        <BackButton />
         <ThemedText type="caption" themeColor="primary">
           {lineupEditorLabel(match.lineup)}
         </ThemedText>
