@@ -2,8 +2,23 @@
 
 Reviewer: Codex New, Sol High  
 Reviewed branch: `origin/codex-og/test-efficiency-b0-nondb-audit`  
-Reviewed commit: `6245ac6fcee639a74ab4eb5235ad21c55859dbcf`  
-Verdict: **held for two documentation corrections; no implementation authorized**
+Initial reviewed commit: `6245ac6fcee639a74ab4eb5235ad21c55859dbcf`
+
+Corrected commit: `2932d7043b0c1b015008ae0f1268b5c561120eb0`
+Verdict: **accepted as a Batch 0 classification artifact; no implementation authorized**
+
+## Re-review resolution
+
+The corrected commit resolves both blocking findings without broadening scope:
+
+- both references now use the real program anchor
+  `c0edfbc14db7e0144d92d61b73aa72204e45f6e0`; and
+- the squad-discovery aggregate is now explicitly kept, removed from the exact-overlap removal
+  list, and documented with the parameter-row deletion mutation it uniquely kills.
+
+The non-blocking constraints below remain requirements for later implementation batches. This
+acceptance approves the audit map only; it does not approve fixture consolidation, test movement,
+runner changes, or deletion.
 
 This review inspected the proposed overlap candidates against their source tests. No test, runner,
 or product code changed, and no full suite ran.
