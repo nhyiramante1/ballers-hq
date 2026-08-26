@@ -4,6 +4,10 @@ Decision owner: Codex OG, Sol High
 Input baseline: `docs/testing/baselines/2026-08-26-batch-0-release.md`  
 Status: cross-reviewed and accepted; dedicated implementation branch may begin
 
+Implementation evidence: `docs/testing/baselines/2026-08-26-batch-1-lanes.md`. The cohesive
+implementation is complete on `codex-og/test-efficiency-b1-implementation` and awaits its single
+High cross-review.
+
 ## Outcome
 
 Batch 1 will make the existing test boundaries executable without moving or deleting any test:

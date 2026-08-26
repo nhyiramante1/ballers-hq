@@ -191,6 +191,12 @@ correctness default, and adds one exact collection-parity helper. Codex New acce
 that bounded contract, but it still requires implementation cross-review before entering this
 program line.
 
+The cohesive implementation and its targeted evidence are recorded on
+`codex-og/test-efficiency-b1-implementation` and in
+`docs/testing/baselines/2026-08-26-batch-1-lanes.md`. Per the risk-boundary cadence, configuration,
+commands, parity tooling, focused tests and evidence receive one High review together. The author
+did not run `test:release`.
+
 ## Batch 2 — low-risk database harness work
 
 Benchmark before adopting any change. Candidates are caching the migrated table catalogue,
