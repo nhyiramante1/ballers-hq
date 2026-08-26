@@ -61,6 +61,8 @@ export async function listMySquads(db: Db, userId: string): Promise<Squad[]> {
       name: squads.name,
       handle: squads.normalizedHandle,
       crest: squads.crest,
+      crestPrimary: squads.crestPrimary,
+      crestSecondary: squads.crestSecondary,
       createdBy: squads.createdBy,
       role: squadMembers.role,
       archivedAt: squads.archivedAt,
@@ -78,7 +80,7 @@ export async function listMySquads(db: Db, userId: string): Promise<Squad[]> {
     id: row.id,
     name: row.name,
     handle: row.handle,
-    crest: squadCrest(row.crest),
+    crest: squadCrest(row.crest, row.crestPrimary, row.crestSecondary),
     memberCount: row.memberCount,
     isArchived: row.archivedAt !== null,
     isOwner: row.createdBy === userId,
@@ -126,6 +128,8 @@ export async function searchSquads(db: Db, query: string): Promise<SquadSearchRe
       name: squads.name,
       handle: squads.normalizedHandle,
       crest: squads.crest,
+      crestPrimary: squads.crestPrimary,
+      crestSecondary: squads.crestSecondary,
       memberCount: sql<number>`coalesce(${counts.value}, 0)::int`,
     })
     .from(squads)
@@ -139,7 +143,16 @@ export async function searchSquads(db: Db, query: string): Promise<SquadSearchRe
     .orderBy(squads.name)
     .limit(20);
 
-  return rows.map((row) => ({ ...row, crest: squadCrest(row.crest) }));
+  // Built field by field rather than spread: the row carries the raw `crestPrimary` and
+  // `crestSecondary` columns, and spreading would publish those internal names to a stranger
+  // alongside the assembled crest. The "safe discovery data" test caught exactly that.
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    handle: row.handle,
+    memberCount: row.memberCount,
+    crest: squadCrest(row.crest, row.crestPrimary, row.crestSecondary),
+  }));
 }
 
 /**
@@ -183,6 +196,8 @@ export async function popularSquads(db: Db, limit = 3): Promise<SquadSearchResul
       name: squads.name,
       handle: squads.normalizedHandle,
       crest: squads.crest,
+      crestPrimary: squads.crestPrimary,
+      crestSecondary: squads.crestSecondary,
       memberCount: memberCountExpr,
     })
     .from(squads)
@@ -196,7 +211,16 @@ export async function popularSquads(db: Db, limit = 3): Promise<SquadSearchResul
     .orderBy(desc(memberCountExpr), asc(squads.name))
     .limit(limit);
 
-  return rows.map((row) => ({ ...row, crest: squadCrest(row.crest) }));
+  // Built field by field rather than spread: the row carries the raw `crestPrimary` and
+  // `crestSecondary` columns, and spreading would publish those internal names to a stranger
+  // alongside the assembled crest. The "safe discovery data" test caught exactly that.
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    handle: row.handle,
+    memberCount: row.memberCount,
+    crest: squadCrest(row.crest, row.crestPrimary, row.crestSecondary),
+  }));
 }
 
 /**
@@ -251,7 +275,7 @@ export async function createSquad(
         id: squad.id,
         name: squad.name,
         handle: squad.normalizedHandle,
-        crest: squadCrest(squad.crest),
+        crest: squadCrest(squad.crest, squad.crestPrimary, squad.crestSecondary),
         memberCount: 1,
         isArchived: false,
         isOwner: true,
@@ -309,7 +333,7 @@ export async function joinSquad(
       id: squad.id,
       name: squad.name,
       handle: squad.normalizedHandle,
-      crest: squadCrest(squad.crest),
+      crest: squadCrest(squad.crest, squad.crestPrimary, squad.crestSecondary),
       memberCount: counted?.value ?? 0,
       isArchived: false,
       isOwner: squad.createdBy === args.userId,

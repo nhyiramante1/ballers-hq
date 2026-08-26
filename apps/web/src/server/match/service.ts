@@ -467,7 +467,7 @@ async function loadDetail(
       id: base.squad.id,
       name: base.squad.name,
       timezone: base.squad.timezone,
-      crest: squadCrest(base.squad.crest),
+      crest: squadCrest(base.squad.crest, base.squad.crestPrimary, base.squad.crestSecondary),
     },
     hostId: base.match.hostId,
     venue: {

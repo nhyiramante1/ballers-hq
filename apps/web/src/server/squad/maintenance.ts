@@ -28,7 +28,7 @@ async function memberSquadView(
     id: squad.id,
     name: squad.name,
     handle: squad.normalizedHandle,
-    crest: squadCrest(squad.crest),
+    crest: squadCrest(squad.crest, squad.crestPrimary, squad.crestSecondary),
     memberCount: counted?.value ?? 0,
     isArchived: squad.archivedAt !== null,
     isOwner: squad.createdBy === viewerId,

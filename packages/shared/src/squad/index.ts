@@ -1,4 +1,5 @@
-import { SQUAD_CREST, type SquadCrest } from "../types";
+import { CREST_COLOUR, SQUAD_CREST } from "../types";
+import type { SquadCrestChoice } from "../contract";
 /**
  * The squad handle — the thing people search for and join by.
  *
@@ -137,16 +138,28 @@ export function canLeaveSquad(_squad: { handle: string }): boolean {
  */
 
 /**
- * **Narrows a stored crest id to one this app actually ships.**
+ * **Assembles a crest from three nullable database columns, or refuses to.**
  *
- * The database column is plain text and the contract owns the set, so a row can name a crest an
- * older app has never heard of — the reverse of the usual worry, and the likelier one here, since
- * server and stores update on different days. Anything unrecognised resolves to `null`, which every
- * crest surface already handles by falling back to initials. A screen that renders initials is a
- * squad that looks slightly plainer; a screen that throws is a squad nobody can open.
+ * The columns are plain text and the contract owns both sets, so a row can name a shape or a colour
+ * this build has never heard of — the likelier direction than the reverse, since the server and the
+ * app stores update on different days. Anything unrecognised, or any partial row, resolves to
+ * `null`, which every crest surface already renders as initials.
+ *
+ * **Partial is treated as absent rather than patched with a default.** A shape with one missing
+ * colour is a row that should not exist; inventing the other half would paint a squad a colour
+ * nobody chose and hide the fact that something went wrong writing it.
  */
-export function squadCrest(value: string | null | undefined): SquadCrest | null {
-  return value !== null && value !== undefined && (SQUAD_CREST as readonly string[]).includes(value)
-    ? (value as SquadCrest)
+export function squadCrest(
+  id: string | null | undefined,
+  primary: string | null | undefined,
+  secondary: string | null | undefined,
+): SquadCrestChoice | null {
+  const known = <T extends string>(set: readonly T[], value: string | null | undefined): T | null =>
+    value !== null && value !== undefined && (set as readonly string[]).includes(value) ? (value as T) : null;
+  const shape = known(SQUAD_CREST, id);
+  const one = known(CREST_COLOUR, primary);
+  const two = known(CREST_COLOUR, secondary);
+  return shape !== null && one !== null && two !== null
+    ? { id: shape, primary: one, secondary: two }
     : null;
 }

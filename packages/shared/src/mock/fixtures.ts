@@ -1,5 +1,5 @@
 import { PROVISIONAL_MATCHES, type Position, type SquadVisibility } from "../types";
-import type { SquadCrest } from "../types";
+import type { SquadCrestChoice } from "../contract";
 import { balanceLineup } from "../lineup";
 import type {
   SquadInvitation,
@@ -65,8 +65,8 @@ export type MockSquad = {
   id: string;
   name: string;
   handle: string;
-  /** Mirrors `squads.crest` — null is the ordinary state, and means initials. */
-  crest: SquadCrest | null;
+  /** Mirrors the crest columns as the contract shape. Null is the ordinary state — initials. */
+  crest: SquadCrestChoice | null;
   visibility: SquadVisibility;
   visibilityChangedBy: string | null;
   visibilityChangedAt: string | null;

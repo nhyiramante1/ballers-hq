@@ -120,6 +120,13 @@
       "when": 1787761714877,
       "tag": "0016_abandoned_hellfire_club",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1787765484717,
+      "tag": "0017_slimy_enchantress",
+      "breakpoints": true
     }
   ]
 }

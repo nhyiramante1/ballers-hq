@@ -58,6 +58,49 @@ export type Team = (typeof TEAM)[number];
  * Absent is a valid state and always will be: squads created before this existed keep their
  * initials, and the picker is an offer rather than a required step in creating a squad.
  */
+/**
+ * **The colours a squad may paint its crest in — 2026-08-26.**
+ *
+ * **A curated set, not a colour picker,** for the same reason `TEAM_COLOUR` is six values rather
+ * than a wheel: every one of these is checked to stay legible against *both* theme backgrounds
+ * (`#0f1612` and `#eaf0ed`), so no combination can produce a crest that vanishes on somebody's
+ * phone. A free hex field cannot promise that, and the person picking would not find out until
+ * another member with the other theme could not see their squad.
+ *
+ * Deliberately no white, cream or near-black: each of those reads well on one theme and disappears
+ * on the other. The gold is darker than the app's own `warning` amber for exactly that reason —
+ * `#f9b64f` scores 1.87 against the light background, which is not a colour, it is an absence.
+ */
+export const CREST_COLOUR = [
+  "crimson",
+  "royal",
+  "forest",
+  "navy",
+  "sky",
+  "violet",
+  "orange",
+  "teal",
+  "rose",
+  "slate",
+  "gold",
+] as const;
+export type CrestColour = (typeof CREST_COLOUR)[number];
+
+/** The hex each crest colour paints as. One source, so mobile and web cannot disagree. */
+export const CREST_COLOUR_HEX: Record<CrestColour, string> = {
+  crimson: "#c62b3f",
+  royal: "#2f6fd0",
+  forest: "#2e8b52",
+  navy: "#3a4d80",
+  sky: "#47a8d8",
+  violet: "#7a4fb5",
+  orange: "#e2662a",
+  teal: "#2aa198",
+  rose: "#d95f8a",
+  slate: "#6b7a8f",
+  gold: "#a8791a",
+};
+
 export const SQUAD_CREST = [
   "shield-stripes",
   "ball-round",

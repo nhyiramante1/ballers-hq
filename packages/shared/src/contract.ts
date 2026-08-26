@@ -14,6 +14,7 @@ import { z } from "zod";
 import { CURRENT_ONBOARDING_VERSION } from "./config";
 import {
   ATTENDANCE,
+  CREST_COLOUR,
   MATCH_STATUS,
   MIN_RATERS_TO_APPLY,
   PLAYER_SOURCE,
@@ -265,6 +266,23 @@ export type ReceivedRatingResult = z.infer<typeof receivedRatingResultSchema>;
  * and `memberCount`/`isOwner`/`isArchived` are answers to questions nobody asks while
  * reading a list of matches. Whoever needs them here should have to decide to add them.
  */
+/**
+ * **A crest is a shape and two colours, so the contract carries it as one thing.**
+ *
+ * Three sibling fields would have been three chances for a squad to hold a shape with no colours,
+ * or colours with no shape. Nesting makes that unrepresentable: the whole crest is present or the
+ * whole crest is `null`, which is also the state every squad that predates this feature is in.
+ *
+ * It also cost nothing to adopt — every consumer already handled `crest: null`, so widening the
+ * shape behind that null touched no fixture.
+ */
+export const squadCrestSchema = z.object({
+  id: z.enum(SQUAD_CREST),
+  primary: z.enum(CREST_COLOUR),
+  secondary: z.enum(CREST_COLOUR),
+});
+export type SquadCrestChoice = z.infer<typeof squadCrestSchema>;
+
 export const squadRefSchema = z.object({
   /**
    * **The bundled crest this squad chose, or `null` for its initials — 2026-08-26.**
@@ -273,7 +291,7 @@ export const squadRefSchema = z.object({
    * fall back to initials rather than breaking a screen, so an app that has not shipped a new
    * crest yet degrades quietly instead of rendering nothing.
    */
-  crest: z.enum(SQUAD_CREST).nullable().default(null),
+  crest: squadCrestSchema.nullable().default(null),
   id,
   name: z.string(),
   /**
@@ -396,7 +414,7 @@ export const squadSchema = z.object({
    * fall back to initials rather than breaking a screen, so an app that has not shipped a new
    * crest yet degrades quietly instead of rendering nothing.
    */
-  crest: z.enum(SQUAD_CREST).nullable().default(null),
+  crest: squadCrestSchema.nullable().default(null),
   id,
   name: z.string(),
   handle: z.string(),
@@ -466,7 +484,7 @@ export const squadSearchResultSchema = z.object({
    * fall back to initials rather than breaking a screen, so an app that has not shipped a new
    * crest yet degrades quietly instead of rendering nothing.
    */
-  crest: z.enum(SQUAD_CREST).nullable().default(null),
+  crest: squadCrestSchema.nullable().default(null),
   id,
   name: z.string(),
   handle: z.string(),
@@ -519,7 +537,7 @@ export const createSquadInput = z.object({
    * picker is an offer during creation; skipping it produces a squad on initials that can pick one
    * later from Manage. Absent and `null` mean the same thing here.
    */
-  crest: z.enum(SQUAD_CREST).nullable().optional(),
+  crest: squadCrestSchema.nullable().optional(),
   /**
    * **Optional, and read from the creator device rather than asked for.**
    *
