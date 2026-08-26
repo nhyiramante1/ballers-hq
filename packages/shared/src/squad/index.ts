@@ -190,3 +190,41 @@ export function crestPlate(primary: CrestColour): string {
   const luminance = 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
   return luminance > 0.4 ? "#171d1a" : "#eef2f0";
 }
+
+/**
+ * The colour pairs the shape strip shows itself off in.
+ *
+ * **The picker used to draw all twelve shapes in the same pair** — whatever the current crest
+ * used, or the default crimson-on-white before anything was picked. So the first thing anybody
+ * choosing a crest saw was twelve red badges, which answers "what shapes are there" and hides the
+ * larger half of the question: thirteen colours in either slot is 156 combinations, and none of
+ * them were visible until you had already committed to a shape and gone looking for the colour
+ * rows. Owner-reported 2026-08-26.
+ *
+ * One pair per shape, spread across the palette so the strip doubles as the colour sampler. The
+ * order is deliberate rather than generated — adjacent cells are kept far apart in hue and in
+ * lightness, because a strip that fades gradually from one colour to the next reads as a gradient
+ * rather than as a set of choices.
+ *
+ * **Indexed by position, not by shape id**, so adding a crest to `SQUAD_CREST` cannot silently
+ * leave it without a pair; it wraps.
+ */
+export const CREST_SHOWCASE: readonly { primary: CrestColour; secondary: CrestColour }[] = [
+  { primary: "white", secondary: "black" },
+  { primary: "crimson", secondary: "white" },
+  { primary: "royal", secondary: "gold" },
+  { primary: "gold", secondary: "black" },
+  { primary: "forest", secondary: "white" },
+  { primary: "black", secondary: "gold" },
+  { primary: "sky", secondary: "navy" },
+  { primary: "orange", secondary: "black" },
+  { primary: "violet", secondary: "gold" },
+  { primary: "teal", secondary: "white" },
+  { primary: "rose", secondary: "black" },
+  { primary: "navy", secondary: "gold" },
+];
+
+/** The showcase pair for the shape at `index`, wrapping so the list can never run short. */
+export function crestShowcase(index: number): { primary: CrestColour; secondary: CrestColour } {
+  return CREST_SHOWCASE[index % CREST_SHOWCASE.length] ?? CREST_SHOWCASE[0]!;
+}

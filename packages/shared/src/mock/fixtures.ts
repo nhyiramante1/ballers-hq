@@ -541,26 +541,28 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
   /**
    * **The demo opens on a pitch with players on it — owner's call 2026-08-26.**
    *
-   * The two soonest matches shipped with no lineup, so the first thing anybody browsing the demo
-   * saw on the app's best screen was the empty pitch and the words *"Lineup not ready"*. That is
-   * an honest state for a real match nobody has built teams for yet, and a poor advertisement for
-   * a fixture set whose entire job is to show what the product does — the owner asked for the
-   * squad instead.
+   * The first version of this got the *match* wrong. `orderMatches` sorts by **status priority
+   * before kickoff** — `locked` outranks `filling` — so the match the squad tab shows first is
+   * not the soonest one, it is the first locked one. Giving the two filling matches lineups
+   * therefore changed nothing about what anybody lands on, and `match-on` went on greeting every
+   * visitor with an empty pitch and the words *"Lineup not ready"*.
    *
-   * **Provisional rather than locked**, because these matches are still filling and a lineup is
-   * genuinely allowed before lock. The pitch shows the squad and labels itself "Provisional",
-   * which is a real product state rather than a fixture pretending the match is further along
-   * than it is.
+   * So `match-on` carries a full lineup now, because it is the card the demo actually opens on.
    *
-   * **Index 2 deliberately keeps its empty pitch.** It is locked without a lineup so the demo
-   * still exposes the automatic-versus-manual decision, which is a screen worth showing and the
-   * reason that match exists. That is one match you can navigate to, not the state you land on.
+   * **The automatic-versus-manual decision is still demonstrated**, on `one-more` — deliberately
+   * left without a lineup. It is a filling match, so opening it offers *"Start a provisional
+   * lineup"* with both routes, which is the same decision the old empty `match-on` existed to
+   * show. It is now one tap away instead of being the first thing in the door.
+   *
+   * `friday-fill` keeps a **provisional** lineup: still filling, not locked, so the pitch shows
+   * the squad and labels itself "Provisional". That is a real product state, and it means the
+   * upcoming list is not uniformly empty either.
    */
   state.matches = [
     makeMatch(clock, players, 0, "filling", 6, { unclaimedBall: true, guest: true, provisionalLineup: true }),
-    makeMatch(clock, players, 1, "filling", 9, { provisionalLineup: true }),
-    // Locked without a lineup so the review build exposes the automatic/manual decision.
-    makeMatch(clock, players, 2, "locked", 10),
+    // No lineup on purpose: this is where the automatic/manual choice is demonstrated.
+    makeMatch(clock, players, 1, "filling", 9),
+    makeMatch(clock, players, 2, "locked", 10, { generatedLineup: true }),
     makeMatch(clock, players, 3, "locked", 14, { generatedLineup: true }),
   ];
   state.squads.push({

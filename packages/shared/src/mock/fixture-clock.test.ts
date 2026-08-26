@@ -75,15 +75,23 @@ describe("fixture clock", () => {
 
   it("gives the running review a visible squad switcher and full generated lineup", () => {
     const state = createReviewFixtureState(new Date("2028-01-09T06:00:00.000Z"));
-    // The *locked* sheet specifically. This used to take the first match carrying a lineup at
-    // all, which was the same thing right up until the soonest matches gained provisional ones —
-    // then it silently started asserting about a different match than the one it describes.
-    const generated = state.matches.find((match) =>
-      match.lockedAt !== null && match.lineup.generated);
+    /**
+     * **Picked by size, not by position.** This has now drifted twice: it originally took the
+     * first match carrying any lineup, then the first *locked* one — each time the fixtures moved
+     * underneath it and it silently began asserting about a different match than the one it
+     * names. "Full" is a property of the sheet, so select on that property rather than on an
+     * ordering the fixtures are free to change.
+     */
+    const locked = state.matches.filter((match) => match.lockedAt !== null);
+    const fullest = locked.reduce((best, match) =>
+      match.players.length > best.players.length ? match : best);
 
     expect(state.squads).toHaveLength(2);
-    expect(generated?.players).toHaveLength(14);
-    expect(generated?.players.every((player) => player.team !== null && player.lineupSlot !== null)).toBe(true);
+    // Every locked match has its teams picked — a locked match with no lineup is the empty-pitch
+    // state, and the demo must not land on one.
+    expect(locked.every((match) => match.lineup.generated)).toBe(true);
+    expect(fullest.players).toHaveLength(14);
+    expect(fullest.players.every((player) => player.team !== null && player.lineupSlot !== null)).toBe(true);
   });
 
   /**
@@ -92,17 +100,44 @@ describe("fixture clock", () => {
    * screen was "Lineup not ready". Provisional rather than locked, because they are still filling
    * and a lineup before lock is a real product state.
    */
+  /**
+   * **The demo must not open on an empty pitch — owner's call 2026-08-26.**
+   *
+   * **The ordering here is the point of the test, and the first version got it wrong.** It sorted
+   * by kickoff and asserted about the soonest match — but `orderMatches` sorts by *status
+   * priority* first (`locked` = 2 outranks `filling` = 3) and only then by kickoff, so the card
+   * the squad tab actually shows is the first **locked** match, not the soonest one. Sorting the
+   * convenient way meant the test passed while the screen it describes still greeted every
+   * visitor with "Lineup not ready".
+   *
+   * The priorities are duplicated rather than imported because `orderMatches` lives in
+   * `apps/mobile` and this package cannot reach it. That is a real risk of drift, so it is
+   * deliberately narrowed to the two ranks this assertion turns on, with the reason written down.
+   */
   it("opens the demo on a pitch with the squad on it", () => {
     const state = createReviewFixtureState(new Date("2028-01-09T06:00:00.000Z"));
-    const soonest = [...state.matches]
-      .sort((left, right) => left.kickoffAt.localeCompare(right.kickoffAt))[0];
+    const rank = (status: string) => (status === "live" ? 0 : status === "at_risk" ? 1 : status === "locked" ? 2 : 3);
+    const landing = [...state.matches].sort((left, right) =>
+      rank(left.status) - rank(right.status) || left.kickoffAt.localeCompare(right.kickoffAt))[0];
 
-    expect(soonest?.lineup.generated).toBe(true);
-    // Provisional: a lineup, and no lock claiming the match is further along than it is.
-    expect(soonest?.lockedAt).toBeNull();
-    // The guest is deliberately unassigned — only verified players get a shirt.
-    const verified = soonest?.players.filter((player) => player.isVerified) ?? [];
+    expect(landing?.lineup.generated).toBe(true);
+    const verified = landing?.players.filter((player) => player.isVerified) ?? [];
     expect(verified.length).toBeGreaterThan(0);
     expect(verified.every((player) => player.team !== null && player.lineupSlot !== null)).toBe(true);
+  });
+
+  /**
+   * The automatic/manual decision still has somewhere to be demonstrated. It used to be the match
+   * the demo landed on, which is what made "Lineup not ready" the first thing anybody saw; moving
+   * it to a filling match keeps the screen reachable without it being the front door.
+   */
+  it("still demonstrates the build-a-lineup choice, one tap in", () => {
+    const state = createReviewFixtureState(new Date("2028-01-09T06:00:00.000Z"));
+    const withoutLineup = state.matches.filter((match) => !match.lineup.generated);
+
+    expect(withoutLineup).toHaveLength(1);
+    // Filling, not locked: opening it offers "Start a provisional lineup" with both routes.
+    expect(withoutLineup[0]?.status).toBe("filling");
+    expect(withoutLineup[0]?.lockedAt).toBeNull();
   });
 });

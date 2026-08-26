@@ -1,7 +1,7 @@
-import { CREST_COLOUR_HEX, SQUAD_CREST, CREST_COLOUR, CREST_DEFAULT, type CrestColour, type SquadCrest } from '@campus-ball/shared';
+import { CREST_COLOUR_HEX, SQUAD_CREST, CREST_COLOUR, type CrestColour, type SquadCrest } from '@campus-ball/shared';
 import type { SquadCrestChoice } from '@campus-ball/shared/contract';
 import { initialsFor } from '@campus-ball/shared/avatar';
-import { crestPlate } from '@campus-ball/shared/squad';
+import { crestPlate, crestShowcase } from '@campus-ball/shared/squad';
 import { Image } from 'expo-image';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -141,13 +141,24 @@ export function SquadCrestPicker({ name, value, onChange, disabled = false }: {
   disabled?: boolean;
 }) {
   const theme = useTheme();
-  // Picking a shape before any colours exist needs a starting pair; the first two of the palette
-  // are as good as any and the person changes them in the next breath.
-  const withShape = (id: SquadCrest): SquadCrestChoice => ({
-    id,
-    primary: value?.primary ?? CREST_DEFAULT.primary,
-    secondary: value?.secondary ?? CREST_DEFAULT.secondary,
-  });
+  /**
+   * **The strip does two jobs before a crest exists, and one after — owner-reported 2026-08-26.**
+   *
+   * It used to draw all twelve shapes in one pair, so the first thing anybody saw was twelve red
+   * badges. That answers *"what shapes are there"* and hides the larger half of the question:
+   * thirteen colours in either slot is 156 combinations, and none of them were visible until you
+   * had already committed to a shape and found the colour rows underneath.
+   *
+   * So while nothing is chosen, each cell wears its own pair from `CREST_SHOWCASE` and **tapping
+   * adopts that pair** — the cell is a real preview of what you get, not a swatch that lies about
+   * itself. Once a crest exists the strip switches to *your* colours, because the question has
+   * changed: you are no longer asking what is possible, you are comparing shapes in the colours
+   * you picked, and re-colouring the strip then would throw away a choice you already made.
+   */
+  const cellFor = (id: SquadCrest, index: number): SquadCrestChoice =>
+    value === null
+      ? { id, ...crestShowcase(index) }
+      : { id, primary: value.primary, secondary: value.secondary };
 
   return (
     <View style={styles.picker}>
@@ -171,8 +182,9 @@ export function SquadCrestPicker({ name, value, onChange, disabled = false }: {
       </View>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
-        {SQUAD_CREST.map((id) => {
+        {SQUAD_CREST.map((id, index) => {
           const selected = value?.id === id;
+          const cell = cellFor(id, index);
           return (
             <Pressable
               key={id}
@@ -180,12 +192,12 @@ export function SquadCrestPicker({ name, value, onChange, disabled = false }: {
               accessibilityLabel={`Choose the ${id.replace(/-/g, ' ')} crest`}
               accessibilityState={{ selected }}
               disabled={disabled}
-              onPress={() => onChange(withShape(id))}
+              onPress={() => onChange(cell)}
               style={[styles.shapeCell, {
                 borderColor: selected ? theme.primary : theme.border,
                 backgroundColor: selected ? theme.backgroundSelected : 'transparent',
               }]}>
-              <SquadCrestMark name={name} crest={withShape(id)} size={34} />
+              <SquadCrestMark name={name} crest={cell} size={34} />
             </Pressable>
           );
         })}
