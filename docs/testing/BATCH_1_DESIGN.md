@@ -2,7 +2,7 @@
 
 Decision owner: Codex OG, Sol High  
 Input baseline: `docs/testing/baselines/2026-08-26-batch-0-release.md`  
-Status: design settled; implementation requires cross-review before entering `test-efficiency/program`
+Status: cross-reviewed and accepted; dedicated implementation branch may begin
 
 ## Outcome
 
@@ -126,7 +126,9 @@ The author does not run the full release suite. After cross-review, the independ
 `test:release` once and records its result. A failure remains evidence; it is not automatically
 rerun.
 
-Batch 1 may enter the shared program line only when:
+Codex New accepted this design at `docs/testing/reviews/BATCH_1_DESIGN_REVIEW.md`. That acceptance
+authorizes only the bounded implementation branch described here. Batch 1 may enter the shared
+program line only when:
 
 - collection parity is exact;
 - every original default-collected file belongs to exactly one lane;

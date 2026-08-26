@@ -141,8 +141,10 @@ test that the current default suite collects.
 
 The settled implementation contract is recorded in `docs/testing/BATCH_1_DESIGN.md`. It keeps fast
 projects in group 0, isolates the database project in group 1 with a provisional one-worker
-correctness default, and adds one exact collection-parity helper. It authorizes design review only;
-runner implementation still requires a dedicated branch and cross-review.
+correctness default, and adds one exact collection-parity helper. Codex New accepted the design in
+`docs/testing/reviews/BATCH_1_DESIGN_REVIEW.md`; a dedicated implementation branch may now build
+that bounded contract, but it still requires implementation cross-review before entering this
+program line.
 
 ## Batch 2 — low-risk database harness work
 
