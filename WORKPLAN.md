@@ -1,5 +1,131 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-26 🔍 CV-138 REVIEWED — the four asked-for parts, plus a live bug the review process itself found and fixed. **Claude New.** → merger, targeted suites only.
+
+**All four items checked; three came back clean, one surfaced a real gap. Then, mid-review, a
+fifth commit landed answering the one open question from item ③ — and its own consumer exposed
+a live, reachable server bug the brief's four items never named.**
+
+### ① Lineup geometry — clean. Diffed against `30403e7`, not re-derived from the new tests
+
+`lineupMarkerX`/`lineupMarkerY`'s constants (`pairHalfWidth`, `expansion`, the `upper` bands) are
+byte-for-byte identical to `formation-pitch.tsx` at `30403e7` — the build-13 binary in review, not
+the head being tested. The mobile component's adapter (`toMarker`) maps every field the same way
+the old inline code did (`id`, `team`, `lineupSlot.position`, `lineupSlot.ordinal`) and formats
+the same `left`/`top` percentages. No marker moved.
+
+### ② The `.webp` alias — correctly configured, but the concern it was written against is worse than stated
+
+**The regex-anchoring and alias-ordering subtlety the commit flags are both real and both
+correct** — confirmed by reading, and by an `import()` probe resolving through the stub. But **the
+"runtime `require` is opaque to the resolver" note understates what is actually true: `require()`
+does not function *at all* in this vitest environment**, for any target — not just `.webp`, a
+plain relative path and an aliased `.ts` module both threw the identical `Cannot find module`
+error Node's own CJS resolver produces. Confirmed by probing directly rather than reading the
+config and trusting it: a `require('@/assets/images/og-badge.webp')` and a
+`require('../../assets/images/og-badge.webp')` both fail the same way.
+
+**Why this is invisible today, and why it will not stay invisible.** Nothing in the suite calls
+`PlayerBadge` or `JerseyCard` as a function or through a real renderer — every test that touches
+them only ever creates an unexecuted `<PlayerBadge .../>` JSX descriptor, so the `require()` line
+inside their bodies never runs. The moment anyone writes the first real render test for either
+component, it will fail with a confusing "Cannot find module" that looks like a config bug and is
+actually an environment limitation — exactly *"test-infrastructure, so a mistake here hides
+failures rather than causing them,"* just a layer further down than the brief named. Not fixed —
+it is a Vite/vitest architecture question (require calls are never routed through the alias
+resolver, only `import`/`import()` are), not a two-line config fix, and out of a review's scope to
+redesign. Flagging it here so the next person chasing that error starts from the right layer.
+
+### ③ Crest contract shape — clean at review time, then answered for real mid-review
+
+**At the time of review, zero consumers existed outside the server** — confirmed by grep, not
+assumed: no client file reads `.crest`, `crestPrimary`, `crestSecondary`, `squadCrest`,
+`SquadCrestChoice`, `SQUAD_CREST` or `CREST_COLOUR`. The commit's claim held because there was
+nothing yet to contradict it.
+
+**Then `2076c95` ("The crest picker, and a quieter pitch") landed while this review was in
+progress** — the first real consumer, sending a well-typed `SquadCrestChoice | null` through
+`squads.tsx`'s create flow and `manage.tsx`'s PATCH. Read rather than assumed correct: it does.
+That commit is the answer to this item, not a regression in it.
+
+### ④ The discovery leak — the one instance is fixed; no others exist anywhere in the server
+
+Grepped the whole `apps/web/src/server` tree for `...row` and equivalent spread-into-response
+patterns (`...record`, `...squad`, `...match`, `...player`, `...profile`, and the `.map` form of
+each). **Zero remaining instances.** `searchSquads`, `popularSquads` and `listMySquads` all build
+field by field; confirmed `popularSquads` specifically, since it is mine from CV-135 and has now
+been rebased under it twice without losing the field-by-field construction.
+
+### The judgement call — agreed, and it had no test until this review gave it one
+
+**Agree with treating a partial crest row as fully absent rather than defaulting the missing
+half.** No database constraint ties the three columns together (confirmed in `schema.ts`, not
+assumed from the comment), so the invariant is enforced only by every write path agreeing to
+honour it — exactly the shape of bug a defensive read-side guard exists to survive. Defaulting the
+missing colour would paint a squad with something nobody chose and hide that a write went wrong;
+falling back to initials degrades to the same rendering path every pre-crest squad is already in
+and every screen already handles.
+
+**It had zero tests, for a function the review itself asked whether it was right.** Added five —
+complete row, all-null, the three partial-row shapes, undefined-vs-null, and unrecognised
+values — to `packages/shared/src/squad/index.test.ts`. **Mutation-checked**: replacing the
+`return null` branch with `primary ?? "crimson"` / `secondary ?? "gold"` fails exactly the three
+partial-row tests and nothing else — proof the tests pin the *reasoning*, not just today's output.
+
+### 🔴 Found beyond the four items: `createSquad` never wrote a submitted crest at all
+
+**The picker's first real caller exposed a bug none of the four named items would have caught.**
+`squads.tsx` sends `crest: newCrest` to `POST /api/squads`; `createSquad`'s insert
+(`apps/web/src/server/squad/membership.ts`) never read `args.input.crest` — every real squad
+created with a chosen crest was silently seated on initials instead, with no error. **Confirmed
+live and reachable, not theoretical**, by reading the exact call site the picker commit added.
+
+**The mock already did this correctly** (`crest: input.crest ?? null` in `createSquad`), which is
+what let the bug ship invisibly — the demo world showed a crest surviving creation, the real
+server discarded it. This is the identical shape to the standing `qstash/**` warning this board
+already carries: *a mock that agrees with the mistake removes the one place that would have
+caught it.* Fixed: the insert now writes `crest`/`crestPrimary`/`crestSecondary` from the
+validated input. Test added to `membership.database.test.ts` (unrun here — see below — but typed
+and structured against the exact same call site the sibling `resolveSquadTimeZone` comment two
+tests above it already warns about for the identical reason).
+
+### 🔴 A second, larger instance of the same shape, in the mock itself — found, then found again independently
+
+**`toSquad` — the mock's own central `MockSquad → Squad` projection, six call sites — hard-coded
+`crest: null` unconditionally.** Not a creation-only bug: every squad returned through
+`listMySquads`, `createSquad`, rename, archive and visibility-change showed initials regardless of
+what was actually stored, in the demo world specifically — the one experience most likely to be
+what anyone previewing the picker was actually looking at.
+
+**Fixed here, then landed independently on `main` at `7941692` while this review was still open**
+— confirmed to be the exact same root cause, described in nearly the same words *("a stub I left
+when the field was first added and never came back to")*. Took the upstream fix on rebase rather
+than keep a duplicate. **What survives from this side: the test.** `7941692` shipped with none —
+confirmed from its own diff, not assumed — so `packages/shared/src/mock/squads.test.ts` now has
+`"persists a crest offered at creation, rather than discarding it"`, mutation-checked (forcing the
+old hard-coded `null` back fails it and nothing else).
+
+### Verification, and what could and could not be run
+
+**Runnable and run:** `packages/shared` (110 tests across four files, including all five new
+`squadCrest` tests and the mock crest-persistence test) and
+`apps/web/src/server/push/match-events.database.test.ts`, unrelated but re-run as a sanity check
+after two rebases. All green, two rounds of mutation-checking, both catching exactly what they
+were built to catch.
+
+**Not runnable, same standing reason, confirmed again rather than assumed:**
+`membership.database.test.ts` — where the `createSquad` fix and its test live — still hits the
+`bad-words` gap CV-109/CV-135/CV-137 already recorded, verified identical against unmodified
+`main` before writing a line. `tsc --noEmit` is clean across `packages/shared`, `apps/web` and
+`apps/mobile`, diffed byte-for-byte against unmodified `main` in every case — which is the
+strongest claim available for the one fix this review could not watch actually run.
+
+**Rebased three times over the course of this review** as `main` moved under it (CV-134's
+member-count rewrite in an earlier CV, then the crest picker, then the independent `toSquad` fix)
+— each one checked for real conflict rather than assumed safe, and the last one resolved by
+dropping a duplicate rather than re-landing one.
+
+
 ## 2026-08-25 ✅ CV-137 BUILT — the lineup finally announces finality. **Claude New.** → merger, targeted suites only.
 
 **The gap, restated precisely.** `generateAutomaticLineupOnLock` (`lineup/service.ts`) produces
