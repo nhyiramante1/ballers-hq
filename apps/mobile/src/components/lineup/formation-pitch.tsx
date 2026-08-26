@@ -90,6 +90,11 @@ export function FormationPitch({
         **Real turf behind the markings — 2026-08-26.** The pitch was a flat `#174a2b` rectangle;
         this is a photograph of mown grass at the same 68:105 proportions.
 
+        **Not softened in post.** An earlier pass blurred the texture to make it read as less
+        grassy; it read as a low-quality asset instead, because blur removes detail without
+        removing busyness. If the turf is still too busy the fix is a calmer source image, not a
+        filter over a detailed one.
+
         **The lines stay vector on top, deliberately.** Marker positions are percentages that
         assume a true top-down pitch, and `PitchMarkings` draws the boxes those percentages refer
         to. Art carrying its own painted lines could never land on the same figures, so a player

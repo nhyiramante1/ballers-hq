@@ -67,9 +67,16 @@ export type Team = (typeof TEAM)[number];
  * phone. A free hex field cannot promise that, and the person picking would not find out until
  * another member with the other theme could not see their squad.
  *
- * Deliberately no white, cream or near-black: each of those reads well on one theme and disappears
- * on the other. The gold is darker than the app's own `warning` amber for exactly that reason —
- * `#f9b64f` scores 1.87 against the light background, which is not a colour, it is an absence.
+ * The gold is darker than the app's own `warning` amber for exactly that reason — `#f9b64f` scores
+ * 1.87 against the light background, which is not a colour, it is an absence.
+ *
+ * **White and black are the exception, added on the owner's call 2026-08-26**, and they break the
+ * rule above knowingly. Each fails contrast against one theme, so a crest using *only* white or
+ * only black would vanish for half the squad. They are here because black-and-white is one of
+ * football's defining kit traditions and a palette without it reads as incomplete — and because a
+ * crest always carries two colours, so the pairing is what has to work, not each colour alone. The
+ * picker draws the live result for exactly this reason: it is the thing that makes an unwise pair
+ * visible before it is saved rather than after.
  */
 export const CREST_COLOUR = [
   "crimson",
@@ -83,6 +90,8 @@ export const CREST_COLOUR = [
   "rose",
   "slate",
   "gold",
+  "white",
+  "black",
 ] as const;
 export type CrestColour = (typeof CREST_COLOUR)[number];
 
@@ -99,6 +108,8 @@ export const CREST_COLOUR_HEX: Record<CrestColour, string> = {
   rose: "#d95f8a",
   slate: "#6b7a8f",
   gold: "#a8791a",
+  white: "#f4f4f2",
+  black: "#141a16",
 };
 
 export const SQUAD_CREST = [

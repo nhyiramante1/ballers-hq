@@ -283,7 +283,10 @@ function toSquad(squad: MockSquad, viewerId: string): Squad {
   return {
     id: squad.id,
     name: squad.name,
-    crest: null,
+    // Was hardcoded `null` when the field was first added, which silently discarded every crest
+    // on the way out: saving worked, reading did not, and the demo world looked like the save had
+    // failed. Projections that stub a new field to a constant are how that happens.
+    crest: squad.crest ?? null,
     handle: squad.handle,
     memberCount: squad.memberIds.length,
     isArchived: squad.archivedAt !== null,
