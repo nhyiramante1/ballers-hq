@@ -1,7 +1,7 @@
 # Batch 0 classification and measurement contract
 
-Decision status: recorded by Codex New on Sol High; requires Codex OG cross-review before it
-governs runner changes.
+Decision status: accepted by Codex OG as a Batch 0 classification artifact. This acceptance does
+not authorize runner changes; those require the separately reviewed Batch 1 implementation.
 
 ## What is being classified
 

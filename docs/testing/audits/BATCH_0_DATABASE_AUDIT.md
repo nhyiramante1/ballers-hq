@@ -2,7 +2,8 @@
 
 Author: Codex New, Sol High  
 Branch: `codex-new/test-efficiency-b0-baseline`  
-Decision status: proposed; Codex OG cross-review required before implementation  
+Decision status: corrected and accepted by Codex OG as a classification artifact; implementation
+still requires a separately reviewed batch
 Scope: the 25 tests in the proposed `database` lane at program branch point `9221a3e`
 
 No test or harness code changed during this audit. No runtime or mutation claim is made without an
@@ -53,7 +54,7 @@ would increase PGlite startup/migration count, so file size alone is not a reaso
 | `squad/service.database.test.ts` | Environment-selected legacy squad lookup against real rows and absence/fallback behavior | Keep; bootstrap tests prove the caller, these prove the lookup boundary. |
 | `packages/db/src/testing.test.ts` | Migrations ran, production constraints exist, transactions roll back and reset actually empties state | Keep as an explicit database member; it validates the instrument every other file trusts. |
 
-## Approved lane-move candidates, pending cross-review
+## Accepted lane-move candidates, pending implementation authorization
 
 These are moves, not deletions. DB-MOVE-01, DB-MOVE-04, and DB-MOVE-05 currently inherit a
 database `beforeEach`, so each executes after PGlite starts or resets even though its body never
