@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { balanceLineup, lineupRosterIsStale, lineupSlots, type LineupCandidate } from "./index";
+import {
+  balanceLineup,
+  lineupMarkerCoordinates,
+  lineupMarkerX,
+  lineupMarkerY,
+  lineupRosterIsStale,
+  lineupSlots,
+  type LineupCandidate,
+  type LineupMarker,
+} from "./index";
 
 function player(playerId: string, rating: number, positions: LineupCandidate["positions"] = []): LineupCandidate {
   return { playerId, rating, positions };
@@ -81,5 +90,69 @@ describe("balanceLineup", () => {
       { playerId: "guest", rating: null, positions: [] },
     ]);
     expect(assignments.map((assignment) => assignment.playerId).sort()).toEqual(["guest", "member"]);
+  });
+});
+
+/**
+ * **These numbers are the extraction's contract, not preferences.**
+ *
+ * The marker maths moved out of `formation-pitch.tsx` on 2026-08-26 so mobile and web can share
+ * one implementation. The values below are the ones the mobile pitch has been rendering, asserted
+ * exactly — an extraction that quietly shifted a marker by a point would otherwise look like a
+ * successful refactor and only show up as a formation that no longer lines up with its drop bands.
+ */
+describe("lineup marker geometry", () => {
+  const marker = (id: string, team: LineupMarker["team"], position: LineupMarker["position"], ordinal: number): LineupMarker =>
+    ({ id, team, position, ordinal });
+
+  it("centres a lone player on their line rather than offsetting them", () => {
+    for (const position of ["gk", "def", "mid", "fwd"] as const) {
+      expect(lineupMarkerX(0, 1, position), position).toBe(50);
+    }
+  });
+
+  it("spreads a pair to each line's own natural width", () => {
+    // def is the widest base, mid the narrowest — the measured values, not round numbers.
+    expect([lineupMarkerX(0, 2, "def"), lineupMarkerX(1, 2, "def")]).toEqual([26, 74]);
+    expect([lineupMarkerX(0, 2, "mid"), lineupMarkerX(1, 2, "mid")]).toEqual([38, 62]);
+    expect([lineupMarkerX(0, 2, "fwd"), lineupMarkerX(1, 2, "fwd")]).toEqual([31, 69]);
+  });
+
+  it("expands wider rows but never past the 36-point half-width cap", () => {
+    const wide = lineupMarkerX(0, 8, "mid");
+    expect(wide).toBe(50 - 36);
+    expect(lineupMarkerX(7, 8, "mid")).toBe(50 + 36);
+  });
+
+  /** Team b holds the upper half; a is its exact mirror. */
+  it("mirrors the two sides about the halfway line", () => {
+    for (const position of ["gk", "def", "mid", "fwd"] as const) {
+      expect(lineupMarkerY("b", position) + lineupMarkerY("a", position), position).toBe(100);
+    }
+  });
+
+  it("keeps the goalkeeper off its band centre so a roomy marker cannot clip the touchline", () => {
+    // 7, not the band centre of 5.5 — the docblock's reasoning, pinned.
+    expect(lineupMarkerY("b", "gk")).toBe(7);
+    expect(lineupMarkerY("b", "def")).toBe(18);
+    expect(lineupMarkerY("b", "mid")).toBe(31);
+    expect(lineupMarkerY("b", "fwd")).toBe(43.5);
+  });
+
+  it("orders a line by ordinal, not by array order", () => {
+    const peers = [marker("second", "b", "def", 2), marker("first", "b", "def", 1)];
+    const first = lineupMarkerCoordinates(marker("first", "b", "def", 1), peers);
+    const second = lineupMarkerCoordinates(marker("second", "b", "def", 2), peers);
+    expect(first.xPercent).toBeLessThan(second.xPercent);
+  });
+
+  it("ignores players on the other team or another line when sizing a row", () => {
+    const peers = [
+      marker("mine", "b", "mid", 1),
+      marker("other-team", "a", "mid", 1),
+      marker("other-line", "b", "def", 1),
+    ];
+    // Alone on b/mid despite two other markers present, so it takes the centre.
+    expect(lineupMarkerCoordinates(marker("mine", "b", "mid", 1), peers).xPercent).toBe(50);
   });
 });

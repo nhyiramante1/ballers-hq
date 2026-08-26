@@ -6,6 +6,7 @@ import { GestureDetector } from 'react-native-gesture-handler';
 
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
+import { lineupMarkerCoordinates, type LineupMarker } from '@campus-ball/shared/lineup';
 import { TEAM_COLOUR_STYLE } from '@/components/lineup/team-colours';
 import { useLineupDragGesture } from '@/components/lineup/use-lineup-drag-gesture';
 
@@ -104,45 +105,22 @@ function isAssigned(player: MatchPlayer): player is AssignedPlayer {
   return player.team !== null && player.lineupSlot !== null;
 }
 
+/**
+ * Adapts an assigned player to the shared geometry — see `lineupMarkerCoordinates`.
+ *
+ * **The maths moved to `@campus-ball/shared/lineup` on 2026-08-26** so the web formation view
+ * cannot drift from this one. What stays here is the only part that is genuinely React Native:
+ * turning percentages into `DimensionValue` strings.
+ */
 function markerPosition(player: AssignedPlayer, peers: AssignedPlayer[]): { left: DimensionValue; top: DimensionValue } {
-  const row = peers
-    .filter((candidate) => candidate.team === player.team && candidate.lineupSlot.position === player.lineupSlot.position)
-    .sort((left, right) => left.lineupSlot.ordinal - right.lineupSlot.ordinal);
-  const index = Math.max(0, row.findIndex((candidate) => candidate.id === player.id));
-  const x = horizontalPosition(index, row.length, player.lineupSlot.position);
-  const y = verticalPosition(player.team, player.lineupSlot.position);
-  return { left: `${x}%`, top: `${y}%` };
-}
-
-function horizontalPosition(index: number, rowSize: number, position: Position): number {
-  // A lone player owns the centre of their positional line. Width only communicates a
-  // partnership (or larger line), so applying it to one player made a false formation.
-  if (rowSize === 1) return 50;
-  // Each line owns a different natural width: midfield is narrowest, forwards sit farther
-  // out, and defenders form the widest base. Larger rows expand in measured steps while
-  // the fixed marker box remains the collision unit.
-  const pairHalfWidth: Record<Position, number> = { gk: 14, def: 24, mid: 12, fwd: 19 };
-  const expansion: Record<Position, number> = { gk: 8, def: 6, mid: 12, fwd: 8 };
-  const halfWidth = Math.min(36, pairHalfWidth[position] + Math.max(0, rowSize - 2) * expansion[position]);
-  return 50 - halfWidth + (index / (rowSize - 1)) * halfWidth * 2;
-}
-
-function verticalPosition(team: Team, position: Position): number {
-  // These compact bands make each side read as a unit while retaining a full marker box
-  // between neighbouring positional lines at the 390px review width.
-  //
-  // **Re-centred 2026-08-24 to follow the rebalanced drop bands in `lineup/[id].tsx`.** Those
-  // bands moved (gk 11%→7%, the space going to mid and fwd), and `def` at 23.5 was left half a
-  // point from the bottom edge of a band ending at 24 — drawn as if it were spilling into
-  // midfield. Every marker now sits at least 2 points inside its own band.
-  //
-  // `gk` is the one that is *not* its band's centre. Centring it would put it at 5.5, and since
-  // `top` is the marker's middle (`markerBoxStyle` carries a negative half-height margin), a
-  // roomy 58px box would then start 1.4px from the top of the pitch and clip. 7 keeps ~10px of
-  // clearance. The minimum gap between neighbouring lines rises to 61px, so the promise the
-  // first sentence makes still holds — by more than it did before.
-  const upper: Record<Position, number> = { gk: 7, def: 18, mid: 31, fwd: 43.5 };
-  return team === 'b' ? upper[position] : 100 - upper[position];
+  const toMarker = (candidate: AssignedPlayer): LineupMarker => ({
+    id: candidate.id,
+    team: candidate.team,
+    position: candidate.lineupSlot.position,
+    ordinal: candidate.lineupSlot.ordinal,
+  });
+  const { xPercent, yPercent } = lineupMarkerCoordinates(toMarker(player), peers.map(toMarker));
+  return { left: `${xPercent}%`, top: `${yPercent}%` };
 }
 
 function PlayerMarker({

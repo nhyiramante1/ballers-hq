@@ -37,6 +37,88 @@ function preferenceCost(player: LineupCandidate, position: Position): number {
   return 3;
 }
 
+/**
+ * **Where one assigned player is drawn on the pitch, as percentages of it.**
+ *
+ * Extracted from `formation-pitch.tsx` on 2026-08-26 so the web formation view computes the
+ * *identical* layout rather than growing a second implementation. Two renderers each doing their
+ * own trigonometry is how the same lineup ends up looking like two different formations, and the
+ * numbers below carry measured reasoning that would not survive being retyped.
+ *
+ * **Percentages, not units.** React Native wants a `DimensionValue` string and the DOM wants a CSS
+ * length; neither belongs in shared code. The renderer formats — this only decides where.
+ *
+ * **A structural shape, not `MatchPlayer`.** The math needs an identity, a side, a line and an
+ * ordinal, and nothing else. Taking the contract type instead would drag the whole player record
+ * into a pure geometry function and make it untestable without building a full roster.
+ */
+export type LineupMarker = {
+  id: string;
+  team: Team;
+  position: Position;
+  ordinal: number;
+};
+
+/**
+ * How far across its line a marker sits, 0–100.
+ *
+ * A lone player owns the centre of their positional line. Width only communicates a partnership
+ * (or larger line), so applying it to one player made a false formation.
+ *
+ * Each line owns a different natural width: midfield is narrowest, forwards sit farther out, and
+ * defenders form the widest base. Larger rows expand in measured steps while the fixed marker box
+ * remains the collision unit.
+ */
+export function lineupMarkerX(index: number, rowSize: number, position: Position): number {
+  if (rowSize === 1) return 50;
+  const pairHalfWidth: Record<Position, number> = { gk: 14, def: 24, mid: 12, fwd: 19 };
+  const expansion: Record<Position, number> = { gk: 8, def: 6, mid: 12, fwd: 8 };
+  const halfWidth = Math.min(36, pairHalfWidth[position] + Math.max(0, rowSize - 2) * expansion[position]);
+  return 50 - halfWidth + (index / (rowSize - 1)) * halfWidth * 2;
+}
+
+/**
+ * How far down the pitch a line sits, 0–100. Team `b` occupies the upper half; `a` mirrors it.
+ *
+ * These compact bands make each side read as a unit while retaining a full marker box between
+ * neighbouring positional lines at the 390px review width.
+ *
+ * **Re-centred 2026-08-24 to follow the rebalanced drop bands in `lineup/[id].tsx`.** Those bands
+ * moved (gk 11%→7%, the space going to mid and fwd), and `def` at 23.5 was left half a point from
+ * the bottom edge of a band ending at 24 — drawn as if it were spilling into midfield. Every marker
+ * now sits at least 2 points inside its own band.
+ *
+ * `gk` is the one that is *not* its band's centre. Centring it would put it at 5.5, and since the
+ * vertical value is the marker's *middle* (the renderer offsets by half the marker height), a roomy
+ * 58px box would then start 1.4px from the top of the pitch and clip. 7 keeps ~10px of clearance.
+ * The minimum gap between neighbouring lines rises to 61px, so the promise the first sentence makes
+ * still holds — by more than it did before.
+ */
+export function lineupMarkerY(team: Team, position: Position): number {
+  const upper: Record<Position, number> = { gk: 7, def: 18, mid: 31, fwd: 43.5 };
+  return team === "b" ? upper[position] : 100 - upper[position];
+}
+
+/**
+ * The full placement for one marker among its peers.
+ *
+ * Position within the line comes from `ordinal` order, so two renderers given the same roster
+ * always agree on who stands where — the ordering is the lineup's, not the array's.
+ */
+export function lineupMarkerCoordinates(
+  marker: LineupMarker,
+  peers: readonly LineupMarker[],
+): { xPercent: number; yPercent: number } {
+  const row = peers
+    .filter((candidate) => candidate.team === marker.team && candidate.position === marker.position)
+    .sort((left, right) => left.ordinal - right.ordinal);
+  const index = Math.max(0, row.findIndex((candidate) => candidate.id === marker.id));
+  return {
+    xPercent: lineupMarkerX(index, row.length, marker.position),
+    yPercent: lineupMarkerY(marker.team, marker.position),
+  };
+}
+
 /** A formation that scales from tiny-sided games without fixing the product to 4-3-3. */
 export function lineupSlots(teamSize: number): LineupSlot[] {
   if (teamSize <= 0) return [];
