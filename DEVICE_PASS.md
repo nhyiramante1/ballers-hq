@@ -21,6 +21,58 @@ Tick as you go. Anything that fails, write down what you actually saw — not "b
 
 ---
 
+## 0a · Build 14 — landed after build 13, never run on any device
+
+**Build 13 is commit `30403e7`. Everything below landed after it**, across 11 binary-affecting
+commits, and has only ever been seen in a browser. Section 0 below covers what build 13 already
+carries; this is the delta.
+
+### The typed rating — the biggest new surface
+
+- [ ] Open a completed match you checked in to → **Rate**
+- [ ] Each teammate shows **their current rating** ("Now 82") beside the name
+- [ ] The **stars still work** and are still the fast path
+- [ ] The typed box takes **8.7** and keeps it — not 8.6, not 8.8. *This is the whole reason the
+      database column was widened; if it drifts, say so immediately*
+- [ ] Leave and return → the typed value is still shown
+- [ ] Typing **1.5** is refused with a message naming 2.0, not silently accepted
+- [ ] Tapping 5 stars and typing 10.0 produce the **same** result
+
+### The rating prompt
+
+- [ ] Home → an unrated recent match shows a green **"Rate your teammates"** panel
+- [ ] Rating everyone in that match → the panel **stops appearing**
+- [ ] It never claims the rating changes a number
+
+### Squads
+
+- [ ] Squad tab shows **Invite** as the first, primary action; it opens the invite panel directly
+- [ ] Squad name reads **bolder** than before, same size
+- [ ] **Report this squad is amber**, not green
+- [ ] Leave a squad → **Leave is amber**, tapping once turns it **red**, and a **Cancel** appears
+- [ ] Manage opens straight to the roster — **no "Choose a squad first" flash**
+- [ ] Search a squad you are not in → the **member count is real**, never 0
+- [ ] Orientation (a fresh account) offers **popular public squads** to join before Create
+
+### Matches and the lineup
+
+- [ ] Home and Squad rows **name the squad**, so two matches on one pitch are distinguishable
+- [ ] The big formation card carries the **squad name** above the venue
+- [ ] A match that has kicked off can **still be shared**
+- [ ] Host an unfilled `auto` match → you can **start a provisional lineup** before it locks
+- [ ] It shows an amber **Provisional** label, and the pitch renders rather than "Lineup not ready"
+- [ ] Another player confirms → the provisional lineup **re-balances**
+- [ ] Edit it by hand → it **stops** re-balancing
+- [ ] When the match locks, confirmed players get **"Your lineup is final"**
+
+### Ratings display
+
+- [ ] A rating of 82.6 displays as **82**, not 83 — it holds until the next whole number is crossed
+- [ ] Long name in Manage (e.g. "Jeremy Vince Antwi-Dadzie") → the **manager icon stays inside its
+      column** and does not sit on REMOVE MANAGER
+
+---
+
 ## 0 · Landed 2026-08-25, after the build you last tested
 
 **Do the first row before anything else.** If it fails, the rest of the pass is unreachable.
