@@ -3,6 +3,11 @@ import { Children, createElement, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { describe, expect, it, vi } from 'vitest';
 
+// The pitch marker renders the jersey artwork through `expo-image`, which reads `__DEV__` at
+// module load — so this suite fails at *collection* without the mock, not at any assertion.
+// Same trap and same fix as roster-row.test.tsx and rating-crest.test.tsx.
+vi.mock('expo-image', () => ({ Image: 'Image' }));
+
 import { FormationPitch, compactPreferredPosition, type PlayerMarkerInteraction } from './formation-pitch';
 
 // Gesture Handler's native entry point is not executable in Vitest. The formation tests only

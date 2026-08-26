@@ -1,6 +1,13 @@
 import { START_RATING, type Position, type Team } from '@campus-ball/shared';
 import type { MatchPlayer, TeamColours } from '@campus-ball/shared/contract';
 import type { ReactNode } from 'react';
+import { Image } from 'expo-image';
+import jerseyBlack from '@/assets/images/jersey/black.webp';
+import jerseyBlue from '@/assets/images/jersey/blue.webp';
+import jerseyGreen from '@/assets/images/jersey/green.webp';
+import jerseyRed from '@/assets/images/jersey/red.webp';
+import jerseyWhite from '@/assets/images/jersey/white.webp';
+import jerseyYellow from '@/assets/images/jersey/yellow.webp';
 import { Platform, Pressable, StyleSheet, View, type DimensionValue } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 
@@ -11,7 +18,6 @@ import { TEAM_COLOUR_STYLE } from '@/components/lineup/team-colours';
 import { useLineupDragGesture } from '@/components/lineup/use-lineup-drag-gesture';
 
 const PITCH = '#174a2b';
-const PITCH_DARK = '#10391f';
 const LINE = 'rgba(245, 247, 239, 0.64)';
 const DEFAULT_TEAM_COLOURS: TeamColours = { a: 'green', b: 'white' };
 
@@ -194,16 +200,40 @@ const markerContentStyle = StyleSheet.create({
   dense: { transform: [{ scale: 0.78 }] },
 });
 
+/**
+ * **The marker shirt — rendered artwork since 2026-08-26, five rectangles before that.**
+ *
+ * It was a body, two rotated sleeves and a neck stacked as `View`s, repeated up to twenty-two
+ * times on the screen people look at most. The asset is a back view, matching `jersey-card.tsx`'s
+ * hero render and the fact that a shirt number belongs on the back.
+ *
+ * **Six files rather than one tinted file, and the difference is the shading.** React Native's
+ * `tintColor` replaces every non-transparent pixel, which would flatten the fabric to a
+ * silhouette and throw away the only thing the artwork adds. Each variant is instead a multiply
+ * blend of one white render against one `TEAM_COLOUR_STYLE.jersey` hex, produced at asset time —
+ * so the colour is exact, the folds survive, and all six are the same shirt rather than six
+ * separately drawn ones that would never quite match.
+ *
+ * The number stays live text on top: it is data, it changes per player, and vector type is what
+ * keeps it legible at this size.
+ */
+const JERSEY_ART: Record<TeamColours[Team], unknown> = {
+  green: jerseyGreen,
+  white: jerseyWhite,
+  blue: jerseyBlue,
+  red: jerseyRed,
+  yellow: jerseyYellow,
+  black: jerseyBlack,
+};
+
 function Jersey({ colour, number }: { colour: TeamColours[Team]; number?: number | null }) {
   const colours = TEAM_COLOUR_STYLE[colour];
   return (
     <View aria-hidden style={styles.jersey}>
-      <View style={[styles.leftSleeve, { backgroundColor: colours.jersey, borderColor: PITCH_DARK }]} />
-      <View style={[styles.rightSleeve, { backgroundColor: colours.jersey, borderColor: PITCH_DARK }]} />
-      <View style={[styles.jerseyBody, { backgroundColor: colours.jersey, borderColor: PITCH_DARK }]}>
-        {number !== null && number !== undefined && <ThemedText style={[styles.jerseyNumber, { color: colours.number }]}>{number}</ThemedText>}
-      </View>
-      <View style={styles.neck} />
+      <Image source={JERSEY_ART[colour] as never} style={styles.jerseyArt} contentFit="contain" />
+      {number !== null && number !== undefined && (
+        <ThemedText style={[styles.jerseyNumber, { color: colours.number }]}>{number}</ThemedText>
+      )}
     </View>
   );
 }
@@ -282,12 +312,10 @@ const styles = StyleSheet.create({
   markerContent: { position: 'relative', width: 72, height: 50 },
   positionLabel: { position: 'absolute', left: 2, top: 27, color: 'rgba(255,255,255,0.58)', fontSize: 7, lineHeight: 9, fontWeight: '800' },
   jerseyWrap: { position: 'absolute', left: 17, top: 1, width: 38, height: 34 },
-  jersey: { width: 38, height: 33, position: 'relative' },
-  jerseyBody: { position: 'absolute', left: 9, top: 4, width: 22, height: 29, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 4 },
-  leftSleeve: { position: 'absolute', left: 4, top: 6, width: 10, height: 11, borderWidth: 1, borderRadius: 3, transform: [{ rotate: '-22deg' }] },
-  rightSleeve: { position: 'absolute', right: 2, top: 6, width: 10, height: 11, borderWidth: 1, borderRadius: 3, transform: [{ rotate: '22deg' }] },
-  neck: { position: 'absolute', left: 16, top: 3, width: 7, height: 5, borderBottomLeftRadius: 5, borderBottomRightRadius: 5, backgroundColor: PITCH_DARK },
-  jerseyNumber: { color: '#12331e', fontSize: 11, lineHeight: 13, fontWeight: '900' },
+  jersey: { width: 38, height: 33, position: 'relative', alignItems: 'center', justifyContent: 'center' },
+  jerseyArt: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
+  // Nudged down so it lands on the back of the shirt rather than over the collar.
+  jerseyNumber: { marginTop: 4, color: '#12331e', fontSize: 11, lineHeight: 13, fontWeight: '900' },
   playerName: { position: 'absolute', left: 1, right: 1, top: 36, color: '#ffffff', fontSize: 10, lineHeight: 12, fontWeight: '800', textAlign: 'center', textShadowColor: '#07180d', textShadowRadius: 3 },
   ratingText: { position: 'absolute', right: 2, top: 27, color: 'rgba(255,255,255,0.78)', fontSize: 7, lineHeight: 9, fontWeight: '900' },
   viewerMark: { position: 'absolute', right: -5, top: 0, width: 15, height: 15, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: '#f7dd42', borderWidth: 1, borderColor: '#8c7400' },
