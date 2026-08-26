@@ -139,6 +139,11 @@ Proposed commands are `test:fast`, `test:db`, `test:affected`, and `test:release
 limits must be independent of fast-test parallelism. The release command must still collect every
 test that the current default suite collects.
 
+The settled implementation contract is recorded in `docs/testing/BATCH_1_DESIGN.md`. It keeps fast
+projects in group 0, isolates the database project in group 1 with a provisional one-worker
+correctness default, and adds one exact collection-parity helper. It authorizes design review only;
+runner implementation still requires a dedicated branch and cross-review.
+
 ## Batch 2 — low-risk database harness work
 
 Benchmark before adopting any change. Candidates are caching the migrated table catalogue,
