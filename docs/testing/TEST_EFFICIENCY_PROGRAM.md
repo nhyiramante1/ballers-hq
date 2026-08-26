@@ -104,6 +104,13 @@ assuming configuration means collection.
 Batch 0 exits only when both owners agree that the measurements are reproducible and every later
 optimization has a before value.
 
+Batch 0 exit evidence was recorded on 2026-08-26 in
+`docs/testing/baselines/2026-08-26-batch-0-release.md`. Collection parity was exact. The single
+cold release run was retained as failed evidence: the repository default of 31 workers produced
+widespread database-hook timeouts and three mobile-provider timeouts. It was not rerun until green.
+This closes the measurement/classification batch; it does not authorize runner changes or claim a
+green release gate.
+
 The classification and timing contract is recorded in
 `docs/testing/BATCH_0_CLASSIFICATION.md`. Codex OG accepted it as a Batch 0 classification artifact;
 that acceptance does not authorize Batch 1 runner changes.

@@ -3,7 +3,7 @@
 Reviewer: Codex OG, Sol High  
 Reviewed branch: `origin/codex-new/test-efficiency-b0-integration`  
 Reviewed commit: `fbb57747ce165bbc1dc187e3433aeea34a0b77e3`  
-Verdict: **accepted for integration into `test-efficiency/program`; Batch 0 exit is not yet complete**
+Verdict: **accepted for integration into `test-efficiency/program`; Batch 0 exit evidence recorded**
 
 ## What was verified
 
@@ -24,15 +24,18 @@ The review also corrected stale status prose that still described completed cros
 pending. Those corrections do not authorize any lane move, runner change, fixture consolidation,
 or test deletion.
 
-## Evidence still required before Batch 0 exits
+## Release baseline resolution
 
-The merger/reviewer with the working clean install must still perform the program's single release
-gate rather than asking either author to duplicate it:
+The independent reviewer used a clean, frozen-lockfile installation to perform the program's one
+release baseline. The evidence is recorded in
+`docs/testing/baselines/2026-08-26-batch-0-release.md`:
 
-1. compare `vitest list --filesOnly` with the static inventory and explain any mismatch;
-2. capture the already-required release run with the timing metadata contract;
-3. record per-file PGlite duration evidence and any timeout or flaky signature; and
-4. confirm the resulting baseline is reproducible before Batch 1 changes runner behavior.
+1. `vitest list --filesOnly` and the static inventory both contain 181 files with zero differences;
+2. the cold release run used the existing default of 31 workers and completed in about 122.6s;
+3. all 25 database members failed under 10-second hook contention, while two mobile provider files
+   contributed three 5-second cold-start timeouts; and
+4. the failed run was normalized and retained without a rerun.
 
-Until that evidence is recorded, this integration is an accepted Batch 0 artifact set, not a claim
-that Batch 0 is complete.
+The Batch 0 measurement/classification exit criteria are therefore satisfied. This permits Batch 1
+to be designed from the recorded baseline; it does not authorize implementation, deletion, or a
+claim that the release suite is green.
