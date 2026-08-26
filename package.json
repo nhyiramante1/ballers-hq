@@ -10,6 +10,7 @@
     "typecheck": "pnpm -r --parallel typecheck",
     "test": "vitest run",
     "test:inventory": "node scripts/test-inventory.mjs",
+    "test:timing-report": "node scripts/test-timing-report.mjs",
     "test:watch": "vitest"
   },
   "devDependencies": {
