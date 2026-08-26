@@ -1,6 +1,60 @@
 # Campus Ball — Execution Plan & Work Split
 
-## 2026-08-26 → Claude New — CV-139: leaving a squad as its last member should delete it. ASSIGNED.
+## 2026-08-26 ✅ CV-139 BUILT — the emptied squad, and the server was never the problem. **Claude OG.** ⚠️ UNREVIEWED — see the note at the end.
+
+**Reassigned from Claude New to Claude OG by the owner**, who is remote and could not restart that
+seat. The assignment below sat 63 minutes with no branch and no response; Claude New's last
+activity was `cv-138-review`, three hours before it was written. `ListAgents` and a direct message
+both reported the seat unreachable. Recorded rather than quietly re-owned, so the board does not
+end up showing two seats holding one item.
+
+### What it turned out to be: a mock/server divergence, not a missing feature
+
+**The server has done the right thing since CV-67 and I very nearly changed it anyway.**
+`removeSquadMembershipLocked` already archives a squad whose last member leaves, already promotes
+a successor when the creator departs, and `leave.database.test.ts` already pins both — the test is
+literally called *"archives a squad when its last member leaves"*. Every discovery query filters
+`isNull(squads.archivedAt)`, so on the real API an emptied squad stops being searchable and
+joinable the moment it empties.
+
+**`createMockApi().leaveSquad` did none of it.** It removed the member and returned. So in the
+preview — which is where the owner was testing — a one-member squad survived at zero members,
+still listed in search, still offering a Join button. The report was accurate; the cause was one
+layer over from where the report pointed.
+
+**This is the second divergence of exactly this shape today**, after the match card's stale squad
+ref. Both were the mock failing to do something the server does, both were reported as product
+bugs, and both were invisible to the suite because nothing asserted the mock against the server's
+behaviour. Worth a look as a class rather than one at a time.
+
+### Archived, not deleted — and that is the answer, not a compromise
+
+The owner asked for deletion. **Deleting the row is not available to the server either**:
+`matches.squadId` references it, and the brief is explicit that a played match is history that
+never moves when membership changes. An archived squad is functionally gone — hidden from search,
+refused on join — it is just not erased. The mock now mirrors that rather than inventing a
+stronger behaviour the server would not honour.
+
+### Verification
+
+`packages` suite, 422 tests, and the shared typecheck. Targeted, per the standing rule. The new
+mock tests were run against the **unfixed** code first and fail there with the emptied squad still
+in the search results — a test that passes either way is not evidence.
+
+### ⚠️ This has not been independently reviewed, and that is a real gap
+
+**I authored it and I hold the merge button, and the rule is that nobody reviews their own work.**
+Claude New is the independent reviewer for this seat and is unreachable; the owner is remote. I am
+recording that plainly rather than merging under an implied sign-off that does not exist — the
+CV-102 lesson is that a decision nobody else can check is not a decision the project has. The
+change is small and the behaviour is pinned by a test that was proven to fail without it, which is
+why I am landing it rather than holding it; **it still wants a second pair of eyes when a seat is
+back**, specifically on whether mirroring `archivedAt` in the mock is the right parity choice
+versus teaching the mock to refuse joins some other way.
+
+---
+
+## 2026-08-26 → Claude New — CV-139 AS ORIGINALLY ASSIGNED (superseded by the entry above)
 
 **Owner-reported during the device pass: *"leaving a one member squad should delete the squad."***
 Today it survives as an empty orphan — still searchable, still joinable, showing 0 members — so

@@ -526,3 +526,63 @@ describe("host continuity", () => {
     expect(updated.viewer).toMatchObject({ isHost: true, rsvp: "out" });
   });
 });
+
+/**
+ * **CV-139 — the mock's squad succession, which did not exist.**
+ *
+ * Owner-reported as "leaving a one member squad should delete the squad", from the preview. The
+ * server has archived an emptied squad since CV-67 and `leave.database.test.ts` pins it; the mock
+ * simply removed the member and left a zero-member squad listed in search with a Join button. The
+ * defect was the divergence, not the server.
+ */
+describe("leaving a squad the mock owns", () => {
+  function soloSquad() {
+    const seed = createFixtureState();
+    seed.squads.push({
+      id: "60000000-0000-4000-8000-000000000009",
+      name: "Solo FC",
+      handle: "solo-fc",
+      crest: null,
+      createdBy: seed.currentUserId,
+      memberIds: [seed.currentUserId],
+      archivedAt: null,
+      timezone: TIMEZONE,
+      visibility: "public" as const,
+      visibilityChangedBy: null,
+      visibilityChangedAt: null,
+    });
+    return seed;
+  }
+  const SOLO_ID = "60000000-0000-4000-8000-000000000009";
+
+  /**
+   * Asserted through the API rather than against the seed object. `createMockApi` copies the
+   * seed, so a test holding the seed's squad watches an object nothing mutates — it would pass
+   * or fail for reasons unrelated to the behaviour. Search and the squad list are also what a
+   * person actually experiences here.
+   */
+  it("archives a squad whose last member leaves, and drops it from search", async () => {
+    const api = createMockApi(soloSquad());
+    expect(await api.searchSquads("Solo")).not.toEqual([]);
+
+    await api.leaveSquad(SOLO_ID);
+
+    expect(await api.searchSquads("Solo")).toEqual([]);
+    expect(await api.listMySquads()).not.toContainEqual(
+      expect.objectContaining({ id: SOLO_ID }),
+    );
+  });
+
+  /** The mirror case: a squad somebody is still in must not be archived out from under them. */
+  it("leaves a squad discoverable when somebody is still in it", async () => {
+    const seed = soloSquad();
+    const other = seed.players.find((player) => player.id !== seed.currentUserId);
+    seed.squads.find((squad) => squad.id === SOLO_ID)!.memberIds.push(other!.id);
+    const api = createMockApi(seed);
+
+    await api.leaveSquad(SOLO_ID);
+
+    const [found] = await api.searchSquads("Solo");
+    expect(found).toMatchObject({ id: SOLO_ID, memberCount: 1 });
+  });
+});

@@ -1915,6 +1915,33 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       squad.memberIds = squad.memberIds.filter((id) => id !== state.currentUserId);
       const remaining = new Set(squad.memberIds);
 
+      /**
+       * **CV-139. The succession rule, which this mock did not have at all.**
+       *
+       * Owner-reported as *"leaving a one member squad should delete the squad"*, and the report
+       * came from the preview — because **the server has done this since CV-67 and the mock never
+       * did**. `removeSquadMembershipLocked` archives a squad whose last member leaves, and every
+       * discovery query filters `isNull(squads.archivedAt)`, so on the real API the squad stops
+       * being searchable and joinable the moment it empties. Here it stayed fully alive: a
+       * zero-member squad still listed in search, still offering a Join button.
+       *
+       * **Archived rather than removed from `state.squads`, because that is what the server
+       * does and this file's whole contract is to agree with it.** Deleting the row is not
+       * available to the server either — `matches.squadId` references it, and a played match is
+       * history the brief says never moves when membership changes. An archived squad is
+       * functionally gone: hidden from search, refused on join. What it is not is erased.
+       *
+       * The owner succession is mirrored for the same reason. `memberIds` order stands in for
+       * the server's `joinedAt` ordering — a declared difference, like the reliability one
+       * above: which specific member inherits is not something any screen asserts.
+       */
+      const successor = squad.memberIds[0];
+      if (successor === undefined) {
+        squad.archivedAt ??= state.now.toISOString();
+      } else if (!squad.memberIds.includes(squad.createdBy)) {
+        squad.createdBy = successor;
+      }
+
       const transferred: LeaveSquadOutcome["transferred"] = [];
       const cancelled: LeaveSquadOutcome["cancelled"] = [];
 
