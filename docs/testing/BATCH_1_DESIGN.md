@@ -106,6 +106,7 @@ Allowed files for the Batch 1 implementation branch:
 - `package.json`
 - `scripts/test-inventory.mjs`
 - `scripts/test-collection-parity.mjs`
+- the parity helper's TypeScript declaration surface
 - one focused test for the parity helper
 - Batch 1 testing documentation
 
@@ -117,7 +118,8 @@ live-operation script belongs in this batch.
 The author runs targeted evidence only:
 
 1. parity helper unit test;
-2. `test:collection`, which must remain 181 versus 181;
+2. `test:collection`, which must report 182 versus 182: all 181 baseline files plus the new
+   packages-fast parity-helper test;
 3. one `test:fast` run;
 4. three cold `test:db` samples at the provisional one-worker setting, recording every failure; and
 5. scoped syntax/type checks for the changed configuration and scripts.

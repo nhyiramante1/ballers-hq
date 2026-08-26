@@ -130,6 +130,8 @@ if (auditScope) {
     console.log("- Execution evidence still needed:");
     console.log("- Decision: keep | consolidate | move lane | delete | needs execution evidence");
   }
+} else if (process.argv.includes("--paths")) {
+  for (const file of files) console.log(file.path);
 } else if (process.argv.includes("--json")) {
   process.stdout.write(`${JSON.stringify(inventory, null, 2)}\n`);
 } else {

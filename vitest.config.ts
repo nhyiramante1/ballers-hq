@@ -19,15 +19,17 @@ const dir = (path: string) => fileURLToPath(new URL(path, import.meta.url));
  * dependency there, since the bare package resolves only under Metro.
  */
 const exclude = ["**/node_modules/**", "**/dist/**", "**/.next/**", "**/.expo/**"];
+const databaseTests = ["apps/web/src/**/*.database.test.{ts,tsx}", "packages/db/src/testing.test.ts"];
 
 export default defineConfig({
   test: {
     projects: [
       {
         test: {
-          name: "packages",
+          name: "packages-fast",
           include: ["packages/**/src/**/*.test.{ts,tsx}"],
-          exclude,
+          exclude: [...exclude, "packages/db/src/testing.test.ts"],
+          sequence: { groupOrder: 0 },
         },
       },
       {
@@ -35,9 +37,10 @@ export default defineConfig({
           alias: { "@": dir("./apps/web/src") },
         },
         test: {
-          name: "web",
+          name: "web-fast",
           include: ["apps/web/src/**/*.test.{ts,tsx}"],
-          exclude,
+          exclude: [...exclude, "**/*.database.test.{ts,tsx}"],
+          sequence: { groupOrder: 0 },
         },
       },
       {
@@ -48,9 +51,22 @@ export default defineConfig({
           },
         },
         test: {
-          name: "mobile",
+          name: "mobile-fast",
           include: ["apps/mobile/src/**/*.test.{ts,tsx}"],
           exclude,
+          sequence: { groupOrder: 0 },
+        },
+      },
+      {
+        resolve: {
+          alias: { "@": dir("./apps/web/src") },
+        },
+        test: {
+          name: "database",
+          include: databaseTests,
+          exclude,
+          maxWorkers: 1,
+          sequence: { groupOrder: 1 },
         },
       },
     ],
