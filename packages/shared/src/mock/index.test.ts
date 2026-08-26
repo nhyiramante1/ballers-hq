@@ -291,7 +291,7 @@ describe("a match belongs to a squad", () => {
 
     const hostSquad = seed.squads.find((squad) => squad.memberIds.includes(seed.currentUserId));
     expect(hostSquad).toBeDefined();
-    expect(match.squad).toEqual({ id: hostSquad!.id, name: hostSquad!.name, timezone: hostSquad!.timezone });
+    expect(match.squad).toEqual({ id: hostSquad!.id, name: hostSquad!.name, timezone: hostSquad!.timezone, crest: null });
   });
 
   it("uses the explicitly selected squad when the host belongs to more than one", async () => {
@@ -316,7 +316,7 @@ describe("a match belongs to a squad", () => {
 
     const match = await api.createMatch({ ...draft(venue.id), squadId: secondSquad.id });
 
-    expect(match.squad).toEqual({ id: secondSquad.id, name: secondSquad.name, timezone: secondSquad.timezone });
+    expect(match.squad).toEqual({ id: secondSquad.id, name: secondSquad.name, timezone: secondSquad.timezone, crest: null });
   });
 
   it("refuses to guess between multiple joined squads", async () => {

@@ -1,3 +1,4 @@
+import { SQUAD_CREST, type SquadCrest } from "../types";
 /**
  * The squad handle — the thing people search for and join by.
  *
@@ -134,3 +135,18 @@ export function canLeaveSquad(_squad: { handle: string }): boolean {
  * day CV-45's rename happens, and would also catch an ordinary squad somebody named after the
  * app — which `createSquad` permits, since it only rejects a handle collision.
  */
+
+/**
+ * **Narrows a stored crest id to one this app actually ships.**
+ *
+ * The database column is plain text and the contract owns the set, so a row can name a crest an
+ * older app has never heard of — the reverse of the usual worry, and the likelier one here, since
+ * server and stores update on different days. Anything unrecognised resolves to `null`, which every
+ * crest surface already handles by falling back to initials. A screen that renders initials is a
+ * squad that looks slightly plainer; a screen that throws is a squad nobody can open.
+ */
+export function squadCrest(value: string | null | undefined): SquadCrest | null {
+  return value !== null && value !== undefined && (SQUAD_CREST as readonly string[]).includes(value)
+    ? (value as SquadCrest)
+    : null;
+}

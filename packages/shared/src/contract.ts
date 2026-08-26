@@ -15,17 +15,18 @@ import { CURRENT_ONBOARDING_VERSION } from "./config";
 import {
   ATTENDANCE,
   MATCH_STATUS,
+  MIN_RATERS_TO_APPLY,
+  PLAYER_SOURCE,
   POSITION,
+  PROFILE_VISIBILITY,
   RELIABILITY_BADGE,
   ROLE_KIND,
   RSVP,
-  PLAYER_SOURCE,
-  TEAM,
-  TEAM_MODE,
+  SQUAD_CREST,
   SQUAD_ROLE,
   SQUAD_VISIBILITY,
-  MIN_RATERS_TO_APPLY,
-  PROFILE_VISIBILITY,
+  TEAM,
+  TEAM_MODE,
 } from "./types";
 
 const id = z.uuid();
@@ -265,6 +266,14 @@ export type ReceivedRatingResult = z.infer<typeof receivedRatingResultSchema>;
  * reading a list of matches. Whoever needs them here should have to decide to add them.
  */
 export const squadRefSchema = z.object({
+  /**
+   * **The bundled crest this squad chose, or `null` for its initials — 2026-08-26.**
+   *
+   * A `SQUAD_CREST` id, never a URL: each app resolves it to its own bundled artwork. Unknown ids
+   * fall back to initials rather than breaking a screen, so an app that has not shipped a new
+   * crest yet degrades quietly instead of rendering nothing.
+   */
+  crest: z.enum(SQUAD_CREST).nullable().default(null),
   id,
   name: z.string(),
   /**
@@ -380,6 +389,14 @@ export type PublicMatch = z.infer<typeof publicMatchSchema>;
  * needs people. Whoever adds a roster here should have to decide to.
  */
 export const squadSchema = z.object({
+  /**
+   * **The bundled crest this squad chose, or `null` for its initials — 2026-08-26.**
+   *
+   * A `SQUAD_CREST` id, never a URL: each app resolves it to its own bundled artwork. Unknown ids
+   * fall back to initials rather than breaking a screen, so an app that has not shipped a new
+   * crest yet degrades quietly instead of rendering nothing.
+   */
+  crest: z.enum(SQUAD_CREST).nullable().default(null),
   id,
   name: z.string(),
   handle: z.string(),
@@ -442,6 +459,14 @@ export type UpdateSquadMemberRoleInput = z.infer<typeof updateSquadMemberRoleInp
  * `publicMatchSchema` was nearly widened by accident in CB-12.
  */
 export const squadSearchResultSchema = z.object({
+  /**
+   * **The bundled crest this squad chose, or `null` for its initials — 2026-08-26.**
+   *
+   * A `SQUAD_CREST` id, never a URL: each app resolves it to its own bundled artwork. Unknown ids
+   * fall back to initials rather than breaking a screen, so an app that has not shipped a new
+   * crest yet degrades quietly instead of rendering nothing.
+   */
+  crest: z.enum(SQUAD_CREST).nullable().default(null),
   id,
   name: z.string(),
   handle: z.string(),
@@ -489,6 +514,12 @@ export type RespondToInvitationInput = z.infer<typeof respondToInvitationInput>;
 
 export const createSquadInput = z.object({
   name: z.string().trim().min(2).max(40),
+  /**
+   * **Optional, because choosing a crest must never stand between somebody and a squad.** The
+   * picker is an offer during creation; skipping it produces a squad on initials that can pick one
+   * later from Manage. Absent and `null` mean the same thing here.
+   */
+  crest: z.enum(SQUAD_CREST).nullable().optional(),
   /**
    * **Optional, and read from the creator device rather than asked for.**
    *

@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, isNull, ne, or } from "drizzle-orm";
+import { squadCrest } from "@campus-ball/shared/squad";
 import { engineScoreToRatingStars, receivedRatingResult } from "@campus-ball/shared/rating";
 import { lineupRosterIsStale } from "@campus-ball/shared/lineup";
 import {
@@ -462,7 +463,12 @@ async function loadDetail(
     id: base.match.id,
     slug: base.match.slug,
     status,
-    squad: { id: base.squad.id, name: base.squad.name, timezone: base.squad.timezone },
+    squad: {
+      id: base.squad.id,
+      name: base.squad.name,
+      timezone: base.squad.timezone,
+      crest: squadCrest(base.squad.crest),
+    },
     hostId: base.match.hostId,
     venue: {
       id: base.venue.id,

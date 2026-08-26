@@ -1,4 +1,5 @@
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { squadCrest } from "@campus-ball/shared/squad";
 import {
   accounts,
   profiles,
@@ -115,6 +116,7 @@ export async function listMyInvitations(db: Db, userId: string): Promise<SquadIn
       squadId: squads.id,
       squadName: squads.name,
       squadHandle: squads.normalizedHandle,
+      squadCrestId: squads.crest,
       invitedByName: users.name,
       memberCount: sql<number>`(
         select count(*)::int from ${squadMembers}
@@ -139,6 +141,7 @@ export async function listMyInvitations(db: Db, userId: string): Promise<SquadIn
     id: row.id,
     squad: {
       id: row.squadId,
+      crest: squadCrest(row.squadCrestId),
       name: row.squadName,
       handle: row.squadHandle,
       memberCount: row.memberCount,

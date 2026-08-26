@@ -110,6 +110,7 @@ function tourSquad(suffix: string, name: string, handle: string, memberCount: nu
     id: `00000000-0000-4000-8000-00000000${suffix}`,
     name,
     handle,
+    crest: null,
     memberCount,
     isArchived: false,
     isOwner: false,

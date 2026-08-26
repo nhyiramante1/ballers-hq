@@ -283,6 +283,7 @@ function toSquad(squad: MockSquad, viewerId: string): Squad {
   return {
     id: squad.id,
     name: squad.name,
+    crest: null,
     handle: squad.handle,
     memberCount: squad.memberIds.length,
     isArchived: squad.archivedAt !== null,
@@ -796,7 +797,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
         // The real create endpoint publishes in the same transaction. Keeping the mock
         // aligned prevents UI work from succeeding against an unreachable draft state.
         status: "filling",
-        squad: { id: squad.id, name: squad.name, timezone: squad.timezone },
+        squad: { id: squad.id, name: squad.name, timezone: squad.timezone, crest: squad.crest ?? null },
         hostId: host.id,
         venue: selectedVenue,
         kickoffAt: input.kickoffAt,
@@ -1535,6 +1536,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
           id: squad.id,
           name: squad.name,
           handle: squad.handle,
+          crest: squad.crest ?? null,
           memberCount: squad.memberIds.length,
         }));
     },
@@ -1562,6 +1564,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
           id: squad.id,
           name: squad.name,
           handle: squad.handle,
+          crest: squad.crest ?? null,
           memberCount: squad.memberIds.length,
         }));
     },
@@ -1603,6 +1606,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
         visibility: "public" as const,
         visibilityChangedBy: null,
         visibilityChangedAt: null,
+        crest: input.crest ?? null,
         // Mirrors the server: the offer is resolved rather than trusted, so the mock cannot
         // hold a zone the real one would have rejected.
         timezone: resolveSquadTimeZone(input.timezone),
@@ -1705,6 +1709,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
             id: squad.id,
             name: squad.name,
             handle: squad.handle,
+            crest: squad.crest ?? null,
             memberCount: squad.memberIds.length,
           },
           invitedByName: state.players.find((p) => p.id === state.currentUserId)?.displayName
@@ -1803,6 +1808,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
               id: squad.id,
               name: squad.name,
               handle: squad.handle,
+              crest: squad.crest ?? null,
               memberCount: squad.memberIds.length,
             },
           }];

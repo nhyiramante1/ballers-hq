@@ -48,7 +48,7 @@ export function exampleMatch(now: Date = new Date()): MatchDetail {
     // Named from the shared constant rather than typed again here. This example is what a
     // new arrival meets before they have a squad of their own, so it should read as the
     // squad they are about to join, not as a second invented one.
-    squad: { id: '00000000-0000-4000-8000-00000000e0e4', name: LEGACY_SQUAD_NAME, timezone: TIMEZONE },
+    squad: { id: '00000000-0000-4000-8000-00000000e0e4', name: LEGACY_SQUAD_NAME, timezone: TIMEZONE, crest: null },
     hostId: '00000000-0000-4000-8000-00000000e0e2',
     venue: {
       id: '00000000-0000-4000-8000-00000000e0e3',

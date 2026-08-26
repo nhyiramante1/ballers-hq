@@ -250,7 +250,7 @@ describe("squad membership against a real database", () => {
 
       const [result] = await searchSquads(harness.db, "calvin");
 
-      expect(Object.keys(result!).sort()).toEqual(["handle", "id", "memberCount", "name"]);
+      expect(Object.keys(result!).sort()).toEqual(["crest", "handle", "id", "memberCount", "name"]);
     });
 
     /**
@@ -412,7 +412,7 @@ describe("squad membership against a real database", () => {
 
       const [result] = await popularSquads(harness.db);
 
-      expect(Object.keys(result!).sort()).toEqual(["handle", "id", "memberCount", "name"]);
+      expect(Object.keys(result!).sort()).toEqual(["crest", "handle", "id", "memberCount", "name"]);
     });
 
     /** `limit` crosses the wire as a query param, so it gets the same boundary check as a query string. */

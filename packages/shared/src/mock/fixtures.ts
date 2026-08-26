@@ -1,4 +1,5 @@
 import { PROVISIONAL_MATCHES, type Position, type SquadVisibility } from "../types";
+import type { SquadCrest } from "../types";
 import { balanceLineup } from "../lineup";
 import type {
   SquadInvitation,
@@ -64,6 +65,8 @@ export type MockSquad = {
   id: string;
   name: string;
   handle: string;
+  /** Mirrors `squads.crest` — null is the ordinary state, and means initials. */
+  crest: SquadCrest | null;
   visibility: SquadVisibility;
   visibilityChangedBy: string | null;
   visibilityChangedAt: string | null;
@@ -220,7 +223,7 @@ function fixtureId(group: number, item: number): string {
  *
  * Group 6 continues the file's convention: 1 is players, 2 is matches, 5 is the guest.
  */
-const FIXTURE_SQUAD_REF = { id: fixtureId(6, 1), name: LEGACY_SQUAD_NAME, timezone: TIMEZONE } as const;
+const FIXTURE_SQUAD_REF = { id: fixtureId(6, 1), name: LEGACY_SQUAD_NAME, timezone: TIMEZONE, crest: null } as const;
 
 function history(clock: FixtureClock, showPattern: boolean[]): MatchOutcome[] {
   return showPattern.map((showed, index) => {
@@ -459,6 +462,7 @@ export function createFixtureState(anchor: Date = FIXTURE_ANCHOR): MockState {
         id: FIXTURE_SQUAD_REF.id,
         name: FIXTURE_SQUAD_REF.name,
         handle: LEGACY_SQUAD_HANDLE,
+        crest: null,
         // The first player, who is also `currentUserId` — the legacy squad predates the
         // concept, so its owner is whoever the backfill attached it to.
         createdBy: players[0]?.id ?? fixtureId(1, 1),
@@ -531,6 +535,7 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
     timezone: TIMEZONE,
     name: "Friday Night FC",
     handle: "friday-night-fc",
+    crest: null,
     createdBy: players[1]?.id ?? state.currentUserId,
     memberIds: players.slice(0, 6).map((player) => player.id),
     memberRoles: {
@@ -555,6 +560,7 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
           id: primarySquad.id,
           name: primarySquad.name,
           handle: primarySquad.handle,
+          crest: null,
           memberCount: primarySquad.memberIds.length,
         },
         invitedByName: players.find((player) => player.id === state.currentUserId)?.displayName

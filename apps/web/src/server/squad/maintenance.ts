@@ -7,7 +7,7 @@ import type {
   SquadVisibility,
   UpdateSquadVisibilityInput,
 } from "@campus-ball/shared";
-import { normalizeSquadHandle } from "@campus-ball/shared/squad";
+import { normalizeSquadHandle, squadCrest } from "@campus-ball/shared/squad";
 import { ApiError } from "../errors";
 import type { DbLike } from "../match/repository";
 import { acceptableName } from "../moderation/name-filter";
@@ -28,6 +28,7 @@ async function memberSquadView(
     id: squad.id,
     name: squad.name,
     handle: squad.normalizedHandle,
+    crest: squadCrest(squad.crest),
     memberCount: counted?.value ?? 0,
     isArchived: squad.archivedAt !== null,
     isOwner: squad.createdBy === viewerId,

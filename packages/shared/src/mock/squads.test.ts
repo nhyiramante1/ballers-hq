@@ -98,7 +98,7 @@ describe("searchSquads", () => {
 
     const [result] = await api.searchSquads("calvin");
 
-    expect(Object.keys(result!).sort()).toEqual(["handle", "id", "memberCount", "name"]);
+    expect(Object.keys(result!).sort()).toEqual(["crest", "handle", "id", "memberCount", "name"]);
   });
 
   it("returns nothing for an empty query rather than every squad", async () => {

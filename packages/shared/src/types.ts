@@ -43,6 +43,37 @@ export type TeamMode = (typeof TEAM_MODE)[number];
 export const TEAM = ["a", "b"] as const;
 export type Team = (typeof TEAM)[number];
 
+/**
+ * **The squad crests a squad may choose from — 2026-08-26, owner-authorised.**
+ *
+ * **A fixed set of bundled artwork, deliberately, rather than an upload.** An uploaded crest would
+ * need storage, a moderation path under Guideline 1.2, and a privacy-label change — the same three
+ * costs that put player avatar upload behind the first release. Choosing from a set has none of
+ * them: nothing user-supplied ever reaches another person's screen.
+ *
+ * **Ids, never URLs.** The database stores `"shield-stripes"`, and each app resolves that to its
+ * own bundled asset. A stored URL would tie squad rows to a hosting arrangement and break every
+ * crest the day it moved.
+ *
+ * Absent is a valid state and always will be: squads created before this existed keep their
+ * initials, and the picker is an offer rather than a required step in creating a squad.
+ */
+export const SQUAD_CREST = [
+  "shield-stripes",
+  "ball-round",
+  "boots-crossed",
+  "lion",
+  "eagle",
+  "flame",
+  "shield-split",
+  "crown",
+  "bull",
+  "bolt",
+  "star",
+  "wolf",
+] as const;
+export type SquadCrest = (typeof SQUAD_CREST)[number];
+
 export const POSITION = ["gk", "def", "mid", "fwd"] as const;
 export type Position = (typeof POSITION)[number];
 
