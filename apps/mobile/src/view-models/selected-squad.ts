@@ -19,10 +19,19 @@ import type { Squad } from '@campus-ball/shared/contract';
  *
  * 1. **The stored choice**, if you are still in that squad. Leaving one you had selected must not
  *    strand the tab on a squad you cannot see.
- * 2. **The legacy squad**, which CV-67 guarantees you cannot leave — so this is a real floor
+ * 2. **A screen's own local choice**, if it has one and it is still a squad you are in.
+ * 3. **The legacy squad**, which CV-67 guarantees you cannot leave — so this is a real floor
  *    rather than a hopeful one.
- * 3. **The lowest id**, and *only* as a last resort. Sorted by id rather than by name or count
+ * 4. **The lowest id**, and *only* as a last resort. Sorted by id rather than by name or count
  *    because it is the one ordering no other user's action can change.
+ *
+ * **`local` is a parameter rather than something a caller folds in with `??`** — owner-reported
+ * 2026-08-26. The Squad tab used to pass `selectedId ?? stored`, putting its own state first, and
+ * because that tab stays mounted while `squad/manage` is pushed over it, a squad switched in
+ * Manage wrote the store and came back to a tab that preferred its stale copy. The two surfaces
+ * then disagreed for good. That is the *fourth* defect this file's docblock is talking about, and
+ * it happened in the one line the extraction did not cover: composing the argument. Taking both
+ * values means the precedence is decided here, where it is tested, instead of at each call site.
  *
  * Returns `null` only for zero squads, which **CV-67 makes unreachable** — if it ever happens the
  * guard has broken, and that is a bug to surface rather than a state to design for.
@@ -30,10 +39,14 @@ import type { Squad } from '@campus-ball/shared/contract';
 export function resolveSelectedSquad(
   mine: readonly Squad[],
   stored: string | null,
+  local: string | null = null,
 ): Squad | null {
   if (mine.length === 0) return null;
-  const chosen = stored === null ? undefined : mine.find((squad) => squad.id === stored);
-  if (chosen) return chosen;
+  for (const candidate of [stored, local]) {
+    if (candidate === null) continue;
+    const chosen = mine.find((squad) => squad.id === candidate);
+    if (chosen) return chosen;
+  }
   const legacy = mine.find((squad) => squad.handle === LEGACY_SQUAD_HANDLE);
   if (legacy) return legacy;
   return [...mine].sort((left, right) => left.id.localeCompare(right.id))[0] ?? null;

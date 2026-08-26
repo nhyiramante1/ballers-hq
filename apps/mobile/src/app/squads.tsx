@@ -2,7 +2,7 @@ import type { PlayerSummary, Squad, SquadInvitation } from '@campus-ball/shared/
 import { deviceTimeZone } from '@campus-ball/shared/time';
 import { ApiClientError } from '@campus-ball/shared/mock';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 import type { SquadCrestChoice } from '@campus-ball/shared/contract';
 
 import { SquadCrestMark, SquadCrestPicker } from '@/components/squad/squad-crest';
@@ -10,9 +10,10 @@ import { SquadCrestMark, SquadCrestPicker } from '@/components/squad/squad-crest
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { BackButton } from '@/components/ui/back-button';
+import { RowAction } from '@/components/ui/row-action';
 import { Section } from '@/components/ui/section';
 import { Screen } from '@/components/ui/screen';
-import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
 import {
@@ -234,7 +235,13 @@ export default function SquadsScreen() {
         </Section>
       )}
 
-      <Section title="In your squads">
+      {/*
+        **"In your squads" was ambiguous and the owner asked what it meant** — it reads as a
+        preposition, as though the rows below were things *inside* your squads rather than the
+        squads themselves. The screen is already titled "Your squads", so this says what the list
+        is: the ones you are a member of, as against the ones below that you could join.
+      */}
+      <Section title="Squads you're in">
         {mine.length === 0
           ? <ThemedText type="small" themeColor="textSecondary">You are not in a squad yet.</ThemedText>
           : mine.map((squad, index) => (
@@ -389,7 +396,12 @@ export default function SquadsScreen() {
           accessibilityLabel="New squad name"
           value={newName}
           onChangeText={setNewName}
-          placeholder="Mandem FC"
+          /*
+            **A prompt, not an example name — owner-reported.** "Mandem FC" read as a value the
+            field already held rather than as a hint, so the obvious next move was to clear it
+            before typing. Naming what goes here cannot be mistaken for content.
+          */
+          placeholder="Name your squad"
           placeholderTextColor={theme.textSecondary}
           style={[styles.field, field]}
         />
@@ -410,43 +422,6 @@ export default function SquadsScreen() {
   );
 }
 
-/**
- * A control that sits *inside* a row, beside the content it acts on.
- *
- * **`ActionButton` is the wrong shape here, and that was this page's loudest problem.** It is a
- * 48pt filled slab built to be the one thing a screen is for, and a list handed one to every row —
- * so `Leave`, in amber, at rest, was the largest element on a screen about belonging to squads.
- *
- * Sized to its text with a hairline border instead of a fill, while keeping the full tappable
- * height: `MinTouchTarget` is the floor, so this is quieter without being harder to hit.
- */
-function RowAction({ label, tone = 'secondary', disabled, accessibilityLabel, onPress }: {
-  label: string;
-  tone?: 'secondary' | 'primary';
-  disabled?: boolean;
-  accessibilityLabel: string;
-  onPress: () => void;
-}) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled: Boolean(disabled) }}
-      disabled={disabled}
-      style={(state) => [
-        styles.rowAction,
-        { borderColor: tone === 'primary' ? theme.primary : theme.border },
-        (state.pressed || disabled) && styles.dimmed,
-      ]}
-      onPress={onPress}>
-      <ThemedText type="smallBold" themeColor={tone === 'primary' ? 'primary' : 'textSecondary'}>
-        {label}
-      </ThemedText>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   heading: { gap: Spacing.half },
   entry: { gap: Spacing.two },
@@ -461,12 +436,4 @@ const styles = StyleSheet.create({
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   searchField: { flex: 1, minWidth: 0 },
   field: { borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: 12, paddingVertical: 12 },
-  rowAction: {
-    minHeight: MinTouchTarget,
-    justifyContent: 'center',
-    paddingHorizontal: Spacing.two,
-    borderWidth: 1,
-    borderRadius: Radius.md,
-  },
-  dimmed: { opacity: 0.58 },
 });

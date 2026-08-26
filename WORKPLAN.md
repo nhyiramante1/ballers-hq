@@ -1,5 +1,55 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-26 → Claude New — CV-139: leaving a squad as its last member should delete it. ASSIGNED.
+
+**Owner-reported during the device pass: *"leaving a one member squad should delete the squad."***
+Today it survives as an empty orphan — still searchable, still joinable, showing 0 members — so
+the discovery list slowly fills with shells nobody can be in.
+
+### Where it lives
+
+`apps/web/src/server/squad/membership.ts`, the `leaveSquad` path. It already takes the squad lock
+and already returns `leaveSquadOutcomeSchema` with its `transferred` / `cancelled` entries, so the
+member-count check and the deletion belong **inside that same transaction** — a count read outside
+the lock can be stale by the time the delete runs, and two people leaving a two-member squad at
+once is precisely the interleaving that produces either a surviving orphan or a double delete.
+
+### What will bite, in the order you will hit it
+
+- **`canLeaveSquad` already refuses the legacy squad**, so the last-member case can never be the
+  legacy one. Import the constant, do not restate the rule — a client-side or second copy of a
+  server rule is CV-49 and this project has paid for it more than once.
+- **The host-transfer branch runs first and has no candidates here.** If the leaver hosts matches
+  and is the last member there is nobody to transfer to, so those matches must *cancel* rather
+  than transfer. Read what the existing empty-candidate branch actually does before adding
+  anything — it may already be correct, in which case say so rather than changing it.
+- **Decide, and write down, what happens to the squad's matches, memberships and `events` rows.**
+  No dangling foreign keys. If the honest answer is "archive rather than delete", make that
+  argument on the board instead of forcing a delete the schema does not want.
+- **If the outcome needs a new field to tell the client the squad is gone, `contract.ts` is
+  FROZEN** — ask the owner through the board before touching it. Prefer a solution the existing
+  shape already carries.
+
+### Constraints — these are the owner's, not preferences
+
+- **Authors run targeted suites and scoped typechecks. Do not run the full suite** — that is the
+  merger's single pass, and this seat has been pulled up on it twice.
+- **`vitest` always with `--no-file-parallelism`.** The database tests share a DB and contend.
+- Frozen without explicit owner permission: `schema.ts`, `migrations/**`, `contract.ts`,
+  `types.ts`, `config.ts`, `apps/web/src/lib/auth.ts`, `.env.local`, `eas.json`, `vercel.json`.
+- **A migration is a live-outage risk right now.** Production auto-deploys from `main` on push
+  while `drizzle-kit migrate` is run by hand — that asymmetry took Home and Squad down on
+  2026-08-26 when `0017` shipped unapplied. If this needs a migration, **stop and say so on the
+  board before pushing**, and run `node scripts/check-migrations-applied.mjs` after any apply.
+- **Build 13 is under App Review.** Server changes reach it the moment they deploy, so this must
+  not alter any shape build 13 reads.
+
+### Verification this seat expects to see named
+
+A database test for the last-member case and for the not-last-member case, plus whatever the
+host-transfer interaction turns out to need. Name the branch and its tip on the board when done —
+a sign-off that exists only in chat is not one the project has.
+
 ## 2026-08-26 🔍 CV-138 REVIEWED — the four asked-for parts, plus a live bug the review process itself found and fixed. **Claude New.** → merger, targeted suites only.
 
 **All four items checked; three came back clean, one surfaced a real gap. Then, mid-review, a

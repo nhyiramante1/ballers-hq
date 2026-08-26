@@ -89,10 +89,23 @@ export function ProfileFields({ form, errors, disabled = false, onChange, onTogg
           placeholder="Optional"
           placeholderTextColor={theme.textSecondary}
           editable={!disabled}
+          /**
+           * **Shorter than the contract allows, on purpose — owner-reported 2026-08-26.**
+           *
+           * `updateProfileInput` accepts 24 characters and keeps doing so, because tightening the
+           * *contract* would start refusing profile saves from anyone whose nickname is already
+           * longer than the new limit — on a build that is under App Review. This limits what can
+           * be typed from here instead, so new nicknames fit the back of a shirt while existing
+           * long ones keep working and simply ellipsise on the jersey.
+           *
+           * 16 is what fits the name band at a size that still reads as printed lettering.
+           */
+          maxLength={16}
           style={fieldStyle}
         />
         <ThemedText type="small" themeColor="textSecondary">
-          Shown on Home and in match lineups. Your name is used when this is empty.
+          Shown on Home and in match lineups, and printed on your shirt. Your name is used when
+          this is empty.
         </ThemedText>
         {errorFor('nickname_too_long')}
       </View>

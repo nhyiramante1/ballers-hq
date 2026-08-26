@@ -90,11 +90,21 @@ export function JerseyCard({ player }: { player: PlayerSummary }) {
                 { transform: [{ perspective: 700 }, { rotateY: '4deg' }, { rotate: '2.2deg' }] },
               ]}
             >
+              {/*
+                **Ellipsis before illegibility — owner-reported 2026-08-26.**
+
+                `minimumFontScale` was `0.6`, so a long nickname shrank to 60% and used every
+                pixel of the band rather than truncating. That put the text out where the shirt's
+                shoulders curve away and there is no flat fabric left to sit on. Raising the floor
+                means the name shrinks a little and then takes the three dots, which is what a
+                printed shirt does with a name that will not fit.
+              */}
               <ThemedText
                 style={[styles.name, { fontSize: 6.5 * u }]}
                 numberOfLines={1}
                 adjustsFontSizeToFit
-                minimumFontScale={0.6}
+                minimumFontScale={0.82}
+                ellipsizeMode="tail"
               >
                 {face.name.toUpperCase()}
               </ThemedText>
@@ -224,6 +234,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   name: {
+    /**
+     * **Narrower than the group it sits in — owner-reported 2026-08-26.**
+     *
+     * The group's 56% is measured off the flat red panel the *number* sits on, and the number is
+     * low on the shirt where that panel is at its widest. The name is a third of the way up,
+     * where the shoulders have already begun to curve away, so the same 56% ran the text out to
+     * the edge of the fabric and past the plane it is supposed to be printed on. 82% of the group
+     * is about 46% of the image, which keeps the name inside the flat area at the height it is
+     * actually drawn.
+     */
+    width: '82%',
     fontWeight: '900',
     color: INK,
     letterSpacing: 0.5,

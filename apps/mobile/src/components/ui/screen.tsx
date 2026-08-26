@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useExperienceMode } from '@/providers/experience-mode-provider';
 import { useThemePreference } from '@/providers/theme-preference-provider';
@@ -63,15 +63,32 @@ export function Screen({ children, scroll = true, scrollEnabled = true, pinnedHe
           <ThemeToggle />
         </View>
       )}
+      {/*
+        **A chip, not a banner — owner's call 2026-08-26.**
+
+        This was a full-width amber bar with two lines of copy, pinned above every screen, so the
+        entire demo was experienced *underneath* a warning. It cost a permanent band of vertical
+        space on all 20 screens and coloured the whole app with the loudest accent in the palette,
+        which is the tone reserved for risk — and browsing fictional data is not a risk.
+
+        The disclosure still has to be honest and always present: App Review is entitled to see
+        that the demo is fictional, and so is anybody who opens it. So it stays unconditional and
+        keeps its wording; it just stops dominating. One line, sized to its text, right-aligned
+        beside the theme control rather than above it — the same row, so the chrome above the
+        content is one bar's worth instead of two.
+      */}
       {mode === 'guest' && (
-        <View style={[styles.demoBar, { backgroundColor: theme.warning }]}>
-          <View>
-            <ThemedText type="caption" style={{ color: theme.onWarning }}>DEMO APP · FICTIONAL DATA</ThemedText>
-            <ThemedText type="small" style={{ color: theme.onWarning }}>Changes reset and never affect real squads.</ThemedText>
+        <View style={styles.demoRow}>
+          <View style={[styles.demoChip, { backgroundColor: theme.warning }]}>
+            <ThemedText type="caption" style={{ color: theme.onWarning }}>DEMO · FICTIONAL DATA</ThemedText>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Use a real account"
+              hitSlop={8}
+              onPress={returnToChoices}>
+              <ThemedText type="caption" style={[styles.demoExit, { color: theme.onWarning }]}>EXIT</ThemedText>
+            </Pressable>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Use a real account" onPress={returnToChoices}>
-            <ThemedText type="smallBold" style={{ color: theme.onWarning }}>EXIT</ThemedText>
-          </Pressable>
         </View>
       )}
       {pinnedHeader && (
@@ -90,16 +107,26 @@ export function Screen({ children, scroll = true, scrollEnabled = true, pinnedHe
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
-  demoBar: {
+  // Right-aligned in its own row so it lines up with the theme control above it, and sized to
+  // the chip rather than to the screen — the whole point is that it stops being a band.
+  demoRow: {
     width: '100%',
-    minHeight: 48,
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    paddingHorizontal: Spacing.three,
+    paddingBottom: Spacing.one,
+  },
+  demoChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.one,
     gap: Spacing.two,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.half,
+    borderRadius: Radius.pill,
   },
+  // Underlined rather than boxed: it has to read as tappable inside a chip too small for a
+  // second control to sit in without crowding the label it belongs to.
+  demoExit: { textDecorationLine: 'underline' },
   // Right-aligned and only as tall as the control, so the bar costs the height of one touch
   // target rather than a padded band. No bottom border: `pinnedHeader` below already draws one
   // where a screen has both, and two rules a few points apart read as a mistake.

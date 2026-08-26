@@ -294,6 +294,32 @@ describe("a match belongs to a squad", () => {
     expect(match.squad).toEqual({ id: hostSquad!.id, name: hostSquad!.name, timezone: hostSquad!.timezone, crest: null });
   });
 
+  /**
+   * **Owner-reported twice: "the icon for the squad is still not on the big card".**
+   *
+   * A stored `MatchDetail` carries the squad ref it was created with, and the fixtures share one
+   * frozen ref with `crest: null`. Setting a crest updated the squad and left every match card
+   * showing initials — one squad rendering two identities on the same screen. The server does not
+   * have this bug because its squad ref is a join recomputed on every read; this asserts the mock
+   * re-derives it the same way, on both the detail and the summary the cards actually use.
+   */
+  it("shows a crest set after the match was made", async () => {
+    const seed = createFixtureState();
+    const api = createMockApi(seed);
+    const squads = await api.listMySquads();
+    const squad = squads[0];
+    if (!squad) throw new Error("Missing squad fixture");
+    const crest = { id: "lion", primary: "gold", secondary: "black" } as const;
+
+    await api.renameSquad(squad.id, { name: squad.name, crest });
+
+    const matches = await api.listMatches();
+    const listed = matches.find((match) => match.squad.id === squad.id);
+    expect(listed?.squad.crest).toEqual(crest);
+    const detail = await api.getMatch(listed!.id);
+    expect(detail.squad.crest).toEqual(crest);
+  });
+
   it("uses the explicitly selected squad when the host belongs to more than one", async () => {
     const seed = createFixtureState();
     const secondSquad = {

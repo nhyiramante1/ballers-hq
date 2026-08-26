@@ -3,7 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   createAuthClient: vi.fn(() => ({ useSession: vi.fn() })),
-  expoClient: vi.fn(() => ({ id: 'expo' })),
+  // Typed with the one option this file asserts on, so `mock.calls[0][0].storage` is reachable
+  // without a cast — an untyped `vi.fn(() => …)` infers a zero-argument call signature.
+  expoClient: vi.fn((_options: {
+    storage: { getItem: (key: string) => string | null; setItem: (key: string, value: string) => unknown };
+  }) => ({ id: 'expo' })),
   getItem: vi.fn<() => string | null>(() => null),
   setItem: vi.fn(),
   storedCookie: vi.fn<() => string | null>(() => null),

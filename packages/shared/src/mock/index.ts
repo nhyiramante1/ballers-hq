@@ -350,6 +350,21 @@ function playerRate(player: MockPlayerFixture | undefined): number {
 function recompute(
   match: MatchDetail,
   players: MockPlayerFixture[],
+  /**
+   * **The squads as they are now, so a match's squad ref cannot go stale — owner-reported
+   * 2026-08-26, "the icon for the squad is still not on the big card".**
+   *
+   * A stored `MatchDetail` carries a `squad` ref that was copied in when the match was made, and
+   * the fixtures share one frozen `FIXTURE_SQUAD_REF` with `crest: null`. Nothing rewrote it, so
+   * setting a crest updated the squad and every match card went on showing initials — the same
+   * squad rendering two different identities on one screen.
+   *
+   * The server does not have this bug because a squad ref there is a join, recomputed on every
+   * read. This is the mock's version of that join, and it belongs beside `players` for the same
+   * reason `players` is here: both are entities a match only *refers* to, and a reference that is
+   * re-derived on read cannot drift from what it points at.
+   */
+  squads: readonly MockSquad[],
   currentUserId: string,
   now: Date,
   /** CV-85: passed rather than closed over, so every caller states which ratings it means. */
@@ -385,8 +400,20 @@ function recompute(
       stars: engineScoreToRatingStars(rating.overall),
     }));
 
+  // Falls back to the stored ref rather than inventing one: a match whose squad is missing from
+  // state is a broken fixture, and blanking the name here would hide that behind a nameless card.
+  const currentSquad = squads.find((squad) => squad.id === match.squad.id);
+
   return {
     ...match,
+    squad: currentSquad
+      ? {
+        id: currentSquad.id,
+        name: currentSquad.name,
+        timezone: currentSquad.timezone,
+        crest: currentSquad.crest ?? null,
+      }
+      : match.squad,
     players: match.players.map((player) => {
       const profile = players.find((candidate) => candidate.id === player.userId);
       return {
@@ -578,7 +605,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
   }
 
   function updated(match: MatchDetail): MatchDetail {
-    const result = recompute(match, state.players, state.currentUserId, state.now, state.ratings);
+    const result = recompute(match, state.players, state.squads, state.currentUserId, state.now, state.ratings);
     if (
       result.lockedAt === null &&
       result.lineup.generatedAt !== null &&
@@ -711,14 +738,14 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
     async listMatches() {
       return copy(
         state.matches.filter(visibleToCurrentUser).map((match) =>
-          summary(recompute(match, state.players, state.currentUserId, state.now, state.ratings)),
+          summary(recompute(match, state.players, state.squads, state.currentUserId, state.now, state.ratings)),
         ),
       );
     },
 
     async getMatch(matchId) {
       return copy(recompute(
-        findVisibleMatch(matchId), state.players, state.currentUserId, state.now, state.ratings,
+        findVisibleMatch(matchId), state.players, state.squads, state.currentUserId, state.now, state.ratings,
       ));
     },
 
@@ -741,7 +768,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
     async getPublicMatch(slug) {
       return copy(
         publicMatch(
-          recompute(findBySlug(slug), state.players, state.currentUserId, state.now, state.ratings),
+          recompute(findBySlug(slug), state.players, state.squads, state.currentUserId, state.now, state.ratings),
           state,
           state.currentUserId,
         ),
@@ -868,7 +895,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
 
       let rosterPlayer = currentRosterPlayer(match);
       const alreadyConfirmed = rosterPlayer !== undefined && countsAsConfirmed(rosterPlayer);
-      const confirmed = recompute(match, state.players, state.currentUserId, state.now).counts
+      const confirmed = recompute(match, state.players, state.squads, state.currentUserId, state.now).counts
         .confirmed;
       if (
         rsvpCountsAsConfirmed(input.rsvp) &&
