@@ -125,16 +125,110 @@ pickup,soccer,football,squad,match,rsvp,lineup,5aside,campus,intramural,teams,ki
 93 characters. Do not repeat the app name — Apple already indexes it. Swap `intramural` for
 `college` if you want more US-search weight.
 
+### Promotional Text (≤170) — **paste this**
+
+Changeable later **without a new build or a review**, unlike the description. Use it for something
+timely once term starts; this is the neutral opener.
+
+```
+See who is actually coming before you head to the pitch. Call a ball, get RSVPs that mean something, and turn up to teams that are already sorted.
+```
+
+*146 characters.*
+
+### Description (≤4000) — **paste this**
+
+```
+Campus football, organised.
+
+Calvin Ballers is for the group chat that can never work out who is actually turning up. Call a ball, and everyone sees the same thing: the pitch, the time, and exactly how many people are in.
+
+CALL A BALL
+Pick a venue, a kickoff time, and how many players you need. Your squad gets the call.
+
+RSVPS THAT MEAN SOMETHING
+In, out, or "in if we hit 10". Conditional RSVPs convert the moment enough others confirm, so nobody has to chase anyone.
+
+THE MATCH LOCKS ITSELF
+Hit the number and the match locks. Everyone's place is confirmed and the "are we still on?" messages stop.
+
+BALANCED TEAMS
+Teams and a formation, built from the players who actually confirmed and balanced on their ratings. Drag anyone anywhere if you would rather sort it yourself.
+
+CHECK IN AT THE PITCH
+Check in when you arrive to confirm you turned up. Your location is used once, at that moment, only to confirm you are at the venue. Never in the background.
+
+RATINGS AND RELIABILITY
+Rate the people you played with after the match, anonymously. Over time everyone builds a show rate, so you know who turns up before you count on them.
+
+SQUADS
+Create a squad or find one to join. Invite players, appoint managers, or make the squad private so it stays invite-only.
+
+GUESTS
+Bringing someone who is not on the app? Hosts approve guests, and they count toward the numbers like everyone else.
+
+SHARE A MATCH
+Send a link to anyone. They see the match, the venue and who is in, without needing an account.
+
+Free. No ads. No in-app purchases.
+
+Calvin Ballers is an independent app made by a student. It is not affiliated with, endorsed by, or sponsored by Calvin University.
+```
+
+*1,667 characters.* The last line is the affiliation disclaimer — **the listing is where most people
+meet the name, so it does the most work here.** The location sentence is deliberate too: a reviewer
+reading "location" in a sports app wants to know it is not background tracking, and the description
+answering it before they ask costs nothing.
+
+### Screenshots — the only asset that blocks submission
+
+**Required size on this form: iPhone 6.5" — `1242 × 2688` portrait.** Upload at least 3; **the
+first 3 are what appears on the install sheet**, so order them by what sells the app, not by app
+navigation order. iPad and Apple Watch tabs can stay empty — the app does not support them
+(`supportsTablet: false`).
+
+**Take them from `Browse as guest`.** The fictional world is already populated, so no real person
+appears and no squad is identifiable. This is also the fastest route — no seeding, no waiting for a
+second player.
+
+Suggested six, in this order:
+
+| # | Screen | Why it earns the slot |
+|---|---|---|
+| 1 | **Home with a match on** — the hero card, counts, formation | The product in one image: a real ball, and who is in |
+| 2 | **Match detail with RSVP** | The action everything else exists to serve |
+| 3 | **Formation / lineup** | The most visually distinctive screen in the app |
+| 4 | Squad — roster with reliability badges | Shows this is a group, not a solo tool |
+| 5 | Profile — the jersey card | The identity surface, and the nicest thing on screen |
+| 6 | Rate teammates | Closes the loop the show rate depends on |
+
+**Take them from build 13**, the binary being submitted. Screenshots of a build you did not ship is
+a Guideline 2.3 problem (accurate metadata).
+
+### App Previews
+
+`0 of 3` and **leave it there.** A video is optional, and a bad one costs more than none.
+
 ### The rest of the listing
 
-- **Category:** Sports
-- **Price:** Free, no in-app purchases
-- **Availability:** United States — **plus Ghana if you want it.** No longer blocked by code:
-  migration `0011` is applied and squads carry their own timezone. It is now a territory tick.
-- **Age rating:** complete honestly. The app carries user-generated names and squad names, and has
-  reporting, blocking and operator suspension — that combination is what Guideline 1.2 asks about,
-  and you can answer it truthfully.
-- **Release:** manual, not automatic.
+| Field | Value |
+|---|---|
+| **Support URL** | `https://ball.nhyiramante.com/support` |
+| **Marketing URL** | `https://ball.nhyiramante.com` — optional, and you have a real landing page, so use it |
+| **Version** | `1.0` |
+| **Copyright** | `2026 Nhyira Mante` |
+| **Routing App Coverage File** | Skip — that is for turn-by-turn navigation apps |
+| **App Clip / iMessage App** | Skip both |
+| **Game Center** | Leave unchecked |
+| **In-App Purchases** | None |
+| **Category** | Sports |
+| **Price** | Free |
+| **Availability** | United States — **plus Ghana if you want it.** No longer blocked by code: migration `0011` is applied and squads carry their own timezone. It is a territory tick now |
+| **Release** | **Manually release this version** |
+
+**Age rating:** answer honestly. The app carries user-generated names and squad names, and has
+reporting, blocking and operator suspension — that combination is what Guideline 1.2 asks about, and
+you can answer it truthfully.
 
 ---
 

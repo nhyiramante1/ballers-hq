@@ -1,6 +1,7 @@
 import type { MyProfile } from '@campus-ball/shared/contract';
 import {
   COMMUNITY_STANDARDS_URL,
+  COPYRIGHT_URL,
   PRIVACY_URL,
   SUPPORT_URL,
 } from '@campus-ball/shared/config';
@@ -356,6 +357,16 @@ export default function AccountScreen() {
           label="Community standards"
           tone="secondary"
           onPress={() => { void openExternal(COMMUNITY_STANDARDS_URL); }}
+        />
+        {/*
+          Last of the four, because it is the one somebody reaches for least often — and present at
+          all because the app is built on what players write. The site page states who owns that;
+          leaving it only on the website would mean the answer exists where nobody thinks to look.
+        */}
+        <ActionButton
+          label="Copyright"
+          tone="secondary"
+          onPress={() => { void openExternal(COPYRIGHT_URL); }}
         />
       </View>
 

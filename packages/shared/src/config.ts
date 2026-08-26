@@ -60,6 +60,13 @@ export const SITE_URL = "https://ball.nhyiramante.com";
 export const PRIVACY_URL = `${SITE_URL}/privacy`;
 export const SUPPORT_URL = `${SITE_URL}/support`;
 export const COMMUNITY_STANDARDS_URL = `${SITE_URL}/community-standards`;
+/**
+ * **Owner unfroze this file for the addition, 2026-08-25.** Community standards says what conduct
+ * is not allowed; this says who owns what — which matters here because the product runs on things
+ * players write. Reachable from Account beside the other three, so the answer is in the app rather
+ * than only on the site somebody would have to think to visit.
+ */
+export const COPYRIGHT_URL = `${SITE_URL}/copyright`;
 
 /**
  * **The reachable human, which App Review requires and a portfolio link is not.**
