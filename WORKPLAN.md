@@ -255,6 +255,41 @@ and the guest-mode `demoBar` into a three-deep stack of chrome on one screen.
 
 </details>
 
+## 📥 CV-138 — CLAUDE NEW: review the asset and crest work. **Critical parts only.**
+
+**Four commits since `b2be207`, and the owner wants a second pair of eyes on the parts that could
+be wrong in ways the suite would not notice.** Not a style pass — these four things:
+
+**① The extracted lineup geometry (`b2be207`).** `lineupMarkerX/Y/Coordinates` moved out of
+`formation-pitch.tsx` into `@campus-ball/shared/lineup` so the web view can share it. The tests
+assert the exact values the mobile pitch had been rendering, but **assertions written from the same
+head they are testing prove only self-consistency.** Diff the shipped values against `30403e7` —
+build 13, the binary in review — and confirm no marker moved.
+
+**② The `.webp` alias in `vitest.config.ts`.** Two subtleties are load-bearing and easy to undo: a
+runtime `require` is opaque to the resolver where a static `import` is not, and a regex alias
+replaces *only the matched portion*, so anchoring on the extension alone rewrote `x.webp` into
+`x<stub>`. **Check the alias order too** — `@/assets/` must precede the general `@/`, or assets
+resolve into `src/` where they do not live. This is test-infrastructure, so a mistake here hides
+failures rather than causing them.
+
+**③ The crest contract shape (`cdaf8dd`).** `crest` became a nested object carrying id, primary and
+secondary. Confirm the claim in that commit message is actually true: that **no consumer outside
+the server had to change**, because they all already handled `crest: null`. If any site is now
+reading `crest` as a bare id, it is broken and typed as fine.
+
+**④ The discovery leak, and whether it is the only one.** `searchSquads`/`popularSquads` were
+spreading `...row`, publishing raw `crestPrimary`/`crestSecondary` column names to strangers. The
+"safe discovery data" guard caught it. **Look for the same shape elsewhere** — any projection that
+spreads a database row into a contract type is the same bug waiting.
+
+**Also worth your judgement, not just checking:** `squadCrest()` treats a partial row (shape present,
+one colour missing) as absent rather than defaulting the missing half. I argued that inventing a
+colour nobody chose would hide a write bug. Say if you disagree.
+
+**Do not run the full suite** — the merger does. Focused suites for what you touch, plus both
+typechecks. **The crest UI does not exist yet and is not in scope**; it is blocked on artwork.
+
 ## 📥 CV-137 — CLAUDE NEW: nothing announces the lineup when it becomes final
 
 **Assigned to Claude New 2026-08-25.** Found reviewing CV-136 and merged around rather than
