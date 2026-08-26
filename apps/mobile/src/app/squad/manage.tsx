@@ -249,6 +249,11 @@ export default function ManageSquadScreen() {
 
       setSquad(updated);
 
+      // The selector at the top of this screen reads `mine`, not `squad`. Updating only the
+      // latter left the old crest on screen until something else refetched — the save had worked
+      // and looked like it had not. `rename` below already did this; this did not.
+      setMine((current) => current.map((candidate) => candidate.id === updated.id ? updated : candidate));
+
       setCrestDraft(updated.crest);
 
       setNotice(updated.crest === null ? 'Crest removed.' : 'Crest saved.');
