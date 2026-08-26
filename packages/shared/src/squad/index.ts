@@ -1,4 +1,4 @@
-import { CREST_COLOUR, SQUAD_CREST } from "../types";
+import { CREST_COLOUR, CREST_COLOUR_HEX, SQUAD_CREST, type CrestColour } from "../types";
 import type { SquadCrestChoice } from "../contract";
 /**
  * The squad handle — the thing people search for and join by.
@@ -162,4 +162,31 @@ export function squadCrest(
   return shape !== null && one !== null && two !== null
     ? { id: shape, primary: one, secondary: two }
     : null;
+}
+
+/**
+ * The neutral a crest is drawn on, chosen from the crest's own primary colour.
+ *
+ * **The palette gets to be saturated because this exists.** Legibility has to be solved somewhere:
+ * solving it in the paint is what produced thirteen muted mid-tones and made pure white and pure
+ * black impossible, because a colour that must clear a threshold on both a near-black and a
+ * near-white background can only ever be mid-grey-ish. Solving it here costs nothing — the plate
+ * is picked *per crest*, so white gets a dark backing and black gets a light one and neither has
+ * to compromise.
+ *
+ * Keyed to the primary rather than to the theme on purpose: a theme-dependent plate would flip
+ * under somebody's phone setting and a crest that reads as dark-on-light for one member would read
+ * as light-on-dark for another. **A crest is an identity and should look the same to everybody.**
+ *
+ * The two neutrals are near-black and near-white rather than pure, so that a pure white or pure
+ * black *emblem* still has an edge against its own plate.
+ */
+export function crestPlate(primary: CrestColour): string {
+  const hex = CREST_COLOUR_HEX[primary];
+  const channel = (at: number) => {
+    const value = parseInt(hex.slice(at, at + 2), 16) / 255;
+    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance = 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
+  return luminance > 0.4 ? "#171d1a" : "#eef2f0";
 }

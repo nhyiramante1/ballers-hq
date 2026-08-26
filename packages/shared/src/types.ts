@@ -59,57 +59,70 @@ export type Team = (typeof TEAM)[number];
  * initials, and the picker is an offer rather than a required step in creating a squad.
  */
 /**
- * **The colours a squad may paint its crest in — 2026-08-26.**
+ * The crest palette — **kit colours, not dashboard colours.**
  *
- * **A curated set, not a colour picker,** for the same reason `TEAM_COLOUR` is six values rather
- * than a wheel: every one of these is checked to stay legible against *both* theme backgrounds
- * (`#0f1612` and `#eaf0ed`), so no combination can produce a crest that vanishes on somebody's
- * phone. A free hex field cannot promise that, and the person picking would not find out until
- * another member with the other theme could not see their squad.
+ * The first version of this list was chosen by running every candidate against a WCAG contrast
+ * threshold on both theme backgrounds and keeping whatever passed. That is a rule about *text*,
+ * and a crest is not text — but applying it here forced all thirteen into a narrow mid band
+ * (every colour landed between 36% and 61% lightness) and left the whole set reading as muted
+ * approximations: a brick that was meant to be red, a dusty blue that was meant to be royal.
+ * Worse, `white` and `black` came out as `#f4f4f2` and `#141a16`, both tinted green because they
+ * were derived from the theme's neutrals, when what was asked for was pure.
  *
- * The gold is darker than the app's own `warning` amber for exactly that reason — `#f9b64f` scores
- * 1.87 against the light background, which is not a colour, it is an absence.
+ * These are saturated and span the full lightness range, because that is what a football crest
+ * looks like. **Legibility is the mark's job, not the palette's** — `SquadCrestMark` backs the
+ * emblem with a plate chosen from the crest's own primary, so pure white and pure black are both
+ * safe without either being diluted. Solving it in the paint cost every colour its character;
+ * solving it in the backing costs nothing.
  *
- * **White and black are the exception, added on the owner's call 2026-08-26**, and they break the
- * rule above knowingly. Each fails contrast against one theme, so a crest using *only* white or
- * only black would vanish for half the squad. They are here because black-and-white is one of
- * football's defining kit traditions and a palette without it reads as incomplete — and because a
- * crest always carries two colours, so the pairing is what has to work, not each colour alone. The
- * picker draws the live result for exactly this reason: it is the thing that makes an unwise pair
- * visible before it is saved rather than after.
+ * **White and black lead the list** — owner's call. They are the two most-wanted crest colours and
+ * they were buried at the end.
  */
 export const CREST_COLOUR = [
-  "crimson",
-  "royal",
-  "forest",
-  "navy",
-  "sky",
-  "violet",
-  "orange",
-  "teal",
-  "rose",
-  "slate",
-  "gold",
   "white",
   "black",
+  "crimson",
+  "royal",
+  "gold",
+  "forest",
+  "sky",
+  "orange",
+  "violet",
+  "teal",
+  "rose",
+  "navy",
+  "slate",
 ] as const;
 export type CrestColour = (typeof CREST_COLOUR)[number];
 
 /** The hex each crest colour paints as. One source, so mobile and web cannot disagree. */
 export const CREST_COLOUR_HEX: Record<CrestColour, string> = {
-  crimson: "#c62b3f",
-  royal: "#2f6fd0",
-  forest: "#2e8b52",
-  navy: "#3a4d80",
-  sky: "#47a8d8",
-  violet: "#7a4fb5",
-  orange: "#e2662a",
-  teal: "#2aa198",
-  rose: "#d95f8a",
-  slate: "#6b7a8f",
-  gold: "#a8791a",
-  white: "#f4f4f2",
-  black: "#141a16",
+  white: "#ffffff",
+  black: "#000000",
+  crimson: "#e0102a",
+  royal: "#1a56db",
+  gold: "#f5b312",
+  forest: "#0e9f4a",
+  sky: "#17aee6",
+  orange: "#f2650f",
+  violet: "#7d2ae8",
+  teal: "#04a99b",
+  rose: "#ec3f86",
+  navy: "#10205c",
+  slate: "#64748b",
+};
+
+/**
+ * The pair a crest starts on when somebody picks a shape before picking any colours.
+ *
+ * Named rather than indexed into `CREST_COLOUR`. The previous version read `CREST_COLOUR[0]` and
+ * `CREST_COLOUR[3]`, which quietly made the default a function of the list's *order* — so
+ * reordering the palette to put white and black first would have silently changed what every new
+ * crest starts as. Two separate decisions deserve two separate declarations.
+ */
+export const CREST_DEFAULT = { primary: "crimson", secondary: "white" } as const satisfies {
+  primary: CrestColour;
+  secondary: CrestColour;
 };
 
 export const SQUAD_CREST = [

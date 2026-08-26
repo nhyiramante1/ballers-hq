@@ -1,6 +1,7 @@
-import { CREST_COLOUR_HEX, SQUAD_CREST, CREST_COLOUR, type CrestColour, type SquadCrest } from '@campus-ball/shared';
+import { CREST_COLOUR_HEX, SQUAD_CREST, CREST_COLOUR, CREST_DEFAULT, type CrestColour, type SquadCrest } from '@campus-ball/shared';
 import type { SquadCrestChoice } from '@campus-ball/shared/contract';
 import { initialsFor } from '@campus-ball/shared/avatar';
+import { crestPlate } from '@campus-ball/shared/squad';
 import { Image } from 'expo-image';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -87,20 +88,37 @@ export function SquadCrestMark({ name, crest, size = 40 }: {
     );
   }
   const art = CREST_ART[crest.id];
+  /**
+   * **The plate is what lets the palette be saturated** — see `crestPlate`. Without it, every
+   * colour had to survive both theme backgrounds on its own, which is what flattened the palette
+   * into mid-tones and made pure white and pure black unusable. Inset so the emblem sits *on* the
+   * plate rather than bleeding off its edge, which is what makes it read as a badge.
+   */
+  const plate = crestPlate(crest.primary);
   return (
-    <View aria-hidden style={{ width: size, height: size }}>
-      <Image
-        source={art.secondary as never}
-        style={styles.layer}
-        contentFit="contain"
-        tintColor={CREST_COLOUR_HEX[crest.secondary]}
-      />
-      <Image
-        source={art.primary as never}
-        style={styles.layer}
-        contentFit="contain"
-        tintColor={CREST_COLOUR_HEX[crest.primary]}
-      />
+    <View
+      aria-hidden
+      style={[styles.plate, {
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: plate,
+        borderColor: theme.border,
+      }]}>
+      <View style={{ width: size * 0.72, height: size * 0.72 }}>
+        <Image
+          source={art.secondary as never}
+          style={styles.layer}
+          contentFit="contain"
+          tintColor={CREST_COLOUR_HEX[crest.secondary]}
+        />
+        <Image
+          source={art.primary as never}
+          style={styles.layer}
+          contentFit="contain"
+          tintColor={CREST_COLOUR_HEX[crest.primary]}
+        />
+      </View>
     </View>
   );
 }
@@ -127,8 +145,8 @@ export function SquadCrestPicker({ name, value, onChange, disabled = false }: {
   // are as good as any and the person changes them in the next breath.
   const withShape = (id: SquadCrest): SquadCrestChoice => ({
     id,
-    primary: value?.primary ?? CREST_COLOUR[0],
-    secondary: value?.secondary ?? CREST_COLOUR[3],
+    primary: value?.primary ?? CREST_DEFAULT.primary,
+    secondary: value?.secondary ?? CREST_DEFAULT.secondary,
   });
 
   return (
@@ -189,9 +207,17 @@ export function SquadCrestPicker({ name, value, onChange, disabled = false }: {
                   accessibilityState={{ selected }}
                   disabled={disabled}
                   onPress={() => onChange({ ...value, [slot]: colour as CrestColour })}
+                  /*
+                    **Every swatch carries a border, not just the selected one.** The border used
+                    to be `transparent` at rest, which was survivable while the palette was all
+                    mid-tones and stopped being survivable the moment pure white and pure black
+                    joined it: an unbordered white swatch is invisible on the light theme and an
+                    unbordered black one is invisible on the dark. Selection is shown by the
+                    border's *colour*, and the width never changes, so nothing reflows on tap.
+                  */
                   style={[styles.swatch, {
                     backgroundColor: CREST_COLOUR_HEX[colour],
-                    borderColor: selected ? theme.text : 'transparent',
+                    borderColor: selected ? theme.text : theme.border,
                   }]}
                 />
               );
@@ -205,6 +231,7 @@ export function SquadCrestPicker({ name, value, onChange, disabled = false }: {
 
 const styles = StyleSheet.create({
   fallback: { alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
+  plate: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, overflow: 'hidden' },
   layer: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
   picker: { gap: Spacing.two },
   previewRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },

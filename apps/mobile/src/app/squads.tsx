@@ -2,15 +2,15 @@ import type { PlayerSummary, Squad, SquadInvitation } from '@campus-ball/shared/
 import { deviceTimeZone } from '@campus-ball/shared/time';
 import { ApiClientError } from '@campus-ball/shared/mock';
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import type { SquadCrestChoice } from '@campus-ball/shared/contract';
 
-import { SquadCrestPicker } from '@/components/squad/squad-crest';
+import { SquadCrestMark, SquadCrestPicker } from '@/components/squad/squad-crest';
 
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { Screen } from '@/components/ui/screen';
-import { Radius, Spacing } from '@/constants/theme';
+import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
 import {
@@ -51,6 +51,10 @@ export default function SquadsScreen() {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SquadSearchRow[]>([]);
   const [searching, setSearching] = useState(false);
+  // The term the results on screen belong to, or null before the first search. `results.length
+  // === 0` alone cannot tell "found nothing" from "has not looked yet", and the screen previously
+  // rendered the same emptiness for both — owner-reported.
+  const [searchedTerm, setSearchedTerm] = useState<string | null>(null);
   const [newName, setNewName] = useState('');
   const [newCrest, setNewCrest] = useState<SquadCrestChoice | null>(null);
   const [pending, setPending] = useState(false);
@@ -83,6 +87,7 @@ export default function SquadsScreen() {
     setError(null);
     try {
       setResults(markJoined(await api.searchSquads(term), mine));
+      setSearchedTerm(term);
     } catch (caught) {
       setError(caught instanceof ApiClientError ? caught.message : 'Could not search squads.');
     } finally {
@@ -162,20 +167,29 @@ export default function SquadsScreen() {
     try {
       await api.createSquad({ name: newName.trim(), crest: newCrest, timezone: deviceTimeZone() ?? undefined });
       setNewName('');
+      setNewCrest(null);
       await loadMine();
     } catch (caught) {
       setError(caught instanceof ApiClientError ? caught.message : 'Could not create that squad.');
     } finally {
       setPending(false);
     }
-  }, [api, newName, loadMine]);
+  // `newCrest` belongs in here. Without it this closure kept whatever crest was set the last time
+  // the *name* changed, so choosing a shape and then hitting Create — without touching the name
+  // again — saved the stale value. Owner-reported as "creating a squad doesn't always save the set
+  // icon", and it would have looked intermittent because it depended entirely on which of the two
+  // fields you touched last.
+  }, [api, newName, newCrest, loadMine]);
 
   const field = { borderColor: theme.border, color: theme.text };
+  const card = { backgroundColor: theme.backgroundElement, borderColor: theme.border };
 
   return (
     <Screen>
-      <ThemedText type="caption" themeColor="primary">SQUADS</ThemedText>
-      <ThemedText type="title">Your squads</ThemedText>
+      <View style={styles.heading}>
+        <ThemedText type="caption" themeColor="primary">SQUADS</ThemedText>
+        <ThemedText type="title">Your squads</ThemedText>
+      </View>
 
       {error && <ThemedText themeColor="warning">{error}</ThemedText>}
       {leftNotice && <ThemedText themeColor="textSecondary">{leftNotice}</ThemedText>}
@@ -188,15 +202,22 @@ export default function SquadsScreen() {
         feature you are not using is the stranded-label mistake CV-51's mount already paid for.
       */}
       {invitations.length > 0 && (
-        <View style={styles.section}>
+        <View style={[styles.card, card]}>
           <ThemedText type="section">Invitations</ThemedText>
-          {invitations.map((invitation) => (
-            <View key={invitation.id} style={styles.section}>
-              <ThemedText>{invitation.squad.name}</ThemedText>
-              <ThemedText type="caption" themeColor="textSecondary">
-                {invitation.invitedByName} asked you to join
-              </ThemedText>
-              <View style={styles.row}>
+          {invitations.map((invitation, index) => (
+            <View
+              key={invitation.id}
+              style={[styles.entry, index > 0 && styles.entryRuled, { borderColor: theme.divider }]}>
+              <View style={styles.entryMain}>
+                <SquadCrestMark name={invitation.squad.name} crest={invitation.squad.crest} size={40} />
+                <View style={styles.entryCopy}>
+                  <ThemedText numberOfLines={1}>{invitation.squad.name}</ThemedText>
+                  <ThemedText type="caption" themeColor="textSecondary">
+                    {invitation.invitedByName} asked you to join
+                  </ThemedText>
+                </View>
+              </View>
+              <View style={styles.entryActions}>
                 <ActionButton label="Join" disabled={pending}
                   onPress={() => { void respond(invitation.id, true); }} />
                 <ActionButton label="No thanks" tone="secondary" disabled={pending}
@@ -207,19 +228,28 @@ export default function SquadsScreen() {
         </View>
       )}
 
-      <View style={styles.section}>
+      <View style={[styles.card, card]}>
+        <ThemedText type="section">In your squads</ThemedText>
         {mine.length === 0
-          ? <ThemedText themeColor="textSecondary">You are not in a squad yet.</ThemedText>
-          : mine.map((squad) => (
-            <View key={squad.id} style={styles.section}>
-              <View style={styles.row}>
-                <View>
-                  <ThemedText>{squad.name}</ThemedText>
+          ? <ThemedText type="small" themeColor="textSecondary">You are not in a squad yet.</ThemedText>
+          : mine.map((squad, index) => (
+            <View
+              key={squad.id}
+              style={[styles.entry, index > 0 && styles.entryRuled, { borderColor: theme.divider }]}>
+              <View style={styles.entryMain}>
+                {/*
+                  **The crest, in the one place squads are listed.** It shipped as something you
+                  could set and then never see: this row rendered two lines of text, so the only
+                  proof a crest existed was the picker you chose it in.
+                */}
+                <SquadCrestMark name={squad.name} crest={squad.crest} size={44} />
+                <View style={styles.entryCopy}>
+                  <ThemedText numberOfLines={1}>{squad.name}</ThemedText>
                   <ThemedText type="caption" themeColor="textSecondary">
                     {squad.memberCount} {squad.memberCount === 1 ? 'member' : 'members'}
                   </ThemedText>
                 </View>
-                <View style={styles.row}>
+                <View style={styles.entryMain}>
                   {/*
                     **Invite lived here and was removed — owner's call, 2026-08-24.** It called
                     `listPlayers()` and rendered every account in the system with an Ask button,
@@ -236,70 +266,121 @@ export default function SquadsScreen() {
                   {/* Absent on the legacy squad — `canLeaveSquad` is the constant the server
                       refuses on, so the control cannot offer what the server would reject. */}
                   {/*
-                    **Tones, and a way back out — owner 2026-08-25.**
+                    **Quiet at rest, loud once armed — owner-reported 2026-08-26.**
 
-                    Leaving is amber at rest and red once armed. It used to be `secondary` then
-                    `warning`, which said "ordinary control" about the one action here that
-                    removes you from a squad, and then said "risk" about the confirmation that
-                    actually performs it. Green means live, amber means risk, red means danger —
-                    so an armed, irreversible leave is the red case, not the amber one.
+                    Leaving used to be a full `ActionButton` in amber *at rest*, which made the
+                    largest, brightest element on a screen about belonging to squads the control
+                    for abandoning one — louder than the squad names it sat beside. The tone was
+                    right (leaving is a risk) and the weight was wrong. `RowAction` keeps the tap
+                    target and drops the fill; the moment it arms, the row swaps in a real
+                    `danger` button, because then it *is* the thing the screen is for.
 
-                    **The confirmation had no exit**, which is the same trap `manage.tsx` fixed
-                    for Remove member: once armed, the only ways out were completing a leave you
-                    may have opened by accident, or navigating away. Cancel appears only while
-                    armed, so the resting row keeps its single control.
+                    **The confirmation had no exit** before 2026-08-25, the same trap `manage.tsx`
+                    fixed for Remove member: once armed, the only ways out were completing a leave
+                    you may have opened by accident, or navigating away.
                   */}
-                  {leaving === squad.id && (
-                    <ActionButton
-                      label="Cancel"
-                      tone="secondary"
+                  {leaving !== squad.id && (
+                    <RowAction
+                      label="Leave"
+                      accessibilityLabel={`Leave ${squad.name}`}
                       disabled={pending}
-                      accessibilityLabel={`Cancel leaving ${squad.name}`}
-                      onPress={() => setLeaving(null)}
+                      onPress={() => { void leave(squad.id); }}
                     />
                   )}
-                  <ActionButton
-                    label={leaving === squad.id ? 'Tap again to leave' : 'Leave'}
-                    tone={leaving === squad.id ? 'danger' : 'warning'}
-                    disabled={pending}
-                    onPress={() => { void leave(squad.id); }}
-                  />
                 </View>
               </View>
+              {/*
+                Arming drops to its own line rather than widening the row: two controls beside a
+                crest and a name squeezed the name to nothing on a phone, and the name is the
+                thing you are confirming *about*.
+              */}
+              {leaving === squad.id && (
+                <View style={styles.entryActions}>
+                  <ActionButton
+                    label="Tap again to leave"
+                    tone="danger"
+                    disabled={pending}
+                    accessibilityLabel={`Confirm leaving ${squad.name}`}
+                    onPress={() => { void leave(squad.id); }}
+                  />
+                  <ActionButton
+                    label="Cancel"
+                    tone="secondary"
+                    disabled={pending}
+                    accessibilityLabel={`Cancel leaving ${squad.name}`}
+                    onPress={() => setLeaving(null)}
+                  />
+                </View>
+              )}
             </View>
           ))}
       </View>
 
-      <View style={styles.section}>
+      <View style={[styles.card, card]}>
         <ThemedText type="section">Find a squad</ThemedText>
-        <TextInput
-          accessibilityLabel="Search squads"
-          autoCapitalize="none"
-          value={query}
-          onChangeText={setQuery}
-          onSubmitEditing={() => { void search(); }}
-          returnKeyType="search"
-          placeholder="Squad name"
-          placeholderTextColor={theme.textSecondary}
-          style={[styles.field, field]}
-        />
-        <ActionButton label={searching ? 'Searching…' : 'Search'} onPress={() => { void search(); }} />
-        {results.map((row) => (
-          <View key={row.id} style={styles.row}>
-            <View>
-              <ThemedText>{row.name}</ThemedText>
-              <ThemedText type="caption" themeColor="textSecondary">
-                {row.memberCount} {row.memberCount === 1 ? 'member' : 'members'}
-              </ThemedText>
+        {/*
+          Field and button on one line. A full-width primary button under the field made searching
+          look like the most important thing this screen does, competing with Create for the one
+          primary a screen is allowed — and the keyboard's own search key already submits.
+        */}
+        <View style={styles.searchRow}>
+          <TextInput
+            accessibilityLabel="Search squads"
+            autoCapitalize="none"
+            value={query}
+            onChangeText={setQuery}
+            onSubmitEditing={() => { void search(); }}
+            returnKeyType="search"
+            placeholder="Squad name"
+            placeholderTextColor={theme.textSecondary}
+            style={[styles.field, styles.searchField, field]}
+          />
+          <ActionButton
+            label={searching ? 'Searching…' : 'Search'}
+            disabled={searching}
+            onPress={() => { void search(); }}
+          />
+        </View>
+        {/*
+          **A search that found nothing has to say so** — owner-reported 2026-08-26. Rendering no
+          rows is the same picture as not having searched yet, so a miss looked like a broken
+          screen. Gated on `searchedTerm` rather than on the field's contents, and it quotes the
+          term that was actually sent, so it cannot report a miss for something half-typed.
+        */}
+        {!searching && searchedTerm !== null && results.length === 0 && (
+          <ThemedText type="small" themeColor="textSecondary">
+            No squads found for “{searchedTerm}”.
+          </ThemedText>
+        )}
+        {results.map((row, index) => (
+          <View
+            key={row.id}
+            style={[styles.entry, index > 0 && styles.entryRuled, { borderColor: theme.divider }]}>
+            <View style={styles.entryMain}>
+              <SquadCrestMark name={row.name} crest={row.crest} size={40} />
+              <View style={styles.entryCopy}>
+                <ThemedText numberOfLines={1}>{row.name}</ThemedText>
+                <ThemedText type="caption" themeColor="textSecondary">
+                  {row.memberCount} {row.memberCount === 1 ? 'member' : 'members'}
+                </ThemedText>
+              </View>
+              {row.joined
+                ? <ThemedText type="caption" themeColor="textSecondary">Joined</ThemedText>
+                : (
+                  <RowAction
+                    label="Join"
+                    tone="primary"
+                    accessibilityLabel={`Join ${row.name}`}
+                    disabled={pending}
+                    onPress={() => { void join(row.id); }}
+                  />
+                )}
             </View>
-            {row.joined
-              ? <ThemedText type="caption" themeColor="textSecondary">Joined</ThemedText>
-              : <ActionButton label="Join" disabled={pending} onPress={() => { void join(row.id); }} />}
           </View>
         ))}
       </View>
 
-      <View style={styles.section}>
+      <View style={[styles.card, card]}>
         <ThemedText type="section">Start a squad</ThemedText>
         <TextInput
           accessibilityLabel="New squad name"
@@ -326,8 +407,75 @@ export default function SquadsScreen() {
   );
 }
 
+/**
+ * A control that sits *inside* a row, beside the content it acts on.
+ *
+ * **`ActionButton` is the wrong shape here, and that was this page's loudest problem.** It is a
+ * 48pt filled slab built to be the one thing a screen is for, and a list handed one to every row —
+ * so `Leave`, in amber, at rest, was the largest element on a screen about belonging to squads.
+ *
+ * Sized to its text with a hairline border instead of a fill, while keeping the full tappable
+ * height: `MinTouchTarget` is the floor, so this is quieter without being harder to hit.
+ */
+function RowAction({ label, tone = 'secondary', disabled, accessibilityLabel, onPress }: {
+  label: string;
+  tone?: 'secondary' | 'primary';
+  disabled?: boolean;
+  accessibilityLabel: string;
+  onPress: () => void;
+}) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled: Boolean(disabled) }}
+      disabled={disabled}
+      style={(state) => [
+        styles.rowAction,
+        { borderColor: tone === 'primary' ? theme.primary : theme.border },
+        (state.pressed || disabled) && styles.dimmed,
+      ]}
+      onPress={onPress}>
+      <ThemedText type="smallBold" themeColor={tone === 'primary' ? 'primary' : 'textSecondary'}>
+        {label}
+      </ThemedText>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  section: { gap: Spacing.one },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  heading: { gap: Spacing.half },
+  /**
+   * **Each job gets a surface.** The sections used to be headings in one flat column with
+   * identical weight and nothing between them, so "squads you are in", "squads you could join"
+   * and "start a new one" read as one continuous run of controls. A panel per section is the
+   * cheapest thing that says these are separate jobs.
+   */
+  card: {
+    borderWidth: 1,
+    borderRadius: Radius.lg,
+    padding: Spacing.three,
+    gap: Spacing.two,
+  },
+  entry: { gap: Spacing.two },
+  // A rule between entries, never above the first — a line directly under the section heading
+  // would read as a second heading rule.
+  entryRuled: { borderTopWidth: 1, paddingTop: Spacing.two },
+  entryMain: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  // `flex: 1` with `minWidth: 0` so a long squad name truncates instead of pushing the control off
+  // the row — which is what `numberOfLines={1}` on the name is there to complete.
+  entryCopy: { flex: 1, minWidth: 0, gap: Spacing.half },
+  entryActions: { flexDirection: 'row', gap: Spacing.two },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  searchField: { flex: 1, minWidth: 0 },
   field: { borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: 12, paddingVertical: 12 },
+  rowAction: {
+    minHeight: MinTouchTarget,
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.two,
+    borderWidth: 1,
+    borderRadius: Radius.md,
+  },
+  dimmed: { opacity: 0.58 },
 });
