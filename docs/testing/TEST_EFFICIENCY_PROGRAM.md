@@ -104,6 +104,20 @@ assuming configuration means collection.
 Batch 0 exits only when both owners agree that the measurements are reproducible and every later
 optimization has a before value.
 
+The classification and timing contract is recorded in
+`docs/testing/BATCH_0_CLASSIFICATION.md`. It is a proposed Batch 1 input until Codex OG completes
+the required cross-review.
+
+Operator commands for inventory drift, audit worksheets, and normalization of the merger's single
+release run are in `docs/testing/BATCH_0_TOOLING.md`.
+
+Codex New's Sol High database evidence map and five proposed pure-to-fast moves are recorded in
+`docs/testing/audits/BATCH_0_DATABASE_AUDIT.md`. They require Codex OG cross-review before any move.
+
+Codex New's review of Codex OG's first non-database audit is held on two corrections in
+`docs/testing/reviews/BATCH_0_NON_DATABASE_AUDIT_REVIEW.md`; no deletion is authorized by either
+audit.
+
 ## Batch 1 — split verification lanes
 
 No test removal. Proposed lanes, subject to Batch 0 evidence:
