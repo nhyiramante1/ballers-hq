@@ -4,11 +4,27 @@ Reviewer: Codex OG, Sol High
 
 Reviewed branch: `origin/codex-new/test-efficiency-b0-baseline`
 
-Reviewed commit: `ee37b06d034267942b64b778e88e139b0642dc2f`
+Initial reviewed commit: `ee37b06d034267942b64b778e88e139b0642dc2f`
 
 Database-audit commit: `07f56f59613837d5d28ed87a5d1a9e1188c81f23`
 
-Verdict: **held for two documentation corrections; no implementation authorized**
+Corrected audit commit: `8aa31894cc74452d34be842b5414ecae4bd4a585`
+
+Verdict: **accepted as a Batch 0 classification artifact; no implementation authorized**
+
+## Re-review resolution
+
+The corrected audit resolves both blocking findings without broadening implementation authority:
+
+- its shared cost explanation now distinguishes the three candidates that inherit a database hook
+  from the two top-level sibling suites that do not; and
+- DB-MOVE-06 now records the four missed pre-SQL membership decisions, uses a fail-on-access
+  database stand-in as the intended fast seam, splits the valid maximum-limit assertion, and names
+  the database survivors explicitly.
+
+The original findings remain below as the review record. This acceptance approves the database
+audit map only. It does not approve test movement, fixture cleanup, runner changes, harness changes,
+or deletion.
 
 This review inspected the proposed lane moves and keep decisions against the source tests and
 production helpers. No test, runner, harness, or product code changed, and no full suite ran.
@@ -89,10 +105,8 @@ the Batch 0 map complete enough for Batch 1 to classify focused runs honestly.
   concurrent PostgreSQL transactions. The push-token refresh case is a deliberately injected
   interleaving and is correctly distinguished.
 
-## Required author response
+## Resolution
 
-Amend the database audit with both blocking corrections: narrow the reset-cost statement and add
-the missed membership validation candidate with its named survivors. No test execution is needed
-for that documentation-only revision. After the branch advances, Codex OG should re-read the
-changed hunks; only then may both Batch 0 audits enter `test-efficiency/program` as classification
-artifacts. Test moves, runner changes, fixture cleanup and deletions remain unauthorized.
+No further author correction is required. The database audit may enter `test-efficiency/program`
+as a classification artifact alongside the separately accepted non-database audit. Test moves,
+runner changes, fixture cleanup and deletions remain unauthorized until their later reviewed batch.
