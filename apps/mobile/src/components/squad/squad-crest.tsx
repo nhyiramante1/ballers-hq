@@ -142,23 +142,32 @@ export function SquadCrestPicker({ name, value, onChange, disabled = false }: {
 }) {
   const theme = useTheme();
   /**
-   * **The strip does two jobs before a crest exists, and one after — owner-reported 2026-08-26.**
+   * **The strip is a gallery of ready-made crests, and it stays one — owner-reported 2026-08-26.**
    *
-   * It used to draw all twelve shapes in one pair, so the first thing anybody saw was twelve red
-   * badges. That answers *"what shapes are there"* and hides the larger half of the question:
-   * thirteen colours in either slot is 156 combinations, and none of them were visible until you
-   * had already committed to a shape and found the colour rows underneath.
+   * It first drew all twelve shapes in a single pair, so the opening view was twelve red badges:
+   * that answers *"what shapes are there"* and hides the larger half, since thirteen colours in
+   * either slot is 156 combinations and none were visible until you had already committed.
    *
-   * So while nothing is chosen, each cell wears its own pair from `CREST_SHOWCASE` and **tapping
-   * adopts that pair** — the cell is a real preview of what you get, not a swatch that lies about
-   * itself. Once a crest exists the strip switches to *your* colours, because the question has
-   * changed: you are no longer asking what is possible, you are comparing shapes in the colours
-   * you picked, and re-colouring the strip then would throw away a choice you already made.
+   * **The first fix then threw the gallery away the instant it was used.** Cells showed their own
+   * pairs only while `value` was null, so the first tap repainted all eleven others in whatever
+   * you had just picked — *"it resets all the other badges to that pair of colours instead of
+   * displaying the options like it did before I clicked"*. The reasoning behind that (once you
+   * have colours, you are comparing shapes in *your* colours) describes a real question, but it is
+   * the second question, and answering it early destroys the answer to the first one. The sampler
+   * is worth more than the comparison, and the large live preview above already answers the
+   * comparison properly.
+   *
+   * So: **an unselected cell always wears its own pair, and the selected cell always wears
+   * yours.** Tapping gives you exactly what the cell shows, which keeps the gallery honest — the
+   * cost is that switching shape after tuning the colour rows adopts the new cell's pair rather
+   * than carrying yours across. That is the right trade while these read as presets; if it starts
+   * to bite, the fix is to track whether the colour rows were touched and carry the pair only
+   * then, rather than to repaint the strip again.
    */
   const cellFor = (id: SquadCrest, index: number): SquadCrestChoice =>
-    value === null
-      ? { id, ...crestShowcase(index) }
-      : { id, primary: value.primary, secondary: value.secondary };
+    value !== null && value.id === id
+      ? { id, primary: value.primary, secondary: value.secondary }
+      : { id, ...crestShowcase(index) };
 
   return (
     <View style={styles.picker}>
