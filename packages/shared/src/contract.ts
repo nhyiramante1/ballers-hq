@@ -554,8 +554,20 @@ export const createSquadInput = z.object({
 export type CreateSquadInput = z.infer<typeof createSquadInput>;
 
 /** Rename changes display data only. The stable search/join handle is never rewritten. */
+/**
+ * The owner-only identity update: the name, and now the crest.
+ *
+ * **One route rather than a third**, because a crest is identity in the same sense a name is —
+ * chosen once, shown everywhere, and the owner's to decide. Visibility earned its own route by
+ * being owner-*or-manager*; this has the same permission as renaming, so splitting it would have
+ * meant two routes with one rule between them.
+ *
+ * `crest` is optional so that sending only a name still means "rename", not "rename and remove the
+ * crest" — a client that predates crests must not silently strip one.
+ */
 export const renameSquadInput = z.object({
   name: z.string().trim().min(2).max(40),
+  crest: squadCrestSchema.nullable().optional(),
 });
 export type RenameSquadInput = z.infer<typeof renameSquadInput>;
 

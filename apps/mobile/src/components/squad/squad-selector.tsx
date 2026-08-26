@@ -1,10 +1,10 @@
-import { initialsFor } from '@campus-ball/shared/avatar';
 import type { Squad } from '@campus-ball/shared/contract';
 import { useState } from 'react';
 import { router } from 'expo-router';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { SquadCrestMark } from '@/components/squad/squad-crest';
 import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -42,7 +42,7 @@ export function SquadSelector({
           { borderColor: theme.border, backgroundColor: theme.backgroundElement },
           pressed && styles.pressed,
         ]}>
-        <SquadAvatar name={selected.name} />
+        <SquadCrestMark name={selected.name} crest={selected.crest} size={40} />
         <View style={styles.copy}>
           {/*
             **Weight, not size — owner 2026-08-25: "a little bit more bold".** This is the squad
@@ -102,7 +102,7 @@ export function SquadSelector({
                         },
                         pressed && styles.pressed,
                       ]}>
-                      <SquadAvatar name={squad.name} />
+                      <SquadCrestMark name={squad.name} crest={squad.crest} size={40} />
                       <View style={styles.copy}>
                         <ThemedText themeColor={isSelected ? 'primary' : 'text'}>{squad.name}</ThemedText>
                         <ThemedText type="small" themeColor="textSecondary">{count}</ThemedText>
@@ -160,16 +160,6 @@ function squadMemberLabel(squad: Squad): string {
 }
 
 /** Reserved avatar slot: initials today, a squad image when the contract gains one. */
-function SquadAvatar({ name }: { name: string }) {
-  const theme = useTheme();
-  return (
-    <View
-      aria-hidden
-      style={[styles.avatar, { backgroundColor: theme.backgroundSelected, borderColor: theme.border }]}>
-      <ThemedText type="smallBold" themeColor="textSecondary">{initialsFor(name)}</ThemedText>
-    </View>
-  );
-}
 
 const styles = StyleSheet.create({
   squadName: { fontWeight: '800' },

@@ -20,6 +20,8 @@ import { readSelectedSquad, writeSelectedSquad } from '@/lib/selected-squad-stor
 import { resolveSelectedSquad, showsSquadSwitcher } from '@/view-models/selected-squad';
 import { tabScreenState } from '@/view-models/tab-screen-state';
 import { squadNameRefusal } from '@campus-ball/shared/squad';
+import type { SquadCrestChoice } from '@campus-ball/shared/contract';
+import { SquadCrestPicker } from '@/components/squad/squad-crest';
 
 export function manageSquadForegroundState({
   loading,
@@ -76,6 +78,12 @@ export function RemoveMemberButton({ confirming, disabled, onPress }: {
   );
 }
 
+/** Two crests are the same when the shape and both colours are. Null equals null. */
+function sameCrest(a: SquadCrestChoice | null, b: SquadCrestChoice | null): boolean {
+  if (a === null || b === null) return a === b;
+  return a.id === b.id && a.primary === b.primary && a.secondary === b.secondary;
+}
+
 export default function ManageSquadScreen() {
   const api = useMatchApi();
   const theme = useTheme();
@@ -102,6 +110,7 @@ export default function ManageSquadScreen() {
   const [showAllMembers, setShowAllMembers] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const [squadName, setSquadName] = useState('');
+  const [crestDraft, setCrestDraft] = useState<SquadCrestChoice | null>(null);
   const [showArchive, setShowArchive] = useState(false);
   const [archiveAcknowledged, setArchiveAcknowledged] = useState(false);
   const [pending, setPending] = useState(false);
@@ -116,6 +125,7 @@ export default function ManageSquadScreen() {
     ]);
     setSquad(selected);
     setSquadName(selected.name);
+    setCrestDraft(selected.crest);
     setMembers(roster);
     setPendingInvitations(invitations);
   }, [api]);
@@ -217,6 +227,45 @@ export default function ManageSquadScreen() {
     } finally { setPending(false); }
   }
 
+  /**
+
+   * Saves the crest through the same PATCH the rename uses — see `renameSquadInput`. The name is
+
+   * sent unchanged because the route owns both halves of the squad's identity; sending the crest
+
+   * alone would have meant a second route with an identical permission rule.
+
+   */
+
+  async function saveCrest() {
+
+    if (!squad) return;
+
+    setNotice(null); setError(null); setPending(true);
+
+    try {
+
+      const updated = await api.renameSquad(squad.id, { name: squad.name, crest: crestDraft });
+
+      setSquad(updated);
+
+      setCrestDraft(updated.crest);
+
+      setNotice(updated.crest === null ? 'Crest removed.' : 'Crest saved.');
+
+    } catch (caught) {
+
+      setError(caught instanceof ApiClientError ? caught.message : 'Could not save the crest.');
+
+    } finally {
+
+      setPending(false);
+
+    }
+
+  }
+
+
   async function rename() {
     if (!squad || !squad.isOwner) return;
     const refusal = squadNameRefusal(squadName);
@@ -227,6 +276,7 @@ export default function ManageSquadScreen() {
       const updated = await api.renameSquad(squad.id, { name: squadName.trim() });
       setSquad(updated);
       setSquadName(updated.name);
+      setCrestDraft(updated.crest);
       setMine((current) => current.map((candidate) => candidate.id === updated.id ? updated : candidate));
       setNotice(`Squad renamed to ${updated.name}.`);
     } catch (caught) {
@@ -529,6 +579,24 @@ export default function ManageSquadScreen() {
                   borderColor: theme.border,
                   backgroundColor: theme.background,
                 }]}
+              />
+              {/*
+                **Beside the name, because a crest is identity in the same sense.** Both are
+                owner-only, both are what a squadmate sees before anything else, and both go
+                through the same PATCH — so putting the crest anywhere else on this screen would
+                have implied a different permission than it has.
+              */}
+              <SquadCrestPicker
+                name={squad.name}
+                value={crestDraft}
+                onChange={setCrestDraft}
+                disabled={pending || squad.isArchived}
+              />
+              <ActionButton
+                label={pending ? 'Saving…' : 'Save crest'}
+                tone="secondary"
+                disabled={pending || squad.isArchived || sameCrest(crestDraft, squad.crest)}
+                onPress={() => { void saveCrest(); }}
               />
               <ActionButton
                 label={pending ? 'Saving…' : 'Save squad name'}

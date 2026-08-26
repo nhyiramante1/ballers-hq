@@ -3,6 +3,9 @@ import { deviceTimeZone } from '@campus-ball/shared/time';
 import { ApiClientError } from '@campus-ball/shared/mock';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
+import type { SquadCrestChoice } from '@campus-ball/shared/contract';
+
+import { SquadCrestPicker } from '@/components/squad/squad-crest';
 
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
@@ -49,6 +52,7 @@ export default function SquadsScreen() {
   const [results, setResults] = useState<SquadSearchRow[]>([]);
   const [searching, setSearching] = useState(false);
   const [newName, setNewName] = useState('');
+  const [newCrest, setNewCrest] = useState<SquadCrestChoice | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
@@ -156,7 +160,7 @@ export default function SquadsScreen() {
     setPending(true);
     setError(null);
     try {
-      await api.createSquad({ name: newName.trim(), timezone: deviceTimeZone() ?? undefined });
+      await api.createSquad({ name: newName.trim(), crest: newCrest, timezone: deviceTimeZone() ?? undefined });
       setNewName('');
       await loadMine();
     } catch (caught) {
@@ -304,6 +308,17 @@ export default function SquadsScreen() {
           placeholder="Mandem FC"
           placeholderTextColor={theme.textSecondary}
           style={[styles.field, field]}
+        />
+        {/*
+          **Offered during creation, never required.** `newCrest` starts null and stays null unless
+          somebody taps — a squad made without touching this shows its initials, which is the same
+          state every squad that predates crests is in.
+        */}
+        <SquadCrestPicker
+          name={newName.trim() === '' ? 'New squad' : newName}
+          value={newCrest}
+          onChange={setNewCrest}
+          disabled={pending}
         />
         <ActionButton label="Create squad" disabled={pending} onPress={() => { void create(); }} />
       </View>

@@ -336,8 +336,9 @@ const styles = StyleSheet.create({
   jerseyWrap: { position: 'absolute', left: 17, top: 1, width: 38, height: 34 },
   jersey: { width: 38, height: 33, position: 'relative', alignItems: 'center', justifyContent: 'center' },
   jerseyArt: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
-  // Nudged down so it lands on the back of the shirt rather than over the collar.
-  jerseyNumber: { marginTop: 4, color: '#12331e', fontSize: 11, lineHeight: 13, fontWeight: '900' },
+  // Sits on the back of the shirt: below the collar, above the hem. Owner moved it up a
+  // point on 2026-08-26 — it was reading low against the shoulders.
+  jerseyNumber: { marginTop: 1, color: '#12331e', fontSize: 11, lineHeight: 13, fontWeight: '900' },
   playerName: { position: 'absolute', left: 1, right: 1, top: 36, color: '#ffffff', fontSize: 10, lineHeight: 12, fontWeight: '800', textAlign: 'center', textShadowColor: '#07180d', textShadowRadius: 3 },
   ratingText: { position: 'absolute', right: 2, top: 27, color: 'rgba(255,255,255,0.78)', fontSize: 7, lineHeight: 9, fontWeight: '900' },
   viewerMark: { position: 'absolute', right: -5, top: 0, width: 15, height: 15, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: '#f7dd42', borderWidth: 1, borderColor: '#8c7400' },

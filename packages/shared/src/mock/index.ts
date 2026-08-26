@@ -1632,6 +1632,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       if (normalizeSquadHandle(name) === "") {
         throw new ApiClientError("validation_failed", "That name has no letters or numbers in it");
       }
+      if (parsed.data.crest !== undefined) squad.crest = parsed.data.crest ?? null;
       squad.name = name;
       return toSquad(squad, state.currentUserId);
     },

@@ -60,16 +60,35 @@ export async function renameSquad(
     if (squad.archivedAt !== null) {
       throw new ApiError("squad_archived", "This squad has been archived");
     }
-    if (squad.name === name) return memberSquadView(tx, squad, args.ownerId, "owner");
+    // `undefined` means the caller did not mention the crest, so leave it exactly as it is;
+    // `null` is an explicit "use initials". The two must not collapse into one.
+    const crestTouched = args.input.crest !== undefined;
+    const nextCrest = args.input.crest ?? null;
+    if (squad.name === name && !crestTouched) return memberSquadView(tx, squad, args.ownerId, "owner");
 
-    await tx.update(squads).set({ name }).where(eq(squads.id, args.squadId));
+    await tx.update(squads).set({
+      name,
+      ...(crestTouched ? {
+        crest: nextCrest === null ? null : nextCrest.id,
+        crestPrimary: nextCrest === null ? null : nextCrest.primary,
+        crestSecondary: nextCrest === null ? null : nextCrest.secondary,
+      } : {}),
+    }).where(eq(squads.id, args.squadId));
     await tx.insert(events).values({
       kind: "squad.renamed",
       matchId: null,
       userId: args.ownerId,
       payload: { squadId: args.squadId, before: squad.name, after: name },
     });
-    return memberSquadView(tx, { ...squad, name }, args.ownerId, "owner");
+    return memberSquadView(tx, {
+      ...squad,
+      name,
+      ...(crestTouched ? {
+        crest: nextCrest === null ? null : nextCrest.id,
+        crestPrimary: nextCrest === null ? null : nextCrest.primary,
+        crestSecondary: nextCrest === null ? null : nextCrest.secondary,
+      } : {}),
+    }, args.ownerId, "owner");
   });
 }
 
