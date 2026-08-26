@@ -259,10 +259,20 @@ export async function createSquad(
         throw new ApiError("validation_failed", "A squad with that name already exists");
       }
 
+      // CV-138 review finding: this insert never wrote a submitted crest at all, so the
+      // picker's choice was silently discarded on every real creation while the mock (which
+      // does `crest: input.crest ?? null`) worked fine — the exact "mock agreed with the
+      // mistake" shape this board has been burned by before. `input.crest` is already a
+      // validated `SquadCrestChoice | null | undefined` by the time it reaches here; the HTTP
+      // boundary's `parseJson` rejects an unrecognised shape before this function ever runs.
+      const crest = args.input.crest ?? null;
       const [squad] = await tx.insert(squads).values({
         name,
         normalizedHandle: handle,
         createdBy: args.userId,
+        crest: crest === null ? null : crest.id,
+        crestPrimary: crest === null ? null : crest.primary,
+        crestSecondary: crest === null ? null : crest.secondary,
         // Resolved, never taken as given. The client offers its own zone and this is the only
         // place that decides whether it is usable; an unusable one seats the squad in the
         // default rather than refusing a creation over a field nobody was asked to fill in.

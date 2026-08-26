@@ -137,6 +137,7 @@ describe("popularSquads", () => {
       id,
       name: `Squad ${id}`,
       handle: `squad-${id}`,
+      crest: null,
       createdBy: seed.currentUserId,
       memberIds: Array.from({ length: memberCount }, (_, index) => `member-${id}-${index}`),
       memberRoles: {},
@@ -154,7 +155,7 @@ describe("popularSquads", () => {
       ...seed.matches[0]!,
       id: matchId,
       slug: matchId,
-      squad: { id: squadId, name: `Squad ${squadId}`, timezone: "America/Detroit" },
+      squad: { id: squadId, name: `Squad ${squadId}`, timezone: "America/Detroit", crest: null },
     });
   }
 
@@ -237,6 +238,23 @@ describe("createSquad", () => {
     });
     const mine = await api.listMySquads();
     expect(mine.map((entry) => entry.handle)).toContain("monday-5v5s");
+  });
+
+  /**
+   * CV-138 review: the real server's `createSquad` insert never wrote a submitted crest at
+   * all — this mock path already did, which is exactly the "mock agrees with the mistake"
+   * shape this board has been burned by before. Pinned here so the two cannot drift apart
+   * again silently.
+   */
+  it("persists a crest offered at creation, rather than discarding it", async () => {
+    const api = createMockApi();
+
+    const squad = await api.createSquad({
+      name: "Crested FC",
+      crest: { id: "lion", primary: "crimson", secondary: "gold" },
+    });
+
+    expect(squad.crest).toEqual({ id: "lion", primary: "crimson", secondary: "gold" });
   });
 
   /**
@@ -375,7 +393,7 @@ describe("squad lifecycle", () => {
       status: "pending",
       view: {
         id: "invitation-archived",
-        squad: { id: squad.id, name: squad.name, handle: squad.handle, memberCount: 1 },
+        squad: { id: squad.id, name: squad.name, handle: squad.handle, crest: squad.crest, memberCount: 1 },
         invitedByName: "Owner",
         createdAt: "2026-08-20T12:00:00.000Z",
       },
@@ -444,7 +462,7 @@ describe("joinSquad", () => {
       status: "pending",
       view: {
         id: "private-invitation",
-        squad: { id: squad.id, name: squad.name, handle: squad.handle, memberCount: squad.memberIds.length },
+        squad: { id: squad.id, name: squad.name, handle: squad.handle, crest: squad.crest, memberCount: squad.memberIds.length },
         invitedByName: "Owner",
         createdAt: seed.now.toISOString(),
       },
