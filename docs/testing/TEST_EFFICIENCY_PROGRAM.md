@@ -44,10 +44,12 @@ codex-new/test-efficiency-b1-runner
 codex-og/test-efficiency-b1-fast-tests
 ```
 
-The other owner reviews each branch before it enters the program line. At major milestones and
-before the final merge, a third independent merger/reviewer runs the release gate. Only that
-merger/reviewer runs the full suite; authors run targeted tests and scoped typechecks. This avoids
-paying for the same serial gate twice.
+The other owner reviews each cohesive implementation batch before it enters the program line.
+Do not turn planning, helper construction, configuration, focused tests, and documentation into
+separate review rounds when they belong to one rollback boundary. At major milestones and before
+the final merge, a third independent merger/reviewer checks the integrated result. Only the
+designated merger/reviewer runs the full suite; authors run targeted tests and scoped typechecks.
+This avoids repeatedly rebuilding the same context or paying for the same serial gate twice.
 
 Product work continues on `main`. At batch boundaries, merge current `origin/main` into the
 program branch and resolve drift there. Do not rebase or force-push the shared program line. Do
@@ -67,6 +69,49 @@ is recorded.
 - High author / High reviewer: any test deletion or harness-level change.
 
 The profile is selected per batch, not fixed for the entire program.
+
+## Review cadence and batch sizing
+
+**Standing owner decision: review at risk boundaries, not workflow stages.** The default unit of
+review is a complete, cohesive implementation batch. A batch may contain its plan-derived config,
+helper scripts, focused tests, command wiring, evidence, and documentation when they implement one
+risk theme and can be reverted together. Preserve intelligible commits inside the branch so an
+individual mechanism can still be reverted or investigated without repeating the review.
+
+The normal path is:
+
+1. Use Medium for inventories, written plans, mechanical analysis, and already-decided rewrites.
+   These artifacts do not receive their own High review unless they change the risk contract.
+2. Implement the whole bounded batch before requesting review. The author runs targeted tests,
+   scoped typechecks, collection checks, and mutation probes required by that batch, never the
+   full release suite.
+3. Use one strong High cross-review on the finished branch. The reviewer checks the interactions
+   across the complete diff, may fix small bounded findings on the review branch, and runs the
+   batch's single integrated release gate when the batch requires one.
+4. Return major structural findings to the author as one consolidated review. Do not create a new
+   review round for every small correction; re-review the corrected branch as a whole.
+5. Group later consolidation work by behavior area rather than by individual test. A typical
+   redundancy batch should cover a coherent slice and roughly 10–20 candidates when the evidence
+   remains understandable, with one review for the group.
+6. Run an independent High milestone review after several related batches, when a batch changes a
+   program invariant, and before proposing the program for `main`.
+
+An additional pre-implementation High gate is required only when the proposed batch crosses one
+of these boundaries:
+
+- a test will stop being collected, move lanes, or be deleted;
+- runner or parity behavior could create a false-green release result;
+- database concurrency, transaction, fixture, or harness semantics will change;
+- schema, migration, production data, deployment, secrets, or security boundaries are involved;
+- the work no longer fits one clear rollback boundary.
+
+For those cases, record the invariant and rollback boundary before coding, then still wait until
+the cohesive implementation is complete for the main cross-review. Do not subdivide the review
+unless the reviewer finds that the batch itself is too broad to reason about safely.
+
+For Batch 1 specifically, its accepted design is the pre-implementation gate. Configuration,
+collection parity, root commands, focused helper tests, and evidence should now be implemented as
+one batch and reviewed once at completion. They do not need separate intermediate reviews.
 
 ## Batch 0 — baseline and classification
 
