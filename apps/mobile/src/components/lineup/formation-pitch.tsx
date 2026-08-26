@@ -2,6 +2,8 @@ import { START_RATING, type Position, type Team } from '@campus-ball/shared';
 import type { MatchPlayer, TeamColours } from '@campus-ball/shared/contract';
 import type { ReactNode } from 'react';
 import { Image } from 'expo-image';
+import turfDark from '@/assets/images/pitch-turf-dark.webp';
+import turfLight from '@/assets/images/pitch-turf-light.webp';
 import jerseyBlack from '@/assets/images/jersey/black.webp';
 import jerseyBlue from '@/assets/images/jersey/blue.webp';
 import jerseyGreen from '@/assets/images/jersey/green.webp';
@@ -16,6 +18,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { lineupMarkerCoordinates, type LineupMarker } from '@campus-ball/shared/lineup';
 import { TEAM_COLOUR_STYLE } from '@/components/lineup/team-colours';
 import { useLineupDragGesture } from '@/components/lineup/use-lineup-drag-gesture';
+import { useThemePreference } from '@/providers/theme-preference-provider';
 
 const PITCH = '#174a2b';
 const LINE = 'rgba(245, 247, 239, 0.64)';
@@ -74,6 +77,7 @@ export function FormationPitch({
   playerInteraction?: (player: MatchPlayer) => PlayerMarkerInteraction;
   teamColours?: TeamColours;
 }) {
+  const { mode } = useThemePreference();
   const assigned = players.filter(isAssigned);
   const ready = generated && assigned.length > 0;
   const density = formationDensity(assigned.length);
@@ -82,6 +86,22 @@ export function FormationPitch({
     <View
       accessibilityLabel={editing ? `Manual lineup pitch with ${assigned.length} assigned players` : ready ? `Generated lineup with ${assigned.length} players` : 'Lineup not generated'}
       style={[styles.pitch, !ready && !editing && styles.pitchPending]}>
+      {/*
+        **Real turf behind the markings — 2026-08-26.** The pitch was a flat `#174a2b` rectangle;
+        this is a photograph of mown grass at the same 68:105 proportions.
+
+        **The lines stay vector on top, deliberately.** Marker positions are percentages that
+        assume a true top-down pitch, and `PitchMarkings` draws the boxes those percentages refer
+        to. Art carrying its own painted lines could never land on the same figures, so a player
+        would drift off the box they are supposed to be standing in. The image supplies grass and
+        nothing else.
+      */}
+      <Image
+        source={(mode === 'dark' ? turfDark : turfLight) as never}
+        style={styles.turf}
+        contentFit="cover"
+        transition={0}
+      />
       <PitchMarkings />
       {overlay}
       {(ready || editing) && assigned.map((player) => (
@@ -265,6 +285,8 @@ const styles = StyleSheet.create({
     backgroundColor: PITCH,
   },
   pitchPending: { aspectRatio: 1.25 },
+  // Behind the markings and the markers, filling the pitch box exactly.
+  turf: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
   outerLine: { position: 'absolute', inset: 8, borderWidth: 1.5, borderColor: LINE },
   halfway: { position: 'absolute', left: 8, right: 8, top: '50%', borderTopWidth: 1.5, borderColor: LINE },
   centreCircle: {

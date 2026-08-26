@@ -7,6 +7,12 @@ import { describe, expect, it, vi } from 'vitest';
 // module load — so this suite fails at *collection* without the mock, not at any assertion.
 // Same trap and same fix as roster-row.test.tsx and rating-crest.test.tsx.
 vi.mock('expo-image', () => ({ Image: 'Image' }));
+// This suite invokes the component as a plain function rather than rendering it, so React's
+// hook dispatcher is absent and any `useContext` throws. The pitch reads the theme to choose
+// its turf variant; the value it gets does not matter here, only that asking does not crash.
+vi.mock('@/providers/theme-preference-provider', () => ({
+  useThemePreference: () => ({ mode: 'dark' }),
+}));
 
 import { FormationPitch, compactPreferredPosition, type PlayerMarkerInteraction } from './formation-pitch';
 
@@ -36,8 +42,11 @@ describe('FormationPitch editing layers', () => {
       players: [], viewerId: null, generated: false, editing: true,
     }) as ReactElement<{ children: ReactElement[] }>;
 
-    expect(Children.toArray(editing.props.children)).toHaveLength(1);
-    expect(Children.toArray(pending.props.children)).toHaveLength(2);
+    // Turf + markings while editing; turf + markings + the "not ready" copy when pending. Both
+    // counts gained one on 2026-08-26 when the flat green rectangle became a grass image — the
+    // difference between them is what this asserts, and that is unchanged.
+    expect(Children.toArray(editing.props.children)).toHaveLength(2);
+    expect(Children.toArray(pending.props.children)).toHaveLength(3);
   });
 
   it('keeps tactical-zone hit targets behind directly interactive player markers', () => {
