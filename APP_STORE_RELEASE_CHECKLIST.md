@@ -1,8 +1,9 @@
 # Calvin Ballers — public App Store release checklist
 
-**Status:** parked release plan, owner-directed on 2026-08-22. This file is a checklist, not
-authorization to deploy, write production data, spend an EAS build, submit to App Review, or
-release the app. Re-check Apple's live requirements when the release candidate is ready.
+**Status:** **submitted to App Review 2026-08-26** — build 13 (commit `30403e7`), version 1.0.0,
+manual release selected. Apple's own estimate is up to 48 hours. This file stops being a plan for
+getting *to* submission and becomes the list for what still has to happen **after** an approval
+email arrives — most importantly the geofence bypass below, which is deliberately still on.
 
 ## Release decisions already made
 
@@ -283,6 +284,24 @@ before the RC      bypass OFF — permanently, and it stays off through Gate 6 a
 **Why this is worth the scheduling effort:** proving the fence during the beta means a failure has a
 whole build cycle to be fixed in. Discovering it at Gate 6 leaves only quota slot 15 — the single
 contingency — to absorb both the fix and a new binary.
+
+**⚠️ What actually happened, 2026-08-26 — this plan changed and the file must say so.** Build 13 was
+Production check-ins require location verification.
+real venue can still complete the check-in flow — see the Notes text in
+`APP_STORE_SUBMISSION_ANSWERS.md` §4, which tells the reviewer exactly that. The on-site proof this
+section describes **has not happened yet.**
+
+**The action this leaves, and it is the single highest-priority item once approval lands:**
+
+- [ ] The moment Apple's approval email arrives — **before release, not after** — set
+      Production check-ins require location verification.
+- [ ] Run the on-site protocol above for real: check in from inside the radius (succeeds, no
+      "recorded without a location check" notice), then from 300 m+ outside it (refused)
+- [ ] Only then release the version manually
+
+Shipping with the bypass still on is the one mistake here with no second chance — a check-in that
+never verifies location contradicts the location justification already given to Apple, and there is
+no way to patch it without a new build and a new review.
 - [ ] Freeze feature work; permit only reviewed release-blocking corrections.
 - [ ] Build from clean, current `origin/main`, record the source commit and use the production
   EAS profile with auto-submit.
