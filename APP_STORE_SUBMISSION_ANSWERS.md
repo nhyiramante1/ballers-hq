@@ -153,19 +153,133 @@ both delegate to "the contact method on the support page", so all three resolve 
 
 ---
 
-## 4 · Reviewer package
+## 4 · App Review Information — the form, field by field
 
-- **Dedicated review account** with seeded squads and matches. Keep it, the backend and its data
-  live for the whole review.
-- **Review Notes** must give exact steps for: sign in, open the seeded match, RSVP, the guest flow,
-  lineup, notifications, and account deletion. **Explain the multi-participant behaviour** — a lone
-  reviewer cannot manufacture a second player, a lock, or a scheduled reminder.
-- **Screenshots:** 5–6 iPhone, fictional identities only. Suggested order — Home, match/RSVP,
-  lineup, Squad, Call Ball, Profile/Account.
+**This section is the one that does not fit the app**, and the mismatch is not cosmetic.
+
+### Sign-In Information — **leave "Sign-in required" unchecked**
+
+The form asks for a **user name and password**. *Calvin Ballers has neither.* Authentication is
+**Sign in with Apple and Google only** — `sign-in.tsx` offers those two and nothing else, and there
+is no email/password path anywhere in the product. There is no credential that could be typed into
+those boxes.
+
+**Do not paste a Google account's password in there.** Google routinely blocks a sign-in from an
+unfamiliar device and network, which is exactly what an App Review machine is, and a reviewer who
+cannot get past a Google challenge files a Guideline 2.1 rejection for a login that "does not work".
+
+**The app already has the answer, and it was built for this.** `Browse as guest` runs the entire
+product against `createReviewFixtureState` — a complete fictional world of squads, players and
+matches. Every screen and every action is reachable without an account. That is what makes the
+credential fields unnecessary rather than merely inconvenient, and it must be stated in the Notes
+so a reviewer finds it on the first screen instead of hunting for a login.
+
+**Sign in with Apple also works with the reviewer's own Apple ID**, in one tap, creating a real
+account. Say so — it costs nothing and answers the question before it is asked.
+
+### Contact Information
+
+| Field | Value |
+|---|---|
+| First / Last name | Nhyira Mante |
+| Phone number | *(a number you will actually answer — Apple calls it for expedite requests)* |
+| Email | `nhyiramante1@gmail.com` |
+
+### Notes — paste this
+
+> **No account is needed to review this app.** On the first screen, tap **"Browse as guest"**. That
+> opens the complete app against a fictional squad — every screen, every action, nothing real.
+>
+> If you would rather use a real account, **Sign in with Apple** works with your own Apple ID in one
+> tap. We deliberately provide no username/password because the app has no password login: Apple and
+> Google are the only sign-in methods.
+>
+> **What a single reviewer cannot produce, and why:** this is a group app. A match locks when enough
+> people confirm, teams are generated from a confirmed roster, and reminders fire on a schedule
+> before kickoff. One person cannot manufacture a second player, a lock, or a scheduled
+> notification. The guest world is pre-populated so all of it can be seen without waiting.
+>
+> **Location** is requested only when a player taps Check in, and only to confirm they are at the
+> match venue. It is never collected in the background. During review the venue check is relaxed so
+> check-in can be exercised from anywhere; the app says on screen when a check-in was recorded
+> without a location check.
+>
+> **Account deletion** is in the app: Profile → Account → Delete account. It removes the account and
+> its data, and the session is refused immediately afterwards.
+>
+> **Notifications** are match-related only — a match filling, a lineup becoming final, a reminder
+> before kickoff. There is no marketing push.
+
+### Attachment
+
+Optional, and skip it. A demo video is worth attaching **only** if review comes back asking how a
+group behaviour works — that is the one thing screenshots cannot show.
+
+### App Store Version Release — **keep "Manually release this version"**
+
+Already selected in the form, and it is the right choice for a reason beyond caution:
+Production check-ins require location verification.
+be turned **off** before real players rely on it. Manual release is what puts that switch between
+approval and availability instead of after it.
 
 ---
 
-## 5 · Things to say out loud before submitting
+## 5 · Copyright and the app name
+
+### The ASC copyright field — required, and currently unrecorded
+
+App Information asks for **Copyright**. Apple's format is a year and the rights holder, with no
+symbol:
+
+```
+2026 Nhyira Mante
+```
+
+Use the legal person or entity that owns the work. If a company is ever formed for this, that field
+changes and the App Store listing is the record of who owns the app.
+
+### A copyright page on the site — worth it, and it is not the same question
+
+`ball.nhyiramante.com` serves privacy, support and community standards. A copyright/terms page is
+**not required by Apple** for a free app with no subscriptions, so this is a product decision rather
+than a submission blocker. What makes it worth writing is user-generated content: squad names, match
+notes, guest names and ratings are all written by players, and nothing currently states who owns
+them, what you may do with them, or that you may remove them. Community standards says what is *not
+allowed*; it does not say who owns what.
+
+### "Calvin" — the real question is affiliation, not the word
+
+**This is worth taking seriously and I am not a lawyer; treat the below as what to check rather than
+an answer.**
+
+The risk is **not** that a university name is unusable. It is that an app called *Calvin Ballers*,
+serving Calvin students, can read as an **official or endorsed** Calvin University app. Trademark
+law generally permits naming an institution to describe who something is for; what it does not
+permit is implying sponsorship. Apple has its own version of this in **Guideline 5.2.1**, and a
+reviewer who believes the app trades on an institution's name can ask for proof of permission.
+
+**What actually reduces the risk, in order of effort:**
+
+1. **Use no Calvin marks** — no university logo, no crest, no official colour scheme, nothing that
+   makes the resemblance visual as well as verbal. Check the icon and the screenshots against this.
+2. **State the negative, plainly**, in the App Store description and on the support page: *"Not
+   affiliated with, endorsed by, or sponsored by Calvin University."* A disclaimer does not defeat a
+   trademark claim on its own, but it is the difference between a misunderstanding and a
+   representation.
+3. **Read Calvin's trademark/licensing policy.** Most universities publish one and many permit
+   student and unofficial use with conditions. That page is the fastest way to a real answer.
+4. **Ask them.** A short email to the university's marketing or licensing office costs a week and
+   settles it permanently — worth doing *before* the name is on the store, because renaming after
+   launch costs the identity you have built.
+
+**Renaming is cheap if it comes to that, and worth knowing now:** `APP_NAME` is a single constant in
+`packages/shared/src/config.ts` and everything user-facing derives from it. **`BUNDLE_ID` is
+permanent** once the app exists in App Store Connect — but it is already `com.nhyiramante.realballers`
+and says nothing about Calvin, so a rename would not force a new app record.
+
+---
+
+## 6 · Things to say out loud before submitting
 
 Production check-ins require location verification.
 at the pitch can exercise the flow. The app now says so on screen when a check-in was recorded
