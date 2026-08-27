@@ -67,7 +67,7 @@ export default function ReportScreen() {
   }
 
   return (
-    <Screen>
+    <Screen presentedAsModal>
       <BackButton />
       <ThemedText type="caption" themeColor="primary">SAFETY</ThemedText>
       <ThemedText type="title">Report {params.label || 'content'}</ThemedText>
