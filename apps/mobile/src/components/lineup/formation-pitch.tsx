@@ -184,7 +184,7 @@ function PlayerMarker({
       <Pressable
         accessibilityRole={interaction ? 'button' : undefined}
         accessibilityLabel={`${compactLineupName(player.displayName)}, rating ${player.rating ?? START_RATING}, prefers ${preferredPosition ?? 'no position'}${isViewer ? ', you' : ''}`}
-        accessibilityHint={interaction ? 'Press and hold, then drag to another tactical position; or tap and then tap a position.' : undefined}
+        accessibilityHint={interaction ? 'Press and hold, then drag left or right for precise placement; or tap and then tap a position to append.' : undefined}
         accessibilityState={interaction ? { selected: interaction.selected } : undefined}
         onPress={interaction?.onPress}
         style={[

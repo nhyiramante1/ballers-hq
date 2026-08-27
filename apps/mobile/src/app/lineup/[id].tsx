@@ -21,6 +21,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { loadFailureMessage } from '@/view-models/load-failure';
 import {
   dragGhostPoint,
+  lineupDropPlacement,
   lineupTargetFromKey,
   lineupTargetKey,
   lineupTargetKeyAt,
@@ -129,7 +130,7 @@ function DraggablePlayerCard({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${compactLineupName(player.displayName)}, ${subtitle}`}
-          accessibilityHint="Press and hold, then drag to a lineup section; or tap and then tap a section."
+          accessibilityHint="Press and hold, then drag left or right for precise placement; or tap and then tap a section to append."
           accessibilityState={{ selected }}
           onPress={onPress}
           style={({ pressed }) => [
@@ -190,9 +191,9 @@ export default function LineupEditorScreen() {
   const balanced = Math.abs((teamCounts[0] ?? 0) - (teamCounts[1] ?? 0)) <= 1;
   const saveReady = complete && balanced;
 
-  function placePlayer(playerId: string, target: Target) {
+  function placePlayer(playerId: string, target: Target, insertionIndex?: number) {
     if (!assignments) return;
-    setAssignments(placeLineupPlayer(assignments, playerId, target));
+    setAssignments(placeLineupPlayer(assignments, playerId, target, insertionIndex));
     setSelectedPlayerId(null);
     setBuilderNotice(null);
   }
@@ -201,12 +202,14 @@ export default function LineupEditorScreen() {
     const point = Platform.OS === 'web' && webDragPoint.current
       ? webDragPoint.current
       : { x: pageX, y: pageY };
-    const target = lineupTargetFromKey(lineupTargetKeyAt(dragTargetRects.current, point.x, point.y));
-    if (!target) {
+    const placement = assignments
+      ? lineupDropPlacement(dragTargetRects.current, assignments, playerId, point.x, point.y)
+      : null;
+    if (!placement) {
       setBuilderNotice('Drop the player inside a labelled pitch zone.');
       return;
     }
-    placePlayer(playerId, target);
+    placePlayer(playerId, placement.target, placement.insertionIndex);
   }
 
   async function beginDrag(
@@ -352,7 +355,7 @@ export default function LineupEditorScreen() {
       )}
       <ThemedText themeColor="textSecondary">
         {complete
-          ? 'Press and hold a player, then drag onto a pitch zone or between the team sections below. Every move updates the formation.'
+          ? 'Press and hold a player, then drag left or right within a pitch zone or team section to set their order. Tapping a section appends.'
           : `Assign every player to Green or White and a pitch section. Press and hold a card to drag it. ${unassigned.length} left.`}
       </ThemedText>
 
@@ -527,7 +530,9 @@ export default function LineupEditorScreen() {
               {positions.map((position) => {
                 const target = { team, position };
                 const key = lineupTargetKey(target);
-                const rows = assignments.filter((assignment) => assignment.team === team && assignment.slot.position === position);
+                const rows = assignments
+                  .filter((assignment) => assignment.team === team && assignment.slot.position === position)
+                  .sort((left, right) => left.slot.ordinal - right.slot.ordinal || left.playerId.localeCompare(right.playerId));
                 const active = draggingPlayerId !== null && hoveredTargetKey === key;
                 return (
                   <View

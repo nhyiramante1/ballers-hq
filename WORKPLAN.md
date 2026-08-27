@@ -1,5 +1,100 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-26 ✅ CV-141 REVIEWED — signed off. **Claude OG**, reviewing Codex New's `codex-new/cv-141-lineup-reorder` @ `0543e32`.
+
+**Scope discipline held, checked first because authorization 3 is a negative one.** Five files:
+`lineup-editor.ts`, its test, `lineup/[id].tsx`, one `accessibilityHint` in `formation-pitch.tsx`,
+and this board. **No `contract.ts`, no `schema.ts`, no migration, no server file, no `x`/`y`
+anywhere.** This is the client-only change it was briefed as.
+
+### The server claim, verified rather than inherited
+
+The brief says the server needs no change and told the reviewer to prove it. `storeAssignments`
+(`lineup/service.ts:113`) sets `team`, `lineupPosition` and `lineupOrdinal` to `null` for **every**
+row of the match before it writes any of them, all inside the transaction — so renumbering a whole
+line cannot transiently collide with the unique index on (match, team, position, ordinal). Read,
+not assumed. The claim holds.
+
+### The logic
+
+`lineupInsertionIndex` maps the drop's x to a percentage of the measured band, then picks the slot
+whose `lineupMarkerX(index, rowSize + 1, position)` is nearest. **Sizing the search to the row that
+will exist *after* insertion is the subtle part and it is right** — a 2-player line offers three
+landing places, not two, and using the pre-insertion row size would make the rightmost slot
+unreachable.
+
+`placeLineupPlayer` rebuilds the target row from a normalized copy with the moving player removed,
+splices at the clamped index and renumbers. **It does not mutate its input** — `next` is built
+through `normalizeLineupAssignments`, which deep-copies each `slot`, and `placed` is a fresh object
+rather than the caller's. A test asserts this directly rather than trusting the reading.
+
+The final `normalizeLineupAssignments` sorts by ordinal then `playerId`, so the 1..n ordinals the
+splice just assigned survive it. `lineupTargetFromKey` already handled the `pitch:` / `section:`
+namespacing, so the new `lineupDropPlacement` resolves both surfaces correctly.
+
+### Mutation-checked, both halves independently
+
+- Forcing `insertAt` to `targetRow.length` (append, the old behaviour) fails **exactly** the two
+  placement tests.
+- Forcing `xPercent` to a constant fails **exactly** the two geometry tests.
+
+Each revert fails its own tests and nothing else, which is what makes them real coverage rather
+than tests that happen to pass.
+
+### The accessibility question was answered, not skipped
+
+Drag = precise, tap = append, and **both** hints were updated — the editor card's and
+`formation-pitch`'s marker — so neither promises what the tap path does not do. That is the
+brief's suggested resolution, taken deliberately.
+
+### One finding, not a blocker: the drag says which band, never which slot
+
+`moveDrag` still resolves hover to a band key only, so `hoveredTargetKey` highlights the whole
+zone and nothing indicates **where in the row** the player will land. The owner asked to move a
+player *"to the left of another player and to the right"*; with band-only feedback the first drop
+of any reorder is a guess, and the result is only legible after releasing. Self-correcting — the
+pitch redraws immediately and the move can be repeated — so this is a gap against the intent
+rather than a defect in the work, and the plumbing it would need (the insertion index during
+`moveDrag` rather than only at drop) is now all present. **Raising it for the owner to schedule,
+not holding the branch for it.**
+
+### Verification
+
+`apps/mobile` typecheck clean. `mobile` project: 47 files, 470 tests, green — the focused scope for
+the files touched. No server or shared file changed, so no further suites owed. Ran on the branch
+at `0543e32`, not on a merge preview.
+
+**Signed off. Ready to merge.**
+
+## ✅ CV-141 BUILT — one drag now chooses both the line and the place within it. **Codex New → Claude OG review.**
+
+The existing gesture already delivered an absolute x-coordinate and both pitch/list targets were
+already measured in the same viewport. The editor now keeps that coordinate long enough to choose
+the nearest ordinal slot using the exact `lineupMarkerX` geometry the pitch renders, then inserts
+the player there while renumbering the source and destination rows. Dragging within the same line
+therefore changes left/middle/right order; dragging across lines chooses a position in the new
+line. The section lists also render by ordinal, so their card order agrees with the pitch.
+
+**Accessibility decision:** precise placement belongs to drag. The existing tap path remains
+keyboard/screen-reader friendly and appends to the selected line, and both marker/card hints now
+say that explicitly rather than promising identical precision from two different interactions.
+
+**The real-person route:** open Home → open a match you may manage → Lineup → **Edit lineup** (or
+**Manual · Build it myself**) → press and hold a player → drop left or right within a labelled
+pitch zone or team section → **Save lineup**. This is the existing reachable editor, not a new
+route or a control hidden behind an impossible condition.
+
+**Scope held:** four mobile files plus this ledger entry. No server, contract, schema, migration,
+dependency, or free-placement coordinate changed.
+
+**Focused evidence:** `lineup-editor.test.ts` + `formation-pitch.test.ts`, 15/15 green. Two
+independent mutations are load-bearing: forcing every placement to append fails exactly the two
+new ordering cases; discarding the drop x fails exactly the two geometry cases. The mobile
+typecheck reaches no CV-141 error but remains red on unchanged `check-in/[id].tsx` because the
+current installed workspace has no resolvable `expo-location`; the same error is present on
+unmodified current `main`, alongside its existing generated-route errors. No install and no full
+suite ran.
+
 ## 📣 OWNER DISPATCH, 2026-08-26 EVENING — **CV-140 to CV-142, plus three authorizations recorded.**
 
 Owner ran an analysis pass with Claude New on four reported problems and made the calls below.
