@@ -5,14 +5,53 @@
  * between the phone and the shared link is a different person as far as the reader is
  * concerned. One rule, two surfaces — the same reason `showsReliabilityMark` moved here.
  *
- * **Placeholders are the normal case, not the exception.** `avatarUrl` is null for every
- * guest, every host-added player, and every fixture in the mock. It is only ever set for
- * an account that signed in with a provider that supplied a picture. So this has to look
- * deliberate rather than like a broken image.
+ * **Placeholders are the normal case, not the exception.** `avatarUrl` is null for every guest
+ * and host-added player, and in production it is only set for an account whose provider supplied
+ * a picture. The fictional demo is intentionally richer and carries private `demo-avatar:`
+ * references resolved only by mobile. The fallback still has to look deliberate rather than like
+ * a broken image everywhere else.
  */
 
 /** Non-letter, non-digit runs, so "Kwame  Osei-Bonsu" and "kwame osei bonsu" agree. */
 const WORDS = /[^\p{L}\p{N}]+/u;
+
+/**
+ * Bundled identities used only by the fictional mobile demo.
+ *
+ * The value travels through the existing nullable `avatarUrl` field so every mock response keeps
+ * one shape. It is deliberately a non-URL scheme: mobile resolves it to a bundled asset, while
+ * web treats it as having no remotely loadable photo and keeps the honest initials fallback.
+ */
+export const DEMO_AVATAR = [
+  "marcus-hale",
+  "danny-okafor",
+  "theo-brandt",
+  "sam-whitaker",
+  "ellis-park",
+  "jonah-reyes",
+  "caleb-nwosu",
+  "isaac-lindqvist",
+  "owen-delgado",
+  "tobias-meyer",
+  "riley-chen",
+  "andre-boone",
+  "miles-ferreira",
+  "gabe-vandermolen",
+] as const;
+
+export type DemoAvatar = (typeof DEMO_AVATAR)[number];
+
+const DEMO_AVATAR_PREFIX = "demo-avatar:";
+
+export function demoAvatarUrl(avatar: DemoAvatar): string {
+  return `${DEMO_AVATAR_PREFIX}${avatar}`;
+}
+
+export function demoAvatarFromUrl(avatarUrl: string | null): DemoAvatar | null {
+  if (avatarUrl === null || !avatarUrl.startsWith(DEMO_AVATAR_PREFIX)) return null;
+  const candidate = avatarUrl.slice(DEMO_AVATAR_PREFIX.length);
+  return DEMO_AVATAR.find((avatar) => avatar === candidate) ?? null;
+}
 
 /**
  * One or two characters for the circle.

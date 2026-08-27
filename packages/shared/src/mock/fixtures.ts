@@ -12,6 +12,7 @@ import type {
 import type { MatchOutcome } from "../reliability";
 import { LEGACY_SQUAD_HANDLE, LEGACY_SQUAD_NAME } from "../squad";
 import { CURRENT_ONBOARDING_VERSION, TIMEZONE } from "../config";
+import { demoAvatarUrl, type DemoAvatar } from "../avatar";
 
 export type MockPlayerFixture = PlayerSummary & {
   /** Private account preference; stripped from roster and player-card responses. */
@@ -255,12 +256,29 @@ const playerSpecs = [
   ["Gabe Vandermolen", "gabev", ["fwd"], 21, "new", []],
 ] as const;
 
+const PLAYER_AVATARS = {
+  "Marcus Hale": "marcus-hale",
+  "Danny Okafor": "danny-okafor",
+  "Theo Brandt": "theo-brandt",
+  "Sam Whitaker": "sam-whitaker",
+  "Ellis Park": "ellis-park",
+  "Jonah Reyes": "jonah-reyes",
+  "Caleb Nwosu": "caleb-nwosu",
+  "Isaac Lindqvist": "isaac-lindqvist",
+  "Owen Delgado": "owen-delgado",
+  "Tobias Meyer": "tobias-meyer",
+  "Riley Chen": "riley-chen",
+  "Andre Boone": "andre-boone",
+  "Miles Ferreira": "miles-ferreira",
+  "Gabe Vandermolen": "gabe-vandermolen",
+} satisfies Record<(typeof playerSpecs)[number][0], DemoAvatar>;
+
 function makePlayers(clock: FixtureClock): MockPlayerFixture[] {
   return playerSpecs.map(([displayName, snapHandle, positions, jerseyNo, badge, pattern], index) => ({
     id: playerIds[index] ?? fixtureId(1, index + 1),
     displayName,
     nickname: null,
-    avatarUrl: null,
+    avatarUrl: demoAvatarUrl(PLAYER_AVATARS[displayName]),
     snapHandle,
     positions: [...positions],
     jerseyNo,
