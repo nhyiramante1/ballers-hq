@@ -1,10 +1,10 @@
 import type { PropsWithChildren, ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
-import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { MaxContentWidth, MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useExperienceMode } from '@/providers/experience-mode-provider';
 import { useThemePreference } from '@/providers/theme-preference-provider';
@@ -20,10 +20,30 @@ type ScreenProps = PropsWithChildren<{
    */
   pinnedHeader?: ReactNode;
   contentStyle?: ViewStyle;
+  /**
+   * **CV-140.** Set by the three routes declared `presentation: 'modal'` in `_layout.tsx`.
+   *
+   * An iOS sheet does not cover the screen, so the presenting screen's `Screen` stays visible
+   * above it — and both render their own chrome. The owner's screenshot of `create` shows two
+   * theme toggles, one dimmed behind the sheet and one on it.
+   *
+   * **A stated fact rather than a route check.** The route knows it is a sheet; `Screen` decides
+   * what a sheet should not repeat. `usePathname()` would put route names inside a UI primitive
+   * and could not be tested without mocking the router.
+   */
+  presentedAsModal?: boolean;
 }>;
 
-export function Screen({ children, scroll = true, scrollEnabled = true, pinnedHeader, contentStyle }: ScreenProps) {
+export function Screen({
+  children,
+  scroll = true,
+  scrollEnabled = true,
+  pinnedHeader,
+  contentStyle,
+  presentedAsModal = false,
+}: ScreenProps) {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const { mode, returnToChoices } = useExperienceMode();
   const { ready: themeReady, persists: themePersists } = useThemePreference();
   const content = <View style={[styles.content, contentStyle]}>{children}</View>;
@@ -49,20 +69,32 @@ export function Screen({ children, scroll = true, scrollEnabled = true, pinnedHe
    * screen. This is `account.tsx`'s own rule — it hides the whole APPEARANCE section for the same
    * reason, because a stranded label is worse than the missing control it advertises.
    *
-   * **Above the guest banner, matching the web bar's ordering** — app chrome first, mode banner
-   * beneath it. Deliberately carries the toggle and nothing else: this bar is paid for on all 20
-   * screens that use `Screen`, and two of them (`match/[id]`, `rate/[id]`) already stack a
-   * `pinnedHeader` under it.
+   * **It no longer rides in a row of its own — CV-140, owner's decision 2026-08-26.** The
+   * argument above accounted for the *height* this bar costs and not for the ~85% of its width
+   * that held nothing: a full-width row containing one right-aligned control, on every screen.
+   * The owner asked for that horizontal band back and chose floating over letting the control
+   * scroll away, so it stays reachable at all times while content renders underneath it.
+   *
+   * **Content passing under it is the intent, not a defect.** Screens open with a left-aligned
+   * eyebrow and title, so the collision surface is small in practice — but a full-width element
+   * at the very top of a screen will slide beneath this button, and that is the trade the
+   * decision buys.
    */
-  const showsThemeControl = themeReady && themePersists;
+  const showsThemeControl = themeReady && themePersists && !presentedAsModal;
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]}>
-      {showsThemeControl && (
-        <View style={styles.appHeader}>
-          <ThemeToggle />
-        </View>
-      )}
+    /*
+      **`bottom` is deliberately absent — CV-140, and this is the whole bottom fix.**
+
+      Padding the bottom edge here shrinks the ScrollView's *frame* so it ends above the home
+      indicator. Nothing can scroll under the tab bar because the scroll view never reaches it —
+      and worse, it double-counts an inset the platform already applies to the content (see the
+      ScrollView below). Dropping the edge lets the view span the full height and hands the
+      inset back to the one layer that knows the bar's real size.
+
+      `top` stays: the owner asked for the toggle's band back, not for content under the notch.
+    */
+    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.safeArea, { backgroundColor: theme.background }]}>
       {/*
         **A chip, not a banner — owner's call 2026-08-26.**
 
@@ -73,12 +105,19 @@ export function Screen({ children, scroll = true, scrollEnabled = true, pinnedHe
 
         The disclosure still has to be honest and always present: App Review is entitled to see
         that the demo is fictional, and so is anybody who opens it. So it stays unconditional and
-        keeps its wording; it just stops dominating. One line, sized to its text, right-aligned
-        beside the theme control rather than above it — the same row, so the chrome above the
-        content is one bar's worth instead of two.
+        keeps its wording; it just stops dominating. One line, sized to its text.
+
+        **Left-aligned since CV-140, and the reason it was ever right-aligned is now gone.** It sat
+        right so it would line up with the theme control in the row above; that control now floats
+        in the top-right corner, so staying right would put the chip directly underneath it. This
+        way the two share one line — disclosure left, control right — instead of colliding.
+
+        **Still rendered inside a modal, unlike the theme control.** A duplicated *control* is a
+        bug; a duplicated *disclosure* is only untidy, and suppressing it would be a decision about
+        what App Review sees. Left for the owner rather than taken here.
       */}
       {mode === 'guest' && (
-        <View style={styles.demoRow}>
+        <View style={[styles.demoRow, showsThemeControl && styles.rowClearsControl]}>
           <View style={[styles.demoChip, { backgroundColor: theme.warning }]}>
             <ThemedText type="caption" style={{ color: theme.onWarning }}>DEMO · FICTIONAL DATA</ThemedText>
             <Pressable
@@ -91,9 +130,16 @@ export function Screen({ children, scroll = true, scrollEnabled = true, pinnedHe
           </View>
         </View>
       )}
+      {/*
+        **The pinned header reserves the corner the floating control occupies — CV-140.**
+        `match/[id]` lays its header out as `justifyContent: 'space-between'`, which puts the
+        status pill hard against the right edge: exactly where the toggle now floats. Content
+        sliding under the control is the intent; *chrome* colliding with it is not, so this row
+        gives up the corner rather than fighting for it.
+      */}
       {pinnedHeader && (
         <View style={[styles.pinned, { backgroundColor: theme.background, borderColor: theme.divider }]}>
-          <View style={styles.pinnedInner}>{pinnedHeader}</View>
+          <View style={[styles.pinnedInner, showsThemeControl && styles.rowClearsControl]}>{pinnedHeader}</View>
         </View>
       )}
       {/*
@@ -119,7 +165,33 @@ export function Screen({ children, scroll = true, scrollEnabled = true, pinnedHe
           showsVerticalScrollIndicator={Platform.OS !== 'web'}
           contentContainerStyle={styles.scrollContent}>{content}</ScrollView>
       ) : (
-        <View style={styles.fixedContent}>{content}</View>
+        /*
+          **The one path that pays its own bottom inset — CV-140.**
+
+          `expo-router`'s native tabs document that *"the first scroll view nested inside a native
+          tabs screen has automatic content inset adjustment enabled"* on iOS, and that Android
+          wraps the screen and applies the bottom inset itself. That is why the branch above adds
+          no padding: the platform already insets the scrollable content, and doing it again here
+          would reserve the bar's height twice and reopen the gap this change closes.
+
+          A non-scrolling screen has no scroll view for that adjustment to apply to, so it takes
+          the inset directly.
+        */
+        <View style={[styles.fixedContent, { paddingBottom: insets.bottom }]}>{content}</View>
+      )}
+      {/*
+        **Last child and absolutely positioned, so it paints over the content rather than beside
+        it.** `pointerEvents="box-none"` on the wrapper matters: the wrapper spans a touch target's
+        worth of the top-right corner, and without it that strip would swallow taps aimed at
+        whatever scrolled underneath.
+
+        `top: 0` is the top of `SafeAreaView`'s *padding* box, which is below the notch — absolute
+        children are positioned against the padding edge, not the border edge.
+      */}
+      {showsThemeControl && (
+        <View pointerEvents="box-none" style={styles.floatingControl}>
+          <ThemeToggle />
+        </View>
       )}
     </SafeAreaView>
   );
@@ -127,12 +199,12 @@ export function Screen({ children, scroll = true, scrollEnabled = true, pinnedHe
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
-  // Right-aligned in its own row so it lines up with the theme control above it, and sized to
-  // the chip rather than to the screen — the whole point is that it stops being a band.
+  // Left-aligned so it shares a line with the floating control instead of sitting under it, and
+  // sized to the chip rather than to the screen — the whole point is that it stops being a band.
   demoRow: {
     width: '100%',
     flexDirection: 'row',
-    justifyContent: 'flex-end',
+    justifyContent: 'flex-start',
     paddingHorizontal: Spacing.three,
     paddingBottom: Spacing.one,
   },
@@ -147,15 +219,18 @@ const styles = StyleSheet.create({
   // Underlined rather than boxed: it has to read as tappable inside a chip too small for a
   // second control to sit in without crowding the label it belongs to.
   demoExit: { textDecorationLine: 'underline' },
-  // Right-aligned and only as tall as the control, so the bar costs the height of one touch
-  // target rather than a padded band. No bottom border: `pinnedHeader` below already draws one
-  // where a screen has both, and two rules a few points apart read as a mistake.
-  appHeader: {
-    width: '100%',
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.three,
+  /**
+   * The corner the floating control owns, given up by rows that would otherwise reach into it.
+   *
+   * `MinTouchTarget` is the control's own width floor, and `Spacing.three` is the inset it floats
+   * at — read from the same two constants the control is positioned with, so a change to either
+   * cannot move the button without moving the space reserved for it.
+   */
+  rowClearsControl: { paddingRight: MinTouchTarget + Spacing.three },
+  floatingControl: {
+    position: 'absolute',
+    top: 0,
+    right: Spacing.three,
   },
   pinned: { width: '100%', alignItems: 'center', borderBottomWidth: 1 },
   pinnedInner: {
