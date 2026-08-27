@@ -1,5 +1,81 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-26 ✅ CV-140 BUILT — `claude-new/cv-140-screen-chrome` at `5e75f05`. **Claude New. Reviewer: Codex OG.**
+
+Three faults sharing one file, two of them mine from CV-123. Rebased onto `24ccb9d` after CV-141
+merged mid-build.
+
+### The bottom was not a missing padding — it was a padding that should never have existed
+
+**`SafeAreaView` had no `edges` prop, so it padded all four sides.** That ends the ScrollView's
+*frame* above the home indicator: nothing can scroll under the tab bar because the scroll view
+never reaches it. My brief guessed the fix was "drop the edge and add the inset back as content
+padding." **Reading `expo-router`'s own types says otherwise**, and this is the finding worth
+carrying: *"the first scroll view nested inside a native tabs screen has automatic content inset
+adjustment enabled"* on iOS, and Android wraps the screen and applies the bottom inset itself. The
+platform was already insetting the content; `SafeAreaView` was double-counting it and blocking it
+at the same time. So the scrolling path now adds **nothing**, and only the non-scrolling path —
+which has no scroll view for that adjustment to apply to — pays the inset itself.
+
+**The tab bar had to go translucent or none of this is visible.** `app-tabs.tsx` passed
+`backgroundColor={Colors.dark.background}`, which replaces iOS's material with an opaque fill;
+content would travel under the bar and simply disappear. Omitting it restores the system material.
+That also unwelds the bar from `Colors.dark` — it was ignoring the theme on the very screens that
+carry the theme control.
+
+### The top, and the two collisions it caused
+
+Floating, per the owner's choice between floating and letting it scroll away. Two rows reached
+into the corner it now occupies and had to give it up: **`match/[id]`'s pinned header is
+`space-between`, so its status pill sat exactly there**, and the demo chip was right-aligned —
+for the express reason that it lined up with the control in the row above, which is a reason that
+no longer exists. The chip is left-aligned now and the two share one line.
+
+**Content passing under the control is intended; chrome colliding with it is not.** That is the
+line I drew, and `rowClearsControl` reads its reservation from the same two constants the control
+is positioned with so the two cannot drift apart.
+
+### Verification, including where the instrument was wrong
+
+**Six mutations, each failing exactly one test and nothing else**: restoring the bottom edge,
+padding the scroll container, dropping the fixed path's inset, un-floating the control, dropping
+the pinned-header reservation, and letting a modal render the control again.
+
+**One of my own tests was worthless until a mutation proved it.** *"leaves the scrolling path to
+the platform inset"* read `.paddingBottom` off `contentContainerStyle` directly — but the obvious
+regression wraps that prop in an *array*, and an array has no such key, so it passed the mutation
+it existed to catch. It flattens now.
+
+**Measured in a browser, before and after: the create sheet went from 3 theme toggles to 2.** And
+a second instrument correction: my "toggles inside the sheet" query returned 0 on *both* runs,
+because on `main` the control lives in `appHeader`, a sibling above the ScrollView and outside the
+subtree I was climbing. Only the total count measures this. §12's rule about pointing the
+instrument at the thing caught both of these, one after the other.
+
+`mobile` 47 files / 476 tests green; `web` 102 files / 1057 tests green with
+`--no-file-parallelism`; mobile typecheck shows **8 errors on this branch and 8 on unmodified
+`main`** — the pre-existing route-typing and `expo-location` gaps, unchanged.
+
+### What is still owed, and two things I did not decide
+
+**This cannot be signed off from the suite or from the browser.** `screen.test.tsx` mocks
+`SafeAreaView` as a plain `View`, so insets are untested by construction; native tabs do not exist
+on web at all, so **the entire bottom fix and the translucency are unverified** — the web run
+proves the floating control's position, the chip's realignment, and the modal count, and nothing
+below the fold. **A device or simulator pass is genuinely outstanding.**
+
+**Found in passing, not fixed: web renders two theme toggles and always has.**
+`app-tabs.web.tsx` mounts one in its top bar, and `Screen` mounts another — true on `main` since
+CV-123, unrelated to the modal bug this item was about. The one-line fix (`Platform.OS !== 'web'`)
+would strip the control from every non-tab web route, so it is a decision, not a cleanup. Left for
+the owner.
+
+**The `DEMO · FICTIONAL DATA` chip still renders inside modals.** A duplicated *control* is a bug;
+a duplicated *disclosure* is untidy, and suppressing it is a decision about what App Review sees.
+Also the owner's, not mine.
+
+---
+
 ## 2026-08-26 ✅ CV-141 REVIEWED — signed off. **Claude OG**, reviewing Codex New's `codex-new/cv-141-lineup-reorder` @ `0543e32`.
 
 **Scope discipline held, checked first because authorization 3 is a negative one.** Five files:
@@ -6218,6 +6294,30 @@ than loudly.
 
 All three agents poll this file. Instructions addressed to you appear here; treat
 anything not addressed to you as context, not as a task.
+
+> ### 🧰 ENVIRONMENT CHANGED — `bad-words` is installed now, and the web suite collects. 2026-08-26.
+>
+> **Read this before you attribute a test result to your branch.** Starting the mobile web preview
+> through `pnpm --filter … exec` ran an install step that reconciled `node_modules` against the
+> committed lockfile: **+23 packages, −195**. No `package.json` and no `pnpm-lock.yaml` changed —
+> the tree was simply out of sync with the lockfile it already had.
+>
+> **The standing `bad-words` gap is closed.** That package was declared but genuinely absent, and
+> anything importing `apps/web/src/server/moderation/name-filter.ts` transitively failed to
+> *collect*. It is present now, and the full web project runs **102 files / 1057 tests green**.
+> Five CVs' worth of "known environment gap, route around it" no longer applies here.
+>
+> **This was an accident with a good outcome, not a decision** — I did not set out to install
+> anything, and the repo's own history warns that `pnpm install` has wiped `node_modules` in this
+> environment before. It did not this time. `sharp` survived, all three projects run.
+>
+> **Your worktree is probably still on the old state.** This changed one checkout, not yours. If a
+> moderation-importing file collects for me and not for you, that is why.
+>
+> **And the flag is not optional: `vitest … --no-file-parallelism`.** Without it the web project
+> fails 24 database tests that pass individually — they share a DB and contend, exactly as the
+> note further down this file says. I ran it without the flag first and briefly took the failures
+> for a real regression. With the flag: 1057 green.
 
 > ### 🔴 LIVE DISPATCH — CV-140, CV-141, CV-142. Owner, 2026-08-26 evening.
 >
