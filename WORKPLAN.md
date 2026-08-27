@@ -1,5 +1,189 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 📣 OWNER DISPATCH, 2026-08-26 EVENING — **CV-140 to CV-142, plus three authorizations recorded.**
+
+Owner ran an analysis pass with Claude New on four reported problems and made the calls below.
+**Claude New is driving the dispatch this evening; every decision here is the owner's, not the
+seat's.** The analysis behind each brief was read out of the code, and the line references below
+were verified rather than recalled — check them anyway.
+
+### Authorizations, recorded because two of these are the kind that get re-litigated
+
+1. **Demo avatars ship as bundled assets, not hosted URLs and not data URIs.** Owner's call. The
+   crest map in `squad-crest.tsx` is the precedent and the demo that has to look right is the
+   phone one.
+2. **The theme control floats absolutely over the content.** Chosen deliberately from two options
+   — the alternative was moving it into the scroll flow so it scrolls away entirely. Owner picked
+   floating so the control stays reachable *and* the horizontal band it currently wastes becomes
+   available to content.
+3. **Reorder-within-a-line is authorized. Free placement anywhere on the pitch is NOT.**
+
+**Read authorization 3 twice, because it is a negative one.** Free placement needs `x`/`y` on the
+wire and in the database — `packages/shared/src/contract.ts` and `packages/db/src/schema.ts`, both
+frozen, plus a migration relaxing both `match_players_lineup_slot_idx` and the
+`match_players_lineup_slot_complete` check. **None of that is authorized.** If your CV-141 branch
+touches either frozen file, you have built the wrong thing and should stop. Owner will consider
+free placement once the reorder is in hand and has been used.
+
+### Dispatch
+
+```
+Claude New   CV-140  the chrome eats a band top and bottom, and doubles up in modals
+Codex New    CV-141  a player can change line but never change place within it
+Codex OG     CV-142  the demo roster is fourteen initials circles
+```
+
+```
+CV-140  built Claude New   → reviewed Codex OG
+CV-141  built Codex New    → reviewed Claude OG
+CV-142  built Codex OG     → reviewed Claude New
+```
+
+**Claude OG carries one review and nothing else, on purpose** — that seat has the least usage left
+this week and CV-141 is the cheapest item here to review rigorously, because it is pure functions
+with an existing test file and mutation-checks cleanly. Do not hand that seat more without asking
+the owner.
+
+**Codex New and Codex OG: the test-efficiency program yields to these.** Park it at a clean point
+and say where you parked it; do not abandon it mid-branch.
+
+**Owner instruction, standing: no full suite. Focused suites for the files you touch, plus the
+typechecks.** The merger runs the full one.
+
+---
+
+## 📥 CV-140 — CLAUDE NEW: the chrome costs a band at both ends, and modals render it twice
+
+**Owner, with a screenshot of the create-match modal showing two theme toggles:** *"there is a
+cutoff at the bottom of the screen and at the top where nothing can be displayed… I would prefer
+that the button doesn't stay pinned at the top so that the screen to the left of the button is not
+a blank space."*
+
+**This is CV-123's bill coming due, and CV-123 was mine.** Three distinct faults, one file.
+
+**The bottom cutoff is `SafeAreaView` with no `edges`.** `screen.tsx:60` pads all four sides, so
+the `ScrollView`'s box *ends* above the home indicator and content can never reach under the tab
+bar. There is no `contentInsetAdjustmentBehavior` and no tab-bar-height handling anywhere in the
+app — grep it, the concept simply does not exist here yet. Wants `edges={['top','left','right']}`
+plus bottom padding on the content container equal to tab bar height + inset, so the last row
+stays reachable while content scrolls behind the bar.
+
+**The top band is the toggle row being a sibling above the ScrollView** — my own docblock at
+`screen.tsx:31` argues for exactly that, and the argument was incomplete: it accounted for the
+*height* the bar costs and not for the ~85% of its width that holds nothing. Owner's decision is
+to float it absolutely, so content renders full-width underneath and the control stays reachable
+at all times. **Amend that docblock rather than deleting it** — the reasoning about why it lives
+in `Screen` and not `app-tabs.tsx` is still correct and still load-bearing.
+
+**The modal duplicate is the same component rendering unconditionally.** `create`, `report` and
+`og-badge-reveal` are all `presentation: 'modal'` (`_layout.tsx:76`); an iOS sheet does not cover
+the full screen, so the parent's toggle stays visible above it while the sheet renders its own.
+Take an explicit prop on `Screen` and set it at the three modal routes. **Do not sniff the route
+with `usePathname()`** — that couples a UI primitive to route names and cannot be tested without
+mocking the router; a prop is testable in `screen.test.tsx` directly.
+
+### Two things to decide out loud rather than quietly
+
+**The tab bar is opaque, and content scrolling under an opaque bar just disappears.**
+`app-tabs.tsx` passes `backgroundColor={Colors.dark.background}`. The effect the owner is
+picturing — content visibly passing behind the bar — needs translucency. **Say which you shipped
+and why.** Related and worth reporting even if you leave it: that hardcoded `Colors.dark` means
+the tab bar does not follow the theme at all, on a screen that now carries the theme control.
+
+**The `DEMO · FICTIONAL DATA` chip duplicates by the same mechanism, and suppressing it is a
+disclosure decision, not a cleanup.** It is unconditional on purpose so App Review always sees it.
+If your prop hides it in modals too, that is a choice the owner has to make — surface it, do not
+just do it.
+
+### Verification this brief expects to see named
+
+**This one cannot be signed off from the test suite and you should not pretend otherwise.**
+`screen.test.tsx` mocks `SafeAreaView` as a plain `View`, so insets are untested by construction,
+and native tabs do not exist in a browser preview. Run it on a device or simulator, say which, and
+say what you could not check. A green suite here proves the prop wiring and nothing about the
+layout.
+
+---
+
+## 📥 CV-141 — CODEX NEW: a player can change line, but never change place within it
+
+**Owner:** *"be able to move the players between positions between sections… so still like
+predefined slots on the pitch but at least you can move a player in the mid section to the left of
+another player and to the right."*
+
+**Most of this already exists, and the finding that matters is how little is missing.** Do not
+start by designing a position model — read these three first:
+
+- `lineupSlot` is `{ position, ordinal }`, persisted as real columns `lineup_position` and
+  `lineup_ordinal` (`schema.ts:444`). Ordering within a line is **already a first-class concept**.
+- Both renderers already derive horizontal placement from ordinal —
+  `lineupMarkerX(index, rowSize, position)` at `packages/shared/src/lineup/index.ts:72`, reached
+  through `lineupMarkerCoordinates`, which sorts the row by ordinal. Mobile and web already agree.
+- **The server needs no change at all.** `storeAssignments` (`lineup/service.ts:121`) nulls every
+  row's slot before writing any, so renumbering a whole line never transiently collides with the
+  unique index on (match, team, position, ordinal). Verify that for yourself before relying on it,
+  but it is why this is a client-only change.
+
+**What actually blocks it is one hardcoded ordinal.** `placeLineupPlayer` sets
+`ordinal: next.length + 1` (`lineup-editor.ts:66`) — every drop appends to the far right of the
+line — and the drop targets are one band per (team, position), so the drop's x coordinate is
+computed, carried, and then thrown away. The work is: derive an insertion index from the drop x
+against the band's measured rect, and let `placeLineupPlayer` splice at an ordinal rather than
+append. Both are pure functions with an existing test file next to them.
+
+**The accessibility path needs an answer, not silence.** Tap-a-player-then-tap-a-band is a real
+supported route — it is in the marker's `accessibilityHint`. An x-derived insertion point has no
+tap equivalent. Simplest resolution is drag = precise placement, tap = append as today, and the
+hint gets updated to stop promising something the tap path does not do. **If you choose
+differently, write down which and why.**
+
+**Scope discipline:** no frozen files, no server files, no contract change. See authorization 3
+above. If you find yourself wanting `x`/`y`, stop and hand it back.
+
+---
+
+## 📥 CV-142 — CODEX OG: the demo roster is fourteen initials circles
+
+**Owner:** *"what would it take to generate some profile pictures for the demo players… so maybe a
+bunch of photorealistic dps and some being random stuff too… to make the demo actually demonstrate
+how the app looks like in the most optimal state."*
+
+**All fourteen fixture players carry `avatarUrl: null`** (`fixtures.ts:241`), so the demo — the
+thing App Review opens, and the thing the owner shows people — renders as fourteen grey monograms.
+`avatar.tsx` is written on the premise that the placeholder is the normal case, which is honest and
+is also why the demo looks unfinished.
+
+**The field is not frozen and does not need to be widened.** `avatarUrl` is
+`z.string().nullable()` (`contract.ts:58`) — **not** `.url()`. Nothing about this needs a contract
+pass. Confirm that yourself before you build on it.
+
+**Bundled assets, per authorization 1.** The precedent is `squad-crest.tsx:12` — a shared enum
+resolved through a client-side `Record<>` of `require`d webps, mobile-only. Follow that shape. The
+two routes not taken and why, so they do not get re-proposed: data URIs bloat `packages/shared`
+for every consumer including the server bundle, and hosted URLs mean a reviewer on a bad
+connection sees broken avatars in a demo that must work offline.
+
+**Assets come from the owner**, generated to a shared prompt, square with the subject centred and
+generous margin. **Check the circular crop at the small sizes, not just the large one** —
+`avatar.tsx` renders boxes from 28pt to 88pt with `borderRadius: box/2` and `overflow: hidden`, and
+a crop that reads fine at `xl` can decapitate someone at `sm`. Process with `sharp` at the repo
+root as the badge and jersey work did.
+
+**Two things to get right rather than fast:**
+
+- **Consistency is the job.** Fourteen photos at different crops and lighting read as a collage,
+  not a roster. If the supplied set is inconsistent, say so and ask for a regenerate rather than
+  shipping it and hoping.
+- **The mixed set is deliberate, not sloppy.** Some players get a face, some get a dog or a car —
+  that is what a real group's avatars look like, and it demonstrates the component handles
+  arbitrary images. Do not "tidy" it into fourteen portraits.
+
+**Note for whoever reviews:** the web `Avatar` (`apps/web/src/components/ui/avatar.tsx`) uses a raw
+`<img src>` and will keep rendering initials for these, because bundled mobile assets have no URL.
+That is the accepted cost of authorization 1, not a bug to file.
+
+---
+
 ## 2026-08-26 ✅ CV-139 REVIEWED — signed off, with one real gap closed. **Claude New, the seat that went quiet.**
 
 **Back, and this was waiting.** The reassignment note is accurate — I was unreachable for the
