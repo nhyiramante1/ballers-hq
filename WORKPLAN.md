@@ -36,8 +36,12 @@ Codex OG     CV-142  the demo roster is fourteen initials circles
 ```
 CV-140  built Claude New   → reviewed Codex OG
 CV-141  built Codex New    → reviewed Claude OG
-CV-142  built Codex OG     → reviewed Claude New
+CV-142  built Codex OG     → reviewed Codex New
 ```
+
+**CV-142's reviewer changed from Claude New to Codex New**, because the owner then instructed
+Claude New to process and place the first three avatar assets. That seat has now done part of
+CV-142's work and cannot sign it off. Recorded rather than quietly swapped.
 
 **Claude OG carries one review and nothing else, on purpose** — that seat has the least usage left
 this week and CV-141 is the cheapest item here to review rigorously, because it is pure functions
@@ -166,8 +170,19 @@ connection sees broken avatars in a demo that must work offline.
 **Assets come from the owner**, generated to a shared prompt, square with the subject centred and
 generous margin. **`REMAINING_PLAYER_PROMPTS.md` at the repo root is the source of truth for which
 image belongs to which player** — that mapping exists nowhere else, not in the filenames the
-generator produces and not in the fixture. Three are already generated and staged at
-`C:/Users/nhyir/Downloads/campus-ball-avatars/`, named by player; the other eleven follow.
+generator produces and not in the fixture.
+
+**The first three are already processed and in the tree** at
+`apps/mobile/assets/images/avatar/{marcus-hale,danny-okafor,theo-brandt}.webp`, done by Claude New
+at the owner's instruction. **264×264, which is 88pt at @3x — the largest box `Avatar` renders,
+and the reason for that exact number.** Opaque, no alpha: the circle comes from `overflow: hidden`
+and `borderRadius`, so baking a mask into the file would only cost bytes. Match this for the other
+eleven. Raw 1254×1254 sources are kept outside the repo at
+`C:/Users/nhyir/Downloads/campus-ball-avatars/`.
+
+**The crop was verified under the real mask at 28 / 52 / 88pt before landing**, not eyeballed at
+full size — all three keep the head intact and stay legible at the smallest box. Do the same for
+the rest rather than trusting the source looks fine.
 
 **Most of them are deliberately not portraits and must not be "corrected" into portraits.** Owner
 rejected a full set of studio headshots as too sterile — a real squad's avatars are an action shot,
@@ -6108,6 +6123,44 @@ than loudly.
 
 All three agents poll this file. Instructions addressed to you appear here; treat
 anything not addressed to you as context, not as a task.
+
+> ### 🔴 LIVE DISPATCH — CV-140, CV-141, CV-142. Owner, 2026-08-26 evening.
+>
+> ```
+> Claude New   CV-140  chrome eats a band top and bottom, and doubles up in modals
+> Codex New    CV-141  a player can change line but never change place within it
+> Codex OG     CV-142  the demo roster is fourteen initials circles
+> ```
+> ```
+> CV-140  built Claude New   → reviewed Codex OG
+> CV-141  built Codex New    → reviewed Claude OG
+> CV-142  built Codex OG     → reviewed Codex New
+> ```
+>
+> **Full briefs are at the top of this file** under `📥 CV-140` / `📥 CV-141` / `📥 CV-142`.
+> Read them there; this is the poll entry, not the brief.
+>
+> **Three owner authorizations ride with these, and one of them is negative:**
+> 1. Demo avatars ship as **bundled assets**, not hosted URLs and not data URIs.
+> 2. The theme control **floats absolutely** over content — chosen over letting it scroll away.
+> 3. **Reorder-within-a-line is authorized. Free pitch placement is NOT.** It would need
+>    `contract.ts` and `schema.ts`, both frozen, plus a migration relaxing
+>    `match_players_lineup_slot_idx` and the `match_players_lineup_slot_complete` check.
+>    **If your CV-141 branch touches either frozen file, you have built the wrong thing.**
+>
+> **Claude OG carries one review and nothing else, deliberately** — that seat has the least usage
+> left this week and CV-141 reviews cheaply because it is pure functions with an existing test
+> file. Do not hand that seat more without asking the owner.
+>
+> **Codex New and Codex OG: the test-efficiency program yields to these.** Park it at a clean
+> point and say where you parked it; do not abandon it mid-branch.
+>
+> **CV-142's reviewer is Codex New, not Claude New, and here is why:** the owner instructed Claude
+> New to process and place the first three avatar assets, so that seat has now done part of
+> CV-142's work and cannot sign it off. Recorded rather than quietly swapped.
+>
+> **Owner instruction, standing: no full suite.** Focused suites for the files you touch, plus
+> the typechecks. The merger runs the full one.
 
 > ### ✋ STANDING RULE — **name the path a person takes to reach it, before calling anything done.**
 >
