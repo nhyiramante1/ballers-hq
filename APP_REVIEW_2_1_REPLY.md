@@ -1,0 +1,175 @@
+# Guideline 2.1 — Information Needed: the reply, and the one thing to fix before sending it
+
+**Apple's message, 2026-08-26 7:44 PM.** This is an *information request*, not a rejection. Build 13
+stays in review and resumes when you reply — **do not upload a new build**, which would restart the
+queue and spend an EAS slot.
+
+---
+
+Production check-ins require location verification.
+
+**The Notes already submitted to App Review say check-in works from anywhere. As of now that is
+false, and a reviewer following those Notes will hit a failure.**
+
+The submitted text reads: *"During review the venue check is relaxed so check-in can be exercised
+from anywhere."* With the flag off, the server enforces the real radius, so a reviewer taps
+**Check in**, grants the location permission Apple explicitly wants to see exercised, and gets
+**"Too far from the venue."** They were told it would work. That is the shape of a 2.1 follow-up
+rejection, and it is one environment variable away from being avoided.
+
+Set it in Vercel and redeploy — **no new build is required**, it is a server-side flag:
+
+```bash
+Production check-ins require location verification.
+```
+
+Turn it off again the day the app is approved, then run the on-site geofence test.
+
+### The demo world geofences too, and this was always true
+
+`createMockApi().checkIn` refuses with `outside_checkin_radius` when the device is further from the
+fixture venue than its radius — **the guest world runs entirely on the device and has no bypass**,
+so the server flag does nothing for it. The venue coordinates are in Grandville, Michigan.
+
+So the Notes' promise holds only on the **real-account** path with the flag on. The reply below
+tells the reviewer exactly that, rather than repeating a claim that does not survive contact.
+
+---
+
+## Open question only you can answer
+
+**Which social providers are actually configured in production?** `auth.ts` includes Google, GitHub
+and Apple *only if* their env vars are set. Item 4 below asserts Sign in with Apple works — if
+`APPLE_*` is not set in Vercel, that sentence is wrong and the reply must say Google instead.
+Check before sending.
+
+---
+
+## Item 1 — the screen recording
+
+**You have to record this on a physical iPhone.** It cannot be a simulator and it cannot be the
+web preview. Apple wants one continuous capture that starts at the app icon.
+
+**Do the recording with the bypass flag ON**, so the check-in step succeeds.
+
+### Shot list, in order — this covers every bullet Apple listed
+
+1. **Launch from the home screen.** Tap the icon; let the splash and the entry screen appear.
+2. **Sign in with Apple** — the account creation and login flow, in one tap. *(Apple's bullet:
+   account registration and login.)*
+3. **Home** — the match list. Open the next match.
+4. **RSVP** — tap "I'm in", show the confirmed count move.
+5. **Lineup** — open it, show the formation, drag one player to another position.
+6. **Check in** — tap it, and **let the iOS location permission dialog appear on camera**, then
+   allow it and complete the check-in. *(Apple's bullet: prompts requesting sensitive data. This is
+   the single most important shot in the recording — do not skip or pre-authorise it.)*
+7. **User-generated content and moderation** — the two mechanisms Apple names explicitly:
+   - open a player's profile → **Block** that player,
+   - then **Report this squad** (Squad tab) or report a player, and submit one.
+8. **Guest mode** — go back to the entry screen and tap **Browse as guest**, to show the reviewer
+   the no-account route exists.
+9. **Account deletion** — Profile → Account → **Delete account**, and complete it. *(Apple's
+   bullet, and they check for it specifically.)* Do this last, on a throwaway Apple ID, since it
+   ends the session.
+
+**There is no purchase or subscription flow to record** — the app has no paid content at all.
+
+---
+
+## Items 2–7 — paste this into the App Review reply
+
+> **2. Devices and operating systems tested**
+>
+> — *(FILL IN: your exact iPhone model and iOS version, e.g. "iPhone 14 Pro, iOS 26.1")*
+> — *(FILL IN: the Android device your tester used, if you want it stated)*
+>
+> The build under review was installed from TestFlight and exercised end to end on a physical
+> device before submission.
+>
+> **3. Functions and target audience**
+>
+> Calvin Ballers organises recreational pickup football (soccer) for a group of friends who play
+> together regularly. The problem it solves is attendance: a pickup game dies when nobody knows
+> whether enough people are actually coming. One person calls a match at a time and place; the
+> squad RSVPs; the match "locks" once enough players confirm, and the app then generates two
+> balanced teams from the confirmed roster and reminds everyone before kickoff. Players check in at
+> the venue so the group builds an honest record of who actually turns up, which feeds a
+> reliability mark on each profile.
+>
+> The audience is adult amateur players in one social circle, not the general public. There is no
+> paid content, no advertising, no subscription, and no in-app purchase of any kind.
+>
+> The name refers to the neighbourhood the group plays in. **The app is not affiliated with,
+> endorsed by, or connected to Calvin University or any educational institution**, and it says so
+> in the app and on the website.
+>
+> **4. Setting up and accessing the main features**
+>
+> **No account is required to review the app.** On the first screen tap **"Browse as guest"**. That
+> opens the complete product against a fictional squad — every screen and every action is reachable,
+> with pre-populated matches, players and lineups. We provide no username and password because the
+> app has no password login: authentication is **Sign in with Apple and Google only**, so there is
+> no credential that could be typed into the sign-in fields.
+>
+> **Sign in with Apple** works with your own Apple ID in one tap and creates a real account.
+>
+> **One feature needs a note.** Check-in is location-verified: the app confirms the player is at the
+> match venue. For the duration of this review we have relaxed that check on the server, so
+> **check-in can be completed from anywhere when signed in with a real account**. The app states on
+> screen when a check-in was recorded without a location check. Please use the real-account route
+> for the check-in step specifically — the offline guest world verifies distance against its own
+> fictional venue on the device, so check-in will refuse there unless you happen to be at those
+> coordinates.
+>
+> **This is a group app, and one reviewer cannot manufacture a group.** A match locks only when
+> enough separate people confirm; teams are generated from a confirmed roster; reminders fire on a
+> schedule before kickoff. The guest world exists precisely so all of that can be inspected without
+> a second person or a wait.
+>
+> **Account deletion** is in the app at Profile → Account → Delete account. It removes the account
+> and its data, and the session is refused immediately afterwards.
+>
+> **5. External services used**
+>
+> | Service | Purpose |
+> |---|---|
+> | Vercel | Hosting for the web app and the API |
+> | Neon (PostgreSQL) | The application database |
+> | Better Auth | Authentication, using Apple and Google OAuth as the identity providers |
+> | Apple Push Notification service (APNs) | Match notifications, sent directly |
+> | Upstash QStash | Scheduling the pre-kickoff reminders |
+> | Expo / EAS | The build toolchain for the app itself |
+>
+> There are no data providers, no payment processors, and no AI services. Notifications are
+> match-related only — a match filling up, a lineup becoming final, a reminder before kickoff.
+> There is no marketing push.
+>
+> **6. Regional differences**
+>
+> There are none. The app behaves identically in every region and is available in English only.
+> Kickoff times are rendered in the squad's own time zone, which is the only locale-dependent
+> behaviour and is not a difference in features or content.
+>
+> **7. Regulated industry or protected third-party material**
+>
+> Neither applies. The app is not in a regulated industry, contains no protected third-party
+> material, and uses no licensed content. All artwork and copy are original to the app. It is not
+> affiliated with any institution, and it collects no payment.
+
+---
+
+## After sending
+
+- Add the same text to **App Review Information → Notes** so future submissions carry it, which is
+  what Apple asks for in the last line of their message.
+- Leave **"Manually release this version"** selected.
+Production check-ins require location verification.
+  geofence test before releasing.
+
+## Not fixed by this reply, and worth knowing
+
+**Build 13 does not contain the sign-out fix.** The stored session cookie is written with
+`WHEN_UNLOCKED` keychain accessibility in that binary, so a reviewer whose phone locks between
+sessions can be silently signed out and land back on the entry screen. It is fixed on `main` and
+ships in the next build. It is a risk to the review, not a certainty — and shipping a new build now
+would restart the queue, which is the more expensive outcome. Flagged so the decision is yours.
