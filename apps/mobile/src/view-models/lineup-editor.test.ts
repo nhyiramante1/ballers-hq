@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   dragGhostPoint,
+  lineupDropPlacement,
+  lineupInsertionIndex,
   lineupTargetFromKey,
   lineupTargetKeyAt,
   normalizeLineupAssignments,
@@ -35,6 +37,37 @@ describe('lineup drag geometry', () => {
     expect(lineupTargetFromKey('unknown:a:gk')).toBeNull();
     expect(lineupTargetFromKey('too:many:a:gk')).toBeNull();
   });
+
+  it('maps the drop x to the nearest rendered slot in the completed row', () => {
+    const rect = { x: 20, y: 80, width: 300, height: 60 };
+    // Three defenders render at 20%, 50%, and 80% of the measured band.
+    expect(lineupInsertionIndex(rect, 78, 2, 'def')).toBe(0);
+    expect(lineupInsertionIndex(rect, 170, 2, 'def')).toBe(1);
+    expect(lineupInsertionIndex(rect, 262, 2, 'def')).toBe(2);
+  });
+
+  it('clamps outside drops and falls back to append for an unusable measurement', () => {
+    const rect = { x: 20, y: 80, width: 300, height: 60 };
+    expect(lineupInsertionIndex(rect, -100, 1, 'mid')).toBe(0);
+    expect(lineupInsertionIndex(rect, 900, 1, 'mid')).toBe(1);
+    expect(lineupInsertionIndex({ ...rect, width: 0 }, 20, 2, 'mid')).toBe(2);
+    expect(lineupInsertionIndex(rect, 170, 0, 'mid')).toBe(0);
+  });
+
+  it('turns one measured drop into a target and insertion while excluding the moving player', () => {
+    const assignments: LineupAssignment[] = [
+      { playerId: 'left', team: 'a', slot: { position: 'def', ordinal: 1 } },
+      { playerId: 'moving', team: 'a', slot: { position: 'def', ordinal: 2 } },
+    ];
+    expect(lineupDropPlacement(
+      { 'pitch:a:def': { x: 20, y: 80, width: 300, height: 60 } },
+      assignments,
+      'moving',
+      300,
+      100,
+    )).toEqual({ target: { team: 'a', position: 'def' }, insertionIndex: 1 });
+    expect(lineupDropPlacement({}, assignments, 'moving', 300, 100)).toBeNull();
+  });
 });
 
 describe('lineup player movement', () => {
@@ -59,6 +92,29 @@ describe('lineup player movement', () => {
         { playerId: 'p3', team: 'b', slot: { position: 'mid', ordinal: 1 } },
         { playerId: 'p1', team: 'b', slot: { position: 'mid', ordinal: 2 } },
       ]);
+  });
+
+  it('reorders within a line at an explicit insertion index', () => {
+    const moved = placeLineupPlayer(assignments, 'p2', { team: 'a', position: 'def' }, 0);
+    expect(moved.filter((item) => item.team === 'a' && item.slot.position === 'def')
+      .sort((left, right) => left.slot.ordinal - right.slot.ordinal))
+      .toEqual([
+        { playerId: 'p2', team: 'a', slot: { position: 'def', ordinal: 1 } },
+        { playerId: 'p1', team: 'a', slot: { position: 'def', ordinal: 2 } },
+      ]);
+    expect(assignments[1]?.slot.ordinal).toBe(3);
+  });
+
+  it('inserts between destination players when moving across lines', () => {
+    const withSecondMidfielder = [
+      ...assignments,
+      { playerId: 'p4', team: 'b', slot: { position: 'mid', ordinal: 2 } },
+    ] satisfies LineupAssignment[];
+    const moved = placeLineupPlayer(withSecondMidfielder, 'p1', { team: 'b', position: 'mid' }, 1);
+    expect(moved.filter((item) => item.team === 'b' && item.slot.position === 'mid')
+      .sort((left, right) => left.slot.ordinal - right.slot.ordinal)
+      .map((item) => `${item.playerId}:${item.slot.ordinal}`))
+      .toEqual(['p3:1', 'p1:2', 'p4:3']);
   });
 
   it('places an unassigned player and normalizes legacy ordinal gaps', () => {

@@ -1,5 +1,34 @@
 # Campus Ball — Execution Plan & Work Split
 
+## ✅ CV-141 BUILT — one drag now chooses both the line and the place within it. **Codex New → Claude OG review.**
+
+The existing gesture already delivered an absolute x-coordinate and both pitch/list targets were
+already measured in the same viewport. The editor now keeps that coordinate long enough to choose
+the nearest ordinal slot using the exact `lineupMarkerX` geometry the pitch renders, then inserts
+the player there while renumbering the source and destination rows. Dragging within the same line
+therefore changes left/middle/right order; dragging across lines chooses a position in the new
+line. The section lists also render by ordinal, so their card order agrees with the pitch.
+
+**Accessibility decision:** precise placement belongs to drag. The existing tap path remains
+keyboard/screen-reader friendly and appends to the selected line, and both marker/card hints now
+say that explicitly rather than promising identical precision from two different interactions.
+
+**The real-person route:** open Home → open a match you may manage → Lineup → **Edit lineup** (or
+**Manual · Build it myself**) → press and hold a player → drop left or right within a labelled
+pitch zone or team section → **Save lineup**. This is the existing reachable editor, not a new
+route or a control hidden behind an impossible condition.
+
+**Scope held:** four mobile files plus this ledger entry. No server, contract, schema, migration,
+dependency, or free-placement coordinate changed.
+
+**Focused evidence:** `lineup-editor.test.ts` + `formation-pitch.test.ts`, 15/15 green. Two
+independent mutations are load-bearing: forcing every placement to append fails exactly the two
+new ordering cases; discarding the drop x fails exactly the two geometry cases. The mobile
+typecheck reaches no CV-141 error but remains red on unchanged `check-in/[id].tsx` because the
+current installed workspace has no resolvable `expo-location`; the same error is present on
+unmodified current `main`, alongside its existing generated-route errors. No install and no full
+suite ran.
+
 ## 📣 OWNER DISPATCH, 2026-08-26 EVENING — **CV-140 to CV-142, plus three authorizations recorded.**
 
 Owner ran an analysis pass with Claude New on four reported problems and made the calls below.
