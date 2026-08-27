@@ -164,7 +164,15 @@ for every consumer including the server bundle, and hosted URLs mean a reviewer 
 connection sees broken avatars in a demo that must work offline.
 
 **Assets come from the owner**, generated to a shared prompt, square with the subject centred and
-generous margin. **Check the circular crop at the small sizes, not just the large one** —
+generous margin. **`REMAINING_PLAYER_PROMPTS.md` at the repo root is the source of truth for which
+image belongs to which player** — that mapping exists nowhere else, not in the filenames the
+generator produces and not in the fixture. Three are already generated and staged at
+`C:/Users/nhyir/Downloads/campus-ball-avatars/`, named by player; the other eleven follow.
+
+**Most of them are deliberately not portraits and must not be "corrected" into portraits.** Owner
+rejected a full set of studio headshots as too sterile — a real squad's avatars are an action shot,
+a dog, someone's flowers, a photo of their boots. Three headshots survive as the minority case.
+**Check the circular crop at the small sizes, not just the large one** —
 `avatar.tsx` renders boxes from 28pt to 88pt with `borderRadius: box/2` and `overflow: hidden`, and
 a crop that reads fine at `xl` can decapitate someone at `sm`. Process with `sharp` at the repo
 root as the badge and jersey work did.
