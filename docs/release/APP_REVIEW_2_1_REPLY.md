@@ -36,12 +36,29 @@ tells the reviewer exactly that, rather than repeating a claim that does not sur
 
 ---
 
-## Open question only you can answer
+## ✅ Resolved — the providers question is closed
 
-**Which social providers are actually configured in production?** `auth.ts` includes Google, GitHub
-and Apple *only if* their env vars are set. Item 4 below asserts Sign in with Apple works — if
-`APPLE_*` is not set in Vercel, that sentence is wrong and the reply must say Google instead.
-Check before sending.
+**Google and Apple, both confirmed working on device by the testers.** Owner, 2026-08-27. GitHub is
+in `auth.ts` but gated behind env vars that are not set, so it is not live — and the reply below
+never mentions it. Item 4's claim that Sign in with Apple works is accurate as written; no change
+was needed.
+
+## ⚠️ Before you paste item 2 — two things TestFlight can contradict
+
+The device list in item 2 is built from the TestFlight tester table, and **Apple can see that same
+table.** Two details there do not say what a casual reading suggests:
+
+**iPhone 13 Pro Max is on build 11, not build 13.** Every other device is on 13. Listing it among
+devices tested on the build under review would be checkably false, so it is stated separately as
+an earlier build rather than dropped — dropping it would be tidier and less honest.
+
+**Three devices show installed with zero sessions** — iPhone 16, iPhone 12 Pro Max, iPhone 15 Pro.
+They are listed as *installed*, which is what the record supports, and the "exercised end to end"
+claim is attached only to the iPhone 17 Pro Max that has 191 sessions against it. **If you know
+those three were genuinely used** — a tester signing in counts, and you have said sign-in was
+confirmed on all of them — the sentence can be strengthened. Say so and it will be. It is written
+conservatively because this reply already exists to correct one claim that did not survive contact
+with a reviewer, and a second one would cost far more than the first.
 
 ---
 
@@ -80,11 +97,22 @@ web preview. Apple wants one continuous capture that starts at the app icon.
 
 > **2. Devices and operating systems tested**
 >
-> — *(FILL IN: your exact iPhone model and iOS version, e.g. "iPhone 14 Pro, iOS 26.1")*
-> — *(FILL IN: the Android device your tester used, if you want it stated)*
+> The build under review (1.0.0 build 13) was distributed through TestFlight to an internal group
+> and installed on the following physical devices:
 >
-> The build under review was installed from TestFlight and exercised end to end on a physical
-> device before submission.
+> — iPhone 17 Pro Max, iOS 26.5.2
+> — iPhone 17, iOS 26.6
+> — iPhone 16, iOS 26.6
+> — iPhone 15 Pro, iOS 26.5.2
+> — iPhone 15, iOS 26.5
+> — iPhone 12 Pro Max, iOS 26.5.2
+>
+> It was exercised end to end on iPhone 17 Pro Max, iOS 26.5.2. Sign in with Apple and Sign in
+> with Google were both confirmed working on device by the testers above.
+>
+> An earlier build was also installed on iPhone 13 Pro Max, iOS 26.6.
+>
+> This is an iOS-only submission; there is no Android build in review.
 >
 > **3. Functions and target audience**
 >
