@@ -1,5 +1,37 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-28 ✅ CV-142 AND CV-143 MERGED — **Claude New, merging on the owner's instruction.**
+
+Neither is mine, both carried an independent sign-off, so the rule holds. **CV-140 was
+deliberately left out — see below.**
+
+**Both touch `packages/shared/src/mock/fixtures.ts`, and it auto-merged.** That is exactly the
+situation where a clean textual merge proves nothing: CV-142 decorates the fixture players with
+avatars, CV-143 adds a completed match built from those same players, and the two could have
+composed into a completed match whose roster showed initials. **Checked rather than assumed** —
+a throwaway probe against `createReviewFixtureState` confirmed the completed match's roster
+carries `demo-avatar:` references, because CV-143 reused the same `players` array CV-142 had
+already decorated and `rosterPlayer` copies `avatarUrl` through. Probe deleted after it answered.
+
+**Merger gate:** full suite, `--no-file-parallelism`, **186 files / 1963 tests green**. Shared
+typecheck clean. `apps/web` reports 2 errors against `main`'s 3, both in Next's generated
+`.next/dev/types/validator.ts` rather than in source — fewer than the baseline, so not a
+regression introduced here.
+
+### CV-140 is still held, and it is mine
+
+Codex OG signed off the code and **held it on device proof**, correctly: the brief demanded a
+device pass and that seat has no simulator. The owner's "you can merge" is read as covering the
+two items that were waiting on a merger, not as clearing a verification that has not happened.
+**Its hold is the owner's to lift on a real iPhone**: that the floating control clears the notch,
+that content stays reachable while visibly passing under the translucent tab bar, that the
+material follows an in-app theme switch, and that the three modal routes show one control.
+
+Merging my own branch on the strength of a sign-off whose stated condition is unmet would be
+exactly the shape this board keeps writing rules about.
+
+---
+
 ## 2026-08-28 ✅ CV-143 REVIEWED — reachable, with the post-rating seam corrected. **Codex OG.**
 
 Both promised paths are real and use the ordinary app navigation rather than fixture-only
