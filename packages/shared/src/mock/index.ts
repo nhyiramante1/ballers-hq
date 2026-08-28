@@ -312,6 +312,7 @@ function cloneState(seed: MockState): MockState {
   return {
     currentUserId: seed.currentUserId,
     now: new Date(seed.now),
+    checkInGeofenceBypass: seed.checkInGeofenceBypass,
     deletedUserIds: [...seed.deletedUserIds],
     // Deep-cloned like every other array here, so a test that seeds an invitation cannot leak it
     // into the next test's state.
@@ -467,6 +468,12 @@ function recompute(
           const row = match.players.find((player) => player.userId === rating.rateeId);
           return row ? [{ playerId: row.id, stars: engineScoreToRatingStars(rating.overall) }] : [];
         }),
+      // Match the HTTP service: once this viewer has rated at least one teammate, Home must stop
+      // presenting the match as untouched. Keeping the fixture's seeded `false` here made the
+      // newly reachable demo route loop back into the same prompt after a successful rating.
+      hasRatedTeammates: ratings.some(
+        (rating) => rating.matchId === match.id && rating.raterId === currentUserId,
+      ),
       canRate:
         match.status === "completed" &&
         currentPlayer?.checkedInAt !== null &&
@@ -1105,21 +1112,24 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       if (state.now < opensAt || state.now > closesAt) {
         throw new ApiClientError("outside_checkin_window", "Check-in is not open");
       }
-      if (input.accuracyM === null || input.accuracyM > match.venue.checkinRadiusM) {
-        throw new ApiClientError(
-          "checkin_location_inaccurate",
-          "Location is not precise enough to verify check-in",
-        );
-      }
-      if (
-        distanceMetres(input.lat, input.lng, match.venue.lat, match.venue.lng) >
-        match.venue.checkinRadiusM
-      ) {
-        throw new ApiClientError("outside_checkin_radius", "Too far from the venue");
+      const verificationSkipped = state.checkInGeofenceBypass === true;
+      if (!verificationSkipped) {
+        if (input.accuracyM === null || input.accuracyM > match.venue.checkinRadiusM) {
+          throw new ApiClientError(
+            "checkin_location_inaccurate",
+            "Location is not precise enough to verify check-in",
+          );
+        }
+        if (
+          distanceMetres(input.lat, input.lng, match.venue.lat, match.venue.lng) >
+          match.venue.checkinRadiusM
+        ) {
+          throw new ApiClientError("outside_checkin_radius", "Too far from the venue");
+        }
       }
       rosterPlayer.checkedInAt = state.now.toISOString();
       rosterPlayer.attendance = state.now <= kickoff ? "present" : "late";
-      return { ...updated(match), checkInVerificationSkipped: false };
+      return { ...updated(match), checkInVerificationSkipped: verificationSkipped };
     },
 
     /**
