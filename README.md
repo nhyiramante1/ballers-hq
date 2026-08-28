@@ -5,9 +5,14 @@
 A campus football app for organising ball — and, more to the point, for making people
 **believe** the ball is actually happening.
 
-Design work starts with [DESIGN_DIRECTION.md](DESIGN_DIRECTION.md). It records the
+Design work starts with [DESIGN_DIRECTION.md](docs/product/DESIGN_DIRECTION.md). It records the
 locked Floodlit visual language separately from the screen-layout decisions that are
 still open.
+
+**All project documentation lives in [`docs/`](docs/README.md)** — release and App Store material,
+the agent handoffs, product briefs, and runbooks, each with an index. The two exceptions are this
+file and [`WORKPLAN.md`](./WORKPLAN.md), which stay at the root because every agent seat polls the
+board at a fixed path.
 
 ---
 
@@ -162,7 +167,7 @@ need host approval, so the headline number stays honest.
 ## Status
 
 Phase 0 complete; Phase 1 in progress. See [WORKPLAN.md](./WORKPLAN.md) for the phase
-breakdown and how work is split between two agents, and [PLAN.md](./PLAN.md) for the full
+breakdown and how work is split between two agents, and [PLAN.md](docs/product/PLAN.md) for the full
 product and architecture reasoning.
 
 **Shipped:** monorepo, schema (14 tables, live on Neon), API contract, Better Auth

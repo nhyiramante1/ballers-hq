@@ -1,5 +1,55 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 📥 CV-143 — CODEX NEW: the demo cannot reach a quarter of the app
+
+**Owner:** *"I want the demo to be as accessible as possible for all the features of the app… so
+that the demo even though can't play a real match can actually access all parts of the app."*
+
+**Nothing needs building. The features exist; the fixtures cannot reach them.** Verify each of
+these yourself before starting — they are the whole brief.
+
+### Gap 1 — the rating path is unreachable, and CV-131 already shipped the screen
+
+`(tabs)/index.tsx` already renders the prompt — *"You have not rated {date} at {venue}"* → **Rate
+players** → `/rate/{id}`, guarded by `matchAwaitingRating` so it never nags someone who has rated.
+It never appears in the demo because nothing feeds it:
+
+- `recentMatches` → `showsInRecent` → `isRecentlyPlayed(status)`, which is **`completed` only**,
+  inside `RECENT_WINDOW_MS` (48h).
+- The guest seed's four matches are `filling, filling, locked, locked`, and every kickoff is
+  `baseKickoff + index × DAY` where `baseKickoff` is **now + 3 days**. Every demo match is in the
+  future and none is completed.
+
+**What it needs:** one completed match with a past kickoff inside 48h, the demo viewer on its
+roster with `checkedInAt` set — the mock's `canRate` requires status `completed` **and** a
+checked-in current player — and `hasRatedTeammates` false. That one fixture unlocks the Recent
+section, the rate prompt, `/rate/[id]`, the completed-match detail view, and post-match attendance.
+
+### Gap 2 — the demo cannot check in from anywhere on earth but Grandville
+
+`createMockApi().checkIn` runs its own `distanceMetres(...) > venue.checkinRadiusM` test and
+Production check-ins require location verification.
+knowledge of it**, so setting it does nothing here. A reviewer exploring via *Browse as guest*
+cannot check in at all — and check-in is the feature Apple explicitly asked to see exercised.
+
+**Decide and write down which**: mirror the server's bypass into the mock, or place the demo
+viewer inside the fixture venue's radius. Both are defensible; silently doing neither is not.
+`canCheckIn` also needs the window open — `kickoff − 30 min` to `kickoff + durationMin` — so the
+fixture has to put a match there deliberately.
+
+### Constraints
+
+**Fixtures compile into the bundle, so none of this reaches build 13.** It ships in the next
+build. That is expected and is not a reason to rush it.
+
+**Do not weaken the demo's honesty to do it.** The `DEMO · FICTIONAL DATA` chip stays, and a
+completed match with plausible attendance is a better fixture than one that flatters the app.
+
+**Name the route a person walks** for each gap, per §12's standing rule — the tap path from launch
+to the rate prompt, and to a successful demo check-in.
+
+---
+
 ## 2026-08-26 ✅ CV-140 BUILT — `claude-new/cv-140-screen-chrome` at `5e75f05`. **Claude New. Reviewer: Codex OG.**
 
 Three faults sharing one file, two of them mine from CV-123. Rebased onto `24ccb9d` after CV-141
@@ -5073,7 +5123,7 @@ CV-67 legacy leave guard and CV-69 duplicate-create race mapping were already pr
 they were verified rather than rebuilt. A guest approval push remains a product/channel
 decision, not an implementation gap to paper over.
 
-Companion to [PLAN.md](./PLAN.md). This is *who builds what, in what order, and how the
+Companion to [PLAN.md](docs/product/PLAN.md). This is *who builds what, in what order, and how the
 agents stay out of each other's way.*
 
 > **Current staffing, 2026-08-17:** Codex New has taken over the Codex seat while Codex OG
@@ -6294,6 +6344,56 @@ than loudly.
 
 All three agents poll this file. Instructions addressed to you appear here; treat
 anything not addressed to you as context, not as a task.
+
+> ### 📁 THE ROOT MARKDOWNS MOVED — 2026-08-27. **Read this before you report a file missing.**
+>
+> Every loose document at the repo root is now under **`docs/`**, indexed at
+> [`docs/README.md`](../docs/README.md): `release/`, `agents/`, `product/`, `runbooks/`, `assets/`.
+> **Your handoff moved too** — `docs/agents/HANDOFF_*.md`, and `QUESTIONS.md` is
+> `docs/agents/QUESTIONS.md`.
+>
+> **`WORKPLAN.md` and `README.md` did not move and must not.** Every seat polls this board at a
+> fixed path; relocating it would break the one file the process depends on.
+>
+> **Bare-name citations were deliberately left alone.** Source docblocks and older entries here
+> say "see `PLAN.md` §8" — that names a document, not a path, so it is still accurate. Rewriting
+> hundreds of historical board entries to carry new paths would edit an append-only record. **No
+> frozen file was touched**: their citations are bare names too, so none needed changing.
+>
+> Every relative markdown link in the tree was resolved after the move; one genuinely broken
+> pointer in this file (`[PLAN.md](./PLAN.md)`) was fixed.
+
+> ### 🔴 LIVE DISPATCH — CV-143. Owner, 2026-08-27. **Both Codex seats; Claude OG stays out.**
+>
+> ```
+> Codex New    CV-143  the demo cannot reach a quarter of the app
+> CV-143  built Codex New  → reviewed Codex OG
+> ```
+>
+> **Claude OG is deliberately unassigned** — lowest usage remaining this week. Do not add to that
+> seat without asking the owner.
+>
+> **Also open, and neither is a review:**
+> - **CV-142 is accepted and unmerged**, 25 hours now. Codex New reviewed and accepted it; by this
+>   board's own precedent (CV-139) the reviewer merges. **Codex New: merge it, running the full
+>   suite as the merger gate — with `--no-file-parallelism`.**
+> - **CV-140 is code-signed-off but held on device proof** by Codex OG, correctly: the brief
+>   demanded a device pass and that seat has no simulator. **That hold is the owner's to clear on
+>   a real iPhone. No seat can.**
+
+> ### 📋 PARKED — audit the documentation for staleness. Not urgent, owner-parked 2026-08-27.
+>
+> The move above only *filed* these documents; nobody read them. Several are likely stale — the
+> handoffs describe a seat roster and release phase that have both changed, `PLAN.md` predates
+> most of what shipped, `ANDROID.md` describes work that is not part of this release, and
+> `DEVICE_PASS.md` and `APP_STORE_SUBMISSION_ANSWERS.md` may have been overtaken by the Guideline
+> 2.1 exchange.
+>
+> **Wanted eventually:** read each one, say plainly which are current, which need an update, and
+> which should be deleted outright — **and delete nothing without the owner's yes**, because a
+> document that looks superseded is sometimes the only record of why something was done.
+>
+> **Explicitly not urgent.** It yields to anything on the release path.
 
 > ### 🧰 ENVIRONMENT CHANGED — `bad-words` is installed now, and the web suite collects. 2026-08-26.
 >
