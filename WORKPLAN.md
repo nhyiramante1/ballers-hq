@@ -1,5 +1,98 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-28 🧹 BRANCH TRIAGE — 58 unmerged branches, sorted. **Claude New.**
+
+Owner asked whether every in-progress branch had been cross-reviewed. **It had not**, and two of
+the gaps were mine. Full audit below, then the dispatch that closes them.
+
+**One instrument correction worth repeating.** My first pass diffed each branch against `main`,
+which reported hundreds of "deletions" on old branches — that measures *staleness*, not unmerged
+work: it was showing `main`'s newer content missing from a stale branch. `git cherry origin/main
+<branch>` is the right tool; it marks a commit `-` when an equivalent patch is already upstream.
+Every number below comes from that.
+
+### Provably redundant — nothing unmerged, safe to delete
+
+`claude-new/cb-33-waitlist-promotion` · `claude-new/cb-35-squad-scope` ·
+`claude-new/cv-44-assetlinks` · `claude-og/cv-43-capability-note` ·
+`claude-og/cv-46-http-error-mapping` · `codex-new/cv-37-write-reveal-impl` ·
+`codex-new/cv-143-demo-reachability`
+
+Each has **zero** commits not already upstream by patch. **Not deleted** — the parked docs-audit
+entry's rule applies to branches too: nothing goes without the owner's yes.
+
+### ~20 review write-ups stranded on dead branches — the code landed, the record did not
+
+The 10–11 day cluster (`review-cb-14-*`, `review-cb-31-*`, `review-cv-50-picker-seam-r3…r7`,
+`review-cv-43-*`, `review-cv-46-*`, `review-cv-57`, `cn-16-server-signoff`, `claude-new/review-cv-48`)
+all share one shape: **their single unmerged commit touches `WORKPLAN.md` and nothing else.**
+
+**No code is missing.** What is missing is this board's record of those reviews — sign-offs and
+findings that exist only on branches nobody will look at again. Worth knowing before anyone reads
+the merged history and concludes those items shipped unreviewed. **Salvaging them is a decision,
+not a chore**; they are 11 days old and the code they describe has moved.
+
+### Real unmerged code, all four probably superseded — each needs a decision
+
+| Branch | What it is | Read |
+|---|---|---|
+| `claude-new/cv-85-rating-screen` | 15 files, the old rating screen | CV-100's dispatch said **do not revive**; design superseded |
+| `codex-new/cv-52-match-visibility` | 414 insertions, "diagnose match visibility by surface" | Diagnostic work; CV-106 covered visibility since |
+| `claude-og/cv-45-app-name-literals` | 6 files, one app-name source | Board records CV-45 as finished via `cv-109-legacy-anchor` — likely a duplicate |
+| `claude-new/web-preview` | Metro-in-a-browser convenience | Tooling, not product |
+
+### Live, and correctly paired
+
+`codex-og/review-cv-140` reviews `claude-new/cv-140-screen-chrome` — signed off in code, **held on
+the owner's device pass**. `codex-og/review-agent-event-dispatch-fix` reviews
+`codex-new/agent-event-dispatch-fix` — **reviewed two days ago and neither merged**; somebody
+should say why.
+
+`codex-new/cv-105-squad-visibility` (1 unmerged of 7), `codex-og/cv-103-ui-colour` (2 of 3) and
+`codex-og/cv-106-user-privacy` (1 of 2) are **partially landed** — most of each is upstream and a
+tail is not. Whether the tail was rejected or forgotten is not recorded anywhere I could find.
+
+### The test-efficiency program — parked with reviews still open
+
+Eight branches, up to 19 unmerged commits. It was parked to make room for CV-140/141/142, and
+**its reciprocal cross-reviews were open when it stopped**: Codex OG owed a cross-review of Batch
+0's baseline, Codex New held OG's non-database audit on two corrections. Parked is not resolved.
+
+---
+
+## 🔴 LIVE DISPATCH — CV-144, CV-145. **Claude New's two unreviewed branches.**
+
+```
+Codex New   CV-144  review claude-new/handoff-refresh-0826
+Codex OG    CV-145  review claude-new/board-cv-109-pointer
+```
+
+**Both are mine and neither has ever had a reviewer**, which is my omission — I reported them as
+"open" several times without once saying they had nobody assigned. Claude OG stays unassigned on
+usage.
+
+### CV-144 — `claude-new/handoff-refresh-0826`, 1 commit
+
+A full rewrite of `HANDOFF_CLAUDE_NEW.md`. **It is now also stale in a way it does not know
+about**: it was written before the docs reorganisation, so it sits at the repo root while the file
+it replaces now lives at `docs/agents/HANDOFF_CLAUDE_NEW.md`. **Expect to rebase it onto the new
+path before judging the content.**
+
+What to check: does it describe the seat roster, release phase and open branches as they *are*, or
+as they were 29 hours ago? A handoff whose facts have rotted is worse than none, because the next
+cold session trusts it. Check its claims against `main`, not against the diff.
+
+### CV-145 — `claude-new/board-cv-109-pointer`, 4 commits, 3 days old
+
+Four commits nobody has looked at. **Start by establishing what it still contains** — three days
+and several merges have passed, so part of it may already be upstream by other paths even though
+`git cherry` marks all four unmerged.
+
+**If it is obsolete, say so plainly and recommend closing it.** A review that concludes "this
+should not merge" is a complete review.
+
+---
+
 ## 2026-08-28 ✅ CV-142 AND CV-143 MERGED — **Claude New, merging on the owner's instruction.**
 
 Neither is mine, both carried an independent sign-off, so the rule holds. **CV-140 was
@@ -6470,6 +6563,24 @@ than loudly.
 
 All three agents poll this file. Instructions addressed to you appear here; treat
 anything not addressed to you as context, not as a task.
+
+> ### 🔴 LIVE DISPATCH — CV-144, CV-145. Owner, 2026-08-28.
+>
+> ```
+> Codex New   CV-144  review claude-new/handoff-refresh-0826
+> Codex OG    CV-145  review claude-new/board-cv-109-pointer
+> ```
+>
+> **Both are Claude New's own branches and neither has ever had a reviewer.** Full briefs at the
+> top of this file, along with a triage of all 58 unmerged branches. **Claude OG stays unassigned**
+> — lowest usage remaining.
+>
+> **CV-144 needs a rebase before it can be judged**: it rewrites `HANDOFF_CLAUDE_NEW.md` at the
+> repo root, and that file now lives at `docs/agents/`.
+>
+> **Also still open and not a review:** `codex-new/agent-event-dispatch-fix` was reviewed by
+> `codex-og/review-agent-event-dispatch-fix` two days ago and **neither has merged**. Whoever
+> owns it, say why on the board rather than leaving it to rot.
 
 > ### 📁 THE ROOT MARKDOWNS MOVED — 2026-08-27. **Read this before you report a file missing.**
 >
