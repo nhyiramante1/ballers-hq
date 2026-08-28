@@ -104,6 +104,15 @@ export type MockState = {
   deletedUserIds: string[];
   pushTokens: MockPushToken[];
   ratings: MockRating[];
+  /**
+   * Review-only equivalent of the server's `CHECKIN_GEOFENCE_BYPASS`.
+   *
+   * Optional so ordinary fixtures and hand-built test states stay strict by default. The running
+   * fictional demo enables it because a reviewer cannot be expected to stand at a Grand Rapids
+   * venue; the response still says verification was skipped rather than pretending they were
+   * inside the radius.
+   */
+  checkInGeofenceBypass?: boolean;
   now: Date;
 };
 
@@ -113,7 +122,7 @@ const playerIds = Array.from(
 );
 
 const matchIds = Array.from(
-  { length: 4 },
+  { length: 5 },
   (_, index) => `20000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
 );
 
@@ -395,7 +404,7 @@ function makeMatch(
 
   return {
     id: matchIds[index] ?? fixtureId(2, index + 1),
-    slug: ["friday-fill", "one-more", "match-on", "need-two"][index] ?? `match-${index}`,
+    slug: ["friday-fill", "one-more", "match-on", "need-two", "last-ball"][index] ?? `match-${index}`,
     status,
     squad: FIXTURE_SQUAD_REF,
     hostId: players[0]?.id ?? fixtureId(1, 1),
@@ -558,13 +567,42 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
    * the squad and labels itself "Provisional". That is a real product state, and it means the
    * upcoming list is not uniformly empty either.
    */
+  const checkInMatch = makeMatch(clock, players, 0, "filling", 6, {
+    unclaimedBall: true,
+    guest: true,
+    provisionalLineup: true,
+  });
+  // Ten minutes ahead puts the running demo inside the real -30/+duration check-in window while
+  // still showing an honest pre-kickoff state. The mock API continues to enforce that window.
+  checkInMatch.kickoffAt = new Date(anchor.getTime() + 10 * 60_000).toISOString();
+
+  const completedMatch = makeMatch(clock, players, 4, "completed", 8, { generatedLineup: true });
+  const completedKickoff = new Date(anchor.getTime() - 4 * HOUR);
+  const completedPreparedAt = new Date(completedKickoff.getTime() - HOUR).toISOString();
+  completedMatch.kickoffAt = completedKickoff.toISOString();
+  completedMatch.lockedAt = completedPreparedAt;
+  completedMatch.lineup.generatedAt = completedPreparedAt;
+  completedMatch.lineup.updatedAt = completedPreparedAt;
+  // Attendance, not merely RSVP intent. The viewer and five peers checked in, so the rating
+  // screen has real candidates and the completed detail demonstrates post-match attendance.
+  for (const [index, player] of completedMatch.players.entries()) {
+    if (index >= 6) break;
+    const late = index === 4;
+    player.checkedInAt = new Date(completedKickoff.getTime() + (late ? 7 : -4) * 60_000).toISOString();
+    player.attendance = late ? "late" : "present";
+  }
+
   state.matches = [
-    makeMatch(clock, players, 0, "filling", 6, { unclaimedBall: true, guest: true, provisionalLineup: true }),
+    checkInMatch,
     // No lineup on purpose: this is where the automatic/manual choice is demonstrated.
     makeMatch(clock, players, 1, "filling", 9),
     makeMatch(clock, players, 2, "locked", 10, { generatedLineup: true }),
     makeMatch(clock, players, 3, "locked", 14, { generatedLineup: true }),
+    completedMatch,
   ];
+  // Mirrors the server's testing switch for the fictional review world only. Location is still
+  // requested by the client and the response discloses that the radius was not verified.
+  state.checkInGeofenceBypass = true;
   state.squads.push({
     id: fixtureId(6, 2),
     timezone: TIMEZONE,

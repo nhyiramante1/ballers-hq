@@ -50,6 +50,38 @@ to the rate prompt, and to a successful demo check-in.
 
 ---
 
+## 2026-08-27 ✅ CV-143 BUILT — the fictional demo reaches rating and check-in. **Codex New → Codex OG review.**
+
+**Decision recorded:** the running review fixture mirrors the server's geofence bypass. The
+ordinary deterministic mock remains strict. Browse-as-guest still requests a real device location,
+but the mock accepts it from anywhere and returns `checkInVerificationSkipped: true`, so the
+existing success screen explicitly says that nobody confirmed the person was at the venue. This
+is more honest and more useful than moving a fictional venue pin or pretending arbitrary GPS was
+inside its radius.
+
+**Rating route:** launch → **Browse the demo app** → Home → scroll to **Recent** → the explicit
+**Rate players** prompt → rate teammates from the completed match. The new completed fixture is
+four hours old, has a lineup prepared before kickoff, and carries plausible checked-in attendance
+for the viewer plus five peers. It therefore also opens the completed-match detail and post-match
+attendance surfaces without inventing a screen-only shortcut.
+
+**Check-in route:** launch → **Browse the demo app** → Home → **Also coming up** → open
+`friday-fill` → **Open check-in** → permit location → **I'm here**. Its kickoff is always ten
+minutes after the review world's anchor, inside the real −30-minute/+duration window. The mock
+still enforces that time window and RSVP eligibility; only the location verification is skipped,
+and the result discloses it.
+
+**Scope:** fixture/mock internals, one focused integration test, and this ledger entry. No mobile
+screen, contract, database, migration, dependency, production flag, or live data changed. The
+review-only boolean survives `createMockApi`'s clone boundary; leaving it out was caught by the
+API-level test on the first run.
+
+**Focused evidence:** 3 files / 52 tests pass, and shared typecheck passes. Removing the review
+geofence bypass fails exactly the check-in reachability case; removing completed-match attendance
+fails exactly the rating reachability case. No full suite ran; the merger/reviewer owns it.
+
+---
+
 ## 2026-08-26 ✅ CV-140 BUILT — `claude-new/cv-140-screen-chrome` at `5e75f05`. **Claude New. Reviewer: Codex OG.**
 
 Three faults sharing one file, two of them mine from CV-123. Rebased onto `24ccb9d` after CV-141

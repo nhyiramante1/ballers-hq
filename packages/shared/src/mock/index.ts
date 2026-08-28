@@ -312,6 +312,7 @@ function cloneState(seed: MockState): MockState {
   return {
     currentUserId: seed.currentUserId,
     now: new Date(seed.now),
+    checkInGeofenceBypass: seed.checkInGeofenceBypass,
     deletedUserIds: [...seed.deletedUserIds],
     // Deep-cloned like every other array here, so a test that seeds an invitation cannot leak it
     // into the next test's state.
@@ -1105,21 +1106,24 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       if (state.now < opensAt || state.now > closesAt) {
         throw new ApiClientError("outside_checkin_window", "Check-in is not open");
       }
-      if (input.accuracyM === null || input.accuracyM > match.venue.checkinRadiusM) {
-        throw new ApiClientError(
-          "checkin_location_inaccurate",
-          "Location is not precise enough to verify check-in",
-        );
-      }
-      if (
-        distanceMetres(input.lat, input.lng, match.venue.lat, match.venue.lng) >
-        match.venue.checkinRadiusM
-      ) {
-        throw new ApiClientError("outside_checkin_radius", "Too far from the venue");
+      const verificationSkipped = state.checkInGeofenceBypass === true;
+      if (!verificationSkipped) {
+        if (input.accuracyM === null || input.accuracyM > match.venue.checkinRadiusM) {
+          throw new ApiClientError(
+            "checkin_location_inaccurate",
+            "Location is not precise enough to verify check-in",
+          );
+        }
+        if (
+          distanceMetres(input.lat, input.lng, match.venue.lat, match.venue.lng) >
+          match.venue.checkinRadiusM
+        ) {
+          throw new ApiClientError("outside_checkin_radius", "Too far from the venue");
+        }
       }
       rosterPlayer.checkedInAt = state.now.toISOString();
       rosterPlayer.attendance = state.now <= kickoff ? "present" : "late";
-      return { ...updated(match), checkInVerificationSkipped: false };
+      return { ...updated(match), checkInVerificationSkipped: verificationSkipped };
     },
 
     /**
