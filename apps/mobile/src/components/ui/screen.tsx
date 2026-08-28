@@ -185,11 +185,14 @@ export function Screen({
         worth of the top-right corner, and without it that strip would swallow taps aimed at
         whatever scrolled underneath.
 
-        `top: 0` is the top of `SafeAreaView`'s *padding* box, which is below the notch — absolute
-        children are positioned against the padding edge, not the border edge.
+        Absolute children do not inherit the parent's safe-area padding, so the wrapper repeats
+        the measured top/right insets explicitly. Without that, `top: 0` puts the control back
+        under the notch while the rest of the screen starts below it.
       */}
       {showsThemeControl && (
-        <View pointerEvents="box-none" style={styles.floatingControl}>
+        <View
+          pointerEvents="box-none"
+          style={[styles.floatingControl, { top: insets.top, right: insets.right + Spacing.three }]}>
           <ThemeToggle />
         </View>
       )}
@@ -229,8 +232,6 @@ const styles = StyleSheet.create({
   rowClearsControl: { paddingRight: MinTouchTarget + Spacing.three },
   floatingControl: {
     position: 'absolute',
-    top: 0,
-    right: Spacing.three,
   },
   pinned: { width: '100%', alignItems: 'center', borderBottomWidth: 1 },
   pinnedInner: {

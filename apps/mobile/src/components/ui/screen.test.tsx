@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { ScrollView } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/hooks/use-theme', () => ({ useTheme: () => ({ background: '#000000', warning: '#ffff00', onWarning: '#000000', divider: '#222222' }) }));
@@ -169,10 +169,11 @@ describe('CV-140 — the screen gives back the band at each end', () => {
   it('floats the control instead of giving it a row of its own', () => {
     const toggle = findByType(Screen({ children: 'any screen' }), ThemeToggle);
     const wrapper = findParentOf(Screen({ children: 'any screen' }), ThemeToggle);
-    const style = wrapper?.props.style as { position?: string } | undefined;
+    const style = StyleSheet.flatten(wrapper?.props.style) as { position?: string; top?: number } | undefined;
 
     expect(toggle).not.toBeNull();
     expect(style?.position).toBe('absolute');
+    expect(style?.top).toBe(47);
   });
 
   it('gives the floating control its corner back in a pinned header', () => {

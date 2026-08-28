@@ -1,6 +1,9 @@
 import { NativeTabs } from 'expo-router/unstable-native-tabs';
+import { Platform } from 'react-native';
 
+import { nativeTabChrome } from '@/components/native-tab-chrome';
 import { useTheme } from '@/hooks/use-theme';
+import { useThemePreference } from '@/providers/theme-preference-provider';
 
 /**
  * The phone's tab bar.
@@ -12,15 +15,18 @@ import { useTheme } from '@/hooks/use-theme';
  * asked for. Omitting `backgroundColor` restores the system material, so content is visible
  * passing beneath it.
  *
- * **It also stops being welded to dark.** `Colors.dark` was hardcoded here, so the bar ignored
- * the theme on the very screens that carry the theme control — a light-mode app with a dark bar
- * bolted to the bottom. The system material adapts on its own, and the tint now reads from the
- * resolved palette like every other surface.
+ * **It also stops being welded to dark.** `Colors.dark` was hardcoded here, while the navigator
+ * and app configuration still request dark native chrome. Omitting the old background restores
+ * translucency on iOS, but does not make a manually chosen light app theme reach that system
+ * material. The resolved mode therefore selects the iOS material explicitly; Android has no blur
+ * material and receives the resolved surface colour instead.
  */
 export default function AppTabs() {
   const theme = useTheme();
+  const { mode } = useThemePreference();
+  const chrome = nativeTabChrome(mode, Platform.OS, theme.background);
   return (
-    <NativeTabs indicatorColor={theme.backgroundSelected} tintColor={theme.primary}>
+    <NativeTabs {...chrome} indicatorColor={theme.backgroundSelected} tintColor={theme.primary}>
       <NativeTabs.Trigger name="index"><NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label><NativeTabs.Trigger.Icon src={require('@/assets/images/tabIcons/home.png')} renderingMode="template" /></NativeTabs.Trigger>
       <NativeTabs.Trigger name="squad"><NativeTabs.Trigger.Label>Squad</NativeTabs.Trigger.Label><NativeTabs.Trigger.Icon src={require('@/assets/images/tabIcons/explore.png')} renderingMode="template" /></NativeTabs.Trigger>
       <NativeTabs.Trigger name="profile"><NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label><NativeTabs.Trigger.Icon src={require('@/assets/images/tabIcons/explore.png')} renderingMode="template" /></NativeTabs.Trigger>
