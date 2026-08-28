@@ -52,13 +52,12 @@ table.** Two details there do not say what a casual reading suggests:
 devices tested on the build under review would be checkably false, so it is stated separately as
 an earlier build rather than dropped — dropping it would be tidier and less honest.
 
-**Three devices show installed with zero sessions** — iPhone 16, iPhone 12 Pro Max, iPhone 15 Pro.
-They are listed as *installed*, which is what the record supports, and the "exercised end to end"
-claim is attached only to the iPhone 17 Pro Max that has 191 sessions against it. **If you know
-those three were genuinely used** — a tester signing in counts, and you have said sign-in was
-confirmed on all of them — the sentence can be strengthened. Say so and it will be. It is written
-conservatively because this reply already exists to correct one claim that did not survive contact
-with a reviewer, and a second one would cost far more than the first.
+**Three devices show installed with zero sessions in TestFlight** — iPhone 16, iPhone 12 Pro Max,
+iPhone 15 Pro. **The owner confirmed on 2026-08-27 that all testers used the app and signed in
+successfully**, so item 2 says that plainly. The session counter is not a complete record of use —
+it misses short sessions and lags behind — and the owner's direct knowledge of what their own
+testers did outranks it. Worth knowing the discrepancy exists in case a reviewer raises it: the
+answer is that those testers used the build and the counter did not capture it.
 
 ---
 
@@ -107,10 +106,12 @@ web preview. Apple wants one continuous capture that starts at the app icon.
 > — iPhone 15, iOS 26.5
 > — iPhone 12 Pro Max, iOS 26.5.2
 >
-> It was exercised end to end on iPhone 17 Pro Max, iOS 26.5.2. Sign in with Apple and Sign in
-> with Google were both confirmed working on device by the testers above.
+> Every device above was used by its tester, and account sign-in was confirmed working on each
+> one. Both authentication methods the app offers — Sign in with Apple and Sign in with Google —
+> were exercised successfully across this group. The most extensive end-to-end testing was done on
+> iPhone 17 Pro Max, iOS 26.5.2.
 >
-> An earlier build was also installed on iPhone 13 Pro Max, iOS 26.6.
+> An earlier build was also installed and used on iPhone 13 Pro Max, iOS 26.6.
 >
 > This is an iOS-only submission; there is no Android build in review.
 >
