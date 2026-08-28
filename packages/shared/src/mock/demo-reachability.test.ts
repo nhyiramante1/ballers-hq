@@ -24,9 +24,18 @@ describe("running demo reachability", () => {
     const detail = await api.getMatch(completed?.id ?? "");
     const viewer = await api.me();
     expect(new Date(detail.lockedAt ?? 0).getTime()).toBeLessThan(new Date(detail.kickoffAt).getTime());
-    expect(detail.players.filter((player) =>
+    const rateablePeers = detail.players.filter((player) =>
       player.userId !== viewer.id && player.userId !== null && player.checkedInAt !== null,
-    ).length).toBeGreaterThan(0);
+    );
+    expect(rateablePeers.length).toBeGreaterThan(0);
+
+    const firstPeer = rateablePeers[0];
+    if (!firstPeer) throw new Error("Review fixture needs a checked-in teammate");
+    await api.ratePlayer(detail.id, firstPeer.id, { stars: 4.5 });
+    expect((await api.getMatch(detail.id)).viewer).toMatchObject({
+      hasRatedTeammates: true,
+      ratingsGiven: [{ playerId: firstPeer.id, stars: 4.5 }],
+    });
   });
 
   it("offers a match in the check-in window and honestly bypasses only its geofence", async () => {

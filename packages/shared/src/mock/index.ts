@@ -468,6 +468,12 @@ function recompute(
           const row = match.players.find((player) => player.userId === rating.rateeId);
           return row ? [{ playerId: row.id, stars: engineScoreToRatingStars(rating.overall) }] : [];
         }),
+      // Match the HTTP service: once this viewer has rated at least one teammate, Home must stop
+      // presenting the match as untouched. Keeping the fixture's seeded `false` here made the
+      // newly reachable demo route loop back into the same prompt after a successful rating.
+      hasRatedTeammates: ratings.some(
+        (rating) => rating.matchId === match.id && rating.raterId === currentUserId,
+      ),
       canRate:
         match.status === "completed" &&
         currentPlayer?.checkedInAt !== null &&

@@ -1,5 +1,35 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-28 ✅ CV-143 REVIEWED — reachable, with the post-rating seam corrected. **Codex OG.**
+
+Both promised paths are real and use the ordinary app navigation rather than fixture-only
+shortcuts:
+
+- launch → **Browse the demo app** → Home → **Recent** → **Rate players** reaches a completed
+  match inside the 48-hour window, with the viewer and five peers checked in;
+- launch → **Browse the demo app** → Home → **Also coming up** → `friday-fill` → **Open
+  check-in** → permit location → **I'm here** reaches a match ten minutes before kickoff.
+
+The geofence decision is appropriately narrow. Only `createReviewFixtureState` enables the mock
+bypass; ordinary fixtures still reject inaccurate or distant coordinates, the real HTTP path is
+untouched, the time window and roster checks still run, and the response explicitly reports
+`checkInVerificationSkipped: true` instead of claiming a verified location.
+
+**One review finding was corrected.** The mock copied the fixture's seeded
+`hasRatedTeammates: false` forever. After a successful rating, `ratingsGiven` changed but Home
+still treated the match as untouched and kept presenting the rating prompt. The mock now derives
+the flag from the same stored ratings that populate `ratingsGiven`, matching the web service's
+`viewerRatings.length > 0`. The reachability test now walks through the write and asserts both
+pieces of returned viewer state, so it proves the route closes as well as opens.
+
+**Focused validation:** shared mock/API regression set 4 files / 64 tests green; mobile provider,
+match-ordering and rating view-model set 3 files / 124 tests green; shared and mobile typechecks
+clean. No install and no full suite ran; the merger retains the full-suite gate.
+
+**Signed off. Ready for integration review and merge.**
+
+---
+
 ## 📥 CV-143 — CODEX NEW: the demo cannot reach a quarter of the app
 
 **Owner:** *"I want the demo to be as accessible as possible for all the features of the app… so
