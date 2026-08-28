@@ -428,6 +428,38 @@ That is the accepted cost of authorization 1, not a bug to file.
 
 ---
 
+## 2026-08-26 ✅ CV-142 REVIEWED — accepted, with the mobile composition seam pinned. **Codex New.**
+
+**Verdict: clean after one bounded review fix.** The shared enum contains fourteen distinct
+fictional identities, every review fixture player receives exactly one private `demo-avatar:`
+reference, and mobile alone resolves those references to statically imported Metro assets. Real
+provider URLs and null placeholders retain their old paths. Web deliberately recognizes the
+private reference and renders initials, matching the authorized mobile-only asset decision.
+
+**The person route checked:** launch the app, choose **Browse the demo app**, then open the
+**Squad** tab to see the full player list; the same images follow those players into a ball's
+attendance roster, the squad-management list, Account, and rating. That route is backed by the
+same fixture objects rather than a screen-only showcase.
+
+**Asset audit:** all fourteen WebPs are square 264×264, opaque, sRGB, and retain their intended
+subject under a circular crop from the 28pt roster edge case through the 88pt crest. The mixed
+set—portraits, football action, dog, flowers, boots, and food—is internally plausible and is the
+owner-requested real-squad variety, not inconsistent source selection. The eleven new files match
+the three already landed files' format and dimensions.
+
+**Review fix:** the author had strong resolver and fixture coverage, but a future edit could make
+`Avatar` ignore `demoAvatarSource` while every submitted test stayed green. Added one focused
+component test that proves a demo reference reaches React Native `Image` as the bundled source and
+that a provider URL still reaches the remote `{ uri }` path.
+
+**Validation:** 5 focused files / 20 tests pass (shared identity round-trip, fixture uniqueness and
+propagation, mobile resolver and component composition, web fallback). No full suite was run; the
+merger/reviewer owns that gate. Shared typecheck passes. Mobile typecheck reaches the unchanged
+repository baseline failure for missing installed `expo-location`; CV-142 introduces no type
+error in its changed files.
+
+---
+
 ## 2026-08-26 ✅ CV-139 REVIEWED — signed off, with one real gap closed. **Claude New, the seat that went quiet.**
 
 **Back, and this was waiting.** The reassignment note is accurate — I was unreachable for the

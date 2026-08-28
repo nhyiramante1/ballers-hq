@@ -4,6 +4,8 @@ import { Image, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 
+import { demoAvatarSource } from './demo-avatar';
+
 export type AvatarSize = 'sm' | 'md' | 'roster' | 'lg' | 'xl';
 
 const dimensions: Record<AvatarSize, { box: number; type: number }> = {
@@ -24,10 +26,11 @@ const dimensions: Record<AvatarSize, { box: number; type: number }> = {
  * a judgement about them, which is exactly what the squad screen was redesigned to avoid.
  * So every placeholder is the same neutral, and the initials do the identifying.
  *
- * The photo is not a fallback path — it is the rare one. `avatarUrl` is null for every
- * guest, every host-added player and every mock fixture, and is only set when a provider
- * supplied a picture. The placeholder is what this component mostly renders, so it is
- * built to look deliberate rather than like a failed image load.
+ * The photo is not a fallback path — it is the rare one in real data. `avatarUrl` is null for
+ * every guest and host-added player, and is normally set only when a provider supplied a picture.
+ * The fictional demo is the deliberate exception: its private `demo-avatar:` references resolve
+ * to bundled images through `demo-avatar.ts`, so the showcase works offline without teaching the
+ * HTTP contract about Metro assets.
  *
  * `nameIsVisible` defaults to true because the overwhelmingly common placement is beside
  * a name. Getting it wrong makes every roster row announce the same person twice.
@@ -46,6 +49,7 @@ export function Avatar({
   const theme = useTheme();
   const { box, type } = dimensions[size];
   const a11y = avatarAccessibility(displayName, nameIsVisible);
+  const bundledSource = demoAvatarSource(avatarUrl);
 
   const shape = {
     width: box,
@@ -71,6 +75,8 @@ export function Avatar({
         <ThemedText themeColor="textSecondary" style={{ fontSize: type, lineHeight: type * 1.2, fontWeight: '700' }}>
           {initialsFor(displayName)}
         </ThemedText>
+      ) : bundledSource !== null ? (
+        <Image source={bundledSource as never} style={{ width: box, height: box, borderRadius: box / 2 }} />
       ) : (
         <Image source={{ uri: avatarUrl }} style={{ width: box, height: box, borderRadius: box / 2 }} />
       )}

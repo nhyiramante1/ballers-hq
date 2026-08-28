@@ -1,6 +1,24 @@
 import { describe, expect, it } from "vitest";
 
-import { avatarAccessibility, initialsFor } from "./index";
+import {
+  DEMO_AVATAR,
+  avatarAccessibility,
+  demoAvatarFromUrl,
+  demoAvatarUrl,
+  initialsFor,
+} from "./index";
+
+describe("demo avatar references", () => {
+  it("round-trips every bundled demo avatar without accepting arbitrary values", () => {
+    for (const avatar of DEMO_AVATAR) {
+      expect(demoAvatarFromUrl(demoAvatarUrl(avatar))).toBe(avatar);
+    }
+
+    expect(demoAvatarFromUrl(null)).toBeNull();
+    expect(demoAvatarFromUrl("https://example.com/avatar.png")).toBeNull();
+    expect(demoAvatarFromUrl("demo-avatar:not-a-player")).toBeNull();
+  });
+});
 
 describe("initialsFor", () => {
   it("takes first and last for a full name", () => {

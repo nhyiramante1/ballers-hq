@@ -1,4 +1,4 @@
-import { avatarAccessibility, initialsFor } from "@campus-ball/shared/avatar";
+import { avatarAccessibility, demoAvatarFromUrl, initialsFor } from "@campus-ball/shared/avatar";
 
 export type AvatarSize = "sm" | "md" | "lg";
 
@@ -41,7 +41,7 @@ export function Avatar({
     className,
   ].join(" ");
 
-  if (avatarUrl !== null) {
+  if (avatarUrl !== null && demoAvatarFromUrl(avatarUrl) === null) {
     return (
       // Not next/image: these are arbitrary provider URLs (Google, and later Apple), and
       // remote-pattern config would have to be widened for each one. A 40px avatar is not
