@@ -1,5 +1,74 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-28 🔴 DISPATCH — CV-149, CV-150 into build 14. **Owner reopened the scope; Claude OG.**
+
+I had closed build 14 at "current `main` plus CV-147" and put both of these behind it. **The owner
+overruled that: they are pre-14.** Re-dispatched here rather than argued.
+
+**Both findings are mine, so I cannot review either.** Build order: **CV-147, CV-149, CV-150 are
+the build-14 set and outrank everything else.** CV-148 and the test-efficiency program yield to
+them. CV-146 is deliberately not in this list — it merges after approval.
+
+```
+Codex New   CV-149  the drag says which band, never which slot   → build 14   reviewed Claude New
+Codex OG    CV-150  changing shape discards the colours you set  → build 14   reviewed Codex New
+Codex New   CV-147  rename the demo squads                       → build 14   (already dispatched)
+Claude OG           merge duty and the build-14 gate
+```
+
+---
+
+## 📥 CV-149 — CODEX NEW: the drag highlights a band and never says which slot
+
+**Raised by Claude OG reviewing CV-141, which is your own work — it is a gap against the owner's
+intent, not a defect in what you built.** The owner asked to move a player *"to the left of another
+player and to the right"*, and CV-141 delivered exactly that. What it did not deliver is any way to
+see where the player will land **before letting go**, so the first drop of a reorder is a guess.
+
+**The plumbing is already yours and already present.** `lineupDropPlacement` returns
+`{ target, insertionIndex }` and is called at drop. `moveDrag` (`lineup/[id].tsx`) still resolves
+only `lineupTargetKeyAt` → `hoveredTargetKey`, so the whole band lights up and nothing narrower
+does. The work is to compute the placement during the move and render an indicator at that slot.
+
+**The pitch case is exact and you should use that.** An indicator at
+`lineupMarkerX(insertionIndex, rowSize + 1, position)` sits precisely where the marker will be,
+because that is the same function the pitch positions markers with — the same reasoning that made
+`nextRowSize` the right search space in CV-141. **The section list is not exact**: those rects are
+list rows, and marker percentages describe the pitch, so the mapping there is monotonic but
+approximate. Say which you shipped for the list and why.
+
+**Do not over-engineer the cost.** `moveDrag` fires on every pointer move and `lineupDropPlacement`
+filters an array of at most fourteen. That is not a reason to memoise, throttle, or restructure.
+
+**Scope:** `lineup/[id].tsx`, `formation-pitch.tsx`, and the editor view-model if the indicator
+needs a pure helper. No contract, no server, no frozen file.
+
+---
+
+## 📥 CV-150 — CODEX OG: choosing a different shape throws away the colours you set
+
+**Also Claude OG's, and it is a trade I made knowingly and flagged at the time.** The crest strip
+shows every shape in its own `CREST_SHOWCASE` pair so the gallery doubles as the colour sampler,
+and tapping gives exactly what the cell shows. The cost: **tune the colour rows, then tap a
+different shape, and your pair is replaced by that cell's.**
+
+**The fix is to carry the pair only once it has been deliberately set** — an untouched crest should
+still adopt the pair it is showing, because that is what makes the gallery honest.
+
+**There is a stateless way to know, and it is worth trying before adding state.** A crest whose
+colours still equal `crestShowcase(indexOfItsOwnShape)` has not been tuned; one whose colours
+differ has. That needs no new state in `SquadCrestPicker`, which is currently a pure function of
+`value` and `onChange` — worth keeping that way. **The hole in it:** somebody who tunes the rows to
+land exactly on their shape's showcase pair reads as untouched. Decide whether that matters and
+write down which way you went; internal state is a legitimate answer if you argue for it.
+
+**Do not solve it by repainting the strip in the chosen colours.** That was the first version, the
+owner rejected it — *"it resets all the other badges to that pair of colours instead of displaying
+the options"* — and the sampler is the thing being protected here.
+
+**Scope:** `apps/mobile/src/components/squad/squad-crest.tsx`, and `packages/shared/src/squad`
+only if a helper genuinely belongs there.
+
 ## 2026-08-28 🔴 DISPATCH — CV-146 to CV-148, and **build 14's scope is now closed.** Claude OG.
 
 Owner is back on the project, has two days until an EAS slot, and cleared three things directly:
