@@ -1,5 +1,121 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-28 🔴 DISPATCH — CV-146 to CV-148, and **build 14's scope is now closed.** Claude OG.
+
+Owner is back on the project, has two days until an EAS slot, and cleared three things directly:
+the location purpose string (**done**, `fa65941`), CV-140 (**merged**, `7452165`), and squad-vs-squad
+to be started on a branch and merged only after approval.
+
+**The on-site geofence pass is done** — owner ran it at a home park and saw the refusal from
+outside the radius, which is the half of the test that proves anything. Campus fields are not a
+blocker. Gate 6's geofence item is satisfied.
+
+### Build 14 carries what is on `main` plus ONE more change. Nothing else.
+
+**14 is a resubmit, not a feature release.** Apple asked for information and a recording; the
+binary exists to be the thing that recording shows. Every change added now is a change nobody has
+seen on a device, in a build that has to pass review on the next attempt. **The scope is: current
+`main`, plus CV-147 below.** If something feels worth adding, it is worth build 15 instead.
+
+Already in `main` for 14, none of it device-verified: the keychain sign-out fix, CV-140's chrome,
+CV-141's lineup reorder, CV-142's avatars, CV-143's demo reachability, the crest palette and
+gallery, the demo landing on a lineup, the standard back button, `Section` panels, and the purpose
+string. **That is a lot of unverified surface** — the owner's device pass on 14 is the real gate,
+not the suite.
+
+### Dispatch
+
+```
+Codex New   CV-147  the demo squads are named after the app and one real squad   → build 14
+Claude New  CV-146  squad-vs-squad: design brief and branch                      → after approval
+Codex OG    CV-148  the partially-landed tails, and one reviewed-but-unmerged pair
+Claude OG           merge duty, build-14 gate, resubmit support
+```
+
+CV-144 and CV-145 stand as dispatched. The test-efficiency program stays parked.
+
+---
+
+## 📥 CV-147 — CODEX NEW: rename the demo squads. **The last change into build 14.**
+
+**Owner:** *"I want to use different squad names for the different squads apart from friday night
+and calvin ballers since that duplicates the app name."*
+
+The demo world ships two squads: the primary one named `LEGACY_SQUAD_NAME` — literally the app's
+own name — and `Friday Night FC`. Both want replacing with names that read as somebody's actual
+five-a-side group.
+
+**Change the display name and keep `LEGACY_SQUAD_HANDLE`.** That handle is load-bearing in the
+demo and it is not obvious why: `canLeaveSquad` refuses the legacy handle, which is the only thing
+stopping a reviewer leaving their sole squad — and since CV-139 leaving a one-member squad archives
+it, so without the guard a reviewer can strand the demo world with two taps. The product already
+separates these ("renaming changes the display name; the searchable handle stays the same"), so a
+demo squad named anything while keeping the legacy handle is a supported state, not a fudge.
+
+**Do not touch `LEGACY_SQUAD_NAME` itself.** It is the real production squad every pre-squads
+player and match is backfilled onto by migration 0001, and `legacy-squad.test.ts` pins the constant
+against the migration's SQL literal. This is a fixtures change only.
+
+Check what the rename disturbs before assuming it is one line: the fixture squad ref, the
+discovery/search fixtures, and any test asserting a squad name.
+
+**Scope:** `packages/shared/src/mock/**` and its tests. Nothing else. Targeted suites only.
+
+---
+
+## 📥 CV-146 — CLAUDE NEW: squad vs squad. **Design brief first. No frozen file without a yes.**
+
+**Owner:** *"a squad vs squad implementation for matches where when you are calling a match you can
+decide whether it is within your squad or against another squad."*
+
+**Authorized to start on a branch and merge only after the app is approved.** This must not reach
+build 14.
+
+**Produce the brief before the code**, because the cost is concentrated in places that are frozen
+and in one place that has already caused a production outage:
+
+- **`schema.ts` + a migration** for the opponent squad on a match. A migration is what took Home
+  and Squad down on 2026-08-26 when `0017` shipped unapplied; `scripts/check-migrations-applied.mjs`
+  exists because of it. Migration plan goes to the owner before it is written.
+- **`contract.ts`** — a match currently carries one `squadRef`. Two squads is a shape change every
+  consumer reads.
+- **Visibility** — `visibleToViewer` admits a match by squad membership, roster or hosting. The
+  opponent squad's members have to see it, and today they cannot.
+- **Lineup** — `balanceLineup` splits one roster by rating. Squad-vs-squad means the teams are
+  *given*, not computed, which is a different generator rather than a parameter on this one.
+- **RSVP and locking** — `minPlayers` against one confirmed roster becomes two rosters that can
+  fill at different rates. Decide what "locked" means when one side has eight and the other three.
+
+**Answer that last one in the brief.** It is the question that decides whether this is a small
+feature or a large one, and it is a product question, not a technical one.
+
+---
+
+## 📥 CV-148 — CODEX OG: the tails nobody recorded a decision for
+
+From the 58-branch triage, three branches are **partially** landed — `codex-new/cv-105-squad-visibility`
+(1 unmerged of 7), `codex-og/cv-103-ui-colour` (2 of 3), `codex-og/cv-106-user-privacy` (1 of 2).
+Whether each tail was rejected or simply forgotten **is not recorded anywhere**. Read each unmerged
+commit, decide, and write the decision on the board — landing it or closing it are both fine
+answers; leaving it unrecorded is not.
+
+Also: `codex-og/review-agent-event-dispatch-fix` reviewed `codex-new/agent-event-dispatch-fix` two
+days ago and **neither was merged**. Say why, and either merge it or close it.
+
+**Not release-path.** Yields to anything for build 14.
+
+---
+
+## ⏳ Owner decisions still open
+
+1. **~20 review write-ups stranded on dead branches.** Their code landed; the sign-offs and
+   findings did not. Salvage them onto the board, or accept the history reads as unreviewed?
+2. **Four probably-superseded branches** (`cv-85-rating-screen`, `cv-52-match-visibility`,
+   `cv-45-app-name-literals`, `web-preview`) and seven provably-redundant ones. Delete, or keep?
+3. **Two findings of mine, both post-14:** the lineup drag highlights a band but never which slot,
+   so the first drop of a reorder is a guess; and changing crest shape after tuning the colour rows
+   adopts the new cell's pair rather than carrying yours.
+
 ## 2026-08-28 🧹 BRANCH TRIAGE — 58 unmerged branches, sorted. **Claude New.**
 
 Owner asked whether every in-progress branch had been cross-reviewed. **It had not**, and two of
