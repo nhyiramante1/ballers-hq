@@ -350,6 +350,38 @@ API-level test on the first run.
 **Focused evidence:** 3 files / 52 tests pass, and shared typecheck passes. Removing the review
 geofence bypass fails exactly the check-in reachability case; removing completed-match attendance
 fails exactly the rating reachability case. No full suite ran; the merger/reviewer owns it.
+## 2026-08-27 🔍 CV-140 REVIEWED IN CODE, HELD ON DEVICE PROOF — **Codex OG.**
+
+**The bottom-inset design is correct.** Expo Router SDK 57 documents exactly the platform split
+the author relied on: Android wraps native-tab content and applies its bottom inset, while iOS
+automatically adjusts the first nested scroll view. Removing `bottom` from the outer
+`SafeAreaView`, and adding it only to the otherwise-unused non-scrolling path, avoids counting the
+same inset twice. The three modal routes in `_layout.tsx` are also exactly the three routes that
+declare `presentedAsModal`; no route-name logic leaked into `Screen`.
+
+**Two bounded review findings were corrected:**
+
+1. `top: 0` on an absolutely positioned child is measured from the parent edge; it does not inherit
+   `SafeAreaView`'s padding. The floating theme control could therefore sit under the notch even
+   though ordinary content began below it. Its wrapper now uses the measured top and right insets,
+   with a focused assertion protecting the 47pt test inset.
+2. Removing `Colors.dark.background` restored iOS translucency, but did not make the native tab
+   material follow the app's manual theme choice: `app.json` still requests dark system appearance
+   and `_layout.tsx` still mounts React Navigation's `DarkTheme`. The resolved app mode now selects
+   an explicit light/dark iOS material, while Android receives the resolved surface colour because
+   Android native tabs have no blur material. The platform decision is isolated in a pure helper
+   with all three branches tested.
+
+**Focused validation:** `screen.test.tsx` plus `native-tab-chrome.test.ts`, 14/14 passing. Mobile
+typecheck passes cleanly using the already-installed toolchain directly; no install and no full
+suite ran.
+
+**Hold reason:** the brief explicitly requires a device or simulator pass, and this Windows review
+seat has neither an iOS simulator nor a connected device. Before merge, verify on a real iPhone
+that the toggle clears the notch/Dynamic Island, long content remains reachable while visibly
+passing beneath the translucent tab bar, the material follows an in-app light/dark switch, and
+create/report/OG-reveal show only one interactive theme control. Browser tests cannot prove any of
+those native facts. The code review is otherwise signed off.
 
 ---
 
