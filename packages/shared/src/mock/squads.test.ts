@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ApiClientError, createFixtureState, createMockApi } from "./index";
+import { ApiClientError, createFixtureState, createMockApi, createReviewFixtureState } from "./index";
 import { LEGACY_SQUAD_HANDLE } from "../squad";
 
 async function expectCode(promise: Promise<unknown>, code: string) {
@@ -17,7 +17,20 @@ describe("listMySquads", () => {
     const squads = await api.listMySquads();
 
     expect(squads).toHaveLength(1);
-    expect(squads[0]).toMatchObject({ handle: LEGACY_SQUAD_HANDLE, isArchived: false });
+    expect(squads[0]).toMatchObject({
+      name: "Northside Rovers",
+      handle: LEGACY_SQUAD_HANDLE,
+      isArchived: false,
+    });
+  });
+
+  it("uses fictional display names without changing the demo squads' stable handles", async () => {
+    const squads = await createMockApi(createReviewFixtureState()).listMySquads();
+
+    expect(squads.map(({ name, handle }) => ({ name, handle }))).toEqual([
+      { name: "Northside Rovers", handle: LEGACY_SQUAD_HANDLE },
+      { name: "Park Lane Five", handle: "friday-night-fc" },
+    ]);
   });
 
   /**
@@ -76,7 +89,7 @@ describe("searchSquads", () => {
   it("finds a squad by name, case-insensitively", async () => {
     const api = createMockApi();
 
-    const results = await api.searchSquads("calvin");
+    const results = await api.searchSquads("northside");
 
     expect(results.map((squad) => squad.handle)).toEqual([LEGACY_SQUAD_HANDLE]);
   });
@@ -96,7 +109,7 @@ describe("searchSquads", () => {
   it("returns only safe discovery data", async () => {
     const api = createMockApi();
 
-    const [result] = await api.searchSquads("calvin");
+    const [result] = await api.searchSquads("northside");
 
     expect(Object.keys(result!).sort()).toEqual(["crest", "handle", "id", "memberCount", "name"]);
   });
@@ -116,17 +129,17 @@ describe("searchSquads", () => {
     seed.squads[0]!.archivedAt = "2026-08-01T00:00:00.000Z";
     const api = createMockApi(seed);
 
-    await expect(api.searchSquads("calvin")).resolves.toEqual([]);
+    await expect(api.searchSquads("northside")).resolves.toEqual([]);
   });
 
   it("hides a private squad while leaving a public squad discoverable", async () => {
     const privateSeed = createFixtureState();
     privateSeed.squads[0]!.visibility = "private";
-    await expect(createMockApi(privateSeed).searchSquads("calvin")).resolves.toEqual([]);
+    await expect(createMockApi(privateSeed).searchSquads("northside")).resolves.toEqual([]);
 
     const publicSeed = createFixtureState();
     publicSeed.squads[0]!.visibility = "public";
-    await expect(createMockApi(publicSeed).searchSquads("calvin")).resolves.toHaveLength(1);
+    await expect(createMockApi(publicSeed).searchSquads("northside")).resolves.toHaveLength(1);
   });
 });
 

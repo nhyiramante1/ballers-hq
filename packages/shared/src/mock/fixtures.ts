@@ -10,7 +10,7 @@ import type {
   Venue,
 } from "../contract";
 import type { MatchOutcome } from "../reliability";
-import { LEGACY_SQUAD_HANDLE, LEGACY_SQUAD_NAME } from "../squad";
+import { LEGACY_SQUAD_HANDLE } from "../squad";
 import { CURRENT_ONBOARDING_VERSION, TIMEZONE } from "../config";
 import { demoAvatarUrl, type DemoAvatar } from "../avatar";
 
@@ -233,7 +233,12 @@ function fixtureId(group: number, item: number): string {
  *
  * Group 6 continues the file's convention: 1 is players, 2 is matches, 5 is the guest.
  */
-const FIXTURE_SQUAD_REF = { id: fixtureId(6, 1), name: LEGACY_SQUAD_NAME, timezone: TIMEZONE, crest: null } as const;
+const FIXTURE_SQUAD_REF = {
+  id: fixtureId(6, 1),
+  name: "Northside Rovers",
+  timezone: TIMEZONE,
+  crest: null,
+} as const;
 
 function history(clock: FixtureClock, showPattern: boolean[]): MatchOutcome[] {
   return showPattern.map((showed, index) => {
@@ -624,7 +629,7 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
   state.squads.push({
     id: fixtureId(6, 2),
     timezone: TIMEZONE,
-    name: "Friday Night FC",
+    name: "Park Lane Five",
     handle: "friday-night-fc",
     crest: null,
     createdBy: players[1]?.id ?? state.currentUserId,
