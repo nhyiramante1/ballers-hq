@@ -93,6 +93,37 @@ export function lineupDropPlacement(
   };
 }
 
+/** The exact pitch x-coordinate for the row that will exist after this insertion. */
+export function lineupInsertionMarkerX(
+  assignments: LineupAssignment[],
+  playerId: string,
+  target: LineupTarget,
+  insertionIndex: number,
+): number {
+  const currentRowSize = assignments.filter((assignment) =>
+    assignment.playerId !== playerId
+    && assignment.team === target.team
+    && assignment.slot.position === target.position).length;
+  const safeIndex = Math.max(0, Math.min(currentRowSize, Math.floor(insertionIndex)));
+  return lineupMarkerX(safeIndex, currentRowSize + 1, target.position);
+}
+
+/** The existing list row that an insertion divider belongs immediately before, or null at end. */
+export function lineupInsertionAnchorPlayerId(
+  assignments: LineupAssignment[],
+  playerId: string,
+  target: LineupTarget,
+  insertionIndex: number,
+): string | null {
+  const remainingRow = assignments
+    .filter((assignment) => assignment.playerId !== playerId
+      && assignment.team === target.team
+      && assignment.slot.position === target.position)
+    .sort((left, right) => left.slot.ordinal - right.slot.ordinal || left.playerId.localeCompare(right.playerId));
+  const safeIndex = Math.max(0, Math.min(remainingRow.length, Math.floor(insertionIndex)));
+  return remainingRow[safeIndex]?.playerId ?? null;
+}
+
 export function normalizeLineupAssignments(assignments: LineupAssignment[]): LineupAssignment[] {
   const next = assignments.map((assignment) => ({ ...assignment, slot: { ...assignment.slot } }));
   for (const team of ['a', 'b'] as const) {

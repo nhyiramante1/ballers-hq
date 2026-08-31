@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import {
   dragGhostPoint,
   lineupDropPlacement,
+  lineupInsertionAnchorPlayerId,
+  lineupInsertionMarkerX,
   lineupInsertionIndex,
   lineupTargetFromKey,
   lineupTargetKeyAt,
@@ -67,6 +69,27 @@ describe('lineup drag geometry', () => {
       100,
     )).toEqual({ target: { team: 'a', position: 'def' }, insertionIndex: 1 });
     expect(lineupDropPlacement({}, assignments, 'moving', 300, 100)).toBeNull();
+  });
+
+  it('places the pitch indicator at the exact marker slot after excluding the moving player', () => {
+    const assignments: LineupAssignment[] = [
+      { playerId: 'left', team: 'a', slot: { position: 'def', ordinal: 1 } },
+      { playerId: 'moving', team: 'a', slot: { position: 'def', ordinal: 2 } },
+    ];
+
+    expect(lineupInsertionMarkerX(assignments, 'moving', { team: 'a', position: 'def' }, 1)).toBe(74);
+    expect(lineupInsertionMarkerX(assignments, 'new', { team: 'a', position: 'def' }, 1)).toBe(50);
+  });
+
+  it('anchors the list divider against the row after removing the moving player', () => {
+    const assignments: LineupAssignment[] = [
+      { playerId: 'left', team: 'a', slot: { position: 'def', ordinal: 1 } },
+      { playerId: 'moving', team: 'a', slot: { position: 'def', ordinal: 2 } },
+      { playerId: 'right', team: 'a', slot: { position: 'def', ordinal: 3 } },
+    ];
+
+    expect(lineupInsertionAnchorPlayerId(assignments, 'moving', { team: 'a', position: 'def' }, 1)).toBe('right');
+    expect(lineupInsertionAnchorPlayerId(assignments, 'moving', { team: 'a', position: 'def' }, 2)).toBeNull();
   });
 });
 
