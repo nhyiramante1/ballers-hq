@@ -11,6 +11,32 @@ import type { SquadCrestChoice } from "../contract";
 export const LEGACY_SQUAD_NAME = "Calvin Ballers";
 
 /**
+ * The squads the *demo* world shows — CV-147, owner's call 2026-08-28.
+ *
+ * **The demo used to name its main squad `LEGACY_SQUAD_NAME`, which is the app's own name.** So
+ * the first thing anybody opening the demo saw was a squad called Calvin Ballers inside an app
+ * called Calvin Ballers, which reads as scaffolding rather than as somebody's actual five-a-side
+ * group — and the demo exists to look like a real one. The second squad was `Friday Night FC`.
+ *
+ * **Names only — the demo's main squad keeps `LEGACY_SQUAD_HANDLE`.** Not because the handle
+ * protects anything: I first wrote here that `canLeaveSquad` refuses it and that this is what stops
+ * a reviewer leaving their sole squad. **That is false.** `canLeaveSquad` returns `true`
+ * unconditionally — its parameter is named `_squad` — and the server's `removeSquadMembershipLocked`
+ * selects `normalizedHandle` and never reads it. CV-67's guard was removed deliberately once
+ * joining became explicit, and `leave.database.test.ts` pins the current behaviour in a test called
+ * *"lets a member leave the original squad now that joining is explicit"*.
+ *
+ * The handle stays because the fixture squad ref already uses it and churning it buys nothing, and
+ * the rename is a display-name change either way — which is a supported state, since the product
+ * separates the two ("renaming changes the display name; the searchable handle stays the same").
+ *
+ * **`LEGACY_SQUAD_NAME` itself must not move.** It is the real production squad, and
+ * `legacy-squad.test.ts` pins the constant against migration 0001's SQL literal.
+ */
+export const DEMO_SQUAD_NAME = "Riverside FC";
+export const DEMO_SECOND_SQUAD_NAME = "Eastside United";
+
+/**
  * Turns a requested name into a normalised, case-insensitive handle.
  *
  * **Deliberately lossy and deliberately not reversible.** Two names that differ only by

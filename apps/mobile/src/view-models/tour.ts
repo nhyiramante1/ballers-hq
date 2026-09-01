@@ -1,3 +1,4 @@
+import { DEMO_SQUAD_NAME } from '@campus-ball/shared/squad';
 /**
  * The feature walkthrough — CV-102, a card carousel rather than spotlight coach-marks.
  *
@@ -92,7 +93,7 @@ export const TOUR_PLAYER: PlayerSummary = {
 };
 
 export const TOUR_SQUADS: Squad[] = [
-  tourSquad('b001', 'Calvin Ballers', 'calvin-ballers', 24),
+  tourSquad('b001', DEMO_SQUAD_NAME, 'riverside-fc', 24),
   tourSquad('b002', 'Monday 5v5', 'monday-5v5', 12),
 ];
 

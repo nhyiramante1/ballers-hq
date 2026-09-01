@@ -1,5 +1,35 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-28 ⚠️ FINDING — two files describe a guard that was deliberately deleted. **Claude OG, from CV-147.**
+
+I asserted in CV-147's brief that `canLeaveSquad` refuses `LEGACY_SQUAD_HANDLE` and that this is
+what stops a reviewer stranding the demo. **I had not read the function.** A test I wrote to pin
+the claim failed, which is the only reason it was caught rather than shipped as another confident
+paragraph.
+
+**The guard does not exist and its absence is correct.** `canLeaveSquad` is `return true` with an
+unused `_squad` parameter; `removeSquadMembershipLocked` selects `normalizedHandle` and never reads
+it; no throw in the leave path mentions the legacy handle. CV-67 added the guard, and it was
+**removed on purpose** when joining became explicit — `leave.database.test.ts` asserts exactly that
+in *"lets a member leave the original squad now that joining is explicit"*.
+
+**What is actually wrong is the prose left behind.** Two places still describe the deleted rule at
+length, and both read as current:
+
+- `apps/web/src/server/squad/leave.ts` — a large docblock inside `leaveSquad` explaining why the
+  legacy squad cannot be left, sitting directly above code that lets it be left.
+- `leave.database.test.ts`, above the *next* test: *"The guard matches on the handle, so it must
+  not catch an ordinary squad that merely shares the display name."* There is no guard to match.
+
+**Not fixed here, because it is not mine and it is not urgent.** Whoever picks it up: the fix is
+deletion and a line saying the guard was removed and when — not a rewrite that invents a new
+rationale. **Filed rather than done** so it is not lost, and because I have already been wrong once
+today about what a file contains.
+
+**One consequence the owner may care about for the demo:** a reviewer can leave both demo squads
+and end up with none, which lands them on empty states for the rest of the review. It takes two
+deliberate confirmations, so it is unlikely rather than impossible. Raising it, not acting on it.
+
 ## 2026-08-28 🔁 RE-DISPATCH — Codex New is out for the night. **Claude OG.**
 
 That seat held three of the build-14 set. Redistributed across the two live seats and this one
@@ -199,12 +229,14 @@ The demo world ships two squads: the primary one named `LEGACY_SQUAD_NAME` — l
 own name — and `Friday Night FC`. Both want replacing with names that read as somebody's actual
 five-a-side group.
 
-**Change the display name and keep `LEGACY_SQUAD_HANDLE`.** That handle is load-bearing in the
-demo and it is not obvious why: `canLeaveSquad` refuses the legacy handle, which is the only thing
-stopping a reviewer leaving their sole squad — and since CV-139 leaving a one-member squad archives
-it, so without the guard a reviewer can strand the demo world with two taps. The product already
-separates these ("renaming changes the display name; the searchable handle stays the same"), so a
-demo squad named anything while keeping the legacy handle is a supported state, not a fudge.
+**Change the display name and keep `LEGACY_SQUAD_HANDLE`** — but ~~because that handle is
+load-bearing: `canLeaveSquad` refuses it~~ **that is false and I wrote it here without checking.**
+`canLeaveSquad` returns `true` unconditionally (its parameter is `_squad`), and the server's
+`removeSquadMembershipLocked` selects `normalizedHandle` and never reads it. CV-67's guard was
+removed deliberately once joining became explicit — `leave.database.test.ts` pins the current
+behaviour in a test named *"lets a member leave the original squad now that joining is explicit"*.
+The handle stays only because the fixture ref already uses it. **Built by Claude OG; see the
+correction entry.**
 
 **Do not touch `LEGACY_SQUAD_NAME` itself.** It is the real production squad every pre-squads
 player and match is backfilled onto by migration 0001, and `legacy-squad.test.ts` pins the constant

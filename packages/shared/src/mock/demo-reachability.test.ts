@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { RECENT_WINDOW_MS, showsInRecent } from "../match-rules";
+import { LEGACY_SQUAD_HANDLE, LEGACY_SQUAD_NAME } from "../squad";
 import { createMockApi, createReviewFixtureState } from "./index";
 
 const ANCHOR = new Date("2028-01-09T06:00:00.000Z");
@@ -56,5 +57,43 @@ describe("running demo reachability", () => {
       checkInVerificationSkipped: true,
       viewer: { canCheckIn: false, hasCheckedIn: true, attendance: "present" },
     });
+  });
+});
+
+/**
+ * **CV-147.** The demo used to call its main squad `LEGACY_SQUAD_NAME` — the app's own name — so
+ * the first thing anybody opening it saw was a squad called Calvin Ballers inside an app called
+ * Calvin Ballers. The owner asked for names that read as somebody's actual five-a-side group.
+ *
+ * Asserted as a *rule* rather than against the two chosen strings, because the strings are meant
+ * to be easy to change and a test pinning them would only make changing them noisy. What must not
+ * come back is the app's name on a demo squad.
+ */
+describe("the demo's squads are not named after the app", () => {
+  it("never shows a squad called by the app's own name", async () => {
+    const api = createMockApi(createReviewFixtureState(new Date("2026-08-28T18:00:00.000Z")));
+
+    const mine = await api.listMySquads();
+    expect(mine.length).toBeGreaterThan(0);
+    for (const squad of mine) {
+      expect(squad.name).not.toBe(LEGACY_SQUAD_NAME);
+    }
+    for (const match of await api.listMatches()) {
+      expect(match.squad.name).not.toBe(LEGACY_SQUAD_NAME);
+    }
+  });
+
+  /**
+   * The rename is display-name only, so the handle is unchanged. Asserted because the fixture
+   * squad ref and the squad record have to keep agreeing on it — **not** because the handle
+   * protects the squad from being left. It does not: `canLeaveSquad` returns `true` for
+   * everything, CV-67's guard having been removed once joining became explicit.
+   */
+  it("changes only the display name, leaving the handle alone", async () => {
+    const api = createMockApi(createReviewFixtureState(new Date("2026-08-28T18:00:00.000Z")));
+    const [main] = await api.listMySquads();
+
+    expect(main?.handle).toBe(LEGACY_SQUAD_HANDLE);
+    expect(main?.name).not.toBe(LEGACY_SQUAD_NAME);
   });
 });
