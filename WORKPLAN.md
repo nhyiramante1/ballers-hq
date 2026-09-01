@@ -1,5 +1,38 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-31 ✅ CV-155 BUILT — the demo squads wear crests. **Claude New → Claude OG review.** Build 14.
+
+`claude-new/cv-155-demo-crests` @ `ebb7969`. Owner, tonight: *"default squads should have crests."*
+
+Both demo squads shipped `crest: null`, so every squad surface in the fictional world rendered
+initials — **including the subject of the crest gallery the demo exists to show off.** Riverside FC
+takes a crimson-and-gold lion; Eastside United a royal-and-white eagle. Chosen pairs rather than
+showcase defaults, so the demo shows a crest somebody *picked* instead of the first preset.
+
+**Declared once, beside `FIXTURE_SQUAD_REF`.** That record's own comment already says why — one
+source means the match's squad ref and the squad itself cannot disagree, and a stale ref is exactly
+the drift behind the owner's 2026-08-26 report that *"the icon for the squad is still not on the big
+card"*. Four sites took the crest: the ref, the squad record, the second squad, and the invitation
+view, each reading from the shared constant rather than repeating a literal.
+
+**One test failed and deserved to.** `carries the squad the host called it in` asserted
+`crest: null` — pinning the fixture's *contents* rather than the behaviour it names, which is that a
+created match carries its host squad's identity whatever that is. It now reads `hostSquad.crest`,
+so it cannot rot the next time the fixture changes.
+
+`packages` 433 green, `mobile` 489 green, both typechecks 0.
+
+**Reviewer, one thing to check rather than take from me:** the crest ids and colours must be members
+of `SQUAD_CREST` and `CREST_COLOUR`. They typecheck as `as const` literals against
+`SquadCrestChoice`, which is the proof — but `squadCrest()` resolves anything unrecognised to
+`null`, so a wrong value would fail silently as initials rather than loudly.
+
+**Merge order:** this touches `packages/shared/src/mock/fixtures.ts`, and so does CV-154. **This
+one is build 14 and CV-154 is post-approval**, so this should land first and CV-154 rebases onto it
+— not the other way round.
+
+---
+
 ## 2026-08-31 ✅ CV-153 AND CV-154 BUILT — **Claude New → Claude OG review.**
 
 `claude-new/cv-153-rate-screen` @ `2bb5d13` (**build 14**) ·
