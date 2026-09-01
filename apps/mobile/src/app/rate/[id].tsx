@@ -5,6 +5,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { ActionButton } from '@/components/ui/action-button';
+import { Avatar } from '@/components/ui/avatar';
 import { BackButton } from '@/components/ui/back-button';
 import { Screen } from '@/components/ui/screen';
 import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
@@ -122,6 +124,28 @@ export default function RateMatchScreen() {
     await rate(playerId, parsed.stars);
   }, [draft, rate, saved]);
 
+  /**
+   * **CV-153. Save has a real job, and it is not reassurance.**
+   *
+   * A typed figure only reaches the server on blur or submit. So somebody who types `8.7` and
+   * presses Save without leaving the box has, today, written nothing — the one path on this screen
+   * where a rating is genuinely lost. This flushes every outstanding draft before confirming.
+   *
+   * **Autosave stays exactly as it was** (owner, 2026-08-31). Save is an acknowledgement layered
+   * over writes that already happen, not the thing that performs them. Making it the only writer
+   * would mean rating four players, walking away, and losing four ratings — which is worse than
+   * the invisibility it was meant to fix.
+   */
+  const [justSaved, setJustSaved] = useState(false);
+  const outstanding = Object.keys(draft).length;
+  const saveAll = useCallback(async () => {
+    setJustSaved(false);
+    for (const playerId of Object.keys(draft)) {
+      await submitTyped(playerId);
+    }
+    setJustSaved(true);
+  }, [draft, submitTyped]);
+
   if (loading) {
     return <Screen pinnedHeader={BACK}><ThemedText themeColor="textSecondary">Loading…</ThemedText></Screen>;
   }
@@ -177,9 +201,21 @@ export default function RateMatchScreen() {
         const given = saved[player.id] ?? 0;
         const isRated = saved[player.id] !== undefined;
         return (
-          <View key={player.id} style={styles.row}>
+          /*
+            **A card each — CV-153, owner 2026-08-31**, matching `squad/manage.tsx`, which is the
+            screen the owner pointed at. The rows were four unseparated stacks of name, stars, box
+            and status, so the eye had to work out where one player ended and the next began while
+            standing on a touchline.
+
+            The avatar is not decoration: after CV-142 the demo roster carries real pictures, and
+            on a real squad this is the same face shown on the roster and the profile. Recognising
+            who you are rating is the whole task.
+          */
+          <View key={player.id} style={[styles.card, { borderColor: theme.divider, backgroundColor: theme.backgroundElement }]}>
             <View style={styles.who}>
-              <ThemedText numberOfLines={1}>{player.displayName}</ThemedText>
+              <Avatar displayName={player.displayName} avatarUrl={player.avatarUrl} size="md" />
+              <View style={styles.whoText}>
+                <ThemedText numberOfLines={1}>{player.displayName}</ThemedText>
               {/*
                 **The rating they already carry — owner 2026-08-25.** You are being asked for a
                 number about somebody with no sense of where they currently stand, which makes a
@@ -191,9 +227,10 @@ export default function RateMatchScreen() {
                 attributed to a person, and a live tally here would undo that. The published number
                 is already on their card and their profile, so showing it reveals nothing new.
               */}
-              {player.rating != null && (
-                <ThemedText type="small" themeColor="textSecondary">Now {player.rating}</ThemedText>
-              )}
+                {player.rating != null && (
+                  <ThemedText type="small" themeColor="textSecondary">Now {player.rating}</ThemedText>
+                )}
+              </View>
             </View>
             <View style={styles.stars}>
               {STAR_CHOICES.map((stars) => {
@@ -231,9 +268,14 @@ export default function RateMatchScreen() {
               had nothing to adjust until a star was tapped; a box is the alternative path in, so
               gating it behind the fast path would defeat the point of offering it.
 
-              Saves on submit, like every star tap here — the screen has no Save button on
-              purpose, because the server's unique `(match, rater, ratee)` makes a second write a
-              correction rather than a duplicate.
+              Saves on submit, like every star tap here, because the server's unique
+              `(match, rater, ratee)` makes a second write a correction rather than a duplicate.
+
+              **This used to end "the screen has no Save button on purpose" — CV-153 removed that,
+              and the reasoning is worth keeping rather than deleting.** It was sound while every
+              path wrote on blur. What it missed is the gap it leaves: a figure typed and never
+              blurred has not been written at all. The Save button below flushes exactly that, so
+              it is a real writer for the one case, and an acknowledgement for the rest.
             */}
             <View style={styles.tenScale}>
               <ThemedText type="small" themeColor="textSecondary">or type</ThemedText>
@@ -271,6 +313,36 @@ export default function RateMatchScreen() {
           </View>
         );
       })}
+
+      {/*
+        **CV-153.** The docblock on the typed box used to end *"the screen has no Save button on
+        purpose"* — true when every path wrote on blur, and the owner overruled it on 2026-08-31
+        after watching the screen say "Saved." at the top while every row read "Not rated yet".
+        Both were accurate. Together they read as a failure.
+
+        It flushes outstanding drafts rather than only reassuring, so the label says what it will
+        do. Rendered only when there is somebody to rate — a Save button under "nobody checked in"
+        would be a control with nothing to act on.
+      */}
+      {teammates.length > 0 && (
+        <View style={styles.saveBar}>
+          <ActionButton
+            label={outstanding > 0 ? 'Save ratings' : 'Saved'}
+            accessibilityLabel={outstanding > 0
+              ? `Save ${outstanding} typed ${outstanding === 1 ? 'rating' : 'ratings'}`
+              : 'All ratings saved'}
+            disabled={pending !== null}
+            onPress={() => { void saveAll(); }}
+          />
+          <ThemedText type="caption" themeColor={justSaved && outstanding === 0 ? 'primary' : 'textSecondary'}>
+            {outstanding > 0
+              ? `${outstanding} typed ${outstanding === 1 ? 'rating is' : 'ratings are'} not saved yet`
+              : justSaved
+                ? 'All ratings saved.'
+                : 'Every rating saves as you give it.'}
+          </ThemedText>
+        </View>
+      )}
     </Screen>
   );
 }
@@ -280,7 +352,12 @@ const styles = StyleSheet.create({
   // rating beneath it. No `flex` — in a column parent that would stretch the group vertically.
   tenScale: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   tenInput: { minWidth: 72, borderWidth: 1, borderRadius: Radius.sm, paddingHorizontal: Spacing.two, paddingVertical: Spacing.one, fontSize: 18, fontWeight: '800', textAlign: 'center' },
-  who: { minWidth: 0, gap: 1 },
+  // The avatar sits beside the name, so this row is horizontal and `whoText` carries the stack.
+  who: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  whoText: { minWidth: 0, flexShrink: 1, gap: 1 },
+  // One player, one bounded surface — the same treatment `squad/manage.tsx` gives a member.
+  card: { gap: Spacing.one, borderWidth: 1, borderRadius: Radius.md, padding: Spacing.three },
+  saveBar: { gap: Spacing.one },
   row: { gap: Spacing.one },
   stars: { flexDirection: 'row' },
   star: {
