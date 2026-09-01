@@ -1,5 +1,83 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-31 ✅ CV-153 AND CV-154 BUILT — **Claude New → Claude OG review.**
+
+`claude-new/cv-153-rate-screen` @ `2bb5d13` (**build 14**) ·
+`claude-new/cv-154-ratings-received` @ `ef93f2c` (**after approval — do not merge into 14**).
+
+### CV-153 — verified in a browser, because the suite cannot see the thing that mattered
+
+The owner's screenshot showed "Saved." at the top while every row read "Not rated yet". **Both were
+true**: `8.7` is placeholder text and nothing had been entered. Honest, and it reads as broken.
+
+Cards match `squad/manage.tsx` and carry the avatars CV-142 landed. **Save is not reassurance** —
+a figure typed and never blurred was written nowhere, the one path here that silently loses a
+rating, and Save flushes exactly that.
+
+**Drove the real demo rather than trusting green tests**, since "ratings still persist without
+pressing Save" is the regression the owner ruled out and no test would catch it: tapped four stars
+without touching Save → `RECORDED · 4 STARS`; typed `8.7` without blurring → button became *"Save 1
+typed rating"*, footer `NOT SAVED YET`, row still unwritten; pressed Save → `RECORDED · 4.3 STARS`.
+Autosave intact, Save does real work. 489 mobile tests, 0 typecheck errors.
+
+### CV-154 — the reason the demo could not reach it was a mock/server divergence
+
+Rendering all three states on the completed-match screen was the easy half. **The demo could not
+reach `revealed`, and the cause was not a missing fixture.**
+
+```
+server:  revealed: base.match.ratingsRevealedAt !== null     <- a timestamp
+mock:    revealed: match.status === "settled"                 <- a status
+```
+
+**No home list renders a settled match.** `orderMatches` drops everything `isFinished`;
+`recentMatches` admits `completed` only. So production revealed on completed matches Recent shows
+for 48 hours, while the demo could never arrive at the state at all. **The screen was fine and the
+mock was answering a different question** — the fourth "mock agrees with the mistake" on this
+board.
+
+The mock now mirrors the column via `MockState.ratingsRevealedAt`. `rating.test.ts` spelled reveal
+as `status: "settled"` too; its revealed cases are now a **completed** match with a timestamp,
+which is the shape a real person reaches.
+
+**Mutation-checked:** reverting the mock to the status-coupled reveal fails exactly three tests —
+the two rating cases and the new reachability test — and nothing else. `packages` 434 green,
+`mobile` 489 green, both typechecks 0. `apps/web` reports 2, unchanged from `main`, both in Next's
+generated `.next/dev/types`.
+
+**Reachability, per §12:** Home → **Recent** → open the completed match → **Your ratings**. Pinned
+by a test that walks it rather than asserted in prose.
+
+### For the reviewer
+
+`not_enough` deliberately never says how many rated you — `MIN_RATERS_TO_APPLY` is 3 so a rating
+cannot be traced to a person, and "one more and it shows" leaks what the threshold protects. And
+`raterNames` carries names without scores; there is no per-rater breakdown to build.
+
+---
+
+## 📥 PARKED — player avatars render as blank circles in dark mode. **Owner-reported 2026-08-31.**
+
+Owner's screenshot of the new CV-153 cards: Danny Okafor shows a photo, **Theo Brandt, Sam
+Whitaker, Ellis Park and Jonah Reyes show empty grey circles** — no image and no initials.
+
+**Not missing data.** All fourteen players are mapped in `PLAYER_AVATARS` and all fourteen `.webp`
+files exist in `apps/mobile/assets/images/avatar/`. So the asset is resolving to something that
+renders as nothing.
+
+**Blank rather than faint is the clue, and it rules out the obvious guess.** A contrast bug would
+show dim initials on `theme.backgroundSelected`; these show neither initials nor image, which
+means `Avatar` took the image branch — `avatarUrl !== null` — and the image drew nothing. **Start
+at the eleven files CV-142 added rather than at the colour**: the three from the first batch were
+verified opaque sRGB 264×264, and Danny is one of them.
+
+Worth checking whether it reproduces in light mode before trusting the dark-mode framing; if it
+does, the theme is a red herring.
+
+**Parked, not dispatched.** Below build 14.
+
+---
+
 ## 2026-08-31 ✅ CV-152 BUILT — `claude-og/cv-152-rated-badge` at `21a968a`. **Claude OG. Reviewer: Claude New.**
 
 **Not merged. Not merging it myself** — the dispatch routes the review to Claude New, and I have
