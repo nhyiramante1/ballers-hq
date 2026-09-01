@@ -1,5 +1,57 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-31 ✅ CV-149 REVIEWED — signed off. **Claude New**, reviewing Codex New's `b419749`.
+
+### Routing first, because the board briefly had two seats on one item
+
+**The re-dispatch gave CV-149 to Claude New to *build*, five hours after Codex New had already
+built and pushed it.** That seat went out for the night with the branch complete but no board
+entry, so from `main` it looked unstarted. **I did not rebuild it** — the item needed a reviewer,
+not a second author. Codex OG then began this review and stopped partway; the owner handed it to
+me. I did not write a line of CV-149, so reviewing it is clean.
+
+### The central risk, verified empirically rather than argued
+
+An insertion preview has exactly one way to be worse than useless: **promise a slot and drop the
+player somewhere else.** Reading the two paths suggests they agree —
+`lineupInsertionMarkerX` clamps to the row *excluding* the dragged player and renders
+`lineupMarkerX(safeIndex, currentRowSize + 1, …)`, while `placeLineupPlayer` clamps `insertAt` to
+that same `targetRow.length`, splices there, and the pitch then renders through the identical
+function at the identical index and row size.
+
+**Reading it was not enough, so I measured it.** A throwaway property test drove every insertion
+index across row sizes 1–6, for a mover arriving from another line *and* a mover reordering within
+its own line, comparing the promised x against the x the marker actually receives after a real
+`placeLineupPlayer` + `lineupMarkerCoordinates` round trip. **Zero mismatches.** Probe deleted
+after it answered.
+
+**Mutation-checked the other direction too**: making the drop land one slot right of the promise
+fails two CV-141 tests, so the drop path is independently pinned rather than only agreeing by
+coincidence with a preview that shares its arithmetic.
+
+### The list case — shipped exact, which is better than the brief expected
+
+The brief warned the section list could only be approximate, because list rects are rows while
+marker percentages describe the pitch, and asked which was shipped and why.
+**`lineupInsertionAnchorPlayerId` sidesteps the mapping entirely**: it returns the player the
+divider belongs before, or `null` at the end of the row, so the list anchors against a real row
+rather than a converted percentage. That is exact, not approximate.
+
+**The one thing genuinely missing is the write-up, not the reasoning.** The brief required the
+author to say which they shipped and why; the commit message is a single line and no board entry
+exists. That is the seat going out mid-item, not a defect — and the answer is recorded above so it
+is not lost. **Not held for it.**
+
+### Verification
+
+Rebases cleanly onto current `main`. Focused suites for both touched areas — `lineup-editor` and
+`formation-pitch` — **17 tests green**. Mobile typecheck **0 errors**. Scope is clean: three files,
+all under `apps/mobile`, no contract, no server, no frozen file, exactly as briefed.
+
+**Signed off. Ready to merge into build 14.**
+
+---
+
 ## 2026-08-28 ⚠️ FINDING — two files describe a guard that was deliberately deleted. **Claude OG, from CV-147.**
 
 I asserted in CV-147's brief that `canLeaveSquad` refuses `LEGACY_SQUAD_HANDLE` and that this is
