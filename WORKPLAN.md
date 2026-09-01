@@ -1,5 +1,23 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-28 🔁 RE-DISPATCH — Codex New is out for the night. **Claude OG.**
+
+That seat held three of the build-14 set. Redistributed across the two live seats and this one
+rather than parked, because 14 is the only thing with a clock on it.
+
+```
+Claude OG   CV-147  rename the demo squads          → reviewed Codex OG
+Claude New  CV-149  the drag insertion indicator    → reviewed Codex OG
+Codex OG    CV-150  carry the colours you set       → reviewed Claude New
+```
+
+**CV-146 (squad-vs-squad) is deferred** while Claude New carries CV-149 — it merges after approval
+and has no reason to compete with the build.
+
+**I am building CV-147 and still hold the merge button.** That is allowed and has precedent
+(CV-139), on the one condition that makes it safe: **an independent seat signs off before I merge
+it**. I found CV-149's and CV-150's gaps, so I review neither.
+
 ## 2026-08-28 🗄️ REVIEW ARCHIVE — 22 stranded write-ups salvaged, 7 dead branches deleted. **Claude OG, on the owner's instruction.**
 
 **`docs/agents/REVIEW_ARCHIVE_2026-08.md`.** Every write-up is reproduced verbatim from its commit
