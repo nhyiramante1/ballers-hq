@@ -192,3 +192,33 @@ export function matchAwaitingRating<T extends {
 }>(recent: readonly T[]): T | null {
   return recent.find((match) => match.viewer.canRate && !match.viewer.hasRatedTeammates) ?? null;
 }
+
+/**
+ * Whether a recent row should say you rated it, still owe it, or say nothing — CV-152.
+ *
+ * **Owner:** *"once you have rated a match should show that you have rated with like some sort of
+ * a badge or something?"* Recent showed the prompt for the one match awaiting a rating and said
+ * nothing about the rest, so a rated match and an unrated one looked identical the moment the
+ * prompt moved on.
+ *
+ * **Three states, and the third is the one worth naming.** `null` is not "unrated" — it is *this
+ * question does not apply to you*: a match you never checked into, or whose ratings have already
+ * been revealed. Marking those "not rated" would invent an obligation the server would refuse to
+ * let anyone discharge, which is the dead-control shape this codebase keeps rejecting.
+ *
+ * **`hasRatedTeammates` alone decides `rated`, deliberately without consulting `canRate`.**
+ * `canRate` is the *window* — `ratingWindowIsOpen`, which closes at the reveal — while having
+ * rated is a fact that does not expire. Gating the badge on the window would erase the owner's
+ * badge from every match the moment its reveal passed, which is precisely when somebody scrolling
+ * back would want it. `unrated` does consult the window, because an obligation you can no longer
+ * meet is not one worth showing.
+ *
+ * A `viewer` shape rather than a whole match: this is the only part either renderer needs, and it
+ * keeps the function callable from a test without building a `MatchDetail`.
+ */
+export function ratingMark(
+  viewer: { canRate: boolean; hasRatedTeammates?: boolean },
+): 'rated' | 'unrated' | null {
+  if (viewer.hasRatedTeammates) return 'rated';
+  return viewer.canRate ? 'unrated' : null;
+}
