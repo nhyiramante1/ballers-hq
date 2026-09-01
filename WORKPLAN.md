@@ -458,6 +458,21 @@ discovery/search fixtures, and any test asserting a squad name.
 
 **Scope:** `packages/shared/src/mock/**` and its tests. Nothing else. Targeted suites only.
 
+### 2026-08-31 ✅ CODEX OG REVIEW — CV-147 approved at `db8c95e`
+
+No findings. The patch changes only the two fictional fixture display names: `Northside Rovers`
+keeps `LEGACY_SQUAD_HANDLE`, and `Park Lane Five` keeps `friday-night-fc`. It does not touch
+`LEGACY_SQUAD_NAME`, the production/backfill constant, or any admission/leave rule. The added test
+pins both name/handle pairs and the existing discovery cases now search the renamed fixture.
+
+**Reachability:** a person taps **Browse the demo app**; `MatchApiProvider` constructs
+`createReviewFixtureState`, and the Home/Squad surfaces read these same fixture squad records.
+The separate static walkthrough model is not this running demo state and is outside the brief's
+`packages/shared/src/mock/**` scope.
+
+Focused evidence: `packages/shared/src/mock/squads.test.ts` passes 40/40, and the shared package
+typecheck is clean. Per the standing rule, no full suite was run; the merger owns that gate.
+
 ---
 
 ## 📥 CV-146 — CLAUDE NEW: squad vs squad. **Design brief first. No frozen file without a yes.**
