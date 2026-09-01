@@ -6,8 +6,7 @@
     "userInterfaceStyle": "dark",
     "ios": {
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false,
-        "NSLocationWhenInUseUsageDescription": "Calvin Ballers uses your location only when you tap Check in, to confirm you are at the match venue — for example, marking you present at the pitch when a game kicks off. Your location is never collected in the background."
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {

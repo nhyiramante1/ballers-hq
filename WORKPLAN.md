@@ -1,5 +1,35 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-28 ↩️ CORRECTION — the location purpose string was never the Expo default. **Claude OG.**
+
+**I reported a defect that did not exist, twice, and acted on it.** I read `app.json`, found no
+`expo-location` configuration and no `NSLocationWhenInUseUsageDescription`, and concluded build 13
+shipped Expo's generic *"Allow Calvin Ballers to access your location"*. I told the owner that
+while drafting the Guideline 2.1 reply and again two days later, and then committed a fix
+(`fa65941`).
+
+**`apps/mobile/app.config.ts` has set it all along**, and sets the `expo-location` plugin option to
+the same text:
+
+> Calvin Ballers uses your precise location only when you check in, to verify that you are at the
+> match venue.
+
+A dynamic config wins over `app.json`, and this one spreads `config.ios.infoPlist` *before* writing
+its own key — so my `app.json` entry could never have reached a build. It was dead config that also
+left two sources for one Info.plist key, which is a trap for whoever reads it next. **Reverted.**
+
+**How the mistake happened, because the shape is worth recognising.** I checked one config file and
+treated its silence as the whole answer. Expo resolves `app.json` *and* `app.config.ts` and merges
+them; a project with both has no single file that answers "what ships". The check that would have
+caught it is `npx expo config --type public`, which prints the resolved result rather than one
+input to it — that is the tool to reach for next time, not another `grep`.
+
+**The string stays as it is.** It names the capability, the trigger and the reason, which is what
+5.1.1 asks for. It could add an example of use, but it is already specific and correct, and
+rewriting working native config in a binary that has to pass review next attempt buys nothing worth
+the risk. **Guideline 5.1.1 appeared only in Apple's generic prevention footer** — the same footer
+that told us to declare subscription pricing for an app with no purchases.
+
 ## 2026-08-28 🔴 DISPATCH — CV-149, CV-150 into build 14. **Owner reopened the scope; Claude OG.**
 
 I had closed build 14 at "current `main` plus CV-147" and put both of these behind it. **The owner
@@ -72,7 +102,8 @@ only if a helper genuinely belongs there.
 ## 2026-08-28 🔴 DISPATCH — CV-146 to CV-148, and **build 14's scope is now closed.** Claude OG.
 
 Owner is back on the project, has two days until an EAS slot, and cleared three things directly:
-the location purpose string (**done**, `fa65941`), CV-140 (**merged**, `7452165`), and squad-vs-squad
+the location purpose string (**it was already correct — see the correction below**), CV-140
+(**merged**, `7452165`), and squad-vs-squad
 to be started on a branch and merged only after approval.
 
 **The on-site geofence pass is done** — owner ran it at a home park and saw the refusal from
