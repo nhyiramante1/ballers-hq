@@ -124,6 +124,34 @@ export function SquadCrestMark({ name, crest, size = 40 }: {
 }
 
 /**
+ * The value produced when somebody chooses another shape.
+ *
+ * A showcase pair means the colour rows have not changed the visible preset, so choosing a new
+ * shape should still give exactly the pair its gallery cell advertises. Once either colour differs
+ * from the current shape's showcase, the pair is customized and follows the person to the next
+ * shape. This stays stateless deliberately: returning both rows to the exact preset is visually
+ * indistinguishable from never changing them, and that narrow ambiguity is cheaper than hidden
+ * interaction state that must be reset across both the create and manage forms.
+ */
+export function crestAfterShapeChoice(
+  value: SquadCrestChoice | null,
+  id: SquadCrest,
+  index: number,
+): SquadCrestChoice {
+  const nextShowcase = crestShowcase(index);
+  if (value === null) return { id, ...nextShowcase };
+
+  const currentIndex = SQUAD_CREST.indexOf(value.id);
+  const currentShowcase = crestShowcase(currentIndex);
+  const coloursWereCustomized =
+    value.primary !== currentShowcase.primary || value.secondary !== currentShowcase.secondary;
+
+  return coloursWereCustomized
+    ? { id, primary: value.primary, secondary: value.secondary }
+    : { id, ...nextShowcase };
+}
+
+/**
  * Choosing a crest: a shape, then two colours.
  *
  * **The preview is the whole design.** A curated palette guarantees every colour is legible on
@@ -158,11 +186,9 @@ export function SquadCrestPicker({ name, value, onChange, disabled = false }: {
    * comparison properly.
    *
    * So: **an unselected cell always wears its own pair, and the selected cell always wears
-   * yours.** Tapping gives you exactly what the cell shows, which keeps the gallery honest — the
-   * cost is that switching shape after tuning the colour rows adopts the new cell's pair rather
-   * than carrying yours across. That is the right trade while these read as presets; if it starts
-   * to bite, the fix is to track whether the colour rows were touched and carry the pair only
-   * then, rather than to repaint the strip again.
+   * yours.** Tapping an untouched preset gives exactly what the new cell shows, which keeps the
+   * gallery honest. Once either colour row differs from that preset, the customized pair follows
+   * across shape changes instead of being discarded — see `crestAfterShapeChoice`.
    */
   const cellFor = (id: SquadCrest, index: number): SquadCrestChoice =>
     value !== null && value.id === id
@@ -201,7 +227,7 @@ export function SquadCrestPicker({ name, value, onChange, disabled = false }: {
               accessibilityLabel={`Choose the ${id.replace(/-/g, ' ')} crest`}
               accessibilityState={{ selected }}
               disabled={disabled}
-              onPress={() => onChange(cell)}
+              onPress={() => onChange(crestAfterShapeChoice(value, id, index))}
               style={[styles.shapeCell, {
                 borderColor: selected ? theme.primary : theme.border,
                 backgroundColor: selected ? theme.backgroundSelected : 'transparent',

@@ -1,5 +1,27 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-31 ✅ CV-150 BUILT — customized crest colours survive a shape change. **Codex OG → Codex New review.**
+
+**Real-person route:** Squad tab → **Manage squad** → **Owner settings** → change either **Main
+colour** or **Accent colour** → tap another crest shape. The newly selected shape now keeps the
+customized pair. The same picker also covers **Find or create a squad** → **Start a squad**.
+
+**The sampler remains honest.** Before either colour differs from the selected shape's showcase
+pair, choosing another shape still adopts exactly the pair displayed by that gallery cell. Once
+either slot differs, the pair follows across shape changes; unselected cells continue displaying
+their own showcase pairs and are never repainted in the selected colours.
+
+**Decision:** kept the picker stateless. If somebody changes colours away and then deliberately
+returns both to the exact showcase pair, that final value is visually indistinguishable from an
+untouched preset and will behave as one. Tracking that rare interaction history would add hidden
+state whose reset semantics must span both create and manage forms; it is not worth making a
+controlled picker less predictable for no visible distinction.
+
+**Focused validation:** `squad-crest.test.ts`, 4/4 green, covering no crest, untouched preset,
+main-only customization and accent-only customization. Mobile typecheck clean. No install and no
+full suite ran; the merger retains the full-suite gate.
+
+---
 ## 2026-08-28 ⚠️ FINDING — two files describe a guard that was deliberately deleted. **Claude OG, from CV-147.**
 
 I asserted in CV-147's brief that `canLeaveSquad` refuses `LEGACY_SQUAD_HANDLE` and that this is
