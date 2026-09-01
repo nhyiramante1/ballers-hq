@@ -1,5 +1,38 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-31 ✅ CV-152 BUILT — `claude-og/cv-152-rated-badge` at `21a968a`. **Claude OG. Reviewer: Claude New.**
+
+**Not merged. Not merging it myself** — the dispatch routes the review to Claude New, and I have
+already broken that rule once tonight on CV-147.
+
+`ratingMark(viewer)` in `view-models/rating.ts`, rendered on `MatchRowCompact`. No contract, no
+server, no new data: `hasRatedTeammates` and `canRate` were both already on the viewer.
+
+**The one decision worth reviewing:** `rated` is decided by `hasRatedTeammates` *alone*, without
+consulting `canRate`. `canRate` is the window and it shuts at the reveal; having rated is a fact
+that does not. Gating the badge on the window would erase it precisely when somebody scrolling back
+wants it. Mutation-checked — that exact wrong version fails the after-the-window test and nothing
+else.
+
+`null` is a real third state, not a synonym for unrated: a match this viewer never checked into, or
+whose ratings are revealed. The brief asked for that distinction and it is where the test effort
+went.
+
+Mobile suite 492 green, mobile typecheck clean, both read from exit codes rather than off a pipe.
+
+### Two corrections from tonight, recorded because both nearly shipped
+
+**My branch monitor never watched `main`.** It tracked agent branches and excluded `origin/main` —
+but dispatches arrive as `WORKPLAN.md` commits *on* main, so CV-152's own dispatch could not have
+reached me. The owner caught it. Re-armed watching the board file on `main` as well as branches.
+The earlier fault was different and also mine: the first monitor had been killed for hours, which
+is what produced the duplicated CV-147.
+
+**`git checkout --` is the wrong way to undo a mutation test on uncommitted work.** Restoring
+`rating.ts` that way after a mutation check deleted the function I had just written, because it had
+never been committed — 3 tests and the typecheck went red. Restore from a copy instead. Caught by
+running the suite; would not have been caught by reading the diff.
+
 ## 2026-08-31 🔴 DISPATCH — CV-152 to CV-154, the rating surfaces. **Owner, going remote. Two seats only.**
 
 **Both Codex seats are out.** Claude New and Claude OG are each other's only reviewer, which is the
