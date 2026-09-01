@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ApiClientError, createFixtureState, createMockApi, createReviewFixtureState } from "./index";
-import { LEGACY_SQUAD_HANDLE } from "../squad";
+import { DEMO_SECOND_SQUAD_NAME, DEMO_SQUAD_NAME, LEGACY_SQUAD_HANDLE } from "../squad";
 
 async function expectCode(promise: Promise<unknown>, code: string) {
   await expect(promise).rejects.toBeInstanceOf(ApiClientError);
@@ -18,18 +18,24 @@ describe("listMySquads", () => {
 
     expect(squads).toHaveLength(1);
     expect(squads[0]).toMatchObject({
-      name: "Northside Rovers",
+      name: DEMO_SQUAD_NAME,
       handle: LEGACY_SQUAD_HANDLE,
       isArchived: false,
     });
   });
 
+  /**
+   * **Kept from `codex-new/cv-147-demo-squad-renames`**, which built CV-147 in parallel and is not
+   * the version that shipped. The names here are this repo's; the *test* is theirs, and it is the
+   * better idea: it pins each demo squad's name and handle together, which is what makes the
+   * "renamed the display name, left the handle alone" claim checkable rather than asserted.
+   */
   it("uses fictional display names without changing the demo squads' stable handles", async () => {
     const squads = await createMockApi(createReviewFixtureState()).listMySquads();
 
     expect(squads.map(({ name, handle }) => ({ name, handle }))).toEqual([
-      { name: "Northside Rovers", handle: LEGACY_SQUAD_HANDLE },
-      { name: "Park Lane Five", handle: "friday-night-fc" },
+      { name: DEMO_SQUAD_NAME, handle: LEGACY_SQUAD_HANDLE },
+      { name: DEMO_SECOND_SQUAD_NAME, handle: "eastside-united" },
     ]);
   });
 
@@ -97,11 +103,7 @@ describe("searchSquads", () => {
   it("finds a squad by name, case-insensitively", async () => {
     const api = createMockApi();
 
-<<<<<<< HEAD
     const results = await api.searchSquads("riverside");
-=======
-    const results = await api.searchSquads("northside");
->>>>>>> origin/codex-og/review-cv-147
 
     expect(results.map((squad) => squad.handle)).toEqual([LEGACY_SQUAD_HANDLE]);
   });
@@ -121,11 +123,7 @@ describe("searchSquads", () => {
   it("returns only safe discovery data", async () => {
     const api = createMockApi();
 
-<<<<<<< HEAD
     const [result] = await api.searchSquads("riverside");
-=======
-    const [result] = await api.searchSquads("northside");
->>>>>>> origin/codex-og/review-cv-147
 
     expect(Object.keys(result!).sort()).toEqual(["crest", "handle", "id", "memberCount", "name"]);
   });
@@ -145,29 +143,17 @@ describe("searchSquads", () => {
     seed.squads[0]!.archivedAt = "2026-08-01T00:00:00.000Z";
     const api = createMockApi(seed);
 
-<<<<<<< HEAD
     await expect(api.searchSquads("riverside")).resolves.toEqual([]);
-=======
-    await expect(api.searchSquads("northside")).resolves.toEqual([]);
->>>>>>> origin/codex-og/review-cv-147
   });
 
   it("hides a private squad while leaving a public squad discoverable", async () => {
     const privateSeed = createFixtureState();
     privateSeed.squads[0]!.visibility = "private";
-<<<<<<< HEAD
     await expect(createMockApi(privateSeed).searchSquads("riverside")).resolves.toEqual([]);
 
     const publicSeed = createFixtureState();
     publicSeed.squads[0]!.visibility = "public";
     await expect(createMockApi(publicSeed).searchSquads("riverside")).resolves.toHaveLength(1);
-=======
-    await expect(createMockApi(privateSeed).searchSquads("northside")).resolves.toEqual([]);
-
-    const publicSeed = createFixtureState();
-    publicSeed.squads[0]!.visibility = "public";
-    await expect(createMockApi(publicSeed).searchSquads("northside")).resolves.toHaveLength(1);
->>>>>>> origin/codex-og/review-cv-147
   });
 });
 
