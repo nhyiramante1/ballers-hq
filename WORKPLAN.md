@@ -1,5 +1,41 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-28 🗄️ REVIEW ARCHIVE — 22 stranded write-ups salvaged, 7 dead branches deleted. **Claude OG, on the owner's instruction.**
+
+**`docs/agents/REVIEW_ARCHIVE_2026-08.md`.** Every write-up is reproduced verbatim from its commit
+with the branch, SHA and date, so the record is checkable against git rather than being my
+paraphrase of it.
+
+**Not pasted into this board on purpose.** These are 20-odd reviews of finished work from
+2026-08-13/14; on a document read from the top they would bury the live dispatch. The archive is
+where you go to answer *"was this reviewed?"*, which is the only question they still answer.
+
+They cluster tellingly: **seven rounds of `review-cv-50-picker-seam`** (r2 through r7 — one item
+reviewed seven times), five `review-cb-14-*` push-notification rounds, three `review-cb-31-*`
+account-screen rounds, and singles for CV-43, CV-44, CV-46, CV-48, CV-57 and the CN-16 server
+sign-off.
+
+### Deleted — seven branches with zero unmerged commits
+
+`claude-new/cb-33-waitlist-promotion` · `claude-new/cb-35-squad-scope` ·
+`claude-new/cv-44-assetlinks` · `claude-og/cv-43-capability-note` ·
+`claude-og/cv-46-http-error-mapping` · `codex-new/cv-37-write-reveal-impl` ·
+`codex-new/cv-143-demo-reachability`
+
+Each verified with `git cherry origin/main` immediately before deletion, not from the triage's
+earlier reading — a branch can gain a commit between an audit and the action taken on it.
+
+### Still standing, and still needing a decision each
+
+The **four with real unmerged code** were deliberately not touched: `cv-85-rating-screen` (15
+files, CV-100 said do not revive), `cv-52-match-visibility` (414 insertions of diagnostics),
+`cv-45-app-name-literals` (recorded as landed elsewhere), `web-preview` (tooling). Deleting code
+nobody has ruled on is a different act from deleting a branch proven to contain nothing.
+
+The two `review-cv-43-capability-note` branches also stayed: their unmerged commits touch
+`app.config.ts` as well as the board, so they are not write-ups — and `app.config.ts` is exactly
+the file whose contents I misread today. They want reading, not archiving.
+
 ## 2026-08-28 ↩️ CORRECTION — the location purpose string was never the Expo default. **Claude OG.**
 
 **I reported a defect that did not exist, twice, and acted on it.** I read `app.json`, found no
