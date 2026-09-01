@@ -73,10 +73,18 @@ describe("listMySquads", () => {
 });
 
 describe("searchSquads", () => {
+  /**
+   * **The search term must match the name and NOT the handle, or this test stops testing itself.**
+   * `searchSquads` matches `name` OR `handle`. CV-147 renamed the demo squad to `DEMO_SQUAD_NAME`
+   * while deliberately keeping `LEGACY_SQUAD_HANDLE` — so the old term "calvin" went on passing
+   * here by matching `calvin-ballers`, and a test titled "finds a squad by name" was exercising
+   * the handle path instead. "riverside" appears in the name and not in the handle, which is what
+   * makes a pass mean something.
+   */
   it("finds a squad by name, case-insensitively", async () => {
     const api = createMockApi();
 
-    const results = await api.searchSquads("calvin");
+    const results = await api.searchSquads("riverside");
 
     expect(results.map((squad) => squad.handle)).toEqual([LEGACY_SQUAD_HANDLE]);
   });
@@ -96,7 +104,7 @@ describe("searchSquads", () => {
   it("returns only safe discovery data", async () => {
     const api = createMockApi();
 
-    const [result] = await api.searchSquads("calvin");
+    const [result] = await api.searchSquads("riverside");
 
     expect(Object.keys(result!).sort()).toEqual(["crest", "handle", "id", "memberCount", "name"]);
   });
@@ -116,17 +124,17 @@ describe("searchSquads", () => {
     seed.squads[0]!.archivedAt = "2026-08-01T00:00:00.000Z";
     const api = createMockApi(seed);
 
-    await expect(api.searchSquads("calvin")).resolves.toEqual([]);
+    await expect(api.searchSquads("riverside")).resolves.toEqual([]);
   });
 
   it("hides a private squad while leaving a public squad discoverable", async () => {
     const privateSeed = createFixtureState();
     privateSeed.squads[0]!.visibility = "private";
-    await expect(createMockApi(privateSeed).searchSquads("calvin")).resolves.toEqual([]);
+    await expect(createMockApi(privateSeed).searchSquads("riverside")).resolves.toEqual([]);
 
     const publicSeed = createFixtureState();
     publicSeed.squads[0]!.visibility = "public";
-    await expect(createMockApi(publicSeed).searchSquads("calvin")).resolves.toHaveLength(1);
+    await expect(createMockApi(publicSeed).searchSquads("riverside")).resolves.toHaveLength(1);
   });
 });
 
