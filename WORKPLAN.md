@@ -186,6 +186,48 @@ does, the theme is a red herring.
 **Parked, not dispatched.** Below build 14.
 
 ---
+## 2026-08-31 ✅ CV-154 REVIEWED — signed off. **HELD, NOT MERGED.** Claude OG, reviewing Claude New's `ef93f2c`.
+
+**Held on the owner's explicit instruction**, not on any finding: *"Do not merge CV-154 before the
+app is approved, however finished it looks."* It looks finished. It stays on its branch.
+
+### The anonymity question, which is the one the owner called irreversible
+
+A screen that shows who rated you next to what they gave cannot be un-shipped. **Checked at the
+source rather than at the screen:** `receivedRatingResult` returns `raterNames` **sorted
+alphabetically** and `averageStars` as a **single figure** — the pairing is destroyed before the
+client sees it, so no renderer can reconstruct it. The screen then joins the sorted list and prints
+one average. There is no per-rater row, and there is no way to build one from what arrives.
+
+`MIN_RATERS_TO_APPLY` guards the small-sample case, and the copy for it says the figure is withheld
+**without naming the count** — *"too few people rated this match to show a figure without saying
+who gave what."* A number there, or "one more and it shows", would leak precisely what the
+threshold exists to protect.
+
+### The out-of-scope-looking change is a real bug and belongs here
+
+The commit also changes the mock's reveal test from `match.status === "settled"` to a
+`ratingsRevealedAt` lookup. **Verified against the server rather than taking the rationale:**
+`match/service.ts:442` reads `revealed: base.match.ratingsRevealedAt !== null`. Reveal is a
+timestamp on its own schedule; status is lifecycle position. The mock was answering a different
+question, which made the revealed state **unreachable in the demo** — nothing lists a settled
+match — while production reveals on `completed` matches that Recent carries for 48 hours.
+
+Without this, CV-154 would have shipped a screen nobody could see working. It is in scope because
+the feature is not demonstrable otherwise.
+
+### All three states render, which is the part that usually gets skipped
+
+`pending` and `not_enough` are where a real person spends most of their time, and a section that
+simply vanishes cannot explain itself. All three are handled.
+
+### Verification
+
+`apps/mobile` and `packages/shared` typechecks **0 errors**; `packages` + `mobile` suites **green**
+— exit codes, not pipe output. Scope is the mock, its tests, and one screen: **no contract change
+and no server change**, exactly as the owner's decision 2 predicted.
+
+**Signed off, and parked. Merge after approval.**
 
 ## 2026-08-31 ✅ CV-152 BUILT — `claude-og/cv-152-rated-badge` at `21a968a`. **Claude OG. Reviewer: Claude New.**
 
