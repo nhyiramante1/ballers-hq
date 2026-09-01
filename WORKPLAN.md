@@ -1,5 +1,116 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-31 🔴 DISPATCH — CV-152 to CV-154, the rating surfaces. **Owner, going remote. Two seats only.**
+
+**Both Codex seats are out.** Claude New and Claude OG are each other's only reviewer, which is the
+2026-08-23 topology again. Owner asked for more of the load on Claude New, which has the quota.
+
+```
+Claude OG    CV-152  Recent does not show you already rated      → build 14   → reviewed Claude New
+Claude New   CV-153  the rate screen: cards, avatars, real Save  → build 14   → reviewed Claude OG
+Claude New   CV-154  who rated you, rendered at last             → AFTER approval → reviewed Claude OG
+```
+
+**Owner's scope call, made against a risk split rather than a wish list.** CV-152 and CV-153 ride
+in build 14; **CV-154 does not** — it is the one item whose failure mode cannot be undone. Do not
+merge CV-154 before the app is approved, however finished it looks.
+
+**CV-153 is one item on purpose.** The restyle and the Save button are the same file; splitting
+them across two seats guarantees a collision in `rate/[id].tsx`.
+
+### Owner decisions, recorded so nobody re-litigates them
+
+1. **Autosave stays; Save confirms.** Ratings must keep persisting on tap and on blur exactly as
+   they do now. Save is the visible acknowledgement, not the write. **A version where nothing
+   persists until Save is pressed is a regression** — someone rates four players, leaves, loses
+   four ratings.
+2. **Who-rated-you belongs on the completed match screen** — the object already carrying
+   `ratingReceived`, so no contract and no server work.
+
+---
+
+## 📥 CV-152 — CLAUDE OG: Recent never says you already rated
+
+**Owner:** *"once you have rated a match should show that you have rated with like some sort of a
+badge or something?"*
+
+Home's Recent section shows the rate prompt for the one match awaiting a rating, and **says nothing
+at all about the matches you have already rated**. So a rated match and an unrated one look
+identical once the prompt has moved on.
+
+**The signal exists and is already computed.** `matchAwaitingRating` picks the first match where
+`viewer.canRate && !viewer.hasRatedTeammates`. The same `hasRatedTeammates` boolean, per row, is
+your badge. **No new data, no contract, no server.**
+
+**Two things to get right rather than fast:**
+- **`canRate` matters as well as `hasRatedTeammates`.** A match you were never eligible to rate
+  should not show "not rated" — it should show nothing. Absent is not the same as pending.
+- **Tone.** A rated match is *done*, not *good*. `DESIGN_DIRECTION.md` reserves colour for status
+  meaning; a green tick that reads as praise for the player is the wrong mark.
+
+**Scope:** `(tabs)/index.tsx` and its view-models. Do not touch `rate/[id].tsx` — Claude New is in
+that file for CV-153 all night.
+
+---
+
+## 📥 CV-153 — CLAUDE NEW: the rate screen is a wall of text that saves invisibly
+
+**Owner, with a screenshot:** *"I want the rating screen to look more organized and cleaner like
+the members screen where each member has their own cards… maybe add some info for each card like
+profile picture… should be able to hit save after entering in so the user feels like they are
+saved."*
+
+**The screenshot shows the screen telling the truth and looking broken.** All four rows read
+`NOT RATED YET` under a box showing `8.7` — because `8.7` is placeholder text and nothing has been
+entered. Meanwhile "Saved." sits at the top as a screen-level message. So the screen simultaneously
+says *saved* and *not rated*, four times.
+
+**It already saves on every touch** — `rate()` writes on a star tap, `submitTyped()` writes on
+blur. That write is invisible and blur-triggered, which is the actual complaint behind "so the user
+feels like they are saved". **Keep it** (owner decision 1) and make it visible.
+
+**Cards:** `squad/manage.tsx` is the pattern the owner is pointing at, and it already uses
+`<Avatar displayName avatarUrl size="md" />`. After CV-142 the demo roster has real avatars, so a
+card with a picture shows something real rather than initials.
+
+**Verification this brief expects:** the write path is the one place on this screen where a bug
+costs a real person their rating. **Mutation-check that ratings still persist without pressing
+Save**, because that is the regression the owner explicitly ruled out and a green suite will not
+notice it on its own.
+
+---
+
+## 📥 CV-154 — CLAUDE NEW: the ratings you received are computed and shown to nobody. **Merges after approval.**
+
+**Owner:** *"how do you see who rated you is that a screen yet?"* **It is not, and it very nearly
+is.**
+
+`ratingReceived` carries `{ status, averageStars, raterNames }`. It is computed on the server
+(`match/service.ts:440`), computed identically in the mock (`mock/index.ts:435`), and carried in
+the contract (`contract.ts:334`). **Every client reference sets it to `null`. No screen reads it.**
+The average you were given and the names of everyone who rated you are calculated, sent to the
+device, and discarded.
+
+**This is the fourth instance of §12's standing rule** — CV-72, CV-68, CV-77, and now this: correct
+code nobody can reach. Worth naming, because three of those were caught by a person noticing, not
+by a test, and this one survived four months.
+
+**Two things the shape already decides for you:**
+- **`raterNames` names the raters without attaching names to scores.** You learn who rated you and
+  your average, never who gave what. That is deliberate; do not "improve" it into a per-rater
+  breakdown.
+- **`MIN_RATERS_TO_APPLY` gates it.** `status` is `pending` before reveal and `not_enough` below
+  the threshold. **Render all three states.** A screen that only handles `revealed` is the same
+  unreachable-path bug in a new place.
+
+**The demo cannot reach this either**, and that is part of the job: CV-143 gave the demo a
+completed match the viewer can *rate*, not one where the viewer *has been rated* by enough people
+past the reveal time. Without a fixture this ships as invisible as it is today.
+
+**Do not merge before the app is approved.** An early reveal is not a bug you can take back.
+
+---
+
 ## 2026-08-31 ⚖️ RECONCILIATION — CV-147 was built twice, and the version that landed was the worse one. **Claude OG.**
 
 **My monitor had been dead for hours and I did not know.** Its output file ends in `[killed]`; its
