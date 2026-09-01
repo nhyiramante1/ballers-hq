@@ -17,13 +17,12 @@ from anywhere."* With the flag off, the server enforces the real radius, so a re
 **"Too far from the venue."** They were told it would work. That is the shape of a 2.1 follow-up
 rejection, and it is one environment variable away from being avoided.
 
-Set it in Vercel and redeploy — **no new build is required**, it is a server-side flag:
-
-```bash
-Production check-ins require location verification.
-```
-
-Turn it off again the day the app is approved, then run the on-site geofence test.
+**Superseded 2026-09-01 — the flag now goes the other way.** Two things changed: CV-143 gave the
+demo its own client-side bypass, so a reviewer can check in from the guest world regardless of the
+server; and a reviewer signing in with their own Apple ID gets an empty account with no squad and
+no match, so they could never reach a real-account check-in whatever this flag says. The on-site
+geofence pass has also been run. **Leave it `false`** — that is the correct production setting, and
+it is what lets the owner record a genuinely verified check-in at the `Test Pitch` venue.
 
 ### The demo world geofences too, and this was always true
 
@@ -66,8 +65,10 @@ answer is that those testers used the build and the counter did not capture it.
 **You have to record this on a physical iPhone.** It cannot be a simulator and it cannot be the
 web preview. Apple wants one continuous capture that starts at the app icon.
 
-**Record the check-in in the demo** — see `RECORDING_DIRECTIONS.md`. The demo relaxes the venue
-check on-device, so it succeeds anywhere and the iOS permission dialog is identical.
+**Record the check-in on a real account at the `Test Pitch` venue, with
+Production check-ins require location verification.
+verified check-in on camera, with no "location not checked" caveat to explain. The reviewer's own
+path is still the demo, which has its own client-side bypass and is unaffected by that flag.
 
 ### Shot list, in order — this covers every bullet Apple listed
 

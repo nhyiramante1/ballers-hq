@@ -3,135 +3,144 @@
 For Apple's Guideline 2.1 item 1. The written answers to items 2–7 are in
 [`APP_REVIEW_2_1_REPLY.md`](APP_REVIEW_2_1_REPLY.md).
 
-> **Rewritten 2026-09-01, on the owner's challenge, and the plan changed.** The previous version
-> had you create a real match 25 minutes out, add players to it, generate a lineup, and film your
-> live account — which meant either an empty match that demonstrates nothing, or real people's data
-> on a video sent to Apple. The owner's objection was the right one: *"what prevents me from just
-> using demo mode for everything and then proving the account sign-in works… I put all the plumbing
-> in place for this."*
+> **Rewritten 2026-09-01. This is the third version and the plan changed twice**, both times
+> because the owner pushed back on it. The earlier versions are recorded here because each is wrong
+> in a way that costs a take.
 >
-> **Nothing prevents it.** Checked rather than assumed, and all four claims below are verified:
+> **v1 had you film your live account** — create a real match 25 minutes out, add players, generate
+> a lineup. That meant either an empty match demonstrating nothing, or real people's data in a
+> video sent to Apple, which the same document forbade three sections later.
 >
-> - **The location prompt is client-side.** `check-in/[id].tsx` calls
->   `Location.requestForegroundPermissionsAsync()` *before* it touches the API, so the iOS dialog —
->   the single frame Apple actually asked about — is identical in the demo.
-> - **The demo sits in the check-in window permanently.** Probed against the real clock, not a
->   fixed anchor: `friday-fill` reports `canCheckIn=true` with `rsvp=in`. The fixtures are anchored
->   to `new Date()`, so this is true whenever you press record.
-> - **The demo implements moderation.** `createModerationReport`, `blockUser` and `unblockUser` are
->   all in the mock.
-> - **Rating is reachable** — `last-ball` reports `canRate=true` (CV-143).
+> **v2 moved everything into the demo.** Better, and still not right: the demo relaxes the venue
+> check, so the check-in ends with *"Recorded without a location check"* — which, seconds after a
+> reviewer grants location permission, reads as *the app asked for my location and did not use it*.
+> That is the 5.1.1 concern Apple's own message raised.
 >
-> So the demo covers every core feature *and* the location prompt. The only two things it cannot
-> show are the two that require an account to exist: **sign-in and account deletion.** Both are
-> solo — a throwaway Apple ID, no second person, no fake match, nothing to organise.
+> **v3, the owner's idea, removes the problem instead of explaining it.** A venue at his own
+> address means the check-in **verifies for real**, on camera, with nothing to caveat. The demo
+> still carries everything that needs other people in it.
 
 ---
 
-## What has to be on camera, and where each part comes from
-
-Apple named four things. Three of them the demo does better than a live account would:
+## The split, and why each part is where it is
 
 | Apple asked for | Filmed in | Why |
 |---|---|---|
-| Typical flow through core features | **Demo** | Populated squads, a real lineup, a match in every state |
-| Prompts for sensitive data (location) | **Demo** | The iOS dialog is client-side and identical |
-| User-generated content, reporting and blocking | **Demo** | Fictional people to block and report |
-| Registration, login **and account deletion** | **Real account** | The demo has no account to create or destroy |
+| Typical flow through core features | **Demo** | Populated squads, a full lineup, matches in every state |
+| User-generated content, reporting, blocking | **Demo** | Fictional people to block and report |
+| Registration and login | **Real account** | The demo has no account to create |
+| Prompts for sensitive data (location) | **Real account, at Test Pitch** | Verifies genuinely — no caveat to explain |
+| Account deletion | **Real account** | The demo has no account to destroy |
 | Purchase / subscription flows | — | The app has none |
 
-**A fresh real account is empty, and that is fine.** It shows sign-in works and gives you something
-to delete. The demo is where the app is shown *doing* things, which is what the Notes already tell
-the reviewer to do.
+---
+
+## ⚠️ Two things to set before you touch the phone
+
+Production check-ins require location verification.
+
+**Not optional, and it is the opposite of what earlier notes said.** The bypass is global —
+`check-in.ts` sets `verificationSkipped: args.bypassGeofence === true` — so with it **on**, your
+check-in reports "recorded without a location check" *even standing on the venue*. The whole point
+of Test Pitch is a verification that actually runs.
+
+**Turning it off is safe now**, for a reason worth understanding: a reviewer signing in with their
+own Apple ID gets an **empty account** — `ensureLegacySquadMembership` has no non-test callers, so
+there is no auto-join, no squad and no match. They could never reach a check-in on a real account
+whatever this flag says. It only ever governed you and the testers, and the testers are not using
+the app right now.
+
+The reviewer's own check-in path is the demo, which has its **own** client-side bypass (CV-143) and
+is unaffected by this flag.
+
+### 2. Test Pitch — already added, 2026-09-01
+
+Inserted into production from the owner's plus code `fictional-campus-grid` → `fictional-campus-grid`:
+
+```
+Test Pitch · Grand Rapids · 0.0000000, 0.0000000 · radius 250m
+```
+
+Venues are plain rows, so this needed **no build**. It sits about 0.5 km from the existing Calvin
+University venues, which is the corroboration that the decode is right.
+
+**Test the check-in once before recording.** The server refuses when GPS accuracy is worse than the
+venue radius, and indoor accuracy can be poor. If it refuses with *"not precise enough"*, stand
+near a window or step outside — or say so and the radius can be raised.
 
 ---
 
 ## 📱 Device prep
 
-- **A physical iPhone.** Not a simulator, not the web preview — Apple rejects simulator captures
-  for this.
-- **A throwaway Apple ID**, or accept that your own app account is destroyed. The last shot deletes
-  the **app** account for whichever Apple ID you sign in with. Signing back in afterwards gives a
-  fresh empty account; your squads, matches and ratings do not come back.
-- **Reset Location & Privacy first** — see below. Without it the most important shot is silently
-  lost.
-- **Do Not Disturb on.** A notification banner mid-take means starting over.
+- **A physical iPhone.** Not a simulator, not the web preview — Apple rejects simulator captures.
+- **A throwaway Apple ID.** The last shot deletes the **app** account for whichever Apple ID you
+  sign in with. There is no restore: deletion anonymises in place. Signing back in gives a fresh
+  empty account, not your squads, ratings, OG badge or founding-member status back. A second Apple
+  ID is free and takes about three minutes — far cheaper than losing the real one.
+- **Reset Location & Privacy** — Settings → General → Transfer or Reset iPhone → Reset. If this
+  phone has ever granted the app location access, **the dialog will not appear again** and the shot
+  Apple actually asked for shows nothing. Do it before the take, and do not open the app until you
+  are recording.
+- **Do Not Disturb on.** A banner mid-take means starting over.
 - **Portrait, rotation locked. Battery above 50%** or plugged in.
-- **Start from the home screen with the app closed.** Apple asked for capture starting at the icon.
+- **Start from the home screen, app closed.** Apple asked for capture starting at the icon.
 
-### Reset the location permission, or shot 5 is worthless
+### Pre-flight on the throwaway account, before you record
 
-If this phone has ever granted Calvin Ballers location access, **the dialog will not appear again**
-and the shot Apple actually asked for shows nothing.
+Sign in on the throwaway Apple ID, set up what shot 9 needs, then **sign out**:
 
-Settings → General → Transfer or Reset iPhone → Reset → **Reset Location & Privacy**.
-
-Do it before the take, then do not open the app until you are recording.
+1. Create a squad — any name; you will be its only member.
+2. Call a match at **Test Pitch** with kickoff about **25 minutes out**. Check-in opens 30 minutes
+   before kickoff and closes at kickoff plus the match duration, so this keeps you inside the
+   window for the whole take with margin at both ends.
+3. **RSVP yourself in** — check-in requires a confirmed RSVP.
+4. Do one test check-in to prove the GPS accuracy passes indoors. **Then call a second match**, the
+   same way: you cannot check in twice, and shot 9 needs an unused one.
+5. Sign out.
 
 ---
 
 ## 🎬 The take
 
-One continuous recording. Do not cut between shots — a stitched video reads as edited-around.
-Pause about a second on each screen before acting; a fast tap reads as a skipped step.
+One continuous recording. Do not cut — a stitched video reads as edited-around. Pause about a
+second on each screen before acting; a fast tap reads as a skipped step.
 
 | # | Shot | Watch for |
 |---|---|---|
 | 1 | Launch from the home icon | Let the splash and entry screen fully appear |
-| 2 | **Browse as guest** | The `DEMO · FICTIONAL DATA` chip is visible — it is your honesty on camera |
-| 3 | Home → open **the match kicking off in ~15 minutes** | **Not the big hero card.** See the note below — the hero is 5 days out |
-| 4 | Lineup → drag one player | Drag sideways within a line; the insertion preview shows where it lands |
-| 5 | **Check in** | **Let the iOS location dialog appear, then Allow.** The most important frame |
-| 6 | Open a player → **Block** | One of the two moderation mechanisms Apple named |
-| 7 | **Report** a squad or player, and submit it | The other one. Actually submit — an opened form is not a mechanism |
-| 8 | Rate a completed match | Open the recent completed match and give a rating |
-| 9 | **EXIT** on the demo chip → entry screen | Shows the demo is a mode, not the whole app |
-| 10 | **Sign in with Apple** | The whole one-tap flow including the system sheet. Registration and login |
-| 11 | **Delete the account** — four screens, below | **Last.** It ends the session |
+| 2 | **Browse as guest** | The `DEMO · FICTIONAL DATA` chip is visible — your honesty, on camera |
+| 3 | Open a match → show the formation | Crest, confirmed count, the pitch |
+| 4 | Lineup → drag one player sideways | The insertion preview shows where it will land |
+| 5 | Open a player → **Block**, then **Report** and submit it | Both mechanisms Apple named. An opened form is not a mechanism |
+| 6 | Rate the completed match | It is in Recent, marked as played |
+| 7 | **EXIT** on the demo chip → entry screen | Shows the demo is a mode, not the whole app |
+| 8 | **Sign in with Apple** | The whole one-tap flow including the system sheet |
+| 9 | Open your Test Pitch match → **Check in** | **Let the location dialog appear, then Allow.** It verifies — no caveat |
+| 10 | **Delete the account** — five screens, below | **Last.** It ends the session |
 
-### Shot 3: the match you want is not the one the app shows first
+**Shot 9 is the frame the whole reply rests on.** On playback, confirm the iOS dialog is actually
+visible. **If you see "Recorded without a location check", the bypass is still on** — stop, turn it
+off, redeploy, and re-record.
 
-The demo carries five matches. The one you can check into is **`friday-fill`, which kicks off about
-12 minutes after you open the app** — the fixtures are anchored to the real clock so this is always
-true. **But it is not the hero card.** `orderMatches` sorts by status before kickoff, and `locked`
-outranks `filling` — so the prominent card is `match-on`, **125 hours out**, while the match
-starting in twelve minutes sits below it under the upcoming list.
+### Shot 3: the match shown first may not be the nearest one
 
-Scroll past the hero and open the one whose kickoff is minutes away. It is the only one with a
-live Check in.
+`orderMatches` sorts by status before kickoff and `locked` outranks `filling`, so the hero card can
+be a match days away while a nearer one sits below it. It does not matter which you open for shots
+3 and 4 — any match with a generated lineup works. **Filed as a real bug for after approval:**
+leading with a match five days out is wrong for an app whose question is "is there a ball on
+tonight", but changing match ordering affects every user and deserves a brief, not a patch into a
+binary about to be submitted.
 
-### Shot 5: the app will say the location was not checked. Film it anyway.
-
-After you allow the permission, the check-in succeeds and the app says **"Recorded without a
-location check — nobody confirmed you were at the venue."** That is correct and you should let it
-sit on camera rather than scrubbing past it.
-
-**It does not mean the permission went unused**, which is the reading to head off. The app
-requests, reads and **transmits** your real position on every check-in including this one —
-`measured.input` carries the latitude, longitude and accuracy. What the demo skips is only the
-*comparison* against a venue that does not exist at coordinates nobody is standing on. The app
-saying so out loud is the honest behaviour, not a gap in it.
-
-The reply spells this out for the reviewer, so the video and the written answer agree.
-
-**Worth fixing after approval, not now:** the wording overstates. *"Recorded without a location
-check"* describes an unverified distance, not an unread location, and a phrase like "distance not
-verified" would carry that better. It is a copy change in a shipped binary, which is not a trade
-worth making before review.
-
-**Shots 6 and 7 are both required.** Apple named user-generated content *and* its moderation
-mechanisms; showing Block without submitting a Report answers half.
-
-### Shot 11 in full, because "delete account" is four screens and stopping early does not count
+### Shot 10 in full, because "delete account" is five screens and stopping early does not count
 
 1. **Profile** → **Account** → scroll to the bottom → **Delete my account**.
 2. The confirmation screen appears, headed *"Delete your account"*. **Tap the acknowledgement row**
    — *"I understand this cannot be undone."* **It is a checkbox, and the red button does nothing
    until it is ticked.** This is the step most likely to make the app look broken on camera.
 3. Tap the red **Delete my account**.
-4. Wait for the **"That is done"** screen. On a fresh account it reads *"Nothing you were hosting
-   needed handing over."* **This screen is the proof** — stopping at the confirmation shows an
-   intent to delete, not a deletion.
+4. Wait for the **"That is done"** screen. It lists what happened to anything you were hosting, so
+   your Test Pitch matches appear here — which is a bonus: it shows the deletion cascading. **This
+   screen is the proof.** Stopping at the confirmation shows an intent to delete, not a deletion.
 5. Tap **Done**. You land back on the entry screen, signed out.
 
 **What is destroyed is the Calvin Ballers account, not the Apple ID.** The Apple ID signs in again
@@ -141,8 +150,8 @@ fine — it just creates a new, empty account.
 
 ## 🚫 Do not film
 
-- **Other people's real data.** This is the whole reason the take runs in the demo: the fictional
-  world is safe, your live squad is not.
+- **Other people's real data.** This is why the tour runs in the demo: the fictional world is safe,
+  your live squad is not.
 - **The dev menu, Expo tooling, or any localhost URL.**
 - Anything suggesting the build is not the submitted one.
 
@@ -150,16 +159,10 @@ fine — it just creates a new, empty account.
 
 ## Afterwards
 
-- Watch it once at speed. Specifically confirm **the location dialog is visible in shot 5** — that
-  is the frame the whole reply rests on.
+- Watch it once at speed. Confirm **the location dialog is visible in shot 9**, and that no
+  "recorded without a location check" message appeared.
 - Attach it to the App Review reply in App Store Connect.
-
----
-
-## Still true, and not solved by the recording
-
 Production check-ins require location verification.
-its own bypass (CV-143) so the *recording* no longer depends on the server flag — but the submitted
-Notes tell App Review that check-in works from anywhere, and a reviewer who signs in with their own
-Apple ID and taps Check in will be refused with the flag off, after granting the permission Apple
-wanted to see. Server-side setting, no build required.
+  has already been run against it, and the reviewer does not need it.
+- `Test Pitch` can be retired after approval with
+  `update venues set is_active = false where name = 'Test Pitch'`. Harmless if left.
