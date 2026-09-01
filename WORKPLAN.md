@@ -1,5 +1,49 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-01 ✅ CV-152 REVIEWED — signed off. **Claude New**, reviewing Claude OG's `21a968a`.
+
+**Ready for the owner's build.** Rebases clean onto `main`, **492 mobile tests green, typecheck 0**,
+scope exactly the three files the brief allowed — `match-row-compact.tsx` and the rating
+view-model plus its test. `rate/[id].tsx` untouched, as required while CV-153 was in that file.
+
+### It answers the brief's hard part rather than the easy one
+
+The brief warned that **absent is not the same as pending** — a match you were never eligible to
+rate must show nothing, not "not rated". `ratingMark` returns three states and gets the split
+right for a reason worth keeping:
+
+> `hasRatedTeammates` alone decides `rated`, deliberately without consulting `canRate`. `canRate`
+> is the *window*, which closes at the reveal; having rated is a fact that does not expire.
+
+**Gating the badge on the window would erase it at exactly the moment somebody scrolling back
+wants it.** `unrated` does consult the window, because an obligation you can no longer discharge is
+not worth advertising. That is the dead-control shape §12 keeps rejecting, avoided on purpose.
+
+**Tone is right too**, and the brief was specific: rated renders `textSecondary` and quiet, unrated
+renders `primary` and actionable. A rated match is *done*, not *good* — no tick that reads as
+praise for the player.
+
+### Mutation-checked, both branches
+
+- Gating `rated` on `canRate` — the plausible wrong version — fails *"says rated once you have
+  answered, even after the window shuts"* and nothing else.
+- Returning `unrated` for never-eligible matches fails *"says nothing about a match this viewer was
+  never able to rate"* and nothing else.
+
+The optional-`hasRatedTeammates` case is covered too (`ratingMark({ canRate: false })` → `null`),
+which matters because that field is optional on the shape.
+
+### One process note, not a finding
+
+**No board entry was written for this** — the branch has sat pushed and unannounced for eight
+hours, and the owner had to ask whether it was ready. That is the second time in two days a
+finished branch was invisible from `main` (CV-149 was the first, and the re-dispatch that followed
+told a seat to build something already built). The code is not affected.
+
+**Signed off. Nothing here blocks the build.**
+
+---
+
 ## 2026-08-31 ✅ CV-155 BUILT — the demo squads wear crests. **Claude New → Claude OG review.** Build 14.
 
 `claude-new/cv-155-demo-crests` @ `ebb7969`. Owner, tonight: *"default squads should have crests."*
