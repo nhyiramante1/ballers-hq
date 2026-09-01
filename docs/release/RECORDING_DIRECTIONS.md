@@ -100,9 +100,24 @@ starting in twelve minutes sits below it under the upcoming list.
 Scroll past the hero and open the one whose kickoff is minutes away. It is the only one with a
 live Check in.
 
-**Shot 5 note.** The check-in will succeed and the app will say the location check was skipped —
-that is honest and correct: the demo verifies the prompt and the flow, not your distance from a
-fictional pitch in Michigan. Do not treat that message as a failure.
+### Shot 5: the app will say the location was not checked. Film it anyway.
+
+After you allow the permission, the check-in succeeds and the app says **"Recorded without a
+location check — nobody confirmed you were at the venue."** That is correct and you should let it
+sit on camera rather than scrubbing past it.
+
+**It does not mean the permission went unused**, which is the reading to head off. The app
+requests, reads and **transmits** your real position on every check-in including this one —
+`measured.input` carries the latitude, longitude and accuracy. What the demo skips is only the
+*comparison* against a venue that does not exist at coordinates nobody is standing on. The app
+saying so out loud is the honest behaviour, not a gap in it.
+
+The reply spells this out for the reviewer, so the video and the written answer agree.
+
+**Worth fixing after approval, not now:** the wording overstates. *"Recorded without a location
+check"* describes an unverified distance, not an unread location, and a phrase like "distance not
+verified" would carry that better. It is a copy change in a shipped binary, which is not a trade
+worth making before review.
 
 **Shots 6 and 7 are both required.** Apple named user-generated content *and* its moderation
 mechanisms; showing Block without submitting a Report answers half.

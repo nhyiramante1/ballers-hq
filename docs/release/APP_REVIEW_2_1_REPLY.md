@@ -148,6 +148,14 @@ check on-device, so it succeeds anywhere and the iOS permission dialog is identi
 > "Browse as guest".** The demo relaxes that verification, so check-in completes from anywhere, and
 > the app states on screen when a check-in was recorded without a location check.
 >
+> **You will see a message saying the check-in was recorded without a location check. That is
+> deliberate, and the location permission is genuinely used.** The app requests the permission,
+> reads your position, and sends it with the check-in — every time, including in the demo. What the
+> demo relaxes is only the *comparison* against the venue, because the venue is fictional and sits
+> at fixed coordinates in Michigan that no reviewer will be standing on. Rather than silently
+> accept the check-in, the app states on screen that the location was not verified. In production
+> the same message appears only when an administrator has relaxed the check, and never otherwise.
+>
 > **Signing in with your own Apple ID creates an empty account** — no squad and no matches — so
 > there is nothing there to check into. That is correct behaviour rather than a fault: this app has
 > no auto-join, and a new player joins a squad by invitation or by search. The guest world exists
