@@ -314,6 +314,7 @@ function cloneState(seed: MockState): MockState {
     now: new Date(seed.now),
     checkInGeofenceBypass: seed.checkInGeofenceBypass,
     deletedUserIds: [...seed.deletedUserIds],
+    ratingsRevealedAt: { ...seed.ratingsRevealedAt },
     // Deep-cloned like every other array here, so a test that seeds an invitation cannot leak it
     // into the next test's state.
     squadInvitations: seed.squadInvitations.map((invitation) => ({
@@ -370,6 +371,8 @@ function recompute(
   now: Date,
   /** CV-85: passed rather than closed over, so every caller states which ratings it means. */
   ratings: readonly MockRating[] = [],
+  /** Mirrors `matches.ratingsRevealedAt`, keyed by match id — see the reveal note below. */
+  revealedAt: Readonly<Record<string, string>> = {},
 ): MatchDetail {
   const confirmedPlayers = match.players.filter(countsAsConfirmed);
   const currentPlayer = match.players.find((player) => player.userId === currentUserId);
@@ -434,7 +437,17 @@ function recompute(
     lineup: { ...match.lineup, isStale: lineupIsStale },
     ratingReceived: receivedRatingResult({
       eligible: ratingResultEligible,
-      revealed: match.status === "settled",
+      /**
+       * **CV-154. Mirrors `matches.ratingsRevealedAt !== null`, which is what the server asks.**
+       *
+       * This was `match.status === "settled"`, and the two are not the same question. Reveal is a
+       * timestamp the server sets on its own schedule; status is where the match is in its
+       * lifecycle. Tying them together made the revealed state **unreachable in the demo** — no
+       * home list renders a settled match — while production revealed on `completed` matches that
+       * Recent shows for 48 hours. The screen was fine; the mock was answering a different
+       * question.
+       */
+      revealed: revealedAt[match.id] !== undefined,
       ratings: receivedRatings,
     }),
     counts: {
@@ -612,7 +625,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
   }
 
   function updated(match: MatchDetail): MatchDetail {
-    const result = recompute(match, state.players, state.squads, state.currentUserId, state.now, state.ratings);
+    const result = recompute(match, state.players, state.squads, state.currentUserId, state.now, state.ratings, state.ratingsRevealedAt);
     if (
       result.lockedAt === null &&
       result.lineup.generatedAt !== null &&
@@ -745,7 +758,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
     async listMatches() {
       return copy(
         state.matches.filter(visibleToCurrentUser).map((match) =>
-          summary(recompute(match, state.players, state.squads, state.currentUserId, state.now, state.ratings)),
+          summary(recompute(match, state.players, state.squads, state.currentUserId, state.now, state.ratings, state.ratingsRevealedAt)),
         ),
       );
     },
@@ -753,6 +766,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
     async getMatch(matchId) {
       return copy(recompute(
         findVisibleMatch(matchId), state.players, state.squads, state.currentUserId, state.now, state.ratings,
+        state.ratingsRevealedAt,
       ));
     },
 
@@ -775,7 +789,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
     async getPublicMatch(slug) {
       return copy(
         publicMatch(
-          recompute(findBySlug(slug), state.players, state.squads, state.currentUserId, state.now, state.ratings),
+          recompute(findBySlug(slug), state.players, state.squads, state.currentUserId, state.now, state.ratings, state.ratingsRevealedAt),
           state,
           state.currentUserId,
         ),
