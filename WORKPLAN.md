@@ -259,6 +259,32 @@ and has no reason to compete with the build.
 (CV-139), on the one condition that makes it safe: **an independent seat signs off before I merge
 it**. I found CV-149's and CV-150's gaps, so I review neither.
 
+## 2026-08-31 ✅ CV-145 REVIEWED — close `claude-new/board-cv-109-pointer` without merging. **Codex OG.**
+
+All four commits are unmerged by patch identity, but none is live work:
+
+1. `0c9a5b1`'s CV-109 board note already landed on `main` as `cbb4f0f` with the same subject and
+   decision. Its named production follow-up is also complete: `BOOTSTRAP_SQUAD_ID` was set,
+   `Mandem Fc` became `mandem-fc`, and the result is recorded on this board.
+2. `8ef6638`'s OG reveal screen landed through `fe09bde` and has since received later corrections.
+   The route, store, check-in handoff and one-time reveal are all present on current `main`.
+3. `618b3bc` is not merely duplicated; it is superseded. It rewrote the seam around
+   `ogBadgeAcknowledgedAt`, while the frozen contract, database column, server write and current
+   mobile implementation deliberately shipped `ogBadgeRevealedAt`. Replaying it would restore an
+   abandoned field name and older eligibility logic.
+4. `0082b03`'s gold coin asset landed through `1747a71`, preserving current main's field vocabulary
+   and adding the roster/squad-role coverage the stale branch lacks.
+
+**Decision:** delete/close the remote branch after the normal owner-authorized branch-cleanup step;
+cherry-pick nothing. The current app contains the intended feature in newer, reviewed forms, and
+merging this branch would regress rather than recover it.
+
+**Validation:** commit-by-commit history, current-file presence, current contract/schema/server
+field trace, and branch-to-main source diff. No runtime code changed, so no tests or typecheck were
+run for this documentation-only review.
+
+---
+
 ## 2026-08-28 🗄️ REVIEW ARCHIVE — 22 stranded write-ups salvaged, 7 dead branches deleted. **Claude OG, on the owner's instruction.**
 
 **`docs/agents/REVIEW_ARCHIVE_2026-08.md`.** Every write-up is reproduced verbatim from its commit
