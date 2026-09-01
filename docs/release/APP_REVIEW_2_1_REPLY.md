@@ -66,7 +66,8 @@ answer is that those testers used the build and the counter did not capture it.
 **You have to record this on a physical iPhone.** It cannot be a simulator and it cannot be the
 web preview. Apple wants one continuous capture that starts at the app icon.
 
-**Do the recording with the bypass flag ON**, so the check-in step succeeds.
+**Record the check-in in the demo** — see `RECORDING_DIRECTIONS.md`. The demo relaxes the venue
+check on-device, so it succeeds anywhere and the iOS permission dialog is identical.
 
 ### Shot list, in order — this covers every bullet Apple listed
 
@@ -142,13 +143,15 @@ web preview. Apple wants one continuous capture that starts at the app icon.
 >
 > **Sign in with Apple** works with your own Apple ID in one tap and creates a real account.
 >
-> **One feature needs a note.** Check-in is location-verified: the app confirms the player is at the
-> match venue. For the duration of this review we have relaxed that check on the server, so
-> **check-in can be completed from anywhere when signed in with a real account**. The app states on
-> screen when a check-in was recorded without a location check. Please use the real-account route
-> for the check-in step specifically — the offline guest world verifies distance against its own
-> fictional venue on the device, so check-in will refuse there unless you happen to be at those
-> coordinates.
+> **One feature needs a note, and it is the reason to use the demo.** Check-in is
+> location-verified: the app confirms the player is at the match venue. **Please check in from
+> "Browse as guest".** The demo relaxes that verification, so check-in completes from anywhere, and
+> the app states on screen when a check-in was recorded without a location check.
+>
+> **Signing in with your own Apple ID creates an empty account** — no squad and no matches — so
+> there is nothing there to check into. That is correct behaviour rather than a fault: this app has
+> no auto-join, and a new player joins a squad by invitation or by search. The guest world exists
+> so the whole product can be inspected without that wait.
 >
 > **This is a group app, and one reviewer cannot manufacture a group.** A match locks only when
 > enough separate people confirm; teams are generated from a confirmed roster; reminders fire on a

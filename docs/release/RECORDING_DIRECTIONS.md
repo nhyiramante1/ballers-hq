@@ -79,7 +79,7 @@ Pause about a second on each screen before acting; a fast tap reads as a skipped
 |---|---|---|
 | 1 | Launch from the home icon | Let the splash and entry screen fully appear |
 | 2 | **Browse as guest** | The `DEMO · FICTIONAL DATA` chip is visible — it is your honesty on camera |
-| 3 | Home → open the next match | Show the formation, the confirmed count, the squad crest |
+| 3 | Home → open **the match kicking off in ~15 minutes** | **Not the big hero card.** See the note below — the hero is 5 days out |
 | 4 | Lineup → drag one player | Drag sideways within a line; the insertion preview shows where it lands |
 | 5 | **Check in** | **Let the iOS location dialog appear, then Allow.** The most important frame |
 | 6 | Open a player → **Block** | One of the two moderation mechanisms Apple named |
@@ -88,6 +88,17 @@ Pause about a second on each screen before acting; a fast tap reads as a skipped
 | 9 | **EXIT** on the demo chip → entry screen | Shows the demo is a mode, not the whole app |
 | 10 | **Sign in with Apple** | The whole one-tap flow including the system sheet. Registration and login |
 | 11 | **Delete the account** — four screens, below | **Last.** It ends the session |
+
+### Shot 3: the match you want is not the one the app shows first
+
+The demo carries five matches. The one you can check into is **`friday-fill`, which kicks off about
+12 minutes after you open the app** — the fixtures are anchored to the real clock so this is always
+true. **But it is not the hero card.** `orderMatches` sorts by status before kickoff, and `locked`
+outranks `filling` — so the prominent card is `match-on`, **125 hours out**, while the match
+starting in twelve minutes sits below it under the upcoming list.
+
+Scroll past the hero and open the one whose kickoff is minutes away. It is the only one with a
+live Check in.
 
 **Shot 5 note.** The check-in will succeed and the app will say the location check was skipped —
 that is honest and correct: the demo verifies the prompt and the flow, not your distance from a
