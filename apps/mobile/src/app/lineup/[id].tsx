@@ -2,7 +2,7 @@ import type { Position, Team } from '@campus-ball/shared';
 import type { LineupAssignment, MatchPlayer, TeamColour, TeamColours } from '@campus-ball/shared/contract';
 import { countsAsConfirmed } from '@campus-ball/shared/match-rules';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 
@@ -22,7 +22,8 @@ import { loadFailureMessage } from '@/view-models/load-failure';
 import {
   dragGhostPoint,
   lineupDropPlacement,
-  lineupTargetFromKey,
+  lineupInsertionAnchorPlayerId,
+  lineupInsertionMarkerX,
   lineupTargetKey,
   lineupTargetKeyAt,
   normalizeLineupAssignments,
@@ -39,6 +40,11 @@ const DRAG_GHOST_WIDTH = 164;
 const DRAG_GHOST_TOP_OFFSET = 12;
 
 type TargetRefs = Record<string, View | null>;
+type HoveredPlacement = {
+  surface: 'pitch' | 'section';
+  target: Target;
+  insertionIndex: number;
+};
 
 function initialAssignments(players: MatchPlayer[]): LineupAssignment[] {
   const eligible = players.filter(countsAsConfirmed);
@@ -160,13 +166,14 @@ export default function LineupEditorScreen() {
   const [assignments, setAssignments] = useState<LineupAssignment[] | null>(null);
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const [draggingPlayerId, setDraggingPlayerId] = useState<string | null>(null);
-  const [hoveredTargetKey, setHoveredTargetKey] = useState<string | null>(null);
+  const [hoveredPlacement, setHoveredPlacement] = useState<HoveredPlacement | null>(null);
   const [builderNotice, setBuilderNotice] = useState<string | null>(null);
   const [dragGhost, setDragGhost] = useState<{ player: MatchPlayer; subtitle: string; colour?: TeamColour } | null>(null);
   const [teamColours, setTeamColours] = useState<TeamColours | null>(null);
   const pitchTargets = useRef<TargetRefs>({});
   const sectionTargets = useRef<TargetRefs>({});
   const dragTargetRects = useRef<TargetRects>({});
+  const draggingPlayerIdRef = useRef<string | null>(null);
   const dragGeneration = useRef(0);
   const dragPoint = useRef(new Animated.ValueXY()).current;
   const webDragPoint = useRef<{ x: number; y: number } | null>(null);
@@ -242,8 +249,9 @@ export default function LineupEditorScreen() {
     }
     setDragGhost({ player, subtitle, colour });
     const playerId = player.id;
+    draggingPlayerIdRef.current = playerId;
     setDraggingPlayerId(playerId);
-    setHoveredTargetKey(null);
+    setHoveredPlacement(null);
     const [pitchRects, sectionRects] = await Promise.all([
       measureTargets(pitchTargets.current, 'pitch'),
       measureTargets(sectionTargets.current, 'section'),
@@ -262,13 +270,26 @@ export default function LineupEditorScreen() {
   function moveDrag(pageX: number, pageY: number) {
     webDragPoint.current = { x: pageX, y: pageY };
     dragPoint.setValue(dragGhostPoint(pageX, pageY, DRAG_GHOST_WIDTH, DRAG_GHOST_TOP_OFFSET));
-    const nextTarget = lineupTargetFromKey(lineupTargetKeyAt(dragTargetRects.current, pageX, pageY));
-    const nextTargetKey = nextTarget ? lineupTargetKey(nextTarget) : null;
-    setHoveredTargetKey((current) => {
-      if (current !== nextTargetKey) {
-        console.info('[lineup-drag] target changed', { matchId, from: current, to: nextTargetKey });
+    const surfaceKey = lineupTargetKeyAt(dragTargetRects.current, pageX, pageY);
+    const playerId = draggingPlayerIdRef.current;
+    const placement = assignments && playerId
+      ? lineupDropPlacement(dragTargetRects.current, assignments, playerId, pageX, pageY)
+      : null;
+    const surface: HoveredPlacement['surface'] | null = surfaceKey?.startsWith('pitch:')
+      ? 'pitch'
+      : surfaceKey?.startsWith('section:')
+        ? 'section'
+        : null;
+    const next: HoveredPlacement | null = placement && surface ? { ...placement, surface } : null;
+    setHoveredPlacement((current) => {
+      const unchanged = current?.surface === next?.surface
+        && current?.target.team === next?.target.team
+        && current?.target.position === next?.target.position
+        && current?.insertionIndex === next?.insertionIndex;
+      if (!unchanged) {
+        console.info('[lineup-drag] placement changed', { matchId, from: current, to: next });
       }
-      return current === nextTargetKey ? current : nextTargetKey;
+      return unchanged ? current : next;
     });
   }
 
@@ -277,13 +298,14 @@ export default function LineupEditorScreen() {
     console.info('[lineup-drag] ended', {
       matchId,
       playerId: draggingPlayerId,
-      hoveredTargetKey,
+      hoveredPlacement,
       nextGeneration: dragGeneration.current,
     });
     webDragCleanup.current?.();
+    draggingPlayerIdRef.current = null;
     setDraggingPlayerId(null);
     setDragGhost(null);
-    setHoveredTargetKey(null);
+    setHoveredPlacement(null);
     dragTargetRects.current = {};
     webDragPoint.current = null;
   }
@@ -337,6 +359,18 @@ export default function LineupEditorScreen() {
    */
   const placing = selectedPlayerId !== null || draggingPlayerId !== null;
   const selectedPlayer = eligible.find((player) => player.id === selectedPlayerId) ?? null;
+  const hoveredTargetKey = hoveredPlacement ? lineupTargetKey(hoveredPlacement.target) : null;
+  const pitchIndicatorZone = hoveredPlacement?.surface === 'pitch'
+    ? pitchZoneLayout.find(({ target }) => lineupTargetKey(target) === hoveredTargetKey) ?? null
+    : null;
+  const pitchIndicatorX = assignments && draggingPlayerId && hoveredPlacement?.surface === 'pitch'
+    ? lineupInsertionMarkerX(
+      assignments,
+      draggingPlayerId,
+      hoveredPlacement.target,
+      hoveredPlacement.insertionIndex,
+    )
+    : null;
 
   return (
     <GestureHandlerRootView style={styles.gestureRoot}>
@@ -475,6 +509,19 @@ export default function LineupEditorScreen() {
                 </Pressable>
               );
             })}
+            {pitchIndicatorZone && pitchIndicatorX !== null && (
+              <View
+                pointerEvents="none"
+                style={[
+                  styles.pitchInsertionIndicator,
+                  {
+                    left: `${pitchIndicatorX}%`,
+                    top: pitchIndicatorZone.top,
+                    height: pitchIndicatorZone.height,
+                  },
+                ]}
+              />
+            )}
           </View>
         )}
       />
@@ -534,6 +581,12 @@ export default function LineupEditorScreen() {
                   .filter((assignment) => assignment.team === team && assignment.slot.position === position)
                   .sort((left, right) => left.slot.ordinal - right.slot.ordinal || left.playerId.localeCompare(right.playerId));
                 const active = draggingPlayerId !== null && hoveredTargetKey === key;
+                const insertionIndex = active && hoveredPlacement?.surface === 'section'
+                  ? hoveredPlacement.insertionIndex
+                  : null;
+                const insertionAnchorPlayerId = insertionIndex !== null && draggingPlayerId
+                  ? lineupInsertionAnchorPlayerId(assignments, draggingPlayerId, target, insertionIndex)
+                  : null;
                 return (
                   <View
                     key={key}
@@ -555,22 +608,34 @@ export default function LineupEditorScreen() {
                     {rows.map((assignment) => {
                       const player = eligible.find((candidate) => candidate.id === assignment.playerId);
                       return player ? (
-                        <DraggablePlayerCard
-                          key={player.id}
-                          player={player}
-                          subtitle={preferredPositionCopy(player)}
-                          fullWidth
-                          selected={selectedPlayerId === player.id}
-                          dragging={draggingPlayerId === player.id}
-                          colour={teamColours[team]}
-                          onPress={() => setSelectedPlayerId((selected) => selected === player.id ? null : player.id)}
-                          onDrop={(x, y) => dropPlayer(player.id, x, y)}
-                          onDragStart={(x, y) => { void beginDrag(player, preferredPositionCopy(player), x, y, teamColours[team]); }}
-                          onDragMove={moveDrag}
-                          onDragEnd={endDrag}
-                        />
+                        <Fragment key={player.id}>
+                          {insertionIndex !== null && insertionAnchorPlayerId === player.id && (
+                            <View pointerEvents="none" style={styles.sectionInsertionIndicator} />
+                          )}
+                          <DraggablePlayerCard
+                            player={player}
+                            subtitle={preferredPositionCopy(player)}
+                            fullWidth
+                            selected={selectedPlayerId === player.id}
+                            dragging={draggingPlayerId === player.id}
+                            colour={teamColours[team]}
+                            onPress={() => setSelectedPlayerId((selected) => selected === player.id ? null : player.id)}
+                            onDrop={(x, y) => dropPlayer(player.id, x, y)}
+                            onDragStart={(x, y) => { void beginDrag(player, preferredPositionCopy(player), x, y, teamColours[team]); }}
+                            onDragMove={moveDrag}
+                            onDragEnd={endDrag}
+                          />
+                        </Fragment>
                       ) : null;
                     })}
+                    {/*
+                      The section is a vertical list, not pitch geometry. Its horizontal pointer
+                      mapping remains monotonic but approximate; once that mapping chooses an
+                      index, this divider shows the exact resulting list slot before release.
+                    */}
+                    {insertionIndex !== null && insertionAnchorPlayerId === null && (
+                      <View pointerEvents="none" style={styles.sectionInsertionIndicator} />
+                    )}
                   </View>
                 );
               })}
@@ -631,6 +696,7 @@ const styles = StyleSheet.create({
   player: { minHeight: 52, justifyContent: 'center', gap: 2, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.two, paddingVertical: Spacing.one },
   playerName: { fontSize: 13, lineHeight: 16, fontWeight: '800' },
   pitchZone: { position: 'absolute', left: 10, right: 10, alignItems: 'flex-start', justifyContent: 'center', borderWidth: 1, borderRadius: Radius.sm, paddingLeft: Spacing.one },
+  pitchInsertionIndicator: { position: 'absolute', width: 4, marginLeft: -2, zIndex: 2, borderRadius: Radius.pill, backgroundColor: '#f7dd42', shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 4 },
   zoneLabel: { color: 'rgba(255,255,255,0.76)', fontSize: 8, lineHeight: 10, fontWeight: '900' },
   zonePressed: { backgroundColor: 'rgba(247,221,66,0.24)' },
   teams: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
@@ -638,6 +704,7 @@ const styles = StyleSheet.create({
   teamHeading: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   teamSwatch: { width: 16, height: 16, borderWidth: 1, borderRadius: 4 },
   positionSection: { minHeight: 64, gap: Spacing.one, borderWidth: 1, borderColor: 'transparent', borderRadius: Radius.md, padding: Spacing.one, overflow: 'visible' },
+  sectionInsertionIndicator: { height: 4, marginVertical: 1, borderRadius: Radius.pill, backgroundColor: '#f7dd42' },
   placingBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.two, paddingVertical: Spacing.one },
   placingText: { flex: 1, minWidth: 0 },
   pressed: { opacity: 0.8 },
