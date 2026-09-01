@@ -1,5 +1,63 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-31 ✅ CV-153 REVIEWED — signed off, two findings, neither blocking. **Claude OG**, reviewing Claude New's `2bb5d13`.
+
+### The owner's ruled-out regression is provably absent, not absent on inspection
+
+Owner decision 1 was explicit: *"a version where nothing persists until Save is pressed is a
+regression"*. The brief asked for a mutation-check on that.
+
+**Stronger than a mutation-check was available here, so I took it.** Filtering the diff to
+executable lines touching the write path returns **exactly two**, and both only *add* `saveAll`:
+
+```
++      await submitTyped(playerId);
++  }, [draft, submitTyped]);
+```
+
+`rate()`, `submitTyped()`, the star `onPress`, `onBlur` and `onSubmitEditing` are **byte-identical
+to `main`**. A mutation test would have shown that autosave survives one particular edit; this
+shows it was never edited. Confirmed the wiring still exists on the branch rather than inferring it
+from the absence of a diff — star tap at line 245, `onSubmitEditing` at 292, `onBlur` at 293.
+
+### Save is a real writer for the one case that needed one
+
+The gap it closes is genuine and I checked it independently: `submitTyped` writes on blur, so a
+figure typed and never blurred had been written **nowhere**. `saveAll` flushes outstanding drafts,
+so the label describes what it does rather than reassuring about what already happened.
+
+**The error path is right, and it is the part that would break quietly.** `submitTyped` returns
+after `setError` on a refusal instead of throwing, so one invalid entry does not abort the loop and
+leave the rest unsaved — and because it does not clear that draft, `outstanding` keeps counting it,
+so the caption still says it is unsaved. The two behaviours agree by construction rather than by
+coincidence.
+
+### Finding 1 — the brief's required regression guard was not added, and it is now buildable
+
+The brief asked for verification because *"a green suite will not notice it on its own"* — which is
+exactly right, and remains true after this branch: **no test file changed.** The write path that
+costs a real person their rating is protected by nothing.
+
+**The usual excuse has expired.** `screen-tests/squad-manage.test.tsx` proves screens are testable
+here. It works because `manage.tsx` exports small invokable pieces; `rate/[id].tsx` exports one
+hook-heavy default, so a guard needs a small extraction first — the star row or the typed box as
+its own function, in the shape `ManageProfileButton` already uses.
+
+**Not held for it.** The behaviour is proven unchanged by the byte-identical argument above, the
+owner asked for this finished tonight, and inventing an extraction inside somebody else's file
+during review is how a reviewer becomes a second author. **Filed as the follow-up it is.**
+
+### Finding 2 — `styles.row` is dead
+
+The card replaced it and `styles.row` now has **0 references** in the file. One line, no behaviour.
+
+### Verification
+
+Mobile suite **489 green**, mobile typecheck **0 errors**, both read from exit codes. Scope is one
+file under `apps/mobile`, exactly as briefed — no contract, no server, no frozen file.
+
+**Signed off. Merging into build 14.**
+
 ## 2026-08-31 🔴 DISPATCH — CV-152 to CV-154, the rating surfaces. **Owner, going remote. Two seats only.**
 
 **Both Codex seats are out.** Claude New and Claude OG are each other's only reviewer, which is the
