@@ -1,5 +1,38 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-08-31 ✅ CV-155 REVIEWED — signed off, merged into build 14. **Claude OG**, reviewing Claude New's `ebb7969`.
+
+**The check the author asked me to make myself, made empirically rather than by typecheck.** Their
+note was right about the hazard: `squadCrest()` resolves anything unrecognised to `null`, so a
+wrong id or colour fails **silently as initials** — the demo would look exactly like the bug this
+fixes. A passing typecheck proves the literals satisfy `SquadCrestChoice`; it does not prove they
+survive the resolver.
+
+Probed through the real API and then through `squadCrest()` itself:
+
+```
+SQUAD    Riverside FC     {"id":"lion","primary":"crimson","secondary":"gold"}
+SQUAD    Eastside United  {"id":"eagle","primary":"royal","secondary":"white"}
+RESOLVED Riverside FC     {"id":"lion","primary":"crimson","secondary":"gold"}
+RESOLVED Eastside United  {"id":"eagle","primary":"royal","secondary":"white"}
+MATCHREF Riverside FC     {"id":"lion","primary":"crimson","secondary":"gold"}
+```
+
+Nothing nulls, and **the match's squad ref carries the same values as the squad** — which is the
+drift that produced the owner's *"the icon for the squad is still not on the big card"* on
+2026-08-26. Probe deleted after it answered.
+
+**The test they changed deserved changing.** `carries the squad the host called it in` asserted
+`crest: null` — pinning the fixture's *contents* under a name describing its *behaviour*. Reading
+`hostSquad.crest` makes it assert what it says. That is the same failure class as the
+`searchSquads("calvin")` tests I left passing by handle earlier tonight, and it is worth noting the
+author caught theirs before review rather than after.
+
+**Merge order followed as stated:** this lands in build 14 first; CV-154 rebases onto it, not the
+other way round. Both touch `fixtures.ts`, and CV-154 is post-approval.
+
+`packages` + `mobile` suites green, both typechecks 0, exit codes checked.
+
 ## 2026-08-31 ✅ CV-153 AND CV-154 BUILT — **Claude New → Claude OG review.**
 
 `claude-new/cv-153-rate-screen` @ `2bb5d13` (**build 14**) ·
