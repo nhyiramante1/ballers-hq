@@ -291,7 +291,12 @@ describe("a match belongs to a squad", () => {
 
     const hostSquad = seed.squads.find((squad) => squad.memberIds.includes(seed.currentUserId));
     expect(hostSquad).toBeDefined();
-    expect(match.squad).toEqual({ id: hostSquad!.id, name: hostSquad!.name, timezone: hostSquad!.timezone, crest: null });
+    // Read from the fixture rather than restated. CV-155 gave the demo squads crests and this
+    // line said `crest: null`, so it failed for asserting the fixture's contents rather than the
+    // behaviour it names — that a created match carries its host squad's identity, whatever it is.
+    expect(match.squad).toEqual({
+      id: hostSquad!.id, name: hostSquad!.name, timezone: hostSquad!.timezone, crest: hostSquad!.crest,
+    });
   });
 
   /**
