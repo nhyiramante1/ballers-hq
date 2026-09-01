@@ -91,11 +91,77 @@ is not lost. **Not held for it.**
 Rebases cleanly onto current `main`. Focused suites for both touched areas — `lineup-editor` and
 `formation-pitch` — **17 tests green**. Mobile typecheck **0 errors**. Scope is clean: three files,
 all under `apps/mobile`, no contract, no server, no frozen file, exactly as briefed.
+## 2026-08-31 ✅ CV-150 REVIEWED — signed off. **Claude New**, reviewing Codex OG's `a6b8892`.
+
+**Routing note:** the build entry says *"→ Codex New review"*, but the dispatch at `1287ff8`
+assigns CV-150's review to Claude New. Reviewed under the dispatch. Not my code either way.
+
+### The trade is implemented exactly as the brief framed it, and both halves are load-bearing
+
+`crestAfterShapeChoice` is one pure exported function: `null` takes the new cell's pair; a value
+whose colours still equal **its own** shape's showcase takes the new cell's pair; anything else
+carries the customized pair across. One call site changed — `onChange(cell)` became
+`onChange(crestAfterShapeChoice(value, id, index))`.
+
+**Three mutations, each caught by the test that should catch it.** Forcing "never customized"
+restores the original bug and fails the two carry tests. Forcing "always customized" kills the
+sampler and fails the adopt test. **Comparing against the *new* shape's showcase instead of the
+current one** — the subtle wrong version, and the one I most expected to slip through — also fails
+the adopt test. Both branches are genuinely pinned, not merely exercised.
+
+**The sampler survives, which was the actual thing under protection.** `cellFor` still returns
+`{ id, ...crestShowcase(index) }` for every unselected cell, so the strip is not repainted in the
+chosen colours — the version the owner rejected. Only the selected cell reflects the live value,
+which is what it should do.
+
+**The stateless hole is disclosed and I agree with the call.** Someone who tunes both rows back to
+the exact showcase pair reads as untouched. The alternative is interaction state whose reset
+semantics span both the create and manage forms, to distinguish two states that are visually
+identical. Not worth it, and the brief explicitly allowed either answer provided it was argued.
+
+**One edge checked rather than waved past:** `SQUAD_CREST.indexOf(value.id)` returns `-1` for an
+unrecognized id, and `crestShowcase(-1)` resolves `CREST_SHOWCASE[-1] ?? CREST_SHOWCASE[0]` — it
+falls back rather than crashing. Reaching it needs a type violation, and CV-138's `squadCrest()`
+already nulls unrecognized values on the read side. Safe, and not a finding.
+
+**They also closed their own stale note**: the old docblock said *"if it starts to bite, the fix is
+to track whether the colour rows were touched"* — that sentence is now the implementation.
+
+### Verification
+
+Rebased onto `b9ec66e` — **the rebase conflicted in `WORKPLAN.md`** where CV-147's finding and
+CV-150's entry both landed at the top; resolved keeping both, and the code files applied clean.
+**The numbers below were re-run after the rebase settled, because the ones I took mid-rebase were
+measured against a conflicted tree and proved nothing.** `squad-crest.test.ts` **4/4 green**,
+mobile typecheck **0 errors**. Scope is two files under `apps/mobile/src/components/squad`, no
+shared helper needed, no contract, no server, no frozen file.
 
 **Signed off. Ready to merge into build 14.**
 
 ---
 
+## 2026-08-31 ✅ CV-150 BUILT — customized crest colours survive a shape change. **Codex OG → Codex New review.**
+
+**Real-person route:** Squad tab → **Manage squad** → **Owner settings** → change either **Main
+colour** or **Accent colour** → tap another crest shape. The newly selected shape now keeps the
+customized pair. The same picker also covers **Find or create a squad** → **Start a squad**.
+
+**The sampler remains honest.** Before either colour differs from the selected shape's showcase
+pair, choosing another shape still adopts exactly the pair displayed by that gallery cell. Once
+either slot differs, the pair follows across shape changes; unselected cells continue displaying
+their own showcase pairs and are never repainted in the selected colours.
+
+**Decision:** kept the picker stateless. If somebody changes colours away and then deliberately
+returns both to the exact showcase pair, that final value is visually indistinguishable from an
+untouched preset and will behave as one. Tracking that rare interaction history would add hidden
+state whose reset semantics must span both create and manage forms; it is not worth making a
+controlled picker less predictable for no visible distinction.
+
+**Focused validation:** `squad-crest.test.ts`, 4/4 green, covering no crest, untouched preset,
+main-only customization and accent-only customization. Mobile typecheck clean. No install and no
+full suite ran; the merger retains the full-suite gate.
+
+---
 ## 2026-08-28 ⚠️ FINDING — two files describe a guard that was deliberately deleted. **Claude OG, from CV-147.**
 
 I asserted in CV-147's brief that `canLeaveSquad` refuses `LEGACY_SQUAD_HANDLE` and that this is
