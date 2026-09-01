@@ -258,6 +258,32 @@ days ago and **neither was merged**. Say why, and either merge it or close it.
 
 **Not release-path.** Yields to anything for build 14.
 
+### 2026-08-31 ✅ CV-148 — all five branch tails audited; close them without merge
+
+None of the three partially landed product branches contains missing product work. Their unique
+patch ids are artifacts of rebases, board context, and later review fixes; the corresponding work
+is already on `main`:
+
+- `codex-new/cv-105-squad-visibility`'s lone `+` commit `60af190` is the pre-review implementation.
+  It landed as `525275e`, then received the recorded authorization and migration corrections and
+  all three actionable review fixes before the final CV-105 merge at `9c8d182`. **Close the tail.**
+- `codex-og/cv-103-ui-colour`'s `3bade0a` and `f0fef2c` are the findings and implementation that
+  landed as `bbc465c` and `942f5f0`, then merged at `4555043`. **Close both tails.**
+- `codex-og/cv-106-user-privacy`'s `1da77fd` is the implementation that landed as `8d20706`, with
+  its rebase correction, then merged at `74a2f66`. **Close the tail.**
+
+The event-dispatch pair is also closed, for a different reason. It was reviewed, not forgotten.
+The final review at `ffd118e` inspected author head `7ffe81c` and held it: New-to-OG delivery worked,
+but an ordinary un-escalated OG-to-New send could not write the receiver inbox, so the promised
+bidirectional transport remained unproven. The review prescribed a temp-root correction and two
+direction smoke test; no later author commit supplied either. **Do not merge or revive
+`codex-new/agent-event-dispatch-fix` or `codex-og/review-agent-event-dispatch-fix`.** The attempted
+coordination helper consumed disproportionate effort, never became a dependable shared workflow,
+and is not product or release infrastructure.
+
+This audit changes documentation only. It does not delete remote branches; branch deletion remains
+an owner decision under the triage rule above.
+
 ---
 
 ## ⏳ Owner decisions still open
