@@ -233,7 +233,22 @@ function fixtureId(group: number, item: number): string {
  *
  * Group 6 continues the file's convention: 1 is players, 2 is matches, 5 is the guest.
  */
-const FIXTURE_SQUAD_REF = { id: fixtureId(6, 1), name: DEMO_SQUAD_NAME, timezone: TIMEZONE, crest: null } as const;
+/**
+ * **CV-155. The demo squads wear crests, because a demo of a crest feature should have one.**
+ *
+ * Both squads shipped `crest: null`, so every squad surface in the fictional world rendered
+ * initials — including the crest gallery's own subject. The colours are the pair a person would
+ * plausibly pick rather than the showcase defaults, so the demo shows a *chosen* crest and not a
+ * preset that happens to be first.
+ *
+ * Declared here with the ref rather than beside the squad record, for the reason the comment on
+ * that record already gives: one source means the match's squad ref and the squad itself cannot
+ * disagree, which is the drift CV-143 and the 2026-08-26 crest report both came from.
+ */
+const DEMO_SQUAD_CREST = { id: "lion", primary: "crimson", secondary: "gold" } as const;
+const DEMO_SECOND_SQUAD_CREST = { id: "eagle", primary: "royal", secondary: "white" } as const;
+
+const FIXTURE_SQUAD_REF = { id: fixtureId(6, 1), name: DEMO_SQUAD_NAME, timezone: TIMEZONE, crest: DEMO_SQUAD_CREST } as const;
 
 function history(clock: FixtureClock, showPattern: boolean[]): MatchOutcome[] {
   return showPattern.map((showed, index) => {
@@ -504,7 +519,7 @@ export function createFixtureState(anchor: Date = FIXTURE_ANCHOR): MockState {
         id: FIXTURE_SQUAD_REF.id,
         name: FIXTURE_SQUAD_REF.name,
         handle: LEGACY_SQUAD_HANDLE,
-        crest: null,
+        crest: FIXTURE_SQUAD_REF.crest,
         // The first player, who is also `currentUserId` — the legacy squad predates the
         // concept, so its owner is whoever the backfill attached it to.
         createdBy: players[0]?.id ?? fixtureId(1, 1),
@@ -626,7 +641,7 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
     timezone: TIMEZONE,
     name: DEMO_SECOND_SQUAD_NAME,
     handle: "eastside-united",
-    crest: null,
+    crest: DEMO_SECOND_SQUAD_CREST,
     createdBy: players[1]?.id ?? state.currentUserId,
     memberIds: players.slice(0, 6).map((player) => player.id),
     memberRoles: {
@@ -651,7 +666,7 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
           id: primarySquad.id,
           name: primarySquad.name,
           handle: primarySquad.handle,
-          crest: null,
+          crest: primarySquad.crest,
           memberCount: primarySquad.memberIds.length,
         },
         invitedByName: players.find((player) => player.id === state.currentUserId)?.displayName
