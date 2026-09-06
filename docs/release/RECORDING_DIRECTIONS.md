@@ -73,10 +73,20 @@ near a window or step outside — or say so and the radius can be raised.
 ## 📱 Device prep
 
 - **A physical iPhone.** Not a simulator, not the web preview — Apple rejects simulator captures.
-- **A throwaway Apple ID.** The last shot deletes the **app** account for whichever Apple ID you
-  sign in with. There is no restore: deletion anonymises in place. Signing back in gives a fresh
-  empty account, not your squads, ratings, OG badge or founding-member status back. A second Apple
-  ID is free and takes about three minutes — far cheaper than losing the real one.
+- **A throwaway *Google* account — not an Apple ID.** Owner, 2026-09-06: creating a second Apple ID
+  failed repeatedly. **The app signs in with Google as well as Apple**, both confirmed working on
+  device by the testers, and a throwaway Google account takes about two minutes. Film the Google
+  flow; your real Apple-linked account is never touched.
+
+  This costs nothing with Apple. Their requirement is *"account registration, login, and account
+  deletion flows"* — not a particular provider — and Guideline 4.8 asks only that Sign in with
+  Apple be **offered**, which it is: both buttons sit on the sign-in screen and will be visible in
+  the shot.
+
+  **Do not sign in with your own Apple ID for this take.** Deletion anonymises in place and there
+  is no restore path in the product: `accounts` and `sessions` rows are deleted outright, the
+  profile is tombstoned, and hosted matches are transferred or cancelled. Signing back in afterwards
+  gives a fresh empty account — not your squads, ratings, OG badge or founding-member status.
 - **Reset Location & Privacy** — Settings → General → Transfer or Reset iPhone → Reset. If this
   phone has ever granted the app location access, **the dialog will not appear again** and the shot
   Apple actually asked for shows nothing. Do it before the take, and do not open the app until you
@@ -87,7 +97,7 @@ near a window or step outside — or say so and the radius can be raised.
 
 ### Pre-flight on the throwaway account, before you record
 
-Sign in on the throwaway Apple ID, set up what shot 9 needs, then **sign out**:
+Sign in on the throwaway **Google** account, set up what shot 9 needs, then **sign out**:
 
 1. Create a squad — any name; you will be its only member.
 2. Call a match at **Test Pitch** with kickoff about **25 minutes out**. Check-in opens 30 minutes
@@ -114,7 +124,7 @@ second on each screen before acting; a fast tap reads as a skipped step.
 | 5 | Open a player → **Block**, then **Report** and submit it | Both mechanisms Apple named. An opened form is not a mechanism |
 | 6 | Rate the completed match | It is in Recent, marked as played |
 | 7 | **EXIT** on the demo chip → entry screen | Shows the demo is a mode, not the whole app |
-| 8 | **Sign in with Apple** | The whole one-tap flow including the system sheet |
+| 8 | **Sign in with Google** | The whole flow. Both provider buttons are on screen first — let that frame land |
 | 9 | Open your Test Pitch match → **Check in** | **Let the location dialog appear, then Allow.** It verifies — no caveat |
 | 10 | **Delete the account** — five screens, below | **Last.** It ends the session |
 
