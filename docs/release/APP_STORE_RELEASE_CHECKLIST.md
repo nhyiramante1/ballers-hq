@@ -332,7 +332,17 @@ at the time it occurs.
 
 Spend the final slot only if release-candidate testing or App Review identifies a defect that
 requires a new binary. Metadata, privacy-label, screenshot, reviewer-note and server-only fixes
-normally do not justify another EAS build. If build 14 passes, leave slot 15 unused.
+normally do not justify another EAS build.
+
+**Spent, 2026-09-07, and the gate worked as written.** Build 14 was built but **never submitted**,
+so a rebuild cost this slot and no review restart. The trigger was the defect class this gate
+exists for: blocking is enforced in production but the demo records it and shows nothing, and the
+demo is where our own Review Notes send the reviewer — Guideline 1.2, with one App Review
+round-trip already spent. Build 15 also carries CV-154, CV-157 and CV-158, which ride free because
+the slot was being spent anyway.
+
+**There is no slot 16 this month.** Build 15 is the last binary until the quota resets, so its
+device pass is the only thing standing between it and the store.
 
 ## After approval
 
