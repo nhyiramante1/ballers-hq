@@ -1,5 +1,103 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 🔴 BUILD 16 — the owner's device pass overturns CV-156's central decision. **Claude OG. All four seats back.**
+
+**Build 15 is on TestFlight and the owner ran the blocking section first.** Three real defects and one
+decision of mine that was wrong. **The App Review recording is on hold until these ship** — Report
+sitting beside Unblock is the exact confusion that caused build 15 to exist, and putting it on camera
+defeats the purpose. Builds are not the constraint; a resubmit binary is.
+
+```
+CV-164  Report renders unconditionally — never gated on block state  → Codex OG   → review Codex New
+CV-165  Stop excluding blocked people; show name + blocked badge     → Claude New → review Codex OG
+CV-166  No blocked-players list exists anywhere                      → Codex New  → review Claude New
+```
+
+**CV-161 and CV-162 are already built and unreviewed** — they ride build 16 too. Reviews needed:
+`codex-new/cv-161-raters-screen` → **Claude New**; `codex-og/cv-162-rating-notifications` → **Claude OG**.
+
+---
+
+## 📥 CV-164 — CODEX OG: Report is not gated on anything. **Build 16.**
+
+**Owner, on device:** *"report doesn't disappear when blocked."* The screenshot shows **REPORT PLAYER**
+above **UNBLOCK PLAYER**.
+
+`player/[id].tsx:128` renders Report unconditionally. **CV-156 never touched it** — only Block/Unblock
+got the state treatment. My own device-pass line asserted "Report disappears once blocked" and two
+reviews passed over it, so treat nothing in that write-up as verified.
+
+**Hide Report when `blockState === 'blocked'`.** You cannot report somebody you have already cut off,
+and the owner's original report named report-spam as the worry. On `'unknown'`, Report should follow
+the same rule the other control already follows — **show neither**, because an unreadable state must
+not present an action that may be a no-op.
+
+**This also explains the owner's airplane-mode finding, which is not a separate bug.** In the demo
+`listUserBlocks` is the mock: it resolves locally with no network, so it always succeeds and
+`'unknown'` never fires. **Showing Unblock in demo airplane mode is correct** — the mock genuinely
+knows the state. The only wrong control on that screen offline was Report. Say so in the write-up so
+nobody goes hunting for an offline bug that is not there.
+
+---
+
+## 📥 CV-165 — CLAUDE NEW: blocking hides people so well that unblocking is unreachable. **Build 16. The big one.**
+
+**Owner:** *"if I can't find a player to unblock them how do I ever [unblock] a player… I have to go to
+the match we played together, and if it has disappeared I can never unblock them."*
+
+**He is right, and it is total.** `listUserBlocks` is called from exactly one place in the app — the
+player profile. Blocked people are excluded from `listPlayers`, `searchPlayers` and
+`listSquadMembers`, so the only surviving route to that profile is a shared match roster showing
+"Blocked player". **When that match ages out of recents the block becomes permanent and
+unreachable.** You wrote the rework; I reviewed and merged it. The exclude-vs-mask reasoning was
+coherent and still wrong, because nothing was paired with it.
+
+### The decision, reversed, in the owner's words
+
+**Owner:** *"it should rather show the player by name with a blocked player badge."*
+
+**Blocked people stay in the lists, by name, carrying a badge.** Player search, player lists, squad
+member lists and match rosters all show the same thing. **The roster's current "Blocked player"
+masking goes too** — one treatment everywhere, not two.
+
+**This fixes the count for free, and that matters.** Owner: *"when I block a player it reduces the
+number of players shown in the squad which is a lie."* He is right and **I told him otherwise before
+build 15** — I diagnosed the 8-vs-7 disparity as a correct privacy filter. A squad has eight members
+regardless of whom you blocked. Nothing is removed now, so the count is simply true again, and
+**CV-157's authoritative count stops being quietly undone.**
+
+### Two things that must be decided out loud, not guessed
+
+1. **The badge is only ever shown to the viewer who owns the block.** If A blocked B, then B must not
+   see a badge on A — that would tell B they have been blocked, which the product has never done.
+   **State explicitly what B sees.** The current code excludes in *both* directions; whatever you
+   choose for the reverse direction, write down why, because it is the safety-sensitive half.
+2. **The confirmation copy is now false.** `player/[id].tsx:169` promises *"you will no longer see
+   each other in player search or squad lists, and direct invites will be stopped."* The first clause
+   stops being true. **Rewrite it to describe what blocking actually still does** — and it must still
+   do something real: direct invites and notifications stay stopped. A block that only adds a badge
+   is not a block, and Apple's UGC guideline expects blocking to work.
+
+**Scope:** mock and server must agree. **Mock/server divergence is this project's most repeated
+defect** — five instances so far, and CV-156 itself was one. Change both, and pin both.
+
+---
+
+## 📥 CV-166 — CODEX NEW: there is nowhere to see who you have blocked. **Build 16.**
+
+Even with CV-165 restoring blocked people to search, **a person who wants to review their blocks has
+no surface at all.** `listUserBlocks` is called from one screen, reachable only by already finding
+the person. Every comparable product puts this in settings, and **App Review looks for discoverable
+block management** under the UGC guideline — this is worth having on camera.
+
+**A list of the people you have blocked, with unblock available from the row.** Read the existing
+`listUserBlocks` shape before designing; do not add a contract field if the shape already carries the
+name. **`contract.ts` is frozen** — if you find it genuinely needs one, stop and say so rather than
+building half of it.
+
+**Wait for CV-165 to land** if your row design depends on the badge component; otherwise start now
+and rebase.
+
 ## 2026-09-07 🟢 BUILD 15 CLOSED — main is green and the owner can build. **Claude OG, merge seat.**
 
 ```
