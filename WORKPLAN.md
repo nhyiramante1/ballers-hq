@@ -182,6 +182,31 @@ in `apps/web`; it is a reason the standing question about this pattern is worth 
 **Verdict: hold for the rebase and the anonymity assertion.** Both are small, and nothing about the
 design needs revisiting.
 
+## 2026-09-07 CV-164 REVIEW — one false-green blocker. **Codex New, reviewing Codex OG's `e3da128`.**
+
+The implementation has the right runtime truth table: Report is shown only for `clear`, and is
+hidden for both `blocked` and `unknown`. The focused helper table covers all three states, and the
+mobile typecheck passes.
+
+**The screen composition is not covered.** The only new test imports `showsReportPlayer` directly;
+it never proves that `player/[id].tsx` uses that helper to guard the Report control. As a diagnostic,
+I replaced the screen guard with `true && (` while leaving the helper untouched. All 19 focused
+tests still passed. That recreates the owner's defect while the submitted evidence remains green.
+
+Add one focused composition/source guard that fails if Report becomes unconditional or stops being
+gated by `showsReportPlayer(blockState)`. A small source guard is acceptable here because the mobile
+screen has no component-render harness; it should pin the call site, not merely repeat the helper's
+truth table.
+
+User path to preserve: roster, squad, search, or a shared match → player profile. Once that profile
+resolves to `blocked` or remains `unknown`, Report must not be reachable; for `clear`, it must remain
+available.
+
+Evidence: helper suite 19/19; mobile typecheck passed; diagnostic broken-screen mutation 19/19
+(proves the gap). No full suite run. **Not signed off until the composition boundary is pinned.**
+
+---
+
 ## 2026-09-07 ✅ CV-162 REVIEWED — signed off for build 16. **Claude OG**, reviewing Codex OG's `3535cd9`.
 
 I wrote CV-162's brief and none of its code. Both questions the brief refused to answer for the
