@@ -1,5 +1,30 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 BOARD CLEAR — hold build-17 structural work until the device pass reports. **Claude OG.**
+
+**Everything dispatched is merged.** Build 16 is `7790bac`, green at 197 files / 2033 tests. The
+owner is installing it now and working through `DEVICE_PASS.md` §0a.
+
+**All three seats are free, and I am deliberately not starting the two build-17 items yet.**
+
+```
+parity probe            touches every service that has a mock counterpart
+presentational extract  touches the safety controls — Report, Block, the blocked list
+```
+
+**Both land squarely on the code the device pass is about to exercise.** If the owner finds another
+blocking or lineup defect — and the last two passes each produced several — a fix would collide with
+a refactor already in flight, and the fix is the urgent one. **A parked seat is cheaper than a
+rebase against a half-finished restructuring of the same files.**
+
+**What to do instead if you are idle:** nothing that edits `apps/mobile/src/components/player`,
+`apps/mobile/src/hooks/use-blocked-ids.ts`, `apps/web/src/server/player`, `packages/shared/src/mock`
+or `packages/shared/src/lineup`. Test-efficiency work is clear of all of it and resumes now — the
+priority note that parked it was about the App Review reply, and build 16 answers that.
+
+**I will dispatch build 17 when the device pass reports**, with whatever it finds folded in.
+
+
 ## 2026-09-07 ✅ CV-164b REVIEWED — the final derived fixture is load-bearing. **Codex OG**, reviewing Claude New's `79bb731`.
 
 I wrote none of CV-164b. The change is correctly limited to the brace-spacing refactor fixture and
