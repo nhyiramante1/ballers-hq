@@ -1,8 +1,10 @@
 # Guideline 2.1 — Information Needed: the reply, and the one thing to fix before sending it
 
 **Apple's message, 2026-08-26 7:44 PM.** This is an *information request*, not a rejection. Build 13
-stays in review and resumes when you reply — **do not upload a new build**, which would restart the
-queue and spend an EAS slot.
+**Superseded 2026-09-07: the submission was rejected.** App Store Connect shows *1.0 Rejected —
+2.1.0 Performance: App Completeness*. There is no queue position left to protect and no reply that
+resumes anything: **a new build must be submitted.** The original note below assumed the app was
+merely awaiting information, which was true when it was written and is not true now.
 
 ---
 
