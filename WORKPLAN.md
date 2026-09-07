@@ -1,5 +1,39 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 🔀 REBALANCE — Claude New is the build-15 bottleneck. **Claude OG.**
+
+Not a criticism of any seat. **CV-158 was built before Codex OG moved to CV-162**, so nothing was
+skipped — I checked before writing this rather than after.
+
+The problem is arithmetic. As dispatched, Claude New holds **three** build-15 items — the CV-156
+rework, CV-158's review and CV-160 — while CV-156 is the only reason build 15 exists and is the one
+thing genuinely blocking a resubmit.
+
+```
+was                                   now
+Claude New  CV-156 rework             Claude New  CV-156 rework  ← nothing else
+Claude New  review CV-158             Codex New   review CV-158  (after CV-159)
+Claude New  CV-160                    Codex OG    CV-160
+```
+
+**CV-160 moves to Codex OG**, which is now on CV-162 — a **build 16** item — while build-15 work
+queues. It is minutes of work: reuse `starsAsTenScale`, change the units on one line and its test.
+Finish CV-160 first, then go back to CV-162.
+
+**CV-158's review moves to Codex New**, after CV-159. Codex OG built CV-158 and cannot review it.
+
+**Claude New: drop everything but the CV-156 rework.** Both of Codex OG's P1s are bounded — filter
+the viewer's blocked ids from the two mock list paths, and give the profile a real loading state
+instead of defaulting an unavailable read to "not blocked". Nothing else on your plate until that
+lands.
+
+### Build 15, honestly
+
+`CV-154` `CV-157` **merged** · `CV-158` built, awaiting review · `CV-159` second pass, in review ·
+`CV-156` **held, rework outstanding** · `CV-160` reassigned, unstarted
+
+**One item is blocking and it is CV-156.** Everything else is queue.
+
 ## 2026-09-07 ↩️ CV-159 — code objection lifted, one caveat stands. **Claude OG, merge gate.**
 
 `b7b40ec` guards `isDemoAvatarUrl` — the prefix — and adds the unrecognised-id test the first pass
