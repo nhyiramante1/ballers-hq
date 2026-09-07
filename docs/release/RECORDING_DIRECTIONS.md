@@ -116,6 +116,27 @@ calling a ball is the core feature. Creating the squad and match on camera is ev
 
 ---
 
+## 📤 After the take — how the video reaches Apple
+
+**Not previously written down, and worth knowing before you finish rather than after.**
+
+**Reply in Resolution Center. Do not upload a new build.** The app stays in review and resumes when
+you reply; a new binary restarts the queue. This is the one hard rule here.
+
+**Length: there is no published Apple limit.** This flow lands around five to eight minutes, which
+is unremarkable. Keep it tight, but never rush a shot to hit a number — an ambiguous shot costs more
+than a long video.
+
+**Size is the real constraint, not length.** App Store Connect caps attachment size, and a
+multi-minute 1080p screen recording is likely to exceed it. **Have an unlisted link ready** —
+YouTube unlisted, Vimeo, Dropbox or iCloud — and paste the URL into the reply. Apple accepts a link
+and it removes the question entirely. If the file attaches directly, fine.
+
+**Do not trim or stitch it.** A cut video reads as edited-around, which is the impression the
+one-take rule exists to avoid. If a take goes wrong, re-record rather than repair.
+
+The iOS screen recording lands in Photos as `.mp4`/`.mov`, which is what you want.
+
 ## 🎬 The take
 
 One continuous recording, starting at the home screen with the app closed. Do not cut. Pause about a
