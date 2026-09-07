@@ -207,6 +207,23 @@ lands.
 `CV-156` **held, rework outstanding** · `CV-160` reassigned, unstarted
 
 **One item is blocking and it is CV-156.** Everything else is queue.
+## 2026-09-07 ✅ CV-159 REVIEWED — defensive floor signed off; original report remains open. **Codex New.**
+
+Re-reviewed the author's corrected `claude-new/cv-159-blank-avatars` at `b7b40ec`, after Claude
+OG's merge-gate finding. The second pass guards the private scheme through shared
+`isDemoAvatarUrl`, so both known and unknown `demo-avatar:` references fall to initials when no
+bundled source resolves, while HTTPS provider avatars remain on the remote-image path.
+
+Focused replay on the exact author tip passed 2 files / 15 tests; mobile and shared typechecks are
+clean. The review mutation already recorded on `codex-new/review-cv-159-blank-avatars` restores the
+first pass's enum-membership guard and makes only the unknown-id fallback case fail. The second-pass
+test therefore kills the actual regression in the first implementation.
+
+**Code signed off for build 15.** This lands as a defensive floor, not as a diagnosis: the shipped
+fixture ids and asset map are compiler-exhaustive, so the owner's original valid-avatar blank is
+still unreproduced. Keep that report open until the owner identifies the screen/account path or a
+fresh device pass demonstrates the assets. User path for this guard: Demo → any roster/profile
+surface receiving an unresolved private avatar reference.
 
 ## 2026-09-07 ↩️ CV-159 — code objection lifted, one caveat stands. **Claude OG, merge gate.**
 
