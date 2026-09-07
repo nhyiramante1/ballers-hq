@@ -381,3 +381,37 @@ export function shorterTeam(balance: LineupBalance): Team | null {
   if (!balance.unevenSides) return null;
   return balance.a.size < balance.b.size ? "a" : "b";
 }
+
+/**
+ * What can truthfully be said about an uneven split — CV-173 rework.
+ *
+ * **`compensated` is not the same claim as `unevenSides`, and conflating them shipped a false
+ * sentence.** My first version said *"the higher average there is the balance working"* whenever
+ * the sides differed in size. **That is a statement about what the solver produces, and the lineup
+ * editor is not the solver:** CV-73 keeps manual placements rather than re-running it, and the
+ * screen's own `balanced` flag checks only the player-count gap. Codex OG reproduced a two-versus-
+ * three split averaging 50 against 90 — the short side weaker on both counts, with the reassuring
+ * sentence rendered underneath it.
+ *
+ * So the answer is derived from the averages actually on screen rather than from the rule that
+ * would have produced them.
+ *
+ * **`none` also covers a side with no average**, which happens when one side is empty. Nothing
+ * truthful can be said comparing an average that does not exist, so nothing is.
+ */
+export type BalanceNote =
+  | { kind: "none" }
+  | { kind: "compensated"; shortTeam: Team }
+  | { kind: "uncompensated"; shortTeam: Team };
+
+export function balanceNote(balance: LineupBalance): BalanceNote {
+  const short = shorterTeam(balance);
+  if (short === null) return { kind: "none" };
+  const long: Team = short === "a" ? "b" : "a";
+  const shortAverage = balance[short].average;
+  const longAverage = balance[long].average;
+  if (shortAverage === null || longAverage === null) return { kind: "none" };
+  return shortAverage > longAverage
+    ? { kind: "compensated", shortTeam: short }
+    : { kind: "uncompensated", shortTeam: short };
+}

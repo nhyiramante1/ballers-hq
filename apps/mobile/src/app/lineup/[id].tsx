@@ -1,5 +1,5 @@
 import type { Position, Team } from '@campus-ball/shared';
-import { lineupBalance, shorterTeam } from '@campus-ball/shared/lineup';
+import { balanceNote, lineupBalance } from '@campus-ball/shared/lineup';
 import type { LineupAssignment, MatchPlayer, TeamColour, TeamColours } from '@campus-ball/shared/contract';
 import { countsAsConfirmed } from '@campus-ball/shared/match-rules';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -218,13 +218,17 @@ export default function LineupEditorScreen() {
     })));
   }, [assignments, match]);
   /**
-   * Which side is a player down — CV-173, and only meaningful when `unevenSides` is true.
+   * What can truthfully be said about this split — CV-173.
    *
    * **Named in the copy rather than left to the reader.** CV-168 said *"uneven sides"* and made the
    * reader map that onto the two cards themselves. Saying **which** team is short is what connects
    * the sentence to the number that prompted the question.
+   *
+   * **Derived from the averages on screen, not from the solver's intent.** This is the editor, and
+   * CV-73 keeps manual placements; a short side can end up weaker per head, and the reassuring
+   * sentence would then be false. `balanceNote` decides which of the two things is true.
    */
-  const shortTeam = strength === null ? null : shorterTeam(strength);
+  const note = strength === null ? { kind: 'none' as const } : balanceNote(strength);
   const saveReady = complete && balanced;
 
   function placePlayer(playerId: string, target: Target, insertionIndex?: number) {
@@ -572,9 +576,21 @@ export default function LineupEditorScreen() {
         `flexDirection: 'row'`, so a sentence cannot live in it, and the team headings themselves
         are CV-172's to change.
       */}
-      {complete && balanced && shortTeam !== null && (
+      {complete && balanced && note.kind === 'compensated' && (
         <ThemedText type="small" themeColor="textSecondary">
-          {`${TEAM_COLOUR_STYLE[teamColours[shortTeam]].label} is a player short, so it gets the stronger players. The higher average there is the balance working, not a better team.`}
+          {`${TEAM_COLOUR_STYLE[teamColours[note.shortTeam]].label} is a player short, so it gets the stronger players. The higher average there is the balance working, not a better team.`}
+        </ThemedText>
+      )}
+      {/*
+        **The other half of the truth, and the reason this item was held.** A short side can also be
+        the weaker one — the editor keeps manual placements, so the arrangement on screen is not
+        necessarily the one the solver would produce. Stated as the two facts and nothing more: no
+        verdict, no threshold, and no claim about which arrangement is fair, for the same reason
+        `lineupBalance` returns numbers rather than a boolean.
+      */}
+      {complete && balanced && note.kind === 'uncompensated' && (
+        <ThemedText type="small" themeColor="textSecondary">
+          {`${TEAM_COLOUR_STYLE[teamColours[note.shortTeam]].label} is a player short and has the lower average.`}
         </ThemedText>
       )}
 
