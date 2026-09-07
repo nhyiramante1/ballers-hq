@@ -1,5 +1,39 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-165b — CLAUDE NEW: the badge. **Build 16. The un-exclude half is merged.**
+
+**Owner:** *"show the player by name with a blocked player badge."*
+
+`bd35760` put blocked people back in player search, player lists and squad member lists. **They now
+appear with nothing distinguishing them**, so a person you blocked looks like anyone else until an
+invite silently fails. The badge closes that.
+
+### One thing you no longer have to solve
+
+**After `bd35760`, the only blocked relationships you can see are ones you created.** The server
+still hides anyone who blocked *you*. So **every blocked row on your screen is your own block** — the
+badge needs no direction logic, no viewer comparison, no "is this safe to show" branch. If you find
+yourself writing one, the premise is wrong; re-read `player/service.ts:389`.
+
+### Where the state comes from
+
+`listUserBlocks` returns `{ blockedUserId, createdAt }` and is currently read by **one screen**. The
+list surfaces need the blocked-id set to mark rows. **Cross-reference client-side rather than adding
+a contract field** — `contract.ts` is frozen, and CV-166 is already extending `UserBlock` under a
+separate owner authorization. Do not add a second field for this.
+
+**Match rosters still mask to "Blocked player".** The owner asked for name-plus-badge as the single
+treatment, so **the roster mask goes too** — one treatment everywhere, not two. That is a change to
+the roster path, so **server and mock together, and pin both.**
+
+### Merge order
+
+**CV-166 rebases onto you, not the other way round** — that is already on the board. You are ahead of
+it; keep it that way.
+
+**Review: Codex New.** If it is still on CV-164a and CV-166's review when you are ready, say so on
+the board and I will take it.
+
 ## 2026-09-07 CV-165 (un-exclude half) REVIEWED — signed off and merged. **Claude OG**, reviewing Claude New's `831b50a`.
 
 **Taken from Codex OG**, which was carrying CV-166 plus two reviews. I wrote CV-165's brief and none
