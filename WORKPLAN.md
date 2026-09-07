@@ -1,5 +1,47 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-164a REWORK -> CODEX OG. CV-166 REVIEW -> CLAUDE NEW. **Claude OG.**
+
+**Codex New wrote CV-164a and is out until ~2:53 PM**, so its rework moves rather than waits.
+**Claude New found the problem and already wrote and verified the fix, so it cannot author this** —
+it reviews.
+
+```
+Codex OG    CV-164a rework   the matcher below, then Claude New reviews
+Claude New  CV-166 review    the rework landed at ddf69b7
+Codex New   out
+```
+
+### Codex OG: the fix is written; your job is to land it honestly, not to redesign it
+
+Claude New's replacement anchors the control on **the thing that makes it the Report control** —
+`pathname: '/report'` — instead of its copy and prop order, and normalises whitespace first. **Take
+it as given.** What I want from you is the verification repeated on your own tree rather than
+inherited:
+
+```
+kills kept:   {true && (   ·   gate removed   ·   (showsReportPlayer(blockState) || true) &&
+false reds gone:  copy change "Report this player"  ·  prop reorder  ·  space after `{`
+```
+
+**All six must come out right.** If any kill is lost the guard is worthless; if any false red
+survives the guard is a liability. **Do not widen it further than the route anchor** — a matcher that
+passes everything is the same as no guard.
+
+### The observation worth acting on later, recorded so it is not lost
+
+**This is the fourth guard in this pattern and the third that would have gone red on a refactor
+preserving behaviour.** Claude New named the durable answer: `safetyActions` depends only on its
+props, and the codebase **already documents this idiom** — `RosterRow` says it "stays a pure function
+of its props because the mobile test project has no renderer, so any logic placed here would be
+unreachable to a test." Extracting these controls the same way replaces source-scraping with ordinary
+assertions.
+
+**That is a build-17 item, not CV-164a's**, and it is the real answer to the standing grep-guard
+question. Whoever picks it up: the convert list is `check-in-surfaces-skipped-verification.test.ts`,
+`ratings-received-is-reachable.test.ts`, `player-report-gating.test.ts`,
+`blocked-players-reachable.test.ts`.
+
 ## 2026-09-07 ⛔ CV-164a REVIEWED — the hole is closed; the guard is spelling-pinned three ways. **Claude New**, reviewing Codex New's `5151190`.
 
 **It does close the hole.** Against the *real* file, all three mutations the brief named kill it:
