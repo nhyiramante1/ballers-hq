@@ -1,5 +1,30 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-175 — the owner has narrowed it further than any probe did. **Claude OG.**
+
+**Owner, on a fresh throwaway just now:** *"deleting the new account without calling a match
+worked."*
+
+```
+zero hosted matches   DELETES   <- confirmed in production, by the owner
+one hosted match      unknown
+two hosted matches    FAILED    <- the original report, in production
+```
+
+**So the bug needs at least one hosted match, and production is the only place it has ever
+appeared.** Four harness probes — one and two matches, filling and live, with and without a
+check-in — all pass in PGlite. **Stop writing probes that vary the match count and start asking why
+PGlite and Postgres disagree.**
+
+`FOR UPDATE` in `loadMatchForUpdate` is the one construct in that path whose behaviour plausibly
+differs between the harness and a real server, and it runs in a transaction that has already written
+to `squads`. **That is the lead.**
+
+**The owner is recording now with exactly one hosted match.** If deletion fails on camera again, that
+closes the last gap: one match is enough, and the multi-match theories are all dead. **He will report
+either way — do not ask him to test anything until the take is done.**
+
+
 ## 2026-09-07 CV-175 — four shapes probed, none reproduce. **Claude OG. Claude New still owns the fix.**
 
 **Ruled out in the harness, each run and then deleted rather than committed:**

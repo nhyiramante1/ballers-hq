@@ -95,58 +95,30 @@ say *"not precise enough"*, stand near a window or step outside, or the radius c
 - **Portrait, rotation locked. Battery above 50%** or plugged in.
 - **Start from the home screen, app closed.** Apple asked for capture starting at the icon.
 
-### Pre-flight on the throwaway account, before you record
+### No pre-flight setup — rewritten 2026-09-07, the owner's plan
 
-Sign in on the throwaway **Google** account, set up what shot 9 needs, then **sign out**:
+**Everything happens on camera, in one pass.** The previous version had you build a squad and match
+*before* recording and then sign in on video — which filmed a **login into a populated account, not a
+registration.** Apple asked for *"account registration"*. A brand-new account shows the profile-setup
+dialog; a pre-seeded one never does.
 
-1. Create a squad — any name; you will be its only member.
-2. Call a match at **Test Pitch** with kickoff about **25 minutes out**. Check-in opens 30 minutes
-   before kickoff and closes at kickoff plus the match duration, so this keeps you inside the
-   window for the whole take with margin at both ends.
-3. **RSVP yourself in** — check-in requires a confirmed RSVP.
-4. **One match is enough — updated 2026-09-07.** The second match existed only to leave an unused
-   one after a test check-in, because early on it was unknown whether indoor GPS accuracy would
-   pass. **The owner has since checked in successfully several times; that premise is gone.**
-   If you want the reassurance anyway, check in on a first match, **cancel it**, then call the one
-   you will film — but this is optional, not the instruction it used to be.
-5. Sign out.
+**Nothing here is off-brief.** Apple's first bullet is *"typical flow through core features"*, and
+calling a ball is the core feature. Creating the squad and match on camera is evidence, not padding.
+
+**Verified in the code before committing to a single take:**
+
+- **The host is auto-RSVP'd and verified** — `service.ts:735-740` inserts the creator with
+  `rsvp: "in", isVerified: true`, which is exactly what `canCheckIn` requires. No RSVP step to film.
+- **A new match is `filling`, never a draft** — *"calling a ball is the publish action"*
+  (`service.ts:731`). Check-in refuses drafts; this cannot be one.
+- **Check-in opens 30 minutes before kickoff.** Set kickoff **~25 minutes out** and check-in is
+  already open when you get there.
 
 ---
 
-## ⚠️ Rewritten 2026-09-07 for build 16 — the old shot 5 cannot be performed
-
-**Two changes since v3, both of which would have cost a take.**
-
-**1. Report and Block can no longer be filmed on the same player, in that order.** CV-164 hides
-**Report** once you have blocked somebody — you cannot report a person you have already cut off —
-and blocking returns you to the list. The old instruction *"Block, then Report"* leaves you looking
-for a button that is correctly gone. **Report first, on one player; block a second.**
-
-**2. Blocking now has visible consequences worth filming.** The blocked player stays in the list
-with a badge rather than vanishing, and `Account → Blocked players` lists them with an unblock
-control. That is *better* for Apple's UGC requirement than the old behaviour: it shows blocking took
-effect, and shows the management surface a reviewer looks for. Shots 5c and 5d exist for that.
-
-**Do not record on the development build.** It needs Metro running, can show development overlays,
-and is not the bundle you ship. **The recording must be a production build installed through
-TestFlight** — the dev client replaced it on the phone, so reinstall before the take.
-
-## ⚠️ Before the next take: prove account deletion off camera — 2026-09-07
-
-**The last take failed at shot 10.** Deletion returned *"Match not found"* and the account survived
-(CV-175). **The cause is not yet known**, so do not spend a take finding out:
-
-**On a fresh throwaway, with nothing recording** — squad, one match at Test Pitch, RSVP in, delete
-the account. **If it deletes, record that same shape.** If it does not, the bug is general and no
-arrangement of matches avoids it.
-
-**A note on what is and is not evidence.** A two-match reproduction passes in the test harness
-(PGlite). That says the harness does not reproduce it — **it does not say two matches are safe in
-production**, which is where it failed. Only the live check above settles it.
-
 ## 🎬 The take
 
-One continuous recording. Do not cut — a stitched video reads as edited-around. Pause about a
+One continuous recording, starting at the home screen with the app closed. Do not cut. Pause about a
 second on each screen before acting; a fast tap reads as a skipped step.
 
 | # | Shot | Watch for |
@@ -158,12 +130,13 @@ second on each screen before acting; a fast tap reads as a skipped step.
 | 5a | Open a player → **Report** → submit it | Report **first**. An opened form is not a mechanism — submit it |
 | 5b | Back, open a **different** player → **Block**, confirm | You are returned to the list automatically |
 | 5c | Point at the **blocked badge** on that player's row | It appears immediately. Proof the block took effect |
-| 5d | **Account → Blocked players** → show the row, do **not** unblock | Apple's UGC guideline wants block management to be discoverable |
+| 5d | **Account → Blocked players** → show the row, do **not** unblock | Apple wants block management discoverable |
 | 6 | Rate the completed match | It is in Recent, marked as played |
 | 7 | **EXIT** on the demo chip → entry screen | Shows the demo is a mode, not the whole app |
-| 8 | **Sign in with Google** | The whole flow. Both provider buttons are on screen first — let that frame land |
-| 9 | Open your Test Pitch match → **Check in** | **Let the location dialog appear, then Allow.** It verifies — no caveat |
-| 10 | **Delete the account** — five screens, below | **Last.** It ends the session |
+| 8 | **Sign in with Google**, brand-new account | Both provider buttons on screen first. **Let the profile-setup dialog play** — this is the registration Apple asked for |
+| 9 | **Create a squad**, then **call a match** at Test Pitch, kickoff **~25 min out** | Core-feature evidence, and it builds what shot 10 needs |
+| 10 | **Check in** → let the location dialog appear → **Allow** | It verifies for real. No caveat to explain |
+| 11 | **Delete the account** — five screens, below | **Last.** It ends the session |
 
 **Shot 9 is the frame the whole reply rests on.** On playback, confirm the iOS dialog is actually
 visible. **If you see "Recorded without a location check", the bypass is still on** — stop, turn it
