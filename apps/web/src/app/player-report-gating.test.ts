@@ -13,6 +13,33 @@ const PLAYER_SCREEN = join(
 );
 
 const reportControl = String.raw`<ActionButton\b(?:(?!\/>|<ActionButton)[\s\S])*?pathname: '\/report'`;
+const wholeReportControl = new RegExp(
+  String.raw`${reportControl}(?:(?!\/>|<ActionButton)[\s\S])*?\/>`,
+);
+
+function refactorReportControl(source: string, refactor: (control: string) => string): string {
+  const control = source.match(wholeReportControl)?.[0];
+  if (control === undefined) throw new Error('Report control not found');
+  return source.replace(control, refactor(control));
+}
+
+function renameCurrentReportLabel(source: string): string {
+  return refactorReportControl(source, (control) => {
+    const label = control.match(/\blabel=(['"])([^'"]+)\1/);
+    if (label === null) throw new Error('Report label not found');
+    return control.replace(label[0], `label=${label[1]}${label[2]} revised${label[1]}`);
+  });
+}
+
+function swapCurrentReportLabelAndTone(source: string): string {
+  return refactorReportControl(source, (control) => {
+    const label = control.match(/\blabel=(?:"[^"]+"|'[^']+')/)?.[0];
+    const tone = control.match(/\btone=(?:"[^"]+"|'[^']+')/)?.[0];
+    if (label === undefined || tone === undefined) throw new Error('Report label or tone not found');
+    const marker = '__CV164A_REPORT_LABEL__';
+    return control.replace(label, marker).replace(tone, label).replace(marker, tone);
+  });
+}
 
 /**
  * CV-164a. Pin the composition property, while allowing the decision to be bound once and reused.
@@ -56,14 +83,11 @@ describe('the player screen gates Report on the resolved block state', () => {
   it.each([
     [
       'Report copy changes',
-      (value: string) => value.replace('label="Report player"', 'label="Report this player"'),
+      renameCurrentReportLabel,
     ],
     [
       'ActionButton props are reordered',
-      (value: string) => value.replace(
-        '<ActionButton\n            label="Report player"\n            tone="warning"',
-        '<ActionButton\n            tone="warning"\n            label="Report player"',
-      ),
+      swapCurrentReportLabelAndTone,
     ],
     [
       'the JSX expression has a space after its opening brace',
