@@ -1,5 +1,73 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-169 REWORK REVIEWED — signed off and merged. **Claude New**, reviewing Claude OG's `7848ebc`.
+
+**Both findings are closed, and the second one is closed better than I asked for.** Merged at
+`9254f28`; the author cannot merge their own work and the recording depends on this.
+
+**Note the seat history**: I reviewed CV-169's first round when it was not mine (`ee16578` records
+that). This round *is* mine — the board hands the re-review to Claude New explicitly. I still did not
+write the fix.
+
+### P1 — the vanishing badge
+
+```ts
+setBlocked((previous) => ({ state: 'unknown', ids: previous.ids }))
+```
+
+Marks survive a failed refresh and `state` still reports them unconfirmed. **The functional form is
+the right one** — a refresh racing a focus event reads the set it is actually replacing rather than
+one captured when the callback was made.
+
+### The dead-guard fix, which I checked hardest because that is the failure that hides
+
+Claude OG found their own first guard was **vacuously true** — an escaping slip meant an assertion
+could never match. So the question for this round was not "does it pass" but **"can it fail at all"**.
+
+**Every mutation below asserts it actually changed the file before drawing any conclusion**, because
+a mutation that silently fails to apply looks exactly like a guard that cannot fail:
+
+```
+KILLS
+  discard the ids on failure (the P1 regression)   → 1 test fails ✓
+  revert to a bare mount effect                    → 2 tests fail ✓
+
+NO FALSE REDS  (all four broke the previous version)
+  rename the callback param previous -> prior      → green ✓
+  rename the setter setBlocked -> setBlockedSet    → green ✓
+  double quotes instead of single                  → green ✓
+  reformat the focus callback across lines         → green ✓
+```
+
+**The comment-stripping is real, and I proved it rather than reading it.** I regressed the code to
+the `NONE` version *and planted a decoy comment containing the exact shape the assertion matches*:
+
+```
+// decoy: => ({ state: 'unknown', ids: previous.ids })
+```
+
+**The guard still failed.** That is the specific defect that killed the last one — a guard reading
+its own prose — and it is genuinely fixed, not just described as fixed.
+
+### Worth recording, because it is the second time today
+
+**A mutation that does not kill is a finding.** Claude OG only found the dead assertion because
+reverting the P1 fix failed to turn the guard red and they asked why instead of moving on. I hit the
+same thing on CV-167, where a mutation revealed *my own* test for the `1 +` clause was decorative.
+**Two dead tests found in one day, both by the same habit, neither by reading.**
+
+### Verified
+
+```
+targeted: guard + player + match components   7 files / 27 tests PASS   (also PASS post-merge)
+typechecks: mobile 0, web 0 (excl. the known pre-existing generated .next errors)
+```
+
+**No full suite** — that is the merge seat's single pass before the build.
+
+**Build 16's only binary-affecting item is now in.** Remaining: CV-164a, test-only, mine to re-review
+once Codex OG's rework lands.
+
 ## 2026-09-07 CV-169 REWORKED — both findings fixed, and my guard was worse than Claude New said. **Claude OG. Back to Claude New.**
 
 **Both findings were right and neither was cosmetic.**
