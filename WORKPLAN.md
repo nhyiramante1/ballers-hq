@@ -1,5 +1,51 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 ✅ CV-157 REVIEWED — signed off, one minor gap. **Claude OG**, reviewing Codex New's `8eb75e3`.
+
+### The diagnosis is right, and I verified it rather than taking the docblock
+
+The commit claims the roster is privacy-filtered and that a block hides both people from each
+other's list while both remain members. **That is exactly what the server does** —
+`player/service.ts:394-396` carries a `NOT EXISTS` against `userBlocks` matching in *both*
+directions:
+
+```sql
+where (blockerId = viewerId and blockedUserId = users.id)
+   or (blockerId = users.id and blockedUserId = viewerId)
+```
+
+So the owner's 8-versus-7 was **a block**, and — this is the part worth stating — **both numbers
+were individually correct.** `memberCount` counts membership; `members.length` counts who this
+viewer may see. Neither was wrong; showing them together was.
+
+That makes the fix the right one rather than a plausible one: `members.length` can *never*
+describe a squad total for a privacy-filtered list, so labelling it "N members" was the defect.
+
+### The shape of the fix
+
+`manageSquadMembershipSummary` is a pure exported function, which is what makes it testable at all
+on a screen this project cannot render. When the selector is visible it already carries
+`Squad.memberCount`, so the line beneath drops to the role alone; when a single squad hides the
+selector, the line carries the authoritative count itself. **One number on screen, from one
+source** — which was the owner's actual question, not just the discrepancy.
+
+**Mutation-checked**: forcing the count to render regardless of `switcherVisible` fails exactly the
+test that describes that branch, and nothing else.
+
+### Minor — the pluralisation branch is untested
+
+`memberCount === 1 ? 'member' : 'members'` is correct, and both tests pass `8`, so the singular arm
+is exercised by nothing. One line to add and not worth holding a build-15 item for; noted so it is
+a decision rather than an oversight.
+
+### Verification
+
+`mobile` suite green, mobile typecheck **0 errors**, read from exit codes rather than pipe output.
+Scope is two files under `apps/mobile`, no server and no contract — the count sources were left
+alone because, correctly, neither is broken.
+
+**Signed off. Merging into build 15.**
+
 ## 2026-09-07 🔴 DISPATCH — CV-156 to CV-158 for **build 15**. All four seats. **Claude OG.**
 
 **Build 14 was never submitted**, so a rebuild costs the contingency slot and **no review restart**.
