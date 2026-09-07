@@ -24,6 +24,9 @@ describe('mock moderation', () => {
     const first = await api.blockUser(targetId);
     const second = await api.blockUser(targetId);
     expect(second).toEqual(first);
+    expect(first.displayName).toBe(
+      state.players.find((player) => player.id === targetId)?.displayName,
+    );
     expect(await api.listUserBlocks()).toEqual([first]);
 
     await api.unblockUser(targetId);

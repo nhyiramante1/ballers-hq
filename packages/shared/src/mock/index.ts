@@ -1483,12 +1483,17 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       if (userId === state.currentUserId) {
         throw new ApiClientError("validation_failed", "You cannot block yourself");
       }
-      if (!state.players.some((player) => player.id === userId)) {
+      const blockedPlayer = state.players.find((player) => player.id === userId);
+      if (!blockedPlayer) {
         throw new ApiClientError("not_found", "Player not found");
       }
       const existing = blockedUsers.find((block) => block.blockedUserId === userId);
       if (existing) return copy(existing);
-      const block = { blockedUserId: userId, createdAt: state.now.toISOString() };
+      const block = {
+        blockedUserId: userId,
+        displayName: blockedPlayer.displayName,
+        createdAt: state.now.toISOString(),
+      };
       blockedUsers.push(block);
       return copy(block);
     },
