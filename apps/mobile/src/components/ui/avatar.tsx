@@ -1,4 +1,4 @@
-import { avatarAccessibility, initialsFor } from '@campus-ball/shared/avatar';
+import { avatarAccessibility, demoAvatarFromUrl, initialsFor } from '@campus-ball/shared/avatar';
 import { Image, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -77,6 +77,24 @@ export function Avatar({
         </ThemedText>
       ) : bundledSource !== null ? (
         <Image source={bundledSource as never} style={{ width: box, height: box, borderRadius: box / 2 }} />
+      ) : demoAvatarFromUrl(avatarUrl) !== null ? (
+        /**
+         * **CV-159. A demo reference that did not resolve falls back to initials, not to a URI
+         * loader.**
+         *
+         * `demo-avatar:` is a private scheme with no network meaning. When the bundled art was
+         * missing this fell through to `<Image source={{ uri: 'demo-avatar:sam-whitaker' }} />` —
+         * handing a loader a scheme it cannot fetch, which draws **nothing at all**: no image and
+         * no initials, an empty circle. That is the owner's report, and the reason it looked like
+         * a dark-mode contrast bug was that a blank circle and unreadable initials are the same
+         * picture.
+         *
+         * The assets were not the problem — all fourteen are 264×264 opaque sRGB webp, and the
+         * resolver maps all fourteen. What was missing was any floor under a failed resolve.
+         */
+        <ThemedText themeColor="textSecondary" style={{ fontSize: type, lineHeight: type * 1.2, fontWeight: '700' }}>
+          {initialsFor(displayName)}
+        </ThemedText>
       ) : (
         <Image source={{ uri: avatarUrl }} style={{ width: box, height: box, borderRadius: box / 2 }} />
       )}
