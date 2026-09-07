@@ -10,11 +10,13 @@ import { ActionButton } from '@/components/ui/action-button';
 import { BackButton } from '@/components/ui/back-button';
 import { Avatar } from '@/components/ui/avatar';
 import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
+import { BlockedMark } from '@/components/player/blocked-mark';
 import { PlayerBadge } from '@/components/player/player-badge';
 import { showsFoundingBadge } from '@/view-models/founding-member';
 import { SquadRoleMark } from '@/components/player/squad-role-mark';
 import { Screen } from '@/components/ui/screen';
 import { Radius, Spacing } from '@/constants/theme';
+import { useBlockedIds } from '@/hooks/use-blocked-ids';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
 import { readSelectedSquad, writeSelectedSquad } from '@/lib/selected-squad-store';
@@ -109,6 +111,8 @@ function sameCrest(a: SquadCrestChoice | null, b: SquadCrestChoice | null): bool
 
 export default function ManageSquadScreen() {
   const api = useMatchApi();
+  /** CV-165. Blocked people are searchable and listed again; the mark says why an invite will not go. */
+  const blocked = useBlockedIds();
   const theme = useTheme();
   const [squad, setSquad] = useState<Squad | null>(null);
   const [mine, setMine] = useState<Squad[]>([]);
@@ -444,6 +448,14 @@ export default function ManageSquadScreen() {
               {results.map((player) => {
                 const isMember = memberIds.has(player.id);
                 const isInvited = invitedIds.has(player.id);
+                /**
+                 * **CV-165. This is the row the badge exists for.** Before un-excluding, a blocked
+                 * person simply was not in these results; now they are, and without a mark the
+                 * only feedback would be tapping Invite and getting *"This interaction is not
+                 * available"* from `assertDirectInteractionAllowed`. The mark replaces the button
+                 * rather than sitting beside it, because an invite here cannot succeed.
+                 */
+                const isBlocked = blocked.ids.has(player.id);
                 const detail = [
                   player.snapHandle ? `@${player.snapHandle}` : null,
                   player.positions.length > 0 ? player.positions.join(' · ').toUpperCase() : null,
@@ -455,11 +467,13 @@ export default function ManageSquadScreen() {
                       <ThemedText type="smallBold">{player.displayName}</ThemedText>
                       {detail && <ThemedText type="caption" themeColor="textSecondary">{detail}</ThemedText>}
                     </View>
-                    {isMember
-                      ? <ThemedText type="caption" themeColor="primary">MEMBER</ThemedText>
-                      : isInvited
-                        ? <ThemedText type="caption" themeColor="warning">PENDING</ThemedText>
-                        : <ActionButton label="Invite" disabled={pending} onPress={() => { void invite(player); }} />}
+                    {isBlocked
+                      ? <BlockedMark />
+                      : isMember
+                        ? <ThemedText type="caption" themeColor="primary">MEMBER</ThemedText>
+                        : isInvited
+                          ? <ThemedText type="caption" themeColor="warning">PENDING</ThemedText>
+                          : <ActionButton label="Invite" disabled={pending} onPress={() => { void invite(player); }} />}
                   </View>
                 );
               })}
@@ -494,8 +508,15 @@ export default function ManageSquadScreen() {
                   )}
                   <Avatar displayName={member.player.displayName} avatarUrl={member.player.avatarUrl} size="lg" />
                   <View style={[styles.copy, styles.memberCopy]}>
+                    {/*
+                      **CV-165. Same marks row as `PlayerRow`, same reason.** This card and the
+                      squad tab's are the two member lists CV-116 warned must not drift apart, so
+                      the block mark goes where the role mark already sits rather than finding its
+                      own corner here.
+                    */}
                     <View style={styles.nameRow}>
                       <ThemedText style={styles.name}>{member.player.displayName}</ThemedText>
+                      {blocked.ids.has(member.player.id) && <BlockedMark />}
                       <SquadRoleMark role={member.role} />
                     </View>
                     <ThemedText type="small" themeColor="textSecondary">

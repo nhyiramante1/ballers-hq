@@ -193,7 +193,18 @@ describe("match visibility against a real database", () => {
     expect(listed.map((match) => match.id)).toContain(theirMatch.id);
   });
 
-  it("masks a blocked squadmate without changing the operational roster count", async () => {
+  /**
+   * **CV-165b. The roster mask is gone, and this test is the inversion.** It asserted the blocked
+   * host came back as *"Blocked player"* with the identifying fields nulled. The owner asked for
+   * one treatment everywhere — *"show the player by name with a blocked player badge"* — and a
+   * roster that renamed people while every list showed them was the second treatment.
+   *
+   * **The count assertion survives unchanged on purpose.** It was the half of this test that was
+   * always right: masking never altered `counts.confirmed`, and neither does removing it. Keeping
+   * it here means a future change that starts *excluding* blocked people from rosters fails
+   * something, rather than quietly reintroducing CV-165's original defect one surface over.
+   */
+  it("shows a blocked squadmate by name, and still counts them", async () => {
     const { insider, squadmateMatch } = await twoSquads();
     const [hostRow] = await harness.db.select({ userId: matches.hostId }).from(matches)
       .where(eq(matches.id, squadmateMatch.id));
@@ -202,7 +213,29 @@ describe("match visibility against a real database", () => {
     const detail = await createMatchService(harness.db).get(squadmateMatch.id, insider.id);
     const blocked = detail.players.find((player) => player.userId === hostRow!.userId);
 
-    expect(blocked).toMatchObject({ displayName: "Blocked player", avatarUrl: null, rating: null });
+    expect(blocked?.displayName).not.toBe("Blocked player");
+    expect(detail.counts.confirmed).toBe(1);
+  });
+
+  /**
+   * **The direction that must not leak, on the roster path — CV-165b.**
+   *
+   * Lists hide anyone who blocked the viewer, but a roster cannot: they were at the match. That
+   * makes the removed mask safety-relevant rather than merely cosmetic. **Had it stayed for this
+   * direction only, every surviving "Blocked player" row would necessarily have been somebody who
+   * blocked the viewer** — the product's first-ever disclosure that you have been blocked, arrived
+   * at by elimination. This pins that the two directions are indistinguishable here.
+   */
+  it("renders someone who blocked the viewer exactly like anyone else", async () => {
+    const { insider, squadmateMatch } = await twoSquads();
+    const [hostRow] = await harness.db.select({ userId: matches.hostId }).from(matches)
+      .where(eq(matches.id, squadmateMatch.id));
+    await harness.db.insert(userBlocks).values({ blockerId: hostRow!.userId, blockedUserId: insider.id });
+
+    const detail = await createMatchService(harness.db).get(squadmateMatch.id, insider.id);
+    const blocker = detail.players.find((player) => player.userId === hostRow!.userId);
+
+    expect(blocker?.displayName).not.toBe("Blocked player");
     expect(detail.counts.confirmed).toBe(1);
   });
 
