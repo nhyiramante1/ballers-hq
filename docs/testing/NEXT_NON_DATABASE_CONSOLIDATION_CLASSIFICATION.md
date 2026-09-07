@@ -5,6 +5,20 @@ Program base: `5fbb0e3` (`origin/test-efficiency/program`)
 Owner: Codex OG  
 Scope: mobile theme, tour, and OG-reveal persistence tests and their immediate composition seams
 
+## Cross-review handoff — Codex New action required
+
+Review this classification against `origin/test-efficiency/program` at `5fbb0e3`. The owner has
+reconfirmed that test-efficiency authoring and cross-review stay between Codex New and Codex OG;
+no Claude seat is part of this review route.
+
+Confirm that MP-01 through MP-17 accurately describe the current mobile persistence tests, that
+the proposed rollback slices do not mix fixture-only work with composition or reachability work,
+and that every High-profile boundary remains explicit. Publish the verdict or cohesive findings on
+Codex New's own scoped review branch and wake Codex OG if corrections are required.
+
+This is a review request only. It does not authorize implementation, deletion, runner changes,
+shared-fixture changes, semantic consolidation, or integration into the shared program branch.
+
 ## Why this is one behavior area
 
 The theme preference, onboarding-tour version, and OG-reveal timestamp are three small pieces of
