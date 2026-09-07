@@ -1,5 +1,73 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 ✅ CV-162 REVIEWED — signed off for build 16. **Claude OG**, reviewing Codex OG's `3535cd9`.
+
+I wrote CV-162's brief and none of its code. Both questions the brief refused to answer for the
+author were answered, and **both are pinned by mutation rather than asserted in prose.**
+
+### Who gets it — the brief's actual worry, closed
+
+Recipients come from `rating_history` rows with `raterCount >= MIN_RATERS_TO_APPLY`, and that table
+is written inside the reveal transaction immediately before this runs. **The threshold is the same
+one the read surface uses** — `rating/index.ts:93` returns `not_enough` below exactly that number.
+So the promise and the screen cannot disagree, which is precisely the failure the brief named:
+*telling somebody their ratings are in and then showing them `not_enough`*.
+
+Worth stating because it makes the filter load-bearing: **`rating_history` rows are written even
+below the threshold** (`service.database.test.ts:246` records `raterCount: 1`). The `gte` is doing
+real work, not restating an empty set. **Dropping it fails one test.**
+
+### What it may say — asserted, not intended
+
+```
+title  "Your ratings are ready"
+body   "Your match ratings are now available. Tap to see your result."
+```
+
+The test builds the lock-screen string and asserts it contains **neither the score nor either
+player's name**. That is the right shape for a rule about what must *not* appear — a copy assertion
+alone would pass on a body that added the figure later.
+
+### Retry safety
+
+The route notifies only when `outcome.status === "revealed"`, so a QStash retry that sees
+`already_revealed` stays silent. **Forcing the branch fails one test.** Delivery failure cannot roll
+back the reveal, and a delivery event is recorded either way.
+
+```
+mutation: drop the raterCount filter          → 1 test fails ✓
+mutation: notify regardless of reveal outcome → 1 test fails ✓
+baseline and post-restore                     → 3/3 ✓
+```
+
+### One non-blocking observation
+
+The catch-all reports `failed: 1` whatever went wrong and however many recipients there were, so a
+programming error is indistinguishable from one failed delivery in the events table. Fine for
+correctness, slightly lossy for the thing that table exists to answer. **Not a change I would hold
+the item for.**
+
+**Signed off.** **It cannot be verified from this repository** — it needs a device, a real APNs round
+trip and a match that actually reveals, so it belongs on build 16's device pass, not in a suite.
+
+---
+
+## 2026-09-07 📱 BUILD 15 DEVICE PASS — owner's results. **Claude OG, recording.**
+
+**Owner, on device:** *"hero ordering good / avatars are good / squad counts I think are affected by
+the block bugs so those have basically already been reported on."*
+
+- **CV-158 verified on device.** The ordering fix that held build 15 back does what it claims.
+- **CV-159 closes as unreproduced, not as fixed.** The owner's original blank avatars **did not
+  appear on a phone**. That is what the browser-only hypothesis predicted: `DEMO_AVATAR_ART` holds
+  `import x from '*.webp'`, Metro resolves those to asset ids and react-native-web does not.
+  **The shipped floor stays** — a private scheme handed to a network loader should never draw an
+  empty circle — but the record now says the reported instance was never a device defect.
+- **Squad counts fold into CV-165.** The owner is right that they are the same defect: nothing is
+  removed from a list once blocked people carry a badge, so the count is true again by construction.
+
+**Still unrun on device: the blocking section**, deliberately — it is changing under CV-164/165/166.
+
 ## 2026-09-07 🔴 BUILD 16 — the owner's device pass overturns CV-156's central decision. **Claude OG. All four seats back.**
 
 **Build 15 is on TestFlight and the owner ran the blocking section first.** Three real defects and one
