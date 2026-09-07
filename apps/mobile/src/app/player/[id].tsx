@@ -13,7 +13,13 @@ import { BackButton } from '@/components/ui/back-button';
 import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
-import { badgeLabel, punctualityCopy, showRateCopy } from '@/view-models/player';
+import {
+  badgeLabel,
+  punctualityCopy,
+  showRateCopy,
+  showsReportPlayer,
+  type PlayerBlockState,
+} from '@/view-models/player';
 
 /**
  * Somebody else's player card — CV-82.
@@ -51,7 +57,7 @@ export default function PlayerProfileScreen() {
    * Unblock renders: presenting an unknown state as either known answer would offer an action that
    * may be a no-op while looking successful.
    */
-  const [blockState, setBlockState] = useState<'unknown' | 'blocked' | 'clear'>('unknown');
+  const [blockState, setBlockState] = useState<PlayerBlockState>('unknown');
 
   useEffect(() => {
     let cancelled = false;
@@ -125,14 +131,16 @@ export default function PlayerProfileScreen() {
       )}
 
       <View style={styles.safetyActions}>
-        <ActionButton
-          label="Report player"
-          tone="warning"
-          onPress={() => router.push({
-            pathname: '/report',
-            params: { targetType: 'user', targetId: player.id, label: player.displayName },
-          } as never)}
-        />
+        {showsReportPlayer(blockState) && (
+          <ActionButton
+            label="Report player"
+            tone="warning"
+            onPress={() => router.push({
+              pathname: '/report',
+              params: { targetType: 'user', targetId: player.id, label: player.displayName },
+            } as never)}
+          />
+        )}
         {/*
           **One control that names the state you are in, not a pair.** Two buttons would let a
           screen offer Block and Unblock at once, which is the confusion this item exists to end.
