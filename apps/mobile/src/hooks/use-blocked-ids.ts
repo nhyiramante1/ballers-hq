@@ -56,10 +56,20 @@ export function useBlockedIds(): BlockedIds {
           setBlocked({ state: 'ready', ids: new Set(blocks.map((block) => block.blockedUserId)) });
         }
       } catch {
-        // Left `'unknown'`: a list that quietly drops its marks is better than one that asserts
-        // nobody is blocked because a request failed. A refresh that fails must not turn a known
-        // set into a confident "nobody is blocked" — that is the CV-156 defect one screen over.
-        if (!cancelled) setBlocked({ state: 'unknown', ids: NONE });
+        /**
+         * **Keep the ids we already had, and mark them stale — CV-169 rework.**
+         *
+         * The first version reset to `NONE` here, and the comment claimed that refusing to say
+         * "nobody is blocked" was the point. **It was doing the opposite.** No consumer reads
+         * `.state` — `squad.tsx`, `match/[id].tsx` and `manage.tsx` all call `ids.has(...)` and
+         * nothing else — so an empty set *is* "nobody is blocked" at every call site.
+         *
+         * On a mount-only read that was one chance per screen. **On focus it is every return to
+         * the list**, which is the journey this item exists to fix: block somebody, come back, and
+         * one failed request quietly un-marks them. Stale marks are better than absent ones —
+         * they were true a moment ago, and `state` still says they are no longer confirmed.
+         */
+        if (!cancelled) setBlocked((previous) => ({ state: 'unknown', ids: previous.ids }));
       }
     })();
     return () => { cancelled = true; };
