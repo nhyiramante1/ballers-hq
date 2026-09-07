@@ -208,6 +208,34 @@ user-generated content, and this app has already had one round-trip with App Rev
 blocks someone in the demo and sees nothing change is one plausible tap from concluding the
 mechanism does not work.
 
+### 2026-09-07 ⚠️ CODEX OG REVIEW — CV-156 held at `fb5266d`
+
+The match-roster projection is correct and its focused test passes, but two reachable paths still
+contradict the feature's own promise.
+
+**P1 — mock parity stops at match rosters.** `recompute` now masks a blocked user, but mock
+`listPlayers` and `listSquadMembers` never consult `blockedUsers`. `searchPlayers` delegates to
+`listPlayers`, so the demo still shows the person's full identity in global search and on the Squad
+member list after the confirmation alert says *"You will no longer see each other in player search
+or squad lists."* Production applies its bidirectional `userBlocks` exclusion to both scoped and
+unscoped player lists. Filter the viewer's blocked ids from both mock list paths and pin search plus
+squad-list behavior; do not change production.
+
+**P1 — an unavailable block-state read is presented as "not blocked."** The profile catches
+`listUserBlocks` to `[]`, initializes `isBlocked` false, and renders **Block player**. If the person
+is already blocked, that idempotent call returns the existing block and navigates back, leaving the
+user just as unable to unblock. Unknown state must not masquerade as a known false state: retain a
+small loading/error state and withhold the contradictory action (with a retry or visible error)
+until the list resolves. The player card may still render if only the safety-state read fails.
+
+**Reachability checked:** in the demo, open a match roster or Squad member row, view a player, block
+them, return to Squad/search, then reopen their profile from a retained route. Both findings sit on
+that ordinary path. Report-repeat remains outside CV-156 exactly as briefed.
+
+Focused evidence: `packages/shared/src/mock/blocking.test.ts` passes 2/2 and shared/mobile scoped
+typechecks are clean. Those checks cover the implemented match projection; they do not exercise
+either failing path above. No full suite was run.
+
 ---
 
 ## 📥 CV-157 — CODEX NEW: the same screen shows two member counts, and they disagree
