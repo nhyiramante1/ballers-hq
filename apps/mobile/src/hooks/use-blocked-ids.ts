@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 
 import { useMatchApi } from '@/hooks/use-match-api';
 
@@ -27,16 +28,26 @@ const NONE: ReadonlySet<string> = new Set();
  * could invert. The server's list query holds the matching half: it still hides anybody who
  * blocked the viewer, so those people never reach a row that could be marked at all.
  *
- * **Read per screen rather than through a provider.** The block set changes only when this viewer
- * blocks or unblocks someone, which happens on the profile screen and returns here through the
- * normal remount. A shared cache would need invalidating from that screen, and a stale cache
- * would mark the wrong people.
+ * **Read per screen rather than through a provider, and refreshed on focus — CV-169.**
+ *
+ * The block set changes when this viewer blocks or unblocks someone, which happens on the profile
+ * screen. **The first version read it on mount and assumed coming back was a remount. It is not.**
+ * A profile is *pushed over* a list, so returning re-focuses a screen that never unmounted, the
+ * mount effect never re-ran, and the badge stayed as it was before the block — the owner had to
+ * leave far enough to unmount the list before a player he had just blocked was marked.
+ *
+ * `useFocusEffect` is what `profile.tsx`, `squad.tsx` and `account.tsx` already use for exactly
+ * this, and `account.tsx` says why: these screens have things pushed over them.
+ *
+ * **Still no shared cache.** The original reasoning holds — a cache would need invalidating from
+ * the profile screen, and a stale one would mark the wrong people. Focus was the missing trigger,
+ * not a reason for a different design.
  */
 export function useBlockedIds(): BlockedIds {
   const api = useMatchApi();
   const [blocked, setBlocked] = useState<BlockedIds>({ state: 'unknown', ids: NONE });
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     let cancelled = false;
     void (async () => {
       try {
@@ -45,13 +56,24 @@ export function useBlockedIds(): BlockedIds {
           setBlocked({ state: 'ready', ids: new Set(blocks.map((block) => block.blockedUserId)) });
         }
       } catch {
-        // Left `'unknown'`: a list that quietly drops its marks is better than one that asserts
-        // nobody is blocked because a request failed.
-        if (!cancelled) setBlocked({ state: 'unknown', ids: NONE });
+        /**
+         * **Keep the ids we already had, and mark them stale — CV-169 rework.**
+         *
+         * The first version reset to `NONE` here, and the comment claimed that refusing to say
+         * "nobody is blocked" was the point. **It was doing the opposite.** No consumer reads
+         * `.state` — `squad.tsx`, `match/[id].tsx` and `manage.tsx` all call `ids.has(...)` and
+         * nothing else — so an empty set *is* "nobody is blocked" at every call site.
+         *
+         * On a mount-only read that was one chance per screen. **On focus it is every return to
+         * the list**, which is the journey this item exists to fix: block somebody, come back, and
+         * one failed request quietly un-marks them. Stale marks are better than absent ones —
+         * they were true a moment ago, and `state` still says they are no longer confirmed.
+         */
+        if (!cancelled) setBlocked((previous) => ({ state: 'unknown', ids: previous.ids }));
       }
     })();
     return () => { cancelled = true; };
-  }, [api]);
+  }, [api]));
 
   return blocked;
 }
