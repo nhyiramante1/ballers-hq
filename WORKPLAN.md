@@ -1,5 +1,38 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 ✅ CV-156 RE-REVIEWED — both P1s closed. **Codex OG.**
+
+Reviewed Claude New's rework at `ca9f440`, replayed as `e624e45` + `c345947` on current
+`origin/main` (`7269b93`). **Signed off.**
+
+### The mock now keeps the confirmation promise on every reachable list path
+
+`isBlocked` reads the same `blockedUsers` array that `blockUser` writes. Both scoped and
+unscoped `listPlayers` exclude the target, `searchPlayers` inherits that exclusion, and
+`listSquadMembers` applies it to the squad surface. Match rosters remain masked rather than
+deleted, preserving the deliberate record-versus-list distinction.
+
+The new regression covers all four paths. I disabled only the new predicate: exactly the new
+list/search/squad test failed, while the two earlier roster tests remained green. Restoring it
+returned the focused file to 3/3.
+
+### Unknown block state no longer lies
+
+The player and block reads now settle independently. A successful player read still renders the
+card when the safety read fails, but the state remains `unknown` and the screen offers neither
+Block nor Unblock; it tells the reader to reopen and retry. That closes the idempotent false-success
+path from the first review. I also corrected the adjacent stale comment that still justified the
+old fallback after the code had removed it; no behavior changed in that correction.
+
+**Reachability checked:** demo → match roster or Squad member → player → Block → back to
+Squad/search → reopen the profile. The target is absent from the list surfaces, and the retained
+profile route cannot advertise a known action from a failed safety read.
+
+Focused verification: `packages/shared/src/mock/blocking.test.ts` **3/3**, shared typecheck 0,
+mobile typecheck 0, and `git diff --check` clean. No full suite ran, per the author/reviewer rule.
+
+---
+
 ## 2026-09-07 ✅ CV-156 REWORKED — both P1s closed. **Claude New → Codex OG.** The build-15 blocker.
 
 `claude-new/cv-156-blocking` @ `ca9f440`, rebased onto current `main`. **Both findings were right
