@@ -91,6 +91,99 @@ describe("balanceLineup", () => {
     ]);
     expect(assignments.map((assignment) => assignment.playerId).sort()).toEqual(["guest", "member"]);
   });
+
+  /**
+   * **CV-167, the owner's report, reproduced exactly.** *"one of the mock lineups has a team with
+   * fwd, mid and def — only three players — but generate balanced lineup always puts the fwd in
+   * goal."*
+   *
+   * A three-player side is `gk · def · mid`, so **the striker has no forward slot to stand in** and
+   * somebody must be displaced. The question is only who. Before the fix every unlisted position
+   * cost a flat 3, so *striker in goal* and *defender in goal* tied — and the tie was broken
+   * against the football answer, because moving the defender displaces two other players and the
+   * arithmetic could not see that goal is different.
+   */
+  it("puts the defender in goal on a three-a-side, not the striker", () => {
+    const assignments = balanceLineup([
+      player("striker-a", 80, ["fwd"]),
+      player("mid-a", 80, ["mid"]),
+      player("def-a", 80, ["def"]),
+      player("striker-b", 80, ["fwd"]),
+      player("mid-b", 80, ["mid"]),
+      player("def-b", 80, ["def"]),
+    ]);
+    const where = (id: string) => assignments.find((a) => a.playerId === id)?.slot.position;
+
+    expect(where("striker-a")).not.toBe("gk");
+    expect(where("striker-b")).not.toBe("gk");
+    expect(where("def-a")).toBe("gk");
+    expect(where("def-b")).toBe("gk");
+  });
+
+  /**
+   * **The property behind the fix, stated on its own so it cannot regress quietly.**
+   *
+   * A striker in goal is three steps along `gk · def · mid · fwd`; the alternative is three players
+   * each moving one step. **Linear distance prices those identically (`3 = 1+1+1`)**, which would
+   * reproduce the owner's tie in a new form. Only a convex cost makes the single far move dearer
+   * than any number of near ones, and this is the assertion that fails if someone "simplifies"
+   * the squaring away.
+   */
+  it("prefers three small displacements over one player sent the length of the pitch", () => {
+    const assignments = balanceLineup([
+      player("striker-a", 80, ["fwd"]),
+      player("mid-a", 80, ["mid"]),
+      player("def-a", 80, ["def"]),
+      player("striker-b", 80, ["fwd"]),
+      player("mid-b", 80, ["mid"]),
+      player("def-b", 80, ["def"]),
+    ]);
+    const axis = ["gk", "def", "mid", "fwd"];
+    const listed: Record<string, string> = {
+      "striker-a": "fwd", "striker-b": "fwd",
+      "mid-a": "mid", "mid-b": "mid",
+      "def-a": "def", "def-b": "def",
+    };
+    const worst = Math.max(...assignments.map((a) =>
+      Math.abs(axis.indexOf(a.slot.position) - axis.indexOf(listed[a.playerId] ?? "mid"))));
+
+    // Nobody is moved more than one step, which is only achievable by rotating the whole side.
+    expect(worst).toBe(1);
+  });
+
+  /**
+   * **Declaring a secondary must never make you worse off — the `1 +` in `preferenceCost`.**
+   *
+   * My first version of this test asserted the obvious shape and **passed with the `1 +` removed**,
+   * so it was protecting nothing; the mutation run is what caught it. This case is the one that
+   * actually separates them, and the difference is sharper than the constant looks:
+   *
+   * ```
+   * with `1 +`     [fwd,def] -> def      no-preference -> gk
+   * without        [fwd,def] -> gk       no-preference -> def
+   * ```
+   *
+   * Without it, a declared secondary is priced identically to any adjacent position nobody asked
+   * for — so the player who **said** they can play at the back is sent to goal, and the player who
+   * stated nothing gets the defensive slot. **Declaring a position would actively cost you**, which
+   * is the opposite of what asking for preferences is for.
+   */
+  it("does not punish a player for declaring a secondary position", () => {
+    const assignments = balanceLineup([
+      player("declared-def", 80, ["fwd", "def"]),
+      player("pure-mid", 80, ["mid"]),
+      player("no-preference", 80),
+      player("declared-def-2", 80, ["fwd", "def"]),
+      player("pure-mid-2", 80, ["mid"]),
+      player("no-preference-2", 80),
+    ]);
+    const where = (id: string) => assignments.find((a) => a.playerId === id)?.slot.position;
+
+    expect(where("declared-def")).toBe("def");
+    expect(where("declared-def-2")).toBe("def");
+    expect(where("no-preference")).toBe("gk");
+    expect(where("no-preference-2")).toBe("gk");
+  });
 });
 
 /**
