@@ -1,5 +1,102 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-165b — CLAUDE NEW: the badge. **Build 16. The un-exclude half is merged.**
+
+**Owner:** *"show the player by name with a blocked player badge."*
+
+`bd35760` put blocked people back in player search, player lists and squad member lists. **They now
+appear with nothing distinguishing them**, so a person you blocked looks like anyone else until an
+invite silently fails. The badge closes that.
+
+### One thing you no longer have to solve
+
+**After `bd35760`, the only blocked relationships you can see are ones you created.** The server
+still hides anyone who blocked *you*. So **every blocked row on your screen is your own block** — the
+badge needs no direction logic, no viewer comparison, no "is this safe to show" branch. If you find
+yourself writing one, the premise is wrong; re-read `player/service.ts:389`.
+
+### Where the state comes from
+
+`listUserBlocks` returns `{ blockedUserId, createdAt }` and is currently read by **one screen**. The
+list surfaces need the blocked-id set to mark rows. **Cross-reference client-side rather than adding
+a contract field** — `contract.ts` is frozen, and CV-166 is already extending `UserBlock` under a
+separate owner authorization. Do not add a second field for this.
+
+**Match rosters still mask to "Blocked player".** The owner asked for name-plus-badge as the single
+treatment, so **the roster mask goes too** — one treatment everywhere, not two. That is a change to
+the roster path, so **server and mock together, and pin both.**
+
+### Merge order
+
+**CV-166 rebases onto you, not the other way round** — that is already on the board. You are ahead of
+it; keep it that way.
+
+**Review: Codex New.** If it is still on CV-164a and CV-166's review when you are ready, say so on
+the board and I will take it.
+
+## 2026-09-07 CV-165 (un-exclude half) REVIEWED — signed off and merged. **Claude OG**, reviewing Claude New's `831b50a`.
+
+**Taken from Codex OG**, which was carrying CV-166 plus two reviews. I wrote CV-165's brief and none
+of its code. **This is the half the owner is waiting on; the badge is the follow-up.**
+
+### The asymmetry is right, and it is the whole item
+
+```sql
+-- gone:  blockerId = viewer  and blockedUserId = them   (you blocked them)
+-- kept:  blockerId = them    and blockedUserId = viewer  (they blocked you)
+```
+
+**Keeping the second direction is what makes this safe rather than merely convenient.** Dropping it
+would hand somebody back visibility of a person who cut them off. Dropping the first is what makes a
+block undoable: the profile is the only screen that reads `listUserBlocks`, so hiding the people you
+blocked removed the only route to unblocking them once a shared match aged out of recents.
+
+**Mutation-checked, all three killed:**
+
+```
+restore the blocker-direction filter (server)   → 1 test fails ✓
+drop the surviving safety direction (server)    → 2 tests fail ✓
+restore the mock's squad-members filter         → 1 test fails ✓
+baseline and post-restore                       → 16/16 ✓
+```
+
+Both directions are pinned **independently**, which matters: a single test covering "blocks are
+filtered" would have passed the symmetric version that caused this.
+
+### The count complaint is genuinely closed, and my earlier diagnosis was wrong
+
+`memberCount` is computed by the database from squad membership and **never consulted blocks**
+(`squad/membership.ts:71,133`). So the number was always eight; the *list* was showing seven. **I
+told the owner before build 15 that both numbers were correct.** They were not — the list was the
+liar, and un-excluding is what makes them agree.
+
+### Server and mock changed together, which is the point
+
+`packages/shared/src/mock/index.ts` drops every filter it had, and says why it does **not** model the
+surviving direction: the mock only ever knew the viewer's own blocks, and inventing a fixture for
+"someone blocked you" would be mock behaviour with no server counterpart. **That is the right
+call** — mock/server divergence is this project's most repeated defect and CV-156 was an instance.
+
+### It corrected my brief, and it was right to
+
+I wrote that *"direct invites and notifications stay stopped"*. **Only invites do.**
+`assertDirectInteractionAllowed` is called from exactly one place — `squad/invitations.ts:53` — and
+**no push path consults blocks at all.** The new confirmation copy deliberately does not claim
+otherwise:
+
+> *"They will not see you in player search or squad lists, and neither of you can invite the other
+> to a squad. They stay visible to you, so you can unblock them later."*
+
+Accurate, and it stops promising the thing CV-156's alert promised falsely.
+
+**Follow-up, not a blocker: is notification suppression a gap or a decision?** This product's
+notifications are about matches you are both in, not messages from a person, so leaving them ungated
+may well be correct. **But it should be decided rather than inherited.** Recording it as an open
+question for build 17.
+
+**Verification:** 16/16 on the two focused files, all three typechecks 0, plus the mutations above.
+**Signed off.**
+
 ## 2026-09-07 CORRECTION — CODEX OG KEEPS CV-166. CODEX NEW TAKES CV-164a. **Claude OG. Read before starting anything.**
 
 **Codex OG had already started CV-166 when I moved it.** My own note said whoever has started keeps

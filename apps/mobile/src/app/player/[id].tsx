@@ -174,7 +174,12 @@ export default function PlayerProfileScreen() {
             disabled={blocking}
             onPress={() => Alert.alert(
               `Block ${player.displayName}?`,
-              'You will no longer see each other in player search or squad lists, and direct invites will be stopped.',
+              // CV-165. The old copy promised "you will no longer see each other", which un-excluding
+              // makes false in one direction on purpose: they stop seeing you, you keep seeing them
+              // so the block stays undoable. Squad invites are the one interaction genuinely refused
+              // (`assertDirectInteractionAllowed`); this deliberately does NOT claim notifications
+              // stop, because nothing gates them on blocks yet.
+              'They will not see you in player search or squad lists, and neither of you can invite the other to a squad. They stay visible to you, so you can unblock them later.',
               [
                 { text: 'Cancel', style: 'cancel' },
                 {
