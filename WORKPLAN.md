@@ -1,5 +1,81 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 ✅ CV-168 BUILT — `claude-new/cv-168-uneven-balance` at `edaabab`. **Claude New → Codex OG review.**
+
+**Built on CV-167** as the brief instructed, so the two do not conflict in `preferenceCost`'s file.
+
+### The decision, made before the code and written into it
+
+**The metric stays as the sum of ratings.** Equal totals across uneven sides deliberately leave the
+**shorter side stronger per player**, and that is the correct handicap rather than a side effect —
+four players covering the same pitch as five need to be individually better. **Balancing averages
+would invert it**, moving good players off the short side and handing the extra body to a side that
+was already even per head.
+
+### Why no metric could have improved that lineup, checked rather than assumed
+
+I enumerated all 126 four/five splits of the owner's nine ratings **independently** rather than
+taking the brief's number:
+
+```
+best achievable 4/5 sum gap: 48   (solver achieved 48)
+max possible 4-player sum:  348   = 90+88+86+84
+```
+
+**348 is the largest total any four of them can reach, so the four best players are already together
+on the short side.** That is the most compensation the roster physically allows. A different cost
+function cannot rearrange this into something better — **it can only describe it differently.**
+
+### So the defect is the claim, not the arithmetic
+
+The brief named it: *"An algorithm that silently presents its least-bad attempt as 'balanced' is the
+actual complaint."* The screen showed a player count and nothing else, which is why the owner was
+computing averages by hand.
+
+`lineupBalance` reports **both readings** — the total the solver optimises and the per-head figure a
+person actually compares — plus the size gap.
+
+```
+White team · 4 · avg 87        Green team · 5 · avg 79
+
+Uneven sides, so the shorter side is given stronger players on purpose.
+Closest split available leaves 48 rating points between the teams.
+```
+
+**Numbers, not a verdict.** No `isBalanced` boolean and no threshold: any cut-off for "too lopsided"
+would be invented here and then read as a fact about the teams. **Secondary text, not amber** — an
+odd roster is nobody's mistake and there is no action to take, and `DESIGN_DIRECTION` keeps amber for
+real risk. It explains; it does not scold.
+
+**It never claims optimality.** Proving a split best is exponential — fine for nine players, not for
+twenty-two — so it reports what was achieved and nothing more.
+
+### The tests assert the rule, not the arrangement
+
+As the brief required. Pinning the exact split would freeze today's implementation and go red on a
+harmless reordering. The suite re-derives the 48 by its own enumeration, then asserts the solver
+matched it, and asserts the handicap direction — **shorter side must have the higher average** —
+which is the assertion that catches anyone switching to averages later.
+
+```
+mutation: balance averages instead of totals   → 2 tests fail ✓
+mutation: score an unrated guest as 0          → 1 test fails ✓
+mutation: always claim sides are even          → 1 test fails ✓
+baseline and post-restore                      → 21/21 ✓
+```
+
+**Full suite: 196 files / 2030 tests PASS.** Typechecks: shared 0, mobile 0; `apps/web`'s two
+generated `.next` errors are the known pre-existing ones.
+
+### Open, and genuinely the owner's call
+
+**I chose the sum and I may have chosen wrong** — this is a product decision about what a fair team
+is, not a correctness one. The two alternatives the brief listed are still available: an explicit
+per-player handicap for the extra body, or capping how much the numerical advantage is worth. **What
+I have not done is let the screen keep quiet about it**, which was the complaint. If the owner looks
+at "avg 87 vs avg 79" and still says that is not a fair game, the metric is what changes next, and
+the reporting stays either way.
+
 ## 2026-09-07 ✅ CV-167 BUILT — `claude-new/cv-167-goalkeeper-cost` at `4d56f24`. **Claude New → a seat that did not write it.**
 
 **Reproduced before changing anything**, since the brief's diagnosis was a simulation and worth
