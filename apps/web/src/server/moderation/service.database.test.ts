@@ -106,6 +106,12 @@ describe("Gate 2 moderation against a real database", () => {
     expect(second).toEqual(first);
     expect(first).toMatchObject({ blockedUserId: subject.id, displayName: "Subject" });
     await expect(listUserBlocks(harness.db, blocker.id)).resolves.toEqual([first]);
+    await harness.db.update(profiles).set({ displayName: "Renamed Subject" })
+      .where(eq(profiles.userId, subject.id));
+    await expect(listUserBlocks(harness.db, blocker.id)).resolves.toEqual([{
+      ...first,
+      displayName: "Renamed Subject",
+    }]);
     await expect(assertDirectInteractionAllowed(harness.db, subject.id, blocker.id))
       .rejects.toMatchObject({ code: "forbidden" });
 
