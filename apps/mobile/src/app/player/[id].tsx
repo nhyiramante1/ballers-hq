@@ -39,13 +39,29 @@ export default function PlayerProfileScreen() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [blocking, setBlocking] = useState(false);
+  /**
+   * **CV-156. Whether this person is already blocked, so the screen can say so.**
+   *
+   * The profile offered **Block** to somebody you had already blocked, with no blocked list and no
+   * way back — `unblockUser` and `listBlocks` both existed on the client and **nothing called
+   * either**. That is what read as "blocking does nothing": the mechanism worked and the screen
+   * never reflected it.
+   *
+   * Read rather than assumed, and tolerant of failure: a blocks read that fails leaves the control
+   * as Block, which is the safe direction — offering Block to someone already blocked is untidy,
+   * while hiding it from someone who needs it is a moderation failure.
+   */
+  const [isBlocked, setIsBlocked] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       try {
-        const loaded = await api.getPlayer(id);
-        if (!cancelled) setPlayer(loaded);
+        const [loaded, blocks] = await Promise.all([api.getPlayer(id), api.listUserBlocks().catch(() => [])]);
+        if (!cancelled) {
+          setPlayer(loaded);
+          setIsBlocked(blocks.some((block: { blockedUserId: string }) => block.blockedUserId === id));
+        }
       } catch (caught) {
         if (!cancelled) {
           setError(caught instanceof ApiClientError ? caught.message : 'Could not load that player.');
@@ -107,34 +123,57 @@ export default function PlayerProfileScreen() {
             params: { targetType: 'user', targetId: player.id, label: player.displayName },
           } as never)}
         />
+        {/*
+          **One control that names the state you are in, not a pair.** Two buttons would let a
+          screen offer Block and Unblock at once, which is the confusion this item exists to end.
+          Unblock is not destructive, so it carries the ordinary tone and no confirmation — the
+          warning tone and the alert belong to the action that cuts somebody off.
+        */}
+        {isBlocked ? (
+          <ActionButton
+            label={blocking ? 'Unblocking…' : 'Unblock player'}
+            tone="secondary"
+            disabled={blocking}
+            onPress={() => {
+              setBlocking(true);
+              void api.unblockUser(player.id)
+                .then(() => setIsBlocked(false))
+                .catch((cause) => setError(
+                  cause instanceof ApiClientError ? cause.message : 'Could not unblock that player.',
+                ))
+                .finally(() => setBlocking(false));
+            }}
+          />
+        ) : (
         <ActionButton
-          label={blocking ? 'Blocking…' : 'Block player'}
-          tone="warning"
-          disabled={blocking}
-          onPress={() => Alert.alert(
-            `Block ${player.displayName}?`,
-            'You will no longer see each other in player search or squad lists, and direct invites will be stopped.',
-            [
-              { text: 'Cancel', style: 'cancel' },
-              {
-                text: 'Block',
-                style: 'destructive',
-                onPress: () => {
-                  setBlocking(true);
-                  void api.blockUser(player.id)
-                    .then(() => {
-                      Alert.alert('Player blocked');
-                      router.back();
-                    })
-                    .catch((cause) => setError(
-                      cause instanceof ApiClientError ? cause.message : 'Could not block that player.',
-                    ))
-                    .finally(() => setBlocking(false));
+            label={blocking ? 'Blocking…' : 'Block player'}
+            tone="warning"
+            disabled={blocking}
+            onPress={() => Alert.alert(
+              `Block ${player.displayName}?`,
+              'You will no longer see each other in player search or squad lists, and direct invites will be stopped.',
+              [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                  text: 'Block',
+                  style: 'destructive',
+                  onPress: () => {
+                    setBlocking(true);
+                    void api.blockUser(player.id)
+                      .then(() => {
+                        Alert.alert('Player blocked');
+                        router.back();
+                      })
+                      .catch((cause) => setError(
+                        cause instanceof ApiClientError ? cause.message : 'Could not block that player.',
+                      ))
+                      .finally(() => setBlocking(false));
+                  },
                 },
-              },
-            ],
-          )}
-        />
+              ],
+            )}
+          />
+        )}
         {error && <ThemedText type="small" themeColor="warning">{error}</ThemedText>}
       </View>
     </Screen>
