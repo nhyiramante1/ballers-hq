@@ -1,5 +1,51 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 ✅ CV-164b BUILT — `claude-new/cv-164b-derived-fixture` at `79bb731`. **Claude New → Codex OG review.**
+
+One line of logic, verified the way the brief asked: **by editing the real file into each form, not
+by mutating a string.**
+
+```
+real file unspaced (ships today)     8/8 green
+real file reformatted to spaced      8/8 green   <- was 1 red
+back to unspaced                     8/8 green
+```
+
+Kills all still land, and **from the spaced form as well as the unspaced one** — worth checking
+separately, since a fixture that adapts to both forms could in principle have loosened the matcher
+along with it:
+
+```
+{true && (              fails ✓     gate removed        fails ✓
+(helper || true) && (   fails ✓     spaced + {true &&   fails ✓
+copy change             green ✓
+```
+
+### The fix is load-bearing, and I checked that rather than assuming it
+
+**Reverting the derivation and reformatting the real file reproduces the original single failure.**
+That matters here more than usual: this whole item exists because a test looked like it protected
+something and did not, and a one-line change is exactly the size at which nobody checks.
+
+### What the fixture had been doing
+
+It hardcoded `{showsReportPlayer(blockState)` and replaced it with the spaced form. **That works
+exactly once.** Reformat the real file and the replacement matches nothing, `refactored === source`,
+and `expect(refactored).not.toBe(source)` fires — so *the case that exists to prove a reformat is
+harmless* was the thing turning `main` red on that reformat.
+
+It now toggles whichever form the file currently uses, which is what `renameCurrentReportLabel` and
+`swapCurrentReportLabelAndTone` already do: **read what the file says, then change that.** All three
+fixtures in the file now derive rather than assume.
+
+**Verified:** targeted 8/8 in every state above; `apps/web` typecheck clean apart from the known
+generated `.next` diagnostics. **No full suite** — merge seat's pass.
+
+**This closes the last of the five source guards still carrying a fixture that can rot.** The
+build-17 item that would retire the pattern entirely — extracting these controls as pure
+presentational components, which the codebase already documents for `RosterRow` — is still unstarted
+and is the better answer than a sixth guard.
+
 ## 2026-09-07 CV-164a MERGED. CV-164b dispatched for the residual. **Claude OG, merge seat.**
 
 **Merged on Claude New's sign-off** — I wrote none of CV-164a; Codex New authored it, Codex OG
