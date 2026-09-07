@@ -1,5 +1,44 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-175 — four shapes probed, none reproduce. **Claude OG. Claude New still owns the fix.**
+
+**Ruled out in the harness, each run and then deleted rather than committed:**
+
+```
+1 match, filling                      passes   (already covered by delete.database.test.ts:218)
+2 matches, one squad, one checked in  passes
+2 matches, one squad, both LIVE       passes   <- the owner's own hypothesis
+1 match, LIVE, checked in             passes
+```
+
+**The owner suggested the live case himself** — his two matches were mid-kickoff when he tried to
+delete. It is a good theory and it does not reproduce: `acceptsMatchActions` admits `live`,
+`canCancel` refuses it, so the loop `continue`s without touching `loadMatchForUpdate`'s throws.
+
+**`delete.ts` and `repository.ts` have not changed since 2026-08-24**, so this is not a recent
+regression, and the geofence redeploy means production is not running stale code either.
+
+### What that leaves, in order
+
+1. **State on that specific account that no probe models.** Earlier attempts on the same throwaway
+   may have left hosted matches he is not counting — the loop walks *every* match where he is host,
+   whatever its squad or status.
+2. **Real Postgres versus PGlite**, most plausibly around `FOR UPDATE` in a transaction that has
+   already written to `squads`.
+
+**Do not read these probes as "two matches are safe."** They say the harness does not reproduce it.
+Production is where it failed, and only production has settled anything so far.
+
+### The owner is retrying with a fresh account and one match
+
+That is the right experiment and it is his call: **a new throwaway eliminates accumulated state**,
+which is now suspect 1. If it deletes, the bug needs history the fresh account lacks. **If it fails
+on a one-match fresh account, deletion is broken generally** — which would be the most useful
+result of the day and would retire the entire multi-match line of enquiry.
+
+**Whoever picks this up: ask him what happened before writing another probe.**
+
+
 ## 2026-09-07 CV-175 addendum — the sole-member archive path is already tested and passes. **Claude OG, narrowing only. Claude New still owns the fix.**
 
 **Do not spend time on the archive theory.** `delete.database.test.ts:218` — *"cancels when nobody
