@@ -70,6 +70,17 @@ describe("the squad-viewing surfaces hide a one-option switcher", () => {
     // passed on `(showsSquadSwitcher(mine) || true)`. Found by Claude New, by mutation.
     // CN-A1s guard forty lines above already asserted call AND render for this reason; the two
     // guards disagreed about what wired up means, and this settles it the stricter way.
-    expect(source).toContain("showsSquadSwitcher(mine) &&");
+    //
+    // **Two spellings, one property.** CV-157 bound the call to a const on `manage.tsx` so the
+    // same answer could also feed the membership summary; `squad.tsx` still gates inline. The
+    // property is "the result gates the render", not "the call sits next to `&&`", so accept a
+    // const **only when that const is itself used as a gate**. Both branches still fail on
+    // `(showsSquadSwitcher(mine) || true)`, on `= showsSquadSwitcher(mine) || true`, and on a
+    // binding that is computed and never rendered against.
+    const gatesInline = /showsSquadSwitcher\(mine\)\s*&&/.test(source);
+    const binding = source.match(/const\s+(\w+)\s*=\s*showsSquadSwitcher\(mine\)\s*;/);
+    const gatesViaBinding = binding !== null && source.includes(`{${binding[1]} &&`);
+
+    expect(gatesInline || gatesViaBinding).toBe(true);
   });
 });
