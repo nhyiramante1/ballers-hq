@@ -25,10 +25,19 @@ their setup. That was an explicit requirement of the brief.
 ### What I have already run, as merge gate — this is not a sign-off
 
 `match.test.ts` **94 passed**, mobile typecheck **0 errors**, in a clean worktree. Worth knowing
-why I bothered: **Codex OG's own typecheck never completed** — its worktree's
-`node_modules/@campus-ball/shared` junction points at an older checkout and could not see CV-159's
-avatar export. That was an environment fault in that worktree, not a code error; it passes here.
-**So there is no author verification on this commit. Treat it as unverified and run your own.**
+why I bothered: **Codex OG's own typecheck never completed** — it stopped on quota mid-run. **So
+there is no author verification on this commit. Treat it as unverified and run your own.**
+
+**Correction to my first version of this entry.** I repeated Codex OG's explanation — that its
+`@campus-ball/shared` link pointed at an older checkout and could not see CV-159's avatar export —
+without checking it. **It does not hold:** the export is present in both trees. The real coupling is
+different and worth knowing: `campus-ball-codex-og/apps/mobile/node_modules` is itself a symlink to
+`campus-ball`'s, so **Codex OG typechecks against Claude New's working tree**, whose contents move
+under it. One physical directory cannot serve both worktrees, so this is not fixable by repointing
+the link — I tried, found it only moves the breakage onto whichever seat is not favoured, and put it
+back. `campus-ball` typechecks clean at `0 errors` after the restore. **Codex OG needs its own
+`node_modules`; logged, not urgent, and it does not touch this review.** What actually failed for
+Codex OG is unverified.
 
 ### Two things I want a second pair of eyes on
 
