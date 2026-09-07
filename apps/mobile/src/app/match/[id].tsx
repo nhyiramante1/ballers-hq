@@ -24,6 +24,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { canShareMatch } from '@/lib/share-match';
 import { loadFailureMessage } from '@/view-models/load-failure';
 import { starsAsTenScale } from '@/view-models/rating';
+import { raterCountCopy } from '@/view-models/received-rating';
 import { addPlayerAvailability, attendanceReview, canRemovePlayer } from '@campus-ball/shared/match-rules';
 import { acceptsActions, canApproveGuest, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, separateRoster, showsPreMatchSections, showsRejoinPrompt, playedOnLabel } from '@/view-models/match';
 
@@ -258,7 +259,8 @@ export default function MatchDetailScreen() {
 
         **Names without numbers, which is the shape the contract already chose.** `raterNames` is
         a sorted list and the average is a single figure — there is no per-rater breakdown to show,
-        and building one would undo the anonymity the whole rating design is built on.
+        and building one would undo the anonymity the whole rating design is built on. CV-161 moves
+        that list behind an explicit tap so ten names do not become a paragraph in this long screen.
       */}
       {match.ratingReceived && (
         <Section title="Your ratings">
@@ -276,8 +278,13 @@ export default function MatchDetailScreen() {
             <>
               <ThemedText type="title">{starsAsTenScale(match.ratingReceived.averageStars).toFixed(1)} / 10</ThemedText>
               <ThemedText themeColor="textSecondary">
-                {`Rated by ${match.ratingReceived.raterNames.join(', ')}.`}
+                {raterCountCopy(match.ratingReceived.raterNames)}
               </ThemedText>
+              <ActionButton
+                label="See who rated you"
+                tone="secondary"
+                onPress={() => router.push(`/ratings-received/${match.id}` as never)}
+              />
             </>
           )}
         </Section>
