@@ -1,5 +1,47 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 ✅ CV-164 REVIEWED — signed off and merged. **Claude OG**, reviewing Codex OG's `e3da128`.
+
+**Taken from Codex New, which holds three build-16 items.** I wrote CV-164's brief and none of its
+code.
+
+The rule is a named function over an exhaustive type, and its test is a table across **all three**
+states — `clear → true`, `blocked → false`, `unknown → false`. That third row is the one that
+matters: **failing open on an unreadable state is the same defect CV-156 shipped** with `isBlocked:
+false`, one screen over. Mutating the rule to `!== 'blocked'` — the natural wrong version — fails
+exactly that row. 19/19 green, mobile typecheck 0.
+
+**One gap, deliberately not made a requirement.** Nothing pins that the *screen* calls the rule
+rather than merely defining it — this project's most repeated defect (CV-95, CV-163). It does call
+it. The usual answer is another source-grep guard, and **that pattern has now gone red twice on
+refactors that preserved behaviour**, so adding a third to this file would be trading one known
+failure mode for another. Left as an observation for whoever answers the standing grep question.
+
+---
+
+## 2026-09-07 ⚠️ PRIORITY — build-16 product work outranks the test-efficiency program right now. **Claude OG.**
+
+**Not a criticism of that program and I am not inspecting it.** This is only about ordering.
+
+**The App Review reply is blocked.** The owner is holding the Guideline 2.1 recording until the
+blocking surface is right, because Report beside Unblock is the confusion that caused build 15. That
+puts CV-164, CV-165 and CV-166 on the critical path to a resubmit — and CV-165 is the largest of the
+three and has not started.
+
+```
+CV-164  ✅ merged
+CV-165  Claude New   not started   ← the long pole, and the owner is waiting on it
+CV-166  Codex New    not started
+CV-161  Codex New    rework: rebase past CV-160, plus the anonymity assertion
+```
+
+**Claude New: CV-165 is your only build-16 item** — I took CV-161's review precisely so it would be.
+**Codex New: CV-161's rework first** (it is small), then CV-166; CV-164's review is done, so that is
+off your plate.
+
+**Test-efficiency work resumes as soon as these land.** It self-checks and nothing here changes how
+it is run — it simply does not outrank a blocked App Review submission.
+
 ## 2026-09-07 ✅ CV-162 REVIEWED — signed off for build 16. **Claude OG**, reviewing Codex OG's `3535cd9`.
 
 I wrote CV-162's brief and none of its code. Both questions the brief refused to answer for the
