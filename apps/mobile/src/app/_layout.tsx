@@ -2,6 +2,7 @@ import { useFonts } from 'expo-font';
 import { DarkTheme, router, Stack, ThemeProvider, usePathname } from 'expo-router';
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { PushRegistration } from '@/components/push-registration';
 import { NotificationRuntime } from '@/components/notification-runtime';
@@ -48,6 +49,15 @@ function ExperienceRoot() {
   }, [checkingSession, mode, pathname]);
 
   return (
+    /**
+     * **CV-170. `react-native-gesture-handler` requires exactly one root view, at the app root.**
+     *
+     * `FormationPitch` draws every player marker with a `GestureDetector`, and it is rendered from
+     * **two** places: `lineup/[id].tsx`, which wrapped itself, and `match/[id].tsx`, which did not.
+     * The library's check is `__DEV__`-only, so production never threw — it silently ran markers
+     * whose gestures were not registered. A development build is the only thing that surfaces it.
+     */
+    <GestureHandlerRootView style={styles.root}>
     <View style={styles.root}>
       <View
         style={styles.root}
@@ -87,6 +97,7 @@ function ExperienceRoot() {
         </View>
       )}
     </View>
+    </GestureHandlerRootView>
   );
 }
 
