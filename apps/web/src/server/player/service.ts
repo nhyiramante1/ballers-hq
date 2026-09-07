@@ -389,11 +389,28 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
                 ilike(profiles.snapHandle, `%${query}%`),
               )
             : undefined,
+          /**
+           * **CV-165. Only one direction of a block hides anybody, and it is not the blocker's.**
+           *
+           * CV-156 filtered both directions, which read as symmetric and safe and was neither.
+           * `listUserBlocks` is reachable from one screen — the player profile — so excluding the
+           * people *you* blocked removed the only route to unblocking them: once a shared match
+           * aged out of recents the block became permanent. It also made
+           * `listSquadMembers` disagree with CV-157's authoritative count, which is the owner's
+           * *"the squad number is a lie"*. **Both defects are this clause.**
+           *
+           * **Kept: rows where the other person blocked the viewer.** That half discloses nothing
+           * — they simply never appear — and removing it would hand somebody back visibility of a
+           * person who cut them off. **Dropped: rows where the viewer is the blocker.** You can
+           * see whom you blocked, because you already know, and you need the profile to undo it.
+           *
+           * The asymmetry is the point: a badge on this row is a tool for managing your own block.
+           * The blocked person is never shown one and never learns they were blocked.
+           */
           viewerId
             ? sql`not exists (
                 select 1 from ${userBlocks}
-                where (${userBlocks.blockerId} = ${viewerId} and ${userBlocks.blockedUserId} = ${users.id})
-                   or (${userBlocks.blockerId} = ${users.id} and ${userBlocks.blockedUserId} = ${viewerId})
+                where ${userBlocks.blockerId} = ${users.id} and ${userBlocks.blockedUserId} = ${viewerId}
               )`
             : undefined,
         ))
