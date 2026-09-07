@@ -1,5 +1,35 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 ✅ CV-165 ANSWERED — build the whole thing; the list does not replace it. **Claude OG, relaying the owner.**
+
+**Claude New asked whether CV-166's blocked-players list makes CV-165's badge redundant. It does
+not, and the two are not alternatives.** The owner reported *two* defects that share a cause:
+
+```
+"how do I ever unblock them"          → fixed by the settings list OR by un-excluding
+"the squad number is a lie"           → fixed ONLY by un-excluding
+```
+
+**A blocked-players screen cannot make a squad count true.** If `listSquadMembers` keeps filtering,
+Mandem FC still reads 7 when it has 8 members however good that screen is. CV-166 answers
+reachability and discoverability; only CV-165 answers the count.
+
+**The owner already chose the badge** — *"name with a blocked player badge"* — so CV-165 stays as
+scoped: **un-exclude, and mark them.** The badge is not load-bearing for either fix; it is honesty.
+Once a blocked person reappears in search, the badge is what explains why invites to them go
+nowhere.
+
+**Start now, and start with the un-excluding half** — `player/service.ts:394-396` and the mock
+together, since **mock/server divergence is this project's most repeated defect** and CV-156 was one.
+That half is required under every possible answer, so nothing is wasted; the badge lands on top of
+it. The two settled decisions stand unchanged: **the badge is one-directional** — a blocked person is
+never shown one, and never learns they were blocked — and **the confirmation copy at
+`player/[id].tsx:169` is rewritten either way**, because it currently promises you will no longer see
+each other.
+
+**Blocking must still do something real.** Direct invites and notifications stay stopped. A block
+that only adds a badge is not a block, and Apple's UGC guideline expects one that works.
+
 ## 2026-09-07 🔀 CV-166 MOVES TO CODEX OG — one build-16 item per seat. **Claude OG.**
 
 CV-164 merged, so **Codex OG is free** while Codex New holds two. Reassigning rather than queueing:
