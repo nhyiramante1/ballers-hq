@@ -624,6 +624,8 @@ export type UpdateModerationReportInput = z.infer<typeof updateModerationReportI
 
 export const userBlockSchema = z.object({
   blockedUserId: id,
+  /** Current display name, so block management never depends on discovery visibility. */
+  displayName: z.string(),
   createdAt: isoDateTime,
 });
 export type UserBlock = z.infer<typeof userBlockSchema>;

@@ -1,4 +1,4 @@
-import type { MyProfile } from '@campus-ball/shared/contract';
+import type { MyProfile, UserBlock } from '@campus-ball/shared/contract';
 import {
   COMMUNITY_STANDARDS_URL,
   COPYRIGHT_URL,
@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Linking, StyleSheet, Switch, View } from 'react-native';
 
 import { ProfileFields } from '@/components/account/profile-fields';
+import { BlockedPlayersSection } from '@/components/account/blocked-players-section';
 import {
   accountControls,
   profileFormErrors,
@@ -73,6 +74,10 @@ export default function AccountScreen() {
   const [notificationSaving, setNotificationSaving] = useState(false);
   const [visibilitySaving, setVisibilitySaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [blocks, setBlocks] = useState<UserBlock[]>([]);
+  const [blocksLoading, setBlocksLoading] = useState(true);
+  const [unblockingUserId, setUnblockingUserId] = useState<string | null>(null);
+  const [blocksError, setBlocksError] = useState<string | null>(null);
 
   const errors = form ? profileFormErrors(form) : [];
   const update = player && form ? profileUpdateFrom(player, form) : null;
@@ -125,15 +130,25 @@ export default function AccountScreen() {
 
   const load = useCallback(async () => {
     try {
-      const loaded = await api.me();
-      setPlayer(loaded);
-      setForm(profileFormFrom(loaded));
+      const [profileResult, blocksResult] = await Promise.allSettled([
+        api.me(),
+        api.listUserBlocks(),
+      ]);
+      if (profileResult.status === 'rejected') throw profileResult.reason;
+      setPlayer(profileResult.value);
+      setForm(profileFormFrom(profileResult.value));
+      if (blocksResult.status === 'fulfilled') {
+        setBlocks(blocksResult.value);
+      } else {
+        setBlocksError('Could not load blocked players. Reopen Account to try again.');
+      }
     } catch (cause) {
       // Nothing to show and nothing to sign out of. Return to the neutral real/demo choice;
       // assuming they want another sign-in is the legacy path this boundary removes.
       if (isSignedOut(cause)) leaveToChoices();
     } finally {
       setLoading(false);
+      setBlocksLoading(false);
     }
   }, [api, leaveToChoices]);
 
@@ -192,6 +207,25 @@ export default function AccountScreen() {
       await Linking.openURL(url);
     } catch {
       setError('Could not open that page. Check your connection and try again.');
+    }
+  }
+
+  async function unblock(block: UserBlock) {
+    if (unblockingUserId !== null) return;
+    setUnblockingUserId(block.blockedUserId);
+    setBlocksError(null);
+    try {
+      await api.unblockUser(block.blockedUserId);
+      setBlocks((current) => current.filter(
+        (candidate) => candidate.blockedUserId !== block.blockedUserId,
+      ));
+    } catch (cause) {
+      if (isSignedOut(cause)) { leaveToChoices(); return; }
+      setBlocksError(cause instanceof ApiClientError
+        ? cause.message
+        : `Could not unblock ${block.displayName}.`);
+    } finally {
+      setUnblockingUserId(null);
     }
   }
 
@@ -328,6 +362,16 @@ export default function AccountScreen() {
             <ThemeToggle />
           </View>
         </View>
+      )}
+
+      {player && (
+        <BlockedPlayersSection
+          blocks={blocks}
+          loading={blocksLoading}
+          pendingUserId={unblockingUserId}
+          error={blocksError}
+          onUnblock={(block) => { void unblock(block); }}
+        />
       )}
 
       <View style={styles.help}>

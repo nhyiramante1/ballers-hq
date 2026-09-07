@@ -587,9 +587,20 @@ function distanceMetres(lat1: number, lng1: number, lat2: number, lng2: number):
   return 6_371_000 * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
 }
 
-export function createMockApi(seed: MockState = createFixtureState()): MockMatchApi {
+type MockApiOptions = {
+  /** Existing rows may carry an old name; reads resolve identity from the live player fixture. */
+  userBlocks?: readonly UserBlock[];
+};
+
+export function createMockApi(
+  seed: MockState = createFixtureState(),
+  options: MockApiOptions = {},
+): MockMatchApi {
   const moderationReports: ModerationReport[] = [];
-  const blockedUsers: UserBlock[] = [];
+  const blockedUsers: Array<Omit<UserBlock, 'displayName'>> = (options.userBlocks ?? []).map((block) => ({
+    blockedUserId: block.blockedUserId,
+    createdAt: block.createdAt,
+  }));
   const state = cloneState(seed);
   let idCounter = 0;
 
@@ -1450,21 +1461,28 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
     },
 
     async listUserBlocks() {
-      return copy(blockedUsers);
+      return copy(blockedUsers.flatMap((block) => {
+        const blockedPlayer = state.players.find((player) => player.id === block.blockedUserId);
+        return blockedPlayer ? [{ ...block, displayName: blockedPlayer.displayName }] : [];
+      }));
     },
 
     async blockUser(userId) {
       if (userId === state.currentUserId) {
         throw new ApiClientError("validation_failed", "You cannot block yourself");
       }
-      if (!state.players.some((player) => player.id === userId)) {
+      const blockedPlayer = state.players.find((player) => player.id === userId);
+      if (!blockedPlayer) {
         throw new ApiClientError("not_found", "Player not found");
       }
       const existing = blockedUsers.find((block) => block.blockedUserId === userId);
-      if (existing) return copy(existing);
-      const block = { blockedUserId: userId, createdAt: state.now.toISOString() };
+      if (existing) return copy({ ...existing, displayName: blockedPlayer.displayName });
+      const block = {
+        blockedUserId: userId,
+        createdAt: state.now.toISOString(),
+      };
       blockedUsers.push(block);
-      return copy(block);
+      return copy({ ...block, displayName: blockedPlayer.displayName });
     },
 
     async unblockUser(userId) {

@@ -118,6 +118,9 @@ export async function blockUser(
     throw new ApiError("validation_failed", "You cannot block yourself");
   }
   await assertReportTargetExists(db, "user", args.blockedUserId);
+  const [blockedProfile] = await db.select({ displayName: profiles.displayName }).from(profiles)
+    .where(eq(profiles.userId, args.blockedUserId));
+  if (!blockedProfile) throw new Error("Blocked player profile not found");
   const now = args.now ?? new Date();
   const inserted = await db.insert(userBlocks).values({
     blockerId: args.blockerId,
@@ -129,7 +132,11 @@ export async function blockUser(
     eq(userBlocks.blockedUserId, args.blockedUserId),
   )))[0];
   if (!row) throw new Error("User block insert returned no row");
-  return { blockedUserId: row.blockedUserId, createdAt: row.createdAt.toISOString() };
+  return {
+    blockedUserId: row.blockedUserId,
+    displayName: blockedProfile.displayName,
+    createdAt: row.createdAt.toISOString(),
+  };
 }
 
 export async function unblockUser(
@@ -143,11 +150,17 @@ export async function unblockUser(
 }
 
 export async function listUserBlocks(db: Db, blockerId: string): Promise<UserBlock[]> {
-  const rows = await db.select().from(userBlocks)
+  const rows = await db.select({
+    blockedUserId: userBlocks.blockedUserId,
+    displayName: profiles.displayName,
+    createdAt: userBlocks.createdAt,
+  }).from(userBlocks)
+    .innerJoin(profiles, eq(profiles.userId, userBlocks.blockedUserId))
     .where(eq(userBlocks.blockerId, blockerId))
     .orderBy(desc(userBlocks.createdAt));
   return rows.map((row) => ({
     blockedUserId: row.blockedUserId,
+    displayName: row.displayName,
     createdAt: row.createdAt.toISOString(),
   }));
 }

@@ -24,9 +24,32 @@ describe('mock moderation', () => {
     const first = await api.blockUser(targetId);
     const second = await api.blockUser(targetId);
     expect(second).toEqual(first);
+    expect(first.displayName).toBe(
+      state.players.find((player) => player.id === targetId)?.displayName,
+    );
     expect(await api.listUserBlocks()).toEqual([first]);
 
     await api.unblockUser(targetId);
     expect(await api.listUserBlocks()).toEqual([]);
+  });
+
+  it('resolves a blocked player name from the current player record', async () => {
+    const state = createFixtureState();
+    const target = state.players.find((player) => player.id !== state.currentUserId)!;
+    const blockedAt = target.displayName;
+    target.displayName = 'Renamed Person';
+    const api = createMockApi(state, {
+      userBlocks: [{
+        blockedUserId: target.id,
+        displayName: blockedAt,
+        createdAt: '2026-09-07T12:00:00.000Z',
+      }],
+    });
+
+    await expect(api.listUserBlocks()).resolves.toEqual([{
+      blockedUserId: target.id,
+      displayName: 'Renamed Person',
+      createdAt: '2026-09-07T12:00:00.000Z',
+    }]);
   });
 });
