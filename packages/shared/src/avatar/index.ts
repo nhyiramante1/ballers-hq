@@ -47,6 +47,23 @@ export function demoAvatarUrl(avatar: DemoAvatar): string {
   return `${DEMO_AVATAR_PREFIX}${avatar}`;
 }
 
+/**
+ * **Whether this is a demo reference at all, recognised or not — CV-159, second pass.**
+ *
+ * `demoAvatarFromUrl` answers a narrower question: *which* demo avatar, `null` for an id this
+ * build does not know. Using it as the fallback guard therefore protected only the case the
+ * compiler already makes impossible — `DEMO_AVATAR_ART` is `Record<DemoAvatar, unknown>` and
+ * `PLAYER_AVATARS` carries a `satisfies` clause, so a recognised id with no asset cannot exist —
+ * while an **unrecognised** id, which is the case that can genuinely occur, still fell through to
+ * a URI loader and drew the blank circle.
+ *
+ * The prefix is the honest test: anything wearing the private scheme has no network meaning,
+ * whether or not this build knows the name after it.
+ */
+export function isDemoAvatarUrl(avatarUrl: string | null): boolean {
+  return avatarUrl !== null && avatarUrl.startsWith(DEMO_AVATAR_PREFIX);
+}
+
 export function demoAvatarFromUrl(avatarUrl: string | null): DemoAvatar | null {
   if (avatarUrl === null || !avatarUrl.startsWith(DEMO_AVATAR_PREFIX)) return null;
   const candidate = avatarUrl.slice(DEMO_AVATAR_PREFIX.length);
