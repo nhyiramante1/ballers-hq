@@ -1,5 +1,41 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-170 — device evidence landed, and a working-practice fix. **Claude OG.**
+
+**The owner confirmed on device**, so the hold I put on CV-170's sign-off is lifted:
+
+- **The formation card renders on a match screen.** The red box is gone.
+- **CV-169 is confirmed too** — *"now the block shows up instantly"*. That had never actually been
+  tested: the first three attempts were measuring build 15's JS.
+
+`785a208` on the same branch adds both to `DEVICE_PASS.md`, plus the gesture checks, which **only a
+development build can run.**
+
+### I broke the owner's running app, and the cause is structural rather than careless
+
+After committing CV-170 to a branch I checked `main` back out to update this board. **Metro serves
+the working tree**, so that checkout silently removed the fix from under a live app and the red box
+returned mid-session.
+
+**A merge seat switches branches constantly; a dev server needs the tree to hold still.** Those are
+incompatible in one worktree, and no amount of care fixes it.
+
+```
+campus-ball-og         parked on the branch Metro serves   <- do not switch this
+campus-ball-og-board   main, for board and merge work      <- new
+```
+
+**Every seat should assume the owner may have Metro pointed at a worktree.** If you are about to
+change branches in one, check whether it is being served first.
+
+### CV-170 still needs its reviewer
+
+Unchanged: I wrote it, so I cannot sign it off or merge it. The two things I could not check myself
+still stand — whether wrapping the root shifts any layout, and whether a `GestureDetector` or
+`Gesture.` usage exists outside both roots. **The device evidence answers "does it work", not
+"is it complete".**
+
+
 ## 2026-09-07 CV-170 — gestures were never registered on the match screen. **CLAUDE OG authored it; it needs a reviewer.**
 
 **Found the first time a development build ran**, minutes after install. The owner's red box:
