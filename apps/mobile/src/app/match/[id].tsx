@@ -238,6 +238,49 @@ export default function MatchDetailScreen() {
           <ActionButton label="Rate players" onPress={() => router.push(`/rate/${match.id}` as never)} />
         </Section>
       )}
+      {/**
+        **CV-154 — the ratings you were given, rendered for the first time.**
+
+        `ratingReceived` has been computed on the server (`match/service.ts`), computed identically
+        in the mock, and carried in the contract since CV-37. **Every client read it as `null` and
+        no screen rendered it**, so the average you were given and the names of everyone who rated
+        you were calculated, sent to the device, and discarded. This is §12's unreachable-code rule
+        for the fourth time — after CV-72, CV-68 and CV-77 — and the longest-lived of them.
+
+        **All three states render, deliberately.** Handling only `revealed` would leave the same
+        hole in a new place: `pending` and `not_enough` are the states a real person spends most of
+        their time in, and a section that vanishes cannot explain why.
+
+        **`not_enough` never says how many rated you.** `MIN_RATERS_TO_APPLY` is 3 so a rating
+        cannot be traced to a person; "one more and it shows" would leak exactly what the
+        threshold protects. It says the figure is withheld and stops there.
+
+        **Names without numbers, which is the shape the contract already chose.** `raterNames` is
+        a sorted list and the average is a single figure — there is no per-rater breakdown to show,
+        and building one would undo the anonymity the whole rating design is built on.
+      */}
+      {match.ratingReceived && (
+        <Section title="Your ratings">
+          {match.ratingReceived.status === 'pending' && (
+            <ThemedText themeColor="textSecondary">
+              Hidden until everyone has had their say.
+            </ThemedText>
+          )}
+          {match.ratingReceived.status === 'not_enough' && (
+            <ThemedText themeColor="textSecondary">
+              Too few people rated this match to show a figure without saying who gave what.
+            </ThemedText>
+          )}
+          {match.ratingReceived.status === 'revealed' && (
+            <>
+              <ThemedText type="title">{match.ratingReceived.averageStars.toFixed(1)} / 5</ThemedText>
+              <ThemedText themeColor="textSecondary">
+                {`Rated by ${match.ratingReceived.raterNames.join(', ')}.`}
+              </ThemedText>
+            </>
+          )}
+        </Section>
+      )}
       {/* Above the RSVP section on purpose — the record of what happened belongs before
           the now-closed controls that used to decide it, not after them. */}
       {review && (

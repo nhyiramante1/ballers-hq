@@ -103,6 +103,20 @@ export type MockState = {
    * could be built against behaviour the server refuses.
    */
   deletedUserIds: string[];
+  /**
+   * **CV-154. When each match's ratings were revealed, keyed by match id.**
+   *
+   * **This exists because the mock disagreed with the server about what "revealed" means.** The
+   * server asks `matches.ratingsRevealedAt !== null` — a timestamp that has nothing to do with
+   * status. The mock asked `status === "settled"`, and **no home list renders a settled match**:
+   * `orderMatches` drops everything `isFinished` and `recentMatches` admits `completed` only. So
+   * a revealed rating was reachable in production and unreachable in the demo, for a reason that
+   * looked like product design and was actually a fixture detail.
+   *
+   * Mirrors the server's column rather than approximating it, so the two cannot drift again.
+   * `MatchDetail` is the wire type and carries no such field, which is why this sits on the state.
+   */
+  ratingsRevealedAt: Record<string, string>;
   pushTokens: MockPushToken[];
   ratings: MockRating[];
   /**
@@ -540,6 +554,7 @@ export function createFixtureState(anchor: Date = FIXTURE_ANCHOR): MockState {
     deletedUserIds: [],
     pushTokens: [],
     ratings: [],
+    ratingsRevealedAt: {},
     now: clock.now,
   };
 }
@@ -624,6 +639,29 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
     player.checkedInAt = new Date(completedKickoff.getTime() + (late ? 7 : -4) * 60_000).toISOString();
     player.attendance = late ? "late" : "present";
   }
+
+  /**
+   * **CV-154. The demo has been rated, so the received-ratings section has something to show.**
+   *
+   * `MIN_RATERS_TO_APPLY` is 3, so three raters is the fewest that reveals anything — and the
+   * fewest is the right number here, because it also exercises the boundary rather than sailing
+   * past it. They rate the viewer, not each other: this section is *your* ratings.
+   *
+   * **Deliberately on the completed match, not a settled one.** Reveal is a timestamp, not a
+   * status (see `ratingsRevealedAt` on `MockState`), and `completed` is the status Recent renders
+   * for 48 hours — so this is reachable by the same route a real person walks: Home → Recent →
+   * open the match.
+   */
+  const viewerId = state.currentUserId;
+  const raters = players.slice(1, 4);
+  state.ratings.push(...raters.map((rater, index) => ({
+    matchId: completedMatch.id,
+    raterId: rater.id,
+    rateeId: viewerId,
+    stars: [4, 4.5, 5][index] ?? 4,
+    overall: [80, 85, 90][index] ?? 80,
+  })));
+  state.ratingsRevealedAt[completedMatch.id] = new Date(completedKickoff.getTime() + 2 * HOUR).toISOString();
 
   state.matches = [
     checkInMatch,

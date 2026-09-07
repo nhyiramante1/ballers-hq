@@ -96,4 +96,27 @@ describe("the demo's squads are not named after the app", () => {
     expect(main?.handle).toBe(LEGACY_SQUAD_HANDLE);
     expect(main?.name).not.toBe(LEGACY_SQUAD_NAME);
   });
+
+  /**
+   * **CV-154.** The ratings you were given were computed on both server and mock and rendered by
+   * nothing. Reveal is a *timestamp*, not a status — the mock used to ask `status === "settled"`,
+   * and no home list renders a settled match, so the revealed state was unreachable in the demo
+   * while production reached it on `completed` matches Recent shows for 48 hours.
+   *
+   * The route this pins is the one a person walks: Home → Recent → open the completed match.
+   */
+  it("reveals the ratings the viewer received on the match Recent already lists", async () => {
+    const seed = createReviewFixtureState(ANCHOR);
+    const api = createMockApi(seed);
+    const matches = await api.listMatches();
+    const completed = matches.find((match) => match.status === "completed");
+
+    expect(completed && showsInRecent(completed, ANCHOR)).toBe(true);
+
+    const detail = await api.getMatch(completed!.id);
+    expect(detail.ratingReceived).toMatchObject({ status: "revealed" });
+    if (detail.ratingReceived?.status !== "revealed") throw new Error("expected a revealed result");
+    expect(detail.ratingReceived.raterNames).toHaveLength(3);
+    expect(detail.ratingReceived.averageStars).toBeGreaterThan(0);
+  });
 });
