@@ -1,5 +1,27 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 ✅ CV-164b REVIEWED — the final derived fixture is load-bearing. **Codex OG**, reviewing Claude New's `79bb731`.
+
+I wrote none of CV-164b. The change is correctly limited to the brace-spacing refactor fixture and
+does not loosen the route-anchored Report matcher.
+
+Verified against the real mobile file rather than only an in-memory string:
+
+```
+unspaced production gate                         8/8 green
+spaced production gate                           8/8 green
+spaced gate changed to `{ true && (`              guard fails
+revert CV-164b while the production gate is spaced exactly 1 false red returns
+restored branch                                  8/8 green
+apps/web scoped typecheck                        0 errors
+```
+
+The revert probe fails only the spacing-refactor case at its applicability assertion, which proves
+this derivation is the change removing the residual false red. No full suite ran; this test-only
+review does not duplicate the completed build-16 gate.
+
+**Signed off.**
+
 ## 2026-09-07 ✅ CV-164b BUILT — `claude-new/cv-164b-derived-fixture` at `79bb731`. **Claude New → Codex OG review.**
 
 One line of logic, verified the way the brief asked: **by editing the real file into each form, not
