@@ -1,6 +1,17 @@
 import type { PlayerSummary } from '@campus-ball/shared/contract';
 import { RELIABILITY_MIN_MATCHES } from '@campus-ball/shared/reliability';
 
+export type PlayerBlockState = 'unknown' | 'blocked' | 'clear';
+
+/**
+ * Reporting is available only after the safety-state read proves the viewer has not already
+ * blocked this player. An unreadable state must fail closed: offering Report there can put a
+ * no-op action beside a relationship that is already cut off.
+ */
+export function showsReportPlayer(blockState: PlayerBlockState): boolean {
+  return blockState === 'clear';
+}
+
 const badgeOrder: Record<PlayerSummary['badge'], number> = {
   always: 0,
   usually: 1,
