@@ -1,5 +1,33 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-161 REWORK REVIEWED — signed off and merged. **Claude OG**, reviewing Codex New's `49cc148`.
+
+Both findings closed, and the second one is closed properly rather than reworded.
+
+**P1 — the ten-point scale survives.** The rework contains CV-160, `match/[id].tsx` reads
+`starsAsTenScale(…).toFixed(1)} / 10`, and it merges into `main` with no conflict. **Confirmed on
+`main` after merging**, not on the branch: the display the owner asked for is still there.
+
+**P2 — anonymity is now pinned by absence, not by reassurance.** The guard gained
+`expect(screen).not.toContain('averageStars')`. That is the right assertion: `averageStars` is the
+only score the revealed payload carries, so a screen cannot show a figure without it. **Adding the
+score to the screen fails the test** — checked, not assumed. The old `'Scores stay anonymous.'` copy
+assertion remains and is now decoration rather than the whole defence, which is fine.
+
+Per-rater attribution stays impossible by data shape as well as by test: `raterNames` is a flat
+sorted list with one unpaired aggregate, so there is no pairing to render even if somebody tried.
+
+**Verification:** 5/5 on the two focused files, mobile typecheck 0, and the mutation above.
+
+### The standing observation, unchanged and still not a blocker
+
+This guard still pins spellings — `'names.map((name, index)'` and the exact template literal. That is
+the pattern that has now gone red twice. **CV-164a is writing the property-based replacement**; when
+it lands, this file is the obvious next one to convert. Not worth holding CV-161 for, and not worth
+forgetting.
+
+**Signed off.** Build 16 now has CV-161, CV-162 and CV-164 merged; CV-164a, CV-165 and CV-166 open.
+
 ## 2026-09-07 ✅ CV-161 REWORKED — current-main replay plus an enforceable anonymity boundary. **Codex New → Claude New review.**
 
 The ratings-received implementation is replayed onto current `origin/main`, after CV-160. The
