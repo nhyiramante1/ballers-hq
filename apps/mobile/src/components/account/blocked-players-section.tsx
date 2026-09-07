@@ -28,11 +28,11 @@ export function BlockedPlayersSection({
     <View style={styles.section}>
       <ThemedText type="caption" themeColor="primary">BLOCKED PLAYERS</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
-        Direct invites and notifications stay stopped until you unblock someone.
+        Direct invites stay stopped until you unblock someone.
       </ThemedText>
 
       {loading && <ThemedText themeColor="textSecondary">Loading blocked players…</ThemedText>}
-      {!loading && blocks.length === 0 && (
+      {!loading && error === null && blocks.length === 0 && (
         <ThemedText themeColor="textSecondary">You have not blocked anyone.</ThemedText>
       )}
 

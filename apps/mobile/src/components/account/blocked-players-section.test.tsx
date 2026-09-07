@@ -31,6 +31,16 @@ function collectByType(node: unknown, type: unknown): TestElement[] {
 }
 
 describe('BlockedPlayersSection', () => {
+  it('describes the interaction that blocking actually stops', () => {
+    const output = BlockedPlayersSection({
+      blocks: [], loading: false, pendingUserId: null, error: null, onUnblock: vi.fn(),
+    });
+    const copy = collectByType(output, ThemedText).map((text) => text.props.children);
+
+    expect(copy).toContain('Direct invites stay stopped until you unblock someone.');
+    expect(copy.some((text) => typeof text === 'string' && text.includes('notifications'))).toBe(false);
+  });
+
   it('renders every blocked player with an identifiable unblock action', () => {
     const onUnblock = vi.fn();
     const blocks = [block('player-1', 'Ama Mensah'), block('player-2', 'Kojo Boateng')];
@@ -78,6 +88,8 @@ describe('BlockedPlayersSection', () => {
     });
 
     expect(collectByType(empty, ThemedText).some((text) => text.props.children === 'You have not blocked anyone.')).toBe(true);
-    expect(collectByType(failed, ThemedText).some((text) => text.props.accessibilityRole === 'alert')).toBe(true);
+    const failedText = collectByType(failed, ThemedText);
+    expect(failedText.some((text) => text.props.accessibilityRole === 'alert')).toBe(true);
+    expect(failedText.some((text) => text.props.children === 'You have not blocked anyone.')).toBe(false);
   });
 });
