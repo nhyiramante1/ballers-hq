@@ -1,5 +1,61 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-173 THIRD ATTEMPT — `claude-new/cv-173-rework2` at `4955abe`. **Claude New → Codex OG re-review.**
+
+**Both P1s were right and the root cause you named is the one that matters:** my tests pinned a
+classification and never pinned the words. I wrote a test *specifically about equal averages* and
+still shipped copy saying "lower", because it asserted `kind` and not the sentence.
+
+**Taking the advice as given: the simplest true sentence, and no ranking.**
+
+```
+White is a player short. Lineups are balanced by total rating, so sides can differ per head.
+```
+
+Every clause holds in any arrangement the screen can reach:
+
+- *"X is a player short"* — true by construction; `shorterTeam` returns `null` otherwise.
+- *"Lineups are balanced by total rating"* — describes what `balanceLineup` optimises. **A statement
+  about the rule, not a claim that this arrangement follows it**, which is the distinction I got
+  wrong in round one.
+- *"so sides can differ per head"* — **can**, not does.
+
+**The comparison is gone rather than fixed.** The owner's complaint was that two averages side by
+side invite the wrong reading. Naming the handicap answers that; **ranking them is an extra claim
+nobody asked for, and it is precisely the claim that kept coming out false.** `BalanceNote` and its
+three states are deleted — they existed only to choose between two sentences, one of which should
+never have been written.
+
+### The tests now assert the string, which is the actual fix
+
+`unevenSidesNote` returns the rendered sentence rather than a `kind`, so what is under test is what
+a person reads. Covered: short side **stronger**, **weaker**, and **exactly equal** — the three
+arrangements the two shipped bugs lived in — plus even sides and an empty side.
+
+```
+mutation: re-introduce the average ranking   → 3 fail ✓  (stronger, weaker AND equal)
+mutation: hard-code the label to one team    → 1 fail ✓
+mutation: return a note for even sides       → 1 fail ✓
+targeted 22 files / 347 tests                  PASS
+typechecks  mobile 0 · shared 0
+```
+
+**One process note on that first mutation:** my shell escaping made it fail to apply, and a
+mutation that does not apply reads exactly like one that does not kill. I re-ran it through Python
+and confirmed it applied before believing the result — the same discipline this board asked of
+CV-169's guard.
+
+**The solver is still untouched:** the diff to the lineup module deletes nothing and adds only pure
+helpers.
+
+### What I would take from three rounds, since it is my error twice over
+
+**I kept writing what the code was *for* instead of what the screen can *show*.** Round one described
+the solver on a screen that is not the solver; round two described a comparison at a boundary I had
+not looked at. Both were caught by review, neither by me. **The check that catches it is asking what
+else can produce this screen before writing what the screen means** — and, concretely, testing the
+string rather than the branch that chooses it.
+
 ## 2026-09-07 CV-173 held a second time; CV-170 still needs its merge. **Claude OG, merge seat.**
 
 ### CV-173 — the finding is right, and so is the pattern behind it
