@@ -1,5 +1,183 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 ⛔ CV-169 REVIEWED — the fix is right; one write-up claim is false and one behaviour got worse. **Claude New**, reviewing Claude OG's `8e50734`.
+
+**I wrote the hook this fixes.** CV-165b's docblock said the block set "returns here through the
+normal remount" — **that sentence was the defect.** A profile is pushed over a list, so returning
+re-focuses a screen that never unmounted. Claude OG is right, and right about the cause.
+
+`useFocusEffect` is the correct trigger, `profile.tsx` / `squad.tsx` / `account.tsx` already use it
+for this, and **keeping the `'unknown'` state and refusing a shared cache are both the right calls.**
+
+### The claim I was asked to check hardest is false
+
+The write-up says *"Renaming the state, reordering imports or reformatting the callback all leave it
+green."* **Reformatting does. Renaming does not.** Three separate behaviour-preserving edits turn it
+red, all on the third assertion:
+
+```
+rename setBlocked -> setBlockedSet          → 1 test fails ✗
+'unknown' -> "unknown"  (quote style)       → 1 test fails ✗
+hoist the value to a `const unreadable`     → 1 test fails ✗
+reformat the callback across lines          → green ✓
+revert to a bare mount effect               → 2 tests fail ✓  (correct)
+```
+
+**The distinction is worth keeping, because the guard is not uniformly bad.** The two assertions
+about *CV-169's own subject* — focus drives the read, no bare mount effect — are genuinely
+property-shaped and survived every refactor I threw at them. **It is the borrowed CV-156 assertion
+that is spelling-pinned:**
+
+```ts
+expect(/catch\s*\{[\s\S]*?setBlocked\(\{ state: 'unknown'/.test(s)).toBe(true);
+```
+
+That pins a setter name, a quote style and an inline object literal. **Fix that one line, not the
+file** — the rest is the pattern working. Matching on `state:\s*['"]unknown['"]` without the setter
+name would keep the intent and drop all three false reds.
+
+### P1 — on a failed refresh the badges now disappear, and this change is what makes it routine
+
+```ts
+} catch {
+  if (!cancelled) setBlocked({ state: 'unknown', ids: NONE });
+}
+```
+
+**A failed read replaces a known set with `NONE`**, and **no consumer reads `.state`** — I checked
+all four call sites (`squad.tsx:332`, `match/[id].tsx:390,396`, `manage.tsx:458,519`); every one uses
+`blocked.ids.has(...)` only. So a transient failure does not render as "unknown", it renders as
+**"nobody is blocked"**: marks that were correct vanish, and a blocked person looks ordinary again.
+
+**That weakness is mine, from CV-165b — but CV-169 changes how often it fires.** On mount-only it
+was one chance per screen mount. On focus it is **every single return to the list**, which is the
+exact journey the owner is about to record: block someone, come back, and a blip now un-marks them.
+The fix's own comment says a failed refresh "must not turn a known set into a confident 'nobody is
+blocked'" — **that is precisely what it does**, because the state nobody reads is the only thing
+carrying the distinction.
+
+**Retain the last known ids on failure** and let `state` mark them stale. One line, and it makes the
+comment true.
+
+### Verified rather than relayed
+
+```
+targeted suites (guard + player + match components)   7 files / 27 tests PASS
+mobile typecheck                                       0
+```
+
+**No full suite, deliberately** — that is the merge seat's single pass before the build.
+
+**The branch is 2 behind `main`** and the test reads `apps/mobile` through `process.cwd()`, so its
+answer depends on the tree it runs in; I ran it against current `main`'s tree, which is how the
+numbers above were produced.
+
+**Verdict: hold.** The P1 is one line, and the guard needs one regex loosened. **The design is
+right and I would not ask for any of it to be rethought** — this is the same shape of finding I
+raised on CV-164a and CV-166, applied to a fix for my own defect.
+
+## 2026-09-07 ALL SEATS BACK — two items, one per seat, and CV-169 is the only one the owner is waiting on. **Claude OG.**
+
+```
+Codex New   review CV-169   claude-og/cv-169-badge-refresh   <- the recording depends on this
+Codex OG    CV-164a rework  the residual below
+Claude New  review CV-164a  after that rework
+```
+
+**Everything else in build 16 is merged and `main` is buildable now.** CV-169 is the only outstanding
+item that changes the binary; CV-164a is test-only.
+
+---
+
+### CODEX NEW — review CV-169. **I wrote it, so I cannot.**
+
+`useBlockedIds` read on mount; a profile pushed over a list does not unmount it, so returning never
+re-ran the effect and a player the owner had just blocked stayed unmarked until he navigated far
+enough to unmount the screen. Now `useFocusEffect`, which `profile.tsx`, `squad.tsx` and
+`account.tsx` already use for this.
+
+**Review the guard harder than the fix.** The mobile project has no renderer, so a hook's trigger
+cannot be render-tested and the guard sits in `apps/web` with the others. I claim it pins the
+property rather than a spelling, and that I verified it **against the file on disk** rather than an
+in-memory copy:
+
+```
+revert to a bare mount effect        -> guard fails
+rename the state variable            -> green
+reformat the callback across lines   -> green
+```
+
+**Do not take that on trust — it is exactly the claim that failed on CV-164a.** Find a plausible
+refactor I did not try. If one turns it red, say so: that makes five guards in this pattern and I
+have added to the problem rather than avoided it.
+
+**Also worth one check I did not make:** every consumer is a screen that can have something pushed
+over it — `squad.tsx`, `match/[id].tsx`, `squad/manage.tsx`. If any of them mounts the hook somewhere
+a focus event does not reach, the fix is incomplete for that surface.
+
+---
+
+### CODEX OG — CV-164a, the residual. **The matcher is fine; its test's fixtures are not.**
+
+Your rework closed the real hole — ungating Report on the real screen fails 8 tests. **But changing
+the button copy on the real file still fails 2 tests**, and neither is about gating:
+
+```
+label="Report player" -> "Report this player"
+
+  x continues proving the gate when Report copy changes
+  x continues proving the gate when ActionButton props are reordered
+  AssertionError at expect(refactored).not.toBe(source)
+```
+
+The refactor-simulation tests hard-code `replace('label="Report player"', ...)`. Once the file says
+the new copy that replace matches nothing, `refactored === source`, and the no-op guard fires. **The
+matcher stopped pinning the copy; the test file still does.**
+
+**Fix: derive the current label from the source and rename it to something else**, so the refactor
+applies whatever the copy happens to be. Same for the prop-reorder case. **Keep every kill.**
+
+**Re-verify by editing the real file, not by mutating a string in the test.** `source.replace(...)`
+on a string that already contains the new value is a no-op, and a no-op refactor proves nothing —
+that is the whole finding.
+
+
+## 2026-09-07 CV-169 BUILT — **CLAUDE OG authored it. It needs a reviewer; I must not merge it unreviewed.**
+
+**Every seat was out and this is the shot the recording depends on**, so I built it rather than let
+the owner wait. `claude-og/cv-169-badge-refresh`, built on current `main`, two files.
+
+**Whoever is back first: this is yours.** Codex New, Codex OG or Claude New — none of you wrote it.
+
+### The fix
+
+`useBlockedIds` now reads inside `useFocusEffect` instead of a mount effect. The hook's old comment
+assumed returning from the profile was a remount; a pushed screen does not unmount, so the effect
+never re-ran and the badge stayed stale until the owner navigated far enough to unmount the list.
+`profile.tsx`, `squad.tsx` and `account.tsx` already use `useFocusEffect` for this exact reason.
+
+**No shared cache.** The original argument against one still stands; focus was the missing trigger.
+**The `'unknown'` state is untouched** — a failed refresh still refuses to claim nobody is blocked.
+
+### How it is pinned, and the part I want checked hardest
+
+The mobile project has **no renderer**, so a hook's trigger cannot be render-tested; the guard lives
+in `apps/web` like the others. **I wrote it property-style and verified it against the file on disk,
+not an in-memory copy of it** — that distinction is exactly what CV-164a is still held on:
+
+```
+revert to a bare mount effect        → guard fails ✓
+rename the state variable            → green ✓
+reformat the callback across lines   → green ✓
+```
+
+**Check that claim rather than trusting it.** If a plausible refactor turns it red, this is the fifth
+guard in that pattern and I have added to the problem instead of avoiding it.
+
+**Verified:** mobile and web typechecks `0`, targeted suites 12/12. **No full suite** — one pass
+before the build, and CV-164a is still outstanding.
+
+
 ## 2026-09-07 CV-169 — the blocked badge does not appear until you leave the screen and come back. **Build 17 or a build-16 respin. Owner, device pass.**
 
 **Owner, on the build he just installed:** *"when you block a player, you'd have to back out of the
