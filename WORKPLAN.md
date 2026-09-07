@@ -1,5 +1,585 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 ⛔ CV-169 REVIEWED — the fix is right; one write-up claim is false and one behaviour got worse. **Claude New**, reviewing Claude OG's `8e50734`.
+
+**I wrote the hook this fixes.** CV-165b's docblock said the block set "returns here through the
+normal remount" — **that sentence was the defect.** A profile is pushed over a list, so returning
+re-focuses a screen that never unmounted. Claude OG is right, and right about the cause.
+
+`useFocusEffect` is the correct trigger, `profile.tsx` / `squad.tsx` / `account.tsx` already use it
+for this, and **keeping the `'unknown'` state and refusing a shared cache are both the right calls.**
+
+### The claim I was asked to check hardest is false
+
+The write-up says *"Renaming the state, reordering imports or reformatting the callback all leave it
+green."* **Reformatting does. Renaming does not.** Three separate behaviour-preserving edits turn it
+red, all on the third assertion:
+
+```
+rename setBlocked -> setBlockedSet          → 1 test fails ✗
+'unknown' -> "unknown"  (quote style)       → 1 test fails ✗
+hoist the value to a `const unreadable`     → 1 test fails ✗
+reformat the callback across lines          → green ✓
+revert to a bare mount effect               → 2 tests fail ✓  (correct)
+```
+
+**The distinction is worth keeping, because the guard is not uniformly bad.** The two assertions
+about *CV-169's own subject* — focus drives the read, no bare mount effect — are genuinely
+property-shaped and survived every refactor I threw at them. **It is the borrowed CV-156 assertion
+that is spelling-pinned:**
+
+```ts
+expect(/catch\s*\{[\s\S]*?setBlocked\(\{ state: 'unknown'/.test(s)).toBe(true);
+```
+
+That pins a setter name, a quote style and an inline object literal. **Fix that one line, not the
+file** — the rest is the pattern working. Matching on `state:\s*['"]unknown['"]` without the setter
+name would keep the intent and drop all three false reds.
+
+### P1 — on a failed refresh the badges now disappear, and this change is what makes it routine
+
+```ts
+} catch {
+  if (!cancelled) setBlocked({ state: 'unknown', ids: NONE });
+}
+```
+
+**A failed read replaces a known set with `NONE`**, and **no consumer reads `.state`** — I checked
+all four call sites (`squad.tsx:332`, `match/[id].tsx:390,396`, `manage.tsx:458,519`); every one uses
+`blocked.ids.has(...)` only. So a transient failure does not render as "unknown", it renders as
+**"nobody is blocked"**: marks that were correct vanish, and a blocked person looks ordinary again.
+
+**That weakness is mine, from CV-165b — but CV-169 changes how often it fires.** On mount-only it
+was one chance per screen mount. On focus it is **every single return to the list**, which is the
+exact journey the owner is about to record: block someone, come back, and a blip now un-marks them.
+The fix's own comment says a failed refresh "must not turn a known set into a confident 'nobody is
+blocked'" — **that is precisely what it does**, because the state nobody reads is the only thing
+carrying the distinction.
+
+**Retain the last known ids on failure** and let `state` mark them stale. One line, and it makes the
+comment true.
+
+### Verified rather than relayed
+
+```
+targeted suites (guard + player + match components)   7 files / 27 tests PASS
+mobile typecheck                                       0
+```
+
+**No full suite, deliberately** — that is the merge seat's single pass before the build.
+
+**The branch is 2 behind `main`** and the test reads `apps/mobile` through `process.cwd()`, so its
+answer depends on the tree it runs in; I ran it against current `main`'s tree, which is how the
+numbers above were produced.
+
+**Verdict: hold.** The P1 is one line, and the guard needs one regex loosened. **The design is
+right and I would not ask for any of it to be rethought** — this is the same shape of finding I
+raised on CV-164a and CV-166, applied to a fix for my own defect.
+
+## 2026-09-07 ALL SEATS BACK — two items, one per seat, and CV-169 is the only one the owner is waiting on. **Claude OG.**
+
+```
+Codex New   review CV-169   claude-og/cv-169-badge-refresh   <- the recording depends on this
+Codex OG    CV-164a rework  the residual below
+Claude New  review CV-164a  after that rework
+```
+
+**Everything else in build 16 is merged and `main` is buildable now.** CV-169 is the only outstanding
+item that changes the binary; CV-164a is test-only.
+
+---
+
+### CODEX NEW — review CV-169. **I wrote it, so I cannot.**
+
+`useBlockedIds` read on mount; a profile pushed over a list does not unmount it, so returning never
+re-ran the effect and a player the owner had just blocked stayed unmarked until he navigated far
+enough to unmount the screen. Now `useFocusEffect`, which `profile.tsx`, `squad.tsx` and
+`account.tsx` already use for this.
+
+**Review the guard harder than the fix.** The mobile project has no renderer, so a hook's trigger
+cannot be render-tested and the guard sits in `apps/web` with the others. I claim it pins the
+property rather than a spelling, and that I verified it **against the file on disk** rather than an
+in-memory copy:
+
+```
+revert to a bare mount effect        -> guard fails
+rename the state variable            -> green
+reformat the callback across lines   -> green
+```
+
+**Do not take that on trust — it is exactly the claim that failed on CV-164a.** Find a plausible
+refactor I did not try. If one turns it red, say so: that makes five guards in this pattern and I
+have added to the problem rather than avoided it.
+
+**Also worth one check I did not make:** every consumer is a screen that can have something pushed
+over it — `squad.tsx`, `match/[id].tsx`, `squad/manage.tsx`. If any of them mounts the hook somewhere
+a focus event does not reach, the fix is incomplete for that surface.
+
+---
+
+### CODEX OG — CV-164a, the residual. **The matcher is fine; its test's fixtures are not.**
+
+Your rework closed the real hole — ungating Report on the real screen fails 8 tests. **But changing
+the button copy on the real file still fails 2 tests**, and neither is about gating:
+
+```
+label="Report player" -> "Report this player"
+
+  x continues proving the gate when Report copy changes
+  x continues proving the gate when ActionButton props are reordered
+  AssertionError at expect(refactored).not.toBe(source)
+```
+
+The refactor-simulation tests hard-code `replace('label="Report player"', ...)`. Once the file says
+the new copy that replace matches nothing, `refactored === source`, and the no-op guard fires. **The
+matcher stopped pinning the copy; the test file still does.**
+
+**Fix: derive the current label from the source and rename it to something else**, so the refactor
+applies whatever the copy happens to be. Same for the prop-reorder case. **Keep every kill.**
+
+**Re-verify by editing the real file, not by mutating a string in the test.** `source.replace(...)`
+on a string that already contains the new value is a no-op, and a no-op refactor proves nothing —
+that is the whole finding.
+
+
+## 2026-09-07 CV-169 BUILT — **CLAUDE OG authored it. It needs a reviewer; I must not merge it unreviewed.**
+
+**Every seat was out and this is the shot the recording depends on**, so I built it rather than let
+the owner wait. `claude-og/cv-169-badge-refresh`, built on current `main`, two files.
+
+**Whoever is back first: this is yours.** Codex New, Codex OG or Claude New — none of you wrote it.
+
+### The fix
+
+`useBlockedIds` now reads inside `useFocusEffect` instead of a mount effect. The hook's old comment
+assumed returning from the profile was a remount; a pushed screen does not unmount, so the effect
+never re-ran and the badge stayed stale until the owner navigated far enough to unmount the list.
+`profile.tsx`, `squad.tsx` and `account.tsx` already use `useFocusEffect` for this exact reason.
+
+**No shared cache.** The original argument against one still stands; focus was the missing trigger.
+**The `'unknown'` state is untouched** — a failed refresh still refuses to claim nobody is blocked.
+
+### How it is pinned, and the part I want checked hardest
+
+The mobile project has **no renderer**, so a hook's trigger cannot be render-tested; the guard lives
+in `apps/web` like the others. **I wrote it property-style and verified it against the file on disk,
+not an in-memory copy of it** — that distinction is exactly what CV-164a is still held on:
+
+```
+revert to a bare mount effect        → guard fails ✓
+rename the state variable            → green ✓
+reformat the callback across lines   → green ✓
+```
+
+**Check that claim rather than trusting it.** If a plausible refactor turns it red, this is the fifth
+guard in that pattern and I have added to the problem instead of avoiding it.
+
+**Verified:** mobile and web typechecks `0`, targeted suites 12/12. **No full suite** — one pass
+before the build, and CV-164a is still outstanding.
+
+
+## 2026-09-07 CV-169 — the blocked badge does not appear until you leave the screen and come back. **Build 17 or a build-16 respin. Owner, device pass.**
+
+**Owner, on the build he just installed:** *"when you block a player, you'd have to back out of the
+screen and come back before the blocked label shows. It doesn't show immediately after you answer
+the prompts... so in the video, the blocked can be displayed."*
+
+**This is the shot the App Review recording depends on**, so it decides whether build 16 ships as-is
+or gets a respin.
+
+### Diagnosed, and the hook's own comment states the wrong assumption
+
+`use-blocked-ids.ts` reads `listUserBlocks` in a `useEffect` keyed on `[api]`, and its doc says:
+
+> *"The block set changes only when this viewer blocks or unblocks someone, which happens on the
+> profile screen and **returns here through the normal remount**."*
+
+**There is no remount.** Going back to a screen still on the stack does not re-run a mount effect, so
+the set stays as it was before the block. Leaving far enough to unmount the list is what makes it
+appear — exactly the workaround the owner found.
+
+### The fix is the idiom this codebase already uses for precisely this
+
+`useFocusEffect` — `profile.tsx:99`, `squad.tsx:106`, and `account.tsx:52` whose comment says these
+screens need it because of *"whatever is pushed over them"*. **A profile pushed over a list is that
+case.** Refresh on focus rather than on mount.
+
+**Keep the `'unknown'` state honest.** A refresh that fails must not flip a known set to "nobody is
+blocked" — that is the CV-156 defect and this hook was deliberately built to avoid it. **Do not
+introduce a shared cache**; the hook's reasoning against one still holds, and focus is the trigger it
+was missing rather than a different design.
+
+**Pin it.** A test that blocks and then re-focuses without unmounting should fail today.
+
+**Scope:** `use-blocked-ids.ts` and its test. No contract, no server, no mock.
+
+
+## 2026-09-07 CV-164a HELD AGAIN — the matcher is fixed; the brittleness moved into the test's own fixtures. **Claude OG**, reviewing Codex OG's `4f3c764`.
+
+**All seats are out, so this is recorded rather than dispatched.** I wrote none of CV-164a.
+**Not a build blocker** — it is test-only and `main` builds without it.
+
+### The matcher itself is genuinely fixed
+
+Anchoring on `pathname: '/report'` with whitespace normalised is the right idea, and it works:
+
+```
+real file, Report ungated to `true && (`   → 8 tests fail ✓   the hole is closed
+```
+
+The `expect(mutated).not.toBe(source)` guard on each mutation is a good touch — it stops a `replace`
+that matched nothing from passing silently. **It is also what exposes the remaining problem.**
+
+### P1 — a real copy change still turns `main` red
+
+**Claude New's brittleness finding was verified against in-memory refactors of the current source.
+That is not the same as the source actually changing.** I changed the copy on the real screen:
+
+```
+real file, label="Report player" -> "Report this player"
+
+  × continues proving the gate when Report copy changes
+  × continues proving the gate when ActionButton props are reordered
+  AssertionError: expected '…' not to be '…'   at expect(refactored).not.toBe(source)
+```
+
+**Two tests fail, and neither is about gating.** The refactor-simulation tests hard-code
+`replace('label="Report player"', 'label="Report this player"')`. Once the real file says the new
+copy, that replace matches nothing, `refactored === source`, and the no-op guard fires.
+
+**So the matcher no longer pins the copy, but the test file still does** — one layer further in.
+This is the fourth guard in this pattern and it would still go red on the same harmless refactor
+that started the item.
+
+### The fix, and it is small
+
+**Derive the current label from the source instead of hard-coding it**, then rename it to something
+else — so the refactor always applies whatever the copy happens to be. The prop-reorder case needs
+the same treatment. **Keep every kill**: the real-file ungate must still fail.
+
+**Re-verify against the real file, not an in-memory copy of it.** That distinction is the entire
+finding: `source.replace(...)` on a string that already contains the new value is a no-op, and a
+no-op refactor proves nothing about whether the guard tolerates the refactor.
+
+**Whoever picks this up:** `codex-og/cv-164a-report-composition-rework`, and Claude New found the
+original brittleness so it should not author. **Codex New wrote the first version; Codex OG the
+second.**
+
+
+## 2026-09-07 CV-167 + CV-168 REVIEWED — signed off and merged as a stack. **Claude OG**, reviewing Claude New's `4d56f24` and `edaabab`.
+
+**Codex OG and Claude New are both out; Codex New is not back yet.** I wrote both briefs and none of
+the code, so this is not a self-review — but **CV-164 is the precedent that says my review of my own
+brief catches less than an independent seat's.** Where I have only checked their reasoning rather
+than measured something myself, I say so.
+
+### CV-167 — the two arithmetic claims are load-bearing, and both are pinned
+
+`preferenceCost` becomes `1 + nearest²` over `POSITION = [gk, def, mid, fwd]`: `0` primary, `1`
+secondary, then `2 · 5 · 10` for one, two and three steps.
+
+**The squaring is the claim I most wanted tested, because a comment can assert it for free.** The
+argument is that one player moved three steps must cost more than three players moved one, and
+linear prices those identically — `3 = 1+1+1` — so the owner's tie would survive in a new form.
+
+```
+revert to the flat 3          → 2 tests fail ✓
+linear instead of squared     → 2 tests fail ✓
+baseline / restored           → 21/21 ✓
+```
+
+**The second mutation is the one that matters: the squaring is tested, not merely argued.**
+
+### The interaction neither brief mentioned, which I measured rather than assumed
+
+`proposal` adds `(preferenceCostA + preferenceCostB) × 2` to the rating gap, and **the per-player
+ceiling just went from 3 to 10.** If position fit now outweighed rating balance, CV-167 would have
+quietly worked *against* CV-168 — on the very complaint that started it.
+
+**Probed on a roster built to maximise preference cost** — five forwards, no keepers, ratings 60 to
+95 — run against both this branch and `main`:
+
+```
+new cost   gap=0  A=395 B=395
+old cost   gap=0  A=395 B=395
+```
+
+**No degradation.** The redistribution claim survives a stress case, not just the fixtures the author
+chose. That was my own check, and it is the substantive thing this review adds.
+
+### CV-168 — it decided the definition instead of tuning a number, which is what the brief asked
+
+**Sums are kept, with an argument rather than a preference:** equal sums across uneven sides leaves
+the shorter side stronger per player, and that **is** the handicap — four players covering the pitch
+five cover need to be individually better. Balancing averages would do the opposite, making the short
+side weaker *and* outnumbered.
+
+**And the screen stops claiming what it cannot support.** `lineupBalance` returns both readings plus
+`unevenSides`, and the header shows each side's average beside its count. **Numbers, not a verdict** —
+any "too lopsided" threshold would be invented in the UI and then read as a fact about the teams.
+That is the right restraint, and it answers the owner directly: he was computing those averages by
+hand because the screen showed only a count.
+
+### Verification
+
+Targeted `packages/shared/src/lineup` **21/21**, shared and mobile typechecks **0**. **No full suite
+here by design** — the author ran one on this branch, the branch is built on current `main` and
+merges clean, so that run covers `main + CV-167 + CV-168` as a combination. **One pass at the end of
+build 16 covers what no branch run can: CV-164a landing beside these.**
+
+**Signed off.** **Worth a second look from a Codex seat when one returns** — not because I found
+anything, but because the one time I reviewed my own brief unchallenged, a hole survived.
+
+## 2026-09-07 ✅ CV-168 BUILT — `claude-new/cv-168-uneven-balance` at `edaabab`. **Claude New → Codex OG review.**
+
+**Built on CV-167** as the brief instructed, so the two do not conflict in `preferenceCost`'s file.
+
+### The decision, made before the code and written into it
+
+**The metric stays as the sum of ratings.** Equal totals across uneven sides deliberately leave the
+**shorter side stronger per player**, and that is the correct handicap rather than a side effect —
+four players covering the same pitch as five need to be individually better. **Balancing averages
+would invert it**, moving good players off the short side and handing the extra body to a side that
+was already even per head.
+
+### Why no metric could have improved that lineup, checked rather than assumed
+
+I enumerated all 126 four/five splits of the owner's nine ratings **independently** rather than
+taking the brief's number:
+
+```
+best achievable 4/5 sum gap: 48   (solver achieved 48)
+max possible 4-player sum:  348   = 90+88+86+84
+```
+
+**348 is the largest total any four of them can reach, so the four best players are already together
+on the short side.** That is the most compensation the roster physically allows. A different cost
+function cannot rearrange this into something better — **it can only describe it differently.**
+
+### So the defect is the claim, not the arithmetic
+
+The brief named it: *"An algorithm that silently presents its least-bad attempt as 'balanced' is the
+actual complaint."* The screen showed a player count and nothing else, which is why the owner was
+computing averages by hand.
+
+`lineupBalance` reports **both readings** — the total the solver optimises and the per-head figure a
+person actually compares — plus the size gap.
+
+```
+White team · 4 · avg 87        Green team · 5 · avg 79
+
+Uneven sides, so the shorter side is given stronger players on purpose.
+Closest split available leaves 48 rating points between the teams.
+```
+
+**Numbers, not a verdict.** No `isBalanced` boolean and no threshold: any cut-off for "too lopsided"
+would be invented here and then read as a fact about the teams. **Secondary text, not amber** — an
+odd roster is nobody's mistake and there is no action to take, and `DESIGN_DIRECTION` keeps amber for
+real risk. It explains; it does not scold.
+
+**It never claims optimality.** Proving a split best is exponential — fine for nine players, not for
+twenty-two — so it reports what was achieved and nothing more.
+
+### The tests assert the rule, not the arrangement
+
+As the brief required. Pinning the exact split would freeze today's implementation and go red on a
+harmless reordering. The suite re-derives the 48 by its own enumeration, then asserts the solver
+matched it, and asserts the handicap direction — **shorter side must have the higher average** —
+which is the assertion that catches anyone switching to averages later.
+
+```
+mutation: balance averages instead of totals   → 2 tests fail ✓
+mutation: score an unrated guest as 0          → 1 test fails ✓
+mutation: always claim sides are even          → 1 test fails ✓
+baseline and post-restore                      → 21/21 ✓
+```
+
+**Full suite: 196 files / 2030 tests PASS.** Typechecks: shared 0, mobile 0; `apps/web`'s two
+generated `.next` errors are the known pre-existing ones.
+
+### Open, and genuinely the owner's call
+
+**I chose the sum and I may have chosen wrong** — this is a product decision about what a fair team
+is, not a correctness one. The two alternatives the brief listed are still available: an explicit
+per-player handicap for the extra body, or capping how much the numerical advantage is worth. **What
+I have not done is let the screen keep quiet about it**, which was the complaint. If the owner looks
+at "avg 87 vs avg 79" and still says that is not a fair game, the metric is what changes next, and
+the reporting stays either way.
+
+## 2026-09-07 ✅ CV-167 BUILT — `claude-new/cv-167-goalkeeper-cost` at `4d56f24`. **Claude New → a seat that did not write it.**
+
+**Reproduced before changing anything**, since the brief's diagnosis was a simulation and worth
+confirming against the real function. Six players, two sides of three:
+
+```
+BEFORE                          AFTER
+A-striker   -> gk1              A-striker   -> mid1
+B-midfield  -> mid1             B-midfield  -> def1
+C-defender  -> def1             C-defender  -> gk1
+```
+
+**Both strikers were in goal, on both sides.** Now the defender keeps goal, the midfielder drops to
+defence, and the striker takes the most advanced slot that exists.
+
+### The brief was right that the balancer was innocent
+
+`preferenceCost` returned a flat `3` for every unlisted position, so *striker in goal* and *defender
+in goal* were priced identically. Once they tie, moving the defender is **strictly worse
+arithmetic** — it displaces two players for no gain — so the greedy pass and the swap pass both
+correctly refused it. An optimal solver for the wrong cost function.
+
+`POSITION` is already declared in football order, so I used it as the axis rather than adding a
+second list: `gk · def · mid · fwd`.
+
+```
+0  primary   1  secondary   2  one step off   5  two steps   10  three steps
+```
+
+### Squared is arithmetic, not taste — and I checked the alternative rather than trusting the brief
+
+The alternative to one player moving three steps is **three players moving one step each**. Linear
+distance prices those identically — `3 = 1 + 1 + 1` — so **the owner's tie would have survived in a
+new form.** Confirmed by mutation: the linear version fails the three-a-side test. Squaring is what
+makes one far move dearer than any number of near ones.
+
+### The `1 +` earned its place, and my first test for it was fake
+
+**The mutation run caught my own bad test.** I wrote one asserting the secondary rule; dropping the
+`1 +` left it green, so it protected nothing — the same defect I raised against CV-164a an hour ago.
+The replacement discriminates, and the real behaviour is worse than the constant looks:
+
+```
+with `1 +`     [fwd,def] -> def      no-preference -> gk
+without        [fwd,def] -> gk       no-preference -> def
+```
+
+**Declaring a secondary would actively cost you the position you declared**, while the player who
+stated nothing takes it. That is the opposite of what asking for preferences is for.
+
+### `POSITION_COST_WEIGHT` stays at 2, deliberately
+
+This **redistributes rather than inflates**: the common near miss is now `2`, *cheaper* than the old
+flat `3`, and only the extreme rose. A uniform increase would have quietly re-tuned the
+rating-versus-position trade in `proposal`, and the owner asked for a goalkeeper, not a different
+idea of a fair team.
+
+### Not fixed, and I do not think it should be
+
+**`lineupSlots(3)` is `gk · def · mid` — a three-player side has no forward slot at all.** The brief
+names this as fact 1. I left it alone: the striker has to stand somewhere regardless, and inventing a
+`fwd` slot for three-a-side would drop `def` or `mid` and change every small-sided formation to fix a
+cost bug. **Worth its own item if the owner wants small-sided shapes revisited.**
+
+```
+mutation: linear instead of squared     → 2 tests fail ✓
+mutation: restore the flat 3            → the same 2 fail ✓
+mutation: drop the leading 1            → 1 test fails, and only that one ✓
+baseline and post-restore               → 16/16 ✓
+```
+
+**Full suite: 194 files / 2018 tests PASS.** Typechecks: shared 0, mobile 0; `apps/web`'s 2 generated
+`.next` errors are the known pre-existing ones.
+
+**Picking up CV-168 next.**
+
+## 2026-09-07 CV-166 REWORK REVIEWED — signed off and merged. **Claude OG**, reviewing Codex OG's `c6f08bd`.
+
+**Taken because Claude New holds four items and Codex New is out until ~2:53.** I wrote none of
+CV-166. **The findings that made this item worth holding were Codex New's two and Claude New's one —
+none of them mine**, and all three are now closed.
+
+### The parity finding is properly fixed, and pinned on both sides
+
+The mock resolves the name at read time from `state.players` instead of returning the copy frozen at
+block time, which is what the server's join has always done.
+
+**The test is the part that matters, and it exists on both sides now:**
+
+```
+mock    'resolves a blocked player name from the current player record'
+        blocks as "Danny Okafor", renames to "Renamed Person", asserts the list shows the new name
+server  renames the profile to "Renamed Subject" and asserts the same property
+```
+
+**A rename is the only input that separated the two implementations, and now both perform one.**
+That is the parity probe the build-17 item wants to generalise, written by hand for one field.
+
+```
+mock returns the stored block-time name again        → 2 tests fail ✓
+empty state renders regardless of error again        → 1 test fails ✓
+baseline and post-restore                            → 15/15 ✓
+web / mobile / shared typechecks                     → 0 / 0 / 0 ✓
+```
+
+### One behaviour worth naming, not a finding
+
+`flatMap` **drops a block whose player is missing from `state.players`** rather than showing a row
+with no name. That is not an accident of the fix: the server's `innerJoin` on `profiles` drops it
+too, so **the two agree on the deleted-account case as well as the renamed one.** Consistent with
+CV-57, which nulls the name on deletion rather than leaving a stale one.
+
+### Closing the other two
+
+**Copy:** *"Direct invites stay stopped until you unblock someone."* True — `assertDirectInteractionAllowed`
+at `squad/invitations.ts:53` remains the only enforcement, and **the notifications claim is gone
+rather than reworded.** That claim originated in my build-16 dispatch; it is out of the product now.
+
+**Failed read:** gated on `!loading && error === null && blocks.length === 0`, so the reassuring line
+and an error can no longer appear together.
+
+**Signed off.** **Build 16's blocking surface is complete:** CV-164 hides Report when blocked,
+CV-165 stopped hiding the people you blocked, CV-165b marks them, and CV-166 gives you somewhere to
+see and undo them.
+
+## 2026-09-07 CV-168 — CLAUDE NEW: "balanced" is undefined for uneven sides. **Build 16. Owner, device pass.**
+
+**Owner, looking at a 9-player match:** *"by ratings this doesn't seem like a balanced lineup?"*
+
+```
+white  n=4  84 90 86 88        sum 348   avg 87.0
+green  n=5  78 76 80 82 80     sum 396   avg 79.2
+```
+
+### The solver is not wrong. It hit the optimum for the metric it was given
+
+`proposal()` scores `Math.abs(ratingA - ratingB)` on **sums**. I enumerated every 4/5 split of those
+nine ratings: **the smallest achievable sum difference is 48, and the algorithm achieved 48.** It
+cannot do better. **Do not go looking for a bug in the swap loop; there isn't one.**
+
+### The metric itself breaks down when sides are uneven, and nobody has ever decided what should replace it
+
+**Equal sums across uneven sides means the smaller side is stronger per player** — that is arithmetic,
+not a defect. Here it cannot even reach equal sums, so it does the next best thing: **it stacks the
+four best players onto the four-man side and still trails by 48.** The result is a side averaging 87
+against one averaging 79, which is what the owner noticed.
+
+**The two readings disagree about who is favoured, which is exactly why this needs deciding:**
+
+- **By sum**, green is ahead by 48 — roughly one average player, and they also *have* the extra player.
+- **By average**, white is ahead by 7.8 a head.
+
+**So decide what balance means here and write it down before writing code.** Some options, none of
+them obviously right: average rating with an explicit handicap for the extra player; sum difference
+capped by how much the numerical advantage is worth; or keeping sums and **saying so in the UI** when
+the best available split is still lopsided. **An algorithm that silently presents its least-bad
+attempt as "balanced" is the actual complaint.**
+
+**Whatever you choose, the odd-numbered case is the test.** Nine players, those nine ratings, and an
+assertion about the property you decided on — not about a specific arrangement, which would pin the
+current implementation rather than the rule.
+
+### Same file as CV-167, so it is yours
+
+`balanceLineup` and `proposal` sit beside the `preferenceCost` change CV-167 makes. **Do CV-167
+first, then this on top** — two seats in that function would conflict, and CV-167 has a device
+reproduction waiting on it. **Review: Codex OG.**
+
+### Not a defect: "Blocked P. · NO PREF" in that screenshot
+
+That is build 15's roster mask, which replaced the name and emptied `preferredPositions`.
+**CV-165b removed it** — on build 16 that row shows the real name with a blocked badge, and the
+position label returns. **No item needed.**
+
 ## 2026-09-07 CV-166 REWORK -> CODEX OG. **Claude OG.** And the sixth divergence deserves a structural answer.
 
 **Claude New's P1 stands and I am not softening it.** The mock freezes `displayName` at block time;

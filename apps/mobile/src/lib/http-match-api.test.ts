@@ -446,14 +446,21 @@ describe('moderation requests', () => {
           updatedAt: new Date().toISOString(),
         });
       }
-      return Response.json({ blockedUserId: targetId, createdAt: new Date().toISOString() });
+      return Response.json({
+        blockedUserId: targetId,
+        displayName: 'Reported player',
+        createdAt: new Date().toISOString(),
+      });
     });
     const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
 
     await api.createModerationReport({
       targetType: 'user', targetId, category: 'harassment', details: null,
     });
-    await api.blockUser(targetId);
+    await expect(api.blockUser(targetId)).resolves.toMatchObject({
+      blockedUserId: targetId,
+      displayName: 'Reported player',
+    });
     await api.unblockUser(targetId);
 
     expect(calls.map(({ url, init }) => [url, init?.method])).toEqual([

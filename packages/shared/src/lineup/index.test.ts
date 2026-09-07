@@ -5,6 +5,7 @@ import {
   lineupMarkerCoordinates,
   lineupMarkerX,
   lineupMarkerY,
+  lineupBalance,
   lineupRosterIsStale,
   lineupSlots,
   type LineupCandidate,
@@ -90,6 +91,195 @@ describe("balanceLineup", () => {
       { playerId: "guest", rating: null, positions: [] },
     ]);
     expect(assignments.map((assignment) => assignment.playerId).sort()).toEqual(["guest", "member"]);
+  });
+
+  /**
+   * **CV-167, the owner's report, reproduced exactly.** *"one of the mock lineups has a team with
+   * fwd, mid and def — only three players — but generate balanced lineup always puts the fwd in
+   * goal."*
+   *
+   * A three-player side is `gk · def · mid`, so **the striker has no forward slot to stand in** and
+   * somebody must be displaced. The question is only who. Before the fix every unlisted position
+   * cost a flat 3, so *striker in goal* and *defender in goal* tied — and the tie was broken
+   * against the football answer, because moving the defender displaces two other players and the
+   * arithmetic could not see that goal is different.
+   */
+  it("puts the defender in goal on a three-a-side, not the striker", () => {
+    const assignments = balanceLineup([
+      player("striker-a", 80, ["fwd"]),
+      player("mid-a", 80, ["mid"]),
+      player("def-a", 80, ["def"]),
+      player("striker-b", 80, ["fwd"]),
+      player("mid-b", 80, ["mid"]),
+      player("def-b", 80, ["def"]),
+    ]);
+    const where = (id: string) => assignments.find((a) => a.playerId === id)?.slot.position;
+
+    expect(where("striker-a")).not.toBe("gk");
+    expect(where("striker-b")).not.toBe("gk");
+    expect(where("def-a")).toBe("gk");
+    expect(where("def-b")).toBe("gk");
+  });
+
+  /**
+   * **The property behind the fix, stated on its own so it cannot regress quietly.**
+   *
+   * A striker in goal is three steps along `gk · def · mid · fwd`; the alternative is three players
+   * each moving one step. **Linear distance prices those identically (`3 = 1+1+1`)**, which would
+   * reproduce the owner's tie in a new form. Only a convex cost makes the single far move dearer
+   * than any number of near ones, and this is the assertion that fails if someone "simplifies"
+   * the squaring away.
+   */
+  it("prefers three small displacements over one player sent the length of the pitch", () => {
+    const assignments = balanceLineup([
+      player("striker-a", 80, ["fwd"]),
+      player("mid-a", 80, ["mid"]),
+      player("def-a", 80, ["def"]),
+      player("striker-b", 80, ["fwd"]),
+      player("mid-b", 80, ["mid"]),
+      player("def-b", 80, ["def"]),
+    ]);
+    const axis = ["gk", "def", "mid", "fwd"];
+    const listed: Record<string, string> = {
+      "striker-a": "fwd", "striker-b": "fwd",
+      "mid-a": "mid", "mid-b": "mid",
+      "def-a": "def", "def-b": "def",
+    };
+    const worst = Math.max(...assignments.map((a) =>
+      Math.abs(axis.indexOf(a.slot.position) - axis.indexOf(listed[a.playerId] ?? "mid"))));
+
+    // Nobody is moved more than one step, which is only achievable by rotating the whole side.
+    expect(worst).toBe(1);
+  });
+
+  /**
+   * **Declaring a secondary must never make you worse off — the `1 +` in `preferenceCost`.**
+   *
+   * My first version of this test asserted the obvious shape and **passed with the `1 +` removed**,
+   * so it was protecting nothing; the mutation run is what caught it. This case is the one that
+   * actually separates them, and the difference is sharper than the constant looks:
+   *
+   * ```
+   * with `1 +`     [fwd,def] -> def      no-preference -> gk
+   * without        [fwd,def] -> gk       no-preference -> def
+   * ```
+   *
+   * Without it, a declared secondary is priced identically to any adjacent position nobody asked
+   * for — so the player who **said** they can play at the back is sent to goal, and the player who
+   * stated nothing gets the defensive slot. **Declaring a position would actively cost you**, which
+   * is the opposite of what asking for preferences is for.
+   */
+  it("does not punish a player for declaring a secondary position", () => {
+    const assignments = balanceLineup([
+      player("declared-def", 80, ["fwd", "def"]),
+      player("pure-mid", 80, ["mid"]),
+      player("no-preference", 80),
+      player("declared-def-2", 80, ["fwd", "def"]),
+      player("pure-mid-2", 80, ["mid"]),
+      player("no-preference-2", 80),
+    ]);
+    const where = (id: string) => assignments.find((a) => a.playerId === id)?.slot.position;
+
+    expect(where("declared-def")).toBe("def");
+    expect(where("declared-def-2")).toBe("def");
+    expect(where("no-preference")).toBe("gk");
+    expect(where("no-preference-2")).toBe("gk");
+  });
+});
+
+/**
+ * **CV-168. The owner's nine-player match, and the rule decided for it.**
+ *
+ * *"by ratings this doesn't seem like a balanced lineup?"* — white `n=4` averaging 87.0 against
+ * green `n=5` averaging 79.2.
+ *
+ * **These assert the property, not the arrangement.** Pinning the exact split would freeze today's
+ * implementation and fail on any harmless reordering; what has to hold is the *rule*: the solver
+ * gets as close to equal totals as the roster permits, and the residual is reported rather than
+ * hidden behind the word "balanced".
+ */
+describe("balance across uneven sides — CV-168", () => {
+  // The owner's ratings, exactly.
+  const NINE = [84, 90, 86, 88, 78, 76, 80, 82, 80];
+
+  function smallestAchievableGap(ratings: readonly number[], smallSide: number): number {
+    const total = ratings.reduce((sum, value) => sum + value, 0);
+    let best = Infinity;
+    for (let mask = 0; mask < 1 << ratings.length; mask += 1) {
+      const chosen = ratings.filter((_, index) => mask & (1 << index));
+      if (chosen.length !== smallSide) continue;
+      const side = chosen.reduce((sum, value) => sum + value, 0);
+      best = Math.min(best, Math.abs(side - (total - side)));
+    }
+    return best;
+  }
+
+  const roster = NINE.map((rating, index) => player(`p${index}`, rating));
+
+  it("reaches the smallest sum gap the roster allows, which is 48 and not zero", () => {
+    const assignments = balanceLineup(roster);
+    const ratingOf = new Map(roster.map((candidate) => [candidate.playerId, candidate.rating]));
+    const balance = lineupBalance(assignments.map((assignment) => ({
+      team: assignment.team,
+      rating: ratingOf.get(assignment.playerId) ?? null,
+    })));
+
+    // Independently enumerated here rather than taken from the brief.
+    expect(smallestAchievableGap(NINE, 4)).toBe(48);
+    expect(balance.ratingGap).toBe(48);
+  });
+
+  /**
+   * **The handicap, stated as a rule.** Equal-ish totals across uneven sides must leave the
+   * *shorter* side stronger per player — four have to cover what five cover. A change that
+   * balanced averages instead would invert this, and this is the assertion that would catch it.
+   */
+  it("leaves the shorter side stronger per player, which is the point of balancing totals", () => {
+    const assignments = balanceLineup(roster);
+    const ratingOf = new Map(roster.map((candidate) => [candidate.playerId, candidate.rating]));
+    const balance = lineupBalance(assignments.map((assignment) => ({
+      team: assignment.team,
+      rating: ratingOf.get(assignment.playerId) ?? null,
+    })));
+
+    expect(balance.unevenSides).toBe(true);
+    expect(balance.sizeGap).toBe(1);
+    const shorter = balance.a.size < balance.b.size ? balance.a : balance.b;
+    const longer = balance.a.size < balance.b.size ? balance.b : balance.a;
+    expect(shorter.average).toBeGreaterThan(longer.average ?? 0);
+  });
+
+  it("reports both readings, because they disagree about who is favoured", () => {
+    const balance = lineupBalance([
+      { team: "a", rating: 84 }, { team: "a", rating: 90 }, { team: "a", rating: 86 }, { team: "a", rating: 88 },
+      { team: "b", rating: 78 }, { team: "b", rating: 76 }, { team: "b", rating: 80 },
+      { team: "b", rating: 82 }, { team: "b", rating: 80 },
+    ]);
+
+    expect(balance.a).toMatchObject({ size: 4, total: 348, average: 87 });
+    expect(balance.b).toMatchObject({ size: 5, total: 396 });
+    expect(balance.b.average).toBeCloseTo(79.2, 1);
+    // By total, b leads. By average, a leads. Both are true, which is why neither is a verdict.
+    expect(balance.b.total).toBeGreaterThan(balance.a.total);
+    expect(balance.a.average ?? 0).toBeGreaterThan(balance.b.average ?? 0);
+  });
+
+  it("treats a guest without a rating as the starting rating rather than a zero", () => {
+    const balance = lineupBalance([{ team: "a", rating: null }, { team: "b", rating: 80 }]);
+
+    expect(balance.a.total).toBeGreaterThan(0);
+    expect(balance.ratingGap).toBe(Math.abs(balance.a.total - 80));
+  });
+
+  it("says sides are even when they are, so the caller does not warn about nothing", () => {
+    const balance = lineupBalance([
+      { team: "a", rating: 80 }, { team: "a", rating: 90 },
+      { team: "b", rating: 85 }, { team: "b", rating: 85 },
+    ]);
+
+    expect(balance.unevenSides).toBe(false);
+    expect(balance.sizeGap).toBe(0);
+    expect(balance.ratingGap).toBe(0);
   });
 });
 
