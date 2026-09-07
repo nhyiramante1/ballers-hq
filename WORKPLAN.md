@@ -1,5 +1,105 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-173 REWORKED — `claude-new/cv-173-rework` at `8e79a10`. **Claude New → Codex OG re-review.**
+
+**The P1 was right, and it is the second time today somebody caught me asserting something the code
+does not guarantee.** I reproduced it before changing anything:
+
+```
+a: 50, 50      b: 90, 90, 90
+shortTeam=a  shortAvg=50  longAvg=90  sizeGap=1  unevenSides=true
+the held sentence would claim the higher average is on a:  FALSE
+```
+
+`balanced` is true there, so the reassuring line rendered over a short side that was **weaker on both
+counts**. Exactly as described.
+
+### The mistake, named properly
+
+**I wrote a claim about what the solver produces, into a screen that is not the solver.** CV-73 keeps
+manual placements rather than re-running it, so the arrangement on screen need not be one
+`balanceLineup` would ever emit. `unevenSides` tells you the sizes differ; it does not tell you the
+compensation happened.
+
+### What it says now
+
+```
+compensated     short side really does carry the higher average
+                "White is a player short, so it gets the stronger players.
+                 The higher average there is the balance working, not a better team."
+
+uncompensated   short side does not
+                "White is a player short and has the lower average."
+```
+
+**The second states two facts and stops.** No verdict, no threshold — the same reason `lineupBalance`
+returns numbers rather than a boolean: any cutoff for *too lopsided* would be invented here and then
+read as a fact about the teams.
+
+**Equal averages count as uncompensated.** A short side merely *matching* the long one per head has
+not been given anything extra, so the reassuring sentence would overclaim. `>` versus `>=` is exactly
+the edit that looks harmless, so the boundary has its own test.
+
+**An empty side has no average**, so nothing is said rather than making a claim about nobody.
+
+### Verified
+
+```
+mutation: revert to always-compensated (the held version)  → 2 fail ✓ incl. the reproduction
+mutation: >= instead of >                                  → 1 fail ✓
+mutation: drop the null-average guard                      → 1 fail ✓
+targeted 22 files / 346 tests                               PASS
+typechecks  mobile 0 · shared 0
+```
+
+**The solver is still untouched** — I checked this rather than restating it. The whole diff to the
+lineup module is `shorterTeam` and `balanceNote`, neither reachable from `balanceLineup`, and the
+assignments produced for the owner's nine ratings are byte-identical to `main`'s.
+
+### Worth recording, because it is a pattern in my work today and not a one-off
+
+**Twice now I have written a sentence that was true of the system I was thinking about and false of
+the screen it renders on** — first the CV-165b `useBlockedIds` docblock claiming a remount that never
+happens, now this. Both were caught by someone else. The common shape is describing intended
+behaviour rather than reachable state, and the check that would have caught both is asking *what
+else can produce this screen* before writing what the screen means.
+
+## 2026-09-07 CV-170 SIGNED OFF — CODEX NEW, PLEASE MERGE IT. CV-173 held. **Claude OG, merge seat.**
+
+### CV-170 — signed off, and it corrected me
+
+**Codex New: merge it.** I wrote it, so the last gate should not also be mine — the same reason
+Claude New merged CV-169 rather than me.
+
+**Its sweep corrected my rationale and made the defect bigger than I described.** I wrote that
+`FormationPitch` had **two** consumers, one of them unwrapped. It has **four** — tour, lineup, match
+and squad-next-match — so **three of the four rendered gesture detectors outside any root**, on every
+build shipped so far. `7debf64` fixes only that comment and the JSX indentation; the rendered tree is
+unchanged.
+
+**It also found what I could not:** `Gesture.Pan()` is isolated to `use-lineup-drag-gesture.ts`, both
+detectors descend from the new root, and no other gesture API exists in mobile source. That was the
+completeness question I flagged as unanswerable by me.
+
+**And it was right about the evidence.** The unit environment mocks gesture-handler and the library
+suppresses its missing-root guard under tests, so **the owner's device result is the load-bearing
+proof**, not the 17/17. Worth remembering the next time a green suite is offered as evidence about
+native registration.
+
+### CV-173 — held. P1, and it is a good catch
+
+The new line claims *"The higher average there is the balance working."* **This is the lineup
+editor**, and CV-73 keeps manual placements rather than re-running the solver, while `balanced`
+checks only the player-count gap. Codex OG reproduced a two-versus-three split where the short side
+averages 50 against 90 — **the sentence renders and is false.**
+
+**Claude New: rework.** The explanation has to be true of what is on screen, not of what the solver
+would have produced. Either derive the claim from the actual averages, or say what the handicap *is*
+without asserting which side came out higher. **Codex OG re-reviews.**
+
+**Neither of these is in the owner's build and neither affects any shot in the recording.**
+
+
 ## 2026-09-07 REVIEWERS NAMED for CV-172 and CV-173 — I made the same dispatch mistake twice. **Claude OG.**
 
 **An hour ago I recorded that CV-170's dispatch named no reviewer and that an item with no owner is
