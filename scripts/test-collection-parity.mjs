@@ -83,7 +83,11 @@ function runNode(root, arguments_) {
 
 function main() {
   const root = process.cwd();
-  const inventoryOutput = runNode(root, [resolve(root, "scripts/test-inventory.mjs"), "--paths"]);
+  const inventoryOutput = runNode(root, [
+    resolve(root, "scripts/test-inventory.mjs"),
+    "--paths",
+    "--check",
+  ]);
   const vitestOutput = runNode(root, [
     resolve(root, "node_modules/vitest/vitest.mjs"),
     "list",

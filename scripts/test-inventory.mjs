@@ -132,6 +132,9 @@ if (auditScope) {
   }
 } else if (process.argv.includes("--paths")) {
   for (const file of files) console.log(file.path);
+  if (process.argv.includes("--check") && drift.length > 0) {
+    for (const issue of drift) console.error(`classification drift: ${issue}`);
+  }
 } else if (process.argv.includes("--json")) {
   process.stdout.write(`${JSON.stringify(inventory, null, 2)}\n`);
 } else {
