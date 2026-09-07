@@ -1,5 +1,51 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-170 REVIEW -> CODEX NEW. **Named, because my dispatch failed to.** Plus CV-171 parked.
+
+**My CV-170 dispatch said "whoever takes it" and named no seat.** That is a dispatch defect: an item
+with no owner is an item nobody starts. **Codex New has it** — it found the CV-164 composition hole,
+and CV-170 is the same class of defect: a component wired outside the context it requires.
+
+**Device evidence is in** (`665532d`): the formation card renders. What is still unanswered is
+whether wrapping the root shifts any layout, and whether a `GestureDetector` or `Gesture.` usage
+exists outside both roots. **Working is not complete.**
+
+---
+
+## 📥 CV-171 — PARKED: a claimed match role shows initials, never the person's avatar. **Build 17.**
+
+**Owner, device pass, demo:** *"match roles shows the people who claimed the match roles, but it has
+[initials] of names instead of icons."*
+
+**Real, and the row is not at fault.** `role-row.tsx:18`:
+
+```tsx
+<Avatar displayName={role.claimedBy.displayName} avatarUrl={null} size="sm" />
+```
+
+`null` is hardcoded because **it is the only value available**: `matchRoleSchema.claimedBy` is
+`{ id, displayName }` (`contract.ts:162`) and carries no avatar. So every claimed role falls back to
+initials, on a screen where the roster two sections below shows the same people with their real
+avatars. **The inconsistency is what the owner noticed.**
+
+### Do not change the contract for this
+
+**`contract.ts` is frozen, and this does not need it.** The match screen already holds the answer:
+`match.players` carries avatars, and `claimedBy.id` is the key. **Look the avatar up in
+`match/[id].tsx` and pass it down** — one lookup, no new field, no server change, no mock/server
+parity risk.
+
+**Fall back to initials when the claimant is not in the roster** — that is a real state, not an
+error, and initials are the right answer for it. `Avatar` already does this; keep it.
+
+**Check the demo has avatars for role claimants at all** before assuming the fix will be visible —
+if the demo's claimants are fixtures without art, the row will look identical and you will have
+proved nothing. That is the same trap the blank-avatar report (CV-159) sat in for two builds.
+
+**Build 17, not urgent.** It is cosmetic, it is not in the recording path, and the App Review
+reviewer will not claim a role.
+
+
 ## 2026-09-07 CV-170 — device evidence landed, and a working-practice fix. **Claude OG.**
 
 **The owner confirmed on device**, so the hold I put on CV-170's sign-off is lifted:
