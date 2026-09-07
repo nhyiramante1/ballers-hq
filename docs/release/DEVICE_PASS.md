@@ -21,59 +21,66 @@ Tick as you go. Anything that fails, write down what you actually saw — not "b
 
 ---
 
-## 0a · Build 15 — the delta since build 14
+## 0a · Build 16 — the delta since build 15. **This is the section that gates the recording.**
 
-**Build 15 exists for one reason: the block and report controls behave wrongly in the demo, and the
-demo is what the App Review recording shows.** Everything else here rode along because builds are
-not the constraint this month — but this section is the only thing gating the resubmit, so do it
-first and do it on the demo as well as a real account.
+**Build 15's blocking surface was replaced wholesale, so none of it carries over.** What build 15
+did verify is signed off and not repeated here:
 
-### Blocking — CV-156, the reason for this build
+- ✅ **Hero ordering (CV-158)** — owner confirmed on device 2026-09-07.
+- ✅ **Avatars (CV-159)** — no blanks on device. The original report is closed as *unreproduced*,
+  with the browser-only hypothesis standing.
 
-- [ ] Demo → a player's profile → **Block**. The button becomes **Unblock**; there is no second
-      Block to press
-- [ ] **Report disappears** once blocked — you cannot report somebody you have already blocked
-- [ ] **Unblock** puts both controls back
-- [ ] Block, then open **Find players** → they are **gone from the list**, and gone from search
-- [ ] Open a **match roster** you share with them → they appear as **"Blocked player"**, not
-      removed. *A roster that hides them silently would misstate who is on the pitch*
-- [ ] Same in **squad members**: excluded from lists, masked on rosters
-- [ ] Turn airplane mode on, then open a profile → **neither Block nor Report is shown**, and
-      nothing claims they are unblocked. *This is the one that was wrong before: an unreadable
-      state defaulted to "not blocked"*
+### Blocking — the whole reason build 16 exists. Do this first, on the demo
 
-### Squad member counts — CV-157
+- [ ] Demo → a player's profile → **Block**, confirm the alert
+- [ ] **The button becomes Unblock and Report disappears** — no second Block, no way to report
+      somebody you have already cut off
+- [ ] The alert's wording matches what actually happens: *"They will not see you in player search or
+      squad lists, and neither of you can invite the other to a squad. They stay visible to you, so
+      you can unblock them later."* **It must not promise that notifications stop** — nothing gates
+      notifications on blocks, and saying so would be the false claim build 16 removed
+- [ ] Back out to **Find players** → they are **still listed, by name, with a blocked badge**
+- [ ] **The badge appears without leaving and re-entering the screen.** *This is the one to watch —
+      it was broken on build 15's successor and is the shot the video depends on*
+- [ ] Search for them by name → found, badged
+- [ ] Open a **squad** you share → they appear in the member list, badged, and **the header count
+      matches the number of rows.** No more eight-versus-seven
+- [ ] Open a **match roster** you share → their **real name**, badged. Not "Blocked player"
+- [ ] **Account → Blocked players** → they are listed with **Unblock** on the row
+- [ ] Unblock from there → the row goes, and the badge is gone from lists
+- [ ] Airplane mode, open a profile → **neither Block nor Report**, and a line saying the state could
+      not be read. *In the demo this cannot fire — the mock answers locally, so a known state is
+      correct there. Test it on a real account*
+- [ ] Airplane mode, **Account → Blocked players** → an error, and **not** "You have not blocked
+      anyone"
 
-- [ ] A squad header and its roster line show **one count, and they agree**
-- [ ] If you have blocked a member, the count still matches what you can see
+### Lineups — CV-167 and CV-168
 
-### Ratings on the ten-point scale — CV-160
+- [ ] A **three-a-side** (fwd, mid, def) → **the defender goes in goal, not the striker**
+- [ ] Hand-move a player → the arrangement **stays put**; it is not re-balanced under you
+- [ ] A match with an **odd number** confirmed → each side's header shows **its average rating**
+      beside the count, so you can see the split rather than compute it
+- [ ] Even sides → no uneven-sides notice
 
-- [ ] A completed match with enough raters shows **7.8 / 10**, never `/ 5`
-- [ ] It matches the scale the typed box uses on the Rate screen — tap 5 stars, expect **10.0**
-- [ ] `not_enough` and `pending` still read as themselves, no number invented
+### Ratings — CV-160, CV-161, CV-162
 
-### What is next, on Home and Squad — CV-158
-
-- [ ] Home's big card is the **soonest** upcoming match. A match filling tonight outranks one that
-      is locked but days away — that was the report
-- [ ] **Host a draft for tonight**, leave it unpublished, and check Home again → the draft must
-      **not** be the hero while any published match is upcoming. *This is the bug that held build 15
-      back: a private setup object was answering "what ball is next?"*
-- [ ] Same check on the **Squad** tab, which reads the same ordering
-- [ ] With **no** published upcoming match, your draft is still reachable — ordered last, not hidden
-
-### Avatars — CV-159
-
-- [ ] Demo rosters and profiles: **every avatar draws** — art or initials, never an empty circle
-- [ ] **This is the open one.** The original blank-avatar report was never reproduced; the fix is a
-      floor, not a diagnosis. If you see a blank here, write down the exact screen and whether it
-      was demo or a real account — and check the **browser preview** for the same screen, because
-      the leading hypothesis is that the blanks were web-only
+- [ ] A revealed match shows **7.8 / 10**, never `/ 5`
+- [ ] Tap 5 stars on the Rate screen → **10.0**
+- [ ] The match screen shows a **count** — *"3 teammates rated you"* — not a list of names
+- [ ] **See who rated you** opens its own screen, names only, **no score beside any name**
+- [ ] **A notification when ratings reveal.** *Cannot be checked from the repo at all — it needs a
+      real APNs round trip and a match that actually reveals. This is its only test*
 
 ---
 
-## 0b · Build 14 — landed after build 13, only ever partly exercised
+## 0b · Build 15 — superseded by build 16
+
+**Its blocking section is gone**, replaced above. Hero ordering and avatars are signed off.
+Nothing here needs running.
+
+---
+
+## 0c · Build 14 — landed after build 13, only ever partly exercised
 
 **Build 13 is commit `30403e7`. Everything below landed after it**, across 11 binary-affecting
 commits. Build 14 did reach TestFlight, but **no documented pass was ever run against it** — it was
