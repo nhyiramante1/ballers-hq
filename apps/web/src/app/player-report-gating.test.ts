@@ -12,26 +12,27 @@ const PLAYER_SCREEN = join(
   '[id].tsx',
 );
 
-const reportControl = String.raw`<ActionButton\s+label="Report player"`;
+const reportControl = String.raw`<ActionButton\b(?:(?!\/>|<ActionButton)[\s\S])*?pathname: '\/report'`;
 
 /**
  * CV-164a. Pin the composition property, while allowing the decision to be bound once and reused.
  */
 function reportControlIsGated(source: string): boolean {
+  const normalizedSource = source.replace(/\s+/g, ' ');
   const inline = new RegExp(
-    String.raw`\{showsReportPlayer\(blockState\)\s*&&\s*\(\s*${reportControl}`,
+    String.raw`\{ ?showsReportPlayer\(blockState\) ?&& ?\( ?${reportControl}`,
   );
-  if (inline.test(source)) return true;
+  if (inline.test(normalizedSource)) return true;
 
-  const binding = source.match(
+  const binding = normalizedSource.match(
     /const\s+(\w+)\s*=\s*showsReportPlayer\(blockState\)\s*;/,
   );
   if (binding === null) return false;
 
   const escapedName = binding[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(
-    String.raw`\{${escapedName}\s*&&\s*\(\s*${reportControl}`,
-  ).test(source);
+    String.raw`\{ ?${escapedName} ?&& ?\( ?${reportControl}`,
+  ).test(normalizedSource);
 }
 
 describe('the player screen gates Report on the resolved block state', () => {
@@ -50,6 +51,32 @@ describe('the player screen gates Report on the resolved block state', () => {
 
     expect(mutated).not.toBe(source);
     expect(reportControlIsGated(mutated)).toBe(false);
+  });
+
+  it.each([
+    [
+      'Report copy changes',
+      (value: string) => value.replace('label="Report player"', 'label="Report this player"'),
+    ],
+    [
+      'ActionButton props are reordered',
+      (value: string) => value.replace(
+        '<ActionButton\n            label="Report player"\n            tone="warning"',
+        '<ActionButton\n            tone="warning"\n            label="Report player"',
+      ),
+    ],
+    [
+      'the JSX expression has a space after its opening brace',
+      (value: string) => value.replace(
+        '{showsReportPlayer(blockState) && (',
+        '{ showsReportPlayer(blockState) && (',
+      ),
+    ],
+  ])('continues proving the gate when %s', (_name, refactor) => {
+    const refactored = refactor(source);
+
+    expect(refactored).not.toBe(source);
+    expect(reportControlIsGated(refactored)).toBe(true);
   });
 
   it('accepts a named decision only when that decision gates Report', () => {
