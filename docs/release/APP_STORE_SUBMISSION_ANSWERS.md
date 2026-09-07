@@ -281,6 +281,12 @@ account. Say so — it costs nothing and answers the question before it is asked
 
 ### Notes — paste this
 
+**Corrected 2026-09-07.** The previous Notes said *"during review the venue check is relaxed"*.
+Production check-ins require location verification.
+the recording needed a check-in that genuinely verifies. Telling a reviewer a check would be relaxed
+and then refusing them is the shape of the App Completeness rejection this submission already
+received once.
+
 > **No account is needed to review this app.** On the first screen, tap **"Browse as guest"**. That
 > opens the complete app against a fictional squad — every screen, every action, nothing real.
 >
@@ -294,9 +300,15 @@ account. Say so — it costs nothing and answers the question before it is asked
 > notification. The guest world is pre-populated so all of it can be seen without waiting.
 >
 > **Location** is requested only when a player taps Check in, and only to confirm they are at the
-> match venue. It is never collected in the background. During review the venue check is relaxed so
-> check-in can be exercised from anywhere; the app says on screen when a check-in was recorded
-> without a location check.
+> match venue. It is never collected in the background.
+>
+> **In the guest world, check-in works from wherever you are** — it is fictional data and there is
+> no real venue to stand at, so the venue check does not apply. That is the path we recommend for
+> reviewing this feature.
+>
+> On a real account the venue check is enforced, because confirming that somebody actually turned up
+> is the point of the feature. A reviewer signing in with their own Apple ID starts with an empty
+> account and no match, so there is nothing to check in to.
 >
 > **Account deletion** is in the app: Profile → Account → Delete account. It removes the account and
 > its data, and the session is refused immediately afterwards.
