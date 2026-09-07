@@ -1,5 +1,64 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-167 — CLAUDE NEW: the striker always ends up in goal on a three-a-side. **Build 16. Owner, device pass.**
+
+**Owner:** *"one of the mock lineups has a team with fwd, mid and def — only three players — but
+generate balanced lineup always puts the fwd in goal, even when I move the fwd to the fwd position it
+would always move him to goal."*
+
+**Reproduced by simulation against the real cost function, not guessed.** Two facts, both checked:
+
+### 1. A three-player side has no forward slot at all
+
+```
+lineupSlots(3) -> [gk, def, mid]      lineupSlots(4) -> [gk, def, mid, fwd]
+```
+
+`OUTFIELD_ORDER` is `["mid","def","fwd"]`, so with `teamSize - 1 = 2` outfield slots you get **mid and
+def, and `fwd` never appears**. The forward has nowhere to stand before any balancing happens.
+
+### 2. The balancer is behaving correctly. `preferenceCost` is what is wrong
+
+```
+pick order (most-constrained first): def > mid > fwd
+def -> def  |  mid -> mid  |  fwd -> gk
+total cost, striker in goal:   3
+total cost, defender in goal:  9
+```
+
+`preferenceCost` returns **a flat 3 for any position a player does not list**, so *defender in goal*
+and *striker in goal* score identically. Putting the defender in goal then displaces two other
+players, and the greedy solver correctly rejects it. **The algorithm is optimal for the cost function
+it was given; the cost function does not know that goal is different.**
+
+**Two things it fails to encode**, and this is the item:
+
+- **Goal is not just another position.** Playing a striker at midfield is an inconvenience; putting
+  them in goal changes what game they are playing. Nobody who does not list `gk` should land there
+  at the same price as an outfield shuffle.
+- **Positions sit on an axis** — `gk · def · mid · fwd`. **A defender in goal is a small error; a
+  striker in goal is the largest one available.** A flat cost cannot express that, so the football
+  answer — *the defender goes in — never wins.
+
+**A distance-based cost on that axis, weighted so goal is expensive, produces the expected lineup.**
+Squared distance is one way and is enough to flip this case; **pick your own and justify it, but
+show the three-a-side result either way.**
+
+### The second half of the report needs its own look
+
+*"even when I move the fwd to the fwd position it would always move him to goal."* **Find out what
+that actually is before fixing it.** If a three-a-side genuinely has no `fwd` slot, the pitch may be
+offering a target that cannot be assigned; that is a different defect from re-balancing overwriting a
+manual edit, and CV-73's rule is that hand-editing **stops** re-balancing. **Say which one it is.**
+
+### Scope
+
+`packages/shared/src/lineup/index.ts` and its tests; the mock fixture if the reproduction needs one.
+**Cover the owner's exact case — fwd, mid, def — as a test**, and keep a larger side green so the
+change is not tuned to three players. **No contract, no server.**
+
+**Review: Codex OG**, after CV-164a. **Do CV-166's review first** — it is already waiting.
+
 ## 2026-09-07 CV-164a REWORK -> CODEX OG. CV-166 REVIEW -> CLAUDE NEW. **Claude OG.**
 
 **Codex New wrote CV-164a and is out until ~2:53 PM**, so its rework moves rather than waits.
