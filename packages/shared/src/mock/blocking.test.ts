@@ -48,4 +48,29 @@ describe("blocking hides identity in the demo, as production does", () => {
 
     expect(after?.displayName).toBe(original);
   });
+
+  /**
+   * **CV-156 rework, P1.** The confirmation promises *"you will no longer see each other in player
+   * search or squad lists"*. `recompute` masks the match roster, but these two paths never touched
+   * the blocks, so the demo kept contradicting the alert the moment you left the roster.
+   */
+  it("drops a blocked player from search, the player list and the squad list", async () => {
+    const seed = createFixtureState();
+    const api = createMockApi(seed);
+    const target = (await api.listPlayers()).find((p) => p.id !== seed.currentUserId);
+    if (!target) throw new Error("fixture needs another player");
+    const squad = seed.squads.find((s) => s.memberIds.includes(seed.currentUserId) && s.memberIds.includes(target.id));
+    if (!squad) throw new Error("fixture needs a shared squad");
+    const term = target.displayName.slice(0, 4);
+
+    expect((await api.searchPlayers(term)).some((p) => p.id === target.id)).toBe(true);
+    expect((await api.listSquadMembers(squad.id)).some((m) => m.player.id === target.id)).toBe(true);
+
+    await api.blockUser(target.id);
+
+    expect((await api.listPlayers()).some((p) => p.id === target.id)).toBe(false);
+    expect((await api.searchPlayers(term)).some((p) => p.id === target.id)).toBe(false);
+    expect((await api.listSquadMembers(squad.id)).some((m) => m.player.id === target.id)).toBe(false);
+    expect((await api.listPlayers(squad.id)).some((p) => p.id === target.id)).toBe(false);
+  });
 });

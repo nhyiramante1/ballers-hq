@@ -51,16 +51,26 @@ export default function PlayerProfileScreen() {
    * as Block, which is the safe direction — offering Block to someone already blocked is untidy,
    * while hiding it from someone who needs it is a moderation failure.
    */
-  const [isBlocked, setIsBlocked] = useState(false);
+  const [blockState, setBlockState] = useState<'unknown' | 'blocked' | 'clear'>('unknown');
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       try {
-        const [loaded, blocks] = await Promise.all([api.getPlayer(id), api.listUserBlocks().catch(() => [])]);
+        /**
+         * **CV-156 rework.** These resolve independently on purpose: the card should still render
+         * when only the safety-state read fails, but **an unavailable block state must not
+         * masquerade as "not blocked"**. Defaulting to false rendered **Block player** at somebody
+         * already blocked — and `blockUser` is idempotent, so tapping it returns the existing block
+         * and navigates away, leaving them exactly as unable to unblock as before.
+         */
+        const [loaded, blocks] = await Promise.allSettled([api.getPlayer(id), api.listUserBlocks()]);
         if (!cancelled) {
-          setPlayer(loaded);
-          setIsBlocked(blocks.some((block: { blockedUserId: string }) => block.blockedUserId === id));
+          if (loaded.status === 'fulfilled') setPlayer(loaded.value);
+          else throw loaded.reason;
+          setBlockState(blocks.status === 'fulfilled'
+            ? (blocks.value.some((block) => block.blockedUserId === id) ? 'blocked' : 'clear')
+            : 'unknown');
         }
       } catch (caught) {
         if (!cancelled) {
@@ -129,7 +139,12 @@ export default function PlayerProfileScreen() {
           Unblock is not destructive, so it carries the ordinary tone and no confirmation — the
           warning tone and the alert belong to the action that cuts somebody off.
         */}
-        {isBlocked ? (
+        {blockState === 'unknown' ? (
+          /* Neither control, because either would be a claim about a state we could not read. */
+          <ThemedText type="small" themeColor="textSecondary">
+            Could not check whether you have blocked this player. Reopen the profile to try again.
+          </ThemedText>
+        ) : blockState === 'blocked' ? (
           <ActionButton
             label={blocking ? 'Unblocking…' : 'Unblock player'}
             tone="secondary"
@@ -137,7 +152,7 @@ export default function PlayerProfileScreen() {
             onPress={() => {
               setBlocking(true);
               void api.unblockUser(player.id)
-                .then(() => setIsBlocked(false))
+                .then(() => setBlockState('clear'))
                 .catch((cause) => setError(
                   cause instanceof ApiClientError ? cause.message : 'Could not unblock that player.',
                 ))

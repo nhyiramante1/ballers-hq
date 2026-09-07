@@ -613,6 +613,8 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
   const blockedUsers: UserBlock[] = [];
   /** CV-156. The ids `recompute` needs to hide identities, read from the same array `blockUser` writes. */
   const blockedIds = () => blockedUsers.map((block) => block.blockedUserId);
+  /** CV-156 rework. The list paths exclude rather than mask — see `listSquadMembers` for why. */
+  const isBlocked = (userId: string | null) => userId !== null && blockedIds().includes(userId);
   const state = cloneState(seed);
   let idCounter = 0;
 
@@ -1523,7 +1525,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
         const squad = state.squads.find((candidate) => candidate.id === squadId);
         const members = new Set(squad?.memberIds ?? []);
         return copy(state.players
-          .filter((player) => members.has(player.id))
+          .filter((player) => members.has(player.id) && !isBlocked(player.id))
           .map(({
             history: _history,
             matchNotificationsEnabled: _preference,
@@ -1533,9 +1535,9 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
           }) => player));
       }
       return copy(
-        state.players.filter((player) => player.visibility === "public" ||
+        state.players.filter((player) => !isBlocked(player.id) && (player.visibility === "public" ||
           player.id === state.currentUserId || state.squads.some((squad) =>
-            squad.archivedAt === null && squad.memberIds.includes(state.currentUserId) && squad.memberIds.includes(player.id)))
+            squad.archivedAt === null && squad.memberIds.includes(state.currentUserId) && squad.memberIds.includes(player.id))))
         .map(({
           history: _history,
           matchNotificationsEnabled: _preference,
@@ -1833,7 +1835,14 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       if (!squad.memberIds.includes(state.currentUserId)) {
         throw new ApiClientError("not_a_squad_member", "You are not in this squad");
       }
-      return mockSquadMembers(state, squad);
+      /**
+       * **CV-156 rework.** The block confirmation promises *"you will no longer see each other in
+       * player search or squad lists"*, and this path never consulted the blocks at all — so the
+       * demo kept the person's full identity on the squad list after the alert said otherwise.
+       * Excluded rather than masked: a roster is a record of who played and reads better with the
+       * name replaced, but a *list of people* should simply not contain someone you blocked.
+       */
+      return mockSquadMembers(state, squad).filter((member) => !isBlocked(member.player.id));
     },
 
     async updateSquadMemberRole(squadId, userId, role) {
