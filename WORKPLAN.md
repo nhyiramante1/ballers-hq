@@ -32,6 +32,157 @@ typecheck **0 errors**, and the post-correction formation-pitch rerun **4/4 pass
 ran. No contract, server, dependency, lockfile, schema, migration, or production system changed.
 
 **Signed off. Ready for the merge seat.**
+## 2026-09-07 REVIEWERS NAMED for CV-172 and CV-173 — I made the same dispatch mistake twice. **Claude OG.**
+
+**An hour ago I recorded that CV-170's dispatch named no reviewer and that an item with no owner is
+an item nobody starts. Then I dispatched CV-172 and CV-173 the same way.** Naming the author is half
+a dispatch.
+
+```
+CV-170  gesture root          author Claude OG   -> review CODEX NEW
+CV-172  header overlap        author Codex OG    -> review CLAUDE NEW
+CV-173  balance explanation   author Claude NEW  -> review CODEX OG
+```
+
+**CV-173 is built** at `9cc547d` and waiting on Codex OG.
+
+### For CV-173's reviewer specifically
+
+The owner has raised this three times, so the bar is *did the explanation change what the screen
+communicates*, not *does it compile*. **The arithmetic must not have moved** — I enumerated every
+4/5 split of that roster for CV-168 and the solver already achieves the minimum sum gap of 48.
+If this branch changes any assignment, that is a finding, not an improvement.
+
+### Owner status, so nobody blocks on him
+
+**He is building build 16 for production and then recording.** `campus-ball-og` is on `main` and is
+his build tree — **do not switch branches in it.** Board and merge work happens in
+`campus-ball-og-board`. None of CV-170/172/173 is in the build he is making, and none of them
+affects any shot in the recording.
+
+
+## 2026-09-07 CV-173 BUILT — `claude-new/cv-173-balance-explanation` at `9cc547d`. **Claude New → a seat that did not write it.**
+
+**The explanation already existed. It was 112 lines of JSX below the averages.**
+
+That is the finding, and it is not what the brief predicted. CV-168 put the two averages in the team
+card headers and the sentence explaining them **after the entire two-column layout including every
+player card**, immediately above Save. `Screen` is a `ScrollView`, so on a nine-player match the
+owner reads *"AVG 87"* against *"AVG 78"* at the top and would have to scroll the whole lineup to
+reach the reason. **He was very likely never shown the answer he has now asked for three times.**
+
+### This file had already learned that, and I did not read it
+
+The pitch's exit control, a few hundred lines up, carries this:
+
+> *"There was only a passive line of text, and it sat **below** the team lists — the same
+> scroll-to-the-bottom problem the opt-back-in control had. **It belongs directly above the pitch it
+> describes, where you are already looking.**"*
+
+**Same screen, same owner, same mistake.** Worth recording as a repeat rather than a discovery.
+
+### What changed
+
+**Placement:** the line moved above the team cards, so it is read with the numbers rather than a
+scroll later. Not inside a card — `styles.teams` is `flexDirection: 'row'` — and **not in the team
+headings, which are CV-172's**. The two items do not touch the same lines.
+
+**Wording:** it names the short side instead of saying *"uneven sides"* and leaving the reader to
+map that onto the two cards.
+
+```
+before  Uneven sides, so the shorter side is given stronger players on purpose.
+        Closest split available leaves 48 rating points between the teams.
+
+after   White is a player short, so it gets the stronger players. The higher
+        average there is the balance working, not a better team.
+```
+
+**Dropped the gap figure.** It quantified something nobody asked about, and a number presented as a
+shortfall reads as **the size of a defect** — which is the reading the owner kept arriving at. Why
+the gap exists is the useful part; how big it is invites the wrong conclusion again.
+
+### No arithmetic touched, and no threshold invented
+
+As the brief required. The split remains the best available — for CV-168 I enumerated every 4/5 split
+of that roster and the solver achieves the minimum gap of 48, with the four strongest players already
+together on the short side.
+
+### `shorterTeam` is a shared function, not inline logic
+
+This screen cannot be rendered by the test setup, so anything inline could only be pinned by a source
+guard — and **five of those have now gone red on harmless refactors or turned out to be dead.** A
+pure function is what the codebase already reaches for (`RosterRow` documents exactly this reasoning)
+and it costs one export. **Returns `null` on even sides**, so no caller can announce that a team is a
+player short when none is.
+
+```
+mutation: hard-code one side          → 1 test fails ✓
+mutation: invert the comparison       → 2 tests fail ✓
+mutation: default a side, not null    → 1 test fails ✓
+targeted 22 files / 341 tests          PASS
+typechecks  mobile 0 · shared 0
+```
+
+### Still the owner's call, and I want to be clear about what this does not do
+
+**This changes the explanation, not the rule** — which is the order the brief asked for. If he sees
+*"White is a player short, so it gets the stronger players"* beside the numbers and still says the
+distribution is unfair, **then the metric is the thing to revisit**, and that is a separate item with
+a real product decision in it. What is fixed here is that he can now make that judgement having
+actually been told the reason.
+
+## 2026-09-07 CV-172 + CV-173 — the lineup header. **Neither blocks the recording; the owner has waited 24 hours.**
+
+**Say this first, to whoever picks these up: the owner can record now.** The blocking surface is
+confirmed on device, and an App Review reviewer will not audit team balance or a clipped label.
+**Do not let these gate the video.**
+
+---
+
+## 📥 CV-172 — CODEX OG: the team summary line overlaps at the right edge. **Build 17.**
+
+**Owner, device pass:** *"a font overlap that should be fixed for the avgs."*
+
+`lineup/[id].tsx:598` appends ` · avg NN` to a header that already reads
+`GREEN TEAM · 5`. On a 9-player match the White card renders `WHITE TEAM · 4 · AVG 87` and **runs
+into the edge of its card**. CV-168 added the average and did not re-check the width it created.
+
+**Two cards side by side, fixed widths, and the longest label just got longer.** Wrap, shrink, or
+restructure — but **check the worst case, not the demo's**: a two-word colour name with a
+three-digit rating is longer than anything on the owner's screen.
+
+**Scope:** that header. No view-model change — `lineupBalance` already returns what it needs.
+
+---
+
+## 📥 CV-173 — CLAUDE NEW: the balance display invites the wrong conclusion. **Build 17. Read this before changing any arithmetic.**
+
+**Owner, on the same screen:** *"I am not sure this distribution still seems fair."* Third time he
+has raised it, so the answer so far is not landing.
+
+```
+GREEN  5 players  avg 78   sum ~390
+WHITE  4 players  avg 87   sum ~348
+```
+
+**The split is already the fairest available and I checked this rather than assuming.** For CV-168 I
+enumerated every 4/5 split of that roster: the smallest achievable sum gap is 48 and the solver
+achieves it. **The four strongest players are already together on the four-man side.** There is no
+rearrangement that improves it.
+
+**So the arithmetic is not the problem — the label is.** Two averages side by side, 78 against 87,
+read as *"one team is much better"*. What they actually mean is *"the short side is stronger per
+head, because it is a player down"*, which is the compensation working, not failing.
+
+**Show the reason, not just the number.** The screen has `unevenSides` already. Something as small
+as naming the handicap — *"one player fewer, so stronger per head"* — turns a number that looks like
+a bug into one that explains itself. **Do not invent a fairness threshold**, which CV-168 rejected
+for good reason: any cutoff would be made up here and then read as fact.
+
+**If the owner still wants a different rule after seeing it explained, that is his call and a
+separate item** — but change the explanation first, because the current reading may be the whole
+complaint.
 
 
 ## 2026-09-07 CV-170 REVIEW -> CODEX NEW. **Named, because my dispatch failed to.** Plus CV-171 parked.
