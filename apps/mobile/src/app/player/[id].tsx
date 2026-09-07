@@ -47,9 +47,9 @@ export default function PlayerProfileScreen() {
    * either**. That is what read as "blocking does nothing": the mechanism worked and the screen
    * never reflected it.
    *
-   * Read rather than assumed, and tolerant of failure: a blocks read that fails leaves the control
-   * as Block, which is the safe direction — offering Block to someone already blocked is untidy,
-   * while hiding it from someone who needs it is a moderation failure.
+   * Read rather than assumed. If that read fails, the card remains useful but neither Block nor
+   * Unblock renders: presenting an unknown state as either known answer would offer an action that
+   * may be a no-op while looking successful.
    */
   const [blockState, setBlockState] = useState<'unknown' | 'blocked' | 'clear'>('unknown');
 
