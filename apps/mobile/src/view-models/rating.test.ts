@@ -230,6 +230,10 @@ describe('tenScaleRefusal', () => {
     const parsed = tenScaleRefusal('8.7');
     expect('stars' in parsed && starsAsTenScale(parsed.stars)).toBe(8.7);
   });
+
+  it('shows a received 3.9-star average as 7.8 out of 10', () => {
+    expect(starsAsTenScale(3.9)).toBe(7.8);
+  });
 });
 
 describe('ratingMark', () => {

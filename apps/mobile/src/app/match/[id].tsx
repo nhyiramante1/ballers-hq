@@ -23,6 +23,7 @@ import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
 import { canShareMatch } from '@/lib/share-match';
 import { loadFailureMessage } from '@/view-models/load-failure';
+import { starsAsTenScale } from '@/view-models/rating';
 import { addPlayerAvailability, attendanceReview, canRemovePlayer } from '@campus-ball/shared/match-rules';
 import { acceptsActions, canApproveGuest, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, separateRoster, showsPreMatchSections, showsRejoinPrompt, playedOnLabel } from '@/view-models/match';
 
@@ -273,7 +274,7 @@ export default function MatchDetailScreen() {
           )}
           {match.ratingReceived.status === 'revealed' && (
             <>
-              <ThemedText type="title">{match.ratingReceived.averageStars.toFixed(1)} / 5</ThemedText>
+              <ThemedText type="title">{starsAsTenScale(match.ratingReceived.averageStars).toFixed(1)} / 10</ThemedText>
               <ThemedText themeColor="textSecondary">
                 {`Rated by ${match.ratingReceived.raterNames.join(', ')}.`}
               </ThemedText>
