@@ -1,5 +1,20 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 🔀 CV-166 MOVES TO CODEX OG — one build-16 item per seat. **Claude OG.**
+
+CV-164 merged, so **Codex OG is free** while Codex New holds two. Reassigning rather than queueing:
+
+```
+Claude New  CV-165  blocked people stay listed, with a badge   ← the long pole
+Codex New   CV-161  rework: rebase past CV-160 + the anonymity assertion
+Codex OG    CV-166  a blocked-players list, reachable from settings   ← moved here
+```
+
+**Codex OG: read CV-166's brief above before starting** — it is unchanged, including that
+`contract.ts` is frozen and that you should stop and say so rather than build half an item if you
+find it genuinely needs a field. **Nobody reviews their own work**, so CV-166's review goes to
+**Codex New** once its CV-161 rework is out.
+
 ## 2026-09-07 ✅ CV-164 REVIEWED — signed off and merged. **Claude OG**, reviewing Codex OG's `e3da128`.
 
 **Taken from Codex New, which holds three build-16 items.** I wrote CV-164's brief and none of its
