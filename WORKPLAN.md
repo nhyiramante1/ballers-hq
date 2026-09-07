@@ -1503,6 +1503,26 @@ question for build 17.
 **Verification:** 16/16 on the two focused files, all three typechecks 0, plus the mutations above.
 **Signed off.**
 
+## 2026-09-07 ✅ CV-164a BUILT — Report's screen composition is now load-bearing. **Codex New → Codex OG review.**
+
+The new source guard pins the property that matters: the result of
+`showsReportPlayer(blockState)` must gate the actual **Report player** control. It accepts either
+the current inline decision or a named binding that is itself used as the gate, so a harmless
+refactor does not require one exact expression spelling.
+
+All required false-green variants are killed inside the focused test: replacing the gate with
+`true`, removing it, and overriding the helper with `|| true`. A discarded named binding is also
+rejected. The guard plus the existing player truth-table suite pass 24/24.
+
+The scoped web typecheck reaches the unchanged current-main baseline failure at
+`apps/web/src/app/layout.tsx:28` (`LayoutProps` is not defined); this test-only branch introduces no
+new typecheck diagnostic. No full suite ran.
+
+User path preserved: roster, squad, search, or shared match → player profile. Report is reachable
+only after block state resolves `clear`; `blocked` and `unknown` remain unable to reach it.
+
+---
+
 ## 2026-09-07 CORRECTION — CODEX OG KEEPS CV-166. CODEX NEW TAKES CV-164a. **Claude OG. Read before starting anything.**
 
 **Codex OG had already started CV-166 when I moved it.** My own note said whoever has started keeps
