@@ -1,4 +1,4 @@
-# Build 13 device pass
+# Device pass
 
 **A checklist to work through on a real iPhone, in order.** Gate 4 of
 `APP_STORE_RELEASE_CHECKLIST.md` is the authority on *what the release requires*; this is the
@@ -21,11 +21,55 @@ Tick as you go. Anything that fails, write down what you actually saw — not "b
 
 ---
 
-## 0a · Build 14 — landed after build 13, never run on any device
+## 0a · Build 15 — the delta since build 14
+
+**Build 15 exists for one reason: the block and report controls behave wrongly in the demo, and the
+demo is what the App Review recording shows.** Everything else here rode along because builds are
+not the constraint this month — but this section is the only thing gating the resubmit, so do it
+first and do it on the demo as well as a real account.
+
+### Blocking — CV-156, the reason for this build
+
+- [ ] Demo → a player's profile → **Block**. The button becomes **Unblock**; there is no second
+      Block to press
+- [ ] **Report disappears** once blocked — you cannot report somebody you have already blocked
+- [ ] **Unblock** puts both controls back
+- [ ] Block, then open **Find players** → they are **gone from the list**, and gone from search
+- [ ] Open a **match roster** you share with them → they appear as **"Blocked player"**, not
+      removed. *A roster that hides them silently would misstate who is on the pitch*
+- [ ] Same in **squad members**: excluded from lists, masked on rosters
+- [ ] Turn airplane mode on, then open a profile → **neither Block nor Report is shown**, and
+      nothing claims they are unblocked. *This is the one that was wrong before: an unreadable
+      state defaulted to "not blocked"*
+
+### Squad member counts — CV-157
+
+- [ ] A squad header and its roster line show **one count, and they agree**
+- [ ] If you have blocked a member, the count still matches what you can see
+
+### Ratings on the ten-point scale — CV-160
+
+- [ ] A completed match with enough raters shows **7.8 / 10**, never `/ 5`
+- [ ] It matches the scale the typed box uses on the Rate screen — tap 5 stars, expect **10.0**
+- [ ] `not_enough` and `pending` still read as themselves, no number invented
+
+### Avatars — CV-159
+
+- [ ] Demo rosters and profiles: **every avatar draws** — art or initials, never an empty circle
+- [ ] **This is the open one.** The original blank-avatar report was never reproduced; the fix is a
+      floor, not a diagnosis. If you see a blank here, write down the exact screen and whether it
+      was demo or a real account — and check the **browser preview** for the same screen, because
+      the leading hypothesis is that the blanks were web-only
+
+---
+
+## 0b · Build 14 — landed after build 13, only ever partly exercised
 
 **Build 13 is commit `30403e7`. Everything below landed after it**, across 11 binary-affecting
-commits, and has only ever been seen in a browser. Section 0 below covers what build 13 already
-carries; this is the delta.
+commits. Build 14 did reach TestFlight, but **no documented pass was ever run against it** — it was
+installed, poked at, and produced the blocking report that build 15 exists to fix. So treat this
+section as unverified rather than done: build 15 contains all of it. Section 0 below covers what
+build 13 already carries; this is the delta.
 
 ### The typed rating — the biggest new surface
 
