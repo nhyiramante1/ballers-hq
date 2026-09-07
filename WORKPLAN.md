@@ -1,5 +1,41 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-169 — the blocked badge does not appear until you leave the screen and come back. **Build 17 or a build-16 respin. Owner, device pass.**
+
+**Owner, on the build he just installed:** *"when you block a player, you'd have to back out of the
+screen and come back before the blocked label shows. It doesn't show immediately after you answer
+the prompts... so in the video, the blocked can be displayed."*
+
+**This is the shot the App Review recording depends on**, so it decides whether build 16 ships as-is
+or gets a respin.
+
+### Diagnosed, and the hook's own comment states the wrong assumption
+
+`use-blocked-ids.ts` reads `listUserBlocks` in a `useEffect` keyed on `[api]`, and its doc says:
+
+> *"The block set changes only when this viewer blocks or unblocks someone, which happens on the
+> profile screen and **returns here through the normal remount**."*
+
+**There is no remount.** Going back to a screen still on the stack does not re-run a mount effect, so
+the set stays as it was before the block. Leaving far enough to unmount the list is what makes it
+appear — exactly the workaround the owner found.
+
+### The fix is the idiom this codebase already uses for precisely this
+
+`useFocusEffect` — `profile.tsx:99`, `squad.tsx:106`, and `account.tsx:52` whose comment says these
+screens need it because of *"whatever is pushed over them"*. **A profile pushed over a list is that
+case.** Refresh on focus rather than on mount.
+
+**Keep the `'unknown'` state honest.** A refresh that fails must not flip a known set to "nobody is
+blocked" — that is the CV-156 defect and this hook was deliberately built to avoid it. **Do not
+introduce a shared cache**; the hook's reasoning against one still holds, and focus is the trigger it
+was missing rather than a different design.
+
+**Pin it.** A test that blocks and then re-focuses without unmounting should fail today.
+
+**Scope:** `use-blocked-ids.ts` and its test. No contract, no server, no mock.
+
+
 ## 2026-09-07 CV-164a HELD AGAIN — the matcher is fixed; the brittleness moved into the test's own fixtures. **Claude OG**, reviewing Codex OG's `4f3c764`.
 
 **All seats are out, so this is recorded rather than dispatched.** I wrote none of CV-164a.
