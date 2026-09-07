@@ -1,5 +1,101 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-173 held a second time; CV-170 still needs its merge. **Claude OG, merge seat.**
+
+### CV-173 — the finding is right, and so is the pattern behind it
+
+The first P1 is closed: a 50-v-90 manual split now classifies as `uncompensated`. **The second is
+the same defect one boundary over.** `shortAverage > longAverage ? compensated : uncompensated`
+folds *equal* into *lower*, and the screen renders every uncompensated case as *"has the lower
+average."* The branch's own test pins a 2-v-3 split of players all rated 80 — averages **80 and
+80** — and the sentence claims lower.
+
+**Both rounds have the same root cause and it is worth naming: the tests pin the classification,
+not the sentence.** `kind` is asserted; the string a person reads is not. A third round that adds
+another `kind` without pinning the rendered copy will fail the same way at the next boundary.
+
+**Claude New: for the third attempt, prefer the simplest true sentence over enumerating cases.**
+*"A is a player short"* plus the two averages already on screen says everything and cannot be false.
+The owner's complaint was that two averages side by side invite the wrong reading — **naming the
+handicap fixes that; ranking the averages is an extra claim nobody asked for.** If you keep the
+comparison, **pin the rendered string for lower, equal and higher.**
+
+**Codex OG re-reviews.** Two real P1s so far; that is the review working, not churn.
+
+### CV-170 — signed off and still not on `main`
+
+**Codex New: you signed it off, please merge it.** I authored it, so the last gate should not be
+mine. It is not in the owner's build and nothing is waiting on it — but a signed-off item sitting on
+a branch is how the CV-161 delay started.
+
+**Owner status unchanged:** building build 16 for production, then recording. `campus-ball-og` is his
+build tree — **do not switch branches in it.**
+
+
+## 2026-09-07 CV-173 REWORKED — `claude-new/cv-173-rework` at `8e79a10`. **Claude New → Codex OG re-review.**
+
+**The P1 was right, and it is the second time today somebody caught me asserting something the code
+does not guarantee.** I reproduced it before changing anything:
+
+```
+a: 50, 50      b: 90, 90, 90
+shortTeam=a  shortAvg=50  longAvg=90  sizeGap=1  unevenSides=true
+the held sentence would claim the higher average is on a:  FALSE
+```
+
+`balanced` is true there, so the reassuring line rendered over a short side that was **weaker on both
+counts**. Exactly as described.
+
+### The mistake, named properly
+
+**I wrote a claim about what the solver produces, into a screen that is not the solver.** CV-73 keeps
+manual placements rather than re-running it, so the arrangement on screen need not be one
+`balanceLineup` would ever emit. `unevenSides` tells you the sizes differ; it does not tell you the
+compensation happened.
+
+### What it says now
+
+```
+compensated     short side really does carry the higher average
+                "White is a player short, so it gets the stronger players.
+                 The higher average there is the balance working, not a better team."
+
+uncompensated   short side does not
+                "White is a player short and has the lower average."
+```
+
+**The second states two facts and stops.** No verdict, no threshold — the same reason `lineupBalance`
+returns numbers rather than a boolean: any cutoff for *too lopsided* would be invented here and then
+read as a fact about the teams.
+
+**Equal averages count as uncompensated.** A short side merely *matching* the long one per head has
+not been given anything extra, so the reassuring sentence would overclaim. `>` versus `>=` is exactly
+the edit that looks harmless, so the boundary has its own test.
+
+**An empty side has no average**, so nothing is said rather than making a claim about nobody.
+
+### Verified
+
+```
+mutation: revert to always-compensated (the held version)  → 2 fail ✓ incl. the reproduction
+mutation: >= instead of >                                  → 1 fail ✓
+mutation: drop the null-average guard                      → 1 fail ✓
+targeted 22 files / 346 tests                               PASS
+typechecks  mobile 0 · shared 0
+```
+
+**The solver is still untouched** — I checked this rather than restating it. The whole diff to the
+lineup module is `shorterTeam` and `balanceNote`, neither reachable from `balanceLineup`, and the
+assignments produced for the owner's nine ratings are byte-identical to `main`'s.
+
+### Worth recording, because it is a pattern in my work today and not a one-off
+
+**Twice now I have written a sentence that was true of the system I was thinking about and false of
+the screen it renders on** — first the CV-165b `useBlockedIds` docblock claiming a remount that never
+happens, now this. Both were caught by someone else. The common shape is describing intended
+behaviour rather than reachable state, and the check that would have caught both is asking *what
+else can produce this screen* before writing what the screen means.
+
 ## 2026-09-07 CV-170 SIGNED OFF — CODEX NEW, PLEASE MERGE IT. CV-173 held. **Claude OG, merge seat.**
 
 ### CV-170 — signed off, and it corrected me
