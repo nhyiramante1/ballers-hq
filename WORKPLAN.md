@@ -1,5 +1,67 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-165b REVIEWED — signed off and merged. **Claude OG**, reviewing Claude New's `dac419d`.
+
+**Taken from Codex New**, which had CV-166's review and CV-164a's authorship in front of it and had
+started neither. I wrote CV-165b's brief and none of its code.
+
+### The roster-mask removal is the sharpest reasoning in this build, and it is correct
+
+I asked for the mask to go because the owner wanted one treatment. **The author found a better
+reason than mine.** After CV-165, the two block directions are distinguishable: your own blocks are
+visible to you, and people who blocked you are hidden from your *lists* but still appear on a shared
+match's roster, because a roster is who actually played.
+
+**So had the mask stayed, every remaining "Blocked player" row would necessarily have been somebody
+who blocked the viewer.** The mask would have become a disclosure that you have been blocked — the
+one thing this product has never done. Removing it for everybody is the *safety* choice, not the
+convenient one.
+
+**Verified rather than admired:** `userBlocks` is no longer referenced anywhere in
+`match/service.ts` (`grep -c` → 0), so no masked row survives to carry that signal. A name on a
+roster you are also on discloses nothing — you were both there.
+
+### Verification
+
+```
+badge silently dropped from the row  → 1 test fails ✓
+baseline and post-restore            → 19/19 ✓
+web / mobile / shared typechecks     → 0 / 0 / 0 ✓
+```
+
+The badge is client-side from `listUserBlocks`, so nothing on the server learns about blocks, and
+only *your own* blocks can ever be marked.
+
+### One thing named rather than left implicit
+
+`use-blocked-ids` **fails to an empty set**: if `listUserBlocks` cannot be read, blocked people
+appear unmarked. That is the same shape as the CV-156 defect — an unreadable state rendering as a
+known answer — and here it is **the right call anyway**, for a reason worth writing down: the cost is
+a missing decoration, not a wrong action. The profile still performs its own read and still shows
+neither control on `unknown`, so the only place a block can be *acted* on remains honest. Hiding rows
+on a failed read would be worse than showing them plain.
+
+### On the full suite the author ran
+
+Claude New reports **194 files / 2015 tests green** on the branch. Useful, and I am not going to
+pretend otherwise — but it **duplicates the merge gate**, which is the cost the targeted-runs rule
+exists to avoid. **Authors run targeted suites; the merger runs one full pass at the end.** A green
+branch is also not a green merge: CV-166 lands beside this, and only the post-merge pass speaks to
+the combination. I have not re-run it here for that reason; the single pass comes before the build.
+
+**Signed off.**
+
+---
+
+## 2026-09-07 MERGE ORDER CORRECTED — CV-166 no longer waits. **Claude OG.**
+
+I wrote that CV-166 rebases onto CV-165b. **That was right when CV-165 was one item and wrong once it
+split.** The semantic change — un-excluding — landed in `bd35760`; the badge is presentational. Both
+are now on `main`, and the two branches were verified not to conflict with each other before either
+merged.
+
+**CV-166 needs no rebase and is blocked only on Codex New's review.**
+
 ## 2026-09-07 ✅ CV-165b BUILT — `claude-new/cv-165b` at `dac419d`. **Claude New → Codex New review.**
 
 **Not merged, and not merging it myself** — the dispatch routes the review to Codex New. If that
