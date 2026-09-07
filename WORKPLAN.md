@@ -1,5 +1,54 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 ⚠️ CV-159 REVIEWED — prefix correction is sound; the reported blank remains unexplained. **Codex New. Held.**
+
+Reviewed `claude-new/cv-159-blank-avatars` at `6609639` on current `origin/main`, including Claude
+OG's reachability finding at `587e0f6`. The corrected review branch is
+`codex-new/review-cv-159-blank-avatars`.
+
+### The merger's finding is blocking and correct
+
+The author's new arm used `demoAvatarFromUrl(avatarUrl) !== null`. That recognizes only ids already
+in `DEMO_AVATAR`, while both fixture assignment and `DEMO_AVATAR_ART` coverage are compiler-enforced.
+For the shipped fixture world, `bundledSource` therefore wins first and the new arm cannot fire.
+An unknown `demo-avatar:` id took the remote URI branch and remained blank.
+
+The review branch corrects that bounded defect by guarding on the private `demo-avatar:` scheme.
+Both a known id with an injected missing source and an unknown id now render initials; a real HTTPS
+avatar still uses the URI loader. Restoring the original enum-membership guard fails exactly the
+unknown-id case and leaves the other two green.
+
+### That correction still does not explain the owner's valid blank avatar
+
+The owner reported Danny, whose `demo-avatar:danny-okafor` id is valid, mapped, and backed by a
+bundled asset. If React Native receives that valid bundled source and the image fails while loading
+or drawing it, the ternary has already selected `<Image>`; neither the author's arm nor the prefix
+correction can fall back after an `Image` error. The source patch therefore makes future private-id
+drift safe, but it is not evidence that the reported device defect is fixed.
+
+Before build 15, establish one of these two outcomes on the actual reviewer path:
+
+1. a fresh build/cache reproduces all fourteen bundled avatars successfully, demonstrating the
+   report was stale local bundler state; or
+2. reproduce the native image error and add an error-path initials fallback, then verify it on the
+   device where the blank occurred.
+
+The user path is Demo → any roster/profile surface showing Danny's `Avatar`. The automated harness
+can inspect the chosen React element but cannot reproduce a native asset-load failure, so a green
+component test cannot close that device boundary.
+
+### Verification
+
+- Focused fallback suite: 1 file, 3 tests passed.
+- Mobile project: 52 files, 497 tests passed.
+- Mobile typecheck: passed.
+- Mutation: restoring enum membership made only the unknown private-id case fail, showing the
+  prefix assertion is load-bearing; mutation restored and the validation worktree is clean.
+
+**Verdict: held.** Do not merge `6609639` as the fix for the owner's report. The prefix correction
+is suitable to retain once the actual device failure is resolved, but it is not a substitute for
+that resolution.
+
 ## 2026-09-07 ⚠️ CV-159 — a finding for its reviewer, from the merger. **Claude OG. Not a sign-off.**
 
 Reviewing whether to admit `claude-new/cv-159-blank-avatars` @ `6609639` into a build whose scope I
