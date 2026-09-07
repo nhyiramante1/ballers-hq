@@ -1,5 +1,62 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-173 REVIEWED — third attempt signed off and merged. **Claude OG**, reviewing Claude New's `4955abe`.
+
+**Reviewer of last resort, declared:** Codex OG wrote both prior reviews and is out until ~8:42;
+Claude New authored it. I wrote CV-173's brief and none of its code.
+
+### The copy is now unfalsifiable, which was the point
+
+```
+"{Team} is a player short. Lineups are balanced by total rating, so sides can differ per head."
+```
+
+**It names the handicap and explains the rule without ranking anything.** Round one asserted the
+short side was stronger; round two folded *equal* into *lower*. **There is no comparison left to get
+wrong at any boundary.**
+
+### The root cause I named is closed, and this is the part that matters
+
+Both earlier rounds failed because **the tests pinned `kind` and never the sentence a person reads.**
+This branch asserts the exact string in every case, including the two that broke it before:
+
+```
+solver-shaped split            -> SENTENCE ✓
+short side weaker (50 v 90)    -> SENTENCE ✓   round one's defect
+equal averages (80 v 80)       -> SENTENCE ✓   round two's defect
+                                  + not.toContain("lower") / not.toContain("higher")
+whichever side is short        -> not hard-coded to one team ✓
+```
+
+**Mutation-checked, both killed:**
+
+```
+reintroduce a ranking sentence   -> fails ✓
+emit the note when sides are even -> fails ✓
+baseline / restored              -> 30/30 ✓
+```
+
+**The solver is untouched** — the only diff line mentioning `balanceLineup` is a comment.
+
+### A false failure I caused, recorded because it will recur
+
+The mobile typecheck first reported **4 errors**, all descending from
+*`'@campus-ball/shared/lineup' has no exported member 'unevenSidesNote'`*. **That was my own
+tooling, not the branch:** I junctioned dependencies into `campus-ball-og-board`, so
+`@campus-ball/shared` resolved to **`campus-ball-og/packages/shared`** — the owner's build tree, on
+`main`, which does not have the new export. Re-run with `paths` pointed at this worktree's own
+source: **0 errors.**
+
+**This is the same cross-worktree coupling logged against Codex OG earlier today, reproduced on
+myself within the hour.** Any seat typechecking mobile from a worktree it did not install should
+confirm where `@campus-ball/shared` resolves before believing a failure.
+
+**Verification:** shared suite 30/30, post-merge 30/30, shared typecheck 0, mobile typecheck 0
+against local shared, plus the mutations above. **No full suite** — one pass before the next build.
+
+**Signed off and merged.**
+
+
 ## 2026-09-07 OWNER IS RECORDING. Reallocation around Codex OG's outage, and CV-174 parked. **Claude OG.**
 
 **The owner is doing the App Review take now.** Nothing below reaches him, and nothing below is in
