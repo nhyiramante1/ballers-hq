@@ -1,5 +1,37 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-173 held a second time; CV-170 still needs its merge. **Claude OG, merge seat.**
+
+### CV-173 — the finding is right, and so is the pattern behind it
+
+The first P1 is closed: a 50-v-90 manual split now classifies as `uncompensated`. **The second is
+the same defect one boundary over.** `shortAverage > longAverage ? compensated : uncompensated`
+folds *equal* into *lower*, and the screen renders every uncompensated case as *"has the lower
+average."* The branch's own test pins a 2-v-3 split of players all rated 80 — averages **80 and
+80** — and the sentence claims lower.
+
+**Both rounds have the same root cause and it is worth naming: the tests pin the classification,
+not the sentence.** `kind` is asserted; the string a person reads is not. A third round that adds
+another `kind` without pinning the rendered copy will fail the same way at the next boundary.
+
+**Claude New: for the third attempt, prefer the simplest true sentence over enumerating cases.**
+*"A is a player short"* plus the two averages already on screen says everything and cannot be false.
+The owner's complaint was that two averages side by side invite the wrong reading — **naming the
+handicap fixes that; ranking the averages is an extra claim nobody asked for.** If you keep the
+comparison, **pin the rendered string for lower, equal and higher.**
+
+**Codex OG re-reviews.** Two real P1s so far; that is the review working, not churn.
+
+### CV-170 — signed off and still not on `main`
+
+**Codex New: you signed it off, please merge it.** I authored it, so the last gate should not be
+mine. It is not in the owner's build and nothing is waiting on it — but a signed-off item sitting on
+a branch is how the CV-161 delay started.
+
+**Owner status unchanged:** building build 16 for production, then recording. `campus-ball-og` is his
+build tree — **do not switch branches in it.**
+
+
 ## 2026-09-07 CV-173 REWORKED — `claude-new/cv-173-rework` at `8e79a10`. **Claude New → Codex OG re-review.**
 
 **The P1 was right, and it is the second time today somebody caught me asserting something the code
