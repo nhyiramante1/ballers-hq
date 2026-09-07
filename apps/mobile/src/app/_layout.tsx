@@ -50,53 +50,54 @@ function ExperienceRoot() {
 
   return (
     /**
-     * **CV-170. `react-native-gesture-handler` requires exactly one root view, at the app root.**
+     * **CV-170. `react-native-gesture-handler` requires a root view above gesture detectors.**
      *
-     * `FormationPitch` draws every player marker with a `GestureDetector`, and it is rendered from
-     * **two** places: `lineup/[id].tsx`, which wrapped itself, and `match/[id].tsx`, which did not.
-     * The library's check is `__DEV__`-only, so production never threw — it silently ran markers
-     * whose gestures were not registered. A development build is the only thing that surfaces it.
+     * `FormationPitch` draws every player marker with a `GestureDetector`. It is rendered by the
+     * tour, lineup, match, and squad-next-match surfaces; only the lineup screen had a local root.
+     * This app-level root covers all four while the harmless nested lineup root remains. The
+     * library's check is `__DEV__`-only, so production never threw — it silently ran markers whose
+     * gestures were not registered. A development build is the only thing that surfaces it.
      */
     <GestureHandlerRootView style={styles.root}>
-    <View style={styles.root}>
-      <View
-        style={styles.root}
-        pointerEvents={entryOverlayVisible ? 'none' : 'auto'}
-        aria-hidden={entryOverlayVisible}
-        accessibilityElementsHidden={entryOverlayVisible}
-        importantForAccessibility={entryOverlayVisible ? 'no-hide-descendants' : 'auto'}>
-        <MatchApiProvider key={mode ?? 'choosing'}>
-          {/* CB-14. Renders nothing; it exists so device registration runs once per app
-              launch, inside the provider whose API it needs. */}
-          {mode === 'real' && (
-            <>
-              <PushRegistration />
-              <NotificationRuntime />
-            </>
-          )}
-          <OnboardingRedirect />
-          {/* CV-102. Runs after OnboardingRedirect's own check, effectively — it refuses to
-              fire until setup is already done, so the two never compete for the same
-              navigation. */}
-          <TourRedirect />
-          <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="entry" />
-            <Stack.Screen name="sign-in" />
-            <Stack.Screen name="match/[id]" />
-            <Stack.Screen name="onboarding" />
-            <Stack.Screen name="create" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="report" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="og-badge-reveal" options={{ presentation: 'modal' }} />
-          </Stack>
-        </MatchApiProvider>
-      </View>
-      {entryOverlayVisible && (
-        <View style={styles.entryLayer}>
-          <ExperienceEntry />
+      <View style={styles.root}>
+        <View
+          style={styles.root}
+          pointerEvents={entryOverlayVisible ? 'none' : 'auto'}
+          aria-hidden={entryOverlayVisible}
+          accessibilityElementsHidden={entryOverlayVisible}
+          importantForAccessibility={entryOverlayVisible ? 'no-hide-descendants' : 'auto'}>
+          <MatchApiProvider key={mode ?? 'choosing'}>
+            {/* CB-14. Renders nothing; it exists so device registration runs once per app
+                launch, inside the provider whose API it needs. */}
+            {mode === 'real' && (
+              <>
+                <PushRegistration />
+                <NotificationRuntime />
+              </>
+            )}
+            <OnboardingRedirect />
+            {/* CV-102. Runs after OnboardingRedirect's own check, effectively — it refuses to
+                fire until setup is already done, so the two never compete for the same
+                navigation. */}
+            <TourRedirect />
+            <Stack screenOptions={{ headerShown: false }}>
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="entry" />
+              <Stack.Screen name="sign-in" />
+              <Stack.Screen name="match/[id]" />
+              <Stack.Screen name="onboarding" />
+              <Stack.Screen name="create" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="report" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="og-badge-reveal" options={{ presentation: 'modal' }} />
+            </Stack>
+          </MatchApiProvider>
         </View>
-      )}
-    </View>
+        {entryOverlayVisible && (
+          <View style={styles.entryLayer}>
+            <ExperienceEntry />
+          </View>
+        )}
+      </View>
     </GestureHandlerRootView>
   );
 }
