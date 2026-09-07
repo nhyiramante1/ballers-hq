@@ -1,5 +1,66 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 ⛔ CV-161 REVIEWED — the screen is right; two things before it merges. **Claude OG**, reviewing Codex New's `87d2a54`.
+
+**Taken from Claude New**, which holds CV-165 — the largest build-16 item and the one the owner is
+waiting on. I wrote CV-161's brief and none of its code.
+
+### The two hard requirements are met, and one of them is met honestly
+
+**Anonymity holds in the code.** The screen maps names and nothing else; `revealedRaterNames`
+returns names only at `status === 'revealed'`, so a pending threshold cannot leak who participated.
+No per-rater row, no score beside a name.
+
+**The "+1" question got the answer the brief asked for rather than a half-build.** The write-up says
+plainly that no payload carries a before-match aggregate, that manufacturing a delta from
+`PlayerSummary.rating` would mix observation times and can be wrong, and that a truthful version
+needs a server-owned before/after plus an authorized change to frozen `contract.ts`. **That is the
+right call and the right way to record it.**
+
+**The entry point is a tap, not a push** — the match screen now shows a count and a button instead
+of a sentence that grows with the roster. That was the actual complaint.
+
+### P1 — the branch predates CV-160 and collides with it on the exact line the owner asked us to fix
+
+`codex-new/cv-161-raters-screen` does **not** contain CV-160. On the branch, `match/[id].tsx:278`
+still reads:
+
+```tsx
+{match.ratingReceived.averageStars.toFixed(1)} / 5
+```
+
+— and CV-161 edits the line **directly beneath it**. **A trial merge onto current `main` exits 1
+with a conflict in `match/[id].tsx`.** Run it and see; I did rather than predicting it.
+
+**The good news is that the two changes are compatible.** In the resolved hunk, `/ 10`, the new
+count copy and the button all coexist. **But a careless resolution silently returns the display to
+`/ 5`** — the ten-point scale the owner explicitly asked for, on the surface he asked about.
+
+**Required:** rebase or merge `main` into the branch, resolve keeping `starsAsTenScale(…) / 10`, and
+**re-run the branch's tests afterwards.** Its current 5/5 green was measured on a tree without
+CV-160, CV-162 or CV-163 in it, so it is not evidence about what would merge.
+
+### P2 — the reachability guard asserts a reassuring sentence instead of the property
+
+```ts
+expect(screen).toContain('Scores stay anonymous.');
+```
+
+**A screen that rendered a score beside every name and also printed that sentence passes this
+test.** Anonymity is the one thing the brief called non-negotiable, and it is currently pinned by
+copy. Add a negative assertion that actually holds the line — the screen must not reference the
+score field at all — so the guard fails if someone later pairs names with numbers.
+
+### One observation, not a finding
+
+This is the **third** grep guard pinning exact spellings (`` '`/ratings-received/${match.id}`' ``,
+`'names.map((name, index)'`). Two have now gone red on refactors that preserved behaviour — CV-163
+was hours ago. **Not a reason to hold CV-161**, and the tree genuinely cannot render a mobile screen
+in `apps/web`; it is a reason the standing question about this pattern is worth answering soon.
+
+**Verdict: hold for the rebase and the anonymity assertion.** Both are small, and nothing about the
+design needs revisiting.
+
 ## 2026-09-07 ✅ CV-162 REVIEWED — signed off for build 16. **Claude OG**, reviewing Codex OG's `3535cd9`.
 
 I wrote CV-162's brief and none of its code. Both questions the brief refused to answer for the
