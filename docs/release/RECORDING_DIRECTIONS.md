@@ -110,6 +110,24 @@ Sign in on the throwaway **Google** account, set up what shot 9 needs, then **si
 
 ---
 
+## ⚠️ Rewritten 2026-09-07 for build 16 — the old shot 5 cannot be performed
+
+**Two changes since v3, both of which would have cost a take.**
+
+**1. Report and Block can no longer be filmed on the same player, in that order.** CV-164 hides
+**Report** once you have blocked somebody — you cannot report a person you have already cut off —
+and blocking returns you to the list. The old instruction *"Block, then Report"* leaves you looking
+for a button that is correctly gone. **Report first, on one player; block a second.**
+
+**2. Blocking now has visible consequences worth filming.** The blocked player stays in the list
+with a badge rather than vanishing, and `Account → Blocked players` lists them with an unblock
+control. That is *better* for Apple's UGC requirement than the old behaviour: it shows blocking took
+effect, and shows the management surface a reviewer looks for. Shots 5c and 5d exist for that.
+
+**Do not record on the development build.** It needs Metro running, can show development overlays,
+and is not the bundle you ship. **The recording must be a production build installed through
+TestFlight** — the dev client replaced it on the phone, so reinstall before the take.
+
 ## 🎬 The take
 
 One continuous recording. Do not cut — a stitched video reads as edited-around. Pause about a
@@ -121,7 +139,10 @@ second on each screen before acting; a fast tap reads as a skipped step.
 | 2 | **Browse as guest** | The `DEMO · FICTIONAL DATA` chip is visible — your honesty, on camera |
 | 3 | Open a match → show the formation | Crest, confirmed count, the pitch |
 | 4 | Lineup → drag one player sideways | The insertion preview shows where it will land |
-| 5 | Open a player → **Block**, then **Report** and submit it | Both mechanisms Apple named. An opened form is not a mechanism |
+| 5a | Open a player → **Report** → submit it | Report **first**. An opened form is not a mechanism — submit it |
+| 5b | Back, open a **different** player → **Block**, confirm | You are returned to the list automatically |
+| 5c | Point at the **blocked badge** on that player's row | It appears immediately. Proof the block took effect |
+| 5d | **Account → Blocked players** → show the row, do **not** unblock | Apple's UGC guideline wants block management to be discoverable |
 | 6 | Rate the completed match | It is in Recent, marked as played |
 | 7 | **EXIT** on the demo chip → entry screen | Shows the demo is a mode, not the whole app |
 | 8 | **Sign in with Google** | The whole flow. Both provider buttons are on screen first — let that frame land |

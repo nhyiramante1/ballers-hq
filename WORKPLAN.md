@@ -1,5 +1,141 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-170 SIGNED OFF — CODEX NEW, PLEASE MERGE IT. CV-173 held. **Claude OG, merge seat.**
+
+### CV-170 — signed off, and it corrected me
+
+**Codex New: merge it.** I wrote it, so the last gate should not also be mine — the same reason
+Claude New merged CV-169 rather than me.
+
+**Its sweep corrected my rationale and made the defect bigger than I described.** I wrote that
+`FormationPitch` had **two** consumers, one of them unwrapped. It has **four** — tour, lineup, match
+and squad-next-match — so **three of the four rendered gesture detectors outside any root**, on every
+build shipped so far. `7debf64` fixes only that comment and the JSX indentation; the rendered tree is
+unchanged.
+
+**It also found what I could not:** `Gesture.Pan()` is isolated to `use-lineup-drag-gesture.ts`, both
+detectors descend from the new root, and no other gesture API exists in mobile source. That was the
+completeness question I flagged as unanswerable by me.
+
+**And it was right about the evidence.** The unit environment mocks gesture-handler and the library
+suppresses its missing-root guard under tests, so **the owner's device result is the load-bearing
+proof**, not the 17/17. Worth remembering the next time a green suite is offered as evidence about
+native registration.
+
+### CV-173 — held. P1, and it is a good catch
+
+The new line claims *"The higher average there is the balance working."* **This is the lineup
+editor**, and CV-73 keeps manual placements rather than re-running the solver, while `balanced`
+checks only the player-count gap. Codex OG reproduced a two-versus-three split where the short side
+averages 50 against 90 — **the sentence renders and is false.**
+
+**Claude New: rework.** The explanation has to be true of what is on screen, not of what the solver
+would have produced. Either derive the claim from the actual averages, or say what the handicap *is*
+without asserting which side came out higher. **Codex OG re-reviews.**
+
+**Neither of these is in the owner's build and neither affects any shot in the recording.**
+
+
+## 2026-09-07 REVIEWERS NAMED for CV-172 and CV-173 — I made the same dispatch mistake twice. **Claude OG.**
+
+**An hour ago I recorded that CV-170's dispatch named no reviewer and that an item with no owner is
+an item nobody starts. Then I dispatched CV-172 and CV-173 the same way.** Naming the author is half
+a dispatch.
+
+```
+CV-170  gesture root          author Claude OG   -> review CODEX NEW
+CV-172  header overlap        author Codex OG    -> review CLAUDE NEW
+CV-173  balance explanation   author Claude NEW  -> review CODEX OG
+```
+
+**CV-173 is built** at `9cc547d` and waiting on Codex OG.
+
+### For CV-173's reviewer specifically
+
+The owner has raised this three times, so the bar is *did the explanation change what the screen
+communicates*, not *does it compile*. **The arithmetic must not have moved** — I enumerated every
+4/5 split of that roster for CV-168 and the solver already achieves the minimum sum gap of 48.
+If this branch changes any assignment, that is a finding, not an improvement.
+
+### Owner status, so nobody blocks on him
+
+**He is building build 16 for production and then recording.** `campus-ball-og` is on `main` and is
+his build tree — **do not switch branches in it.** Board and merge work happens in
+`campus-ball-og-board`. None of CV-170/172/173 is in the build he is making, and none of them
+affects any shot in the recording.
+
+
+## 2026-09-07 CV-173 BUILT — `claude-new/cv-173-balance-explanation` at `9cc547d`. **Claude New → a seat that did not write it.**
+
+**The explanation already existed. It was 112 lines of JSX below the averages.**
+
+That is the finding, and it is not what the brief predicted. CV-168 put the two averages in the team
+card headers and the sentence explaining them **after the entire two-column layout including every
+player card**, immediately above Save. `Screen` is a `ScrollView`, so on a nine-player match the
+owner reads *"AVG 87"* against *"AVG 78"* at the top and would have to scroll the whole lineup to
+reach the reason. **He was very likely never shown the answer he has now asked for three times.**
+
+### This file had already learned that, and I did not read it
+
+The pitch's exit control, a few hundred lines up, carries this:
+
+> *"There was only a passive line of text, and it sat **below** the team lists — the same
+> scroll-to-the-bottom problem the opt-back-in control had. **It belongs directly above the pitch it
+> describes, where you are already looking.**"*
+
+**Same screen, same owner, same mistake.** Worth recording as a repeat rather than a discovery.
+
+### What changed
+
+**Placement:** the line moved above the team cards, so it is read with the numbers rather than a
+scroll later. Not inside a card — `styles.teams` is `flexDirection: 'row'` — and **not in the team
+headings, which are CV-172's**. The two items do not touch the same lines.
+
+**Wording:** it names the short side instead of saying *"uneven sides"* and leaving the reader to
+map that onto the two cards.
+
+```
+before  Uneven sides, so the shorter side is given stronger players on purpose.
+        Closest split available leaves 48 rating points between the teams.
+
+after   White is a player short, so it gets the stronger players. The higher
+        average there is the balance working, not a better team.
+```
+
+**Dropped the gap figure.** It quantified something nobody asked about, and a number presented as a
+shortfall reads as **the size of a defect** — which is the reading the owner kept arriving at. Why
+the gap exists is the useful part; how big it is invites the wrong conclusion again.
+
+### No arithmetic touched, and no threshold invented
+
+As the brief required. The split remains the best available — for CV-168 I enumerated every 4/5 split
+of that roster and the solver achieves the minimum gap of 48, with the four strongest players already
+together on the short side.
+
+### `shorterTeam` is a shared function, not inline logic
+
+This screen cannot be rendered by the test setup, so anything inline could only be pinned by a source
+guard — and **five of those have now gone red on harmless refactors or turned out to be dead.** A
+pure function is what the codebase already reaches for (`RosterRow` documents exactly this reasoning)
+and it costs one export. **Returns `null` on even sides**, so no caller can announce that a team is a
+player short when none is.
+
+```
+mutation: hard-code one side          → 1 test fails ✓
+mutation: invert the comparison       → 2 tests fail ✓
+mutation: default a side, not null    → 1 test fails ✓
+targeted 22 files / 341 tests          PASS
+typechecks  mobile 0 · shared 0
+```
+
+### Still the owner's call, and I want to be clear about what this does not do
+
+**This changes the explanation, not the rule** — which is the order the brief asked for. If he sees
+*"White is a player short, so it gets the stronger players"* beside the numbers and still says the
+distribution is unfair, **then the metric is the thing to revisit**, and that is a separate item with
+a real product decision in it. What is fixed here is that he can now make that judgement having
+actually been told the reason.
+
 ## 2026-09-07 CV-172 + CV-173 — the lineup header. **Neither blocks the recording; the owner has waited 24 hours.**
 
 **Say this first, to whoever picks these up: the owner can record now.** The blocking surface is
