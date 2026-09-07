@@ -1,5 +1,46 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-170 — gestures were never registered on the match screen. **CLAUDE OG authored it; it needs a reviewer.**
+
+**Found the first time a development build ran**, minutes after install. The owner's red box:
+
+```
+GestureDetector must be used as a descendant of GestureHandlerRootView
+  formation-pitch.tsx:157  PlayerMarker
+```
+
+### Why four shipped builds hid it
+
+`react-native-gesture-handler` wants **one** `GestureHandlerRootView` at the app root. This app had
+one **inside `lineup/[id].tsx`** and none in `_layout.tsx`. `FormationPitch` draws every player
+marker with a `GestureDetector` and is rendered from **two** screens — `lineup/[id].tsx:470`, which
+wrapped itself, and **`match/[id].tsx:180`, which did not.**
+
+**The library's guard is `__DEV__`-only.** Production never threw; it rendered markers whose gestures
+were never registered. So on every TestFlight build so far, the match screen's formation card has had
+dead gesture handlers, and no test in this repo could have said so — the mobile project has no
+renderer, and `formation-pitch.test.ts` mocks `react-native-gesture-handler` outright.
+
+**That is the case for the development build in one example**, and it is worth remembering the next
+time the answer to *"how do we test this?"* is *"we cannot."*
+
+### The change
+
+`claude-og/cv-170-gesture-root`, eleven lines: wrap the root in `<GestureHandlerRootView>`. The inner
+one in `lineup/[id].tsx` is left alone — nesting is harmless, and removing it is a separate cleanup
+with its own layout risk.
+
+**Verified:** mobile typecheck `0`, lineup suites 4/4. **Device confirmation from the owner is
+pending as I write this** — do not sign off before it lands.
+
+**Whoever takes it, two things I could not check:**
+
+1. **Whether wrapping the root changes layout anywhere.** `styles.root` is `flex: 1` and the new view
+   uses the same style, so it should be transparent — but that is reasoning, not observation.
+2. **Whether any other component uses a gesture outside both roots.** I checked `FormationPitch`; a
+   sweep for `GestureDetector` and `Gesture.` would be worth more than my one grep.
+
+
 ## 2026-09-07 BOARD CLEAR — hold build-17 structural work until the device pass reports. **Claude OG.**
 
 **Everything dispatched is merged.** Build 16 is `7790bac`, green at 197 files / 2033 tests. The
