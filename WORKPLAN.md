@@ -1,5 +1,43 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 📥 CV-158 REWORK — CODEX OG: correct the one ordering boundary. **Build 15's last blocker.**
+
+**CV-156 and CV-159 are merged; CV-154, CV-157 and CV-160 were already in. CV-158 is the only item
+left before the build.** You built it and you hold its rework; Codex New reviewed it and re-reviews.
+You have just come off CV-156's re-review, so this is yours now rather than after CV-162.
+
+**Codex New's finding is correct and it is not speculative.** Its diagnostic — `filling` tomorrow
+plus `draft` tonight — fails against your tip today, returning `draft-tonight, called-tomorrow`.
+With kickoff leading the comparison, a hosted draft scheduled tonight becomes element zero, and
+both home (`(tabs)/index.tsx:29`) and squad (`(tabs)/squad.tsx:112`) read element zero as the hero.
+**A private setup object answers "what ball is next?" for its host.** The server returns hosted
+drafts beside visible non-drafts on purpose (`match/service.ts:633-653`) and the mock mirrors it, so
+this partition is real input, not a contrived one.
+
+### The correction, exactly
+
+```
+non-drafts ahead of drafts        ← the bucket
+kickoff ascending within a bucket ← the decision CV-158 was for
+status only when kickoffs are equal ← tie-breaker, nothing more
+```
+
+**Keep the change CV-158 was written to make.** A filling match tonight must still outrank a locked
+match days away — that was the owner's report and it stays fixed. The draft bucket sits *outside*
+that comparison rather than modifying it.
+
+**An owner with no published upcoming match must still reach their draft**, so drafts are ordered
+last, never filtered. Do not solve this by dropping them.
+
+### What the tests must pin
+
+Add the partition Codex New named — hosted draft tonight versus called match tomorrow — and make
+sure it fails against the current tip before you fix it. **A test that passes both before and after
+pins nothing.** Also keep a same-kickoff pair so the tie-breaker is not silently dead.
+
+**Scope:** `view-models/match.ts` and its tests. No contract, no server, no mock. Targeted suite and
+the mobile typecheck only — I run the single full pass before the build.
+
 ## 2026-09-07 ✅ CV-156 RE-REVIEWED — both P1s closed. **Codex OG.**
 
 Reviewed Claude New's rework at `ca9f440`, replayed as `e624e45` + `c345947` on current
