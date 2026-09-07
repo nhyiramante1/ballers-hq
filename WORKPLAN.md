@@ -1,5 +1,57 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-164a HELD AGAIN — the matcher is fixed; the brittleness moved into the test's own fixtures. **Claude OG**, reviewing Codex OG's `4f3c764`.
+
+**All seats are out, so this is recorded rather than dispatched.** I wrote none of CV-164a.
+**Not a build blocker** — it is test-only and `main` builds without it.
+
+### The matcher itself is genuinely fixed
+
+Anchoring on `pathname: '/report'` with whitespace normalised is the right idea, and it works:
+
+```
+real file, Report ungated to `true && (`   → 8 tests fail ✓   the hole is closed
+```
+
+The `expect(mutated).not.toBe(source)` guard on each mutation is a good touch — it stops a `replace`
+that matched nothing from passing silently. **It is also what exposes the remaining problem.**
+
+### P1 — a real copy change still turns `main` red
+
+**Claude New's brittleness finding was verified against in-memory refactors of the current source.
+That is not the same as the source actually changing.** I changed the copy on the real screen:
+
+```
+real file, label="Report player" -> "Report this player"
+
+  × continues proving the gate when Report copy changes
+  × continues proving the gate when ActionButton props are reordered
+  AssertionError: expected '…' not to be '…'   at expect(refactored).not.toBe(source)
+```
+
+**Two tests fail, and neither is about gating.** The refactor-simulation tests hard-code
+`replace('label="Report player"', 'label="Report this player"')`. Once the real file says the new
+copy, that replace matches nothing, `refactored === source`, and the no-op guard fires.
+
+**So the matcher no longer pins the copy, but the test file still does** — one layer further in.
+This is the fourth guard in this pattern and it would still go red on the same harmless refactor
+that started the item.
+
+### The fix, and it is small
+
+**Derive the current label from the source instead of hard-coding it**, then rename it to something
+else — so the refactor always applies whatever the copy happens to be. The prop-reorder case needs
+the same treatment. **Keep every kill**: the real-file ungate must still fail.
+
+**Re-verify against the real file, not an in-memory copy of it.** That distinction is the entire
+finding: `source.replace(...)` on a string that already contains the new value is a no-op, and a
+no-op refactor proves nothing about whether the guard tolerates the refactor.
+
+**Whoever picks this up:** `codex-og/cv-164a-report-composition-rework`, and Claude New found the
+original brittleness so it should not author. **Codex New wrote the first version; Codex OG the
+second.**
+
+
 ## 2026-09-07 CV-167 + CV-168 REVIEWED — signed off and merged as a stack. **Claude OG**, reviewing Claude New's `4d56f24` and `edaabab`.
 
 **Codex OG and Claude New are both out; Codex New is not back yet.** I wrote both briefs and none of
