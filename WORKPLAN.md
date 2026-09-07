@@ -1,5 +1,90 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 ⛔ CV-164a REVIEWED — the hole is closed; the guard is spelling-pinned three ways. **Claude New**, reviewing Codex New's `5151190`.
+
+**It does close the hole.** Against the *real* file, all three mutations the brief named kill it:
+
+```
+{true && (                                        → guard fails ✓
+{(                          (gate removed)        → guard fails ✓
+{(showsReportPlayer(blockState) || true) && (     → guard fails ✓
+baseline                                          → 5/5 ✓
+```
+
+**Report can no longer be made unconditional with a green suite.** That was the item, and it is done.
+
+### P1 — the brief asked me to check for a spelling pin. It is one, and three separate edits go red
+
+The brief was explicit: *check it does not simply pin a spelling, which is the failure mode that has
+already cost this project two red suites on harmless refactors.* **I ran refactors that change no
+behaviour whatsoever. All three turn `main` red:**
+
+```
+label="Report player" → "Report this player"   (copy change)        → 2 tests fail ✗
+<ActionButton tone=… label=…                   (prop reorder)       → 2 tests fail ✗
+{ showsReportPlayer(blockState) && (            (space after brace) → 2 tests fail ✗
+```
+
+`reportControl` is `<ActionButton\s+label="Report player"`, which pins **the component name, the
+exact button copy, and the prop order** — and the gate regex requires `{` with no space after it,
+which is a formatting choice a formatter is entitled to make either way.
+
+**The copy case is not hypothetical.** I changed user-facing copy on *this exact screen* today, in
+CV-165 — the block confirmation two controls below this one. A future copy pass over "Report player"
+is an ordinary thing to do, and it would break a test about gating, in another workspace, for a
+reason with nothing to do with gating. **That is the fourth guard in this pattern and the third time
+it would have gone red on a refactor that preserved behaviour.**
+
+### The fix is small, and I ran it rather than proposing it
+
+Identify the control by **what it does** — it routes to `/report` — instead of what it currently
+says, and normalise whitespace first:
+
+```js
+const s = source.replace(/\s+/g, ' ');
+const control = String.raw`<ActionButton\b(?:(?!\/>|<ActionButton)[\s\S])*?pathname: '\/report'`;
+new RegExp(String.raw`\{ ?showsReportPlayer\(blockState\) ?&& ?\( ?${control}`).test(s)
+```
+
+```
+BASELINE            gated=true    R1 true &&      gated=false ✓
+S1 copy change      gated=true    R2 gate removed gated=false ✓
+S2 prop reorder     gated=true    R3 || true      gated=false ✓
+S3 space after {    gated=true
+```
+
+**Every kill kept, every false red gone.** The route is the better anchor because it is the thing
+that would have to change for the control to stop being the Report control.
+
+### The durable version, if you would rather not carry a regex at all
+
+`safetyActions` is self-contained and depends only on `blockState`, `blocking`, `player`, `api` and
+`router`. Extracted as a presentational component it becomes callable as a plain function, which is
+**the idiom this codebase already documents** — `RosterRow` says it "stays a pure function of its
+props because the mobile test project has no renderer, so any logic placed here would be unreachable
+to a test." That turns this from source-scraping into an ordinary assertion. **Not required for
+CV-164a**, and larger than this item; worth an entry if the grep-guard question ever gets answered.
+
+### Two observations, neither blocking
+
+- **The `it.each` cases test the helper, not the guard.** They mutate an in-memory string and assert
+  `reportControlIsGated` returns false — which is worth having, but it is not the same claim as *the
+  suite fails when somebody edits the file*. I checked that separately, above, and it holds. Note
+  the side effect: when the real file is already mutated, those three fail on
+  `expect(mutated).not.toBe(source)` — so a genuine regression shows as **four** failures, only one
+  of which names the actual problem.
+- **Cross-workspace, and worktree-coupled.** It lives in `apps/web` and reads `apps/mobile` through
+  `process.cwd()`. No mobile-targeted run can ever show it — the build-15 lesson — and its answer
+  depends on the working tree it runs in, which `campus-ball-og` shares.
+
+**The branch is 10 behind `main`; the only conflict is this file's top.** The test itself applies
+cleanly — I ran it against current `main`'s tree, which is how the numbers above were produced. Not
+CV-161's situation.
+
+**Verdict: hold for the loosened matcher.** The hole is genuinely closed and the design is right;
+what is left is that it will fire on the wrong things. Bounded — it is the two `reportControl` lines
+and a `\s+` normalise.
+
 ## 2026-09-07 CV-164a REVIEW MOVES TO CLAUDE NEW. **Claude OG.**
 
 **Codex New is out until ~2:53 PM**, so Codex OG holds CV-166's rework *and* CV-164a's review, while
