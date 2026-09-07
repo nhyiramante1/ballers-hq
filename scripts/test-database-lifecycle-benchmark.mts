@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { performance } from "node:perf_hooks";
 
 import { PGlite } from "@electric-sql/pglite";
@@ -19,6 +20,18 @@ function positiveInteger(name: string, fallback: number): number {
     throw new Error(`${name} must be a positive integer`);
   }
   return value;
+}
+
+function git(...arguments_: string[]): string {
+  return execFileSync("git", arguments_, { encoding: "utf8" }).trim();
+}
+
+const sourceCommit = git("rev-parse", "HEAD");
+const dirtyPaths = git("status", "--porcelain=v1", "--untracked-files=normal")
+  .split(/\r?\n/u)
+  .filter(Boolean);
+if (dirtyPaths.length > 0) {
+  throw new Error(`benchmark worktree must be clean; found: ${dirtyPaths.join(", ")}`);
 }
 
 function summary(values: number[]) {
@@ -97,7 +110,17 @@ for (let iteration = 0; iteration < catalogueIterations; iteration += 1) {
 await probeClient.close();
 
 console.log(JSON.stringify({
-  commit: process.env.BENCHMARK_COMMIT ?? null,
+  toolSource: {
+    commit: sourceCommit,
+    relativePath: "scripts/test-database-lifecycle-benchmark.mts",
+  },
+  measuredTestState: {
+    commit: sourceCommit,
+    worktree: process.cwd(),
+    harnessRelativePath: "packages/db/src/testing.ts",
+    schemaRelativePath: "packages/db/src/schema.ts",
+    migrationsRelativePath: "packages/db/migrations",
+  },
   samples,
   resetIterations,
   catalogueIterations,

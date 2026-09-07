@@ -7,5 +7,9 @@
     },
     "types": ["node"]
   },
-  "include": ["test-database-lifecycle-benchmark.mts"]
+  "include": [
+    "test-database-lifecycle-benchmark.mts",
+    "test-database-worker-benchmark.mts",
+    "../vitest.database-benchmark.config.ts"
+  ]
 }
