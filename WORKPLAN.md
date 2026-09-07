@@ -1,5 +1,41 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 📥 CV-176 — PARKED: the formation screen flashes before the entry screen on launch. **Build 17. Owner, on camera.**
+
+**Owner:** *"opening the app flashes the formation screen for just a second before the two choice
+screen shows."*
+
+**This is the first second of the App Review video**, before shot 1's entry screen. Cosmetic, but it
+is the first thing a reviewer sees, so it is worth more than its size.
+
+### The rule ignores the one input that says "we do not know yet"
+
+```ts
+// experience-entry.ts:17
+return mode === null && pathname !== '/entry';
+```
+
+`_layout.tsx:41` destructures **`{ mode, checkingSession }`** and passes only `mode`. So while the
+session is still being checked, a persisted mode leaves the overlay hidden and the restored route —
+a match or lineup screen from last time — paints underneath until the check resolves and clears it.
+
+**`checkingSession` is right there and unused by this predicate.** The overlay should almost
+certainly be visible while the answer is unknown, not only once it is known to be `null`.
+
+### Two things to check before assuming that is the whole fix
+
+1. **Does making it visible during `checkingSession` cause a flash of the *entry* screen instead**
+   for an already-signed-in user? Trading one flash for another is not a fix. `experienceEntryRedirect`
+   already takes `checkingSession`, so the two need to agree about the in-between state.
+2. **This is a recurrence of a known class.** `experience-entry.ts:21-23` records the build-13
+   report — *"flashes for half a second and then I am on the how do you want to enter screen
+   again"* — with a different cause. **Read that reasoning before changing this file**, and do not
+   undo the 401 handling it documents.
+
+**Pin it.** The predicate is a pure function with tests beside it; a case for "session still being
+checked" belongs there and should fail today.
+
+
 ## 2026-09-07 CV-175 — the owner has narrowed it further than any probe did. **Claude OG.**
 
 **Owner, on a fresh throwaway just now:** *"deleting the new account without calling a match
