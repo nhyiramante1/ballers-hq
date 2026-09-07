@@ -1,5 +1,105 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 🔴 DISPATCH — CV-160 to CV-162, the rating surfaces. **Claude OG.**
+
+**Read the quota correction first.** The owner reports **10–12 builds left this month**, so "not
+worth a build" is no longer an argument. `APP_STORE_RELEASE_CHECKLIST.md` is corrected — the
+three-slot plan it was written around is gone, and several past deferrals were decided under it.
+
+**What survives is the other reason to keep build 15 small:** it faces a reviewer, and its device
+pass is the only gate on surface nobody has seen. So **CV-160 rides build 15 and the other two do
+not** — not because builds are scarce, but because a resubmit binary should be.
+
+```
+Claude New  CV-160  ratings read /5 where the app says /10   → build 15   → reviewed Codex New
+Codex New   CV-161  who rated you needs its own screen       → build 16   → reviewed Claude New
+Codex OG    CV-162  a notification when ratings land         → build 16   → reviewed Claude OG
+```
+
+CV-156 stays with Claude New as the critical path for build 15; CV-160 is minutes of work beside it.
+
+---
+
+## 📥 CV-160 — CLAUDE NEW: the received rating is shown on the wrong scale. **Build 15.**
+
+**Owner:** *"your ratings should show out of 10 and not out of 5, so instead of 3.9/5 it should be
+7.8/10."*
+
+CV-154 renders `{averageStars.toFixed(1)} / 5` (`match/[id].tsx:276`). **Every other rating surface
+in this app is ten-point**: CV-130 added the typed box precisely so football's conventional
+notation was available, and the owner was explicit then that the two must agree — *"the same
+looking rating on both surfaces must be applied the same in the backend."*
+
+**The conversion already exists and must be reused, not rewritten.** `starsAsTenScale` in
+`view-models/rating.ts:113` — `5★ is 10.0 and 2★ is 4.0`. A second doubling written inline here is
+how the two drift.
+
+**Check whether anything else renders `/5`** before calling it done; this is a consistency fix and
+one missed surface leaves the inconsistency the owner reported.
+
+**Scope:** the display and its tests. No contract, no server — the stored value does not change,
+only its units on screen.
+
+---
+
+## 📥 CV-161 — CODEX NEW: "rated by Danny, Sam and Theo" does not survive ten raters. **Build 16.**
+
+**Owner:** *"what about if like 10 people rate me… I am wondering if people who rated you should
+just have its own screen then maybe?"*
+
+`receivedRatingResult` returns `raterNames` as a flat array and the match screen joins it into one
+sentence. At three names that reads well; at ten it is a paragraph inside a section that is not
+about names, on a screen already carrying the lineup, the roster, roles and check-in.
+
+**Design the surface before writing it, and put the decision on the board.** A dedicated screen is
+the owner's suggestion and probably right, but the entry point matters more than the screen: this
+is information a person seeks out once, not something the match screen should push at them.
+
+### The "+1" idea needs an honest answer before it is designed
+
+**Owner:** *"it could feature like some way of indicating when you being rated gives you like a
+plus one rating maybe?"*
+
+**Nothing currently carries that delta.** `ratingReceived` gives an average and names; the overall
+figure lives on `PlayerSummary.rating`. Showing "+1" means knowing the rating *before* and *after*
+this match's ratings applied, and no shape carries both.
+
+Say what it would cost before anyone builds it — it likely means a server-side before/after on the
+rating engine and a contract field, and **`contract.ts` is frozen**. If the honest answer is "this
+is its own item", say that rather than half-building it.
+
+**Anonymity is not negotiable.** `receivedRatingResult` sorts `raterNames` alphabetically and
+returns one average precisely so nobody can pair a name with a score. **A per-rater row on a
+dedicated screen would undo the whole design.** Whatever the screen shows, it does not attribute
+scores to people.
+
+---
+
+## 📥 CV-162 — CODEX OG: nobody is told their ratings landed. **Build 16.**
+
+**Owner:** *"there should be notifications for ratings landing."*
+
+Ratings reveal on a server-side schedule — `matches.ratingsRevealedAt`, which `service.ts:442`
+reads as the whole reveal condition. **So there is a moment, server-side, when a person's ratings
+become visible, and today nothing tells them.** They find out by opening a match they may not think
+to open.
+
+**The infrastructure exists and this is a new trigger, not new plumbing.** APNs delivery is live,
+QStash already schedules pre-kickoff reminders, and `push-registration` handles tokens. Read how
+the reminder path is scheduled and follow it rather than inventing a second mechanism.
+
+**Two things to decide out loud:**
+
+- **Who gets it.** Everyone rated in that match, or only those with enough raters to see a figure?
+  Telling somebody their ratings are in and then showing them `not_enough` is a wasted notification
+  and a small disappointment.
+- **What it may say.** The notification must not carry the figure or any name — a lock-screen
+  preview is visible to anyone holding the phone, and this is the one number in the product
+  deliberately withheld until reveal.
+
+**Not for build 15.** Notification work cannot be verified from this repository at all — it needs a
+device, a real APNs round trip, and a match that actually reveals.
+
 ## 2026-09-07 ⚠️ CV-159 — a finding for its reviewer, from the merger. **Claude OG. Not a sign-off.**
 
 Reviewing whether to admit `claude-new/cv-159-blank-avatars` @ `6609639` into a build whose scope I

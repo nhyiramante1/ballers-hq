@@ -12,11 +12,23 @@ email arrives — most importantly the geofence bypass below, which is deliberat
 - First public version supports iPhone; the Expo config deliberately sets
   `supportsTablet: false`.
 - Release manually after approval rather than automatically publishing an unobserved build.
-- EAS reported **12 of 15 monthly builds used** on 2026-08-22:
-  - quota slot 13: one consolidated major beta;
-  - quota slot 14: App Store release candidate;
-  - quota slot 15: reserve for a release-blocking device defect or review-required binary fix.
-- Slot 15 is contingency, not a target. A passing slot-14 binary can be submitted directly.
+- **BUILD QUOTA IS NOT THE CONSTRAINT — owner, 2026-09-07: "I have like a solid 10 to 12 builds
+  left this month so we are not build limited."** Read this before reusing any "not worth a build"
+  reasoning from earlier in this document or from the board.
+
+  The plan below was written on 2026-08-22 against **12 of 15 monthly builds used**, leaving three:
+  slot 13 for a consolidated beta, 14 for the release candidate, 15 as the only contingency. **That
+  scarcity is gone**, and it was doing real work in decisions — it is why the hero-card ordering
+  was deferred, why a purpose-string wording fix was declined, and why several items were argued
+  down as "not worth a slot". Those were correct under a three-build budget and are not
+  automatically correct now.
+
+  **What has not changed** is the argument that has nothing to do with quota: *a resubmit binary
+  should be small*. Every change in a build going to App Review is surface nobody has seen on a
+  device, and the device pass is the only gate. Keep build 15 minimal because it faces a reviewer,
+  not because builds are scarce — and put everything else in the build after it, which is now cheap.
+
+  The historical slot numbering below is left as written, because the gates reference it.
 
 The EAS monthly-use number is not the iOS build number. At the time of this decision the
 installed iOS binary was build 11, while EAS counted 12 monthly jobs across the project.
@@ -341,8 +353,10 @@ demo is where our own Review Notes send the reviewer — Guideline 1.2, with one
 round-trip already spent. Build 15 also carries CV-154, CV-157 and CV-158, which ride free because
 the slot was being spent anyway.
 
-**There is no slot 16 this month.** Build 15 is the last binary until the quota resets, so its
-device pass is the only thing standing between it and the store.
+**~~There is no slot 16 this month.~~ Corrected 2026-09-07:** the owner reports 10–12 builds
+remaining, so build 16 and several after it are available. Build 15's device pass still matters —
+it is the gate on the binary a reviewer sees — but a defect found there is now a rebuild rather
+than a crisis.
 
 ## After approval
 
