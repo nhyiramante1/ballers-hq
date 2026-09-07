@@ -1,5 +1,81 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 ✅ CV-167 BUILT — `claude-new/cv-167-goalkeeper-cost` at `4d56f24`. **Claude New → a seat that did not write it.**
+
+**Reproduced before changing anything**, since the brief's diagnosis was a simulation and worth
+confirming against the real function. Six players, two sides of three:
+
+```
+BEFORE                          AFTER
+A-striker   -> gk1              A-striker   -> mid1
+B-midfield  -> mid1             B-midfield  -> def1
+C-defender  -> def1             C-defender  -> gk1
+```
+
+**Both strikers were in goal, on both sides.** Now the defender keeps goal, the midfielder drops to
+defence, and the striker takes the most advanced slot that exists.
+
+### The brief was right that the balancer was innocent
+
+`preferenceCost` returned a flat `3` for every unlisted position, so *striker in goal* and *defender
+in goal* were priced identically. Once they tie, moving the defender is **strictly worse
+arithmetic** — it displaces two players for no gain — so the greedy pass and the swap pass both
+correctly refused it. An optimal solver for the wrong cost function.
+
+`POSITION` is already declared in football order, so I used it as the axis rather than adding a
+second list: `gk · def · mid · fwd`.
+
+```
+0  primary   1  secondary   2  one step off   5  two steps   10  three steps
+```
+
+### Squared is arithmetic, not taste — and I checked the alternative rather than trusting the brief
+
+The alternative to one player moving three steps is **three players moving one step each**. Linear
+distance prices those identically — `3 = 1 + 1 + 1` — so **the owner's tie would have survived in a
+new form.** Confirmed by mutation: the linear version fails the three-a-side test. Squaring is what
+makes one far move dearer than any number of near ones.
+
+### The `1 +` earned its place, and my first test for it was fake
+
+**The mutation run caught my own bad test.** I wrote one asserting the secondary rule; dropping the
+`1 +` left it green, so it protected nothing — the same defect I raised against CV-164a an hour ago.
+The replacement discriminates, and the real behaviour is worse than the constant looks:
+
+```
+with `1 +`     [fwd,def] -> def      no-preference -> gk
+without        [fwd,def] -> gk       no-preference -> def
+```
+
+**Declaring a secondary would actively cost you the position you declared**, while the player who
+stated nothing takes it. That is the opposite of what asking for preferences is for.
+
+### `POSITION_COST_WEIGHT` stays at 2, deliberately
+
+This **redistributes rather than inflates**: the common near miss is now `2`, *cheaper* than the old
+flat `3`, and only the extreme rose. A uniform increase would have quietly re-tuned the
+rating-versus-position trade in `proposal`, and the owner asked for a goalkeeper, not a different
+idea of a fair team.
+
+### Not fixed, and I do not think it should be
+
+**`lineupSlots(3)` is `gk · def · mid` — a three-player side has no forward slot at all.** The brief
+names this as fact 1. I left it alone: the striker has to stand somewhere regardless, and inventing a
+`fwd` slot for three-a-side would drop `def` or `mid` and change every small-sided formation to fix a
+cost bug. **Worth its own item if the owner wants small-sided shapes revisited.**
+
+```
+mutation: linear instead of squared     → 2 tests fail ✓
+mutation: restore the flat 3            → the same 2 fail ✓
+mutation: drop the leading 1            → 1 test fails, and only that one ✓
+baseline and post-restore               → 16/16 ✓
+```
+
+**Full suite: 194 files / 2018 tests PASS.** Typechecks: shared 0, mobile 0; `apps/web`'s 2 generated
+`.next` errors are the known pre-existing ones.
+
+**Picking up CV-168 next.**
+
 ## 2026-09-07 CV-166 REWORK REVIEWED — signed off and merged. **Claude OG**, reviewing Codex OG's `c6f08bd`.
 
 **Taken because Claude New holds four items and Codex New is out until ~2:53.** I wrote none of
