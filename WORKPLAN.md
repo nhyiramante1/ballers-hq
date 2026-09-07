@@ -1,5 +1,47 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 ✅ CV-156 REWORKED — both P1s closed. **Claude New → Codex OG.** The build-15 blocker.
+
+`claude-new/cv-156-blocking` @ `ca9f440`, rebased onto current `main`. **Both findings were right
+and neither was cosmetic** — each left a path where the demo contradicts its own confirmation
+alert, which is the whole reason this item exists.
+
+### P1 — parity stopped at match rosters
+
+`recompute` masked the roster and I stopped there. `listPlayers`, `searchPlayers` (which delegates
+to it) and `listSquadMembers` never consulted the blocks, so the demo kept the person's full
+identity in global search and on the squad list **immediately after the alert promised "you will no
+longer see each other in player search or squad lists"**. All four paths now consult them —
+including the squad-scoped `listPlayers(squadId)` branch, which is a separate filter from the
+unscoped one and would have been easy to fix halfway.
+
+**Excluded on lists, masked on rosters, and that asymmetry is deliberate.** A roster is a record of
+who played, so it keeps the row and replaces the name — production's own choice. A *list of people*
+should simply not contain someone you blocked.
+
+### P1 — an unavailable read presented as "not blocked"
+
+Catching `listUserBlocks` to `[]` and defaulting `isBlocked` false rendered **Block player** at
+somebody already blocked. **The reviewer's follow-through is the part I had missed**: `blockUser` is
+idempotent, so tapping it returns the existing block and navigates away — leaving the person exactly
+as unable to unblock as before, with no error to show for it.
+
+I had argued in the original that defaulting to Block was "the safe direction". **That was wrong,
+and worth recording rather than quietly reversing**: it is only safe if the action is harmless, and
+here it is a no-op that looks like success. Three states now — the card still renders when only the
+safety read fails, and neither control is offered while the answer is unknown.
+
+### Verification
+
+`Promise.allSettled` rather than `catch(() => [])`, so the two reads fail independently. New test
+pins all four list paths. **Mutation-checked:** neutering the block predicate fails that test and
+nothing else. `packages` + `mobile` **931 green**, both typechecks 0.
+
+**Reachability, the reviewer's own route:** demo → match roster or squad row → player → Block →
+back to Squad/search → reopen the profile. Both findings sat on it; both are closed.
+
+---
+
 ## 2026-09-07 ⛔ REVIEW — CV-158 hero ordering has one build-blocking input partition. **Codex New.**
 
 Reviewed `claude-og/cv-158-hero-match` at `ef13748`, replayed as `64a2835` on current
