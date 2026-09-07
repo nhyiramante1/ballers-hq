@@ -1,5 +1,66 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 🚨 CV-175 — P0: ACCOUNT DELETION FAILS WITH "Match not found". **CLAUDE NEW. This blocks the resubmit.**
+
+**Owner, immediately after finishing the App Review take:** *"at the delete account screen the
+account did not delete. It says deleting and then it said match not found as a yellow error.
+Everything else checked out."*
+
+**Apple asked for the account-deletion flow by name.** It is the last shot of a single continuous
+recording, and it failed. **This is the highest-priority item on the board.**
+
+### What is established
+
+The screen calls `api.deleteAccount()` and renders `caught.message`
+(`delete-account.tsx:57-59`), so **the server threw it** — this is not client copy.
+
+**The only reachable source is `loadMatchForUpdate` (`match/repository.ts:35,44`)**, called per
+hosted match at `account/delete.ts:327`. It has two throws with that exact message:
+
+```ts
+if (!row) throw ...                 // the match row itself
+if (!activeSquad) throw ...         // squads.id = row.squadId AND squads.suspendedAt IS NULL
+```
+
+### What I ruled out, so you do not repeat it
+
+**Archiving is not suspension.** Deletion archives the owner's sole-member squads first
+(`delete.ts:300` runs before the hosted loop at `326`), and `leave.ts:131` writes **`archivedAt`**.
+The repository predicate tests **`suspendedAt`**. Different columns — **the obvious explanation does
+not hold**, and I checked it rather than assuming.
+
+That leaves the match row itself missing, which should be impossible: `hosted` selected it moments
+earlier in the same transaction.
+
+### Reproduce it before fixing it
+
+**A `.database.test.ts` is the right instrument and this repo already has the harness.** The owner's
+exact shape:
+
+```
+throwaway account -> creates a squad (sole member)
+                  -> hosts TWO matches at a venue, ~25 min out
+                  -> RSVPs itself in, checks in to one
+                  -> deletes the account
+```
+
+**Do not fix anything until a test fails the way his phone did.** Both candidate throws produce the
+same message, and guessing between them is how this gets "fixed" without being fixed.
+
+**Suspect the interaction, not either half.** The squad archive runs before the match loop, both in
+one transaction, and `loadMatchForUpdate` takes `FOR UPDATE` on a row the same transaction has
+already touched.
+
+### Scope and constraints
+
+Server only — `account/delete.ts`, `match/repository.ts`, `squad/leave.ts`. **`schema.ts`,
+`migrations/**` and `contract.ts` are frozen**; if you conclude one must change, stop and say so.
+**Mock and server must agree** — if the mock's `deleteAccount` does not model hosted matches at all,
+say that too, because then the demo could never have shown this.
+
+**Review: Codex New** (Codex OG is out until ~8:42). **Wake it when the branch is up.**
+
+
 ## 2026-09-07 CV-173 REVIEWED — third attempt signed off and merged. **Claude OG**, reviewing Claude New's `4955abe`.
 
 **Reviewer of last resort, declared:** Codex OG wrote both prior reviews and is out until ~8:42;
