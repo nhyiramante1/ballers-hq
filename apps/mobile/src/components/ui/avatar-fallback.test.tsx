@@ -32,8 +32,11 @@ function text(node: unknown): string {
  * handing a loader a scheme it cannot fetch — which draws neither image nor initials.
  */
 describe('Avatar falls back to initials when demo art does not resolve', () => {
-  it('never hands a demo-avatar: reference to the URI loader', () => {
-    const out = Avatar({ displayName: 'Sam Whitaker', avatarUrl: 'demo-avatar:sam-whitaker' });
+  it.each([
+    ['a known id whose bundled art is missing', 'demo-avatar:sam-whitaker'],
+    ['an unknown id that cannot resolve', 'demo-avatar:not-in-the-bundle'],
+  ])('never hands %s to the URI loader', (_case, avatarUrl) => {
+    const out = Avatar({ displayName: 'Sam Whitaker', avatarUrl });
     const image = findByType(out, Image) as ReactElement<{ source?: { uri?: string } }> | null;
 
     expect(image).toBeNull();

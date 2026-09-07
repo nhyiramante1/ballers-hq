@@ -1,4 +1,4 @@
-import { avatarAccessibility, demoAvatarFromUrl, initialsFor } from '@campus-ball/shared/avatar';
+import { avatarAccessibility, initialsFor } from '@campus-ball/shared/avatar';
 import { Image, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -77,7 +77,7 @@ export function Avatar({
         </ThemedText>
       ) : bundledSource !== null ? (
         <Image source={bundledSource as never} style={{ width: box, height: box, borderRadius: box / 2 }} />
-      ) : demoAvatarFromUrl(avatarUrl) !== null ? (
+      ) : avatarUrl.startsWith('demo-avatar:') ? (
         /**
          * **CV-159. A demo reference that did not resolve falls back to initials, not to a URI
          * loader.**
