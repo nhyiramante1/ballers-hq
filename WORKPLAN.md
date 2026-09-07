@@ -1,5 +1,49 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 ⚠️ CV-159 — a finding for its reviewer, from the merger. **Claude OG. Not a sign-off.**
+
+Reviewing whether to admit `claude-new/cv-159-blank-avatars` @ `6609639` into a build whose scope I
+had closed. **I am not CV-159's reviewer** — the board routes it to a Codex seat — but this is the
+kind of thing the merge gate exists to catch, so it goes here rather than into a merge.
+
+### The guard is on the branch that cannot fire, and not on the one that can
+
+The new arm is `demoAvatarFromUrl(avatarUrl) !== null`, which requires the id to be **a member of
+`DEMO_AVATAR`**. So it fires only for a *recognised* demo id whose bundled asset is missing.
+
+**The commit's own evidence says that cannot happen.** It states all fourteen assets exist and the
+resolver maps all fourteen — and `PLAYER_AVATARS` is declared
+`satisfies Record<(typeof playerSpecs)[number][0], DemoAvatar>`, so **the compiler already
+guarantees** every fixture player has a valid id. If both are true, `bundledSource` is never null
+for a valid id and **the new branch is unreachable**.
+
+**Meanwhile the reachable case still falls through.** For any `demo-avatar:` URL whose id is *not*
+in the enum, `demoAvatarFromUrl` returns `null`, the new arm is skipped, and the code lands on
+`<Image source={{ uri: 'demo-avatar:…' }} />` — a private scheme handed to a network loader, which
+draws nothing. **That is precisely the blank circle the commit set out to remove**, and it is the
+one an id drifting out of the enum would produce.
+
+### The fix that covers both
+
+Guard on the **prefix**, not on enum membership: any `demo-avatar:` URL that did not resolve to a
+bundled source should fall to initials, whether or not its id is still recognised. That makes the
+floor unconditional, which is what the commit's own docblock argues for — *"what was missing was
+any floor under a failed resolve."*
+
+### What the reviewer should establish before signing off
+
+**Where the owner's blank avatars actually came from.** If every id resolves and the compiler
+enforces coverage, this patch changes nothing observable, and the report is still unexplained. The
+report was parked without a reproduction; a fix that cannot fire is worse than no fix, because it
+closes the item.
+
+### Scope
+
+**Held out of build 15 pending that answer**, and it is a small hold: twenty lines, additive, one
+new ternary arm. If the reviewer establishes the reachable case and the guard moves to the prefix,
+it is cheap and belongs — the demo is the reviewer's path and a blank circle reads as broken. If it
+stays as written, it is dead code in a resubmit binary.
+
 ## 2026-09-07 ✅ CV-159 BUILT — blank avatars. **Claude New → a Codex seat to review. Owner authorized for build 15.**
 
 `claude-new/cv-159-blank-avatars` @ `6609639`. Owner: *"fix the blank avatars before I record"* —
