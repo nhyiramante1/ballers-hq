@@ -10,6 +10,7 @@ import { GestureDetector, GestureHandlerRootView } from 'react-native-gesture-ha
 import { DragPreviewLayer } from '@/components/lineup/drag-preview-layer';
 import { FormationPitch, compactLineupName } from '@/components/lineup/formation-pitch';
 import { TEAM_COLOUR_OPTIONS, TEAM_COLOUR_STYLE } from '@/components/lineup/team-colours';
+import { TeamSummaryHeading } from '@/components/lineup/team-summary-heading';
 import { useLineupDragGesture } from '@/components/lineup/use-lineup-drag-gesture';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
@@ -584,22 +585,13 @@ export default function LineupEditorScreen() {
                 // is the right way round: the cards are the content, the panel is just the boundary.
                 { borderColor: TEAM_COLOUR_STYLE[teamColours[team]].border },
               ]}>
-              <View style={styles.teamHeading}>
-                <View style={[styles.teamSwatch, { backgroundColor: TEAM_COLOUR_STYLE[teamColours[team]].jersey, borderColor: TEAM_COLOUR_STYLE[teamColours[team]].border }]} />
-                {/*
-                  **Theme text, not team text.** `TEAM_COLOUR_STYLE.text` is the colour to write *on*
-                  a filled card — for the white team it is `#102019`, near-black, which was legible
-                  only because the panel was filled light. With the panel unfilled that would be
-                  near-black on the dark app background. The swatch beside it already carries the
-                  team's identity, so the label does not need to.
-                */}
-                <ThemedText type="label">
-                  {TEAM_COLOUR_STYLE[teamColours[team]].label} team · {teamCounts[team === 'a' ? 0 : 1]}
-                  {strength && (strength[team].average !== null)
-                    ? ` · avg ${Math.round(strength[team].average ?? 0)}`
-                    : ''}
-                </ThemedText>
-              </View>
+              <TeamSummaryHeading
+                label={TEAM_COLOUR_STYLE[teamColours[team]].label}
+                playerCount={teamCounts[team === 'a' ? 0 : 1] ?? 0}
+                average={strength?.[team].average ?? null}
+                jerseyColour={TEAM_COLOUR_STYLE[teamColours[team]].jersey}
+                borderColour={TEAM_COLOUR_STYLE[teamColours[team]].border}
+              />
               {positions.map((position) => {
                 const target = { team, position };
                 const key = lineupTargetKey(target);
@@ -743,7 +735,6 @@ const styles = StyleSheet.create({
   zonePressed: { backgroundColor: 'rgba(247,221,66,0.24)' },
   teams: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
   team: { flex: 1, minWidth: 0, gap: Spacing.two, borderWidth: 1, borderRadius: Radius.md, padding: Spacing.one },
-  teamHeading: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   teamSwatch: { width: 16, height: 16, borderWidth: 1, borderRadius: 4 },
   positionSection: { minHeight: 64, gap: Spacing.one, borderWidth: 1, borderColor: 'transparent', borderRadius: Radius.md, padding: Spacing.one, overflow: 'visible' },
   sectionInsertionIndicator: { height: 4, marginVertical: 1, borderRadius: Radius.pill, backgroundColor: '#f7dd42' },
