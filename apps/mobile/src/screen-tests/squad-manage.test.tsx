@@ -49,6 +49,7 @@ vi.mock('@/view-models/selected-squad', () => ({
 import {
   ManageProfileButton,
   manageSquadForegroundState,
+  manageSquadMembershipSummary,
   RemoveMemberButton,
 } from '@/app/squad/manage';
 
@@ -99,5 +100,23 @@ describe('squad management foreground state', () => {
   it('keeps a settled squad visible during focus refreshes', () => {
     expect(manageSquadForegroundState({ loading: true, hasSquad: true, hasError: false }))
       .toBe('ready');
+  });
+});
+
+describe('squad management membership summary', () => {
+  it('does not repeat the authoritative selector count when multiple squads make it visible', () => {
+    expect(manageSquadMembershipSummary({
+      memberCount: 8,
+      viewerRole: 'owner',
+      switcherVisible: true,
+    })).toBe('You are owner');
+  });
+
+  it('keeps the authoritative membership count when the single-squad selector is hidden', () => {
+    expect(manageSquadMembershipSummary({
+      memberCount: 8,
+      viewerRole: 'owner',
+      switcherVisible: false,
+    })).toBe('8 members · You are owner');
   });
 });
