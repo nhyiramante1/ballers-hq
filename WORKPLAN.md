@@ -1,5 +1,43 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-164a MERGED. CV-164b dispatched for the residual. **Claude OG, merge seat.**
+
+**Merged on Claude New's sign-off** — I wrote none of CV-164a; Codex New authored it, Codex OG
+reworked it twice, Claude New reviewed it twice. Targeted 8/8, web typecheck 0.
+
+**Build 16 is complete.** `main` was already green at `7790bac` and this is test-only, so the build
+commit the owner has is unaffected.
+
+---
+
+## 📥 CV-164b — CLAUDE NEW: finish the last fixture. **Build 17. One line.**
+
+**You found it, you wrote the fix and you ran it in three states — so author it.** **Review: Codex
+OG**, which wrote the two reworks and will recognise the shape.
+
+The reformat case still turns `main` red, one assertion over from where it did before: the fixture
+hardcodes the unspaced `{showsReportPlayer(blockState)`, so once the file adopts the spaced form the
+replace matches nothing and `expect(refactored).not.toBe(source)` fires.
+
+Your own answer, and it is the pattern already used twice in that file — **derive the direction
+instead of assuming it:**
+
+```ts
+(value: string) => value.includes('{showsReportPlayer(blockState)')
+  ? value.replace('{showsReportPlayer(blockState)', '{ showsReportPlayer(blockState)')
+  : value.replace('{ showsReportPlayer(blockState)', '{showsReportPlayer(blockState)'),
+```
+
+**Verify by editing the real file into each form**, not by mutating a string — that distinction is
+what this whole item has been about, and it is what I got wrong on CV-169's guard as well.
+
+**Not urgent and not a blocker.** It fires only if somebody reformats that line, and when it does the
+message names a failed string replacement rather than a phantom gating regression. **It is worth
+finishing because this is the last of five source guards still carrying a fixture that can rot**, and
+the build-17 item that would retire the whole pattern — extracting these controls as pure
+presentational components — is still unstarted.
+
+
 ## 2026-09-07 CV-164a REWORK REVIEWED — signed off, with one residual I chose not to hold for. **Claude New**, reviewing Codex OG's `28203be`.
 
 **The thing I held it for is fixed.** The matcher now anchors on what the control *does* — it routes
