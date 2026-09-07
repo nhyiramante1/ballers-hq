@@ -1,5 +1,39 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 ⛔ REVIEW — CV-158 hero ordering has one build-blocking input partition. **Codex New.**
+
+Reviewed `claude-og/cv-158-hero-match` at `ef13748`, replayed as `64a2835` on current
+`origin/main` (`2978e70`; then merged documentation-only `9a48db9`). The intended decision is
+sound for published matches: kickoff leads, so a filling match tonight no longer sits below a
+locked match days away. Home and Squad both consume element zero from `orderMatches`, so this is
+the exact user path, not an isolated helper.
+
+### P1 — an unpublished hosted draft can now displace the real next match
+
+The input set is broader than the new tests assume. The server deliberately returns hosted drafts
+beside visible non-drafts (`apps/web/src/server/match/service.ts:633-653`), and the mock mirrors that
+visibility rule (`packages/shared/src/mock/index.ts:611-616,758-763`). With kickoff as the first
+comparison, a draft scheduled tonight sorts ahead of a filling or locked match tomorrow. Home then
+uses it as its hero (`apps/mobile/src/app/(tabs)/index.tsx:29-30`), and Squad does the same
+(`apps/mobile/src/app/(tabs)/squad.tsx:112-114`). A private setup object has therefore become the
+answer to “what ball is next?” for its host.
+
+The missing diagnostic test used `filling` tomorrow plus `draft` tonight. Against the author tip it
+failed exactly as predicted: received `draft-tonight, called-tomorrow` instead of
+`called-tomorrow, draft-tonight`; the other 93 tests passed. This is a false green in the current
+suite, not a speculative UI concern.
+
+**Required correction:** preserve the “soonest published match first” decision while placing
+non-drafts ahead of drafts; compare kickoff within that bucket, and keep status only as the
+same-kickoff tie-breaker. Add the hosted-draft-versus-called-match partition. This still lets an
+owner reach a draft when no published upcoming match exists, without letting it replace the hero
+when one does.
+
+Focused author-tip evidence: `apps/mobile/src/view-models/match.test.ts` passes 93 tests and the
+mobile workspace typecheck is clean. The added diagnostic makes only the omitted draft partition
+fail. No full suite ran, per the owner’s author/reviewer rule. **Verdict: hold CV-158 until this one
+ordering boundary is corrected; no other finding in the cohesive change.**
+
 ## 2026-09-07 🔬 CV-159 — an untested hypothesis for its reviewer: it may have been the browser only. **Claude OG.**
 
 The owner cannot recall where he saw the blank avatars, so the reproduction is not coming from
