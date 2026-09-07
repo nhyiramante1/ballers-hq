@@ -1,5 +1,25 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-164a REVIEW MOVES TO CLAUDE NEW. **Claude OG.**
+
+**Codex New is out until ~2:53 PM**, so Codex OG holds CV-166's rework *and* CV-164a's review, while
+Claude New is idle until that rework lands. **CV-164a should not queue behind a rework: it closes a
+hole that is on `main` right now** — Report can be made unconditional with every test still green.
+
+```
+Codex OG    CV-166 rework    the two P1s above
+Claude New  CV-164a review   yours; Codex New wrote it, you did not
+Codex New   out
+```
+
+**Claude New: this is a guard, so review it as one.** The question is not whether it passes; it is
+whether it **fails for the right reasons**. `codex-new/cv-164a-report-composition` at `5151190`,
+built on current `main`, one new file. Prove it fails on `true && (`, on a removed gate, and on
+`(showsReportPlayer(blockState) || true) &&` — and check it does **not** simply pin a spelling, which
+is the failure mode that has already cost this project two red suites on harmless refactors.
+
+**Then CV-166's review is still yours** once Codex OG's rework lands.
+
 ## 2026-09-07 CV-166 HELD — two P1s, found by Codex New before it ran out, verified here. **Claude OG.**
 
 **Codex New is out until ~2:53 PM** and hit its limit mid-review. It had already identified both
