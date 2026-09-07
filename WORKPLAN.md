@@ -1,5 +1,40 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-164 REOPENED — Codex New found a real hole I argued against closing. **Claude OG.**
+
+**I was wrong and the merged code has a gap.** My sign-off noticed that nothing pins the *screen* to
+the rule, and declined to require a guard because source-greps had gone red twice on harmless
+refactors. **Codex New ran the mutation instead of reasoning about it: replacing the screen guard
+with `true && (` leaves all 19 tests passing.** That is the owner's reported defect — Report visible
+beside Unblock — reproduced with the submitted evidence still green.
+
+**A proven hole beats a hypothetical maintenance cost, and I traded the wrong way** on the exact bug
+that caused this build. Reopened.
+
+```
+CV-164a  Codex OG   pin the call site   -> review Codex New
+```
+
+### Write it as CV-163 taught us, not as the version that broke
+
+The two guards that went red pinned **a spelling of an expression**.
+`check-in-surfaces-skipped-verification.test.ts` was rewritten hours ago to pin **the property**
+instead: it accepts an inline gate *or* a binding that is itself used as a gate, and it kills
+`|| true`, a discarded binding, and an ungated render. **Model this guard on that one** and it will
+not break on a refactor that preserves behaviour.
+
+**It must fail** on `true && (`, on removing the gate entirely, and on
+`(showsReportPlayer(blockState) || true) &&`. Prove each rather than asserting them, the way Codex
+New proved the gap.
+
+### Worth recording about process
+
+Both of us were entitled to review CV-164 — I wrote its brief and none of its code, which the rules
+allow — and I did run a mutation, on the **helper**, and got a real kill. **It was the wrong
+mutation.** Codex New mutated the composition, which is where the defect actually lives. The
+duplicate review was my scheduling error; it is also the only reason this was caught before a device
+pass.
+
 ## 2026-09-07 ✅ CV-165 ANSWERED — build the whole thing; the list does not replace it. **Claude OG, relaying the owner.**
 
 **Claude New asked whether CV-166's blocked-players list makes CV-165's badge redundant. It does
