@@ -32,15 +32,26 @@ function text(node: unknown): string {
  * handing a loader a scheme it cannot fetch — which draws neither image nor initials.
  */
 describe('Avatar falls back to initials when demo art does not resolve', () => {
-  it.each([
-    ['a known id whose bundled art is missing', 'demo-avatar:sam-whitaker'],
-    ['an unknown id that cannot resolve', 'demo-avatar:not-in-the-bundle'],
-  ])('never hands %s to the URI loader', (_case, avatarUrl) => {
-    const out = Avatar({ displayName: 'Sam Whitaker', avatarUrl });
+  it('never hands a demo-avatar: reference to the URI loader', () => {
+    const out = Avatar({ displayName: 'Sam Whitaker', avatarUrl: 'demo-avatar:sam-whitaker' });
     const image = findByType(out, Image) as ReactElement<{ source?: { uri?: string } }> | null;
 
     expect(image).toBeNull();
     expect(text(out)).toBe('SW');
+  });
+
+  /**
+   * **The case the first version missed.** An id this build does not recognise is the only way a
+   * demo reference can genuinely fail to resolve — a recognised one with no asset is a compile
+   * error twice over. Guarding on `demoAvatarFromUrl` armed the impossible branch and left this
+   * one falling through to the loader.
+   */
+  it('falls back for an UNRECOGNISED demo id, which is the case that can actually happen', () => {
+    const out = Avatar({ displayName: 'Nobody Known', avatarUrl: 'demo-avatar:not-a-real-player' });
+    const image = findByType(out, Image) as ReactElement<{ source?: { uri?: string } }> | null;
+
+    expect(image).toBeNull();
+    expect(text(out)).toBe('NK');
   });
 
   it('still uses the URI loader for a real remote avatar', () => {

@@ -1,4 +1,4 @@
-import { avatarAccessibility, initialsFor } from '@campus-ball/shared/avatar';
+import { avatarAccessibility, initialsFor, isDemoAvatarUrl } from '@campus-ball/shared/avatar';
 import { Image, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -77,7 +77,7 @@ export function Avatar({
         </ThemedText>
       ) : bundledSource !== null ? (
         <Image source={bundledSource as never} style={{ width: box, height: box, borderRadius: box / 2 }} />
-      ) : avatarUrl.startsWith('demo-avatar:') ? (
+      ) : isDemoAvatarUrl(avatarUrl) ? (
         /**
          * **CV-159. A demo reference that did not resolve falls back to initials, not to a URI
          * loader.**
@@ -91,6 +91,13 @@ export function Avatar({
          *
          * The assets were not the problem — all fourteen are 264×264 opaque sRGB webp, and the
          * resolver maps all fourteen. What was missing was any floor under a failed resolve.
+         *
+         * **Guarded on the prefix, not on enum membership — the merge gate's finding, and it was
+         * right.** `demoAvatarFromUrl` returns `null` for an *unrecognised* id, so using it here
+         * armed this branch only for a recognised id with no asset — which two compiler
+         * guarantees already make impossible — while the case that can actually happen kept
+         * falling through to the loader. A guard on the branch that cannot fire is worse than
+         * none, because it closes the item.
          */
         <ThemedText themeColor="textSecondary" style={{ fontSize: type, lineHeight: type * 1.2, fontWeight: '700' }}>
           {initialsFor(displayName)}
