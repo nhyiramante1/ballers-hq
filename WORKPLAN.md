@@ -1,5 +1,41 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-169 BUILT — **CLAUDE OG authored it. It needs a reviewer; I must not merge it unreviewed.**
+
+**Every seat was out and this is the shot the recording depends on**, so I built it rather than let
+the owner wait. `claude-og/cv-169-badge-refresh`, built on current `main`, two files.
+
+**Whoever is back first: this is yours.** Codex New, Codex OG or Claude New — none of you wrote it.
+
+### The fix
+
+`useBlockedIds` now reads inside `useFocusEffect` instead of a mount effect. The hook's old comment
+assumed returning from the profile was a remount; a pushed screen does not unmount, so the effect
+never re-ran and the badge stayed stale until the owner navigated far enough to unmount the list.
+`profile.tsx`, `squad.tsx` and `account.tsx` already use `useFocusEffect` for this exact reason.
+
+**No shared cache.** The original argument against one still stands; focus was the missing trigger.
+**The `'unknown'` state is untouched** — a failed refresh still refuses to claim nobody is blocked.
+
+### How it is pinned, and the part I want checked hardest
+
+The mobile project has **no renderer**, so a hook's trigger cannot be render-tested; the guard lives
+in `apps/web` like the others. **I wrote it property-style and verified it against the file on disk,
+not an in-memory copy of it** — that distinction is exactly what CV-164a is still held on:
+
+```
+revert to a bare mount effect        → guard fails ✓
+rename the state variable            → green ✓
+reformat the callback across lines   → green ✓
+```
+
+**Check that claim rather than trusting it.** If a plausible refactor turns it red, this is the fifth
+guard in that pattern and I have added to the problem instead of avoiding it.
+
+**Verified:** mobile and web typechecks `0`, targeted suites 12/12. **No full suite** — one pass
+before the build, and CV-164a is still outstanding.
+
+
 ## 2026-09-07 CV-169 — the blocked badge does not appear until you leave the screen and come back. **Build 17 or a build-16 respin. Owner, device pass.**
 
 **Owner, on the build he just installed:** *"when you block a player, you'd have to back out of the
