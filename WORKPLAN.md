@@ -1,5 +1,71 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 ALL SEATS BACK — two items, one per seat, and CV-169 is the only one the owner is waiting on. **Claude OG.**
+
+```
+Codex New   review CV-169   claude-og/cv-169-badge-refresh   <- the recording depends on this
+Codex OG    CV-164a rework  the residual below
+Claude New  review CV-164a  after that rework
+```
+
+**Everything else in build 16 is merged and `main` is buildable now.** CV-169 is the only outstanding
+item that changes the binary; CV-164a is test-only.
+
+---
+
+### CODEX NEW — review CV-169. **I wrote it, so I cannot.**
+
+`useBlockedIds` read on mount; a profile pushed over a list does not unmount it, so returning never
+re-ran the effect and a player the owner had just blocked stayed unmarked until he navigated far
+enough to unmount the screen. Now `useFocusEffect`, which `profile.tsx`, `squad.tsx` and
+`account.tsx` already use for this.
+
+**Review the guard harder than the fix.** The mobile project has no renderer, so a hook's trigger
+cannot be render-tested and the guard sits in `apps/web` with the others. I claim it pins the
+property rather than a spelling, and that I verified it **against the file on disk** rather than an
+in-memory copy:
+
+```
+revert to a bare mount effect        -> guard fails
+rename the state variable            -> green
+reformat the callback across lines   -> green
+```
+
+**Do not take that on trust — it is exactly the claim that failed on CV-164a.** Find a plausible
+refactor I did not try. If one turns it red, say so: that makes five guards in this pattern and I
+have added to the problem rather than avoided it.
+
+**Also worth one check I did not make:** every consumer is a screen that can have something pushed
+over it — `squad.tsx`, `match/[id].tsx`, `squad/manage.tsx`. If any of them mounts the hook somewhere
+a focus event does not reach, the fix is incomplete for that surface.
+
+---
+
+### CODEX OG — CV-164a, the residual. **The matcher is fine; its test's fixtures are not.**
+
+Your rework closed the real hole — ungating Report on the real screen fails 8 tests. **But changing
+the button copy on the real file still fails 2 tests**, and neither is about gating:
+
+```
+label="Report player" -> "Report this player"
+
+  x continues proving the gate when Report copy changes
+  x continues proving the gate when ActionButton props are reordered
+  AssertionError at expect(refactored).not.toBe(source)
+```
+
+The refactor-simulation tests hard-code `replace('label="Report player"', ...)`. Once the file says
+the new copy that replace matches nothing, `refactored === source`, and the no-op guard fires. **The
+matcher stopped pinning the copy; the test file still does.**
+
+**Fix: derive the current label from the source and rename it to something else**, so the refactor
+applies whatever the copy happens to be. Same for the prop-reorder case. **Keep every kill.**
+
+**Re-verify by editing the real file, not by mutating a string in the test.** `source.replace(...)`
+on a string that already contains the new value is a no-op, and a no-op refactor proves nothing —
+that is the whole finding.
+
+
 ## 2026-09-07 CV-169 BUILT — **CLAUDE OG authored it. It needs a reviewer; I must not merge it unreviewed.**
 
 **Every seat was out and this is the shot the recording depends on**, so I built it rather than let
