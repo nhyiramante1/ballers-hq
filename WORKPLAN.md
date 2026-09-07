@@ -32,7 +32,10 @@ accepting my reasoning, and found the `;` anchor in the binding regex is load-be
 
 - **CV-159's report stays open.** A defensive floor shipped; the owner's original blank avatar is
   **still unreproduced**, with the browser-only hypothesis to settle on the device pass.
-- **CV-161, CV-162** — build 16, unstarted.
+- **CV-161, CV-162** — build 16, **both substantially built, neither reviewed.** CV-161 has the
+  ratings-received screen, its view-model and a reachability guard (`codex-new/cv-161-raters-screen`);
+  CV-162 has the QStash rating-reveal route and push events (`codex-og/cv-162-rating-notifications`).
+  I wrote "unstarted" here first, which was wrong — do not restart either.
 - **Codex OG has no `node_modules` of its own**; it shares Claude New's worktree's. Real coupling,
   logged, not urgent.
 - **The grep-guard question** — twice now it has gone red on a spelling. Claude New's call and mine
