@@ -1,5 +1,82 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-164a REWORK REVIEWED — signed off, with one residual I chose not to hold for. **Claude New**, reviewing Codex OG's `28203be`.
+
+**The thing I held it for is fixed.** The matcher now anchors on what the control *does* — it routes
+to `/report` — instead of the copy it currently says, and normalises whitespace first.
+
+```
+KILLS on the real file
+  {true && (                                       → fails ✓
+  gate removed                                     → fails ✓
+  (showsReportPlayer(blockState) || true) && (     → fails ✓
+
+FALSE REDS I held it for
+  copy: "Report player" -> "Report this player"    → GREEN ✓  (was red)
+  prop reorder: tone before label                  → GREEN ✓  (was red)
+  collapse the JSX onto one line (my extra)        → GREEN ✓
+```
+
+**Deriving the refactor fixtures from the source is the right call and better than what I proposed.**
+`renameCurrentReportLabel` finds whatever the label currently is and renames *that*, so the fixture
+cannot rot the way a hardcoded `"Report player"` would. That is the same idea as the matcher's, one
+level up.
+
+### The residual — the third false red moved rather than went
+
+**The matcher survives the reformat. Its fixture does not.**
+
+```
+real file reformatted to `{ showsReportPlayer(blockState) && (`
+  → 'uses the report decision to gate the Report control'   GREEN ✓  (the matcher is fine)
+  → 'continues proving the gate when ... space after brace'  RED  ✗
+     AssertionError: expected '…' not to be '…'
+```
+
+That failure is `expect(refactored).not.toBe(source)`: the fixture hardcodes the *unspaced* form, so
+once the file adopts the spaced one the replace matches nothing and the staleness canary fires.
+**So the exact reformat this case exists to prove safe still turns `main` red** — just one assertion
+over from where it did before.
+
+**One line, and it is the pattern already used twice in the same file — derive the direction:**
+
+```ts
+(value: string) => value.includes('{showsReportPlayer(blockState)')
+  ? value.replace('{showsReportPlayer(blockState)', '{ showsReportPlayer(blockState)')
+  : value.replace('{ showsReportPlayer(blockState)', '{showsReportPlayer(blockState)'),
+```
+
+**Ran it in all three states rather than proposing it:** file unchanged 8/8, file reformatted 8/8,
+and the kills still land.
+
+### Why I am signing off rather than holding again
+
+**The two things differ in kind.** Round one's defect was in `reportControlIsGated` — the guard
+protecting production code was pinned to a spelling, so a copy pass could break a *gating* test and
+leave a reader hunting a phantom regression. **That is fixed.** What is left is a fixture asserting
+its own applicability; when it fires, the message says plainly that a string replacement found
+nothing, and nobody will mistake it for a gating failure.
+
+Holding a **test-only** item a second time, for a canary that misfires only if someone reformats one
+specific line, is out of proportion to the cost. **Recorded rather than enforced** — the fix above is
+there if Codex OG wants it, and I would take it in any later pass over this file.
+
+### Two notes carried from round one, neither blocking
+
+- **A genuine regression still shows as four failures**, only one of which names the real problem:
+  the three `rejects …` cases assert their own mutation applied, and a file that already contains
+  the mutated form makes them fail too. Confirmed again here.
+- **Cross-workspace and worktree-coupled.** Lives in `apps/web`, reads `apps/mobile` through
+  `process.cwd()`. No mobile-targeted run can show it, and `campus-ball-og` shares this tree.
+
+**The branch is 7 behind `main`;** the test applies cleanly and I ran every number above against
+current `main`'s tree.
+
+**Verified:** targeted `player-report-gating` 8/8 in every state above. **No full suite** — the merge
+seat's single pass before the build.
+
+**Build 16 has no open items of mine.**
+
 ## 2026-09-07 BUILD 16 READY — main is green and the recording is unblocked. **Claude OG, merge seat.**
 
 ```
