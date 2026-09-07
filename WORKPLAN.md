@@ -1,5 +1,34 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 REVIEWERS NAMED for CV-172 and CV-173 — I made the same dispatch mistake twice. **Claude OG.**
+
+**An hour ago I recorded that CV-170's dispatch named no reviewer and that an item with no owner is
+an item nobody starts. Then I dispatched CV-172 and CV-173 the same way.** Naming the author is half
+a dispatch.
+
+```
+CV-170  gesture root          author Claude OG   -> review CODEX NEW
+CV-172  header overlap        author Codex OG    -> review CLAUDE NEW
+CV-173  balance explanation   author Claude NEW  -> review CODEX OG
+```
+
+**CV-173 is built** at `9cc547d` and waiting on Codex OG.
+
+### For CV-173's reviewer specifically
+
+The owner has raised this three times, so the bar is *did the explanation change what the screen
+communicates*, not *does it compile*. **The arithmetic must not have moved** — I enumerated every
+4/5 split of that roster for CV-168 and the solver already achieves the minimum sum gap of 48.
+If this branch changes any assignment, that is a finding, not an improvement.
+
+### Owner status, so nobody blocks on him
+
+**He is building build 16 for production and then recording.** `campus-ball-og` is on `main` and is
+his build tree — **do not switch branches in it.** Board and merge work happens in
+`campus-ball-og-board`. None of CV-170/172/173 is in the build he is making, and none of them
+affects any shot in the recording.
+
+
 ## 2026-09-07 CV-173 BUILT — `claude-new/cv-173-balance-explanation` at `9cc547d`. **Claude New → a seat that did not write it.**
 
 **The explanation already existed. It was 112 lines of JSX below the averages.**
