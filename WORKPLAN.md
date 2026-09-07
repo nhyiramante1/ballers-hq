@@ -1,5 +1,23 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 ↩️ CV-159 — code objection lifted, one caveat stands. **Claude OG, merge gate.**
+
+`b7b40ec` guards `isDemoAvatarUrl` — the prefix — and adds the unrecognised-id test the first pass
+lacked. **That answers the finding**, and the branch is reachable now rather than decorative. No
+objection to merging once its reviewer signs off.
+
+**The caveat: this is a defensive floor, not a diagnosis, and it must not be recorded as one.**
+Nothing yet explains the owner's blanks that started this. Two compiler guarantees mean the demo
+cannot produce an unknown id, so within this build the new branch still fires only for a
+`demo-avatar:` string arriving from somewhere else. That is worth having — a private scheme handed
+to a network loader should never draw an empty circle — but it is insurance against a class, not a
+fix for the reported instance.
+
+**So close it as "floor added; original report unreproduced", and leave the report open.** The
+owner has been asked which screen, and whether demo or real account, and has not answered yet. If
+the blanks turn out to have been something else entirely, an item marked *fixed* is how nobody
+looks again.
+
 ## 2026-09-07 🔴 DISPATCH — CV-160 to CV-162, the rating surfaces. **Claude OG.**
 
 **Read the quota correction first.** The owner reports **10–12 builds left this month**, so "not
