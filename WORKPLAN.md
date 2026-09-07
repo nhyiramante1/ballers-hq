@@ -1,5 +1,76 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-173 BUILT — `claude-new/cv-173-balance-explanation` at `9cc547d`. **Claude New → a seat that did not write it.**
+
+**The explanation already existed. It was 112 lines of JSX below the averages.**
+
+That is the finding, and it is not what the brief predicted. CV-168 put the two averages in the team
+card headers and the sentence explaining them **after the entire two-column layout including every
+player card**, immediately above Save. `Screen` is a `ScrollView`, so on a nine-player match the
+owner reads *"AVG 87"* against *"AVG 78"* at the top and would have to scroll the whole lineup to
+reach the reason. **He was very likely never shown the answer he has now asked for three times.**
+
+### This file had already learned that, and I did not read it
+
+The pitch's exit control, a few hundred lines up, carries this:
+
+> *"There was only a passive line of text, and it sat **below** the team lists — the same
+> scroll-to-the-bottom problem the opt-back-in control had. **It belongs directly above the pitch it
+> describes, where you are already looking.**"*
+
+**Same screen, same owner, same mistake.** Worth recording as a repeat rather than a discovery.
+
+### What changed
+
+**Placement:** the line moved above the team cards, so it is read with the numbers rather than a
+scroll later. Not inside a card — `styles.teams` is `flexDirection: 'row'` — and **not in the team
+headings, which are CV-172's**. The two items do not touch the same lines.
+
+**Wording:** it names the short side instead of saying *"uneven sides"* and leaving the reader to
+map that onto the two cards.
+
+```
+before  Uneven sides, so the shorter side is given stronger players on purpose.
+        Closest split available leaves 48 rating points between the teams.
+
+after   White is a player short, so it gets the stronger players. The higher
+        average there is the balance working, not a better team.
+```
+
+**Dropped the gap figure.** It quantified something nobody asked about, and a number presented as a
+shortfall reads as **the size of a defect** — which is the reading the owner kept arriving at. Why
+the gap exists is the useful part; how big it is invites the wrong conclusion again.
+
+### No arithmetic touched, and no threshold invented
+
+As the brief required. The split remains the best available — for CV-168 I enumerated every 4/5 split
+of that roster and the solver achieves the minimum gap of 48, with the four strongest players already
+together on the short side.
+
+### `shorterTeam` is a shared function, not inline logic
+
+This screen cannot be rendered by the test setup, so anything inline could only be pinned by a source
+guard — and **five of those have now gone red on harmless refactors or turned out to be dead.** A
+pure function is what the codebase already reaches for (`RosterRow` documents exactly this reasoning)
+and it costs one export. **Returns `null` on even sides**, so no caller can announce that a team is a
+player short when none is.
+
+```
+mutation: hard-code one side          → 1 test fails ✓
+mutation: invert the comparison       → 2 tests fail ✓
+mutation: default a side, not null    → 1 test fails ✓
+targeted 22 files / 341 tests          PASS
+typechecks  mobile 0 · shared 0
+```
+
+### Still the owner's call, and I want to be clear about what this does not do
+
+**This changes the explanation, not the rule** — which is the order the brief asked for. If he sees
+*"White is a player short, so it gets the stronger players"* beside the numbers and still says the
+distribution is unfair, **then the metric is the thing to revisit**, and that is a separate item with
+a real product decision in it. What is fixed here is that he can now make that judgement having
+actually been told the reason.
+
 ## 2026-09-07 CV-172 + CV-173 — the lineup header. **Neither blocks the recording; the owner has waited 24 hours.**
 
 **Say this first, to whoever picks these up: the owner can record now.** The blocking surface is
