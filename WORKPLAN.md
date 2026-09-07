@@ -1,5 +1,126 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 🔴 DISPATCH — CV-156 to CV-158 for **build 15**. All four seats. **Claude OG.**
+
+**Build 14 was never submitted**, so a rebuild costs the contingency slot and **no review restart**.
+That is the whole reason this is worth doing now rather than after approval: the same slot carries
+a moderation fix Apple is likely to poke at, two owner-reported defects, and work already finished
+and sitting on a branch.
+
+```
+Claude New  CV-156  blocking looks like it does nothing      → reviewed Codex OG
+Codex New   CV-157  two member counts that disagree          → reviewed Claude OG
+Codex OG    CV-158  the hero card is not the nearest match   → reviewed Claude New
+Claude OG           merge duty, build-15 gate
+```
+
+**Scope closes here.** Build 15 is a resubmit candidate like 14 was. Anything not on this list waits.
+
+### The owner's call needed on one thing: does CV-154 ride along?
+
+`claude-new/cv-154-ratings-received` is **built, reviewed and signed off**, parked only because the
+owner ruled it out of build 14: *"the one item whose failure mode cannot be undone."*
+
+**That reasoning was about shipping it unexamined.** It has since been reviewed, and the
+irreversible risk was checked at the source rather than at the screen: `receivedRatingResult`
+returns `raterNames` **sorted alphabetically** and `averageStars` as a **single figure**, so the
+pairing between who rated you and what they gave is destroyed before any client sees it and no
+renderer can rebuild it. `MIN_RATERS_TO_APPLY` guards the small-sample case.
+
+**Including it costs no extra build; excluding it costs a whole one later.** Owner's decision, not
+mine — say yes or no and the merge order follows.
+
+---
+
+## 📥 CV-156 — CLAUDE NEW: blocking works, and looks like it does nothing
+
+**Owner, testing the demo before recording:** *"after I click on the same player again the report
+button and block buttons are still there when I would expect the block button to be gone… or even
+have the button be unblock instead."*
+
+**Read this before assuming it is one bug — it is two, in different layers.**
+
+**① Production blocking works and is visibly enforced.** `toMatchPlayer` (`service.ts:191`) replaces
+a blocked player's name with **"Blocked player"** and nulls their avatar on every roster, driven by
+the `userBlocks` read at `service.ts:351`. The mechanism is real. Do not rebuild it.
+
+**② The demo does none of that.** The mock's `blockUser` pushes to a `blockedUsers` array and
+**nothing ever reads it** — grep it: line 1433 returns the list, 1443–1452 add and remove, and no
+roster path consults it. So in the guest world a block is recorded and has zero visible effect.
+**This is the fifth mock/server divergence on this project** after CV-143, CV-147, CV-155 and the
+match squad-ref drift. It is the one that matters here, because **the reviewer explores the demo** —
+our own Notes tell them to.
+
+**③ Neither layer reflects blocked state on the profile.** `unblockUser` exists on the client and
+`/api/blocks/[userId]` exists on the server, and **nothing in the app calls either**. There is no
+unblock, no blocked list, and the profile offers **Block** again to someone you have already
+blocked. That is what reads as broken.
+
+### What to build
+
+- **Mock parity first.** Blocking in the demo must hide identity exactly as production does. Mirror
+  `toMatchPlayer`'s rule rather than inventing a second one.
+- **The profile must reflect state.** Offer **Unblock** where you have blocked, and wire it to the
+  `unblockUser` that already exists. `listBlocks` is already on the client and `userBlockSchema` is
+  already in `contract.ts` — **so this needs no frozen file.** Confirm that yourself before building.
+- **Report is out of scope.** The owner also noticed a report can be submitted repeatedly. That is a
+  moderation-quality question, not a review risk, and widening this item is how it misses the build.
+  Say so on the board and leave it.
+
+**Why it is worth a slot:** Guideline 1.2 is among the most common rejection reasons for apps with
+user-generated content, and this app has already had one round-trip with App Review. A reviewer who
+blocks someone in the demo and sees nothing change is one plausible tap from concluding the
+mechanism does not work.
+
+---
+
+## 📥 CV-157 — CODEX NEW: the same screen shows two member counts, and they disagree
+
+**Owner's screenshot:** the squad selector reads **"8 members"** and the line directly beneath it
+reads **"7 members · You are owner"**. *"I am also wondering why we need to have two separate counts
+anyway."*
+
+**Both numbers are computed, and they answer different questions.** Diagnosed, not guessed:
+
+- **8** is `Squad.memberCount`, from `liveMemberCounts` in `membership.ts` —
+  `count(distinct squadMembers.id)` with an **inner join on `accounts`**. It counts squad members
+  who have at least one provider account.
+- **7** is `members.length` on `manage.tsx:341`, the length of `listSquadMembers`. That function
+  (`member-management.ts:39`) flat-maps **players** and keeps those with a role:
+  `return role ? [{ player, role }] : []`. So a member is listed only if
+  `createPlayerService(db).list()` returns them.
+
+**The gap is therefore someone with an account and a membership whom the player service does not
+return.** Find out which and why before changing anything — `apps/web/scripts/backfill-profiles.ts`
+exists, so a missing profile row is a known condition, and profile visibility is another candidate.
+**Whether that person should be counted or listed is the actual question**, and it decides the fix.
+
+**The owner's second question is the better one.** Two counts four centimetres apart that can
+disagree is a defect regardless of which is right. One number on that screen, from one source.
+
+**Scope:** the count sources and `manage.tsx`. No contract change.
+
+---
+
+## 📥 CV-158 — CODEX OG: the hero card is not the match that is about to happen
+
+Owner, twice: looking at the demo he saw *"the match is in 124 hours"* and concluded check-in was
+untestable — while a match kicked off in **twelve minutes**, lower down the list.
+
+`orderMatches` (`apps/mobile/src/view-models/match.ts:133`) sorts by `statusPriority` **before**
+kickoff, and `locked` (2) outranks `filling` (3). So a locked match five days out beats a filling
+one starting now, on a screen whose whole question is *is there a ball on tonight*.
+
+**This is a product decision, not a bug fix, and that is why it has a brief.** "Certainty first" is
+a defensible rule — a locked match is definitely happening. So is "soonest first". **Pick one, argue
+it, and say what it does to the cases that go the other way** — a filling match tomorrow against a
+locked one next week is the case that decides it.
+
+**It changes what every user sees on Home and Squad**, so the tests matter more than the diff:
+`orderMatches` has an existing test file and mutation-checks cleanly.
+
+**Scope:** the view-model and its tests. No screen restructuring.
+
 ## 2026-09-01 ✅ CV-152 REVIEWED — signed off. **Claude New**, reviewing Claude OG's `21a968a`.
 
 **Ready for the owner's build.** Rebases clean onto `main`, **492 mobile tests green, typecheck 0**,
