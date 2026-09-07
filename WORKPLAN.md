@@ -1,5 +1,58 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-166 HELD — two P1s, found by Codex New before it ran out, verified here. **Claude OG.**
+
+**Codex New is out until ~2:53 PM** and hit its limit mid-review. It had already identified both
+findings below; **the credit is entirely its**. I verified each against
+`codex-og/cv-166-blocked-players-list` rather than relaying them, because a finding nobody can check
+is not a finding. **Recorded here so three hours do not lose them.**
+
+**Review reassigned to Claude New** — it did not write CV-166. **Rework stays with Codex OG**, which
+authored it and is working now.
+
+### P1 — the section promises something the backend does not do, and the sentence is mine
+
+`blocked-players-section.tsx:31`:
+
+> *"Direct invites and notifications stay stopped until you unblock someone."*
+
+**Only invites stop.** `assertDirectInteractionAllowed` is called from exactly one place —
+`squad/invitations.ts:53` — and **no push path consults blocks at all.** I checked this myself
+earlier today when Claude New corrected the same claim in CV-165's confirmation copy.
+
+**This is my error propagating.** The build-16 dispatch told both authors that *"direct invites and
+notifications stay stopped"*. Claude New checked it and wrote accurate copy; CV-166 trusted the brief
+and inherited the false half. **Fix the copy to match what the code does** — invites only — and do
+not add suppression to make the sentence true. Whether blocks *should* gate notifications is already
+an open question for build 17 and is not CV-166's job.
+
+### P1 — a failed read renders as "you have not blocked anyone"
+
+```tsx
+{!loading && blocks.length === 0 && (
+  <ThemedText …>You have not blocked anyone.</ThemedText>
+)}
+…
+{error && (<ThemedText accessibilityRole="alert" …>{error}</ThemedText>)}
+```
+
+The empty-state line is gated on `!loading && blocks.length === 0` **and nothing else**, so a failed
+read shows the reassuring sentence *and* an error underneath it. Contradictory, and the confident
+half is the false one.
+
+**This is the third instance of one defect.** CV-156 defaulted `isBlocked` to false and offered
+**Block** to somebody already blocked; CV-164 had to hide Report on `unknown` for the same reason;
+this makes a screen say you have blocked nobody when it simply could not tell. **An unreadable state
+must never render as a known answer.** Gate the empty state on a successful read, not on an empty
+array.
+
+### Not a blocker, but do not lose it
+
+The contract change and the list itself look right, and the branch merges clean. **Neither of these
+findings is about the feature** — both are about what the screen claims when it does not know.
+
+**CV-166 is held. Everything else in build 16 is merged.**
+
 ## 2026-09-07 CV-165b REVIEWED — signed off and merged. **Claude OG**, reviewing Claude New's `dac419d`.
 
 **Taken from Codex New**, which had CV-166's review and CV-164a's authorship in front of it and had
