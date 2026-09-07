@@ -1,5 +1,69 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-167 + CV-168 REVIEWED — signed off and merged as a stack. **Claude OG**, reviewing Claude New's `4d56f24` and `edaabab`.
+
+**Codex OG and Claude New are both out; Codex New is not back yet.** I wrote both briefs and none of
+the code, so this is not a self-review — but **CV-164 is the precedent that says my review of my own
+brief catches less than an independent seat's.** Where I have only checked their reasoning rather
+than measured something myself, I say so.
+
+### CV-167 — the two arithmetic claims are load-bearing, and both are pinned
+
+`preferenceCost` becomes `1 + nearest²` over `POSITION = [gk, def, mid, fwd]`: `0` primary, `1`
+secondary, then `2 · 5 · 10` for one, two and three steps.
+
+**The squaring is the claim I most wanted tested, because a comment can assert it for free.** The
+argument is that one player moved three steps must cost more than three players moved one, and
+linear prices those identically — `3 = 1+1+1` — so the owner's tie would survive in a new form.
+
+```
+revert to the flat 3          → 2 tests fail ✓
+linear instead of squared     → 2 tests fail ✓
+baseline / restored           → 21/21 ✓
+```
+
+**The second mutation is the one that matters: the squaring is tested, not merely argued.**
+
+### The interaction neither brief mentioned, which I measured rather than assumed
+
+`proposal` adds `(preferenceCostA + preferenceCostB) × 2` to the rating gap, and **the per-player
+ceiling just went from 3 to 10.** If position fit now outweighed rating balance, CV-167 would have
+quietly worked *against* CV-168 — on the very complaint that started it.
+
+**Probed on a roster built to maximise preference cost** — five forwards, no keepers, ratings 60 to
+95 — run against both this branch and `main`:
+
+```
+new cost   gap=0  A=395 B=395
+old cost   gap=0  A=395 B=395
+```
+
+**No degradation.** The redistribution claim survives a stress case, not just the fixtures the author
+chose. That was my own check, and it is the substantive thing this review adds.
+
+### CV-168 — it decided the definition instead of tuning a number, which is what the brief asked
+
+**Sums are kept, with an argument rather than a preference:** equal sums across uneven sides leaves
+the shorter side stronger per player, and that **is** the handicap — four players covering the pitch
+five cover need to be individually better. Balancing averages would do the opposite, making the short
+side weaker *and* outnumbered.
+
+**And the screen stops claiming what it cannot support.** `lineupBalance` returns both readings plus
+`unevenSides`, and the header shows each side's average beside its count. **Numbers, not a verdict** —
+any "too lopsided" threshold would be invented in the UI and then read as a fact about the teams.
+That is the right restraint, and it answers the owner directly: he was computing those averages by
+hand because the screen showed only a count.
+
+### Verification
+
+Targeted `packages/shared/src/lineup` **21/21**, shared and mobile typechecks **0**. **No full suite
+here by design** — the author ran one on this branch, the branch is built on current `main` and
+merges clean, so that run covers `main + CV-167 + CV-168` as a combination. **One pass at the end of
+build 16 covers what no branch run can: CV-164a landing beside these.**
+
+**Signed off.** **Worth a second look from a Codex seat when one returns** — not because I found
+anything, but because the one time I reviewed my own brief unchallenged, a hole survived.
+
 ## 2026-09-07 ✅ CV-168 BUILT — `claude-new/cv-168-uneven-balance` at `edaabab`. **Claude New → Codex OG review.**
 
 **Built on CV-167** as the brief instructed, so the two do not conflict in `preferenceCost`'s file.
