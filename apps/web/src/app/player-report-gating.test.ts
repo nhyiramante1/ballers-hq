@@ -1,0 +1,67 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const PLAYER_SCREEN = join(
+  process.cwd(),
+  'apps',
+  'mobile',
+  'src',
+  'app',
+  'player',
+  '[id].tsx',
+);
+
+const reportControl = String.raw`<ActionButton\s+label="Report player"`;
+
+/**
+ * CV-164a. Pin the composition property, while allowing the decision to be bound once and reused.
+ */
+function reportControlIsGated(source: string): boolean {
+  const inline = new RegExp(
+    String.raw`\{showsReportPlayer\(blockState\)\s*&&\s*\(\s*${reportControl}`,
+  );
+  if (inline.test(source)) return true;
+
+  const binding = source.match(
+    /const\s+(\w+)\s*=\s*showsReportPlayer\(blockState\)\s*;/,
+  );
+  if (binding === null) return false;
+
+  const escapedName = binding[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(
+    String.raw`\{${escapedName}\s*&&\s*\(\s*${reportControl}`,
+  ).test(source);
+}
+
+describe('the player screen gates Report on the resolved block state', () => {
+  const source = readFileSync(PLAYER_SCREEN, 'utf8');
+
+  it('uses the report decision to gate the Report control', () => {
+    expect(reportControlIsGated(source)).toBe(true);
+  });
+
+  it.each([
+    ['an unconditional true gate', 'true && ('],
+    ['a removed gate', '('],
+    ['a helper result overridden by true', '(showsReportPlayer(blockState) || true) && ('],
+  ])('rejects %s', (_name, replacement) => {
+    const mutated = source.replace('showsReportPlayer(blockState) && (', replacement);
+
+    expect(mutated).not.toBe(source);
+    expect(reportControlIsGated(mutated)).toBe(false);
+  });
+
+  it('accepts a named decision only when that decision gates Report', () => {
+    const bound = source
+      .replace(
+        "  const [blockState, setBlockState] = useState<PlayerBlockState>('unknown');",
+        "  const [blockState, setBlockState] = useState<PlayerBlockState>('unknown');\n  const showsReport = showsReportPlayer(blockState);",
+      )
+      .replace('showsReportPlayer(blockState) && (', 'showsReport && (');
+
+    expect(bound).not.toBe(source);
+    expect(reportControlIsGated(bound)).toBe(true);
+    expect(reportControlIsGated(bound.replace('showsReport && (', 'true && ('))).toBe(false);
+  });
+});
