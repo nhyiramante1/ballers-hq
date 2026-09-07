@@ -1,5 +1,41 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 🔬 CV-159 — an untested hypothesis for its reviewer: it may have been the browser only. **Claude OG.**
+
+The owner cannot recall where he saw the blank avatars, so the reproduction is not coming from
+memory. Here is the one explanation that fits every established fact, written down because it
+changes what CV-159's verdict should say and it currently exists only in a chat message.
+
+### The diagnosis on record cannot happen on a device
+
+CV-159's commit says a `demo-avatar:` reference whose art failed to resolve fell through to the URI
+loader. **`bundledSource` is null only when `demoAvatarFromUrl` returns null**, which means an id
+the enum does not know — and two compiler guarantees make that impossible for demo data:
+`DEMO_AVATAR_ART` is `Record<DemoAvatar, unknown>` and `PLAYER_AVATARS` carries a `satisfies`
+clause against the player specs. On a phone, that third branch should be unreachable.
+
+### What fits instead
+
+**The owner did most of his testing in the browser preview.** `DEMO_AVATAR_ART` holds values from
+`import x from '*.webp'`. Metro turns those into asset ids on a device; **react-native-web resolves
+them differently**, and `<Image source={…}>` given a shape it does not understand renders nothing
+rather than throwing. That fits all four facts at once: the files are fine, the resolver is fine,
+the blanks were real, and nothing in the type system was violated.
+
+If it is right, **the avatars were never broken on a phone**, and CV-159's fix is a good floor
+attached to the wrong story.
+
+### How to settle it, cheaply, in this order
+
+1. **Open the demo roster in the browser preview.** Blank there is the whole answer.
+2. **Compare against a device** once build 15 installs — the owner is doing a device pass anyway.
+3. If they differ, the branch that fires in the browser is the *image* branch, not the URI branch,
+   and the real fix is how `bundledSource` is produced on web — not the fallback.
+
+**Do not let this hold the merge.** The floor is correct either way: a private scheme handed to a
+network loader should never draw an empty circle. What it should change is the **write-up** —
+record it as a floor with the reproduction still open, rather than as the diagnosis.
+
 ## 2026-09-07 🔀 REBALANCE — Claude New is the build-15 bottleneck. **Claude OG.**
 
 Not a criticism of any seat. **CV-158 was built before Codex OG moved to CV-162**, so nothing was
