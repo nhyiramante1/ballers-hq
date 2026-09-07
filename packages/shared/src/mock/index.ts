@@ -373,16 +373,6 @@ function recompute(
   ratings: readonly MockRating[] = [],
   /** Mirrors `matches.ratingsRevealedAt`, keyed by match id — see the reveal note below. */
   revealedAt: Readonly<Record<string, string>> = {},
-  /**
-   * **CV-156. The user ids this viewer has blocked.**
-   *
-   * The mock recorded blocks in an array **nothing ever read**, so blocking in the demo had no
-   * visible effect — while production has hidden blocked identities on every roster since
-   * moderation shipped. A reviewer told by our own Notes to explore the demo could block someone,
-   * see nothing change, and conclude the mechanism does not work. That is a Guideline 1.2 shape on
-   * an app that has already had one round-trip with App Review.
-   */
-  blockedUserIds: readonly string[] = [],
 ): MatchDetail {
   const confirmedPlayers = match.players.filter(countsAsConfirmed);
   const currentPlayer = match.players.find((player) => player.userId === currentUserId);
@@ -431,22 +421,11 @@ function recompute(
     players: match.players.map((player) => {
       const profile = players.find((candidate) => candidate.id === player.userId);
       /**
-       * **Mirrors `toMatchPlayer`'s `identityHidden` branch rather than inventing a second rule.**
-       * Same replacement string, same nulled fields — a mock that hid *differently* would be a new
-       * divergence in place of the one being fixed.
+       * **CV-165b removed the mask here, mirroring `toMatchPlayer` — as CV-156 mirrored it in.**
+       * The rule that the demo must hide identities exactly the way production does has not
+       * changed; production stopped hiding them, so this stops too. A mock that kept masking would
+       * be the same divergence CV-156 existed to close, pointing the other way.
        */
-      const identityHidden = player.userId !== null && blockedUserIds.includes(player.userId);
-      if (identityHidden) {
-        return {
-          ...player,
-          displayName: "Blocked player",
-          avatarUrl: null,
-          badge: "new" as const,
-          rating: null,
-          jerseyNo: null,
-          preferredPositions: [],
-        };
-      }
       return {
         ...player,
         displayName: profile ? footballDisplayName(profile) : player.displayName,
@@ -611,8 +590,6 @@ function distanceMetres(lat1: number, lng1: number, lat2: number, lng2: number):
 export function createMockApi(seed: MockState = createFixtureState()): MockMatchApi {
   const moderationReports: ModerationReport[] = [];
   const blockedUsers: UserBlock[] = [];
-  /** CV-156. The ids `recompute` needs to hide identities, read from the same array `blockUser` writes. */
-  const blockedIds = () => blockedUsers.map((block) => block.blockedUserId);
   const state = cloneState(seed);
   let idCounter = 0;
 
@@ -654,7 +631,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
   }
 
   function updated(match: MatchDetail): MatchDetail {
-    const result = recompute(match, state.players, state.squads, state.currentUserId, state.now, state.ratings, state.ratingsRevealedAt, blockedIds());
+    const result = recompute(match, state.players, state.squads, state.currentUserId, state.now, state.ratings, state.ratingsRevealedAt);
     if (
       result.lockedAt === null &&
       result.lineup.generatedAt !== null &&
@@ -787,7 +764,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
     async listMatches() {
       return copy(
         state.matches.filter(visibleToCurrentUser).map((match) =>
-          summary(recompute(match, state.players, state.squads, state.currentUserId, state.now, state.ratings, state.ratingsRevealedAt, blockedIds())),
+          summary(recompute(match, state.players, state.squads, state.currentUserId, state.now, state.ratings, state.ratingsRevealedAt)),
         ),
       );
     },
@@ -796,7 +773,6 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       return copy(recompute(
         findVisibleMatch(matchId), state.players, state.squads, state.currentUserId, state.now, state.ratings,
         state.ratingsRevealedAt,
-        blockedIds(),
       ));
     },
 
@@ -819,7 +795,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
     async getPublicMatch(slug) {
       return copy(
         publicMatch(
-          recompute(findBySlug(slug), state.players, state.squads, state.currentUserId, state.now, state.ratings, state.ratingsRevealedAt, blockedIds()),
+          recompute(findBySlug(slug), state.players, state.squads, state.currentUserId, state.now, state.ratings, state.ratingsRevealedAt),
           state,
           state.currentUserId,
         ),

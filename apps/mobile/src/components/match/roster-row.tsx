@@ -6,6 +6,7 @@ import { ActionButton } from '@/components/ui/action-button';
 import { RowAction } from '@/components/ui/row-action';
 import { Avatar } from '@/components/ui/avatar';
 import { ReliabilityBadge } from '@/components/ui/reliability-badge';
+import { BlockedMark } from '@/components/player/blocked-mark';
 import { SquadRoleMark, squadRoleLabel } from '@/components/player/squad-role-mark';
 import { Spacing } from '@/constants/theme';
 import { router } from 'expo-router';
@@ -17,7 +18,7 @@ import { canViewProfile } from '@campus-ball/shared/match-rules';
  * props because the mobile test project has no renderer, so any logic placed here would
  * be unreachable to a test. Same reason `RsvpControl` takes `choosing` as a prop.
  */
-export function RosterRow({ player, squadRole, onApprove, onReject, onRemove, disabled = false }: {
+export function RosterRow({ player, squadRole, onApprove, onReject, onRemove, blocked = false, disabled = false }: {
   player: MatchPlayer;
   squadRole?: SquadMember['role'];
   onApprove?: (() => void) | undefined;
@@ -29,11 +30,19 @@ export function RosterRow({ player, squadRole, onApprove, onReject, onRemove, di
    * failure this codebase keeps rejecting.
    */
   onRemove?: (() => void) | undefined;
+  /**
+   * **CV-165b.** Whether the viewer has blocked this player. The roster used to answer this by
+   * renaming the row to "Blocked player"; the mask is gone, so the state arrives as a prop and is
+   * shown as a mark, exactly as it is in every list.
+   */
+  blocked?: boolean;
   disabled?: boolean;
 }) {
   const roleLabel = squadRoleLabel(squadRole);
+  /** Spoken in the container's label — see `PlayerRow` for why a child's own label is not enough. */
+  const label = `${player.displayName}${blocked ? ', blocked' : ''}${roleLabel ? `, ${roleLabel}` : ''}, ${player.isVerified ? 'verified' : 'pending guest'}`;
   return (
-    <View accessibilityLabel={`${player.displayName}${roleLabel ? `, ${roleLabel}` : ''}, ${player.isVerified ? 'verified' : 'pending guest'}`} style={styles.row}>
+    <View accessibilityLabel={label} style={styles.row}>
       <Avatar displayName={player.displayName} avatarUrl={player.avatarUrl} size="sm" />
       <View style={styles.identity}>
         <ThemedText numberOfLines={1}>{player.displayName}</ThemedText>
@@ -51,6 +60,8 @@ export function RosterRow({ player, squadRole, onApprove, onReject, onRemove, di
         source for a fact the server already owns.
       */}
       <View style={styles.marks}>
+        {blocked && <BlockedMark />}
+
         <SquadRoleMark role={squadRole} />
         <ReliabilityBadge badge={player.badge} />
       </View>
