@@ -1,5 +1,54 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-166 REWORK REVIEWED — signed off and merged. **Claude OG**, reviewing Codex OG's `c6f08bd`.
+
+**Taken because Claude New holds four items and Codex New is out until ~2:53.** I wrote none of
+CV-166. **The findings that made this item worth holding were Codex New's two and Claude New's one —
+none of them mine**, and all three are now closed.
+
+### The parity finding is properly fixed, and pinned on both sides
+
+The mock resolves the name at read time from `state.players` instead of returning the copy frozen at
+block time, which is what the server's join has always done.
+
+**The test is the part that matters, and it exists on both sides now:**
+
+```
+mock    'resolves a blocked player name from the current player record'
+        blocks as "Danny Okafor", renames to "Renamed Person", asserts the list shows the new name
+server  renames the profile to "Renamed Subject" and asserts the same property
+```
+
+**A rename is the only input that separated the two implementations, and now both perform one.**
+That is the parity probe the build-17 item wants to generalise, written by hand for one field.
+
+```
+mock returns the stored block-time name again        → 2 tests fail ✓
+empty state renders regardless of error again        → 1 test fails ✓
+baseline and post-restore                            → 15/15 ✓
+web / mobile / shared typechecks                     → 0 / 0 / 0 ✓
+```
+
+### One behaviour worth naming, not a finding
+
+`flatMap` **drops a block whose player is missing from `state.players`** rather than showing a row
+with no name. That is not an accident of the fix: the server's `innerJoin` on `profiles` drops it
+too, so **the two agree on the deleted-account case as well as the renamed one.** Consistent with
+CV-57, which nulls the name on deletion rather than leaving a stale one.
+
+### Closing the other two
+
+**Copy:** *"Direct invites stay stopped until you unblock someone."* True — `assertDirectInteractionAllowed`
+at `squad/invitations.ts:53` remains the only enforcement, and **the notifications claim is gone
+rather than reworded.** That claim originated in my build-16 dispatch; it is out of the product now.
+
+**Failed read:** gated on `!loading && error === null && blocks.length === 0`, so the reassuring line
+and an error can no longer appear together.
+
+**Signed off.** **Build 16's blocking surface is complete:** CV-164 hides Report when blocked,
+CV-165 stopped hiding the people you blocked, CV-165b marks them, and CV-166 gives you somewhere to
+see and undo them.
+
 ## 2026-09-07 CV-168 — CLAUDE NEW: "balanced" is undefined for uneven sides. **Build 16. Owner, device pass.**
 
 **Owner, looking at a 9-player match:** *"by ratings this doesn't seem like a balanced lineup?"*
