@@ -48,13 +48,13 @@ Files classified:
 | MP-01 | Three local `fakeStorage` implementations | Duplicated setup | Extract one typed, fresh-per-call Web Storage fake in mobile test support | Per-test isolation, null for an absent key, and inspectable namespaced writes |
 | MP-02 | Three local throwing Web Storage doubles | Duplicated setup | Replace with one explicit failing-storage factory | Both read and write failures remain independently observable and swallowed only by the adapter |
 | MP-03 | OG-reveal and tour local Secure Store fakes plus theme's nested variant | Duplicated setup | Extract one configurable async Secure Store fake with fresh state | Async call shape, inspectable keys, absent-value null, and independent read/write failure modes |
-| MP-04 | Web round-trip cases in all three suites | Repeated input partition | Convert to a named adapter-conformance table or helper invoked once per domain suite | Each domain's exact serialized value and namespaced key |
-| MP-05 | Web empty-store cases in all three suites | Repeated input partition | Share the conformance assertion shape, not the test identity | `null` remains distinct from theme defaults, tour version `0`, and an empty timestamp |
+| MP-04 | Web round-trip cases exist in all three suites; only theme independently inspects the backing value and production key | Repeated input partition plus adapter-evidence gap | Table-drive the existing round trips; add tour and OG-reveal key/serialization assertions as a separate evidence slice before consolidation | Existing returned domain values and theme's physical key/value assertion; new tour and OG-reveal physical assertions are additions, not survivors |
+| MP-05 | All three suites cover absent Web Storage as `null`; OG reveal does not cover a stored empty timestamp | Repeated absent-store partition plus proposed domain boundary | Share only the existing absent-store assertion shape; design an empty-timestamp case separately before claiming that distinction | Existing absent-store `null` behavior remains; any empty-string boundary is new evidence and must not disappear inside a mechanical conversion |
 | MP-06 | Web read/write failure cases in all three suites | Repeated input partition | Table-drive read and write failure expectations with named domain rows | Reads resolve to `null`; writes resolve without breaking the calling interaction |
-| MP-07 | Secure Store round-trip cases in all three suites | Repeated input partition | Use the same domain-local conformance table as Web Storage | Native async persistence and each production key remain covered |
+| MP-07 | Secure Store round trips exist in all three suites; tour and OG reveal write and read through the same adapter without independently asserting the physical key/value | Repeated input partition plus adapter-evidence gap | Table-drive the existing async round trips; add independent tour and OG-reveal key/serialization assertions in the new-evidence slice | Existing native round trips remain; physical key/value checks for tour and OG reveal are additions, not current coverage |
 | MP-08 | Secure Store rejection cases in all three suites | Repeated input partition | Table-drive with the shared configurable fake | Keychain rejection is still tested for both read and write; no synchronous fake substitution |
-| MP-09 | Memory-store lifecycle cases in all three suites | Repeated input partition | Use a small named matrix for empty, write/read, and fresh-instance isolation | Memory remains instance-local and explicitly non-persistent |
-| MP-10 | Initial-value cases in OG-reveal and tour; theme covers empty plus write | Fixture simplification | Add the initial-value row only where the production constructor accepts a meaningful valid value | Do not invent a theme constructor contract merely to make the table rectangular |
+| MP-09 | All three suites cover memory write/read; only theme explicitly proves a fresh default instance is empty | Repeated input partition plus two missing isolation cases | Table-drive the existing lifecycle cases; add tour and OG-reveal fresh-instance isolation in the separate adapter-evidence slice | Existing write/read behavior and theme isolation survive; tour and OG-reveal isolation are new partitions |
+| MP-10 | OG reveal and tour test constructor initial values; `createMemoryThemeStore` also accepts an initial preference but that existing path is untested | Missing adapter partition | Add a focused theme initial-value case in the new-evidence slice, then consider a named three-domain matrix | All three production constructor paths accept and return their exact valid domain value |
 | MP-11 | Tour corrupted-number case and theme invalid-enum cases | Domain-specific partition | Keep as separate named tables local to their suites | `NaN`/invalid versions and unknown theme strings remain rejected for different reasons |
 | MP-12 | Theme `persists` assertions repeated in secure, default-selector, and final reporting blocks | Near-overlap requiring mutation proof | Eventually keep one explicit adapter matrix plus selector-focused assertions | The CV-51 mutation—native secure persistence makes the toggle reachable—must still fail at the selector/provider seam |
 | MP-13 | `createDefaultThemeStore` tests cover Web-first, Secure Store, and memory fallback | Table-driven conversion candidate | Preserve as a three-row precedence table only if diagnostics still name the selected adapter | Web must win even when Secure Store exists; native must select Secure Store; neither must select memory |
@@ -68,11 +68,16 @@ Files classified:
 This map is intentionally larger than one edit. If approved later, split it by rollback boundary:
 
 1. **Fixture-only support:** MP-01 through MP-03. No production file and no assertion count change.
-2. **Mechanical conformance tables:** MP-04 through MP-11 and, if mutation evidence agrees,
-   MP-13. Keep every named behavior; this is not a deletion batch.
-3. **Missing composition evidence:** MP-14 through MP-17. These add evidence and may require High
+2. **Mechanical conformance tables:** convert only the already-existing partitions in MP-04
+   through MP-11 and, if mutation evidence agrees, MP-13. Keep every existing named behavior;
+   this is not a deletion batch and must not absorb the additions identified below.
+3. **Missing adapter evidence:** add the tour/OG-reveal key and serialization assertions from
+   MP-04 and MP-07, the OG-reveal empty-string boundary from MP-05 if its contract warrants it,
+   tour/OG-reveal fresh-instance isolation from MP-09, and theme's existing initial-value path from
+   MP-10. This remains a Medium adapter-level slice, separate from mechanical conversion.
+4. **Missing composition evidence:** MP-14 through MP-17. These add evidence and may require High
    because they choose provider/hook seams and rendering boundaries.
-4. **Overlap decision:** MP-12 only after the composition evidence exists and a mutation probe
+5. **Overlap decision:** MP-12 only after the composition evidence exists and a mutation probe
    demonstrates that the proposed survivor kills the CV-51 failure. Any removal remains High/High.
 
 Do not combine fixture extraction with provider/hook changes. A fixture rollback should not remove
@@ -93,9 +98,10 @@ new reachability evidence, and a composition-harness rollback should not restore
 
 ## Validation contract for a later approved batch
 
-For fixture or table-only work, run only the three focused store suites and the mobile scoped
-typecheck. Compare test names before and after so table conversion does not silently collapse a
-partition. Do not claim runtime savings without three comparable mobile-fast samples.
+For fixture, table-only, or new adapter-evidence work, run only the three focused store suites and
+the mobile scoped typecheck. Compare test names before and after so table conversion does not
+silently collapse a partition, and record additions separately from surviving cases. Do not claim
+runtime savings without three comparable mobile-fast samples.
 
 For MP-12 or MP-14 through MP-17, switch to High before design or implementation. Record the
 specific mutation or reachability failure each new or surviving test catches. No full release run,
