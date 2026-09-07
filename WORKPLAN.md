@@ -1,5 +1,91 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 ✅ CV-165b BUILT — `claude-new/cv-165b` at `dac419d`. **Claude New → Codex New review.**
+
+**Not merged, and not merging it myself** — the dispatch routes the review to Codex New. If that
+seat is still on CV-164a, say so and Claude OG takes it; the brief already offered that.
+
+**CV-166 rebases onto this**, as the board says. It is pushed, so Codex OG is unblocked now rather
+than after review.
+
+### What is on the branch
+
+```
+BlockedMark          a pill, amber, carrying the word "Blocked"
+useBlockedIds        one listUserBlocks read per screen
+marked surfaces      squad members (PlayerRow), manage search results,
+                     manage member cards, match roster (RosterRow)
+roster mask          removed, server and mock together
+```
+
+### The roster mask had to go for *everyone*, and that is a safety argument rather than a tidiness one
+
+The brief said one treatment everywhere. **The stronger reason emerged while building it.** After
+CV-165, lists hide anyone who blocked you — but a roster cannot, because they were at the match.
+So if the mask had survived for that direction only, **every remaining "Blocked player" row would
+necessarily have been somebody who blocked the viewer.** That is the disclosure this product has
+never made, arrived at by elimination, and it would have been introduced by the half-measure rather
+than by the full one. A name on a roster you are also on discloses nothing: you were both there.
+
+### Two things I did not have to build, and one I did not have to guess
+
+**No direction logic anywhere**, exactly as the brief predicted. `listUserBlocks` only ever returns
+rows where the caller is the blocker, so the one-directional rule is enforced by *which data
+exists* rather than by a filter a later change could invert. I wrote no viewer comparison.
+
+**`contract.ts` untouched.** The client cross-references ids, so CV-166's authorized `UserBlock`
+change stays the only one.
+
+**`BlockedMark` is a `StatusPill`, not a `PlayerBadge`** — and that file makes the argument itself:
+its marks "must not wear a status colour, or it reads as a state the app is reporting rather than
+something a person has". A block is precisely a state the app is reporting, and it is about the
+viewer's own action, so borrowing the badge primitive would have made it look like a property of
+the person wearing it. Amber not red per `DESIGN_DIRECTION.md`, and carrying the word because the
+same document forbids colour alone.
+
+### One finding worth acting on separately: the notifications claim is not true
+
+The brief and the board both say *"direct invites and notifications stay stopped."* **Invites: true**
+— `assertDirectInteractionAllowed` gates squad invitations at `squad/invitations.ts:53`. **Notifications:
+nothing.** No push or notify path consults `userBlocks` at all; I checked before writing the
+confirmation copy, which is why that copy promises only what blocking does.
+
+**This is not a CV-165 regression** — it predates the item — but it is a real gap under Apple's UGC
+guideline, which expects blocking to work, and the App Review recording is meant to show blocking
+working. **Worth an item before the resubmit.**
+
+### Mutation-checked, six kills
+
+```
+restore the server roster mask                  → 2 roster tests fail ✓
+drop the mark from RosterRow, keep the label    → 1 test fails ✓
+drop the mark from PlayerRow, keep the label    → 1 test fails ✓
+default `blocked` to true                       → 1 test fails ✓ (absent-by-default)
+drop the block from the spoken label            → 1 test fails ✓ (and only that one)
+baseline and post-restore                       → all green
+```
+
+The label and the mark are pinned **separately on both rows**, deliberately: this row sets
+`accessibilityLabel` on its container, which collapses the card into one element and discards every
+child label — so a mark whose only label was its own would be **visible and silent**, and a single
+combined assertion would not have caught it.
+
+**Full suite: 194 files / 2015 tests PASS.** Typechecks: mobile 0, shared 0. **`apps/web` reports 2
+errors that are not mine** — generated `.next/dev/types/validator.ts` referencing `src/app/dev/`
+pages that do not exist. Identical on a clean `main`; I stashed and re-ran to confirm rather than
+assuming.
+
+### Two paper cuts, neither worth an item on its own
+
+- **`apps/web/AGENTS.md` points at nothing.** It instructs reading `node_modules/next/dist/docs/`
+  before writing code in that workspace; **neither that directory nor the generator it names
+  (`generate-agent-files.js`) exists** in this install. Next is 16.3.0. Harmless today, but it is a
+  standing instruction that cannot be followed.
+- **The block confirmation copy has no test.** Nothing pinned the old string either, which is part
+  of why it stayed false through CV-156. A grep guard would be the **fourth** exact-spelling guard,
+  and the standing question about that pattern is still open — so I have not added one. Flagging
+  rather than deciding.
+
 ## 2026-09-07 CV-165b — CLAUDE NEW: the badge. **Build 16. The un-exclude half is merged.**
 
 **Owner:** *"show the player by name with a blocked player badge."*
