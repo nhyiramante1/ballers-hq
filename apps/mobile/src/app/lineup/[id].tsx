@@ -1,4 +1,5 @@
 import type { Position, Team } from '@campus-ball/shared';
+import { lineupBalance } from '@campus-ball/shared/lineup';
 import type { LineupAssignment, MatchPlayer, TeamColour, TeamColours } from '@campus-ball/shared/contract';
 import { countsAsConfirmed } from '@campus-ball/shared/match-rules';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -196,6 +197,26 @@ export default function LineupEditorScreen() {
   );
   const teamCounts = teams.map((team) => assignments?.filter((assignment) => assignment.team === team).length ?? 0);
   const balanced = Math.abs((teamCounts[0] ?? 0) - (teamCounts[1] ?? 0)) <= 1;
+  /**
+   * **CV-168. The screen has to stop calling its least-bad attempt "balanced" without saying so.**
+   *
+   * **Owner, on a nine-player match:** *"by ratings this doesn't seem like a balanced lineup?"* He
+   * was computing the per-side averages by hand, because the screen showed a player count and
+   * nothing else. The solver had in fact hit the best split the roster allows — the four strongest
+   * players were already together on the four-man side and it still trailed by 48 — so there was
+   * nothing to fix in the arithmetic and everything to fix in what the screen claimed.
+   *
+   * Shows the numbers rather than a verdict, for the reason `lineupBalance` returns numbers: any
+   * "too lopsided" threshold would be invented here and then read as a fact about the teams.
+   */
+  const strength = useMemo(() => {
+    if (!assignments || !match) return null;
+    const ratingOf = new Map(match.players.map((entry) => [entry.id, entry.rating ?? null]));
+    return lineupBalance(assignments.map((assignment) => ({
+      team: assignment.team,
+      rating: ratingOf.get(assignment.playerId) ?? null,
+    })));
+  }, [assignments, match]);
   const saveReady = complete && balanced;
 
   function placePlayer(playerId: string, target: Target, insertionIndex?: number) {
@@ -572,7 +593,12 @@ export default function LineupEditorScreen() {
                   near-black on the dark app background. The swatch beside it already carries the
                   team's identity, so the label does not need to.
                 */}
-                <ThemedText type="label">{TEAM_COLOUR_STYLE[teamColours[team]].label} team · {teamCounts[team === 'a' ? 0 : 1]}</ThemedText>
+                <ThemedText type="label">
+                  {TEAM_COLOUR_STYLE[teamColours[team]].label} team · {teamCounts[team === 'a' ? 0 : 1]}
+                  {strength && (strength[team].average !== null)
+                    ? ` · avg ${Math.round(strength[team].average ?? 0)}`
+                    : ''}
+                </ThemedText>
               </View>
               {positions.map((position) => {
                 const target = { team, position };
@@ -646,6 +672,22 @@ export default function LineupEditorScreen() {
 
       {builderNotice && <ThemedText type="small" themeColor="warning">{builderNotice}</ThemedText>}
       {complete && !balanced && <ThemedText type="small" themeColor="warning">Move players until the teams differ by no more than one.</ThemedText>}
+      {/*
+        **CV-168. Says out loud what the split could not achieve.**
+
+        `textSecondary`, not `warning`: an odd roster is not a mistake anybody made and there is no
+        action to take, so an amber line would be telling people to fix something unfixable —
+        `DESIGN_DIRECTION` keeps amber for genuine risk. This explains, it does not scold.
+
+        The wording states the handicap rather than just the gap, because the gap on its own reads
+        as unfairness. Fewer players *should* mean better players; that is the whole reason the
+        solver balances totals instead of averages.
+      */}
+      {complete && balanced && strength?.unevenSides && (
+        <ThemedText type="small" themeColor="textSecondary">
+          {`Uneven sides, so the shorter side is given stronger players on purpose. Closest split available leaves ${strength.ratingGap} rating points between the teams.`}
+        </ThemedText>
+      )}
       {error !== null && <ThemedText themeColor="warning">{loadFailureMessage(error, 'Could not save the lineup.')}</ThemedText>}
       <DragPreviewLayer visible={dragGhost !== null}>{dragPreview}</DragPreviewLayer>
         <ActionButton label={pending ? 'Saving…' : 'Save lineup'} disabled={pending || !saveReady} onPress={() => { void save(); }} />

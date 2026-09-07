@@ -280,3 +280,87 @@ export function balanceLineup(candidates: readonly LineupCandidate[]): LineupAss
 
   return current.assignments.sort((left, right) => left.playerId.localeCompare(right.playerId));
 }
+
+/** One side's rating strength, as both the total the solver optimises and the per-head figure people read. */
+export type TeamStrength = {
+  size: number;
+  /** Sum of ratings. This is the quantity `proposal` balances. */
+  total: number;
+  /** `total / size`, or `null` for an empty side. What a person compares when they eyeball a lineup. */
+  average: number | null;
+};
+
+export type LineupBalance = {
+  a: TeamStrength;
+  b: TeamStrength;
+  /** `|totalA - totalB|` — how far from balanced the split actually landed, in the solver's own terms. */
+  ratingGap: number;
+  /** `|sizeA - sizeB|`. Non-zero means the two readings below genuinely disagree. */
+  sizeGap: number;
+  /**
+   * Whether equal-ish totals are deliberately leaving the shorter side stronger per player.
+   * True exactly when the sides differ in size — see the decision note on `lineupBalance`.
+   */
+  unevenSides: boolean;
+};
+
+/**
+ * **What "balanced" means when the sides are not the same size — CV-168, decided here.**
+ *
+ * **Owner, on a nine-player match:** *"by ratings this doesn't seem like a balanced lineup?"*
+ *
+ * ```
+ * white  n=4  84 90 86 88     sum 348  avg 87.0
+ * green  n=5  78 76 80 82 80  sum 396  avg 79.2
+ * ```
+ *
+ * ### The metric stays as the sum, and this is the argument
+ *
+ * **Equal sums across uneven sides deliberately leaves the shorter side stronger per player, and
+ * that is the correct handicap rather than a side effect.** Four players who must cover the same
+ * pitch as five need to be individually better; anyone who has picked teams in a park does this by
+ * instinct. Balancing *averages* would do the opposite — it would move good players off the short
+ * side and hand the extra body to a side that was already even per head.
+ *
+ * ### The reported split is not a solver failure, and no metric could improve it
+ *
+ * I enumerated all 126 four/five splits of those nine ratings. **The smallest achievable sum gap is
+ * 48 and the solver achieved 48**, because 348 is the largest total any four of them can reach —
+ * **the four best players are already together on the short side.** That is the most compensation
+ * the roster physically allows. A different cost function cannot rearrange this into something
+ * better; it can only describe it differently.
+ *
+ * ### So the defect is the claim, not the arithmetic
+ *
+ * The lineup was presented as balanced with no indication that the closest available split still
+ * left a 48-point gap and an extra player on one side. **An algorithm that silently presents its
+ * least-bad attempt as "balanced" is the actual complaint**, and this function is what lets the UI
+ * stop doing that: it reports both readings — the total the solver optimised and the per-head
+ * figure the owner was computing by hand — and says plainly when the sides are uneven.
+ *
+ * **Deliberately not a verdict.** It returns numbers rather than a `isBalanced` boolean, because
+ * any threshold would be invented here and then read as fact. What counts as too lopsided is a
+ * judgement for whoever is looking at the teams.
+ *
+ * **Deliberately not enumerating.** Proving a split optimal is exponential and fine for nine
+ * players, not for twenty-two; this reports what was achieved and never claims it was the best
+ * possible.
+ */
+export function lineupBalance(
+  entries: readonly { team: Team; rating: number | null }[],
+): LineupBalance {
+  const strength = (team: Team): TeamStrength => {
+    const side = entries.filter((entry) => entry.team === team);
+    const total = side.reduce((sum, entry) => sum + (entry.rating ?? START_RATING), 0);
+    return { size: side.length, total, average: side.length === 0 ? null : total / side.length };
+  };
+  const a = strength("a");
+  const b = strength("b");
+  return {
+    a,
+    b,
+    ratingGap: Math.abs(a.total - b.total),
+    sizeGap: Math.abs(a.size - b.size),
+    unevenSides: a.size !== b.size,
+  };
+}

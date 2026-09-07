@@ -5,6 +5,7 @@ import {
   lineupMarkerCoordinates,
   lineupMarkerX,
   lineupMarkerY,
+  lineupBalance,
   lineupRosterIsStale,
   lineupSlots,
   type LineupCandidate,
@@ -183,6 +184,102 @@ describe("balanceLineup", () => {
     expect(where("declared-def-2")).toBe("def");
     expect(where("no-preference")).toBe("gk");
     expect(where("no-preference-2")).toBe("gk");
+  });
+});
+
+/**
+ * **CV-168. The owner's nine-player match, and the rule decided for it.**
+ *
+ * *"by ratings this doesn't seem like a balanced lineup?"* — white `n=4` averaging 87.0 against
+ * green `n=5` averaging 79.2.
+ *
+ * **These assert the property, not the arrangement.** Pinning the exact split would freeze today's
+ * implementation and fail on any harmless reordering; what has to hold is the *rule*: the solver
+ * gets as close to equal totals as the roster permits, and the residual is reported rather than
+ * hidden behind the word "balanced".
+ */
+describe("balance across uneven sides — CV-168", () => {
+  // The owner's ratings, exactly.
+  const NINE = [84, 90, 86, 88, 78, 76, 80, 82, 80];
+
+  function smallestAchievableGap(ratings: readonly number[], smallSide: number): number {
+    const total = ratings.reduce((sum, value) => sum + value, 0);
+    let best = Infinity;
+    for (let mask = 0; mask < 1 << ratings.length; mask += 1) {
+      const chosen = ratings.filter((_, index) => mask & (1 << index));
+      if (chosen.length !== smallSide) continue;
+      const side = chosen.reduce((sum, value) => sum + value, 0);
+      best = Math.min(best, Math.abs(side - (total - side)));
+    }
+    return best;
+  }
+
+  const roster = NINE.map((rating, index) => player(`p${index}`, rating));
+
+  it("reaches the smallest sum gap the roster allows, which is 48 and not zero", () => {
+    const assignments = balanceLineup(roster);
+    const ratingOf = new Map(roster.map((candidate) => [candidate.playerId, candidate.rating]));
+    const balance = lineupBalance(assignments.map((assignment) => ({
+      team: assignment.team,
+      rating: ratingOf.get(assignment.playerId) ?? null,
+    })));
+
+    // Independently enumerated here rather than taken from the brief.
+    expect(smallestAchievableGap(NINE, 4)).toBe(48);
+    expect(balance.ratingGap).toBe(48);
+  });
+
+  /**
+   * **The handicap, stated as a rule.** Equal-ish totals across uneven sides must leave the
+   * *shorter* side stronger per player — four have to cover what five cover. A change that
+   * balanced averages instead would invert this, and this is the assertion that would catch it.
+   */
+  it("leaves the shorter side stronger per player, which is the point of balancing totals", () => {
+    const assignments = balanceLineup(roster);
+    const ratingOf = new Map(roster.map((candidate) => [candidate.playerId, candidate.rating]));
+    const balance = lineupBalance(assignments.map((assignment) => ({
+      team: assignment.team,
+      rating: ratingOf.get(assignment.playerId) ?? null,
+    })));
+
+    expect(balance.unevenSides).toBe(true);
+    expect(balance.sizeGap).toBe(1);
+    const shorter = balance.a.size < balance.b.size ? balance.a : balance.b;
+    const longer = balance.a.size < balance.b.size ? balance.b : balance.a;
+    expect(shorter.average).toBeGreaterThan(longer.average ?? 0);
+  });
+
+  it("reports both readings, because they disagree about who is favoured", () => {
+    const balance = lineupBalance([
+      { team: "a", rating: 84 }, { team: "a", rating: 90 }, { team: "a", rating: 86 }, { team: "a", rating: 88 },
+      { team: "b", rating: 78 }, { team: "b", rating: 76 }, { team: "b", rating: 80 },
+      { team: "b", rating: 82 }, { team: "b", rating: 80 },
+    ]);
+
+    expect(balance.a).toMatchObject({ size: 4, total: 348, average: 87 });
+    expect(balance.b).toMatchObject({ size: 5, total: 396 });
+    expect(balance.b.average).toBeCloseTo(79.2, 1);
+    // By total, b leads. By average, a leads. Both are true, which is why neither is a verdict.
+    expect(balance.b.total).toBeGreaterThan(balance.a.total);
+    expect(balance.a.average ?? 0).toBeGreaterThan(balance.b.average ?? 0);
+  });
+
+  it("treats a guest without a rating as the starting rating rather than a zero", () => {
+    const balance = lineupBalance([{ team: "a", rating: null }, { team: "b", rating: 80 }]);
+
+    expect(balance.a.total).toBeGreaterThan(0);
+    expect(balance.ratingGap).toBe(Math.abs(balance.a.total - 80));
+  });
+
+  it("says sides are even when they are, so the caller does not warn about nothing", () => {
+    const balance = lineupBalance([
+      { team: "a", rating: 80 }, { team: "a", rating: 90 },
+      { team: "b", rating: 85 }, { team: "b", rating: 85 },
+    ]);
+
+    expect(balance.unevenSides).toBe(false);
+    expect(balance.sizeGap).toBe(0);
+    expect(balance.ratingGap).toBe(0);
   });
 });
 
