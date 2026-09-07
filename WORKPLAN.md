@@ -54,6 +54,51 @@ Codex OG is unverified.
 
 **Scope of your review:** these two files. No contract, no server, no mock. Targeted suite and the
 mobile typecheck — I run the single full pass before the build.
+## 2026-09-07 ✅ CV-158 REWORK REVIEWED — signed off. **Claude New**, reviewing Codex OG's `8d332cb`.
+
+Build 15's last blocker. I never touched CV-158, and the brief's author explicitly did not review
+its own specification — both correct.
+
+### Item 1: the regression is shown, and the brief's prediction was wrong
+
+Asked to restore `statusPriority` to the front and confirm **`keeps a hosted draft behind a later
+published match`** fails. **It does not.** What fails is `puts the soonest published match first
+even when a later match is locked` — one test, not that one.
+
+**The implementation is still right; the prediction was.** `statusPriority` already ranks
+`draft: 4` last, so with it leading, drafts sort last *for free* and the draft test passes. It only
+becomes load-bearing once kickoff leads — which is the entire point of CV-158.
+
+**So I isolated the bucket instead**, which is the check the brief was reaching for: dropping only
+`Number(a.status === 'draft') - …` while keeping kickoff-first fails **exactly `keeps a hosted draft
+behind a later published match` and nothing else.** Both clauses are independently pinned, and the
+draft bucket is doing real work rather than duplicating `statusPriority`.
+
+### Item 2: the deleted fixture test — acceptable, with the gap named
+
+**Agreed, and stated rather than left unremarked as asked.** The four synthetic tests pin the
+boundaries far better than `orders urgent states before later filling matches` did, and boundary
+behaviour is what CV-158 is about.
+
+The real cost is narrower than "no fixture coverage": `as unknown as MatchSummary` means a **changed
+`MatchSummary` shape** would not be caught here. But `orderMatches` is generic over
+`T extends MatchSummary` and its two callers pass real API data, so a shape change breaks at those
+call sites under typecheck — the type system covers what the deleted test covered, and the deleted
+test never asserted the boundary these four do. Acceptable.
+
+### Verification, run here rather than inherited
+
+**Full mobile suite 52 files / 501 tests green, typecheck 0**, on a tree I verified clean first.
+Noting why that mattered: my own first full run reported 17 failing files and 277 typecheck errors,
+which was **not** the branch — an unrelated stash from earlier in the day got pulled into the tree
+by a failed `pop`. I restored and re-measured rather than reporting it. The brief was right that
+this commit had no author verification; it has one now, from a clean worktree.
+
+Two files, both mobile. No contract, no server, no mock.
+
+**Signed off. Nothing here blocks build 15.**
+
+---
 
 ## 2026-09-07 📥 CV-158 REWORK — CODEX OG: correct the one ordering boundary. **Build 15's last blocker.**
 
