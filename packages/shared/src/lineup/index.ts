@@ -383,35 +383,36 @@ export function shorterTeam(balance: LineupBalance): Team | null {
 }
 
 /**
- * What can truthfully be said about an uneven split — CV-173 rework.
+ * The one sentence the lineup screen shows about an uneven split — CV-173, third attempt.
  *
- * **`compensated` is not the same claim as `unevenSides`, and conflating them shipped a false
- * sentence.** My first version said *"the higher average there is the balance working"* whenever
- * the sides differed in size. **That is a statement about what the solver produces, and the lineup
- * editor is not the solver:** CV-73 keeps manual placements rather than re-running it, and the
- * screen's own `balanced` flag checks only the player-count gap. Codex OG reproduced a two-versus-
- * three split averaging 50 against 90 — the short side weaker on both counts, with the reassuring
- * sentence rendered underneath it.
+ * **Returns the rendered string, not a classification, and that is the point of this revision.**
+ * The two previous rounds each shipped a false sentence while their tests passed, because the tests
+ * asserted a `kind` and never the words a person reads. Round one claimed the short side carried the
+ * higher average — false as soon as somebody dragged players about, since CV-73 keeps manual
+ * placements. Round two folded *equal* into *lower*, so a 2-v-3 of players all rated 80 rendered
+ * *"has the lower average"* over two averages of exactly 80. **Same defect, one boundary over.**
  *
- * So the answer is derived from the averages actually on screen rather than from the rule that
- * would have produced them.
+ * **So it no longer ranks the averages at all.** The owner's complaint was that two averages side by
+ * side invite the wrong reading; **naming the handicap answers that, and ranking them is an extra
+ * claim nobody asked for** — and it is precisely the claim that keeps turning out false.
  *
- * **`none` also covers a side with no average**, which happens when one side is empty. Nothing
- * truthful can be said comparing an average that does not exist, so nothing is.
+ * Everything it says is true in every arrangement the screen can reach:
+ *
+ * - *"X is a player short"* — true by construction; `shorterTeam` returns `null` otherwise.
+ * - *"Lineups are balanced by total rating"* — describes what `balanceLineup` optimises. It is a
+ *   statement about the rule, **not a claim that this arrangement follows it**, which matters
+ *   because the editor lets somebody override it.
+ * - *"so sides can differ per head"* — *can*, not *does*. Equal totals across unequal sizes must
+ *   produce different averages; that is the arithmetic the owner was reading as unfairness.
+ *
+ * `labelFor` is passed in because the team's name is a display concern — the shared package has no
+ * business knowing that team `a` is called White today.
  */
-export type BalanceNote =
-  | { kind: "none" }
-  | { kind: "compensated"; shortTeam: Team }
-  | { kind: "uncompensated"; shortTeam: Team };
-
-export function balanceNote(balance: LineupBalance): BalanceNote {
+export function unevenSidesNote(
+  balance: LineupBalance,
+  labelFor: (team: Team) => string,
+): string | null {
   const short = shorterTeam(balance);
-  if (short === null) return { kind: "none" };
-  const long: Team = short === "a" ? "b" : "a";
-  const shortAverage = balance[short].average;
-  const longAverage = balance[long].average;
-  if (shortAverage === null || longAverage === null) return { kind: "none" };
-  return shortAverage > longAverage
-    ? { kind: "compensated", shortTeam: short }
-    : { kind: "uncompensated", shortTeam: short };
+  if (short === null) return null;
+  return `${labelFor(short)} is a player short. Lineups are balanced by total rating, so sides can differ per head.`;
 }

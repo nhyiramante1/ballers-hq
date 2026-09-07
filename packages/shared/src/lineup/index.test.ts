@@ -5,10 +5,10 @@ import {
   lineupMarkerCoordinates,
   lineupMarkerX,
   lineupMarkerY,
-  balanceNote,
   lineupBalance,
   lineupRosterIsStale,
   shorterTeam,
+  unevenSidesNote,
   lineupSlots,
   type LineupCandidate,
   type LineupMarker,
@@ -321,68 +321,76 @@ describe("balance across uneven sides — CV-168", () => {
     expect(shorterTeam(even)).toBeNull();
   });
   /**
-   * **CV-173 rework, the P1 Codex OG found.** The first version said *"the higher average there is
-   * the balance working"* whenever the sides differed in size. That is a claim about what the
-   * **solver** produces, and this text renders in the **editor** — CV-73 keeps manual placements,
-   * and the screen's `balanced` flag checks only the player-count gap. So the sentence could render
-   * over a short side that was weaker on both counts.
+   * **CV-173, third attempt. These pin the sentence, which is what the previous two did not.**
    *
-   * This is that arrangement, reproduced.
+   * Both earlier rounds passed their own tests and still rendered something false, because they
+   * asserted a classification (`kind`) and never the words. **The string is the thing a person
+   * reads, so the string is the thing under test.** Every arrangement below is one the editor can
+   * actually reach — CV-73 keeps manual placements, so the solver's intent is no guide.
    */
-  it("does not claim compensation when the short side is the weaker one", () => {
-    const manual = lineupBalance([
-      { team: "a", rating: 50 }, { team: "a", rating: 50 },
-      { team: "b", rating: 90 }, { team: "b", rating: 90 }, { team: "b", rating: 90 },
-    ]);
+  const label = (team: "a" | "b") => (team === "a" ? "White" : "Green");
+  const SENTENCE = "White is a player short. Lineups are balanced by total rating, so sides can differ per head.";
 
-    expect(manual.unevenSides).toBe(true);
-    expect(shorterTeam(manual)).toBe("a");
-    // The old copy would have rendered here. It must now say the other thing.
-    expect(balanceNote(manual)).toEqual({ kind: "uncompensated", shortTeam: "a" });
-  });
-
-  it("claims compensation only when the short side really does carry the higher average", () => {
+  it("says the same true thing when the short side is stronger per head", () => {
     const solverShaped = lineupBalance([
       { team: "a", rating: 84 }, { team: "a", rating: 90 }, { team: "a", rating: 86 }, { team: "a", rating: 88 },
       { team: "b", rating: 78 }, { team: "b", rating: 76 }, { team: "b", rating: 80 },
       { team: "b", rating: 82 }, { team: "b", rating: 80 },
     ]);
 
-    expect(balanceNote(solverShaped)).toEqual({ kind: "compensated", shortTeam: "a" });
+    expect(unevenSidesNote(solverShaped, label)).toBe(SENTENCE);
   });
 
-  it("says nothing about even sides", () => {
-    const even = lineupBalance([
-      { team: "a", rating: 80 }, { team: "a", rating: 90 },
-      { team: "b", rating: 85 }, { team: "b", rating: 85 },
+  /** Round one's defect: a manual split where the short side is the weaker one. */
+  it("says the same true thing when the short side is weaker per head", () => {
+    const manual = lineupBalance([
+      { team: "a", rating: 50 }, { team: "a", rating: 50 },
+      { team: "b", rating: 90 }, { team: "b", rating: 90 }, { team: "b", rating: 90 },
     ]);
 
-    expect(balanceNote(even)).toEqual({ kind: "none" });
+    expect(unevenSidesNote(manual, label)).toBe(SENTENCE);
   });
 
   /**
-   * **Equal averages are not compensation.** A short side merely matching the long one per head has
-   * not been given anything extra, so the reassuring sentence would overclaim. Boundary asserted
-   * because `>` versus `>=` is exactly the kind of edit that looks harmless.
+   * **Round two's defect, at the boundary that produced it.** Averages of exactly 80 and 80 — the
+   * previous version rendered *"has the lower average"* here. The sentence no longer ranks them, so
+   * there is no boundary left to get wrong.
    */
-  it("treats equal averages as uncompensated rather than as the balance working", () => {
+  it("says the same true thing when the averages are equal", () => {
     const equal = lineupBalance([
       { team: "a", rating: 80 }, { team: "a", rating: 80 },
       { team: "b", rating: 80 }, { team: "b", rating: 80 }, { team: "b", rating: 80 },
     ]);
 
-    expect(balanceNote(equal)).toEqual({ kind: "uncompensated", shortTeam: "a" });
+    expect(equal.a.average).toBe(equal.b.average);
+    expect(unevenSidesNote(equal, label)).toBe(SENTENCE);
+    expect(unevenSidesNote(equal, label)).not.toContain("lower");
+    expect(unevenSidesNote(equal, label)).not.toContain("higher");
   });
 
-  /**
-   * **An empty side has no average**, so there is no comparison to report and nothing is said.
-   * Rendering "X is a player short and has the lower average" about a side with no players would be
-   * a statement about nobody.
-   */
-  it("says nothing when one side has no players to average", () => {
+  it("names whichever side is short, so the copy is not hard-coded to one team", () => {
+    const greenIsShort = lineupBalance([
+      { team: "a", rating: 80 }, { team: "a", rating: 80 }, { team: "a", rating: 80 },
+      { team: "b", rating: 80 }, { team: "b", rating: 80 },
+    ]);
+
+    expect(unevenSidesNote(greenIsShort, label)).toContain("Green is a player short");
+  });
+
+  it("says nothing at all when the sides are even", () => {
+    const even = lineupBalance([
+      { team: "a", rating: 80 }, { team: "a", rating: 90 },
+      { team: "b", rating: 85 }, { team: "b", rating: 85 },
+    ]);
+
+    expect(unevenSidesNote(even, label)).toBeNull();
+  });
+
+  /** An empty side is still an uneven side, and the sentence stays true without an average. */
+  it("still says only what is true when one side has nobody to average", () => {
     const oneSided = lineupBalance([{ team: "b", rating: 80 }]);
 
-    expect(balanceNote(oneSided)).toEqual({ kind: "none" });
+    expect(unevenSidesNote(oneSided, label)).toContain("is a player short");
   });
 });
 
