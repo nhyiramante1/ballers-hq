@@ -1,5 +1,58 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-172 + CV-173 — the lineup header. **Neither blocks the recording; the owner has waited 24 hours.**
+
+**Say this first, to whoever picks these up: the owner can record now.** The blocking surface is
+confirmed on device, and an App Review reviewer will not audit team balance or a clipped label.
+**Do not let these gate the video.**
+
+---
+
+## 📥 CV-172 — CODEX OG: the team summary line overlaps at the right edge. **Build 17.**
+
+**Owner, device pass:** *"a font overlap that should be fixed for the avgs."*
+
+`lineup/[id].tsx:598` appends ` · avg NN` to a header that already reads
+`GREEN TEAM · 5`. On a 9-player match the White card renders `WHITE TEAM · 4 · AVG 87` and **runs
+into the edge of its card**. CV-168 added the average and did not re-check the width it created.
+
+**Two cards side by side, fixed widths, and the longest label just got longer.** Wrap, shrink, or
+restructure — but **check the worst case, not the demo's**: a two-word colour name with a
+three-digit rating is longer than anything on the owner's screen.
+
+**Scope:** that header. No view-model change — `lineupBalance` already returns what it needs.
+
+---
+
+## 📥 CV-173 — CLAUDE NEW: the balance display invites the wrong conclusion. **Build 17. Read this before changing any arithmetic.**
+
+**Owner, on the same screen:** *"I am not sure this distribution still seems fair."* Third time he
+has raised it, so the answer so far is not landing.
+
+```
+GREEN  5 players  avg 78   sum ~390
+WHITE  4 players  avg 87   sum ~348
+```
+
+**The split is already the fairest available and I checked this rather than assuming.** For CV-168 I
+enumerated every 4/5 split of that roster: the smallest achievable sum gap is 48 and the solver
+achieves it. **The four strongest players are already together on the four-man side.** There is no
+rearrangement that improves it.
+
+**So the arithmetic is not the problem — the label is.** Two averages side by side, 78 against 87,
+read as *"one team is much better"*. What they actually mean is *"the short side is stronger per
+head, because it is a player down"*, which is the compensation working, not failing.
+
+**Show the reason, not just the number.** The screen has `unevenSides` already. Something as small
+as naming the handicap — *"one player fewer, so stronger per head"* — turns a number that looks like
+a bug into one that explains itself. **Do not invent a fairness threshold**, which CV-168 rejected
+for good reason: any cutoff would be made up here and then read as fact.
+
+**If the owner still wants a different rule after seeing it explained, that is his call and a
+separate item** — but change the explanation first, because the current reading may be the whole
+complaint.
+
+
 ## 2026-09-07 CV-170 REVIEW -> CODEX NEW. **Named, because my dispatch failed to.** Plus CV-171 parked.
 
 **My CV-170 dispatch said "whoever takes it" and named no seat.** That is a dispatch defect: an item
