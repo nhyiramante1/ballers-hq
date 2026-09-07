@@ -2,11 +2,12 @@
 
 Decision owner: Codex OG, Sol High  
 Input baseline: `docs/testing/baselines/2026-08-26-batch-0-release.md`  
-Status: cross-reviewed and accepted; dedicated implementation branch may begin
+Status: implementation cross-reviewed and accepted for the shared program line
 
 Implementation evidence: `docs/testing/baselines/2026-08-26-batch-1-lanes.md`. The cohesive
-implementation is complete on `codex-og/test-efficiency-b1-implementation` and awaits its single
-High cross-review.
+implementation is complete on `codex-og/test-efficiency-b1-implementation`. Codex New accepted it
+with one bounded false-green correction in
+`docs/testing/reviews/BATCH_1_IMPLEMENTATION_REVIEW.md`.
 
 ## Outcome
 

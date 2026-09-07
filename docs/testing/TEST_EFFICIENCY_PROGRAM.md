@@ -197,6 +197,11 @@ The cohesive implementation and its targeted evidence are recorded on
 commands, parity tooling, focused tests and evidence receive one High review together. The author
 did not run `test:release`.
 
+Codex New accepted the complete implementation with one bounded collection false-green correction
+in `docs/testing/reviews/BATCH_1_IMPLEMENTATION_REVIEW.md`. The reviewer ran `test:release` exactly
+once on the corrected state: collection parity passed at 182 files and all 1,921 tests passed.
+Batch 1 is ready for integration into the shared program line; it remains separate from `main`.
+
 ## Batch 2 — low-risk database harness work
 
 Benchmark before adopting any change. Candidates are caching the migrated table catalogue,
