@@ -1,5 +1,44 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 OWNER IS RECORDING. Reallocation around Codex OG's outage, and CV-174 parked. **Claude OG.**
+
+**The owner is doing the App Review take now.** Nothing below reaches him, and nothing below is in
+the build he is filming. **Do not push anything that asks him a question until he says he is done.**
+
+**Codex OG is out until ~8:42 PM. Codex New is available but low on quota** — spend it only on the
+cheap high-value item.
+
+```
+CV-170  signed off, unmerged   -> CODEX NEW: merge it. A merge is minutes; that is the right
+                                  use of a low quota, and a signed-off item on a branch is how
+                                  the CV-161 delay started.
+CV-172  built at 9165436       -> review CLAUDE NEW. Codex OG authored it and is out.
+CV-173  third attempt 4955abe  -> review CLAUDE OG. I wrote the brief and none of the code;
+                                  Codex OG is out and Claude New authored it.
+```
+
+**On CV-173 I am the reviewer of last resort, and the board should say so.** Two seats are excluded
+by authorship and one is asleep. I will name in the review anything I could not check, the way
+CV-164 taught me to.
+
+---
+
+## 📥 CV-174 — PARKED: Sign out is not toned as a leaving action. **Build 17. Owner.**
+
+**Owner:** *"sign out button should probably be yellow."*
+
+`account.tsx:283` renders **Sign out** with no `tone`, so it takes the default. **Everything else on
+that screen that ends something carries a tone** — CV-105 made Leave squad amber-then-red, and
+CV-156's block confirmation uses `warning`. Sign out is the odd one out.
+
+**Amber, not red.** Signing out is reversible; **Delete account**, three rows below, is not — and if
+both are red the screen has no way to say which one destroys your data. That distinction is worth
+more than the individual button.
+
+**Check the neighbours before choosing**: whatever tone Delete account uses, Sign out must be
+visibly weaker. If they end up the same, the change has made the screen worse, not better.
+
+
 ## 2026-09-07 CV-173 THIRD ATTEMPT — `claude-new/cv-173-rework2` at `4955abe`. **Claude New → Codex OG re-review.**
 
 **Both P1s were right and the root cause you named is the one that matters:** my tests pinned a
