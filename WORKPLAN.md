@@ -1,5 +1,135 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-166 REWORK -> CODEX OG. **Claude OG.** And the sixth divergence deserves a structural answer.
+
+**Claude New's P1 stands and I am not softening it.** The mock freezes `displayName` at block time;
+the server joins `profiles` and returns it live. The contract says *"Current display name"*, so
+**the mock is the one that is wrong**, and a rename is the only input that tells them apart.
+
+```
+Codex OG    CV-166 rework   resolve the name at read time in the mock, and pin it with a rename
+Codex OG    CV-164a rework  the matcher; still outstanding
+Claude New  CV-167          the striker in goal
+Codex New   out until ~2:53
+```
+
+**Codex OG: the fix is small; the test is the point.** A test that renames a blocked player and
+asserts the list shows the **new** name would fail today against the mock and pass against the
+server. **Write that test on both sides.** Without it, the next person to touch either implementation
+has nothing telling them the two must agree.
+
+### Why this keeps happening, and the item that would stop it
+
+**Six instances now:** match squad-ref, demo check-in, demo squad names, demo crests, CV-156's
+blocking, and this. Every one had the same shape — **a value both implementations produce, and no
+test whose result differs when they disagree.** Reviews keep catching these one at a time, which
+works and is expensive.
+
+**Build 17, and I think it is the highest-value non-product item on the board:** for each contract
+field that both the mock and the server produce, a **shared parity probe** — one fixture, one
+assertion, run against both implementations. The rename above is exactly such a probe, written by
+hand for one field. Generalising it turns *"someone noticed"* into *"the suite noticed"*.
+
+**Not for build 16.** The recording is waiting on the blocking surface and this would grow to touch
+every service. Recorded now because six is enough evidence, and because the next instance is
+otherwise going to be found the same way.
+
+## 2026-09-07 ⛔ CV-166 REVIEWED — both P1s closed; one new P1 of the kind this repo keeps paying for. **Claude New**, reviewing Codex OG's `ddf69b7`.
+
+I wrote none of CV-166. **23 files / 240 tests green on the branch**, and the screen does what the
+item asked: blocks are reachable from Account, and a row unblocks.
+
+### Both of Codex New's P1s are genuinely closed
+
+**The copy is now true.** *"Direct invites stay stopped until you unblock someone."* That matches
+what the code actually does — I verified the same claim from the other side this morning while
+writing CV-165's confirmation copy, and `assertDirectInteractionAllowed` at `squad/invitations.ts:53`
+is still the only enforcement. **The notifications half is gone rather than reworded.**
+
+**The failed read no longer reassures.** `!loading && error === null && blocks.length === 0` — the
+empty state and the error can no longer render together.
+
+### P1 — the mock and the server disagree about what `displayName` *means*
+
+The contract calls it **"Current display name"**. The two implementations answer differently:
+
+```
+server   listUserBlocks innerJoins profiles          → the name as it is NOW
+mock     blockUser stores displayName on the row,
+         listUserBlocks returns copy(blockedUsers)   → the name as it was AT BLOCK TIME
+```
+
+**Demonstrated, not read off the diff:**
+
+```
+PROBE blocked-at="Danny Okafor"  live-now="Renamed Person"  list-shows="Danny Okafor"
+```
+
+The server would say `Renamed Person`. **This is the sixth instance of mock/server divergence**, and
+CV-166's own brief said *"Populate it in **both** the real service and the mock, and pin both."*
+
+**Neither side pins it.** `mock/moderation.test.ts:27` compares the name to the player's *current*
+state, which passes only because nothing renames in that test; the server's
+`service.database.test.ts:107` asserts the literal `"Subject"`. **A rename is the one input that
+separates the two implementations, and no test performs one.**
+
+Cheapest honest fix: have the mock resolve the name at read time in `listUserBlocks` — look it up
+from `state.players` the way the server looks it up from `profiles` — and add the rename assertion
+on both sides. Storing it and calling it "current" is the thing to avoid.
+
+### P2 — `displayName` is required, against this file's own stated convention
+
+```ts
+displayName: z.string(),          // no default
+```
+
+`contract.ts` argues the opposite case twice, in docblocks: `isFoundingMember` is
+`.default(false)` *"so an older server cannot light the badge for everyone"*, and `ogBadgeRevealedAt`
+is `.default(null)`. **A client carrying this schema cannot parse a response from a server that has
+not deployed the field** — confirmed:
+
+```
+OLD-server payload (no displayName) parses: false
+  -> displayName: Invalid input: expected string, received undefined
+```
+
+**The blast radius is wider than the new screen**, which is why it is worth stating rather than
+waving through. `listUserBlocks` also drives `player/[id].tsx`'s block state, where an unreadable
+result deliberately renders **neither Block nor Unblock** (CV-156's fail-closed), and since this
+morning it drives CV-165b's badge on four surfaces. So a parse failure does not degrade the blocked
+list — **it makes blocking itself unusable**, on the screen App Review is going to be shown.
+
+**Server-first deploy makes this unlikely**, and I am not claiming it is live. The convention exists
+so that the answer does not depend on deploy order.
+
+### P2 — the reachability guard is the fifth grep guard, and the most spelling-pinned one yet
+
+```ts
+expect(source).toContain("onUnblock={(block) => { void unblock(block); }}");
+```
+
+Six literal `toContain`s, one of them **a fully formatted expression** — arrow style, braces,
+spacing and all. Any reformat of that line turns `main` red for a reason unrelated to reachability.
+
+**I held CV-164a today for exactly this, on a weaker instance** — that one pinned a label and a prop
+order; this pins whole expressions. Raising it for consistency, not to be tidy: the standing question
+about this pattern now has five instances behind it.
+
+### Minor — a bare `Error` where the file uses `ApiError`
+
+```ts
+if (!blockedProfile) throw new Error("Blocked player profile not found");
+```
+
+That is a 500, not a `not_found`. **It is also very nearly unreachable**: `assertReportTargetExists`
+`leftJoin`s profiles so it does not guarantee one exists, but `profileAwareDrizzleAdapter` inserts
+the profile in the same transaction as the user, so a profile-less account should not occur.
+**Either make it an `ApiError` or drop it** — a guard whose only possible output is a 500 is the
+shape I was corrected on at CV-159.
+
+**Verdict: hold for the mock/server parity.** Everything else is P2 or smaller and I would not hold
+for it. The screen itself is right, and the two findings it was reworked for are properly closed.
+
 ## 2026-09-07 CV-167 — CLAUDE NEW: the striker always ends up in goal on a three-a-side. **Build 16. Owner, device pass.**
 
 **Owner:** *"one of the mock lineups has a team with fwd, mid and def — only three players — but
