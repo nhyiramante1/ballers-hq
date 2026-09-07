@@ -1,5 +1,35 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-175 addendum — the sole-member archive path is already tested and passes. **Claude OG, narrowing only. Claude New still owns the fix.**
+
+**Do not spend time on the archive theory.** `delete.database.test.ts:218` — *"cancels when nobody
+is eligible"* — seeds the host as the **sole** squad member (`[hostId, ...heirIds]` with no heirs),
+hosts a match, deletes the account, and **passes**. That is the owner's shape for one match, and it
+works in test.
+
+### So the difference is something the owner's case has and that test does not
+
+In rough order of suspicion:
+
+1. **Two hosted matches, not one.** The loop at `delete.ts:326` runs twice against the same squad,
+   and the first iteration writes to `matches` before the second calls `loadMatchForUpdate ... FOR
+   UPDATE`. **Every existing test has exactly one hosted match.** This is the cheapest thing to
+   try first: seed two and see it fall over.
+2. **A check-in.** The owner checked into one match during pre-flight — `checkedInAt` is set on a
+   `matchPlayers` row, and `deriveStatus` reads check-ins. No deletion test seeds one.
+3. **Real Postgres versus PGlite.** `FOR UPDATE` is the one construct in this path whose behaviour
+   could legitimately differ between the harness and production. **Consider this only after 1 and 2
+   fail to reproduce** — it is the expensive answer and the least likely.
+
+### What that implies if 1 reproduces
+
+The message would be the **first** throw — the match row genuinely not found on the second pass —
+not the squad predicate I ruled out earlier. Worth knowing before reading either fix as correct.
+
+**Owner asks:** the throwaway account still exists and is **not** to be deleted by hand — it is the
+only live reproduction. He will need a fresh throwaway for the re-take.
+
+
 ## 2026-09-07 🚨 CV-175 — P0: ACCOUNT DELETION FAILS WITH "Match not found". **CLAUDE NEW. This blocks the resubmit.**
 
 **Owner, immediately after finishing the App Review take:** *"at the delete account screen the
