@@ -12,7 +12,6 @@ import {
   profiles,
   squadMembers,
   squads,
-  userBlocks,
   users,
   venues,
 } from "@campus-ball/db";
@@ -188,19 +187,36 @@ function playerSummary(
   }, histories);
 }
 
+/**
+ * **CV-165b removed this function's `identityHidden` branch, and the roster mask with it.**
+ *
+ * The owner asked for one treatment: *"show the player by name with a blocked player badge."* A
+ * roster that replaced the name with "Blocked player" while every list showed it was two
+ * treatments for one state, and the masked version was the one that hid a person so thoroughly
+ * that a block could not be undone.
+ *
+ * **Removing it for everybody, rather than only for the viewer's own blocks, is the safety
+ * choice and not the lazy one.** After CV-165 the two directions are distinguishable: your own
+ * blocks are visible to you, and people who blocked you are hidden from your *lists* but still
+ * sit on a shared match's roster, because a roster is who actually played. Had the mask stayed
+ * for that second group, every remaining "Blocked player" row would necessarily have been
+ * somebody who blocked the viewer — **turning the mask into the exact disclosure this product has
+ * never made.** A name in a roster you are also on discloses nothing: you were both there.
+ *
+ * The badge lives on the client, from `listUserBlocks`, so nothing here needs to know about blocks.
+ */
 function toMatchPlayer(
   view: PlayerView,
   summary: PlayerSummary | null,
-  identityHidden = false,
 ): MatchPlayer {
   const row = view.matchPlayer;
   return {
     id: row.id,
     userId: row.userId,
-    displayName: identityHidden
-      ? "Blocked player"
-      : summary ? footballDisplayName(summary) : row.userId ? "Unavailable player" : row.guestName ?? "Guest",
-    avatarUrl: identityHidden ? null : summary?.avatarUrl ?? null,
+    displayName: summary
+      ? footballDisplayName(summary)
+      : row.userId ? "Unavailable player" : row.guestName ?? "Guest",
+    avatarUrl: summary?.avatarUrl ?? null,
     rsvp: row.rsvp,
     rsvpAt: row.rsvpAt.toISOString(),
     source: row.source,
@@ -211,12 +227,10 @@ function toMatchPlayer(
     lineupSlot: row.lineupPosition && row.lineupOrdinal
       ? { position: row.lineupPosition, ordinal: row.lineupOrdinal }
       : null,
-    badge: identityHidden ? "new" : summary?.badge ?? "new",
-    rating: identityHidden ? null : summary?.rating ?? null,
-    jerseyNo: identityHidden ? null : summary?.jerseyNo ?? row.guestJerseyNo ?? null,
-    preferredPositions: identityHidden
-      ? []
-      : summary?.positions ?? (row.guestPreferredPosition ? [row.guestPreferredPosition] : []),
+    badge: summary?.badge ?? "new",
+    rating: summary?.rating ?? null,
+    jerseyNo: summary?.jerseyNo ?? row.guestJerseyNo ?? null,
+    preferredPositions: summary?.positions ?? (row.guestPreferredPosition ? [row.guestPreferredPosition] : []),
   };
 }
 
@@ -348,17 +362,17 @@ async function loadDetail(
     const summary = playerSummary(view, histories);
     if (summary) summaries.set(summary.id, summary);
   }
-  const blockRows = await db.select({ blockerId: userBlocks.blockerId, blockedUserId: userBlocks.blockedUserId })
-    .from(userBlocks)
-    .where(or(eq(userBlocks.blockerId, userId), eq(userBlocks.blockedUserId, userId)));
-  const blockedUserIds = new Set(blockRows.map((row) =>
-    row.blockerId === userId ? row.blockedUserId : row.blockerId
-  ));
+  /**
+   * **CV-165b: the block read that used to sit here is gone.** It fetched every block touching the
+   * viewer purely to decide whom to rename, and nothing else on this path consulted it. With the
+   * mask removed the roster is simply who played, and the viewer's own blocks are marked on the
+   * client from `listUserBlocks` — one source for the badge everywhere, rather than a roster that
+   * learns about blocks by a different route than every list does.
+   */
   const players = playerRows.map((view) =>
     toMatchPlayer(
       view,
       view.matchPlayer.userId ? summaries.get(view.matchPlayer.userId) ?? null : null,
-      view.matchPlayer.userId ? blockedUserIds.has(view.matchPlayer.userId) : false,
     ),
   );
 
@@ -376,14 +390,12 @@ async function loadDetail(
     .where(eq(matchRoles.matchId, matchId));
   const roles = roleRows.map((row) => toRole(
     row.role,
-    row.role.claimedBy && blockedUserIds.has(row.role.claimedBy)
-      ? "Blocked player"
-      : row.suspendedAt
-        ? "Unavailable player"
-        : footballDisplayName({
-            displayName: row.profileName ?? row.userName ?? "Player",
-            nickname: row.nickname,
-          }),
+    row.suspendedAt
+      ? "Unavailable player"
+      : footballDisplayName({
+          displayName: row.profileName ?? row.userName ?? "Player",
+          nickname: row.nickname,
+        }),
   ));
 
   const facts = {

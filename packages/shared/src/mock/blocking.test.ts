@@ -4,16 +4,20 @@ import { createFixtureState } from "./fixtures";
 import { createMockApi } from "./index";
 
 /**
- * **CV-156.** The mock recorded blocks in an array nothing read, so a block in the demo had no
- * visible effect while production hid the identity on every roster. These pin the parity, not the
- * storage: what matters is that a blocked person stops being identifiable.
+ * **CV-156 asked whether the demo hides blocked people the way production does. CV-165b keeps the
+ * question and reverses the answer:** production stopped hiding them, so the demo must stop too.
+ *
+ * The rule these tests defend has never changed and is the reason they were not simply deleted —
+ * **the mock and the server must agree about blocking.** Mock/server divergence is this repo's
+ * most repeated defect, and CV-156 was one instance of it; a mask left behind here would be the
+ * same defect pointing the other way.
  */
-describe("blocking hides identity in the demo, as production does", () => {
+describe("blocking matches production in the demo, which no longer means hiding", () => {
   async function rosterFor(api: ReturnType<typeof createMockApi>, matchId: string) {
     return (await api.getMatch(matchId)).players;
   }
 
-  it("replaces the name and strips the identifying fields once blocked", async () => {
+  it("leaves the name and the identifying fields intact once blocked", async () => {
     const seed = createFixtureState();
     const api = createMockApi(seed);
     const match = seed.matches.find((entry) => entry.players.some((p) => p.userId !== null));
@@ -21,32 +25,38 @@ describe("blocking hides identity in the demo, as production does", () => {
     const target = (await rosterFor(api, match.id)).find((p) => p.userId !== null && p.userId !== seed.currentUserId);
     if (!target?.userId) throw new Error("fixture needs another registered player");
 
-    expect(target.displayName).not.toBe("Blocked player");
-
     await api.blockUser(target.userId);
     const after = (await rosterFor(api, match.id)).find((p) => p.id === target.id);
 
     expect(after).toMatchObject({
-      displayName: "Blocked player",
-      avatarUrl: null,
-      rating: null,
-      jerseyNo: null,
-      preferredPositions: [],
+      displayName: target.displayName,
+      avatarUrl: target.avatarUrl,
+      rating: target.rating,
+      jerseyNo: target.jerseyNo,
+      preferredPositions: target.preferredPositions,
     });
+    expect(after?.displayName).not.toBe("Blocked player");
   });
 
-  it("restores the identity when the block is lifted", async () => {
+  /**
+   * **Rewritten rather than kept, because the old version now passes for free.** It blocked, then
+   * unblocked, then asserted the name had come back — which is trivially true once nothing ever
+   * changes the name. **A test that cannot fail is worse than no test**, since it reads as
+   * coverage. What is still worth pinning is the *roster length*: the demo must not start dropping
+   * blocked people from a match the way the lists used to drop them.
+   */
+  it("keeps a blocked player on the roster rather than dropping them from it", async () => {
     const seed = createFixtureState();
     const api = createMockApi(seed);
     const match = seed.matches.find((entry) => entry.players.some((p) => p.userId !== null));
-    const target = (await rosterFor(api, match!.id)).find((p) => p.userId !== null && p.userId !== seed.currentUserId);
-    const original = target!.displayName;
+    const before = await rosterFor(api, match!.id);
+    const target = before.find((p) => p.userId !== null && p.userId !== seed.currentUserId);
 
     await api.blockUser(target!.userId!);
-    await api.unblockUser(target!.userId!);
-    const after = (await rosterFor(api, match!.id)).find((p) => p.id === target!.id);
+    const after = await rosterFor(api, match!.id);
 
-    expect(after?.displayName).toBe(original);
+    expect(after).toHaveLength(before.length);
+    expect(after.some((p) => p.id === target!.id)).toBe(true);
   });
 
   /**
