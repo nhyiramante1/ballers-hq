@@ -1,5 +1,54 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-168 — CLAUDE NEW: "balanced" is undefined for uneven sides. **Build 16. Owner, device pass.**
+
+**Owner, looking at a 9-player match:** *"by ratings this doesn't seem like a balanced lineup?"*
+
+```
+white  n=4  84 90 86 88        sum 348   avg 87.0
+green  n=5  78 76 80 82 80     sum 396   avg 79.2
+```
+
+### The solver is not wrong. It hit the optimum for the metric it was given
+
+`proposal()` scores `Math.abs(ratingA - ratingB)` on **sums**. I enumerated every 4/5 split of those
+nine ratings: **the smallest achievable sum difference is 48, and the algorithm achieved 48.** It
+cannot do better. **Do not go looking for a bug in the swap loop; there isn't one.**
+
+### The metric itself breaks down when sides are uneven, and nobody has ever decided what should replace it
+
+**Equal sums across uneven sides means the smaller side is stronger per player** — that is arithmetic,
+not a defect. Here it cannot even reach equal sums, so it does the next best thing: **it stacks the
+four best players onto the four-man side and still trails by 48.** The result is a side averaging 87
+against one averaging 79, which is what the owner noticed.
+
+**The two readings disagree about who is favoured, which is exactly why this needs deciding:**
+
+- **By sum**, green is ahead by 48 — roughly one average player, and they also *have* the extra player.
+- **By average**, white is ahead by 7.8 a head.
+
+**So decide what balance means here and write it down before writing code.** Some options, none of
+them obviously right: average rating with an explicit handicap for the extra player; sum difference
+capped by how much the numerical advantage is worth; or keeping sums and **saying so in the UI** when
+the best available split is still lopsided. **An algorithm that silently presents its least-bad
+attempt as "balanced" is the actual complaint.**
+
+**Whatever you choose, the odd-numbered case is the test.** Nine players, those nine ratings, and an
+assertion about the property you decided on — not about a specific arrangement, which would pin the
+current implementation rather than the rule.
+
+### Same file as CV-167, so it is yours
+
+`balanceLineup` and `proposal` sit beside the `preferenceCost` change CV-167 makes. **Do CV-167
+first, then this on top** — two seats in that function would conflict, and CV-167 has a device
+reproduction waiting on it. **Review: Codex OG.**
+
+### Not a defect: "Blocked P. · NO PREF" in that screenshot
+
+That is build 15's roster mask, which replaced the name and emptied `preferredPositions`.
+**CV-165b removed it** — on build 16 that row shows the real name with a blocked badge, and the
+position label returns. **No item needed.**
+
 ## 2026-09-07 CV-166 REWORK -> CODEX OG. **Claude OG.** And the sixth divergence deserves a structural answer.
 
 **Claude New's P1 stands and I am not softening it.** The mock freezes `displayName` at block time;
