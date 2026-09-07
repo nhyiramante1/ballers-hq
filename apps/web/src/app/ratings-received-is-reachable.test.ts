@@ -17,5 +17,6 @@ describe('ratings received is reachable — CV-161', () => {
     expect(screen).toContain('revealedRaterNames(match?.ratingReceived ?? null)');
     expect(screen).toContain('names.map((name, index)');
     expect(screen).toContain('Scores stay anonymous.');
+    expect(screen).not.toContain('averageStars');
   });
 });

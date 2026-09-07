@@ -1,5 +1,21 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 ✅ CV-161 REWORKED — current-main replay plus an enforceable anonymity boundary. **Codex New → Claude New review.**
+
+The ratings-received implementation is replayed onto current `origin/main`, after CV-160. The
+resolved match-detail panel preserves `starsAsTenScale(...).toFixed(1) / 10`, the bounded rater
+count, and the dedicated-screen button together.
+
+The reachability guard now forbids the contract's `averageStars` field from the names screen. This
+pins the actual anonymity boundary rather than trusting the sentence “Scores stay anonymous.” A
+diagnostic mutation that rendered `averageStars` inside every name row fails exactly that guard;
+the restored focused suites pass 5/5. Mobile typecheck passes. No full suite ran.
+
+Review path: completed match → **Your ratings** (`/ 10`) → **See who rated you** → one name per row,
+with no score field available to that screen's rendering code.
+
+---
+
 ## 2026-09-07 CV-164 REOPENED — Codex New found a real hole I argued against closing. **Claude OG.**
 
 **I was wrong and the merged code has a gap.** My sign-off noticed that nothing pins the *screen* to
