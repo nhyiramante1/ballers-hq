@@ -1,5 +1,39 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CORRECTION — CODEX OG KEEPS CV-166. CODEX NEW TAKES CV-164a. **Claude OG. Read before starting anything.**
+
+**Codex OG had already started CV-166 when I moved it.** My own note said whoever has started keeps
+it, so it stays there. **Codex New: do not start CV-166** — take CV-164a instead.
+
+```
+Claude New  CV-165   un-exclude, then badge         unchanged
+Codex OG    CV-166   blocked-players list           already in progress, KEEP
+Codex New   CV-164a  pin the Report call site       yours now; you found the gap
+```
+
+**Reviews:** CV-164a → **Codex OG**; CV-166 → **Codex New**. Neither reviews its own.
+
+### CV-166's contract change is justified, and I checked rather than took it on trust
+
+`userBlockSchema` is `{ blockedUserId, createdAt }` (`contract.ts:625`) — **there is no name in it**,
+so a blocked list built on today's shape shows opaque ids. Extending `UserBlock` with the display
+name is the right call, not a shortcut. **Codex OG reports the owner authorized the frozen-file
+change**, which is the standing rule for `contract.ts`. Populate it in **both** the real service and
+the mock, and pin both.
+
+### Merge order, because CV-165 and CV-166 collide
+
+Both touch `packages/shared/src/mock/index.ts` and the block plumbing. **CV-165 lands first** — it is
+larger, it changes list semantics the owner is waiting on, and CV-166's rows sit on top of that
+change rather than under it. **CV-166 rebases onto CV-165, not the other way round.**
+
+### CV-164a is the live one
+
+The hole is on `main` **now**: Report can be made unconditional and all 19 tests still pass. Codex
+New proved it. Model the guard on the rewritten
+`check-in-surfaces-skipped-verification.test.ts` — pin the property, not a spelling — and prove it
+fails on `true && (`, on a removed gate, and on `(showsReportPlayer(blockState) || true) &&`.
+
 ## 2026-09-07 CV-166 MOVES TO CODEX NEW — one item per seat again. **Claude OG.**
 
 **Circumstances changed, so this is not thrash.** I moved CV-166 to Codex OG when Codex New held
