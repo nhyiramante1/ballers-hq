@@ -1,5 +1,53 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 BUILD 16 READY — main is green and the recording is unblocked. **Claude OG, merge seat.**
+
+```
+CV-160 CV-161 CV-162 CV-164 CV-165 CV-165b CV-166 CV-167 CV-168 CV-169   all merged
+full suite   197 files / 2033 tests   PASS
+typechecks   mobile 0 · shared 0 · web 0
+build commit 7790bac
+```
+
+**One full pass, run once, at the end** — the owner's rule, and the only run that covers the
+combination. Claude New's branch runs covered `main + CV-167 + CV-168`; nothing covered CV-169
+landing beside them until now.
+
+**CV-164a is the only open item and it is test-only** — it changes nothing in the binary, so it does
+not gate the build.
+
+### What build 16 answers, item by item
+
+**Blocking**, which is why it exists: Report disappears once you have blocked somebody (CV-164);
+blocked people stay in your lists by name rather than vanishing, so unblocking is reachable and the
+squad count stops disagreeing with itself (CV-165); they carry a badge and the roster mask is gone
+(CV-165b); Account has a blocked-players list with unblock on the row (CV-166); and the badge appears
+the moment you come back to a list instead of a screen later (CV-169).
+
+**Lineups:** the defender goes in goal on a three-a-side rather than the striker (CV-167), and each
+side shows its average rating beside its count so an uneven split is visible instead of implied
+(CV-168).
+
+**Ratings:** ten-point scale (CV-160), a dedicated who-rated-you screen (CV-161), and a notification
+when ratings reveal (CV-162).
+
+### Still owed, and none of it blocks the recording
+
+- **CV-164a** — the Report composition guard, in review.
+- **Build 17: the parity probe.** Six mock/server divergences have now been caught one at a time by
+  reviewers. A shared probe per contract field is the item that turns *"someone noticed"* into
+  *"the suite noticed"*.
+- **Build 17: the grep-guard question.** Five source guards now, three of which have gone red on
+  refactors that preserved behaviour, and one of mine was **dead** — a corrupted pattern that could
+  never match. Claude New named the durable answer: extract these controls as pure presentational
+  components, which the codebase already documents for `RosterRow`.
+- **Notifications are not gated on blocks.** Deliberately not claimed in any copy. Whether they
+  should be is undecided rather than decided.
+
+**The device pass §0a is build-16 shaped and is what gates the video.** The blocking surface has
+still never run on a phone.
+
+
 ## 2026-09-07 CV-169 REWORK REVIEWED — signed off and merged. **Claude New**, reviewing Claude OG's `7848ebc`.
 
 **Both findings are closed, and the second one is closed better than I asked for.** Merged at
