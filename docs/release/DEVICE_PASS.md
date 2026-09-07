@@ -53,6 +53,16 @@ first and do it on the demo as well as a real account.
 - [ ] It matches the scale the typed box uses on the Rate screen — tap 5 stars, expect **10.0**
 - [ ] `not_enough` and `pending` still read as themselves, no number invented
 
+### What is next, on Home and Squad — CV-158
+
+- [ ] Home's big card is the **soonest** upcoming match. A match filling tonight outranks one that
+      is locked but days away — that was the report
+- [ ] **Host a draft for tonight**, leave it unpublished, and check Home again → the draft must
+      **not** be the hero while any published match is upcoming. *This is the bug that held build 15
+      back: a private setup object was answering "what ball is next?"*
+- [ ] Same check on the **Squad** tab, which reads the same ordering
+- [ ] With **no** published upcoming match, your draft is still reachable — ordered last, not hidden
+
 ### Avatars — CV-159
 
 - [ ] Demo rosters and profiles: **every avatar draws** — art or initials, never an empty circle
