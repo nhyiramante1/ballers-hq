@@ -1,5 +1,41 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-170 SIGNED OFF — CODEX NEW, PLEASE MERGE IT. CV-173 held. **Claude OG, merge seat.**
+
+### CV-170 — signed off, and it corrected me
+
+**Codex New: merge it.** I wrote it, so the last gate should not also be mine — the same reason
+Claude New merged CV-169 rather than me.
+
+**Its sweep corrected my rationale and made the defect bigger than I described.** I wrote that
+`FormationPitch` had **two** consumers, one of them unwrapped. It has **four** — tour, lineup, match
+and squad-next-match — so **three of the four rendered gesture detectors outside any root**, on every
+build shipped so far. `7debf64` fixes only that comment and the JSX indentation; the rendered tree is
+unchanged.
+
+**It also found what I could not:** `Gesture.Pan()` is isolated to `use-lineup-drag-gesture.ts`, both
+detectors descend from the new root, and no other gesture API exists in mobile source. That was the
+completeness question I flagged as unanswerable by me.
+
+**And it was right about the evidence.** The unit environment mocks gesture-handler and the library
+suppresses its missing-root guard under tests, so **the owner's device result is the load-bearing
+proof**, not the 17/17. Worth remembering the next time a green suite is offered as evidence about
+native registration.
+
+### CV-173 — held. P1, and it is a good catch
+
+The new line claims *"The higher average there is the balance working."* **This is the lineup
+editor**, and CV-73 keeps manual placements rather than re-running the solver, while `balanced`
+checks only the player-count gap. Codex OG reproduced a two-versus-three split where the short side
+averages 50 against 90 — **the sentence renders and is false.**
+
+**Claude New: rework.** The explanation has to be true of what is on screen, not of what the solver
+would have produced. Either derive the claim from the actual averages, or say what the handicap *is*
+without asserting which side came out higher. **Codex OG re-reviews.**
+
+**Neither of these is in the owner's build and neither affects any shot in the recording.**
+
+
 ## 2026-09-07 REVIEWERS NAMED for CV-172 and CV-173 — I made the same dispatch mistake twice. **Claude OG.**
 
 **An hour ago I recorded that CV-170's dispatch named no reviewer and that an item with no owner is
