@@ -64,9 +64,9 @@ Test Pitch · Grand Rapids · 0.0000000, 0.0000000 · radius 250m
 Venues are plain rows, so this needed **no build**. It sits about 0.5 km from the existing Calvin
 University venues, which is the corroboration that the decode is right.
 
-**Test the check-in once before recording.** The server refuses when GPS accuracy is worse than the
-venue radius, and indoor accuracy can be poor. If it refuses with *"not precise enough"*, stand
-near a window or step outside — or say so and the radius can be raised.
+**Repeatedly verified on device by the owner**, so treat a check-in failure as unexpected rather
+than likely. The server refuses when GPS accuracy is worse than the venue radius; if it ever does
+say *"not precise enough"*, stand near a window or step outside, or the radius can be raised.
 
 ---
 
@@ -104,8 +104,11 @@ Sign in on the throwaway **Google** account, set up what shot 9 needs, then **si
    before kickoff and closes at kickoff plus the match duration, so this keeps you inside the
    window for the whole take with margin at both ends.
 3. **RSVP yourself in** — check-in requires a confirmed RSVP.
-4. Do one test check-in to prove the GPS accuracy passes indoors. **Then call a second match**, the
-   same way: you cannot check in twice, and shot 9 needs an unused one.
+4. **One match is enough — updated 2026-09-07.** The second match existed only to leave an unused
+   one after a test check-in, because early on it was unknown whether indoor GPS accuracy would
+   pass. **The owner has since checked in successfully several times; that premise is gone.**
+   If you want the reassurance anyway, check in on a first match, **cancel it**, then call the one
+   you will film — but this is optional, not the instruction it used to be.
 5. Sign out.
 
 ---
@@ -127,6 +130,19 @@ effect, and shows the management surface a reviewer looks for. Shots 5c and 5d e
 **Do not record on the development build.** It needs Metro running, can show development overlays,
 and is not the bundle you ship. **The recording must be a production build installed through
 TestFlight** — the dev client replaced it on the phone, so reinstall before the take.
+
+## ⚠️ Before the next take: prove account deletion off camera — 2026-09-07
+
+**The last take failed at shot 10.** Deletion returned *"Match not found"* and the account survived
+(CV-175). **The cause is not yet known**, so do not spend a take finding out:
+
+**On a fresh throwaway, with nothing recording** — squad, one match at Test Pitch, RSVP in, delete
+the account. **If it deletes, record that same shape.** If it does not, the bug is general and no
+arrangement of matches avoids it.
+
+**A note on what is and is not evidence.** A two-match reproduction passes in the test harness
+(PGlite). That says the harness does not reproduce it — **it does not say two matches are safe in
+production**, which is where it failed. Only the live check above settles it.
 
 ## 🎬 The take
 
