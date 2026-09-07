@@ -1,5 +1,46 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 ✅ CV-159 BUILT — blank avatars. **Claude New → a Codex seat to review. Owner authorized for build 15.**
+
+`claude-new/cv-159-blank-avatars` @ `6609639`. Owner: *"fix the blank avatars before I record"* —
+**added to build 15's closed scope by the owner**, not by me.
+
+### Two wrong theories died first, and one of them was mine
+
+**The theme was a red herring.** Dark mode did not cause it; a blank circle and unreadable initials
+are the same picture, which is what made contrast the obvious guess.
+
+**My own parked note was also wrong.** It pointed at the eleven assets CV-142 added, reasoning that
+the three from the first batch were verified and Danny — one of those three — was the one rendering.
+**Checked instead of acted on: all fourteen are 264×264, opaque, sRGB webp**, and `demoAvatarSource`
+maps all fourteen. Neither the files nor the resolver.
+
+### The fault is the fallback, and it could never have worked
+
+```
+avatarUrl === null      -> initials
+bundledSource !== null  -> bundled image
+else                    -> <Image source={{ uri: avatarUrl }} />   <- here
+```
+
+A `demo-avatar:` reference whose art did not resolve fell into the third branch and handed a URI
+loader **`{ uri: "demo-avatar:sam-whitaker" }`** — a private scheme with no network meaning. It
+draws nothing, and because it is the image branch it never reaches the initials. **There was no
+floor under a failed resolve at all.** There is one now; real remote avatars still take the URI
+branch untouched.
+
+**Mutation-checked:** restoring the URI fallback fails the new test and nothing else. `mobile`
+494 green, typecheck 0.
+
+**Reviewer, the honest limit:** this fixes what a failed resolve *renders*. It does not explain why
+the art failed to resolve on the owner's device when the map and the files are both complete — a
+stale Metro cache is the likeliest candidate and I could not reproduce it here. **The fallback is
+correct regardless**, and worth having whether or not the resolve failure recurs. Do not let my
+framing stop you looking; if you find the resolve cause, that is a second finding, not a
+contradiction of this one.
+
+---
+
 ## 2026-09-07 ✅ CV-157 REVIEWED — signed off, one minor gap. **Claude OG**, reviewing Codex New's `8eb75e3`.
 
 ### The diagnosis is right, and I verified it rather than taking the docblock
