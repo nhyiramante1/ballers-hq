@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 
 import { useMatchApi } from '@/hooks/use-match-api';
 
@@ -27,16 +28,26 @@ const NONE: ReadonlySet<string> = new Set();
  * could invert. The server's list query holds the matching half: it still hides anybody who
  * blocked the viewer, so those people never reach a row that could be marked at all.
  *
- * **Read per screen rather than through a provider.** The block set changes only when this viewer
- * blocks or unblocks someone, which happens on the profile screen and returns here through the
- * normal remount. A shared cache would need invalidating from that screen, and a stale cache
- * would mark the wrong people.
+ * **Read per screen rather than through a provider, and refreshed on focus — CV-169.**
+ *
+ * The block set changes when this viewer blocks or unblocks someone, which happens on the profile
+ * screen. **The first version read it on mount and assumed coming back was a remount. It is not.**
+ * A profile is *pushed over* a list, so returning re-focuses a screen that never unmounted, the
+ * mount effect never re-ran, and the badge stayed as it was before the block — the owner had to
+ * leave far enough to unmount the list before a player he had just blocked was marked.
+ *
+ * `useFocusEffect` is what `profile.tsx`, `squad.tsx` and `account.tsx` already use for exactly
+ * this, and `account.tsx` says why: these screens have things pushed over them.
+ *
+ * **Still no shared cache.** The original reasoning holds — a cache would need invalidating from
+ * the profile screen, and a stale one would mark the wrong people. Focus was the missing trigger,
+ * not a reason for a different design.
  */
 export function useBlockedIds(): BlockedIds {
   const api = useMatchApi();
   const [blocked, setBlocked] = useState<BlockedIds>({ state: 'unknown', ids: NONE });
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     let cancelled = false;
     void (async () => {
       try {
@@ -46,12 +57,13 @@ export function useBlockedIds(): BlockedIds {
         }
       } catch {
         // Left `'unknown'`: a list that quietly drops its marks is better than one that asserts
-        // nobody is blocked because a request failed.
+        // nobody is blocked because a request failed. A refresh that fails must not turn a known
+        // set into a confident "nobody is blocked" — that is the CV-156 defect one screen over.
         if (!cancelled) setBlocked({ state: 'unknown', ids: NONE });
       }
     })();
     return () => { cancelled = true; };
-  }, [api]);
+  }, [api]));
 
   return blocked;
 }
