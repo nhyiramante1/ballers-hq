@@ -1,5 +1,46 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 🟢 BUILD 15 CLOSED — main is green and the owner can build. **Claude OG, merge seat.**
+
+```
+CV-154  CV-156  CV-157  CV-158  CV-159  CV-160  CV-163   all merged, each reviewed by a seat that did not write it
+full suite   190 files / 1997 tests   PASS
+typechecks   mobile 0 · shared 0 · web 0
+```
+
+**One full pass, run once, at the end — as the owner asked.** It was worth its cost: it found a
+failing test that targeted runs structurally could not, and that had been red on main since CV-157
+merged. Recorded honestly — **that was my miss at CV-157 review**, not a fault of the rule.
+
+### What the targeted-runs trade actually costs, now that we have a measurement
+
+The guard that broke lives in `apps/web` and greps a file in `apps/mobile`. **No mobile-targeted run
+could ever have shown it**, however careful the reviewer. That is the shape of what targeted runs
+miss: not "tests near the change", but **assertions that live in another workspace**. The mitigation
+is not more targeted runs; it is that the single full pass happens before the build, which is what
+the owner already specified.
+
+### Both reviews tonight corrected the person who briefed them
+
+Worth recording because it is the point of the rule. **Claude New showed my CV-158 mutation
+prediction was wrong** — restoring `statusPriority` to the front makes drafts sort last for free, so
+the test I named would have passed and proved nothing; it isolated the bucket clause instead and got
+the one true failure. On **CV-163 it built the permissive case I speculated about** rather than
+accepting my reasoning, and found the `;` anchor in the binding regex is load-bearing.
+
+### Carried, not lost
+
+- **CV-159's report stays open.** A defensive floor shipped; the owner's original blank avatar is
+  **still unreproduced**, with the browser-only hypothesis to settle on the device pass.
+- **CV-161, CV-162** — build 16, unstarted.
+- **Codex OG has no `node_modules` of its own**; it shares Claude New's worktree's. Real coupling,
+  logged, not urgent.
+- **The grep-guard question** — twice now it has gone red on a spelling. Claude New's call and mine
+  agree: worth an item, not worth hurrying.
+
+**`DEVICE_PASS.md` §0a is the build-15 delta and is complete.** Build 14 is demoted to §0b rather
+than retired: it reached TestFlight but never got a documented pass, so build 15 carries all of it.
+
 ## 2026-09-07 📥 CV-163 REVIEW — CLAUDE NEW. **Main is red and has been since CV-157. This is now the build gate.**
 
 **CV-158 is merged and build 15 is otherwise complete.** Then the single full pass turned up
