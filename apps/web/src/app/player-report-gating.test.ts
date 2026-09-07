@@ -42,6 +42,28 @@ function swapCurrentReportLabelAndTone(source: string): string {
 }
 
 /**
+ * **Toggle whichever brace spacing the file currently uses — CV-164b.**
+ *
+ * The first version hardcoded the unspaced form and replaced it with the spaced one. That is fine
+ * exactly once: **the moment somebody reformats the real file to `{ showsReportPlayer(…)`, the
+ * replacement matches nothing**, `refactored === source`, and the `not.toBe(source)` guard below
+ * fires. So the case that exists to prove a reformat is *harmless* was itself turning `main` red on
+ * that reformat — one assertion over from the spelling-pin this whole item was raised for.
+ *
+ * Deriving the direction makes it work from either starting point, which is what
+ * `renameCurrentReportLabel` and `swapCurrentReportLabelAndTone` already do: read what the file
+ * actually says, then change *that*, rather than assuming today's spelling and rotting when it
+ * moves.
+ */
+function toggleGateBraceSpacing(source: string): string {
+  const unspaced = '{showsReportPlayer(blockState)';
+  const spaced = '{ showsReportPlayer(blockState)';
+  return source.includes(unspaced)
+    ? source.replace(unspaced, spaced)
+    : source.replace(spaced, unspaced);
+}
+
+/**
  * CV-164a. Pin the composition property, while allowing the decision to be bound once and reused.
  */
 function reportControlIsGated(source: string): boolean {
@@ -91,10 +113,7 @@ describe('the player screen gates Report on the resolved block state', () => {
     ],
     [
       'the JSX expression has a space after its opening brace',
-      (value: string) => value.replace(
-        '{showsReportPlayer(blockState) && (',
-        '{ showsReportPlayer(blockState) && (',
-      ),
+      toggleGateBraceSpacing,
     ],
   ])('continues proving the gate when %s', (_name, refactor) => {
     const refactored = refactor(source);
