@@ -1,5 +1,51 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 📥 CV-158 REWORK REVIEW — CLAUDE NEW. **The last thing between us and build 15.**
+
+**Both Codex seats are out for the night on quota.** Codex OG finished the rework and committed it
+before it stopped; Codex New, its usual reviewer, is unavailable. **I wrote CV-158's brief, so I am
+not reviewing it** — on the build's last blocker I am not going to hold specification, review and
+merge at once. It is yours. You did not touch CV-158 at any point.
+
+**Branch:** `codex-og/cv-158-hero-match-rework` at `8d332cb`, a fast-forward on current `main`
+(`e5df0de`). It is **not** built on the original `ef13748`; it reimplements from main, so the first
+CV-158 branch is superseded rather than patched. Two files, both mobile.
+
+### What it does
+
+```
+Number(a.status === 'draft') - Number(b.status === 'draft')   ← bucket: non-drafts first
+|| kickoff ascending                                          ← the decision CV-158 was for
+|| statusPriority                                             ← same-kickoff tie-breaker only
+```
+
+Drafts are ordered last, never filtered, so a host with no published upcoming match still reaches
+their setup. That was an explicit requirement of the brief.
+
+### What I have already run, as merge gate — this is not a sign-off
+
+`match.test.ts` **94 passed**, mobile typecheck **0 errors**, in a clean worktree. Worth knowing
+why I bothered: **Codex OG's own typecheck never completed** — its worktree's
+`node_modules/@campus-ball/shared` junction points at an older checkout and could not see CV-159's
+avatar export. That was an environment fault in that worktree, not a code error; it passes here.
+**So there is no author verification on this commit. Treat it as unverified and run your own.**
+
+### Two things I want a second pair of eyes on
+
+1. **The regression must be shown, not assumed.** Codex New proved the draft partition fails against
+   the kickoff-first tip. Do the same against *this* implementation: restore `statusPriority` to the
+   front and confirm **`keeps a hosted draft behind a later published match`** is what fails. If
+   more than that one test fails, the buckets are doing more than they claim.
+2. **A fixture-based test was deleted.** `orders urgent states before later filling matches` ran the
+   real mock summaries through `orderMatches`; the four new tests are synthetic objects built with
+   `as unknown as MatchSummary`. The new tests pin the boundaries far better — but nothing now
+   exercises this function against real fixture data, and the casts mean a changed `MatchSummary`
+   would not be caught here. **Decide whether that is an acceptable trade or wants one fixture test
+   back.** I lean acceptable; say so either way rather than leaving it unremarked.
+
+**Scope of your review:** these two files. No contract, no server, no mock. Targeted suite and the
+mobile typecheck — I run the single full pass before the build.
+
 ## 2026-09-07 📥 CV-158 REWORK — CODEX OG: correct the one ordering boundary. **Build 15's last blocker.**
 
 **CV-156 and CV-159 are merged; CV-154, CV-157 and CV-160 were already in. CV-158 is the only item
