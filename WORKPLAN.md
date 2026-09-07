@@ -11,8 +11,13 @@ kind of thing the merge gate exists to catch, so it goes here rather than into a
 The new arm is `demoAvatarFromUrl(avatarUrl) !== null`, which requires the id to be **a member of
 `DEMO_AVATAR`**. So it fires only for a *recognised* demo id whose bundled asset is missing.
 
-**The commit's own evidence says that cannot happen.** It states all fourteen assets exist and the
-resolver maps all fourteen — and `PLAYER_AVATARS` is declared
+**The commit's own evidence says that cannot happen, and I verified it rather than repeating it.**
+`DEMO_AVATAR_ART` in `demo-avatar.ts` is typed `Record<DemoAvatar, unknown>`, so **the compiler
+already refuses a missing entry** — 14 ids, 14 entries, exhaustiveness enforced rather than
+maintained by hand. (My first check of this was wrong: a grep written for double quotes against a
+file using single ones reported all fourteen as unmapped. Reading the file corrected it. Recorded
+because the wrong version of that result would have reversed this finding.) The commit also states
+all fourteen assets exist — and `PLAYER_AVATARS` is declared
 `satisfies Record<(typeof playerSpecs)[number][0], DemoAvatar>`, so **the compiler already
 guarantees** every fixture player has a valid id. If both are true, `bundledSource` is never null
 for a valid id and **the new branch is unreachable**.
