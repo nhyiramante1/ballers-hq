@@ -364,3 +364,20 @@ export function lineupBalance(
     unevenSides: a.size !== b.size,
   };
 }
+
+/**
+ * Which side is a player down, or `null` when the sides are even — CV-173.
+ *
+ * **Extracted rather than left inline in the screen, deliberately.** The lineup screen cannot be
+ * rendered by this project's test setup, so logic living inside it can only be pinned by a source
+ * guard — and five of those have now gone red on harmless refactors or turned out to be dead. A
+ * pure function is the answer the codebase already reaches for elsewhere (`RosterRow` documents
+ * exactly this), and it costs one export.
+ *
+ * **`null` rather than a default side**, so a caller cannot render "X is a player short" about a
+ * team that is not.
+ */
+export function shorterTeam(balance: LineupBalance): Team | null {
+  if (!balance.unevenSides) return null;
+  return balance.a.size < balance.b.size ? "a" : "b";
+}

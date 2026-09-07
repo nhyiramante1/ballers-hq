@@ -7,6 +7,7 @@ import {
   lineupMarkerY,
   lineupBalance,
   lineupRosterIsStale,
+  shorterTeam,
   lineupSlots,
   type LineupCandidate,
   type LineupMarker,
@@ -280,6 +281,43 @@ describe("balance across uneven sides — CV-168", () => {
     expect(balance.unevenSides).toBe(false);
     expect(balance.sizeGap).toBe(0);
     expect(balance.ratingGap).toBe(0);
+  });
+  /**
+   * **CV-173.** The owner asked a third time whether a 4-v-5 split was fair. The arithmetic was
+   * already the best available; the screen named *"uneven sides"* and left the reader to work out
+   * which side that meant. Naming the short team is what connects the sentence to the number.
+   */
+  it("names the side that is a player down", () => {
+    const fourVsFive = lineupBalance([
+      { team: "a", rating: 84 }, { team: "a", rating: 90 }, { team: "a", rating: 86 }, { team: "a", rating: 88 },
+      { team: "b", rating: 78 }, { team: "b", rating: 76 }, { team: "b", rating: 80 },
+      { team: "b", rating: 82 }, { team: "b", rating: 80 },
+    ]);
+
+    expect(shorterTeam(fourVsFive)).toBe("a");
+  });
+
+  it("names it from either direction, so the copy cannot be hard-coded to one side", () => {
+    const bIsShort = lineupBalance([
+      { team: "a", rating: 80 }, { team: "a", rating: 80 }, { team: "a", rating: 80 },
+      { team: "b", rating: 80 }, { team: "b", rating: 80 },
+    ]);
+
+    expect(shorterTeam(bIsShort)).toBe("b");
+  });
+
+  /**
+   * **`null`, not a default side.** A caller that rendered "X is a player short" whenever the sides
+   * were even would be making a claim about a team that is not short — the exact class of wrong
+   * statement this item exists to remove.
+   */
+  it("returns null when the sides are even, so nothing is claimed about either", () => {
+    const even = lineupBalance([
+      { team: "a", rating: 80 }, { team: "a", rating: 90 },
+      { team: "b", rating: 85 }, { team: "b", rating: 85 },
+    ]);
+
+    expect(shorterTeam(even)).toBeNull();
   });
 });
 

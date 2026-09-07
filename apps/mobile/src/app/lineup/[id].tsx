@@ -1,5 +1,5 @@
 import type { Position, Team } from '@campus-ball/shared';
-import { lineupBalance } from '@campus-ball/shared/lineup';
+import { lineupBalance, shorterTeam } from '@campus-ball/shared/lineup';
 import type { LineupAssignment, MatchPlayer, TeamColour, TeamColours } from '@campus-ball/shared/contract';
 import { countsAsConfirmed } from '@campus-ball/shared/match-rules';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -217,6 +217,14 @@ export default function LineupEditorScreen() {
       rating: ratingOf.get(assignment.playerId) ?? null,
     })));
   }, [assignments, match]);
+  /**
+   * Which side is a player down — CV-173, and only meaningful when `unevenSides` is true.
+   *
+   * **Named in the copy rather than left to the reader.** CV-168 said *"uneven sides"* and made the
+   * reader map that onto the two cards themselves. Saying **which** team is short is what connects
+   * the sentence to the number that prompted the question.
+   */
+  const shortTeam = strength === null ? null : shorterTeam(strength);
   const saveReady = complete && balanced;
 
   function placePlayer(playerId: string, target: Target, insertionIndex?: number) {
@@ -547,6 +555,29 @@ export default function LineupEditorScreen() {
         )}
       />
 
+      {/*
+        **CV-173. The explanation moves to where the numbers are.**
+
+        **Owner, third time asking:** *"I am not sure this distribution still seems fair."* CV-168
+        already answered it in words — and put the words **112 lines of JSX below the averages**,
+        after every player card, so on a 9-player match you scroll the whole lineup to reach them.
+        The two averages are read together at the top; the reason was a screen away.
+
+        **This file already learned that, and I did not read it.** The pitch's exit control carries
+        the note: *"There was only a passive line of text, and it sat below the team lists — the
+        same scroll-to-the-bottom problem… It belongs directly above the pitch it describes, where
+        you are already looking."* Same screen, same owner, same mistake.
+
+        **Above the whole `!complete` ternary** rather than inside the cards: `styles.teams` is a
+        `flexDirection: 'row'`, so a sentence cannot live in it, and the team headings themselves
+        are CV-172's to change.
+      */}
+      {complete && balanced && shortTeam !== null && (
+        <ThemedText type="small" themeColor="textSecondary">
+          {`${TEAM_COLOUR_STYLE[teamColours[shortTeam]].label} is a player short, so it gets the stronger players. The higher average there is the balance working, not a better team.`}
+        </ThemedText>
+      )}
+
       {!complete ? (
         <>
           <View style={styles.sectionHeading}>
@@ -673,21 +704,13 @@ export default function LineupEditorScreen() {
       {builderNotice && <ThemedText type="small" themeColor="warning">{builderNotice}</ThemedText>}
       {complete && !balanced && <ThemedText type="small" themeColor="warning">Move players until the teams differ by no more than one.</ThemedText>}
       {/*
-        **CV-168. Says out loud what the split could not achieve.**
+        **CV-173 moved this line up beside the averages; it is deliberately not duplicated here.**
 
-        `textSecondary`, not `warning`: an odd roster is not a mistake anybody made and there is no
-        action to take, so an amber line would be telling people to fix something unfixable —
-        `DESIGN_DIRECTION` keeps amber for genuine risk. This explains, it does not scold.
-
-        The wording states the handicap rather than just the gap, because the gap on its own reads
-        as unfairness. Fewer players *should* mean better players; that is the whole reason the
-        solver balances totals instead of averages.
+        It also dropped *"closest split available leaves N rating points between the teams"*. That
+        sentence quantified a gap nobody asked about, and a number presented as a shortfall reads
+        as the size of a defect — which is the reading the owner kept arriving at. The reason the
+        gap exists is the useful part; the figure is not.
       */}
-      {complete && balanced && strength?.unevenSides && (
-        <ThemedText type="small" themeColor="textSecondary">
-          {`Uneven sides, so the shorter side is given stronger players on purpose. Closest split available leaves ${strength.ratingGap} rating points between the teams.`}
-        </ThemedText>
-      )}
       {error !== null && <ThemedText themeColor="warning">{loadFailureMessage(error, 'Could not save the lineup.')}</ThemedText>}
       <DragPreviewLayer visible={dragGhost !== null}>{dragPreview}</DragPreviewLayer>
         <ActionButton label={pending ? 'Saving…' : 'Save lineup'} disabled={pending || !saveReady} onPress={() => { void save(); }} />
