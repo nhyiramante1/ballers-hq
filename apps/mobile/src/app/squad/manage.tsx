@@ -42,6 +42,28 @@ export function manageSquadForegroundState({
   });
 }
 
+/**
+ * Keep one membership total on screen, always from the squad membership query.
+ *
+ * The maintenance roster is privacy-filtered: a block hides both people from each other's
+ * roster, even though both remain squad members. Its array length therefore cannot describe the
+ * squad total. With multiple squads the selector already renders `Squad.memberCount`; with one
+ * squad the selector is hidden, so this line carries that same authoritative count instead.
+ */
+export function manageSquadMembershipSummary({
+  memberCount,
+  viewerRole,
+  switcherVisible,
+}: {
+  memberCount: number;
+  viewerRole: Squad['viewerRole'];
+  switcherVisible: boolean;
+}): string {
+  const role = `You are ${viewerRole}`;
+  if (switcherVisible) return role;
+  return `${memberCount} ${memberCount === 1 ? 'member' : 'members'} · ${role}`;
+}
+
 export function ManageProfileButton({ displayName, onPress }: {
   displayName: string;
   onPress: () => void;
@@ -324,6 +346,7 @@ export default function ManageSquadScreen() {
   const viewerRole = squad?.viewerRole ?? (squad?.isOwner ? 'owner' : 'member');
   const canManageVisibility = viewerRole === 'owner' || viewerRole === 'manager';
   const visibleMembers = showAllMembers ? members : members.slice(0, 4);
+  const switcherVisible = showsSquadSwitcher(mine);
 
   return (
     <Screen>
@@ -335,10 +358,16 @@ export default function ManageSquadScreen() {
       {squad && (
         <>
           {/* Hidden at one squad — CV-79. */}
-          {showsSquadSwitcher(mine) && (
+          {switcherVisible && (
             <SquadSelector squads={mine} selectedId={squad.id} onSelect={(id) => { void chooseSquad(id); }} />
           )}
-          <ThemedText type="small" themeColor="textSecondary">{members.length} members · You are {viewerRole}</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {manageSquadMembershipSummary({
+              memberCount: squad.memberCount,
+              viewerRole,
+              switcherVisible,
+            })}
+          </ThemedText>
         </>
       )}
 
