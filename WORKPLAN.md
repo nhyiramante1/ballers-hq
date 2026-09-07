@@ -1,5 +1,35 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 ✅ CV-160 REVIEWED — signed off, merged into build 15. **Claude OG**, reviewing Codex OG's `2b21ea0`.
+
+**Taken by the merge seat rather than the dispatched reviewer.** After the rebalance Codex New held
+three build-15 reviews; I wrote CV-160's brief but not a line of its code, so reviewing it is clean
+and it takes one item off the queue that is gating the build.
+
+### It reuses the conversion instead of restating it, which was the whole risk
+
+`starsAsTenScale(averageStars).toFixed(1)` and `/ 10`. The brief's one warning was that an inline
+`* 2` here is how two surfaces drift apart, and it was heeded — this is the same helper
+`rate/[id].tsx:290` already uses for the typed box, so **input and output now agree by construction
+rather than by coincidence.** That is CV-130's requirement in the owner's own words: *"the same
+looking rating on both surfaces must be applied the same in the backend."*
+
+### The sweep the brief asked for, done here rather than trusted
+
+Grepped for other `/5` renderings across `apps/mobile/src`. **The only other hit is
+`report.tsx:115`, a `{length}/500` character counter** — not a rating. Zero `/ 5` remain on the
+branch. So this is the whole inconsistency, not one instance of it.
+
+**Nothing on the wire changed.** `averageStars` is still stars; only its units on screen moved.
+That is the right layer — a stored value converted at the edge, not a second representation.
+
+### Verification
+
+`mobile` suite green, mobile typecheck **0 errors**, exit codes rather than pipe output. Two files,
+one of them a test. No contract, no server.
+
+**Signed off.**
+
 ## 2026-09-07 🔀 REBALANCE — Claude New is the build-15 bottleneck. **Claude OG.**
 
 Not a criticism of any seat. **CV-158 was built before Codex OG moved to CV-162**, so nothing was
