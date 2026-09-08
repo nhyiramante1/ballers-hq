@@ -4,20 +4,23 @@ Owner: Codex OG, Sol High
 Base: `origin/codex-new/test-efficiency-b1-integration` at `425f61d`
 Input classification: DB-MOVE-01 through DB-MOVE-06 from
 `origin/codex-new/test-efficiency-next-db-classification`
-Status: implementation complete; awaiting consolidated High cross-review
+Status: technically accepted with reviewer corrections; classification re-review still gates integration
 
 ## Scope and invariant
 
 Move the 17 already classified pure executions out of database-named files and into fast web test
 files. Preserve every input partition and assertion. Split the current three-concern rating-policy
 execution into three focused executions, so the batch finishes with 19 fast executions for the same
-evidence and a net increase of two. The database files remain collected and retain their SQL,
-constraint, transaction, persistence, and composition evidence.
+evidence and a net increase of two in the fast destinations. Separately split the valid maximum-limit
+SQL assertion from its invalid-limit execution, adding one database-survivor execution. The database
+files remain collected and retain their SQL, constraint, transaction, persistence, and composition
+evidence.
 
 The release union will gain four fast test paths because the database files cannot be removed. That
 is an intentional path-set addition, not duplicate collection: the same 17 source executions leave
-their old files and their evidence appears once in the new files. Only the rating diagnostic split
-changes the execution count (+2); no input partition or assertion is added merely to chase a count.
+their old files and their evidence appears once in the new files. The rating diagnostic split adds
+two fast executions, and the maximum-limit survivor split adds one database execution, for a
+release-union increase of three. No input partition or assertion is added merely to chase a count.
 `test:collection` must report exact agreement between static inventory and Vitest collection after
 the move, with every path in exactly one lane and zero classification drift.
 
