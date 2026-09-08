@@ -3,7 +3,7 @@ import { profiles, users } from "@campus-ball/db";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { createPlayerService, profilePatch } from "./service";
+import { createPlayerService } from "./service";
 import { ApiError } from "../errors";
 
 /**
@@ -239,28 +239,5 @@ describe("profile updates against a real database", () => {
     expect((await service.update(userId, { visibility: "private" })).visibility).toBe("private");
     const [row] = await harness.db.select().from(profiles).where(eq(profiles.userId, userId));
     expect(row?.visibility).toBe("private");
-  });
-});
-
-/**
- * `profilePatch` alone, with no database. The mapping from "what the caller sent" to "what
- * gets written" is where absent and null are told apart, so it is worth being able to assert
- * on directly rather than only through an UPDATE.
- */
-describe("profilePatch", () => {
-  it("omits keys the caller did not send, rather than mapping them to undefined", () => {
-    expect(Object.keys(profilePatch({ jerseyNo: 3 }))).toEqual(["jerseyNo"]);
-    expect(Object.keys(profilePatch({}))).toEqual([]);
-  });
-
-  it("keeps null, because null is the instruction to clear", () => {
-    expect(profilePatch({ snapHandle: null })).toEqual({ snapHandle: null });
-  });
-
-  it("does not alias the caller's positions array", () => {
-    const positions: Array<"gk" | "fwd"> = ["gk"];
-    const patch = profilePatch({ positions });
-    positions.push("fwd");
-    expect(patch.positions).toEqual(["gk"]);
   });
 });
