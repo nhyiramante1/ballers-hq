@@ -1,145 +1,136 @@
-# Batch 2 database benchmark baseline — 2026-09-07
+# Batch 2 database benchmark baseline — corrected 2026-09-07
 
-Author: Codex New, Sol Medium
+Author: Codex New, Sol High
 Program base: `5fbb0e3` (`origin/test-efficiency/program`)
-Measurement commit: `dc190480547e7ebf368a1aec2e4b0af5ce1023d9`
-Measurement branch: `codex-og/test-efficiency-b1-implementation`
-Source state: clean dedicated Batch 1 validation worktree
+Benchmark tool commit: `066550e0a01939bcf2769676ea68dc6dd2ca01f5`
+Measured test-state commit: `066550e0a01939bcf2769676ea68dc6dd2ca01f5`
+Settled Batch 1 database-source reference: `dc190480547e7ebf368a1aec2e4b0af5ce1023d9`
+Measurement worktree: `C:\Users\nhyir\Experiments\campus-ball-codex-test-efficiency-db`
+Source state: clean dedicated worktree for every recorded sample
 Node: `v24.16.0`
 Vitest: `4.1.10`
 
-This is benchmark and classification evidence only. It changes no database worker default,
-transaction, fixture, reset, PGlite lifecycle, runner configuration, test collection, test body,
+This supersedes the Medium-authored worker and lifecycle evidence previously recorded in this file.
+The earlier 1/2/3 labels were invalid because Batch 1's inline database project remained at one
+worker. Its timing conclusions are withdrawn. This corrected pass changes no release runner,
+database worker default, collection, transaction, fixture, reset, PGlite lifecycle, test body,
 schema, or migration.
 
-## Environment and method
+## Reproducible source and configuration
 
-The machine reported a 13th Gen Intel Core i9-13900HX, 32 logical CPUs, 31.8 GiB total memory,
-and 2.0 GiB free before the lane samples. Thirteen Node processes were already present, including
-one long-lived process with substantial accumulated CPU time. These are contention-loaded local
-samples, not portable performance claims.
+Both benchmark drivers discover `git rev-parse HEAD`, reject any tracked or untracked dirty path,
+and report the relative files used from their current worktree. They do not accept a caller-supplied
+commit label. The tool and measured test tree therefore identify `066550e` separately even though
+they intentionally coincide in this pass.
 
-The lane benchmark ran the settled Batch 1 database project nine times in interleaved worker order
-`1, 2, 3, 3, 2, 1, 2, 1, 3`:
+The database tests, harness, schema, and migrations at `066550e` are byte-identical to the settled
+Batch 1 reference; this command produced no paths:
 
 ```powershell
-node node_modules/vitest/vitest.mjs run `
-  --project=database --maxWorkers=<1|2|3> --reporter=json --outputFile=<sample.json>
+git diff --name-status dc19048..066550e -- `
+  apps/web/src packages/db/src packages/db/migrations
 ```
 
-The command-line worker value was temporary benchmark input. It did not edit the one-worker
-project default. A sandboxed attempt failed while loading the Vite config because process spawn
-was denied; it collected no tests and is excluded from the samples below.
+`vitest.database-benchmark.config.ts` is benchmark-only. It reads
+`DATABASE_BENCHMARK_WORKERS` and sets `test.maxWorkers` on its sole database project. The driver
+uses Vitest's Node API and refuses to run unless the resolved project is exactly
+`database-benchmark` with the requested worker value. This branch's `vitest.config.ts` remains
+unchanged from program base `5fbb0e3`; the settled Batch 1 config at `dc19048` separately retains
+its conservative one-worker database default.
 
-## Database-lane results
+## Worker method
 
-Every real sample passed all 25 files and 264 tests. No sample reproduced the Batch 0 database-hook
-timeout signature.
+The corrected lane benchmark ran nine times in interleaved order `1, 2, 3, 3, 2, 1, 2, 1, 3`:
 
-| Workers | Wall samples (ms) | Median | Range | Result |
+```powershell
+node_modules\.bin\tsx.cmd scripts\test-database-worker-benchmark.mts `
+  --workers=<1|2|3> --output=<sample.json>
+```
+
+Each JSON report records requested workers, Vitest's resolved global and project values, tool and
+measured commits, exact include patterns, wall time, file/test totals, failures, skips, and
+unhandled errors. Raw reports remain local measurement artifacts outside the repository.
+
+The machine was contention-loaded, so absolute times are not portable. Interleaving reduces but
+does not remove that limitation.
+
+## Corrected database-lane results
+
+Every sample resolved the worker value shown and passed 25 files / 264 tests with no skips,
+failures, unhandled errors, or Batch 0 hook-timeout signature.
+
+| Workers | Wall samples (ms) | Median (ms) | Range (ms) | Result |
 | ---: | --- | ---: | ---: | --- |
-| 1 | 86,204; 83,862; 91,137 | 86,204 | 7,275 | all passed |
-| 2 | 79,693; 91,386; 82,990 | 82,990 | 11,693 | all passed |
-| 3 | 87,606; 92,530; 83,135 | 87,606 | 9,395 | all passed |
+| 1 | 102,001.853; 90,801.181; 81,595.060 | 90,801.181 | 20,406.793 | all passed; resolved 1 |
+| 2 | 52,722.784; 47,966.980; 55,000.599 | 52,722.784 | 7,033.619 | all passed; resolved 2 |
+| 3 | 40,936.519; 39,502.987; 46,452.039 | 40,936.519 | 6,949.052 | all passed; resolved 3 |
 
-Two workers had the lowest median, 3.2 seconds (3.7%) below one worker, but its own 11.7-second
-range is more than three times that difference and all three ranges overlap. This pass therefore
-does not justify changing the conservative one-worker default. A clean-machine repeat and High
-runner/harness review are required before adoption.
-
-The slowest median file spans across the nine JSON reports were:
-
-| File | Tests | Median span (ms) | Median first assertion (ms) |
-| --- | ---: | ---: | ---: |
-| `squad/membership.database.test.ts` | 36 | 3,490 | 1,863 |
-| `lineup/service.database.test.ts` | 13 | 3,104 | 2,010 |
-| `rating/service.database.test.ts` | 13 | 2,751 | 1,819 |
-| `account/delete.database.test.ts` | 16 | 2,610 | 1,739 |
-| `match/visibility.database.test.ts` | 11 | 2,512 | 1,873 |
-
-The first hooked assertion normally includes that file's lazy create-and-migrate. Push notification
-copy is an unhooked top-level suite, so its first database-composition assertion, not its first file
-assertion, carries the startup cost. The table is diagnostic evidence, not a fixture-only timing:
-assertion duration can also include reset, seeding, and production behavior.
+Two workers were 41.9% below the one-worker median. Three workers were 54.9% below one and 22.4%
+below two. That is a strong signal for a separately reviewed runner prototype, but it is not an
+authorization to change the default. The experiment does not prove fixture isolation,
+transactional equivalence, deterministic cleanup after a worker failure, or real PostgreSQL
+concurrency semantics.
 
 ## Harness lifecycle probe
 
-`scripts/test-database-lifecycle-benchmark.mts` invokes the existing `createTestDatabase()` and
-times creation/migration, empty reset, one-user dirty reset, and close. A separate probe database
-replays the same migrations and prices the two statements inside `reset()` independently; it is
-instrumentation, not an alternate harness.
-
-Final command:
+The lifecycle command used the same clean `066550e` worktree and relative imports:
 
 ```powershell
-$env:BENCHMARK_COMMIT = 'dc190480547e7ebf368a1aec2e4b0af5ce1023d9'
 node_modules\.bin\tsx.cmd scripts\test-database-lifecycle-benchmark.mts `
   --samples=3 --reset-iterations=5 --catalogue-iterations=50
 ```
 
+Its output self-reported the tool plus `packages/db/src/testing.ts`, `schema.ts`, and migrations
+from `066550e`. It created only in-memory PGlite databases.
+
 | Operation | Samples | Minimum (ms) | Median (ms) | Maximum (ms) |
 | --- | ---: | ---: | ---: | ---: |
-| create and migrate | 3 | 1,656.243 | 1,703.981 | 1,753.047 |
-| reset empty database | 15 | 19.563 | 24.580 | 32.696 |
-| reset after one user insert | 15 | 19.528 | 24.420 | 32.984 |
-| close | 3 | 6.751 | 8.900 | 10.909 |
-| public-table catalogue query | 50 | 0.995 | 1.684 | 2.055 |
-| truncate using already-known names | 50 | 15.960 | 26.204 | 33.890 |
+| create and migrate | 3 | 1,903.390 | 2,240.216 | 3,234.887 |
+| reset empty database | 15 | 23.810 | 41.121 | 55.091 |
+| reset after one user insert | 15 | 27.060 | 37.933 | 55.321 |
+| close | 3 | 8.919 | 10.123 | 15.677 |
+| public-table catalogue query | 50 | 1.074 | 1.702 | 2.307 |
+| truncate using already-known names | 50 | 20.146 | 27.282 | 44.288 |
 
 The migrated database exposed 19 public tables. The Drizzle migration ledger was not in the public
-catalogue and therefore was not a reset target, matching the current harness comment.
+catalogue and therefore was not a reset target, matching the current harness contract.
 
-## Executed lifecycle count and cost estimate
+## Executed lifecycle count and directional cost
 
-The lane has 264 tests. Three `profilePatch` tests and seven reminder-copy tests are top-level
-siblings outside database hooks. The remaining 254 tests execute a file-local database
-`beforeEach`; the harness and lineup suites each execute one additional deliberate mid-test reset.
-That yields 25 create/migrate operations, 256 resets, and 25 closes in a complete database run.
+The accepted derivation remains 25 create/migrate operations, 256 resets, and 25 closes. Of 264
+tests, three `profilePatch` and seven reminder-copy cases are top-level siblings outside database
+hooks. The other 254 execute a file-local reset, while the harness and lineup suites each perform
+one deliberate mid-test reset.
 
-Applying the lifecycle medians gives a directional fixed-cost estimate:
+Using this corrected probe's medians gives a directional fixed-cost estimate:
 
-- creation/migration: about 42.6 seconds (`25 × 1,703.981ms`);
-- resets: about 6.3 seconds (`256 × 24.58ms`);
-- closes: about 0.2 seconds (`25 × 8.9ms`);
-- combined: about 49.1 seconds, or 57% of the one-worker lane median.
+- creation/migration: about 56.0 seconds (`25 × 2,240.216ms`);
+- dirty resets: about 9.7 seconds (`256 × 37.933ms`);
+- closes: about 0.3 seconds (`25 × 10.123ms`);
+- combined: about 66.0 seconds, or 72.7% of the one-worker lane median.
 
-This is not a measured decomposition of one Vitest run: the lifecycle probe is a separate process
-and excludes transform, collection, fixture inserts, and product behavior. It is strong enough to
-rank opportunities. Per-file creation/migration is the dominant fixed cost. Even a perfect
-catalogue cache could save only about 0.43 seconds (`256 × 1.684ms`), roughly 0.5% of the one-worker
-median, before accounting for cache correctness.
+This is not a decomposition of a Vitest run. The lifecycle process excludes transform,
+collection, most fixture inserts, and product behavior. It ranks creation/migration as the largest
+fixed-cost target. Even eliminating every catalogue query would save only about 0.44 seconds
+(`256 × 1.702ms`) before correctness costs.
 
-## Fixture inventory
+## Fixture and pure-move boundaries
 
-Static source inspection found 40 locally named `seed*`, `insert*`, or `create*` fixture helpers
-and 174 `harness.db.insert(...)` call sites. Fifteen files define a `seedUser`/`seedHost`-style
-helper, but they do not share one contract:
+Static inspection still finds 40 locally named `seed*`, `insert*`, or `create*` fixture helpers and
+174 `harness.db.insert(...)` call sites. Fifteen files define a `seedUser`/`seedHost`-style helper,
+but their required rows differ across user-only, account, profile, combined, and deletion-specific
+states. This is a maintenance inventory, not evidence for semantic consolidation.
 
-- some insert only a user;
-- some also require a Better Auth account;
-- some require a profile;
-- two require account and profile rows;
-- account deletion deliberately adds verified email, image, profile, account, and session-relevant
-  state.
-
-Names alone therefore do not prove safe consolidation. The 40 helpers and 174 inserts are a
-maintenance inventory; no runtime benefit is attributed to sharing them. Any shared fixture layer
-must preserve each test's deliberately absent rows and receive High risk-boundary review.
-
-## Pure-to-fast measured boundary
-
-The six accepted Batch 0 move groups contain 17 current test executions. Ten already sit outside
-database hooks (three `profilePatch`, seven reminder-copy), while seven currently pay a reset. At
-the measured reset median, moving all seven hooked pure decisions avoids only about 172ms of
-database reset work per complete lane run, and no database file or migration disappears. Four new
-fast test files may also add transform cost.
-
-Their benefit is therefore honest lane ownership and faster focused feedback, not a claimed release
-speedup. Database composition survivors remain required exactly as recorded in the Batch 0 audit.
+The six accepted Batch 0 pure-to-fast groups contain 17 executions. Ten already sit outside DB
+hooks; seven currently pay a reset. At the corrected dirty-reset median, those seven represent
+about 266ms per complete lane, and moving them removes no database file or migration. Their value
+is honest lane ownership and focused feedback, not a release-speed claim. Every recorded database
+composition survivor remains required.
 
 ## Evidence boundary
 
-No full release suite ran. The benchmark did not contact Neon or any external database. It did not
-change collection or write production data. Raw JSON samples were local measurement artifacts and
-are not part of the committed baseline. The benchmark tool passed its scoped TypeScript check and
-a final one-sample in-memory smoke run after the recorded measurement run.
+No full release suite ran. No Neon, external database, production write, schema change, migration,
+dependency install, collection change, fixture change, transaction change, or harness semantic
+change occurred. The scoped tooling typecheck passed before measurement. This corrected evidence
+returns the worker probe, provenance fix, and High-author ratification together for one
+consolidated cross-review.
