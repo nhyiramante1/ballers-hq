@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  createFailingWebStorage,
+  createSecureStoreFake,
+  createWebStorageFake,
+} from '@/test-support/persistence-storage';
+
+import {
   createDefaultThemeStore,
   createMemoryThemeStore,
   createSecureStoreThemeStore,
@@ -9,30 +15,7 @@ import {
   isThemePreference,
   resolveThemeMode,
   THEME_PREFERENCE_KEY,
-  type WebStorageLike,
 } from './theme-store';
-
-function fakeStorage(initial: Record<string, string> = {}): WebStorageLike & { data: Record<string, string> } {
-  const data = { ...initial };
-  return {
-    data,
-    getItem: (key) => data[key] ?? null,
-    setItem: (key, value) => {
-      data[key] = value;
-    },
-  };
-}
-
-function throwingStorage(): WebStorageLike {
-  return {
-    getItem() {
-      throw new Error('storage disabled');
-    },
-    setItem() {
-      throw new Error('storage disabled');
-    },
-  };
-}
 
 describe('resolveThemeMode', () => {
   it('returns an explicit preference regardless of the system scheme', () => {
@@ -70,7 +53,7 @@ describe('isThemePreference', () => {
 
 describe('createWebThemeStore', () => {
   it('round-trips a preference through storage', async () => {
-    const storage = fakeStorage();
+    const storage = createWebStorageFake();
     const store = createWebThemeStore(storage);
 
     await store.write('light');
@@ -80,17 +63,17 @@ describe('createWebThemeStore', () => {
   });
 
   it('returns null when nothing has been stored', async () => {
-    await expect(createWebThemeStore(fakeStorage()).read()).resolves.toBeNull();
+    await expect(createWebThemeStore(createWebStorageFake()).read()).resolves.toBeNull();
   });
 
   // A hand-edited or stale key must not reach the palette lookup as a mode.
   it('treats an unrecognised stored value as no preference', async () => {
-    const store = createWebThemeStore(fakeStorage({ [THEME_PREFERENCE_KEY]: 'neon' }));
+    const store = createWebThemeStore(createWebStorageFake({ [THEME_PREFERENCE_KEY]: 'neon' }));
     await expect(store.read()).resolves.toBeNull();
   });
 
   it('degrades to no preference when storage throws', async () => {
-    const store = createWebThemeStore(throwingStorage());
+    const store = createWebThemeStore(createFailingWebStorage());
     await expect(store.read()).resolves.toBeNull();
     await expect(store.write('dark')).resolves.toBeUndefined();
   });
@@ -135,31 +118,15 @@ describe('nextThemePreference', () => {
 });
 
 describe('createSecureStoreThemeStore', () => {
-  /** The two calls this adapter makes, with a keychain that can be told to fail. */
-  function fakeSecureStore(options: { failing?: boolean } = {}) {
-    const values = new Map<string, string>();
-    return {
-      values,
-      async getItemAsync(key: string) {
-        if (options.failing) throw new Error('keychain unavailable');
-        return values.get(key) ?? null;
-      },
-      async setItemAsync(key: string, value: string) {
-        if (options.failing) throw new Error('keychain unavailable');
-        values.set(key, value);
-      },
-    };
-  }
-
   it('round-trips a preference through the keychain', async () => {
-    const secureStore = fakeSecureStore();
+    const secureStore = createSecureStoreFake();
     const store = createSecureStoreThemeStore(secureStore);
 
     await store.write('light');
 
     expect(await store.read()).toBe('light');
     // Namespaced, so it cannot collide with the auth session sharing this keychain.
-    expect(secureStore.values.get(THEME_PREFERENCE_KEY)).toBe('light');
+    expect(secureStore.data[THEME_PREFERENCE_KEY]).toBe('light');
   });
 
   /**
@@ -167,11 +134,13 @@ describe('createSecureStoreThemeStore', () => {
    * reports `false`, so light mode was built, persisted on web, and invisible on a phone.
    */
   it('reports itself as persistent, which is what makes the toggle appear', () => {
-    expect(createSecureStoreThemeStore(fakeSecureStore()).persists).toBe(true);
+    expect(createSecureStoreThemeStore(createSecureStoreFake()).persists).toBe(true);
   });
 
   it('degrades to no-preference when the keychain refuses, rather than throwing', async () => {
-    const store = createSecureStoreThemeStore(fakeSecureStore({ failing: true }));
+    const store = createSecureStoreThemeStore(
+      createSecureStoreFake({}, { read: true, write: true }),
+    );
 
     expect(await store.read()).toBeNull();
     // A failed write must not interrupt somebody changing a theme.
@@ -179,8 +148,7 @@ describe('createSecureStoreThemeStore', () => {
   });
 
   it('ignores a stored value that is not a preference', async () => {
-    const secureStore = fakeSecureStore();
-    secureStore.values.set(THEME_PREFERENCE_KEY, 'chartreuse');
+    const secureStore = createSecureStoreFake({ [THEME_PREFERENCE_KEY]: 'chartreuse' });
 
     expect(await createSecureStoreThemeStore(secureStore).read()).toBeNull();
   });
@@ -199,7 +167,7 @@ describe('createDefaultThemeStore', () => {
    * branch that could never have been taken.
    */
   it('prefers web storage when it exists, even if a secure store is offered', async () => {
-    const storage = fakeStorage();
+    const storage = createWebStorageFake();
     vi.stubGlobal('localStorage', storage);
     try {
       const store = createDefaultThemeStore(noopSecureStore);
@@ -233,7 +201,7 @@ describe('store persistence reporting', () => {
   // The toggle hides itself on a store that cannot persist, so these flags are the
   // difference between offering a control and withholding it.
   it('reports web storage as persistent and the memory fallback as not', () => {
-    expect(createWebThemeStore(fakeStorage()).persists).toBe(true);
+    expect(createWebThemeStore(createWebStorageFake()).persists).toBe(true);
     expect(createMemoryThemeStore().persists).toBe(false);
   });
 
@@ -243,7 +211,7 @@ describe('store persistence reporting', () => {
    */
   it('offers the control on every adapter that survives a restart', () => {
     const persisting = [
-      createWebThemeStore(fakeStorage()),
+      createWebThemeStore(createWebStorageFake()),
       createSecureStoreThemeStore({ async getItemAsync() { return null; }, async setItemAsync() {} }),
     ];
     expect(persisting.every((store) => store.persists)).toBe(true);
