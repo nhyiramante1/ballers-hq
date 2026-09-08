@@ -32,7 +32,7 @@ describe("GET /api/public/matches/[slug]", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.optionalUserId.mockResolvedValue(VIEWER_ID);
-    mocks.getPublicMatch.mockResolvedValue(match);
+    mocks.getPublicMatch.mockResolvedValue({ ...match, internalOnly: "must be stripped" });
   });
 
   it("passes an optional active viewer through to the visibility projection", async () => {
@@ -42,5 +42,6 @@ describe("GET /api/public/matches/[slug]", () => {
     expect(mocks.optionalUserId).toHaveBeenCalledWith(request);
     expect(mocks.getPublicMatch).toHaveBeenCalledWith({}, "shared-match", VIEWER_ID);
     expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual(match);
   });
 });
