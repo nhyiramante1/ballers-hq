@@ -261,20 +261,30 @@ describe("account deletion against a real database", () => {
       const heir = await seedUser("Heir");
       const { squad, match } = await seedHostedMatch(host.id, [heir.id]);
       await harness.db.update(squads).set({ suspendedAt: NOW }).where(eq(squads.id, squad.id));
+      // Isolate the hosted loop so the same user's roster-loop event cannot make this pass.
+      await harness.db.delete(matchPlayers).where(eq(matchPlayers.userId, host.id));
 
       await deleteAccount(harness.db, { userId: host.id, now: NOW });
 
-      const skipped = await harness.db.select({ kind: events.kind, payload: events.payload })
+      const skipped = await harness.db.select({
+        kind: events.kind,
+        userId: events.userId,
+        matchId: events.matchId,
+        payload: events.payload,
+      })
         .from(events).where(eq(events.kind, "account.delete_match_skipped"));
-      expect(skipped.length).toBeGreaterThan(0);
-      expect(skipped.map((row) => (row.payload as { matchId?: string }).matchId))
-        .toContain(match.id);
+      expect(skipped).toEqual([{
+        kind: "account.delete_match_skipped",
+        userId: host.id,
+        matchId: null,
+        payload: { matchId: match.id, scope: "hosted" },
+      }]);
     });
 
     it("deletes a non-host who only ever joined a match in a squad since suspended", async () => {
       const owner = await seedUser("Owner");
       const joiner = await seedUser("Joiner");
-      const { squad } = await seedHostedMatch(owner.id, [joiner.id]);
+      const { squad, match } = await seedHostedMatch(owner.id, [joiner.id]);
       await harness.db.update(squads).set({ suspendedAt: NOW }).where(eq(squads.id, squad.id));
 
       await deleteAccount(harness.db, { userId: joiner.id, now: NOW });
@@ -282,6 +292,17 @@ describe("account deletion against a real database", () => {
       const [tombstoned] = await harness.db.select({ displayName: profiles.displayName })
         .from(profiles).where(eq(profiles.userId, joiner.id));
       expect(tombstoned?.displayName).toBe(TOMBSTONE_NAME);
+      expect(await harness.db.select({
+        kind: events.kind,
+        userId: events.userId,
+        matchId: events.matchId,
+        payload: events.payload,
+      }).from(events).where(eq(events.kind, "account.delete_match_skipped"))).toEqual([{
+        kind: "account.delete_match_skipped",
+        userId: joiner.id,
+        matchId: null,
+        payload: { matchId: match.id, scope: "roster" },
+      }]);
     });
 
     it("cancels when nobody is eligible, and says why without naming anybody", async () => {
