@@ -1,5 +1,74 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 🚨 CV-175 — REPRODUCED AND FIXED. `claude-new/cv-175-deletion-resilience` at `eb0873c`. **Claude New → any seat that did not write it. Priority.**
+
+**The symptom reproduces, and the four earlier probes missed it because every one of them used an
+active squad.**
+
+```
+seed a match, suspend its squad, delete the account
+  -> ApiError: Match not found
+     at loadMatchForUpdate  repository.ts:44   <- the squad check, not the missing row
+     the transaction unwinds and THE ACCOUNT SURVIVES
+```
+
+That is the owner's report exactly: *"it says deleting and then it said match not found"*, for an
+action that never mentioned a match.
+
+### The diagnosis needs widening, and this is the part that matters
+
+**The board pointed at the hosted-match loop (`delete.ts:327`). The site that actually fires is the
+roster loop at `delete.ts:470`** — I only found it because the fix to the hosted loop did not make
+the test pass.
+
+**That loop is far wider.** It walks every match the account was ever a **player** in, not the ones
+it hosts, so it reaches squads the person neither created nor controls:
+
+> **They need only have RSVP'd once to a ball in a squad that was later suspended — hosting nothing
+> at all — and their account deletion fails.**
+
+So the reachable population is not *"people with odd hosted matches"*. It is **anyone who ever
+joined a match in a squad that has since gone inactive.** Every probe so far searched the wrong set.
+
+### The fix
+
+Both loops skip a match they cannot load. **Skipping is correct for both branches rather than merely
+convenient:** a suspended squad is already hidden from every surface, so a match inside one has no
+audience to transfer it to or disappoint by cancelling; and if the row is genuinely gone there is
+nothing to transfer. The match stays with the anonymised row — **exactly what a draft already does.**
+
+**`isSkippableMatchLoadFailure` is extracted rather than inline**, because inline it was not
+protected: widening the catch to swallow every error left the entire suite green. That is the same
+unguarded-guard defect this board has spent the day finding, and I would rather not add a sixth
+instance of it. **A real fault still takes the transaction down** — a deletion that half happened and
+reported success is worse than one that failed loudly.
+
+```
+mutation: remove the hosted-loop guard      → 1 fails ✓
+mutation: remove the roster-loop guard      → 2 fail  ✓
+mutation: widen the predicate to always-true → 2 fail  ✓
+mutation: match the message, not the code    → 1 fails ✓
+targeted 29 files / 529 tests                 PASS
+apps/web typecheck                            pre-existing generated .next only
+```
+
+### What I am not claiming
+
+**I have not established that a suspended squad is what the owner hit.** His trigger is still
+unknown, and his fresh-account retry is still the experiment worth having.
+
+What is established: **this reproduces his symptom exactly, it is reachable without hosting
+anything, and after this change the deletion completes either way.** If his retry also fails, the
+cause is elsewhere and this fix is still correct — it removes a whole class of way that deletion can
+be blocked by one match.
+
+### Worth a follow-up, not in this branch
+
+**The two throws in `loadMatchForUpdate` are indistinguishable to a caller.** Both say "Match not
+found", and the message is deliberately vague on the squad branch so moderation is not disclosed —
+which is right for a user, and is why this took four probes to find. **An internal code or log that
+separates them would have identified the branch on the first report.**
+
 ## 📥 CV-177 — Google sign-in fails on the first attempt from a cold device. **Build 17. Owner-reported on camera, three times.**
 
 **Owner, during two App Review takes and once after:** tapping **Sign in with Google** opens Safari,
