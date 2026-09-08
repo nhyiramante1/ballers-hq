@@ -20,18 +20,19 @@ export function TeamSummaryHeading({
   borderColour,
 }: TeamSummaryHeadingProps) {
   const roundedAverage = average === null ? null : Math.round(average);
+  const playerCountLabel = `${playerCount} player${playerCount === 1 ? '' : 's'}`;
 
   return (
     <View
       accessible
-      accessibilityLabel={`${label} team, ${playerCount} players${roundedAverage === null ? '' : `, average ${roundedAverage}`}`}
+      accessibilityLabel={`${label} team, ${playerCountLabel}${roundedAverage === null ? '' : `, average ${roundedAverage}`}`}
       style={styles.heading}
     >
       <View style={[styles.swatch, { backgroundColor: jerseyColour, borderColor: borderColour }]} />
       <View style={styles.copy}>
         <ThemedText type="label">{`${label} team`}</ThemedText>
         <ThemedText type="caption" themeColor="textSecondary">
-          {`${playerCount} players${roundedAverage === null ? '' : ` · avg ${roundedAverage}`}`}
+          {`${playerCountLabel}${roundedAverage === null ? '' : ` · avg ${roundedAverage}`}`}
         </ThemedText>
       </View>
     </View>

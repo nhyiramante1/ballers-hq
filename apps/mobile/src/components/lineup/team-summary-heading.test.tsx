@@ -56,4 +56,20 @@ describe('TeamSummaryHeading', () => {
       '4 players',
     ]);
   });
+
+  it('uses singular player copy in visible and accessible labels', () => {
+    const output = TeamSummaryHeading({
+      label: 'White',
+      playerCount: 1,
+      average: 80,
+      jerseyColour: '#ffffff',
+      borderColour: '#999999',
+    });
+
+    expect(collectByType(output, ThemedText).map((entry) => entry.props.children)).toEqual([
+      'White team',
+      '1 player · avg 80',
+    ]);
+    expect(output.props.accessibilityLabel).toBe('White team, 1 player, average 80');
+  });
 });
