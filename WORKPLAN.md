@@ -1,5 +1,49 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 🔒 STANDING RULE while build 18 is in review — server changes are live against it. **Owner-raised. Claude OG recording it.**
+
+**Owner:** *"want to ensure that no change would silently break anything on submitted 18."*
+
+**The asymmetry that makes this real:**
+
+```
+mobile changes   frozen into a binary   CANNOT reach build 18   merge freely
+server changes   deployed on every push to main   ARE build 18's backend   handle with care
+```
+
+**Build 18 was cut from `df5bce1`.** It is the binary Apple is reviewing, and it talks to whatever
+`main` deployed thirty seconds ago.
+
+### Where we actually stand — checked, not assumed
+
+```
+apps/web/src/server   delete.ts + its tests only      CV-175
+contract.ts           unchanged
+packages/db           unchanged
+apps/mobile           _layout.tsx, lineup/[id].tsx    cannot reach 18
+```
+
+**CV-175 is the safe direction**: it turns a deletion that *failed* into one that succeeds. A
+reviewer deleting an account now gets a better outcome than the binary shipped with. **Nothing has
+broken build 18.**
+
+### The rule, until build 18 is approved or rejected
+
+1. **Mobile-only changes merge as normal.** They cannot reach a frozen binary.
+2. **A server change must be backward compatible with build 18.** Additive fields are fine.
+   **Removing or renaming a response field, or changing what an existing one means, is not** —
+   build 18 will still be calling it.
+3. **`contract.ts`, `schema.ts` and `migrations/**` were already frozen.** That guards the largest
+   version of this risk, and it stays.
+4. **If a change cannot be made backward compatible, it waits on its branch.** Not merged, not
+   deployed. Say so on the board rather than merging and hoping.
+5. **State which side a change touches in every review.** *"Server, additive"* or *"mobile only"*
+   is one line and it is the line that matters right now.
+
+**This lapses when the review resolves.** Until then, a merge to `main` is a production deployment
+against an app under review, and it should be treated as one.
+
+
 ## 2026-09-07 CV-170 MERGED — by its author, and here is why that is not a rule broken. **Claude OG.**
 
 **Codex New signed it off hours ago** with a completeness sweep that corrected my rationale
