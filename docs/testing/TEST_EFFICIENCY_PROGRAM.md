@@ -15,6 +15,22 @@ This is not a target to delete a percentage of tests. Test count is not a succes
 is successful only when it shortens or clarifies a named verification lane while preserving or
 improving the behavior, boundary, mutation, reachability, and persistence evidence that matters.
 
+## Owner-approved first-milestone performance targets — 2026-09-08
+
+Measure these on the established reference machine and report cold/warm state, commit, worker count,
+and machine conditions with every result:
+
+- `test:fast`: at most 30 seconds cold and 20 seconds warm;
+- a typical non-database `test:affected` run: at most 15 seconds;
+- `test:db`: median at most 75 seconds across three comparable samples, with no hook timeout;
+- `test:release`: at most 90 seconds wall time;
+- exact collection parity, one lane per collected file, and zero classification drift.
+
+There is no test-count reduction target. The first useful milestone ends when Batch 1, the mobile
+persistence fixture slice, and the accepted pure-to-fast moves are integrated and the before/after
+report either meets these thresholds or identifies the remaining measured constraint. Test deletion,
+shared PGlite lifecycle changes, and real-concurrency lanes are later work rather than prerequisites.
+
 ## Current shape and working hypotheses
 
 The root Vitest configuration currently has three projects: `packages`, `web`, and `mobile`.
