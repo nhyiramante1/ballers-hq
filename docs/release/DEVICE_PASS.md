@@ -40,8 +40,12 @@ did verify is signed off and not repeated here:
       you can unblock them later."* **It must not promise that notifications stop** — nothing gates
       notifications on blocks, and saying so would be the false claim build 16 removed
 - [ ] Back out to **Find players** → they are **still listed, by name, with a blocked badge**
-- [ ] **The badge appears without leaving and re-entering the screen.** *This is the one to watch —
-      it was broken on build 15's successor and is the shot the video depends on*
+- [x] **The badge appears without leaving and re-entering the screen.** ✅ **Confirmed on device
+      2026-09-07** against the development build at `cfdcc27`. It was broken before CV-169 and the
+      fix is real — but note *how* it was confirmed: the first three attempts tested build 15's JS
+      because a development build carries **no embedded bundle** and the phone was still running the
+      TestFlight app. **If a fix appears not to work, prove which bundle is running before
+      re-diagnosing it** — change a visible string and look for it.
 - [ ] Search for them by name → found, badged
 - [ ] Open a **squad** you share → they appear in the member list, badged, and **the header count
       matches the number of rows.** No more eight-versus-seven
@@ -53,6 +57,13 @@ did verify is signed off and not repeated here:
       correct there. Test it on a real account*
 - [ ] Airplane mode, **Account → Blocked players** → an error, and **not** "You have not blocked
       anyone"
+
+### Gestures — CV-170. **Only a development build can check this**
+
+- [ ] Open a **match with a lineup** → the formation card renders. *Before CV-170 this red-boxed in
+      development and, worse, silently ran unregistered gestures in production*
+- [ ] Drag a marker on the **lineup** screen → it still works, so the added root did not break the
+      screen that already had one
 
 ### Lineups — CV-167 and CV-168
 

@@ -364,3 +364,55 @@ export function lineupBalance(
     unevenSides: a.size !== b.size,
   };
 }
+
+/**
+ * Which side is a player down, or `null` when the sides are even — CV-173.
+ *
+ * **Extracted rather than left inline in the screen, deliberately.** The lineup screen cannot be
+ * rendered by this project's test setup, so logic living inside it can only be pinned by a source
+ * guard — and five of those have now gone red on harmless refactors or turned out to be dead. A
+ * pure function is the answer the codebase already reaches for elsewhere (`RosterRow` documents
+ * exactly this), and it costs one export.
+ *
+ * **`null` rather than a default side**, so a caller cannot render "X is a player short" about a
+ * team that is not.
+ */
+export function shorterTeam(balance: LineupBalance): Team | null {
+  if (!balance.unevenSides) return null;
+  return balance.a.size < balance.b.size ? "a" : "b";
+}
+
+/**
+ * The one sentence the lineup screen shows about an uneven split — CV-173, third attempt.
+ *
+ * **Returns the rendered string, not a classification, and that is the point of this revision.**
+ * The two previous rounds each shipped a false sentence while their tests passed, because the tests
+ * asserted a `kind` and never the words a person reads. Round one claimed the short side carried the
+ * higher average — false as soon as somebody dragged players about, since CV-73 keeps manual
+ * placements. Round two folded *equal* into *lower*, so a 2-v-3 of players all rated 80 rendered
+ * *"has the lower average"* over two averages of exactly 80. **Same defect, one boundary over.**
+ *
+ * **So it no longer ranks the averages at all.** The owner's complaint was that two averages side by
+ * side invite the wrong reading; **naming the handicap answers that, and ranking them is an extra
+ * claim nobody asked for** — and it is precisely the claim that keeps turning out false.
+ *
+ * Everything it says is true in every arrangement the screen can reach:
+ *
+ * - *"X is a player short"* — true by construction; `shorterTeam` returns `null` otherwise.
+ * - *"Lineups are balanced by total rating"* — describes what `balanceLineup` optimises. It is a
+ *   statement about the rule, **not a claim that this arrangement follows it**, which matters
+ *   because the editor lets somebody override it.
+ * - *"so sides can differ per head"* — *can*, not *does*. Equal totals across unequal sizes must
+ *   produce different averages; that is the arithmetic the owner was reading as unfairness.
+ *
+ * `labelFor` is passed in because the team's name is a display concern — the shared package has no
+ * business knowing that team `a` is called White today.
+ */
+export function unevenSidesNote(
+  balance: LineupBalance,
+  labelFor: (team: Team) => string,
+): string | null {
+  const short = shorterTeam(balance);
+  if (short === null) return null;
+  return `${labelFor(short)} is a player short. Lineups are balanced by total rating, so sides can differ per head.`;
+}

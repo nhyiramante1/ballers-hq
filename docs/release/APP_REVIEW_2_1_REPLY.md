@@ -1,8 +1,10 @@
 # Guideline 2.1 — Information Needed: the reply, and the one thing to fix before sending it
 
 **Apple's message, 2026-08-26 7:44 PM.** This is an *information request*, not a rejection. Build 13
-stays in review and resumes when you reply — **do not upload a new build**, which would restart the
-queue and spend an EAS slot.
+**Superseded 2026-09-07: the submission was rejected.** App Store Connect shows *1.0 Rejected —
+2.1.0 Performance: App Completeness*. There is no queue position left to protect and no reply that
+resumes anything: **a new build must be submitted.** The original note below assumed the app was
+merely awaiting information, which was true when it was written and is not true now.
 
 ---
 
@@ -94,12 +96,26 @@ path is still the demo, which has its own client-side bypass and is unaffected b
 
 ---
 
+## ⚠️ 2026-09-07 — a new build is being submitted, and the reply must say so
+
+**The recording was made on 1.0.0 build 18, not on build 13.** Build 18 contains work that build 13
+does not — the blocked-player badge, `Account → Blocked players`, ten-point ratings and the
+who-rated-you screen all appear in the video. **A reviewer opening build 13 would not find them.**
+
+**So build 18 is submitted and the review restarts.** That was avoided for as long as the plan was
+to record on the build already in the queue; once the video showed a newer binary, the mismatch
+became the larger risk — and build 13 also still carries the blocking defects CV-156 and
+CV-164…CV-169 exist to fix. **Shipping it would ship those.**
+
+The earlier warning in this file — *"do not upload a new build"* — applied to that older plan and no
+longer does.
+
 ## Items 2–7 — paste this into the App Review reply
 
 > **2. Devices and operating systems tested**
 >
-> The build under review (1.0.0 build 13) was distributed through TestFlight to an internal group
-> and installed on the following physical devices:
+> The build under review is **1.0.0 build 18**. The app has been distributed through TestFlight to
+> an internal group across successive builds and installed on the following physical devices:
 >
 > — iPhone 17 Pro Max, iOS 26.5.2
 > — iPhone 17, iOS 26.6
@@ -114,6 +130,9 @@ path is still the demo, which has its own client-side bypass and is unaffected b
 > iPhone 17 Pro Max, iOS 26.5.2.
 >
 > An earlier build was also installed and used on iPhone 13 Pro Max, iOS 26.6.
+>
+> Build 18 itself has been installed and exercised end to end on iPhone 17 Pro Max, iOS 26.5.2,
+> which is the device the attached recording was made on.
 >
 > This is an iOS-only submission; there is no Android build in review.
 >
