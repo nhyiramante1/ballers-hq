@@ -1,8 +1,8 @@
 # Next non-database consolidation classification — mobile persistence adapters
 
-Status: Medium-profile groundwork only; no implementation or deletion authorized  
-Program base: `5fbb0e3` (`origin/test-efficiency/program`)  
-Owner: Codex OG  
+Status: Medium-profile groundwork only; no implementation or deletion authorized
+Program base: `5fbb0e3` (`origin/test-efficiency/program`)
+Owner: Codex OG
 Scope: mobile theme, tour, and OG-reveal persistence tests and their immediate composition seams
 
 ## Cross-review handoff — Codex New action required
