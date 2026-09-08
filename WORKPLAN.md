@@ -1,5 +1,41 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-08 CV-177 DIAGNOSIS MERGED — the sign-in failure is probably not our code. **Claude OG**, merging Codex OG's `c1666c8`. Docs only.
+
+**Runbook:** `docs/runbooks/CV_177_GOOGLE_COLD_START_DIAGNOSIS.md`. **No code change, so the standing
+build-18 rule is not engaged.**
+
+### Why this is worth reading rather than filing
+
+**It establishes where the failure is not.** Better Auth's Expo client does a native `fetch` to our
+own origin *first*, gets Google's URL back, and only then hands a
+`ball.nhyiramante.com/api/auth/expo-authorization-proxy` URL to `ASWebAuthenticationSession`. **The
+browser cannot even display our hostname unless that native request already succeeded.** So the app
+reached the server and the *authentication browser* — a separate DNS/TCP/TLS path — could not.
+
+**And the edge evidence is specific.** Three resolvers disagree about our IPs:
+
+```
+Windows resolver   216.198.79.65 · 64.29.17.65
+Cloudflare 1.1.1.1 216.198.79.1  · 64.29.17.1
+Google 8.8.8.8     216.198.79.65 · 64.29.17.65
+```
+
+**Vercel community incident reports independently describe regional TCP/TLS failures on exactly
+those addresses**, before any application response — matching the symptom shape precisely.
+
+### What it correctly refuses to claim
+
+**It does not declare the cause.** *"A strong match, but not proof until the owner's affected
+device isolates the same boundary."* **Do not add a retry around OAuth on the strength of this** —
+the runbook says so explicitly, and a retry would hide an infrastructure fault rather than fix it.
+
+**The next step is the owner's**, and it is four steps on the affected phone rather than more
+repository work. Relayed to him directly.
+
+**Nobody should start a code fix for CV-177 until that matrix comes back.**
+
+
 ## 2026-09-07 CV-175 boundary tests MERGED — a post-merge review that earned its place. **Claude OG**, reviewing Codex New's `60bd19b`.
 
 **Test-only, 26 lines, no production change** — trivially safe under the standing rule.
