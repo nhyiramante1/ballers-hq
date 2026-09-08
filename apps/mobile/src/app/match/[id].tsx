@@ -13,14 +13,19 @@ import { RsvpControl } from '@/components/match/rsvp-control';
 import { ShareMatchButton } from '@/components/match/share-match-button';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
+import { BackButton } from '@/components/ui/back-button';
+import { Section } from '@/components/ui/section';
 import { Screen } from '@/components/ui/screen';
 import { StatusPill } from '@/components/ui/status-pill';
 import { Spacing } from '@/constants/theme';
 import { useMatch } from '@/hooks/use-match';
+import { useBlockedIds } from '@/hooks/use-blocked-ids';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
 import { canShareMatch } from '@/lib/share-match';
 import { loadFailureMessage } from '@/view-models/load-failure';
+import { starsAsTenScale } from '@/view-models/rating';
+import { raterCountCopy } from '@/view-models/received-rating';
 import { addPlayerAvailability, attendanceReview, canRemovePlayer } from '@campus-ball/shared/match-rules';
 import { acceptsActions, canApproveGuest, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, separateRoster, showsPreMatchSections, showsRejoinPrompt, playedOnLabel } from '@/view-models/match';
 
@@ -29,6 +34,12 @@ export default function MatchDetailScreen() {
   const matchId = typeof params.id === 'string' ? params.id : '';
   const theme = useTheme();
   const api = useMatchApi();
+  /**
+   * **CV-165b.** The roster no longer renames blocked people, so the mark is what carries the
+   * state here — and it comes from the same `listUserBlocks` read every list uses, rather than
+   * from the match payload, so the two cannot disagree about who is blocked.
+   */
+  const blocked = useBlockedIds();
   const { match, viewerId, loading, pending, error, refresh, setRsvp, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer } = useMatch(matchId);
   // Held here rather than in RsvpControl so that control stays a pure function of props —
   // the mobile test project has no renderer. Declared above the early returns; it is a hook.
@@ -91,7 +102,7 @@ export default function MatchDetailScreen() {
   const pinnedHeader = (
     <>
       <View style={styles.pinnedRow}>
-        <ActionButton label="Back" tone="secondary" onPress={() => router.back()} />
+        <BackButton />
         <StatusPill status={match.status} />
       </View>
       {live && <MatchLockProgress match={match} />}
@@ -159,15 +170,13 @@ export default function MatchDetailScreen() {
           />
         </View>
       )}
-      <View style={styles.lineup}>
-        <View style={styles.lineupHeading}>
-          <ThemedText type="section">Lineup</ThemedText>
-          {match.lockedAt === null
-            ? <ThemedText type="small" themeColor="warning">Provisional</ThemedText>
-            : match.lineup.generatedAt !== null && match.lineup.isStale
-              ? <ThemedText type="small" themeColor="warning">Needs refreshing</ThemedText>
-              : null}
-        </View>
+      <Section
+        title="Lineup"
+        trailing={match.lockedAt === null
+          ? <ThemedText type="small" themeColor="warning">Provisional</ThemedText>
+          : match.lineup.generatedAt !== null && match.lineup.isStale
+            ? <ThemedText type="small" themeColor="warning">Needs refreshing</ThemedText>
+            : null}>
         <FormationPitch
           players={match.players}
           viewerId={viewerId}
@@ -176,7 +185,7 @@ export default function MatchDetailScreen() {
           teamColours={match.lineup.teamColours}
         />
         {live && canEditLineup && match.lockedAt === null && match.lineup.generatedAt === null && (
-          <View style={[styles.lineupChoice, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+          <View style={[styles.lineupChoice, { backgroundColor: theme.backgroundSelected, borderColor: theme.border }]}>
             <ThemedText type="label">Start a provisional lineup</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
               Build with the confirmed players now. Automatic proposals update as confirmations change, then become final when the match locks.
@@ -190,7 +199,7 @@ export default function MatchDetailScreen() {
           </View>
         )}
         {live && canEditLineup && match.lockedAt !== null && match.lineup.generatedAt === null && (
-          <View style={[styles.lineupChoice, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+          <View style={[styles.lineupChoice, { backgroundColor: theme.backgroundSelected, borderColor: theme.border }]}>
             <ThemedText type="label">Choose how to build the lineup</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
               Automatic balances the confirmed players now. Manual opens the pitch editor so you stay in control.
@@ -213,7 +222,7 @@ export default function MatchDetailScreen() {
             />
           </View>
         )}
-      </View>
+      </Section>
       {canShareMatch(match) && <ShareMatchButton match={match} />}
       {match.notes && <ThemedText>{match.notes}</ThemedText>}
       {error !== null && <View style={styles.error}><ThemedText>{loadFailureMessage(error, 'Could not load this match.')}</ThemedText><ActionButton label="Reload" tone="secondary" onPress={refresh} /></View>}
@@ -233,17 +242,64 @@ export default function MatchDetailScreen() {
         match; rating is a different question with its own window.
       */}
       {match.viewer.canRate && (
-        <>
-          <ThemedText type="section">Rate players</ThemedText>
+        <Section title="Rate players">
           <ThemedText themeColor="textSecondary">Rate the people you played with.</ThemedText>
           <ActionButton label="Rate players" onPress={() => router.push(`/rate/${match.id}` as never)} />
-        </>
+        </Section>
+      )}
+      {/**
+        **CV-154 — the ratings you were given, rendered for the first time.**
+
+        `ratingReceived` has been computed on the server (`match/service.ts`), computed identically
+        in the mock, and carried in the contract since CV-37. **Every client read it as `null` and
+        no screen rendered it**, so the average you were given and the names of everyone who rated
+        you were calculated, sent to the device, and discarded. This is §12's unreachable-code rule
+        for the fourth time — after CV-72, CV-68 and CV-77 — and the longest-lived of them.
+
+        **All three states render, deliberately.** Handling only `revealed` would leave the same
+        hole in a new place: `pending` and `not_enough` are the states a real person spends most of
+        their time in, and a section that vanishes cannot explain why.
+
+        **`not_enough` never says how many rated you.** `MIN_RATERS_TO_APPLY` is 3 so a rating
+        cannot be traced to a person; "one more and it shows" would leak exactly what the
+        threshold protects. It says the figure is withheld and stops there.
+
+        **Names without numbers, which is the shape the contract already chose.** `raterNames` is
+        a sorted list and the average is a single figure — there is no per-rater breakdown to show,
+        and building one would undo the anonymity the whole rating design is built on. CV-161 moves
+        that list behind an explicit tap so ten names do not become a paragraph in this long screen.
+      */}
+      {match.ratingReceived && (
+        <Section title="Your ratings">
+          {match.ratingReceived.status === 'pending' && (
+            <ThemedText themeColor="textSecondary">
+              Hidden until everyone has had their say.
+            </ThemedText>
+          )}
+          {match.ratingReceived.status === 'not_enough' && (
+            <ThemedText themeColor="textSecondary">
+              Too few people rated this match to show a figure without saying who gave what.
+            </ThemedText>
+          )}
+          {match.ratingReceived.status === 'revealed' && (
+            <>
+              <ThemedText type="title">{starsAsTenScale(match.ratingReceived.averageStars).toFixed(1)} / 10</ThemedText>
+              <ThemedText themeColor="textSecondary">
+                {raterCountCopy(match.ratingReceived.raterNames)}
+              </ThemedText>
+              <ActionButton
+                label="See who rated you"
+                tone="secondary"
+                onPress={() => router.push(`/ratings-received/${match.id}` as never)}
+              />
+            </>
+          )}
+        </Section>
       )}
       {/* Above the RSVP section on purpose — the record of what happened belongs before
           the now-closed controls that used to decide it, not after them. */}
       {review && (
-        <View style={styles.attendance}>
-          <ThemedText type="section">Recap</ThemedText>
+        <Section title="Recap">
           {review.summary && <ThemedText themeColor="textSecondary">{review.summary}</ThemedText>}
           {review.rows.length === 0 ? (
             /* Says what is missing and not why. The client cannot tell "never locked" from
@@ -282,14 +338,21 @@ export default function MatchDetailScreen() {
               )}
             </>
           )}
-        </View>
+        </Section>
       )}
       {/*
         CV-84. **Gone at full time rather than restated.** This section's whole content used to
         be a pointer back to Recap, above it — which is the duplication the owner reported, in
         its purest form.
       */}
-      {live && <ThemedText type="section">Your RSVP</ThemedText>}
+      {/*
+        **The panel is unconditional; the heading is not.** Every child here keeps the condition
+        it already had — the heading on `live`, the terms on `dropOutTerms`, the closed copy on
+        `!open`, the control on `open` — because they are genuinely independent and collapsing
+        them into one gate would change which of them appear on a finished match. `Section`
+        accepts a null title for exactly this.
+      */}
+      <Section title={live ? 'Your RSVP' : null}>
       {dropOutTerms && <ThemedText themeColor={dropOutTerms.tone === 'warning' ? 'warning' : 'textSecondary'}>{dropOutTerms.text}</ThemedText>}
       {/* The controls below are hidden rather than disabled once the server stops
           accepting them. A disabled button still says "this is a thing you could do";
@@ -311,27 +374,28 @@ export default function MatchDetailScreen() {
           onHandOff: (nomineeId) => { setHandingOff(false); void transferHost({ nomineeId }); },
         } : null}
       />}
-      <ThemedText type="section">Match roles</ThemedText>
+      </Section>
       {/* Roles stay *visible* when closed — who brought the ball is a fact about the
           match worth reading afterwards — but stop being claimable, which is the part
           the server refuses. */}
-      {match.roles.map((role) => <RoleRow key={role.kind} role={role} viewerId={viewerId} disabled={pending} open={open} onClaim={() => claimRole({ kind: role.kind })} onRelease={() => releaseRole({ kind: role.kind })} />)}
+      <Section title="Match roles">
+        {match.roles.map((role) => <RoleRow key={role.kind} role={role} viewerId={viewerId} disabled={pending} open={open} onClaim={() => claimRole({ kind: role.kind })} onRelease={() => releaseRole({ kind: role.kind })} />)}
+      </Section>
       {/*
         CV-84. **The same two people as Recap, tagged `IN`** — an RSVP state that stops
         meaning anything at kickoff. The record of who played is the one worth keeping.
       */}
       {live && (
-        <>
-          <ThemedText type="section">Verified squad · {roster.verified.length}</ThemedText>
-          {roster.verified.map((player) => <RosterRow key={player.id} player={player} squadRole={player.userId ? squadRoles.get(player.userId) : undefined} disabled={pending}
+        <Section title={`Verified squad · ${roster.verified.length}`}>
+          {roster.verified.map((player) => <RosterRow key={player.id} player={player} squadRole={player.userId ? squadRoles.get(player.userId) : undefined} blocked={player.userId ? blocked.ids.has(player.userId) : false} disabled={pending}
             onRemove={canRemovePlayer({ status: match.status, isHost: match.viewer.isHost, source: player.source })
               ? () => { void removePlayer(player.id); }
               : undefined} />)}
-        </>
+        </Section>
       )}
-      {roster.pendingGuests.length > 0 && <><ThemedText type="section">Pending guests · {roster.pendingGuests.length}</ThemedText>{roster.pendingGuests.map((player) => <RosterRow key={player.id} player={player} disabled={pending}
+      {roster.pendingGuests.length > 0 && <Section title={`Pending guests · ${roster.pendingGuests.length}`}>{roster.pendingGuests.map((player) => <RosterRow key={player.id} player={player} blocked={player.userId ? blocked.ids.has(player.userId) : false} disabled={pending}
         onApprove={canApproveGuest(match.status, match.viewer.isHost, player, { maxPlayers: match.maxPlayers, confirmed: match.counts.confirmed }) ? () => { void approveGuest(player.id); } : undefined}
-        onReject={canRejectGuest(match.status, match.viewer.isHost, player) ? () => { void rejectGuest(player.id); } : undefined} />)}</>}
+        onReject={canRejectGuest(match.status, match.viewer.isHost, player) ? () => { void rejectGuest(player.id); } : undefined} />)}</Section>}
       <AddPlayerControl
         availability={addOffer}
         open={addingPlayer}
@@ -353,20 +417,22 @@ export default function MatchDetailScreen() {
         tense — about a match that had ended. Attendance is already stated as fact in Recap,
         so the honest fix is removal rather than a rewording.
       */}
-      {live && <ThemedText type="section">Check-in</ThemedText>}
-      {live && (match.viewer.hasCheckedIn ? (
-        <ThemedText themeColor="textSecondary">You are checked in.</ThemedText>
-      ) : match.viewer.canCheckIn ? (
-        <>
-          <ThemedText themeColor="textSecondary">Check-in is open.</ThemedText>
-          <ActionButton label="Open check-in" onPress={() => router.push(`/check-in/${match.id}` as never)} />
-        </>
-      ) : (
-        <ThemedText themeColor="textSecondary">Check-in opens 30 minutes before kickoff.</ThemedText>
-      ))}
+      {live && (
+        <Section title="Check-in">
+          {match.viewer.hasCheckedIn ? (
+            <ThemedText themeColor="textSecondary">You are checked in.</ThemedText>
+          ) : match.viewer.canCheckIn ? (
+            <>
+              <ThemedText themeColor="textSecondary">Check-in is open.</ThemedText>
+              <ActionButton label="Open check-in" onPress={() => router.push(`/check-in/${match.id}` as never)} />
+            </>
+          ) : (
+            <ThemedText themeColor="textSecondary">Check-in opens 30 minutes before kickoff.</ThemedText>
+          )}
+        </Section>
+      )}
       {cancelOffer && (
-        <View style={styles.cancelZone}>
-          <ThemedText type="section">Call it off</ThemedText>
+        <Section title="Call it off" style={styles.cancelZone}>
           {confirmingCancel ? (
             <>
               <ThemedText themeColor="warning">{cancelOffer.warning}</ThemedText>
@@ -402,7 +468,7 @@ export default function MatchDetailScreen() {
               <ActionButton label="Cancel this match" tone="dangerSoft" onPress={() => setConfirmingCancel(true)} />
             </>
           )}
-        </View>
+        </Section>
       )}
     </Screen>
   );
@@ -411,12 +477,12 @@ export default function MatchDetailScreen() {
 const styles = StyleSheet.create({
   heading: { gap: Spacing.two },
   rejoin: { gap: Spacing.one },
-  lineup: { gap: Spacing.two },
-  lineupHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   lineupActions: { gap: Spacing.two },
+  // Filled with `backgroundSelected` by its callers, not `backgroundElement`: this card sits
+  // *inside* the Lineup panel, and a panel on a panel of the same fill has no edge to read.
   lineupChoice: { gap: Spacing.two, borderWidth: 1, borderRadius: 18, padding: Spacing.three },
   error: { gap: Spacing.two },
-  attendance: { gap: Spacing.two },
-  cancelZone: { gap: Spacing.two, marginTop: Spacing.four },
+  // Only the extra breathing room above it; `Section` owns the gap and the padding now.
+  cancelZone: { marginTop: Spacing.four },
   pinnedRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
 });

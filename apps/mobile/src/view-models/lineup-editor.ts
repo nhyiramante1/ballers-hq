@@ -1,5 +1,6 @@
 import type { Position, Team } from '@campus-ball/shared';
 import type { LineupAssignment } from '@campus-ball/shared/contract';
+import { lineupMarkerX } from '@campus-ball/shared/lineup';
 
 export type LineupTarget = { team: Team; position: Position };
 export type ViewportRect = { x: number; y: number; width: number; height: number };
@@ -41,6 +42,88 @@ export function dragGhostPoint(
   return { x: screenX - width / 2, y: screenY + topOffset };
 }
 
+/**
+ * Resolves a horizontal drop to the nearest slot in the row that will exist after insertion.
+ * Target rectangles and gesture coordinates both use the viewport, while `lineupMarkerX` keeps
+ * the insertion choices aligned with the positions the pitch will actually render.
+ */
+export function lineupInsertionIndex(
+  rect: ViewportRect,
+  dropX: number,
+  currentRowSize: number,
+  position: Position,
+): number {
+  const safeRowSize = Math.max(0, Math.floor(currentRowSize));
+  if (safeRowSize === 0) return 0;
+  if (rect.width <= 0) return safeRowSize;
+
+  const xPercent = Math.max(0, Math.min(100, ((dropX - rect.x) / rect.width) * 100));
+  const nextRowSize = safeRowSize + 1;
+  let nearestIndex = 0;
+  let nearestDistance = Number.POSITIVE_INFINITY;
+  for (let index = 0; index < nextRowSize; index += 1) {
+    const distance = Math.abs(xPercent - lineupMarkerX(index, nextRowSize, position));
+    if (distance < nearestDistance) {
+      nearestIndex = index;
+      nearestDistance = distance;
+    }
+  }
+  return nearestIndex;
+}
+
+export function lineupDropPlacement(
+  rects: LineupTargetRects,
+  assignments: LineupAssignment[],
+  playerId: string,
+  x: number,
+  y: number,
+): { target: LineupTarget; insertionIndex: number } | null {
+  const targetKey = lineupTargetKeyAt(rects, x, y);
+  const target = lineupTargetFromKey(targetKey);
+  const targetRect = targetKey ? rects[targetKey] : undefined;
+  if (!target || !targetRect) return null;
+
+  const currentRowSize = assignments.filter((assignment) =>
+    assignment.playerId !== playerId
+    && assignment.team === target.team
+    && assignment.slot.position === target.position).length;
+  return {
+    target,
+    insertionIndex: lineupInsertionIndex(targetRect, x, currentRowSize, target.position),
+  };
+}
+
+/** The exact pitch x-coordinate for the row that will exist after this insertion. */
+export function lineupInsertionMarkerX(
+  assignments: LineupAssignment[],
+  playerId: string,
+  target: LineupTarget,
+  insertionIndex: number,
+): number {
+  const currentRowSize = assignments.filter((assignment) =>
+    assignment.playerId !== playerId
+    && assignment.team === target.team
+    && assignment.slot.position === target.position).length;
+  const safeIndex = Math.max(0, Math.min(currentRowSize, Math.floor(insertionIndex)));
+  return lineupMarkerX(safeIndex, currentRowSize + 1, target.position);
+}
+
+/** The existing list row that an insertion divider belongs immediately before, or null at end. */
+export function lineupInsertionAnchorPlayerId(
+  assignments: LineupAssignment[],
+  playerId: string,
+  target: LineupTarget,
+  insertionIndex: number,
+): string | null {
+  const remainingRow = assignments
+    .filter((assignment) => assignment.playerId !== playerId
+      && assignment.team === target.team
+      && assignment.slot.position === target.position)
+    .sort((left, right) => left.slot.ordinal - right.slot.ordinal || left.playerId.localeCompare(right.playerId));
+  const safeIndex = Math.max(0, Math.min(remainingRow.length, Math.floor(insertionIndex)));
+  return remainingRow[safeIndex]?.playerId ?? null;
+}
+
 export function normalizeLineupAssignments(assignments: LineupAssignment[]): LineupAssignment[] {
   const next = assignments.map((assignment) => ({ ...assignment, slot: { ...assignment.slot } }));
   for (const team of ['a', 'b'] as const) {
@@ -58,15 +141,25 @@ export function placeLineupPlayer(
   assignments: LineupAssignment[],
   playerId: string,
   target: LineupTarget,
+  insertionIndex?: number,
 ): LineupAssignment[] {
-  const next = assignments.map((assignment) => ({ ...assignment, slot: { ...assignment.slot } }));
-  const moving = next.find((assignment) => assignment.playerId === playerId);
-  if (moving) {
-    moving.team = target.team;
-    moving.slot = { position: target.position, ordinal: next.length + 1 };
-  } else {
-    next.push({ playerId, team: target.team, slot: { position: target.position, ordinal: next.length + 1 } });
-  }
+  const existing = assignments.find((assignment) => assignment.playerId === playerId);
+  const next = normalizeLineupAssignments(
+    assignments.filter((assignment) => assignment.playerId !== playerId),
+  );
+  const targetRow = next
+    .filter((assignment) => assignment.team === target.team && assignment.slot.position === target.position)
+    .sort((left, right) => left.slot.ordinal - right.slot.ordinal || left.playerId.localeCompare(right.playerId));
+  const insertAt = insertionIndex === undefined
+    ? targetRow.length
+    : Math.max(0, Math.min(targetRow.length, Math.floor(insertionIndex)));
+  const placed: LineupAssignment = existing
+    ? { ...existing, team: target.team, slot: { position: target.position, ordinal: insertAt + 1 } }
+    : { playerId, team: target.team, slot: { position: target.position, ordinal: insertAt + 1 } };
+
+  targetRow.splice(insertAt, 0, placed);
+  targetRow.forEach((assignment, index) => { assignment.slot.ordinal = index + 1; });
+  next.push(placed);
   return normalizeLineupAssignments(next);
 }
 

@@ -1,4 +1,5 @@
 import { PROVISIONAL_MATCHES, type Position, type SquadVisibility } from "../types";
+import type { SquadCrestChoice } from "../contract";
 import { balanceLineup } from "../lineup";
 import type {
   SquadInvitation,
@@ -9,8 +10,9 @@ import type {
   Venue,
 } from "../contract";
 import type { MatchOutcome } from "../reliability";
-import { LEGACY_SQUAD_HANDLE, LEGACY_SQUAD_NAME } from "../squad";
+import { DEMO_SECOND_SQUAD_NAME, DEMO_SQUAD_NAME, LEGACY_SQUAD_HANDLE } from "../squad";
 import { CURRENT_ONBOARDING_VERSION, TIMEZONE } from "../config";
+import { demoAvatarUrl, type DemoAvatar } from "../avatar";
 
 export type MockPlayerFixture = PlayerSummary & {
   /** Private account preference; stripped from roster and player-card responses. */
@@ -64,6 +66,8 @@ export type MockSquad = {
   id: string;
   name: string;
   handle: string;
+  /** Mirrors the crest columns as the contract shape. Null is the ordinary state — initials. */
+  crest: SquadCrestChoice | null;
   visibility: SquadVisibility;
   visibilityChangedBy: string | null;
   visibilityChangedAt: string | null;
@@ -99,8 +103,31 @@ export type MockState = {
    * could be built against behaviour the server refuses.
    */
   deletedUserIds: string[];
+  /**
+   * **CV-154. When each match's ratings were revealed, keyed by match id.**
+   *
+   * **This exists because the mock disagreed with the server about what "revealed" means.** The
+   * server asks `matches.ratingsRevealedAt !== null` — a timestamp that has nothing to do with
+   * status. The mock asked `status === "settled"`, and **no home list renders a settled match**:
+   * `orderMatches` drops everything `isFinished` and `recentMatches` admits `completed` only. So
+   * a revealed rating was reachable in production and unreachable in the demo, for a reason that
+   * looked like product design and was actually a fixture detail.
+   *
+   * Mirrors the server's column rather than approximating it, so the two cannot drift again.
+   * `MatchDetail` is the wire type and carries no such field, which is why this sits on the state.
+   */
+  ratingsRevealedAt: Record<string, string>;
   pushTokens: MockPushToken[];
   ratings: MockRating[];
+  /**
+   * Review-only equivalent of the server's `CHECKIN_GEOFENCE_BYPASS`.
+   *
+   * Optional so ordinary fixtures and hand-built test states stay strict by default. The running
+   * fictional demo enables it because a reviewer cannot be expected to stand at a Grand Rapids
+   * venue; the response still says verification was skipped rather than pretending they were
+   * inside the radius.
+   */
+  checkInGeofenceBypass?: boolean;
   now: Date;
 };
 
@@ -110,7 +137,7 @@ const playerIds = Array.from(
 );
 
 const matchIds = Array.from(
-  { length: 4 },
+  { length: 5 },
   (_, index) => `20000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
 );
 
@@ -220,7 +247,22 @@ function fixtureId(group: number, item: number): string {
  *
  * Group 6 continues the file's convention: 1 is players, 2 is matches, 5 is the guest.
  */
-const FIXTURE_SQUAD_REF = { id: fixtureId(6, 1), name: LEGACY_SQUAD_NAME, timezone: TIMEZONE } as const;
+/**
+ * **CV-155. The demo squads wear crests, because a demo of a crest feature should have one.**
+ *
+ * Both squads shipped `crest: null`, so every squad surface in the fictional world rendered
+ * initials — including the crest gallery's own subject. The colours are the pair a person would
+ * plausibly pick rather than the showcase defaults, so the demo shows a *chosen* crest and not a
+ * preset that happens to be first.
+ *
+ * Declared here with the ref rather than beside the squad record, for the reason the comment on
+ * that record already gives: one source means the match's squad ref and the squad itself cannot
+ * disagree, which is the drift CV-143 and the 2026-08-26 crest report both came from.
+ */
+const DEMO_SQUAD_CREST = { id: "lion", primary: "crimson", secondary: "gold" } as const;
+const DEMO_SECOND_SQUAD_CREST = { id: "eagle", primary: "royal", secondary: "white" } as const;
+
+const FIXTURE_SQUAD_REF = { id: fixtureId(6, 1), name: DEMO_SQUAD_NAME, timezone: TIMEZONE, crest: DEMO_SQUAD_CREST } as const;
 
 function history(clock: FixtureClock, showPattern: boolean[]): MatchOutcome[] {
   return showPattern.map((showed, index) => {
@@ -252,12 +294,29 @@ const playerSpecs = [
   ["Gabe Vandermolen", "gabev", ["fwd"], 21, "new", []],
 ] as const;
 
+const PLAYER_AVATARS = {
+  "Marcus Hale": "marcus-hale",
+  "Danny Okafor": "danny-okafor",
+  "Theo Brandt": "theo-brandt",
+  "Sam Whitaker": "sam-whitaker",
+  "Ellis Park": "ellis-park",
+  "Jonah Reyes": "jonah-reyes",
+  "Caleb Nwosu": "caleb-nwosu",
+  "Isaac Lindqvist": "isaac-lindqvist",
+  "Owen Delgado": "owen-delgado",
+  "Tobias Meyer": "tobias-meyer",
+  "Riley Chen": "riley-chen",
+  "Andre Boone": "andre-boone",
+  "Miles Ferreira": "miles-ferreira",
+  "Gabe Vandermolen": "gabe-vandermolen",
+} satisfies Record<(typeof playerSpecs)[number][0], DemoAvatar>;
+
 function makePlayers(clock: FixtureClock): MockPlayerFixture[] {
   return playerSpecs.map(([displayName, snapHandle, positions, jerseyNo, badge, pattern], index) => ({
     id: playerIds[index] ?? fixtureId(1, index + 1),
     displayName,
     nickname: null,
-    avatarUrl: null,
+    avatarUrl: demoAvatarUrl(PLAYER_AVATARS[displayName]),
     snapHandle,
     positions: [...positions],
     jerseyNo,
@@ -336,6 +395,16 @@ function makeMatch(
     guest?: boolean;
     minPlayers?: number;
     generatedLineup?: boolean;
+    /**
+     * **A lineup on a match that has not locked yet — the "Provisional" state.**
+     *
+     * `generatedLineup` also stamps `lockedAt`, which is right for a finished team sheet and
+     * wrong for the demo's soonest matches: they are still filling, and forcing a lock to get a
+     * populated pitch would make the fixture say two contradictory things at once. This produces
+     * the lineup without the lock, which is a real product state rather than a fixture-only one
+     * — `formation-pitch` labels exactly this case "Provisional" and keeps the pitch editable.
+     */
+    provisionalLineup?: boolean;
     teamMode?: MatchDetail["teamMode"];
   } = {},
 ): MatchDetail {
@@ -363,7 +432,7 @@ function makeMatch(
     });
   }
 
-  if (options.generatedLineup) {
+  if (options.generatedLineup || options.provisionalLineup) {
     const assignments = balanceLineup(roster.filter((player) => player.isVerified).map((player) => {
       const profile = players.find((candidate) => candidate.id === player.userId);
       return {
@@ -382,7 +451,7 @@ function makeMatch(
 
   return {
     id: matchIds[index] ?? fixtureId(2, index + 1),
-    slug: ["friday-fill", "one-more", "match-on", "need-two"][index] ?? `match-${index}`,
+    slug: ["friday-fill", "one-more", "match-on", "need-two", "last-ball"][index] ?? `match-${index}`,
     status,
     squad: FIXTURE_SQUAD_REF,
     hostId: players[0]?.id ?? fixtureId(1, 1),
@@ -397,8 +466,13 @@ function makeMatch(
     counts: { confirmed: 0, guestsPending: 0, expectedTurnout: null, checkedIn: 0 },
     players: roster,
     ratingReceived: null,
-    lineup: options.generatedLineup
-      ? { revision: 1, generatedAt: clock.lockedAt, updatedAt: clock.lockedAt, generated: true, isStale: false, teamColours: { a: "green", b: "white" } }
+    lineup: options.generatedLineup || options.provisionalLineup
+      // A locked sheet was generated at lock; a provisional one was generated while people were
+      // still answering, so it cannot borrow a lock timestamp the match does not have.
+      ? (() => {
+        const at = options.generatedLineup ? clock.lockedAt : clock.rsvpAt;
+        return { revision: 1, generatedAt: at, updatedAt: at, generated: true, isStale: false, teamColours: { a: "green" as const, b: "white" as const } };
+      })()
       : { revision: 0, generatedAt: null, updatedAt: null, generated: false, isStale: false, teamColours: { a: "green", b: "white" } },
     roles: [
       role("ball", true, options.unclaimedBall ? undefined : players[1]),
@@ -459,6 +533,7 @@ export function createFixtureState(anchor: Date = FIXTURE_ANCHOR): MockState {
         id: FIXTURE_SQUAD_REF.id,
         name: FIXTURE_SQUAD_REF.name,
         handle: LEGACY_SQUAD_HANDLE,
+        crest: FIXTURE_SQUAD_REF.crest,
         // The first player, who is also `currentUserId` — the legacy squad predates the
         // concept, so its owner is whoever the backfill attached it to.
         createdBy: players[0]?.id ?? fixtureId(1, 1),
@@ -479,6 +554,7 @@ export function createFixtureState(anchor: Date = FIXTURE_ANCHOR): MockState {
     deletedUserIds: [],
     pushTokens: [],
     ratings: [],
+    ratingsRevealedAt: {},
     now: clock.now,
   };
 }
@@ -519,18 +595,91 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
     history: [],
   }));
   players.push(...discoveryPlayers);
+  /**
+   * **The demo opens on a pitch with players on it — owner's call 2026-08-26.**
+   *
+   * The first version of this got the *match* wrong. `orderMatches` sorts by **status priority
+   * before kickoff** — `locked` outranks `filling` — so the match the squad tab shows first is
+   * not the soonest one, it is the first locked one. Giving the two filling matches lineups
+   * therefore changed nothing about what anybody lands on, and `match-on` went on greeting every
+   * visitor with an empty pitch and the words *"Lineup not ready"*.
+   *
+   * So `match-on` carries a full lineup now, because it is the card the demo actually opens on.
+   *
+   * **The automatic-versus-manual decision is still demonstrated**, on `one-more` — deliberately
+   * left without a lineup. It is a filling match, so opening it offers *"Start a provisional
+   * lineup"* with both routes, which is the same decision the old empty `match-on` existed to
+   * show. It is now one tap away instead of being the first thing in the door.
+   *
+   * `friday-fill` keeps a **provisional** lineup: still filling, not locked, so the pitch shows
+   * the squad and labels itself "Provisional". That is a real product state, and it means the
+   * upcoming list is not uniformly empty either.
+   */
+  const checkInMatch = makeMatch(clock, players, 0, "filling", 6, {
+    unclaimedBall: true,
+    guest: true,
+    provisionalLineup: true,
+  });
+  // Ten minutes ahead puts the running demo inside the real -30/+duration check-in window while
+  // still showing an honest pre-kickoff state. The mock API continues to enforce that window.
+  checkInMatch.kickoffAt = new Date(anchor.getTime() + 10 * 60_000).toISOString();
+
+  const completedMatch = makeMatch(clock, players, 4, "completed", 8, { generatedLineup: true });
+  const completedKickoff = new Date(anchor.getTime() - 4 * HOUR);
+  const completedPreparedAt = new Date(completedKickoff.getTime() - HOUR).toISOString();
+  completedMatch.kickoffAt = completedKickoff.toISOString();
+  completedMatch.lockedAt = completedPreparedAt;
+  completedMatch.lineup.generatedAt = completedPreparedAt;
+  completedMatch.lineup.updatedAt = completedPreparedAt;
+  // Attendance, not merely RSVP intent. The viewer and five peers checked in, so the rating
+  // screen has real candidates and the completed detail demonstrates post-match attendance.
+  for (const [index, player] of completedMatch.players.entries()) {
+    if (index >= 6) break;
+    const late = index === 4;
+    player.checkedInAt = new Date(completedKickoff.getTime() + (late ? 7 : -4) * 60_000).toISOString();
+    player.attendance = late ? "late" : "present";
+  }
+
+  /**
+   * **CV-154. The demo has been rated, so the received-ratings section has something to show.**
+   *
+   * `MIN_RATERS_TO_APPLY` is 3, so three raters is the fewest that reveals anything — and the
+   * fewest is the right number here, because it also exercises the boundary rather than sailing
+   * past it. They rate the viewer, not each other: this section is *your* ratings.
+   *
+   * **Deliberately on the completed match, not a settled one.** Reveal is a timestamp, not a
+   * status (see `ratingsRevealedAt` on `MockState`), and `completed` is the status Recent renders
+   * for 48 hours — so this is reachable by the same route a real person walks: Home → Recent →
+   * open the match.
+   */
+  const viewerId = state.currentUserId;
+  const raters = players.slice(1, 4);
+  state.ratings.push(...raters.map((rater, index) => ({
+    matchId: completedMatch.id,
+    raterId: rater.id,
+    rateeId: viewerId,
+    stars: [4, 4.5, 5][index] ?? 4,
+    overall: [80, 85, 90][index] ?? 80,
+  })));
+  state.ratingsRevealedAt[completedMatch.id] = new Date(completedKickoff.getTime() + 2 * HOUR).toISOString();
+
   state.matches = [
-    makeMatch(clock, players, 0, "filling", 6, { unclaimedBall: true, guest: true }),
+    checkInMatch,
+    // No lineup on purpose: this is where the automatic/manual choice is demonstrated.
     makeMatch(clock, players, 1, "filling", 9),
-    // Locked without a lineup so the review build exposes the automatic/manual decision.
-    makeMatch(clock, players, 2, "locked", 10),
+    makeMatch(clock, players, 2, "locked", 10, { generatedLineup: true }),
     makeMatch(clock, players, 3, "locked", 14, { generatedLineup: true }),
+    completedMatch,
   ];
+  // Mirrors the server's testing switch for the fictional review world only. Location is still
+  // requested by the client and the response discloses that the radius was not verified.
+  state.checkInGeofenceBypass = true;
   state.squads.push({
     id: fixtureId(6, 2),
     timezone: TIMEZONE,
-    name: "Friday Night FC",
-    handle: "friday-night-fc",
+    name: DEMO_SECOND_SQUAD_NAME,
+    handle: "eastside-united",
+    crest: DEMO_SECOND_SQUAD_CREST,
     createdBy: players[1]?.id ?? state.currentUserId,
     memberIds: players.slice(0, 6).map((player) => player.id),
     memberRoles: {
@@ -555,6 +704,7 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
           id: primarySquad.id,
           name: primarySquad.name,
           handle: primarySquad.handle,
+          crest: primarySquad.crest,
           memberCount: primarySquad.memberIds.length,
         },
         invitedByName: players.find((player) => player.id === state.currentUserId)?.displayName

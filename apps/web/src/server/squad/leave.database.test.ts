@@ -355,9 +355,13 @@ describe("leaveSquad against a real database", () => {
   });
 
   /**
-   * The guard matches on the handle, so it must not catch an ordinary squad that merely shares
-   * the display name — which is reachable, since `createSquad` only rejects a *handle* collision
-   * and CV-45 records that the app name leaked into squad data in the first place.
+   * **Kept after the guard it was written for was removed**, because what it asserts is still
+   * worth asserting: an ordinary squad that merely shares the legacy display name behaves like
+   * any other squad. That is reachable — `createSquad` only rejects a *handle* collision, and
+   * CV-45 records that the app name leaked into squad data in the first place.
+   *
+   * Its previous wording — *"the guard matches on the handle, so it must not catch…"* — described
+   * a guard that no longer exists and read as current. Corrected 2026-08-31.
    */
   it("still lets somebody leave an ordinary squad named the same thing", async () => {
     const leaver = await seedUser("Namesake");

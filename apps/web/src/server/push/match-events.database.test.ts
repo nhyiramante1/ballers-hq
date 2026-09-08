@@ -1,4 +1,5 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
+import { eq } from "drizzle-orm";
 import {
   matchPlayers,
   matches,
@@ -14,6 +15,7 @@ import type { ApnsSender, PushNotification } from "./apns";
 import {
   notifyGuestRequest,
   notifyHostTransferred,
+  notifyLineupFinalized,
   notifyLineupReleased,
   notifyMatchCancelled,
   notifyMatchCreated,
@@ -140,7 +142,7 @@ describe("transactional match notifications against a real database", () => {
     });
   });
 
-  it("sends lineup release and update copy only to the supplied opted-in players", async () => {
+  it("sends lineup finality and revision copy only to the supplied opted-in players", async () => {
     const { host, optedOut, match } = await seededMatch();
     const fake = sender();
 
@@ -149,7 +151,53 @@ describe("transactional match notifications against a real database", () => {
 
     expect(fake.calls.map((call) => call.tokens)).toEqual([["token-Host"], ["token-Host"]]);
     expect(fake.calls.map((call) => call.notification.title))
-      .toEqual(["Lineup is ready", "Your lineup changed"]);
+      .toEqual(["Your lineup is final", "Your final lineup changed"]);
+  });
+
+  /**
+   * CV-137. `generateAutomaticLineupOnLock` never called anything, so this row is the gap
+   * closing rather than a regression guard on existing behaviour.
+   */
+  describe("notifyLineupFinalized", () => {
+    it("tells every confirmed, opted-in player once an auto match has a generated lineup", async () => {
+      const { host, optedOut, match } = await seededMatch();
+      await harness.db.update(matches)
+        .set({ teamMode: "auto", lineupGeneratedAt: new Date() })
+        .where(eq(matches.id, match.id));
+      const fake = sender();
+
+      await notifyLineupFinalized(harness.db, fake.send, match.id);
+
+      expect(fake.calls.map((call) => call.tokens)).toEqual([["token-Host"]]);
+      expect(fake.calls[0]?.notification.title).toBe("Your lineup is final");
+      // optedOut is confirmed but has notifications disabled and must not appear.
+      expect(fake.calls[0]?.tokens).not.toContain("token-Quiet");
+    });
+
+    /** The whole point, mutation-checked: a manual match must stay silent even if somehow generated. */
+    it("says nothing for a manual-mode match", async () => {
+      const { match } = await seededMatch();
+      await harness.db.update(matches)
+        .set({ teamMode: "none", lineupGeneratedAt: new Date() })
+        .where(eq(matches.id, match.id));
+      const fake = sender();
+
+      await notifyLineupFinalized(harness.db, fake.send, match.id);
+
+      expect(fake.calls).toHaveLength(0);
+    });
+
+    it("says nothing for an auto match that has not generated a lineup yet", async () => {
+      const { match } = await seededMatch();
+      await harness.db.update(matches)
+        .set({ teamMode: "auto", lineupGeneratedAt: null })
+        .where(eq(matches.id, match.id));
+      const fake = sender();
+
+      await notifyLineupFinalized(harness.db, fake.send, match.id);
+
+      expect(fake.calls).toHaveLength(0);
+    });
   });
 
   it("sends a guest request to the host without pretending the guest has a device", async () => {

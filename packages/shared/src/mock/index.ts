@@ -283,6 +283,10 @@ function toSquad(squad: MockSquad, viewerId: string): Squad {
   return {
     id: squad.id,
     name: squad.name,
+    // Was hardcoded `null` when the field was first added, which silently discarded every crest
+    // on the way out: saving worked, reading did not, and the demo world looked like the save had
+    // failed. Projections that stub a new field to a constant are how that happens.
+    crest: squad.crest ?? null,
     handle: squad.handle,
     memberCount: squad.memberIds.length,
     isArchived: squad.archivedAt !== null,
@@ -308,7 +312,9 @@ function cloneState(seed: MockState): MockState {
   return {
     currentUserId: seed.currentUserId,
     now: new Date(seed.now),
+    checkInGeofenceBypass: seed.checkInGeofenceBypass,
     deletedUserIds: [...seed.deletedUserIds],
+    ratingsRevealedAt: { ...seed.ratingsRevealedAt },
     // Deep-cloned like every other array here, so a test that seeds an invitation cannot leak it
     // into the next test's state.
     squadInvitations: seed.squadInvitations.map((invitation) => ({
@@ -346,10 +352,27 @@ function playerRate(player: MockPlayerFixture | undefined): number {
 function recompute(
   match: MatchDetail,
   players: MockPlayerFixture[],
+  /**
+   * **The squads as they are now, so a match's squad ref cannot go stale — owner-reported
+   * 2026-08-26, "the icon for the squad is still not on the big card".**
+   *
+   * A stored `MatchDetail` carries a `squad` ref that was copied in when the match was made, and
+   * the fixtures share one frozen `FIXTURE_SQUAD_REF` with `crest: null`. Nothing rewrote it, so
+   * setting a crest updated the squad and every match card went on showing initials — the same
+   * squad rendering two different identities on one screen.
+   *
+   * The server does not have this bug because a squad ref there is a join, recomputed on every
+   * read. This is the mock's version of that join, and it belongs beside `players` for the same
+   * reason `players` is here: both are entities a match only *refers* to, and a reference that is
+   * re-derived on read cannot drift from what it points at.
+   */
+  squads: readonly MockSquad[],
   currentUserId: string,
   now: Date,
   /** CV-85: passed rather than closed over, so every caller states which ratings it means. */
   ratings: readonly MockRating[] = [],
+  /** Mirrors `matches.ratingsRevealedAt`, keyed by match id — see the reveal note below. */
+  revealedAt: Readonly<Record<string, string>> = {},
 ): MatchDetail {
   const confirmedPlayers = match.players.filter(countsAsConfirmed);
   const currentPlayer = match.players.find((player) => player.userId === currentUserId);
@@ -381,10 +404,28 @@ function recompute(
       stars: engineScoreToRatingStars(rating.overall),
     }));
 
+  // Falls back to the stored ref rather than inventing one: a match whose squad is missing from
+  // state is a broken fixture, and blanking the name here would hide that behind a nameless card.
+  const currentSquad = squads.find((squad) => squad.id === match.squad.id);
+
   return {
     ...match,
+    squad: currentSquad
+      ? {
+        id: currentSquad.id,
+        name: currentSquad.name,
+        timezone: currentSquad.timezone,
+        crest: currentSquad.crest ?? null,
+      }
+      : match.squad,
     players: match.players.map((player) => {
       const profile = players.find((candidate) => candidate.id === player.userId);
+      /**
+       * **CV-165b removed the mask here, mirroring `toMatchPlayer` — as CV-156 mirrored it in.**
+       * The rule that the demo must hide identities exactly the way production does has not
+       * changed; production stopped hiding them, so this stops too. A mock that kept masking would
+       * be the same divergence CV-156 existed to close, pointing the other way.
+       */
       return {
         ...player,
         displayName: profile ? footballDisplayName(profile) : player.displayName,
@@ -402,7 +443,17 @@ function recompute(
     lineup: { ...match.lineup, isStale: lineupIsStale },
     ratingReceived: receivedRatingResult({
       eligible: ratingResultEligible,
-      revealed: match.status === "settled",
+      /**
+       * **CV-154. Mirrors `matches.ratingsRevealedAt !== null`, which is what the server asks.**
+       *
+       * This was `match.status === "settled"`, and the two are not the same question. Reveal is a
+       * timestamp the server sets on its own schedule; status is where the match is in its
+       * lifecycle. Tying them together made the revealed state **unreachable in the demo** — no
+       * home list renders a settled match — while production revealed on `completed` matches that
+       * Recent shows for 48 hours. The screen was fine; the mock was answering a different
+       * question.
+       */
+      revealed: revealedAt[match.id] !== undefined,
       ratings: receivedRatings,
     }),
     counts: {
@@ -436,6 +487,12 @@ function recompute(
           const row = match.players.find((player) => player.userId === rating.rateeId);
           return row ? [{ playerId: row.id, stars: engineScoreToRatingStars(rating.overall) }] : [];
         }),
+      // Match the HTTP service: once this viewer has rated at least one teammate, Home must stop
+      // presenting the match as untouched. Keeping the fixture's seeded `false` here made the
+      // newly reachable demo route loop back into the same prompt after a successful rating.
+      hasRatedTeammates: ratings.some(
+        (rating) => rating.matchId === match.id && rating.raterId === currentUserId,
+      ),
       canRate:
         match.status === "completed" &&
         currentPlayer?.checkedInAt !== null &&
@@ -530,9 +587,20 @@ function distanceMetres(lat1: number, lng1: number, lat2: number, lng2: number):
   return 6_371_000 * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
 }
 
-export function createMockApi(seed: MockState = createFixtureState()): MockMatchApi {
+type MockApiOptions = {
+  /** Existing rows may carry an old name; reads resolve identity from the live player fixture. */
+  userBlocks?: readonly UserBlock[];
+};
+
+export function createMockApi(
+  seed: MockState = createFixtureState(),
+  options: MockApiOptions = {},
+): MockMatchApi {
   const moderationReports: ModerationReport[] = [];
-  const blockedUsers: UserBlock[] = [];
+  const blockedUsers: Array<Omit<UserBlock, 'displayName'>> = (options.userBlocks ?? []).map((block) => ({
+    blockedUserId: block.blockedUserId,
+    createdAt: block.createdAt,
+  }));
   const state = cloneState(seed);
   let idCounter = 0;
 
@@ -574,7 +642,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
   }
 
   function updated(match: MatchDetail): MatchDetail {
-    const result = recompute(match, state.players, state.currentUserId, state.now, state.ratings);
+    const result = recompute(match, state.players, state.squads, state.currentUserId, state.now, state.ratings, state.ratingsRevealedAt);
     if (
       result.lockedAt === null &&
       result.lineup.generatedAt !== null &&
@@ -707,14 +775,15 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
     async listMatches() {
       return copy(
         state.matches.filter(visibleToCurrentUser).map((match) =>
-          summary(recompute(match, state.players, state.currentUserId, state.now, state.ratings)),
+          summary(recompute(match, state.players, state.squads, state.currentUserId, state.now, state.ratings, state.ratingsRevealedAt)),
         ),
       );
     },
 
     async getMatch(matchId) {
       return copy(recompute(
-        findVisibleMatch(matchId), state.players, state.currentUserId, state.now, state.ratings,
+        findVisibleMatch(matchId), state.players, state.squads, state.currentUserId, state.now, state.ratings,
+        state.ratingsRevealedAt,
       ));
     },
 
@@ -737,7 +806,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
     async getPublicMatch(slug) {
       return copy(
         publicMatch(
-          recompute(findBySlug(slug), state.players, state.currentUserId, state.now, state.ratings),
+          recompute(findBySlug(slug), state.players, state.squads, state.currentUserId, state.now, state.ratings, state.ratingsRevealedAt),
           state,
           state.currentUserId,
         ),
@@ -796,7 +865,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
         // The real create endpoint publishes in the same transaction. Keeping the mock
         // aligned prevents UI work from succeeding against an unreachable draft state.
         status: "filling",
-        squad: { id: squad.id, name: squad.name, timezone: squad.timezone },
+        squad: { id: squad.id, name: squad.name, timezone: squad.timezone, crest: squad.crest ?? null },
         hostId: host.id,
         venue: selectedVenue,
         kickoffAt: input.kickoffAt,
@@ -864,7 +933,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
 
       let rosterPlayer = currentRosterPlayer(match);
       const alreadyConfirmed = rosterPlayer !== undefined && countsAsConfirmed(rosterPlayer);
-      const confirmed = recompute(match, state.players, state.currentUserId, state.now).counts
+      const confirmed = recompute(match, state.players, state.squads, state.currentUserId, state.now).counts
         .confirmed;
       if (
         rsvpCountsAsConfirmed(input.rsvp) &&
@@ -1074,21 +1143,24 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       if (state.now < opensAt || state.now > closesAt) {
         throw new ApiClientError("outside_checkin_window", "Check-in is not open");
       }
-      if (input.accuracyM === null || input.accuracyM > match.venue.checkinRadiusM) {
-        throw new ApiClientError(
-          "checkin_location_inaccurate",
-          "Location is not precise enough to verify check-in",
-        );
-      }
-      if (
-        distanceMetres(input.lat, input.lng, match.venue.lat, match.venue.lng) >
-        match.venue.checkinRadiusM
-      ) {
-        throw new ApiClientError("outside_checkin_radius", "Too far from the venue");
+      const verificationSkipped = state.checkInGeofenceBypass === true;
+      if (!verificationSkipped) {
+        if (input.accuracyM === null || input.accuracyM > match.venue.checkinRadiusM) {
+          throw new ApiClientError(
+            "checkin_location_inaccurate",
+            "Location is not precise enough to verify check-in",
+          );
+        }
+        if (
+          distanceMetres(input.lat, input.lng, match.venue.lat, match.venue.lng) >
+          match.venue.checkinRadiusM
+        ) {
+          throw new ApiClientError("outside_checkin_radius", "Too far from the venue");
+        }
       }
       rosterPlayer.checkedInAt = state.now.toISOString();
       rosterPlayer.attendance = state.now <= kickoff ? "present" : "late";
-      return { ...updated(match), checkInVerificationSkipped: false };
+      return { ...updated(match), checkInVerificationSkipped: verificationSkipped };
     },
 
     /**
@@ -1389,21 +1461,28 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
     },
 
     async listUserBlocks() {
-      return copy(blockedUsers);
+      return copy(blockedUsers.flatMap((block) => {
+        const blockedPlayer = state.players.find((player) => player.id === block.blockedUserId);
+        return blockedPlayer ? [{ ...block, displayName: blockedPlayer.displayName }] : [];
+      }));
     },
 
     async blockUser(userId) {
       if (userId === state.currentUserId) {
         throw new ApiClientError("validation_failed", "You cannot block yourself");
       }
-      if (!state.players.some((player) => player.id === userId)) {
+      const blockedPlayer = state.players.find((player) => player.id === userId);
+      if (!blockedPlayer) {
         throw new ApiClientError("not_found", "Player not found");
       }
       const existing = blockedUsers.find((block) => block.blockedUserId === userId);
-      if (existing) return copy(existing);
-      const block = { blockedUserId: userId, createdAt: state.now.toISOString() };
+      if (existing) return copy({ ...existing, displayName: blockedPlayer.displayName });
+      const block = {
+        blockedUserId: userId,
+        createdAt: state.now.toISOString(),
+      };
       blockedUsers.push(block);
-      return copy(block);
+      return copy({ ...block, displayName: blockedPlayer.displayName });
     },
 
     async unblockUser(userId) {
@@ -1433,6 +1512,19 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       return copy(summary);
     },
 
+    /**
+     * **CV-165. Blocked people stay in the list.**
+     *
+     * The CV-156 rework excluded them here to match a confirmation alert that promised you would
+     * no longer see each other. **The alert was the thing that was wrong.** Excluding made
+     * unblocking unreachable — the profile is the only screen that reads `listUserBlocks` — and it
+     * made a squad of eight report seven, which the owner reported as a lie because it is one.
+     *
+     * **The mock only ever models the viewer's own blocks**, so every filter it had was the
+     * blocker's direction and all of it goes. The server keeps the opposite direction, where
+     * someone who blocked *you* stays hidden; there is no fixture concept for that here, and
+     * inventing one would be mock behaviour with no server counterpart.
+     */
     async listPlayers(squadId?: string) {
       if (squadId) {
         const squad = state.squads.find((candidate) => candidate.id === squadId);
@@ -1448,9 +1540,9 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
           }) => player));
       }
       return copy(
-        state.players.filter((player) => player.visibility === "public" ||
+        state.players.filter((player) => (player.visibility === "public" ||
           player.id === state.currentUserId || state.squads.some((squad) =>
-            squad.archivedAt === null && squad.memberIds.includes(state.currentUserId) && squad.memberIds.includes(player.id)))
+            squad.archivedAt === null && squad.memberIds.includes(state.currentUserId) && squad.memberIds.includes(player.id))))
         .map(({
           history: _history,
           matchNotificationsEnabled: _preference,
@@ -1535,6 +1627,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
           id: squad.id,
           name: squad.name,
           handle: squad.handle,
+          crest: squad.crest ?? null,
           memberCount: squad.memberIds.length,
         }));
     },
@@ -1562,6 +1655,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
           id: squad.id,
           name: squad.name,
           handle: squad.handle,
+          crest: squad.crest ?? null,
           memberCount: squad.memberIds.length,
         }));
     },
@@ -1603,6 +1697,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
         visibility: "public" as const,
         visibilityChangedBy: null,
         visibilityChangedAt: null,
+        crest: input.crest ?? null,
         // Mirrors the server: the offer is resolved rather than trusted, so the mock cannot
         // hold a zone the real one would have rejected.
         timezone: resolveSquadTimeZone(input.timezone),
@@ -1628,6 +1723,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       if (normalizeSquadHandle(name) === "") {
         throw new ApiClientError("validation_failed", "That name has no letters or numbers in it");
       }
+      if (parsed.data.crest !== undefined) squad.crest = parsed.data.crest ?? null;
       squad.name = name;
       return toSquad(squad, state.currentUserId);
     },
@@ -1705,6 +1801,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
             id: squad.id,
             name: squad.name,
             handle: squad.handle,
+            crest: squad.crest ?? null,
             memberCount: squad.memberIds.length,
           },
           invitedByName: state.players.find((p) => p.id === state.currentUserId)?.displayName
@@ -1743,6 +1840,12 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
       if (!squad.memberIds.includes(state.currentUserId)) {
         throw new ApiClientError("not_a_squad_member", "You are not in this squad");
       }
+      /**
+       * **CV-165 reverses CV-156 here.** The rework filtered this list to honour an alert that
+       * promised you would no longer see each other. That promise is gone, and this filter with
+       * it: **a squad's member list is its membership**, and hiding a row you blocked is what made
+       * the count disagree with CV-157's authoritative total.
+       */
       return mockSquadMembers(state, squad);
     },
 
@@ -1803,6 +1906,7 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
               id: squad.id,
               name: squad.name,
               handle: squad.handle,
+              crest: squad.crest ?? null,
               memberCount: squad.memberIds.length,
             },
           }];
@@ -1877,6 +1981,33 @@ export function createMockApi(seed: MockState = createFixtureState()): MockMatch
 
       squad.memberIds = squad.memberIds.filter((id) => id !== state.currentUserId);
       const remaining = new Set(squad.memberIds);
+
+      /**
+       * **CV-139. The succession rule, which this mock did not have at all.**
+       *
+       * Owner-reported as *"leaving a one member squad should delete the squad"*, and the report
+       * came from the preview — because **the server has done this since CV-67 and the mock never
+       * did**. `removeSquadMembershipLocked` archives a squad whose last member leaves, and every
+       * discovery query filters `isNull(squads.archivedAt)`, so on the real API the squad stops
+       * being searchable and joinable the moment it empties. Here it stayed fully alive: a
+       * zero-member squad still listed in search, still offering a Join button.
+       *
+       * **Archived rather than removed from `state.squads`, because that is what the server
+       * does and this file's whole contract is to agree with it.** Deleting the row is not
+       * available to the server either — `matches.squadId` references it, and a played match is
+       * history the brief says never moves when membership changes. An archived squad is
+       * functionally gone: hidden from search, refused on join. What it is not is erased.
+       *
+       * The owner succession is mirrored for the same reason. `memberIds` order stands in for
+       * the server's `joinedAt` ordering — a declared difference, like the reliability one
+       * above: which specific member inherits is not something any screen asserts.
+       */
+      const successor = squad.memberIds[0];
+      if (successor === undefined) {
+        squad.archivedAt ??= state.now.toISOString();
+      } else if (!squad.memberIds.includes(squad.createdBy)) {
+        squad.createdBy = successor;
+      }
 
       const transferred: LeaveSquadOutcome["transferred"] = [];
       const cancelled: LeaveSquadOutcome["cancelled"] = [];

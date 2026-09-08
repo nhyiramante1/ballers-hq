@@ -7,19 +7,24 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { SquadSelector } from '@/components/squad/squad-selector';
 import { ActionButton } from '@/components/ui/action-button';
+import { BackButton } from '@/components/ui/back-button';
 import { Avatar } from '@/components/ui/avatar';
 import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
+import { BlockedMark } from '@/components/player/blocked-mark';
 import { PlayerBadge } from '@/components/player/player-badge';
 import { showsFoundingBadge } from '@/view-models/founding-member';
 import { SquadRoleMark } from '@/components/player/squad-role-mark';
 import { Screen } from '@/components/ui/screen';
 import { Radius, Spacing } from '@/constants/theme';
+import { useBlockedIds } from '@/hooks/use-blocked-ids';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
 import { readSelectedSquad, writeSelectedSquad } from '@/lib/selected-squad-store';
 import { resolveSelectedSquad, showsSquadSwitcher } from '@/view-models/selected-squad';
 import { tabScreenState } from '@/view-models/tab-screen-state';
 import { squadNameRefusal } from '@campus-ball/shared/squad';
+import type { SquadCrestChoice } from '@campus-ball/shared/contract';
+import { SquadCrestPicker } from '@/components/squad/squad-crest';
 
 export function manageSquadForegroundState({
   loading,
@@ -37,6 +42,28 @@ export function manageSquadForegroundState({
     signedOut: false,
     hasError,
   });
+}
+
+/**
+ * Keep one membership total on screen, always from the squad membership query.
+ *
+ * The maintenance roster is privacy-filtered: a block hides both people from each other's
+ * roster, even though both remain squad members. Its array length therefore cannot describe the
+ * squad total. With multiple squads the selector already renders `Squad.memberCount`; with one
+ * squad the selector is hidden, so this line carries that same authoritative count instead.
+ */
+export function manageSquadMembershipSummary({
+  memberCount,
+  viewerRole,
+  switcherVisible,
+}: {
+  memberCount: number;
+  viewerRole: Squad['viewerRole'];
+  switcherVisible: boolean;
+}): string {
+  const role = `You are ${viewerRole}`;
+  if (switcherVisible) return role;
+  return `${memberCount} ${memberCount === 1 ? 'member' : 'members'} · ${role}`;
 }
 
 export function ManageProfileButton({ displayName, onPress }: {
@@ -76,8 +103,16 @@ export function RemoveMemberButton({ confirming, disabled, onPress }: {
   );
 }
 
+/** Two crests are the same when the shape and both colours are. Null equals null. */
+function sameCrest(a: SquadCrestChoice | null, b: SquadCrestChoice | null): boolean {
+  if (a === null || b === null) return a === b;
+  return a.id === b.id && a.primary === b.primary && a.secondary === b.secondary;
+}
+
 export default function ManageSquadScreen() {
   const api = useMatchApi();
+  /** CV-165. Blocked people are searchable and listed again; the mark says why an invite will not go. */
+  const blocked = useBlockedIds();
   const theme = useTheme();
   const [squad, setSquad] = useState<Squad | null>(null);
   const [mine, setMine] = useState<Squad[]>([]);
@@ -102,6 +137,7 @@ export default function ManageSquadScreen() {
   const [showAllMembers, setShowAllMembers] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const [squadName, setSquadName] = useState('');
+  const [crestDraft, setCrestDraft] = useState<SquadCrestChoice | null>(null);
   const [showArchive, setShowArchive] = useState(false);
   const [archiveAcknowledged, setArchiveAcknowledged] = useState(false);
   const [pending, setPending] = useState(false);
@@ -116,6 +152,7 @@ export default function ManageSquadScreen() {
     ]);
     setSquad(selected);
     setSquadName(selected.name);
+    setCrestDraft(selected.crest);
     setMembers(roster);
     setPendingInvitations(invitations);
   }, [api]);
@@ -217,6 +254,50 @@ export default function ManageSquadScreen() {
     } finally { setPending(false); }
   }
 
+  /**
+
+   * Saves the crest through the same PATCH the rename uses — see `renameSquadInput`. The name is
+
+   * sent unchanged because the route owns both halves of the squad's identity; sending the crest
+
+   * alone would have meant a second route with an identical permission rule.
+
+   */
+
+  async function saveCrest() {
+
+    if (!squad) return;
+
+    setNotice(null); setError(null); setPending(true);
+
+    try {
+
+      const updated = await api.renameSquad(squad.id, { name: squad.name, crest: crestDraft });
+
+      setSquad(updated);
+
+      // The selector at the top of this screen reads `mine`, not `squad`. Updating only the
+      // latter left the old crest on screen until something else refetched — the save had worked
+      // and looked like it had not. `rename` below already did this; this did not.
+      setMine((current) => current.map((candidate) => candidate.id === updated.id ? updated : candidate));
+
+      setCrestDraft(updated.crest);
+
+      setNotice(updated.crest === null ? 'Crest removed.' : 'Crest saved.');
+
+    } catch (caught) {
+
+      setError(caught instanceof ApiClientError ? caught.message : 'Could not save the crest.');
+
+    } finally {
+
+      setPending(false);
+
+    }
+
+  }
+
+
   async function rename() {
     if (!squad || !squad.isOwner) return;
     const refusal = squadNameRefusal(squadName);
@@ -227,6 +308,7 @@ export default function ManageSquadScreen() {
       const updated = await api.renameSquad(squad.id, { name: squadName.trim() });
       setSquad(updated);
       setSquadName(updated.name);
+      setCrestDraft(updated.crest);
       setMine((current) => current.map((candidate) => candidate.id === updated.id ? updated : candidate));
       setNotice(`Squad renamed to ${updated.name}.`);
     } catch (caught) {
@@ -268,21 +350,28 @@ export default function ManageSquadScreen() {
   const viewerRole = squad?.viewerRole ?? (squad?.isOwner ? 'owner' : 'member');
   const canManageVisibility = viewerRole === 'owner' || viewerRole === 'manager';
   const visibleMembers = showAllMembers ? members : members.slice(0, 4);
+  const switcherVisible = showsSquadSwitcher(mine);
 
   return (
     <Screen>
       <View style={styles.header}>
-        <ActionButton label="Back" tone="secondary" onPress={() => router.back()} />
+        <BackButton />
         <ThemedText type="caption" themeColor="primary">SQUAD MANAGEMENT</ThemedText>
       </View>
       <ThemedText type="title">Manage squad</ThemedText>
       {squad && (
         <>
           {/* Hidden at one squad — CV-79. */}
-          {showsSquadSwitcher(mine) && (
+          {switcherVisible && (
             <SquadSelector squads={mine} selectedId={squad.id} onSelect={(id) => { void chooseSquad(id); }} />
           )}
-          <ThemedText type="small" themeColor="textSecondary">{members.length} members · You are {viewerRole}</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {manageSquadMembershipSummary({
+              memberCount: squad.memberCount,
+              viewerRole,
+              switcherVisible,
+            })}
+          </ThemedText>
         </>
       )}
 
@@ -359,6 +448,14 @@ export default function ManageSquadScreen() {
               {results.map((player) => {
                 const isMember = memberIds.has(player.id);
                 const isInvited = invitedIds.has(player.id);
+                /**
+                 * **CV-165. This is the row the badge exists for.** Before un-excluding, a blocked
+                 * person simply was not in these results; now they are, and without a mark the
+                 * only feedback would be tapping Invite and getting *"This interaction is not
+                 * available"* from `assertDirectInteractionAllowed`. The mark replaces the button
+                 * rather than sitting beside it, because an invite here cannot succeed.
+                 */
+                const isBlocked = blocked.ids.has(player.id);
                 const detail = [
                   player.snapHandle ? `@${player.snapHandle}` : null,
                   player.positions.length > 0 ? player.positions.join(' · ').toUpperCase() : null,
@@ -370,11 +467,13 @@ export default function ManageSquadScreen() {
                       <ThemedText type="smallBold">{player.displayName}</ThemedText>
                       {detail && <ThemedText type="caption" themeColor="textSecondary">{detail}</ThemedText>}
                     </View>
-                    {isMember
-                      ? <ThemedText type="caption" themeColor="primary">MEMBER</ThemedText>
-                      : isInvited
-                        ? <ThemedText type="caption" themeColor="warning">PENDING</ThemedText>
-                        : <ActionButton label="Invite" disabled={pending} onPress={() => { void invite(player); }} />}
+                    {isBlocked
+                      ? <BlockedMark />
+                      : isMember
+                        ? <ThemedText type="caption" themeColor="primary">MEMBER</ThemedText>
+                        : isInvited
+                          ? <ThemedText type="caption" themeColor="warning">PENDING</ThemedText>
+                          : <ActionButton label="Invite" disabled={pending} onPress={() => { void invite(player); }} />}
                   </View>
                 );
               })}
@@ -409,8 +508,15 @@ export default function ManageSquadScreen() {
                   )}
                   <Avatar displayName={member.player.displayName} avatarUrl={member.player.avatarUrl} size="lg" />
                   <View style={[styles.copy, styles.memberCopy]}>
+                    {/*
+                      **CV-165. Same marks row as `PlayerRow`, same reason.** This card and the
+                      squad tab's are the two member lists CV-116 warned must not drift apart, so
+                      the block mark goes where the role mark already sits rather than finding its
+                      own corner here.
+                    */}
                     <View style={styles.nameRow}>
                       <ThemedText style={styles.name}>{member.player.displayName}</ThemedText>
+                      {blocked.ids.has(member.player.id) && <BlockedMark />}
                       <SquadRoleMark role={member.role} />
                     </View>
                     <ThemedText type="small" themeColor="textSecondary">
@@ -529,6 +635,24 @@ export default function ManageSquadScreen() {
                   borderColor: theme.border,
                   backgroundColor: theme.background,
                 }]}
+              />
+              {/*
+                **Beside the name, because a crest is identity in the same sense.** Both are
+                owner-only, both are what a squadmate sees before anything else, and both go
+                through the same PATCH — so putting the crest anywhere else on this screen would
+                have implied a different permission than it has.
+              */}
+              <SquadCrestPicker
+                name={squad.name}
+                value={crestDraft}
+                onChange={setCrestDraft}
+                disabled={pending || squad.isArchived}
+              />
+              <ActionButton
+                label={pending ? 'Saving…' : 'Save crest'}
+                tone="secondary"
+                disabled={pending || squad.isArchived || sameCrest(crestDraft, squad.crest)}
+                onPress={() => { void saveCrest(); }}
               />
               <ActionButton
                 label={pending ? 'Saving…' : 'Save squad name'}

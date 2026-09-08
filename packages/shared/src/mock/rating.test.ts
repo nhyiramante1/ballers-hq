@@ -101,7 +101,16 @@ describe("ratePlayer", () => {
 });
 
 describe("received rating reveal", () => {
-  function world(status: "completed" | "settled", count: number) {
+  /**
+   * **CV-154: `revealed` is its own argument now, because it is its own fact.**
+   *
+   * This used to spell reveal as `status: "settled"`, mirroring a mock that asked the same
+   * question. The server asks `matches.ratingsRevealedAt !== null`, which is independent of
+   * status — and the revealed cases below now use a **completed** match, because that is the
+   * shape a real person reaches: Recent lists completed matches, and no home list shows a
+   * settled one.
+   */
+  function world(status: "completed" | "settled", count: number, revealed = false) {
     const seed = createFixtureState();
     const match = seed.matches.find((entry) => entry.hostId === seed.currentUserId);
     if (!match) throw new Error("Fixture needs a hosted match");
@@ -124,6 +133,7 @@ describe("received rating reveal", () => {
         overall: ratingStarsToEngineScore(value),
       };
     });
+    if (revealed) seed.ratingsRevealedAt[match.id] = match.kickoffAt;
     return { seed, match, raters };
   }
 
@@ -134,13 +144,13 @@ describe("received rating reveal", () => {
   });
 
   it("returns only the insufficient state below three raters", async () => {
-    const { seed, match } = world("settled", 2);
+    const { seed, match } = world("completed", 2, true);
     expect((await createMockApi(seed).getMatch(match.id)).ratingReceived)
       .toEqual({ status: "not_enough" });
   });
 
   it("returns the average and names without pairing a name to a score", async () => {
-    const { seed, match, raters } = world("settled", 3);
+    const { seed, match, raters } = world("completed", 3, true);
     const expectedNames = raters.map((rater) => {
       const profile = seed.players.find((player) => player.id === rater.userId);
       return profile?.displayName ?? "Player";
@@ -153,7 +163,7 @@ describe("received rating reveal", () => {
   });
 
   it("keeps received-rating identities off match-list summaries", async () => {
-    const { seed, match } = world("settled", 3);
+    const { seed, match } = world("completed", 3, true);
     const summary = (await createMockApi(seed).listMatches())
       .find((candidate) => candidate.id === match.id);
     expect(summary).not.toHaveProperty("ratingReceived");

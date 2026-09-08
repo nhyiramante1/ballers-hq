@@ -16,11 +16,38 @@ import { Platform } from 'react-native';
  * makes it available to API requests. This avoids introducing a separate bearer-token
  * authentication mode solely for mobile.
  */
-const secureStorage = storageAdapter(SecureStore);
+/**
+ * **The session cookie must survive a locked phone — owner-reported "I keep getting signed out".**
+ *
+ * `expo-secure-store` defaults to `WHEN_UNLOCKED` keychain accessibility, so every read of the
+ * stored cookie returns `null` while the device is locked. That is the correct default for a
+ * secret only a person at the screen should reach, and the wrong one for a session this app reads
+ * without anybody looking: a push arrives, the notification runtime does its work against the API
+ * while the phone sits locked in a pocket, the cookie reads as absent, the request goes out
+ * unauthenticated, and the 401 that comes back used to be taken as proof the session had ended.
+ * The sign-out was then waiting when the phone was next opened, which is why it felt random and
+ * why nothing the person did seemed to cause it.
+ *
+ * `AFTER_FIRST_UNLOCK` is Apple's answer for exactly this: unreadable until the first unlock after
+ * a reboot, readable by background work from then on. It is a real reduction in protection and a
+ * deliberate one — the alternative is an app that signs you out for locking your phone.
+ *
+ * **This only governs writes.** A cookie already stored by build 13 keeps the accessibility it was
+ * written with until Better Auth next rewrites it, which happens on the next `Set-Cookie` from the
+ * server. The 401 rule in `http-match-api` is what protects the interval, and it protects the case
+ * where the keychain is unreadable for any other reason too.
+ */
+const nativeStorage = {
+  getItem: (key: string) => SecureStore.getItem(key),
+  setItem: (key: string, value: string) =>
+    SecureStore.setItem(key, value, { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK }),
+};
+
+const secureStorage = storageAdapter(nativeStorage);
 const expoAuthPlugin = expoClient({
   scheme: APP_SCHEME,
   storagePrefix: APP_SCHEME,
-  storage: SecureStore,
+  storage: nativeStorage,
 });
 
 export const authClient = createAuthClient({

@@ -13,6 +13,7 @@ vi.mock('@/components/ui/reliability-badge', () => ({
 }));
 
 import { createFixtureState } from '@campus-ball/shared/mock';
+import { BlockedMark } from '@/components/player/blocked-mark';
 import { RosterRow } from './roster-row';
 
 type Button = ReactElement<{ label: string; tone?: string; onPress: () => void }>;
@@ -52,6 +53,29 @@ describe('RosterRow action consequences', () => {
     expect(row.props.accessibilityLabel).toContain('squad manager');
     expect(roles).toContain('manager');
   });
+
+  /**
+   * **CV-165b.** The roster used to answer "is this person blocked" by renaming the row to
+   * *"Blocked player"* and nulling their avatar and rating. That mask is gone — one treatment
+   * everywhere — so the row keeps the real name and carries a mark instead.
+   *
+   * **Both halves are asserted because either alone can regress silently.** A mark with no spoken
+   * label is invisible to VoiceOver, since this row sets `accessibilityLabel` on its container and
+   * that discards every child label; a label with no mark is invisible to everyone else.
+   */
+  it('marks a blocked player without touching their name', () => {
+    const player = createFixtureState().matches[0]?.players.find((candidate) => candidate.isVerified);
+    if (!player) throw new Error('Missing verified player fixture');
+
+    const marked = RosterRow({ player, blocked: true }) as ReactElement<{ accessibilityLabel: string }>;
+    const plain = RosterRow({ player, blocked: false }) as ReactElement<{ accessibilityLabel: string }>;
+
+    expect(marked.props.accessibilityLabel).toContain(`${player.displayName}, blocked`);
+    expect(marked.props.accessibilityLabel).not.toContain('Blocked player');
+    expect(plain.props.accessibilityLabel).not.toContain('blocked');
+    expect(hasType(marked, BlockedMark)).toBe(true);
+    expect(hasType(plain, BlockedMark)).toBe(false);
+  });
 });
 
 function findProps(node: unknown, name: string): unknown[] {
@@ -60,4 +84,12 @@ function findProps(node: unknown, name: string): unknown[] {
   const element = node as ReactElement<Record<string, unknown> & { children?: unknown }>;
   const own = name in element.props ? [element.props[name]] : [];
   return [...own, ...findProps(element.props.children, name)];
+}
+
+/** Whether a component of this type appears anywhere in the returned element tree. */
+function hasType(node: unknown, type: unknown): boolean {
+  if (Array.isArray(node)) return node.some((child) => hasType(child, type));
+  if (node === null || typeof node !== 'object') return false;
+  const element = node as ReactElement<{ children?: unknown }>;
+  return element.type === type || hasType(element.props?.children, type);
 }

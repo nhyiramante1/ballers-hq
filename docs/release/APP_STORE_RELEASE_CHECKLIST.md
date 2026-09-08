@@ -1,8 +1,9 @@
 # Calvin Ballers — public App Store release checklist
 
-**Status:** parked release plan, owner-directed on 2026-08-22. This file is a checklist, not
-authorization to deploy, write production data, spend an EAS build, submit to App Review, or
-release the app. Re-check Apple's live requirements when the release candidate is ready.
+**Status:** **submitted to App Review 2026-08-26** — build 13 (commit `30403e7`), version 1.0.0,
+manual release selected. Apple's own estimate is up to 48 hours. This file stops being a plan for
+getting *to* submission and becomes the list for what still has to happen **after** an approval
+email arrives — most importantly the geofence bypass below, which is deliberately still on.
 
 ## Release decisions already made
 
@@ -11,11 +12,23 @@ release the app. Re-check Apple's live requirements when the release candidate i
 - First public version supports iPhone; the Expo config deliberately sets
   `supportsTablet: false`.
 - Release manually after approval rather than automatically publishing an unobserved build.
-- EAS reported **12 of 15 monthly builds used** on 2026-08-22:
-  - quota slot 13: one consolidated major beta;
-  - quota slot 14: App Store release candidate;
-  - quota slot 15: reserve for a release-blocking device defect or review-required binary fix.
-- Slot 15 is contingency, not a target. A passing slot-14 binary can be submitted directly.
+- **BUILD QUOTA IS NOT THE CONSTRAINT — owner, 2026-09-07: "I have like a solid 10 to 12 builds
+  left this month so we are not build limited."** Read this before reusing any "not worth a build"
+  reasoning from earlier in this document or from the board.
+
+  The plan below was written on 2026-08-22 against **12 of 15 monthly builds used**, leaving three:
+  slot 13 for a consolidated beta, 14 for the release candidate, 15 as the only contingency. **That
+  scarcity is gone**, and it was doing real work in decisions — it is why the hero-card ordering
+  was deferred, why a purpose-string wording fix was declined, and why several items were argued
+  down as "not worth a slot". Those were correct under a three-build budget and are not
+  automatically correct now.
+
+  **What has not changed** is the argument that has nothing to do with quota: *a resubmit binary
+  should be small*. Every change in a build going to App Review is surface nobody has seen on a
+  device, and the device pass is the only gate. Keep build 15 minimal because it faces a reviewer,
+  not because builds are scarce — and put everything else in the build after it, which is now cheap.
+
+  The historical slot numbering below is left as written, because the gates reference it.
 
 The EAS monthly-use number is not the iOS build number. At the time of this decision the
 installed iOS binary was build 11, while EAS counted 12 monthly jobs across the project.
@@ -283,6 +296,24 @@ before the RC      bypass OFF — permanently, and it stays off through Gate 6 a
 **Why this is worth the scheduling effort:** proving the fence during the beta means a failure has a
 whole build cycle to be fixed in. Discovering it at Gate 6 leaves only quota slot 15 — the single
 contingency — to absorb both the fix and a new binary.
+
+**⚠️ What actually happened, 2026-08-26 — this plan changed and the file must say so.** Build 13 was
+Production check-ins require location verification.
+real venue can still complete the check-in flow — see the Notes text in
+`APP_STORE_SUBMISSION_ANSWERS.md` §4, which tells the reviewer exactly that. The on-site proof this
+section describes **has not happened yet.**
+
+**The action this leaves, and it is the single highest-priority item once approval lands:**
+
+- [ ] The moment Apple's approval email arrives — **before release, not after** — set
+      Production check-ins require location verification.
+- [ ] Run the on-site protocol above for real: check in from inside the radius (succeeds, no
+      "recorded without a location check" notice), then from 300 m+ outside it (refused)
+- [ ] Only then release the version manually
+
+Shipping with the bypass still on is the one mistake here with no second chance — a check-in that
+never verifies location contradicts the location justification already given to Apple, and there is
+no way to patch it without a new build and a new review.
 - [ ] Freeze feature work; permit only reviewed release-blocking corrections.
 - [ ] Build from clean, current `origin/main`, record the source commit and use the production
   EAS profile with auto-submit.
@@ -313,7 +344,19 @@ at the time it occurs.
 
 Spend the final slot only if release-candidate testing or App Review identifies a defect that
 requires a new binary. Metadata, privacy-label, screenshot, reviewer-note and server-only fixes
-normally do not justify another EAS build. If build 14 passes, leave slot 15 unused.
+normally do not justify another EAS build.
+
+**Spent, 2026-09-07, and the gate worked as written.** Build 14 was built but **never submitted**,
+so a rebuild cost this slot and no review restart. The trigger was the defect class this gate
+exists for: blocking is enforced in production but the demo records it and shows nothing, and the
+demo is where our own Review Notes send the reviewer — Guideline 1.2, with one App Review
+round-trip already spent. Build 15 also carries CV-154, CV-157 and CV-158, which ride free because
+the slot was being spent anyway.
+
+**~~There is no slot 16 this month.~~ Corrected 2026-09-07:** the owner reports 10–12 builds
+remaining, so build 16 and several after it are available. Build 15's device pass still matters —
+it is the gate on the binary a reviewer sees — but a defect found there is now a rebuild rather
+than a crisis.
 
 ## After approval
 

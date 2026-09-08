@@ -13,7 +13,7 @@ const KICKOFF = '2026-08-22T20:30:00.000Z';
 const CUTOFF = '2026-08-22T18:30:00.000Z';
 const viewer = (rsvp: MatchDetail['viewer']['rsvp']): MatchDetail['viewer'] =>
   ({ isHost: false, rsvp, canCheckIn: false, hasCheckedIn: false, canRate: false, hasRatedTeammates: false, attendance: "unknown", ratingsGiven: [] });
-const squadRef = { id: 'squad-1', name: 'Calvin Ballers', timezone: TIMEZONE };
+const squadRef = { id: 'squad-1', name: 'Calvin Ballers', timezone: TIMEZONE, crest: null };
 const lockedMatch = { status: 'locked' as const, lockedAt: '2026-08-22T12:00:00.000Z', kickoffAt: KICKOFF, viewer: viewer('in'), squad: squadRef };
 
 function player(overrides: Partial<MatchPlayer> = {}): MatchPlayer {
@@ -47,9 +47,48 @@ async function fixtures(): Promise<{ summaries: MatchSummary[]; detail: MatchDet
 const RECENT_NOW = new Date('2026-08-17T12:00:00.000Z');
 
 describe('match view model', () => {
-  it('orders urgent states before later filling matches', async () => {
-    const { summaries } = await fixtures();
-    expect(orderMatches(summaries).map((match) => match.status)).toEqual(['at_risk', 'locked', 'filling', 'filling']);
+  it('puts the soonest published match first even when a later match is locked', () => {
+    const of = (id: string, status: MatchStatus, kickoffAt: string) =>
+      ({ id, status, slug: id, kickoffAt } as unknown as MatchSummary);
+    const soonFilling = of('soon-filling', 'filling', '2026-08-22T20:12:00.000Z');
+    const laterLocked = of('later-locked', 'locked', '2026-08-28T00:00:00.000Z');
+
+    expect(orderMatches([laterLocked, soonFilling]).map((match) => match.id)).toEqual([
+      'soon-filling',
+      'later-locked',
+    ]);
+  });
+
+  it('keeps a hosted draft behind a later published match', () => {
+    const of = (id: string, status: MatchStatus, kickoffAt: string) =>
+      ({ id, status, slug: id, kickoffAt } as unknown as MatchSummary);
+    const draftTonight = of('draft-tonight', 'draft', '2026-08-22T20:00:00.000Z');
+    const calledTomorrow = of('called-tomorrow', 'filling', '2026-08-23T20:00:00.000Z');
+
+    expect(orderMatches([draftTonight, calledTomorrow]).map((match) => match.id)).toEqual([
+      'called-tomorrow',
+      'draft-tonight',
+    ]);
+  });
+
+  it('still returns a draft when no published upcoming match exists', () => {
+    const draft = {
+      id: 'draft',
+      status: 'draft',
+      slug: 'draft',
+      kickoffAt: '2026-08-22T20:00:00.000Z',
+    } as unknown as MatchSummary;
+
+    expect(orderMatches([draft]).map((match) => match.id)).toEqual(['draft']);
+  });
+
+  it('uses match state only to break an identical-kickoff tie within a bucket', () => {
+    const kickoffAt = '2026-08-22T20:00:00.000Z';
+    const of = (id: string, status: MatchStatus) =>
+      ({ id, status, slug: id, kickoffAt } as unknown as MatchSummary);
+
+    expect(orderMatches([of('filling', 'filling'), of('locked', 'locked')]).map((match) => match.id))
+      .toEqual(['locked', 'filling']);
   });
 
   it('drops finished and cancelled matches rather than sorting them last', () => {

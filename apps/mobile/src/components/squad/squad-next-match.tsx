@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { FormationPitch } from '@/components/lineup/formation-pitch';
 import { ThemedText } from '@/components/themed-text';
+import { SquadCrestMark } from '@/components/squad/squad-crest';
 import { kickoffLabel } from '@/components/ui/match-card';
 import { RsvpBadge } from '@/components/ui/rsvp-badge';
 import { StatusPill } from '@/components/ui/status-pill';
@@ -44,9 +45,21 @@ export function SquadNextMatch({
           "who or what is this" — so it labels the card without competing with the pitch name,
           which is still the thing a reader scans for.
         */}
-        <ThemedText type="caption" themeColor="primary" numberOfLines={1}>
-          {match.squad.name.toUpperCase()}
-        </ThemedText>
+        {/*
+          **The crest rides with the squad name, on this card only — owner 2026-08-26.** Not on the
+          compact rows: those are a scannable list where a second graphic per line competes with
+          the venue, and the squad name already disambiguates them. This is the one card big enough
+          for a squad to have a face on it.
+
+          Small and beside the label rather than above it, so a squad with no crest loses nothing —
+          `SquadCrestMark` renders initials, and the row keeps its shape either way.
+        */}
+        <View style={styles.squadLine}>
+          <SquadCrestMark name={match.squad.name} crest={match.squad.crest} size={22} />
+          <ThemedText type="caption" themeColor="primary" numberOfLines={1} style={styles.squadName}>
+            {match.squad.name.toUpperCase()}
+          </ThemedText>
+        </View>
         <ThemedText type="section">{match.venue.name}</ThemedText>
         <ThemedText themeColor="textSecondary">{kickoffLabel(match.kickoffAt, match.squad.timezone)}</ThemedText>
       </View>
@@ -86,6 +99,8 @@ function FormationTurnout({ counts }: { counts: MatchCounts }) {
 const styles = StyleSheet.create({
   card: { gap: Spacing.three, borderWidth: 1, borderRadius: Radius.lg, padding: Spacing.three, overflow: 'hidden' },
   topLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  squadLine: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  squadName: { flexShrink: 1, minWidth: 0 },
   heading: { gap: Spacing.one },
   turnout: {
     minHeight: 58,

@@ -93,6 +93,7 @@ describe("multi-squad match creation against a real database", () => {
         expect(created.squad).toEqual({
           id: selected.id,
           name: selected.name,
+          crest: null,
           timezone: "America/Detroit",
         });
     const rows = await harness.db.select().from(matches);

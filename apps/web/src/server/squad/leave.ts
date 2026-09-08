@@ -168,30 +168,23 @@ export async function leaveSquad(
 
   return db.transaction(async (tx) => {
     /**
-     * **The legacy squad cannot be left — CV-67.**
+     * **The legacy squad *can* be left, and CV-67's guard that said otherwise is gone.**
      *
-     * Migration 0001 backfills every pre-squads player and match onto it, and `visibleToViewer`
-     * admits a match by squad, by roster or by hosting. So leaving it hides **every match you
-     * are not personally on** — on today's data, where one squad holds everybody, that empties
-     * the home screen down to your own games. The person would experience it as the app losing
-     * their squad's history.
+     * A long docblock stood here describing that guard — why the legacy squad could not be left,
+     * why it matched on the handle rather than the name, why it threw `validation_failed`. **None
+     * of it was true any more.** The guard was removed deliberately once joining became explicit,
+     * and `leave.database.test.ts` pins the behaviour that replaced it in a test named *"lets a
+     * member leave the original squad now that joining is explicit"*.
      *
-     * **It was unreachable until tonight and is not any more.** Nothing rendered a leave control,
-     * so the hazard was theoretical; the squad surface is what gives it a button, which is why
-     * the guard lands before the control rather than after it.
+     * Deleted rather than rewritten. It described a rule this function does not apply, sitting
+     * directly above the code that does not apply it, and it read as current — which is worse than
+     * no comment, because it is the kind a reader trusts. **Found on 2026-08-31 by asserting the
+     * dead rule in a test and watching it fail**; the same claim had by then been repeated into
+     * two other files as fact.
      *
-     * **Resolved by handle, not by name.** `LEGACY_SQUAD_HANDLE` is derived from
-     * `LEGACY_SQUAD_NAME` and migration 0001 contains the same string as a SQL literal, with
-     * `legacy-squad.test.ts` pinning the two together. Matching on the display name would break
-     * the day CV-45's rename happens, which is the whole distinction that row exists to record:
-     * the name is mutable data, the handle is an identifier.
-     *
-     * **`validation_failed` rather than a dedicated code.** `squad_leave_blocked` was drafted and
-     * dropped by the owner on 2026-08-16, because at the time nothing could throw it — leaving
-     * was self-service and the host case resolved by transfer-or-cancel. **This is the case that
-     * makes that reasoning expire**, but `contract.ts` is frozen and a new code buys a better
-     * name for a refusal that already reads clearly. Worth revisiting if a second reason to
-     * refuse a leave ever appears.
+     * If a reason to refuse a leave ever returns, the note worth keeping from the old text is
+     * that `contract.ts` has no dedicated code for it: `squad_leave_blocked` was drafted and
+     * dropped by the owner on 2026-08-16.
      */
     const departure = await removeSquadMembershipLocked(tx, { ...args, now });
     const { remainingMemberIds } = departure;

@@ -14,6 +14,7 @@ import { MatchRowCompact } from '@/components/ui/match-row-compact';
 import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
 import { Screen } from '@/components/ui/screen';
 import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
+import { useBlockedIds } from '@/hooks/use-blocked-ids';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { createRefreshTracker } from '@/hooks/use-match-refresh';
 import { useTheme } from '@/hooks/use-theme';
@@ -37,6 +38,8 @@ type SquadView = 'overview' | 'members';
 export default function SquadScreen() {
   const api = useMatchApi();
   const theme = useTheme();
+  /** CV-165. Blocked squad members stay listed; the mark is what explains why. */
+  const blocked = useBlockedIds();
   const [members, setMembers] = useState<SquadMember[]>([]);
   const [matches, setMatches] = useState<MatchDetail[]>([]);
   const [mine, setMine] = useState<Squad[]>([]);
@@ -60,7 +63,9 @@ export default function SquadScreen() {
     try {
       const squads = await api.listMySquads();
       const stored = await readSelectedSquad();
-      const selected = resolveSelectedSquad(squads, selectedId ?? stored);
+      // Both values, in that order, decided inside `resolveSelectedSquad` — see its docblock for
+      // why this call site is not allowed to compose them itself any more.
+      const selected = resolveSelectedSquad(squads, stored, selectedId);
       const [loadedMembers, summaries, viewer] = await Promise.all([
         selected ? api.listSquadMembers(selected.id) : Promise.resolve([]),
         api.listMatches(),
@@ -89,10 +94,13 @@ export default function SquadScreen() {
   }, [api, selectedId]);
 
   const choose = useCallback(async (squadId: string) => {
-    setSelectedId(squadId);
+    // **Persist before adopting.** `load` re-runs on `selectedId` and now treats the store as the
+    // authority, so setting the state first would send it to read a store that still held the
+    // previous squad — and it would resolve straight back to it.
+    await writeSelectedSquad(squadId);
     setShowAllUpcoming(false);
     setShowAllRecent(false);
-    await writeSelectedSquad(squadId);
+    setSelectedId(squadId);
   }, []);
 
   useFocusEffect(useCallback(() => {
@@ -321,7 +329,7 @@ export default function SquadScreen() {
           ) : (
             <View style={styles.list}>
               {roster.map((player) => (
-                <PlayerRow key={player.id} player={player} squadRole={roles.get(player.id)} />
+                <PlayerRow key={player.id} player={player} squadRole={roles.get(player.id)} blocked={blocked.ids.has(player.id)} />
               ))}
             </View>
           )}

@@ -6,10 +6,16 @@ import { BallMark } from "@/components/brand/ball-mark";
 import { PitchBackdrop } from "@/components/brand/pitch-backdrop";
 import { PublicFooter } from "./public-footer";
 
-export function PolicyShell({ eyebrow, title, intro, children }: {
+/**
+ * `updated` defaults to the date the original three policies took effect, so they keep saying what
+ * they have always said. A page written later passes its own — a shared constant would have made
+ * every page claim a revision date none of them actually had.
+ */
+export function PolicyShell({ eyebrow, title, intro, updated = "August 22, 2026", children }: {
   eyebrow: string;
   title: string;
   intro: string;
+  updated?: string;
   children: ReactNode;
 }) {
   return (
@@ -24,6 +30,7 @@ export function PolicyShell({ eyebrow, title, intro, children }: {
           <Link className="hover:text-foreground" href="/privacy">Privacy</Link>
           <Link className="hover:text-foreground" href="/support">Support</Link>
           <Link className="hover:text-foreground" href="/community-standards">Standards</Link>
+          <Link className="hover:text-foreground" href="/copyright">Copyright</Link>
         </nav>
       </header>
       <main className="mx-auto flex w-full max-w-[68ch] flex-1 flex-col gap-10 px-6 pb-20 pt-8 text-[1.035rem] leading-[1.72] text-foreground">
@@ -31,7 +38,7 @@ export function PolicyShell({ eyebrow, title, intro, children }: {
           <p className="label-caps">{eyebrow}</p>
           <h1 className="text-4xl font-bold leading-tight tracking-tight sm:text-5xl">{title}</h1>
           <p className="text-lg text-foreground-muted">{intro}</p>
-          <p className="text-sm text-foreground-muted">Effective and last updated: August 22, 2026</p>
+          <p className="text-sm text-foreground-muted">Effective and last updated: {updated}</p>
         </header>
         <div className="flex flex-col gap-9">{children}</div>
       </main>

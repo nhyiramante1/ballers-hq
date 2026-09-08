@@ -1,5 +1,5 @@
 import type { LineupAssignment, LineupSlot } from "../contract";
-import { START_RATING, type Position, type Team } from "../types";
+import { POSITION, START_RATING, type Position, type Team } from "../types";
 
 export type LineupCandidate = {
   playerId: string;
@@ -30,11 +30,134 @@ function playerRating(player: LineupCandidate): number {
   return player.rating ?? START_RATING;
 }
 
+/**
+ * **Positions sit on a line, and the old cost did not know it — CV-167.**
+ *
+ * **Owner, device pass:** *"generate balanced lineup always puts the fwd in goal, even when I move
+ * the fwd to the fwd position it would always move him to goal."*
+ *
+ * The balancer was never wrong; **this function was.** It returned a flat `3` for every position a
+ * player had not listed, so *striker in goal* and *defender in goal* were priced identically. Once
+ * they tie, putting the defender in goal is strictly worse arithmetic — it displaces two other
+ * players for no gain — so the greedy pass and the swap pass both correctly refused it, and the
+ * striker stayed in goal. **An optimal solver for the wrong cost function.**
+ *
+ * `POSITION` is already declared in football order — `gk · def · mid · fwd` — so the distance
+ * between two positions along it is a real measure of how far somebody has been moved. A defender
+ * in goal has moved one step; a striker in goal has moved three, which is the largest displacement
+ * the game has.
+ *
+ * **Squared, because linear is not enough, and that is arithmetic rather than taste.** The
+ * alternative to one player moving three steps is three players each moving one. Linear distance
+ * prices those the same (`3 = 1+1+1`), so the tie the owner reported would survive in a new form.
+ * Squaring makes the far move dearer than any number of near ones — `9 > 3` — which is what makes
+ * the rotation win.
+ *
+ * **`1 +` so that a declared secondary always beats an undeclared neighbour.** Without it, a
+ * player listing `[fwd, mid]` would find `def` exactly as cheap as the `mid` they actually asked
+ * for. Declaring a position has to be worth something:
+ *
+ * ```
+ * 0  primary        1  secondary        2  one step off        5  two steps        10  three steps
+ * ```
+ *
+ * **This is a redistribution, not an inflation, which is why `POSITION_COST_WEIGHT` stays at 2.**
+ * The common case — a near miss — got *cheaper* than the old flat `3`; only the extreme got dear.
+ * A uniform increase would have quietly re-tuned the rating-versus-position trade in `proposal`,
+ * and the owner asked for a goalkeeper, not a different idea of a fair team.
+ */
 function preferenceCost(player: LineupCandidate, position: Position): number {
+  // Neutral, not bad everywhere: someone who has stated nothing is not being displaced by anything.
   if (player.positions.length === 0) return 1;
   if (player.positions[0] === position) return 0;
   if (player.positions[1] === position) return 1;
-  return 3;
+  const target = POSITION.indexOf(position);
+  const nearest = Math.min(
+    ...player.positions.map((listed) => Math.abs(POSITION.indexOf(listed) - target)),
+  );
+  return 1 + nearest * nearest;
+}
+
+/**
+ * **Where one assigned player is drawn on the pitch, as percentages of it.**
+ *
+ * Extracted from `formation-pitch.tsx` on 2026-08-26 so the web formation view computes the
+ * *identical* layout rather than growing a second implementation. Two renderers each doing their
+ * own trigonometry is how the same lineup ends up looking like two different formations, and the
+ * numbers below carry measured reasoning that would not survive being retyped.
+ *
+ * **Percentages, not units.** React Native wants a `DimensionValue` string and the DOM wants a CSS
+ * length; neither belongs in shared code. The renderer formats — this only decides where.
+ *
+ * **A structural shape, not `MatchPlayer`.** The math needs an identity, a side, a line and an
+ * ordinal, and nothing else. Taking the contract type instead would drag the whole player record
+ * into a pure geometry function and make it untestable without building a full roster.
+ */
+export type LineupMarker = {
+  id: string;
+  team: Team;
+  position: Position;
+  ordinal: number;
+};
+
+/**
+ * How far across its line a marker sits, 0–100.
+ *
+ * A lone player owns the centre of their positional line. Width only communicates a partnership
+ * (or larger line), so applying it to one player made a false formation.
+ *
+ * Each line owns a different natural width: midfield is narrowest, forwards sit farther out, and
+ * defenders form the widest base. Larger rows expand in measured steps while the fixed marker box
+ * remains the collision unit.
+ */
+export function lineupMarkerX(index: number, rowSize: number, position: Position): number {
+  if (rowSize === 1) return 50;
+  const pairHalfWidth: Record<Position, number> = { gk: 14, def: 24, mid: 12, fwd: 19 };
+  const expansion: Record<Position, number> = { gk: 8, def: 6, mid: 12, fwd: 8 };
+  const halfWidth = Math.min(36, pairHalfWidth[position] + Math.max(0, rowSize - 2) * expansion[position]);
+  return 50 - halfWidth + (index / (rowSize - 1)) * halfWidth * 2;
+}
+
+/**
+ * How far down the pitch a line sits, 0–100. Team `b` occupies the upper half; `a` mirrors it.
+ *
+ * These compact bands make each side read as a unit while retaining a full marker box between
+ * neighbouring positional lines at the 390px review width.
+ *
+ * **Re-centred 2026-08-24 to follow the rebalanced drop bands in `lineup/[id].tsx`.** Those bands
+ * moved (gk 11%→7%, the space going to mid and fwd), and `def` at 23.5 was left half a point from
+ * the bottom edge of a band ending at 24 — drawn as if it were spilling into midfield. Every marker
+ * now sits at least 2 points inside its own band.
+ *
+ * `gk` is the one that is *not* its band's centre. Centring it would put it at 5.5, and since the
+ * vertical value is the marker's *middle* (the renderer offsets by half the marker height), a roomy
+ * 58px box would then start 1.4px from the top of the pitch and clip. 7 keeps ~10px of clearance.
+ * The minimum gap between neighbouring lines rises to 61px, so the promise the first sentence makes
+ * still holds — by more than it did before.
+ */
+export function lineupMarkerY(team: Team, position: Position): number {
+  const upper: Record<Position, number> = { gk: 7, def: 18, mid: 31, fwd: 43.5 };
+  return team === "b" ? upper[position] : 100 - upper[position];
+}
+
+/**
+ * The full placement for one marker among its peers.
+ *
+ * Position within the line comes from `ordinal` order, so two renderers given the same roster
+ * always agree on who stands where — the ordering is the lineup's, not the array's.
+ */
+export function lineupMarkerCoordinates(
+  marker: LineupMarker,
+  peers: readonly LineupMarker[],
+): { xPercent: number; yPercent: number } {
+  const row = peers
+    .filter((candidate) => candidate.team === marker.team && candidate.position === marker.position)
+    .sort((left, right) => left.ordinal - right.ordinal);
+  const index = Math.max(0, row.findIndex((candidate) => candidate.id === marker.id));
+  return {
+    xPercent: lineupMarkerX(index, row.length, marker.position),
+    yPercent: lineupMarkerY(marker.team, marker.position),
+  };
 }
 
 /** A formation that scales from tiny-sided games without fixing the product to 4-3-3. */
@@ -156,4 +279,140 @@ export function balanceLineup(candidates: readonly LineupCandidate[]): LineupAss
   }
 
   return current.assignments.sort((left, right) => left.playerId.localeCompare(right.playerId));
+}
+
+/** One side's rating strength, as both the total the solver optimises and the per-head figure people read. */
+export type TeamStrength = {
+  size: number;
+  /** Sum of ratings. This is the quantity `proposal` balances. */
+  total: number;
+  /** `total / size`, or `null` for an empty side. What a person compares when they eyeball a lineup. */
+  average: number | null;
+};
+
+export type LineupBalance = {
+  a: TeamStrength;
+  b: TeamStrength;
+  /** `|totalA - totalB|` — how far from balanced the split actually landed, in the solver's own terms. */
+  ratingGap: number;
+  /** `|sizeA - sizeB|`. Non-zero means the two readings below genuinely disagree. */
+  sizeGap: number;
+  /**
+   * Whether equal-ish totals are deliberately leaving the shorter side stronger per player.
+   * True exactly when the sides differ in size — see the decision note on `lineupBalance`.
+   */
+  unevenSides: boolean;
+};
+
+/**
+ * **What "balanced" means when the sides are not the same size — CV-168, decided here.**
+ *
+ * **Owner, on a nine-player match:** *"by ratings this doesn't seem like a balanced lineup?"*
+ *
+ * ```
+ * white  n=4  84 90 86 88     sum 348  avg 87.0
+ * green  n=5  78 76 80 82 80  sum 396  avg 79.2
+ * ```
+ *
+ * ### The metric stays as the sum, and this is the argument
+ *
+ * **Equal sums across uneven sides deliberately leaves the shorter side stronger per player, and
+ * that is the correct handicap rather than a side effect.** Four players who must cover the same
+ * pitch as five need to be individually better; anyone who has picked teams in a park does this by
+ * instinct. Balancing *averages* would do the opposite — it would move good players off the short
+ * side and hand the extra body to a side that was already even per head.
+ *
+ * ### The reported split is not a solver failure, and no metric could improve it
+ *
+ * I enumerated all 126 four/five splits of those nine ratings. **The smallest achievable sum gap is
+ * 48 and the solver achieved 48**, because 348 is the largest total any four of them can reach —
+ * **the four best players are already together on the short side.** That is the most compensation
+ * the roster physically allows. A different cost function cannot rearrange this into something
+ * better; it can only describe it differently.
+ *
+ * ### So the defect is the claim, not the arithmetic
+ *
+ * The lineup was presented as balanced with no indication that the closest available split still
+ * left a 48-point gap and an extra player on one side. **An algorithm that silently presents its
+ * least-bad attempt as "balanced" is the actual complaint**, and this function is what lets the UI
+ * stop doing that: it reports both readings — the total the solver optimised and the per-head
+ * figure the owner was computing by hand — and says plainly when the sides are uneven.
+ *
+ * **Deliberately not a verdict.** It returns numbers rather than a `isBalanced` boolean, because
+ * any threshold would be invented here and then read as fact. What counts as too lopsided is a
+ * judgement for whoever is looking at the teams.
+ *
+ * **Deliberately not enumerating.** Proving a split optimal is exponential and fine for nine
+ * players, not for twenty-two; this reports what was achieved and never claims it was the best
+ * possible.
+ */
+export function lineupBalance(
+  entries: readonly { team: Team; rating: number | null }[],
+): LineupBalance {
+  const strength = (team: Team): TeamStrength => {
+    const side = entries.filter((entry) => entry.team === team);
+    const total = side.reduce((sum, entry) => sum + (entry.rating ?? START_RATING), 0);
+    return { size: side.length, total, average: side.length === 0 ? null : total / side.length };
+  };
+  const a = strength("a");
+  const b = strength("b");
+  return {
+    a,
+    b,
+    ratingGap: Math.abs(a.total - b.total),
+    sizeGap: Math.abs(a.size - b.size),
+    unevenSides: a.size !== b.size,
+  };
+}
+
+/**
+ * Which side is a player down, or `null` when the sides are even — CV-173.
+ *
+ * **Extracted rather than left inline in the screen, deliberately.** The lineup screen cannot be
+ * rendered by this project's test setup, so logic living inside it can only be pinned by a source
+ * guard — and five of those have now gone red on harmless refactors or turned out to be dead. A
+ * pure function is the answer the codebase already reaches for elsewhere (`RosterRow` documents
+ * exactly this), and it costs one export.
+ *
+ * **`null` rather than a default side**, so a caller cannot render "X is a player short" about a
+ * team that is not.
+ */
+export function shorterTeam(balance: LineupBalance): Team | null {
+  if (!balance.unevenSides) return null;
+  return balance.a.size < balance.b.size ? "a" : "b";
+}
+
+/**
+ * The one sentence the lineup screen shows about an uneven split — CV-173, third attempt.
+ *
+ * **Returns the rendered string, not a classification, and that is the point of this revision.**
+ * The two previous rounds each shipped a false sentence while their tests passed, because the tests
+ * asserted a `kind` and never the words a person reads. Round one claimed the short side carried the
+ * higher average — false as soon as somebody dragged players about, since CV-73 keeps manual
+ * placements. Round two folded *equal* into *lower*, so a 2-v-3 of players all rated 80 rendered
+ * *"has the lower average"* over two averages of exactly 80. **Same defect, one boundary over.**
+ *
+ * **So it no longer ranks the averages at all.** The owner's complaint was that two averages side by
+ * side invite the wrong reading; **naming the handicap answers that, and ranking them is an extra
+ * claim nobody asked for** — and it is precisely the claim that keeps turning out false.
+ *
+ * Everything it says is true in every arrangement the screen can reach:
+ *
+ * - *"X is a player short"* — true by construction; `shorterTeam` returns `null` otherwise.
+ * - *"Lineups are balanced by total rating"* — describes what `balanceLineup` optimises. It is a
+ *   statement about the rule, **not a claim that this arrangement follows it**, which matters
+ *   because the editor lets somebody override it.
+ * - *"so sides can differ per head"* — *can*, not *does*. Equal totals across unequal sizes must
+ *   produce different averages; that is the arithmetic the owner was reading as unfairness.
+ *
+ * `labelFor` is passed in because the team's name is a display concern — the shared package has no
+ * business knowing that team `a` is called White today.
+ */
+export function unevenSidesNote(
+  balance: LineupBalance,
+  labelFor: (team: Team) => string,
+): string | null {
+  const short = shorterTeam(balance);
+  if (short === null) return null;
+  return `${labelFor(short)} is a player short. Lineups are balanced by total rating, so sides can differ per head.`;
 }

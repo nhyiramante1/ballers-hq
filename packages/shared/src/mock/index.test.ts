@@ -291,7 +291,38 @@ describe("a match belongs to a squad", () => {
 
     const hostSquad = seed.squads.find((squad) => squad.memberIds.includes(seed.currentUserId));
     expect(hostSquad).toBeDefined();
-    expect(match.squad).toEqual({ id: hostSquad!.id, name: hostSquad!.name, timezone: hostSquad!.timezone });
+    // Read from the fixture rather than restated. CV-155 gave the demo squads crests and this
+    // line said `crest: null`, so it failed for asserting the fixture's contents rather than the
+    // behaviour it names — that a created match carries its host squad's identity, whatever it is.
+    expect(match.squad).toEqual({
+      id: hostSquad!.id, name: hostSquad!.name, timezone: hostSquad!.timezone, crest: hostSquad!.crest,
+    });
+  });
+
+  /**
+   * **Owner-reported twice: "the icon for the squad is still not on the big card".**
+   *
+   * A stored `MatchDetail` carries the squad ref it was created with, and the fixtures share one
+   * frozen ref with `crest: null`. Setting a crest updated the squad and left every match card
+   * showing initials — one squad rendering two identities on the same screen. The server does not
+   * have this bug because its squad ref is a join recomputed on every read; this asserts the mock
+   * re-derives it the same way, on both the detail and the summary the cards actually use.
+   */
+  it("shows a crest set after the match was made", async () => {
+    const seed = createFixtureState();
+    const api = createMockApi(seed);
+    const squads = await api.listMySquads();
+    const squad = squads[0];
+    if (!squad) throw new Error("Missing squad fixture");
+    const crest = { id: "lion", primary: "gold", secondary: "black" } as const;
+
+    await api.renameSquad(squad.id, { name: squad.name, crest });
+
+    const matches = await api.listMatches();
+    const listed = matches.find((match) => match.squad.id === squad.id);
+    expect(listed?.squad.crest).toEqual(crest);
+    const detail = await api.getMatch(listed!.id);
+    expect(detail.squad.crest).toEqual(crest);
   });
 
   it("uses the explicitly selected squad when the host belongs to more than one", async () => {
@@ -300,6 +331,7 @@ describe("a match belongs to a squad", () => {
       id: "60000000-0000-4000-8000-000000000002",
       name: "Monday 5v5s",
       handle: "monday-5v5s",
+      crest: null,
       createdBy: seed.currentUserId,
       memberIds: [seed.currentUserId],
       archivedAt: null,
@@ -316,7 +348,7 @@ describe("a match belongs to a squad", () => {
 
     const match = await api.createMatch({ ...draft(venue.id), squadId: secondSquad.id });
 
-    expect(match.squad).toEqual({ id: secondSquad.id, name: secondSquad.name, timezone: secondSquad.timezone });
+    expect(match.squad).toEqual({ id: secondSquad.id, name: secondSquad.name, timezone: secondSquad.timezone, crest: null });
   });
 
   it("refuses to guess between multiple joined squads", async () => {
@@ -325,6 +357,7 @@ describe("a match belongs to a squad", () => {
       id: "60000000-0000-4000-8000-000000000002",
       name: "Monday 5v5s",
       handle: "monday-5v5s",
+      crest: null,
       createdBy: seed.currentUserId,
       memberIds: [seed.currentUserId],
       archivedAt: null,
@@ -352,6 +385,7 @@ describe("a match belongs to a squad", () => {
         id: "60000000-0000-4000-8000-000000000002",
         name: "Old squad",
         handle: "old-squad",
+        crest: null,
         createdBy: seed.currentUserId,
         memberIds: [seed.currentUserId],
         archivedAt: "2026-08-19T12:00:00.000Z",
@@ -364,6 +398,7 @@ describe("a match belongs to a squad", () => {
         id: "60000000-0000-4000-8000-000000000003",
         name: "Someone else's squad",
         handle: "someone-elses-squad",
+        crest: null,
         createdBy: seed.players[1]?.id ?? "10000000-0000-4000-8000-000000000002",
         memberIds: [],
         archivedAt: null,
@@ -405,6 +440,7 @@ describe("a match belongs to a squad", () => {
       id: "60000000-0000-4000-8000-000000000004",
       name: "Private Pickup",
       handle: "private-pickup",
+      crest: null,
       createdBy: other.id,
       memberIds: [other.id],
       archivedAt: null,
@@ -417,7 +453,7 @@ describe("a match belongs to a squad", () => {
       ...template,
       id: "20000000-0000-4000-8000-000000000099",
       slug: "foreign-ball",
-      squad: { id: foreignSquad.id, name: foreignSquad.name, timezone: TIMEZONE },
+      squad: { id: foreignSquad.id, name: foreignSquad.name, timezone: TIMEZONE, crest: null },
       hostId: other.id,
       players: template.players.filter((player) => player.userId !== seed.currentUserId),
     };
@@ -493,5 +529,94 @@ describe("host continuity", () => {
     const updated = await createMockApi(state).transferHost(match.id, { nomineeId: null });
     expect(updated.hostId).toBe(match.hostId);
     expect(updated.viewer).toMatchObject({ isHost: true, rsvp: "out" });
+  });
+});
+
+/**
+ * **CV-139 — the mock's squad succession, which did not exist.**
+ *
+ * Owner-reported as "leaving a one member squad should delete the squad", from the preview. The
+ * server has archived an emptied squad since CV-67 and `leave.database.test.ts` pins it; the mock
+ * simply removed the member and left a zero-member squad listed in search with a Join button. The
+ * defect was the divergence, not the server.
+ */
+describe("leaving a squad the mock owns", () => {
+  function soloSquad() {
+    const seed = createFixtureState();
+    seed.squads.push({
+      id: "60000000-0000-4000-8000-000000000009",
+      name: "Solo FC",
+      handle: "solo-fc",
+      crest: null,
+      createdBy: seed.currentUserId,
+      memberIds: [seed.currentUserId],
+      archivedAt: null,
+      timezone: TIMEZONE,
+      visibility: "public" as const,
+      visibilityChangedBy: null,
+      visibilityChangedAt: null,
+    });
+    return seed;
+  }
+  const SOLO_ID = "60000000-0000-4000-8000-000000000009";
+
+  /**
+   * Asserted through the API rather than against the seed object. `createMockApi` copies the
+   * seed, so a test holding the seed's squad watches an object nothing mutates — it would pass
+   * or fail for reasons unrelated to the behaviour. Search and the squad list are also what a
+   * person actually experiences here.
+   */
+  it("archives a squad whose last member leaves, and drops it from search", async () => {
+    const api = createMockApi(soloSquad());
+    expect(await api.searchSquads("Solo")).not.toEqual([]);
+
+    await api.leaveSquad(SOLO_ID);
+
+    expect(await api.searchSquads("Solo")).toEqual([]);
+    expect(await api.listMySquads()).not.toContainEqual(
+      expect.objectContaining({ id: SOLO_ID }),
+    );
+  });
+
+  /** The mirror case: a squad somebody is still in must not be archived out from under them. */
+  it("leaves a squad discoverable when somebody is still in it", async () => {
+    const seed = soloSquad();
+    const other = seed.players.find((player) => player.id !== seed.currentUserId);
+    seed.squads.find((squad) => squad.id === SOLO_ID)!.memberIds.push(other!.id);
+    const api = createMockApi(seed);
+
+    await api.leaveSquad(SOLO_ID);
+
+    const [found] = await api.searchSquads("Solo");
+    expect(found).toMatchObject({ id: SOLO_ID, memberCount: 1 });
+  });
+
+  /**
+   * **CV-139 review finding: the owner-succession half of the same fix had no test at all.**
+   * Mutation-checked before writing this — reverting `squad.createdBy = successor` to a no-op
+   * left all existing tests (this file's and the two above) passing, because neither one reads
+   * `createdBy` again after the leave.
+   *
+   * `createMockApi` deep-clones its seed (`does not share state between mock instances`,
+   * above), so there is no seam here for a genuine second viewpoint to check `isOwner` as the
+   * successor would see it — reaching into the copied seed afterward is the exact trap the
+   * comment above this describe block already names. `updateSquadMemberRole` is the nearest
+   * thing the public API offers to an indirect read: it is refused unless the caller is
+   * `squad.createdBy`, so the departed former owner succeeding at it would mean `createdBy`
+   * never actually moved. Narrower than asserting the successor's id directly, but it is
+   * provable through the API rather than around it.
+   */
+  it("moves owner-only authority off the departed creator once a successor takes over", async () => {
+    const seed = soloSquad();
+    const other = seed.players.find((player) => player.id !== seed.currentUserId);
+    seed.squads.find((squad) => squad.id === SOLO_ID)!.memberIds.push(other!.id);
+    const api = createMockApi(seed);
+
+    await api.leaveSquad(SOLO_ID);
+
+    // Still `state.currentUserId` for this instance — the departed creator. If `createdBy`
+    // had not moved to `other`, this would still succeed instead of being refused.
+    await expect(api.updateSquadMemberRole(SOLO_ID, other!.id, "manager"))
+      .rejects.toMatchObject({ code: "forbidden" });
   });
 });

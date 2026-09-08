@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { ApiClientError, createFixtureState, createMockApi } from "./index";
-import { LEGACY_SQUAD_HANDLE } from "../squad";
+import { ApiClientError, createFixtureState, createMockApi, createReviewFixtureState } from "./index";
+import { DEMO_SECOND_SQUAD_NAME, DEMO_SQUAD_NAME, LEGACY_SQUAD_HANDLE } from "../squad";
 
 async function expectCode(promise: Promise<unknown>, code: string) {
   await expect(promise).rejects.toBeInstanceOf(ApiClientError);
@@ -17,7 +17,26 @@ describe("listMySquads", () => {
     const squads = await api.listMySquads();
 
     expect(squads).toHaveLength(1);
-    expect(squads[0]).toMatchObject({ handle: LEGACY_SQUAD_HANDLE, isArchived: false });
+    expect(squads[0]).toMatchObject({
+      name: DEMO_SQUAD_NAME,
+      handle: LEGACY_SQUAD_HANDLE,
+      isArchived: false,
+    });
+  });
+
+  /**
+   * **Kept from `codex-new/cv-147-demo-squad-renames`**, which built CV-147 in parallel and is not
+   * the version that shipped. The names here are this repo's; the *test* is theirs, and it is the
+   * better idea: it pins each demo squad's name and handle together, which is what makes the
+   * "renamed the display name, left the handle alone" claim checkable rather than asserted.
+   */
+  it("uses fictional display names without changing the demo squads' stable handles", async () => {
+    const squads = await createMockApi(createReviewFixtureState()).listMySquads();
+
+    expect(squads.map(({ name, handle }) => ({ name, handle }))).toEqual([
+      { name: DEMO_SQUAD_NAME, handle: LEGACY_SQUAD_HANDLE },
+      { name: DEMO_SECOND_SQUAD_NAME, handle: "eastside-united" },
+    ]);
   });
 
   /**
@@ -73,10 +92,18 @@ describe("listMySquads", () => {
 });
 
 describe("searchSquads", () => {
+  /**
+   * **The search term must match the name and NOT the handle, or this test stops testing itself.**
+   * `searchSquads` matches `name` OR `handle`. CV-147 renamed the demo squad to `DEMO_SQUAD_NAME`
+   * while deliberately keeping `LEGACY_SQUAD_HANDLE` — so the old term "calvin" went on passing
+   * here by matching `calvin-ballers`, and a test titled "finds a squad by name" was exercising
+   * the handle path instead. "riverside" appears in the name and not in the handle, which is what
+   * makes a pass mean something.
+   */
   it("finds a squad by name, case-insensitively", async () => {
     const api = createMockApi();
 
-    const results = await api.searchSquads("calvin");
+    const results = await api.searchSquads("riverside");
 
     expect(results.map((squad) => squad.handle)).toEqual([LEGACY_SQUAD_HANDLE]);
   });
@@ -96,9 +123,9 @@ describe("searchSquads", () => {
   it("returns only safe discovery data", async () => {
     const api = createMockApi();
 
-    const [result] = await api.searchSquads("calvin");
+    const [result] = await api.searchSquads("riverside");
 
-    expect(Object.keys(result!).sort()).toEqual(["handle", "id", "memberCount", "name"]);
+    expect(Object.keys(result!).sort()).toEqual(["crest", "handle", "id", "memberCount", "name"]);
   });
 
   it("returns nothing for an empty query rather than every squad", async () => {
@@ -116,17 +143,17 @@ describe("searchSquads", () => {
     seed.squads[0]!.archivedAt = "2026-08-01T00:00:00.000Z";
     const api = createMockApi(seed);
 
-    await expect(api.searchSquads("calvin")).resolves.toEqual([]);
+    await expect(api.searchSquads("riverside")).resolves.toEqual([]);
   });
 
   it("hides a private squad while leaving a public squad discoverable", async () => {
     const privateSeed = createFixtureState();
     privateSeed.squads[0]!.visibility = "private";
-    await expect(createMockApi(privateSeed).searchSquads("calvin")).resolves.toEqual([]);
+    await expect(createMockApi(privateSeed).searchSquads("riverside")).resolves.toEqual([]);
 
     const publicSeed = createFixtureState();
     publicSeed.squads[0]!.visibility = "public";
-    await expect(createMockApi(publicSeed).searchSquads("calvin")).resolves.toHaveLength(1);
+    await expect(createMockApi(publicSeed).searchSquads("riverside")).resolves.toHaveLength(1);
   });
 });
 
@@ -137,6 +164,7 @@ describe("popularSquads", () => {
       id,
       name: `Squad ${id}`,
       handle: `squad-${id}`,
+      crest: null,
       createdBy: seed.currentUserId,
       memberIds: Array.from({ length: memberCount }, (_, index) => `member-${id}-${index}`),
       memberRoles: {},
@@ -154,7 +182,7 @@ describe("popularSquads", () => {
       ...seed.matches[0]!,
       id: matchId,
       slug: matchId,
-      squad: { id: squadId, name: `Squad ${squadId}`, timezone: "America/Detroit" },
+      squad: { id: squadId, name: `Squad ${squadId}`, timezone: "America/Detroit", crest: null },
     });
   }
 
@@ -237,6 +265,23 @@ describe("createSquad", () => {
     });
     const mine = await api.listMySquads();
     expect(mine.map((entry) => entry.handle)).toContain("monday-5v5s");
+  });
+
+  /**
+   * CV-138 review: the real server's `createSquad` insert never wrote a submitted crest at
+   * all — this mock path already did, which is exactly the "mock agrees with the mistake"
+   * shape this board has been burned by before. Pinned here so the two cannot drift apart
+   * again silently.
+   */
+  it("persists a crest offered at creation, rather than discarding it", async () => {
+    const api = createMockApi();
+
+    const squad = await api.createSquad({
+      name: "Crested FC",
+      crest: { id: "lion", primary: "crimson", secondary: "gold" },
+    });
+
+    expect(squad.crest).toEqual({ id: "lion", primary: "crimson", secondary: "gold" });
   });
 
   /**
@@ -375,7 +420,7 @@ describe("squad lifecycle", () => {
       status: "pending",
       view: {
         id: "invitation-archived",
-        squad: { id: squad.id, name: squad.name, handle: squad.handle, memberCount: 1 },
+        squad: { id: squad.id, name: squad.name, handle: squad.handle, crest: squad.crest, memberCount: 1 },
         invitedByName: "Owner",
         createdAt: "2026-08-20T12:00:00.000Z",
       },
@@ -444,7 +489,7 @@ describe("joinSquad", () => {
       status: "pending",
       view: {
         id: "private-invitation",
-        squad: { id: squad.id, name: squad.name, handle: squad.handle, memberCount: squad.memberIds.length },
+        squad: { id: squad.id, name: squad.name, handle: squad.handle, crest: squad.crest, memberCount: squad.memberIds.length },
         invitedByName: "Owner",
         createdAt: seed.now.toISOString(),
       },

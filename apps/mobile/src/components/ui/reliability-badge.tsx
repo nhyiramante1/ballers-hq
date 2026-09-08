@@ -44,11 +44,15 @@ export function ReliabilityBadge({ badge }: { badge: PlayerSummary['badge'] }) {
 }
 
 const styles = StyleSheet.create({
+  // **Tightened 2026-08-26, owner-reported.** This is a mark that sits beside a name, not a
+  // control, and it was padded like one — wide enough on a match roster to help squeeze the name
+  // column into breaking mid-word. The border and the colour carry the meaning; the padding was
+  // only ever making it bigger than what it says.
   badge: {
     alignSelf: 'flex-start',
     borderWidth: 1,
     borderRadius: Radius.sm,
-    paddingHorizontal: Spacing.two,
-    paddingVertical: Spacing.one,
+    paddingHorizontal: Spacing.one,
+    paddingVertical: Spacing.half,
   },
 });

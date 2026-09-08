@@ -1,4 +1,4 @@
-# Build 13 device pass
+# Device pass
 
 **A checklist to work through on a real iPhone, in order.** Gate 4 of
 `APP_STORE_RELEASE_CHECKLIST.md` is the authority on *what the release requires*; this is the
@@ -18,6 +18,130 @@ Tick as you go. Anything that fails, write down what you actually saw — not "b
       without a new binary; testing session persistence against an un-redeployed backend proves
       nothing
 - [ ] Install fresh through TestFlight
+
+---
+
+## 0a · Build 16 — the delta since build 15. **This is the section that gates the recording.**
+
+**Build 15's blocking surface was replaced wholesale, so none of it carries over.** What build 15
+did verify is signed off and not repeated here:
+
+- ✅ **Hero ordering (CV-158)** — owner confirmed on device 2026-09-07.
+- ✅ **Avatars (CV-159)** — no blanks on device. The original report is closed as *unreproduced*,
+  with the browser-only hypothesis standing.
+
+### Blocking — the whole reason build 16 exists. Do this first, on the demo
+
+- [ ] Demo → a player's profile → **Block**, confirm the alert
+- [ ] **The button becomes Unblock and Report disappears** — no second Block, no way to report
+      somebody you have already cut off
+- [ ] The alert's wording matches what actually happens: *"They will not see you in player search or
+      squad lists, and neither of you can invite the other to a squad. They stay visible to you, so
+      you can unblock them later."* **It must not promise that notifications stop** — nothing gates
+      notifications on blocks, and saying so would be the false claim build 16 removed
+- [ ] Back out to **Find players** → they are **still listed, by name, with a blocked badge**
+- [x] **The badge appears without leaving and re-entering the screen.** ✅ **Confirmed on device
+      2026-09-07** against the development build at `cfdcc27`. It was broken before CV-169 and the
+      fix is real — but note *how* it was confirmed: the first three attempts tested build 15's JS
+      because a development build carries **no embedded bundle** and the phone was still running the
+      TestFlight app. **If a fix appears not to work, prove which bundle is running before
+      re-diagnosing it** — change a visible string and look for it.
+- [ ] Search for them by name → found, badged
+- [ ] Open a **squad** you share → they appear in the member list, badged, and **the header count
+      matches the number of rows.** No more eight-versus-seven
+- [ ] Open a **match roster** you share → their **real name**, badged. Not "Blocked player"
+- [ ] **Account → Blocked players** → they are listed with **Unblock** on the row
+- [ ] Unblock from there → the row goes, and the badge is gone from lists
+- [ ] Airplane mode, open a profile → **neither Block nor Report**, and a line saying the state could
+      not be read. *In the demo this cannot fire — the mock answers locally, so a known state is
+      correct there. Test it on a real account*
+- [ ] Airplane mode, **Account → Blocked players** → an error, and **not** "You have not blocked
+      anyone"
+
+### Gestures — CV-170. **Only a development build can check this**
+
+- [ ] Open a **match with a lineup** → the formation card renders. *Before CV-170 this red-boxed in
+      development and, worse, silently ran unregistered gestures in production*
+- [ ] Drag a marker on the **lineup** screen → it still works, so the added root did not break the
+      screen that already had one
+
+### Lineups — CV-167 and CV-168
+
+- [ ] A **three-a-side** (fwd, mid, def) → **the defender goes in goal, not the striker**
+- [ ] Hand-move a player → the arrangement **stays put**; it is not re-balanced under you
+- [ ] A match with an **odd number** confirmed → each side's header shows **its average rating**
+      beside the count, so you can see the split rather than compute it
+- [ ] Even sides → no uneven-sides notice
+
+### Ratings — CV-160, CV-161, CV-162
+
+- [ ] A revealed match shows **7.8 / 10**, never `/ 5`
+- [ ] Tap 5 stars on the Rate screen → **10.0**
+- [ ] The match screen shows a **count** — *"3 teammates rated you"* — not a list of names
+- [ ] **See who rated you** opens its own screen, names only, **no score beside any name**
+- [ ] **A notification when ratings reveal.** *Cannot be checked from the repo at all — it needs a
+      real APNs round trip and a match that actually reveals. This is its only test*
+
+---
+
+## 0b · Build 15 — superseded by build 16
+
+**Its blocking section is gone**, replaced above. Hero ordering and avatars are signed off.
+Nothing here needs running.
+
+---
+
+## 0c · Build 14 — landed after build 13, only ever partly exercised
+
+**Build 13 is commit `30403e7`. Everything below landed after it**, across 11 binary-affecting
+commits. Build 14 did reach TestFlight, but **no documented pass was ever run against it** — it was
+installed, poked at, and produced the blocking report that build 15 exists to fix. So treat this
+section as unverified rather than done: build 15 contains all of it. Section 0 below covers what
+build 13 already carries; this is the delta.
+
+### The typed rating — the biggest new surface
+
+- [ ] Open a completed match you checked in to → **Rate**
+- [ ] Each teammate shows **their current rating** ("Now 82") beside the name
+- [ ] The **stars still work** and are still the fast path
+- [ ] The typed box takes **8.7** and keeps it — not 8.6, not 8.8. *This is the whole reason the
+      database column was widened; if it drifts, say so immediately*
+- [ ] Leave and return → the typed value is still shown
+- [ ] Typing **1.5** is refused with a message naming 2.0, not silently accepted
+- [ ] Tapping 5 stars and typing 10.0 produce the **same** result
+
+### The rating prompt
+
+- [ ] Home → an unrated recent match shows a green **"Rate your teammates"** panel
+- [ ] Rating everyone in that match → the panel **stops appearing**
+- [ ] It never claims the rating changes a number
+
+### Squads
+
+- [ ] Squad tab shows **Invite** as the first, primary action; it opens the invite panel directly
+- [ ] Squad name reads **bolder** than before, same size
+- [ ] **Report this squad is amber**, not green
+- [ ] Leave a squad → **Leave is amber**, tapping once turns it **red**, and a **Cancel** appears
+- [ ] Manage opens straight to the roster — **no "Choose a squad first" flash**
+- [ ] Search a squad you are not in → the **member count is real**, never 0
+- [ ] Orientation (a fresh account) offers **popular public squads** to join before Create
+
+### Matches and the lineup
+
+- [ ] Home and Squad rows **name the squad**, so two matches on one pitch are distinguishable
+- [ ] The big formation card carries the **squad name** above the venue
+- [ ] A match that has kicked off can **still be shared**
+- [ ] Host an unfilled `auto` match → you can **start a provisional lineup** before it locks
+- [ ] It shows an amber **Provisional** label, and the pitch renders rather than "Lineup not ready"
+- [ ] Another player confirms → the provisional lineup **re-balances**
+- [ ] Edit it by hand → it **stops** re-balancing
+- [ ] When the match locks, confirmed players get **"Your lineup is final"**
+
+### Ratings display
+
+- [ ] A rating of 82.6 displays as **82**, not 83 — it holds until the next whole number is crossed
+- [ ] Long name in Manage (e.g. "Jeremy Vince Antwi-Dadzie") → the **manager icon stays inside its
+      column** and does not sit on REMOVE MANAGER
 
 ---
 
