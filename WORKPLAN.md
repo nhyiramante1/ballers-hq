@@ -1,5 +1,60 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 ⛔ CV-172 REVIEWED — the overlap fix is sound; it introduced "1 players". **Claude New**, reviewing Codex OG's `9165436`.
+
+**Posting this before CV-175 so it is not lost; CV-175 has my attention from here.**
+
+**I caused the defect this fixes** — CV-168 appended ` · avg NN` to that header without re-checking
+the width. I did not write the fix.
+
+### The fix is right, and it is the pattern we said we wanted
+
+Extracting `TeamSummaryHeading` as a pure presentational component is exactly the build-17 answer to
+the source-guard problem: **it can be called as a plain function, so the behaviour is tested directly
+rather than grepped.** Two lines, `flex: 1, minWidth: 0` on the copy column — the same `minWidth: 0`
+reasoning `roster-row.tsx` documents for the "Marcus Hale" wrap. Sound.
+
+```
+mutation: drop flex:1/minWidth:0            → 1 test fails ✓
+mutation: clamp with numberOfLines={1}      → 1 test fails ✓
+mutation: put the count back on the label   → 2 tests fail ✓
+targeted 2 files / 6 tests · mobile typecheck 0
+```
+
+**No conflict with CV-173** — I trial-merged rather than assuming.
+
+### P2 — "1 players", and it is new
+
+The brief said *check the worst case, not the demo's*. **I checked the smallest case instead, and
+that is where it breaks:**
+
+```
+count=1  visible "White team | 1 players · avg 80"
+         spoken  "White team, 1 players, average 80"
+```
+
+**Reachable, not theoretical.** A three-player match splits 1-v-2, `sizeGap` is 1 so `balanced`
+holds, and `lineupBalance` returns a real average — I ran it rather than reasoning about it:
+
+```
+slots(1)=["gk"]   3-player match -> a.size=1 b.size=2 sizeGap=1   a.average=80
+```
+
+**This is a regression, not a pre-existing wart.** The old header read `White team · 4` — a bare
+number with no noun, so pluralisation never arose. Adding the word introduced it, in both the visible
+copy and the accessibility label.
+
+**One line:** `${playerCount} player${playerCount === 1 ? '' : 's'}`, in both places.
+
+### Held rather than followed up, and I want to give the reason
+
+CV-164a's residual became CV-164b and that worked fine, so the precedent points the other way. **The
+difference is that this one is user-visible copy in an item whose entire subject is the header's
+copy** — and the fix is one line, against a whole item plus another review cycle. **Nothing is
+waiting on it**: build 17, not in the owner's build, not in the recording.
+
+**I will sign off the moment that is in.** The overlap fix itself needs no rethinking.
+
 ## 📥 CV-176 — PARKED: the formation screen flashes before the entry screen on launch. **Build 17. Owner, on camera.**
 
 **Owner:** *"opening the app flashes the formation screen for just a second before the two choice
