@@ -17,7 +17,7 @@ describe("rating policy", () => {
   });
 
   it("converts stars to the integer persistence boundary", () => {
-    expect(persistedRatingScore(4.3)).toBe(90);
+    expect(persistedRatingScore(4.25)).toBe(90);
   });
 
   it("does not reveal completed-match ratings before their deadline", () => {
