@@ -124,8 +124,11 @@ export function createHttpMatchApi({
 
   async function request<T>(path: string, schema: ZodType<T>, init?: RequestInit): Promise<T> {
     let response: Response;
+    // Hoisted out of the try because the 401 rule below needs to know whether this request
+    // actually carried a credential.
+    let cookie: string | null = null;
     try {
-      const cookie = (await getCookie?.()) || null;
+      cookie = (await getCookie?.()) || null;
       response = await fetcher(endpoint(baseUrl, path), {
         ...init,
         // Native requests carry the SecureStore cookie explicitly. Browsers keep using
@@ -146,7 +149,26 @@ export function createHttpMatchApi({
 
     const body: unknown = await response.json().catch(() => null);
     if (!response.ok) {
-      if (response.status === 401) onUnauthorized?.();
+      /**
+       * **A 401 only means the session ended if we presented one — owner-reported 2026-08-26,
+       * "I still keep getting signed out".**
+       *
+       * `onUnauthorized` clears the experience mode, which drops the person back to the entry
+       * screen. Firing it on *every* 401 makes that conclusion from a request that may never have
+       * been authenticated in the first place: when `getCookie` is wired (native), a null return
+       * means the stored cookie could not be read — the keychain is unreadable while the phone is
+       * locked, which `auth-session-provider` now addresses on the write side — and the request
+       * then goes out bare. The server is right to refuse it, and refusing an anonymous request
+       * says nothing whatsoever about whether the stored session is still valid. Signing somebody
+       * out on that basis is inferring the wrong thing from a correct answer.
+       *
+       * `getCookie === undefined` is the browser, where the cookie jar attaches credentials
+       * without being asked, so a 401 there really does mean the session is gone. That is why the
+       * provider wires `getCookie` on native only: its presence is what makes "no cookie" mean
+       * "we sent nothing" rather than "the browser handled it".
+       */
+      const presentedCredential = getCookie === undefined || cookie !== null;
+      if (response.status === 401 && presentedCredential) onUnauthorized?.();
       const parsed = apiErrorSchema.safeParse(body);
       if (parsed.success) {
         throw new ApiClientError(parsed.data.error, parsed.data.message);

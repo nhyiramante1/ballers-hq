@@ -207,7 +207,7 @@ export default function CreateMatchScreen() {
   }
 
   return (
-    <Screen>
+    <Screen presentedAsModal>
       <ActionButton label="Cancel" tone="secondary" onPress={() => router.back()} />
       <ThemedText type="caption" themeColor="primary">CALL A BALL</ThemedText>
       <ThemedText type="title">New match</ThemedText>

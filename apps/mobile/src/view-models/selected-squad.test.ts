@@ -49,6 +49,27 @@ describe('resolveSelectedSquad', () => {
   });
 
   /**
+   * **The owner's "Manage takes you to the last squad you were on".** The Squad tab holds its own
+   * `selectedId` and stays mounted while `squad/manage` is pushed over it, so a squad switched in
+   * Manage writes the store while the tab's copy goes stale. Passing `selectedId ?? stored` — as
+   * that call site did — made the stale copy win, and the two surfaces disagreed from then on.
+   * The store is the shared truth precisely because it is what the *other* screen reads.
+   */
+  it('lets the stored choice overrule a screen that has gone stale', () => {
+    expect(resolveSelectedSquad([legacy, mandem], 'a-mandem', 'b-legacy')?.id).toBe('a-mandem');
+  });
+
+  /** The local choice is still the answer before anything has been persisted. */
+  it('uses a local choice when nothing is stored yet', () => {
+    expect(resolveSelectedSquad([legacy, mandem], null, 'a-mandem')?.id).toBe('a-mandem');
+  });
+
+  /** A stored squad you have since left must not shadow a local choice that is still valid. */
+  it('skips a stored squad you have left in favour of a local one you have not', () => {
+    expect(resolveSelectedSquad([legacy, mandem], 'gone', 'a-mandem')?.id).toBe('a-mandem');
+  });
+
+  /**
    * Only reachable if CV-67's guard breaks, since the legacy squad cannot be left. Sorted by id
    * rather than by name or member count — the one ordering nobody else's action can change.
    */

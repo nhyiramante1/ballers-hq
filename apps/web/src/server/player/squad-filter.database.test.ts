@@ -90,7 +90,15 @@ describe("the players list, scoped to a squad", () => {
     expect(listed.map((player) => player.displayName).sort()).toEqual(["Ada", "Outsider"]);
   });
 
-  it("removes both sides of a block from discovery and squad roster responses", async () => {
+  /**
+   * **CV-165. A block hides one person from one direction, and these two tests are that sentence.**
+   *
+   * The test replaced here was called *"removes both sides of a block"* and seeded one row read by
+   * one viewer, so it only ever exercised the direction below. **It would have passed unchanged
+   * against a service that filtered both directions or only this one** — which is why the
+   * behaviour the owner reported as broken could ship green.
+   */
+  it("hides someone who blocked the viewer, from discovery and the squad roster", async () => {
     const ada = await seedPerson("Ada");
     const grace = await seedPerson("Grace");
     const squad = await seedSquad("Mandem", [ada.id, grace.id], ada.id);
@@ -100,6 +108,46 @@ describe("the players list, scoped to a squad", () => {
       .resolves.toEqual([expect.objectContaining({ id: ada.id })]);
     await expect(createPlayerService(harness.db).list(undefined, ada.id))
       .resolves.toEqual([expect.objectContaining({ id: ada.id })]);
+  });
+
+  /**
+   * **The direction CV-165 reverses, and the one the owner reported twice.** Ada blocked Grace, so
+   * Ada keeps seeing Grace: the profile is the only screen that can lift a block, and excluding her
+   * made the block permanent once a shared match aged out. It also made this squad of two report
+   * one, which is *"the squad number is a lie"*.
+   *
+   * **Asserted together with the test above deliberately.** Either one alone passes against a
+   * service that has the direction backwards; only the pair pins which way round it goes, and
+   * getting it backwards would tell Grace she had been blocked.
+   */
+  it("keeps someone the viewer blocked in discovery and in the squad roster", async () => {
+    const ada = await seedPerson("Ada");
+    const grace = await seedPerson("Grace");
+    const squad = await seedSquad("Mandem", [ada.id, grace.id], ada.id);
+    await harness.db.insert(userBlocks).values({ blockerId: ada.id, blockedUserId: grace.id });
+
+    expect((await createPlayerService(harness.db).list(squad.id, ada.id)).map((row) => row.id).sort())
+      .toEqual([ada.id, grace.id].sort());
+    expect((await createPlayerService(harness.db).list(undefined, ada.id)).map((row) => row.id).sort())
+      .toEqual([ada.id, grace.id].sort());
+  });
+
+  /**
+   * **Grace must not be able to tell.** The same single block row, read from the blocked person's
+   * side: Ada disappears, exactly as she did before CV-165. A symmetric implementation would hand
+   * Grace back a name that had vanished, and a name reappearing is itself the disclosure the
+   * product has never made.
+   */
+  it("still hides the blocker from the person they blocked", async () => {
+    const ada = await seedPerson("Ada");
+    const grace = await seedPerson("Grace");
+    const squad = await seedSquad("Mandem", [ada.id, grace.id], ada.id);
+    await harness.db.insert(userBlocks).values({ blockerId: ada.id, blockedUserId: grace.id });
+
+    await expect(createPlayerService(harness.db).list(squad.id, grace.id))
+      .resolves.toEqual([expect.objectContaining({ id: grace.id })]);
+    await expect(createPlayerService(harness.db).list(undefined, grace.id))
+      .resolves.toEqual([expect.objectContaining({ id: grace.id })]);
   });
 
   it("does not return suspended profiles in either discovery mode", async () => {

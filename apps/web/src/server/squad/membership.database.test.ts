@@ -77,6 +77,34 @@ describe("squad membership against a real database", () => {
     });
 
     /**
+     * **CV-138 review finding, same shape as the timezone comment above.** The insert never
+     * wrote a submitted crest at all — the picker's choice was silently discarded on every
+     * real creation while the mock, which does `crest: input.crest ?? null`, worked fine.
+     * Exercises the call site, not `squadCrest()`'s own already-tested assembly rule.
+     */
+    it("persists a crest offered at creation, rather than discarding it", async () => {
+      const owner = await seedUser("Owner");
+
+      const squad = await createSquad(harness.db, {
+        userId: owner.id,
+        input: { name: "Crested FC", crest: { id: "lion", primary: "crimson", secondary: "gold" } },
+      });
+
+      expect(squad.crest).toEqual({ id: "lion", primary: "crimson", secondary: "gold" });
+      // Read back through a second path, so this cannot pass on the returned object alone.
+      const [listed] = await listMySquads(harness.db, owner.id);
+      expect(listed?.crest).toEqual({ id: "lion", primary: "crimson", secondary: "gold" });
+    });
+
+    it("leaves a squad on initials when no crest is offered", async () => {
+      const owner = await seedUser("Owner");
+
+      const squad = await createSquad(harness.db, { userId: owner.id, input: { name: "Plain FC" } });
+
+      expect(squad.crest).toBeNull();
+    });
+
+    /**
      * **These exercise the CALL SITE, not the rule.** `resolveSquadTimeZone` has its own unit
      * tests and they all passed while squad creation ignored the offer entirely -- replacing
      * the call with a hardcoded "America/Detroit" kept the whole suite green. A Ghanaian squad
@@ -250,7 +278,7 @@ describe("squad membership against a real database", () => {
 
       const [result] = await searchSquads(harness.db, "calvin");
 
-      expect(Object.keys(result!).sort()).toEqual(["handle", "id", "memberCount", "name"]);
+      expect(Object.keys(result!).sort()).toEqual(["crest", "handle", "id", "memberCount", "name"]);
     });
 
     /**
@@ -412,7 +440,7 @@ describe("squad membership against a real database", () => {
 
       const [result] = await popularSquads(harness.db);
 
-      expect(Object.keys(result!).sort()).toEqual(["handle", "id", "memberCount", "name"]);
+      expect(Object.keys(result!).sort()).toEqual(["crest", "handle", "id", "memberCount", "name"]);
     });
 
     /** `limit` crosses the wire as a query param, so it gets the same boundary check as a query string. */

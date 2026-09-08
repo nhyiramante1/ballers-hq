@@ -6,6 +6,7 @@ import {
   canStepStars,
   matchAwaitingRating,
   rateableTeammates,
+  ratingMark,
   starRefusal,
   starsAsTenScale,
   starsLabel,
@@ -228,5 +229,32 @@ describe('tenScaleRefusal', () => {
   it('round-trips a stored rating back to the figure that was typed', () => {
     const parsed = tenScaleRefusal('8.7');
     expect('stars' in parsed && starsAsTenScale(parsed.stars)).toBe(8.7);
+  });
+
+  it('shows a received 3.9-star average as 7.8 out of 10', () => {
+    expect(starsAsTenScale(3.9)).toBe(7.8);
+  });
+});
+
+describe('ratingMark', () => {
+  it('says rated once you have answered, even after the window shuts', () => {
+    expect(ratingMark({ canRate: true, hasRatedTeammates: true })).toBe('rated');
+    // The reveal has passed, so `canRate` is false — but having rated is not undone by that, and
+    // this is exactly when somebody scrolling back wants the badge.
+    expect(ratingMark({ canRate: false, hasRatedTeammates: true })).toBe('rated');
+  });
+
+  it('says unrated only while the window is still open', () => {
+    expect(ratingMark({ canRate: true, hasRatedTeammates: false })).toBe('unrated');
+  });
+
+  /**
+   * **The case the brief singled out: absent is not pending.** A match you never checked into, or
+   * one whose ratings are already revealed, is not an unmet obligation — marking it "not rated"
+   * would advertise a duty nobody can discharge.
+   */
+  it('says nothing about a match this viewer was never able to rate', () => {
+    expect(ratingMark({ canRate: false, hasRatedTeammates: false })).toBeNull();
+    expect(ratingMark({ canRate: false })).toBeNull();
   });
 });

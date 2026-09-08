@@ -130,12 +130,21 @@ export function showsPreMatchSections(status: MatchSummary['status']): boolean {
   return !isFinished(status);
 }
 
+/**
+ * Upcoming matches in the order a person needs to act on them.
+ *
+ * Published matches form the first bucket because Home and Squad use element zero as the hero:
+ * a private setup object must not hide the next playable match. Kickoff leads within each bucket,
+ * while state remains a deterministic tie-breaker for matches at the same instant. Drafts stay in
+ * the result so a host with no published upcoming match can still reach their setup.
+ */
 export function orderMatches<T extends MatchSummary>(matches: T[]): T[] {
   return matches
     .filter((match) => !isFinished(match.status))
     .sort((a, b) =>
-      statusPriority[a.status] - statusPriority[b.status] ||
-      new Date(a.kickoffAt).getTime() - new Date(b.kickoffAt).getTime(),
+      Number(a.status === 'draft') - Number(b.status === 'draft') ||
+      new Date(a.kickoffAt).getTime() - new Date(b.kickoffAt).getTime() ||
+      statusPriority[a.status] - statusPriority[b.status],
     );
 }
 

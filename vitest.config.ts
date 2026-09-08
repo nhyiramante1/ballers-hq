@@ -45,10 +45,22 @@ export default defineConfig({
       },
       {
         resolve: {
-          alias: {
-            "@": dir("./apps/mobile/src"),
-            "react-native": dir("./node_modules/react-native-web"),
-          },
+          /**
+           * Array form rather than object, so an image extension can be matched by pattern.
+           * Metro resolves an image `require` to a numeric asset id; Node cannot resolve one at
+           * all, and the failure lands at collection — the whole suite, not one assertion.
+           */
+          alias: [
+            // Matches the WHOLE specifier: a regex alias replaces only the matched portion, so a
+            // pattern of just the extension would rewrite "…/x.webp" into "…/x<stub>".
+            { find: /^.*\.(webp|png|jpg|jpeg|gif|svg)$/, replacement: dir("./apps/mobile/src/test-support/asset-stub.ts") },
+            // Before the general `@/` rule, mirroring tsconfig's own `@/assets/*` -> `./assets/*`:
+            // assets live outside `src`, so the broad alias would send them to a path that
+            // does not exist.
+            { find: /^@\/assets\//, replacement: dir("./apps/mobile/assets/") },
+            { find: /^@\//, replacement: dir("./apps/mobile/src/") },
+            { find: /^react-native$/, replacement: dir("./node_modules/react-native-web") },
+          ],
         },
         test: {
           name: "mobile-fast",

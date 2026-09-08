@@ -1,6 +1,7 @@
-import type { MyProfile } from '@campus-ball/shared/contract';
+import type { MyProfile, UserBlock } from '@campus-ball/shared/contract';
 import {
   COMMUNITY_STANDARDS_URL,
+  COPYRIGHT_URL,
   PRIVACY_URL,
   SUPPORT_URL,
 } from '@campus-ball/shared/config';
@@ -10,6 +11,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Linking, StyleSheet, Switch, View } from 'react-native';
 
 import { ProfileFields } from '@/components/account/profile-fields';
+import { BlockedPlayersSection } from '@/components/account/blocked-players-section';
 import {
   accountControls,
   profileFormErrors,
@@ -21,6 +23,7 @@ import {
 import { ThemedText } from '@/components/themed-text';
 import { Avatar } from '@/components/ui/avatar';
 import { ActionButton } from '@/components/ui/action-button';
+import { BackButton } from '@/components/ui/back-button';
 import { Screen } from '@/components/ui/screen';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { Spacing } from '@/constants/theme';
@@ -71,6 +74,10 @@ export default function AccountScreen() {
   const [notificationSaving, setNotificationSaving] = useState(false);
   const [visibilitySaving, setVisibilitySaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [blocks, setBlocks] = useState<UserBlock[]>([]);
+  const [blocksLoading, setBlocksLoading] = useState(true);
+  const [unblockingUserId, setUnblockingUserId] = useState<string | null>(null);
+  const [blocksError, setBlocksError] = useState<string | null>(null);
 
   const errors = form ? profileFormErrors(form) : [];
   const update = player && form ? profileUpdateFrom(player, form) : null;
@@ -123,15 +130,25 @@ export default function AccountScreen() {
 
   const load = useCallback(async () => {
     try {
-      const loaded = await api.me();
-      setPlayer(loaded);
-      setForm(profileFormFrom(loaded));
+      const [profileResult, blocksResult] = await Promise.allSettled([
+        api.me(),
+        api.listUserBlocks(),
+      ]);
+      if (profileResult.status === 'rejected') throw profileResult.reason;
+      setPlayer(profileResult.value);
+      setForm(profileFormFrom(profileResult.value));
+      if (blocksResult.status === 'fulfilled') {
+        setBlocks(blocksResult.value);
+      } else {
+        setBlocksError('Could not load blocked players. Reopen Account to try again.');
+      }
     } catch (cause) {
       // Nothing to show and nothing to sign out of. Return to the neutral real/demo choice;
       // assuming they want another sign-in is the legacy path this boundary removes.
       if (isSignedOut(cause)) leaveToChoices();
     } finally {
       setLoading(false);
+      setBlocksLoading(false);
     }
   }, [api, leaveToChoices]);
 
@@ -193,10 +210,29 @@ export default function AccountScreen() {
     }
   }
 
+  async function unblock(block: UserBlock) {
+    if (unblockingUserId !== null) return;
+    setUnblockingUserId(block.blockedUserId);
+    setBlocksError(null);
+    try {
+      await api.unblockUser(block.blockedUserId);
+      setBlocks((current) => current.filter(
+        (candidate) => candidate.blockedUserId !== block.blockedUserId,
+      ));
+    } catch (cause) {
+      if (isSignedOut(cause)) { leaveToChoices(); return; }
+      setBlocksError(cause instanceof ApiClientError
+        ? cause.message
+        : `Could not unblock ${block.displayName}.`);
+    } finally {
+      setUnblockingUserId(null);
+    }
+  }
+
   return (
     <Screen>
       <View style={styles.pinnedRow}>
-        <ActionButton label="Back" tone="secondary" onPress={() => router.back()} />
+        <BackButton />
       </View>
 
       <ThemedText type="caption" themeColor="primary">ACCOUNT</ThemedText>
@@ -328,6 +364,16 @@ export default function AccountScreen() {
         </View>
       )}
 
+      {player && (
+        <BlockedPlayersSection
+          blocks={blocks}
+          loading={blocksLoading}
+          pendingUserId={unblockingUserId}
+          error={blocksError}
+          onUnblock={(block) => { void unblock(block); }}
+        />
+      )}
+
       <View style={styles.help}>
         <ThemedText type="caption" themeColor="primary">HELP &amp; POLICIES</ThemedText>
         {/*
@@ -356,6 +402,16 @@ export default function AccountScreen() {
           label="Community standards"
           tone="secondary"
           onPress={() => { void openExternal(COMMUNITY_STANDARDS_URL); }}
+        />
+        {/*
+          Last of the four, because it is the one somebody reaches for least often — and present at
+          all because the app is built on what players write. The site page states who owns that;
+          leaving it only on the website would mean the answer exists where nobody thinks to look.
+        */}
+        <ActionButton
+          label="Copyright"
+          tone="secondary"
+          onPress={() => { void openExternal(COPYRIGHT_URL); }}
         />
       </View>
 

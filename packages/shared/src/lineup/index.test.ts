@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { balanceLineup, lineupRosterIsStale, lineupSlots, type LineupCandidate } from "./index";
+import {
+  balanceLineup,
+  lineupMarkerCoordinates,
+  lineupMarkerX,
+  lineupMarkerY,
+  lineupBalance,
+  lineupRosterIsStale,
+  shorterTeam,
+  unevenSidesNote,
+  lineupSlots,
+  type LineupCandidate,
+  type LineupMarker,
+} from "./index";
 
 function player(playerId: string, rating: number, positions: LineupCandidate["positions"] = []): LineupCandidate {
   return { playerId, rating, positions };
@@ -81,5 +93,367 @@ describe("balanceLineup", () => {
       { playerId: "guest", rating: null, positions: [] },
     ]);
     expect(assignments.map((assignment) => assignment.playerId).sort()).toEqual(["guest", "member"]);
+  });
+
+  /**
+   * **CV-167, the owner's report, reproduced exactly.** *"one of the mock lineups has a team with
+   * fwd, mid and def — only three players — but generate balanced lineup always puts the fwd in
+   * goal."*
+   *
+   * A three-player side is `gk · def · mid`, so **the striker has no forward slot to stand in** and
+   * somebody must be displaced. The question is only who. Before the fix every unlisted position
+   * cost a flat 3, so *striker in goal* and *defender in goal* tied — and the tie was broken
+   * against the football answer, because moving the defender displaces two other players and the
+   * arithmetic could not see that goal is different.
+   */
+  it("puts the defender in goal on a three-a-side, not the striker", () => {
+    const assignments = balanceLineup([
+      player("striker-a", 80, ["fwd"]),
+      player("mid-a", 80, ["mid"]),
+      player("def-a", 80, ["def"]),
+      player("striker-b", 80, ["fwd"]),
+      player("mid-b", 80, ["mid"]),
+      player("def-b", 80, ["def"]),
+    ]);
+    const where = (id: string) => assignments.find((a) => a.playerId === id)?.slot.position;
+
+    expect(where("striker-a")).not.toBe("gk");
+    expect(where("striker-b")).not.toBe("gk");
+    expect(where("def-a")).toBe("gk");
+    expect(where("def-b")).toBe("gk");
+  });
+
+  /**
+   * **The property behind the fix, stated on its own so it cannot regress quietly.**
+   *
+   * A striker in goal is three steps along `gk · def · mid · fwd`; the alternative is three players
+   * each moving one step. **Linear distance prices those identically (`3 = 1+1+1`)**, which would
+   * reproduce the owner's tie in a new form. Only a convex cost makes the single far move dearer
+   * than any number of near ones, and this is the assertion that fails if someone "simplifies"
+   * the squaring away.
+   */
+  it("prefers three small displacements over one player sent the length of the pitch", () => {
+    const assignments = balanceLineup([
+      player("striker-a", 80, ["fwd"]),
+      player("mid-a", 80, ["mid"]),
+      player("def-a", 80, ["def"]),
+      player("striker-b", 80, ["fwd"]),
+      player("mid-b", 80, ["mid"]),
+      player("def-b", 80, ["def"]),
+    ]);
+    const axis = ["gk", "def", "mid", "fwd"];
+    const listed: Record<string, string> = {
+      "striker-a": "fwd", "striker-b": "fwd",
+      "mid-a": "mid", "mid-b": "mid",
+      "def-a": "def", "def-b": "def",
+    };
+    const worst = Math.max(...assignments.map((a) =>
+      Math.abs(axis.indexOf(a.slot.position) - axis.indexOf(listed[a.playerId] ?? "mid"))));
+
+    // Nobody is moved more than one step, which is only achievable by rotating the whole side.
+    expect(worst).toBe(1);
+  });
+
+  /**
+   * **Declaring a secondary must never make you worse off — the `1 +` in `preferenceCost`.**
+   *
+   * My first version of this test asserted the obvious shape and **passed with the `1 +` removed**,
+   * so it was protecting nothing; the mutation run is what caught it. This case is the one that
+   * actually separates them, and the difference is sharper than the constant looks:
+   *
+   * ```
+   * with `1 +`     [fwd,def] -> def      no-preference -> gk
+   * without        [fwd,def] -> gk       no-preference -> def
+   * ```
+   *
+   * Without it, a declared secondary is priced identically to any adjacent position nobody asked
+   * for — so the player who **said** they can play at the back is sent to goal, and the player who
+   * stated nothing gets the defensive slot. **Declaring a position would actively cost you**, which
+   * is the opposite of what asking for preferences is for.
+   */
+  it("does not punish a player for declaring a secondary position", () => {
+    const assignments = balanceLineup([
+      player("declared-def", 80, ["fwd", "def"]),
+      player("pure-mid", 80, ["mid"]),
+      player("no-preference", 80),
+      player("declared-def-2", 80, ["fwd", "def"]),
+      player("pure-mid-2", 80, ["mid"]),
+      player("no-preference-2", 80),
+    ]);
+    const where = (id: string) => assignments.find((a) => a.playerId === id)?.slot.position;
+
+    expect(where("declared-def")).toBe("def");
+    expect(where("declared-def-2")).toBe("def");
+    expect(where("no-preference")).toBe("gk");
+    expect(where("no-preference-2")).toBe("gk");
+  });
+});
+
+/**
+ * **CV-168. The owner's nine-player match, and the rule decided for it.**
+ *
+ * *"by ratings this doesn't seem like a balanced lineup?"* — white `n=4` averaging 87.0 against
+ * green `n=5` averaging 79.2.
+ *
+ * **These assert the property, not the arrangement.** Pinning the exact split would freeze today's
+ * implementation and fail on any harmless reordering; what has to hold is the *rule*: the solver
+ * gets as close to equal totals as the roster permits, and the residual is reported rather than
+ * hidden behind the word "balanced".
+ */
+describe("balance across uneven sides — CV-168", () => {
+  // The owner's ratings, exactly.
+  const NINE = [84, 90, 86, 88, 78, 76, 80, 82, 80];
+
+  function smallestAchievableGap(ratings: readonly number[], smallSide: number): number {
+    const total = ratings.reduce((sum, value) => sum + value, 0);
+    let best = Infinity;
+    for (let mask = 0; mask < 1 << ratings.length; mask += 1) {
+      const chosen = ratings.filter((_, index) => mask & (1 << index));
+      if (chosen.length !== smallSide) continue;
+      const side = chosen.reduce((sum, value) => sum + value, 0);
+      best = Math.min(best, Math.abs(side - (total - side)));
+    }
+    return best;
+  }
+
+  const roster = NINE.map((rating, index) => player(`p${index}`, rating));
+
+  it("reaches the smallest sum gap the roster allows, which is 48 and not zero", () => {
+    const assignments = balanceLineup(roster);
+    const ratingOf = new Map(roster.map((candidate) => [candidate.playerId, candidate.rating]));
+    const balance = lineupBalance(assignments.map((assignment) => ({
+      team: assignment.team,
+      rating: ratingOf.get(assignment.playerId) ?? null,
+    })));
+
+    // Independently enumerated here rather than taken from the brief.
+    expect(smallestAchievableGap(NINE, 4)).toBe(48);
+    expect(balance.ratingGap).toBe(48);
+  });
+
+  /**
+   * **The handicap, stated as a rule.** Equal-ish totals across uneven sides must leave the
+   * *shorter* side stronger per player — four have to cover what five cover. A change that
+   * balanced averages instead would invert this, and this is the assertion that would catch it.
+   */
+  it("leaves the shorter side stronger per player, which is the point of balancing totals", () => {
+    const assignments = balanceLineup(roster);
+    const ratingOf = new Map(roster.map((candidate) => [candidate.playerId, candidate.rating]));
+    const balance = lineupBalance(assignments.map((assignment) => ({
+      team: assignment.team,
+      rating: ratingOf.get(assignment.playerId) ?? null,
+    })));
+
+    expect(balance.unevenSides).toBe(true);
+    expect(balance.sizeGap).toBe(1);
+    const shorter = balance.a.size < balance.b.size ? balance.a : balance.b;
+    const longer = balance.a.size < balance.b.size ? balance.b : balance.a;
+    expect(shorter.average).toBeGreaterThan(longer.average ?? 0);
+  });
+
+  it("reports both readings, because they disagree about who is favoured", () => {
+    const balance = lineupBalance([
+      { team: "a", rating: 84 }, { team: "a", rating: 90 }, { team: "a", rating: 86 }, { team: "a", rating: 88 },
+      { team: "b", rating: 78 }, { team: "b", rating: 76 }, { team: "b", rating: 80 },
+      { team: "b", rating: 82 }, { team: "b", rating: 80 },
+    ]);
+
+    expect(balance.a).toMatchObject({ size: 4, total: 348, average: 87 });
+    expect(balance.b).toMatchObject({ size: 5, total: 396 });
+    expect(balance.b.average).toBeCloseTo(79.2, 1);
+    // By total, b leads. By average, a leads. Both are true, which is why neither is a verdict.
+    expect(balance.b.total).toBeGreaterThan(balance.a.total);
+    expect(balance.a.average ?? 0).toBeGreaterThan(balance.b.average ?? 0);
+  });
+
+  it("treats a guest without a rating as the starting rating rather than a zero", () => {
+    const balance = lineupBalance([{ team: "a", rating: null }, { team: "b", rating: 80 }]);
+
+    expect(balance.a.total).toBeGreaterThan(0);
+    expect(balance.ratingGap).toBe(Math.abs(balance.a.total - 80));
+  });
+
+  it("says sides are even when they are, so the caller does not warn about nothing", () => {
+    const balance = lineupBalance([
+      { team: "a", rating: 80 }, { team: "a", rating: 90 },
+      { team: "b", rating: 85 }, { team: "b", rating: 85 },
+    ]);
+
+    expect(balance.unevenSides).toBe(false);
+    expect(balance.sizeGap).toBe(0);
+    expect(balance.ratingGap).toBe(0);
+  });
+  /**
+   * **CV-173.** The owner asked a third time whether a 4-v-5 split was fair. The arithmetic was
+   * already the best available; the screen named *"uneven sides"* and left the reader to work out
+   * which side that meant. Naming the short team is what connects the sentence to the number.
+   */
+  it("names the side that is a player down", () => {
+    const fourVsFive = lineupBalance([
+      { team: "a", rating: 84 }, { team: "a", rating: 90 }, { team: "a", rating: 86 }, { team: "a", rating: 88 },
+      { team: "b", rating: 78 }, { team: "b", rating: 76 }, { team: "b", rating: 80 },
+      { team: "b", rating: 82 }, { team: "b", rating: 80 },
+    ]);
+
+    expect(shorterTeam(fourVsFive)).toBe("a");
+  });
+
+  it("names it from either direction, so the copy cannot be hard-coded to one side", () => {
+    const bIsShort = lineupBalance([
+      { team: "a", rating: 80 }, { team: "a", rating: 80 }, { team: "a", rating: 80 },
+      { team: "b", rating: 80 }, { team: "b", rating: 80 },
+    ]);
+
+    expect(shorterTeam(bIsShort)).toBe("b");
+  });
+
+  /**
+   * **`null`, not a default side.** A caller that rendered "X is a player short" whenever the sides
+   * were even would be making a claim about a team that is not short — the exact class of wrong
+   * statement this item exists to remove.
+   */
+  it("returns null when the sides are even, so nothing is claimed about either", () => {
+    const even = lineupBalance([
+      { team: "a", rating: 80 }, { team: "a", rating: 90 },
+      { team: "b", rating: 85 }, { team: "b", rating: 85 },
+    ]);
+
+    expect(shorterTeam(even)).toBeNull();
+  });
+  /**
+   * **CV-173, third attempt. These pin the sentence, which is what the previous two did not.**
+   *
+   * Both earlier rounds passed their own tests and still rendered something false, because they
+   * asserted a classification (`kind`) and never the words. **The string is the thing a person
+   * reads, so the string is the thing under test.** Every arrangement below is one the editor can
+   * actually reach — CV-73 keeps manual placements, so the solver's intent is no guide.
+   */
+  const label = (team: "a" | "b") => (team === "a" ? "White" : "Green");
+  const SENTENCE = "White is a player short. Lineups are balanced by total rating, so sides can differ per head.";
+
+  it("says the same true thing when the short side is stronger per head", () => {
+    const solverShaped = lineupBalance([
+      { team: "a", rating: 84 }, { team: "a", rating: 90 }, { team: "a", rating: 86 }, { team: "a", rating: 88 },
+      { team: "b", rating: 78 }, { team: "b", rating: 76 }, { team: "b", rating: 80 },
+      { team: "b", rating: 82 }, { team: "b", rating: 80 },
+    ]);
+
+    expect(unevenSidesNote(solverShaped, label)).toBe(SENTENCE);
+  });
+
+  /** Round one's defect: a manual split where the short side is the weaker one. */
+  it("says the same true thing when the short side is weaker per head", () => {
+    const manual = lineupBalance([
+      { team: "a", rating: 50 }, { team: "a", rating: 50 },
+      { team: "b", rating: 90 }, { team: "b", rating: 90 }, { team: "b", rating: 90 },
+    ]);
+
+    expect(unevenSidesNote(manual, label)).toBe(SENTENCE);
+  });
+
+  /**
+   * **Round two's defect, at the boundary that produced it.** Averages of exactly 80 and 80 — the
+   * previous version rendered *"has the lower average"* here. The sentence no longer ranks them, so
+   * there is no boundary left to get wrong.
+   */
+  it("says the same true thing when the averages are equal", () => {
+    const equal = lineupBalance([
+      { team: "a", rating: 80 }, { team: "a", rating: 80 },
+      { team: "b", rating: 80 }, { team: "b", rating: 80 }, { team: "b", rating: 80 },
+    ]);
+
+    expect(equal.a.average).toBe(equal.b.average);
+    expect(unevenSidesNote(equal, label)).toBe(SENTENCE);
+    expect(unevenSidesNote(equal, label)).not.toContain("lower");
+    expect(unevenSidesNote(equal, label)).not.toContain("higher");
+  });
+
+  it("names whichever side is short, so the copy is not hard-coded to one team", () => {
+    const greenIsShort = lineupBalance([
+      { team: "a", rating: 80 }, { team: "a", rating: 80 }, { team: "a", rating: 80 },
+      { team: "b", rating: 80 }, { team: "b", rating: 80 },
+    ]);
+
+    expect(unevenSidesNote(greenIsShort, label)).toContain("Green is a player short");
+  });
+
+  it("says nothing at all when the sides are even", () => {
+    const even = lineupBalance([
+      { team: "a", rating: 80 }, { team: "a", rating: 90 },
+      { team: "b", rating: 85 }, { team: "b", rating: 85 },
+    ]);
+
+    expect(unevenSidesNote(even, label)).toBeNull();
+  });
+
+  /** An empty side is still an uneven side, and the sentence stays true without an average. */
+  it("still says only what is true when one side has nobody to average", () => {
+    const oneSided = lineupBalance([{ team: "b", rating: 80 }]);
+
+    expect(unevenSidesNote(oneSided, label)).toContain("is a player short");
+  });
+});
+
+/**
+ * **These numbers are the extraction's contract, not preferences.**
+ *
+ * The marker maths moved out of `formation-pitch.tsx` on 2026-08-26 so mobile and web can share
+ * one implementation. The values below are the ones the mobile pitch has been rendering, asserted
+ * exactly — an extraction that quietly shifted a marker by a point would otherwise look like a
+ * successful refactor and only show up as a formation that no longer lines up with its drop bands.
+ */
+describe("lineup marker geometry", () => {
+  const marker = (id: string, team: LineupMarker["team"], position: LineupMarker["position"], ordinal: number): LineupMarker =>
+    ({ id, team, position, ordinal });
+
+  it("centres a lone player on their line rather than offsetting them", () => {
+    for (const position of ["gk", "def", "mid", "fwd"] as const) {
+      expect(lineupMarkerX(0, 1, position), position).toBe(50);
+    }
+  });
+
+  it("spreads a pair to each line's own natural width", () => {
+    // def is the widest base, mid the narrowest — the measured values, not round numbers.
+    expect([lineupMarkerX(0, 2, "def"), lineupMarkerX(1, 2, "def")]).toEqual([26, 74]);
+    expect([lineupMarkerX(0, 2, "mid"), lineupMarkerX(1, 2, "mid")]).toEqual([38, 62]);
+    expect([lineupMarkerX(0, 2, "fwd"), lineupMarkerX(1, 2, "fwd")]).toEqual([31, 69]);
+  });
+
+  it("expands wider rows but never past the 36-point half-width cap", () => {
+    const wide = lineupMarkerX(0, 8, "mid");
+    expect(wide).toBe(50 - 36);
+    expect(lineupMarkerX(7, 8, "mid")).toBe(50 + 36);
+  });
+
+  /** Team b holds the upper half; a is its exact mirror. */
+  it("mirrors the two sides about the halfway line", () => {
+    for (const position of ["gk", "def", "mid", "fwd"] as const) {
+      expect(lineupMarkerY("b", position) + lineupMarkerY("a", position), position).toBe(100);
+    }
+  });
+
+  it("keeps the goalkeeper off its band centre so a roomy marker cannot clip the touchline", () => {
+    // 7, not the band centre of 5.5 — the docblock's reasoning, pinned.
+    expect(lineupMarkerY("b", "gk")).toBe(7);
+    expect(lineupMarkerY("b", "def")).toBe(18);
+    expect(lineupMarkerY("b", "mid")).toBe(31);
+    expect(lineupMarkerY("b", "fwd")).toBe(43.5);
+  });
+
+  it("orders a line by ordinal, not by array order", () => {
+    const peers = [marker("second", "b", "def", 2), marker("first", "b", "def", 1)];
+    const first = lineupMarkerCoordinates(marker("first", "b", "def", 1), peers);
+    const second = lineupMarkerCoordinates(marker("second", "b", "def", 2), peers);
+    expect(first.xPercent).toBeLessThan(second.xPercent);
+  });
+
+  it("ignores players on the other team or another line when sizing a row", () => {
+    const peers = [
+      marker("mine", "b", "mid", 1),
+      marker("other-team", "a", "mid", 1),
+      marker("other-line", "b", "def", 1),
+    ];
+    // Alone on b/mid despite two other markers present, so it takes the centre.
+    expect(lineupMarkerCoordinates(marker("mine", "b", "mid", 1), peers).xPercent).toBe(50);
   });
 });

@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { accounts, matches, squadMembers, squads, type Db } from "@campus-ball/db";
-import { normalizeSquadHandle } from "@campus-ball/shared/squad";
+import { normalizeSquadHandle, squadCrest } from "@campus-ball/shared/squad";
 import { resolveSquadTimeZone } from "@campus-ball/shared/time";
 import type { CreateSquadInput, Squad, SquadSearchResult } from "@campus-ball/shared";
 import { ApiError } from "../errors";
@@ -60,6 +60,9 @@ export async function listMySquads(db: Db, userId: string): Promise<Squad[]> {
       id: squads.id,
       name: squads.name,
       handle: squads.normalizedHandle,
+      crest: squads.crest,
+      crestPrimary: squads.crestPrimary,
+      crestSecondary: squads.crestSecondary,
       createdBy: squads.createdBy,
       role: squadMembers.role,
       archivedAt: squads.archivedAt,
@@ -77,6 +80,7 @@ export async function listMySquads(db: Db, userId: string): Promise<Squad[]> {
     id: row.id,
     name: row.name,
     handle: row.handle,
+    crest: squadCrest(row.crest, row.crestPrimary, row.crestSecondary),
     memberCount: row.memberCount,
     isArchived: row.archivedAt !== null,
     isOwner: row.createdBy === userId,
@@ -123,6 +127,9 @@ export async function searchSquads(db: Db, query: string): Promise<SquadSearchRe
       id: squads.id,
       name: squads.name,
       handle: squads.normalizedHandle,
+      crest: squads.crest,
+      crestPrimary: squads.crestPrimary,
+      crestSecondary: squads.crestSecondary,
       memberCount: sql<number>`coalesce(${counts.value}, 0)::int`,
     })
     .from(squads)
@@ -136,7 +143,16 @@ export async function searchSquads(db: Db, query: string): Promise<SquadSearchRe
     .orderBy(squads.name)
     .limit(20);
 
-  return rows;
+  // Built field by field rather than spread: the row carries the raw `crestPrimary` and
+  // `crestSecondary` columns, and spreading would publish those internal names to a stranger
+  // alongside the assembled crest. The "safe discovery data" test caught exactly that.
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    handle: row.handle,
+    memberCount: row.memberCount,
+    crest: squadCrest(row.crest, row.crestPrimary, row.crestSecondary),
+  }));
 }
 
 /**
@@ -179,6 +195,9 @@ export async function popularSquads(db: Db, limit = 3): Promise<SquadSearchResul
       id: squads.id,
       name: squads.name,
       handle: squads.normalizedHandle,
+      crest: squads.crest,
+      crestPrimary: squads.crestPrimary,
+      crestSecondary: squads.crestSecondary,
       memberCount: memberCountExpr,
     })
     .from(squads)
@@ -192,7 +211,16 @@ export async function popularSquads(db: Db, limit = 3): Promise<SquadSearchResul
     .orderBy(desc(memberCountExpr), asc(squads.name))
     .limit(limit);
 
-  return rows;
+  // Built field by field rather than spread: the row carries the raw `crestPrimary` and
+  // `crestSecondary` columns, and spreading would publish those internal names to a stranger
+  // alongside the assembled crest. The "safe discovery data" test caught exactly that.
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    handle: row.handle,
+    memberCount: row.memberCount,
+    crest: squadCrest(row.crest, row.crestPrimary, row.crestSecondary),
+  }));
 }
 
 /**
@@ -231,10 +259,20 @@ export async function createSquad(
         throw new ApiError("validation_failed", "A squad with that name already exists");
       }
 
+      // CV-138 review finding: this insert never wrote a submitted crest at all, so the
+      // picker's choice was silently discarded on every real creation while the mock (which
+      // does `crest: input.crest ?? null`) worked fine — the exact "mock agreed with the
+      // mistake" shape this board has been burned by before. `input.crest` is already a
+      // validated `SquadCrestChoice | null | undefined` by the time it reaches here; the HTTP
+      // boundary's `parseJson` rejects an unrecognised shape before this function ever runs.
+      const crest = args.input.crest ?? null;
       const [squad] = await tx.insert(squads).values({
         name,
         normalizedHandle: handle,
         createdBy: args.userId,
+        crest: crest === null ? null : crest.id,
+        crestPrimary: crest === null ? null : crest.primary,
+        crestSecondary: crest === null ? null : crest.secondary,
         // Resolved, never taken as given. The client offers its own zone and this is the only
         // place that decides whether it is usable; an unusable one seats the squad in the
         // default rather than refusing a creation over a field nobody was asked to fill in.
@@ -247,6 +285,7 @@ export async function createSquad(
         id: squad.id,
         name: squad.name,
         handle: squad.normalizedHandle,
+        crest: squadCrest(squad.crest, squad.crestPrimary, squad.crestSecondary),
         memberCount: 1,
         isArchived: false,
         isOwner: true,
@@ -304,6 +343,7 @@ export async function joinSquad(
       id: squad.id,
       name: squad.name,
       handle: squad.normalizedHandle,
+      crest: squadCrest(squad.crest, squad.crestPrimary, squad.crestSecondary),
       memberCount: counted?.value ?? 0,
       isArchived: false,
       isOwner: squad.createdBy === args.userId,

@@ -1,3 +1,5 @@
+import { CREST_COLOUR, CREST_COLOUR_HEX, SQUAD_CREST, type CrestColour } from "../types";
+import type { SquadCrestChoice } from "../contract";
 /**
  * The squad handle — the thing people search for and join by.
  *
@@ -7,6 +9,32 @@
 
 /** The one squad every pre-squads match and player is backfilled onto by migration 0001. */
 export const LEGACY_SQUAD_NAME = "Calvin Ballers";
+
+/**
+ * The squads the *demo* world shows — CV-147, owner's call 2026-08-28.
+ *
+ * **The demo used to name its main squad `LEGACY_SQUAD_NAME`, which is the app's own name.** So
+ * the first thing anybody opening the demo saw was a squad called Calvin Ballers inside an app
+ * called Calvin Ballers, which reads as scaffolding rather than as somebody's actual five-a-side
+ * group — and the demo exists to look like a real one. The second squad was `Friday Night FC`.
+ *
+ * **Names only — the demo's main squad keeps `LEGACY_SQUAD_HANDLE`.** Not because the handle
+ * protects anything: I first wrote here that `canLeaveSquad` refuses it and that this is what stops
+ * a reviewer leaving their sole squad. **That is false.** `canLeaveSquad` returns `true`
+ * unconditionally — its parameter is named `_squad` — and the server's `removeSquadMembershipLocked`
+ * selects `normalizedHandle` and never reads it. CV-67's guard was removed deliberately once
+ * joining became explicit, and `leave.database.test.ts` pins the current behaviour in a test called
+ * *"lets a member leave the original squad now that joining is explicit"*.
+ *
+ * The handle stays because the fixture squad ref already uses it and churning it buys nothing, and
+ * the rename is a display-name change either way — which is a supported state, since the product
+ * separates the two ("renaming changes the display name; the searchable handle stays the same").
+ *
+ * **`LEGACY_SQUAD_NAME` itself must not move.** It is the real production squad, and
+ * `legacy-squad.test.ts` pins the constant against migration 0001's SQL literal.
+ */
+export const DEMO_SQUAD_NAME = "Riverside FC";
+export const DEMO_SECOND_SQUAD_NAME = "Eastside United";
 
 /**
  * Turns a requested name into a normalised, case-insensitive handle.
@@ -122,15 +150,93 @@ export function canLeaveSquad(_squad: { handle: string }): boolean {
 }
 
 /**
- * Whether a squad can be left at all — CV-67.
+ * **Assembles a crest from three nullable database columns, or refuses to.**
  *
- * **The same constant the server guards on, not a copy of the rule.** `leaveSquad` refuses the
- * legacy squad because migration 0001 backfills everybody onto it and match visibility runs
- * through squad membership, so leaving hides every match you are not personally on. A surface
- * that offered the control anyway would be offering a refusal.
+ * The columns are plain text and the contract owns both sets, so a row can name a shape or a colour
+ * this build has never heard of — the likelier direction than the reverse, since the server and the
+ * app stores update on different days. Anything unrecognised, or any partial row, resolves to
+ * `null`, which every crest surface already renders as initials.
  *
- * **Handle, not name.** `LEGACY_SQUAD_HANDLE` is derived from `LEGACY_SQUAD_NAME` and pinned to
- * migration 0001's literal by `legacy-squad.test.ts`. Matching the display name would break the
- * day CV-45's rename happens, and would also catch an ordinary squad somebody named after the
- * app — which `createSquad` permits, since it only rejects a handle collision.
+ * **Partial is treated as absent rather than patched with a default.** A shape with one missing
+ * colour is a row that should not exist; inventing the other half would paint a squad a colour
+ * nobody chose and hide the fact that something went wrong writing it.
  */
+export function squadCrest(
+  id: string | null | undefined,
+  primary: string | null | undefined,
+  secondary: string | null | undefined,
+): SquadCrestChoice | null {
+  const known = <T extends string>(set: readonly T[], value: string | null | undefined): T | null =>
+    value !== null && value !== undefined && (set as readonly string[]).includes(value) ? (value as T) : null;
+  const shape = known(SQUAD_CREST, id);
+  const one = known(CREST_COLOUR, primary);
+  const two = known(CREST_COLOUR, secondary);
+  return shape !== null && one !== null && two !== null
+    ? { id: shape, primary: one, secondary: two }
+    : null;
+}
+
+/**
+ * The neutral a crest is drawn on, chosen from the crest's own primary colour.
+ *
+ * **The palette gets to be saturated because this exists.** Legibility has to be solved somewhere:
+ * solving it in the paint is what produced thirteen muted mid-tones and made pure white and pure
+ * black impossible, because a colour that must clear a threshold on both a near-black and a
+ * near-white background can only ever be mid-grey-ish. Solving it here costs nothing — the plate
+ * is picked *per crest*, so white gets a dark backing and black gets a light one and neither has
+ * to compromise.
+ *
+ * Keyed to the primary rather than to the theme on purpose: a theme-dependent plate would flip
+ * under somebody's phone setting and a crest that reads as dark-on-light for one member would read
+ * as light-on-dark for another. **A crest is an identity and should look the same to everybody.**
+ *
+ * The two neutrals are near-black and near-white rather than pure, so that a pure white or pure
+ * black *emblem* still has an edge against its own plate.
+ */
+export function crestPlate(primary: CrestColour): string {
+  const hex = CREST_COLOUR_HEX[primary];
+  const channel = (at: number) => {
+    const value = parseInt(hex.slice(at, at + 2), 16) / 255;
+    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance = 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
+  return luminance > 0.4 ? "#171d1a" : "#eef2f0";
+}
+
+/**
+ * The colour pairs the shape strip shows itself off in.
+ *
+ * **The picker used to draw all twelve shapes in the same pair** — whatever the current crest
+ * used, or the default crimson-on-white before anything was picked. So the first thing anybody
+ * choosing a crest saw was twelve red badges, which answers "what shapes are there" and hides the
+ * larger half of the question: thirteen colours in either slot is 156 combinations, and none of
+ * them were visible until you had already committed to a shape and gone looking for the colour
+ * rows. Owner-reported 2026-08-26.
+ *
+ * One pair per shape, spread across the palette so the strip doubles as the colour sampler. The
+ * order is deliberate rather than generated — adjacent cells are kept far apart in hue and in
+ * lightness, because a strip that fades gradually from one colour to the next reads as a gradient
+ * rather than as a set of choices.
+ *
+ * **Indexed by position, not by shape id**, so adding a crest to `SQUAD_CREST` cannot silently
+ * leave it without a pair; it wraps.
+ */
+export const CREST_SHOWCASE: readonly { primary: CrestColour; secondary: CrestColour }[] = [
+  { primary: "white", secondary: "black" },
+  { primary: "crimson", secondary: "white" },
+  { primary: "royal", secondary: "gold" },
+  { primary: "gold", secondary: "black" },
+  { primary: "forest", secondary: "white" },
+  { primary: "black", secondary: "gold" },
+  { primary: "sky", secondary: "navy" },
+  { primary: "orange", secondary: "black" },
+  { primary: "violet", secondary: "gold" },
+  { primary: "teal", secondary: "white" },
+  { primary: "rose", secondary: "black" },
+  { primary: "navy", secondary: "gold" },
+];
+
+/** The showcase pair for the shape at `index`, wrapping so the list can never run short. */
+export function crestShowcase(index: number): { primary: CrestColour; secondary: CrestColour } {
+  return CREST_SHOWCASE[index % CREST_SHOWCASE.length] ?? CREST_SHOWCASE[0]!;
+}

@@ -1,8 +1,9 @@
 import type { Position, Team } from '@campus-ball/shared';
+import { lineupBalance, unevenSidesNote } from '@campus-ball/shared/lineup';
 import type { LineupAssignment, MatchPlayer, TeamColour, TeamColours } from '@campus-ball/shared/contract';
 import { countsAsConfirmed } from '@campus-ball/shared/match-rules';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 
@@ -12,6 +13,7 @@ import { TEAM_COLOUR_OPTIONS, TEAM_COLOUR_STYLE } from '@/components/lineup/team
 import { useLineupDragGesture } from '@/components/lineup/use-lineup-drag-gesture';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
+import { BackButton } from '@/components/ui/back-button';
 import { Screen } from '@/components/ui/screen';
 import { Radius, Spacing } from '@/constants/theme';
 import { useMatch } from '@/hooks/use-match';
@@ -20,7 +22,9 @@ import { useTheme } from '@/hooks/use-theme';
 import { loadFailureMessage } from '@/view-models/load-failure';
 import {
   dragGhostPoint,
-  lineupTargetFromKey,
+  lineupDropPlacement,
+  lineupInsertionAnchorPlayerId,
+  lineupInsertionMarkerX,
   lineupTargetKey,
   lineupTargetKeyAt,
   normalizeLineupAssignments,
@@ -37,6 +41,11 @@ const DRAG_GHOST_WIDTH = 164;
 const DRAG_GHOST_TOP_OFFSET = 12;
 
 type TargetRefs = Record<string, View | null>;
+type HoveredPlacement = {
+  surface: 'pitch' | 'section';
+  target: Target;
+  insertionIndex: number;
+};
 
 function initialAssignments(players: MatchPlayer[]): LineupAssignment[] {
   const eligible = players.filter(countsAsConfirmed);
@@ -128,7 +137,7 @@ function DraggablePlayerCard({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${compactLineupName(player.displayName)}, ${subtitle}`}
-          accessibilityHint="Press and hold, then drag to a lineup section; or tap and then tap a section."
+          accessibilityHint="Press and hold, then drag left or right for precise placement; or tap and then tap a section to append."
           accessibilityState={{ selected }}
           onPress={onPress}
           style={({ pressed }) => [
@@ -158,13 +167,14 @@ export default function LineupEditorScreen() {
   const [assignments, setAssignments] = useState<LineupAssignment[] | null>(null);
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const [draggingPlayerId, setDraggingPlayerId] = useState<string | null>(null);
-  const [hoveredTargetKey, setHoveredTargetKey] = useState<string | null>(null);
+  const [hoveredPlacement, setHoveredPlacement] = useState<HoveredPlacement | null>(null);
   const [builderNotice, setBuilderNotice] = useState<string | null>(null);
   const [dragGhost, setDragGhost] = useState<{ player: MatchPlayer; subtitle: string; colour?: TeamColour } | null>(null);
   const [teamColours, setTeamColours] = useState<TeamColours | null>(null);
   const pitchTargets = useRef<TargetRefs>({});
   const sectionTargets = useRef<TargetRefs>({});
   const dragTargetRects = useRef<TargetRects>({});
+  const draggingPlayerIdRef = useRef<string | null>(null);
   const dragGeneration = useRef(0);
   const dragPoint = useRef(new Animated.ValueXY()).current;
   const webDragPoint = useRef<{ x: number; y: number } | null>(null);
@@ -187,11 +197,45 @@ export default function LineupEditorScreen() {
   );
   const teamCounts = teams.map((team) => assignments?.filter((assignment) => assignment.team === team).length ?? 0);
   const balanced = Math.abs((teamCounts[0] ?? 0) - (teamCounts[1] ?? 0)) <= 1;
+  /**
+   * **CV-168. The screen has to stop calling its least-bad attempt "balanced" without saying so.**
+   *
+   * **Owner, on a nine-player match:** *"by ratings this doesn't seem like a balanced lineup?"* He
+   * was computing the per-side averages by hand, because the screen showed a player count and
+   * nothing else. The solver had in fact hit the best split the roster allows — the four strongest
+   * players were already together on the four-man side and it still trailed by 48 — so there was
+   * nothing to fix in the arithmetic and everything to fix in what the screen claimed.
+   *
+   * Shows the numbers rather than a verdict, for the reason `lineupBalance` returns numbers: any
+   * "too lopsided" threshold would be invented here and then read as a fact about the teams.
+   */
+  const strength = useMemo(() => {
+    if (!assignments || !match) return null;
+    const ratingOf = new Map(match.players.map((entry) => [entry.id, entry.rating ?? null]));
+    return lineupBalance(assignments.map((assignment) => ({
+      team: assignment.team,
+      rating: ratingOf.get(assignment.playerId) ?? null,
+    })));
+  }, [assignments, match]);
+  /**
+   * The one line the screen says about an uneven split — CV-173.
+   *
+   * **The sentence is built in shared and asserted there**, because two rounds of this item shipped
+   * false copy while their tests passed: both pinned a classification and neither pinned the words.
+   * The string a person reads is the thing that can be wrong, so it is the thing under test.
+   *
+   * **It deliberately does not rank the two averages.** The owner's complaint was that two averages
+   * side by side invite the wrong reading — naming the handicap answers that, and saying which is
+   * higher is an extra claim that was false in the editor twice over.
+   */
+  const unevenNote = strength === null || teamColours === null
+    ? null
+    : unevenSidesNote(strength, (team) => TEAM_COLOUR_STYLE[teamColours[team]].label);
   const saveReady = complete && balanced;
 
-  function placePlayer(playerId: string, target: Target) {
+  function placePlayer(playerId: string, target: Target, insertionIndex?: number) {
     if (!assignments) return;
-    setAssignments(placeLineupPlayer(assignments, playerId, target));
+    setAssignments(placeLineupPlayer(assignments, playerId, target, insertionIndex));
     setSelectedPlayerId(null);
     setBuilderNotice(null);
   }
@@ -200,12 +244,14 @@ export default function LineupEditorScreen() {
     const point = Platform.OS === 'web' && webDragPoint.current
       ? webDragPoint.current
       : { x: pageX, y: pageY };
-    const target = lineupTargetFromKey(lineupTargetKeyAt(dragTargetRects.current, point.x, point.y));
-    if (!target) {
+    const placement = assignments
+      ? lineupDropPlacement(dragTargetRects.current, assignments, playerId, point.x, point.y)
+      : null;
+    if (!placement) {
       setBuilderNotice('Drop the player inside a labelled pitch zone.');
       return;
     }
-    placePlayer(playerId, target);
+    placePlayer(playerId, placement.target, placement.insertionIndex);
   }
 
   async function beginDrag(
@@ -238,8 +284,9 @@ export default function LineupEditorScreen() {
     }
     setDragGhost({ player, subtitle, colour });
     const playerId = player.id;
+    draggingPlayerIdRef.current = playerId;
     setDraggingPlayerId(playerId);
-    setHoveredTargetKey(null);
+    setHoveredPlacement(null);
     const [pitchRects, sectionRects] = await Promise.all([
       measureTargets(pitchTargets.current, 'pitch'),
       measureTargets(sectionTargets.current, 'section'),
@@ -258,13 +305,26 @@ export default function LineupEditorScreen() {
   function moveDrag(pageX: number, pageY: number) {
     webDragPoint.current = { x: pageX, y: pageY };
     dragPoint.setValue(dragGhostPoint(pageX, pageY, DRAG_GHOST_WIDTH, DRAG_GHOST_TOP_OFFSET));
-    const nextTarget = lineupTargetFromKey(lineupTargetKeyAt(dragTargetRects.current, pageX, pageY));
-    const nextTargetKey = nextTarget ? lineupTargetKey(nextTarget) : null;
-    setHoveredTargetKey((current) => {
-      if (current !== nextTargetKey) {
-        console.info('[lineup-drag] target changed', { matchId, from: current, to: nextTargetKey });
+    const surfaceKey = lineupTargetKeyAt(dragTargetRects.current, pageX, pageY);
+    const playerId = draggingPlayerIdRef.current;
+    const placement = assignments && playerId
+      ? lineupDropPlacement(dragTargetRects.current, assignments, playerId, pageX, pageY)
+      : null;
+    const surface: HoveredPlacement['surface'] | null = surfaceKey?.startsWith('pitch:')
+      ? 'pitch'
+      : surfaceKey?.startsWith('section:')
+        ? 'section'
+        : null;
+    const next: HoveredPlacement | null = placement && surface ? { ...placement, surface } : null;
+    setHoveredPlacement((current) => {
+      const unchanged = current?.surface === next?.surface
+        && current?.target.team === next?.target.team
+        && current?.target.position === next?.target.position
+        && current?.insertionIndex === next?.insertionIndex;
+      if (!unchanged) {
+        console.info('[lineup-drag] placement changed', { matchId, from: current, to: next });
       }
-      return current === nextTargetKey ? current : nextTargetKey;
+      return unchanged ? current : next;
     });
   }
 
@@ -273,13 +333,14 @@ export default function LineupEditorScreen() {
     console.info('[lineup-drag] ended', {
       matchId,
       playerId: draggingPlayerId,
-      hoveredTargetKey,
+      hoveredPlacement,
       nextGeneration: dragGeneration.current,
     });
     webDragCleanup.current?.();
+    draggingPlayerIdRef.current = null;
     setDraggingPlayerId(null);
     setDragGhost(null);
-    setHoveredTargetKey(null);
+    setHoveredPlacement(null);
     dragTargetRects.current = {};
     webDragPoint.current = null;
   }
@@ -299,8 +360,8 @@ export default function LineupEditorScreen() {
   }
 
   if (loading) return <Screen><ThemedText>Loading lineup…</ThemedText></Screen>;
-  if (!match || !assignments || !teamColours) return <Screen><ActionButton label="Back" tone="secondary" onPress={() => router.back()} /><ThemedText type="section">Lineup unavailable</ThemedText></Screen>;
-  if (!(match.viewer.canEditLineup ?? match.viewer.isHost)) return <Screen><ActionButton label="Back" tone="secondary" onPress={() => router.back()} /><ThemedText type="section">Only the match host, squad owner, or squad manager can edit this lineup.</ThemedText></Screen>;
+  if (!match || !assignments || !teamColours) return <Screen><BackButton /><ThemedText type="section">Lineup unavailable</ThemedText></Screen>;
+  if (!(match.viewer.canEditLineup ?? match.viewer.isHost)) return <Screen><BackButton /><ThemedText type="section">Only the match host, squad owner, or squad manager can edit this lineup.</ThemedText></Screen>;
 
   const dragPreview = (
     <View
@@ -333,12 +394,24 @@ export default function LineupEditorScreen() {
    */
   const placing = selectedPlayerId !== null || draggingPlayerId !== null;
   const selectedPlayer = eligible.find((player) => player.id === selectedPlayerId) ?? null;
+  const hoveredTargetKey = hoveredPlacement ? lineupTargetKey(hoveredPlacement.target) : null;
+  const pitchIndicatorZone = hoveredPlacement?.surface === 'pitch'
+    ? pitchZoneLayout.find(({ target }) => lineupTargetKey(target) === hoveredTargetKey) ?? null
+    : null;
+  const pitchIndicatorX = assignments && draggingPlayerId && hoveredPlacement?.surface === 'pitch'
+    ? lineupInsertionMarkerX(
+      assignments,
+      draggingPlayerId,
+      hoveredPlacement.target,
+      hoveredPlacement.insertionIndex,
+    )
+    : null;
 
   return (
     <GestureHandlerRootView style={styles.gestureRoot}>
       <Screen scrollEnabled={draggingPlayerId === null}>
       <View style={styles.header}>
-        <ActionButton label="Back" tone="secondary" onPress={() => router.back()} />
+        <BackButton />
         <ThemedText type="caption" themeColor="primary">
           {lineupEditorLabel(match.lineup)}
         </ThemedText>
@@ -351,7 +424,7 @@ export default function LineupEditorScreen() {
       )}
       <ThemedText themeColor="textSecondary">
         {complete
-          ? 'Press and hold a player, then drag onto a pitch zone or between the team sections below. Every move updates the formation.'
+          ? 'Press and hold a player, then drag left or right within a pitch zone or team section to set their order. Tapping a section appends.'
           : `Assign every player to Green or White and a pitch section. Press and hold a card to drag it. ${unassigned.length} left.`}
       </ThemedText>
 
@@ -471,9 +544,43 @@ export default function LineupEditorScreen() {
                 </Pressable>
               );
             })}
+            {pitchIndicatorZone && pitchIndicatorX !== null && (
+              <View
+                pointerEvents="none"
+                style={[
+                  styles.pitchInsertionIndicator,
+                  {
+                    left: `${pitchIndicatorX}%`,
+                    top: pitchIndicatorZone.top,
+                    height: pitchIndicatorZone.height,
+                  },
+                ]}
+              />
+            )}
           </View>
         )}
       />
+
+      {/*
+        **CV-173. The explanation moves to where the numbers are.**
+
+        **Owner, third time asking:** *"I am not sure this distribution still seems fair."* CV-168
+        already answered it in words — and put the words **112 lines of JSX below the averages**,
+        after every player card, so on a 9-player match you scroll the whole lineup to reach them.
+        The two averages are read together at the top; the reason was a screen away.
+
+        **This file already learned that, and I did not read it.** The pitch's exit control carries
+        the note: *"There was only a passive line of text, and it sat below the team lists — the
+        same scroll-to-the-bottom problem… It belongs directly above the pitch it describes, where
+        you are already looking."* Same screen, same owner, same mistake.
+
+        **Above the whole `!complete` ternary** rather than inside the cards: `styles.teams` is a
+        `flexDirection: 'row'`, so a sentence cannot live in it, and the team headings themselves
+        are CV-172's to change.
+      */}
+      {complete && balanced && unevenNote !== null && (
+        <ThemedText type="small" themeColor="textSecondary">{unevenNote}</ThemedText>
+      )}
 
       {!complete ? (
         <>
@@ -521,13 +628,26 @@ export default function LineupEditorScreen() {
                   near-black on the dark app background. The swatch beside it already carries the
                   team's identity, so the label does not need to.
                 */}
-                <ThemedText type="label">{TEAM_COLOUR_STYLE[teamColours[team]].label} team · {teamCounts[team === 'a' ? 0 : 1]}</ThemedText>
+                <ThemedText type="label">
+                  {TEAM_COLOUR_STYLE[teamColours[team]].label} team · {teamCounts[team === 'a' ? 0 : 1]}
+                  {strength && (strength[team].average !== null)
+                    ? ` · avg ${Math.round(strength[team].average ?? 0)}`
+                    : ''}
+                </ThemedText>
               </View>
               {positions.map((position) => {
                 const target = { team, position };
                 const key = lineupTargetKey(target);
-                const rows = assignments.filter((assignment) => assignment.team === team && assignment.slot.position === position);
+                const rows = assignments
+                  .filter((assignment) => assignment.team === team && assignment.slot.position === position)
+                  .sort((left, right) => left.slot.ordinal - right.slot.ordinal || left.playerId.localeCompare(right.playerId));
                 const active = draggingPlayerId !== null && hoveredTargetKey === key;
+                const insertionIndex = active && hoveredPlacement?.surface === 'section'
+                  ? hoveredPlacement.insertionIndex
+                  : null;
+                const insertionAnchorPlayerId = insertionIndex !== null && draggingPlayerId
+                  ? lineupInsertionAnchorPlayerId(assignments, draggingPlayerId, target, insertionIndex)
+                  : null;
                 return (
                   <View
                     key={key}
@@ -549,22 +669,34 @@ export default function LineupEditorScreen() {
                     {rows.map((assignment) => {
                       const player = eligible.find((candidate) => candidate.id === assignment.playerId);
                       return player ? (
-                        <DraggablePlayerCard
-                          key={player.id}
-                          player={player}
-                          subtitle={preferredPositionCopy(player)}
-                          fullWidth
-                          selected={selectedPlayerId === player.id}
-                          dragging={draggingPlayerId === player.id}
-                          colour={teamColours[team]}
-                          onPress={() => setSelectedPlayerId((selected) => selected === player.id ? null : player.id)}
-                          onDrop={(x, y) => dropPlayer(player.id, x, y)}
-                          onDragStart={(x, y) => { void beginDrag(player, preferredPositionCopy(player), x, y, teamColours[team]); }}
-                          onDragMove={moveDrag}
-                          onDragEnd={endDrag}
-                        />
+                        <Fragment key={player.id}>
+                          {insertionIndex !== null && insertionAnchorPlayerId === player.id && (
+                            <View pointerEvents="none" style={styles.sectionInsertionIndicator} />
+                          )}
+                          <DraggablePlayerCard
+                            player={player}
+                            subtitle={preferredPositionCopy(player)}
+                            fullWidth
+                            selected={selectedPlayerId === player.id}
+                            dragging={draggingPlayerId === player.id}
+                            colour={teamColours[team]}
+                            onPress={() => setSelectedPlayerId((selected) => selected === player.id ? null : player.id)}
+                            onDrop={(x, y) => dropPlayer(player.id, x, y)}
+                            onDragStart={(x, y) => { void beginDrag(player, preferredPositionCopy(player), x, y, teamColours[team]); }}
+                            onDragMove={moveDrag}
+                            onDragEnd={endDrag}
+                          />
+                        </Fragment>
                       ) : null;
                     })}
+                    {/*
+                      The section is a vertical list, not pitch geometry. Its horizontal pointer
+                      mapping remains monotonic but approximate; once that mapping chooses an
+                      index, this divider shows the exact resulting list slot before release.
+                    */}
+                    {insertionIndex !== null && insertionAnchorPlayerId === null && (
+                      <View pointerEvents="none" style={styles.sectionInsertionIndicator} />
+                    )}
                   </View>
                 );
               })}
@@ -575,6 +707,14 @@ export default function LineupEditorScreen() {
 
       {builderNotice && <ThemedText type="small" themeColor="warning">{builderNotice}</ThemedText>}
       {complete && !balanced && <ThemedText type="small" themeColor="warning">Move players until the teams differ by no more than one.</ThemedText>}
+      {/*
+        **CV-173 moved this line up beside the averages; it is deliberately not duplicated here.**
+
+        It also dropped *"closest split available leaves N rating points between the teams"*. That
+        sentence quantified a gap nobody asked about, and a number presented as a shortfall reads
+        as the size of a defect — which is the reading the owner kept arriving at. The reason the
+        gap exists is the useful part; the figure is not.
+      */}
       {error !== null && <ThemedText themeColor="warning">{loadFailureMessage(error, 'Could not save the lineup.')}</ThemedText>}
       <DragPreviewLayer visible={dragGhost !== null}>{dragPreview}</DragPreviewLayer>
         <ActionButton label={pending ? 'Saving…' : 'Save lineup'} disabled={pending || !saveReady} onPress={() => { void save(); }} />
@@ -625,6 +765,7 @@ const styles = StyleSheet.create({
   player: { minHeight: 52, justifyContent: 'center', gap: 2, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.two, paddingVertical: Spacing.one },
   playerName: { fontSize: 13, lineHeight: 16, fontWeight: '800' },
   pitchZone: { position: 'absolute', left: 10, right: 10, alignItems: 'flex-start', justifyContent: 'center', borderWidth: 1, borderRadius: Radius.sm, paddingLeft: Spacing.one },
+  pitchInsertionIndicator: { position: 'absolute', width: 4, marginLeft: -2, zIndex: 2, borderRadius: Radius.pill, backgroundColor: '#f7dd42', shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 4 },
   zoneLabel: { color: 'rgba(255,255,255,0.76)', fontSize: 8, lineHeight: 10, fontWeight: '900' },
   zonePressed: { backgroundColor: 'rgba(247,221,66,0.24)' },
   teams: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
@@ -632,6 +773,7 @@ const styles = StyleSheet.create({
   teamHeading: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   teamSwatch: { width: 16, height: 16, borderWidth: 1, borderRadius: 4 },
   positionSection: { minHeight: 64, gap: Spacing.one, borderWidth: 1, borderColor: 'transparent', borderRadius: Radius.md, padding: Spacing.one, overflow: 'visible' },
+  sectionInsertionIndicator: { height: 4, marginVertical: 1, borderRadius: Radius.pill, backgroundColor: '#f7dd42' },
   placingBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.two, paddingVertical: Spacing.one },
   placingText: { flex: 1, minWidth: 0 },
   pressed: { opacity: 0.8 },

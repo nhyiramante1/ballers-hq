@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
+import { BackButton } from '@/components/ui/back-button';
 import { Screen } from '@/components/ui/screen';
 import { Radius, Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
@@ -62,7 +63,7 @@ export default function LeaveSquadScreen() {
 
   return (
     <Screen>
-      <ActionButton label="Back" tone="secondary" onPress={() => router.back()} />
+      <BackButton />
       <ThemedText type="caption" themeColor="primary">SQUAD MEMBERSHIP</ThemedText>
       <ThemedText type="title">Leave {squad?.name ?? 'this squad'}?</ThemedText>
 

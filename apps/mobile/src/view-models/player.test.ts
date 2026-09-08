@@ -1,7 +1,19 @@
 import type { PlayerSummary } from '@campus-ball/shared/contract';
 import { describe, expect, it } from 'vitest';
 
-import { punctualityCopy, ratingCopy, showRateCopy, sortPlayers, ratingParts, showsReliabilityMark, squadShowRateCopy, squadSummary, badgeLabel } from './player';
+import {
+  badgeLabel,
+  punctualityCopy,
+  ratingCopy,
+  ratingParts,
+  showRateCopy,
+  showsReliabilityMark,
+  showsReportPlayer,
+  sortPlayers,
+  squadShowRateCopy,
+  squadSummary,
+  type PlayerBlockState,
+} from './player';
 import { RELIABILITY_MIN_MATCHES } from '@campus-ball/shared/reliability';
 
 function player(displayName: string, badge: PlayerSummary['badge']): PlayerSummary {
@@ -21,6 +33,16 @@ describe('player view model', () => {
     expect(punctualityCopy(-4)).toBe('Usually 4 min early');
     expect(punctualityCopy(9)).toBe('Usually 9 min late');
     expect(punctualityCopy(null)).toBe('No timing history');
+  });
+});
+
+describe('player safety actions', () => {
+  it.each<[PlayerBlockState, boolean]>([
+    ['clear', true],
+    ['blocked', false],
+    ['unknown', false],
+  ])('shows Report for %s block state: %s', (blockState, expected) => {
+    expect(showsReportPlayer(blockState)).toBe(expected);
   });
 });
 

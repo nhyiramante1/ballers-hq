@@ -60,7 +60,7 @@ export default function OgBadgeRevealScreen() {
 
   if (!player) {
     return (
-      <Screen>
+      <Screen presentedAsModal>
         <ThemedText type="section">Could not load your badge</ThemedText>
         {error && <ThemedText themeColor="warning">{error}</ThemedText>}
         <ActionButton label="Back to match" tone="secondary" onPress={() => router.back()} />
@@ -69,7 +69,7 @@ export default function OgBadgeRevealScreen() {
   }
 
   return (
-    <Screen>
+    <Screen presentedAsModal>
       {/*
         `player-badge.tsx` only defines `sm`/`md`, sized for a corner mark or a roster row —
         neither is a hero size. Scaling the rendered primitive rather than adding a third size

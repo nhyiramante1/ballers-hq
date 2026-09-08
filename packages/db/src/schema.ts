@@ -223,6 +223,28 @@ export const squads = pgTable("squads", {
    */
   normalizedHandle: text("normalized_handle").notNull().unique(),
   /**
+   * **Which bundled crest this squad chose — 2026-08-26, owner-authorised.**
+   *
+   * A `SQUAD_CREST` id such as `"shield-stripes"`, never a URL: each app resolves the id to its
+   * own bundled artwork, so the row does not depend on a hosting arrangement that could move.
+   *
+   * **Nullable, and staying that way.** Every squad that existed before this column keeps its
+   * initials, and choosing a crest is an offer during creation rather than a step somebody must
+   * complete to make a squad. Not validated at the database layer — the contract owns the set,
+   * and a stored id the apps no longer ship falls back to initials rather than breaking a screen.
+   */
+  crest: text("crest"),
+  /**
+   * The two colours the crest is painted in — `CREST_COLOUR` ids, not hexes.
+   *
+   * **Ids for the same reason the crest itself is one:** a stored hex would freeze today's palette
+   * into every existing row, so correcting a colour that turned out to read badly would mean a
+   * data migration rather than changing one constant. Null whenever `crest` is null; the three
+   * always travel together and the contract carries them as a single object.
+   */
+  crestPrimary: text("crest_primary"),
+  crestSecondary: text("crest_secondary"),
+  /**
    * The IANA zone every one of this squad kickoffs is read in -- not the readers zone.
    *
    * A pickup match happens at a place and a time, and the people organising it think in that

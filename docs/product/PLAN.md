@@ -394,4 +394,4 @@ Realistic floor: **$99/yr.**
 6. **Squad scope** — one squad. No multi-tenancy, no squad switcher, no `squad_id` on
    every table. Generalise later if it ever matters; assume it won't.
 
-Execution split and phase-by-phase task distribution: see [WORKPLAN.md](./WORKPLAN.md).
+Execution split and phase-by-phase task distribution: see [WORKPLAN.md](../../WORKPLAN.md).

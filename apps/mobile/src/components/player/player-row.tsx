@@ -6,6 +6,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { Avatar } from '@/components/ui/avatar';
 import { ReliabilityBadge } from '@/components/ui/reliability-badge';
+import { BlockedMark } from '@/components/player/blocked-mark';
 import { PlayerBadge } from '@/components/player/player-badge';
 import { SquadRoleMark, squadRoleLabel } from '@/components/player/squad-role-mark';
 import { Radius, Spacing } from '@/constants/theme';
@@ -14,16 +15,36 @@ import { showsFoundingBadge } from '@/view-models/founding-member';
 import { ratingCopy, showsReliabilityMark, squadShowRateCopy } from '@/view-models/player';
 
 /** A balanced squad tile: identity left, live stats through the middle, actions right. */
-export function PlayerRow({ player, squadRole }: { player: PlayerSummary; squadRole?: SquadMember['role'] }) {
+export function PlayerRow({
+  player,
+  squadRole,
+  /**
+   * **CV-165.** Whether the viewer has blocked this player. Passed in rather than read here: the
+   * block set is one request per screen, and a row that fetched it would issue one per player.
+   */
+  blocked = false,
+}: {
+  player: PlayerSummary;
+  squadRole?: SquadMember['role'];
+  blocked?: boolean;
+}) {
   const theme = useTheme();
   const positions = player.positions.length > 0 ? player.positions.join(' · ').toUpperCase() : 'No position set';
   const showRate = squadShowRateCopy(player);
   const showRateValue = showRate.replace(/ show rate$/i, '');
   const roleLabel = squadRoleLabel(squadRole);
+  /**
+   * **The block state is spoken here rather than left to `BlockedMark`'s own label — CV-165.**
+   * This row sets an `accessibilityLabel` on its container, which collapses the card into one
+   * accessibility element and drops every child label with it — so the mark would be visible and
+   * silent. It reads directly after the name for the same reason it is drawn first: it changes
+   * how the rest of the card should be understood.
+   */
+  const label = `${player.displayName}${blocked ? ', blocked' : ''}${roleLabel ? `, ${roleLabel}` : ''}, ${positions}, ${ratingCopy(player)}, ${showRate}`;
   return (
     <View
       style={[styles.row, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}
-      accessibilityLabel={`${player.displayName}${roleLabel ? `, ${roleLabel}` : ''}, ${positions}, ${ratingCopy(player)}, ${showRate}`}>
+      accessibilityLabel={label}>
       {/*
         **Top-left corner of the card — owner's placement, 2026-08-24.** It sat in the marks row
         with the role and reliability marks, and the owner moved it here deliberately: those two
@@ -71,7 +92,19 @@ export function PlayerRow({ player, squadRole }: { player: PlayerSummary; squadR
           The founding mark joins them for the same reason, and because CV-110 wired it only into
           the profile crest, so it was missing from every roster row until now.
         */}
+        {/*
+          **The blocked mark joins this row rather than starting a second one — CV-165.** CV-116's
+          finding was that two columns cannot agree on a vertical position, and the fix was to put
+          everything that sits beside a name into one top-aligned row. A block state is one more
+          such thing, so it goes here; a mark placed anywhere else would reintroduce exactly the
+          misalignment the owner reported.
+
+          **First in the row, before the standing marks.** It changes what the whole card means —
+          why the person is listed but cannot be invited — and reading that after the reliability
+          badge would be reading the details before the headline.
+        */}
         <View style={styles.marks}>
+          {blocked && <BlockedMark />}
           <SquadRoleMark role={squadRole} />
           {showsReliabilityMark(player.badge) && <ReliabilityBadge badge={player.badge} />}
         </View>

@@ -7,6 +7,7 @@ import { RsvpBadge } from '@/components/ui/rsvp-badge';
 import { StatusPill } from '@/components/ui/status-pill';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { ratingMark } from '@/view-models/rating';
 
 /**
  * The demoted sibling of MatchCard for a dominant-hero home screen: one line of
@@ -20,10 +21,13 @@ import { useTheme } from '@/hooks/use-theme';
  */
 export function MatchRowCompact({ match, onPress }: { match: MatchDetail; onPress: () => void }) {
   const theme = useTheme();
+  const mark = ratingMark(match.viewer);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Open ${match.squad.name} match at ${match.venue.name}`}
+      accessibilityLabel={`Open ${match.squad.name} match at ${match.venue.name}${
+        mark === 'rated' ? ', rated' : mark === 'unrated' ? ', not rated yet' : ''
+      }`}
       onPress={onPress}
       style={({ pressed }) => [
         styles.row,
@@ -50,6 +54,27 @@ export function MatchRowCompact({ match, onPress }: { match: MatchDetail; onPres
       <View style={styles.marks}>
         <StatusPill status={match.status} />
         <RsvpBadge match={match} />
+        {/*
+          **CV-152. Whether you have rated this one, when the question applies at all.**
+
+          `ratingMark` returns `null` for a match this viewer could never rate, and rendering
+          nothing is the point: the owner asked to see that a match *was* rated, and inventing a
+          "not rated" mark on a match nobody may rate would advertise an obligation the server
+          would refuse to let them discharge.
+
+          **Text, not a colour.** `DESIGN_DIRECTION.md` rejects "color-only statuses" outright,
+          and separately "decorative amber where nothing is at risk" — nothing here is at risk, so
+          the unrated mark is the app's live/actionable tone rather than a warning, and the rated
+          one is deliberately quiet. A rated match is *done*, not *good*; a tick that reads as
+          praise for the player would be the wrong mark entirely.
+        */}
+        {mark !== null && (
+          <ThemedText
+            type="caption"
+            themeColor={mark === 'rated' ? 'textSecondary' : 'primary'}>
+            {mark === 'rated' ? 'RATED' : 'NOT RATED'}
+          </ThemedText>
+        )}
       </View>
     </Pressable>
   );

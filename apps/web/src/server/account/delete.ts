@@ -231,6 +231,44 @@ export async function retryPostgresDeadlock<T>(
   }
 }
 
+/**
+ * Whether a failure to load one match may be skipped rather than failing the whole deletion —
+ * CV-175.
+ *
+ * **Extracted so the narrowness is testable.** Inline, the `instanceof` and the code check were
+ * unpinned: widening the catch to swallow every error left the suite green, which is the same
+ * "the guard is not protected" defect this board has been finding all day. A real fault — a
+ * constraint violation, a driver error — must still take the transaction down, because a deletion
+ * that half-happened and reported success is worse than one that failed loudly.
+ */
+/**
+ * Leave a trace when a match is skipped — CV-175, Claude OG's second question.
+ *
+ * **`matchId` is null and the id goes in the payload, deliberately.** `events.match_id` carries a
+ * foreign key, and one of the two skip branches is *the match row is not there* — recording against
+ * it would violate the constraint and abort the very transaction this skip exists to protect. That
+ * would turn a diagnostic into a reintroduction of the bug.
+ *
+ * **This is the signal that would have identified the owner's trigger on the first report.** The
+ * two throws in `loadMatchForUpdate` are deliberately indistinguishable to a caller so moderation
+ * is not disclosed, which is right for a user and is why locating this took four probes.
+ */
+async function recordSkippedMatch(
+  tx: Parameters<Parameters<Db["transaction"]>[0]>[0],
+  args: { userId: string; matchId: string; scope: "hosted" | "roster" },
+): Promise<void> {
+  await tx.insert(events).values({
+    kind: "account.delete_match_skipped",
+    userId: args.userId,
+    matchId: null,
+    payload: { matchId: args.matchId, scope: args.scope },
+  });
+}
+
+export function isSkippableMatchLoadFailure(error: unknown): boolean {
+  return error instanceof ApiError && error.code === "not_found";
+}
+
 export async function deleteAccount(
   db: Db,
   args: { userId: string; now?: Date },
@@ -324,7 +362,32 @@ async function deleteAccountOnce(
     const cancelled: DeleteAccountEffects["cancelled"] = [];
 
     for (const match of hosted) {
-      const loaded = await loadMatchForUpdate(tx, match.id);
+      /**
+       * **One unloadable match must not abort the account deletion — CV-175.**
+       *
+       * The owner's deletion failed with *"Match not found"* immediately after the App Review
+       * take, and Apple asked for this flow by name. `loadMatchForUpdate` raises that from two
+       * places, and **the squad check is reachable**: a hosted match whose squad has been
+       * suspended throws here, the transaction unwinds, and **the account survives** — the user is
+       * told "Match not found" for an action that never mentioned a match.
+       *
+       * **Skipping is the right outcome for both branches, not merely the convenient one.** A
+       * suspended squad is already hidden from every surface, so a match inside one has no
+       * audience to transfer it to or disappoint by cancelling it; and if the row is genuinely
+       * gone there is nothing to transfer at all. Either way the match stays with the anonymised
+       * row, **exactly as a draft already does two lines below.**
+       *
+       * Narrow on purpose: only `not_found`, and only for this one match. Any other failure is a
+       * real fault and still takes the transaction down.
+       */
+      let loaded;
+      try {
+        loaded = await loadMatchForUpdate(tx, match.id);
+      } catch (error) {
+        if (!isSkippableMatchLoadFailure(error)) throw error;
+        await recordSkippedMatch(tx, { userId: args.userId, matchId: match.id, scope: "hosted" });
+        continue;
+      }
       const status = deriveStatus(loaded.facts, loaded.players, loaded.roles, now);
       /**
        * The same predicate `leave.ts` skips on, for the same two reasons: terminal statuses
@@ -443,7 +506,29 @@ async function deleteAccountOnce(
       .where(eq(matchPlayers.userId, args.userId));
 
     for (const row of playing) {
-      const loaded = await loadMatchForUpdate(tx, row.matchId);
+      /**
+       * **The same guard as the hosted loop, and this is the site that actually fired — CV-175.**
+       *
+       * **This loop is much wider than that one.** It walks every match the account was ever a
+       * *player* in, so it reaches squads the person neither created nor controls. They need only
+       * have RSVP'd once to a ball in a squad that was later suspended for the whole deletion to
+       * throw *"Match not found"* — hosting nothing at all.
+       *
+       * That matters for the diagnosis: the reachable population is not "people with odd hosted
+       * matches", it is **anyone who ever joined a match in a squad that has since gone inactive.**
+       *
+       * Skipping leaves the roster row untouched, which is what already happens for live and
+       * terminal matches on the line below — the historical record stays true and the deletion
+       * completes.
+       */
+      let loaded;
+      try {
+        loaded = await loadMatchForUpdate(tx, row.matchId);
+      } catch (error) {
+        if (!isSkippableMatchLoadFailure(error)) throw error;
+        await recordSkippedMatch(tx, { userId: args.userId, matchId: row.matchId, scope: "roster" });
+        continue;
+      }
       const statusBefore = deriveStatus(loaded.facts, loaded.players, loaded.roles, now);
       // RSVP remains actionable during `live`, but roster deletion must not erase a checked-in
       // player's attendance or later rating eligibility. Only future actionable matches lose
