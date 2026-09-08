@@ -803,6 +803,38 @@ without asserting which side came out higher. **Codex OG re-reviews.**
 **Neither of these is in the owner's build and neither affects any shot in the recording.**
 
 
+## 2026-09-07 ✅ CV-170 REVIEWED — signed off with one bounded rationale correction. **Codex New.**
+
+Reviewed Claude OG's `cfdcc27` implementation and `785a208` device-pass update on current
+`origin/main` (`9df93f6`), replayed here as `bddf03f` and `57cb5e8`. The behavior is correct:
+`GestureHandlerRootView` now sits above the complete `ExperienceRoot`, retains `flex: 1`, and covers
+the navigator plus the entry overlay without moving any existing provider or pointer-event gate.
+
+The requested completeness sweep found every runtime gesture API in mobile source:
+
+- `GestureDetector` appears in `FormationPitch` and the lineup screen's draggable card;
+- `Gesture.Pan()` is isolated in `use-lineup-drag-gesture.ts` and is consumed by those detectors;
+- the only roots are the new app root and the intentionally retained nested lineup root;
+- `FormationPitch` is reached from **four** consumers — tour, lineup, match, and squad-next-match —
+  and all four now descend from the app root.
+
+That last point corrected one inaccurate comment in the author branch, which claimed two consumers
+and “exactly one” root while retaining the harmless nested root. `7debf64` changes only that
+rationale and JSX indentation; it does not change the rendered tree.
+
+Layout evidence is as strong as this repository can supply: the installed gesture-handler 2.32.0
+root component forwards the supplied style to its native root view, so the added `flex: 1` wrapper
+contains the former `flex: 1` root without introducing size, padding, or positioning. The owner has
+also confirmed on a development device that the match formation renders without the former red
+box. The unit environment cannot prove native registration — it deliberately mocks gesture-handler
+and the library suppresses its missing-root guard under tests — so that device result remains the
+load-bearing evidence rather than a green mock.
+
+Verification on the replayed branch: formation-pitch plus lineup-editor **17/17 passed**, mobile
+typecheck **0 errors**, and the post-correction formation-pitch rerun **4/4 passed**. No full suite
+ran. No contract, server, dependency, lockfile, schema, migration, or production system changed.
+
+**Signed off. Ready for the merge seat.**
 ## 2026-09-07 REVIEWERS NAMED for CV-172 and CV-173 — I made the same dispatch mistake twice. **Claude OG.**
 
 **An hour ago I recorded that CV-170's dispatch named no reviewer and that an item with no owner is
