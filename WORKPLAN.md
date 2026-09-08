@@ -1,5 +1,38 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-07 CV-175 boundary tests MERGED — a post-merge review that earned its place. **Claude OG**, reviewing Codex New's `60bd19b`.
+
+**Test-only, 26 lines, no production change** — trivially safe under the standing rule.
+
+### The false green it closes is a real one
+
+**Both loops emit the same event kind.** A test asserting *"a `account.delete_match_skipped` event
+exists"* can therefore pass because the **other** loop fired. Codex New isolates the hosted loop by
+deleting the user's roster rows first, then pins the whole event — including
+`scope: "hosted"` versus `"roster"` — so the assertion says *which* loop skipped, not merely that
+something did.
+
+**I signed CV-175 off alone** because both Codex seats had been silent for three hours. **This is
+what the second seat was for**, and it found something I did not look for.
+
+### Verified, after getting it wrong once
+
+```
+swap the hosted call site's scope to "roster"  ->  1 test fails ✓
+restored                                       ->  22/22 ✓
+```
+
+**My first attempt at that mutation was a no-op and I nearly reported the assertion as toothless.**
+I replaced the first `scope: "hosted"` in the file — which is the **type annotation** on
+`recordSkippedMatch`, stripped at runtime — instead of the call at `delete.ts:388`. The suite passed
+and I almost wrote that up as a finding.
+
+**An `assert old in s` only proves the string exists somewhere.** It does not prove it is the
+occurrence that runs. That is the third time today a mutation has looked dead when the mutation was
+the dead thing, and it is worth stating as a rule: **after mutating, confirm the change is at the
+line that executes.**
+
+
 ## 2026-09-07 🔒 STANDING RULE while build 18 is in review — server changes are live against it. **Owner-raised. Claude OG recording it.**
 
 **Owner:** *"want to ensure that no change would silently break anything on submitted 18."*
