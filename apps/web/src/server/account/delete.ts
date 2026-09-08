@@ -241,6 +241,30 @@ export async function retryPostgresDeadlock<T>(
  * constraint violation, a driver error — must still take the transaction down, because a deletion
  * that half-happened and reported success is worse than one that failed loudly.
  */
+/**
+ * Leave a trace when a match is skipped — CV-175, Claude OG's second question.
+ *
+ * **`matchId` is null and the id goes in the payload, deliberately.** `events.match_id` carries a
+ * foreign key, and one of the two skip branches is *the match row is not there* — recording against
+ * it would violate the constraint and abort the very transaction this skip exists to protect. That
+ * would turn a diagnostic into a reintroduction of the bug.
+ *
+ * **This is the signal that would have identified the owner's trigger on the first report.** The
+ * two throws in `loadMatchForUpdate` are deliberately indistinguishable to a caller so moderation
+ * is not disclosed, which is right for a user and is why locating this took four probes.
+ */
+async function recordSkippedMatch(
+  tx: Parameters<Parameters<Db["transaction"]>[0]>[0],
+  args: { userId: string; matchId: string; scope: "hosted" | "roster" },
+): Promise<void> {
+  await tx.insert(events).values({
+    kind: "account.delete_match_skipped",
+    userId: args.userId,
+    matchId: null,
+    payload: { matchId: args.matchId, scope: args.scope },
+  });
+}
+
 export function isSkippableMatchLoadFailure(error: unknown): boolean {
   return error instanceof ApiError && error.code === "not_found";
 }
@@ -360,8 +384,9 @@ async function deleteAccountOnce(
       try {
         loaded = await loadMatchForUpdate(tx, match.id);
       } catch (error) {
-        if (isSkippableMatchLoadFailure(error)) continue;
-        throw error;
+        if (!isSkippableMatchLoadFailure(error)) throw error;
+        await recordSkippedMatch(tx, { userId: args.userId, matchId: match.id, scope: "hosted" });
+        continue;
       }
       const status = deriveStatus(loaded.facts, loaded.players, loaded.roles, now);
       /**
@@ -500,8 +525,9 @@ async function deleteAccountOnce(
       try {
         loaded = await loadMatchForUpdate(tx, row.matchId);
       } catch (error) {
-        if (isSkippableMatchLoadFailure(error)) continue;
-        throw error;
+        if (!isSkippableMatchLoadFailure(error)) throw error;
+        await recordSkippedMatch(tx, { userId: args.userId, matchId: row.matchId, scope: "roster" });
+        continue;
       }
       const statusBefore = deriveStatus(loaded.facts, loaded.players, loaded.roles, now);
       // RSVP remains actionable during `live`, but roster deletion must not erase a checked-in

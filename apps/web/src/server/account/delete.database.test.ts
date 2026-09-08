@@ -246,6 +246,31 @@ describe("account deletion against a real database", () => {
      * RSVP'd to somebody else's ball, whose squad was later suspended. Before the fix that alone
      * failed the entire deletion with *"Match not found"*.
      */
+    /**
+     * **A silent skip is the signal we most need — CV-175, Claude OG's second question.**
+     *
+     * Everything around this path records an event with a reason. Without one, a deletion that
+     * quietly skipped a match would be invisible in production, and the very trace that would
+     * identify the owner's trigger is the one being discarded.
+     *
+     * `matchId` is null on the row because `events.match_id` is a foreign key and one skip branch
+     * is *the match is not there*; the id travels in the payload instead.
+     */
+    it("records why a match was skipped, so a silent skip cannot happen unseen", async () => {
+      const host = await seedUser("Host");
+      const heir = await seedUser("Heir");
+      const { squad, match } = await seedHostedMatch(host.id, [heir.id]);
+      await harness.db.update(squads).set({ suspendedAt: NOW }).where(eq(squads.id, squad.id));
+
+      await deleteAccount(harness.db, { userId: host.id, now: NOW });
+
+      const skipped = await harness.db.select({ kind: events.kind, payload: events.payload })
+        .from(events).where(eq(events.kind, "account.delete_match_skipped"));
+      expect(skipped.length).toBeGreaterThan(0);
+      expect(skipped.map((row) => (row.payload as { matchId?: string }).matchId))
+        .toContain(match.id);
+    });
+
     it("deletes a non-host who only ever joined a match in a squad since suspended", async () => {
       const owner = await seedUser("Owner");
       const joiner = await seedUser("Joiner");
