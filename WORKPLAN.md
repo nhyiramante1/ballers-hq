@@ -1,5 +1,50 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 📥 CV-177 — Google sign-in fails on the first attempt from a cold device. **Build 17. Owner-reported on camera, three times.**
+
+**Owner, during two App Review takes and once after:** tapping **Sign in with Google** opens Safari,
+which says *"Safari can't open the page because it couldn't connect to the server"* — **failing on
+load of `ball.nhyiramante.com`**. Tapping again immediately succeeds and reaches
+`accounts.google.com`.
+
+### What is established, and it narrows this sharply
+
+- **`Sign in with Apple` works first time in the same cold state** — confirmed by the owner before
+  submitting. Apple's flow is native; **Google's opens Safari at our own backend first.** So this is
+  not the device having no network.
+- **It is a connection failure, not an HTTP error** — *"couldn't connect to the server"* is DNS or
+  TCP, not a 500 from a cold function.
+- **It appears only on first contact after a cold start or a privacy reset**, which is why it never
+  showed before: earlier sign-ins happened on a phone already talking to the domain.
+- **It is not deployment-related.** I suspected my own pushes — main auto-deploys — but it recurred
+  with every deployment Ready and idle for eight minutes.
+
+### Why it matters beyond the video
+
+**A real user's first ever action is this exact state**: fresh install, cold device, tap Sign in with
+Google, dead page. *"Tap it twice"* is not an answer, and it is the first impression the product
+makes. **An App Review reviewer could hit it too** — the owner submitted anyway because the
+documented reviewer path is `Browse as guest`, which never touches the domain, and because Apple
+sign-in is clean.
+
+### Where to start
+
+The app opens an auth session at `SITE_URL` (`packages/shared/src/config.ts`, frozen) before Google
+is ever reached. **Find out whether the failure is in opening that session or in the load itself** —
+they need different fixes. A retry with backoff around the first navigation would mask it; prefer
+knowing why the first connection is refused.
+
+**Reproduce it first**: fresh install or Reset Location & Privacy, then tap Google as the very first
+network action. The owner has hit it three times that way.
+
+---
+
+## 2026-09-07 CV-172 held — *"1 players"*. **Claude New's finding, recorded by Claude OG.**
+
+Good catch on a header this item exists to fix. **A count that reads "1 players" in the one place a
+lineup is being explained is worse than the overlap it replaced.** Back to Codex OG.
+
+
 ## 2026-09-07 ⛔ CV-172 REVIEWED — the overlap fix is sound; it introduced "1 players". **Claude New**, reviewing Codex OG's `9165436`.
 
 **Posting this before CV-175 so it is not lost; CV-175 has my attention from here.**
