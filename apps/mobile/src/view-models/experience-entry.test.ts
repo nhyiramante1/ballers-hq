@@ -21,12 +21,23 @@ describe('experienceEntryRedirect', () => {
 
 describe('experienceEntryOverlayVisible', () => {
   it('covers a stale authenticated route while the entry redirect lands', () => {
-    expect(experienceEntryOverlayVisible(null, '/profile')).toBe(true);
+    expect(experienceEntryOverlayVisible(null, false, '/profile')).toBe(true);
+  });
+
+  it('covers a restored route while the session still owns the destination', () => {
+    expect(experienceEntryOverlayVisible('real', true, '/')).toBe(true);
+    expect(experienceEntryOverlayVisible('guest', true, '/lineup/demo')).toBe(true);
+  });
+
+  it('reveals either chosen experience as soon as session checking finishes', () => {
+    expect(experienceEntryOverlayVisible('real', false, '/')).toBe(false);
+    expect(experienceEntryOverlayVisible('guest', false, '/lineup/demo')).toBe(false);
   });
 
   it('does not hide or disable the actual entry route', () => {
-    expect(experienceEntryOverlayVisible(null, '/entry')).toBe(false);
-    expect(experienceEntryOverlayVisible('real', '/sign-in')).toBe(false);
+    expect(experienceEntryOverlayVisible(null, true, '/entry')).toBe(false);
+    expect(experienceEntryOverlayVisible(null, false, '/entry')).toBe(false);
+    expect(experienceEntryOverlayVisible('real', false, '/sign-in')).toBe(false);
   });
 });
 
