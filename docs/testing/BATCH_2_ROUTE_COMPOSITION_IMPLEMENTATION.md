@@ -4,7 +4,7 @@ Classification commit: `7511dacb47af3ec35d35e3e9193fb05190ee7abd`
 
 Implementation owner: Codex OG, Sol High
 
-Status: implementation complete; awaiting consolidated High cross-review
+Status: accepted with consolidated High-review corrections
 
 ## Boundary
 
@@ -27,18 +27,21 @@ database tests are unchanged.
 ### Check-in composition
 
 The existing suite returned fixed values from anonymous HTTP mocks, so it could observe only the
-response's `checkInVerificationSkipped` field. The mocks are now named spies and the test pins the
-request-to-service composition. It also reuses one local mock API instance when loading the stored
-detail instead of constructing two independent fixture worlds.
+response's `checkInVerificationSkipped` field. The mocks are now named spies, return parser outputs
+that deliberately differ from the raw request values, and pin both the `checkInInput` schema call
+and the parsed values reaching the mutation. The test also reuses one local mock API instance when
+loading the stored detail instead of constructing two independent fixture worlds.
 
 The full schema-valid detail remains in place. A partial fixture would make the route schema stop
 participating in the test and would turn simplification into a false green.
 
 ### Lineup mutation before read
 
-Both lineup suites already claimed that the mutation happened before returning the stored detail,
-but asserted only that both calls occurred. Each now compares Vitest invocation order, checks the
-viewer-scoped read, and asserts the serialized response.
+Both lineup suites already claimed that the mutation completed before returning the stored detail,
+but asserted only that both calls occurred. Each mutation mock now yields for one microtask and
+records its settlement before the read mock records access. The test checks that async sequence,
+the viewer-scoped read, and the serialized response. This distinguishes settlement-before-read
+from starting a write, reading stale detail, and awaiting the write afterward.
 
 Each file retains its own local fixture and mock boundary. No shared/global route mock was created.
 The fixture is initialized once per file because neither suite mutates it; the service mock returns
@@ -87,6 +90,12 @@ The probe produced four intended failures across four files. The unrelated dupli
 rejection test remained green. After restoration, the same four files and five tests passed, and
 `git diff` confirmed that no production route remained modified.
 
+The consolidated reviewer found two additional false greens in that original evidence. Raw and
+parsed check-in values were identical, so parser calls did not prove their returned values were
+used. Vitest invocation order also proved only that a write started before a read, not that the
+write promise settled first. The accepted review correction uses distinct parser outputs and async
+settlement sequences; the bypass and stale-read mutations now fail.
+
 ## Review and merge boundary
 
 Treat the four test changes as one High review unit. A reviewer should verify that:
@@ -96,5 +105,6 @@ Treat the four test changes as one High review unit. A reviewer should verify th
 3. module-local immutable fixture reuse does not introduce test-order coupling; and
 4. no production, collection, shared-fixture, or runner change entered the branch.
 
-The author has not run the full fast lane or release suite. This branch must not update the shared
-program line until the consolidated High review accepts it and a merger is explicitly designated.
+The consolidated High review is accepted in
+`reviews/BATCH_2_ROUTE_COMPOSITION_IMPLEMENTATION_REVIEW.md`. Shared-program integration remains a
+separate merger action; no review branch updates the shared line directly.
