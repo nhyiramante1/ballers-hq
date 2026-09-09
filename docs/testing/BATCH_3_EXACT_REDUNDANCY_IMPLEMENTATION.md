@@ -4,7 +4,7 @@ Program base: `425f61d75495e666ac9f913790334c384733f9ab`
 
 Implementation owner: Codex OG, Sol High
 
-Status: implementation complete; awaiting consolidated High cross-review
+Status: accepted by consolidated High cross-review; no correction batch required
 
 ## Boundary
 
@@ -146,3 +146,16 @@ the High review accepts the whole batch and a merger is explicitly designated.
 
 Codex New should end its review run with the same four-field footer, naming the next owner and
 required reasoning rather than leaving the handoff implicit.
+
+## Acceptance record — 2026-09-09
+
+The owner relayed Codex New's consolidated Sol High verdict for implementation commit `26aa244`:
+accepted as authored, with no correction batch required. At the confirming remote fetch, no review
+branch had been published, so this record deliberately cites the reviewed implementation and the
+owner relay rather than inventing a review SHA.
+
+- **Next owner:** project owner
+- **Required reasoning:** designate a High merger
+- **Immediate action:** explicitly name the merger for the accepted Batch 3 branch
+- **Following-stage blocker:** shared-program integration and its single release gate remain
+  blocked until that designation is explicit
