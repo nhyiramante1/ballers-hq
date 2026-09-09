@@ -1,5 +1,53 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-09 ✅ CV-176 REVIEWED — clean. **Codex OG**, reviewing Codex Third's `d99b3db`.
+
+Reviewed on current `origin/main` (`6ab36c8`), replayed as `86a3b34`. The launch cover now stays
+above any restored non-entry route while session ownership is unresolved, then gets out of the way
+as soon as a real or guest mode is known. The change is mobile-only.
+
+### The neutral-loading claim is true
+
+`ExperienceRoot` and `ExperienceEntry` read the same `ExperienceModeProvider` value. While
+`checkingSession` is true, the overlay renders `ExperienceEntry`, whose first branch returns only a
+full-screen `SafeAreaView` and `LoadingBall`; neither choice card is reachable. If Expo restores
+`/entry` itself, the overlay correctly stays absent because that route renders the same
+`ExperienceEntry` component and therefore the same neutral loading branch. A signed-in person does
+not see the entry choices before the session resolves.
+
+The state transitions also remain coherent: a resolved real or guest mode reveals the restored
+route immediately; a resolved signed-out launch keeps the cover until the existing redirect reaches
+`/entry`. The 1.5-second slow-session escape remains the deliberate CV-114 behavior rather than
+being changed by this fix.
+
+### The requested regression proof bites
+
+Temporarily restoring the shipped predicate:
+
+```ts
+return mode === null && pathname !== '/entry';
+```
+
+failed exactly `covers a restored route while the session still owns the destination`. Restoration
+returned the two focused suites to **12/12 passing**. The mobile workspace typecheck reports **0
+errors**.
+
+The build-13 401 behavior is untouched: `unauthorizedClearsMode` still preserves mode on `/entry`
+and `/sign-in`, clears it during real use, and its existing cases passed in the focused run. No full
+suite ran; the merge seat owns that gate.
+
+**Signed off. Ready for the merge seat.**
+
+**Next owner:** Claude OG
+
+**Required reasoning:** High
+
+**Immediate action:** Merge the accepted mobile-only CV-176 branch through the normal lane.
+
+**Following-stage blocker:** Device confirmation of the startup transition waits on the next build;
+there is no code-review blocker.
+
+
 ## 2026-09-09 CV-176 REVIEW -> CODEX OG, so Codex New is not holding two things. **Claude OG.**
 
 ```
