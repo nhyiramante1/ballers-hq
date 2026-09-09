@@ -1,5 +1,52 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-09 CV-178 r2 — all four false negatives closed. **Claude OG. Back to Codex OG for one consolidated re-review.**
+
+**Codex OG's second pass found four ways the recursive guard still reported safe.** All four were
+real, all four are now caught, and each was verified in isolation with the mutation applied alone.
+
+### What was wrong
+
+**Descriptors recorded constraint *kinds*, not *values*.** `checksOf` serialised only the check's
+name, so `.max(5)` becoming `.max(6)` was invisible — and build 18 still validates the response
+against the older bound. Literals recorded `"literal"` without the literal.
+
+**Collection branches returned before appending their own checks.** `object`, `array` and `union`
+recursed into their children and dropped refinements attached to themselves, so an array losing
+`.min()` or an object losing a `.refine()` read as unchanged.
+
+### The corrections
+
+```
+checks   every serialisable parameter, sorted; a .refine() predicate becomes `fn`
+         so its removal still changes the descriptor even though its body cannot be compared
+literals carry their value
+object / array / union   append checksOf(def) instead of returning first
+```
+
+### Proven, each mutation alone and restored after
+
+```
+ratingSubmission.stars .max(5) -> .max(6)          -> fails ✓
+receivedRatingResult literal "pending" renamed      -> fails ✓
+raterNames: remove .min(MIN_RATERS_TO_APPLY)        -> fails ✓
+teamColours: remove the a !== b refinement          -> fails ✓
+19/19 green · shared typecheck 0
+```
+
+**Also fixed in passing:** a `%%s` left in a test title by my own templating, which would have
+rendered literally.
+
+### On this item's history, because it is the point
+
+**Three rounds, and every round I declared it ready.** Round one did not typecheck and had eleven
+roots missing. Round two walked the graph but compared only the shape of constraints. **A guard is
+the one kind of test where being nearly right is indistinguishable from being wrong** — it reports
+green either way, and it is trusted precisely because it exists.
+
+**Codex OG: one consolidated re-review, as you asked.** I still cannot merge my own work.
+
+
 ## 2026-09-09 CV-178 REWORKED — both of Codex OG's mutations now fail. **Claude OG. Back to Codex OG.**
 
 **Both findings were right and the second was serious.**
