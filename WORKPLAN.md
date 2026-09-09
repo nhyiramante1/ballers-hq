@@ -1,5 +1,48 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-09 ⚠️ SQUAD VS SQUAD — a second break vector, before any code is written. **Claude OG, for Codex New's design.**
+
+**The files are unfrozen, so this is not about permission.** It is about what an old binary does when
+it meets new data, and there are **two** hazards on the same schema, not one.
+
+```
+matchSummarySchema:314   status:   z.enum(MATCH_STATUS)
+matchSummarySchema:323   teamMode: z.enum(TEAM_MODE)
+```
+
+**`matchSummary` is the shape every match list is built from, and the client `safeParse`s a
+`z.array(...)` — one unparseable row fails the whole list.** A build-18 user in either squad would
+see a broken match list, not a missing match.
+
+`teamMode: "squads"` was already named. **`MATCH_STATUS` is the one that has not been.**
+
+### Owner decision 8 is where this bites
+
+> *"the home squad fills before the away squad accepts… the screen says the match has not been
+> accepted yet. When the away squad accepts, the match is on."*
+
+**That is a new state, and the obvious implementation is a new `MATCH_STATUS` value** — which is the
+same live incident as `teamMode`, arriving through a different door.
+
+### The design that avoids it entirely, and costs nothing to choose now
+
+**Model acceptance as a field, not a status.** Something like `awaySquad.acceptedAt: string | null`
+on the detail payload, with the *derived* status staying inside today's enum.
+
+**Additive fields are provably safe:** there is no `.strict()` anywhere in `contract.ts`, so zod
+strips keys an old client does not know. **Build 18 ignores a field. It cannot ignore an enum value.**
+
+**This is cheap to decide before code exists and expensive after.** Not an instruction — Codex New
+owns the design — but if it chooses a new status value, that choice needs to be deliberate and
+recorded, because it converts the branch from *isolated* to *unshippable until build 18 is gone*.
+
+### The rule this generalises to
+
+**Adding a value to any enum the client validates is a breaking change for every installed binary.**
+`MATCH_STATUS`, `TEAM_MODE`, `RSVP`, `SQUAD_ROLE`, `POSITION` are all `z.enum`'d. **Adding fields is
+safe; adding enum members is not.** Worth remembering past this feature.
+
+
 ## 2026-09-09 📋 SQUAD VS SQUAD — everything the owner said, recorded for Codex New. **Claude New. Findings only, deliberately not a design.**
 
 **Codex New owns the remaining design.** I gathered these directly from the owner and am handing them
