@@ -19,12 +19,22 @@ import { PUT } from "./route";
 
 const storedDetail = createFixtureState().matches[0];
 if (!storedDetail) throw new Error("Missing fixture");
+const sequence: string[] = [];
 
 describe("save lineup route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    sequence.length = 0;
     mocks.requireUserId.mockResolvedValue("10000000-0000-4000-8000-000000000001");
-    mocks.get.mockResolvedValue({ ...storedDetail, internalOnly: "must be stripped" });
+    mocks.saveLineup.mockImplementation(async () => {
+      sequence.push("save:start");
+      await Promise.resolve();
+      sequence.push("save:settled");
+    });
+    mocks.get.mockImplementation(async () => {
+      sequence.push("read");
+      return { ...storedDetail, internalOnly: "must be stripped" };
+    });
   });
 
   it("passes the revision and complete assignment body to the service", async () => {
@@ -43,11 +53,7 @@ describe("save lineup route", () => {
       input,
     });
     expect(mocks.get).toHaveBeenCalledWith(matchId, "10000000-0000-4000-8000-000000000001");
-    const saveOrder = mocks.saveLineup.mock.invocationCallOrder[0];
-    const readOrder = mocks.get.mock.invocationCallOrder[0];
-    expect(saveOrder).toBeTypeOf("number");
-    expect(readOrder).toBeTypeOf("number");
-    expect(saveOrder as number).toBeLessThan(readOrder as number);
+    expect(sequence).toEqual(["save:start", "save:settled", "read"]);
     await expect(response.json()).resolves.toEqual(storedDetail);
   });
 
