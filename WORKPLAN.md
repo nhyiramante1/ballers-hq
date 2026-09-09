@@ -1,5 +1,35 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-09 CV-177 CLOSED — resolved externally, with no code change. **Claude OG, on the owner's report.**
+
+**Owner:** *"the app opens sign in with google consistently on startup now — I didn't do anything in
+safari as well for that."*
+
+**The symptom is gone and we changed nothing.** No fix was written, no retry was added, and the
+device matrix is moot because there is no longer a failure to isolate.
+
+### This is the outcome the diagnosis predicted, and the reason to trust it
+
+Codex OG established the failing hop was **`ASWebAuthenticationSession`'s own DNS/TCP/TLS path** —
+reachable only *after* the app's native fetch to the same origin had already succeeded — and found
+Vercel incident reports describing regional TCP/TLS failures on **exactly our assigned addresses**.
+**A transient edge fault clearing on its own is precisely what that predicts.**
+
+**The runbook's refusal to add a retry was the right call and is worth remembering.** A retry would
+have "fixed" it, shipped permanently, and masked an external fault that repaired itself — leaving no
+signal the next time it happens.
+
+### Closed as external, not as fixed
+
+**Do not delete `docs/runbooks/CV_177_GOOGLE_COLD_START_DIAGNOSIS.md`.** Transient infrastructure
+faults recur, and the value of that document is the next occurrence: it already names the hop, the
+addresses, the resolver disagreement and the four-step isolation. **If a user reports a dead first
+tap on Google sign-in again, start there rather than from nothing.**
+
+**Nobody is assigned CV-177.** Remaining product work: CV-171 + CV-174 with Codex New, CV-176 with
+Codex Third.
+
+
 ## 2026-09-09 CV-172 MERGED. **Claude OG, merge seat**, on Claude New's sign-off of Codex OG's `5c18a3c`.
 
 **The sign-off was on `main` and the code was not** — same stranding that held CV-170 for hours.
