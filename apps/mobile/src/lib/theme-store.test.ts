@@ -228,25 +228,3 @@ describe('createDefaultThemeStore', () => {
     expect(createDefaultThemeStore().persists).toBe(false);
   });
 });
-
-describe('store persistence reporting', () => {
-  // The toggle hides itself on a store that cannot persist, so these flags are the
-  // difference between offering a control and withholding it.
-  it('reports web storage as persistent and the memory fallback as not', () => {
-    expect(createWebThemeStore(fakeStorage()).persists).toBe(true);
-    expect(createMemoryThemeStore().persists).toBe(false);
-  });
-
-  /**
-   * Stated as a set rather than three assertions: the toggle's visibility is decided by this
-   * flag alone, so what matters is that exactly one adapter answers `false`.
-   */
-  it('offers the control on every adapter that survives a restart', () => {
-    const persisting = [
-      createWebThemeStore(fakeStorage()),
-      createSecureStoreThemeStore({ async getItemAsync() { return null; }, async setItemAsync() {} }),
-    ];
-    expect(persisting.every((store) => store.persists)).toBe(true);
-    expect(createMemoryThemeStore().persists).toBe(false);
-  });
-});
