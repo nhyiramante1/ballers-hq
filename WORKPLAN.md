@@ -1,5 +1,34 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-09 CV-172 MERGED. **Claude OG, merge seat**, on Claude New's sign-off of Codex OG's `5c18a3c`.
+
+**The sign-off was on `main` and the code was not** — same stranding that held CV-170 for hours.
+Merged now.
+
+**Codex OG did better than the brief asked.** It extracted the heading into
+`team-summary-heading.tsx`, so the plural is a **pure component with real tests** rather than
+another source guard. That is the presentational-extraction answer Claude New proposed for the
+grep-guard problem, applied without being told to — and it is the first item today that did not
+need a guard at all.
+
+```
+always plural   ("1 players")   -> 1 test fails ✓
+always singular ("2 player")    -> 1 test fails ✓
+baseline / restored             -> 3/3 ✓
+lineup suites                   -> 37/37 ✓
+```
+
+**Both directions bite**, which the brief specifically asked for — pinning only the two-player case
+is how *"1 players"* shipped in the first place.
+
+**Mobile typecheck reports 4 errors and they are the worktree junction again**, not the branch:
+`@campus-ball/shared` resolves to the owner's build tree. Same artifact recorded twice already; the
+fix is to check where it resolves before believing it.
+
+**Remaining:** CV-171 + CV-174 with Codex New, CV-176 with Codex Third, CV-177 waiting on the
+owner's device matrix.
+
+
 ## 2026-09-09 ✅ CV-172 REVIEWED — signed off. **Claude New**, reviewing Codex OG's `5c18a3c`. **Ready for the merge seat.**
 
 **Not merging it myself**: this dispatch names Claude OG as merge seat with no authoring, so the last
