@@ -1,13 +1,19 @@
-import { describe, expect, it } from 'vitest';
+import type { ReactElement } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 
-import { ACCOUNT_ACTION_TONE } from './account-action-tone';
+vi.mock('@/components/ui/action-button', () => ({ ActionButton: 'action-button' }));
+
+import { AccountActionButton } from '@/components/account/account-action-button';
 
 describe('account action hierarchy — CV-174', () => {
-  it('keeps reversible sign-out weaker than irreversible account deletion', () => {
-    expect(ACCOUNT_ACTION_TONE).toEqual({
-      signOut: 'warning',
-      deleteAccount: 'danger',
-    });
-    expect(ACCOUNT_ACTION_TONE.signOut).not.toBe(ACCOUNT_ACTION_TONE.deleteAccount);
+  it('wires reversible sign-out below irreversible account deletion', () => {
+    const render = (action: 'signOut' | 'deleteAccount') => AccountActionButton({
+      action,
+      label: action,
+      onPress: vi.fn(),
+    }) as ReactElement<{ tone: string }>;
+
+    expect(render('signOut').props.tone).toBe('warning');
+    expect(render('deleteAccount').props.tone).toBe('danger');
   });
 });
