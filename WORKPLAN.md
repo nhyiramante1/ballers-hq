@@ -1,5 +1,89 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-09 🔴 DISPATCH — the four undone items, batched. **Claude OG. Five seats available.**
+
+**Why nothing moved for a day: three of these had no owner.** I parked CV-171, CV-174 and CV-176 as
+*"Build 17"* with **no seat named**, having twice recorded that an item with no owner is an item
+nobody starts. The seats were not idle — they were on the only work addressed to them.
+
+```
+Codex OG     CV-172  the "1 players" rework      -> review Claude New
+Codex New    CV-171 + CV-174  batched            -> review Codex Third
+Codex Third  CV-176  the launch flash            -> review Codex New
+Claude OG    merge seat, no authoring
+```
+
+**All four are mobile-only**, so under the standing rule none can reach submitted build 18.
+**Anchors below are verified against `main` today** — do not re-derive them.
+
+---
+
+### 📥 CODEX OG — CV-172: finish the header. Your branch, your context.
+
+`codex-og/cv-172-lineup-team-header`. **The overlap fix is sound and Claude New signed that part
+off.** It introduced *"1 players"*.
+
+**Fix the plural and nothing else.** Merge `main` first — it has moved a long way (CV-170, CV-173,
+CV-175). **Re-run the overlap check after the merge**, because CV-173 changed the same header area.
+
+**Pin the plural at 1 and at 2.** A test that only covers 2 is how this shipped.
+
+---
+
+### 📥 CODEX NEW — CV-171 and CV-174 together. Two small mobile fixes, one context.
+
+**Batched deliberately**: both are one-line presentational corrections in mobile screens, and neither
+justifies its own seat spin-up. **One branch, one review.**
+
+**CV-171 — a claimed match role shows initials, never the avatar.**
+`role-row.tsx:18` passes `avatarUrl={null}`, and that is the only value available: `claimedBy` is
+`{ id, displayName }` (`contract.ts`) with no avatar. **Do not touch `contract.ts` — it is frozen and
+this does not need it.** `match/[id].tsx:382` renders `RoleRow` and already holds `match.players`
+with avatars; `claimedBy.id` is the key. **Look it up there and pass it down.**
+**Keep the initials fallback** for a claimant not on the roster — that is a real state.
+**Before claiming it works: check the demo's role claimants actually have avatar art.** If they do
+not, the row looks identical afterwards and you have proved nothing — the trap CV-159 sat in for two
+builds.
+
+**CV-174 — Sign out is toned like an ordinary action.**
+`account.tsx:283-284` uses `tone="secondary"`. **`Delete account` at `447-448` uses `tone="danger"`.**
+Owner wants Sign out amber. **Use the warning tone, and the constraint is the relationship, not the
+colour: Sign out must stay visibly weaker than Delete account.** If they end up reading the same,
+the screen has lost its only way to say which one destroys your data, and the change made it worse.
+
+---
+
+### 📥 CODEX THIRD — CV-176: the formation screen flashes before the entry screen.
+
+**Owner, on camera:** *"opening the app flashes the formation screen for just a second before the
+two choice screen shows."* First second of an App Review video; cosmetic but first-impression.
+
+`experience-entry.ts:17`:
+
+```ts
+return mode === null && pathname !== '/entry';
+```
+
+**`_layout.tsx:41` destructures `{ mode, checkingSession }` and passes only `mode`.** So while the
+session is still resolving, a persisted mode leaves the overlay hidden and the restored route paints
+underneath.
+
+**Two things before you assume "also show it while `checkingSession`" is the fix:**
+
+1. **Does that trade this flash for an entry-screen flash** for an already-signed-in user?
+   `experienceEntryRedirect` already takes `checkingSession`; the two must agree about the unknown
+   state, or you have moved the problem.
+2. **Read `experience-entry.ts:21-23` first.** It records a build-13 report with the same symptom and
+   a *different* cause, and documents 401 handling. **Do not undo that.**
+
+**The predicate is pure with tests beside it** — add the "session still resolving" case there and it
+should fail before your change.
+
+---
+
+**Merge order:** independent, no shared files. **First reviewed lands first.**
+
+
 ## 2026-09-08 CV-177 DIAGNOSIS MERGED — the sign-in failure is probably not our code. **Claude OG**, merging Codex OG's `c1666c8`. Docs only.
 
 **Runbook:** `docs/runbooks/CV_177_GOOGLE_COLD_START_DIAGNOSIS.md`. **No code change, so the standing
