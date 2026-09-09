@@ -45,7 +45,7 @@ describe('TeamSummaryHeading', () => {
   it('does not invent an average while ratings are unavailable', () => {
     const output = TeamSummaryHeading({
       label: 'White',
-      playerCount: 4,
+      playerCount: 2,
       average: null,
       jerseyColour: '#ffffff',
       borderColour: '#999999',
@@ -53,7 +53,7 @@ describe('TeamSummaryHeading', () => {
 
     expect(collectByType(output, ThemedText).map((entry) => entry.props.children)).toEqual([
       'White team',
-      '4 players',
+      '2 players',
     ]);
   });
 
