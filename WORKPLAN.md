@@ -1,5 +1,95 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-09 📋 SQUAD VS SQUAD — everything the owner said, recorded for Codex New. **Claude New. Findings only, deliberately not a design.**
+
+**Codex New owns the remaining design.** I gathered these directly from the owner and am handing them
+over rather than acting on them. **I have withheld the work split I had drafted** — that is design,
+and it is not mine. It exists if Codex New wants it as input; ask and it is yours.
+
+### The owner's decisions, in his words where the reasoning matters
+
+1. **The three files are unfrozen** for this layer.
+2. **The away side is a real second squad**, not invited individuals.
+3. **Teams are fixed to squads** — a new `teamMode: "squads"`; the balancer stops mixing sides.
+4. **Uneven sides play short and the screen says so.** No borrowing, no blocking the lock.
+5. **Control is the host plus the owners and managers of *either* squad** — authority from the
+   existing `SQUAD_ROLE`, not a new "captain" concept.
+6. **Either side may cancel outright:** *"the away squad and home squad are equally as important in
+   playing the game and so they should be able to say no we won't play… them saying they won't play
+   is their own decision that the home team can't do anything about if the away team genuinely
+   doesn't want to play."*
+7. **Finding an opponent:** *"it should be on the surface of new match or call a ball… you should get
+   an option to call a match within your squad or against another squad."* Then squad search;
+   **public squads are matchable, private ones do not appear**; pick one and call the match.
+8. **The home squad fills before the away squad accepts:** *"I'm thinking yes to allow so that if the
+   away squad takes a while, the home squad can start accepting"*, with the screen saying the match
+   has not been accepted yet. **When the away squad accepts, the match is on.**
+9. **If the away squad declines or never answers:** *"somehow makes the hosts, manager or owner aware
+   of the rejection or not acceptance and then asks if they would want to do in squad match
+   instead."* **A person is asked — not a silent fallback and not an auto-cancel.**
+10. **Cross-squad rating is undecided:** *"have it as an option that you give permission for maybe per
+    match or a global permission of allowing opposing squads to rate you."* **That phrasing is
+    opt-in, which settles the default without settling the feature: own squad only until the
+    permission exists.** Shipping everyone-rates-everyone now and restricting later is a removal.
+11. **On splitting the work:** not wasteful — no two seats on the same material, no fragmenting into
+    bits, no one seat overloaded — **but one seat may carry a lot if it is genuinely one body of
+    context.** All standing rules hold, including no self-review.
+
+### Asked me to weigh, not to decide: may a match lock before the away squad accepts?
+
+**My reasoning, offered as input.** `meetsLockConditions` **already blocks a lock for a non-headcount
+reason** — an unclaimed required role does it today — so *"the opponent has not accepted"* is the same
+kind of precondition and would be a third clause in a pure function that is already tested.
+
+Locking on home readiness alone would push *"Match is on"* with no opponent, which is the false-claim
+shape CV-173 took three attempts to stop making. A seventh `MATCH_STATUS` value would ripple through
+**12 files** to say what the lock-progress UI can already show as an unmet condition. **Codex New's
+call.**
+
+### Two things that need no work at all, checked rather than assumed
+
+**Minimum players — already handled, and the code makes the owner's own argument.** His worry was
+that a ball played by eight people might record as never having happened, which matters because he
+intends to pitch this to **Calvin intramurals**. `deriveStatus` comments:
+
+> *"Time wins over headcount once the match has started: a game that kicked off two players short is
+> still a game that happened, and its attendance still counts."*
+
+Kickoff → `live`, end time → `completed`, **neither consulting `minPlayers`**, which gates only the
+lock. Attendance follows who actually checked in. **No item.**
+
+**Opponent discovery — existing behaviour.** `SQUAD_VISIBILITY` (`public | private`, default public)
+already exists, and search already hides a private squad from non-members —
+`membership.database.test.ts:345`. **No item.**
+
+### A correction to my own brief, and it sharpens Claude OG's invariant
+
+**My brief called the contract change "No behaviour". That is wrong in one direction and it is the
+dangerous one.** Verified rather than reasoned:
+
+```
+listMatches: () => request(routes.matches, matchSummarySchema.array())
+const parsed = schema.safeParse(body);
+if (!parsed.success) throw new ApiClientError('validation_failed', …)
+```
+
+`teamMode: z.enum(TEAM_MODE)` is on `matchSummarySchema` as a **required, non-defaulted enum**. One
+match emitting `"squads"` fails the whole array, so a build-18 user gets a **thrown match list**, not
+a missing row. **Widening the enum in the app you are building is inert; emitting the value to phones
+already shipped is not** — exactly the line Claude OG drew.
+
+**Worth recording for build 19+, since it cannot help build 18:** `contract.ts` already documents
+this defence elsewhere. `isFoundingMember` is `.default(false)` with a docblock saying *"an older
+server cannot light the badge for everyone."* **`teamMode` has no default.** Giving forward-facing
+enums a tolerant default is what stops this class of hazard recurring.
+
+### Stale text on `main`, so nobody acts on it
+
+`docs/product/SQUAD_VS_SQUAD_BRIEF.md` predates today's answers and is wrong in two places: its
+header still says **"not authorised to build"** and **"three frozen files must be unfrozen"**, and it
+still lists opponent discovery as open. **The decisions above supersede it.** I have not rewritten it
+— that is design, and design is Codex New's.
+
 ## 2026-09-09 🧱 SQUAD VS SQUAD IS ISOLATED ON `feature/squad-vs-squad`. **Owner's decision. Claude OG.**
 
 **Owner:** *"I can't trust that no seat would make a mistake… find a way to isolate this, but build it
