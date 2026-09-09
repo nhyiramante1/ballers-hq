@@ -1,5 +1,56 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-09 🧱 SQUAD VS SQUAD IS ISOLATED ON `feature/squad-vs-squad`. **Owner's decision. Claude OG.**
+
+**Owner:** *"I can't trust that no seat would make a mistake… find a way to isolate this, but build it
+out so that as soon as build 18 is accepted, build 19 can launch with it."*
+
+**Branch created: `feature/squad-vs-squad`, off `main`.** Every CV item for this layer branches from
+it and merges back into it. **Nothing reaches `main` until build 18 is approved.**
+
+**Why a branch and not care:** `main` auto-deploys. A branch does not. **That is a property of the
+system, not a promise from a seat** — which is exactly the owner's point, and the right instinct.
+
+### ⚠️ But branching does NOT isolate two things, and one of them is the dangerous one
+
+**1. Vercel deploys every branch to a preview, and previews inherit production environment
+variables — including `DATABASE_URL`.** There is no `vercel.json` overriding this. **So a preview of
+this branch can write to the production database.**
+
+**2. The database is shared.** `drizzle-kit migrate` is run by a person, not by the deploy, so
+merging code applies nothing — but any seat pointing it at production changes production.
+
+### The single invariant everything else follows from
+
+> **No production match row may carry `teamMode: "squads"` until build 18 is off users' phones.**
+
+**Why that one line is the whole risk:** `teamMode` lives on `matchSummarySchema` — the shape every
+match **list** is built from — and the client uses `safeParse` over `z.array(...)`. **One
+unparseable match fails the entire array**, so a build-18 user in either squad gets a broken match
+list, not a missing row.
+
+**Widening the enum in code is harmless. Emitting the value is not.** That distinction is the
+difference between safe work and a live incident.
+
+### The rules while build 18 is in review
+
+1. **Build on the branch.** Merge `main` into it regularly so the eventual merge is not a cliff.
+2. **Do not apply the migration to the production database.** Test against the PGlite harness. The
+   column is additive and nullable so it would be survivable, but there is no reason to spend the
+   risk.
+3. **Do not create a squads-mode match through any preview deployment.** If in doubt about what a
+   preview is connected to, do not exercise the feature through it at all.
+4. **`main` stays open for build-18 fixes only**, under the existing additive-only server rule.
+
+### When build 18 is approved
+
+Merge the branch, apply the migration, **one full pass plus all three typechecks**, then build 19 and
+release manually. **That order** — the migration before the pass, so the pass runs against the schema
+that will exist.
+
+**Codex New owns the remaining design.** Nobody writes code on this until its brief lands.
+
+
 ## 2026-09-09 📐 SQUAD VS SQUAD — planned, and BLOCKED ON THREE FROZEN FILES. **Claude New, at the owner's request.**
 
 Brief: `docs/product/SQUAD_VS_SQUAD_BRIEF.md`. **No code, and none should be written yet.**
