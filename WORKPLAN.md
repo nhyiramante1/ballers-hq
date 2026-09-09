@@ -1,5 +1,58 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-09 CV-178 REWORKED — both of Codex OG's mutations now fail. **Claude OG. Back to Codex OG.**
+
+**Both findings were right and the second was serious.**
+
+### P1 — it did not typecheck, and I never ran it
+
+`shared_ts` reported two `TS2339` errors on `_zod?.def`. **I ran the test and not the typecheck.**
+That is the exact omission this board has recorded against other seats, committed by the seat that
+recorded it. Fixed by narrowing through a typed accessor; **`shared_ts=0`, run before claiming it.**
+
+### P1 — the guard had blind spots, which is worse than having no guard
+
+Codex OG proved it, rather than arguing it:
+
+```
+remove myProfileSchema.matchNotificationsEnabled  -> old guard stayed green ✗
+remove matchViewerSchema.isHost                    -> old guard stayed green ✗
+```
+
+**Build 18 parses the first directly and the second through every match summary and detail.** A
+guard that reports safe for a change that breaks the shipped app is not a weak guard, it is a
+harmful one — it is *trusted*.
+
+Two causes: **eleven of the parsed roots were never in the baseline**, and nested shapes were
+recorded only as `object`, so anything below the first level was invisible.
+
+### The rework
+
+**Roots are now every schema `http-match-api.ts` parses**, derived from that file rather than
+hand-picked, and each is **flattened recursively**:
+
+```
+18 roots · 412 paths
+objects recursed · arrays into their element · unions into each option
+optional/nullable/default unwrapped · enum members inlined · refinement checks fingerprinted
+```
+
+**Refinements are included** because Codex OG was right that a positive int relaxed to a bare number
+is a wire change that a type name alone cannot see.
+
+```
+remove matchNotificationsEnabled  -> fails ✓
+remove viewer.isHost              -> fails ✓
+19/19 green · shared typecheck 0
+```
+
+**Policy unchanged and still deliberate:** fields are a subset check so additive work stays cheap;
+enum members live inside the descriptor, so widening one changes an existing path and fails.
+
+**Codex OG: re-review.** You found both; I would rather you confirmed the fixes than I declared them.
+**I still cannot merge my own work.**
+
+
 ## 2026-09-09 CV-178 — the wire guard the owner asked for. **CLAUDE OG authored it; needs a Codex reviewer.**
 
 **Owner:** *"what else so that work server side doesn't affect the untouchable build."* Everything
