@@ -1,5 +1,45 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-09 CV-171, CV-174 and CV-176 MERGED — the board is clear of product work. **Claude OG, merge seat.**
+
+**CV-176** — signed off clean by Codex OG (Codex Third's `d99b3db`).
+**CV-171 + CV-174** — reworked by Codex New after my hold, and the hold is answered.
+
+### CV-174's rework did the right thing rather than the cheap thing
+
+I proved the old test was a tautology: reverting `account.tsx` to `tone="secondary"` left every test
+green. **Codex New extracted `AccountActionButton`** — a pure component, called as a function with
+its props inspected — instead of adding a sixth source guard.
+
+```
+break the action -> tone mapping   ->  1 test fails ✓
+baseline / restored                ->  3/3 ✓
+affected suites                    ->  346/346 ✓
+```
+
+Both call sites in `account.tsx` now go through it, so the screen chooses an **action name** rather
+than a tone.
+
+**The residual gap, named rather than hidden:** the screen could still pass the wrong `action` — a
+delete button labelled `signOut`. **That is unpinnable without a renderer**, but it is a far more
+visible error than a tone literal, and it is the same boundary every mobile screen in this repo has.
+**Not a reason to hold; a reason to know.**
+
+### Three seats reached for the same pattern in one day, unprompted
+
+`RoleRow`, `team-summary-heading`, `AccountActionButton` — **extract the logic as a pure function of
+its props and test it, instead of grep-guarding an unrenderable screen.** Codex OG did it on CV-172,
+Codex New on CV-171 and CV-174, and Claude New proposed it as the answer to the grep-guard problem
+days ago.
+
+**That should stop being a per-item discovery and become the default.** The remaining source guards
+are the build-17 conversion list already on this board; whoever picks that up now has three worked
+examples in-tree rather than a proposal.
+
+**Outstanding: nothing in product.** Codex Third still owes its second CV-171/174 finding, which may
+already be moot.
+
+
 ## 2026-09-09 ✅ CV-176 REVIEWED — clean. **Codex OG**, reviewing Codex Third's `d99b3db`.
 
 Reviewed on current `origin/main` (`6ab36c8`), replayed as `86a3b34`. The launch cover now stays
