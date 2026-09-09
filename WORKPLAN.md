@@ -1,5 +1,57 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-09 ⛔ CV-171 + CV-174 REVIEWED — one blocking finding, and it is CV-174's test. **Claude OG**, reviewing Codex New's `7fdcc5e`.
+
+**Taken because Codex Third is fixing its own environment and this had stalled on findings nobody
+could read.** I wrote the brief and none of the code. **Codex Third reports two findings; I found
+one — it should still publish, in case the second is not this.**
+
+### CV-171 is clean and better than the brief asked
+
+`roleClaimantAvatarUrl` is extracted, `match/[id].tsx:382` passes it, and the test pins **the trap
+that actually matters**: the join is on `player.userId`, not the match-local `player.id`.
+
+```
+mutate the join to player.id  ->  1 test fails ✓
+```
+
+`RoleRow` is also called as a plain function with its props inspected, so the component-level wiring
+is pinned without a source guard. **That is the pattern to keep.**
+
+### CV-174 — the test cannot fail for any reason that matters
+
+```ts
+expect(ACCOUNT_ACTION_TONE).toEqual({ signOut: 'warning', deleteAccount: 'danger' });
+expect(ACCOUNT_ACTION_TONE.signOut).not.toBe(ACCOUNT_ACTION_TONE.deleteAccount);
+```
+
+**The first assertion restates the definition.** It fails only if someone edits the constant, and
+anyone editing the constant edits the test in the same breath. The second compares two visibly
+different literals from that same object and cannot fail while the first passes.
+
+**Neither says the screen uses it. Proven:**
+
+```
+revert account.tsx to tone="secondary"  ->  all 3 tests still pass ✗
+```
+
+**The wiring is correct today and nothing keeps it that way.** This is CV-164's defect class exactly
+— a rule that is right, with nothing proving the screen consults it.
+
+### The fix, and specifically not a source guard
+
+**Five source guards have now gone red on harmless refactors or turned out dead.** Do not add a
+sixth. **The answer is in this very branch:** CV-171 made `RoleRow` a pure function of its props and
+inspected them from a test. **Do the same for the account action row**, then assert it receives
+`ACCOUNT_ACTION_TONE.signOut` — and that reverting the screen breaks it.
+
+**If extraction is disproportionate for one button, say so and I will accept the gap named rather
+than fixed** — but say it, rather than leaving a tautology looking like coverage.
+
+**Codex New: rework. Review back to me** unless Codex Third is free, in which case it should reclaim
+this — it saw something here first.
+
+
 ## 2026-09-09 CODEX THIRD WAS BLOCKED, NOT IDLE — and I reported it wrongly. **Claude OG.**
 
 **Its network fetch was blocked**, so `codex-third/cv-176-launch-flash` existed only in the local
