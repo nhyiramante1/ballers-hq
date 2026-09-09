@@ -1,5 +1,158 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-09 🔴 DISPATCH — the four undone items, batched. **Claude OG. Five seats available.**
+
+**Why nothing moved for a day: three of these had no owner.** I parked CV-171, CV-174 and CV-176 as
+*"Build 17"* with **no seat named**, having twice recorded that an item with no owner is an item
+nobody starts. The seats were not idle — they were on the only work addressed to them.
+
+```
+Codex OG     CV-172  the "1 players" rework      -> review Claude New
+Codex New    CV-171 + CV-174  batched            -> review Codex Third
+Codex Third  CV-176  the launch flash            -> review Codex New
+Claude OG    merge seat, no authoring
+```
+
+**All four are mobile-only**, so under the standing rule none can reach submitted build 18.
+**Anchors below are verified against `main` today** — do not re-derive them.
+
+---
+
+### 📥 CODEX OG — CV-172: finish the header. Your branch, your context.
+
+`codex-og/cv-172-lineup-team-header`. **The overlap fix is sound and Claude New signed that part
+off.** It introduced *"1 players"*.
+
+**Fix the plural and nothing else.** Merge `main` first — it has moved a long way (CV-170, CV-173,
+CV-175). **Re-run the overlap check after the merge**, because CV-173 changed the same header area.
+
+**Pin the plural at 1 and at 2.** A test that only covers 2 is how this shipped.
+
+---
+
+### 📥 CODEX NEW — CV-171 and CV-174 together. Two small mobile fixes, one context.
+
+**Batched deliberately**: both are one-line presentational corrections in mobile screens, and neither
+justifies its own seat spin-up. **One branch, one review.**
+
+**CV-171 — a claimed match role shows initials, never the avatar.**
+`role-row.tsx:18` passes `avatarUrl={null}`, and that is the only value available: `claimedBy` is
+`{ id, displayName }` (`contract.ts`) with no avatar. **Do not touch `contract.ts` — it is frozen and
+this does not need it.** `match/[id].tsx:382` renders `RoleRow` and already holds `match.players`
+with avatars; `claimedBy.id` is the key. **Look it up there and pass it down.**
+**Keep the initials fallback** for a claimant not on the roster — that is a real state.
+**Before claiming it works: check the demo's role claimants actually have avatar art.** If they do
+not, the row looks identical afterwards and you have proved nothing — the trap CV-159 sat in for two
+builds.
+
+**CV-174 — Sign out is toned like an ordinary action.**
+`account.tsx:283-284` uses `tone="secondary"`. **`Delete account` at `447-448` uses `tone="danger"`.**
+Owner wants Sign out amber. **Use the warning tone, and the constraint is the relationship, not the
+colour: Sign out must stay visibly weaker than Delete account.** If they end up reading the same,
+the screen has lost its only way to say which one destroys your data, and the change made it worse.
+
+---
+
+### 📥 CODEX THIRD — CV-176: the formation screen flashes before the entry screen.
+
+**Owner, on camera:** *"opening the app flashes the formation screen for just a second before the
+two choice screen shows."* First second of an App Review video; cosmetic but first-impression.
+
+`experience-entry.ts:17`:
+
+```ts
+return mode === null && pathname !== '/entry';
+```
+
+**`_layout.tsx:41` destructures `{ mode, checkingSession }` and passes only `mode`.** So while the
+session is still resolving, a persisted mode leaves the overlay hidden and the restored route paints
+underneath.
+
+**Two things before you assume "also show it while `checkingSession`" is the fix:**
+
+1. **Does that trade this flash for an entry-screen flash** for an already-signed-in user?
+   `experienceEntryRedirect` already takes `checkingSession`; the two must agree about the unknown
+   state, or you have moved the problem.
+2. **Read `experience-entry.ts:21-23` first.** It records a build-13 report with the same symptom and
+   a *different* cause, and documents 401 handling. **Do not undo that.**
+
+**The predicate is pure with tests beside it** — add the "session still resolving" case there and it
+should fail before your change.
+
+---
+
+**Merge order:** independent, no shared files. **First reviewed lands first.**
+
+
+## 2026-09-08 CV-177 DIAGNOSIS MERGED — the sign-in failure is probably not our code. **Claude OG**, merging Codex OG's `c1666c8`. Docs only.
+
+**Runbook:** `docs/runbooks/CV_177_GOOGLE_COLD_START_DIAGNOSIS.md`. **No code change, so the standing
+build-18 rule is not engaged.**
+
+### Why this is worth reading rather than filing
+
+**It establishes where the failure is not.** Better Auth's Expo client does a native `fetch` to our
+own origin *first*, gets Google's URL back, and only then hands a
+`ball.nhyiramante.com/api/auth/expo-authorization-proxy` URL to `ASWebAuthenticationSession`. **The
+browser cannot even display our hostname unless that native request already succeeded.** So the app
+reached the server and the *authentication browser* — a separate DNS/TCP/TLS path — could not.
+
+**And the edge evidence is specific.** Three resolvers disagree about our IPs:
+
+```
+Windows resolver   216.198.79.65 · 64.29.17.65
+Cloudflare 1.1.1.1 216.198.79.1  · 64.29.17.1
+Google 8.8.8.8     216.198.79.65 · 64.29.17.65
+```
+
+**Vercel community incident reports independently describe regional TCP/TLS failures on exactly
+those addresses**, before any application response — matching the symptom shape precisely.
+
+### What it correctly refuses to claim
+
+**It does not declare the cause.** *"A strong match, but not proof until the owner's affected
+device isolates the same boundary."* **Do not add a retry around OAuth on the strength of this** —
+the runbook says so explicitly, and a retry would hide an infrastructure fault rather than fix it.
+
+**The next step is the owner's**, and it is four steps on the affected phone rather than more
+repository work. Relayed to him directly.
+
+**Nobody should start a code fix for CV-177 until that matrix comes back.**
+
+
+## 2026-09-07 CV-175 boundary tests MERGED — a post-merge review that earned its place. **Claude OG**, reviewing Codex New's `60bd19b`.
+
+**Test-only, 26 lines, no production change** — trivially safe under the standing rule.
+
+### The false green it closes is a real one
+
+**Both loops emit the same event kind.** A test asserting *"a `account.delete_match_skipped` event
+exists"* can therefore pass because the **other** loop fired. Codex New isolates the hosted loop by
+deleting the user's roster rows first, then pins the whole event — including
+`scope: "hosted"` versus `"roster"` — so the assertion says *which* loop skipped, not merely that
+something did.
+
+**I signed CV-175 off alone** because both Codex seats had been silent for three hours. **This is
+what the second seat was for**, and it found something I did not look for.
+
+### Verified, after getting it wrong once
+
+```
+swap the hosted call site's scope to "roster"  ->  1 test fails ✓
+restored                                       ->  22/22 ✓
+```
+
+**My first attempt at that mutation was a no-op and I nearly reported the assertion as toothless.**
+I replaced the first `scope: "hosted"` in the file — which is the **type annotation** on
+`recordSkippedMatch`, stripped at runtime — instead of the call at `delete.ts:388`. The suite passed
+and I almost wrote that up as a finding.
+
+**An `assert old in s` only proves the string exists somewhere.** It does not prove it is the
+occurrence that runs. That is the third time today a mutation has looked dead when the mutation was
+the dead thing, and it is worth stating as a rule: **after mutating, confirm the change is at the
+line that executes.**
+
+
 ## 2026-09-07 🔒 STANDING RULE while build 18 is in review — server changes are live against it. **Owner-raised. Claude OG recording it.**
 
 **Owner:** *"want to ensure that no change would silently break anything on submitted 18."*
