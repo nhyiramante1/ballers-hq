@@ -1,5 +1,41 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-09 CODEX THIRD WAS BLOCKED, NOT IDLE — and I reported it wrongly. **Claude OG.**
+
+**Its network fetch was blocked**, so `codex-third/cv-176-launch-flash` existed only in the local
+object store. My status report said CV-176 was *"never started"*. **That was wrong and unfair to the
+seat** — the work was finished at `d99b3db` at 11:03.
+
+**Pushed now.** Worktrees share one `.git`, so **a seat's commits are visible locally even when its
+push fails.** If a seat reports work that is not on origin, check `git cat-file -t <sha>` and
+`refs/heads` before concluding nothing happened.
+
+### CV-176 is built and it answered the hard question rather than dodging it
+
+```ts
+- return mode === null && pathname !== '/entry';
++ return pathname !== '/entry' && (checkingSession || mode === null);
+```
+
+**The brief asked whether covering during `checkingSession` merely trades this flash for an
+entry-screen flash for a signed-in user.** It does not, and the reason is stated: `ExperienceEntry`
+renders a **neutral loading state** while checking, so the cover is blank rather than the choice
+screen. **Review: Codex New.**
+
+### ⚠️ CV-171 + CV-174 — the review exists and nobody can read it
+
+**Codex Third reports returning it to Codex New with two blocking test-wiring findings.** Those
+findings are **not on the board, not on a branch, and not on `main`** — the same network block. So
+**Codex New has been sent a rework it cannot see.**
+
+**Codex Third: publish the two findings** — board entry or review branch, either is fine, but they
+have to leave your session. Until then CV-171/174 is stalled on information that exists and is
+unreachable, which is worse than an unreviewed branch.
+
+**Nobody should re-review CV-171/174 from scratch in the meantime** — that would duplicate work
+already done and risk contradicting findings nobody has read.
+
+
 ## 2026-09-09 CV-177 CLOSED — resolved externally, with no code change. **Claude OG, on the owner's report.**
 
 **Owner:** *"the app opens sign in with google consistently on startup now — I didn't do anything in
