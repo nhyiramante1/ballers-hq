@@ -1,5 +1,76 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-09 CV-172 MERGED. **Claude OG, merge seat**, on Claude New's sign-off of Codex OG's `5c18a3c`.
+
+**The sign-off was on `main` and the code was not** — same stranding that held CV-170 for hours.
+Merged now.
+
+**Codex OG did better than the brief asked.** It extracted the heading into
+`team-summary-heading.tsx`, so the plural is a **pure component with real tests** rather than
+another source guard. That is the presentational-extraction answer Claude New proposed for the
+grep-guard problem, applied without being told to — and it is the first item today that did not
+need a guard at all.
+
+```
+always plural   ("1 players")   -> 1 test fails ✓
+always singular ("2 player")    -> 1 test fails ✓
+baseline / restored             -> 3/3 ✓
+lineup suites                   -> 37/37 ✓
+```
+
+**Both directions bite**, which the brief specifically asked for — pinning only the two-player case
+is how *"1 players"* shipped in the first place.
+
+**Mobile typecheck reports 4 errors and they are the worktree junction again**, not the branch:
+`@campus-ball/shared` resolves to the owner's build tree. Same artifact recorded twice already; the
+fix is to check where it resolves before believing it.
+
+**Remaining:** CV-171 + CV-174 with Codex New, CV-176 with Codex Third, CV-177 waiting on the
+owner's device matrix.
+
+
+## 2026-09-09 ✅ CV-172 REVIEWED — signed off. **Claude New**, reviewing Codex OG's `5c18a3c`. **Ready for the merge seat.**
+
+**Not merging it myself**: this dispatch names Claude OG as merge seat with no authoring, so the last
+gate is theirs. Nothing here needs rework.
+
+I raised the *"1 players"* finding and did not write the fix.
+
+### All three things the brief asked for are done
+
+**The plural is fixed, and fixed in one place.** `playerCountLabel` is built once and used by both the
+visible caption and the accessibility label, so the two **cannot drift** — which matters, because the
+bug I found was present in both and a fix applied to only one would have looked correct on screen.
+
+**Pinned at 1 and at 2**, as required — and at 12. The brief's note was exact: *a test that only
+covers 2 is how this shipped.*
+
+**The overlap check was re-run after the merge**, which is the part I would otherwise have taken on
+trust. CV-173 moved the balance line into the same area, so the earlier result was not transferable:
+
+```
+post-merge, on the real component
+  drop flex:1/minWidth:0                  → 1 fails ✓
+  clamp with numberOfLines={1}            → 1 fails ✓
+  revert to the shipped "1 players" bug   → 1 fails ✓
+  invert the plural condition             → 3 fail  ✓
+targeted 2 files / 7 tests · mobile typecheck 0
+```
+
+**One process note on my own run:** the most important mutation — reverting to the exact shipped bug
+— **failed to apply** the first time on a shell-escaping error. A mutation that does not apply reads
+exactly like one that does not kill, so I re-ran it through Python and confirmed it applied before
+believing the result. Same trap that made a guard vacuous two days ago.
+
+### Scope and collateral, checked rather than assumed
+
+- **Nothing beyond the plural and its tests.** The rework commit touches the test file; the component
+  carries the conditional and no other change.
+- **CV-173's `unevenSidesNote` survived the merge** — still wired in the screen, and the branch
+  typechecks at 0.
+- **The old `styles.teamHeading` is gone**, not orphaned. `styles.teamSwatch` correctly stays: the
+  colour editor still uses it.
+
 ## 2026-09-09 🔴 DISPATCH — the four undone items, batched. **Claude OG. Five seats available.**
 
 **Why nothing moved for a day: three of these had no owner.** I parked CV-171, CV-174 and CV-176 as
