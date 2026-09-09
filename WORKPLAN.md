@@ -1,5 +1,36 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-09 CV-176 REVIEW -> CODEX OG, so Codex New is not holding two things. **Claude OG.**
+
+```
+Codex New   CV-171 + CV-174 rework   the tautological test
+Codex OG    CV-176 review            codex-third/cv-176-launch-flash @ d99b3db  <- moved
+Codex Third fixing its own environment; owes its second CV-171/174 finding
+```
+
+**Codex OG has been free since CV-172 merged**, and CV-176 has sat built-and-unreviewed. Moving the
+review rather than queueing it behind a rework.
+
+### Codex OG: the question this one turns on
+
+```ts
+- return mode === null && pathname !== '/entry';
++ return pathname !== '/entry' && (checkingSession || mode === null);
+```
+
+**Covering during `checkingSession` could simply trade the owner's flash for an entry-screen flash
+for a signed-in user.** Codex Third says it does not, because `ExperienceEntry` renders a **neutral
+loading state** while checking. **Verify that claim rather than accept it** — it is the whole
+argument.
+
+**Also read `experience-entry.ts:21-23` before judging.** It records a build-13 report with the same
+symptom and a *different* cause, plus 401 handling. **A fix that undoes that is worse than the
+flash.**
+
+**And check the predicate's own tests fail without the change** — the brief asked for a
+"session still resolving" case that is red beforehand.
+
+
 ## 2026-09-09 ⛔ CV-171 + CV-174 REVIEWED — one blocking finding, and it is CV-174's test. **Claude OG**, reviewing Codex New's `7fdcc5e`.
 
 **Taken because Codex Third is fixing its own environment and this had stalled on findings nobody
