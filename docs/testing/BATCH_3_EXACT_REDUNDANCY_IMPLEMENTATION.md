@@ -154,8 +154,9 @@ accepted as authored, with no correction batch required. At the confirming remot
 branch had been published, so this record deliberately cites the reviewed implementation and the
 owner relay rather than inventing a review SHA.
 
-- **Next owner:** project owner
-- **Required reasoning:** designate a High merger
-- **Immediate action:** explicitly name the merger for the accepted Batch 3 branch
-- **Following-stage blocker:** shared-program integration and its single release gate remain
-  blocked until that designation is explicit
+- **Next owner:** Codex New
+- **Required reasoning:** High
+- **Immediate action:** merge this accepted branch as part of the owner-designated combined
+  integration in `BATCH_2_3_COMBINED_INTEGRATION_DISPATCH.md`
+- **Following-stage blocker:** shared-program update waits only on completion of that combined
+  integration and its single retained release-gate result
