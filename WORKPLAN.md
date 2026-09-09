@@ -1,5 +1,77 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-09 📐 SQUAD VS SQUAD — planned, and BLOCKED ON THREE FROZEN FILES. **Claude New, at the owner's request.**
+
+Brief: `docs/product/SQUAD_VS_SQUAD_BRIEF.md`. **No code, and none should be written yet.**
+
+### The gate, stated first because it decides whether any of this is startable
+
+**`contract.ts`, `schema.ts` and `migrations/**` are all frozen, and this layer needs all three.**
+The standing rule is to stop and say so rather than build half of it, so:
+
+```
+schema.ts + migration   matches.away_squad_id        a match is bound to ONE squad today:
+                                                     squadId is NOT NULL with an FK
+contract.ts             awaySquad on matchDetail     the client cannot render two sides from
+                                                     a payload carrying one
+contract.ts             "squads" in TEAM_MODE        TEAM_MODE is ["auto","draft","none"]
+```
+
+**Nothing else is frozen** — once those land, the rest is ordinary work. **The migration is additive
+and nullable**: `away_squad_id` null means "an ordinary match", which is every match that exists.
+No backfill, no behaviour change for one-squad balls.
+
+### Decided by the owner today
+
+1. The away side is **a real second squad**, not invited individuals.
+2. **Teams are fixed to squads** — a new `teamMode: "squads"`; the balancer stops mixing sides.
+3. **Uneven sides play short and the screen says so.** No borrowing, no blocking the lock.
+4. **Control is the host plus owners/managers of *either* squad** — authority from the existing
+   `SQUAD_ROLE`, not a new "captain".
+5. **Either side may cancel outright.** The owner's reasoning, recorded because it is the argument:
+   *"the away squad and home squad are equally as important… them saying they won't play is their
+   own decision that the home team can't do anything about."*
+
+### What is genuinely small, and what is not
+
+**Visibility is one clause.** `match/service.ts:300` already ors squad membership, roster and host;
+the away squad is a fourth `inArray`. Everything downstream works off the roster.
+
+**CV-167 survives; CV-168 changes meaning.** The goalkeeper cost prices a position by distance along
+`gk · def · mid · fwd` — a per-side question either way. But with the split fixed, a rating imbalance
+becomes a fact to **report**, not something a solver may fix. `lineupBalance` and `unevenSidesNote`
+already report rather than adjudicate, so they carry over unchanged.
+
+**Control is one predicate, not a rewrite** — but it must be *one*. `isHost` gates add-player, guest
+approval, guest rejection, attendance, lock and cancel today. A per-call-site check is how the two
+account-deletion loops drifted apart and cost four probes to find.
+
+### Traps I would not want a seat to rediscover
+
+- **`loadMatchForUpdate` requires the match's squad to be active.** With two squads it must check
+  both — and CV-175 proved that path can abort account deletion outright. **What it does when the
+  *away* squad is suspended must be decided, not inherited.**
+- **Account deletion walks matches twice.** A second squad adds a third relationship to a path that
+  has already produced one P0.
+- **Host transfer requires an heir from the match's own squad** (the CB-7 orphan rule). With two
+  squads, *"own squad"* is ambiguous and must be stated.
+- **Mock and server change together in every slice.** Six divergences caught one at a time; the
+  parity probe is still open.
+
+### Deferred with the default settled
+
+**Cross-squad rating is undecided** — the owner is considering a permission, per-match or global.
+**That phrasing is opt-in, which settles the default without settling the feature: until the
+permission exists, you rate your own squad only.** Opt-in later is additive; shipping
+everyone-rates-everyone now and restricting later is a removal, and would let one squad move another
+squad's numbers before anyone agreed to it.
+
+### One question still open, and it does not block slices 1, 2 or 4
+
+**How an opponent squad is found, and whether it consents.** Squad search is public with immediate
+join, so a squad could be named as an opponent without agreeing — volunteered for a game. Worth
+settling before creation is built; not before.
+
 ## 2026-09-09 CV-171, CV-174 and CV-176 MERGED — the board is clear of product work. **Claude OG, merge seat.**
 
 **CV-176** — signed off clean by Codex OG (Codex Third's `d99b3db`).
