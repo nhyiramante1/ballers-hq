@@ -33,6 +33,7 @@ import { useAuthClient } from '@/providers/auth-session-provider';
 import { useThemePreference } from '@/providers/theme-preference-provider';
 import { isSignedOut } from '@/view-models/sign-in';
 import { postSessionNavigation } from '@/view-models/experience-entry';
+import { ACCOUNT_ACTION_TONE } from '@/view-models/account-action-tone';
 import { useExperienceMode } from '@/providers/experience-mode-provider';
 
 /**
@@ -281,7 +282,7 @@ export default function AccountScreen() {
           *should* stop someone — deleting an account — indistinguishable from routine. */}
       <ActionButton
         label={pending ? 'Signing out…' : 'Sign out'}
-        tone="secondary"
+        tone={ACCOUNT_ACTION_TONE.signOut}
         disabled={controls.signOutDisabled}
         onPress={signOut}
       />
@@ -445,7 +446,7 @@ export default function AccountScreen() {
         */}
         <ActionButton
           label="Delete account"
-          tone="danger"
+          tone={ACCOUNT_ACTION_TONE.deleteAccount}
           onPress={() => router.push('/delete-account' as never)}
         />
       </View>
