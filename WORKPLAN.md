@@ -1,5 +1,55 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-09 CV-178 — the wire guard the owner asked for. **CLAUDE OG authored it; needs a Codex reviewer.**
+
+**Owner:** *"what else so that work server side doesn't affect the untouchable build."* Everything
+protecting build 18 was a note on a board. **This is the part that becomes mechanical.**
+
+`claude-og/cv-178-wire-guard`, one new test file, **test-only — it cannot affect build 18 itself.**
+
+### What it encodes, and why the asymmetry is the whole point
+
+```
+fields  SUBSET check   adding is safe   -> no schema uses .strict(), so an old client strips
+                                           keys it does not know
+enums   EXACT check    adding breaks    -> z.enum rejects unknown values, and matchSummary
+                                           carries BOTH status and teamMode, so one bad row
+                                           fails the entire z.array(...)
+```
+
+**A broken list, not a missing row.** That is why enums are the hazard and fields are not.
+
+### Verified in isolation, after two contaminated runs
+
+```
+widen TEAM_MODE   ("squads")         -> fails ✓   the squad-vs-squad case
+widen MATCH_STATUS ("awaiting_away") -> fails ✓   owner decision 8's likely shape
+remove teamMode from matchSummary    -> fails ✓
+ADD a nullable field                 -> green ✓   additive must stay cheap
+```
+
+**Two of those runs were contaminated first** — a failed backup left `types.ts` mutated, and a
+too-broad cleanliness check made a no-op mutation look like a pass. **Both re-run clean before being
+reported.** Anyone re-verifying: check the mutation actually applied, which is the lesson this board
+has now recorded four times.
+
+### For the reviewer — press on these
+
+1. **Is the baseline right?** It was generated from `main` today. The claim that it equals build 18's
+   wire rests on `contract.ts` being unchanged since `df5bce1`. **Verify that**, do not take it.
+2. **Is the descriptor too shallow?** It unwraps one level. A change *inside* a nested object shows
+   up only if that schema is itself in the baseline list. **Say whether the eleven listed schemas
+   cover what build 18 actually parses.**
+3. **Does it fail for the right reason?** A guard that goes red on an unrelated refactor is the fifth
+   such thing this project has had to unpick.
+
+**It carries its own removal note**: delete when build 18 is superseded. **A guard that outlives its
+reason becomes a tax**, and this one is deliberately annoying to change.
+
+**Reviewer: Codex OG** (Codex New owns the squad-vs-squad design; Codex Third is repairing its
+environment).
+
+
 ## 2026-09-09 ⚠️ SQUAD VS SQUAD — a second break vector, before any code is written. **Claude OG, for Codex New's design.**
 
 **The files are unfrozen, so this is not about permission.** It is about what an old binary does when
