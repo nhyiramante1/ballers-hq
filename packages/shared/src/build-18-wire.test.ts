@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import * as contract from "./contract";
+import { matchPlayerSchema, teamColoursSchema, TEAM_COLOUR } from "./contract";
+import { ATTENDANCE, PLAYER_SOURCE, RELIABILITY_BADGE, RSVP, TEAM } from "./types";
 
 /**
  * **The wire a shipped binary already depends on — CV-178.**
@@ -83,8 +85,6 @@ function flatten(schema: unknown, path: string, out: Record<string, string>, dep
     return;
   }
   const type = String(def.type ?? "unknown");
-  // Collections carry checks of their own — array bounds, object refinements. The previous version
-  // returned before appending them, so removing `.min()` from a list was invisible.
   const suffix = checksOf(def);
 
   if (type === "object") {
@@ -106,9 +106,24 @@ function flatten(schema: unknown, path: string, out: Record<string, string>, dep
     return;
   }
   if (type === "union") {
+    // Branches are keyed by content, not by declaration order: reordering a union changes no
+    // accepted payload, and a guard that fails on it is rejecting safe source edits.
     const options = (def.options as unknown[] | undefined) ?? [];
     out[path] = `union<${options.length}>` + suffix;
-    options.forEach((option, index) => flatten(option, `${path}|${index}`, out, depth + 1));
+    const discriminator = def.discriminator === undefined ? "" : String(def.discriminator);
+    const branches = options.map((option) => {
+      const sub: Record<string, string> = {};
+      flatten(option, "", sub, depth + 1);
+      const discriminated = discriminator ? sub[discriminator] : undefined;
+      const key = discriminated ?? JSON.stringify(Object.entries(sub).sort());
+      return { key, sub };
+    });
+    branches.sort((left, right) => left.key.localeCompare(right.key));
+    for (const { key, sub } of branches) {
+      for (const [subPath, descriptor] of Object.entries(sub)) {
+        out[`${path}|${key}${subPath === "." ? "" : `.${subPath}`}`] = descriptor;
+      }
+    }
     return;
   }
   if (type === "enum") {
@@ -237,15 +252,15 @@ const BUILD_18_WIRE: Record<string, Record<string, string>> = {
     "players[].userId?": "string",
     "ratingReceived": "nullable",
     "ratingReceived?": "union<3>",
-    "ratingReceived?|0": "object",
-    "ratingReceived?|0.status": "literal[\"pending\"]",
-    "ratingReceived?|1": "object",
-    "ratingReceived?|1.status": "literal[\"not_enough\"]",
-    "ratingReceived?|2": "object",
-    "ratingReceived?|2.averageStars": "number{check=\"greater_than\",inclusive=true,value=1;check=\"less_than\",inclusive=true,value=5}",
-    "ratingReceived?|2.raterNames": "array{check=\"min_length\",minimum=3,when=fn}",
-    "ratingReceived?|2.raterNames[]": "string",
-    "ratingReceived?|2.status": "literal[\"revealed\"]",
+    "ratingReceived?|literal[\"not_enough\"]": "object",
+    "ratingReceived?|literal[\"not_enough\"].status": "literal[\"not_enough\"]",
+    "ratingReceived?|literal[\"pending\"]": "object",
+    "ratingReceived?|literal[\"pending\"].status": "literal[\"pending\"]",
+    "ratingReceived?|literal[\"revealed\"]": "object",
+    "ratingReceived?|literal[\"revealed\"].averageStars": "number{check=\"greater_than\",inclusive=true,value=1;check=\"less_than\",inclusive=true,value=5}",
+    "ratingReceived?|literal[\"revealed\"].raterNames": "array{check=\"min_length\",minimum=3,when=fn}",
+    "ratingReceived?|literal[\"revealed\"].raterNames[]": "string",
+    "ratingReceived?|literal[\"revealed\"].status": "literal[\"revealed\"]",
     "roles": "array",
     "roles[]": "object",
     "roles[].claimedBy": "nullable",
@@ -602,5 +617,53 @@ describe("build 18 wire compatibility — CV-178", () => {
   it("covers every response schema the shipped client parses", () => {
     // If http-match-api.ts gains a parsed schema, it belongs here too.
     expect(Object.keys(BUILD_18_WIRE).length).toBeGreaterThanOrEqual(18);
+  });
+});
+/**
+ * **A descriptor can see that a `.refine()` exists; it cannot see what the predicate accepts.**
+ * Codex OG proved that replacing the team-colour rule with `() => true` left the structural guard
+ * green — and build 18 rejects equal colours, so a server that starts returning them breaks the
+ * shipped parser. These pin the *partition*, which is the part that reaches the wire.
+ *
+ * Only two custom refinements are reachable from a response build 18 parses. The third, on
+ * `updateProfileInput`, is a request and never crosses back.
+ */
+describe("build 18 refinement partitions — CV-178", () => {
+  const [first, second] = TEAM_COLOUR;
+
+  it("teamColours still rejects two teams sharing a colour", () => {
+    expect(teamColoursSchema.safeParse({ a: first, b: second }).success).toBe(true);
+    expect(teamColoursSchema.safeParse({ a: first, b: first }).success).toBe(false);
+  });
+
+  const UUID = "00000000-0000-4000-8000-000000000000";
+  const WHEN = "2026-09-09T12:00:00.000Z";
+  const basePlayer = {
+    id: UUID,
+    userId: UUID,
+    displayName: "Fixture",
+    avatarUrl: null,
+    rsvp: RSVP[0],
+    rsvpAt: WHEN,
+    source: PLAYER_SOURCE[0],
+    isVerified: true,
+    checkedInAt: null,
+    attendance: ATTENDANCE[0],
+    team: null as string | null,
+    lineupSlot: null as { position: string; ordinal: number } | null,
+    badge: RELIABILITY_BADGE[0],
+  };
+
+  it("matchPlayer still requires team and lineup slot to arrive together", () => {
+    expect(matchPlayerSchema.safeParse(basePlayer).success).toBe(true);
+    expect(matchPlayerSchema.safeParse({
+      ...basePlayer, team: TEAM[0], lineupSlot: { position: "gk", ordinal: 1 },
+    }).success).toBe(true);
+
+    // The partition the refinement exists to reject.
+    expect(matchPlayerSchema.safeParse({ ...basePlayer, team: TEAM[0] }).success).toBe(false);
+    expect(matchPlayerSchema.safeParse({
+      ...basePlayer, lineupSlot: { position: "gk", ordinal: 1 },
+    }).success).toBe(false);
   });
 });
