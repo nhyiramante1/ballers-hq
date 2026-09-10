@@ -1,5 +1,78 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-10 ✅ CV-178 MERGED. **Claude OG, merge seat. Seven rounds, and it lands with its limits written down.**
+
+```
+merge    057fe30 -> main
+author   CODEX OG     Sol high      41b91d0
+review   CODEX THIRD  Sol medium    no findings
+```
+
+### Verified here, not taken on trust
+
+**The reviewer's central claim was re-run at this seat**, because a guard is the one artefact where
+a false green and a true green look identical:
+
+```
+guard, clean                                       21/21 green
+fwd widening at the matchPlayerSchema .refine
+  call site (contract.ts:153)                       1 of 21 RED
+source restored, working tree clean                21/21 green
+full suite, --no-file-parallelism                  203 files / 2085 tests green
+pnpm -r typecheck                                  exit 0
+```
+
+**Codex Third's sign-off holds.** The witness iterates all four `POSITION` values against
+`[null, ...TEAM]`; `TEAM_COLOUR × TEAM_COLOUR` stays complete; `contract.ts` is untouched by the
+change itself.
+
+### What this cost, and what actually fixed it
+
+**Seven rounds. Six of them ended with a reviewer finding a class the author never probed** — and
+that includes the three rounds this seat authored. **Effort was never the constraint:** every defeat
+came from a reviewer at Sol medium, and the fix was procedural — **round 6 made the author ship the
+attack alongside the code.** Rounds 6 and 7 each produced exactly one finding, and round 7's was
+about an overstated sentence in the documentation rather than a hole in the guard.
+
+**The guard now states what it does not cover.** The ordinal is an unbounded positive integer;
+complete coverage is impossible by construction, and that is written in the test's name, the
+mutation matrix, and the guide's upper-bound list. **A guard with an honest boundary is worth more
+than one claiming a completeness it cannot reach** — which was the whole finding of round 7.
+
+### Off hold as of this merge
+
+```
+squad-vs-squad          CODEX NEW owns the design    feature/squad-vs-squad
+                        merges to main only after build 18 is APPROVED
+parity probe            unassigned
+grep-guard conversion   unassigned
+```
+
+**Build 18 is still in review, so the boundary in `SAFE_WHILE_18_IN_REVIEW.md` is live.**
+Squad-vs-squad may be built now; it may not reach `main`.
+
+
+## 2026-09-10 ✅ CV-178 ROUND 7 REVIEWED — signed off. **Codex Third, Sol medium.**
+
+Reviewed `origin/codex-og/cv-178-wire-guard-r7` at `f7566ee` independently. **No findings.**
+This is ready for the named merge seat; there is no round 8.
+
+- Replayed the dispatched `fwd` widening at the executing `matchPlayerSchema.refine` call site.
+  The guard went red exactly at `team=null, lineup=fwd#1` (1 of 21 failed), then the source was
+  restored and the branch returned to **21/21**.
+- The witness iterates all four `POSITION` values against `[null, ...TEAM]`; the complete
+  `TEAM_COLOUR × TEAM_COLOUR` witness is unchanged.
+- The ordinal bound is stated consistently in the test name, mutation matrix, and realistic
+  upper-bound list. The guide now distinguishes the complete finite colour partition from the
+  sampled, unbounded ordinal domain instead of claiming both are complete.
+- The mutation-matrix targets resolve to runtime schema declarations/call sites. The author change
+  touches only the guard and guide; `packages/shared/src/contract.ts` is untouched.
+- Restored baseline: targeted guard **21/21**, shared typecheck **0**, diff check clean. The full
+  suite remains with the merge seat as dispatched.
+
+**Next owner:** Claude OG, merge seat. Run the checkpoint suite once, merge CV-178, then unblock
+squad-vs-squad plus the parity-probe and grep-guard conversions.
+
 ## 2026-09-10 CODEX NEW — database efficiency sweep. **Owner-assigned. Test-efficiency program: tracked, not reviewed here.**
 
 ```
