@@ -21,7 +21,8 @@ import { ATTENDANCE, PLAYER_SOURCE, RELIABILITY_BADGE, RSVP, TEAM } from "./type
  *
  * **Removing or retyping a field fails for the same reason.**
  *
- * **The roots are every schema `apps/mobile/src/lib/http-match-api.ts` parses**, walked recursively.
+ * **The roots are every shared contract schema `http-match-api.ts` parses**, walked recursively.
+ * Its file-local `{ ok: boolean }` acknowledgement remains outside this shared-contract guard.
  * The first version of this file checked eleven hand-picked roots one level deep, and Codex OG
  * proved that reported *safe* while `myProfileSchema.matchNotificationsEnabled` and
  * `matchSummarySchema.viewer.isHost` were removed. **A guard with blind spots is worse than none**,
@@ -71,6 +72,15 @@ function checksOf(def: AnyRecord): string {
     })
     .sort();
   return `{${each.join(";")}}`;
+}
+
+/** Stable direct leaf metadata. Regex source is deliberately excluded: formatting is not wire. */
+function leafMetadataOf(def: AnyRecord): string {
+  const keys = ["format", "offset", "local", "precision", "version"] as const;
+  const entries = keys
+    .filter((key) => Object.hasOwn(def, key) && def[key] !== undefined)
+    .map((key) => `${key}=${serialise(def[key])}`);
+  return entries.length === 0 ? "" : `<${entries.join(",")}>`;
 }
 
 /** Flattens a schema into `path -> descriptor`, so a nested change is a changed path. */
@@ -135,7 +145,7 @@ function flatten(schema: unknown, path: string, out: Record<string, string>, dep
     out[path] = `literal${serialise(def.values ?? def.value)}` + suffix;
     return;
   }
-  out[path] = type + suffix;
+  out[path] = type + leafMetadataOf(def) + suffix;
 }
 
 
@@ -163,13 +173,13 @@ const BUILD_18_WIRE: Record<string, Record<string, string>> = {
     ".": "object",
     "cancelled": "array",
     "cancelled[]": "object",
-    "cancelled[].matchId": "string",
+    "cancelled[].matchId": "string<format=\"uuid\">",
     "cancelled[].reason": "string",
     "cancelled[].slug": "string",
     "cancelled[].venueName": "string",
     "transferred": "array",
     "transferred[]": "object",
-    "transferred[].matchId": "string",
+    "transferred[].matchId": "string<format=\"uuid\">",
     "transferred[].newHostName": "string",
     "transferred[].slug": "string",
     "transferred[].venueName": "string"
@@ -178,12 +188,12 @@ const BUILD_18_WIRE: Record<string, Record<string, string>> = {
     ".": "object",
     "cancelled": "array",
     "cancelled[]": "object",
-    "cancelled[].matchId": "string",
+    "cancelled[].matchId": "string<format=\"uuid\">",
     "cancelled[].reason": "string",
     "cancelled[].slug": "string",
     "transferred": "array",
     "transferred[]": "object",
-    "transferred[].matchId": "string",
+    "transferred[].matchId": "string<format=\"uuid\">",
     "transferred[].newHostName": "string",
     "transferred[].slug": "string"
   },
@@ -198,22 +208,22 @@ const BUILD_18_WIRE: Record<string, Record<string, string>> = {
     "counts.expectedTurnout?": "number",
     "counts.guestsPending": "number{abort=false,check=\"number_format\",format=\"safeint\",type=\"number\";check=\"greater_than\",inclusive=true,value=0}",
     "durationMin": "number{abort=false,check=\"number_format\",format=\"safeint\",type=\"number\";check=\"greater_than\",inclusive=false,value=0}",
-    "hostId": "string",
-    "id": "string",
-    "kickoffAt": "string",
+    "hostId": "string<format=\"uuid\">",
+    "id": "string<format=\"uuid\">",
+    "kickoffAt": "string<format=\"datetime\",offset=false,local=false,precision=null>",
     "lineup": "object",
     "lineup.generated": "boolean",
     "lineup.generatedAt": "nullable",
-    "lineup.generatedAt?": "string",
+    "lineup.generatedAt?": "string<format=\"datetime\",offset=false,local=false,precision=null>",
     "lineup.isStale": "boolean",
     "lineup.revision": "number{abort=false,check=\"number_format\",format=\"safeint\",type=\"number\";check=\"greater_than\",inclusive=true,value=0}",
     "lineup.teamColours": "object{check=\"custom\",fn=fn,type=\"custom\"}",
     "lineup.teamColours.a": "enum[black|blue|green|red|white|yellow]",
     "lineup.teamColours.b": "enum[black|blue|green|red|white|yellow]",
     "lineup.updatedAt": "nullable",
-    "lineup.updatedAt?": "string",
+    "lineup.updatedAt?": "string<format=\"datetime\",offset=false,local=false,precision=null>",
     "lockedAt": "nullable",
-    "lockedAt?": "string",
+    "lockedAt?": "string<format=\"datetime\",offset=false,local=false,precision=null>",
     "maxPlayers": "nullable",
     "maxPlayers?": "number{abort=false,check=\"number_format\",format=\"safeint\",type=\"number\";check=\"greater_than\",inclusive=false,value=0}",
     "minPlayers": "number{abort=false,check=\"number_format\",format=\"safeint\",type=\"number\";check=\"greater_than\",inclusive=false,value=0}",
@@ -226,9 +236,9 @@ const BUILD_18_WIRE: Record<string, Record<string, string>> = {
     "players[].avatarUrl?": "string",
     "players[].badge": "enum[always|flaky|new|usually]",
     "players[].checkedInAt": "nullable",
-    "players[].checkedInAt?": "string",
+    "players[].checkedInAt?": "string<format=\"datetime\",offset=false,local=false,precision=null>",
     "players[].displayName": "string",
-    "players[].id": "string",
+    "players[].id": "string<format=\"uuid\">",
     "players[].isVerified": "boolean",
     "players[].jerseyNo": "optional",
     "players[].jerseyNo?": "nullable",
@@ -244,12 +254,12 @@ const BUILD_18_WIRE: Record<string, Record<string, string>> = {
     "players[].rating?": "nullable",
     "players[].rating??": "number{abort=false,check=\"number_format\",format=\"safeint\",type=\"number\"}",
     "players[].rsvp": "enum[conditional|in|out|waitlist]",
-    "players[].rsvpAt": "string",
+    "players[].rsvpAt": "string<format=\"datetime\",offset=false,local=false,precision=null>",
     "players[].source": "enum[app|host_added|web_guest]",
     "players[].team": "nullable",
     "players[].team?": "enum[a|b]",
     "players[].userId": "nullable",
-    "players[].userId?": "string",
+    "players[].userId?": "string<format=\"uuid\">",
     "ratingReceived": "nullable",
     "ratingReceived?": "union<3>",
     "ratingReceived?|literal[\"not_enough\"]": "object",
@@ -266,7 +276,7 @@ const BUILD_18_WIRE: Record<string, Record<string, string>> = {
     "roles[].claimedBy": "nullable",
     "roles[].claimedBy?": "object",
     "roles[].claimedBy?.displayName": "string",
-    "roles[].claimedBy?.id": "string",
+    "roles[].claimedBy?.id": "string<format=\"uuid\">",
     "roles[].isRequired": "boolean",
     "roles[].kind": "enum[ball|bibs|cones|keeper|pump]",
     "slug": "string",
@@ -277,7 +287,7 @@ const BUILD_18_WIRE: Record<string, Record<string, string>> = {
     "squad.crest??.id": "enum[ball-round|bolt|boots-crossed|bull|crown|eagle|flame|lion|shield-split|shield-stripes|star|wolf]",
     "squad.crest??.primary": "enum[black|crimson|forest|gold|navy|orange|rose|royal|sky|slate|teal|violet|white]",
     "squad.crest??.secondary": "enum[black|crimson|forest|gold|navy|orange|rose|royal|sky|slate|teal|violet|white]",
-    "squad.id": "string",
+    "squad.id": "string<format=\"uuid\">",
     "squad.name": "string",
     "squad.timezone": "string",
     "status": "enum[at_risk|cancelled|completed|draft|filling|live|locked|settled]",
@@ -285,7 +295,7 @@ const BUILD_18_WIRE: Record<string, Record<string, string>> = {
     "venue": "object",
     "venue.area": "string",
     "venue.checkinRadiusM": "number{abort=false,check=\"number_format\",format=\"safeint\",type=\"number\";check=\"greater_than\",inclusive=false,value=0}",
-    "venue.id": "string",
+    "venue.id": "string<format=\"uuid\">",
     "venue.lat": "number",
     "venue.lng": "number",
     "venue.name": "string",
@@ -301,7 +311,7 @@ const BUILD_18_WIRE: Record<string, Record<string, string>> = {
     "viewer.isHost": "boolean",
     "viewer.ratingsGiven": "array",
     "viewer.ratingsGiven[]": "object",
-    "viewer.ratingsGiven[].playerId": "string",
+    "viewer.ratingsGiven[].playerId": "string<format=\"uuid\">",
     "viewer.ratingsGiven[].stars": "number",
     "viewer.rsvp": "nullable",
     "viewer.rsvp?": "enum[conditional|in|out|waitlist]"
@@ -315,11 +325,11 @@ const BUILD_18_WIRE: Record<string, Record<string, string>> = {
     "counts.expectedTurnout?": "number",
     "counts.guestsPending": "number{abort=false,check=\"number_format\",format=\"safeint\",type=\"number\";check=\"greater_than\",inclusive=true,value=0}",
     "durationMin": "number{abort=false,check=\"number_format\",format=\"safeint\",type=\"number\";check=\"greater_than\",inclusive=false,value=0}",
-    "hostId": "string",
-    "id": "string",
-    "kickoffAt": "string",
+    "hostId": "string<format=\"uuid\">",
+    "id": "string<format=\"uuid\">",
+    "kickoffAt": "string<format=\"datetime\",offset=false,local=false,precision=null>",
     "lockedAt": "nullable",
-    "lockedAt?": "string",
+    "lockedAt?": "string<format=\"datetime\",offset=false,local=false,precision=null>",
     "maxPlayers": "nullable",
     "maxPlayers?": "number{abort=false,check=\"number_format\",format=\"safeint\",type=\"number\";check=\"greater_than\",inclusive=false,value=0}",
     "minPlayers": "number{abort=false,check=\"number_format\",format=\"safeint\",type=\"number\";check=\"greater_than\",inclusive=false,value=0}",
@@ -333,7 +343,7 @@ const BUILD_18_WIRE: Record<string, Record<string, string>> = {
     "squad.crest??.id": "enum[ball-round|bolt|boots-crossed|bull|crown|eagle|flame|lion|shield-split|shield-stripes|star|wolf]",
     "squad.crest??.primary": "enum[black|crimson|forest|gold|navy|orange|rose|royal|sky|slate|teal|violet|white]",
     "squad.crest??.secondary": "enum[black|crimson|forest|gold|navy|orange|rose|royal|sky|slate|teal|violet|white]",
-    "squad.id": "string",
+    "squad.id": "string<format=\"uuid\">",
     "squad.name": "string",
     "squad.timezone": "string",
     "status": "enum[at_risk|cancelled|completed|draft|filling|live|locked|settled]",
@@ -341,7 +351,7 @@ const BUILD_18_WIRE: Record<string, Record<string, string>> = {
     "venue": "object",
     "venue.area": "string",
     "venue.checkinRadiusM": "number{abort=false,check=\"number_format\",format=\"safeint\",type=\"number\";check=\"greater_than\",inclusive=false,value=0}",
-    "venue.id": "string",
+    "venue.id": "string<format=\"uuid\">",
     "venue.lat": "number",
     "venue.lng": "number",
     "venue.name": "string",
@@ -357,7 +367,7 @@ const BUILD_18_WIRE: Record<string, Record<string, string>> = {
     "viewer.isHost": "boolean",
     "viewer.ratingsGiven": "array",
     "viewer.ratingsGiven[]": "object",
-    "viewer.ratingsGiven[].playerId": "string",
+    "viewer.ratingsGiven[].playerId": "string<format=\"uuid\">",
     "viewer.ratingsGiven[].stars": "number",
     "viewer.rsvp": "nullable",
     "viewer.rsvp?": "enum[conditional|in|out|waitlist]"
@@ -365,22 +375,22 @@ const BUILD_18_WIRE: Record<string, Record<string, string>> = {
   "moderationReportSchema": {
     ".": "object",
     "category": "enum[abusive_content|harassment|impersonation|other|spam]",
-    "createdAt": "string",
+    "createdAt": "string<format=\"datetime\",offset=false,local=false,precision=null>",
     "details": "nullable",
     "details?": "string",
-    "id": "string",
-    "reporterId": "string",
+    "id": "string<format=\"uuid\">",
+    "reporterId": "string<format=\"uuid\">",
     "resolutionNote": "nullable",
     "resolutionNote?": "string",
     "reviewedAt": "nullable",
-    "reviewedAt?": "string",
+    "reviewedAt?": "string<format=\"datetime\",offset=false,local=false,precision=null>",
     "reviewedBy": "nullable",
-    "reviewedBy?": "string",
+    "reviewedBy?": "string<format=\"uuid\">",
     "status": "enum[dismissed|open|resolved|reviewing]",
-    "targetId": "string",
+    "targetId": "string<format=\"uuid\">",
     "targetLabel": "string{check=\"max_length\",maximum=120,when=fn;check=\"min_length\",minimum=1,when=fn}",
     "targetType": "enum[squad|user]",
-    "updatedAt": "string"
+    "updatedAt": "string<format=\"datetime\",offset=false,local=false,precision=null>"
   },
   "myProfileSchema": {
     ".": "object",
@@ -388,7 +398,7 @@ const BUILD_18_WIRE: Record<string, Record<string, string>> = {
     "avatarUrl?": "string",
     "badge": "enum[always|flaky|new|usually]",
     "displayName": "string",
-    "id": "string",
+    "id": "string<format=\"uuid\">",
     "isFoundingMember": "default",
     "isFoundingMember?": "boolean",
     "isProvisional": "boolean",
@@ -421,7 +431,7 @@ const BUILD_18_WIRE: Record<string, Record<string, string>> = {
     "avatarUrl?": "string",
     "badge": "enum[always|flaky|new|usually]",
     "displayName": "string",
-    "id": "string",
+    "id": "string<format=\"uuid\">",
     "isFoundingMember": "default",
     "isFoundingMember?": "boolean",
     "isProvisional": "boolean",
@@ -453,7 +463,7 @@ const BUILD_18_WIRE: Record<string, Record<string, string>> = {
     "counts.expectedTurnout": "nullable",
     "counts.expectedTurnout?": "number",
     "counts.guestsPending": "number{abort=false,check=\"number_format\",format=\"safeint\",type=\"number\";check=\"greater_than\",inclusive=true,value=0}",
-    "kickoffAt": "string",
+    "kickoffAt": "string<format=\"datetime\",offset=false,local=false,precision=null>",
     "minPlayers": "number{abort=false,check=\"number_format\",format=\"safeint\",type=\"number\";check=\"greater_than\",inclusive=false,value=0}",
     "players": "array",
     "players[]": "object",
@@ -491,14 +501,14 @@ const BUILD_18_WIRE: Record<string, Record<string, string>> = {
   },
   "ratingSubmissionSchema": {
     ".": "object",
-    "matchId": "string",
-    "playerId": "string",
+    "matchId": "string<format=\"uuid\">",
+    "playerId": "string<format=\"uuid\">",
     "stars": "number{check=\"greater_than\",inclusive=true,value=1;check=\"less_than\",inclusive=true,value=5;check=\"multiple_of\",value=0.05}"
   },
   "squadInvitationSchema": {
     ".": "object",
-    "createdAt": "string",
-    "id": "string",
+    "createdAt": "string<format=\"datetime\",offset=false,local=false,precision=null>",
+    "id": "string<format=\"uuid\">",
     "invitedByName": "string",
     "squad": "object",
     "squad.crest": "default",
@@ -508,7 +518,7 @@ const BUILD_18_WIRE: Record<string, Record<string, string>> = {
     "squad.crest??.primary": "enum[black|crimson|forest|gold|navy|orange|rose|royal|sky|slate|teal|violet|white]",
     "squad.crest??.secondary": "enum[black|crimson|forest|gold|navy|orange|rose|royal|sky|slate|teal|violet|white]",
     "squad.handle": "string",
-    "squad.id": "string",
+    "squad.id": "string<format=\"uuid\">",
     "squad.memberCount": "number{abort=false,check=\"number_format\",format=\"safeint\",type=\"number\";check=\"greater_than\",inclusive=true,value=0}",
     "squad.name": "string"
   },
@@ -519,7 +529,7 @@ const BUILD_18_WIRE: Record<string, Record<string, string>> = {
     "player.avatarUrl?": "string",
     "player.badge": "enum[always|flaky|new|usually]",
     "player.displayName": "string",
-    "player.id": "string",
+    "player.id": "string<format=\"uuid\">",
     "player.isFoundingMember": "default",
     "player.isFoundingMember?": "boolean",
     "player.isProvisional": "boolean",
@@ -546,13 +556,13 @@ const BUILD_18_WIRE: Record<string, Record<string, string>> = {
   },
   "squadPendingInvitationSchema": {
     ".": "object",
-    "createdAt": "string",
-    "id": "string",
+    "createdAt": "string<format=\"datetime\",offset=false,local=false,precision=null>",
+    "id": "string<format=\"uuid\">",
     "invitee": "object",
     "invitee.avatarUrl": "nullable",
     "invitee.avatarUrl?": "string",
     "invitee.displayName": "string",
-    "invitee.id": "string"
+    "invitee.id": "string<format=\"uuid\">"
   },
   "squadSchema": {
     ".": "object",
@@ -563,7 +573,7 @@ const BUILD_18_WIRE: Record<string, Record<string, string>> = {
     "crest??.primary": "enum[black|crimson|forest|gold|navy|orange|rose|royal|sky|slate|teal|violet|white]",
     "crest??.secondary": "enum[black|crimson|forest|gold|navy|orange|rose|royal|sky|slate|teal|violet|white]",
     "handle": "string",
-    "id": "string",
+    "id": "string<format=\"uuid\">",
     "isArchived": "boolean",
     "isOwner": "boolean",
     "memberCount": "number{abort=false,check=\"number_format\",format=\"safeint\",type=\"number\";check=\"greater_than\",inclusive=true,value=0}",
@@ -581,21 +591,21 @@ const BUILD_18_WIRE: Record<string, Record<string, string>> = {
     "crest??.primary": "enum[black|crimson|forest|gold|navy|orange|rose|royal|sky|slate|teal|violet|white]",
     "crest??.secondary": "enum[black|crimson|forest|gold|navy|orange|rose|royal|sky|slate|teal|violet|white]",
     "handle": "string",
-    "id": "string",
+    "id": "string<format=\"uuid\">",
     "memberCount": "number{abort=false,check=\"number_format\",format=\"safeint\",type=\"number\";check=\"greater_than\",inclusive=true,value=0}",
     "name": "string"
   },
   "userBlockSchema": {
     ".": "object",
-    "blockedUserId": "string",
-    "createdAt": "string",
+    "blockedUserId": "string<format=\"uuid\">",
+    "createdAt": "string<format=\"datetime\",offset=false,local=false,precision=null>",
     "displayName": "string"
   },
   "venueSchema": {
     ".": "object",
     "area": "string",
     "checkinRadiusM": "number{abort=false,check=\"number_format\",format=\"safeint\",type=\"number\";check=\"greater_than\",inclusive=false,value=0}",
-    "id": "string",
+    "id": "string<format=\"uuid\">",
     "lat": "number",
     "lng": "number",
     "name": "string"
@@ -614,7 +624,7 @@ describe("build 18 wire compatibility — CV-178", () => {
     }
   });
 
-  it("keeps the complete 18-schema response baseline", () => {
+  it("keeps the complete 18-schema shared response baseline", () => {
     // This is build 18's frozen root set. Schemas added for later clients do not belong here.
     expect(Object.keys(BUILD_18_WIRE)).toHaveLength(18);
   });
@@ -629,11 +639,12 @@ describe("build 18 wire compatibility — CV-178", () => {
  * `updateProfileInput`, is a request and never crosses back.
  */
 describe("build 18 refinement partitions — CV-178", () => {
-  const [first, second] = TEAM_COLOUR;
-
-  it("teamColours still rejects two teams sharing a colour", () => {
-    expect(teamColoursSchema.safeParse({ a: first, b: second }).success).toBe(true);
-    expect(teamColoursSchema.safeParse({ a: first, b: first }).success).toBe(false);
+  it("teamColours preserves the complete finite colour partition", () => {
+    for (const a of TEAM_COLOUR) {
+      for (const b of TEAM_COLOUR) {
+        expect(teamColoursSchema.safeParse({ a, b }).success, `${a}/${b}`).toBe(a !== b);
+      }
+    }
   });
 
   const UUID = "00000000-0000-4000-8000-000000000000";
@@ -654,16 +665,18 @@ describe("build 18 refinement partitions — CV-178", () => {
     badge: RELIABILITY_BADGE[0],
   };
 
-  it("matchPlayer still requires team and lineup slot to arrive together", () => {
-    expect(matchPlayerSchema.safeParse(basePlayer).success).toBe(true);
-    expect(matchPlayerSchema.safeParse({
-      ...basePlayer, team: TEAM[0], lineupSlot: { position: "gk", ordinal: 1 },
-    }).success).toBe(true);
+  it("matchPlayer preserves every team/null versus lineup-slot presence partition", () => {
+    const teamStates = [null, ...TEAM] as const;
+    const lineupStates = [null, { position: "gk", ordinal: 1 }] as const;
 
-    // The partition the refinement exists to reject.
-    expect(matchPlayerSchema.safeParse({ ...basePlayer, team: TEAM[0] }).success).toBe(false);
-    expect(matchPlayerSchema.safeParse({
-      ...basePlayer, lineupSlot: { position: "gk", ordinal: 1 },
-    }).success).toBe(false);
+    for (const team of teamStates) {
+      for (const lineupSlot of lineupStates) {
+        const expected = (team === null) === (lineupSlot === null);
+        expect(
+          matchPlayerSchema.safeParse({ ...basePlayer, team, lineupSlot }).success,
+          `team=${team ?? "null"}, lineup=${lineupSlot === null ? "null" : "present"}`,
+        ).toBe(expected);
+      }
+    }
   });
 });
