@@ -1,5 +1,77 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-10 📮 CV-178 ROUND 7 DISPATCHED. **Codex OG author `Sol · high` → Codex New review `Sol · medium`.**
+
+```
+base     origin/codex-og/cv-178-wire-guard-final   (round 6, ddea941)
+branch   codex-og/cv-178-wire-guard-r7
+author   CODEX OG      Sol   high
+review   CODEX NEW     Sol   medium
+```
+
+**Why high here and medium almost everywhere else.** The deliverable is a test, and a test that
+passes falsely is indistinguishable from one that passes truly — failure does not announce itself,
+and it has already defeated four authored attempts. The review is attacking a concrete artefact
+rather than producing one, and **every defeat so far came from a reviewer at medium.**
+
+### The defect
+
+`packages/shared/src/build-18-wire.test.ts:669`
+
+```ts
+const lineupStates = [null, { position: "gk", ordinal: 1 }] as const;
+```
+
+**One position out of four.** Codex New's mutation survives 21/21:
+
+```ts
+(player.team === null) === (player.lineupSlot === null) ||
+  (player.team === null && player.lineupSlot?.position === "fwd")
+```
+
+**Build 18 rejects that shape.** `lineupSlot` is not a two-value domain — four positions and a
+positive integer ordinal — so the witness samples an equivalence class and the test name calls it a
+partition.
+
+### Three deliverables. No round 8.
+
+**1. Cover the finite part.** All four `position` values against `[null, ...TEAM]`. The above
+mutation must go red. `teamColours` already is complete — `TEAM_COLOUR × TEAM_COLOUR`, every pair —
+**do not touch it.**
+
+**2. Name the limit where it will be read.** The ordinal is an unbounded positive integer;
+complete coverage is impossible by construction. Say so in **three places**: the guide's upper-bound
+list, the mutation matrix, and **the test's own name** — `matchPlayer preserves every
+team/position presence partition (ordinal sampled, not covered)` or better.
+
+**3. Correct the overstated sentence.** `docs/release/SAFE_WHILE_18_IN_REVIEW.md:150`
+
+> *"The two custom response refinements that exist today are protected by their complete finite
+> partitions."*
+
+**One of the two is. The other is not, and will not be.** The sentence lumps them together, and
+**a guard described as stronger than it is gets trusted past its evidence** — which is the exact
+failure this item exists to prevent, appearing in its own documentation. Separate the two claims.
+
+### Submission requirements
+
+- **Extend the round-6 mutation matrix**, same table, with the `fwd` mutation and its now-red
+  result. **Apply each mutation to the call site that executes, not to a type annotation** — the
+  board has already filed one meaningless "survived" from that mistake.
+- **Do not open a round 8 for a finer ordinal sample.** The owner's bound holds: **round 7 lands
+  with whatever limits remain, documented.** Anything further is recorded as a known limit.
+
+### Frozen and checks
+
+- **`contract.ts` is frozen.** Round 7 is **test and docs only** — a source change means the guard
+  was wrong about the wire, and that is a stop-and-ask, not an edit.
+- `pnpm --filter @campus-ball/shared vitest run --no-file-parallelism src/build-18-wire.test.ts`
+- Scoped typecheck on `packages/shared`. The merge seat runs the full suite.
+
+**On merge: squad-vs-squad is unblocked**, and the parity probe and grep-guard conversions come off
+hold.
+
+
 ## 2026-09-10 DISPATCH POLICY — per task, not a standing rule. **Owner.**
 
 **There is no standing reasoning level.** Every dispatch names its model and reasoning inline, with
