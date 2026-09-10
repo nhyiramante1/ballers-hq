@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import * as contract from "./contract";
 import { matchPlayerSchema, teamColoursSchema, TEAM_COLOUR } from "./contract";
-import { ATTENDANCE, PLAYER_SOURCE, RELIABILITY_BADGE, RSVP, TEAM } from "./types";
+import { ATTENDANCE, PLAYER_SOURCE, POSITION, RELIABILITY_BADGE, RSVP, TEAM } from "./types";
 
 /**
  * **The wire a shipped binary already depends on — CV-178.**
@@ -633,7 +633,9 @@ describe("build 18 wire compatibility — CV-178", () => {
  * **A descriptor can see that a `.refine()` exists; it cannot see what the predicate accepts.**
  * Codex OG proved that replacing the team-colour rule with `() => true` left the structural guard
  * green — and build 18 rejects equal colours, so a server that starts returning them breaks the
- * shipped parser. These pin the *partition*, which is the part that reaches the wire.
+ * shipped parser. The colour witness covers its finite partition completely. The match-player
+ * witness covers every finite team/position-presence combination while sampling the unbounded
+ * positive ordinal domain.
  *
  * Only two custom refinements are reachable from a response build 18 parses. The third, on
  * `updateProfileInput`, is a request and never crosses back.
@@ -665,18 +667,26 @@ describe("build 18 refinement partitions — CV-178", () => {
     badge: RELIABILITY_BADGE[0],
   };
 
-  it("matchPlayer preserves every team/null versus lineup-slot presence partition", () => {
-    const teamStates = [null, ...TEAM] as const;
-    const lineupStates = [null, { position: "gk", ordinal: 1 }] as const;
+  it(
+    "matchPlayer preserves every team/position presence partition (ordinal sampled, not covered)",
+    () => {
+      const teamStates = [null, ...TEAM] as const;
+      const lineupStates = [
+        null,
+        ...POSITION.map((position) => ({ position, ordinal: 1 })),
+      ] as const;
 
-    for (const team of teamStates) {
-      for (const lineupSlot of lineupStates) {
-        const expected = (team === null) === (lineupSlot === null);
-        expect(
-          matchPlayerSchema.safeParse({ ...basePlayer, team, lineupSlot }).success,
-          `team=${team ?? "null"}, lineup=${lineupSlot === null ? "null" : "present"}`,
-        ).toBe(expected);
+      for (const team of teamStates) {
+        for (const lineupSlot of lineupStates) {
+          const expected = (team === null) === (lineupSlot === null);
+          const lineupLabel =
+            lineupSlot === null ? "null" : `${lineupSlot.position}#${lineupSlot.ordinal}`;
+          expect(
+            matchPlayerSchema.safeParse({ ...basePlayer, team, lineupSlot }).success,
+            `team=${team ?? "null"}, lineup=${lineupLabel}`,
+          ).toBe(expected);
+        }
       }
-    }
-  });
+    },
+  );
 });

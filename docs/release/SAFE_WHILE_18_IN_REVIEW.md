@@ -74,7 +74,7 @@ Three protections are mechanical, within the limits stated here:
 |---|---|---|
 | Submitted binary immutability | Mobile-only source changes cannot alter build 18. | It does not isolate server or production-data changes. |
 | Branch isolation | Work kept off `main` does not enter the automatic production deployment from `main`. | Preview deployments may still point at production data. |
-| `build-18-wire.test.ts` | When the packages tests run, it pins all 18 **shared-contract** response roots recursively, including field presence, types, stable leaf formats, enum/literal values, constraints, collection checks, union content, and the two reachable custom-refinement partitions. Additive fields remain allowed. | It does not inspect route availability, status codes, authentication, side effects, database state, deployment configuration, or code that bypasses the shared response schemas. |
+| `build-18-wire.test.ts` | When the packages tests run, it pins all 18 **shared-contract** response roots recursively, including field presence, types, stable leaf formats, enum/literal values, constraints, collection checks, union content, the complete finite team-colour partition, and every finite match-player team/position-presence combination at one sampled ordinal. Additive fields remain allowed. | It does not exhaust the match-player refinement's unbounded positive-ordinal domain or inspect route availability, status codes, authentication, side effects, database state, deployment configuration, or code that bypasses the shared response schemas. |
 
 Build 18 also parses one file-local schema in `http-match-api.ts`:
 `okSchema = z.object({ ok: z.boolean() })`. It covers write acknowledgements for unblock, invite,
@@ -114,7 +114,7 @@ sandbox. Reviewers must still trace the live route and response construction.
 6. The author does not run the complete release suite. The designated merger runs it once at the
    release gate.
 
-## Round-6 mutation matrix
+## Round-6/7 mutation matrix
 
 This is the bounded adversarial submission for CV-178. Every row was applied alone to production
 source, the diff was inspected before the run, and the mutation was restored before the next row.
@@ -134,6 +134,7 @@ entries were not patched by hand.
 | Collection constraint | Remove `raterNames.min(3)` | Red | 1 of 21 failed on the array descriptor |
 | Finite custom partition | Permit every equal colour except the first sampled colour | Red | 1 of 21 failed on another equal-colour pair |
 | Coupled-field partition | Permit team `b` without a lineup slot | Red | 1 of 21 failed at `team=b, lineup=null` |
+| Coupled-field finite position partition | Permit `team: null` with an `fwd` lineup slot at the executing refinement | Red | 1 of 21 failed at `team=null, lineup=fwd#1`; ordinal `1` is sampled, not exhaustive |
 | Union declaration order | Swap `pending` and `not_enough` branches | Green | 21 of 21 passed |
 | Additive response field | Add one nullable field to `matchSummarySchema` | Green | 21 of 21 passed |
 | Local acknowledgement boundary | Change the block route's local `okSchema` and payload from boolean to string | Not covered; trust review | 21 of 21 passed, confirming the documented limit |
@@ -147,9 +148,12 @@ entries were not patched by hand.
   `local`, `precision`, and `version`. Raw regular-expression source is excluded because formatting
   and dependency implementation details are not wire. A new direct format option must be reviewed
   and added if it affects accepted values.
-- The two custom response refinements that exist today are protected by their complete finite
-  partitions. A new custom refinement needs its own behavioural partition witness; function source
-  is deliberately not snapshotted.
+- The team-colour refinement is protected across its complete finite 6-by-6 colour partition.
+- The match-player refinement is protected across every finite `null | a | b` team state versus
+  absent or four-position lineup-slot state. Its positive integer ordinal is unbounded, so the
+  witness samples ordinal `1`; it cannot detect an arbitrary predicate that branches on another
+  ordinal value. A new custom refinement needs its own behavioural witness, and function source is
+  deliberately not snapshotted.
 - The recursive walk has a depth ceiling of eight. The captured build-18 baseline contains no
   `DEPTH` sentinel. A future baseline that reaches one must not be accepted without extending or
   replacing the traversal.
