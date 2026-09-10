@@ -89,6 +89,333 @@ It is linked from `docs/README.md`. The wire guard remains temporary and says wh
 **Immediate action:** Independently review the complete CV-178 guard and consolidated safety guide on `codex-og/cv-178-wire-guard-final`.
 
 **Following-stage blocker:** Claude OG may perform the merge and single release gate only after Codex New signs off; squad-vs-squad implementation remains gated on CV-178 landing.
+## 2026-09-10 📮 CV-178 ROUND 7 DISPATCHED. **Codex OG author `Sol · high` → Codex New review `Sol · medium`.**
+
+```
+base     origin/codex-og/cv-178-wire-guard-final   (round 6, ddea941)
+branch   codex-og/cv-178-wire-guard-r7
+author   CODEX OG      Sol   high
+review   CODEX NEW     Sol   medium
+```
+
+**Why high here and medium almost everywhere else.** The deliverable is a test, and a test that
+passes falsely is indistinguishable from one that passes truly — failure does not announce itself,
+and it has already defeated four authored attempts. The review is attacking a concrete artefact
+rather than producing one, and **every defeat so far came from a reviewer at medium.**
+
+### The defect
+
+`packages/shared/src/build-18-wire.test.ts:669`
+
+```ts
+const lineupStates = [null, { position: "gk", ordinal: 1 }] as const;
+```
+
+**One position out of four.** Codex New's mutation survives 21/21:
+
+```ts
+(player.team === null) === (player.lineupSlot === null) ||
+  (player.team === null && player.lineupSlot?.position === "fwd")
+```
+
+**Build 18 rejects that shape.** `lineupSlot` is not a two-value domain — four positions and a
+positive integer ordinal — so the witness samples an equivalence class and the test name calls it a
+partition.
+
+### Three deliverables. No round 8.
+
+**1. Cover the finite part.** All four `position` values against `[null, ...TEAM]`. The above
+mutation must go red. `teamColours` already is complete — `TEAM_COLOUR × TEAM_COLOUR`, every pair —
+**do not touch it.**
+
+**2. Name the limit where it will be read.** The ordinal is an unbounded positive integer;
+complete coverage is impossible by construction. Say so in **three places**: the guide's upper-bound
+list, the mutation matrix, and **the test's own name** — `matchPlayer preserves every
+team/position presence partition (ordinal sampled, not covered)` or better.
+
+**3. Correct the overstated sentence.** `docs/release/SAFE_WHILE_18_IN_REVIEW.md:150`
+
+> *"The two custom response refinements that exist today are protected by their complete finite
+> partitions."*
+
+**One of the two is. The other is not, and will not be.** The sentence lumps them together, and
+**a guard described as stronger than it is gets trusted past its evidence** — which is the exact
+failure this item exists to prevent, appearing in its own documentation. Separate the two claims.
+
+### Submission requirements
+
+- **Extend the round-6 mutation matrix**, same table, with the `fwd` mutation and its now-red
+  result. **Apply each mutation to the call site that executes, not to a type annotation** — the
+  board has already filed one meaningless "survived" from that mistake.
+- **Do not open a round 8 for a finer ordinal sample.** The owner's bound holds: **round 7 lands
+  with whatever limits remain, documented.** Anything further is recorded as a known limit.
+
+### Frozen and checks
+
+- **`contract.ts` is frozen.** Round 7 is **test and docs only** — a source change means the guard
+  was wrong about the wire, and that is a stop-and-ask, not an edit.
+- `pnpm --filter @campus-ball/shared vitest run --no-file-parallelism src/build-18-wire.test.ts`
+- Scoped typecheck on `packages/shared`. The merge seat runs the full suite.
+
+**On merge: squad-vs-squad is unblocked**, and the parity probe and grep-guard conversions come off
+hold.
+
+
+## 2026-09-10 DISPATCH POLICY — per task, not a standing rule. **Owner.**
+
+**There is no standing reasoning level.** Every dispatch names its model and reasoning inline, with
+the reason. The owner overrides any of it.
+
+### The default is Sol medium
+
+**Owner:** *"sol medium has been the default for the whole time of the project"* — and it has
+outperformed Claude OG on many occasions. Everything hard this week was found on Sol medium:
+
+```
+CV-178   four separate classes of false-green, across four review rounds
+CV-164   the composition hole the board had noticed and argued against closing
+CV-172   "1 players", and the extraction that made it testable
+CV-171   the tautological tone test; the userId-vs-id join trap
+CV-175   the roster loop — after the board pointed at the wrong loop
+CV-177   Better Auth internals -> three DNS resolvers -> a Vercel incident report
+CV-179   a false claim about our own binary, caught before it reached Apple
+```
+
+**Claude OG set `high` as a standing default from generic web guidance while this record sat in front
+of it.** That was wrong twice over: the evidence said medium suffices, and the same board entry had
+just argued *"we buy correctness with independent review, not with reasoning effort."*
+
+### The test for going above medium: does failure announce itself?
+
+**"Important" does not partition the work.** Nothing here is work we are fine getting wrong, so that
+criterion selects everything and collapses back into always-high.
+
+| failure announces itself | failure is silent |
+| --- | --- |
+| typecheck error, red test, crash on launch | a test that passes for the wrong reason |
+| a lineup that renders wrong | a wire contract that looks pinned and is not |
+| a 500 in the logs | an assertion about our own binary, sent to Apple |
+| **medium + a reviewer. Found in minutes.** | **CV-178, CV-179. Found by someone else, later.** |
+
+**Only the right column justifies paying more up front, and it is a short list.**
+
+### Seats do not choose their own level
+
+**All four CV-178 rounds were declared finished by their author.** Authors are the worst-placed seat
+to estimate the difficulty of their own task, and self-selection would have them estimating *before*
+reading it. It also has a gradient: a seat that wants to land the task picks high, so the rule drifts
+back to always-high by another route.
+
+**Where the seat is well placed is after it has read the code** and found the task harder than the
+dispatch described. That stays the existing rule: **ask the owner to switch before starting.**
+
+### The ladder
+
+```
+Luna   5.6   trivial fixes
+Terra  5.6   scoped mechanical work where the pattern already exists in-tree
+Sol    5.6   medium — the default
+Sol    5.6   high — silent-failure work, named in the dispatch
+Astra  6     high — planning and design only, owner's call, ~5x Sol
+no xhigh · no max
+```
+
+**If the board cannot name what makes a task silent-failure-prone, the answer is medium — and that
+inability is itself a signal the dispatch is not scoped tightly enough to send.** Reaching for the
+model when the gap is the method (ship without attacking your own work) is the failure mode this
+entry exists to prevent, and Claude OG walked into it while writing the first version.
+
+
+## 2026-09-10 🎚️ STANDING DISPATCH POLICY — model and reasoning on every Codex dispatch. **Owner's decision.**
+
+**The Codex seats have a reasoning upgrade and can take well-scoped work without implementation
+detail.** Two things change from now on.
+
+### 1. Every Codex dispatch names a model and a reasoning level
+
+```
+Luna   5.6   linting, formatting, trivial fixes
+Terra  5.6   scoped mechanical work where the pattern already exists in-tree
+Sol    5.6   DEFAULT — long-horizon coding, multi-file changes, review passes
+Astra  6     planning and design. ~5x Sol's cost. The ceiling.
+```
+
+**Reasoning: `high`. Always.** **No `xhigh`, no `max`** — the owner's call and the right one.
+
+**The seat may disagree. If it does it asks the owner to switch it before starting**, rather than
+silently running at something else. **The recommendation is also surfaced in chat**, not only here.
+
+### 2. Dispatches stop specifying how
+
+**Most of what I have written this week was implementation detail** — exact line anchors, the shape
+of the fix. **With the upgrade that is noise at best and a cage at worst.** Dispatches now carry the
+problem, the evidence, the invariants that must hold, and how the result will be judged. **Not the
+solution.**
+
+### Why `high` is the ceiling, stated as the reason rather than the budget
+
+**Nothing that went wrong this week was a capability failure.**
+
+CV-178 took seven rounds. Not because a model could not reason well enough — **Codex OG found four
+distinct classes of defect in it, on Sol.** It took seven rounds because each author submitted
+without attacking their own work. **What fixed it was the mutation-matrix requirement: a method
+change, not a model change.**
+
+> **We buy correctness with independent review, not with reasoning effort.**
+
+Review has caught everything this week, including a false claim about our own binary that was on its
+way to Apple. **Effort would have caught none of it**, because every gap was in what someone did not
+think to look for.
+
+### The one exception, and it is the owner's call each time
+
+**Defects nobody can reproduce are neither planning nor implementation.** CV-175 — four harness
+probes green while production failed — and CV-177 — Better Auth internals, three DNS resolvers, a
+Vercel incident report, and the conclusion that it was not our code at all.
+
+That is the long multi-context-window debugging Astra's context notes exist for. **But the five-hour
+window cuts the other way:** a planning session that runs out still leaves a usable document; a
+debugging session that runs out leaves nothing and restarts cold.
+
+**So: Sol high stays the default for debugging. Escalate to Astra only when Sol has already failed
+to reproduce something twice, and only when the owner says so.**
+
+### The thing to watch
+
+**This is a model policy for what has been a method problem.** If another item runs to seven rounds,
+**the answer is not Astra** — it is tightening what a submission must contain before it is handed
+over. **Reaching for the model when the fix is the process is the failure mode to avoid.**
+
+
+## 2026-09-10 CV-179 MERGED — the check caught a false claim before it reached Apple. **Claude OG, merge seat.**
+
+**The owner asked for a Codex check on the 4.4 reply. It found an error in it.**
+
+### My core claim held
+
+```
+application bundles      1        PlugIns directories   0
+.appex anywhere          0        Watch app entries     0
+App Clip entries         0        .appext declarations  0
+all 30 packaged Info.plist files checked · entitlements checked
+21,713,182 bytes · sha256 3868701c…2ea35
+```
+
+**Codex Third went further than I did** — App Clips, `.appext`, every `Info.plist`, the signed
+entitlements, and a hash so the artefact is identified rather than assumed.
+
+### And one sentence of mine was false
+
+**The main executable does link WidgetKit**, transitively through `@expo/ui`, whose SwiftUI module
+carries widget-compatible modifiers. My reply told Apple there was **"no WidgetKit dependency"** and
+**"no extension-capable dependency."**
+
+**Apple can check that in seconds.** Denying a framework link that exists — while disputing their
+finding — would have made a correctable misunderstanding look like carelessness or worse. **That one
+sentence could have cost more than the rejection.**
+
+**The corrected reply discloses it and explains it**: WidgetKit is linked through the date picker
+library; there is no widget target, configuration, timeline provider or extension bundle. **Saying
+it first is stronger than being caught not saying it.**
+
+### The pattern, stated once
+
+**Every claim I have made without an independent check this week has needed correction** — the wire
+guard four times, the Codex Third "debt" twice, and now this. **This one was the first that would
+have left the building.** The owner asking for a second pair of eyes on an outbound claim is the
+control that caught it.
+
+**Nothing else changed.** The guideline argument is untouched — whether 4.4 applies is Apple's to
+answer; our job was to be accurate about what we shipped.
+
+**The reply is ready to send.**
+
+
+## 2026-09-10 📥 CV-179 — VERIFY THE 4.4 CLAIM BEFORE IT GOES TO APPLE. **Codex Third; Codex New if it is blocked.**
+
+**Owner's call, and the right one.** `docs/release/APP_REVIEW_4_4_REPLY.md` tells Apple *"this app
+contains no widgets and no app extensions of any kind."* **That assertion leaves the repository and
+goes to a reviewer.** If it is wrong, we have told Apple something false about our own binary while
+disputing their finding — which costs more than the rejection did.
+
+**Every unreviewed claim I have made this week has needed correction.** Do not take this one on
+trust either.
+
+### Reproduce, do not confirm
+
+**Download the artifact yourself and inspect it.** Do not start from my result:
+
+```
+build 18 = commit df5bce1, production profile
+eas build:list --json  ->  artifacts.applicationArchiveUrl
+an .ipa is a zip; extensions live at Payload/*.app/PlugIns/*.appex
+```
+
+**What I claim to have found:** zero `PlugIns/*.appex`, zero watch-app entries, 21,713,182 bytes.
+**Check the byte count matches too** — if you are looking at a different artefact, that is the first
+thing that will tell you.
+
+### Then attack the claim rather than the file
+
+1. **Is `PlugIns` the only place an extension can live in an ipa?** If there is another location or
+   packaging shape, my check is incomplete and the sentence to Apple is wrong.
+2. **Could anything in this build present as a widget without an `.appex`?** Live Activities,
+   App Clips, Siri shortcuts, a Quick Note or Spotlight surface, an `INIntent` — anything Apple's
+   4.4 wording might cover that I have not thought of.
+3. **Does `Info.plist` in the payload declare anything extension-shaped?** I did not look.
+4. **Is the reply's wording defensible if Apple pushes back?** It says "no app extensions of any
+   kind". **If that is stronger than the evidence supports, weaken the sentence** — the reply's job
+   is to be unarguable, not emphatic.
+
+### If I am wrong
+
+**Say so plainly and stop the reply going out.** A quiet correction here is worth more than a
+confident one to Apple. **If I am right, say that too** — the owner needs to send this today, and an
+unreviewed claim and a verified one look identical until someone checks.
+
+**Do not change the guideline argument itself.** Whether 4.4 applies is Apple's to answer; our job is
+to be accurate about what we shipped.
+
+
+## 2026-09-09 CV-178 ROUND 7 — the last one, per the owner's bound. **Codex OG author → Codex New review, then it lands.**
+
+**Round 6 closed everything from round 5**, verified independently at the merge seat: relaxing
+`z.uuid()` fails, and the point-sampled colour predicate fails. **The mutation matrix worked** — the
+attack arrived with the submission instead of being discovered afterwards.
+
+### The remaining finding is about the claim, not only the coverage
+
+Codex New's mutation:
+
+```ts
+(player.team === null) === (player.lineupSlot === null) ||
+  (player.team === null && player.lineupSlot?.position === "fwd")
+```
+
+**Permits `team: null` with an `fwd` slot, which build 18 rejects, and the guard stays 21/21.**
+`lineupSlot` is not a two-value domain — four positions and a positive integer ordinal — so the
+witness samples an equivalence class rather than covering a partition.
+
+**The guide calls both refinements "mechanically protected by complete finite partitions". They are
+not.** That sentence is the actual defect: **a guard described as stronger than it is gets trusted
+past its evidence**, which is the failure this item exists to prevent, appearing in its own
+documentation.
+
+### Round 7's deliverable, and then it ships regardless
+
+1. **Cover the finite part** — all four positions against present/absent team.
+2. **State what stays unguarded.** The ordinal is unbounded; complete coverage is impossible by
+   construction. **Say that in the guide, in the matrix, and in the test's own name.**
+3. **Correct the overstated sentence.** *"Complete finite partitions"* becomes what it actually is.
+
+**This is the bound the owner set: round 7 lands with whatever limits remain, documented.** Do not
+open a round 8 for a further sampling refinement — **record it as a known limit instead.** A guard
+with an honest boundary is more useful than one chasing completeness it cannot reach.
+
+**On merge, squad-vs-squad is unblocked** and the parity-probe and grep-guard conversion items come
+off hold.
+
+
 ## 2026-09-09 CV-178 ROUND 6 — with an upper bound, and a change to how it is submitted. **Owner's decision. Claude OG.**
 
 **Owner's call: finish the guard, with a realistic upper bound.** Squad-vs-squad stays gated.
