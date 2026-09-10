@@ -17,6 +17,13 @@ dispatch supersedes their pending-integration/classification prerequisites for t
 inputs. Mobile persistence remains unreviewed and was not included. New database groundwork
 is a separately reviewable batch; no worker or harness optimization is approved by this result.
 
+The database-groundwork child checkpoint is complete on
+`codex-new/test-efficiency-db-groundwork-sweep`. It strengthens the existing harness suite to 17
+cases, validates benchmark failure handling, and records nine clean worker samples plus separate
+lifecycle measurements in `baselines/2026-09-10-database-groundwork-sweep.md`. One worker already
+meets the 75-second median target, so the proposal retains the current default and defers PGlite
+reuse. This work has not received its independent review or reviewer-owned release gate.
+
 ## Objective
 
 Reduce the time and noise of Campus Ball's test feedback without weakening confidence. The
