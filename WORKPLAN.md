@@ -1,5 +1,50 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-10 CORRECTION — the default is Sol **medium**, not high. **Owner. Claude OG had it wrong.**
+
+**Owner:** *"sol medium has been the default for the whole time of the project"* — and it has
+outperformed me on many occasions.
+
+**I set `high` from a blog's generic coding guidance while this project's own record sat in front of
+me.** That record says medium is sufficient for the hardest work we have.
+
+### Everything below was found on Sol medium
+
+```
+CV-178   four separate classes of false-green, across four review rounds
+CV-164   the composition hole I had noticed and argued against closing
+CV-172   "1 players", and the extraction that made it testable
+CV-171   the tautological tone test; the userId-vs-id join trap
+CV-175   the roster loop — after the board (me) pointed at the wrong loop
+CV-177   Better Auth internals -> three DNS resolvers -> a Vercel incident report
+CV-179   a false claim about our own binary, caught before it reached Apple
+```
+
+**That is not a baseline under strain.**
+
+### It also contradicts the argument I had just made
+
+I wrote *"we buy correctness with independent review, not with reasoning effort"* — and then set the
+default effort higher. **If effort did not cause this week's failures, raising it from a proven
+baseline buys latency and quota and nothing else.**
+
+### The corrected policy
+
+```
+Luna   5.6   trivial fixes
+Terra  5.6   scoped mechanical work where the pattern already exists in-tree
+Sol    5.6   medium — THE DEFAULT, proven across every hard item on this project
+Sol    5.6   high — only when medium has demonstrably missed on that specific task
+Astra  6     high — planning and design only, owner's call, ~5x Sol
+no xhigh · no max
+```
+
+**"Demonstrably missed" means a capability miss, not a method miss.** A seat that shipped without
+attacking its own work does not need more effort — **it needs the mutation matrix**, which is
+already the rule. **Escalating effort to fix a process gap is the failure mode this policy exists to
+prevent, and I walked into it while writing the policy.**
+
+
 ## 2026-09-10 🎚️ STANDING DISPATCH POLICY — model and reasoning on every Codex dispatch. **Owner's decision.**
 
 **The Codex seats have a reasoning upgrade and can take well-scoped work without implementation
