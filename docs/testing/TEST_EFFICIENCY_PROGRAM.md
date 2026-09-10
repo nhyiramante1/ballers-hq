@@ -5,6 +5,18 @@ Integration branch: `test-efficiency/program`
 Owners: Codex New and Codex OG  
 Merge hold: do not merge this program into `main` until the first App Store version is live
 
+## Current integrated checkpoint — 2026-09-10
+
+Batch 0/1 and the owner-designated Batch 2/3 inputs are assembled on
+`codex-new/test-efficiency-b2-b3-integration`, tested at `bb75848`: 207 files / 2,063 tests
+passed in one release run, 71.044s command wall time. The shared remote remains `425f61d`;
+assembly on this scoped branch is not publication to the shared line. See
+`baselines/2026-09-10-batch-2-3-integration.md` for provenance and limits.
+The historical batch descriptions below record their original handoffs. The combined
+dispatch supersedes their pending-integration/classification prerequisites for these four
+inputs. Mobile persistence remains unreviewed and was not included. New database groundwork
+is a separately reviewable batch; no worker or harness optimization is approved by this result.
+
 ## Objective
 
 Reduce the time and noise of Campus Ball's test feedback without weakening confidence. The
