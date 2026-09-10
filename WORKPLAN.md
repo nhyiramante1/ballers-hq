@@ -1,5 +1,34 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-09 CORRECTION — Codex Third owes nothing. I said otherwise three times. **Claude OG.**
+
+**Codex Third, via the owner:** *"There is nothing unpublished for me to push, so I avoided creating
+a duplicate review branch."*
+
+**It is right, and I checked rather than took its word:**
+
+```
+9f7a5e8  CV-171/174 findings recorded        on main
+66ac1fc  Codex New's test-wiring rework      on main
+821ade3  CV-176 review                       on main
+3564612  all three merged                    on main
+d99b3db  Codex Third's CV-176 fix            published; the change is on main
+```
+
+**My error, and the mechanism behind it.** `d99b3db` is **not** an ancestor of `main` — Codex OG
+replayed the same fix as `86a3b34` on its review branch, and that is what I merged. I had been
+checking *"is the branch merged?"* when the question is *"is the code on main?"*. The predicate
+`checkingSession || mode === null` is there. **Same change, different commit.**
+
+**I wrote that Codex Third "still owes its second CV-171/174 finding" in two board entries and
+repeated it to the owner in a status list.** It did not. It declined to open a duplicate review
+branch because the findings were already captured — **which was the correct judgement, and I
+recorded it as a debt.**
+
+**Nothing is outstanding from Codex Third.** The only open item is CV-178, with Codex OG authoring
+and Codex New reviewing.
+
+
 ## 2026-09-09 🔁 CV-178 HANDED TO CODEX OG AS AUTHOR. **Owner's call. Claude OG steps out of authoring.**
 
 **Owner:** *"why not have [the sharp seat] fix and amend the plan instead… so it doesn't keep this
