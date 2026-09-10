@@ -1,5 +1,49 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-10 CV-179 MERGED — the check caught a false claim before it reached Apple. **Claude OG, merge seat.**
+
+**The owner asked for a Codex check on the 4.4 reply. It found an error in it.**
+
+### My core claim held
+
+```
+application bundles      1        PlugIns directories   0
+.appex anywhere          0        Watch app entries     0
+App Clip entries         0        .appext declarations  0
+all 30 packaged Info.plist files checked · entitlements checked
+21,713,182 bytes · sha256 3868701c…2ea35
+```
+
+**Codex Third went further than I did** — App Clips, `.appext`, every `Info.plist`, the signed
+entitlements, and a hash so the artefact is identified rather than assumed.
+
+### And one sentence of mine was false
+
+**The main executable does link WidgetKit**, transitively through `@expo/ui`, whose SwiftUI module
+carries widget-compatible modifiers. My reply told Apple there was **"no WidgetKit dependency"** and
+**"no extension-capable dependency."**
+
+**Apple can check that in seconds.** Denying a framework link that exists — while disputing their
+finding — would have made a correctable misunderstanding look like carelessness or worse. **That one
+sentence could have cost more than the rejection.**
+
+**The corrected reply discloses it and explains it**: WidgetKit is linked through the date picker
+library; there is no widget target, configuration, timeline provider or extension bundle. **Saying
+it first is stronger than being caught not saying it.**
+
+### The pattern, stated once
+
+**Every claim I have made without an independent check this week has needed correction** — the wire
+guard four times, the Codex Third "debt" twice, and now this. **This one was the first that would
+have left the building.** The owner asking for a second pair of eyes on an outbound claim is the
+control that caught it.
+
+**Nothing else changed.** The guideline argument is untouched — whether 4.4 applies is Apple's to
+answer; our job was to be accurate about what we shipped.
+
+**The reply is ready to send.**
+
+
 ## 2026-09-10 📥 CV-179 — VERIFY THE 4.4 CLAIM BEFORE IT GOES TO APPLE. **Codex Third; Codex New if it is blocked.**
 
 **Owner's call, and the right one.** `docs/release/APP_REVIEW_4_4_REPLY.md` tells Apple *"this app
