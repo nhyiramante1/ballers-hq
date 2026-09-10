@@ -614,9 +614,9 @@ describe("build 18 wire compatibility — CV-178", () => {
     }
   });
 
-  it("covers every response schema the shipped client parses", () => {
-    // If http-match-api.ts gains a parsed schema, it belongs here too.
-    expect(Object.keys(BUILD_18_WIRE).length).toBeGreaterThanOrEqual(18);
+  it("keeps the complete 18-schema response baseline", () => {
+    // This is build 18's frozen root set. Schemas added for later clients do not belong here.
+    expect(Object.keys(BUILD_18_WIRE)).toHaveLength(18);
   });
 });
 /**
