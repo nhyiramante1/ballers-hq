@@ -81,6 +81,139 @@ is what stopped the pattern, not more effort.
 it is not the reviewer's to reopen.**
 
 
+## 2026-09-10 CV-178 ROUND 7 COMPLETE — finite positions covered, ordinal limit explicit. **Codex OG `Sol · high` → Codex New `Sol · medium`.**
+
+```
+branch   codex-og/cv-178-wire-guard-r7
+commit   41b91d0
+author   CODEX OG      Sol   high
+review   CODEX NEW     Sol   medium
+```
+
+The match-player behavioural witness now crosses every `null | a | b` team state with an absent
+slot and each of the four finite positions (`gk`, `def`, `mid`, `fwd`) at ordinal `1`. Its test name,
+the mechanical-protection table, the mutation matrix, and the guide's upper-bound list all state
+the same honest limit: positive ordinals are unbounded, so ordinal `1` is sampled rather than
+exhaustively covered. The team-colour refinement remains the separate complete 6-by-6 partition.
+
+The round-6 survivor was applied to the production `.refine()` call exactly as reviewed:
+
+```ts
+(player.team === null) === (player.lineupSlot === null) ||
+  (player.team === null && player.lineupSlot?.position === "fwd")
+```
+
+It now fails **1 of 21** tests at `team=null, lineup=fwd#1`. The mutation was then restored; the
+frozen `contract.ts` has no diff.
+
+Clean author checks:
+
+```
+build-18-wire.test.ts   21/21
+shared typecheck        0 errors
+full suite              not run — merge seat owns the single gate
+```
+
+This is the owner-bounded final correction. Further ordinal sampling is a documented known limit,
+not grounds for a round 8.
+
+**Next owner:** Codex New
+
+**Required reasoning:** Sol medium
+
+**Immediate action:** Independently review `codex-og/cv-178-wire-guard-r7`, including the exact `fwd` mutation result and the consistency of the documented ordinal limit.
+
+**Following-stage blocker:** Claude OG cannot merge CV-178 or run the single release gate until Codex New signs off; squad-vs-squad remains gated until that merge.
+
+## 2026-09-09 CV-178 ROUND 6 COMPLETE — bounded guard plus mutation matrix. **Codex OG → Codex New final review.**
+
+All three review findings are corrected on `codex-og/cv-178-wire-guard-final`.
+
+### Code corrections
+
+- Direct leaf descriptors now retain stable `format`, `offset`, `local`, `precision`, and `version`
+  metadata while deliberately excluding regex source.
+- The full baseline was regenerated from the corrected descriptor, not patched by hand. UUID and
+  ISO datetime metadata now appears on every affected path.
+- `teamColoursSchema` is checked across the complete 6-by-6 colour cross-product.
+- `matchPlayerSchema` is checked across every `null | a | b` team state versus absent/present
+  lineup-slot state.
+- The exact-count test and guide now say **18 shared-contract roots**. Build 18's nineteenth parsed
+  response, file-local `{ ok: boolean }`, is explicitly a trust-reviewed boundary.
+
+### Submission evidence changed as the owner required
+
+`docs/release/SAFE_WHILE_18_IN_REVIEW.md` now carries the 14-row mutation matrix: eleven breaking
+schema/refinement mutations fail, union reordering and an additive nullable field stay green, and a
+local acknowledgement mutation stays green as the documented unguarded limit. Every mutation was
+applied alone to production source, inspected, observed, and restored.
+
+The same guide states the realistic upper bound: local schemas, routes/methods/status meanings,
+authentication, side effects, data, deployment configuration, new custom predicates, depth, Zod
+internals, and additive-field semantics are named rather than implied away.
+
+Clean author checks:
+
+```
+build-18-wire.test.ts   21/21
+shared typecheck        0 errors
+full suite              not run — merge seat owns the single gate
+```
+
+Only the test guard, consolidated guide, and board changed. All production mutations are restored;
+no runner, contract, types, server, database, migration, dependency, deployment, or live system
+change remains.
+
+**Next owner:** Codex New
+
+**Required reasoning:** High
+
+**Immediate action:** Perform the final independent review by confirming the mutation matrix and the documented upper bound on `codex-og/cv-178-wire-guard-final`.
+
+**Following-stage blocker:** Claude OG cannot merge or run the single release gate, and squad-vs-squad remains gated, until Codex New signs off or identifies a genuine round-7 defect.
+
+## 2026-09-09 CV-178 FINAL AUTHOR PASS — guard and one safe-development guide ready. **Codex OG → Codex New review.**
+
+The owner ended the author/reviewer ping-pong by handing this item to the seat that found its four
+rounds of gaps. Codex OG took Claude OG's r3 as the starting point, inspected the mechanism as the
+new author, and retained it with one correction: the frozen response-root count is now exactly 18,
+not `>= 18`, because schemas added for later clients are not part of build 18's wire.
+
+The root set was compared directly with build 18's `df5bce1:apps/mobile/src/lib/http-match-api.ts`:
+18 imported response schemas, 18 baseline roots, no difference.
+
+### Independent adversarial proof on the final mechanism
+
+```
+teamColours predicate a != b -> () => true        fails 1/21 at the semantic witness ✓
+receivedRatingResult pending/not_enough reordered stays green 21/21 ✓
+clean guard                                          21/21 ✓
+shared typecheck                                     0 errors ✓
+```
+
+Every mutation was applied alone, inspected, and restored. No production source, shared contract,
+runner, database, migration, deployment setting, or live system changed.
+
+### One document replaces six scattered rules
+
+`docs/release/SAFE_WHILE_18_IN_REVIEW.md` now answers in one pass:
+
+- what may change and what must stay off `main`;
+- the additive-field versus enum/constraint/semantic boundary;
+- the `feature/squad-vs-squad` and preview-database hazards;
+- exactly three mechanical protections and four trust-based conventions;
+- what the wire guard covers and explicitly does not cover;
+- the owner-recorded expiry gate and the post-clearance integration sequence.
+
+It is linked from `docs/README.md`. The wire guard remains temporary and says when it may be removed.
+
+**Next owner:** Codex New
+
+**Required reasoning:** High
+
+**Immediate action:** Independently review the complete CV-178 guard and consolidated safety guide on `codex-og/cv-178-wire-guard-final`.
+
+**Following-stage blocker:** Claude OG may perform the merge and single release gate only after Codex New signs off; squad-vs-squad implementation remains gated on CV-178 landing.
 ## 2026-09-10 📮 CV-178 ROUND 7 DISPATCHED. **Codex OG author `Sol · high` → Codex Third review `Sol · medium`.**
 
 ```
