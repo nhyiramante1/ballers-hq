@@ -7,7 +7,7 @@ import { AddPlayerControl } from '@/components/match/add-player-control';
 import { FormationPitch } from '@/components/lineup/formation-pitch';
 import { MatchLockProgress } from '@/components/match/match-lock-progress';
 import { AttendanceRow } from '@/components/match/attendance-row';
-import { RoleRow } from '@/components/match/role-row';
+import { RoleRow, roleClaimantAvatarUrl } from '@/components/match/role-row';
 import { RosterRow } from '@/components/match/roster-row';
 import { RsvpControl } from '@/components/match/rsvp-control';
 import { ShareMatchButton } from '@/components/match/share-match-button';
@@ -379,7 +379,7 @@ export default function MatchDetailScreen() {
           match worth reading afterwards — but stop being claimable, which is the part
           the server refuses. */}
       <Section title="Match roles">
-        {match.roles.map((role) => <RoleRow key={role.kind} role={role} viewerId={viewerId} disabled={pending} open={open} onClaim={() => claimRole({ kind: role.kind })} onRelease={() => releaseRole({ kind: role.kind })} />)}
+        {match.roles.map((role) => <RoleRow key={role.kind} role={role} avatarUrl={roleClaimantAvatarUrl(role, match.players)} viewerId={viewerId} disabled={pending} open={open} onClaim={() => claimRole({ kind: role.kind })} onRelease={() => releaseRole({ kind: role.kind })} />)}
       </Section>
       {/*
         CV-84. **The same two people as Recap, tagged `IN`** — an RSVP state that stops

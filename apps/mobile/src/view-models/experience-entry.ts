@@ -9,12 +9,18 @@ export function experienceEntryRedirect(
   return !checkingSession && mode === null && pathname !== '/entry' ? '/entry' : null;
 }
 
-/** The temporary cover is needed only while routing to `/entry`; there it would hide itself. */
+/**
+ * Covers whichever route Expo restores until session resolution decides whether it belongs to
+ * this launch. `ExperienceEntry` renders a neutral loading state while `checkingSession` is true,
+ * so this does not flash the choice screen for a signed-in person. Once checking finishes, a
+ * signed-out launch keeps the same cover in place until the redirect reaches `/entry`.
+ */
 export function experienceEntryOverlayVisible(
   mode: ExperienceMode | null,
+  checkingSession: boolean,
   pathname: string,
 ): boolean {
-  return mode === null && pathname !== '/entry';
+  return pathname !== '/entry' && (checkingSession || mode === null);
 }
 
 /**

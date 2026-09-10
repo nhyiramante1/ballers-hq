@@ -12,6 +12,7 @@ import { Linking, StyleSheet, Switch, View } from 'react-native';
 
 import { ProfileFields } from '@/components/account/profile-fields';
 import { BlockedPlayersSection } from '@/components/account/blocked-players-section';
+import { AccountActionButton } from '@/components/account/account-action-button';
 import {
   accountControls,
   profileFormErrors,
@@ -279,9 +280,9 @@ export default function AccountScreen() {
       {/* No confirmation, on the owner's instruction and for a reason worth keeping: signing
           out is reversible and dressing it as though it were not would make the dialog that
           *should* stop someone — deleting an account — indistinguishable from routine. */}
-      <ActionButton
+      <AccountActionButton
+        action="signOut"
         label={pending ? 'Signing out…' : 'Sign out'}
-        tone="secondary"
         disabled={controls.signOutDisabled}
         onPress={signOut}
       />
@@ -443,9 +444,9 @@ export default function AccountScreen() {
           should not share a colour with "Try again" — and unlike calling a ball off, there is
           no coming back from this one, so it keeps the tier "Yes, call it off" moved off.
         */}
-        <ActionButton
+        <AccountActionButton
+          action="deleteAccount"
           label="Delete account"
-          tone="danger"
           onPress={() => router.push('/delete-account' as never)}
         />
       </View>

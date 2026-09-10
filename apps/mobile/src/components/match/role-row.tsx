@@ -1,4 +1,4 @@
-import type { MatchRole } from '@campus-ball/shared/contract';
+import type { MatchPlayer, MatchRole } from '@campus-ball/shared/contract';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -8,14 +8,20 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { roleCopy, viewerOwnsRole } from '@/view-models/match';
 
-export function RoleRow({ role, viewerId, disabled, open, onClaim, onRelease }: { role: MatchRole; viewerId: string | null; disabled: boolean; open: boolean; onClaim: () => void; onRelease: () => void }) {
+/** The role stores an account id; roster row ids are match-local, so join through `userId`. */
+export function roleClaimantAvatarUrl(role: MatchRole, players: readonly MatchPlayer[]): string | null {
+  if (!role.claimedBy) return null;
+  return players.find((player) => player.userId === role.claimedBy?.id)?.avatarUrl ?? null;
+}
+
+export function RoleRow({ role, avatarUrl, viewerId, disabled, open, onClaim, onRelease }: { role: MatchRole; avatarUrl: string | null; viewerId: string | null; disabled: boolean; open: boolean; onClaim: () => void; onRelease: () => void }) {
   const theme = useTheme();
   const isViewer = viewerOwnsRole(role, viewerId);
   const missing = open && role.isRequired && !role.claimedBy;
   const copy = roleCopy(role, open);
   return (
     <View style={[styles.row, { borderColor: missing ? theme.warning : theme.border }]} accessibilityLabel={`${role.kind}: ${role.claimedBy?.displayName ?? copy}`}>
-      {role.claimedBy && <Avatar displayName={role.claimedBy.displayName} avatarUrl={null} size="sm" />}
+      {role.claimedBy && <Avatar displayName={role.claimedBy.displayName} avatarUrl={avatarUrl} size="sm" />}
       <View style={styles.copy}>
         <ThemedText type="label">{role.kind}</ThemedText>
         <ThemedText type="caption" style={missing ? { color: theme.warning } : undefined} themeColor={missing ? undefined : 'textSecondary'}>{copy}</ThemedText>

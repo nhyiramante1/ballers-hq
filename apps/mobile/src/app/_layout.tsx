@@ -41,7 +41,7 @@ export default function RootLayout() {
 function ExperienceRoot() {
   const { mode, checkingSession } = useExperienceMode();
   const pathname = usePathname();
-  const entryOverlayVisible = experienceEntryOverlayVisible(mode, pathname);
+  const entryOverlayVisible = experienceEntryOverlayVisible(mode, checkingSession, pathname);
 
   useEffect(() => {
     const redirect = experienceEntryRedirect(mode, checkingSession, pathname);
