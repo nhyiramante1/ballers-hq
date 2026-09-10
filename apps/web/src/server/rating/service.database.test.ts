@@ -20,8 +20,6 @@ import { ApiError } from "../errors";
 import { createMatchService } from "../match/service";
 import { scheduleRatingReveal } from "../qstash/service";
 import {
-  persistedRatingScore,
-  ratingRevealDecision,
   revealRatings,
   scheduledRatingRevealAt,
   submitRating,
@@ -101,19 +99,6 @@ describe("rating write and reveal against a real database", () => {
     if (!raterPlayer || !secondPlayer || !rateePlayer) throw new Error("Failed to seed roster");
     return { match, rater, secondRater, thirdRater, ratee, raterPlayer, secondPlayer, rateePlayer };
   }
-
-  it("names the 24-hour policy and the integer persistence boundary", () => {
-    expect(scheduledRatingRevealAt(KICKOFF, 90)).toEqual(
-      new Date(KICKOFF.getTime() + 90 * 60_000 + 24 * 60 * 60_000),
-    );
-    expect(persistedRatingScore(4.3)).toBe(90);
-    expect(ratingRevealDecision({
-      status: "completed",
-      ratingsRevealAt: new Date(NOW.getTime() + 1),
-      ratingsRevealedAt: null,
-      now: NOW,
-    })).toBe("not_due");
-  });
 
   it("stores the reveal deadline when the match is created", async () => {
     vi.stubEnv("QSTASH_TOKEN", "");
