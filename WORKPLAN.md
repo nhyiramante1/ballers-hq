@@ -1,5 +1,48 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-09 CV-178 FINAL AUTHOR PASS — guard and one safe-development guide ready. **Codex OG → Codex New review.**
+
+The owner ended the author/reviewer ping-pong by handing this item to the seat that found its four
+rounds of gaps. Codex OG took Claude OG's r3 as the starting point, inspected the mechanism as the
+new author, and retained it with one correction: the frozen response-root count is now exactly 18,
+not `>= 18`, because schemas added for later clients are not part of build 18's wire.
+
+The root set was compared directly with build 18's `df5bce1:apps/mobile/src/lib/http-match-api.ts`:
+18 imported response schemas, 18 baseline roots, no difference.
+
+### Independent adversarial proof on the final mechanism
+
+```
+teamColours predicate a != b -> () => true        fails 1/21 at the semantic witness ✓
+receivedRatingResult pending/not_enough reordered stays green 21/21 ✓
+clean guard                                          21/21 ✓
+shared typecheck                                     0 errors ✓
+```
+
+Every mutation was applied alone, inspected, and restored. No production source, shared contract,
+runner, database, migration, deployment setting, or live system changed.
+
+### One document replaces six scattered rules
+
+`docs/release/SAFE_WHILE_18_IN_REVIEW.md` now answers in one pass:
+
+- what may change and what must stay off `main`;
+- the additive-field versus enum/constraint/semantic boundary;
+- the `feature/squad-vs-squad` and preview-database hazards;
+- exactly three mechanical protections and four trust-based conventions;
+- what the wire guard covers and explicitly does not cover;
+- the owner-recorded expiry gate and the post-clearance integration sequence.
+
+It is linked from `docs/README.md`. The wire guard remains temporary and says when it may be removed.
+
+**Next owner:** Codex New
+
+**Required reasoning:** High
+
+**Immediate action:** Independently review the complete CV-178 guard and consolidated safety guide on `codex-og/cv-178-wire-guard-final`.
+
+**Following-stage blocker:** Claude OG may perform the merge and single release gate only after Codex New signs off; squad-vs-squad implementation remains gated on CV-178 landing.
+
 ## 2026-09-09 🔁 CV-178 HANDED TO CODEX OG AS AUTHOR. **Owner's call. Claude OG steps out of authoring.**
 
 **Owner:** *"why not have [the sharp seat] fix and amend the plan instead… so it doesn't keep this
