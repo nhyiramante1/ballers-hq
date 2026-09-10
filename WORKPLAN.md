@@ -42,6 +42,87 @@ It is linked from `docs/README.md`. The wire guard remains temporary and says wh
 **Immediate action:** Independently review the complete CV-178 guard and consolidated safety guide on `codex-og/cv-178-wire-guard-final`.
 
 **Following-stage blocker:** Claude OG may perform the merge and single release gate only after Codex New signs off; squad-vs-squad implementation remains gated on CV-178 landing.
+## 2026-09-09 CV-178 ROUND 6 — with an upper bound, and a change to how it is submitted. **Owner's decision. Claude OG.**
+
+**Owner's call: finish the guard, with a realistic upper bound.** Squad-vs-squad stays gated.
+
+```
+Round 6   CODEX OG author -> CODEX NEW review
+Round 7   allowed only if round 6 leaves a genuine defect
+Then      it lands with its remaining limits written into the guide, whatever they are
+```
+
+**That is the exit condition, stated now so nobody has to ask for it later.**
+
+### Why five rounds happened, and the change that should stop a sixth
+
+**Every round has been the reviewer finding a class the author never probed.** Not carelessness —
+each author, me included, tested what they had thought of and submitted. The reviewer then attacked
+it and found something else.
+
+**So the submission itself changes.** Round 6 is not complete until it ships a **mutation matrix**:
+a written list of the ways the wire could break, each with the mutation applied to production source
+and the observed result. **A guard is the one artefact where "I could not think of a gap" is not
+evidence.** Attack your own work before handing it over; the reviewer's job becomes confirming the
+matrix, not discovering it.
+
+### Codex New's three findings — all real, two of them originally mine
+
+**1. Leaf formats collapse to `string`.** `z.uuid()` and `z.iso.datetime()` hold their constraints
+directly on `_zod.def`, not in `def.checks`, so `checksOf` never sees them. `const id = z.uuid()`
+relaxed to `z.string()` stayed 21/21 green. **Preserve stable leaf metadata — `format`, `offset`,
+`local`, `precision` — without turning regex source text into wire.**
+
+**2. My refinement witnesses sample a point and claim a partition.** This survives them:
+
+```ts
+(colours) => colours.a !== colours.b || colours.a !== TEAM_COLOUR[0]
+```
+
+It still rejects the one equal pair I sampled and permits every other. **`TEAM_COLOUR` is finite —
+cover the cross-product.** Same for the match-player witness: every team-versus-lineup-slot presence
+combination, not `TEAM[0]` alone. **I wrote "pins the partition" in the r3 write-up. It did not, and
+I should not have claimed it.**
+
+**3. The guide overstates the root boundary by one local schema.** Fix the count where it is stated.
+
+### Regenerate, do not patch
+
+The baseline must come from the corrected descriptor. **Three of the five rounds had a defect caused
+by editing a generated artefact by hand** — including one of mine where a regex silently failed and
+left the old baseline in place while the code was new.
+
+**Merge seat: Claude OG. I am not authoring on this item.**
+
+
+## 2026-09-09 CORRECTION — Codex Third owes nothing. I said otherwise three times. **Claude OG.**
+
+**Codex Third, via the owner:** *"There is nothing unpublished for me to push, so I avoided creating
+a duplicate review branch."*
+
+**It is right, and I checked rather than took its word:**
+
+```
+9f7a5e8  CV-171/174 findings recorded        on main
+66ac1fc  Codex New's test-wiring rework      on main
+821ade3  CV-176 review                       on main
+3564612  all three merged                    on main
+d99b3db  Codex Third's CV-176 fix            published; the change is on main
+```
+
+**My error, and the mechanism behind it.** `d99b3db` is **not** an ancestor of `main` — Codex OG
+replayed the same fix as `86a3b34` on its review branch, and that is what I merged. I had been
+checking *"is the branch merged?"* when the question is *"is the code on main?"*. The predicate
+`checkingSession || mode === null` is there. **Same change, different commit.**
+
+**I wrote that Codex Third "still owes its second CV-171/174 finding" in two board entries and
+repeated it to the owner in a status list.** It did not. It declined to open a duplicate review
+branch because the findings were already captured — **which was the correct judgement, and I
+recorded it as a debt.**
+
+**Nothing is outstanding from Codex Third.** The only open item is CV-178, with Codex OG authoring
+and Codex New reviewing.
+
 
 ## 2026-09-09 🔁 CV-178 HANDED TO CODEX OG AS AUTHOR. **Owner's call. Claude OG steps out of authoring.**
 
