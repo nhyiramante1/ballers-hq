@@ -1,8 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { availableParallelism, cpus, freemem, totalmem } from "node:os";
-import { resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 export function git(...args: string[]): string {
   return execFileSync("git", args, { encoding: "utf8" }).trim();
@@ -15,7 +15,21 @@ export function assertClean(state: ReturnType<typeof sourceState>) {
 }
 export function metadata() {
   const require = createRequire(import.meta.url);
-  const version = (name: string) => JSON.parse(readFileSync(require.resolve(`${name}/package.json`), "utf8")).version as string;
+  // Some packages intentionally do not export package.json. Locate the actual resolved
+  // package rather than assuming all consumers can import its metadata subpath.
+  const version = (name: string): string => {
+    let directory = dirname(require.resolve(name));
+    while (true) {
+      const file = join(directory, "package.json");
+      if (existsSync(file)) {
+        const manifest = JSON.parse(readFileSync(file, "utf8"));
+        if (manifest.name === name && typeof manifest.version === "string") return manifest.version;
+      }
+      const parent = dirname(directory);
+      if (parent === directory) throw new Error(`cannot find installed version for ${name}`);
+      directory = parent;
+    }
+  };
   return {
     timestampUtc: new Date().toISOString(), command: [process.execPath, ...process.argv.slice(1)],
     worktree: process.cwd(), node: process.version, vitest: version("vitest"), pglite: version("@electric-sql/pglite"),
