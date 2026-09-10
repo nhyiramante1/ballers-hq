@@ -19,6 +19,7 @@ The current release run. Start with the checklist.
 
 | File | What it is |
 |---|---|
+| [`SAFE_WHILE_18_IN_REVIEW.md`](release/SAFE_WHILE_18_IN_REVIEW.md) | **Temporary safety boundary while build 18 uses the live backend.** Mechanical protections, trust rules, and expiry gate |
 | [`APP_STORE_RELEASE_CHECKLIST.md`](release/APP_STORE_RELEASE_CHECKLIST.md) | **The current plan.** Build status, EAS quota, storefront and pricing decisions |
 | [`APP_REVIEW_2_1_REPLY.md`](release/APP_REVIEW_2_1_REPLY.md) | The Guideline 2.1 reply to send, and the flag to set before sending it |
 | [`RECORDING_DIRECTIONS.md`](release/RECORDING_DIRECTIONS.md) | How to shoot the review screen recording, including the prep that makes it possible |
