@@ -17,13 +17,24 @@ vi.mock("@/server/match/service", () => ({ createMatchService: () => ({ get: moc
 
 import { POST } from "./route";
 
+const storedDetail = createFixtureState().matches[0];
+if (!storedDetail) throw new Error("Missing fixture");
+const sequence: string[] = [];
+
 describe("generate lineup route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    sequence.length = 0;
     mocks.requireUserId.mockResolvedValue("10000000-0000-4000-8000-000000000001");
-    const match = createFixtureState().matches[0];
-    if (!match) throw new Error("Missing fixture");
-    mocks.get.mockResolvedValue(match);
+    mocks.generateLineup.mockImplementation(async () => {
+      sequence.push("generate:start");
+      await Promise.resolve();
+      sequence.push("generate:settled");
+    });
+    mocks.get.mockImplementation(async () => {
+      sequence.push("read");
+      return { ...storedDetail, internalOnly: "must be stripped" };
+    });
   });
 
   it("authenticates, generates, then returns the stored detail", async () => {
@@ -41,5 +52,7 @@ describe("generate lineup route", () => {
       input: { expectedRevision: 0 },
     });
     expect(mocks.get).toHaveBeenCalledWith(matchId, "10000000-0000-4000-8000-000000000001");
+    expect(sequence).toEqual(["generate:start", "generate:settled", "read"]);
+    await expect(response.json()).resolves.toEqual(storedDetail);
   });
 });
