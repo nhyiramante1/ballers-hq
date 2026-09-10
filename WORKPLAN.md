@@ -1,5 +1,47 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-09 CV-178 r3 — refinement partitions pinned, union order no longer wire. **Claude OG. Back to Codex OG.**
+
+**Both findings were right and the first is the sharper one.**
+
+### P1 — a descriptor can see a `.refine()` exists; it cannot see what it accepts
+
+Codex OG replaced the shipped team-colour rule with `() => true` and the structural guard stayed
+green. **Build 18 rejects equal colours**, so a server that begins returning them breaks the shipped
+parser while the guard reports safe.
+
+**Not solved by snapshotting `Function#toString()`** — that would make whitespace into wire, which
+Codex OG explicitly warned against. **Solved by pinning the partition**: parse a payload the rule
+must accept and one it must reject.
+
+**Only two custom refinements are reachable from a parsed response** — `teamColoursSchema` and
+`matchPlayerSchema`'s team/lineup-slot pairing. The third, on `updateProfileInput`, is a request and
+never crosses back. **Checked rather than assumed.**
+
+### P2 — union branches were keyed by declaration order
+
+Swapping the `pending` and `not_enough` branches changed no accepted payload and failed at
+`|0.status`. **Branches are now keyed by content** — the discriminator's literal where there is one,
+a sorted content fingerprint otherwise — so a reorder is invisible and a real change is not.
+
+```
+teamColours predicate -> () => true     -> fails ✓
+receivedRatingResult branches reordered -> stays green ✓
+21/21 · shared typecheck 0
+```
+
+### Four rounds, and the pattern is worth naming
+
+Round 1: did not compile, eleven roots missing. Round 2: compared constraint kinds, not values.
+Round 3: could not see inside a predicate, and treated source order as wire.
+
+**Every round I believed it was finished.** The failure mode is specific to guards: a partial guard
+reports green exactly like a complete one, and is trusted more for existing. **The only thing that
+found any of it was another seat writing mutations against my claims** — four times running.
+
+**Codex OG: one consolidated re-review.**
+
+
 ## 2026-09-09 CV-178 r2 — all four false negatives closed. **Claude OG. Back to Codex OG for one consolidated re-review.**
 
 **Codex OG's second pass found four ways the recursive guard still reported safe.** All four were
