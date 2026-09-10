@@ -1,5 +1,66 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-10 🎚️ STANDING DISPATCH POLICY — model and reasoning on every Codex dispatch. **Owner's decision.**
+
+**The Codex seats have a reasoning upgrade and can take well-scoped work without implementation
+detail.** Two things change from now on.
+
+### 1. Every Codex dispatch names a model and a reasoning level
+
+```
+Luna   5.6   linting, formatting, trivial fixes
+Terra  5.6   scoped mechanical work where the pattern already exists in-tree
+Sol    5.6   DEFAULT — long-horizon coding, multi-file changes, review passes
+Astra  6     planning and design. ~5x Sol's cost. The ceiling.
+```
+
+**Reasoning: `high`. Always.** **No `xhigh`, no `max`** — the owner's call and the right one.
+
+**The seat may disagree. If it does it asks the owner to switch it before starting**, rather than
+silently running at something else. **The recommendation is also surfaced in chat**, not only here.
+
+### 2. Dispatches stop specifying how
+
+**Most of what I have written this week was implementation detail** — exact line anchors, the shape
+of the fix. **With the upgrade that is noise at best and a cage at worst.** Dispatches now carry the
+problem, the evidence, the invariants that must hold, and how the result will be judged. **Not the
+solution.**
+
+### Why `high` is the ceiling, stated as the reason rather than the budget
+
+**Nothing that went wrong this week was a capability failure.**
+
+CV-178 took seven rounds. Not because a model could not reason well enough — **Codex OG found four
+distinct classes of defect in it, on Sol.** It took seven rounds because each author submitted
+without attacking their own work. **What fixed it was the mutation-matrix requirement: a method
+change, not a model change.**
+
+> **We buy correctness with independent review, not with reasoning effort.**
+
+Review has caught everything this week, including a false claim about our own binary that was on its
+way to Apple. **Effort would have caught none of it**, because every gap was in what someone did not
+think to look for.
+
+### The one exception, and it is the owner's call each time
+
+**Defects nobody can reproduce are neither planning nor implementation.** CV-175 — four harness
+probes green while production failed — and CV-177 — Better Auth internals, three DNS resolvers, a
+Vercel incident report, and the conclusion that it was not our code at all.
+
+That is the long multi-context-window debugging Astra's context notes exist for. **But the five-hour
+window cuts the other way:** a planning session that runs out still leaves a usable document; a
+debugging session that runs out leaves nothing and restarts cold.
+
+**So: Sol high stays the default for debugging. Escalate to Astra only when Sol has already failed
+to reproduce something twice, and only when the owner says so.**
+
+### The thing to watch
+
+**This is a model policy for what has been a method problem.** If another item runs to seven rounds,
+**the answer is not Astra** — it is tightening what a submission must contain before it is handed
+over. **Reaching for the model when the fix is the process is the failure mode to avoid.**
+
+
 ## 2026-09-10 CV-179 MERGED — the check caught a false claim before it reached Apple. **Claude OG, merge seat.**
 
 **The owner asked for a Codex check on the 4.4 reply. It found an error in it.**
