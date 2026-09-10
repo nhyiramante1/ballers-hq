@@ -1,48 +1,68 @@
 # Campus Ball — Execution Plan & Work Split
 
-## 2026-09-10 CORRECTION — the default is Sol **medium**, not high. **Owner. Claude OG had it wrong.**
+## 2026-09-10 DISPATCH POLICY — per task, not a standing rule. **Owner.**
+
+**There is no standing reasoning level.** Every dispatch names its model and reasoning inline, with
+the reason. The owner overrides any of it.
+
+### The default is Sol medium
 
 **Owner:** *"sol medium has been the default for the whole time of the project"* — and it has
-outperformed me on many occasions.
-
-**I set `high` from a blog's generic coding guidance while this project's own record sat in front of
-me.** That record says medium is sufficient for the hardest work we have.
-
-### Everything below was found on Sol medium
+outperformed Claude OG on many occasions. Everything hard this week was found on Sol medium:
 
 ```
 CV-178   four separate classes of false-green, across four review rounds
-CV-164   the composition hole I had noticed and argued against closing
+CV-164   the composition hole the board had noticed and argued against closing
 CV-172   "1 players", and the extraction that made it testable
 CV-171   the tautological tone test; the userId-vs-id join trap
-CV-175   the roster loop — after the board (me) pointed at the wrong loop
+CV-175   the roster loop — after the board pointed at the wrong loop
 CV-177   Better Auth internals -> three DNS resolvers -> a Vercel incident report
 CV-179   a false claim about our own binary, caught before it reached Apple
 ```
 
-**That is not a baseline under strain.**
+**Claude OG set `high` as a standing default from generic web guidance while this record sat in front
+of it.** That was wrong twice over: the evidence said medium suffices, and the same board entry had
+just argued *"we buy correctness with independent review, not with reasoning effort."*
 
-### It also contradicts the argument I had just made
+### The test for going above medium: does failure announce itself?
 
-I wrote *"we buy correctness with independent review, not with reasoning effort"* — and then set the
-default effort higher. **If effort did not cause this week's failures, raising it from a proven
-baseline buys latency and quota and nothing else.**
+**"Important" does not partition the work.** Nothing here is work we are fine getting wrong, so that
+criterion selects everything and collapses back into always-high.
 
-### The corrected policy
+| failure announces itself | failure is silent |
+| --- | --- |
+| typecheck error, red test, crash on launch | a test that passes for the wrong reason |
+| a lineup that renders wrong | a wire contract that looks pinned and is not |
+| a 500 in the logs | an assertion about our own binary, sent to Apple |
+| **medium + a reviewer. Found in minutes.** | **CV-178, CV-179. Found by someone else, later.** |
+
+**Only the right column justifies paying more up front, and it is a short list.**
+
+### Seats do not choose their own level
+
+**All four CV-178 rounds were declared finished by their author.** Authors are the worst-placed seat
+to estimate the difficulty of their own task, and self-selection would have them estimating *before*
+reading it. It also has a gradient: a seat that wants to land the task picks high, so the rule drifts
+back to always-high by another route.
+
+**Where the seat is well placed is after it has read the code** and found the task harder than the
+dispatch described. That stays the existing rule: **ask the owner to switch before starting.**
+
+### The ladder
 
 ```
 Luna   5.6   trivial fixes
 Terra  5.6   scoped mechanical work where the pattern already exists in-tree
-Sol    5.6   medium — THE DEFAULT, proven across every hard item on this project
-Sol    5.6   high — only when medium has demonstrably missed on that specific task
+Sol    5.6   medium — the default
+Sol    5.6   high — silent-failure work, named in the dispatch
 Astra  6     high — planning and design only, owner's call, ~5x Sol
 no xhigh · no max
 ```
 
-**"Demonstrably missed" means a capability miss, not a method miss.** A seat that shipped without
-attacking its own work does not need more effort — **it needs the mutation matrix**, which is
-already the rule. **Escalating effort to fix a process gap is the failure mode this policy exists to
-prevent, and I walked into it while writing the policy.**
+**If the board cannot name what makes a task silent-failure-prone, the answer is medium — and that
+inability is itself a signal the dispatch is not scoped tightly enough to send.** Reaching for the
+model when the gap is the method (ship without attacking your own work) is the failure mode this
+entry exists to prevent, and Claude OG walked into it while writing the first version.
 
 
 ## 2026-09-10 🎚️ STANDING DISPATCH POLICY — model and reasoning on every Codex dispatch. **Owner's decision.**
