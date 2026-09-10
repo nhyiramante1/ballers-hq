@@ -1,0 +1,15 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "paths": {
+      "@campus-ball/shared": ["./../packages/shared/src/index.ts"]
+    },
+    "types": ["node"]
+  },
+  "include": [
+    "test-database-lifecycle-benchmark.mts",
+    "test-database-worker-benchmark.mts",
+    "../vitest.database-benchmark.config.ts"
+  ]
+}
