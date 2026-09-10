@@ -74,7 +74,13 @@ Three protections are mechanical, within the limits stated here:
 |---|---|---|
 | Submitted binary immutability | Mobile-only source changes cannot alter build 18. | It does not isolate server or production-data changes. |
 | Branch isolation | Work kept off `main` does not enter the automatic production deployment from `main`. | Preview deployments may still point at production data. |
-| `build-18-wire.test.ts` | When the packages tests run, it pins all 18 shipped response roots recursively, including field presence, types, enum/literal values, constraints, collection checks, union content, and the two reachable custom-refinement partitions. Additive fields remain allowed. | It does not inspect route availability, status codes, authentication, side effects, database state, deployment configuration, or code that bypasses the shared response schemas. |
+| `build-18-wire.test.ts` | When the packages tests run, it pins all 18 **shared-contract** response roots recursively, including field presence, types, stable leaf formats, enum/literal values, constraints, collection checks, union content, and the two reachable custom-refinement partitions. Additive fields remain allowed. | It does not inspect route availability, status codes, authentication, side effects, database state, deployment configuration, or code that bypasses the shared response schemas. |
+
+Build 18 also parses one file-local schema in `http-match-api.ts`:
+`okSchema = z.object({ ok: z.boolean() })`. It covers write acknowledgements for unblock, invite,
+and invitation-response calls. That nineteenth response root is not exported from the shared
+contract and remains a trust-reviewed local boundary; the guard's exact count of 18 must never be
+described as every schema the shipped client parses.
 
 Four protections remain conventions enforced by authors and reviewers:
 
@@ -107,6 +113,50 @@ sandbox. Reviewers must still trace the live route and response construction.
    was applied, confirm the expected failure, then restore it and rerun clean.
 6. The author does not run the complete release suite. The designated merger runs it once at the
    release gate.
+
+## Round-6 mutation matrix
+
+This is the bounded adversarial submission for CV-178. Every row was applied alone to production
+source, the diff was inspected before the run, and the mutation was restored before the next row.
+The baseline was regenerated mechanically from the corrected descriptor; its UUID and datetime
+entries were not patched by hand.
+
+| Boundary | Applied mutation | Required result | Observed result |
+|---|---|---|---|
+| Direct UUID format | `const id = z.uuid()` to `z.string()` | Red | 15 of 21 tests failed on UUID paths |
+| Direct ISO format | `z.iso.datetime()` to `z.string()` | Red | 7 of 21 failed on datetime paths |
+| ISO format options | `z.iso.datetime()` to `{ offset: true }` | Red | 7 of 21 failed with `offset=false` versus `true` |
+| Nested field reachability | Remove `myProfileSchema.matchNotificationsEnabled` | Red | 1 of 21 failed at the missing nested path |
+| Requiredness | Make `matchNotificationsEnabled` optional | Red | 1 of 21 failed on `boolean` versus `optional` |
+| Enum members | Add `"squads"` to `TEAM_MODE` | Red | 2 of 21 failed on `matchDetail` and `matchSummary` |
+| Union literal | Rename received-rating `"pending"` | Red | 1 of 21 failed because the content-keyed branch disappeared |
+| Numeric constraint value | Change rating `.max(5)` to `.max(6)` | Red | 1 of 21 failed with both bound values shown |
+| Collection constraint | Remove `raterNames.min(3)` | Red | 1 of 21 failed on the array descriptor |
+| Finite custom partition | Permit every equal colour except the first sampled colour | Red | 1 of 21 failed on another equal-colour pair |
+| Coupled-field partition | Permit team `b` without a lineup slot | Red | 1 of 21 failed at `team=b, lineup=null` |
+| Union declaration order | Swap `pending` and `not_enough` branches | Green | 21 of 21 passed |
+| Additive response field | Add one nullable field to `matchSummarySchema` | Green | 21 of 21 passed |
+| Local acknowledgement boundary | Change the block route's local `okSchema` and payload from boolean to string | Not covered; trust review | 21 of 21 passed, confirming the documented limit |
+
+### Realistic upper bound of the guard
+
+- It protects the 18 shared-contract response roots imported by build 18, not the file-local
+  `okSchema`, route existence, HTTP methods/status meanings, authentication, side effects, database
+  values, deployment configuration, or responses that bypass shared schemas.
+- Direct leaf metadata is deliberately limited to stable semantic keys: `format`, `offset`,
+  `local`, `precision`, and `version`. Raw regular-expression source is excluded because formatting
+  and dependency implementation details are not wire. A new direct format option must be reviewed
+  and added if it affects accepted values.
+- The two custom response refinements that exist today are protected by their complete finite
+  partitions. A new custom refinement needs its own behavioural partition witness; function source
+  is deliberately not snapshotted.
+- The recursive walk has a depth ceiling of eight. The captured build-18 baseline contains no
+  `DEPTH` sentinel. A future baseline that reaches one must not be accepted without extending or
+  replacing the traversal.
+- Additive fields are ignored by design. That is safe only while build 18's response objects remain
+  non-strict and the added field does not change the meaning of an existing field or route.
+- The descriptor reads Zod internals. A Zod upgrade is an intentional compatibility-review event,
+  not a baseline-refresh chore.
 
 ## When these rules lapse
 
