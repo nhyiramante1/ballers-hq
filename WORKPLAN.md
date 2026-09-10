@@ -1,5 +1,51 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-10 📥 CV-179 — VERIFY THE 4.4 CLAIM BEFORE IT GOES TO APPLE. **Codex Third; Codex New if it is blocked.**
+
+**Owner's call, and the right one.** `docs/release/APP_REVIEW_4_4_REPLY.md` tells Apple *"this app
+contains no widgets and no app extensions of any kind."* **That assertion leaves the repository and
+goes to a reviewer.** If it is wrong, we have told Apple something false about our own binary while
+disputing their finding — which costs more than the rejection did.
+
+**Every unreviewed claim I have made this week has needed correction.** Do not take this one on
+trust either.
+
+### Reproduce, do not confirm
+
+**Download the artifact yourself and inspect it.** Do not start from my result:
+
+```
+build 18 = commit df5bce1, production profile
+eas build:list --json  ->  artifacts.applicationArchiveUrl
+an .ipa is a zip; extensions live at Payload/*.app/PlugIns/*.appex
+```
+
+**What I claim to have found:** zero `PlugIns/*.appex`, zero watch-app entries, 21,713,182 bytes.
+**Check the byte count matches too** — if you are looking at a different artefact, that is the first
+thing that will tell you.
+
+### Then attack the claim rather than the file
+
+1. **Is `PlugIns` the only place an extension can live in an ipa?** If there is another location or
+   packaging shape, my check is incomplete and the sentence to Apple is wrong.
+2. **Could anything in this build present as a widget without an `.appex`?** Live Activities,
+   App Clips, Siri shortcuts, a Quick Note or Spotlight surface, an `INIntent` — anything Apple's
+   4.4 wording might cover that I have not thought of.
+3. **Does `Info.plist` in the payload declare anything extension-shaped?** I did not look.
+4. **Is the reply's wording defensible if Apple pushes back?** It says "no app extensions of any
+   kind". **If that is stronger than the evidence supports, weaken the sentence** — the reply's job
+   is to be unarguable, not emphatic.
+
+### If I am wrong
+
+**Say so plainly and stop the reply going out.** A quiet correction here is worth more than a
+confident one to Apple. **If I am right, say that too** — the owner needs to send this today, and an
+unreviewed claim and a verified one look identical until someone checks.
+
+**Do not change the guideline argument itself.** Whether 4.4 applies is Apple's to answer; our job is
+to be accurate about what we shipped.
+
+
 ## 2026-09-09 CV-178 ROUND 7 — the last one, per the owner's bound. **Codex OG author → Codex New review, then it lands.**
 
 **Round 6 closed everything from round 5**, verified independently at the merge seat: relaxing
