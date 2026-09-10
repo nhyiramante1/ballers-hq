@@ -1,5 +1,44 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-09 CV-178 ROUND 7 — the last one, per the owner's bound. **Codex OG author → Codex New review, then it lands.**
+
+**Round 6 closed everything from round 5**, verified independently at the merge seat: relaxing
+`z.uuid()` fails, and the point-sampled colour predicate fails. **The mutation matrix worked** — the
+attack arrived with the submission instead of being discovered afterwards.
+
+### The remaining finding is about the claim, not only the coverage
+
+Codex New's mutation:
+
+```ts
+(player.team === null) === (player.lineupSlot === null) ||
+  (player.team === null && player.lineupSlot?.position === "fwd")
+```
+
+**Permits `team: null` with an `fwd` slot, which build 18 rejects, and the guard stays 21/21.**
+`lineupSlot` is not a two-value domain — four positions and a positive integer ordinal — so the
+witness samples an equivalence class rather than covering a partition.
+
+**The guide calls both refinements "mechanically protected by complete finite partitions". They are
+not.** That sentence is the actual defect: **a guard described as stronger than it is gets trusted
+past its evidence**, which is the failure this item exists to prevent, appearing in its own
+documentation.
+
+### Round 7's deliverable, and then it ships regardless
+
+1. **Cover the finite part** — all four positions against present/absent team.
+2. **State what stays unguarded.** The ordinal is unbounded; complete coverage is impossible by
+   construction. **Say that in the guide, in the matrix, and in the test's own name.**
+3. **Correct the overstated sentence.** *"Complete finite partitions"* becomes what it actually is.
+
+**This is the bound the owner set: round 7 lands with whatever limits remain, documented.** Do not
+open a round 8 for a further sampling refinement — **record it as a known limit instead.** A guard
+with an honest boundary is more useful than one chasing completeness it cannot reach.
+
+**On merge, squad-vs-squad is unblocked** and the parity-probe and grep-guard conversion items come
+off hold.
+
+
 ## 2026-09-09 CV-178 ROUND 6 — with an upper bound, and a change to how it is submitted. **Owner's decision. Claude OG.**
 
 **Owner's call: finish the guard, with a realistic upper bound.** Squad-vs-squad stays gated.
