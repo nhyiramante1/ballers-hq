@@ -1,5 +1,45 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-10 CODEX NEW — database efficiency sweep. **Owner-assigned. Test-efficiency program: tracked, not reviewed here.**
+
+```
+seat     CODEX NEW    Astra   high     owner's assignment
+lane     test-efficiency/program  (425f61d) -> two scoped Codex New branches
+review   independent reviewer, designated by the owner — NOT this seat
+```
+
+**Recorded so the board has no unowned work.** Per the owner's 2026-08-26 call the test-efficiency
+program is a closed loop the Codex pair runs end to end. **No diff, no critique, no pre-merge audit
+from this seat.** Scope, from the plan text only:
+
+1. Integrate the four accepted Batch 2/3 inputs; one complete release result.
+2. ~12 database-harness correctness scenarios across reset completeness, catalogue/identity,
+   transaction integrity, instance lifetime.
+3. Nine benchmark samples across worker permutations; lifecycle costs measured separately.
+4. One consolidated report: worker recommendation, per-worker PGlite proposal, mutation matrix.
+
+### The only check this seat owes, and it passes
+
+**Build 18 is unaffected.** The plan self-declares **no `main` publication**, **no production schema
+or migration changes**, and test-only tables confined to disposable PGlite instances. That satisfies
+`SAFE_WHILE_18_IN_REVIEW.md` without inspecting the work. **If anything in that lane later targets
+`main` while 18 is in review, it comes here first.**
+
+### Two notes for the owner
+
+**The plan already reserves CV-178.** *"Reserve OG's CV-178 review for the later Sol Medium phase or
+reassignment, as requested."* **Done — reassigned to Codex Third, r7 review unblocked.**
+
+**Astra high on implementation is a policy exception.** The ladder written today says Astra is
+**planning and design only, owner's call**. This sweep is groundwork *plus* measured design, assigned
+by the owner, so the override is legitimate — **but the board should not read as if the ladder were
+broken silently.** Say whether this is a one-off or whether Astra earns a standing implementation
+lane for instrument work, and the ladder gets amended to match.
+
+**Its independent reviewer is unnamed.** The plan gates adoption behind one and leaves the seat
+blank. **That is the owner's to fill**, and it is the only genuinely open slot in this lane.
+
+
 ## 2026-09-10 CV-178 r7 REVIEW → CODEX THIRD. **Owner reassigned; Codex New is on other work.**
 
 ```
