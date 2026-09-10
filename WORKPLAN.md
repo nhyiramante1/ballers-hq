@@ -1,13 +1,58 @@
 # Campus Ball — Execution Plan & Work Split
 
-## 2026-09-10 📮 CV-178 ROUND 7 DISPATCHED. **Codex OG author `Sol · high` → Codex New review `Sol · medium`.**
+## 2026-09-10 CV-178 r7 REVIEW → CODEX THIRD. **Owner reassigned; Codex New is on other work.**
+
+```
+author   CODEX OG      Sol   high     unchanged
+review   CODEX THIRD   Sol   medium   was Codex New
+```
+
+**No-self-review holds.** Codex Third authored CV-176 and CV-179 and has never touched CV-178.
+
+### What Codex Third needs, so it does not re-derive six rounds
+
+**The guard is `packages/shared/src/build-18-wire.test.ts` on
+`origin/codex-og/cv-178-wire-guard-final`.** It flattens 18 shared response roots to 412
+`path -> descriptor` entries and asserts fields as a subset, enums exactly. **Every round has been a
+reviewer finding a class the author never probed:**
+
+```
+r1  did not typecheck; 11 roots missing
+r2  kinds not values; collection checks discarded
+r3  opaque refinement predicates -> point-sampled witnesses
+r6  leaf formats collapsed to string (z.uuid() constraints live on _zod.def, not def.checks)
+r6  union order treated as wire
+r7  a witness that samples an equivalence class and calls itself a partition
+```
+
+**Round 6 introduced the mutation matrix** — the author ships the attack with the submission. That
+is what stopped the pattern, not more effort.
+
+### The review is confirmation, not discovery
+
+1. **Codex New's mutation goes red.** `(player.team === null) === (player.lineupSlot === null) || (player.team === null && player.lineupSlot?.position === "fwd")`
+2. **All four positions covered** against `[null, ...TEAM]`. `teamColours` untouched and still complete.
+3. **The ordinal limit stated in all three places** — guide upper-bound list, mutation matrix, test name — and consistent between them.
+4. **`SAFE_WHILE_18_IN_REVIEW.md:150` no longer claims completeness for the partial refinement.**
+5. **Each matrix mutation hit the executing call site**, not a type annotation.
+6. **`contract.ts` untouched.** A source change means the guard was wrong about the wire — escalate, do not approve.
+
+**No round 8.** Anything further goes in the guide as a known limit. **That is the owner's bound and
+it is not the reviewer's to reopen.**
+
+
+## 2026-09-10 📮 CV-178 ROUND 7 DISPATCHED. **Codex OG author `Sol · high` → Codex Third review `Sol · medium`.**
 
 ```
 base     origin/codex-og/cv-178-wire-guard-final   (round 6, ddea941)
 branch   codex-og/cv-178-wire-guard-r7
 author   CODEX OG      Sol   high
-review   CODEX NEW     Sol   medium
+review   CODEX THIRD   Sol   medium      (reassigned — Codex New is on owner-assigned work)
 ```
+
+**Reviewer changed 2026-09-10.** Codex New was given other work by the owner. **Codex Third has
+never touched CV-178** — it authored CV-176 and CV-179 — so no-self-review holds, and it arrives
+without the sunk cost of six rounds. It needs the history below; it should not re-derive it.
 
 **Why high here and medium almost everywhere else.** The deliverable is a test, and a test that
 passes falsely is indistinguishable from one that passes truly — failure does not announce itself,
