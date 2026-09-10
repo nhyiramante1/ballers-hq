@@ -1,5 +1,49 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-10 CV-178 ROUND 7 COMPLETE — finite positions covered, ordinal limit explicit. **Codex OG `Sol · high` → Codex New `Sol · medium`.**
+
+```
+branch   codex-og/cv-178-wire-guard-r7
+commit   41b91d0
+author   CODEX OG      Sol   high
+review   CODEX NEW     Sol   medium
+```
+
+The match-player behavioural witness now crosses every `null | a | b` team state with an absent
+slot and each of the four finite positions (`gk`, `def`, `mid`, `fwd`) at ordinal `1`. Its test name,
+the mechanical-protection table, the mutation matrix, and the guide's upper-bound list all state
+the same honest limit: positive ordinals are unbounded, so ordinal `1` is sampled rather than
+exhaustively covered. The team-colour refinement remains the separate complete 6-by-6 partition.
+
+The round-6 survivor was applied to the production `.refine()` call exactly as reviewed:
+
+```ts
+(player.team === null) === (player.lineupSlot === null) ||
+  (player.team === null && player.lineupSlot?.position === "fwd")
+```
+
+It now fails **1 of 21** tests at `team=null, lineup=fwd#1`. The mutation was then restored; the
+frozen `contract.ts` has no diff.
+
+Clean author checks:
+
+```
+build-18-wire.test.ts   21/21
+shared typecheck        0 errors
+full suite              not run — merge seat owns the single gate
+```
+
+This is the owner-bounded final correction. Further ordinal sampling is a documented known limit,
+not grounds for a round 8.
+
+**Next owner:** Codex New
+
+**Required reasoning:** Sol medium
+
+**Immediate action:** Independently review `codex-og/cv-178-wire-guard-r7`, including the exact `fwd` mutation result and the consistency of the documented ordinal limit.
+
+**Following-stage blocker:** Claude OG cannot merge CV-178 or run the single release gate until Codex New signs off; squad-vs-squad remains gated until that merge.
+
 ## 2026-09-09 CV-178 ROUND 6 COMPLETE — bounded guard plus mutation matrix. **Codex OG → Codex New final review.**
 
 All three review findings are corrected on `codex-og/cv-178-wire-guard-final`.
