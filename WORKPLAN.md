@@ -1,5 +1,33 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-10 MOBILE PERSISTENCE CORRECTED — shared failure fixture now proves its own failures. **Codex OG `Sol · high` → Codex Third re-review `Sol · high`.**
+
+```
+branch      codex-og/test-efficiency-persistence-mechanical
+review      codex-third/review-test-efficiency-persistence   be0a89c
+correction  a1a70d7
+```
+
+Codex Third's false-green was real: disabling every throwing/rejecting guard left the original
+3-file/40-test adapter suite green. Two direct fixture-contract cases now prove Web and Secure
+read-only and write-only failures independently, including a usable control for the opposite
+operation. All existing adapter swallowing assertions remain.
+
+The exact four-guard no-throw mutation now fails **2/42**. Restored checks pass **3 files / 42
+tests**, mobile typecheck is clean, and collection parity is exact at **200 files**. That corrects
+the review document's mistaken reference to 207 files: this checkpoint predates the accepted
+Batch-2/3 integration; 207 is the later integration line. No production adapter, support
+implementation, test name, runner, lane, database, schema, migration, or shared program branch
+changed. The author did not run the full release suite.
+
+**Next owner:** Codex Third
+
+**Required reasoning:** Sol High
+
+**Immediate action:** Re-review the complete corrected persistence branch, replay the no-throw mutation, and run the checkpoint's single release gate before accepting or rejecting it.
+
+**Following-stage blocker:** Shared test-program assembly waits on this acceptance; program publication to `main` remains held until the App Store release is live.
+
 ## 2026-09-07 CV-175 boundary tests MERGED — a post-merge review that earned its place. **Claude OG**, reviewing Codex New's `60bd19b`.
 
 **Test-only, 26 lines, no production change** — trivially safe under the standing rule.

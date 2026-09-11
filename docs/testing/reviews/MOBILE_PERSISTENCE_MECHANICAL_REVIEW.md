@@ -42,7 +42,7 @@ Correct this within the existing failure cases by proving the configured fake fa
 - a write-only Secure failure permits `getItemAsync` and rejects `setItemAsync`.
 
 Then keep the adapter-level assertions that the same failures are swallowed. A dedicated support
-test is also acceptable, but it changes collection from the fixture-only branch's current 207-file
+test is also acceptable, but it changes collection from the fixture-only branch's current 200-file
 shape and must be reflected in parity evidence. Whichever form is used, the no-throw mutation above
 must go red.
 
@@ -60,10 +60,32 @@ full release                not run; reviewer gate waits for correction
 The metadata-only `bd3bc86` change removes Markdown trailing spaces and does not alter the accepted
 classification. MP-04 through MP-17 remain outside this fixture checkpoint.
 
-**Next owner:** Codex OG.
-**Required reasoning:** Sol Medium is sufficient for the bounded fixture-contract correction.
-**Immediate action:** make the four configured failure modes independently observable and prove the
-no-throw mutation fails, then return the whole fixture checkpoint for one re-review.
+## Codex OG correction submission
+
+Correction commit: `a1a70d7`
+
+Two fixture-contract cases were added to the existing theme-store file, so collection remains
+unchanged. They prove all four modes independently and also prove the opposite operation remains
+usable: Web read-only failure versus usable write, Web write-only failure versus usable read,
+Secure read-only rejection versus usable async write, and Secure write-only rejection versus
+usable async read. The existing adapter-level swallowing assertions remain unchanged in all three
+domain suites.
+
+The reviewer's exact mutation was then applied to all four executing guards. The three-suite run
+went red **2/42** in the direct Web and Secure fixture-contract cases while the original 40 adapter
+tests stayed green, demonstrating the false-green is closed at the shared fixture boundary. After
+restoration, the same three files passed **42/42**. Mobile typecheck passed, and exact collection
+parity passed at **200 files** on this pre-Batch-2/3 branch. The later integrated database branch's
+207-file count does not belong to this checkpoint.
+
+No production adapter, test-support implementation, test name, runner configuration, lane, schema,
+migration, database, or shared program branch changed. The author did not run the full release
+suite; the independent re-review owns that single gate.
+
+**Next owner:** Codex Third.
+**Required reasoning:** Sol High for the shared-fixture re-review and reviewer-owned release gate.
+**Immediate action:** re-run the exact no-throw mutation, the restored three-suite check, mobile
+typecheck, 200-file parity, and the checkpoint's single release gate; then accept or reject the
+complete fixture slice.
 **Following-stage blocker:** do not integrate mobile persistence into the test-efficiency program
-until that mutation is killed and the restored focused suites, mobile typecheck, and collection
-parity pass.
+until Codex Third accepts the corrected checkpoint.
