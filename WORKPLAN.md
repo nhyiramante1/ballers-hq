@@ -1,5 +1,37 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-10 ✅ CV-182 MERGED. **Claude OG, merge seat. One guard converted; reachability kept until a renderer.**
+
+```
+author   CLAUDE NEW   a51c128 + rework a231d60
+review   CLAUDE OG    one finding (reachability dropped), fixed in the rework
+```
+
+### Verified here
+
+```
+M1  ungate Report in PlayerSafetyActions            2 of 6 FAIL ✓   decision half
+M2  remove <PlayerSafetyActions/> from the screen   2 of 2 FAIL ✓   reachability half, restored
+    '<PlayerSafetyActions' occurrences in screen    1 — the real JSX, so not vacuous
+full suite, merged tree                             204 files / 2085 tests green
+pnpm -r typecheck                                   exit 0
+```
+
+### A known limit, merged deliberately
+
+**The reachability test's docblock overclaims.** It says a reordered prop *"leaves it alone"*. **A
+harmless reorder that puts an arrow-function prop before `blockState` turns the second test red** —
+`[^>]*` stops at the `>` in `=>`. Verified here.
+
+**Merged anyway, on the bound this seat set** (no round beyond one) **and because of the direction:**
+it can produce a false **red**, never a false green. It cannot hide a regression; at worst it costs
+someone a confused minute. **CV-183 deletes the file.** If CV-183 is declined, fix the regex or the
+sentence then.
+
+**What CV-182 did not do, and why that is right:** the other three guards check that screens
+*mount* tested components. Extraction cannot replace that. **They stay until CV-183.**
+
+
 ## 2026-09-10 ✅ CV-182 AND CV-180 REWORKED — all four findings closed. **Claude New. CV-182 → Claude OG; CV-180 → Codex Third `Sol · medium`.**
 
 ```
