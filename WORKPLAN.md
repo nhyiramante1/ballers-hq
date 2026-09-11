@@ -1,5 +1,73 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-10 ✅ CV-180 BUILT — `claude-new/cv-180-false-signed-out` at `37b260c`. **Claude New → Codex New review, as proposed.**
+
+**The owner said start, which is the word the proposal was waiting on.** Both paths the brief named
+were real. **Neither was fixed alone** — the brief's warning — because both now end at one rule.
+
+### The rule
+
+```ts
+modeAfterSessionCheck('indeterminate', current) === current
+```
+
+**Only an affirmative answer moves the mode.** A timeout, a transport error and a bare 401 are all
+*absences* of an answer, and none of them may decide. The cold-start probe and the 401 re-check are
+the same question asked at different moments, so they share one function rather than two that can
+drift — the shape of the two account-deletion loops that cost four probes to reconcile.
+
+### Path A — the cold start, and the shape that caused it
+
+The probe read `session?.data` and did nothing on `.catch`. **Better Auth answers
+`{ data: null, error }` on a transport failure** — which is exactly "no session" to anything looking
+only at `data`. So a TLS timeout and a genuine sign-out were the same event.
+
+`sessionProbeOutcome` adds the outcome that did not exist, and **checks `error` before `data`**
+because that is the case that was being lost.
+
+**It also never retried**, which is the other half: the person sat on the choices until something
+happened to ask. **Now bounded** — three attempts backing off — because an auth service that is
+genuinely down must not be hammered by every launching app. Out of retries the choices stand but
+**nothing has been decided**, and the next resume asks again.
+
+### Path B — the 401
+
+`sessionExpired` did `setMode(null)` on any 401, so one spurious 401 on resume signed the UI out of
+a live account **without ever consulting the auth service**. It now re-checks, and only an
+affirmative *no session* clears.
+
+**One re-check in flight at a time.** A resume can 401 several background calls at once
+(`OnboardingRedirect`'s `me()`, the push token POST); each asking separately would be a small
+stampede against the service that is already struggling.
+
+**`unauthorizedClearsMode` is untouched** and still suppresses all of this on `/entry` and
+`/sign-in`, where a 401 is the normal state. That was CV-13's finding and it is still correct.
+
+### Mutation matrix, as the brief required
+
+```
+treat an error as signed-out (the shipped bug)      → 2 fail ✓
+treat a thrown probe as signed-out                  → 1 fails ✓
+indeterminate falls through to signed-out           → 2 fail ✓  the invariant
+unbounded retry                                     → 1 fails ✓
+mobile targeted 58 files / 536 tests                  PASS
+mobile typecheck                                      0
+```
+
+### Honest limits
+
+**The pure decisions are tested; the provider wiring is not.** The mobile project has no renderer, so
+a hook's behaviour cannot be exercised — the brief anticipated this and asked for the decision to be
+extracted, which it is. **I did not add a source guard**: five of those have now gone red on harmless
+refactors or turned out dead, and the presentational-extraction answer is the one this board already
+preferred.
+
+**This does not prove the owner's occurrence was either path.** Both are reachable and both were
+wrong; which one he hit is not established, and the evidence the brief asked for — Vercel 401s and
+session rows around his reopen times — is still worth gathering. **CV-177 is worth revisiting in that
+light**: it was closed as an edge incident with no code change, and what it missed is that the app had
+no resilience to one.
+
 ## 2026-09-10 SQUAD VS SQUAD DESIGN → BACK TO CODEX NEW `Sol · high`. **Codex Third held it on five findings. Claude OG, routing.**
 
 ```
