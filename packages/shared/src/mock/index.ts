@@ -407,6 +407,9 @@ function recompute(
   // Falls back to the stored ref rather than inventing one: a match whose squad is missing from
   // state is a broken fixture, and blanking the name here would hide that behind a nameless card.
   const currentSquad = squads.find((squad) => squad.id === match.squad.id);
+  const currentAwaySquad = match.awaySquad
+    ? squads.find((squad) => squad.id === match.awaySquad?.id)
+    : undefined;
 
   return {
     ...match,
@@ -418,6 +421,15 @@ function recompute(
         crest: currentSquad.crest ?? null,
       }
       : match.squad,
+    awaySquad: currentAwaySquad
+      ? {
+        id: currentAwaySquad.id,
+        name: currentAwaySquad.name,
+        timezone: currentAwaySquad.timezone,
+        crest: currentAwaySquad.crest ?? null,
+      }
+      : (match.awaySquad ?? null),
+    opponentResponse: match.opponentResponse ?? null,
     players: match.players.map((player) => {
       const profile = players.find((candidate) => candidate.id === player.userId);
       /**
@@ -428,6 +440,7 @@ function recompute(
        */
       return {
         ...player,
+        squadId: player.squadId ?? null,
         displayName: profile ? footballDisplayName(profile) : player.displayName,
         rating: profile?.rating ?? null,
         jerseyNo: profile ? profile.jerseyNo : (player.jerseyNo ?? null),
@@ -466,6 +479,9 @@ function recompute(
     },
     viewer: {
       ...match.viewer,
+      canManageMatch: match.viewer.canManageMatch ?? false,
+      canRespondForAwaySquad: match.viewer.canRespondForAwaySquad ?? false,
+      canConvertToInSquad: match.viewer.canConvertToInSquad ?? false,
       isHost: match.hostId === currentUserId,
       rsvp: currentPlayer?.rsvp ?? null,
       canCheckIn:
@@ -509,6 +525,8 @@ function summary(match: MatchDetail): MatchSummary {
     slug: match.slug,
     status: match.status,
     squad: match.squad,
+    awaySquad: match.awaySquad ?? null,
+    opponentResponse: match.opponentResponse ?? null,
     hostId: match.hostId,
     venue: match.venue,
     kickoffAt: match.kickoffAt,
@@ -543,6 +561,16 @@ function publicMatch(match: MatchDetail, state: MockState, viewerId: string | nu
     timezone: match.squad.timezone,
     minPlayers: match.minPlayers,
     counts: match.counts,
+    guestSquadChoices: match.awaySquad === null || match.awaySquad === undefined
+      ? []
+      : match.opponentResponse?.status === "accepted"
+        ? [
+          { id: match.squad.id, name: match.squad.name },
+          { id: match.awaySquad.id, name: match.awaySquad.name },
+        ]
+        : match.opponentResponse?.status === "pending"
+          ? [{ id: match.squad.id, name: match.squad.name }]
+          : [],
     players: match.players.map((player) => {
       const profile = player.userId
         ? state.players.find((candidate) => candidate.id === player.userId)

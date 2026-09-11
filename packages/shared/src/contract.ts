@@ -130,6 +130,11 @@ export type TeamColours = z.infer<typeof teamColoursSchema>;
 
 export const matchPlayerSchema = z.object({
   id,
+  /** Persisted home/away identity for squad matches; null for legacy and ordinary matches. */
+  squadId: z.preprocess(
+    (value) => value === undefined ? null : value,
+    id.nullable().optional(),
+  ),
   /** Null for guests and host-added players who have no account yet. */
   userId: id.nullable(),
   displayName: z.string(),
@@ -179,6 +184,19 @@ export type MatchCounts = z.infer<typeof matchCountsSchema>;
 /** Viewer-relative state. Lets the UI render without re-deriving permissions. */
 export const matchViewerSchema = z.object({
   isHost: z.boolean(),
+  /** Additive squad-match capabilities. Older servers safely parse as false. */
+  canManageMatch: z.preprocess(
+    (value) => value === undefined ? false : value,
+    z.boolean().optional(),
+  ),
+  canRespondForAwaySquad: z.preprocess(
+    (value) => value === undefined ? false : value,
+    z.boolean().optional(),
+  ),
+  canConvertToInSquad: z.preprocess(
+    (value) => value === undefined ? false : value,
+    z.boolean().optional(),
+  ),
   /** Match hosts, squad owners, and squad managers may create or revise the lineup. */
   canEditLineup: z.boolean().optional(),
   rsvp: z.enum(RSVP).nullable(),
@@ -308,11 +326,30 @@ export const squadRefSchema = z.object({
 });
 export type SquadRef = z.infer<typeof squadRefSchema>;
 
+export const opponentResponseSchema = z.object({
+  status: z.enum(["pending", "accepted", "declined"]),
+  respondedAt: isoDateTime.nullable(),
+});
+export type OpponentResponse = z.infer<typeof opponentResponseSchema>;
+
+/** Public side choice: names a squad without exposing membership or controller state. */
+export const guestSquadChoiceSchema = z.object({ id, name: z.string() });
+export type GuestSquadChoice = z.infer<typeof guestSquadChoiceSchema>;
+
 export const matchSummarySchema = z.object({
   id,
   slug: z.string(),
   status: z.enum(MATCH_STATUS),
   squad: squadRefSchema,
+  /** Both default to null when an older server sends an ordinary-match payload. */
+  awaySquad: z.preprocess(
+    (value) => value === undefined ? null : value,
+    squadRefSchema.nullable().optional(),
+  ),
+  opponentResponse: z.preprocess(
+    (value) => value === undefined ? null : value,
+    opponentResponseSchema.nullable().optional(),
+  ),
   hostId: id,
   venue: venueSchema,
   kickoffAt: isoDateTime,
@@ -368,6 +405,11 @@ export const publicMatchSchema = z.object({
   timezone: z.string(),
   minPlayers: z.number().int().positive(),
   counts: matchCountsSchema,
+  /** Empty for ordinary/legacy payloads; one pending side or two accepted sides. */
+  guestSquadChoices: z.preprocess(
+    (value) => value === undefined ? [] : value,
+    z.array(guestSquadChoiceSchema).optional(),
+  ),
   players: z.array(
     z.object({
       displayName: z.string(),
@@ -704,9 +746,17 @@ export const createMatchInput = z.object({
 });
 export type CreateMatchInput = z.infer<typeof createMatchInput>;
 
+/** Dedicated route input: an older server rejects the route instead of stripping the opponent. */
+export const createSquadMatchInput = createMatchInput.omit({ squadId: true }).extend({
+  homeSquadId: id,
+  awaySquadId: id,
+});
+export type CreateSquadMatchInput = z.infer<typeof createSquadMatchInput>;
+
 /** `waitlist` is server-assigned only — a client may not request it. */
 export const rsvpInput = z.object({
   rsvp: z.enum(["in", "conditional", "out"]),
+  squadId: id.optional(),
 });
 export type RsvpInput = z.infer<typeof rsvpInput>;
 
@@ -769,11 +819,13 @@ export const guestTapInInput = z.object({
   snapHandle: z.string().trim().min(2).max(40).optional(),
   jerseyNo: z.number().int().min(1).max(99).optional(),
   preferredPosition: z.enum(POSITION).optional(),
+  squadId: id.optional(),
 });
 export type GuestTapInInput = z.infer<typeof guestTapInInput>;
 
 export const addPlayerInput = z.object({
   name: z.string().min(2).max(40),
+  squadId: id.optional(),
 });
 export type AddPlayerInput = z.infer<typeof addPlayerInput>;
 

@@ -1,5 +1,22 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-11 ✅ SQUAD VS SQUAD SLICE 1 IMPLEMENTED — persistence and additive contract await independent review. **Codex New `Sol · high` → Codex Third `Sol · high`.**
+
+`codex-new/svs-slice-1-persistence` now carries the four authorized nullable columns, generated
+migration `0018`, foreign-key/check/index coverage, additive future contract shapes, and mock parity.
+`TEAM_MODE` and the Build 18 baseline are unchanged. Legacy response and request bodies remain valid;
+the three request rules and all three new database constraints each produced an independent red
+mutation before being restored.
+
+Clean evidence: 211-file collection parity; fast lane 184 files / 1,831 tests; serialized disposable
+PGlite lane 27 files / 277 tests; shared and database typechecks; focused Build 18 wire guard green.
+No full release suite, production/shared database, preview, deployment, or Build 18 code was touched.
+Full evidence is in `docs/product/SQUAD_VS_SQUAD_SLICE_1_EVIDENCE.md`.
+
+**Next owner:** Codex Third, Sol high — review the complete slice and, if accepted, merge it only to
+`feature/squad-vs-squad`. **Blocker:** independent acceptance and the release owner's Build 18 gate
+before any later publication, preview exercise, production migration, or `main` integration.
+
 ## 2026-09-10 📮 SQUAD VS SQUAD SLICE 1 DISPATCHED — persistence and contract. **Codex New `Sol · high` → Codex Third `Sol · high`.**
 
 ```

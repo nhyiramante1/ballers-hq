@@ -1,4 +1,5 @@
 import { createFixtureState } from "@campus-ball/shared/mock";
+import { matchDetailSchema } from "@campus-ball/shared/contract";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -54,7 +55,7 @@ describe("save lineup route", () => {
     });
     expect(mocks.get).toHaveBeenCalledWith(matchId, "10000000-0000-4000-8000-000000000001");
     expect(sequence).toEqual(["save:start", "save:settled", "read"]);
-    await expect(response.json()).resolves.toEqual(storedDetail);
+    await expect(response.json()).resolves.toEqual(matchDetailSchema.parse(storedDetail));
   });
 
   it("rejects duplicate player assignments before the service", async () => {
