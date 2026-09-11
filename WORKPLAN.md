@@ -1,5 +1,72 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-10 📮 CV-181 DISPATCHED — build 19 identifies itself. **Owner: yes, with a recurring nudge. Claude New → Codex New `Sol · medium`.**
+
+```
+author   CLAUDE NEW
+review   CODEX NEW     Sol medium   after its CV-180 re-review; already at medium, no switch
+branch   claude-new/cv-181-client-build
+ships    build 19 — both halves must be in the binary; neither can be added to one already shipped
+```
+
+### The owner's decisions
+
+1. **Yes.**
+2. **A recurring nudge on every open once the build is old** — in addition to the hard block.
+   **"Every open" = every launch and every return to the foreground.** Dismissing it hides it for
+   that open only; **it comes back next time.** If that proves naggy, a minimum gap is the owner's
+   call, not the author's.
+
+### Three pieces
+
+**1. Every request carries the build.** `X-Client-Build: <n>` from `http-match-api.ts:137` **and**
+from the auth client — both, or half the traffic stays anonymous.
+
+**The number must be the binary's real build. This is the one silent failure in the item.**
+`eas.json` uses `appVersionSource: "remote"` with `autoIncrement`, so the build number lives in EAS,
+**not in `app.json`** — anything read from JS config can be stale, and a wrong number looks exactly
+like a right one. **`expo-application`'s `nativeBuildVersion` reads `CFBundleVersion` from the
+binary**; it is not installed (only `expo-constants` is). **Adding it is a native dependency — fine
+for build 19, name it in the handoff.** If another source is used, **prove it equals the binary's.**
+
+**2. The server publishes two thresholds, and only the owner can move them.**
+
+```
+CLIENT_MINIMUM_BUILD       below this   -> blocking "Update required" screen
+CLIENT_RECOMMENDED_BUILD   below this   -> the recurring nudge
+unset                      -> 0         -> nothing happens. SHIPS OFF.
+```
+
+**Environment variables, not code** — raising either is a Vercel setting the owner changes
+deliberately. **Unset must mean zero**; the review checks that explicitly, because a gate that
+defaults on locks real people out.
+
+**3. The app checks on every open and fails open.** Fetch the policy; below minimum → the blocking
+screen with the App Store link; below recommended → the nudge; **fetch fails → nothing.** CV-180's
+rule applies unchanged: **a failure is not an answer**, and here it must never become a lockout.
+
+### Boundaries
+
+- **Build 18 is untouched.** No header means build 18, served exactly as today. **The server does
+  not reject requests by build** — the block is the app's own screen, which build 18 cannot show.
+- **`contract.ts` is frozen.** Two numbers do not need the shared contract; keep the schema local to
+  the route and the client. **If it must go in `contract.ts`, ask the owner first.**
+- **The server half is additive** — a new route and an optional header read. It may reach `main`
+  while 18 is in review **only after review**, like everything else.
+
+### Tests and mutation matrix
+
+The decision — *given build, minimum, recommended and a fetch outcome, what shows* — is a pure
+function in `view-models/`. **Mutations that must go red:** unset treated as nonzero; a failed fetch
+blocking; recommended treated as minimum; the nudge suppressed permanently after one dismissal.
+**The foreground trigger is provider wiring and cannot be mounted (CV-183) — say so rather than
+source-guard it.**
+
+**Verification that no test can do:** after the first build-19 TestFlight install, **the owner's
+requests in the Vercel logs must show `X-Client-Build: 19`.** That is the check for the silent
+failure above.
+
+
 ## 2026-09-10 CV-180 RE-REVIEW → CODEX NEW `Sol · medium`. **Codex Third is on the SvS re-review at Sol high. Claude OG, routing.**
 
 ```
