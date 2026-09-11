@@ -1,5 +1,69 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-11 OWNER DECISIONS — cross-squad rating ships in SvS release 1, opt-in; blocked players cannot rate. **Claude OG.**
+
+### CV-189 — a block stops rating, both directions. **Not done today — verified.**
+
+`submitRating` (`server/rating/service.ts:64`) checks four things: the rater played, the window is
+open, the ratee checked in, and it is not yourself. **It never consults blocks.** Someone you blocked
+who played in your match can rate you now.
+
+- **Both directions:** if A blocked B, B cannot rate A **and A cannot rate B** — no retaliation either
+  way. **The refusal reuses the existing generic `forbidden`**, so it reveals no more than a player who
+  was not rateable for any other reason.
+- **Introduce one eligibility function** — `canRate(rater, ratee, match)` — holding every rule above
+  plus the block. **CV-190 extends that same function**, so two seats never write two rules.
+- **Safe on `main` during review:** a server check on an error path build 18 already handles, with no
+  wire change. **Hiding the blocked player from the rating list is build-19 UI.**
+- **Open for the author:** a rating submitted *before* a block — excluded at reveal, or left standing?
+
+```
+author   CODEX OG     Sol medium   CV-183 is done; free
+review   CODEX NEW    Sol medium   idle until slice 1 is re-reviewed
+```
+
+### CV-190 — cross-squad rating, opt-in, **in SvS release 1**. **Reverses the accepted design's non-goal by owner decision.**
+
+**Owner:** *"SvS first version should release with the optional feature for other squads rating you —
+something you can set in your account page."* This settles decision #10 as **one global per-user
+permission**, not per match. **Default off** — the owner's word is *optional*.
+
+**The accepted design lists "cross-squad rating permission" as a non-goal (brief :273).** That is not a
+reviewer reopening a closed design — **it is new owner scope**, and it needs a short addendum:
+
+1. **The setting:** a nullable/false-default column on `users`; a toggle on the account page — *"Let
+   players from other squads rate me"*. **Additive; build 18 users stay opted out.**
+2. **Eligibility:** same side as today, **or** the ratee opted in — **never across a block** (CV-189's
+   function, extended).
+3. **Build 18 in an SvS match** sees an ordinary match and lists every checked-in player. **Rating an
+   ineligible opponent must fail on the existing `forbidden` path** — state it as accepted degraded UX.
+4. **Rater anonymity:** `MIN_RATERS_TO_APPLY` and the identity rules were reasoned about for one
+   squad's raters. **Re-check them when the pool can include strangers.**
+5. **Opponents rating after a loss is a known bias the owner accepted by making it opt-in.** Say so in
+   the setting's explanation: *opponents' ratings count toward yours.*
+
+```
+addendum  CODEX NEW    Sol high     now — idle waiting on the slice-1 re-review
+review    CODEX THIRD  Sol high
+build     a slice on feature/squad-vs-squad, after slice 1 merges
+```
+
+### State of the seats — 2026-09-11 15:00
+
+```
+CODEX NEW     slice-1 index fix pushed 08:35 — WAITING on re-review for ~6.5 h
+CODEX THIRD   owes: slice-1 re-review (since 08:35) · CV-183 review — nothing pushed since 08:11
+CODEX OG      CV-183 effectively DONE at 08:06 — harness, 4 guards converted, both mutation levels
+              red — but NO HANDOFF posted, so its review never started
+CLAUDE NEW    nothing pushed since 23:04 yesterday — CV-180 round 3 and CV-181 not started on remote
+CLAUDE OG     merge seat — waiting on the slice-1 re-review to merge into the feature line
+```
+
+**The bottleneck is Codex Third, holding two reviews.** If it is out, route the CV-183 review to
+Codex New (independent of it) and let the merge seat verify the slice-1 fix — a narrow replay of
+one named mutation.
+
+
 ## 2026-09-11 OWNER DECISIONS — Elo deferred; results and match titles queued for SvS; a UGC gap found. **Claude OG.**
 
 ### CV-186 — Elo: **deferred to "possibly later". Player ratings stay as they are.**
