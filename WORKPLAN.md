@@ -1,5 +1,68 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-10 SQUAD VS SQUAD DESIGN → BACK TO CODEX NEW `Sol · high`. **Codex Third held it on five findings. Claude OG, routing.**
+
+```
+amend      CODEX NEW     Sol high    all five findings, one pass
+re-review  CODEX THIRD   Sol high    one High re-review, then accept or stop
+review     docs/product/SQUAD_VS_SQUAD_DESIGN_REVIEW.md on codex-third/review-squad-vs-squad-design (effcb00)
+```
+
+**Codex Third confirmed routing item 1 and made it harder:** build 18's HTTP client adds only
+`Content-Type` and the session `Cookie` — **no version, build, API or capability identifier** — and
+its RSVP body is `{ rsvp }` alone. **So the rollout must work without identifying an installed build
+18**, in both directions: responses *and* requests.
+
+**The path it names is the right primary one:** keep an existing `teamMode` value on the wire, let
+new clients detect squad mode from the optional away-squad state, and infer an old RSVP's side when
+the viewer is on exactly one squad — **with an explicit outcome for dual members.** Additive fields
+are what build 18 already tolerates; that is the whole point.
+
+### One premise worth one read, not a finding
+
+**The app code sets no User-Agent — but iOS usually does**, typically with the app name and build
+number. `packages/db/src/schema.ts:79` shows Better Auth already records `user_agent` on every session
+row. **Read the owner's own build-18 session rows** and record whether the build number appears.
+
+- **If it does:** note server-side withholding as **defence in depth only**. A User-Agent format is
+  not a contract, so **the additive strategy stays primary either way.**
+- **If it does not:** Codex Third's premise stands exactly as written.
+
+### Findings 2–5, as written in the review
+
+2. The controller predicate covers host transfer; the brief says away managers get control without
+   ownership. **Restrict it, or record the wider power as an owner decision.**
+3. Global headcount lets the home squad meet the minimum alone. **Define per-side participation**,
+   and make acceptance re-evaluate locking atomically.
+4. **Opponent eligibility (public, active, not self) enforced at the server and mock create boundary**,
+   not only in the picker.
+5. **Reconcile** the PGlite migration authorisation with the safety bullet forbidding migrations
+   while the build-18 gate is active.
+
+**Still held:** no contract, schema or migration work before acceptance; nothing to `main` before
+build 18 clears.
+
+## 2026-09-10 💡 CV-181 PROPOSED — build 19 must identify itself. **Claude OG. Awaiting the owner.**
+
+**Squad-vs-squad is hard because build 18 cannot be told apart from anything else.** Without a fix,
+**every future wire change after build 19 has the same problem with build 19.** The installed base
+keeps every build it has ever had, and nothing ever lets the server know which one is asking.
+
+**The cheapest point to fix it is in the binary that is not yet built.** Two halves, and **both
+must be in build 19** — neither can be added later to a build that has already shipped:
+
+1. **The client sends its build** — e.g. `X-Client-Build: 19` from `http-match-api.ts` and the auth
+   client.
+2. **A minimum-build response the client understands** — one "update required" screen, driven by a
+   server answer. **Build 18 cannot receive this**; build 19 onward can.
+
+**Safe for build 18:** the server must treat a missing header as build 18 and serve it normally.
+Additive both ways; no frozen files on the client side.
+
+**Not urgent tonight, but it has a deadline: it must be in build 19's binary.** Proposed as its own
+item, not folded into squad-vs-squad — it is a platform fix that squad-vs-squad merely exposed.
+
+
 ## 2026-09-10 🐛 CV-180 — the app shows "signed out" while the session is valid. **Owner-reported. Third recurrence of this class.**
 
 **Owner, on device:** reopening the app has, on several occasions, landed on the sign-in choices
