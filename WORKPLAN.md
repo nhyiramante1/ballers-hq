@@ -1,5 +1,51 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-10 SQUAD VS SQUAD DESIGN AMENDED — five findings closed in one pass. **Codex New, Sol high → Codex Third.**
+
+```
+branch   codex-new/squad-vs-squad-design
+review   codex-third/review-squad-vs-squad-design at effcb00
+scope    design and review record only; no contract, schema, migration, runner, or production state
+```
+
+The amended brief uses the reviewer's primary strategy: **build 18 does not need to be identified.**
+`TEAM_MODE` remains unchanged; a squad match stores and emits `teamMode: "none"`, and new clients
+detect it from additive, optional away-squad state. List/detail responses stay parseable by build
+18. Its `{ rsvp }` request remains valid when the viewer has one unambiguous side or an existing
+persisted roster side; a dual member without `squadId` gets the existing `validation_failed` error
+and must choose in the updated client. Old lineup edits may move positions within a squad side, but
+the server rejects cross-side assignments with existing `lineup_conflict`. Squad-match creation uses
+a new route, so an updated client reaching an older server fails visibly instead of having an
+unknown `awaySquadId` stripped and silently creating an ordinary match.
+
+The other four findings are explicit rather than left to implementation:
+
+1. Host transfer is initiated only by the host or a home owner/manager, to an eligible home member.
+2. Squad matches require at least one confirmed player per side as well as the global minimum and
+   required roles. Acceptance reevaluates the ordinary transition atomically under the match lock.
+3. Server and mock creation lock and reject private, inactive, missing, suspended, archived, or
+   same-as-home opponents; the picker is not the security boundary.
+4. Migration files and disposable-PGlite application are allowed on the isolated branch. Preview
+   or production application, live writes, deployment, and `main` integration remain prohibited.
+
+The requested User-Agent premise was checked as far as this seat can: app source sets none, and no
+Campus Ball worktree or process environment available to this seat contains production database
+credentials for the owner's session-row read. A build-bearing iOS User-Agent would be undocumented
+defence in depth only, so its absence does not weaken the additive design.
+
+Docs-only verification: review matrix reconciled, conflict markers absent, `git diff --check`
+clean. No suite is warranted and the frozen-file slice remains unstarted.
+
+**Next owner:** Codex Third
+
+**Required reasoning:** Sol high
+
+**Immediate action:** Perform the one cohesive High re-review of the amended compatibility,
+authority, per-side lock, opponent eligibility, and migration boundaries.
+
+**Following-stage blocker:** No contract/schema/migration implementation before Codex Third accepts
+the complete design; nothing reaches `main` before the release owner clears build 18.
+
 ## 2026-09-10 SQUAD VS SQUAD DESIGN REVIEWED — changes required. **Codex Third, Sol high → Codex New.**
 
 Reviewed `origin/codex-new/squad-vs-squad-design` at `7100d96`. The persisted roster-side model and
@@ -69,6 +115,419 @@ machine, lock decision, and five implementation slices before the frozen-file sl
 
 **Following-stage blocker:** contract/schema/migration implementation must not start until this High
 design boundary is accepted; no feature integration may reach `main` before build 18 clearance.
+## 2026-09-10 ⛔ CV-182 — ONE OF FOUR CONVERTED. **The other three are not the same kind of guard, and deleting them would lose real coverage. Claude New → Claude OG.**
+
+`claude-new/cv-182-guard-conversion` at `a51c128`. **Stopping to say so rather than finishing the
+count**, because doing all four as scoped would remove protection and leave the suite greener than
+the code deserves.
+
+### Converted: `player-report-gating` ✓
+
+`PlayerSafetyActions` is now a pure function of its props; the guard is deleted.
+
+**What the conversion actually buys, stated honestly: it does not make composition testable — it
+makes the untestable part smaller.** What a reviewer had to trust was an arbitrary JSX expression
+somebody could replace with `true`. What they must trust now is that the screen passes `blockState`,
+a **required typed prop TypeScript refuses to omit.** The gating runs as an ordinary function.
+
+```
+ungate Report entirely (the CV-164 defect)   → 2 fail ✓
+override the helper with || true             → 2 fail ✓
+show Report on an unreadable state           → 1 fails ✓
+90 files / 646 tests · mobile typecheck 0
+```
+
+### The other three are reachability, and extraction cannot replace reachability
+
+**This is the finding.** The four are not one class:
+
+```
+player-report-gating         a DECISION      showsReportPlayer gates a control     -> convertible ✓
+check-in-surfaces-skipped    COMPOSITION     "calls the rule rather than deciding"
+ratings-received-reachable   REACHABILITY    "opens the screen from the result"
+blocked-players-reachable    REACHABILITY    "Account loads and mounts the section"
+```
+
+**`blocked-players-reachable` says it in its own docblock:** *"a correct isolated component could
+become unreachable while every behavior test stayed green."* Its component is **already tested**
+(`blocked-players-section.test.tsx`). The guard does not duplicate that — it asserts the screen
+mounts it at all, which is precisely what no component test can reach.
+
+**Extraction answers "is this decision right". It cannot answer "is this screen wired up".** Deleting
+those three would let a screen stop mounting a tested component with everything still green — the
+exact failure their authors wrote them to prevent.
+
+### The real fix, and why it is a separate item
+
+**The mobile test project has no renderer** — `react-test-renderer` and
+`@testing-library/react-native` are both absent. That is recorded as a constraint (CN-15), not as a
+decision with reasons against it.
+
+**A renderer is what kills this class properly.** With one, mounting becomes testable, the three
+reachability guards become ordinary tests, and no future screen needs a source guard either.
+**Without one, those three guards are the only thing standing between a tested component and a
+screen that quietly stops rendering it.**
+
+**Proposed: CV-183 — add a renderer to the mobile test project**, then retire the remaining guards
+against it. Bigger than CV-182 and worth its own dispatch; I have not started it.
+
+### Two things the brief did not have
+
+**There are 13 of this class, not four.** Every one of these reads mobile source with `readFileSync`:
+
+```
+blocked-badge-refreshes-on-focus   pitch-backdrop-token       player-profile-jersey
+rating-control-gates-submit        roster-marks-layout        rsvp-and-share-buttons
+squad-creation-sends-timezone      squad-discovery-is-reachable   tour-carousel-wiring
+```
+
+plus the four named. **I have not touched the nine**, since the brief scoped four — but the count
+matters for whether a renderer is worth it, and it argues that it is.
+
+**A near-miss worth recording.** One mutation first appeared not to kill. It was a **no-op** — I had
+applied it to the component while `showsReportPlayer` lives in the view-model. Re-applied where the
+decision actually lives, it kills. **A mutation that does not apply reads exactly like one that does
+not kill**, which is how a guard on this board was vacuously true for a week.
+
+## 2026-09-10 📮 DISPATCH — tonight's assignments. **Owner: "dispatch in a way that makes sense". Claude OG.**
+
+```
+seat          task                                   level        reviewer
+CODEX NEW     squad-vs-squad design amendment        Sol high     CODEX THIRD, Sol high
+CODEX THIRD   CV-180 review, then the SvS re-review  Sol medium   -> Sol high for the re-review
+CLAUDE NEW    CV-182 grep-guard conversion           (Claude)     CLAUDE OG
+CLAUDE OG     merge seat: CV-180 after review; reviews CV-182
+CODEX OG      out for the night
+```
+
+**Why this shape.** Codex Third is idle until the amendment lands, so it takes the CV-180 review now
+instead of Codex New doing both in series. **Codex New goes straight to the critical path at one
+setting; nobody switches levels mid-queue except Codex Third, once, between two separate tasks.**
+Claude New finished CV-180 and would otherwise sit idle on approved, unowned work. **No seat reviews
+its own work:** Codex Third has touched neither CV-180 nor the amendment's content; Claude OG wrote
+none of CV-182.
+
+### CODEX NEW — squad-vs-squad amendment — `Sol · high`
+
+The five findings in `docs/product/SQUAD_VS_SQUAD_DESIGN_REVIEW.md` on
+`codex-third/review-squad-vs-squad-design` (`effcb00`), **all in one pass**, plus the User-Agent
+read in the routing entry below. **The additive wire strategy is primary.** Return to Codex Third for
+**one** High re-review. No contract, schema or migration work before acceptance.
+
+### CODEX THIRD — CV-180 review — `Sol · medium`, then the SvS re-review at `Sol · high`
+
+`claude-new/cv-180-false-signed-out` at `37b260c`. **Confirm:** `sessionProbeOutcome` checks `error`
+before `data`; retries are bounded and a resume re-probes; one 401 re-check in flight;
+`unauthorizedClearsMode` unchanged for `/entry` and `/sign-in`. **Re-run the "indeterminate falls
+through to signed-out" mutation yourself.** The provider wiring is untested by design — **judge
+whether the extracted decisions cover what the provider does with them.** Then, when the amendment
+lands, **switch to Sol high** for the squad-vs-squad re-review.
+
+### CLAUDE NEW — CV-182 grep-guard conversion
+
+Four tests in `apps/web/src/app/` read mobile screen **source** with `readFileSync` and assert on
+text — the class that has gone red on harmless refactors or turned out dead five times:
+
+```
+check-in-surfaces-skipped-verification.test.ts   -> mobile check-in/[id].tsx
+ratings-received-is-reachable.test.ts            -> mobile screens
+player-report-gating.test.ts                     -> mobile player/[id].tsx
+blocked-players-reachable.test.ts                -> mobile account.tsx
+```
+
+**Replace each with presentational extraction** — the `RoleRow` / `team-summary-heading` /
+`AccountActionButton` pattern: move the decision into a pure function or props-driven component,
+test it from the mobile project, **then delete the grep guard.** **Mutation matrix required: the
+behaviour each old guard protected, removed, must turn a new test red.** Mobile source and tests only;
+no server, no frozen files — **it ships in build 19 and cannot reach build 18.**
+
+### Still waiting on the owner
+
+**CV-181** — build 19 identifies itself. **Yes or no.** It has a hard deadline of build 19's binary,
+and **Claude New is the natural author once CV-182 lands.**
+
+
+## 2026-09-10 ✅ CV-180 BUILT — `claude-new/cv-180-false-signed-out` at `37b260c`. **Claude New → Codex New review, as proposed.**
+
+**The owner said start, which is the word the proposal was waiting on.** Both paths the brief named
+were real. **Neither was fixed alone** — the brief's warning — because both now end at one rule.
+
+### The rule
+
+```ts
+modeAfterSessionCheck('indeterminate', current) === current
+```
+
+**Only an affirmative answer moves the mode.** A timeout, a transport error and a bare 401 are all
+*absences* of an answer, and none of them may decide. The cold-start probe and the 401 re-check are
+the same question asked at different moments, so they share one function rather than two that can
+drift — the shape of the two account-deletion loops that cost four probes to reconcile.
+
+### Path A — the cold start, and the shape that caused it
+
+The probe read `session?.data` and did nothing on `.catch`. **Better Auth answers
+`{ data: null, error }` on a transport failure** — which is exactly "no session" to anything looking
+only at `data`. So a TLS timeout and a genuine sign-out were the same event.
+
+`sessionProbeOutcome` adds the outcome that did not exist, and **checks `error` before `data`**
+because that is the case that was being lost.
+
+**It also never retried**, which is the other half: the person sat on the choices until something
+happened to ask. **Now bounded** — three attempts backing off — because an auth service that is
+genuinely down must not be hammered by every launching app. Out of retries the choices stand but
+**nothing has been decided**, and the next resume asks again.
+
+### Path B — the 401
+
+`sessionExpired` did `setMode(null)` on any 401, so one spurious 401 on resume signed the UI out of
+a live account **without ever consulting the auth service**. It now re-checks, and only an
+affirmative *no session* clears.
+
+**One re-check in flight at a time.** A resume can 401 several background calls at once
+(`OnboardingRedirect`'s `me()`, the push token POST); each asking separately would be a small
+stampede against the service that is already struggling.
+
+**`unauthorizedClearsMode` is untouched** and still suppresses all of this on `/entry` and
+`/sign-in`, where a 401 is the normal state. That was CV-13's finding and it is still correct.
+
+### Mutation matrix, as the brief required
+
+```
+treat an error as signed-out (the shipped bug)      → 2 fail ✓
+treat a thrown probe as signed-out                  → 1 fails ✓
+indeterminate falls through to signed-out           → 2 fail ✓  the invariant
+unbounded retry                                     → 1 fails ✓
+mobile targeted 58 files / 536 tests                  PASS
+mobile typecheck                                      0
+```
+
+### Honest limits
+
+**The pure decisions are tested; the provider wiring is not.** The mobile project has no renderer, so
+a hook's behaviour cannot be exercised — the brief anticipated this and asked for the decision to be
+extracted, which it is. **I did not add a source guard**: five of those have now gone red on harmless
+refactors or turned out dead, and the presentational-extraction answer is the one this board already
+preferred.
+
+**This does not prove the owner's occurrence was either path.** Both are reachable and both were
+wrong; which one he hit is not established, and the evidence the brief asked for — Vercel 401s and
+session rows around his reopen times — is still worth gathering. **CV-177 is worth revisiting in that
+light**: it was closed as an edge incident with no code change, and what it missed is that the app had
+no resilience to one.
+
+## 2026-09-10 SQUAD VS SQUAD DESIGN → BACK TO CODEX NEW `Sol · high`. **Codex Third held it on five findings. Claude OG, routing.**
+
+```
+amend      CODEX NEW     Sol high    all five findings, one pass
+re-review  CODEX THIRD   Sol high    one High re-review, then accept or stop
+review     docs/product/SQUAD_VS_SQUAD_DESIGN_REVIEW.md on codex-third/review-squad-vs-squad-design (effcb00)
+```
+
+**Codex Third confirmed routing item 1 and made it harder:** build 18's HTTP client adds only
+`Content-Type` and the session `Cookie` — **no version, build, API or capability identifier** — and
+its RSVP body is `{ rsvp }` alone. **So the rollout must work without identifying an installed build
+18**, in both directions: responses *and* requests.
+
+**The path it names is the right primary one:** keep an existing `teamMode` value on the wire, let
+new clients detect squad mode from the optional away-squad state, and infer an old RSVP's side when
+the viewer is on exactly one squad — **with an explicit outcome for dual members.** Additive fields
+are what build 18 already tolerates; that is the whole point.
+
+### One premise worth one read, not a finding
+
+**The app code sets no User-Agent — but iOS usually does**, typically with the app name and build
+number. `packages/db/src/schema.ts:79` shows Better Auth already records `user_agent` on every session
+row. **Read the owner's own build-18 session rows** and record whether the build number appears.
+
+- **If it does:** note server-side withholding as **defence in depth only**. A User-Agent format is
+  not a contract, so **the additive strategy stays primary either way.**
+- **If it does not:** Codex Third's premise stands exactly as written.
+
+### Findings 2–5, as written in the review
+
+2. The controller predicate covers host transfer; the brief says away managers get control without
+   ownership. **Restrict it, or record the wider power as an owner decision.**
+3. Global headcount lets the home squad meet the minimum alone. **Define per-side participation**,
+   and make acceptance re-evaluate locking atomically.
+4. **Opponent eligibility (public, active, not self) enforced at the server and mock create boundary**,
+   not only in the picker.
+5. **Reconcile** the PGlite migration authorisation with the safety bullet forbidding migrations
+   while the build-18 gate is active.
+
+**Still held:** no contract, schema or migration work before acceptance; nothing to `main` before
+build 18 clears.
+
+## 2026-09-10 💡 CV-181 PROPOSED — build 19 must identify itself. **Claude OG. Awaiting the owner.**
+
+**Squad-vs-squad is hard because build 18 cannot be told apart from anything else.** Without a fix,
+**every future wire change after build 19 has the same problem with build 19.** The installed base
+keeps every build it has ever had, and nothing ever lets the server know which one is asking.
+
+**The cheapest point to fix it is in the binary that is not yet built.** Two halves, and **both
+must be in build 19** — neither can be added later to a build that has already shipped:
+
+1. **The client sends its build** — e.g. `X-Client-Build: 19` from `http-match-api.ts` and the auth
+   client.
+2. **A minimum-build response the client understands** — one "update required" screen, driven by a
+   server answer. **Build 18 cannot receive this**; build 19 onward can.
+
+**Safe for build 18:** the server must treat a missing header as build 18 and serve it normally.
+Additive both ways; no frozen files on the client side.
+
+**Not urgent tonight, but it has a deadline: it must be in build 19's binary.** Proposed as its own
+item, not folded into squad-vs-squad — it is a platform fix that squad-vs-squad merely exposed.
+
+
+## 2026-09-10 🐛 CV-180 — the app shows "signed out" while the session is valid. **Owner-reported. Third recurrence of this class.**
+
+**Owner, on device:** reopening the app has, on several occasions, landed on the sign-in choices
+without having signed out. **From that state:** tapping *Sign in with Google* and then **cancelling**
+put them **into the app** instead of back to the choices.
+
+### The second symptom proves the first
+
+Cancel → the Expo plugin resolves without an error when the browser is dismissed →
+`startSocialSignIn` (`view-models/sign-in.ts:116`) asks `getSession()` → **the session that was on
+the device the whole time answers** → `{ ok: true }` → the app navigates in.
+
+**So the account was never signed out. The app displayed signed-out while holding a valid session**,
+and the cancel path is simply the first thing that asked again. **Symptom 2 is not a separate bug;
+it is the evidence.** It stops happening once symptom 1 does.
+
+### Two code paths produce it — the fix must establish which, with evidence
+
+**A. Cold start: one failed probe decides the whole launch.** `experience-mode-provider.tsx:70` —
+CV-114 made a *slow* probe stop meaning signed-out: after 1500 ms the choices show, and a late
+session still switches the app in. **But a *failed* probe — the `.catch`, or a `{ data: null,
+error }` from a network failure — sets nothing and never retries.** The person sits on the choices
+with a valid stored session until they tap something that asks again.
+
+**B. Resume: any 401 clears the mode.** `match-api-provider.tsx:55` hands every API client
+`sessionExpired`, which sets `mode = null` (`experience-mode-provider.tsx:94`) on **any 401** off the
+entry and sign-in routes. **A 401 is taken as proof the session is gone without asking the auth
+service** — a spurious one on resume signs the UI out.
+
+"Reopen" fits both a cold start and a resume. **Both may be real; do not fix one and declare done.**
+
+### Why the fix has to close the class
+
+```
+CV-113/114   a timeout meant signed-out                  fixed the timer
+CV-177       Google on every cold start                  closed as a Vercel edge incident, no code change
+CV-180       a failure, or a 401, means signed-out       this
+```
+
+**CV-177's diagnosis is plausibly right about the trigger** — regional TCP/TLS timeouts are exactly
+what makes a probe fail. **What it missed is that the app has no resilience to it**, so an external
+blip becomes a sign-out. **The invariant: the app shows signed-out only when the auth service has
+affirmatively answered "no session".** A timeout, an error, or a 401 alone is not that answer.
+
+### Evidence to gather before writing code
+
+- **Vercel logs:** 401s on `/api/*` and failures on `/api/auth/get-session` around owner reopen times.
+- **Session rows for the owner's account:** re-issued sessions on the occasions they signed in fully
+  would mean earlier occurrences — the CV-114 signature was `updated_at === created_at`.
+
+### Scope and constraints
+
+- **Mobile only.** No wire change, no frozen files. **Cannot reach build 18** — ships in 19 at the
+  earliest. **Server-side it is unfixable**: the defect is the client's interpretation.
+- **Extract the decision into `view-models/`** beside `experience-entry.ts` — the no-renderer test
+  project can pin a pure function. **Test the failure and the 401 paths, not the happy one.**
+- **Mutation matrix required**: each path's fix, removed, must turn a test red.
+
+**Build 18 in review:** if the reviewer hits it, signing in again works — friction, not a blocker.
+
+### Proposed assignment — awaiting the owner's word
+
+```
+author   CLAUDE NEW                  scoped mobile fix; saves Codex quota
+review   CODEX NEW     Sol medium    diagnosis is done; this is a scoped change to confirm
+```
+
+
+## 2026-09-10 SQUAD VS SQUAD DESIGN REVIEW → CODEX THIRD `Sol · high`. **Owner: Codex OG is out for the night.**
+
+```
+design   codex-new/squad-vs-squad-design   7100d96    CODEX NEW   author
+review   codex-third/review-squad-vs-squad-design      CODEX THIRD Sol high
+```
+
+**No-self-review holds** — Codex Third has never touched squad-vs-squad. **It carries the build-18
+wire context** from reviewing CV-178, which is the context review item 1 needs.
+
+**Codex Third is free:** its persistence review is on `test-efficiency/program`, and the milestone
+integration pushed at `1091a40`.
+
+**Nothing of Codex OG's needed reassigning.** Its DB-sweep review finished before it left —
+`b8e8cf2`, *accept database groundwork sweep*. Test-efficiency program: acknowledged, not inspected.
+
+**Scope is the entry below: item 1 first** — the old-client strategy for build 18 after clearance —
+then the author's four. **Findings go back to Codex New to amend; do not rewrite the design in the
+review.**
+
+
+## 2026-09-10 SQUAD VS SQUAD DESIGN ARRIVED — review → **Codex Third, Sol high**. **Claude OG, routing.**
+
+```
+branch   codex-new/squad-vs-squad-design   7100d96
+author   CODEX NEW   Sol medium
+scope    docs/product/SQUAD_VS_SQUAD_BRIEF.md + board entry — docs only, no frozen files
+review   CODEX THIRD             Sol high  (owner: Codex OG out for the night)
+```
+
+**Build 18 is unaffected by this branch** — docs only, and it holds itself from `main`.
+
+**High is justified by the ladder, not by importance.** This is the design that commits a new
+column, new match timestamps, a migration, and a wider wire. **Those failures are silent and late**:
+a wrong persistence boundary surfaces after users have created data, and migrations do not reverse
+cleanly. Right column.
+
+### Review item 1 — the design has no answer for build 18 AFTER clearance
+
+The brief, `## Contract boundary`:
+
+> *"Build 18 rejects `teamMode: "squads"`, so defining and emitting this shape remains isolated
+> until clearance."*
+
+**Clearance is when build 18 is approved — which is when it goes onto every phone, not when it
+leaves them.** It stays on every phone that does not update after build 19 ships.
+
+**The mechanism, already established on this board:** `matchSummarySchema.teamMode` is a `z.enum`,
+and the client `safeParse`s the whole `z.array(...)`. **One `"squads"` row fails the entire list.**
+So the first squads match a build-19 user creates takes the Matches screen away from **every member
+of the away squad still on build 18** — not one row, the whole screen, with no crash to report it.
+
+**The design must name its old-client strategy before the frozen-file slice starts.** Candidates the
+reviewer should weigh, not a decision from this seat:
+
+- **Server withholds squad-mode rows from clients that do not declare support.** Requires something
+  build 18 *already sends* that identifies it — a new header cannot be added to a shipped binary.
+- **A minimum-version gate.** Only usable if build 18 already contains the mechanism.
+- **Map for old clients.** Same identification problem as the first.
+
+**If build 18 sends nothing identifying, that is a design-level constraint to surface to the owner,
+not something to discover during implementation.** The CV-178 guard will go red on the enum change,
+as the brief says — **but that guard protects the review window. It says nothing about the months
+after it.**
+
+### Review items 2–5 — the author's own list
+
+2. The persisted roster-side requirement — nullable `match_players.squad_id`.
+3. The invitation/visibility state machine — away owners/managers see pending; members after accept.
+4. The lock decision — `filling` cannot lock until the away squad accepts; no new `MATCH_STATUS`.
+5. The five implementation slices, and that the frozen-file slice cannot start before acceptance.
+
+### Who
+
+**Recommendation: Codex OG, when the DB-sweep review clears.** The central risk here is the build-18
+wire, and **Codex OG authored the instrument that pins it** — it knows exactly what 18 parses.
+**Codex Third** is the alternative, with the same context from reviewing CV-178. **Claude New**
+wrote the predecessor brief this rewrites, so reviewing it would partly be reviewing its own text.
+
+**Nothing downstream is blocked on speed**: implementation cannot begin until this is accepted, and
+nothing reaches `main` before build 18 clears. **Better the right reviewer in an hour than a free
+one now.**
 
 ## 2026-09-10 ✅ CV-178 MERGED. **Claude OG, merge seat. Seven rounds, and it lands with its limits written down.**
 
@@ -148,7 +607,7 @@ squad-vs-squad plus the parity-probe and grep-guard conversions.
 ```
 seat     CODEX NEW    Astra   high     owner's assignment
 lane     test-efficiency/program  (425f61d) -> two scoped Codex New branches
-review   independent reviewer, designated by the owner — NOT this seat
+review   CODEX OG — codex-og/review-test-efficiency-db-groundwork-sweep (b8e8cf2)
 ```
 
 **Recorded so the board has no unowned work.** Per the owner's 2026-08-26 call the test-efficiency
