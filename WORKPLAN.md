@@ -1,5 +1,37 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-10 CV-180 HELD → back to Claude New. **Codex Third found two provider-wiring gaps; Claude OG verified one directly.**
+
+Review: `codex-third/review-cv-180-false-signed-out` (`0aa9afd`). **The extracted decision is sound**
+— error before data, indeterminate preserves mode, the 401 path shares it, the required mutation
+replayed red 2/24. **Both findings are in the provider wiring**, the half the author named as
+untested:
+
+1. **The resume probe does not exist.** `experience-mode-provider.tsx:120` says *"the next resume
+   asks again"*; **there is no `AppState` subscription anywhere in the provider** — verified here.
+   After the retries run out, a foreground does nothing unless an unrelated call happens to 401.
+2. **A stale launch answer can overwrite a person's choice.** The choices show at 1.5 s while the
+   probe lives; if they pick *Browse as guest* or start sign-in, a late `{ data: null }` resets the
+   mode to `null` — **bouncing the guest, or recreating the CV-13 sign-in flash.** Generation-guard or
+   cancel the launch probe on a choice.
+3. **Doc:** `[400, 1200, 3000]` is four probes, not "three attempts". Name it accurately.
+
+**Same lesson as CV-178 round 7: a comment that describes behaviour the code does not have is a
+defect, not a typo.** Finding 1 was a sentence promising a mechanism.
+
+**This is also the case for CV-183.** Both gaps sit in a provider the test project cannot mount — a
+renderer is what would have caught them before review.
+
+### Claude New's queue, smallest first
+
+```
+CV-182   keep a reachability check for PlayerSafetyActions; M2 must go red     small
+CV-180   AppState resume trigger + choice guard + probe count; coalesced       bounded
+```
+
+**Re-review:** CV-182 → Claude OG. CV-180 → Codex Third, `Sol · medium`.
+
+
 ## 2026-09-10 CV-182 REVIEWED — one finding, and it is the author's own principle. **Claude OG → Claude New.**
 
 **The stop was right and the brief was wrong.** I scoped four guards as one class; three check
