@@ -1,5 +1,73 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-10 🐛 CV-180 — the app shows "signed out" while the session is valid. **Owner-reported. Third recurrence of this class.**
+
+**Owner, on device:** reopening the app has, on several occasions, landed on the sign-in choices
+without having signed out. **From that state:** tapping *Sign in with Google* and then **cancelling**
+put them **into the app** instead of back to the choices.
+
+### The second symptom proves the first
+
+Cancel → the Expo plugin resolves without an error when the browser is dismissed →
+`startSocialSignIn` (`view-models/sign-in.ts:116`) asks `getSession()` → **the session that was on
+the device the whole time answers** → `{ ok: true }` → the app navigates in.
+
+**So the account was never signed out. The app displayed signed-out while holding a valid session**,
+and the cancel path is simply the first thing that asked again. **Symptom 2 is not a separate bug;
+it is the evidence.** It stops happening once symptom 1 does.
+
+### Two code paths produce it — the fix must establish which, with evidence
+
+**A. Cold start: one failed probe decides the whole launch.** `experience-mode-provider.tsx:70` —
+CV-114 made a *slow* probe stop meaning signed-out: after 1500 ms the choices show, and a late
+session still switches the app in. **But a *failed* probe — the `.catch`, or a `{ data: null,
+error }` from a network failure — sets nothing and never retries.** The person sits on the choices
+with a valid stored session until they tap something that asks again.
+
+**B. Resume: any 401 clears the mode.** `match-api-provider.tsx:55` hands every API client
+`sessionExpired`, which sets `mode = null` (`experience-mode-provider.tsx:94`) on **any 401** off the
+entry and sign-in routes. **A 401 is taken as proof the session is gone without asking the auth
+service** — a spurious one on resume signs the UI out.
+
+"Reopen" fits both a cold start and a resume. **Both may be real; do not fix one and declare done.**
+
+### Why the fix has to close the class
+
+```
+CV-113/114   a timeout meant signed-out                  fixed the timer
+CV-177       Google on every cold start                  closed as a Vercel edge incident, no code change
+CV-180       a failure, or a 401, means signed-out       this
+```
+
+**CV-177's diagnosis is plausibly right about the trigger** — regional TCP/TLS timeouts are exactly
+what makes a probe fail. **What it missed is that the app has no resilience to it**, so an external
+blip becomes a sign-out. **The invariant: the app shows signed-out only when the auth service has
+affirmatively answered "no session".** A timeout, an error, or a 401 alone is not that answer.
+
+### Evidence to gather before writing code
+
+- **Vercel logs:** 401s on `/api/*` and failures on `/api/auth/get-session` around owner reopen times.
+- **Session rows for the owner's account:** re-issued sessions on the occasions they signed in fully
+  would mean earlier occurrences — the CV-114 signature was `updated_at === created_at`.
+
+### Scope and constraints
+
+- **Mobile only.** No wire change, no frozen files. **Cannot reach build 18** — ships in 19 at the
+  earliest. **Server-side it is unfixable**: the defect is the client's interpretation.
+- **Extract the decision into `view-models/`** beside `experience-entry.ts` — the no-renderer test
+  project can pin a pure function. **Test the failure and the 401 paths, not the happy one.**
+- **Mutation matrix required**: each path's fix, removed, must turn a test red.
+
+**Build 18 in review:** if the reviewer hits it, signing in again works — friction, not a blocker.
+
+### Proposed assignment — awaiting the owner's word
+
+```
+author   CLAUDE NEW                  scoped mobile fix; saves Codex quota
+review   CODEX NEW     Sol medium    diagnosis is done; this is a scoped change to confirm
+```
+
+
 ## 2026-09-10 SQUAD VS SQUAD DESIGN REVIEW → CODEX THIRD `Sol · high`. **Owner: Codex OG is out for the night.**
 
 ```
