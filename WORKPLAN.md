@@ -1,5 +1,60 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-10 TEST-EFFICIENCY → MAIN: **safe for build 18 on the evidence. Awaiting the owner's go.** Plus the screens queue. **Claude OG.**
+
+**Owner:** merge the test-efficiency program to `main` if there is no real server-side risk to build
+18, then make mobile screens testable, then proceed. **The program's own report recommends waiting.**
+
+### The question is not "does `main` redeploy" — it is "does the server change"
+
+**Every board commit today redeployed production** — roughly twenty of them, plus CV-182's mobile
+merge. **A redeploy of identical server inputs is not a risk to build 18.** So the test is whether
+this merge changes what `apps/web` is built from. **Checked, not assumed:**
+
+```
+non-test files the program changes      package.json (scripts only) · scripts/*.mjs · a benchmark config
+dependencies / devDependencies           unchanged
+pnpm-lock.yaml                           unchanged
+apps/web non-test source / next config   none
+Vercel preview of the program tip        1091a40  SUCCESS
+```
+
+**The server built after this merge is built from the same source and the same dependencies as the
+one serving build 18 now.** The report's concern — a push to `main` redeploys — is true, and applies
+equally to every board commit this seat has made during the review.
+
+### Where the report is right, and what the merge must include
+
+**Its sequence is correct:** merge current `main` into the program in isolation, resolve the one
+`WORKPLAN.md` conflict, run the final gate, then merge to `main`. Two additions:
+
+1. **Confirm `build-18-wire.test.ts` runs in the merged tree.** It lands in `packages-fast` by
+   glob; prove it, since it is the guard for exactly this window.
+2. **Retire the `--no-file-parallelism` rule, explicitly.** The program moves database tests into a
+   `database` project with `maxWorkers: 1` — **that config now does what the flag did.** Until the
+   board says so, seats keep using the flag: **safe, but it throws away the speed the merge buys.**
+   The new commands: `pnpm test:fast` for authors, `pnpm test:release` for the merge seat.
+
+**Executor: Claude OG, merge seat** — no Codex quota, and Codex OG is out. **On the owner's go.**
+
+### Screens — Claude New, **tomorrow or Saturday, not tonight**
+
+```
+CV-184   formation screen: greyed-out shirt at every valid drop slot, lighting as a player is
+         dragged over it — replacing the insertion bar
+CV-185   the match-calling screen, designed for squad-vs-squad
+```
+
+**Method: live iteration with the owner in the browser, then on a dev build.** On a phone there is no
+hover — **the shirt lights as the dragged player passes over it**; the browser's mouse-over is the
+stand-in while iterating.
+
+**Order:** CV-180 and CV-181 first — both must be in build 19's binary. **CV-184 can go to `main`**
+(mobile UI, build 19). **CV-185 belongs to squad-vs-squad slice 4** — designed against the mock once
+the design is accepted, lives on `feature/squad-vs-squad`, and reaches `main` only after build 18
+clears. **CV-183 before either**, so new screens arrive with render tests rather than source guards.
+
+
 ## 2026-09-10 📮 SQUAD VS SQUAD — owner chose **A** for guests. **Codex New `Sol · high` → Codex Third `Sol · high`. Last design round.**
 
 Codex Third's re-review (`codex-third/review-squad-vs-squad-design-r2`, `a50b121`) **closed all five
