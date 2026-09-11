@@ -1,5 +1,39 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-11 CORRECTION — the `*.database.test.ts` rule is location-bound. **Claude OG. Plus a boundary check of slice 1: clean.**
+
+**I announced:** *"Name a database test `*.database.test.ts` or it lands in a fast project."* **That is
+only true where the `database` project's glob looks.** On `main` it matches
+`apps/web/src/**/*.database.test.*` and one historical `packages/db` file. **A `*.database.test.ts`
+anywhere else lands in a fast project and runs in parallel** — and `pnpm test:collection` cannot see
+it, because it *is* collected, just by the wrong project.
+
+**Slice 1 hit exactly this** with `packages/db/src/squad-vs-squad-persistence.database.test.ts`, and
+Codex New handled it correctly by extending the glob to `packages/db/src/**`. **The rule now reads:**
+
+> **Database tests go in `apps/web/src/` or `packages/db/src/`, named `*.database.test.ts`.**
+> Anywhere else, extend the `database` glob and the fast-project excludes in the same change.
+
+**For the test-efficiency program, not tonight:** a repo-wide `**/*.database.test.{ts,tsx}` in the
+database project, excluded from every fast project, would make the suffix mean the same thing
+everywhere. **A parity check that a `*.database.test.*` file sits in `database` would close the gap
+mechanically.**
+
+### Slice 1 boundary check — no findings (Codex Third owns the review)
+
+```
+base            feature/squad-vs-squad ✓
+migration 0018  4 nullable columns · 2 FKs · 2 indexes · 1 CHECK on the new columns only
+build 18        never writes these columns; the CHECK holds for every existing row (both null)
+FK no action    squads are never hard-deleted — archived or suspended; account deletion tombstones
+                users; squads.created_by does not cascade; matches.squad_id already uses the same FK
+wire guard      evidence reports it green with the new contract tests (26)
+```
+
+**The FK question was the one worth asking:** account deletion failed once (CV-175) on a reference
+nobody had traced. **Here there is no path that deletes a referenced squad.**
+
+
 ## 2026-09-10 📮 SQUAD VS SQUAD SLICE 1 DISPATCHED — persistence and contract. **Codex New `Sol · high` → Codex Third `Sol · high`.**
 
 ```
