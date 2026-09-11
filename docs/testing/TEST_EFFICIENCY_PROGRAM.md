@@ -7,24 +7,25 @@ Merge hold: do not merge this program into `main` until the first App Store vers
 
 ## Current integrated checkpoint — 2026-09-10
 
-Batch 0/1 and the owner-designated Batch 2/3 inputs are assembled on
-`codex-new/test-efficiency-b2-b3-integration`, tested at `bb75848`: 207 files / 2,063 tests
-passed in one release run, 71.044s command wall time. The shared remote remains `425f61d`;
-assembly on this scoped branch is not publication to the shared line. See
-`baselines/2026-09-10-batch-2-3-integration.md` for provenance and limits.
-The historical batch descriptions below record their original handoffs. The combined
-dispatch supersedes their pending-integration/classification prerequisites for these four
-inputs. Mobile persistence remains unreviewed and was not included. New database groundwork
-is a separately reviewable batch; no worker or harness optimization is approved by this result.
+The accepted Batch 0/1, Batch 2/3, database-groundwork, and mobile-persistence work is assembled on
+the isolated first-milestone candidate `codex-third/test-efficiency-milestone-integration`, tested
+at `5b0ae85`. Exact collection parity passed at 207 files. The fast lane passed 181 files / 1,805
+tests in 9.78s first-process and 9.80s immediate-repeat command wall time; a representative
+non-database affected run passed 3 files / 40 tests in 2.24s; the accepted one-worker database
+series has a 61.97s median; and the milestone's single release gate passed 207 files / 2,077 tests
+in 75.60s command wall time. All owner-approved numeric thresholds are met under the recorded
+conditions.
 
-The database-groundwork child checkpoint was independently accepted on
-`codex-og/review-test-efficiency-db-groundwork-sweep` after two bounded benchmark-integrity
-corrections. It strengthens the existing harness suite to 17 cases, validates benchmark failure
-handling, and records nine clean worker samples plus separate lifecycle measurements in
-`baselines/2026-09-10-database-groundwork-sweep.md`. One worker already meets the 75-second median
-target, so the proposal retains the current default and defers PGlite reuse. The review and its
-single 207-file release gate are recorded in
-`reviews/DATABASE_GROUNDWORK_SWEEP_REVIEW.md`.
+The milestone review, conflict resolution, mutation replays, timing limits, and comparison caveats
+are recorded in `baselines/2026-09-10-first-milestone-integration.md`. The first fast run is not
+claimed as strict cold-cache certification because earlier focused work had warmed machine and
+dependency caches. The older Batch 1 timing is directional context only, not a controlled speedup
+comparison.
+
+The shared remote `test-efficiency/program` remains at `425f61d`; the candidate has not published to
+that shared line or to `main`. One database worker remains the recommendation. Extra workers,
+catalogue caching, shared PGlite reuse, schema or migration changes, and test deletion are not
+authorized by this milestone.
 
 ## Objective
 
