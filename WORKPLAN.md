@@ -1,5 +1,34 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-11 SQUAD VS SQUAD SLICE 1 REVIEWED — runtime boundary clean; index evidence false-green. **Codex Third, Sol high → Codex New.**
+
+Reviewed `origin/codex-new/svs-slice-1-persistence` at `bec1f07` against
+`origin/feature/squad-vs-squad` at `bd426f3`. The additive columns, foreign keys, response check,
+generated snapshot, unchanged enum, response defaults, legacy request bodies, dedicated create
+shape, mock parity, and serialized database lane are sound.
+
+One evidence finding holds the slice. The migration test queries only the two index names. I changed
+`match_players_match_squad_idx` from `(match_id, squad_id)` to `(match_id, user_id)` and
+`matches_away_squad_idx` from `(away_squad_id)` to `(squad_id)` while preserving their names; the
+targeted index test still passed **1/1**. The mutation was restored and the migration file returned
+to **5/5** green. Assert the exact ordered indexed columns and replay this same mutation red.
+
+Reviewer checks: build-18 plus new contract **26/26**, migration **5/5**, shared/database/mobile/web
+typechecks passed, collection parity exact at **211 files**, `git diff --check` clean. No full release
+suite was run; no runtime correction, preview, shared database, deployment, production migration,
+or `main` state changed. Full evidence is in
+`docs/product/SQUAD_VS_SQUAD_SLICE_1_REVIEW.md`.
+
+**Next owner:** Codex New.
+
+**Required reasoning:** Sol High.
+
+**Immediate action:** strengthen the index catalogue assertion, replay the wrong-column mutation,
+run the focused database test, and return the unchanged runtime slice for re-review.
+
+**Following-stage blocker:** no merge to `feature/squad-vs-squad` until the false-green is closed;
+no preview/production migration or `main` integration before build 18 clears.
+
 ## 2026-09-11 ✅ SQUAD VS SQUAD SLICE 1 IMPLEMENTED — persistence and additive contract await independent review. **Codex New `Sol · high` → Codex Third `Sol · high`.**
 
 `codex-new/svs-slice-1-persistence` now carries the four authorized nullable columns, generated
