@@ -51,6 +51,39 @@ describe('isThemePreference', () => {
   });
 });
 
+describe('persistence storage failure fakes', () => {
+  it('keeps Web Storage read and write failures independently observable', () => {
+    const readFailure = createFailingWebStorage({ read: true });
+    expect(() => readFailure.getItem('fixture-key')).toThrow('storage read disabled');
+    expect(() => readFailure.setItem('fixture-key', 'usable')).not.toThrow();
+    expect(readFailure.data['fixture-key']).toBe('usable');
+
+    const writeFailure = createFailingWebStorage({ write: true });
+    expect(writeFailure.getItem('fixture-key')).toBeNull();
+    expect(() => writeFailure.setItem('fixture-key', 'blocked')).toThrow(
+      'storage write disabled',
+    );
+  });
+
+  it('keeps Secure Store read and write failures independently observable', async () => {
+    const readFailure = createSecureStoreFake({}, { read: true });
+    await expect(readFailure.getItemAsync('fixture-key')).rejects.toThrow(
+      'keychain read unavailable',
+    );
+    await expect(readFailure.setItemAsync('fixture-key', 'usable')).resolves.toBeUndefined();
+    expect(readFailure.data['fixture-key']).toBe('usable');
+
+    const writeFailure = createSecureStoreFake(
+      { 'fixture-key': 'readable' },
+      { write: true },
+    );
+    await expect(writeFailure.getItemAsync('fixture-key')).resolves.toBe('readable');
+    await expect(writeFailure.setItemAsync('fixture-key', 'blocked')).rejects.toThrow(
+      'keychain write unavailable',
+    );
+  });
+});
+
 describe('createWebThemeStore', () => {
   it('round-trips a preference through storage', async () => {
     const storage = createWebStorageFake();
