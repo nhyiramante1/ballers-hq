@@ -1,5 +1,77 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-11 🅿️ CV-186 PARKED — team strength ratings (Elo) for squad-vs-squad. **Owner's idea. Claude OG's design sketch; decisions pending.**
+
+**Goal:** tell how two sides look against each other **before** they play.
+
+### The prerequisite nobody would notice until implementation
+
+**The app records no match results.** No score, winner or goals exist in `schema.ts` or `contract.ts`.
+`rating_history.match_score` is the **peer rating** a player received, not a game score. **Elo learns
+only from results, so it has no input today.** Result capture is part of this item, not a detail.
+
+**And it should ship before the ratings do.** A rating needs history; **every week without result
+capture is a week of data that never exists.** Capture first, display once there is enough to show.
+
+### What to rate — recommendation: players, aggregated to who actually plays
+
+| | Squad as the rated entity | **Players, aggregated to the roster** |
+|---|---|---|
+| Learns from | squad-vs-squad matches only — rare | **every rated match**, in-squad too |
+| Who shows up | ignored | **the prediction is for these rosters** |
+| Uneven sides (SvS plays short) | cannot account | **explicit headcount term** |
+| A squad's number | the rating itself | derived from its regular members |
+
+**The squad still gets its number** — it is just computed from its people, and **the matchup
+prediction updates as RSVPs change.**
+
+### The mathematics — established, not novel
+
+- **Per player: skill μ and uncertainty σ** — the Bayesian Elo family (Glicko; Weng–Lin, published
+  2011 and implemented openly as OpenSkill). **Uncertain players move more; established ones less**,
+  and σ is what lets the app say *"early estimate"* honestly. **Avoid TrueSkill itself** — it is
+  Microsoft's; Weng–Lin is the open equivalent.
+- **Team strength = the average μ of the players who attended, plus a short-handed term.** The
+  standard team formulas **sum** skills, which would make one extra player nearly decisive — **wrong
+  for football.** The short-handed penalty starts conservative and is **measured from results.**
+- **Outcome:** win / draw / loss, with an optional **capped goal-margin multiplier** as World Football
+  Elo uses (K × 1, 1.5, then (11+N)/8).
+- **Roster for rating = attended players by side**, from check-in and attendance — **not RSVPs.**
+
+### The finding that constrains everything: comparing squads needs a bridge
+
+- **In-squad matches say who is better *inside* a squad. They say nothing about squad A versus B.**
+- **Peer ratings cannot bridge.** Each squad rates its own members, generously or harshly by its own
+  culture, and opposing squads cannot rate each other in release 1. **A 4.2 in one squad is not a 4.2
+  in another** — so peer ratings must not drive a cross-squad prediction.
+- **Cross-squad calibration comes only from squad-vs-squad results and from players in both squads.**
+- **So before two squads have any such bridge, the honest prediction is *"no basis yet"*, not 50/50.**
+
+### Decisions for the owner
+
+1. **Players aggregated to the roster** (recommended) **or squads as entities.**
+2. **Score, or just win/draw/loss?** Recommended: score, optional, margin capped.
+3. **Who records results.** Recommended: SvS — home enters, away confirms, **an unconfirmed result is
+   not rated**; in-squad — the host.
+4. **Do in-squad matches count?** Recommended: yes — they are most of the data.
+5. **No bridge yet:** show *"no basis yet"* (recommended) or a provisional 50/50.
+6. **Individual ratings visible?** Recommended: **no, at first.** Show squad strength and the
+   matchup; keep per-player numbers internal. The app already guards peer-rating identity carefully,
+   and **a visible results-rating is a new social pressure in a pickup group.**
+
+### Shape once decided — part of squad-vs-squad, not a blocker for it
+
+```
+design          Sol high     math + product; verify any library and its licence; set parameters
+result capture  slice        ship with SvS release 1 if possible — starts the history
+rating engine   pure function in packages/shared; reference cases + property tests
+prediction      on the match screens — folds into CV-185's match-calling design
+```
+
+**Build 18:** additive only; it shows nothing new. **No external research is needed to decide** —
+the mathematics is settled; **the choices above are product choices.**
+
+
 ## 2026-09-11 CORRECTION — the `*.database.test.ts` rule is location-bound. **Claude OG. Plus a boundary check of slice 1: clean.**
 
 **I announced:** *"Name a database test `*.database.test.ts` or it lands in a fast project."* **That is
