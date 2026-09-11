@@ -93,10 +93,16 @@ validation.
 | optional RSVP `squadId` | legacy `{ rsvp: "in" }` failed parsing because `squadId` was missing |
 | optional guest-tap-in `squadId` | legacy public `{ name }` failed parsing because `squadId` was missing |
 | optional controller-add `squadId` | legacy controller `{ name }` failed parsing because `squadId` was missing |
-| both lookup indexes | catalogue query returned no named indexes instead of both expected access paths |
+| both lookup indexes removed | catalogue query returned no named indexes instead of both expected access paths |
+| same index names on old columns | catalogue returned `match_id,user_id` and `squad_id`, not the required `match_id,squad_id` and `away_squad_id` definitions |
 
 The clean tree restores every probed boundary. The migration tests additionally inspect all four
 column names, types, nullability, and the absence of a backfill/default/not-null rewrite.
+
+The reviewer identified that the original lookup-index assertion proved names but not definitions.
+The corrected assertion joins `pg_index` and `pg_attribute` and compares each name with its exact
+ordered column list. Codex Third's same-name/wrong-column mutation was replayed verbatim and now
+fails with both incorrect definitions visible in the assertion diff.
 
 ## Review gate
 

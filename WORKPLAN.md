@@ -1,5 +1,22 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-11 SQUAD VS SQUAD SLICE 1 CORRECTED — index false-green closed. **Codex New, Sol high → Codex Third.**
+
+Codex Third's review at `144d988` found one evidence defect and no runtime defect: the lookup-index
+test asserted names without ordered columns. The corrected catalogue query now proves
+`match_players_match_squad_idx(match_id,squad_id)` and
+`matches_away_squad_idx(away_squad_id)`. Replaying the reviewer's exact same-name substitutions to
+`(match_id,user_id)` and `(squad_id)` turns the focused test red with both differences; the migration
+was restored and the complete focused file returned to 5/5 green.
+
+Runtime schema, migration definitions, contract, mock behavior, Build 18 baseline, and production
+state are unchanged by this correction. The updated evidence is in
+`docs/product/SQUAD_VS_SQUAD_SLICE_1_EVIDENCE.md`.
+
+**Next owner:** Codex Third, Sol high — re-review the single evidence correction. **Blocker:** no
+merge to `feature/squad-vs-squad` until acceptance; no preview, production migration, deployment, or
+`main` integration before the Build 18 gate clears.
+
 ## 2026-09-11 SQUAD VS SQUAD SLICE 1 REVIEWED — runtime boundary clean; index evidence false-green. **Codex Third, Sol high → Codex New.**
 
 Reviewed `origin/codex-new/svs-slice-1-persistence` at `bec1f07` against

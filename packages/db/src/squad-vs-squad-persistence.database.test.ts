@@ -148,14 +148,33 @@ describe("squad-vs-squad persistence migration", () => {
 
   it("creates the two lookup indexes used by later visibility and roster slices", async () => {
     const result = await harness.db.execute(sql`
-      select indexname from pg_indexes
-      where schemaname = 'public' and indexname in (
+      select
+        index_class.relname as index_name,
+        string_agg(attribute.attname, ',' order by index_key.ordinality) as indexed_columns
+      from pg_class index_class
+      join pg_index index_metadata on index_metadata.indexrelid = index_class.oid
+      cross join lateral unnest(index_metadata.indkey) with ordinality
+        as index_key(attribute_number, ordinality)
+      join pg_attribute attribute
+        on attribute.attrelid = index_metadata.indrelid
+        and attribute.attnum = index_key.attribute_number
+      where index_class.relname in (
         'matches_away_squad_idx', 'match_players_match_squad_idx'
-      ) order by indexname
-    `) as unknown as { rows: Array<{ indexname: string }> };
-    expect(result.rows.map((row) => row.indexname)).toEqual([
-      "match_players_match_squad_idx",
-      "matches_away_squad_idx",
+      )
+      group by index_class.relname
+      order by index_class.relname
+    `) as unknown as {
+      rows: Array<{ index_name: string; indexed_columns: string }>;
+    };
+    expect(result.rows).toEqual([
+      {
+        index_name: "match_players_match_squad_idx",
+        indexed_columns: "match_id,squad_id",
+      },
+      {
+        index_name: "matches_away_squad_idx",
+        indexed_columns: "away_squad_id",
+      },
     ]);
   });
 });
