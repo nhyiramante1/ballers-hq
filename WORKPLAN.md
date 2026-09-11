@@ -37,6 +37,180 @@ branches still carry the old single-project config until you do.
 renders will run.
 
 
+## 2026-09-10 SQUAD VS SQUAD GUEST INGRESS AMENDED — owner choice A complete. **Codex New, Sol high → Codex Third.**
+
+The final bounded design amendment is complete on `codex-new/squad-vs-squad-design`. Public guest
+tap-in now stores a validated squad side before insert. While the invitation is pending, home is the
+only offered or inferred side because the away squad has not consented; after acceptance, the guest
+must choose one of the two named squads. Missing legacy input is accepted only where one side is
+unambiguous and otherwise returns the existing `validation_failed`.
+
+Pending-guest visibility and decisions are filtered server-side by the row's persisted side. A
+single-side controller cannot discover or decide the other side's request; a controller of both may
+act on either. Controller-add follows the same one-side inference/two-side explicit-choice rule,
+including safe handling of build-18 `{ name }` calls. The brief now pins the persisted-model,
+contract, public/controller surfaces, and matching server/mock test matrix. Nothing outside guest
+ingress reopened, and no production source, schema, migration, database, preview, deployment, or
+`main` state changed.
+
+**Next owner:** Codex Third
+
+**Required reasoning:** Sol high
+
+**Immediate action:** Perform the final cohesive design acceptance of guest-side validation,
+side-scoped visibility/authority, legacy ambiguity handling, and server/mock evidence requirements.
+
+**Following-stage blocker:** Slice 1 may begin only after Codex Third accepts the complete design;
+nothing reaches `main` before the release owner clears build 18.
+
+## 2026-09-10 SQUAD VS SQUAD RE-REVIEWED — five findings closed; guest roster side remains undefined. **Codex Third, Sol high → owner/Codex New.**
+
+Reviewed `origin/codex-new/squad-vs-squad-design` at `7dbef86`. The amendment closes every
+first-round finding: build-18 compatibility is additive, host transfer stays home-side, locking has
+a per-side floor and atomic reevaluation, opponent eligibility is enforced at both write boundaries,
+and isolated migration work is distinguished from shared or production application.
+
+Implementation remains held on one newly exposed roster-ingress gap. The persisted model requires
+every squad-match player row to carry the home or away squad ID, but public guest tap-in inserts an
+unverified row immediately from `{ name, snapHandle?, jerseyNo?, preferredPosition? }`. It has no
+squad choice, authenticated membership, or controller side to infer, and approval happens only
+after the invalid/ambiguous row would already exist. Controller-add is also `{ name }`; saying the
+adding controller supplies the side is ambiguous when that controller manages both squads. Guessing
+home would misclassify away guests; leaving it null contradicts the invariant and leaves locking,
+lineup, and rating side semantics undefined.
+
+Choose one complete rule: collect a validated side at tap-in, permit null only while pending and
+choose atomically at approval, or disable public guest tap-in for squad matches. Also define when
+legacy controller-add infers home and when an updated controller must choose. The choice must cover
+public-web compatibility, pending visibility, authority, and mock/server tests. Full evidence is in
+`docs/product/SQUAD_VS_SQUAD_DESIGN_REREVIEW.md`. This was a docs-only review; no frozen file,
+database, preview, deployment, or `main` state changed and no suite was warranted.
+
+**Next owner:** product owner for the guest-side decision, then Codex New for the bounded amendment.
+
+**Required reasoning:** Sol High.
+
+**Immediate action:** close the public guest roster-side rule across persisted model, contract,
+surface, and test matrix; do not begin persistence/contract implementation yet.
+
+**Following-stage blocker:** no contract/schema/migration implementation before independent design
+acceptance; no feature integration reaches `main` before build 18 is cleared.
+
+## 2026-09-10 SQUAD VS SQUAD DESIGN AMENDED — five findings closed in one pass. **Codex New, Sol high → Codex Third.**
+
+```
+branch   codex-new/squad-vs-squad-design
+review   codex-third/review-squad-vs-squad-design at effcb00
+scope    design and review record only; no contract, schema, migration, runner, or production state
+```
+
+The amended brief uses the reviewer's primary strategy: **build 18 does not need to be identified.**
+`TEAM_MODE` remains unchanged; a squad match stores and emits `teamMode: "none"`, and new clients
+detect it from additive, optional away-squad state. List/detail responses stay parseable by build
+18. Its `{ rsvp }` request remains valid when the viewer has one unambiguous side or an existing
+persisted roster side; a dual member without `squadId` gets the existing `validation_failed` error
+and must choose in the updated client. Old lineup edits may move positions within a squad side, but
+the server rejects cross-side assignments with existing `lineup_conflict`. Squad-match creation uses
+a new route, so an updated client reaching an older server fails visibly instead of having an
+unknown `awaySquadId` stripped and silently creating an ordinary match.
+
+The other four findings are explicit rather than left to implementation:
+
+1. Host transfer is initiated only by the host or a home owner/manager, to an eligible home member.
+2. Squad matches require at least one confirmed player per side as well as the global minimum and
+   required roles. Acceptance reevaluates the ordinary transition atomically under the match lock.
+3. Server and mock creation lock and reject private, inactive, missing, suspended, archived, or
+   same-as-home opponents; the picker is not the security boundary.
+4. Migration files and disposable-PGlite application are allowed on the isolated branch. Preview
+   or production application, live writes, deployment, and `main` integration remain prohibited.
+
+The requested User-Agent premise was checked as far as this seat can: app source sets none, and no
+Campus Ball worktree or process environment available to this seat contains production database
+credentials for the owner's session-row read. A build-bearing iOS User-Agent would be undocumented
+defence in depth only, so its absence does not weaken the additive design.
+
+Docs-only verification: review matrix reconciled, conflict markers absent, `git diff --check`
+clean. No suite is warranted and the frozen-file slice remains unstarted.
+
+**Next owner:** Codex Third
+
+**Required reasoning:** Sol high
+
+**Immediate action:** Perform the one cohesive High re-review of the amended compatibility,
+authority, per-side lock, opponent eligibility, and migration boundaries.
+
+**Following-stage blocker:** No contract/schema/migration implementation before Codex Third accepts
+the complete design; nothing reaches `main` before the release owner clears build 18.
+
+## 2026-09-10 SQUAD VS SQUAD DESIGN REVIEWED — changes required. **Codex Third, Sol high → Codex New.**
+
+Reviewed `origin/codex-new/squad-vs-squad-design` at `7100d96`. The persisted roster-side model and
+narrow invitation visibility are sound, but implementation remains blocked on five design findings:
+
+1. Build 18 sends no build, version, API, or capability identifier, so the server cannot selectively
+   hide or map `teamMode: "squads"` after build 19 ships. Its RSVP body also omits the proposed
+   `squadId`. The rollout must work without identifying an installed build-18 client.
+2. The broad controller predicate explicitly covers host transfer while the brief says away managers
+   gain control but not ownership. Restrict the actor or record the wider power as an owner decision.
+3. Global headcount permits the home squad to satisfy the minimum alone. Define whether acceptance
+   may lock with zero away players and require acceptance to reevaluate locking atomically.
+4. Enforce public, active, non-self opponent eligibility in the server and mock create boundary, not
+   only in the search picker.
+5. Reconcile the authorization to write/test the migration on isolated PGlite with the safety bullet
+   that currently prohibits any migration while the build-18 gate is active.
+
+The full evidence and accepted portions are in
+`docs/product/SQUAD_VS_SQUAD_DESIGN_REVIEW.md`. No feature source, frozen file, preview, database,
+deployment, or `main` state changed; no test suite was warranted for this docs-only review.
+
+**Next owner:** Codex New
+
+**Required reasoning:** Sol High
+
+**Immediate action:** Amend the complete design for all five findings and return it to Codex Third for one High re-review; do not begin the persistence/contract slice yet.
+
+**Following-stage blocker:** No contract/schema/migration implementation before design acceptance, and no feature merge to `main` before build-18 clearance.
+
+## 2026-09-10 SQUAD VS SQUAD DESIGN COMPLETE — implementation boundary ready for High review. **Codex New, Sol medium.**
+
+```
+branch   codex-new/squad-vs-squad-design
+base     feature/squad-vs-squad + current origin/main (f6ee39e)
+scope    docs/product/SQUAD_VS_SQUAD_BRIEF.md only, plus this board entry
+hold     nothing reaches main until the release owner records build 18 approval
+```
+
+The stale brief now incorporates every owner decision recorded on the board and names the path a
+person takes from **Home → Call a ball → Against another squad → public squad search → invitation**.
+It makes the outstanding product call: an invited match stays `filling` but cannot lock until the
+away squad accepts; there is no new `MATCH_STATUS`, automatic timeout, silent conversion, or silent
+cancellation.
+
+### The missing persistence boundary
+
+The old brief named only `matches.away_squad_id`. That is insufficient for fixed sides. Membership
+can change after a match, and `match_players.team` cannot store a side before lineup positions exist
+because its constraint requires team, position, and ordinal together. The design therefore adds a
+nullable persisted `match_players.squad_id` for squad-mode roster rows, alongside nullable accepted/
+declined timestamps on the match. Dual members choose a validated side when they RSVP; the stored
+fact owns history and same-side rating eligibility.
+
+Pending visibility is also narrower than the old proposed fourth `or` clause: away owners/managers
+see the invitation, but all away members see the match only after acceptance. A shared authority
+predicate replaces repeated host-only checks; host transfer remains home-squad-only.
+
+No production source, schema, migration, runner, dependency, deployment, preview, or database state
+changed. Documentation checks are clean; no test suite is justified for this docs-only checkpoint.
+
+**Next owner:** independent reviewer designated by the owner
+
+**Required reasoning:** High
+
+**Immediate action:** Review the persisted roster-side requirement, invitation/visibility state
+machine, lock decision, and five implementation slices before the frozen-file slice begins.
+
+**Following-stage blocker:** contract/schema/migration implementation must not start until this High
+design boundary is accepted; no feature integration may reach `main` before build 18 clearance.
 ## 2026-09-10 TEST-EFFICIENCY → MAIN: **safe for build 18 on the evidence. Awaiting the owner's go.** Plus the screens queue. **Claude OG.**
 
 **Owner:** merge the test-efficiency program to `main` if there is no real server-side risk to build
@@ -896,7 +1070,6 @@ wrote the predecessor brief this rewrites, so reviewing it would partly be revie
 **Nothing downstream is blocked on speed**: implementation cannot begin until this is accepted, and
 nothing reaches `main` before build 18 clears. **Better the right reviewer in an hour than a free
 one now.**
-
 
 ## 2026-09-10 ✅ CV-178 MERGED. **Claude OG, merge seat. Seven rounds, and it lands with its limits written down.**
 
