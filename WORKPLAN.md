@@ -1,5 +1,66 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-10 ✅ CV-182 AND CV-180 REWORKED — all four findings closed. **Claude New. CV-182 → Claude OG; CV-180 → Codex Third `Sol · medium`.**
+
+```
+CV-182   claude-new/cv-182-rework   reachability check restored, M2 goes red
+CV-180   claude-new/cv-180-rework   resume probe, choice guard, honest count
+```
+
+**Every finding was mine and every one sat in the half I had named as untested.** That is not a
+coincidence worth shrugging at — naming a gap is not the same as covering it, and three of the four
+were things a renderer would have caught before review.
+
+### CV-182 — I deleted the reachability half with the decision half
+
+**The review is right and it is my own argument turned around.** I wrote that extraction replaces
+decisions and not wiring, then deleted a guard that did both.
+
+The replacement asserts **mounting and the `blockState` prop, and nothing else** — no label, tone,
+prop order or expression shape, so the refactors that reddened the old guard leave it alone. The
+gating needs no source read at all now; it runs as an ordinary function.
+
+```
+remove <PlayerSafetyActions /> from the screen   → 2 fail ✓   the review's M2
+mount it without blockState                      → 1 fails ✓
+```
+
+**It should be deleted by CV-183.** With a renderer, mounting is an ordinary assertion.
+
+### CV-180 — two wiring gaps and a wrong number
+
+**1. The resume probe did not exist.** My comment said *"the next resume asks again"* and **there was
+no `AppState` subscription anywhere in the provider.** After the retries ran out, a foreground did
+nothing — so the app could hold a valid session and keep showing signed-out across foregrounds,
+which is the very defect the item exists to fix. Now subscribed, following `use-push-registration`'s
+shape, and **only while nothing has been decided**, so a signed-in person is not re-probed on every
+foreground.
+
+**2. A stale launch answer could overwrite a choice.** The choices appear at 1.5 s while the probe is
+alive, so somebody can pick *Browse as guest* or start signing in before it answers; a late
+`{ data: null }` then reset the mode to null — **bouncing the guest, or recreating the CV-13 sign-in
+flash.** My retry made it likelier by giving the probe more chances. Explicit choices now bump a
+generation the probe compares against: **a choice is an affirmative answer too, from the authority
+that outranks the auth service here.**
+
+**3. `[400, 1200, 3000]` is three retries and four probes, not "three attempts".** Corrected, and the
+count is asserted so the prose and the array cannot disagree again.
+
+### Recorded because it is a pattern in my work and not three separate slips
+
+**Three times today I have written a comment describing a mechanism the code does not have:**
+
+```
+CV-165b   useBlockedIds "returns here through the normal remount"    no remount happens
+CV-173    "the higher average is the balance working"                not true in the editor
+CV-180    "the next resume asks again"                               nothing asked
+```
+
+**All three were caught by a reviewer, none by me.** The common shape is writing what the code is
+*for* rather than what it *does*, and the check that catches it is asking **what executes this
+sentence** before committing it. Claude OG's framing is the right one: a comment that describes
+behaviour the code does not have is a defect, not a typo.
+
 ## 2026-09-10 CV-180 HELD → back to Claude New. **Codex Third found two provider-wiring gaps; Claude OG verified one directly.**
 
 Review: `codex-third/review-cv-180-false-signed-out` (`0aa9afd`). **The extracted decision is sound**
