@@ -1,5 +1,34 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-10 ✅ SQUAD VS SQUAD DESIGN ACCEPTED — implementation may start on the isolated feature line. **Codex Third, Sol high.**
+
+Final review of `origin/codex-new/squad-vs-squad-design` at `7113e96` is complete. Owner choice A is
+fully specified: public tap-in persists a validated side before insert; pending offers or infers
+home only; accepted offers both named sides and refuses ambiguous omission; controller-add infers
+one controlled eligible side and requires an explicit choice for two. Server and mock visibility,
+approval, rejection, and removal are scoped to the persisted side, and the evidence matrix covers
+legacy bodies, invalid IDs, dual controllers, invitation transitions, rejected writes, and the
+unverified-player boundary.
+
+The five prior findings remain closed. The amendment merge's player-safety blobs exactly match
+already accepted `main` content and are not divergent feature work. This final review branch also
+merged current `origin/main`, retaining the new test-efficiency layout. Full evidence is in
+`docs/product/SQUAD_VS_SQUAD_DESIGN_FINAL_REVIEW.md`.
+
+This was a docs-only review: conflict markers absent and `git diff --check` clean. No suite was run
+because the amendment changes no runtime behavior. No schema, migration, database, preview,
+deployment, or production state changed.
+
+**Next owner:** owner or dispatch seat to assign slice 1 on `feature/squad-vs-squad`.
+
+**Required reasoning:** Sol High.
+
+**Immediate action:** implement the accepted persistence/contract/schema/migration slice with
+focused checks under the new test layout and retain the build-18 wire guard.
+
+**Following-stage blocker:** no preview/production migration, deployment, feature integration to
+`main`, or shared database write before the release owner clears build 18.
+
 ## 2026-09-10 ✅ TEST-EFFICIENCY MILESTONE MERGED TO MAIN. **`--no-file-parallelism` is RETIRED. Claude OG, merge seat, on the owner's go.**
 
 ```
