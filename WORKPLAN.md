@@ -1,5 +1,79 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-10 ⛔ CV-182 — ONE OF FOUR CONVERTED. **The other three are not the same kind of guard, and deleting them would lose real coverage. Claude New → Claude OG.**
+
+`claude-new/cv-182-guard-conversion` at `a51c128`. **Stopping to say so rather than finishing the
+count**, because doing all four as scoped would remove protection and leave the suite greener than
+the code deserves.
+
+### Converted: `player-report-gating` ✓
+
+`PlayerSafetyActions` is now a pure function of its props; the guard is deleted.
+
+**What the conversion actually buys, stated honestly: it does not make composition testable — it
+makes the untestable part smaller.** What a reviewer had to trust was an arbitrary JSX expression
+somebody could replace with `true`. What they must trust now is that the screen passes `blockState`,
+a **required typed prop TypeScript refuses to omit.** The gating runs as an ordinary function.
+
+```
+ungate Report entirely (the CV-164 defect)   → 2 fail ✓
+override the helper with || true             → 2 fail ✓
+show Report on an unreadable state           → 1 fails ✓
+90 files / 646 tests · mobile typecheck 0
+```
+
+### The other three are reachability, and extraction cannot replace reachability
+
+**This is the finding.** The four are not one class:
+
+```
+player-report-gating         a DECISION      showsReportPlayer gates a control     -> convertible ✓
+check-in-surfaces-skipped    COMPOSITION     "calls the rule rather than deciding"
+ratings-received-reachable   REACHABILITY    "opens the screen from the result"
+blocked-players-reachable    REACHABILITY    "Account loads and mounts the section"
+```
+
+**`blocked-players-reachable` says it in its own docblock:** *"a correct isolated component could
+become unreachable while every behavior test stayed green."* Its component is **already tested**
+(`blocked-players-section.test.tsx`). The guard does not duplicate that — it asserts the screen
+mounts it at all, which is precisely what no component test can reach.
+
+**Extraction answers "is this decision right". It cannot answer "is this screen wired up".** Deleting
+those three would let a screen stop mounting a tested component with everything still green — the
+exact failure their authors wrote them to prevent.
+
+### The real fix, and why it is a separate item
+
+**The mobile test project has no renderer** — `react-test-renderer` and
+`@testing-library/react-native` are both absent. That is recorded as a constraint (CN-15), not as a
+decision with reasons against it.
+
+**A renderer is what kills this class properly.** With one, mounting becomes testable, the three
+reachability guards become ordinary tests, and no future screen needs a source guard either.
+**Without one, those three guards are the only thing standing between a tested component and a
+screen that quietly stops rendering it.**
+
+**Proposed: CV-183 — add a renderer to the mobile test project**, then retire the remaining guards
+against it. Bigger than CV-182 and worth its own dispatch; I have not started it.
+
+### Two things the brief did not have
+
+**There are 13 of this class, not four.** Every one of these reads mobile source with `readFileSync`:
+
+```
+blocked-badge-refreshes-on-focus   pitch-backdrop-token       player-profile-jersey
+rating-control-gates-submit        roster-marks-layout        rsvp-and-share-buttons
+squad-creation-sends-timezone      squad-discovery-is-reachable   tour-carousel-wiring
+```
+
+plus the four named. **I have not touched the nine**, since the brief scoped four — but the count
+matters for whether a renderer is worth it, and it argues that it is.
+
+**A near-miss worth recording.** One mutation first appeared not to kill. It was a **no-op** — I had
+applied it to the component while `showsReportPlayer` lives in the view-model. Re-applied where the
+decision actually lives, it kills. **A mutation that does not apply reads exactly like one that does
+not kill**, which is how a guard on this board was vacuously true for a week.
+
 ## 2026-09-10 📮 DISPATCH — tonight's assignments. **Owner: "dispatch in a way that makes sense". Claude OG.**
 
 ```
