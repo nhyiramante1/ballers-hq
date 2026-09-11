@@ -17,13 +17,24 @@ vi.mock("@/server/match/service", () => ({ createMatchService: () => ({ get: moc
 
 import { PUT } from "./route";
 
+const storedDetail = createFixtureState().matches[0];
+if (!storedDetail) throw new Error("Missing fixture");
+const sequence: string[] = [];
+
 describe("save lineup route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    sequence.length = 0;
     mocks.requireUserId.mockResolvedValue("10000000-0000-4000-8000-000000000001");
-    const match = createFixtureState().matches[0];
-    if (!match) throw new Error("Missing fixture");
-    mocks.get.mockResolvedValue(match);
+    mocks.saveLineup.mockImplementation(async () => {
+      sequence.push("save:start");
+      await Promise.resolve();
+      sequence.push("save:settled");
+    });
+    mocks.get.mockImplementation(async () => {
+      sequence.push("read");
+      return { ...storedDetail, internalOnly: "must be stripped" };
+    });
   });
 
   it("passes the revision and complete assignment body to the service", async () => {
@@ -41,6 +52,9 @@ describe("save lineup route", () => {
       hostId: "10000000-0000-4000-8000-000000000001",
       input,
     });
+    expect(mocks.get).toHaveBeenCalledWith(matchId, "10000000-0000-4000-8000-000000000001");
+    expect(sequence).toEqual(["save:start", "save:settled", "read"]);
+    await expect(response.json()).resolves.toEqual(storedDetail);
   });
 
   it("rejects duplicate player assignments before the service", async () => {

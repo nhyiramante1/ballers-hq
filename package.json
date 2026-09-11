@@ -9,6 +9,13 @@
   "scripts": {
     "typecheck": "pnpm -r --parallel typecheck",
     "test": "vitest run",
+    "test:affected": "vitest run --changed",
+    "test:collection": "node scripts/test-collection-parity.mjs",
+    "test:db": "vitest run --project=database",
+    "test:fast": "vitest run --project=packages-fast --project=mobile-fast --project=web-fast",
+    "test:inventory": "node scripts/test-inventory.mjs",
+    "test:release": "node scripts/test-collection-parity.mjs && vitest run",
+    "test:timing-report": "node scripts/test-timing-report.mjs",
     "test:watch": "vitest"
   },
   "devDependencies": {

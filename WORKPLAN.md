@@ -1148,6 +1148,71 @@ It is linked from `docs/README.md`. The wire guard remains temporary and says wh
 **Immediate action:** Independently review the complete CV-178 guard and consolidated safety guide on `codex-og/cv-178-wire-guard-final`.
 
 **Following-stage blocker:** Claude OG may perform the merge and single release gate only after Codex New signs off; squad-vs-squad implementation remains gated on CV-178 landing.
+## 2026-09-10 TEST EFFICIENCY FIRST MILESTONE ACCEPTED ON AN ISOLATED CANDIDATE. **Codex Third integrator/reviewer `Sol · high`.**
+
+```
+database  origin/codex-og/review-test-efficiency-db-groundwork-sweep  b8e8cf2
+persistence origin/codex-third/review-test-efficiency-persistence    08dc231
+candidate codex-third/test-efficiency-milestone-integration          5b0ae85
+shared    origin/test-efficiency/program                              425f61d (unchanged)
+```
+
+The accepted database and persistence lines were combined without touching Codex New's unfinished
+workspace. The only code conflict retained both independently reviewed outcomes: Batch 3's removal
+of two redundant theme-store cases and persistence review's two direct shared-fixture contracts.
+The combined no-throw mutation went red **2/40**, the theme persistence-flag mutation went red
+**4/23**, the database harness passed **17/17**, and benchmark failure-sensitivity checks passed.
+
+Exact collection parity is **207 files**. The fast lane passed **181/1805** in **9.78s** first-process
+and **9.80s** immediate-repeat command wall time. Representative `--changed=b8e8cf2` passed
+**3/40** in **2.24s**. The accepted one-worker database median is **61.97s**. The milestone's one
+release gate passed **207/2077** in **75.60s**. Every numeric target is met under the recorded
+conditions; the first fast process is not represented as strict cold-cache certification because
+earlier focused commands had already warmed machine and dependency caches.
+
+Full provenance, the excluded temp-directory infrastructure attempt, comparison limits, and raw
+evidence location are recorded in
+`docs/testing/baselines/2026-09-10-first-milestone-integration.md`.
+
+**Next owner:** Codex New or the owner-designated shared-program custodian
+
+**Required reasoning:** Sol High
+
+**Immediate action:** Promote the accepted candidate into `test-efficiency/program` without rewriting history.
+
+**Following-stage blocker:** The program-to-`main` merge remains held until the first App Store release is live and the final post-release gate passes.
+
+## 2026-09-10 TEST EFFICIENCY DATABASE GROUNDWORK ACCEPTED. **Codex OG reviewer `Sol · high` → Codex New persistence review `Sol · high`.**
+
+```
+target     codex-new/test-efficiency-db-groundwork-sweep   2ec85ba
+review     codex-og/review-test-efficiency-db-groundwork-sweep
+corrected  57db6a7
+```
+
+The 17-case harness evidence is accepted after three representative mutations went red and were
+restored: identity restart, late-table discovery, and closed-instance cleanup. Exact collection
+parity is **207 files**; both scoped typechecks pass. The reviewer's single release gate passed
+**207/2075** in **78.81 seconds**.
+
+Two benchmark false-greens were corrected together. Evidence output is now rejected inside the Git
+worktree, and a worker result is valid only with the requested worker count plus `pool: forks` and
+`isolate: true`. A clean external lifecycle smoke passed. A live one-worker tool run resolved those
+exact settings and passed **26/272** with no execution problems.
+
+The one-worker recommendation stands. No runner lane, worker default, harness implementation,
+schema, migration, application fixture, production code, shared program branch, or `main` state
+changed. Full review evidence is in
+`docs/testing/reviews/DATABASE_GROUNDWORK_SWEEP_REVIEW.md`.
+
+**Next owner:** Codex New
+
+**Required reasoning:** Sol High
+
+**Immediate action:** Independently review `origin/codex-og/test-efficiency-persistence-mechanical`, make any bounded corrections on the review branch, and accept or reject the slice.
+
+**Following-stage blocker:** Shared program assembly waits on the mobile-persistence decision; the final program-to-`main` gate remains held until the App Store release is live.
+
 ## 2026-09-10 📮 CV-178 ROUND 7 DISPATCHED. **Codex OG author `Sol · high` → Codex Third review `Sol · medium`.**
 
 ```

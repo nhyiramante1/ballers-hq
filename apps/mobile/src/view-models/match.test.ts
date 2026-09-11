@@ -4,6 +4,7 @@ import { createMockApi } from '@campus-ball/shared/mock';
 import { describe, expect, it } from 'vitest';
 
 import { TIMEZONE } from '@campus-ball/shared/config';
+import { acceptsMatchActions } from '@campus-ball/shared/match-rules';
 
 import type { MatchPlayer } from '@campus-ball/shared/contract';
 import { showsPreMatchSections, showsRejoinPrompt, playedOnLabel, kickoffIsoFromParts, kickoffPartsFromText, defaultKickoffParts, DEFAULT_KICKOFF_HOUR, DEFAULT_KICKOFF_MINUTE, acceptsActions, canApproveGuest, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, orderMatches, requiredRoleBlocker, roleCopy, separateRoster, statusLabel, viewerOwnsRole, recentMatches } from './match';
@@ -110,25 +111,6 @@ describe('match view model', () => {
   });
 
   /**
-   * Mirrors three server rules that agree: `decideRsvp` refuses unpublished and
-   * cancelled matches, role claims refuse draft/cancelled/completed/settled, and
-   * `assertGuestTapInAllowed` refuses the same four. Rendering the controls anyway
-   * meant offering a button whose only outcome was an error.
-   *
-   * **This cannot be bound to the server rule the way `acceptsGuestTapIn` now is on web**,
-   * because the rules live in `apps/web/src/server/**` and the mobile vitest project has
-   * no path to them — which is the whole reason `acceptsActions` is a near-copy rather
-   * than an import. Consolidating the predicate into `packages/shared` is the fix and is
-   * a decision for the owner, since that package is not this lane's.
-   *
-   * What *is* available is exhaustiveness. Keyed as a `Record<MatchStatus, boolean>` over
-   * the frozen domain vocabulary rather than two literal arrays, so a status added to
-   * `MATCH_STATUS` fails the typecheck here until somebody states an answer for it. The
-   * previous form — two hardcoded arrays naming the same four statuses as the function
-   * under test — would have gone on passing while silently covering neither.
-   */
-
-  /**
    * CV-52. `orderMatches` drops every finished match so the screen can answer "is there a ball
    * on" without a cancelled one claiming to be next — correct, and the whole reason a played
    * match left the product, since home is the only list surface either app has.
@@ -184,28 +166,8 @@ describe('match view model', () => {
     expect(recentMatches([older, newer], RECENT_NOW).map((m) => m.id)).toEqual(['newer', 'older']);
   });
 
-  it('accepts actions on exactly the statuses the server accepts', () => {
-    const expected: Record<MatchStatus, boolean> = {
-      filling: true,
-      at_risk: true,
-      locked: true,
-      live: true,
-      draft: false,
-      cancelled: false,
-      completed: false,
-      settled: false,
-    };
-    for (const [status, accepted] of Object.entries(expected) as [MatchStatus, boolean][]) {
-      expect(acceptsActions(status)).toBe(accepted);
-    }
-  });
-
-  it('keeps `live` open, because the server does', () => {
-    // The server allows an RSVP right up to `matchEndsAt` — someone realising at kickoff
-    // that they cannot make it should still be able to say so, which is the whole reason
-    // dropping out stays possible. The mock disagrees and rejects `live`; the server is
-    // the truth and the disagreement is flagged for CB-22.
-    expect(acceptsActions('live')).toBe(true);
+  it('keeps the mobile compatibility export bound to the canonical action rule', () => {
+    expect(acceptsActions).toBe(acceptsMatchActions);
   });
 
   it('says why the controls are gone, for every closed status', () => {

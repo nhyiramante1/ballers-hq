@@ -4,6 +4,7 @@ import {
   assertVisiblePlayerId,
   historiesFromRows,
   isFoundingMember,
+  profilePatch,
   toPlayerSummaries,
   toPlayerSummary,
   type PlayerHistoryRow,
@@ -14,6 +15,25 @@ const NOW = new Date("2026-08-15T22:00:00.000Z");
 
 afterEach(() => {
   vi.unstubAllEnvs();
+});
+
+/** Mapping evidence belongs in the fast lane; the database file retains UPDATE semantics. */
+describe("profilePatch", () => {
+  it("omits keys the caller did not send, rather than mapping them to undefined", () => {
+    expect(Object.keys(profilePatch({ jerseyNo: 3 }))).toEqual(["jerseyNo"]);
+    expect(Object.keys(profilePatch({}))).toEqual([]);
+  });
+
+  it("keeps null, because null is the instruction to clear", () => {
+    expect(profilePatch({ snapHandle: null })).toEqual({ snapHandle: null });
+  });
+
+  it("does not alias the caller's positions array", () => {
+    const positions: Array<"gk" | "fwd"> = ["gk"];
+    const patch = profilePatch({ positions });
+    positions.push("fwd");
+    expect(patch.positions).toEqual(["gk"]);
+  });
 });
 
 describe("founding-member cutoff", () => {

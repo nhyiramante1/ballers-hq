@@ -118,10 +118,6 @@ describe("authedMatchSummary", () => {
     expect(authedMatchSummary(match({ status })).answerable).toBe(server.allowed);
   });
 
-  it.each(["filling", "locked", "at_risk", "live"] as const)("lets you answer while %s", (status) => {
-    expect(authedMatchSummary(match({ status })).answerable).toBe(true);
-  });
-
   it.each(["draft", "completed", "settled", "cancelled"] as const)(
     "closes answering once the server would refuse it: %s",
     (status) => {

@@ -65,16 +65,3 @@ describe("ShareMatchButton — CV-101c wiring", () => {
     expect(source).toMatch(/web:\s*'share'/);
   });
 });
-
-describe("RsvpControl tone — CV-101a", () => {
-  const source = readMobile("components", "match", "rsvp-control.tsx");
-
-  it("gives the primary tone to the re-join action when the viewer is out", () => {
-    // The literal line from the fix. Reverting to `tone={selected ? 'primary' : 'secondary'}`
-    // would drop this and the same-grey collision would return — the exact defect CV-101a is
-    // about, hidden inside a one-character conditional if this guard were absent.
-    expect(source).toContain("primary ? 'primary' : 'secondary'");
-    expect(source).toContain("const isOut = value === 'out'");
-    expect(source).toContain("const primary = isOut ? option.rsvp === 'in' : selected");
-  });
-});

@@ -1,7 +1,8 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { count, sql } from "drizzle-orm";
 
 import { createTestDatabase, type TestDatabase } from "./testing";
-import { matches, squads, users, venues } from "./schema";
+import { accounts, events, matches, matchPlayers, profiles, squadMembers, squads, users, venues } from "./schema";
 
 /**
  * Tests of the harness itself.
@@ -131,5 +132,186 @@ describe("the test database", () => {
     await harness.reset();
 
     await expect(harness.db.select().from(users)).resolves.toEqual([]);
+  });
+
+  // Local row-explicit fixture: deliberately not a shared service-test fixture. Nine rows
+  // exercise both cascading and restrictive FKs, plus the independent venue table.
+  async function seedGraph(db: Pick<TestDatabase["db"], "insert">, key = crypto.randomUUID()) {
+    await db.insert(users).values({ id: key, name: "Graph host", email: `${key}@example.com` });
+    await db.insert(accounts).values({
+      id: crypto.randomUUID(), userId: key, accountId: key, providerId: "fixture",
+    });
+    await db.insert(profiles).values({ userId: key, displayName: "Graph host" });
+    const [venue] = await db.insert(venues).values({ name: "Graph venue", area: "Test", lat: 1, lng: 2 }).returning();
+    const [squad] = await db.insert(squads).values({
+      name: "Graph squad", normalizedHandle: key, createdBy: key,
+    }).returning();
+    await db.insert(squadMembers).values({ squadId: squad!.id, userId: key });
+    const [match] = await db.insert(matches).values({
+      slug: key, squadId: squad!.id, hostId: key, venueId: venue!.id,
+      kickoffAt: new Date("2026-09-10T20:00:00Z"), minPlayers: 10,
+    }).returning();
+    await db.insert(matchPlayers).values({ matchId: match!.id, userId: key, rsvp: "in" });
+    await db.insert(events).values({ kind: "test.graph", matchId: match!.id, userId: key });
+    return key;
+  }
+
+  async function expectGraphSize(size: number) {
+    for (const [name, table] of Object.entries({ users, accounts, profiles, venues, squads, squadMembers, matches, matchPlayers, events })) {
+      const [row] = await harness.db.select({ count: count() }).from(table);
+      expect(row?.count, name).toBe(size);
+    }
+  }
+
+  async function ledger(db = harness.db) {
+    // Db's production driver type differs from this PGlite execute result; retain that
+    // adaptation here instead of changing the public harness interface.
+    const result = await db.execute(sql`select id, hash, created_at from drizzle.__drizzle_migrations order by id`);
+    return (result as unknown as { rows: Record<string, unknown>[] }).rows;
+  }
+
+  it("clears every populated table in a related row graph", async () => {
+    await seedGraph(harness.db);
+    await expectGraphSize(1);
+    await harness.reset();
+    await expectGraphSize(0);
+  });
+
+  it("releases unique values so the same graph can be inserted after reset", async () => {
+    const key = await seedGraph(harness.db);
+    await expectGraphSize(1);
+    await harness.reset();
+    await seedGraph(harness.db, key);
+    await expectGraphSize(1);
+  });
+
+  it("handles repeated empty and populated resets without poisoning the next write", async () => {
+    for (let cycle = 0; cycle < 2; cycle += 1) {
+      await harness.reset();
+      await seedGraph(harness.db);
+      await expectGraphSize(1);
+      await harness.reset();
+      await expectGraphSize(0);
+    }
+  });
+
+  it("discovers a public table created after an earlier reset", async () => {
+    await harness.reset();
+    try {
+      await harness.db.execute(sql`create table public.sweep_late_table (value text not null)`);
+      await harness.db.execute(sql`insert into public.sweep_late_table values ('must disappear')`);
+      const rows = async () => (await harness.db.execute(sql`select * from public.sweep_late_table`) as unknown as { rows: unknown[] }).rows;
+      expect(await rows()).toHaveLength(1);
+      await harness.reset();
+      expect(await rows()).toEqual([]);
+    } finally {
+      await harness.db.execute(sql`drop table if exists public.sweep_late_table`);
+    }
+  });
+
+  it("restarts an owned identity rather than merely deleting its rows", async () => {
+    // Current application PKs are UUIDs. This test-only table makes RESTART IDENTITY observable.
+    try {
+      await harness.db.execute(sql`create table public.sweep_identity (id integer generated always as identity, value text)`);
+      const insert = async () => (await harness.db.execute(sql`insert into public.sweep_identity (value) values ('x') returning id`) as unknown as { rows: { id: number }[] }).rows[0]!.id;
+      expect(await insert()).toBe(1);
+      expect(await insert()).toBe(2);
+      await harness.reset();
+      expect(await insert()).toBe(1);
+    } finally {
+      await harness.db.execute(sql`drop table if exists public.sweep_identity`);
+    }
+  });
+
+  it("preserves the nonempty migration ledger exactly across resets", async () => {
+    const before = await ledger();
+    expect(before.length).toBeGreaterThan(0);
+    expect(before.every((row) => typeof row.hash === "string" && row.hash.length > 0)).toBe(true);
+    await seedGraph(harness.db);
+    await harness.reset();
+    await harness.reset();
+    expect(await ledger()).toEqual(before);
+  });
+
+  it("rolls back a failed multi-table graph while preserving an unrelated committed user", async () => {
+    const survivor = await seedHost();
+    await expect(harness.db.transaction(async (tx) => {
+      await seedGraph(tx);
+      throw new Error("abandon graph");
+    })).rejects.toThrow("abandon graph");
+    expect(await harness.db.select().from(users)).toEqual([survivor]);
+    for (const table of [accounts, profiles, venues, squads, squadMembers, matches, matchPlayers, events]) {
+      expect(await harness.db.select().from(table)).toEqual([]);
+    }
+  });
+
+  it("retains a committed transaction until reset then clears all its rows", async () => {
+    await harness.db.transaction(async (tx) => { await seedGraph(tx); });
+    await expectGraphSize(1);
+    await harness.reset();
+    await expectGraphSize(0);
+  });
+
+  it("keeps foreign-key and unique constraints active after reset, with valid controls", async () => {
+    await seedGraph(harness.db);
+    await harness.reset();
+    const missingUser = crypto.randomUUID();
+    await expect(harness.db.insert(profiles).values({ userId: missingUser, displayName: "Missing" }))
+      .rejects.toMatchObject({ cause: { code: "23503" } });
+    const host = await seedHost();
+    await expect(harness.db.insert(profiles).values({ userId: host.id, displayName: "Present" }))
+      .resolves.toBeDefined();
+    const values = { name: "Unique", normalizedHandle: "after-reset", createdBy: host.id };
+    await harness.db.insert(squads).values(values);
+    await expect(harness.db.insert(squads).values(values)).rejects.toMatchObject({ cause: { code: "23505" } });
+    await expect(harness.db.insert(squads).values({ ...values, normalizedHandle: "different" })).resolves.toBeDefined();
+  });
+
+  it("isolates independent instances and resetting one preserves the other's rows", async () => {
+    const other = await createTestDatabase();
+    try {
+      const host = await seedHost();
+      expect(await other.db.select().from(users)).toEqual([]);
+      await other.db.insert(users).values({ id: host.id, name: "Other", email: host.email });
+      await harness.reset();
+      expect(await harness.db.select().from(users)).toEqual([]);
+      expect((await other.db.select().from(users)).map((row) => row.name)).toEqual(["Other"]);
+    } finally {
+      await other.close();
+    }
+  });
+
+  it("closing one instance leaves another usable and releases the closed client's query path", async () => {
+    const other = await createTestDatabase();
+    try {
+      await other.db.insert(users).values({ id: crypto.randomUUID(), name: "Closing", email: "closing@example.com" });
+    } finally {
+      await other.close();
+    }
+    await expect(other.db.select().from(users)).rejects.toThrow();
+    const host = await seedHost();
+    expect(await harness.db.select().from(users)).toEqual([host]);
+  });
+
+  it("creates a clean migrated replacement after closing a populated instance", async () => {
+    const prior = await createTestDatabase();
+    let priorLedger: Record<string, unknown>[];
+    try {
+      await seedGraph(prior.db);
+      priorLedger = await ledger(prior.db);
+      expect(priorLedger.length).toBeGreaterThan(0);
+    } finally {
+      await prior.close();
+    }
+    const replacement = await createTestDatabase();
+    try {
+      expect(await replacement.db.select().from(users)).toEqual([]);
+      expect(await replacement.db.select().from(matches)).toEqual([]);
+      expect(await ledger(replacement.db)).toEqual(priorLedger);
+      await seedGraph(replacement.db);
+      expect(await replacement.db.select().from(matches)).toHaveLength(1);
+    } finally {
+      await replacement.close();
+    }
   });
 });

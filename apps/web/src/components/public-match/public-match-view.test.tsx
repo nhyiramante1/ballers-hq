@@ -112,15 +112,6 @@ describe("guest action placement", () => {
     expect(slot).toBeLessThan(mainEnd);
   });
 
-  // The negative half: the guard must reject content placed after </main>, or it would
-  // pass against exactly the bug it exists to catch.
-  it("would reject a guest action rendered after the landmark closes", async () => {
-    const match = await createMockApi().getPublicMatch("match-on");
-    const html = `${renderToStaticMarkup(<PublicMatchView match={match} />)}<p>guest-slot-marker</p>`;
-
-    expect(html.indexOf("guest-slot-marker")).toBeGreaterThan(html.indexOf("</main>"));
-  });
-
   it("puts the guest action above the roster, not after it", async () => {
     const match = await createMockApi().getPublicMatch("match-on");
     const html = renderToStaticMarkup(
