@@ -1,5 +1,56 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-10 📮 SQUAD VS SQUAD SLICE 1 DISPATCHED — persistence and contract. **Codex New `Sol · high` → Codex Third `Sol · high`.**
+
+```
+feature   feature/squad-vs-squad   advanced to main d98ceb0: accepted design + test-efficiency layout
+branch    codex-new/svs-slice-1-persistence   from feature/squad-vs-squad, returns there
+author    CODEX NEW     Sol high    designed it; implementation of your own design is not self-review
+review    CODEX THIRD   Sol high    reviewed the design three times; independent of this code
+```
+
+**Both at high, by the ladder:** a migration and a wire contract for an installed base that cannot be
+identified. **Wrong here surfaces months later, in data.**
+
+### Scope — slice 1 of the accepted brief, nothing more
+
+The four additive, nullable columns with **no backfill**; the migration; the future contract shapes;
+**mock parity**. Frozen files **unfrozen for squad-vs-squad only, on the feature line only:**
+`schema.ts`, `migrations/**`, `contract.ts`.
+
+### The build-18 guard is now the proof, not an obstacle
+
+**The original design expected `build-18-wire.test.ts` to go red.** The accepted design keeps
+`teamMode: "none"` and adds only optional fields — **which the guard permits by construction** (fields
+subset, enums exact). So:
+
+> **The guard must stay green through slice 1. If it goes red, the change is not additive — stop
+> and report. Do not refresh the baseline.**
+
+**It covers responses only.** Build 18's request bodies — `{ rsvp }`, a legacy `{ name }` add — need
+the legacy-body tests the design lists.
+
+### Where the migration may run
+
+**Disposable PGlite only** — `packages/db/src/testing.ts` applies migrations to the test database.
+**Never `drizzle-kit migrate` against any real database.** Checked tonight: **the web build is plain
+`next build` and nothing migrates at build or startup**, so pushing this branch cannot migrate
+production. **But its Vercel preview inherits production's `DATABASE_URL` — do not open it and
+exercise a flow.**
+
+### Tests, mutation matrix, handoff
+
+`pnpm test:fast`; `pnpm test:db` for the database tests — **name them `*.database.test.ts`**.
+Mutation matrix: each constraint and each legacy-body rule, removed, turns something red. **Merge the
+reviewed slice back into `feature/squad-vs-squad`, never `main`.**
+
+### Review load moved off the critical path
+
+**CV-180 round 3 and CV-181 reviews move from Codex New to Codex Third, `Sol · medium`**, so Codex New
+stays on slice 1 at one setting. **Codex Third's level follows its task:** medium for CV-180, CV-181,
+CV-183; **high for slice 1.**
+
+
 ## 2026-09-10 ✅ SQUAD VS SQUAD DESIGN ACCEPTED — implementation may start on the isolated feature line. **Codex Third, Sol high.**
 
 Final review of `origin/codex-new/squad-vs-squad-design` at `7113e96` is complete. Owner choice A is
