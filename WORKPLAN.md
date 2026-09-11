@@ -1,5 +1,34 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-10 SQUAD VS SQUAD DESIGN REVIEWED — changes required. **Codex Third, Sol high → Codex New.**
+
+Reviewed `origin/codex-new/squad-vs-squad-design` at `7100d96`. The persisted roster-side model and
+narrow invitation visibility are sound, but implementation remains blocked on five design findings:
+
+1. Build 18 sends no build, version, API, or capability identifier, so the server cannot selectively
+   hide or map `teamMode: "squads"` after build 19 ships. Its RSVP body also omits the proposed
+   `squadId`. The rollout must work without identifying an installed build-18 client.
+2. The broad controller predicate explicitly covers host transfer while the brief says away managers
+   gain control but not ownership. Restrict the actor or record the wider power as an owner decision.
+3. Global headcount permits the home squad to satisfy the minimum alone. Define whether acceptance
+   may lock with zero away players and require acceptance to reevaluate locking atomically.
+4. Enforce public, active, non-self opponent eligibility in the server and mock create boundary, not
+   only in the search picker.
+5. Reconcile the authorization to write/test the migration on isolated PGlite with the safety bullet
+   that currently prohibits any migration while the build-18 gate is active.
+
+The full evidence and accepted portions are in
+`docs/product/SQUAD_VS_SQUAD_DESIGN_REVIEW.md`. No feature source, frozen file, preview, database,
+deployment, or `main` state changed; no test suite was warranted for this docs-only review.
+
+**Next owner:** Codex New
+
+**Required reasoning:** Sol High
+
+**Immediate action:** Amend the complete design for all five findings and return it to Codex Third for one High re-review; do not begin the persistence/contract slice yet.
+
+**Following-stage blocker:** No contract/schema/migration implementation before design acceptance, and no feature merge to `main` before build-18 clearance.
+
 ## 2026-09-10 SQUAD VS SQUAD DESIGN COMPLETE — implementation boundary ready for High review. **Codex New, Sol medium.**
 
 ```
