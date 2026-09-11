@@ -1,5 +1,76 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-10 📮 CV-183 DISPATCHED — make mobile screens renderable in tests. **Owner: "yes, carefully implemented". Codex OG `Sol · high` → Codex Third `Sol · medium`. Tomorrow.**
+
+```
+author   CODEX OG      Sol high     tomorrow — out tonight
+review   CODEX THIRD   Sol medium   after the squad-vs-squad acceptance
+branch   codex-og/cv-183-screen-render
+base     main at or after 47348ec — the test-efficiency layout; screens render in mobile-fast
+```
+
+**Why high, by the ladder: this is infrastructure every later screen test stands on.** A harness
+that renders vacuously makes every test built on it vacuously green — **silent, and compounding.**
+The owner asked for care; the ladder independently agrees.
+
+### The wall — CN-15, found by Claude OG on CV-13
+
+`react-native-safe-area-context` fails this vitest setup at import (`SyntaxError: Unexpected token
+'typeof'`). `Screen` imports it and every screen imports `Screen`, **so no screen module can be
+loaded by a test at all.** That is why the repo has a dozen tests that read screen source as text.
+
+### Step 1 — get past the import, honestly
+
+Stub `react-native-safe-area-context` in the `mobile-fast` alias list, **following
+`test-support/asset-stub.ts`.** Then find the **minimal** further set a real screen needs to import.
+**Each stub states in its docblock what behaviour it removes** — the safe-area stub returns zero
+insets, so **no test may assert layout against it.**
+
+### Step 2 — render through what is already installed
+
+The mobile project already aliases `react-native` to `react-native-web`; the web project already
+uses `react-dom/server`. **`renderToStaticMarkup` of a mobile screen through react-native-web is a
+real render with no new dependency.** Build one helper in `apps/mobile/src/test-support/` that wraps
+the providers a screen needs (router, API, auth, experience mode) **with explicit fakes, not
+recorders of whatever is called.** Tests live in `src/screen-tests/` — **never under `src/app/`,
+where every file becomes a route.**
+
+**It does not run effects or taps.** Say so in the helper's docblock.
+
+### Prove it on the four reachability guards, then delete them
+
+```
+blocked-players-reachable            account.tsx mounts the blocked-players section
+ratings-received-is-reachable        the result opens the ratings screen
+check-in-surfaces-skipped-verification  the check-in screen calls the rule
+player-safety-actions-reachable      player/[id].tsx mounts PlayerSafetyActions   (CV-182)
+```
+
+**Each becomes a render test; each source guard is deleted in the same change.** The other eight
+source-reading tests are **out of scope** — list them as CV-183b.
+
+### Mutation matrix — two levels, both required
+
+1. **Per test:** the regression each old guard protected — remove the component from the screen —
+   **turns the new render test red.**
+2. **The harness itself:** make the render helper return empty markup. **Every render test must go
+   red.** If one stays green, it was never asserting on the render. **This is the check that makes
+   the harness trustworthy, and the reason this item is at high.**
+
+### Boundaries
+
+- **Step 3 — a DOM environment for effects and taps — is not in scope.** Add one only when a named
+  test needs it, and name the test.
+- **No production source change**, unless a screen is unimportable for a real reason — **then stop
+  and report** rather than bend the screen to the harness.
+- **`vitest.config.ts` is now the test-efficiency program's shared file.** Keep `pnpm
+  test:collection` parity and move no file between projects unintentionally.
+- **Measure the `mobile-fast` delta** and report it: whole screens pull large import graphs.
+- **No new dependency is expected.** If one is needed, name it and why in the handoff.
+
+**Unblocks CV-184 and CV-185:** Claude New's screens arrive with render tests, not source guards.
+
+
 ## 2026-09-10 ✅ TEST-EFFICIENCY MILESTONE MERGED TO MAIN. **`--no-file-parallelism` is RETIRED. Claude OG, merge seat, on the owner's go.**
 
 ```
