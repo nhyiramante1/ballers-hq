@@ -1,5 +1,65 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-10 CV-180 HELD AGAIN → Claude New, **with a change of method, not another patch.** **Claude OG.**
+
+Codex New's re-review: `codex-new/review-cv-180-rework` (`e3e0f6c`). **Verified here, line for line:**
+
+```ts
+if (delay === null) { settled = true; finish(); return; }              // :143  exhaustion
+if (state !== 'active' || !active || settled) return;                  // :168  the listener
+```
+
+**Exhaustion sets `settled`, and the resume listener exits on `settled`.** The recovery path cannot
+fire in the one situation it exists for. **The comment directly above `:143` promises it.** Launch
+and resume probes are also not coalesced — `recheckingRef` guards only the 401 path.
+
+**What did close:** the choice-generation guard, the honest probe count, the original decision.
+
+### Why a third patch is the wrong answer
+
+**Three rounds, and every defect has been in the provider — the part no test can mount.** Round 1:
+no resume trigger. Round 2: a trigger that cannot fire, and no coalescing. **Each fix was reviewed by
+reading a stateful effect and reasoning about it, which is exactly how each defect got in.** That is
+the CV-178 lesson again: **the fix is the method, not more effort.**
+
+### The method: extract the lifecycle, not just the decision
+
+**Move the state machine itself into `view-models/` as a pure reducer** —
+`(state, event) -> { state, effects }`:
+
+```
+events    launch · probe-answered(gen, outcome) · retry-due · foreground · unauthorized · chose(mode)
+state     mode · cycle: idle | probing(attempt) | exhausted · inFlight · generation
+effects   probe-now · schedule-retry(ms) · set-mode · clear-mode
+```
+
+**The provider becomes a thin shell** that feeds events in and executes effects. **Every finding so
+far becomes an ordinary test:**
+
+```
+exhausted + foreground              -> probe-now, fresh cycle        (round 2's P1)
+decided or chosen + foreground      -> nothing                        (no re-probing the signed-in)
+inFlight + foreground / unauthorized -> nothing new; one question     (coalescing)
+probe-answered(stale gen)           -> nothing                        (round 1's P2)
+indeterminate                       -> mode unchanged                 (the original rule)
+```
+
+**Mutation matrix on the reducer.** What remains trusted shrinks to *"the shell executes the effects
+it is given"* — small enough to read in one sitting, and **state it as the honest limit.**
+
+### Bound
+
+**Recommend: round 3 is the last for CV-180.** Codex New re-reviews at `Sol · medium`; what remains
+after that is recorded as a known limit, **as CV-178 did.**
+
+### Claude New's queue
+
+```
+CV-180   reducer extraction, one pass       first — a live user-facing bug, context already loaded
+CV-181   build 19 identifies itself         second
+```
+
+
 ## 2026-09-10 📮 CV-181 DISPATCHED — build 19 identifies itself. **Owner: yes, with a recurring nudge. Claude New → Codex New `Sol · medium`.**
 
 ```
