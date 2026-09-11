@@ -117,7 +117,8 @@ CV-166 carrying reachability.
   typecheck errors that were an unrelated stash pulled in by a failed `pop` — I nearly filed it as a
   finding. Separately, `campus-ball-og` has no `node_modules` of its own and typechecks against
   **this** worktree, so its results move when your tree does.
-- **`vitest` always with `--no-file-parallelism`.** The database tests share a DB and contend.
+- **`pnpm test:fast` to author, `pnpm test:db` when touching the database.** `--no-file-parallelism`
+  is retired (2026-09-10): the `database` project serialises `*.database.test.ts` in config.
 - **The board is only current on `main`.** A brief or a completion notice left on a branch is
   invisible to the seat it addresses. This cost a day when a re-dispatch told a seat to build
   something already built.
