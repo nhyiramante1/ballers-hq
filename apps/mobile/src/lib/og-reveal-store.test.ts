@@ -1,50 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  createFailingWebStorage,
+  createSecureStoreFake,
+  createWebStorageFake,
+} from '@/test-support/persistence-storage';
+
+import {
   createMemoryOgRevealStore,
   createSecureStoreOgRevealStore,
   createWebOgRevealStore,
   OG_REVEAL_SEEN_KEY,
 } from './og-reveal-store';
 
-function fakeStorage(initial: Record<string, string> = {}) {
-  const data = { ...initial };
-  return {
-    data,
-    getItem: (key: string) => data[key] ?? null,
-    setItem: (key: string, value: string) => {
-      data[key] = value;
-    },
-  };
-}
-
-function throwingStorage() {
-  return {
-    getItem(): string | null {
-      throw new Error('storage disabled');
-    },
-    setItem(): void {
-      throw new Error('storage disabled');
-    },
-  };
-}
-
-function fakeSecureStore(initial: Record<string, string> = {}) {
-  const data = { ...initial };
-  return {
-    data,
-    async getItemAsync(key: string) {
-      return data[key] ?? null;
-    },
-    async setItemAsync(key: string, value: string) {
-      data[key] = value;
-    },
-  };
-}
-
 describe('createWebOgRevealStore', () => {
   it('reads back exactly what it wrote', async () => {
-    const store = createWebOgRevealStore(fakeStorage());
+    const store = createWebOgRevealStore(createWebStorageFake());
 
     await store.write('2026-08-24T00:00:00.000Z');
 
@@ -52,19 +23,21 @@ describe('createWebOgRevealStore', () => {
   });
 
   it('reports never-shown as null', async () => {
-    const store = createWebOgRevealStore(fakeStorage());
+    const store = createWebOgRevealStore(createWebStorageFake());
 
     expect(await store.read()).toBeNull();
   });
 
   it('preserves a pre-existing value under the namespaced key', async () => {
-    const store = createWebOgRevealStore(fakeStorage({ [OG_REVEAL_SEEN_KEY]: '2020-01-01T00:00:00.000Z' }));
+    const store = createWebOgRevealStore(
+      createWebStorageFake({ [OG_REVEAL_SEEN_KEY]: '2020-01-01T00:00:00.000Z' }),
+    );
 
     expect(await store.read()).toBe('2020-01-01T00:00:00.000Z');
   });
 
   it('degrades to null on a store that throws, rather than crashing', async () => {
-    const store = createWebOgRevealStore(throwingStorage());
+    const store = createWebOgRevealStore(createFailingWebStorage());
 
     await expect(store.read()).resolves.toBeNull();
     await expect(store.write('2026-08-24T00:00:00.000Z')).resolves.toBeUndefined();
@@ -73,7 +46,7 @@ describe('createWebOgRevealStore', () => {
 
 describe('createSecureStoreOgRevealStore', () => {
   it('round-trips through the keychain adapter the same way the web one does', async () => {
-    const store = createSecureStoreOgRevealStore(fakeSecureStore());
+    const store = createSecureStoreOgRevealStore(createSecureStoreFake());
 
     await store.write('2026-08-24T00:00:00.000Z');
 
@@ -81,14 +54,9 @@ describe('createSecureStoreOgRevealStore', () => {
   });
 
   it('degrades to null when the keychain rejects', async () => {
-    const store = createSecureStoreOgRevealStore({
-      async getItemAsync() {
-        throw new Error('keychain locked');
-      },
-      async setItemAsync() {
-        throw new Error('keychain locked');
-      },
-    });
+    const store = createSecureStoreOgRevealStore(
+      createSecureStoreFake({}, { read: true, write: true }),
+    );
 
     await expect(store.read()).resolves.toBeNull();
     await expect(store.write('2026-08-24T00:00:00.000Z')).resolves.toBeUndefined();

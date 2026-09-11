@@ -1,50 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  createFailingWebStorage,
+  createSecureStoreFake,
+  createWebStorageFake,
+} from '@/test-support/persistence-storage';
+
+import {
   createMemoryTourStore,
   createSecureStoreTourStore,
   createWebTourStore,
   TOUR_SEEN_KEY,
 } from './tour-store';
 
-function fakeStorage(initial: Record<string, string> = {}) {
-  const data = { ...initial };
-  return {
-    data,
-    getItem: (key: string) => data[key] ?? null,
-    setItem: (key: string, value: string) => {
-      data[key] = value;
-    },
-  };
-}
-
-function throwingStorage() {
-  return {
-    getItem(): string | null {
-      throw new Error('storage disabled');
-    },
-    setItem(): void {
-      throw new Error('storage disabled');
-    },
-  };
-}
-
-function fakeSecureStore(initial: Record<string, string> = {}) {
-  const data = { ...initial };
-  return {
-    data,
-    async getItemAsync(key: string) {
-      return data[key] ?? null;
-    },
-    async setItemAsync(key: string, value: string) {
-      data[key] = value;
-    },
-  };
-}
-
 describe('createWebTourStore', () => {
   it('reads back exactly what it wrote', async () => {
-    const store = createWebTourStore(fakeStorage());
+    const store = createWebTourStore(createWebStorageFake());
 
     await store.write(1);
 
@@ -52,7 +23,7 @@ describe('createWebTourStore', () => {
   });
 
   it('reports never-seen as null, not zero', async () => {
-    const store = createWebTourStore(fakeStorage());
+    const store = createWebTourStore(createWebStorageFake());
 
     expect(await store.read()).toBeNull();
   });
@@ -66,20 +37,20 @@ describe('createWebTourStore', () => {
    * carousel that never shows again.
    */
   it('preserves the version across a read, not just presence', async () => {
-    const store = createWebTourStore(fakeStorage({ [TOUR_SEEN_KEY]: '1' }));
+    const store = createWebTourStore(createWebStorageFake({ [TOUR_SEEN_KEY]: '1' }));
 
     expect(await store.read()).toBe(1);
   });
 
   it('degrades to null on a store that throws, rather than crashing', async () => {
-    const store = createWebTourStore(throwingStorage());
+    const store = createWebTourStore(createFailingWebStorage());
 
     await expect(store.read()).resolves.toBeNull();
     await expect(store.write(1)).resolves.toBeUndefined();
   });
 
   it('ignores a corrupted stored value rather than propagating NaN', async () => {
-    const store = createWebTourStore(fakeStorage({ [TOUR_SEEN_KEY]: 'not-a-number' }));
+    const store = createWebTourStore(createWebStorageFake({ [TOUR_SEEN_KEY]: 'not-a-number' }));
 
     expect(await store.read()).toBeNull();
   });
@@ -87,7 +58,7 @@ describe('createWebTourStore', () => {
 
 describe('createSecureStoreTourStore', () => {
   it('round-trips through the keychain adapter the same way the web one does', async () => {
-    const store = createSecureStoreTourStore(fakeSecureStore());
+    const store = createSecureStoreTourStore(createSecureStoreFake());
 
     await store.write(2);
 
@@ -95,14 +66,9 @@ describe('createSecureStoreTourStore', () => {
   });
 
   it('degrades to null when the keychain rejects', async () => {
-    const store = createSecureStoreTourStore({
-      async getItemAsync() {
-        throw new Error('keychain locked');
-      },
-      async setItemAsync() {
-        throw new Error('keychain locked');
-      },
-    });
+    const store = createSecureStoreTourStore(
+      createSecureStoreFake({}, { read: true, write: true }),
+    );
 
     await expect(store.read()).resolves.toBeNull();
     await expect(store.write(1)).resolves.toBeUndefined();
