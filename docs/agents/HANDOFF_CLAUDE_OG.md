@@ -98,10 +98,10 @@ client sent a value. I filed exactly that finding against someone else's branch 
 ## Mechanics that will bite you
 
 - **Park this worktree on `main` between tasks.** `eas build` builds from the working tree.
-- **Run the suite with `--no-file-parallelism`.** This is CN-18's real cause, found 2026-08-23:
-  `node node_modules/vitest/vitest.mjs run --no-file-parallelism` passes 155 files; without it,
-  16 `*.database.test.ts` files fail on shared-database contention. **A red parallel run means
-  nothing until you have run it serially.**
+- **Run `pnpm test:release` before a build; `--no-file-parallelism` is retired (2026-09-10).**
+  CN-18's contention is now handled in config: the `database` project runs `*.database.test.ts`
+  with `maxWorkers: 1` while the fast projects run in parallel. **A database test named anything
+  else lands in a fast project and contends** — that naming is the rule that replaced the flag.
 - **Never run the suite in the same tool call as a git operation.** CN-17.
 - **Generated files lie about routes.** `apps/mobile/.expo/types/router.d.ts` and
   `apps/web/.next/types/validator.ts` are gitignored artifacts. A cold mobile typecheck reports

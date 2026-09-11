@@ -105,7 +105,7 @@ sandbox. Reviewers must still trace the live route and response construction.
 4. If shared response contracts are involved under an explicit exception, run:
 
    ```sh
-   pnpm exec vitest run packages/shared/src/build-18-wire.test.ts --project packages --no-file-parallelism
+   pnpm exec vitest run packages/shared/src/build-18-wire.test.ts --project packages-fast
    pnpm --filter @campus-ball/shared typecheck
    ```
 

@@ -110,15 +110,26 @@ you can exercise the whole reveal without going to a pitch.
 # every workspace, from the repo root
 pnpm -r --parallel typecheck
 
-# the suite — the flag is not optional
-node node_modules/vitest/vitest.mjs run --no-file-parallelism
+# authors — the fast projects, in parallel
+pnpm test:fast
+
+# when you touch the database
+pnpm test:db
+
+# the merge seat, before a build — collection parity, then everything
+pnpm test:release
 ```
 
-**`--no-file-parallelism` is required.** Without it, about sixteen `*.database.test.ts` files fail on
-shared-database contention and the run means nothing. This is CN-18; a red parallel run is not
-evidence of a defect until you have repeated it serially.
+**`--no-file-parallelism` is retired (2026-09-10).** It existed because the database tests contend
+for one shared database (CN-18). **The `database` project now serialises exactly those tests in
+config (`maxWorkers: 1`)**, so the fast projects can run in parallel and the flag only throws that
+speed away.
 
-Current baseline: **174 files, 1828 tests, four typechecks clean.**
+**Name any test that touches the database `*.database.test.ts`.** A database test in a fast project
+runs in parallel and contends. `pnpm test:collection` catches a file that no project collects — **not
+one that sits in the wrong project.**
+
+Current baseline: **209 files, 2098 tests in about 85 s; four typechecks clean.**
 
 ---
 
