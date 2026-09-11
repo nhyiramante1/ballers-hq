@@ -17,12 +17,14 @@ dispatch supersedes their pending-integration/classification prerequisites for t
 inputs. Mobile persistence remains unreviewed and was not included. New database groundwork
 is a separately reviewable batch; no worker or harness optimization is approved by this result.
 
-The database-groundwork child checkpoint is complete on
-`codex-new/test-efficiency-db-groundwork-sweep`. It strengthens the existing harness suite to 17
-cases, validates benchmark failure handling, and records nine clean worker samples plus separate
-lifecycle measurements in `baselines/2026-09-10-database-groundwork-sweep.md`. One worker already
-meets the 75-second median target, so the proposal retains the current default and defers PGlite
-reuse. This work has not received its independent review or reviewer-owned release gate.
+The database-groundwork child checkpoint was independently accepted on
+`codex-og/review-test-efficiency-db-groundwork-sweep` after two bounded benchmark-integrity
+corrections. It strengthens the existing harness suite to 17 cases, validates benchmark failure
+handling, and records nine clean worker samples plus separate lifecycle measurements in
+`baselines/2026-09-10-database-groundwork-sweep.md`. One worker already meets the 75-second median
+target, so the proposal retains the current default and defers PGlite reuse. The review and its
+single 207-file release gate are recorded in
+`reviews/DATABASE_GROUNDWORK_SWEEP_REVIEW.md`.
 
 ## Objective
 
