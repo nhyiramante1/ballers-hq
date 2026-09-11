@@ -1,5 +1,63 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-10 📮 DISPATCH — tonight's assignments. **Owner: "dispatch in a way that makes sense". Claude OG.**
+
+```
+seat          task                                   level        reviewer
+CODEX NEW     squad-vs-squad design amendment        Sol high     CODEX THIRD, Sol high
+CODEX THIRD   CV-180 review, then the SvS re-review  Sol medium   -> Sol high for the re-review
+CLAUDE NEW    CV-182 grep-guard conversion           (Claude)     CLAUDE OG
+CLAUDE OG     merge seat: CV-180 after review; reviews CV-182
+CODEX OG      out for the night
+```
+
+**Why this shape.** Codex Third is idle until the amendment lands, so it takes the CV-180 review now
+instead of Codex New doing both in series. **Codex New goes straight to the critical path at one
+setting; nobody switches levels mid-queue except Codex Third, once, between two separate tasks.**
+Claude New finished CV-180 and would otherwise sit idle on approved, unowned work. **No seat reviews
+its own work:** Codex Third has touched neither CV-180 nor the amendment's content; Claude OG wrote
+none of CV-182.
+
+### CODEX NEW — squad-vs-squad amendment — `Sol · high`
+
+The five findings in `docs/product/SQUAD_VS_SQUAD_DESIGN_REVIEW.md` on
+`codex-third/review-squad-vs-squad-design` (`effcb00`), **all in one pass**, plus the User-Agent
+read in the routing entry below. **The additive wire strategy is primary.** Return to Codex Third for
+**one** High re-review. No contract, schema or migration work before acceptance.
+
+### CODEX THIRD — CV-180 review — `Sol · medium`, then the SvS re-review at `Sol · high`
+
+`claude-new/cv-180-false-signed-out` at `37b260c`. **Confirm:** `sessionProbeOutcome` checks `error`
+before `data`; retries are bounded and a resume re-probes; one 401 re-check in flight;
+`unauthorizedClearsMode` unchanged for `/entry` and `/sign-in`. **Re-run the "indeterminate falls
+through to signed-out" mutation yourself.** The provider wiring is untested by design — **judge
+whether the extracted decisions cover what the provider does with them.** Then, when the amendment
+lands, **switch to Sol high** for the squad-vs-squad re-review.
+
+### CLAUDE NEW — CV-182 grep-guard conversion
+
+Four tests in `apps/web/src/app/` read mobile screen **source** with `readFileSync` and assert on
+text — the class that has gone red on harmless refactors or turned out dead five times:
+
+```
+check-in-surfaces-skipped-verification.test.ts   -> mobile check-in/[id].tsx
+ratings-received-is-reachable.test.ts            -> mobile screens
+player-report-gating.test.ts                     -> mobile player/[id].tsx
+blocked-players-reachable.test.ts                -> mobile account.tsx
+```
+
+**Replace each with presentational extraction** — the `RoleRow` / `team-summary-heading` /
+`AccountActionButton` pattern: move the decision into a pure function or props-driven component,
+test it from the mobile project, **then delete the grep guard.** **Mutation matrix required: the
+behaviour each old guard protected, removed, must turn a new test red.** Mobile source and tests only;
+no server, no frozen files — **it ships in build 19 and cannot reach build 18.**
+
+### Still waiting on the owner
+
+**CV-181** — build 19 identifies itself. **Yes or no.** It has a hard deadline of build 19's binary,
+and **Claude New is the natural author once CV-182 lands.**
+
+
 ## 2026-09-10 ✅ CV-180 BUILT — `claude-new/cv-180-false-signed-out` at `37b260c`. **Claude New → Codex New review, as proposed.**
 
 **The owner said start, which is the word the proposal was waiting on.** Both paths the brief named
