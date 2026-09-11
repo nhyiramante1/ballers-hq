@@ -1,142 +1,176 @@
-# Squad vs squad — design brief
+# Squad vs squad — implementation design
 
-> **Status: planned, not authorised to build.** Every decision below is the owner's, taken
-> 2026-09-09. **Three frozen files must be unfrozen before any of it can be written** — see the gate
-> below. Nothing here is a schema change; it is the argument for one.
+> **Status: authorised to build on `feature/squad-vs-squad`; held from `main` until the release
+> owner records build 18 approval.** The owner unfroze `contract.ts`, `schema.ts`, and migrations
+> narrowly for this layer. All slices branch from the isolated feature line and return there after
+> independent review. Do not exercise a database-writing preview or apply its migration to
+> production while the build-18 compatibility gate is active.
 
----
+## Product decisions
 
-## The gate, first, because it blocks everything else
+1. The away side is a real second squad, not a list of invited individuals.
+2. Teams are fixed to squads. Uneven squads play short; players are never borrowed across sides.
+3. The home squad may fill while the invitation is pending. The away squad must accept before the
+   match can lock and say it is on.
+4. Public squads appear in opponent search; private squads do not.
+5. The host and owners/managers of either squad control the match. Either squad may cancel it.
+6. A decline or unanswered invitation never silently converts or cancels the match. Home-side
+   controllers are shown the state and choose whether to convert it to an in-squad match.
+7. Opposing squads cannot rate one another in the first release. Cross-squad rating is a later,
+   explicit opt-in design.
 
-`contract.ts`, `schema.ts` and `migrations/**` are frozen. **This layer needs all three**, and the
-standing rule is to stop and say so rather than build half of it:
+The lock decision is deliberate: opponent acceptance is a precondition just like a claimed ball,
+not a new lifecycle status. `filling` remains truthful while the invitation is pending, and
+`meetsLockConditions` gains an opponent-accepted fact for squad matches. No new `MATCH_STATUS`
+member is needed.
 
-| File | Change | Why it cannot be avoided |
+## Persisted model
+
+The first migration is additive and has no backfill:
+
+| Table | Column | Meaning |
 |---|---|---|
-| `schema.ts` + a migration | `matches.away_squad_id` | A match binds to exactly one squad today: `squadId` is `NOT NULL` with an FK to `squads`. |
-| `contract.ts` | `awaySquad` on `matchDetailSchema` | The client cannot render two sides from a payload that carries one. |
-| `contract.ts` | `"squads"` added to `TEAM_MODE` | `TEAM_MODE` is `["auto","draft","none"]`; the balancer branches on it. |
+| `matches` | `away_squad_id uuid null` | The invited opponent; null keeps every existing match an in-squad match. |
+| `matches` | `away_squad_accepted_at timestamptz null` | Acceptance by an authorised away controller. |
+| `matches` | `away_squad_declined_at timestamptz null` | Explicit decline; mutually exclusive with acceptance. |
+| `match_players` | `squad_id uuid null` | The squad-side captured when a player joins a squad match. Null for existing and ordinary matches. |
 
-**Nothing else is frozen.** Once those three land, the rest is ordinary work in unfrozen files.
+`match_players.squad_id` is necessary, not denormalisation for convenience. Membership changes
+after a match must not rewrite which side somebody played for, and the existing `team` column cannot
+carry the fact: its database constraint requires position and ordinal whenever `team` is non-null.
+For `teamMode: "squads"`, application writes require each roster row's squad ID to equal exactly one
+of the match's home or away squad IDs. A dual member chooses a side when RSVPing; the server validates
+that membership and the choice is stable for that match. Host-added players are assigned a side by
+the controller adding them. Database tests pin these cross-row rules because PostgreSQL cannot
+express them as a simple row check.
 
-**Note the migration is additive and nullable**: `away_squad_id` null means "an ordinary match",
-which is every match that exists today. No backfill, and no behaviour change for one-squad balls.
+The migration adds foreign keys and indexes for away-match visibility and roster-side reads. It also
+adds a row-local check that accepted and declined timestamps cannot both be set. It does not add a
+challenge table, change `matches.squad_id`, backfill rows, or create production data.
 
----
+## Contract boundary
 
-## What the owner decided
+The future-client contract widens only on the isolated branch:
 
-1. **The away side is a real second squad.** Not invited individuals, not a separate challenge
-   table. `matches.away_squad_id`.
-2. **Teams are fixed to squads.** New `teamMode: "squads"`. The balancer stops mixing sides.
-3. **Uneven sides play short, and the screen says so plainly.** No borrowing, no blocking the lock.
-4. **Control is the host plus the owners and managers of *either* squad.** Authority comes from the
-   existing `SQUAD_ROLE` (`owner | manager | member`), not from a new "captain" concept.
-5. **Either side may cancel outright.** In the owner's words: *"the away squad and home squad are
-   equally as important in playing the game… them saying they won't play is their own decision that
-   the home team can't do anything about if the away team genuinely doesn't want to play."*
-6. **Cross-squad rating is undecided** and is deliberately out of the first cut — see *Deferred*.
+- `TEAM_MODE` gains `"squads"`.
+- Match summaries and details gain nullable `awaySquad` and a nullable opponent response object:
+  `{ status: "pending" | "accepted" | "declined", respondedAt: string | null }`. It is null for
+  ordinary matches.
+- Match players gain nullable `squadId`, so clients group the roster from a persisted fact.
+- Viewer state gains explicit capabilities (`canManageMatch`, `canRespondForAwaySquad`, and
+  `canConvertToInSquad`) rather than teaching clients to infer authority from `isHost`.
+- Create input gains a nullable `awaySquadId`. Squad mode requires it; other modes reject it.
+- RSVP for a squad match accepts the chosen `squadId`; ordinary-match requests remain unchanged.
+- Dedicated accept, decline, and convert inputs/routes make invitation transitions auditable.
 
----
+`MATCH_STATUS` stays unchanged. Build 18 rejects `teamMode: "squads"`, so defining and emitting this
+shape remains isolated until clearance. The build-18 guard is expected to fail on the enum change;
+that is evidence the hold is working, not a baseline to refresh.
 
-## What changes, concretely
+## State and transition rules
 
-### Visibility — the smallest change of all
+| State | Visibility | Allowed next action | Locking |
+|---|---|---|---|
+| ordinary (`awaySquadId=null`) | Existing rules | Existing rules | Existing rules |
+| pending | Home squad and host; away owners/managers receive the invitation | Away accept/decline; home cancel or convert | Blocked |
+| accepted | Both squads, roster, and host | Either side may manage or cancel | Existing headcount/role rules apply |
+| declined | Home squad and controllers of both sides | Home controller converts or cancels | Blocked |
 
-```ts
-// match/service.ts, today
-or(
-  inArray(matches.squadId, mySquadIds),
-  inArray(matches.id, myRosterMatchIds),
-  eq(matches.hostId, userId),
-)
-```
+There is no automatic timeout in the first release. A persistent pending callout makes
+non-acceptance visible immediately; an explicit decline also creates the existing event/push style
+of notification. Adding a timed expiry would require a duration product decision and a new scheduled
+job, neither of which the owner authorised.
 
-**One more clause** — `inArray(matches.awaySquadId, mySquadIds)` — and the away squad's members can
-see, RSVP to, and open the match. Everything downstream of visibility already works off the roster.
+Conversion is one transaction: require a pending or declined, unlocked match; remove the away squad
+and response timestamps; choose an ordinary team mode; remove any away-side roster rows if they can
+exist; record an event; then return the ordinary match. The first implementation should prevent away
+RSVPs before acceptance, making that cleanup a defended invariant rather than a normal path.
 
-### Teams — the balancer stops choosing sides
+Cancellation keeps the existing `cancelled` lifecycle status and records who acted and which squad
+withdrew in the cancellation event/push copy. It does not introduce squad-specific cancellation
+statuses.
 
-`balanceLineup` exists to *mix* players so the two sides have comparable total rating. Under
-`teamMode: "squads"` that is exactly what must not happen. The split is given; only **positions
-within each side** remain to be assigned.
+## Authority and visibility
 
-**CV-167's cost function survives unchanged** — it prices a position by distance along
-`gk · def · mid · fwd`, which is a per-side question. **CV-168's rating balance does not**: with the
-split fixed, an imbalance is a fact to report, not something a solver can fix. `lineupBalance` and
-`unevenSidesNote` already report rather than adjudicate, so they carry over.
+One server predicate answers whether a user is the host or an active owner/manager of the home or
+away squad. Every existing bare-host control path consumes that answer: add/remove player, guest
+approval, attendance correction, lineup generation/editing, host transfer, and cancellation.
+Accept/decline is narrower: only an active away owner/manager may answer the invitation.
 
-### Control — one predicate, not a rewrite
+Pending visibility must not be implemented as an unconditional fourth clause in
+`visibleToViewer`. That would announce an unaccepted match to every away member. The predicate is:
 
-Today `isHost` gates add-player, guest approval/rejection, attendance, lock, cancel. Under this
-layer the predicate becomes *host, or owner/manager of either squad*. **One shared function**, used
-everywhere `isHost` is used now — not a fresh check per call site, which is how the two account
-deletion loops drifted apart and cost four probes to find.
+- existing home-squad, roster, and host clauses;
+- away owner/manager while pending or declined;
+- every away member only after acceptance.
 
-### Cancellation — the message must say who
+`loadMatchForUpdate` checks both squads for suspension. A suspended away squad makes pending or
+accepted writes unavailable without aborting unrelated account deletion or squad-leave work; those
+callers retain their current skip-on-unloadable behaviour.
 
-Either side can cancel. **`match.cancelled` already carries a reason**, and the existing reasons name
-their cause (account deletion, squad departure). A squad-vs-squad cancellation must say *which squad
-withdrew*, or the other squad's members get a ball called off with no explanation.
+Host transfer remains within the home squad. Away managers gain control, not ownership of the match
+record. If the home host leaves, the existing home-squad heir rule applies; no away member can inherit
+the host role.
 
----
+## Teams, lineup, and ratings
 
-## Slices, in order
+Squad mode never calls the rating-balancing split. Confirmed roster rows are partitioned by their
+persisted `squadId`; home maps to team A and away to team B. The existing position-cost assignment
+runs independently within each side. `lineupBalance` and `unevenSidesNote` report the resulting
+numbers without adjudicating them.
 
-Each is independently reviewable and leaves `main` green. **No slice depends on a later one.**
+The lineup writer validates that every assignment's team agrees with the roster-side squad ID. A
+manual edit may move positions within a side but cannot move a player between squads. Rename-style
+tests must prove both the server and mock reject that crossing.
 
-1. **The frozen-file slice.** `away_squad_id` (nullable), `awaySquad` on the contract, `"squads"` in
-   `TEAM_MODE`. No behaviour. Proves the migration is additive and every existing match still reads.
-2. **Visibility.** The fourth `or` clause, server and mock together, pinned on both sides. A member
-   of the away squad can see the match; a stranger still cannot.
-3. **Creation.** Choosing an opponent squad when calling a ball. Needs a decision on *how* the
-   opponent is found — see *Open* below.
-4. **Control.** The shared authority predicate replacing bare `isHost`, including cancellation by
-   either side with a reason that names the squad.
-5. **Teams.** `teamMode: "squads"` — sides fixed, positions assigned per side, `unevenSidesNote`
-   reused for a short side.
-6. **The screen.** Two named sides rather than colour-only teams; the roster grouped by squad.
+Rating eligibility for squad mode is same-side only, based on the persisted roster-side squad ID,
+not current membership. The separate opt-in feature may widen that later.
 
----
+## Creation and the path a person takes
 
-## Traps specific to this codebase
+From Home, a person taps **Call a ball**, chooses **Within my squad** or **Against another squad**,
+then selects their home squad. Against-another-squad shows the existing squad search restricted to
+public, active squads and excludes the selected home squad. They select an opponent, finish the
+ordinary match form, and publish.
 
-- **Mock and server must change together, every slice.** Six divergences have been caught one at a
-  time by reviewers; the parity probe is still an open build-17 item. Every slice above touches
-  `packages/shared/src/mock/index.ts` as well as the server, and **a rename-style test that
-  distinguishes the two implementations is worth writing before the code.**
-- **`loadMatchForUpdate` checks the match's squad is active.** With two squads, it must check both —
-  and CV-175 proved that path can abort account deletion. **Whatever it does when the away squad is
-  suspended must be decided, not inherited.**
-- **Account deletion walks matches twice** (hosted, and every match you played in). A second squad
-  adds a third relationship. Both loops now skip an unloadable match; a new one must not
-  reintroduce the abort.
-- **Host transfer requires an heir from the match's own squad** — the CB-7 orphan rule. With two
-  squads, "own squad" is ambiguous and must be stated.
-- **`campus-ball-og` is the owner's build tree** and shares this worktree's `node_modules`.
-  Typecheck results move when the other tree does; check where `@campus-ball/shared` resolves before
-  believing a number.
+Home members can RSVP immediately and see **Waiting for [Away squad] to accept**. Away owners and
+managers see the invitation on their squad surface and open it to accept or decline. After acceptance,
+away members see the match in Home and can RSVP. A decline leaves the home controller a visible
+choice: **Make this an in-squad ball** or **Cancel ball**.
 
----
+## Cohesive implementation slices
 
-## Deferred, deliberately
+Each slice is independently reviewed and merges only to `feature/squad-vs-squad`:
 
-**Cross-squad rating.** The owner: *"not sure for now… have it as an option that you give permission
-for maybe per match or a global permission of allowing opposing squads to rate you."*
+1. **Persistence and contract (High).** Add all four columns, migration, future contract shapes,
+   migration tests, and build-18 guard evidence. No production behaviour.
+2. **Invitation lifecycle (High).** Creation validation, public opponent lookup, accept/decline/
+   convert transitions, visibility, authority predicate, events, and server/mock parity.
+3. **Fixed roster and lineup (High).** Persist roster side, RSVP/add-player rules, fixed-side lineup
+   generation/editing, uneven-side copy, and same-side rating boundary.
+4. **Product surfaces (Medium unless a contract boundary changes).** Web and mobile call-a-ball,
+   invitation response, pending/declined callouts, two named sides, and navigation reachability.
+5. **Milestone integration (High reviewer/merger).** Cross-slice review, focused checks, all scoped
+   typechecks, and one full release suite only at the designated merge gate after build 18 clearance.
 
-**That phrasing is opt-in, which settles the default without settling the feature:** until the
-permission exists, **you rate your own squad only.** Opt-in later is additive; shipping
-everyone-rates-everyone now and restricting later would be a removal, and would mean one squad could
-move another squad's numbers before anybody agreed to it.
+Mock and server change together in every behavioural slice. Tests distinguish their implementations
+and cover home member, away member, away controller, dual member, stranger, suspended squad, pending,
+accepted, declined, conversion, cancellation, uneven sides, and membership changes after play.
 
-Whether the permission is per-match or global, where it lives, and whether opponent scores feed the
-headline rating are all a separate brief.
+## Safety and explicit exclusions
 
----
+- No squad-mode row, migration, live-database test, preview write, deployment, or `main` merge while
+  the build-18 gate is active.
+- No new match lifecycle status, captain role, player borrowing, silent fallback, automatic timeout,
+  or cross-squad rating permission.
+- No production schema or migration execution as part of development; database behaviour uses
+  disposable PGlite.
+- The temporary build-18 guard is not weakened or regenerated to accept the future enum. Its red
+  result is retained as compatibility evidence until the owner clears the gate.
 
-## Open, and needed before slice 3
+## Review ownership
 
-**How is an opponent squad found and does it consent?** Not yet asked, because it does not block
-slices 1, 2 or 4. The options are not equivalent: a squad that can be named as an opponent without
-agreeing has been volunteered for a game, and squad search is already public and immediate-join.
-Worth settling before creation is built.
+No author reviews their own slice. Contract/schema/migration, invitation state, authority,
+visibility, fixed-side lineup, and final feature integration are High review boundaries. UI-only
+surfaces may use Medium after their behaviour is fixed. Authors run focused tests and scoped
+typechecks; the designated final merger runs the complete suite once.

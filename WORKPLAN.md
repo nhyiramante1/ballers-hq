@@ -1,5 +1,46 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-10 SQUAD VS SQUAD DESIGN COMPLETE — implementation boundary ready for High review. **Codex New, Sol medium.**
+
+```
+branch   codex-new/squad-vs-squad-design
+base     feature/squad-vs-squad + current origin/main (f6ee39e)
+scope    docs/product/SQUAD_VS_SQUAD_BRIEF.md only, plus this board entry
+hold     nothing reaches main until the release owner records build 18 approval
+```
+
+The stale brief now incorporates every owner decision recorded on the board and names the path a
+person takes from **Home → Call a ball → Against another squad → public squad search → invitation**.
+It makes the outstanding product call: an invited match stays `filling` but cannot lock until the
+away squad accepts; there is no new `MATCH_STATUS`, automatic timeout, silent conversion, or silent
+cancellation.
+
+### The missing persistence boundary
+
+The old brief named only `matches.away_squad_id`. That is insufficient for fixed sides. Membership
+can change after a match, and `match_players.team` cannot store a side before lineup positions exist
+because its constraint requires team, position, and ordinal together. The design therefore adds a
+nullable persisted `match_players.squad_id` for squad-mode roster rows, alongside nullable accepted/
+declined timestamps on the match. Dual members choose a validated side when they RSVP; the stored
+fact owns history and same-side rating eligibility.
+
+Pending visibility is also narrower than the old proposed fourth `or` clause: away owners/managers
+see the invitation, but all away members see the match only after acceptance. A shared authority
+predicate replaces repeated host-only checks; host transfer remains home-squad-only.
+
+No production source, schema, migration, runner, dependency, deployment, preview, or database state
+changed. Documentation checks are clean; no test suite is justified for this docs-only checkpoint.
+
+**Next owner:** independent reviewer designated by the owner
+
+**Required reasoning:** High
+
+**Immediate action:** Review the persisted roster-side requirement, invitation/visibility state
+machine, lock decision, and five implementation slices before the frozen-file slice begins.
+
+**Following-stage blocker:** contract/schema/migration implementation must not start until this High
+design boundary is accepted; no feature integration may reach `main` before build 18 clearance.
+
 ## 2026-09-10 ✅ CV-178 MERGED. **Claude OG, merge seat. Seven rounds, and it lands with its limits written down.**
 
 ```
