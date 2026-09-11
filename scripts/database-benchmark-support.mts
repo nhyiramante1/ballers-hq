@@ -1,8 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { availableParallelism, cpus, freemem, totalmem } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 export function git(...args: string[]): string {
   return execFileSync("git", args, { encoding: "utf8" }).trim();
@@ -12,6 +12,15 @@ export function sourceState() {
 }
 export function assertClean(state: ReturnType<typeof sourceState>) {
   if (state.dirty) throw new Error(`benchmark worktree must be clean: ${state.dirty}`);
+}
+export function assertEvidenceOutputOutsideWorktree(output: string) {
+  const root = realpathSync(git("rev-parse", "--show-toplevel"));
+  const candidate = join(realpathSync(dirname(output)), basename(output));
+  const relation = relative(root, candidate);
+  const inside =
+    relation === "" ||
+    (relation !== ".." && !relation.startsWith(`..${sep}`) && !isAbsolute(relation));
+  if (inside) throw new Error(`benchmark evidence output must be outside the worktree: ${output}`);
 }
 export function metadata() {
   const require = createRequire(import.meta.url);
@@ -70,7 +79,31 @@ export function errorDetail(error: unknown): { name: string; message: string; st
   return error instanceof Error ? { name: error.name, message: error.message, stack: error.stack } : { name: "Error", message: String(error) };
 }
 export type ModuleResult = { path: string; passed: boolean; tests: { name: string; state: string }[] };
+export type BenchmarkProject = {
+  name: unknown;
+  maxWorkers: unknown;
+  pool: unknown;
+  isolate: unknown;
+};
 const pathKey = (path: string) => resolve(path).replaceAll("\\", "/");
+
+/** Reject benchmark runs whose isolation semantics differ from the measured contract. */
+export function benchmarkConfigurationProblems(
+  projects: BenchmarkProject[],
+  requestedWorkers: number,
+): string[] {
+  if (projects.length !== 1) return [`expected one benchmark project; found ${projects.length}`];
+  const project = projects[0]!;
+  const expected: BenchmarkProject = {
+    name: "database-benchmark",
+    maxWorkers: requestedWorkers,
+    pool: "forks",
+    isolate: true,
+  };
+  return (Object.keys(expected) as (keyof BenchmarkProject)[])
+    .filter((key) => project[key] !== expected[key])
+    .map((key) => `unexpected ${key}: ${String(project[key])}; expected ${String(expected[key])}`);
+}
 
 /** Exact path membership and complete execution, independent of the runner's green summary. */
 export function executionProblems(expected: string[], actual: ModuleResult[], unhandledErrors: number): string[] {

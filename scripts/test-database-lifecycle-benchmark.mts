@@ -11,9 +11,19 @@ import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import * as schema from "../packages/db/src/schema.ts";
 import { createTestDatabase, type TestDatabase } from "../packages/db/src/testing.ts";
-import { argument, assertClean, errorDetail, metadata, positiveInteger, sourceState, summary } from "./database-benchmark-support.mts";
+import {
+  argument,
+  assertClean,
+  assertEvidenceOutputOutsideWorktree,
+  errorDetail,
+  metadata,
+  positiveInteger,
+  sourceState,
+  summary,
+} from "./database-benchmark-support.mts";
 
 const output = resolve(argument("output"));
+assertEvidenceOutputOutsideWorktree(output);
 if (existsSync(output)) throw new Error(`refusing to overwrite prior evidence: ${output}`);
 const source = sourceState();
 assertClean(source);

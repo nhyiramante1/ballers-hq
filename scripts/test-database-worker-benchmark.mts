@@ -4,10 +4,21 @@ import { writeFile } from "node:fs/promises";
 import { performance } from "node:perf_hooks";
 import { resolve } from "node:path";
 import { createVitest } from "vitest/node";
-import { argument, assertClean, errorDetail, executionProblems, metadata, positiveInteger, sourceState } from "./database-benchmark-support.mts";
+import {
+  argument,
+  assertClean,
+  assertEvidenceOutputOutsideWorktree,
+  benchmarkConfigurationProblems,
+  errorDetail,
+  executionProblems,
+  metadata,
+  positiveInteger,
+  sourceState,
+} from "./database-benchmark-support.mts";
 
 const workers = positiveInteger("workers");
 const output = resolve(argument("output"));
+assertEvidenceOutputOutsideWorktree(output);
 if (existsSync(output)) throw new Error(`refusing to overwrite prior evidence: ${output}`);
 const source = sourceState();
 assertClean(source);
@@ -30,9 +41,8 @@ try {
     name: project.name, maxWorkers: project.config.maxWorkers, pool: project.config.pool, isolate: project.config.isolate,
   }));
   report.resolvedProjects = resolvedProjects;
-  if (resolvedProjects.length !== 1 || resolvedProjects[0]?.name !== "database-benchmark" || resolvedProjects[0].maxWorkers !== workers) {
-    throw new Error(`unexpected resolved configuration: ${JSON.stringify(resolvedProjects)}`);
-  }
+  const configurationProblems = benchmarkConfigurationProblems(resolvedProjects, workers);
+  if (configurationProblems.length) throw new Error(configurationProblems.join("\n"));
   // Globbing does not import tests or warm their modules before the measured run.
   const specifications = await vitest.globTestSpecifications();
   const collectionProblems = executionProblems(expectedFiles, specifications.map((spec) => ({ path: spec.moduleId, passed: true, tests: [{ name: "path-only check", state: "passed" }] })), 0);

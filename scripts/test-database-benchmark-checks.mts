@@ -1,6 +1,12 @@
 // Explicit operator-tool checks; no new release lane or test collection rule.
 import assert from "node:assert/strict";
-import { executionProblems, summary } from "./database-benchmark-support.mts";
+import { resolve } from "node:path";
+import {
+  assertEvidenceOutputOutsideWorktree,
+  benchmarkConfigurationProblems,
+  executionProblems,
+  summary,
+} from "./database-benchmark-support.mts";
 const good = { path: "a.test.ts", passed: true, tests: [{ name: "case", state: "passed" }] };
 assert.deepEqual(executionProblems([good.path], [good], 0), []);
 const rejected = [
@@ -19,4 +25,28 @@ assert.equal(summary([3, 1, 2]).medianMs, 2);
 assert.equal(summary([4, 1, 3, 2]).medianMs, 2.5);
 assert.throws(() => summary([]));
 assert.throws(() => summary([Number.NaN]));
-console.log("benchmark checks: exact valid execution; 12 invalid execution cases; odd/even medians; invalid timings passed");
+const expectedProject = {
+  name: "database-benchmark",
+  maxWorkers: 1,
+  pool: "forks",
+  isolate: true,
+};
+assert.deepEqual(benchmarkConfigurationProblems([expectedProject], 1), []);
+for (const mutation of [
+  [],
+  [expectedProject, expectedProject],
+  [{ ...expectedProject, name: "database" }],
+  [{ ...expectedProject, maxWorkers: 2 }],
+  [{ ...expectedProject, pool: "threads" }],
+  [{ ...expectedProject, isolate: false }],
+]) {
+  assert.ok(benchmarkConfigurationProblems(mutation, 1).length > 0);
+}
+assert.throws(
+  () => assertEvidenceOutputOutsideWorktree(resolve("benchmark-inside.json")),
+  /outside the worktree/,
+);
+assert.doesNotThrow(() =>
+  assertEvidenceOutputOutsideWorktree(resolve("..", "benchmark-outside.json")),
+);
+console.log("benchmark checks: execution, timing, configuration, and evidence-output failures passed");
