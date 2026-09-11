@@ -1,12 +1,33 @@
 # Campus Ball — Execution Plan & Work Split
 
-## 2026-09-10 SQUAD VS SQUAD DESIGN ARRIVED — needs an owner-designated reviewer at **High**. **Claude OG, routing.**
+## 2026-09-10 SQUAD VS SQUAD DESIGN REVIEW → CODEX THIRD `Sol · high`. **Owner: Codex OG is out for the night.**
+
+```
+design   codex-new/squad-vs-squad-design   7100d96    CODEX NEW   author
+review   codex-third/review-squad-vs-squad-design      CODEX THIRD Sol high
+```
+
+**No-self-review holds** — Codex Third has never touched squad-vs-squad. **It carries the build-18
+wire context** from reviewing CV-178, which is the context review item 1 needs.
+
+**Codex Third is free:** its persistence review is on `test-efficiency/program`, and the milestone
+integration pushed at `1091a40`.
+
+**Nothing of Codex OG's needed reassigning.** Its DB-sweep review finished before it left —
+`b8e8cf2`, *accept database groundwork sweep*. Test-efficiency program: acknowledged, not inspected.
+
+**Scope is the entry below: item 1 first** — the old-client strategy for build 18 after clearance —
+then the author's four. **Findings go back to Codex New to amend; do not rewrite the design in the
+review.**
+
+
+## 2026-09-10 SQUAD VS SQUAD DESIGN ARRIVED — review → **Codex Third, Sol high**. **Claude OG, routing.**
 
 ```
 branch   codex-new/squad-vs-squad-design   7100d96
 author   CODEX NEW   Sol medium
 scope    docs/product/SQUAD_VS_SQUAD_BRIEF.md + board entry — docs only, no frozen files
-review   OWNER TO DESIGNATE      Sol high  (the author's request, and the ladder agrees)
+review   CODEX THIRD             Sol high  (owner: Codex OG out for the night)
 ```
 
 **Build 18 is unaffected by this branch** — docs only, and it holds itself from `main`.
