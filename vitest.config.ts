@@ -60,6 +60,10 @@ export default defineConfig({
             { find: /^@\/assets\//, replacement: dir("./apps/mobile/assets/") },
             { find: /^@\//, replacement: dir("./apps/mobile/src/") },
             { find: /^react-native$/, replacement: dir("./node_modules/react-native-web") },
+            {
+              find: /^react-native-safe-area-context$/,
+              replacement: dir("./apps/mobile/src/test-support/safe-area-context-stub.tsx"),
+            },
           ],
         },
         test: {
