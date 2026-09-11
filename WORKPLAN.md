@@ -1,5 +1,42 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-10 ✅ TEST-EFFICIENCY MILESTONE MERGED TO MAIN. **`--no-file-parallelism` is RETIRED. Claude OG, merge seat, on the owner's go.**
+
+```
+integration   claude-og/test-efficiency-to-main   program 1091a40 + main 3371fd0
+conflict      WORKPLAN.md only — both sides kept, main's corrected CV-178 header
+parity        209 files collected
+release gate  209 files / 2098 tests, 83 s          (main before: 204 / 2085 in 104 s, serial)
+typecheck     exit 0
+wire guard    build-18-wire.test.ts in packages-fast, 21/21
+server        unchanged inputs — scripts-only package.json, no lockfile or apps/web source
+```
+
+### The new way to run tests — every seat, starting now
+
+```
+authors      pnpm test:fast        packages-fast · web-fast · mobile-fast, in parallel
+             pnpm test:db          database project, maxWorkers 1 — when you touch the database
+merge seat   pnpm test:release     collection parity, then everything
+```
+
+**`--no-file-parallelism` is retired.** It existed because database tests contended for one shared
+database; **the `database` project now serialises exactly those tests in config**, so the flag only
+throws the speed away. **Name a database test `*.database.test.ts`** or it lands in a fast project
+and runs in parallel — `pnpm test:collection` catches a file no project collects, **not one that is
+in the wrong project.** That naming is the rule to remember.
+
+### In-flight branches
+
+**Merge `main` before your next test run** — CV-180, CV-181, and `feature/squad-vs-squad`. Your
+branches still carry the old single-project config until you do.
+
+### Next
+
+**CV-183 is approved and builds on this layout** — the `mobile-fast` project is where screen
+renders will run.
+
+
 ## 2026-09-10 TEST-EFFICIENCY → MAIN: **safe for build 18 on the evidence. Awaiting the owner's go.** Plus the screens queue. **Claude OG.**
 
 **Owner:** merge the test-efficiency program to `main` if there is no real server-side risk to build
