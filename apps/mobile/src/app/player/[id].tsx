@@ -8,7 +8,7 @@ import { JerseyCard } from '@/components/player/jersey-card';
 import { RatingCrest } from '@/components/player/rating-crest';
 import { StatTile } from '@/components/player/stat-tile';
 import { ThemedText } from '@/components/themed-text';
-import { ActionButton } from '@/components/ui/action-button';
+import { PlayerSafetyActions } from '@/components/player/player-safety-actions';
 import { BackButton } from '@/components/ui/back-button';
 import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
@@ -17,7 +17,6 @@ import {
   badgeLabel,
   punctualityCopy,
   showRateCopy,
-  showsReportPlayer,
   type PlayerBlockState,
 } from '@/view-models/player';
 
@@ -130,85 +129,64 @@ export default function PlayerProfileScreen() {
         <StatTile label="Snapchat" value={player.snapHandle} />
       )}
 
-      <View style={styles.safetyActions}>
-        {showsReportPlayer(blockState) && (
-          <ActionButton
-            label="Report player"
-            tone="warning"
-            onPress={() => router.push({
-              pathname: '/report',
-              params: { targetType: 'user', targetId: player.id, label: player.displayName },
-            } as never)}
-          />
+      {/*
+        **CV-182.** Report/Block/Unblock moved into `PlayerSafetyActions`, a pure function of its
+        props, replacing `player-report-gating.test.ts` — a guard that read this file's source and
+        asserted the Report control sat inside `showsReportPlayer(blockState) && (…)`.
+        The gating is now exercised as an ordinary function; what remains untested here is that
+        `blockState` is passed, and that is a required typed prop rather than a free expression.
+        The confirmation and the requests stay on this screen, as `RosterRow`'s note prescribes.
+      */}
+      <PlayerSafetyActions
+        blockState={blockState}
+        busy={blocking}
+        error={error}
+        onReport={() => router.push({
+          pathname: '/report',
+          params: { targetType: 'user', targetId: player.id, label: player.displayName },
+        } as never)}
+        onUnblock={() => {
+          setBlocking(true);
+          void api.unblockUser(player.id)
+            .then(() => setBlockState('clear'))
+            .catch((cause) => setError(
+              cause instanceof ApiClientError ? cause.message : 'Could not unblock that player.',
+            ))
+            .finally(() => setBlocking(false));
+        }}
+        onBlock={() => Alert.alert(
+          `Block ${player.displayName}?`,
+          // CV-165. The old copy promised "you will no longer see each other", which un-excluding
+          // makes false in one direction on purpose: they stop seeing you, you keep seeing them
+          // so the block stays undoable. Squad invites are the one interaction genuinely refused
+          // (`assertDirectInteractionAllowed`); this deliberately does NOT claim notifications
+          // stop, because nothing gates them on blocks yet.
+          'They will not see you in player search or squad lists, and neither of you can invite the other to a squad. They stay visible to you, so you can unblock them later.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Block',
+              style: 'destructive',
+              onPress: () => {
+                setBlocking(true);
+                void api.blockUser(player.id)
+                  .then(() => {
+                    Alert.alert('Player blocked');
+                    router.back();
+                  })
+                  .catch((cause) => setError(
+                    cause instanceof ApiClientError ? cause.message : 'Could not block that player.',
+                  ))
+                  .finally(() => setBlocking(false));
+              },
+            },
+          ],
         )}
-        {/*
-          **One control that names the state you are in, not a pair.** Two buttons would let a
-          screen offer Block and Unblock at once, which is the confusion this item exists to end.
-          Unblock is not destructive, so it carries the ordinary tone and no confirmation — the
-          warning tone and the alert belong to the action that cuts somebody off.
-        */}
-        {blockState === 'unknown' ? (
-          /* Neither control, because either would be a claim about a state we could not read. */
-          <ThemedText type="small" themeColor="textSecondary">
-            Could not check whether you have blocked this player. Reopen the profile to try again.
-          </ThemedText>
-        ) : blockState === 'blocked' ? (
-          <ActionButton
-            label={blocking ? 'Unblocking…' : 'Unblock player'}
-            tone="secondary"
-            disabled={blocking}
-            onPress={() => {
-              setBlocking(true);
-              void api.unblockUser(player.id)
-                .then(() => setBlockState('clear'))
-                .catch((cause) => setError(
-                  cause instanceof ApiClientError ? cause.message : 'Could not unblock that player.',
-                ))
-                .finally(() => setBlocking(false));
-            }}
-          />
-        ) : (
-        <ActionButton
-            label={blocking ? 'Blocking…' : 'Block player'}
-            tone="warning"
-            disabled={blocking}
-            onPress={() => Alert.alert(
-              `Block ${player.displayName}?`,
-              // CV-165. The old copy promised "you will no longer see each other", which un-excluding
-              // makes false in one direction on purpose: they stop seeing you, you keep seeing them
-              // so the block stays undoable. Squad invites are the one interaction genuinely refused
-              // (`assertDirectInteractionAllowed`); this deliberately does NOT claim notifications
-              // stop, because nothing gates them on blocks yet.
-              'They will not see you in player search or squad lists, and neither of you can invite the other to a squad. They stay visible to you, so you can unblock them later.',
-              [
-                { text: 'Cancel', style: 'cancel' },
-                {
-                  text: 'Block',
-                  style: 'destructive',
-                  onPress: () => {
-                    setBlocking(true);
-                    void api.blockUser(player.id)
-                      .then(() => {
-                        Alert.alert('Player blocked');
-                        router.back();
-                      })
-                      .catch((cause) => setError(
-                        cause instanceof ApiClientError ? cause.message : 'Could not block that player.',
-                      ))
-                      .finally(() => setBlocking(false));
-                  },
-                },
-              ],
-            )}
-          />
-        )}
-        {error && <ThemedText type="small" themeColor="warning">{error}</ThemedText>}
-      </View>
+      />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   stats: { gap: Spacing.one },
-  safetyActions: { gap: Spacing.one, marginTop: Spacing.two },
 });
