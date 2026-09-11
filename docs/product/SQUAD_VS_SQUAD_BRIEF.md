@@ -1,10 +1,11 @@
 # Squad vs squad — implementation design
 
-> **Status: authorised to build on `feature/squad-vs-squad`; held from `main` until the release
-> owner records build 18 approval.** The owner unfroze `contract.ts`, `schema.ts`, and migrations
-> narrowly for this layer. All slices branch from the isolated feature line and return there after
-> independent review. Do not exercise a database-writing preview or apply its migration to
-> production while the build-18 compatibility gate is active.
+> **Status: final design candidate; implementation starts only after Codex Third accepts it, and is
+> held from `main` until the release owner records build 18 approval.** The owner unfroze
+> `contract.ts`, `schema.ts`, and migrations narrowly for this layer. All slices branch from the
+> isolated feature line and return there after independent review. Do not exercise a
+> database-writing preview or apply its migration to production while the build-18 compatibility
+> gate is active.
 
 ## Product decisions
 
@@ -18,6 +19,9 @@
    controllers are shown the state and choose whether to convert it to an in-squad match.
 7. Opposing squads cannot rate one another in the first release. Cross-squad rating is a later,
    explicit opt-in design.
+8. A public guest chooses the squad they intend to play for, and only that squad's controllers can
+   see or decide the pending request. While an invitation is pending, home is the only eligible
+   choice because the invited squad has not yet accepted participation.
 
 The lock decision is deliberate: opponent acceptance and one confirmed player per side are
 preconditions just like a claimed ball, not new lifecycle statuses. `filling` remains truthful while
@@ -41,8 +45,9 @@ carry the fact: its database constraint requires position and ordinal whenever `
 For a match with `awaySquadId`, application writes require each roster row's squad ID to equal
 exactly one of the match's home or away squad IDs. A dual member chooses a side when RSVPing; the
 server validates that membership and the choice is stable for that match. Host-added players are
-assigned a side by the controller adding them. Database tests pin these cross-row rules because
-PostgreSQL cannot express them as a simple row check.
+assigned under the same unambiguous-side rule. A public guest row is inserted with its validated
+side immediately; approval never fills in or changes that fact. Database tests pin these cross-row
+rules because PostgreSQL cannot express them as a simple row check.
 
 The migration adds foreign keys and indexes for away-match visibility and roster-side reads. It also
 adds a row-local check that accepted and declined timestamps cannot both be set. It does not add a
@@ -79,6 +84,10 @@ The future-client contract therefore widens only through optional fields:
   it is rejected with the existing `validation_failed` code and must use the updated client to
   choose; a non-member keeps the existing `not_a_squad_member` refusal. This keeps build-18 RSVP
   bodies (`{ rsvp }`) working for every unambiguous viewer.
+- Guest tap-in and controller-add gain optional `squadId` fields at the wire boundary so an old
+  body still parses. For a squad match, the server applies the contextual rules below before any
+  row is inserted. Updated guest and controller surfaces always send the selected side when two
+  sides are eligible.
 - Dedicated accept, decline, and convert inputs/routes make invitation transitions auditable.
 
 `MATCH_STATUS` and `TEAM_MODE` stay unchanged. List and detail responses remain parseable by build
@@ -88,6 +97,27 @@ persisted squad side and rejects any cross-side assignment with the existing `li
 error. New clients hide cross-side movement in the UI, but server validation owns the boundary.
 The build-18 wire guard must stay green without a baseline refresh.
 
+### Guest-ingress compatibility and validation
+
+For a pending invitation, the only eligible guest side is home. The public form shows the named
+home squad as the sole choice and submits its ID; a legacy public body without `squadId` also infers
+home. An explicit away or unrelated ID is `validation_failed`. This is not a cosmetic default: the
+away squad has not consented to the match, its members cannot yet see or RSVP to it, and creating an
+away roster row would cross that invitation boundary.
+
+After acceptance, the public form offers both named squads and requires an explicit choice with no
+preselected default. The server accepts exactly the persisted home or away ID. A missing side in a
+legacy or stale public-web body is now ambiguous and returns `validation_failed`; silently assigning
+home would misclassify a guest invited by the away squad. Ordinary matches keep their current guest
+contract and behaviour.
+
+Controller-add uses the RSVP rule. The server intersects the match's currently eligible sides with
+the sides the actor controls. If exactly one remains, an omitted `squadId` is inferred, preserving a
+build-18 `{ name }` request. If the actor controls both eligible sides, omission is
+`validation_failed` and the updated client must choose. A supplied side must be eligible and
+controlled by the actor. Pending invitations expose only home as eligible; acceptance makes both
+sides eligible. No client-side inference is an authority boundary.
+
 ## State and transition rules
 
 | State | Visibility | Allowed next action | Locking |
@@ -96,6 +126,14 @@ The build-18 wire guard must stay green without a baseline refresh.
 | pending | Home squad and host; away owners/managers receive the invitation | Away accept/decline; home cancel or convert | Blocked |
 | accepted | Both squads, roster, and host | Either side may manage or cancel | Global minimum, required roles, and at least one confirmed player per side |
 | declined | Home squad and controllers of both sides | Home controller converts or cancels | Blocked |
+
+Pending guest rows are a narrower resource than match visibility. For guest ingress, the match host
+controls the home side; an active owner/manager controls each squad on which they hold that role.
+A row is returned only when one of those facts gives the viewer control of its persisted `squadId`,
+and approve/reject rechecks the same rule server-side. A person who controls both squads may see and
+decide either side's rows; a controller of only the other side cannot learn that the request exists.
+Build 18 therefore receives only pending guests it may decide even though its screen has no
+side-aware filtering.
 
 There is no automatic timeout in the first release. A persistent pending callout makes
 non-acceptance visible immediately; an explicit decline also creates the existing event/push style
@@ -120,9 +158,16 @@ statuses.
 ## Authority and visibility
 
 One server predicate answers whether a user is the host or an active owner/manager of the home or
-away squad. Add/remove player, guest approval, attendance correction, lineup generation/editing,
-and cancellation consume that broad match-control answer. Accept/decline is narrower: only an
-active away owner/manager may answer the invitation.
+away squad. Attendance correction, lineup generation/editing, and cancellation consume that broad
+match-control answer. Roster writes first require that answer and then refine it by the chosen or
+persisted side as specified below. Accept/decline is narrower: only an active away owner/manager may
+answer the invitation.
+
+Guest list and decision paths do not consume that broad answer alone. They first load the pending
+row's immutable `squadId`, then require control of that side. Approval preserves the side and
+revalidates that it is still an eligible side of the match in the same transaction; it cannot move
+the guest across squads. A mistaken request is rejected and resubmitted. Rejection/removal uses the
+same side-scoped authority so neither its response nor its timing becomes an existence oracle.
 
 Host transfer is deliberately narrower too. Only the current host or an active home-squad owner or
 manager may initiate it, and the nominee must be an eligible home-squad member. Away controllers
@@ -175,6 +220,12 @@ nor suspended, and require the caller to be a current member of the active home 
 request with a private, inactive, missing, or identical away squad is rejected without creating a
 match or revealing more than squad search already exposes.
 
+The public guest path uses the same invitation state. Pending shows one labelled home-squad choice;
+accepted shows two named choices and requires one. The controller add-player surface preselects the
+only controlled eligible side, but requires an explicit selection when the actor controls both.
+Unverified guests stay separate from confirmed counts, cannot enter a lineup, and cannot rate until
+approval; carrying a side on the pending row does not widen those capabilities.
+
 ## Cohesive implementation slices
 
 Each slice is independently reviewed and merges only to `feature/squad-vs-squad`:
@@ -182,9 +233,11 @@ Each slice is independently reviewed and merges only to `feature/squad-vs-squad`
 1. **Persistence and contract (High).** Add all four columns, migration, future contract shapes,
    migration tests, and build-18 guard evidence. No production behaviour.
 2. **Invitation lifecycle (High).** Creation validation, public opponent lookup, accept/decline/
-   convert transitions, visibility, authority predicate, events, and server/mock parity.
-3. **Fixed roster and lineup (High).** Persist roster side, RSVP/add-player rules, fixed-side lineup
-   generation/editing, uneven-side copy, and same-side rating boundary.
+   convert transitions, eligible guest sides, visibility, authority predicate, events, and
+   server/mock parity.
+3. **Fixed roster and lineup (High).** Persist roster side, RSVP/add-player/guest-ingress rules,
+   side-scoped pending-guest decisions, fixed-side lineup generation/editing, uneven-side copy, and
+   same-side rating boundary.
 4. **Product surfaces (Medium unless a contract boundary changes).** Web and mobile call-a-ball,
    invitation response, pending/declined callouts, two named sides, and navigation reachability.
 5. **Milestone integration (High reviewer/merger).** Cross-slice review, focused checks, all scoped
@@ -193,6 +246,22 @@ Each slice is independently reviewed and merges only to `feature/squad-vs-squad`
 Mock and server change together in every behavioural slice. Tests distinguish their implementations
 and cover home member, away member, away controller, dual member, stranger, suspended squad, pending,
 accepted, declined, conversion, cancellation, uneven sides, and membership changes after play.
+
+### Guest-ingress test matrix
+
+Server and mock suites must carry the same cases, with rename-style probes proving that neither is a
+wrapper around the other:
+
+| Boundary | Required evidence |
+|---|---|
+| Pending choice | Public metadata/form offers home only; omitted legacy side infers home; explicit away or unrelated ID is rejected before insert. |
+| Accepted choice | Home and away are both accepted when selected; unrelated IDs and an omitted ambiguous side return `validation_failed`. |
+| Persisted identity | Every inserted squad-match guest row already has the validated side; approval preserves it and no rejected request leaves a row. |
+| Side visibility | The chosen side's controller sees and decides the row; the other side's single-side controller sees no row and receives a non-disclosing refusal. |
+| Dual control | A controller of both squads can list and decide either side's request, using the row side rather than a UI hint. |
+| Controller-add | One controlled eligible side infers on `{ name }`; two require an explicit valid controlled side, including build-18 legacy rejection. |
+| Invitation transition | Pending cannot create an away guest; after acceptance an away request succeeds; decline/conversion cannot orphan or expose an invalid side. |
+| Unverified boundary | A side-bearing pending guest remains outside confirmed counts, lineup eligibility, locking, and rating until approval. |
 
 ## Safety and explicit exclusions
 
@@ -223,3 +292,13 @@ typechecks; the designated final merger runs the complete suite once.
 | Acceptance could lock with zero away players | One confirmed player per side plus atomic status reevaluation on acceptance |
 | Picker-only opponent eligibility | Server and mock lock and validate public, active, distinct squads before insert |
 | Migration prohibition contradicted slice 1 | Authoring/PGlite application allowed; preview/production application prohibited |
+
+### Final re-review disposition: guest ingress
+
+| Reviewer gap | Final boundary |
+|---|---|
+| Public guest had no persisted side | Tap-in stores a validated eligible home/away `squadId` before insert; it is immutable through approval. |
+| Pending away participation was undefined | Home is the sole offered/inferred side until acceptance because the away squad has not consented. |
+| Guest authority was match-wide | Server list and decision paths filter by the row's side; dual controllers may act on either. |
+| Dual-controller add was ambiguous | One controlled side infers; two require selection; legacy omission returns `validation_failed`. |
+| Compatibility and parity were unstated | Additive optional wire fields preserve ordinary/build-18 parsing; contextual ambiguity fails explicitly; mock and server share the matrix above. |
