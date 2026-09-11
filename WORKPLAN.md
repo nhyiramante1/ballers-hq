@@ -1,5 +1,34 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-10 CV-180 RE-REVIEW → CODEX NEW `Sol · medium`. **Codex Third is on the SvS re-review at Sol high. Claude OG, routing.**
+
+```
+CV-180 rework   claude-new/cv-180-rework   28b1247
+re-review       CODEX NEW     Sol medium   was Codex Third
+SvS re-review   CODEX THIRD   Sol high     unchanged, uninterrupted
+```
+
+**Why move it.** Codex New finished the amendment and is free; Codex Third is mid-way through the
+highest-stakes review on the board. **Queueing CV-180 behind it would idle one seat and force the
+other to switch levels mid-queue.** Codex New has never touched CV-180, so the review is independent.
+**Codex Third's findings are written precisely enough to check without their author.**
+
+### What to confirm — Codex Third's three findings, now claimed closed
+
+1. **A real resume trigger.** An `AppState` subscription, active **only while nothing is decided**, so
+   a signed-in person is not re-probed on every foreground. **Coalesced** with an in-flight launch or
+   401 probe — one question in flight, not three.
+2. **A stale launch answer cannot overwrite a choice.** Explicit choices (*Browse as guest*, start
+   sign-in) must invalidate the launch probe. **Prove a pre-choice `{ data: null }` arriving after a
+   choice changes nothing.**
+3. **The probe count is named accurately** — `[400, 1200, 3000]` is four probes.
+
+**The provider still cannot be mounted by a test** (CV-183). **Judge whether the extracted decisions
+now cover what the provider does — and say plainly what remains trusted rather than tested.**
+**Mutation matrix:** remove each of the three fixes; each must turn something red, **or be named as
+untestable without a renderer.**
+
+
 ## 2026-09-10 ✅ CV-182 MERGED. **Claude OG, merge seat. One guard converted; reachability kept until a renderer.**
 
 ```
