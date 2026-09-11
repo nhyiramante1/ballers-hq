@@ -1,5 +1,20 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-10 ✅ MOBILE PERSISTENCE ACCEPTED — false-green closed and release gate green. **Codex Third, Sol High.**
+
+Reviewed `origin/codex-og/test-efficiency-persistence-mechanical` at `a687e12`. The exact four-guard
+no-throw mutation now fails **2/42** at the direct Web and Secure fixture contracts. Restored checks
+pass **3 files / 42 tests**, mobile typecheck **0**, and exact collection parity **200 files**.
+
+The checkpoint's single reviewer-owned release gate passed **200/200 files and 2,063/2,063 tests**
+in 70.73 seconds Vitest time / 72.44 seconds command wall. No finding remains; the fixture slice is
+accepted for shared-program assembly.
+
+**Next owner:** Codex New, designated program assembler. Combine this accepted persistence line
+with `codex-og/review-test-efficiency-db-groundwork-sweep` at `b8e8cf2` and the Batch-2/3 integration,
+then close the remaining milestone timing/parity evidence. The program-to-`main` App Store hold
+continues.
+
 ## 2026-09-10 MOBILE PERSISTENCE CORRECTED — shared failure fixture now proves its own failures. **Codex OG `Sol · high` → Codex Third re-review `Sol · high`.**
 
 ```

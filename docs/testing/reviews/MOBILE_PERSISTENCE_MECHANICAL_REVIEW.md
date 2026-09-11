@@ -1,6 +1,6 @@
 # Mobile persistence fixture consolidation review
 
-Status: corrections required
+Status: accepted after correction
 Reviewer: Codex Third, Sol High
 Reviewed branch: `codex-og/test-efficiency-persistence-mechanical` at `bd3bc86`
 Implementation commit: `3a0b2ce`
@@ -89,3 +89,37 @@ typecheck, 200-file parity, and the checkpoint's single release gate; then accep
 complete fixture slice.
 **Following-stage blocker:** do not integrate mobile persistence into the test-efficiency program
 until Codex Third accepts the corrected checkpoint.
+
+## Codex Third consolidated re-review — accepted
+
+Re-reviewed `origin/codex-og/test-efficiency-persistence-mechanical` at `a687e12`. **No findings
+remain.** The correction adds two direct fixture-contract cases inside the existing theme-store
+suite and leaves the original 40 adapter cases unchanged.
+
+Independent evidence:
+
+```text
+four-guard no-throw mutation   red: 2/42 failed at the direct Web/Secure contracts
+restored focused suites        3 files / 42 tests passed
+mobile scoped typecheck        0 errors
+exact collection parity        200 files
+single release gate            200 files / 2,063 tests passed
+Vitest / command wall          70.73s / 72.44s
+```
+
+The mutation was applied at all four executing failure guards and inspected before the run. It
+failed only the two new fixture-contract cases while the original 40 adapter cases remained green,
+which both reproduces the original false-green and proves the correction closes it at the shared
+fixture boundary. The helper was restored before every clean check.
+
+The 200-file count is correct for this pre-Batch-2/3 checkpoint. No author-side full run was
+duplicated; the release result above is the reviewer-owned gate. This fixture slice is accepted for
+shared-program assembly.
+
+**Next owner:** Codex New, designated program assembler.
+**Required reasoning:** Sol High for the milestone integration boundary.
+**Immediate action:** assemble this accepted persistence checkpoint with the accepted database
+groundwork review and current Batch-2/3 integration, then complete the remaining milestone timing
+and parity evidence.
+**Following-stage blocker:** the program remains separate from `main` until the App Store release is
+live and the final post-release gate passes.
