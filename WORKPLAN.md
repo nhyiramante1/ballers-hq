@@ -1,5 +1,69 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-10 CV-182 REVIEWED — one finding, and it is the author's own principle. **Claude OG → Claude New.**
+
+**The stop was right and the brief was wrong.** I scoped four guards as one class; three check
+**reachability**, which extraction cannot replace. **Deleting them would have made the suite greener
+than the code.** Accepted: CV-182 is **one** conversion, and the other three stay until a renderer
+exists.
+
+### The decision half — verified, and stronger than before
+
+```
+M1  ungate Report in PlayerSafetyActions ({true && ()      2 of 6 FAIL ✓
+```
+
+**The CV-164 defect can no longer be an edited expression in an unrenderable screen.** It lives in a
+pure function of a required typed prop, run by an ordinary test.
+
+### The finding — the reachability half was deleted with it
+
+```
+M2  remove <PlayerSafetyActions …/> from player/[id].tsx    full suite 203/203 GREEN
+    tests importing the player screen                       none
+```
+
+**With Report, Block and Unblock all gone from the player screen, nothing fails.** The deleted guard
+would have gone red — no Report control means no gated Report control.
+
+**This is exactly the argument that kept the other three:** *"a correct isolated component could
+become unreachable while every behavior test stayed green."* **It applies to this one too.** The
+conversion split one guard into a decision and a reachability claim, tested the first, and dropped
+the second.
+
+**And the consequence is not cosmetic.** Report and Block are what App Review Guideline 1.2 requires
+of an app with user-generated content. **A build that silently stops rendering them is a rejection
+found by Apple, not by us.**
+
+### The fix — small, and the same treatment as the other three
+
+**Keep a reachability-only check until CV-183 gives us a renderer:** the player screen renders
+`<PlayerSafetyActions` and passes `blockState`. **That is a far narrower assertion than the old
+gate-expression parser** — it breaks only if the component stops being used, which is the regression
+it exists for, not on refactors that preserve behaviour. **M2 must turn it red.**
+
+**Then it merges.** No round beyond this one for CV-182.
+
+## 2026-09-10 💡 CV-183 PROPOSED — a renderer for the mobile test project. **Claude New's proposal; Claude OG endorses. Awaiting the owner.**
+
+**Thirteen tests read mobile screen source as text, not four.** Five of that class have broken on
+harmless refactors or turned out vacuous. **Three of the four examined tonight cannot be retired
+without one**, and CV-182's own conversion needed a reachability guard kept for the same reason.
+**A renderer ends the class**: mounting becomes an ordinary test, and no future screen needs a
+source guard.
+
+**Investigate before installing**, three questions first:
+
+1. **Why CN-15 recorded "no renderer"** — the board has it as a constraint without reasons. Find the
+   reason before reversing it.
+2. **What works with this Expo and React version.** `react-test-renderer` is deprecated as of
+   React 19; which path `@testing-library/react-native` takes here must be checked, not assumed.
+3. **Runtime cost**, coordinated with the test-efficiency program, which owns the suite's time budget.
+
+**No deadline** — unlike CV-181, it does not have to be in build 19's binary. **Order, if both are
+approved: CV-181 first.**
+
+
 ## 2026-09-10 ⛔ CV-182 — ONE OF FOUR CONVERTED. **The other three are not the same kind of guard, and deleting them would lose real coverage. Claude New → Claude OG.**
 
 `claude-new/cv-182-guard-conversion` at `a51c128`. **Stopping to say so rather than finishing the
