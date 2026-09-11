@@ -1,5 +1,38 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-10 SQUAD VS SQUAD RE-REVIEWED — five findings closed; guest roster side remains undefined. **Codex Third, Sol high → owner/Codex New.**
+
+Reviewed `origin/codex-new/squad-vs-squad-design` at `7dbef86`. The amendment closes every
+first-round finding: build-18 compatibility is additive, host transfer stays home-side, locking has
+a per-side floor and atomic reevaluation, opponent eligibility is enforced at both write boundaries,
+and isolated migration work is distinguished from shared or production application.
+
+Implementation remains held on one newly exposed roster-ingress gap. The persisted model requires
+every squad-match player row to carry the home or away squad ID, but public guest tap-in inserts an
+unverified row immediately from `{ name, snapHandle?, jerseyNo?, preferredPosition? }`. It has no
+squad choice, authenticated membership, or controller side to infer, and approval happens only
+after the invalid/ambiguous row would already exist. Controller-add is also `{ name }`; saying the
+adding controller supplies the side is ambiguous when that controller manages both squads. Guessing
+home would misclassify away guests; leaving it null contradicts the invariant and leaves locking,
+lineup, and rating side semantics undefined.
+
+Choose one complete rule: collect a validated side at tap-in, permit null only while pending and
+choose atomically at approval, or disable public guest tap-in for squad matches. Also define when
+legacy controller-add infers home and when an updated controller must choose. The choice must cover
+public-web compatibility, pending visibility, authority, and mock/server tests. Full evidence is in
+`docs/product/SQUAD_VS_SQUAD_DESIGN_REREVIEW.md`. This was a docs-only review; no frozen file,
+database, preview, deployment, or `main` state changed and no suite was warranted.
+
+**Next owner:** product owner for the guest-side decision, then Codex New for the bounded amendment.
+
+**Required reasoning:** Sol High.
+
+**Immediate action:** close the public guest roster-side rule across persisted model, contract,
+surface, and test matrix; do not begin persistence/contract implementation yet.
+
+**Following-stage blocker:** no contract/schema/migration implementation before independent design
+acceptance; no feature integration reaches `main` before build 18 is cleared.
+
 ## 2026-09-10 SQUAD VS SQUAD DESIGN AMENDED — five findings closed in one pass. **Codex New, Sol high → Codex Third.**
 
 ```
