@@ -1,5 +1,51 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-10 📮 SQUAD VS SQUAD — owner chose **A** for guests. **Codex New `Sol · high` → Codex Third `Sol · high`. Last design round.**
+
+Codex Third's re-review (`codex-third/review-squad-vs-squad-design-r2`, `a50b121`) **closed all five
+first-round findings** and exposed one gap: **a public guest tap-in carries no squad side**, and the
+persisted model requires one on every squad-match player row.
+
+### The owner's rule: A — the guest picks a side, and that side approves
+
+```
+amend    CODEX NEW     Sol high    guest ingress ONLY — one bounded pass
+accept   CODEX THIRD   Sol high    final acceptance; then implementation starts
+```
+
+**What the amendment must define, completely:**
+
+1. **Tap-in collects a validated side** — one of the match's two squads, nothing else. **While the
+   invitation is pending the away side does not exist yet; the default is to offer only home until
+   acceptance.** Specify it either way and say why.
+2. **Only controllers of the chosen side see and decide that guest.** A person who controls both
+   squads may decide either. **Enforced at the server, not the screen** — which also covers build 18:
+   **pending-guest visibility is filtered server-side, so an old controller only ever sees guests it
+   is allowed to decide.**
+3. **Controller-add follows the RSVP rule already in the design:** controls exactly one side → that
+   side; controls both → the updated client must choose; a legacy `{ name }` from build 18 in that
+   case → the existing `validation_failed`.
+4. **Mock and server tests** for each, and the persisted-model, contract and surface rows the
+   reviewer listed.
+
+**Scope is guest ingress only.** Nothing else in the design reopens.
+
+### This is the last design round
+
+**On Codex Third's acceptance, implementation starts** — slice 1, persistence and contract, on
+`feature/squad-vs-squad`. **Anything smaller the final review finds is recorded as a known limit and
+carried into the slice that owns it**, as CV-178 did. **Nothing reaches `main` before build 18
+clears.**
+
+### Codex New's queue, and one level switch
+
+```
+now     squad-vs-squad amendment         Sol high
+then    CV-180 round 3 review            Sol medium   when Claude New delivers
+then    CV-181 review                    Sol medium
+```
+
+
 ## 2026-09-10 CV-180 HELD AGAIN → Claude New, **with a change of method, not another patch.** **Claude OG.**
 
 Codex New's re-review: `codex-new/review-cv-180-rework` (`e3e0f6c`). **Verified here, line for line:**
