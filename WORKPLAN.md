@@ -1,5 +1,68 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-10 SQUAD VS SQUAD DESIGN ARRIVED — needs an owner-designated reviewer at **High**. **Claude OG, routing.**
+
+```
+branch   codex-new/squad-vs-squad-design   7100d96
+author   CODEX NEW   Sol medium
+scope    docs/product/SQUAD_VS_SQUAD_BRIEF.md + board entry — docs only, no frozen files
+review   OWNER TO DESIGNATE      Sol high  (the author's request, and the ladder agrees)
+```
+
+**Build 18 is unaffected by this branch** — docs only, and it holds itself from `main`.
+
+**High is justified by the ladder, not by importance.** This is the design that commits a new
+column, new match timestamps, a migration, and a wider wire. **Those failures are silent and late**:
+a wrong persistence boundary surfaces after users have created data, and migrations do not reverse
+cleanly. Right column.
+
+### Review item 1 — the design has no answer for build 18 AFTER clearance
+
+The brief, `## Contract boundary`:
+
+> *"Build 18 rejects `teamMode: "squads"`, so defining and emitting this shape remains isolated
+> until clearance."*
+
+**Clearance is when build 18 is approved — which is when it goes onto every phone, not when it
+leaves them.** It stays on every phone that does not update after build 19 ships.
+
+**The mechanism, already established on this board:** `matchSummarySchema.teamMode` is a `z.enum`,
+and the client `safeParse`s the whole `z.array(...)`. **One `"squads"` row fails the entire list.**
+So the first squads match a build-19 user creates takes the Matches screen away from **every member
+of the away squad still on build 18** — not one row, the whole screen, with no crash to report it.
+
+**The design must name its old-client strategy before the frozen-file slice starts.** Candidates the
+reviewer should weigh, not a decision from this seat:
+
+- **Server withholds squad-mode rows from clients that do not declare support.** Requires something
+  build 18 *already sends* that identifies it — a new header cannot be added to a shipped binary.
+- **A minimum-version gate.** Only usable if build 18 already contains the mechanism.
+- **Map for old clients.** Same identification problem as the first.
+
+**If build 18 sends nothing identifying, that is a design-level constraint to surface to the owner,
+not something to discover during implementation.** The CV-178 guard will go red on the enum change,
+as the brief says — **but that guard protects the review window. It says nothing about the months
+after it.**
+
+### Review items 2–5 — the author's own list
+
+2. The persisted roster-side requirement — nullable `match_players.squad_id`.
+3. The invitation/visibility state machine — away owners/managers see pending; members after accept.
+4. The lock decision — `filling` cannot lock until the away squad accepts; no new `MATCH_STATUS`.
+5. The five implementation slices, and that the frozen-file slice cannot start before acceptance.
+
+### Who
+
+**Recommendation: Codex OG, when the DB-sweep review clears.** The central risk here is the build-18
+wire, and **Codex OG authored the instrument that pins it** — it knows exactly what 18 parses.
+**Codex Third** is the alternative, with the same context from reviewing CV-178. **Claude New**
+wrote the predecessor brief this rewrites, so reviewing it would partly be reviewing its own text.
+
+**Nothing downstream is blocked on speed**: implementation cannot begin until this is accepted, and
+nothing reaches `main` before build 18 clears. **Better the right reviewer in an hour than a free
+one now.**
+
+
 ## 2026-09-10 ✅ CV-178 MERGED. **Claude OG, merge seat. Seven rounds, and it lands with its limits written down.**
 
 ```
@@ -78,7 +141,7 @@ squad-vs-squad plus the parity-probe and grep-guard conversions.
 ```
 seat     CODEX NEW    Astra   high     owner's assignment
 lane     test-efficiency/program  (425f61d) -> two scoped Codex New branches
-review   independent reviewer, designated by the owner — NOT this seat
+review   CODEX OG — codex-og/review-test-efficiency-db-groundwork-sweep (b8e8cf2)
 ```
 
 **Recorded so the board has no unowned work.** Per the owner's 2026-08-26 call the test-efficiency
