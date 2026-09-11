@@ -1,5 +1,55 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-11 OWNER DECISIONS — Elo deferred; results and match titles queued for SvS; a UGC gap found. **Claude OG.**
+
+### CV-186 — Elo: **deferred to "possibly later". Player ratings stay as they are.**
+
+No cross-squad prediction for now. **Decisions 5 and 6 (no-basis vs 50/50; per-player Elo
+visibility) lapse with it** — they only existed for a prediction. **Peer ratings are unchanged:**
+within-squad, driving lineup balance, visibility exactly as today.
+
+**Cross-squad *peer* rating is not blocked by anything technical.** It is the owner's own decision
+#10: an **opt-in permission** (per match or global) that is still undesigned, so the default is
+own-squad-only — **opt-in later is additive; everyone-rates-everyone now and restricting later is a
+removal.** It would also create a bridge between squads' scales, but rival squads rating each other
+after a loss carries an obvious bias. **Unchanged: undecided, own-squad-only.**
+
+### CV-187 — match results, reported and disputable. **Queued for squad-vs-squad.**
+
+**Owner:** pick **win / draw / loss**, *or* **enter the score manually** (which implies the outcome).
+**A home controller reports; an away controller may dispute; a disputed result is not counted.**
+Claude OG's additions, for the design seat to confirm or reject with reasons:
+
+- **A window** — say 72 h — after which an undisputed result counts.
+- **Disputed results visible on the squad profile** — so a squad that disputes every loss is seen to.
+- **What it feeds now: each squad's record and head-to-head history** — factual, not a prediction,
+  and the natural thing for CV-185's match-calling screen to show about an opponent.
+- **It also keeps Elo possible:** a rating needs history, and this is the history.
+- **Open:** are in-squad results reported too, or squad-vs-squad only in release 1?
+
+### CV-188 — match titles, and the notes gap. **Queued for squad-vs-squad.**
+
+**Owner:** notes exist on create-match; **add a title that displays**, filtered like other names.
+
+**Found while checking: notes are not filtered today.** `acceptableName` (the `bad-words` filter in
+`server/moderation/name-filter.ts`) guards player, guest, profile and squad **names** — **not match
+notes**, which are free text up to 500 characters and **shown on the public match page.** And
+**matches cannot be reported**: `MODERATION_REPORT_TARGET` is `["user", "squad"]`.
+
+**That is a Guideline 1.2 gap** — user content that is neither filtered nor reportable. Apple has not
+cited it, but a title field would add a second one. **Scope:**
+
+1. **`title`** — short, optional, displayed; a nullable column, **so a migration — the feature line.**
+2. **Filter title and notes.** **The name filter was built for short names** — canonicalising
+   separators across a 500-character sentence risks false positives. **Use a free-text variant and
+   test real notes against it.**
+3. **Make a match reportable.** Adding `"match"` is an enum member — **check the build-18 guard; if it
+   goes red, it is feature-line work.**
+
+**Not on `main` during review:** a false positive on an innocent note would hit the App Review
+reviewer creating a match. **Build 19.**
+
+
 ## 2026-09-11 🅿️ CV-186 PARKED — team strength ratings (Elo) for squad-vs-squad. **Owner's idea. Claude OG's design sketch; decisions pending.**
 
 **Goal:** tell how two sides look against each other **before** they play.
