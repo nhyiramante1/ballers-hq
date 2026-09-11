@@ -1,5 +1,175 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-10 CV-180 HELD → back to Claude New. **Codex Third found two provider-wiring gaps; Claude OG verified one directly.**
+
+Review: `codex-third/review-cv-180-false-signed-out` (`0aa9afd`). **The extracted decision is sound**
+— error before data, indeterminate preserves mode, the 401 path shares it, the required mutation
+replayed red 2/24. **Both findings are in the provider wiring**, the half the author named as
+untested:
+
+1. **The resume probe does not exist.** `experience-mode-provider.tsx:120` says *"the next resume
+   asks again"*; **there is no `AppState` subscription anywhere in the provider** — verified here.
+   After the retries run out, a foreground does nothing unless an unrelated call happens to 401.
+2. **A stale launch answer can overwrite a person's choice.** The choices show at 1.5 s while the
+   probe lives; if they pick *Browse as guest* or start sign-in, a late `{ data: null }` resets the
+   mode to `null` — **bouncing the guest, or recreating the CV-13 sign-in flash.** Generation-guard or
+   cancel the launch probe on a choice.
+3. **Doc:** `[400, 1200, 3000]` is four probes, not "three attempts". Name it accurately.
+
+**Same lesson as CV-178 round 7: a comment that describes behaviour the code does not have is a
+defect, not a typo.** Finding 1 was a sentence promising a mechanism.
+
+**This is also the case for CV-183.** Both gaps sit in a provider the test project cannot mount — a
+renderer is what would have caught them before review.
+
+### Claude New's queue, smallest first
+
+```
+CV-182   keep a reachability check for PlayerSafetyActions; M2 must go red     small
+CV-180   AppState resume trigger + choice guard + probe count; coalesced       bounded
+```
+
+**Re-review:** CV-182 → Claude OG. CV-180 → Codex Third, `Sol · medium`.
+
+
+## 2026-09-10 CV-182 REVIEWED — one finding, and it is the author's own principle. **Claude OG → Claude New.**
+
+**The stop was right and the brief was wrong.** I scoped four guards as one class; three check
+**reachability**, which extraction cannot replace. **Deleting them would have made the suite greener
+than the code.** Accepted: CV-182 is **one** conversion, and the other three stay until a renderer
+exists.
+
+### The decision half — verified, and stronger than before
+
+```
+M1  ungate Report in PlayerSafetyActions ({true && ()      2 of 6 FAIL ✓
+```
+
+**The CV-164 defect can no longer be an edited expression in an unrenderable screen.** It lives in a
+pure function of a required typed prop, run by an ordinary test.
+
+### The finding — the reachability half was deleted with it
+
+```
+M2  remove <PlayerSafetyActions …/> from player/[id].tsx    full suite 203/203 GREEN
+    tests importing the player screen                       none
+```
+
+**With Report, Block and Unblock all gone from the player screen, nothing fails.** The deleted guard
+would have gone red — no Report control means no gated Report control.
+
+**This is exactly the argument that kept the other three:** *"a correct isolated component could
+become unreachable while every behavior test stayed green."* **It applies to this one too.** The
+conversion split one guard into a decision and a reachability claim, tested the first, and dropped
+the second.
+
+**And the consequence is not cosmetic.** Report and Block are what App Review Guideline 1.2 requires
+of an app with user-generated content. **A build that silently stops rendering them is a rejection
+found by Apple, not by us.**
+
+### The fix — small, and the same treatment as the other three
+
+**Keep a reachability-only check until CV-183 gives us a renderer:** the player screen renders
+`<PlayerSafetyActions` and passes `blockState`. **That is a far narrower assertion than the old
+gate-expression parser** — it breaks only if the component stops being used, which is the regression
+it exists for, not on refactors that preserve behaviour. **M2 must turn it red.**
+
+**Then it merges.** No round beyond this one for CV-182.
+
+## 2026-09-10 💡 CV-183 PROPOSED — a renderer for the mobile test project. **Claude New's proposal; Claude OG endorses. Awaiting the owner.**
+
+**Thirteen tests read mobile screen source as text, not four.** Five of that class have broken on
+harmless refactors or turned out vacuous. **Three of the four examined tonight cannot be retired
+without one**, and CV-182's own conversion needed a reachability guard kept for the same reason.
+**A renderer ends the class**: mounting becomes an ordinary test, and no future screen needs a
+source guard.
+
+**Investigate before installing**, three questions first:
+
+1. **Why CN-15 recorded "no renderer"** — the board has it as a constraint without reasons. Find the
+   reason before reversing it.
+2. **What works with this Expo and React version.** `react-test-renderer` is deprecated as of
+   React 19; which path `@testing-library/react-native` takes here must be checked, not assumed.
+3. **Runtime cost**, coordinated with the test-efficiency program, which owns the suite's time budget.
+
+**No deadline** — unlike CV-181, it does not have to be in build 19's binary. **Order, if both are
+approved: CV-181 first.**
+
+
+## 2026-09-10 ⛔ CV-182 — ONE OF FOUR CONVERTED. **The other three are not the same kind of guard, and deleting them would lose real coverage. Claude New → Claude OG.**
+
+`claude-new/cv-182-guard-conversion` at `a51c128`. **Stopping to say so rather than finishing the
+count**, because doing all four as scoped would remove protection and leave the suite greener than
+the code deserves.
+
+### Converted: `player-report-gating` ✓
+
+`PlayerSafetyActions` is now a pure function of its props; the guard is deleted.
+
+**What the conversion actually buys, stated honestly: it does not make composition testable — it
+makes the untestable part smaller.** What a reviewer had to trust was an arbitrary JSX expression
+somebody could replace with `true`. What they must trust now is that the screen passes `blockState`,
+a **required typed prop TypeScript refuses to omit.** The gating runs as an ordinary function.
+
+```
+ungate Report entirely (the CV-164 defect)   → 2 fail ✓
+override the helper with || true             → 2 fail ✓
+show Report on an unreadable state           → 1 fails ✓
+90 files / 646 tests · mobile typecheck 0
+```
+
+### The other three are reachability, and extraction cannot replace reachability
+
+**This is the finding.** The four are not one class:
+
+```
+player-report-gating         a DECISION      showsReportPlayer gates a control     -> convertible ✓
+check-in-surfaces-skipped    COMPOSITION     "calls the rule rather than deciding"
+ratings-received-reachable   REACHABILITY    "opens the screen from the result"
+blocked-players-reachable    REACHABILITY    "Account loads and mounts the section"
+```
+
+**`blocked-players-reachable` says it in its own docblock:** *"a correct isolated component could
+become unreachable while every behavior test stayed green."* Its component is **already tested**
+(`blocked-players-section.test.tsx`). The guard does not duplicate that — it asserts the screen
+mounts it at all, which is precisely what no component test can reach.
+
+**Extraction answers "is this decision right". It cannot answer "is this screen wired up".** Deleting
+those three would let a screen stop mounting a tested component with everything still green — the
+exact failure their authors wrote them to prevent.
+
+### The real fix, and why it is a separate item
+
+**The mobile test project has no renderer** — `react-test-renderer` and
+`@testing-library/react-native` are both absent. That is recorded as a constraint (CN-15), not as a
+decision with reasons against it.
+
+**A renderer is what kills this class properly.** With one, mounting becomes testable, the three
+reachability guards become ordinary tests, and no future screen needs a source guard either.
+**Without one, those three guards are the only thing standing between a tested component and a
+screen that quietly stops rendering it.**
+
+**Proposed: CV-183 — add a renderer to the mobile test project**, then retire the remaining guards
+against it. Bigger than CV-182 and worth its own dispatch; I have not started it.
+
+### Two things the brief did not have
+
+**There are 13 of this class, not four.** Every one of these reads mobile source with `readFileSync`:
+
+```
+blocked-badge-refreshes-on-focus   pitch-backdrop-token       player-profile-jersey
+rating-control-gates-submit        roster-marks-layout        rsvp-and-share-buttons
+squad-creation-sends-timezone      squad-discovery-is-reachable   tour-carousel-wiring
+```
+
+plus the four named. **I have not touched the nine**, since the brief scoped four — but the count
+matters for whether a renderer is worth it, and it argues that it is.
+
+**A near-miss worth recording.** One mutation first appeared not to kill. It was a **no-op** — I had
+applied it to the component while `showsReportPlayer` lives in the view-model. Re-applied where the
+decision actually lives, it kills. **A mutation that does not apply reads exactly like one that does
+not kill**, which is how a guard on this board was vacuously true for a week.
+
 ## 2026-09-10 📮 DISPATCH — tonight's assignments. **Owner: "dispatch in a way that makes sense". Claude OG.**
 
 ```
