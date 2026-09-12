@@ -1,5 +1,23 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-11 A note for CV-181's reviewer: **the gate is inside a `Modal`, so the new harness cannot see it.** **Claude OG.**
+
+Trying to render `ClientUpdateGateScreen` through CV-183's harness for the owner produced **empty
+markup**. The reason: `client-update-gate.tsx:39` wraps it in react-native `Modal`, which
+react-native-web renders through a portal — **invisible to a static render.**
+
+**Not a defect** — a blocking screen *should* be a modal. **But it means:**
+
+- **CV-183's harness cannot reach this screen**, and the gate's own tests call the component as a
+  plain function and inspect the returned elements — the older pattern, correctly chosen here.
+- **No static screenshot is possible.** Seeing it requires running it: Expo web, or a dev build.
+- **CV-183b (a DOM environment) would cover this too** — portals need a document. One more named case
+  for that decision, alongside the effect-only claims.
+
+**Reviewer: do not ask for this screen to be converted to the render harness.** The right question is
+whether the function-level tests pin the states, which they appear to.
+
+
 ## 2026-09-11 CV-181's screens already exist — **Codex OG finished before the reassignment reached it.** **Owner's call. Claude OG.**
 
 `codex-og/cv-181-client-screens` at `fbf6a6a`. **Codex OG then did exactly the right thing:** marked
