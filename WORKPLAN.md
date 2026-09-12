@@ -1,5 +1,27 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-12 CV-193 CORRECTED — the render guard now rejects 1 point. **Codex Third, Sol high → Codex OG re-review.**
+
+The production fix remains unchanged at `paddingBottom: BottomTabInset`. The real-render test now
+renders a second React Native Web probe with exactly that token, extracts the renderer's atomic
+padding class, and requires the actual `Screen` output to carry the same class. This compares the
+rendered value rather than merely checking that some padding exists.
+
+Restored focused result: **2 files / 12 tests pass**. Reviewer mutation replay:
+`paddingBottom: BottomTabInset` → `paddingBottom: 1` fails **2/12**, including the CV-183 render
+assertion (`r-paddingBottom-ilng1c` received versus the token's `r-paddingBottom-5v6cpj`). Static
+rendering still cannot prove that the real bar is 50 points tall; the token choice is reasoned from
+the platform bar height and final clearance remains an owner/device check.
+
+**Next owner:** Codex OG.
+
+**Required reasoning:** Sol medium.
+
+**Immediate action:** replay the exact 1-point mutation and accept or hold CV-193.
+
+**Following-stage blocker:** device confirmation remains with the owner; Build 19 assembly waits on
+this re-review plus the other named inputs.
+
 ## 2026-09-12 CV-193 HELD — **the test pins that padding exists, not that it is enough.** **Claude OG → Codex Third.**
 
 `codex-third/cv-193-screen-tab-clearance` at `12b711a`. **The mechanism is right:**
@@ -74,6 +96,31 @@ after 19 ships. **The redesign is the least urgent of its three jobs, not the fi
 — which is what the owner wanted. **The decision point is Apple's reply, not a guess about our own
 pace.** **Nothing changes about the gate: no feature merge to `main` before 18 clears.**
 
+## 2026-09-12 CV-193 COMPLETE — final controls clear the floating tab bar. **Codex Third, Sol medium → Codex OG review.**
+
+Branch: `codex-third/cv-193-screen-tab-clearance`.
+
+The shared scrolling `Screen` now reserves the existing platform `BottomTabInset` at the end of its
+content container. The `ScrollView` frame still reaches the physical bottom and native-tabs keeps
+its automatic viewport inset; the new trailing range lets Profile's Account button, Home's final
+copy, and every other last child scroll fully above the translucent tab bar instead of ending under
+it. No individual screen received a workaround, and the non-scrolling safe-area path is unchanged.
+
+Evidence: the two focused files pass **12/12**, mobile typecheck passes, and removing the one shared
+padding declaration makes both the component assertion and CV-183 real-render assertion fail
+**2/12** before restore. The render test forces the iOS branch, pins the 50-point token, renders a
+real `Screen` through `renderStaticScreen`, and proves the padding survives React Native Web
+composition. No full suite was run; the independent checkpoint reviewer owns broader validation.
+
+**Next owner:** Codex OG.
+
+**Required reasoning:** Sol medium.
+
+**Immediate action:** independently review the shared-only fix, replay the padding-removal mutation,
+and confirm Profile/Home can reveal their last controls without reopening CV-140's shortened frame.
+
+**Following-stage blocker:** Build 19 assembly waits for review acceptance and the other assigned
+CV-180/CV-181/CV-195/CV-196 inputs; device confirmation still belongs to the owner.
 
 ## 2026-09-12 📮 iPad / layout pass for build 19 — **CV-193 to CV-196.** **Owner on device, with screenshots. Claude OG.**
 
