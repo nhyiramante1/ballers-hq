@@ -19,6 +19,7 @@ vi.mock('@/providers/theme-preference-provider', () => ({
 vi.mock('@/components/ui/theme-toggle', () => ({ ThemeToggle: 'theme-toggle' }));
 
 import { ThemeToggle } from '@/components/ui/theme-toggle';
+import { BottomTabInset } from '@/constants/theme';
 import { Screen } from './screen';
 
 type StyleEntry = { paddingRight?: number; paddingBottom?: number; position?: string } | undefined;
@@ -143,18 +144,14 @@ describe('CV-140 — the screen gives back the band at each end', () => {
     expect(insetEdges(Screen({ children: 'any screen' }))).toEqual(['top', 'left', 'right']);
   });
 
-  it('leaves the scrolling path to the platform inset rather than padding it twice', () => {
-    // Native tabs already apply automatic content inset adjustment to the first nested scroll
-    // view. A paddingBottom here would reserve the bar's height a second time.
-    //
-    // **Flattened deliberately.** Reading `.paddingBottom` off the prop directly asserts nothing:
-    // the obvious regression wraps it in an array, and an array has no such key, so the naive
-    // version of this test passed the mutation that adds the padding back.
+  it('reserves trailing scroll range for the floating tab bar', () => {
+    // Native tabs adjust the viewport, but device evidence showed the final control still could
+    // not scroll clear of the bar. The clearance belongs to the content container, not the safe
+    // area, so it creates reachable trailing range without shortening the ScrollView frame.
     const scrollView = findByType(Screen({ children: 'any screen' }), ScrollView);
-    const container = scrollView?.props.contentContainerStyle;
-    const entries = (Array.isArray(container) ? container : [container]) as StyleEntry[];
+    const container = StyleSheet.flatten(scrollView?.props.contentContainerStyle) as StyleEntry;
 
-    expect(entries.some((entry) => entry?.paddingBottom !== undefined)).toBe(false);
+    expect(container?.paddingBottom).toBe(BottomTabInset);
   });
 
   it('pays the bottom inset itself when there is no scroll view to adjust', () => {

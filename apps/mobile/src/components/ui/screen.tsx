@@ -4,7 +4,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
-import { MaxContentWidth, MinTouchTarget, Radius, Spacing } from '@/constants/theme';
+import { BottomTabInset, MaxContentWidth, MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useExperienceMode } from '@/providers/experience-mode-provider';
 import { useThemePreference } from '@/providers/theme-preference-provider';
@@ -166,13 +166,14 @@ export function Screen({
           contentContainerStyle={styles.scrollContent}>{content}</ScrollView>
       ) : (
         /*
-          **The one path that pays its own bottom inset — CV-140.**
+          **The one path that pays its own safe-area inset — CV-140.**
 
           `expo-router`'s native tabs document that *"the first scroll view nested inside a native
           tabs screen has automatic content inset adjustment enabled"* on iOS, and that Android
-          wraps the screen and applies the bottom inset itself. That is why the branch above adds
-          no padding: the platform already insets the scrollable content, and doing it again here
-          would reserve the bar's height twice and reopen the gap this change closes.
+          wraps the screen and applies the bottom inset itself. That adjusts the scroll viewport;
+          CV-193's trailing content clearance above is different: it gives the final child enough
+          scroll range to move fully above the floating tab bar. A non-scrolling screen has no
+          scroll view for either behavior, so it takes only the measured safe-area inset directly.
 
           A non-scrolling screen has no scroll view for that adjustment to apply to, so it takes
           the inset directly.
@@ -241,7 +242,10 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two,
     gap: Spacing.two,
   },
-  scrollContent: { flexGrow: 1, alignItems: 'center' },
+  // Native-tabs' automatic inset lets the viewport extend behind the translucent bar, but the
+  // owner verified on both phone and iPad that it did not leave enough trailing range to reveal
+  // the final control. Keep the frame edge-to-edge and reserve the bar inside scrollable content.
+  scrollContent: { flexGrow: 1, alignItems: 'center', paddingBottom: BottomTabInset },
   fixedContent: { flex: 1, alignItems: 'center' },
   content: {
     width: '100%',

@@ -39,6 +39,31 @@ after 19 ships. **The redesign is the least urgent of its three jobs, not the fi
 — which is what the owner wanted. **The decision point is Apple's reply, not a guess about our own
 pace.** **Nothing changes about the gate: no feature merge to `main` before 18 clears.**
 
+## 2026-09-12 CV-193 COMPLETE — final controls clear the floating tab bar. **Codex Third, Sol medium → Codex OG review.**
+
+Branch: `codex-third/cv-193-screen-tab-clearance`.
+
+The shared scrolling `Screen` now reserves the existing platform `BottomTabInset` at the end of its
+content container. The `ScrollView` frame still reaches the physical bottom and native-tabs keeps
+its automatic viewport inset; the new trailing range lets Profile's Account button, Home's final
+copy, and every other last child scroll fully above the translucent tab bar instead of ending under
+it. No individual screen received a workaround, and the non-scrolling safe-area path is unchanged.
+
+Evidence: the two focused files pass **12/12**, mobile typecheck passes, and removing the one shared
+padding declaration makes both the component assertion and CV-183 real-render assertion fail
+**2/12** before restore. The render test forces the iOS branch, pins the 50-point token, renders a
+real `Screen` through `renderStaticScreen`, and proves the padding survives React Native Web
+composition. No full suite was run; the independent checkpoint reviewer owns broader validation.
+
+**Next owner:** Codex OG.
+
+**Required reasoning:** Sol medium.
+
+**Immediate action:** independently review the shared-only fix, replay the padding-removal mutation,
+and confirm Profile/Home can reveal their last controls without reopening CV-140's shortened frame.
+
+**Following-stage blocker:** Build 19 assembly waits for review acceptance and the other assigned
+CV-180/CV-181/CV-195/CV-196 inputs; device confirmation still belongs to the owner.
 
 ## 2026-09-12 📮 iPad / layout pass for build 19 — **CV-193 to CV-196.** **Owner on device, with screenshots. Claude OG.**
 
