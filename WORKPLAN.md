@@ -1,5 +1,33 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-11 CV-183 HELD — and the same mistake twice. **A rule, so it is not three times. Claude OG.**
+
+Codex Third: **the render harness is sound** — real render, no new dependency, outside the route
+tree, CV-95 guard left in its own lane. **The conversions are not.** Its mutations — an empty block
+list and a no-op unblock callback from Account, the post-check-in verification notice deleted, the
+ratings screen's whole teammate/anonymity section deleted — **left the replacement suite green,
+4/4.** Back to Codex OG, `Sol · high`, bounded.
+
+### The pattern
+
+```
+CV-182   the guard asserted a DECISION and REACHABILITY.  The conversion kept the decision, dropped reachability.
+CV-183   three guards asserted REACHABILITY and BEHAVIOUR. The conversions kept reachability, dropped behaviour.
+```
+
+**Both times the replacement was green and something real had stopped being checked.** Both times a
+reviewer's mutation found it. **And both times the dispatch was mine, describing each guard by the
+one job its name advertised** — `blocked-players-reachable` also pinned the props Account hands the
+section; `ratings-received-is-reachable` also pinned the anonymity block.
+
+> **Rule, from now on: before deleting a guard, list every claim it makes — not its title, its
+> assertions — and show each claim covered by something in the replacement. A claim you cannot place
+> is the finding.**
+
+**The mutation matrix already had the right shape; it was pointed at the new tests.** It has to be
+pointed at **what the old test protected**, one mutation per claim.
+
+
 ## 2026-09-11 SLICE 1 IS ON THE FEATURE LINE; a flaky gate test found on `main`. **Claude OG, merge seat.**
 
 ### Slice 1 merged — by a seat, not this seat
