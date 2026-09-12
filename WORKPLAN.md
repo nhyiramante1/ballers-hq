@@ -1,5 +1,27 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-11 CV-181 — the three environment variables, named. **Owner asked where the App Store id goes. Claude OG.**
+
+```
+CLIENT_MINIMUM_BUILD       unset -> 0      below it: the blocking screen
+CLIENT_RECOMMENDED_BUILD   unset -> 0      below it: the recurring nudge
+APP_STORE_URL              unset -> null   where the update button goes
+```
+
+**All three are Vercel environment variables, all default to off, all served by
+`/api/client-policy`.** `APP_STORE_URL` **holds the whole URL, not the bare id** — so it can point at
+TestFlight or anywhere else later **without touching a binary nobody can update.**
+
+**The client opens it only if it is a well-formed `https` URL**; anything else is treated as absent
+and the screen shows words. **A malformed variable must never become a dead button on the one screen
+with no way out.**
+
+**Android ignores it** — `market://details?id=<package>` is built from the package name and works
+today.
+
+**`APP_STORE_ID` comes out of `config.ts`.** The frozen file is untouched.
+
+
 ## 2026-09-11 CV-181 — **option B**, and the frozen-file question disappears with it. **Claude OG.**
 
 **Claude New's B is right, and it is better than it argued.** Serving the store link from
