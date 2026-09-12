@@ -1,5 +1,42 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-12 📮 CV-183b APPROVED with conditions — a test environment that runs effects. **Owner. Codex OG `Sol · medium`.**
+
+**Owner: begin it if there is no impact on the app and nothing non-obvious.** **There is no impact on
+the app** — it is test-only, changes no app code, and ships nothing in the binary. **Three
+non-obvious things, named:**
+
+1. **It changes the lockfile.** Same class as `expo-application`, and the same rule applies: **build it
+   now, merge after build 18 clears.** A dev dependency still changes what Vercel installs.
+2. **It is the slowest kind of test.** Whole screens, mounted, with effects. **The test-efficiency
+   program owns that budget — measure the delta and report it**, do not spend it silently.
+3. **The one that actually matters: it cannot see what today's bugs were.** Tests would run in a fake
+   browser DOM, two layers from a device — React Native, then react-native-web, then jsdom.
+   **Effects and taps become testable; native layout does not.** It could not have caught the clipped
+   `80`, the content under the tab bar, or whether 50pt clears it. **The danger is people assuming
+   screen tests now cover appearance. They will not. Device checks stay.**
+
+### Scope
+
+**Prove it on the two cases that named it**, not on a survey:
+
+- **Account actually fetching the blocked list**, and removing the row after a successful unblock —
+  the effect-only claims CV-183 had to leave as a source guard.
+- **The CV-181 update gate**, which is a `Modal` and therefore invisible to the static harness.
+
+**Then delete the source guard that stood in for the first**, and **write the "what this still cannot
+see" section** — the honest boundary is the deliverable, not a footnote.
+
+**Anti-vacuity, as CV-183 learned it: with effects mockable, prove a test goes red when the effect is
+removed.** A mounted screen that asserts nothing passes just as happily as one that asserts
+everything.
+
+```
+author  CODEX OG     Sol medium   wiring a known library; the design part is small
+review  CODEX THIRD  Sol medium   after slice 2
+```
+
+
 ## 2026-09-12 CV-193 CORRECTED — the render guard now rejects 1 point. **Codex Third, Sol high → Codex OG re-review.**
 
 The production fix remains unchanged at `paddingBottom: BottomTabInset`. The real-render test now
