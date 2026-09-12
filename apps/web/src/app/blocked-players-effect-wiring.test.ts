@@ -17,5 +17,6 @@ describe("blocked-player loading effect reachability", () => {
     const source = readFileSync(ACCOUNT_SCREEN, "utf8");
 
     expect(source).toContain("api.listUserBlocks()");
+    expect(source).toContain("setBlocks(blocksResult.value)");
   });
 });
