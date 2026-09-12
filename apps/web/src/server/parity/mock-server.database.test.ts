@@ -119,6 +119,7 @@ describe("mock/server parity probe for historically divergent operations", () =>
       visibilityChangedAt: squad.visibilityChangedAt ? new Date(squad.visibilityChangedAt) : null,
       createdBy: squad.createdBy,
       archivedAt: squad.archivedAt ? new Date(squad.archivedAt) : null,
+      suspendedAt: squad.suspendedAt ? new Date(squad.suspendedAt) : null,
     })));
     await harness.db.insert(squadMembers).values(state.squads.flatMap((squad) =>
       squad.memberIds.map((userId) => ({
@@ -140,6 +141,13 @@ describe("mock/server parity probe for historically divergent operations", () =>
       id: match.id,
       slug: match.slug,
       squadId: match.squad.id,
+      awaySquadId: match.awaySquad?.id ?? null,
+      awaySquadAcceptedAt: match.opponentResponse?.status === "accepted"
+        ? new Date(match.opponentResponse.respondedAt ?? NOW)
+        : null,
+      awaySquadDeclinedAt: match.opponentResponse?.status === "declined"
+        ? new Date(match.opponentResponse.respondedAt ?? NOW)
+        : null,
       hostId: match.hostId,
       venueId: match.venue.id,
       kickoffAt: new Date(match.kickoffAt),
@@ -150,6 +158,7 @@ describe("mock/server parity probe for historically divergent operations", () =>
       teamMode: match.teamMode,
       notes: match.notes,
       lockedAt: match.lockedAt ? new Date(match.lockedAt) : null,
+      cancelledAt: match.status === "cancelled" ? NOW : null,
       ratingsRevealAt: new Date(NOW.getTime() + 60 * 60_000),
       ratingsRevealedAt: state.ratingsRevealedAt[match.id]
         ? new Date(state.ratingsRevealedAt[match.id])
@@ -158,6 +167,7 @@ describe("mock/server parity probe for historically divergent operations", () =>
     await harness.db.insert(matchPlayers).values(match.players.map((player) => ({
       id: player.id,
       matchId: match.id,
+      squadId: player.squadId ?? null,
       userId: player.userId,
       guestName: player.userId === null ? player.displayName : null,
       rsvp: player.rsvp,
@@ -313,6 +323,84 @@ describe("mock/server parity probe for historically divergent operations", () =>
         input,
         now: NOW,
       })),
+    );
+  });
+
+  it("Slice 2: pending invitation capabilities and refusals agree at kickoff", async () => {
+    const state = createReviewFixtureState(NOW);
+    const match = fillingMatch(state);
+    const home = state.squads[0];
+    const away = state.squads[1];
+    if (!home || !away) throw new Error("Parity fixture needs two squads");
+    match.awaySquad = { id: away.id, name: away.name, timezone: away.timezone, crest: away.crest };
+    match.opponentResponse = { status: "pending", respondedAt: null };
+    match.kickoffAt = NOW.toISOString();
+    await seedServer(state, match);
+    const mock = createMockApi(state);
+    const server = createMatchService(harness.db);
+
+    expect((await mock.getMatch(match.id)).viewer.canConvertToInSquad).toBe(
+      (await server.get(match.id, state.currentUserId)).viewer.canConvertToInSquad,
+    );
+    expect(await captureError(() => mock.convertSquadMatch(match.id, { teamMode: "none" }))).toEqual(
+      await captureError(() => server.convertSquadMatch(
+        match.id,
+        { teamMode: "none" },
+        state.currentUserId,
+      )),
+    );
+  });
+
+  it("Slice 2: an away-only controller sees the same closed response boundary", async () => {
+    const state = createReviewFixtureState(NOW);
+    const match = fillingMatch(state);
+    const home = state.squads[0];
+    const away = state.squads[1];
+    const controller = state.players[2];
+    if (!home || !away || !controller) throw new Error("Parity fixture needs two squads and a controller");
+    home.memberIds = home.memberIds.filter((id) => id !== controller.id);
+    if (!away.memberIds.includes(controller.id)) away.memberIds.push(controller.id);
+    away.memberRoles = { ...away.memberRoles, [controller.id]: "manager" };
+    state.currentUserId = controller.id;
+    match.awaySquad = { id: away.id, name: away.name, timezone: away.timezone, crest: away.crest };
+    match.opponentResponse = { status: "pending", respondedAt: null };
+    match.kickoffAt = NOW.toISOString();
+    await seedServer(state, match);
+    const mock = createMockApi(state);
+    const server = createMatchService(harness.db);
+
+    expect((await mock.getMatch(match.id)).viewer.canRespondForAwaySquad).toBe(
+      (await server.get(match.id, controller.id)).viewer.canRespondForAwaySquad,
+    );
+    expect(await captureError(() => mock.acceptSquadMatch(match.id))).toEqual(
+      await captureError(() => server.acceptSquadMatch(match.id, controller.id)),
+    );
+    expect(await captureError(() => mock.declineSquadMatch(match.id))).toEqual(
+      await captureError(() => server.declineSquadMatch(match.id, controller.id)),
+    );
+  });
+
+  it("Slice 2: a suspended opponent degrades the list row but closes direct access", async () => {
+    const state = createReviewFixtureState(NOW);
+    const match = fillingMatch(state);
+    const away = state.squads[1];
+    if (!away) throw new Error("Parity fixture needs an away squad");
+    match.awaySquad = { id: away.id, name: away.name, timezone: away.timezone, crest: away.crest };
+    match.opponentResponse = { status: "pending", respondedAt: null };
+    away.suspendedAt = NOW.toISOString();
+    await seedServer(state, match);
+    const mock = createMockApi(state);
+    const server = createMatchService(harness.db);
+
+    const mockSummary = (await mock.listMatches()).find((candidate) => candidate.id === match.id);
+    const serverSummary = (await server.list(state.currentUserId)).find((candidate) => candidate.id === match.id);
+    expect({ awaySquad: mockSummary?.awaySquad, response: mockSummary?.opponentResponse }).toEqual({
+      awaySquad: serverSummary?.awaySquad,
+      response: serverSummary?.opponentResponse,
+    });
+    expect(mockSummary?.awaySquad).toBeNull();
+    expect(await captureError(() => mock.getMatch(match.id))).toEqual(
+      await captureError(() => server.get(match.id, state.currentUserId)),
     );
   });
 });

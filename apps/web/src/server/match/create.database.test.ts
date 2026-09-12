@@ -9,12 +9,30 @@ import { createMatchService } from "./service";
 import { getPublicMatch } from "./guest";
 import { cancelMatch } from "../qstash/service";
 
+const notificationSpies = vi.hoisted(() => ({ invited: vi.fn(), declined: vi.fn() }));
+vi.mock("../push/match-events", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../push/match-events")>();
+  return {
+    ...actual,
+    notifySquadMatchInvited: async (...args: Parameters<typeof actual.notifySquadMatchInvited>) => {
+      notificationSpies.invited(...args);
+      return actual.notifySquadMatchInvited(...args);
+    },
+    notifySquadMatchDeclined: async (...args: Parameters<typeof actual.notifySquadMatchDeclined>) => {
+      notificationSpies.declined(...args);
+      return actual.notifySquadMatchDeclined(...args);
+    },
+  };
+});
+
 describe("multi-squad match creation against a real database", () => {
   let harness: TestDatabase;
 
   beforeEach(async () => {
     harness ??= await createTestDatabase();
     await harness.reset();
+    notificationSpies.invited.mockClear();
+    notificationSpies.declined.mockClear();
     // Creation deliberately skips external scheduling outside production when no token exists.
     vi.stubEnv("QSTASH_TOKEN", "");
   });
@@ -230,6 +248,12 @@ describe("multi-squad match creation against a real database", () => {
       "rsvp.in",
       "match.published",
     ]);
+    expect(notificationSpies.invited).toHaveBeenCalledWith(
+      harness.db,
+      null,
+      created.id,
+      world.host.id,
+    );
   });
 
   it.each(["same", "private", "archived", "suspended", "missing"] as const)(
@@ -289,6 +313,67 @@ describe("multi-squad match creation against a real database", () => {
     await expectCode(service.get(created.id, world.stranger.id), "not_found");
   });
 
+  it("keeps other matches and the RSVP row visible when an away squad is suspended", async () => {
+    const world = await seedSquadMatchWorld();
+    const service = createMatchService(harness.db);
+    const ordinary = await service.create(input(world.venue.id, world.home.id), world.host.id);
+    const challenge = await service.createSquadMatch(
+      squadInput(world.venue.id, world.home.id, world.away.id),
+      world.host.id,
+    );
+    await harness.db.insert(matchPlayers).values({
+      matchId: challenge.id,
+      squadId: world.away.id,
+      userId: world.awayMember.id,
+      rsvp: "in",
+      source: "app",
+      isVerified: true,
+    });
+    await harness.db.update(squads).set({ suspendedAt: new Date() }).where(eq(squads.id, world.away.id));
+
+    const hostList = await service.list(world.host.id);
+    expect(hostList.map((match) => match.id)).toEqual(expect.arrayContaining([ordinary.id, challenge.id]));
+    expect(hostList.find((match) => match.id === challenge.id)).toMatchObject({
+      awaySquad: null,
+      opponentResponse: { status: "pending" },
+    });
+    const awayMemberList = await service.list(world.awayMember.id);
+    expect(awayMemberList.find((match) => match.id === challenge.id)).toMatchObject({ awaySquad: null });
+    await expectCode(service.get(challenge.id, world.host.id), "not_found");
+  });
+
+  it("closes pending and declined capabilities at kickoff and on cancellation", async () => {
+    const world = await seedSquadMatchWorld();
+    const service = createMatchService(harness.db);
+    const pending = await service.createSquadMatch(
+      squadInput(world.venue.id, world.home.id, world.away.id),
+      world.host.id,
+    );
+    await harness.db.update(matches).set({ kickoffAt: new Date(Date.now() - 1_000) })
+      .where(eq(matches.id, pending.id));
+
+    expect((await service.get(pending.id, world.awayOwner.id)).viewer.canRespondForAwaySquad).toBe(false);
+    expect((await service.get(pending.id, world.host.id)).viewer.canConvertToInSquad).toBe(false);
+    await expectCode(service.acceptSquadMatch(pending.id, world.awayOwner.id), "rsvp_closed");
+    await expectCode(service.declineSquadMatch(pending.id, world.awayOwner.id), "rsvp_closed");
+    await expectCode(service.convertSquadMatch(pending.id, { teamMode: "none" }, world.host.id), "rsvp_closed");
+
+    await harness.db.update(matches).set({
+      awaySquadDeclinedAt: new Date(Date.now() - 2_000),
+    }).where(eq(matches.id, pending.id));
+    expect((await service.get(pending.id, world.host.id)).viewer.canConvertToInSquad).toBe(false);
+    await expectCode(service.convertSquadMatch(pending.id, { teamMode: "none" }, world.host.id), "rsvp_closed");
+
+    const cancelled = await service.createSquadMatch(
+      squadInput(world.venue.id, world.home.id, world.away.id),
+      world.host.id,
+    );
+    await harness.db.update(matches).set({ status: "cancelled", cancelledAt: new Date() })
+      .where(eq(matches.id, cancelled.id));
+    expect((await service.get(cancelled.id, world.host.id)).viewer.canConvertToInSquad).toBe(false);
+    expect((await service.get(cancelled.id, world.awayOwner.id)).viewer.canRespondForAwaySquad).toBe(false);
+  });
+
   it("accepts only through an away controller and then exposes the match to away members", async () => {
     const world = await seedSquadMatchWorld();
     const created = await createMatchService(harness.db).createSquadMatch(
@@ -319,6 +404,34 @@ describe("multi-squad match creation against a real database", () => {
     await service.acceptSquadMatch(created.id, world.awayOwner.id);
     await cancelMatch(harness.db, null, { matchId: created.id, hostId: world.awayOwner.id });
     expect((await service.get(created.id, world.awayOwner.id)).status).toBe("cancelled");
+    const [event] = (await harness.db.select().from(events))
+      .filter((candidate) => candidate.kind === "match.cancelled");
+    expect(event?.payload).toMatchObject({ actingSquadId: world.away.id });
+  });
+
+  it("requires a dual controller to name the squad that withdrew", async () => {
+    const world = await seedSquadMatchWorld();
+    const service = createMatchService(harness.db);
+    await harness.db.insert(squadMembers).values({
+      squadId: world.away.id,
+      userId: world.host.id,
+      role: "manager",
+    });
+    const created = await service.createSquadMatch(
+      squadInput(world.venue.id, world.home.id, world.away.id),
+      world.host.id,
+    );
+    await service.acceptSquadMatch(created.id, world.awayOwner.id);
+
+    await expectCode(cancelMatch(harness.db, null, {
+      matchId: created.id,
+      hostId: world.host.id,
+    }), "validation_failed");
+    await cancelMatch(harness.db, null, {
+      matchId: created.id,
+      hostId: world.host.id,
+      actingSquadId: world.away.id,
+    });
     const [event] = (await harness.db.select().from(events))
       .filter((candidate) => candidate.kind === "match.cancelled");
     expect(event?.payload).toMatchObject({ actingSquadId: world.away.id });
@@ -369,6 +482,12 @@ describe("multi-squad match creation against a real database", () => {
     );
     const declined = await service.declineSquadMatch(created.id, world.awayOwner.id);
     expect(declined.opponentResponse?.status).toBe("declined");
+    expect(notificationSpies.declined).toHaveBeenCalledWith(
+      harness.db,
+      null,
+      created.id,
+      world.awayOwner.id,
+    );
     await expectCode(service.declineSquadMatch(created.id, world.awayOwner.id), "validation_failed");
 
     await harness.db.insert(matchPlayers).values({

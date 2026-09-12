@@ -759,6 +759,12 @@ export const convertSquadMatchInput = z.object({
 });
 export type ConvertSquadMatchInput = z.infer<typeof convertSquadMatchInput>;
 
+/** Identifies which side withdrew when one person controls both squads. */
+export const cancelMatchInput = z.object({
+  actingSquadId: id.optional(),
+});
+export type CancelMatchInput = z.infer<typeof cancelMatchInput>;
+
 /** `waitlist` is server-assigned only — a client may not request it. */
 export const rsvpInput = z.object({
   rsvp: z.enum(["in", "conditional", "out"]),

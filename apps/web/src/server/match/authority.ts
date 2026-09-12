@@ -8,6 +8,8 @@ export type SquadMatchAuthoritySubject = {
   awaySquadId: string | null;
   awaySquadAcceptedAt: Date | null;
   awaySquadDeclinedAt: Date | null;
+  cancelledAt: Date | null;
+  kickoffAt: Date;
   lockedAt: Date | null;
 };
 
@@ -24,6 +26,7 @@ export async function loadSquadMatchAuthority(
   db: DbLike,
   match: SquadMatchAuthoritySubject,
   userId: string,
+  now = new Date(),
 ): Promise<SquadMatchAuthority> {
   const sideIds = match.awaySquadId === null
     ? [match.squadId]
@@ -48,11 +51,13 @@ export async function loadSquadMatchAuthority(
   const pending = match.awaySquadId !== null &&
     match.awaySquadAcceptedAt === null && match.awaySquadDeclinedAt === null;
   const declined = match.awaySquadDeclinedAt !== null;
+  const invitationClosed = match.cancelledAt !== null || match.kickoffAt <= now;
   return {
     controlsHome,
     controlsAway,
     canManageMatch: controlsHome || (accepted && controlsAway),
-    canRespondForAwaySquad: pending && controlsAway,
-    canConvertToInSquad: (pending || declined) && match.lockedAt === null && controlsHome,
+    canRespondForAwaySquad: pending && !invitationClosed && controlsAway,
+    canConvertToInSquad:
+      (pending || declined) && !invitationClosed && match.lockedAt === null && controlsHome,
   };
 }

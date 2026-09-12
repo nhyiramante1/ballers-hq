@@ -1,5 +1,5 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import {
   matchPlayers,
   matches,
@@ -20,6 +20,8 @@ import {
   notifyMatchCancelled,
   notifyMatchCreated,
   notifyMatchLocked,
+  notifySquadMatchDeclined,
+  notifySquadMatchInvited,
 } from "./match-events";
 
 describe("transactional match notifications against a real database", () => {
@@ -98,7 +100,7 @@ describe("transactional match notifications against a real database", () => {
       { matchId: match.id, userId: host.id, rsvp: "in", source: "app", isVerified: true },
       { matchId: match.id, userId: optedOut.id, rsvp: "in", source: "app", isVerified: true },
     ]);
-    return { host, optedOut, audience, match };
+    return { host, optedOut, audience, squad, venue, match };
   }
 
   it("sends lock and cancellation only to opted-in confirmed accounts", async () => {
@@ -140,6 +142,64 @@ describe("transactional match notifications against a real database", () => {
       title: "New ball called",
       slug: match.slug,
     });
+  });
+
+  it("sends a squad invitation only to away controllers and names the caller", async () => {
+    const { host, match } = await seededMatch();
+    const awayOwner = await player("Away Owner");
+    const awayManager = await player("Away Manager");
+    const awayMember = await player("Away Member");
+    const [away] = await harness.db.insert(squads).values({
+      name: "Away Athletic",
+      normalizedHandle: `away-${crypto.randomUUID().slice(0, 8)}`,
+      createdBy: awayOwner.id,
+    }).returning();
+    if (!away) throw new Error("Failed to seed away squad");
+    await harness.db.insert(squadMembers).values([
+      { squadId: away.id, userId: awayOwner.id, role: "owner" },
+      { squadId: away.id, userId: awayManager.id, role: "manager" },
+      { squadId: away.id, userId: awayMember.id, role: "member" },
+    ]);
+    await harness.db.update(matches).set({ awaySquadId: away.id }).where(eq(matches.id, match.id));
+    const fake = sender();
+
+    await notifySquadMatchInvited(harness.db, fake.send, match.id, host.id);
+
+    expect(fake.calls).toHaveLength(1);
+    expect(fake.calls[0]?.tokens).toEqual(expect.arrayContaining(["token-Away Owner", "token-Away Manager"]));
+    expect(fake.calls[0]?.tokens).not.toContain("token-Away Member");
+    expect(fake.calls[0]?.notification.body).toContain("Squad");
+  });
+
+  it("notifies home controllers of a decline and names the withdrawing squad on cancellation", async () => {
+    const { host, audience, squad, match } = await seededMatch();
+    const awayOwner = await player("Away Owner");
+    const [away] = await harness.db.insert(squads).values({
+      name: "Away Athletic",
+      normalizedHandle: `away-${crypto.randomUUID().slice(0, 8)}`,
+      createdBy: awayOwner.id,
+    }).returning();
+    if (!away) throw new Error("Failed to seed away squad");
+    await harness.db.update(squadMembers).set({ role: "manager" }).where(and(
+      eq(squadMembers.squadId, squad.id),
+      eq(squadMembers.userId, audience.id),
+    ));
+    await harness.db.insert(squadMembers).values({
+      squadId: away.id,
+      userId: awayOwner.id,
+      role: "owner",
+    });
+    await harness.db.update(matches).set({ awaySquadId: away.id }).where(eq(matches.id, match.id));
+    const fake = sender();
+
+    await notifySquadMatchDeclined(harness.db, fake.send, match.id, awayOwner.id);
+    await notifyMatchCancelled(harness.db, fake.send, match.id, away.id);
+
+    expect(fake.calls[0]?.tokens).toEqual(expect.arrayContaining(["token-Host", "token-Audience"]));
+    expect(fake.calls[0]?.notification.body).toContain("Away Athletic declined Squad");
+    expect(fake.calls[1]?.tokens).toEqual(expect.arrayContaining(["token-Host", "token-Audience", "token-Away Owner"]));
+    expect(fake.calls[1]?.notification.body).toContain("Away Athletic withdrew");
+    expect(fake.calls[1]?.notification.body).toContain("Phi Chi Field");
   });
 
   it("sends lineup finality and revision copy only to the supplied opted-in players", async () => {
