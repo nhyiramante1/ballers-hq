@@ -88,6 +88,24 @@ describe("ratePlayer", () => {
     await expectCode(api.ratePlayer(match.id, rater.id, { stars: 5 }), "forbidden");
   });
 
+  it.each(["viewer_blocks_ratee", "ratee_blocks_viewer"] as const)(
+    "refuses either direction of a block: %s",
+    async (direction) => {
+      const { seed, match, ratee } = completedWithCheckedInPeers();
+      const block = {
+        blockedUserId: ratee.userId!,
+        displayName: ratee.displayName,
+        createdAt: "2026-09-11T12:00:00.000Z",
+      };
+      const api = createMockApi(seed, direction === "viewer_blocks_ratee"
+        ? { userBlocks: [block] }
+        : { blockedByUserIds: [ratee.userId!] });
+
+      await expectCode(api.ratePlayer(match.id, ratee.id, { stars: 4 }), "forbidden");
+      expect(api.listRatings()).toEqual([]);
+    },
+  );
+
   it.each(["filling", "settled"] as const)(
     "refuses while the match is %s",
     async (status) => {

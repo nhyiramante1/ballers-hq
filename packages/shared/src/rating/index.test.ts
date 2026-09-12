@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { MAX_RATING, START_RATING } from "../types.js";
 import {
+  canRate,
   computePlayerRating,
   displayRating,
   engineScoreToRatingStars,
@@ -9,6 +10,28 @@ import {
   ratingMatchWeight,
   ratingStarsToEngineScore,
 } from "./index.js";
+
+describe("canRate", () => {
+  const rater = { userId: "rater", checkedInAt: new Date() };
+  const ratee = { userId: "ratee", checkedInAt: new Date() };
+  const match = { windowOpen: true, blocked: false };
+
+  it.each([
+    ["the window is closed", rater, ratee, { ...match, windowOpen: false }],
+    ["the rater is missing", null, ratee, match],
+    ["the rater did not check in", { ...rater, checkedInAt: null }, ratee, match],
+    ["the ratee has no account", rater, { ...ratee, userId: null }, match],
+    ["the ratee did not check in", rater, { ...ratee, checkedInAt: null }, match],
+    ["the rating is for oneself", rater, rater, match],
+    ["either participant blocked the other", rater, ratee, { ...match, blocked: true }],
+  ] as const)("refuses when %s", (_label, candidateRater, candidateRatee, candidateMatch) => {
+    expect(canRate(candidateRater, candidateRatee, candidateMatch)).toBe(false);
+  });
+
+  it("allows two distinct checked-in account players in an open unblocked match", () => {
+    expect(canRate(rater, ratee, match)).toBe(true);
+  });
+});
 
 describe("receivedRatingResult", () => {
   const ratings = [
