@@ -1,5 +1,39 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-12 CV-189's correction — **first pass by Claude OG; holding for Codex Third's sign-off.** 
+
+`codex-og/cv-189-blocked-rating` at `299cc07`. **The substance is right and pinned.** Verified here:
+
+```
+remove the 40P01 retry wrapper          2 fail — including the behavioural mocked-deadlock test
+read the block relation BEFORE the lock 1 fail — the source-order guard, and ONLY that
+                                        18 database tests, two-session cases included, all pass
+```
+
+### The interesting part: one of the new source guards is load-bearing, the other is not
+
+**Codex OG added `before(source, a, b)` — textual ordering assertions**, the guard class this board
+spent two days removing. **The evidence splits them:**
+
+- **`retryPostgresDeadlock` before `db.transaction` is redundant.** The mocked 40P01 test kills that
+  mutation on its own. **Delete it** — a duplicate in the fragile form.
+- **The lock-before-block-read guard is the only thing that catches its mutation.** No behavioural or
+  database test does, because the race is an interleaving their barrier does not exercise.
+  **Keep it — and label it**, exactly as CV-183's effect-only guards are labelled: what it stands in
+  for, and what would replace it (a two-session case that interposes between the read and the lock,
+  **if that is expressible**; say so plainly if it is not).
+
+**That is the rule working in both directions for the first time:** the board has been deleting these
+guards all week, and here the evidence says one of them **earns its place.**
+
+### Why it is held rather than merged
+
+**Codex Third specified this correction and found the deadlock.** Concurrency is where this seat is
+weakest, and **my pass covers the mutations, not the claim that the retry reloads every fact
+correctly.** **Nothing is blocked behind it** — cross-squad rating ships in a later slice — so it
+waits for the seat that owns it, **after slice 2's review, which is still the critical path.**
+
+
 ## 2026-09-12 📮 CV-183b APPROVED with conditions — a test environment that runs effects. **Owner. Codex OG `Sol · medium`.**
 
 **Owner: begin it if there is no impact on the app and nothing non-obvious.** **There is no impact on
