@@ -1,5 +1,56 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-12 CV-181 — **the owner's design direction: an iOS alert, and it becomes the template.** **Claude New.**
+
+**Owner, with a screenshot of the app's own Block confirmation:** *"the prompt should look something
+like a dialogue box that is centered in the screen with Apple style design similar to what shows when
+you block a player... and then that becomes the template for all four screens."*
+
+**That screenshot is a native `UIAlertController`** — the one `Alert.alert` produces. **The app already
+uses it for Block, so the reference is our own app, not a mood board.**
+
+### Use the native alert, or build one? **Build one. Here is why, and it is not a preference.**
+
+**`Alert.alert` is perfect fidelity for free — and it breaks the first invariant.** A native alert is
+dismissed by its button; **the blocked state must have no way out.** A single "Update" button sends
+the person to the App Store and **returns them to an unblocked app** until the next foreground check.
+
+**So: an `AlertDialog` component styled as the platform alert**, and used for all four states:
+
+```
+width        ~270pt, centred, corner radius 14
+surface      the dark translucent material, not a flat card
+title        semibold 17    message  13, centred, secondary
+buttons      44pt rows, hairline separators, side by side when there are two
+```
+
+**Per state:**
+
+- **Blocked, link available** — title, message, **one full-width Update. No Cancel, no backdrop
+  dismiss, hardware back ignored.**
+- **Nudge** — the same dialog with **two buttons: Not now · Update**, the app visible behind it.
+- **Blocked, no link** — **no button at all.** Instructions in the message. **An alert with nothing
+  to tap is strange; a button that opens nothing on a screen with no way out is worse.**
+- **Store refused to open** — the same dialog with the error line appended, **`accessibilityRole="alert"`.**
+
+**The five pinned behaviours do not move.** If the template makes one impossible, **that is a finding,
+not a reason to drop it.**
+
+### And it is the template
+
+**Build it as a shared component, not as part of the gate.** CV-184, CV-185 and slice 4 all want
+confirmations, and **the owner has now chosen the house style for them.**
+
+### Showing the owner the result
+
+**Owner: "aren't the screens just react components you can pick up and extract in a simple view?"
+Yes — and my preview was the problem, not only the design.** It stubbed the icon to nothing, stubbed
+the `Modal` the design depended on, and forced the content to fill my frame. **The next preview
+renders with real safe-area insets, icons drawn, no forced sizing, and the modal presented as the
+component intends.** **It still is not a device** — no motion, no blur, no native type — **but it is
+honest about layout and copy.**
+
+
 ## 2026-09-12 10:15 DISPATCH STATE — **both Codex authors out; Codex Third should not author.** **Claude OG.**
 
 ```
