@@ -1,5 +1,32 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-12 SLICE 2 HELD — and **the parity probe should have caught finding 3.** **Claude OG.**
+
+Codex Third's four findings (`codex-third/review-svs-slice-2-invitation-lifecycle`) → Codex New.
+**The one to read twice is #1:**
+
+> **A suspended away squad refuses `loadDetail`, but `list` expands every row in one `Promise.all`.
+> One suspended challenge therefore rejects the member's entire match list.**
+
+**That is the same shape as the build-18 enum problem** — one unparseable row failing the whole
+screen — **arriving from the other direction.** The design bent over backwards so an old client
+could not be handed a row it chokes on; this hands a *current* client a list that refuses itself.
+**Whatever the fix, the principle is the same: one bad row must cost one row.**
+
+### Finding 3 is CV-192's second slice, arriving as a review finding
+
+**"The mock omits the server's active-squad and kickoff guards. All seven reviewer probes failed."**
+**That is the eighth mock/server divergence**, found the old way — by a person — the day after the
+probe merged. **Not the probe's fault: it pins seven historical operations, and these are new ones.**
+
+> **Standing addition to every squad-vs-squad slice's definition of done: the slice extends
+> `mock-server.database.test.ts` to its own operations. A slice that adds behaviour to the mock and
+> the server without adding them to the probe is not finished.**
+
+**Otherwise the probe freezes at yesterday's surface** while the feature that most needs it —
+a whole new lifecycle in both implementations — goes on being checked by eye.
+
+
 ## 2026-09-12 CV-189's correction — **first pass by Claude OG; holding for Codex Third's sign-off.** 
 
 `codex-og/cv-189-blocked-rating` at `299cc07`. **The substance is right and pinned.** Verified here:
