@@ -21,17 +21,20 @@ medium**, in two handoffs.
 > "the first page of it", split the dispatch. A seat spent overnight is a cost the board has to
 > count, the same as a wrong answer is.**
 
-### Queue for when the seats are back
+### At resume — every seat available at once, in this order
 
 ```
-CODEX THIRD   01:12   CV-190 re-review  Sol high      the amendment has been waiting
-CODEX NEW     01:34   SvS SLICE 2       Sol high      still not started — the critical path
-CLAUDE NEW    01:30   CV-181 redesign, then review what it inherits
-CODEX OG      03:04   CV-189's retry, Sol medium — its own branch, and nothing waits behind it
+CODEX THIRD   CV-190 re-review              Sol high     unblocks the last design gate
+CODEX NEW     SvS SLICE 2, invitations      Sol high     the critical path; still not started
+CLAUDE NEW    CV-181 redesign with the owner, live       then review the behaviour it inherits
+CODEX OG      CV-189 deadlock retry         Sol medium   its own branch
 ```
 
-**Nothing is dispatched into an empty seat tonight.** CV-187's design, CV-192's second slice and the
-CV-183b decision all wait.
+**Then, in rough order:** CV-187 results design (Codex Third, after CV-190) · CV-184 and CV-185
+screens (Claude New) · CV-192's second slice · CV-188 title and notes filter.
+
+**Waiting on the owner:** CV-183b — a DOM test environment, yes or no · anything specific about the
+CV-181 look · **Apple's answer on build 18**, which gates every merge to `main` from the feature line.
 
 
 ## 2026-09-11 📮 CODEX OG next — **CV-189's deadlock retry. `Sol · medium`.** **Claude OG.**
