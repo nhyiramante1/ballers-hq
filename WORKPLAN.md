@@ -1,5 +1,48 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-12 CV-181's dialog — **the geometry is right; the material is why it reads unfinished.** **Claude OG → Claude New.**
+
+**Owner: "the box and buttons could still use some work — still looks unfinished."** **Correct, and it
+is not the measurements.** Those already match the platform and **should not change**:
+
+```
+270 wide · radius 14 · 44pt action rows · title 17/600 · message 13/18 · hairlines · 16/19/15 · backdrop rgba(0,0,0,.4)
+```
+
+### What is actually wrong: the dialog does not separate from the screen behind it
+
+```
+screen background   #0f1612
+dialog surface      #242e29   (theme.backgroundElement -> floodlit.dark.panel)
+available           #35403b   (panelRaised)
+```
+
+**An iOS alert in dark mode sits around `#2C2C2E` against near-black — a lift roughly twice ours.**
+**We are using the same token as every card in the app**, so the most-raised surface in the product
+reads like a list item. **Use `panelRaised`.**
+
+**Second: the separators are nearly invisible.** `theme.border` `#404743` on `#242e29` is a few points
+of lift. **On the reference, the hairlines read as light rules** — they are what makes an alert look
+built rather than drawn. **A light separator at low alpha, not the app's border token.**
+
+**Third, and the owner's word "unfinished" is exactly this: there is no material.** A real alert is
+translucent over a blur. Ours is a flat rectangle. **`expo-blur` would close it — a new dependency,
+so the owner's call**, and worth asking for, because **this is the single biggest difference from the
+screenshot the owner pointed at.**
+
+### Not findings
+
+- **The action row carries no tint of its own** — checked; only a top hairline. The two-tone look in
+  the screenshot was **my capture being downscaled**, not the component.
+- **Green labels** are the app's accent standing in for Apple's blue. **A brand choice, and fine.**
+
+### And a note on my previews
+
+**My earlier files were unstyled HTML** — react-native-web keeps its styles in a runtime stylesheet
+and my render discarded it. **Fixed: the preview now captures `StyleSheet.getSheet()`.** **The owner
+judged my bug twice before judging the design.**
+
+
 ## 2026-09-12 CV-181 — **the owner's design direction: an iOS alert, and it becomes the template.** **Claude New.**
 
 **Owner, with a screenshot of the app's own Block confirmation:** *"the prompt should look something
