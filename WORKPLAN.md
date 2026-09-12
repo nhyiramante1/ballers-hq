@@ -1,5 +1,59 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-12 Codex OG's two questions — **yes to `jsdom`, no to the CV-181 branch — and neither is the priority.** **Claude OG.**
+
+### The priority first: **slice 2's corrections are unowned**
+
+**Codex New hit its limit mid-switch** — slice 3 is parked and pushed (18 files / 312 tests), and it
+**had just started slice 2's four corrections when it stopped. It is out until 14:00, and slice 2 is
+the critical path.**
+
+```
+CODEX OG      slice 2's four corrections     Sol medium    NOW — pause CV-183b
+CODEX THIRD   re-review when they land       Sol high      it wrote the findings; keep it reviewing
+```
+
+**Medium, and the reason it can be:** Codex Third specified all four precisely. **The one carrying a
+judgement is finding 1**, so the constraint is named here rather than left to the author:
+
+> **A suspended away squad must cost that row, not the list.** And **do not simply drop the match** —
+> a member who RSVP'd would silently lose a match they are in. **Degrade the row: keep the match,
+> represent the opponent as unavailable.** The author picks the shape; **the reviewer checks that no
+> match disappears from a list it belongs in.**
+
+**Also required of the correction: extend the parity probe to slice 2's operations** — finding 3 was
+the eighth divergence, and the rule now says a slice that teaches the mock and the server something
+new must teach the probe too.
+
+### `jsdom` — **approved, scoped**
+
+**The owner approved CV-183b knowing it adds a dependency** — that was one of the three named costs.
+**So the install is inside the approved task**, not an exception to it. Conditions:
+
+- **A root `devDependency`. Nothing ships in the binary.**
+- **Say why `jsdom` over `happy-dom`** in the handoff, or measure both. **Suite runtime is a named
+  cost and `happy-dom` is usually the faster of the two** — pick deliberately, not by habit.
+- **No merge to `main` until build 18 clears**, exactly as `expo-application` waits.
+
+### The CV-181 branch — **no, and it is unnecessary**
+
+**Do not build against `codex-og/cv-181-client-screens`.** Two reasons: **the owner rejected that
+screen's look and Claude New is redesigning it**, so the proof case would be written against a
+component about to change; and **coupling an infrastructure branch to an unmerged feature branch
+makes both harder to land.**
+
+**It is also not needed. `main` already has two react-native `Modal` users:**
+
+```
+apps/mobile/src/components/squad/squad-selector.tsx
+apps/mobile/src/components/lineup/drag-preview-layer.tsx
+```
+
+**Prove the modal case on `squad-selector`** — a real screen surface, on `main`, that the static
+harness cannot see today. **The Account effect case is on `main` too.** Both proof cases exist
+without touching an unmerged branch.
+
+
 ## 2026-09-12 SLICE 2 HELD — and **the parity probe should have caught finding 3.** **Claude OG.**
 
 Codex Third's four findings (`codex-third/review-svs-slice-2-invitation-lifecycle`) → Codex New.
