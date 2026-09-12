@@ -7,6 +7,18 @@ const checkInSeams = vi.hoisted(() => ({
   skipped: [] as boolean[],
 }));
 
+const screenStateSeams = vi.hoisted(() => ({
+  updates: [] as unknown[],
+}));
+
+const ratingSeams = vi.hoisted(() => ({
+  inputs: [] as unknown[],
+}));
+
+const actionSeams = vi.hoisted(() => ({
+  buttons: [] as { label: string; onPress?: (event: unknown) => void }[],
+}));
+
 type BlockedPlayersSectionProps = {
   blocks: readonly UserBlock[];
   loading: boolean;
@@ -30,7 +42,9 @@ vi.mock('react', async (importOriginal) => {
   const { takeStaticScreenState } = await import('@/test-support/static-screen-state');
   const useState = ((initial: unknown) => {
     const next = takeStaticScreenState();
-    return next.overridden ? [next.value, () => {}] : actual.useState(initial);
+    return next.overridden
+      ? [next.value, (value: unknown) => { screenStateSeams.updates.push(value); }]
+      : actual.useState(initial);
   }) as typeof actual.useState;
   return { ...actual, useState };
 });
@@ -91,6 +105,29 @@ vi.mock('@/view-models/check-in-location', async (importOriginal) => {
     },
   };
 });
+vi.mock('@/view-models/received-rating', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/view-models/received-rating')>();
+  return {
+    ...actual,
+    revealedRaterNames: (value: Parameters<typeof actual.revealedRaterNames>[0]) => {
+      ratingSeams.inputs.push(value);
+      return actual.revealedRaterNames(value);
+    },
+  };
+});
+vi.mock('@/components/ui/action-button', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/components/ui/action-button')>();
+  return {
+    ...actual,
+    ActionButton: (props: Parameters<typeof actual.ActionButton>[0]) => {
+      actionSeams.buttons.push({
+        label: props.label,
+        onPress: props.onPress as ((event: unknown) => void) | undefined,
+      });
+      return actual.ActionButton(props);
+    },
+  };
+});
 vi.mock('@/components/match/check-in-panel', () => ({
   CheckInPanel: ({ onSubmit }: { onSubmit: () => Promise<void> }) => {
     checkInSeams.submit = onSubmit;
@@ -128,7 +165,7 @@ import CheckInScreen from '@/app/check-in/[id]';
 import MatchDetailScreen from '@/app/match/[id]';
 import PlayerProfileScreen from '@/app/player/[id]';
 import RatingsReceivedScreen from '@/app/ratings-received/[id]';
-import { renderStaticScreen, USE_INITIAL_SCREEN_STATE } from '@/test-support/screen-render';
+import { renderStaticScreen, staticRouter, USE_INITIAL_SCREEN_STATE } from '@/test-support/screen-render';
 
 const api = createMockApi();
 const initial = USE_INITIAL_SCREEN_STATE;
@@ -157,8 +194,9 @@ const block = {
 } as UserBlock;
 
 describe('mobile screen composition', () => {
-  it('passes loaded blocks and the working unblock action from Account', () => {
+  it('passes loaded blocks and removes only the row whose working unblock action succeeds', async () => {
     blockedPlayerSeams.props = null;
+    screenStateSeams.updates = [];
     const unblockUser = vi.fn(async (_userId: string): Promise<void> => {});
     const accountApi = Object.assign(Object.create(api) as typeof api, { unblockUser });
     const markup = renderStaticScreen(AccountScreen, {
@@ -187,9 +225,19 @@ describe('mobile screen composition', () => {
 
     blockedPlayersProps.onUnblock(block);
     expect(unblockUser).toHaveBeenCalledWith(block.blockedUserId);
+    await vi.waitFor(() => {
+      expect(screenStateSeams.updates.some((value) => typeof value === 'function')).toBe(true);
+    });
+    const removeBlock = screenStateSeams.updates.find(
+      (value): value is (blocks: UserBlock[]) => UserBlock[] => typeof value === 'function',
+    );
+    if (!removeBlock) throw new Error('Successful unblock did not update the loaded block rows');
+    const otherBlock = { blockedUserId: 'user-lin', displayName: 'Lin Midfielder' } as UserBlock;
+    expect(removeBlock([block, otherBlock])).toEqual([otherBlock]);
   });
 
   it('renders the ratings-screen entry for a revealed match result', async () => {
+    actionSeams.buttons = [];
     const summary = (await api.listMatches())[0];
     const loaded = await api.getMatch(summary.id);
     const match: MatchDetail = {
@@ -225,18 +273,33 @@ describe('mobile screen composition', () => {
     });
 
     expect(markup).toContain('See who rated you');
+    const entry = actionSeams.buttons.find((button) => button.label === 'See who rated you');
+    expect(entry).toBeDefined();
+    const push = vi.fn();
+    const originalPush = staticRouter.push;
+    staticRouter.push = push as unknown as typeof staticRouter.push;
+    try {
+      entry?.onPress?.({});
+      expect(push).toHaveBeenCalledWith(`/ratings-received/${match.id}`);
+    } finally {
+      staticRouter.push = originalPush;
+    }
   });
 
   it('renders revealed rater names and the anonymity disclosure without the aggregate score', async () => {
+    ratingSeams.inputs = [];
     const summary = (await api.listMatches())[0];
     const loaded = await api.getMatch(summary.id);
+    const ratingReceived = {
+      status: 'revealed' as const,
+      get averageStars(): number {
+        throw new Error('Ratings Received must not read the aggregate score');
+      },
+      raterNames: ['Ada Keeper', 'Grace Striker', 'Lin Midfielder'],
+    };
     const match: MatchDetail = {
       ...loaded,
-      ratingReceived: {
-        status: 'revealed',
-        averageStars: 4.5,
-        raterNames: ['Ada Keeper', 'Grace Striker', 'Lin Midfielder'],
-      },
+      ratingReceived,
     };
 
     const markup = renderStaticScreen(RatingsReceivedScreen, {
@@ -250,12 +313,14 @@ describe('mobile screen composition', () => {
     expect(markup).toContain('Grace Striker');
     expect(markup).toContain('Lin Midfielder');
     expect(markup).toContain('Scores stay anonymous. This list does not show who gave which rating.');
-    expect(markup).not.toContain('4.5');
+    expect(ratingSeams.inputs).toHaveLength(1);
+    expect(ratingSeams.inputs[0]).toBe(ratingReceived);
   });
 
   it('calls the verification rule from the rendered check-in path', async () => {
     checkInSeams.submit = null;
     checkInSeams.skipped = [];
+    screenStateSeams.updates = [];
     const match = {
       id: 'match-one',
       venue: {
@@ -285,6 +350,9 @@ describe('mobile screen composition', () => {
     expect(checkInSeams.submit).not.toBeNull();
     await (checkInSeams.submit as unknown as () => Promise<void>)();
     expect(checkInSeams.skipped).toEqual([true]);
+    expect(screenStateSeams.updates).toContain(
+      'Recorded without a location check — nobody confirmed you were at the venue.',
+    );
   });
 
   it('renders the skipped-verification notice in the successful check-in state', () => {

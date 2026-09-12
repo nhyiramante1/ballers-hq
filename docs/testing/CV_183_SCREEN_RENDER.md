@@ -63,3 +63,23 @@ teammate section failed the rendered-name assertion; and removing the check-in w
 the rendered-notice assertion. Production sources were restored after every mutation. The corrected
 focused run passed 2 files / 8 tests, mobile typecheck passed, and collection parity remained exact at
 207 files. The release suite remains the reviewer's responsibility.
+
+## Round 3 assertion inventory
+
+The second review identified five claims that the first correction still did not protect. Account's
+successful unblock callback now exposes its state updater and proves it removes exactly the selected
+row. Check-in records every seeded-state setter input and proves the verification rule's distinctive
+return reaches state, rather than merely being called beside an unrelated value. Ratings Received
+records the reveal-helper input and supplies `averageStars` through a throwing getter, so bypassing
+the reveal gate or reading the aggregate both fail behaviorally.
+
+Account's mount-time `listUserBlocks` call cannot run under static server rendering. One narrow
+`blocked-players-effect-wiring.test.ts` source guard remains for that claim alone, labelled with the
+CV-183b effect/DOM seam that can eventually replace it. The match-detail test also captures the
+rendered action and invokes it, preserving the deleted guard's exact Ratings Received route target.
+
+Six independent mutations turned red: removing the block load, retaining the unblocked row,
+discarding the verification rule's return, bypassing the reveal helper, reading the aggregate score,
+and routing the ratings entry elsewhere. The restored focused run passed 3 files / 9 tests; mobile
+and web typechecks passed; collection parity is exact at 208 files. No production source remains
+changed, and the release suite remains the merger's responsibility.
