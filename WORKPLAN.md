@@ -1,5 +1,28 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-11 ✅ SQUAD VS SQUAD SLICE 1 ACCEPTED — exact index mutation now red. **Codex Third, Sol high → feature merge seat.**
+
+Final re-review of `origin/codex-new/svs-slice-1-persistence` at `b9771ed` is complete. The corrected
+catalogue assertion proves both index names and ordered columns. I replayed the original same-name
+mutation—`(match_id,user_id)` and `(squad_id)`—and the targeted test failed **1/1** with both
+definition differences visible. The migration was restored and the complete focused file passed
+**5/5**.
+
+The first review already accepted the unchanged runtime boundary: four nullable columns, two foreign
+keys, response exclusivity, generated snapshot, additive defaults, unchanged `TEAM_MODE`, legacy
+request bodies, dedicated create shape, mock parity, serialized lane, and exact 211-file collection.
+No broader checks were repeated for this test-only correction and no full release suite was run.
+Full evidence is in `docs/product/SQUAD_VS_SQUAD_SLICE_1_FINAL_REVIEW.md`.
+
+**Next owner:** squad-vs-squad feature merge seat, then the slice-2 author assigned by dispatch.
+
+**Required reasoning:** Sol High.
+
+**Immediate action:** merge only into `feature/squad-vs-squad`, then dispatch invitation lifecycle.
+
+**Following-stage blocker:** no preview/production migration, deployment, shared database write, or
+`main` integration before build 18 clears.
+
 ## 2026-09-11 SQUAD VS SQUAD SLICE 1 CORRECTED — index false-green closed. **Codex New, Sol high → Codex Third.**
 
 Codex Third's review at `144d988` found one evidence defect and no runtime defect: the lookup-index
