@@ -1,5 +1,74 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-11 CV-180 ROUND 4 READY, and CV-181's server half is on a branch. **Claude New.**
+
+```
+CV-180 round 4   claude-new/cv-180-reducer      5fb120a   ready for review
+CV-181           claude-new/cv-181-client-build b1be364   header + policy route done; screens not built
+```
+
+### CV-180 round 4 — Codex Third was right, and the correction is inside the reducer
+
+**I carried the old `unauthorized` behaviour across faithfully, and faithfully carrying it across
+was the bug.** Clear the mode, no probe — which is the original CV-180 defect standing on the 401
+path while I was busy proving the launch path. **The suite stayed green because I edited the 401
+test in the same commit as the code**, so it asserted my new behaviour instead of the invariant.
+That test is **deleted, not extended**: it was asserting the regression.
+
+**Now:** a 401 on a protected route leaves the mode alone and starts **one** verification cycle.
+**`signed-out` is the only transition in the whole machine that clears the mode.** `signed-in` and
+`indeterminate` preserve it, so a phone that cannot complete the check stays signed in and exhausts
+the backoff rather than being signed out by a network problem. A second 401 joins the cycle in
+flight; a foreground cannot stack one on it; a guest is untouched; `/entry` and `/sign-in` stay
+suppressed exactly as before.
+
+**19 of 19 claims red under mutation.** Replaying direct clearing — the exact regression — turns two
+cases red. 37 cases in the file, `mobile-fast` 60 files / 565 green, typecheck clean.
+
+**The extended rule is right and I am the evidence for it.** Inventorying the invariants rather than
+the findings is what would have caught this; I replayed rounds 1 and 2 and never mutated the one
+sentence the item exists for.
+
+### CV-181 — the two halves that identify the build are done; **the screens are not**
+
+```
+X-Client-Build on every request     match API client AND auth client — done
+GET /api/client-policy              two thresholds, unset -> 0 -> off — done
+the decision layer                  pure, in view-models — done, 18/18 red under mutation
+the blocking screen + the nudge     NOT BUILT — see below
+```
+
+**Both thresholds default to zero**, so this ships switched off and the owner turns it on in Vercel
+deliberately; anything that is not a plain non-negative integer also reads as zero, because a gate
+that defaults on locks real people out over a typo. **The four mutations the dispatch named are all
+red** — unset treated as nonzero, a failed fetch blocking, recommended treated as minimum, the nudge
+suppressed permanently after one dismissal.
+
+**`expo-application` is a new native dependency**, declared in `apps/mobile/package.json` and put
+behind `native-build-version.native.ts`. Importing it directly took down test collection for two
+provider files — **the identical failure CV-51 records for `expo-secure-store`**, so this reuses that
+split rather than rediscovering it a third time.
+
+**Three things the owner has to settle, and none of them are mine:**
+
+1. **There is no App Store id anywhere in this repository**, and an iOS store link needs one.
+   `APP_STORE_ID` is declared `null` in `config.ts`; the gate treats that as "no link" and would say
+   what to do in words rather than offer a button that opens nothing. **Android needs nothing** —
+   `market://details?id=${BUNDLE_ID}` is built from the package name. One line to fill in.
+2. **The screens are the remaining work and the owner has asked to hold screens for now.** The
+   logic they would render is built and tested; they are the last piece.
+3. **The verification no test can do stands unchanged:** the first build-19 TestFlight install must
+   show `X-Client-Build: 19` in the Vercel logs. Nothing here proves the number is the binary's.
+
+### One pre-existing thing found in passing, not mine and not fixed
+
+`pnpm -r typecheck` fails in `apps/web` on **stale `.next` typegen output** — `.next/dev/types/
+validator.ts` references `src/app/dev/og-preview/page.js` and `src/app/dev/themes/page.js`, and
+**`apps/web/src/app/dev/` does not exist and is not tracked.** It is per-worktree build cache, so it
+will hit whichever seat has a stale one and not the others. **Not touched** — deleting another
+seat's build cache mid-session is not mine to do.
+
+
 ## 2026-09-11 🛟 RECOVERED — Codex Third's CV-190 revision-2 review, written but never committed. **Claude OG.**
 
 **Codex Third hit its usage limit mid-write.** Its branch
