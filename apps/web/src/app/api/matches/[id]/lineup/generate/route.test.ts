@@ -1,4 +1,5 @@
 import { createFixtureState } from "@campus-ball/shared/mock";
+import { matchDetailSchema } from "@campus-ball/shared/contract";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -53,6 +54,6 @@ describe("generate lineup route", () => {
     });
     expect(mocks.get).toHaveBeenCalledWith(matchId, "10000000-0000-4000-8000-000000000001");
     expect(sequence).toEqual(["generate:start", "generate:settled", "read"]);
-    await expect(response.json()).resolves.toEqual(storedDetail);
+    await expect(response.json()).resolves.toEqual(matchDetailSchema.parse(storedDetail));
   });
 });

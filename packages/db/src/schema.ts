@@ -2,8 +2,9 @@
  * Database schema.
  *
  * FROZEN FILE unless the owner explicitly authorizes a schema pass. Gate 2 moderation
- * tables and migration 0010 were authorized on 2026-08-22; unrelated schema work remains
- * frozen. A workaround here is how the schema quietly forks between two agents.
+ * tables and migration 0010 were authorized on 2026-08-22; the four additive squad-vs-squad
+ * columns were authorized for isolated feature work on 2026-09-11. Unrelated schema work
+ * remains frozen. A workaround here is how the schema quietly forks between two agents.
  *
  * Conventions:
  * - All ids are UUIDs, including Better Auth's. Better Auth is configured with
@@ -371,6 +372,11 @@ export const matches = pgTable(
     squadId: uuid("squad_id")
       .notNull()
       .references(() => squads.id),
+    /** Invited opponent. Null preserves every ordinary, single-squad match. */
+    awaySquadId: uuid("away_squad_id").references(() => squads.id),
+    /** Mutually exclusive invitation decisions; null/null is pending. */
+    awaySquadAcceptedAt: timestamp("away_squad_accepted_at", { withTimezone: true }),
+    awaySquadDeclinedAt: timestamp("away_squad_declined_at", { withTimezone: true }),
     hostId: uuid("host_id")
       .notNull()
       .references(() => users.id),
@@ -410,6 +416,11 @@ export const matches = pgTable(
     // Every authenticated match read is scoped to a squad the viewer belongs to, so this is
     // the access path rather than a nice-to-have.
     index("matches_squad_idx").on(t.squadId),
+    index("matches_away_squad_idx").on(t.awaySquadId),
+    check(
+      "matches_away_squad_response_exclusive",
+      sql`${t.awaySquadAcceptedAt} is null or ${t.awaySquadDeclinedAt} is null`,
+    ),
   ],
 );
 
@@ -420,6 +431,8 @@ export const matchPlayers = pgTable(
     matchId: uuid("match_id")
       .notNull()
       .references(() => matches.id, { onDelete: "cascade" }),
+    /** Persisted home/away identity for squad matches; null for ordinary matches. */
+    squadId: uuid("squad_id").references(() => squads.id),
     /** Null for web guests and host-added players with no account. */
     userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
     guestName: text("guest_name"),
@@ -452,6 +465,7 @@ export const matchPlayers = pgTable(
     // Postgres treats NULLs as distinct in a unique index, which is what we want.
     uniqueIndex("match_players_match_user_idx").on(t.matchId, t.userId),
     index("match_players_match_idx").on(t.matchId),
+    index("match_players_match_squad_idx").on(t.matchId, t.squadId),
     index("match_players_user_idx").on(t.userId),
     uniqueIndex("match_players_lineup_slot_idx").on(
       t.matchId,

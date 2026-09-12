@@ -19,7 +19,12 @@ const dir = (path: string) => fileURLToPath(new URL(path, import.meta.url));
  * dependency there, since the bare package resolves only under Metro.
  */
 const exclude = ["**/node_modules/**", "**/dist/**", "**/.next/**", "**/.expo/**"];
-const databaseTests = ["apps/web/src/**/*.database.test.{ts,tsx}", "packages/db/src/testing.test.ts"];
+const databaseTests = [
+  "apps/web/src/**/*.database.test.{ts,tsx}",
+  "packages/db/src/**/*.database.test.{ts,tsx}",
+  // Historical harness filename. New database tests use the explicit suffix above.
+  "packages/db/src/testing.test.ts",
+];
 
 export default defineConfig({
   test: {
@@ -28,7 +33,7 @@ export default defineConfig({
         test: {
           name: "packages-fast",
           include: ["packages/**/src/**/*.test.{ts,tsx}"],
-          exclude: [...exclude, "packages/db/src/testing.test.ts"],
+          exclude: [...exclude, "packages/db/src/**/*.database.test.{ts,tsx}", "packages/db/src/testing.test.ts"],
           sequence: { groupOrder: 0 },
         },
       },

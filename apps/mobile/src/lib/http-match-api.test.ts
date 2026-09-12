@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { isMissingFailure } from '@/view-models/load-failure';
+import { matchDetailSchema } from '@campus-ball/shared/contract';
 import { createFixtureState, createMockApi } from '@campus-ball/shared/mock';
 import { createHttpMatchApi } from './http-match-api';
 
@@ -11,7 +12,7 @@ describe('createHttpMatchApi', () => {
     const fetcher = vi.fn(async () => Response.json(match));
     const api = createHttpMatchApi({ baseUrl: 'https://ball.example/', fetcher });
 
-    await expect(api.getMatch(match.id)).resolves.toEqual(match);
+    await expect(api.getMatch(match.id)).resolves.toEqual(matchDetailSchema.parse(match));
     expect(fetcher).toHaveBeenCalledWith(
       `https://ball.example/api/matches/${match.id}`,
       expect.objectContaining({ credentials: 'include' }),

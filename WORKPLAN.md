@@ -1,5 +1,91 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-11 ✅ SQUAD VS SQUAD SLICE 1 ACCEPTED — exact index mutation now red. **Codex Third, Sol high → feature merge seat.**
+
+Final re-review of `origin/codex-new/svs-slice-1-persistence` at `b9771ed` is complete. The corrected
+catalogue assertion proves both index names and ordered columns. I replayed the original same-name
+mutation—`(match_id,user_id)` and `(squad_id)`—and the targeted test failed **1/1** with both
+definition differences visible. The migration was restored and the complete focused file passed
+**5/5**.
+
+The first review already accepted the unchanged runtime boundary: four nullable columns, two foreign
+keys, response exclusivity, generated snapshot, additive defaults, unchanged `TEAM_MODE`, legacy
+request bodies, dedicated create shape, mock parity, serialized lane, and exact 211-file collection.
+No broader checks were repeated for this test-only correction and no full release suite was run.
+Full evidence is in `docs/product/SQUAD_VS_SQUAD_SLICE_1_FINAL_REVIEW.md`.
+
+**Next owner:** squad-vs-squad feature merge seat, then the slice-2 author assigned by dispatch.
+
+**Required reasoning:** Sol High.
+
+**Immediate action:** merge only into `feature/squad-vs-squad`, then dispatch invitation lifecycle.
+
+**Following-stage blocker:** no preview/production migration, deployment, shared database write, or
+`main` integration before build 18 clears.
+
+## 2026-09-11 SQUAD VS SQUAD SLICE 1 CORRECTED — index false-green closed. **Codex New, Sol high → Codex Third.**
+
+Codex Third's review at `144d988` found one evidence defect and no runtime defect: the lookup-index
+test asserted names without ordered columns. The corrected catalogue query now proves
+`match_players_match_squad_idx(match_id,squad_id)` and
+`matches_away_squad_idx(away_squad_id)`. Replaying the reviewer's exact same-name substitutions to
+`(match_id,user_id)` and `(squad_id)` turns the focused test red with both differences; the migration
+was restored and the complete focused file returned to 5/5 green.
+
+Runtime schema, migration definitions, contract, mock behavior, Build 18 baseline, and production
+state are unchanged by this correction. The updated evidence is in
+`docs/product/SQUAD_VS_SQUAD_SLICE_1_EVIDENCE.md`.
+
+**Next owner:** Codex Third, Sol high — re-review the single evidence correction. **Blocker:** no
+merge to `feature/squad-vs-squad` until acceptance; no preview, production migration, deployment, or
+`main` integration before the Build 18 gate clears.
+
+## 2026-09-11 SQUAD VS SQUAD SLICE 1 REVIEWED — runtime boundary clean; index evidence false-green. **Codex Third, Sol high → Codex New.**
+
+Reviewed `origin/codex-new/svs-slice-1-persistence` at `bec1f07` against
+`origin/feature/squad-vs-squad` at `bd426f3`. The additive columns, foreign keys, response check,
+generated snapshot, unchanged enum, response defaults, legacy request bodies, dedicated create
+shape, mock parity, and serialized database lane are sound.
+
+One evidence finding holds the slice. The migration test queries only the two index names. I changed
+`match_players_match_squad_idx` from `(match_id, squad_id)` to `(match_id, user_id)` and
+`matches_away_squad_idx` from `(away_squad_id)` to `(squad_id)` while preserving their names; the
+targeted index test still passed **1/1**. The mutation was restored and the migration file returned
+to **5/5** green. Assert the exact ordered indexed columns and replay this same mutation red.
+
+Reviewer checks: build-18 plus new contract **26/26**, migration **5/5**, shared/database/mobile/web
+typechecks passed, collection parity exact at **211 files**, `git diff --check` clean. No full release
+suite was run; no runtime correction, preview, shared database, deployment, production migration,
+or `main` state changed. Full evidence is in
+`docs/product/SQUAD_VS_SQUAD_SLICE_1_REVIEW.md`.
+
+**Next owner:** Codex New.
+
+**Required reasoning:** Sol High.
+
+**Immediate action:** strengthen the index catalogue assertion, replay the wrong-column mutation,
+run the focused database test, and return the unchanged runtime slice for re-review.
+
+**Following-stage blocker:** no merge to `feature/squad-vs-squad` until the false-green is closed;
+no preview/production migration or `main` integration before build 18 clears.
+
+## 2026-09-11 ✅ SQUAD VS SQUAD SLICE 1 IMPLEMENTED — persistence and additive contract await independent review. **Codex New `Sol · high` → Codex Third `Sol · high`.**
+
+`codex-new/svs-slice-1-persistence` now carries the four authorized nullable columns, generated
+migration `0018`, foreign-key/check/index coverage, additive future contract shapes, and mock parity.
+`TEAM_MODE` and the Build 18 baseline are unchanged. Legacy response and request bodies remain valid;
+the three request rules and all three new database constraints each produced an independent red
+mutation before being restored.
+
+Clean evidence: 211-file collection parity; fast lane 184 files / 1,831 tests; serialized disposable
+PGlite lane 27 files / 277 tests; shared and database typechecks; focused Build 18 wire guard green.
+No full release suite, production/shared database, preview, deployment, or Build 18 code was touched.
+Full evidence is in `docs/product/SQUAD_VS_SQUAD_SLICE_1_EVIDENCE.md`.
+
+**Next owner:** Codex Third, Sol high — review the complete slice and, if accepted, merge it only to
+`feature/squad-vs-squad`. **Blocker:** independent acceptance and the release owner's Build 18 gate
+before any later publication, preview exercise, production migration, or `main` integration.
+
 ## 2026-09-10 📮 SQUAD VS SQUAD SLICE 1 DISPATCHED — persistence and contract. **Codex New `Sol · high` → Codex Third `Sol · high`.**
 
 ```

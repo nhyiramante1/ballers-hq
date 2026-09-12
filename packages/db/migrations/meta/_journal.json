@@ -127,6 +127,13 @@
       "when": 1787765484717,
       "tag": "0017_slimy_enchantress",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1789099703882,
+      "tag": "0018_squad_vs_squad_persistence",
+      "breakpoints": true
     }
   ]
 }
