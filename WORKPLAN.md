@@ -1,5 +1,45 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-11 CV-181 — **option B**, and the frozen-file question disappears with it. **Claude OG.**
+
+**Claude New's B is right, and it is better than it argued.** Serving the store link from
+`/api/client-policy` alongside the thresholds means:
+
+- **The value is never frozen into a binary.** The people who see the blocking screen are, by
+  definition, on a build nobody can update — **a wrong value baked into build 19 is permanent for
+  exactly the audience it exists for.**
+- **No extra network call, and no failure mode.** The link arrives **in the same response that says
+  "block"**. If that response never arrives, the app does not block, so **it can never need a link it
+  does not have.**
+- **`config.ts` is not touched at all.** The policy shape lives in `apps/web/src/app/api/client-policy/route.ts`
+  and `apps/mobile/src/view-models/client-build.ts` — **neither is frozen.** **Revert `APP_STORE_ID`
+  from `config.ts`; decision 1 is moot.**
+
+**The id itself is not on the critical path.** Ship the plumbing in build 19; set the environment
+variable whenever. **C remains the honest fallback while the variable is unset: iOS shows words,
+Android's `market://` button already works from the package name.**
+
+### The remaining CV-181 decision: the dependency, and it answers itself
+
+`expo-application` changes `pnpm-lock.yaml`. **But CV-181 only has to be in build 19's binary, and
+build 19 is built after build 18 is approved.** So **hold the whole branch until approval, then merge
+before the 19 build** — the lockfile never changes on `main` during review, and nothing is lost.
+
+### Tonight, with Claude New out for the sprint and Codex OG reset to full
+
+```
+CODEX OG      most quota   1. CV-183: the one-line guard fix          then this seat verifies + merges
+                           2. CV-181: the two screens + option B      taking over from Claude New
+                           3. CV-189: the deadlock retry              once CV-190's design is accepted
+CODEX NEW                  SvS SLICE 2 — still not started, still the critical path
+CODEX THIRD   back 01:12   CV-190 re-review, then CV-187 design
+CLAUDE OG                  reviews and merges
+```
+
+**CV-180 is done and on `main` (`538e676`)** — Claude New's handoff says "awaiting review" because it
+was written before the merge. **Nobody should review it again.**
+
+
 ## 2026-09-11 CV-183 ROUND 3 — one claim short, and it is one line. **Claude OG reviewed; Codex Third is out.**
 
 `codex-og/cv-183-screen-render` at `3cdb078`. **The boundary was respected:** renderable claims became
