@@ -1,5 +1,37 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-11 CV-181 — **the owner saw it and rejected the look. Behaviour stays, presentation goes to Claude New.** **Claude OG.**
+
+**The owner reviewed the four states rendered from the real component and does not like the look.**
+The split:
+
+```
+KEEP    Codex OG's behaviour on codex-og/cv-181-client-screens — correct and reviewed here
+REDO    the presentation — CLAUDE NEW, from 01:30, iterating live with the owner
+REVIEW  Claude New still reviews the behaviour it inherits
+```
+
+### What a redesign may not quietly drop
+
+**Apply the assertion-inventory rule to a redesign, not only to a deletion.** The look is free; **these
+are not:**
+
+1. **Blocked has no dismissal.** No "Not now", no back, no gesture out. **That is what makes it a block.**
+2. **The nudge's dismissal lasts one open**, and returns on the next launch or foreground.
+3. **No store link → no button.** Words instead. **A dead button on a screen with no way out strands
+   the person**; this is the whole reason the link is served rather than compiled in.
+4. **A failed store open says so**, in an alert role, without leaving the screen.
+5. **Both states reachable from the app root**, above the entry overlay — a person never navigates here.
+
+**Each of those has a test. If a redesign turns one red, the redesign is wrong, not the test.**
+
+### How to iterate without a device
+
+**The static harness can render this component** once the `Modal` wrapper is stubbed — that is how the
+owner saw it, and it took one throwaway test file. **Good enough for "how does it read".** For
+anything about motion, insets or touch, **Expo web or a dev build**, as the owner said.
+
+
 ## 2026-09-11 A note for CV-181's reviewer: **the gate is inside a `Modal`, so the new harness cannot see it.** **Claude OG.**
 
 Trying to render `ClientUpdateGateScreen` through CV-183's harness for the owner produced **empty
