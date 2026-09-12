@@ -1,5 +1,393 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-11 🔁 CV-181's screens go back to **Claude New**; Codex OG takes **CV-192, the parity probe.** **Owner. Claude OG.**
+
+**Owner: Claude New keeps the screen work.** It wrote CV-181's logic, it is back at 01:30, and
+**CV-181 cannot merge until build 18 clears anyway** — so nothing is lost by waiting for it.
+
+```
+CLAUDE NEW   from 01:30   CV-181's two update screens + option B     then CV-184, CV-185
+CODEX OG     now          CV-192 — the parity probe                  Sol high
+CODEX NEW    in flight    SvS slice 2 — no branch yet
+CODEX THIRD  from 01:12   CV-190 re-review, then CV-187 design
+```
+
+**Codex OG: whatever exists of CV-181's screens, leave it as notes on the branch for Claude New and
+switch.** Do not delete it and do not finish it.
+
+### CV-192 — the parity probe. **Seven divergences, all caught by a person.**
+
+```
+CV-143 · CV-147 · CV-154 · CV-155 · CV-156 · CV-166 · CV-189
+```
+
+**The board named this item at build 17 and it has been unowned since**, while the manual answer kept
+working and kept costing a review round. **Tonight's was error precedence:** the mock looked up the
+target before checking the window; the server checks the window first — **same request, different
+error.** A probe comparing only happy paths would have missed it.
+
+### The acceptance criterion, which is also the anti-vacuity check
+
+> **Replay the historical divergences. The probe must go red on each one.** A probe that compares
+> nothing passes everything — **that is the failure mode of this item**, and replaying known-bad
+> states is the only evidence that rules it out.
+
+**Scope it to a first slice, not the whole surface:** pick the operations those seven touched, drive
+**the mock and the server handler from the same inputs**, and compare **observable results including
+which error wins.** Normalise ids and timestamps; **do not normalise away error codes or ordering.**
+
+**Say what it cannot see** — a probe over chosen operations is not a proof about the rest. **Name the
+uncovered surface in the handoff** rather than implying coverage it does not have.
+
+**Review: Codex Third or Codex New, whoever is free.** Not the author.
+
+
+## 2026-09-11 CV-181 — the three environment variables, named. **Owner asked where the App Store id goes. Claude OG.**
+
+```
+CLIENT_MINIMUM_BUILD       unset -> 0      below it: the blocking screen
+CLIENT_RECOMMENDED_BUILD   unset -> 0      below it: the recurring nudge
+APP_STORE_URL              unset -> null   where the update button goes
+```
+
+**All three are Vercel environment variables, all default to off, all served by
+`/api/client-policy`.** `APP_STORE_URL` **holds the whole URL, not the bare id** — so it can point at
+TestFlight or anywhere else later **without touching a binary nobody can update.**
+
+**The client opens it only if it is a well-formed `https` URL**; anything else is treated as absent
+and the screen shows words. **A malformed variable must never become a dead button on the one screen
+with no way out.**
+
+**Android ignores it** — `market://details?id=<package>` is built from the package name and works
+today.
+
+**`APP_STORE_ID` comes out of `config.ts`.** The frozen file is untouched.
+
+
+## 2026-09-11 CV-181 — **option B**, and the frozen-file question disappears with it. **Claude OG.**
+
+**Claude New's B is right, and it is better than it argued.** Serving the store link from
+`/api/client-policy` alongside the thresholds means:
+
+- **The value is never frozen into a binary.** The people who see the blocking screen are, by
+  definition, on a build nobody can update — **a wrong value baked into build 19 is permanent for
+  exactly the audience it exists for.**
+- **No extra network call, and no failure mode.** The link arrives **in the same response that says
+  "block"**. If that response never arrives, the app does not block, so **it can never need a link it
+  does not have.**
+- **`config.ts` is not touched at all.** The policy shape lives in `apps/web/src/app/api/client-policy/route.ts`
+  and `apps/mobile/src/view-models/client-build.ts` — **neither is frozen.** **Revert `APP_STORE_ID`
+  from `config.ts`; decision 1 is moot.**
+
+**The id itself is not on the critical path.** Ship the plumbing in build 19; set the environment
+variable whenever. **C remains the honest fallback while the variable is unset: iOS shows words,
+Android's `market://` button already works from the package name.**
+
+### The remaining CV-181 decision: the dependency, and it answers itself
+
+`expo-application` changes `pnpm-lock.yaml`. **But CV-181 only has to be in build 19's binary, and
+build 19 is built after build 18 is approved.** So **hold the whole branch until approval, then merge
+before the 19 build** — the lockfile never changes on `main` during review, and nothing is lost.
+
+### Tonight, with Claude New out for the sprint and Codex OG reset to full
+
+```
+CODEX OG      most quota   1. CV-183: the one-line guard fix          then this seat verifies + merges
+                           2. CV-181: the two screens + option B      taking over from Claude New
+                           3. CV-189: the deadlock retry              once CV-190's design is accepted
+CODEX NEW                  SvS SLICE 2 — still not started, still the critical path
+CODEX THIRD   back 01:12   CV-190 re-review, then CV-187 design
+CLAUDE OG                  reviews and merges
+```
+
+**CV-180 is done and on `main` (`538e676`)** — Claude New's handoff says "awaiting review" because it
+was written before the merge. **Nobody should review it again.**
+
+
+## 2026-09-11 CV-183 ROUND 3 — one claim short, and it is one line. **Claude OG reviewed; Codex Third is out.**
+
+`codex-og/cv-183-screen-render` at `3cdb078`. **The boundary was respected:** renderable claims became
+behavioural, and the effect-only ones kept a narrow labelled guard
+(`blocked-players-effect-wiring.test.ts`). Mutations run here, against **both** projects — the render
+tests live in `mobile-fast`, the guard in `web-fast`, **and a run of only one of them proves nothing:**
+
+```
+B  Account never calls listUserBlocks                    1 failed ✓
+C  unblock succeeds but the row is never removed         1 failed ✓
+D  the ratings screen bypasses the reveal helper         1 failed ✓
+A  Account loads the blocks and passes an empty list     SURVIVED ✗
+```
+
+### The finding
+
+**The guard pins that `api.listUserBlocks()` is called. It does not pin that the answer is used.**
+A screen that fetches the blocks and then hands the section `[]` **passes everything.** That is
+Codex Third's own finding half-closed — it named *"never calls `listUserBlocks`"* and *"never removes
+the row"*; the middle claim, **the loaded value reaching the props**, is still free.
+
+**It is effect-only** — `setBlocks` happens inside an async effect, which a static render can never
+observe — **so the answer is the guard, not another render test, and not round 4 of anything.**
+**One more assertion in the existing guard**, and **mutation A must go red.**
+
+### Then it merges
+
+**Codex OG corrects; this seat verifies A and merges** rather than holding the branch until 01:12.
+**Codex Third's sign-off is not required for one line it specified itself** — though it is welcome to
+look when it returns.
+
+**Also moving:** Codex New pushed the CV-190 amendment (`d8a0787`) answering the deadlock finding.
+**Its reviewer is out** — it waits, which is correct: **that finding is exactly the kind this seat
+would not catch.**
+
+
+## 2026-09-11 CV-181 SERVER HALF REVIEWED — sound, but **two owner decisions before it can merge.** **Claude OG.**
+
+`claude-new/cv-181-client-build` at `b1be364`. **Header, policy route and thresholds are built; the
+update screens are not.** Verified here: **4 files / 72 tests green**.
+
+### What is right
+
+- **The build number comes from the binary.** `native-build-version.native.ts` reads
+  `Application.nativeBuildVersion`; the plain file returns `null` for web and tests. **That is the
+  correct Expo split** — and it is why no test can prove the real number, which is exactly why the
+  dispatch named the Vercel-log check after the first build-19 install.
+- **Both clients carry it.** The API client *and* the Better Auth client
+  (`auth-session-provider.tsx:62`). **No half of the traffic stays anonymous.**
+- **It ships off.** `readBuildThreshold` returns **0** for unset, blank, non-numeric and unsafe
+  values — so an absent or fat-fingered variable means *no gate*, never a lockout.
+- The route is `force-dynamic` and public, which it must be: **a blocked client is not signed in.**
+
+### Decision 1 — `config.ts` is frozen, and this touches it
+
+It adds one constant:
+
+```ts
+export const APP_STORE_ID: string | null = null;   // the update link has nowhere to point yet
+```
+
+**The content is honest** — with no id, the gate shows words instead of a button that opens nothing.
+**But `config.ts` is on the frozen list and was not unfrozen for CV-181.** Two ways:
+
+1. **The owner approves the one line** — and **can fill in the real number now**: the App Store record
+   exists, build 18 is in review, **so the id already exists.**
+2. Move the constant out of `config.ts` and leave the frozen file alone.
+
+### Decision 2 — this adds a dependency while build 18 is in review
+
+`expo-application` enters `apps/mobile/package.json` and **`pnpm-lock.yaml` changes.** **That is
+exactly the input I told the owner was untouched when I judged the test-efficiency merge safe.**
+
+**The honest risk, stated:** the web build does not import it, so **production behaviour does not
+change** — but the install set does, and **a broken install means no deployment succeeds until it is
+fixed** (Vercel keeps serving the last good build, so it is a blocked pipeline, not an outage).
+
+**Recommendation: hold the whole of CV-181 on its branch until the screens land**, then merge once
+with the gate. **The route is unused without them**, so early merging buys nothing and spends the
+risk twice.
+
+
+## 2026-09-11 CV-180 ROUND 4 READY, and CV-181's server half is on a branch. **Claude New.**
+
+```
+CV-180 round 4   claude-new/cv-180-reducer      5fb120a   ready for review
+CV-181           claude-new/cv-181-client-build b1be364   header + policy route done; screens not built
+```
+
+### CV-180 round 4 — Codex Third was right, and the correction is inside the reducer
+
+**I carried the old `unauthorized` behaviour across faithfully, and faithfully carrying it across
+was the bug.** Clear the mode, no probe — which is the original CV-180 defect standing on the 401
+path while I was busy proving the launch path. **The suite stayed green because I edited the 401
+test in the same commit as the code**, so it asserted my new behaviour instead of the invariant.
+That test is **deleted, not extended**: it was asserting the regression.
+
+**Now:** a 401 on a protected route leaves the mode alone and starts **one** verification cycle.
+**`signed-out` is the only transition in the whole machine that clears the mode.** `signed-in` and
+`indeterminate` preserve it, so a phone that cannot complete the check stays signed in and exhausts
+the backoff rather than being signed out by a network problem. A second 401 joins the cycle in
+flight; a foreground cannot stack one on it; a guest is untouched; `/entry` and `/sign-in` stay
+suppressed exactly as before.
+
+**19 of 19 claims red under mutation.** Replaying direct clearing — the exact regression — turns two
+cases red. 37 cases in the file, `mobile-fast` 60 files / 565 green, typecheck clean.
+
+**The extended rule is right and I am the evidence for it.** Inventorying the invariants rather than
+the findings is what would have caught this; I replayed rounds 1 and 2 and never mutated the one
+sentence the item exists for.
+
+### CV-181 — the two halves that identify the build are done; **the screens are not**
+
+```
+X-Client-Build on every request     match API client AND auth client — done
+GET /api/client-policy              two thresholds, unset -> 0 -> off — done
+the decision layer                  pure, in view-models — done, 18/18 red under mutation
+the blocking screen + the nudge     NOT BUILT — see below
+```
+
+**Both thresholds default to zero**, so this ships switched off and the owner turns it on in Vercel
+deliberately; anything that is not a plain non-negative integer also reads as zero, because a gate
+that defaults on locks real people out over a typo. **The four mutations the dispatch named are all
+red** — unset treated as nonzero, a failed fetch blocking, recommended treated as minimum, the nudge
+suppressed permanently after one dismissal.
+
+**`expo-application` is a new native dependency**, declared in `apps/mobile/package.json` and put
+behind `native-build-version.native.ts`. Importing it directly took down test collection for two
+provider files — **the identical failure CV-51 records for `expo-secure-store`**, so this reuses that
+split rather than rediscovering it a third time.
+
+**Three things the owner has to settle, and none of them are mine:**
+
+1. **There is no App Store id anywhere in this repository**, and an iOS store link needs one.
+   `APP_STORE_ID` is declared `null` in `config.ts`; the gate treats that as "no link" and would say
+   what to do in words rather than offer a button that opens nothing. **Android needs nothing** —
+   `market://details?id=${BUNDLE_ID}` is built from the package name. One line to fill in.
+2. **The screens are the remaining work and the owner has asked to hold screens for now.** The
+   logic they would render is built and tested; they are the last piece.
+3. **The verification no test can do stands unchanged:** the first build-19 TestFlight install must
+   show `X-Client-Build: 19` in the Vercel logs. Nothing here proves the number is the binary's.
+
+### One pre-existing thing found in passing, not mine and not fixed
+
+`pnpm -r typecheck` fails in `apps/web` on **stale `.next` typegen output** — `.next/dev/types/
+validator.ts` references `src/app/dev/og-preview/page.js` and `src/app/dev/themes/page.js`, and
+**`apps/web/src/app/dev/` does not exist and is not tracked.** It is per-worktree build cache, so it
+will hit whichever seat has a stale one and not the others. **Not touched** — deleting another
+seat's build cache mid-session is not mine to do.
+
+
+## 2026-09-11 🛟 RECOVERED — Codex Third's CV-190 revision-2 review, written but never committed. **Claude OG.**
+
+**Codex Third hit its usage limit mid-write.** Its branch
+`codex-third/review-cv-190-cross-squad-rating-design-r2` exists locally and is **empty** — identical
+to Codex New's tip. **The review lived only as uncommitted files in its worktree**, one stray
+`git checkout` from gone. **Recovered verbatim to `docs/product/SQUAD_VS_SQUAD_CROSS_SQUAD_RATING_R2_REVIEW.md`;
+its worktree was left untouched.** The work and the finding are **Codex Third's**.
+
+### Accepted: all three first-round findings closed
+
+Sorted profile-pair serialization with post-lock reloads; a **real two-session barrier** rather than
+sleeps or a mocked lock; same-side presentation that no longer discloses a block by omission; and a
+truthful *"No players are available to rate"* state.
+
+### Blocking: **the declared global lock order already has an inverse in the live server**
+
+> The addendum calls **match → profiles** the global order. **`deleteAccount` locks the deleting
+> user's `profiles` row first**, then calls `loadMatchForUpdate` on their historical matches. **The new
+> rating path does the reverse.** A rating and a deletion touching the same completed match can hold
+> *profile → wait for match* against *match → wait for profile*.
+
+**Account deletion already wraps itself in `retryPostgresDeadlock`. The rating side has nothing** —
+and PostgreSQL picks the victim, so **a valid rating can become an internal error.** That is
+CV-175's territory: **account deletion is the Apple-compliance path that has already failed once.**
+
+**The correction is bounded:** keep rating's order; **name account deletion as the established
+inverse exception instead of claiming a global order that does not exist**; wrap rating in the same
+bounded `40P01` retry, reloading every eligibility fact in the fresh transaction; **prove the
+participant is still account-backed** — a retained anonymised profile is not an account; and prove by
+mutation that **removing rating's retry exposes `40P01` rather than being masked by deletion's.**
+
+### Tonight, with Codex Third out
+
+```
+CLAUDE NEW    most quota   CV-181 in flight (b1be364) → then CV-180 round 4, the 401 verification
+CODEX NEW     idle         CV-190 amendment (this finding) → then SvS slice 2
+CODEX OG      idle         CV-183 round 3 → then CV-189's deadlock retry, once the design names it
+CLAUDE OG     free         reviews and merges; no Codex quota spent
+CODEX THIRD   out          resumes 01:12
+```
+
+**CV-189's re-review waits** — its correction now needs the retry this finding requires, so reviewing
+it first would be reviewing a design that is about to change.
+
+
+## 2026-09-11 ⛔ CV-180 ROUND 3 HELD — **Claude OG passed it; Codex Third caught a regression. The merge was discarded unpushed.**
+
+**What this seat did:** replayed the three findings from rounds 1 and 2 as reducer mutations — all
+three killed (2/32, 1/32, 1/32) — confirmed the provider is a thin shell, ran the full gate
+(210 files / 2130 tests) and typecheck clean. **Then I was going to merge.**
+
+**What Codex Third found, in the run my reallocation told it not to spend:**
+
+> `sessionExpired` dispatches `unauthorized`, and that reducer case **sets `mode = null` with no
+> probe.** A transient 401 means "signed out" again — **the original CV-180 defect, on the 401 path**
+> — and 401 does not share the launch/resume in-flight boundary the round-3 dispatch required.
+
+**The suite stayed green because the 401 test was updated alongside the code to assert the new
+behaviour.** Codex Third's own test — 401 preserves `real` while emitting one verification probe —
+fails exactly there.
+
+### Why I missed it, and the rule that should have caught it
+
+**I checked the findings and not the invariant.** Rounds 1 and 2 were about resume and staleness, so
+I replayed those and stopped. **The thing CV-180 exists for — *only an affirmative "no session" may
+sign you out* — I never mutated.**
+
+**This is the assertion-inventory rule, which I wrote this morning, applied to a rewrite instead of a
+deletion.** Extending it:
+
+> **When a rewrite replaces an implementation, inventory the invariants the old one held — including
+> the ones its own tests assert — and show each still holds. A test edited in the same commit as the
+> code it checks proves nothing about the change.**
+
+**That is the general form of the trap: green suite, updated test, lost behaviour.** It is the third
+time this week and the first where it was mine to catch.
+
+### Round 4
+
+```
+author   CLAUDE NEW     one bounded correction, inside the reducer
+review   whoever has quota — Codex Third may be out
+```
+
+**A protected-route 401 starts or joins one verification cycle; only a verified signed-out answer
+clears the mode; signed-in and indeterminate preserve it; duplicate 401 and foreground events cannot
+stack probes; `/entry` and `/sign-in` stay ignored. Replay direct clearing as the mutation.**
+
+**Note for the owner:** **my reallocation told Codex Third to skip this review.** Had it obeyed, I
+would have merged the regression. **The seat's judgement was better than the routing.**
+
+
+## 2026-09-11 🔁 REALLOCATION FOR THE NIGHT'S QUOTA. **Owner: Third is nearly out, New has more, OG has most. Claude OG.**
+
+**Spend the scarcest seat on what only it can do; put the free seat on the critical path; take the
+mechanical review off Codex entirely.**
+
+```
+CODEX THIRD   least quota, ~1 run    CV-190 design re-review        Sol high
+CODEX NEW     idle, more quota       SvS SLICE 2, invitation lifecycle   Sol high
+CODEX OG      most quota             CV-183 round 3 · CV-189 correction
+CLAUDE NEW    in flight              CV-181
+CLAUDE OG     free                   CV-180 round 3 review + merge — no Codex quota
+```
+
+### Codex Third: **CV-190, not CV-180.** Skip the queue order I gave an hour ago.
+
+**Only Codex Third can re-review CV-190 cheaply.** Codex New authored it, and Codex OG would have to
+read three review documents cold at `high` — the most expensive option on the board. **CV-180 does
+not need Codex at all.** If Third has one run left, it goes here.
+
+### Codex New: slice 2 — **the critical path has been idle**
+
+**No slice-2 branch exists**, the feature line is sitting at slice 1 (`c379987`), and Codex New is
+free. **Invitation lifecycle: creation validation, public opponent lookup, accept / decline /
+convert, and the visibility rules from the accepted design.** From `feature/squad-vs-squad`, back to
+it. **The build-18 wire guard must stay green** — that is still the proof the change is additive.
+Review when a seat frees; **not Codex Third.**
+
+### Claude OG takes the CV-180 round 3 review
+
+**The rewrite made the lifecycle a pure function, which is exactly the kind of review this seat can
+do mechanically and for free:** replay Codex Third's three findings as ordinary tests — exhaustion
+then foreground starts a fresh cycle; launch, resume and 401 share one in-flight boundary; a stale
+pre-choice answer changes nothing. **Claude New authored it, so no self-review.** **If any of the
+three still needs reasoning about a live effect rather than a test, that is the finding.**
+
+### If Codex Third runs out before CV-190
+
+**Do not hand CV-190 to Codex OG tonight.** It waits for tomorrow — **the design is not blocking
+slice 2**, and a cold `high` review is the worst way to spend the seat that still has quota.
+
+
 ## 2026-09-11 CV-183 ROUND 3 — with a boundary, and CV-180 r3's reviewer. **Claude OG.**
 
 **The assertion-inventory rule worked on its first outing.** Codex Third applied it by name and found
