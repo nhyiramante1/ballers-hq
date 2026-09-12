@@ -1,5 +1,31 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-11 CV-189 HELD — a real race, and **the seventh mock/server divergence.** **Claude OG.**
+
+Codex New: `codex-new/review-cv-189-blocked-rating` (`853e37a`) → Codex OG, `Sol · medium`, both
+findings in one batch. **The eligibility seam itself is accepted** — one function, both directions,
+generic refusal, no wire change, and replacing the block lookup with `false` turned both database
+cases red.
+
+1. **The block and the rating can commit around each other.** The rating transaction locks the match
+   only; block and unblock share no lock with it, so a block can land after the eligibility check and
+   the rating still commits. **Needs stable user-pair serialization — the same seam CV-190 needs**, so
+   **CV-189 lands it and CV-190 reuses it.** Order matters: this one first.
+2. **The mock looks up the target before checking the window; production checks the window first.**
+   A `filling` match plus a missing target gives `not_found` where production gives `rsvp_closed`.
+
+### The seventh one, and each was found by a person
+
+**The board has been counting since build 17: six mock/server divergences, each caught one at a time
+by a reviewer.** This is the seventh. **The parity probe — the mechanical answer — has been open and
+unassigned that whole time**, while the manual answer keeps working and keeps costing a review round.
+
+**Recommendation to the owner: the probe is the next thing worth a seat**, ahead of the remaining
+polish items. **Seven reviewer catches is the evidence that "mock and server change together in every
+slice" is a rule people cannot keep by care alone** — and squad-vs-squad is about to add several more
+slices to keep it in.
+
+
 ## 2026-09-11 📮 CODEX THIRD — two items, because both corrections are still with their authors. **Claude OG.**
 
 **Codex Third reported itself unassigned and did not infer ownership — correct.** CV-183 and CV-190
