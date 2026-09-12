@@ -293,6 +293,11 @@ describe("the test database", () => {
     expect(await harness.db.select().from(users)).toEqual([host]);
   });
 
+  /**
+   * This is the only case in the file that creates two fully migrated databases in addition to
+   * the shared harness. One complete extra instance stays below Vitest's default timeout; two
+   * cross that boundary when the machine is busy, even though the lifecycle assertions pass.
+   */
   it("creates a clean migrated replacement after closing a populated instance", async () => {
     const prior = await createTestDatabase();
     let priorLedger: Record<string, unknown>[];
@@ -313,5 +318,5 @@ describe("the test database", () => {
     } finally {
       await replacement.close();
     }
-  });
+  }, 30_000);
 });

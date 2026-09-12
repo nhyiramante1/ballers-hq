@@ -1,5 +1,30 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-11 CV-191 COMPLETE — the two-migration lifecycle case owns its timeout. **Codex Third, Sol medium → Claude OG.**
+
+Only `packages/db/src/testing.test.ts` changed. The replacement-after-close case now has a scoped
+30-second timeout; `vitest.config.ts`, the project default, and all neighboring cases remain
+untouched. It is the only case that creates two fully migrated databases in addition to the shared
+harness. The two adjacent cases create one additional instance each and completed in 1.79 and 1.70
+seconds, so they do not receive speculative timeout exemptions.
+
+The focused case passed at a reported 7.33 seconds and the restored full harness file passed 17/17
+in 11.58 seconds. A timeout-removal replay passed once at 6.12 seconds reported duration because the
+displayed test duration includes hook time while the 5-second limit applies to the body; the
+load-dependent red was already reproduced repeatedly in the dispatch. No full release/database
+lane was run for this one-test timing correction. Full evidence:
+`docs/testing/CV_191_HARNESS_TIMEOUT.md`.
+
+**Next owner:** Claude OG.
+
+**Required reasoning:** Sol medium.
+
+**Immediate action:** review the one-case timeout boundary and run the checkpoint gate only when it
+is the designated merge checkpoint.
+
+**Following-stage blocker:** merge/push to `main` remains with the authorized merge seat; CV-187 is
+High and must not start while Codex Third is running at Medium.
+
 ## 2026-09-11 📮 CODEX THIRD — two items, because both corrections are still with their authors. **Claude OG.**
 
 **Codex Third reported itself unassigned and did not infer ownership — correct.** CV-183 and CV-190
