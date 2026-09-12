@@ -7,6 +7,24 @@ const checkInSeams = vi.hoisted(() => ({
   skipped: [] as boolean[],
 }));
 
+type BlockedPlayersSectionProps = {
+  blocks: readonly UserBlock[];
+  loading: boolean;
+  pendingUserId: string | null;
+  error: string | null;
+  onUnblock: (block: UserBlock) => void;
+};
+
+const blockedPlayerSeams = vi.hoisted(() => ({
+  props: null as BlockedPlayersSectionProps | null,
+}));
+
+function requireBlockedPlayerProps(): BlockedPlayersSectionProps {
+  const props = blockedPlayerSeams.props;
+  if (props === null) throw new Error('Account did not render blocked-player management');
+  return props;
+}
+
 vi.mock('react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react')>();
   const { takeStaticScreenState } = await import('@/test-support/static-screen-state');
@@ -80,7 +98,10 @@ vi.mock('@/components/match/check-in-panel', () => ({
   },
 }));
 vi.mock('@/components/account/blocked-players-section', () => ({
-  BlockedPlayersSection: () => 'BLOCKED_PLAYERS_SECTION',
+  BlockedPlayersSection: (props: BlockedPlayersSectionProps) => {
+    blockedPlayerSeams.props = props;
+    return 'BLOCKED_PLAYERS_SECTION';
+  },
 }));
 vi.mock('@/components/player/player-safety-actions', () => ({
   PlayerSafetyActions: ({ blockState }: { blockState: string }) => `PLAYER_SAFETY_ACTIONS:${blockState}`,
@@ -106,6 +127,7 @@ import AccountScreen from '@/app/account';
 import CheckInScreen from '@/app/check-in/[id]';
 import MatchDetailScreen from '@/app/match/[id]';
 import PlayerProfileScreen from '@/app/player/[id]';
+import RatingsReceivedScreen from '@/app/ratings-received/[id]';
 import { renderStaticScreen, USE_INITIAL_SCREEN_STATE } from '@/test-support/screen-render';
 
 const api = createMockApi();
@@ -135,14 +157,36 @@ const block = {
 } as UserBlock;
 
 describe('mobile screen composition', () => {
-  it('renders blocked-player management from Account', () => {
+  it('passes loaded blocks and the working unblock action from Account', () => {
+    blockedPlayerSeams.props = null;
+    const unblockUser = vi.fn(async (_userId: string): Promise<void> => {});
+    const accountApi = Object.assign(Object.create(api) as typeof api, { unblockUser });
     const markup = renderStaticScreen(AccountScreen, {
-      api,
+      api: accountApi,
       pathname: '/account',
-      state: [player, false, initial, initial, null, initial, initial, initial, [block], false],
+      state: [
+        player,
+        false,
+        initial,
+        initial,
+        null,
+        initial,
+        initial,
+        initial,
+        initial,
+        [block],
+        false,
+        null,
+        null,
+      ],
     });
 
     expect(markup).toContain('BLOCKED_PLAYERS_SECTION');
+    const blockedPlayersProps = requireBlockedPlayerProps();
+    expect(blockedPlayersProps.blocks).toEqual([block]);
+
+    blockedPlayersProps.onUnblock(block);
+    expect(unblockUser).toHaveBeenCalledWith(block.blockedUserId);
   });
 
   it('renders the ratings-screen entry for a revealed match result', async () => {
@@ -183,6 +227,32 @@ describe('mobile screen composition', () => {
     expect(markup).toContain('See who rated you');
   });
 
+  it('renders revealed rater names and the anonymity disclosure without the aggregate score', async () => {
+    const summary = (await api.listMatches())[0];
+    const loaded = await api.getMatch(summary.id);
+    const match: MatchDetail = {
+      ...loaded,
+      ratingReceived: {
+        status: 'revealed',
+        averageStars: 4.5,
+        raterNames: ['Ada Keeper', 'Grace Striker', 'Lin Midfielder'],
+      },
+    };
+
+    const markup = renderStaticScreen(RatingsReceivedScreen, {
+      api,
+      params: { id: match.id },
+      pathname: `/ratings-received/${match.id}`,
+      state: [match, false, null],
+    });
+
+    expect(markup).toContain('Ada Keeper');
+    expect(markup).toContain('Grace Striker');
+    expect(markup).toContain('Lin Midfielder');
+    expect(markup).toContain('Scores stay anonymous. This list does not show who gave which rating.');
+    expect(markup).not.toContain('4.5');
+  });
+
   it('calls the verification rule from the rendered check-in path', async () => {
     checkInSeams.submit = null;
     checkInSeams.skipped = [];
@@ -215,6 +285,25 @@ describe('mobile screen composition', () => {
     expect(checkInSeams.submit).not.toBeNull();
     await (checkInSeams.submit as unknown as () => Promise<void>)();
     expect(checkInSeams.skipped).toEqual([true]);
+  });
+
+  it('renders the skipped-verification notice in the successful check-in state', () => {
+    const notice = 'Recorded without a location check — nobody confirmed you were at the venue.';
+    const checkedIn = {
+      id: 'match-one',
+      venue: { name: 'Civic Pitch' },
+      players: [],
+    } as unknown as MatchDetail;
+
+    const markup = renderStaticScreen(CheckInScreen, {
+      api,
+      params: { id: 'match-one' },
+      pathname: '/check-in/match-one',
+      state: [checkedIn, false, false, null, false, 'present', notice],
+    });
+
+    expect(markup).toContain('You are present');
+    expect(markup).toContain(notice);
   });
 
   it('renders player safety actions with the resolved block state', () => {

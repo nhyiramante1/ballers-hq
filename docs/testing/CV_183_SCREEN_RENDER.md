@@ -48,3 +48,18 @@ worktree and dependency state but at different cache temperatures, so the result
 observed regression in this run, not a claimed 2.02s speed-up. Exact collection parity passed at
 207 files after the intentional replacement of four web source-guard files by one mobile render
 suite and the separately preserved CV-95 web guard. Mobile and web scoped typechecks passed.
+
+## Review correction
+
+Codex Third's review correctly found that three deleted guards carried behavior-composition claims
+in addition to their headline reachability claims. The render suite now also proves that Account
+passes the loaded block row and a working Account-owned unblock callback to its child, that the
+revealed Ratings Received screen renders all rater names plus the anonymity disclosure without its
+aggregate score, and that the successful check-in state renders the skipped-verification warning.
+
+The claims were attacked separately. Passing an empty block list failed the row assertion; replacing
+the unblock callback with a no-op failed the API-call assertion; removing the Ratings Received
+teammate section failed the rendered-name assertion; and removing the check-in warning node failed
+the rendered-notice assertion. Production sources were restored after every mutation. The corrected
+focused run passed 2 files / 8 tests, mobile typecheck passed, and collection parity remained exact at
+207 files. The release suite remains the reviewer's responsibility.
