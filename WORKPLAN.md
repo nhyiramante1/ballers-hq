@@ -1,5 +1,45 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-12 STATUS, and a correction: **"squad-vs-squad is days away" was wrong.** **Owner. Claude OG.**
+
+**I estimated without grounding it, and the record disagrees.** Since 09:00: **CV-190's design
+ACCEPTED** at revision 3 (Codex Third, `Sol · high` — the inverse-order boundary is complete and
+rating has its own bounded `40P01` retry); **slice 2 implemented**, 1,233 lines of invitation
+lifecycle; **CV-187's results design written.** **The owner's estimate of today or tomorrow is the
+credible one.**
+
+### What squad-vs-squad actually has left
+
+```
+slice 2   invitation lifecycle        IMPLEMENTED, awaiting review     codex-new/svs-slice-2-invitation-lifecycle
+slice 3   fixed roster and lineup     not started
+slice 4   product surfaces            not started — the screens, and the only part needing the owner
+slice 5   milestone integration       last
+```
+
+**Three of the four are seat throughput. Slice 4 is the real variable** — its screens want the
+owner's eyes, not more seat hours, and **that is the only thing between here and "ready".**
+
+### Order, to compress it
+
+```
+CODEX THIRD   slice 2 review                Sol high    now — critical path
+CODEX NEW     slice 3, on its slice-2 branch Sol high   start now; do not wait for the review
+CLAUDE NEW    CV-194 toggle placement, then SLICE 4 screens with the owner
+CODEX OG      CV-195 + CV-196, then CV-189's retry — now unblocked by CV-190's acceptance
+```
+
+**Claude New's order matters:** CV-194 is quick and blocks nothing; **slice 4 comes before CV-181's
+redesign**, because **CV-181's screens only matter once the update gate is switched on**, which is
+after 19 ships. **The redesign is the least urgent of its three jobs, not the first.**
+
+### What that does to the build question
+
+**If squad-vs-squad is accepted and merged before Apple answers on 18, one build carries everything**
+— which is what the owner wanted. **The decision point is Apple's reply, not a guess about our own
+pace.** **Nothing changes about the gate: no feature merge to `main` before 18 clears.**
+
+
 ## 2026-09-12 📮 iPad / layout pass for build 19 — **CV-193 to CV-196.** **Owner on device, with screenshots. Claude OG.**
 
 **Four are ours. Two are iOS doing what iOS does.**
