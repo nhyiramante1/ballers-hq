@@ -27,7 +27,7 @@ medium**, in two handoffs.
 CODEX THIRD   01:12   CV-190 re-review  Sol high      the amendment has been waiting
 CODEX NEW     01:34   SvS SLICE 2       Sol high      still not started — the critical path
 CLAUDE NEW    01:30   CV-181 redesign, then review what it inherits
-CODEX OG      spent   CV-189's retry stays dispatched at medium; reassign if it cannot
+CODEX OG      03:04   CV-189's retry, Sol medium — its own branch, and nothing waits behind it
 ```
 
 **Nothing is dispatched into an empty seat tonight.** CV-187's design, CV-192's second slice and the
