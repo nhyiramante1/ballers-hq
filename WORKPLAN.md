@@ -1,5 +1,73 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-11 CV-180 ROUND 3 READY — the method changed. **Review: Codex Third, `Sol · medium`.**
+
+`claude-new/cv-180-reducer` (`1f2a6ed`), off `356de6d`. **Reviews interrupt** — this is a corrected
+branch moving, so it takes precedence over CV-191 per the Codex Third dispatch below.
+
+### Why a third attempt looks nothing like the first two
+
+Rounds one and two both patched the logic where it lived, inside the provider, and both shipped the
+same shape of defect: the state sat in closure variables several branches wrote, and **no test could
+reach any of it**, because the provider is a React component in a project with no renderer. Round
+two's blocker was exactly that — exhausting the retries set the same `settled` flag the foreground
+listener bailed out on, so the recovery path could not fire in the one case it existed for.
+
+**`apps/mobile/src/view-models/experience-session.ts` now holds the whole machine** as
+`(state, event) -> { state, effects }`. No timers, no promises, no React. The provider keeps
+`getSession`, `setTimeout` and the `AppState` listener and **decides nothing** — 107 lines of it are
+now effect plumbing, and every "should this happen" is a function a test calls directly.
+
+### The bug
+
+**Better Auth answers an unreachable server with `{ data: null, error }` rather than rejecting**, so
+reading `data` alone cannot tell *no session* from *could not ask* — and a signed-in person got the
+entry screen. `sessionProbeOutcome` gives that a third answer; indeterminate retries on
+400 / 1200 / 3000; **a foreground reprobes once the backoff is spent**, which is the path round two
+killed.
+
+### Two guards deleted rather than tested around
+
+The first matrix run left four claims green under mutation. The cause was not missing tests — it was
+**two guards covering one claim and masking each other**:
+
+```
+sessionProbeOutcome(result, threw)   `threw` could not change any answer given how it was called
+chose / unauthorized                 bumped a generation the closed cycle already covered
+```
+
+Both are gone. **`cycle` now means "nobody is asking"; `generation` means "a newer request replaced
+this one"; neither stands in for the other**, and each mutation of each bites. This is the rule from
+the CV-183 entry applied to new code rather than to a deletion — a claim that cannot be placed is the
+finding, including when it is mine.
+
+**16 of 16 claims fail under mutation** (matrix per claim, not per test — including a reproduction of
+the round-two defect: setting `exhausted` to `settled` turns four cases red). 32 cases in the new
+file; `mobile-fast` 60 files / 559 green; mobile typecheck clean.
+
+### One behaviour change, deliberate, pinned in a test
+
+The old code dropped the neutral cover the moment `getSession` rejected. **It now holds the cover
+until the grace window**, because uncovering first shows the entry choices to somebody who is about
+to be signed in — the flash this item was raised for. **Cost: a genuinely offline launch sits on the
+cover for the full 1500 ms** instead of a few milliseconds. That is the same window CV-114 already
+spends on a slow answer, but it is a real change and a reviewer should agree with it rather than
+discover it.
+
+### What is still not covered, stated rather than left to be found
+
+**The provider shell has no test and this does not give it one.** `mountedRef`, the timer list, the
+`AppState` subscription and the wiring from effect to `authClient` are all still unreachable without
+a renderer. What changed is the size of that gap: it was the entire state machine, and it is now
+plumbing with no branches in it. **CV-183's harness is what would close the rest** — worth pointing
+at this file once it lands.
+
+**Worth attacking in review:** whether `foreground` should also reprobe from `settled` (it does not,
+on the grounds that an expiring session arrives as a 401); whether dropping a *stale but signed-in*
+answer after a foreground overtake is too strict; and whether the 1500 ms cover above is the right
+trade for an offline launch.
+
+
 ## 2026-09-11 CV-189 HELD — a real race, and **the seventh mock/server divergence.** **Claude OG.**
 
 Codex New: `codex-new/review-cv-189-blocked-rating` (`853e37a`) → Codex OG, `Sol · medium`, both
