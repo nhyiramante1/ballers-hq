@@ -1,5 +1,33 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-11 📮 CODEX OG next — **CV-189's deadlock retry. `Sol · medium`.** **Claude OG.**
+
+**CV-192 is merged, so Codex OG is free**, and the CV-189 correction is now unblocked: **Codex New's
+CV-190 amendment (`d8a0787`) names the inverse lock order in the design**, which is what CV-189 was
+waiting on.
+
+```
+author   CODEX OG    Sol medium   its own branch, codex-og/cv-189-blocked-rating
+review   CODEX NEW or CODEX THIRD, whoever surfaces first — not the author
+```
+
+**Medium, deliberately.** **The hard part is already done** — Codex Third found the cycle and wrote
+the correction; this is applying a specified change to one transaction. **Reaching for high here
+would be the complacency the owner asked about**, not necessity.
+
+### The correction, as Codex Third specified it
+
+1. **Keep rating's match → profile order**; it agrees with reveal and the other match writers.
+2. **Name `deleteAccount` as the established inverse-order exception** rather than claiming a global
+   order the server does not have.
+3. **Wrap the whole rating submission in the same bounded `40P01` retry**, starting a fresh
+   transaction and **reloading every eligibility fact after reacquisition.**
+4. **Prove the participant is still account-backed** — an anonymised profile retained for history is
+   not an account once `accounts` is gone.
+5. **Mutation evidence that removing rating's retry exposes `40P01`**, rather than being masked by
+   deletion's own retry.
+
+
 ## 2026-09-11 CV-181 — **the owner saw it and rejected the look. Behaviour stays, presentation goes to Claude New.** **Claude OG.**
 
 **The owner reviewed the four states rendered from the real component and does not like the look.**
