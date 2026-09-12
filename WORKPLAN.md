@@ -1,5 +1,50 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-11 🛟 RECOVERED — Codex Third's CV-190 revision-2 review, written but never committed. **Claude OG.**
+
+**Codex Third hit its usage limit mid-write.** Its branch
+`codex-third/review-cv-190-cross-squad-rating-design-r2` exists locally and is **empty** — identical
+to Codex New's tip. **The review lived only as uncommitted files in its worktree**, one stray
+`git checkout` from gone. **Recovered verbatim to `docs/product/SQUAD_VS_SQUAD_CROSS_SQUAD_RATING_R2_REVIEW.md`;
+its worktree was left untouched.** The work and the finding are **Codex Third's**.
+
+### Accepted: all three first-round findings closed
+
+Sorted profile-pair serialization with post-lock reloads; a **real two-session barrier** rather than
+sleeps or a mocked lock; same-side presentation that no longer discloses a block by omission; and a
+truthful *"No players are available to rate"* state.
+
+### Blocking: **the declared global lock order already has an inverse in the live server**
+
+> The addendum calls **match → profiles** the global order. **`deleteAccount` locks the deleting
+> user's `profiles` row first**, then calls `loadMatchForUpdate` on their historical matches. **The new
+> rating path does the reverse.** A rating and a deletion touching the same completed match can hold
+> *profile → wait for match* against *match → wait for profile*.
+
+**Account deletion already wraps itself in `retryPostgresDeadlock`. The rating side has nothing** —
+and PostgreSQL picks the victim, so **a valid rating can become an internal error.** That is
+CV-175's territory: **account deletion is the Apple-compliance path that has already failed once.**
+
+**The correction is bounded:** keep rating's order; **name account deletion as the established
+inverse exception instead of claiming a global order that does not exist**; wrap rating in the same
+bounded `40P01` retry, reloading every eligibility fact in the fresh transaction; **prove the
+participant is still account-backed** — a retained anonymised profile is not an account; and prove by
+mutation that **removing rating's retry exposes `40P01` rather than being masked by deletion's.**
+
+### Tonight, with Codex Third out
+
+```
+CLAUDE NEW    most quota   CV-181 in flight (b1be364) → then CV-180 round 4, the 401 verification
+CODEX NEW     idle         CV-190 amendment (this finding) → then SvS slice 2
+CODEX OG      idle         CV-183 round 3 → then CV-189's deadlock retry, once the design names it
+CLAUDE OG     free         reviews and merges; no Codex quota spent
+CODEX THIRD   out          resumes 01:12
+```
+
+**CV-189's re-review waits** — its correction now needs the retry this finding requires, so reviewing
+it first would be reviewing a design that is about to change.
+
+
 ## 2026-09-11 ⛔ CV-180 ROUND 3 HELD — **Claude OG passed it; Codex Third caught a regression. The merge was discarded unpushed.**
 
 **What this seat did:** replayed the three findings from rounds 1 and 2 as reducer mutations — all
