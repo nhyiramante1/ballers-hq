@@ -1,5 +1,29 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-12 `expo-blur` APPROVED for the alert dialog. **Owner. Claude New.**
+
+**Owner: "expo blur is a go."** With it the dialog becomes a translucent material instead of a flat
+rectangle — **the difference the owner has been pointing at since the first render.**
+
+### Conditions, all of them non-obvious
+
+1. **Android's blur is not iOS's.** `expo-blur` renders natively on iOS; **on Android it is an
+   experimental method and can be absent or poor.** **Ship an opaque `panelRaised` fallback and take
+   it whenever blur is unavailable** — the dialog must look deliberate on a device that cannot blur,
+   **not like a failed effect.**
+2. **Keep the colour fix regardless.** `panelRaised` and the lighter hairlines are the fallback's
+   whole appearance, and **they are also what makes the blurred version read correctly.** **Blur is
+   not a substitute for the surface being wrong.**
+3. **It is a native module: the lockfile changes and a new binary is required.** Build 19 is a native
+   build anyway, and **CV-181 already waits for build 18 to clear** — so nothing new is blocked.
+4. **The static preview cannot show blur.** **What the owner will see is the fallback**, which is
+   useful — that is the Android and older-device appearance — **but the blurred version is judged on a
+   device, not in my previews. Say which one a screenshot is.**
+5. **The render tests must keep passing.** `BlurView` renders its children; **if a test goes red
+   because the children moved inside it, fix the test — if one goes red because the children are
+   gone, that is a finding.**
+
+
 ## 2026-09-12 CV-181's dialog — **the geometry is right; the material is why it reads unfinished.** **Claude OG → Claude New.**
 
 **Owner: "the box and buttons could still use some work — still looks unfinished."** **Correct, and it
