@@ -1,5 +1,51 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-11 CV-181 SERVER HALF REVIEWED — sound, but **two owner decisions before it can merge.** **Claude OG.**
+
+`claude-new/cv-181-client-build` at `b1be364`. **Header, policy route and thresholds are built; the
+update screens are not.** Verified here: **4 files / 72 tests green**.
+
+### What is right
+
+- **The build number comes from the binary.** `native-build-version.native.ts` reads
+  `Application.nativeBuildVersion`; the plain file returns `null` for web and tests. **That is the
+  correct Expo split** — and it is why no test can prove the real number, which is exactly why the
+  dispatch named the Vercel-log check after the first build-19 install.
+- **Both clients carry it.** The API client *and* the Better Auth client
+  (`auth-session-provider.tsx:62`). **No half of the traffic stays anonymous.**
+- **It ships off.** `readBuildThreshold` returns **0** for unset, blank, non-numeric and unsafe
+  values — so an absent or fat-fingered variable means *no gate*, never a lockout.
+- The route is `force-dynamic` and public, which it must be: **a blocked client is not signed in.**
+
+### Decision 1 — `config.ts` is frozen, and this touches it
+
+It adds one constant:
+
+```ts
+export const APP_STORE_ID: string | null = null;   // the update link has nowhere to point yet
+```
+
+**The content is honest** — with no id, the gate shows words instead of a button that opens nothing.
+**But `config.ts` is on the frozen list and was not unfrozen for CV-181.** Two ways:
+
+1. **The owner approves the one line** — and **can fill in the real number now**: the App Store record
+   exists, build 18 is in review, **so the id already exists.**
+2. Move the constant out of `config.ts` and leave the frozen file alone.
+
+### Decision 2 — this adds a dependency while build 18 is in review
+
+`expo-application` enters `apps/mobile/package.json` and **`pnpm-lock.yaml` changes.** **That is
+exactly the input I told the owner was untouched when I judged the test-efficiency merge safe.**
+
+**The honest risk, stated:** the web build does not import it, so **production behaviour does not
+change** — but the install set does, and **a broken install means no deployment succeeds until it is
+fixed** (Vercel keeps serving the last good build, so it is a blocked pipeline, not an outage).
+
+**Recommendation: hold the whole of CV-181 on its branch until the screens land**, then merge once
+with the gate. **The route is unused without them**, so early merging buys nothing and spends the
+risk twice.
+
+
 ## 2026-09-11 CV-180 ROUND 4 READY, and CV-181's server half is on a branch. **Claude New.**
 
 ```
