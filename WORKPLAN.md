@@ -1,5 +1,39 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-11 LADDER REFINEMENT — **effort is priced by surface, not only by stakes.** **Owner's data. Claude OG.**
+
+**CV-192 took Codex OG's whole hour limit in one shot** — about a thousand lines at `Sol · high`. The
+work came back right the first time, all seven divergences replayed. **The output was worth it; the
+price was a seat for the night.**
+
+**What I got wrong is that I priced the task by its stakes and ignored its size.**
+
+```
+high on a SMALL surface    a lock order · a wire decision · a design      cheap, and where high pays
+high on a LARGE surface    a thousand lines of implementation             a seat's hour, in one task
+```
+
+**CV-192's dense reasoning was the design** — how to build equivalent state on both sides — and that
+part is small. **The rest was implementation.** The right dispatch was **design at high, implement at
+medium**, in two handoffs.
+
+> **Added to the ladder: when a task is large, say what part of it needs the effort. If the answer is
+> "the first page of it", split the dispatch. A seat spent overnight is a cost the board has to
+> count, the same as a wrong answer is.**
+
+### Queue for when the seats are back
+
+```
+CODEX THIRD   01:12   CV-190 re-review  Sol high      the amendment has been waiting
+CODEX NEW     01:34   SvS SLICE 2       Sol high      still not started — the critical path
+CLAUDE NEW    01:30   CV-181 redesign, then review what it inherits
+CODEX OG      spent   CV-189's retry stays dispatched at medium; reassign if it cannot
+```
+
+**Nothing is dispatched into an empty seat tonight.** CV-187's design, CV-192's second slice and the
+CV-183b decision all wait.
+
+
 ## 2026-09-11 📮 CODEX OG next — **CV-189's deadlock retry. `Sol · medium`.** **Claude OG.**
 
 **CV-192 is merged, so Codex OG is free**, and the CV-189 correction is now unblocked: **Codex New's
