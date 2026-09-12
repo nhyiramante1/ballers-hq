@@ -137,8 +137,17 @@ export function experienceReducer(
           effects: [],
         };
       }
+      /**
+       * **The only thing in the whole machine that signs somebody out.** At launch the mode is
+       * already null and this changes nothing; after a 401 verification it is what turns a
+       * refused request into an actual sign-out, once the session has been asked about directly
+       * and answered for.
+       */
       if (event.outcome === 'signed-out') {
-        return { state: { ...state, covered: false, cycle: { phase: 'settled' } }, effects: [] };
+        return {
+          state: { ...state, mode: null, covered: false, cycle: { phase: 'settled' } },
+          effects: [],
+        };
       }
 
       const delayMs = sessionProbeRetryDelayMs(state.cycle.attempt);
@@ -193,12 +202,32 @@ export function experienceReducer(
       return unchanged(state);
     }
 
-    /** The build-13 suppression, unchanged — see `unauthorizedClearsMode`. */
+    /**
+     * **A 401 asks the question; it does not answer it — round four, and the defect round three
+     * shipped.**
+     *
+     * Round three carried the old behaviour across faithfully: clear the mode, no probe. Codex
+     * Third caught that faithfully carrying it across *is* the bug. **The whole of CV-180 is that
+     * only an affirmative "no session" may sign somebody out**, and a 401 is not that — the
+     * keychain is unreadable while the phone is locked, a request can race a token refresh, a
+     * server can blip. Treating one as proof is the original defect wearing a different path.
+     *
+     * So the mode is left alone and a verification cycle starts. `signed-out` below is what
+     * actually clears it; `signed-in` and `indeterminate` leave the person exactly where they
+     * were. **A second 401 joins the cycle in flight rather than starting another**, which is why
+     * `probing` returns early instead of reprobing.
+     *
+     * Only `real` is worth verifying: a guest has no session for a 401 to be about, and the
+     * build-13 suppression on `/entry` and `/sign-in` stays exactly as it was.
+     */
     case 'unauthorized': {
       if (!unauthorizedClearsMode(event.pathname)) return unchanged(state);
+      if (state.mode !== 'real') return unchanged(state);
+      if (state.cycle.phase === 'probing') return unchanged(state);
+      const generation = state.generation + 1;
       return {
-        state: { ...state, mode: null, covered: false, cycle: { phase: 'settled' } },
-        effects: [],
+        state: { ...state, generation, cycle: { phase: 'probing', attempt: 0 } },
+        effects: [{ type: 'probe', generation }],
       };
     }
 

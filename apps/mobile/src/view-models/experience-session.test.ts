@@ -307,31 +307,101 @@ describe('choosing an experience', () => {
  * background 401 used to reset the mode, which the entry redirect turned into a bounce.
  */
 describe('a 401', () => {
-  it('clears the mode when a session dies during real use', () => {
-    const signedIn = run([{ type: 'launch' }]);
-    const live = run([answer(signedIn.effects, 'signed-in')], signedIn.state);
-    const { state } = run([{ type: 'unauthorized', pathname: '/account' }], live.state);
+  /** A signed-in app, which is the only state where a 401 means anything. */
+  function signedIn() {
+    const launched = run([{ type: 'launch' }]);
+    const live = run([answer(launched.effects, 'signed-in')], launched.state);
+    expect(live.state.mode).toBe('real');
+    return live;
+  }
+
+  /**
+   * **The regression round three shipped, and the reason round four exists.**
+   *
+   * That version cleared the mode here with no probe, faithfully carrying the old behaviour
+   * across — and faithfully carrying it across is the bug. **CV-180 is the rule that only an
+   * affirmative "no session" signs somebody out**, and a 401 is not one: the keychain is
+   * unreadable while the phone is locked, a request can race a refresh, a server can blip. The
+   * suite stayed green because the test was edited alongside the code, which is why this block
+   * now asserts the invariant rather than the implementation.
+   */
+  it('verifies the session instead of concluding from the refusal', () => {
+    const live = signedIn();
+    const { state, effects } = run([{ type: 'unauthorized', pathname: '/account' }], live.state);
+
+    expect(state.mode).toBe('real');
+    expect(state.cycle.phase).toBe('probing');
+    expect(effects).toEqual([{ type: 'probe', generation: live.state.generation + 1 }]);
+  });
+
+  it('signs the person out once the session is verified gone', () => {
+    const live = signedIn();
+    const checking = run([{ type: 'unauthorized', pathname: '/account' }], live.state);
+    const { state } = run([answer(checking.effects, 'signed-out')], checking.state);
 
     expect(state.mode).toBeNull();
   });
 
-  /**
-   * A rejected session must not be revived by an answer that was already in the air when it was
-   * rejected. The provider has no route to this today — nothing authenticated runs while the mode
-   * is still null — but the reducer is total, and leaving the cycle open here is precisely the
-   * kind of dormant branch that made rounds one and two wrong once something else moved.
-   */
-  it('closes an outstanding probe rather than letting it restore the session', () => {
-    const launched = run([{ type: 'launch' }]);
-    const rejected = run([{ type: 'unauthorized', pathname: '/account' }], launched.state);
-    const { state } = run([answer(launched.effects, 'signed-in')], rejected.state);
+  it('keeps the person signed in when the session turns out to be fine', () => {
+    const live = signedIn();
+    const checking = run([{ type: 'unauthorized', pathname: '/account' }], live.state);
+    const { state } = run([answer(checking.effects, 'signed-in')], checking.state);
 
-    expect(state.mode).toBeNull();
+    expect(state.mode).toBe('real');
+  });
+
+  /** A phone that cannot reach the server has not been signed out by it. */
+  it('keeps the person signed in when the check cannot be completed', () => {
+    const live = signedIn();
+    const checking = run([{ type: 'unauthorized', pathname: '/account' }], live.state);
+    let session = run([answer(checking.effects, 'indeterminate')], checking.state);
+
+    expect(session.state.mode).toBe('real');
+
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      if (session.state.cycle.phase === 'exhausted') break;
+      session = run([{ type: 'retry-due', generation: session.state.generation }], session.state);
+      session = run([answer(session.effects, 'indeterminate')], session.state);
+    }
+
+    expect(session.state.cycle).toEqual({ phase: 'exhausted' });
+    expect(session.state.mode).toBe('real');
+  });
+
+  /** Several protected calls fail together all the time; they are one question, not four. */
+  it('joins the check already running rather than stacking another', () => {
+    const live = signedIn();
+    const checking = run([{ type: 'unauthorized', pathname: '/account' }], live.state);
+    const { state, effects } = run(
+      [{ type: 'unauthorized', pathname: '/account' }, { type: 'unauthorized', pathname: '/' }],
+      checking.state,
+    );
+
+    expect(effects).toEqual([]);
+    expect(state).toBe(checking.state);
+  });
+
+  /** And a foreground during that check must not start a second one either. */
+  it('is not stacked on by a foreground while the check runs', () => {
+    const live = signedIn();
+    const checking = run([{ type: 'unauthorized', pathname: '/account' }], live.state);
+    const { effects } = run([{ type: 'foreground' }], checking.state);
+
+    expect(effects).toEqual([]);
+  });
+
+  /** A guest has no session for a 401 to be about. */
+  it('does nothing to a guest', () => {
+    const launched = run([{ type: 'launch' }]);
+    const guest = run([{ type: 'chose', mode: 'guest' }], launched.state);
+    const { state, effects } = run([{ type: 'unauthorized', pathname: '/account' }], guest.state);
+
+    expect(state.mode).toBe('guest');
+    expect(effects).toEqual([]);
   });
 
   it('is ignored on the two screens where being signed out is normal', () => {
-    const signedIn = run([{ type: 'launch' }]);
-    const live = run([answer(signedIn.effects, 'signed-in')], signedIn.state);
+    const live = signedIn();
 
     for (const pathname of ['/entry', '/sign-in']) {
       const { state, effects } = run([{ type: 'unauthorized', pathname }], live.state);
