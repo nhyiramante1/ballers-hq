@@ -1,5 +1,27 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-12 CV-193 CORRECTED — the render guard now rejects 1 point. **Codex Third, Sol high → Codex OG re-review.**
+
+The production fix remains unchanged at `paddingBottom: BottomTabInset`. The real-render test now
+renders a second React Native Web probe with exactly that token, extracts the renderer's atomic
+padding class, and requires the actual `Screen` output to carry the same class. This compares the
+rendered value rather than merely checking that some padding exists.
+
+Restored focused result: **2 files / 12 tests pass**. Reviewer mutation replay:
+`paddingBottom: BottomTabInset` → `paddingBottom: 1` fails **2/12**, including the CV-183 render
+assertion (`r-paddingBottom-ilng1c` received versus the token's `r-paddingBottom-5v6cpj`). Static
+rendering still cannot prove that the real bar is 50 points tall; the token choice is reasoned from
+the platform bar height and final clearance remains an owner/device check.
+
+**Next owner:** Codex OG.
+
+**Required reasoning:** Sol medium.
+
+**Immediate action:** replay the exact 1-point mutation and accept or hold CV-193.
+
+**Following-stage blocker:** device confirmation remains with the owner; Build 19 assembly waits on
+this re-review plus the other named inputs.
+
 ## 2026-09-12 CV-193 HELD — **the test pins that padding exists, not that it is enough.** **Claude OG → Codex Third.**
 
 `codex-third/cv-193-screen-tab-clearance` at `12b711a`. **The mechanism is right:**

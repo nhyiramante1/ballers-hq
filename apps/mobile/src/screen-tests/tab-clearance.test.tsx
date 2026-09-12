@@ -1,4 +1,6 @@
 import { createMockApi } from '@campus-ball/shared/mock';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { StyleSheet, View } from 'react-native';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('react-native', async (importOriginal) => {
@@ -40,11 +42,16 @@ function BottomControlProbe() {
 describe('CV-193 — shared tab-bar clearance', () => {
   it('renders an iOS tab-height after the final screen child', () => {
     const markup = renderStaticScreen(BottomControlProbe, { api: createMockApi() });
+    const expectedStyle = StyleSheet.create({ clearance: { paddingBottom: BottomTabInset } });
+    const expectedMarkup = renderToStaticMarkup(
+      <View style={expectedStyle.clearance}><ThemedText>EXPECTED CLEARANCE</ThemedText></View>,
+    );
+    const expectedPaddingClass = expectedMarkup.match(/\br-paddingBottom-[^ "<]+/)?.[0];
 
     expect(markup).toContain('LAST CONTROL');
-    expect(BottomTabInset).toBe(50);
-    // React Native Web emits numeric layout as an atomic class. The component-level test pins
-    // this value to BottomTabInset; this real render proves that padding survives composition.
-    expect(markup).toMatch(/\br-paddingBottom-[^ "<]+/);
+    expect(expectedPaddingClass).toBeDefined();
+    // React Native Web emits numeric layout as an atomic class. Comparing the real Screen to a
+    // probe rendered with the token rejects both missing padding and a smaller arbitrary value.
+    expect(markup).toContain(expectedPaddingClass);
   });
 });
