@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import {
   addPlayerInput,
+  convertSquadMatchInput,
   createSquadMatchInput,
   guestTapInInput,
   matchDetailSchema,
   matchSummarySchema,
   publicMatchSchema,
   rsvpInput,
+  routes,
 } from "./contract";
 import { TEAM_MODE } from "./types";
 import { createMockApi, createReviewFixtureState } from "./mock";
@@ -99,6 +101,112 @@ describe("squad-vs-squad additive contract", () => {
       homeSquadId: HOME_ID,
       awaySquadId: "not-a-squad",
     }).success).toBe(false);
+  });
+
+  it("addresses every invitation operation through a dedicated additive route", () => {
+    expect(routes.squadMatches).toBe("/api/matches/squad");
+    expect(routes.acceptSquadMatch(HOME_ID)).toBe(`/api/matches/${HOME_ID}/opponent/accept`);
+    expect(routes.declineSquadMatch(HOME_ID)).toBe(`/api/matches/${HOME_ID}/opponent/decline`);
+    expect(routes.convertSquadMatch(HOME_ID)).toBe(`/api/matches/${HOME_ID}/opponent/convert`);
+    expect(routes.squadOpponents(HOME_ID, "East & West")).toBe(
+      `/api/squads/${HOME_ID}/opponents?q=East%20%26%20West`,
+    );
+    expect(convertSquadMatchInput.safeParse({ teamMode: "auto" }).success).toBe(true);
+    expect(convertSquadMatchInput.safeParse({ teamMode: "squads" }).success).toBe(false);
+  });
+
+  it("creates and searches the same pending challenge in the mock implementation", async () => {
+    const state = createReviewFixtureState(new Date("2026-09-11T12:00:00.000Z"));
+    const home = state.squads[0];
+    const away = state.squads[1];
+    const template = state.matches[0];
+    if (!home || !away || !template) throw new Error("Missing review fixture");
+    const api = createMockApi(state);
+    const discovered = await api.searchSquadOpponents(home.id, "eastside");
+    expect(discovered.map((squad) => squad.id)).toEqual([away.id]);
+
+    const created = await api.createSquadMatch({
+      homeSquadId: home.id,
+      awaySquadId: away.id,
+      venueId: template.venue.id,
+      kickoffAt: template.kickoffAt,
+      durationMin: 90,
+      minPlayers: 2,
+      maxPlayers: 12,
+      teamMode: "auto",
+      requiredRoles: [],
+      notes: null,
+    });
+    expect(created).toMatchObject({
+      squad: { id: home.id },
+      awaySquad: { id: away.id },
+      opponentResponse: { status: "pending", respondedAt: null },
+      teamMode: "none",
+      viewer: { canManageMatch: true, canConvertToInSquad: true },
+    });
+    expect(created.players[0]?.squadId).toBe(home.id);
+  });
+
+  it("rejects unusable mock opponents without creating the wrong ordinary match", async () => {
+    const state = createReviewFixtureState(new Date("2026-09-11T12:00:00.000Z"));
+    const home = state.squads[0];
+    const away = state.squads[1];
+    const template = state.matches[0];
+    if (!home || !away || !template) throw new Error("Missing review fixture");
+    away.visibility = "private";
+    const api = createMockApi(state);
+    await expect(api.createSquadMatch({
+      homeSquadId: home.id,
+      awaySquadId: away.id,
+      venueId: template.venue.id,
+      kickoffAt: template.kickoffAt,
+      durationMin: 90,
+      minPlayers: 2,
+      maxPlayers: null,
+      teamMode: "none",
+      requiredRoles: [],
+      notes: null,
+    })).rejects.toMatchObject({ code: "squad_not_found" });
+  });
+
+  it("accepts through the away controller and observes the per-side lock floor in the mock", async () => {
+    const state = createReviewFixtureState(new Date("2026-09-11T12:00:00.000Z"));
+    const match = state.matches[0];
+    const away = state.squads[1];
+    const awayOwner = state.players[1];
+    if (!match || !away || !awayOwner) throw new Error("Missing review fixture");
+    state.currentUserId = awayOwner.id;
+    match.awaySquad = { id: away.id, name: away.name, timezone: away.timezone, crest: away.crest };
+    match.opponentResponse = { status: "pending", respondedAt: null };
+    match.minPlayers = 2;
+    match.roles = [];
+    match.players = match.players.slice(0, 2).map((player) => ({
+      ...player,
+      squadId: match.squad.id,
+    }));
+
+    const accepted = await createMockApi(state).acceptSquadMatch(match.id);
+    expect(accepted.opponentResponse?.status).toBe("accepted");
+    expect(accepted.status).toBe("filling");
+    expect(accepted.lockedAt).toBeNull();
+  });
+
+  it("converts a pending mock challenge without leaving away identity behind", async () => {
+    const state = createReviewFixtureState(new Date("2026-09-11T12:00:00.000Z"));
+    const match = state.matches[0];
+    const away = state.squads[1];
+    if (!match || !away) throw new Error("Missing review fixture");
+    match.awaySquad = { id: away.id, name: away.name, timezone: away.timezone, crest: away.crest };
+    match.opponentResponse = { status: "pending", respondedAt: null };
+    match.players = match.players.map((player, index) => ({
+      ...player,
+      squadId: index === 0 ? match.squad.id : away.id,
+    }));
+
+    const converted = await createMockApi(state).convertSquadMatch(match.id, { teamMode: "auto" });
+    expect(converted).toMatchObject({ awaySquad: null, opponentResponse: null, teamMode: "auto" });
+    expect(converted.players).toHaveLength(1);
+    expect(converted.players[0]?.squadId).toBeNull();
   });
 
   it("keeps mock summaries and public choices aligned with pending and accepted state", async () => {

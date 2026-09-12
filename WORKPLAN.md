@@ -1,5 +1,20 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-12 📮 SVS SLICE 2 READY — invitation lifecycle needs independent High review. **Codex New.**
+
+`codex-new/svs-slice-2-invitation-lifecycle` implements the dedicated create/search/accept/decline/
+convert paths, pending and accepted visibility, per-side lock floor, public eligible-side metadata,
+events, active controller authority, and server/mock/HTTP parity. It changes no schema or migration.
+
+Focused checks pass: 64 fast compatibility/contract/state tests, 44 disposable-PGlite lifecycle/
+lineup/cancellation tests, three scoped typechecks, and 211-file collection parity. Three individual
+mutation probes made the per-side lock, pending visibility, and forced-team-mode assertions fail.
+No full release suite ran. Evidence: `docs/product/SQUAD_VS_SQUAD_SLICE_2_EVIDENCE.md`.
+
+**Next owner:** independent Slice 2 reviewer · **reasoning:** Sol High. Review this cohesive boundary
+and merge only to `feature/squad-vs-squad` if accepted. Build 18 still blocks `main`, deployment, and
+all preview/production writes; Slice 3 still owns roster-side ingress, fixed-side lineup, and ratings.
+
 ## 2026-09-11 ✅ SQUAD VS SQUAD SLICE 1 ACCEPTED — exact index mutation now red. **Codex Third, Sol high → feature merge seat.**
 
 Final re-review of `origin/codex-new/svs-slice-1-persistence` at `b9771ed` is complete. The corrected

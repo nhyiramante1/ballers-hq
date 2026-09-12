@@ -43,6 +43,14 @@ export async function loadMatchForUpdate(
   // previously known match id. List filtering alone would leave RSVP and guest actions live.
   if (!activeSquad) throw new ApiError("not_found", "Match not found");
 
+  if (row.awaySquadId !== null) {
+    const [activeAwaySquad] = await tx
+      .select({ id: squads.id })
+      .from(squads)
+      .where(and(eq(squads.id, row.awaySquadId), isNull(squads.suspendedAt)));
+    if (!activeAwaySquad) throw new ApiError("not_found", "Match not found");
+  }
+
   const playerRows = await tx
     .select()
     .from(matchPlayers)
@@ -66,12 +74,16 @@ export async function loadMatchForUpdate(
       minPlayers: row.minPlayers,
       maxPlayers: row.maxPlayers,
       ratingsRevealedAt: row.ratingsRevealedAt,
+      homeSquadId: row.squadId,
+      awaySquadId: row.awaySquadId,
+      awaySquadAcceptedAt: row.awaySquadAcceptedAt,
     },
     players: playerRows.map((p) => ({
       id: p.id,
       userId: p.userId,
       rsvp: p.rsvp,
       isVerified: p.isVerified,
+      squadId: p.squadId,
       rsvpAt: p.rsvpAt,
     })),
     roles: roleRows.map((r) => ({

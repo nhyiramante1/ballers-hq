@@ -235,12 +235,20 @@ export async function getPublicMatch(
 ): Promise<PublicMatch> {
   const now = new Date();
   const [base] = await db
-    .select({ match: matches, venue: venues, squadTimezone: squads.timezone })
+    .select({ match: matches, venue: venues, squadName: squads.name, squadTimezone: squads.timezone })
     .from(matches)
     .innerJoin(venues, eq(venues.id, matches.venueId))
     .innerJoin(squads, eq(squads.id, matches.squadId))
     .where(and(eq(matches.slug, slug), isNull(squads.suspendedAt)));
   if (!base || !publicStatusAllowed(base.match.status)) {
+    throw new ApiError("not_found", "Match not found");
+  }
+  const [awaySquad] = base.match.awaySquadId === null
+    ? []
+    : await db.select({ id: squads.id, name: squads.name, suspendedAt: squads.suspendedAt })
+      .from(squads)
+      .where(eq(squads.id, base.match.awaySquadId));
+  if (base.match.awaySquadId !== null && (!awaySquad || awaySquad.suspendedAt !== null)) {
     throw new ApiError("not_found", "Match not found");
   }
   if (base.match.cancelledAt) {
@@ -289,6 +297,7 @@ export async function getPublicMatch(
   const playerFacts = visiblePlayerRows.map((row) => ({
     rsvp: row.player.rsvp,
     isVerified: row.player.isVerified,
+    squadId: row.player.squadId,
   }));
   const roleFacts = roleRows.map((row) => ({
     kind: row.role.kind,
@@ -304,6 +313,9 @@ export async function getPublicMatch(
     minPlayers: base.match.minPlayers,
     maxPlayers: base.match.maxPlayers,
     ratingsRevealedAt: base.match.ratingsRevealedAt,
+    homeSquadId: base.match.squadId,
+    awaySquadId: base.match.awaySquadId,
+    awaySquadAcceptedAt: base.match.awaySquadAcceptedAt,
   }, playerFacts, roleFacts, now);
   const confirmed = playerFacts.filter(countsAsConfirmed).length;
   const confirmedRows = visiblePlayerRows.filter((row) => countsAsConfirmed(row.player));
@@ -331,6 +343,16 @@ export async function getPublicMatch(
       expectedTurnout: rates.length === 0 ? null : expectedTurnout(rates),
       checkedIn: visiblePlayerRows.filter((row) => row.player.checkedInAt !== null).length,
     },
+    guestSquadChoices: awaySquad === undefined
+      ? []
+      : base.match.awaySquadAcceptedAt !== null
+        ? [
+          { id: base.match.squadId, name: base.squadName },
+          { id: awaySquad.id, name: awaySquad.name },
+        ]
+        : base.match.awaySquadDeclinedAt === null
+          ? [{ id: base.match.squadId, name: base.squadName }]
+          : [],
     players: visiblePlayerRows.map((row) => {
       const history = row.player.userId ? histories.get(row.player.userId) ?? [] : [];
       const matchesPlayed = Math.max(row.matchesPlayed ?? 0, history.length);

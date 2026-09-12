@@ -753,6 +753,12 @@ export const createSquadMatchInput = createMatchInput.omit({ squadId: true }).ex
 });
 export type CreateSquadMatchInput = z.infer<typeof createSquadMatchInput>;
 
+/** A declined or unanswered callout becomes an ordinary ball with an explicit team mode. */
+export const convertSquadMatchInput = z.object({
+  teamMode: z.enum(TEAM_MODE),
+});
+export type ConvertSquadMatchInput = z.infer<typeof convertSquadMatchInput>;
+
 /** `waitlist` is server-assigned only — a client may not request it. */
 export const rsvpInput = z.object({
   rsvp: z.enum(["in", "conditional", "out"]),
@@ -1014,7 +1020,12 @@ export const routes = {
   venues: "/api/venues",
 
   matches: "/api/matches",
+  /** Dedicated creation keeps an older server from silently stripping the opponent. */
+  squadMatches: "/api/matches/squad",
   match: (matchId: string) => `/api/matches/${matchId}`,
+  acceptSquadMatch: (matchId: string) => `/api/matches/${matchId}/opponent/accept`,
+  declineSquadMatch: (matchId: string) => `/api/matches/${matchId}/opponent/decline`,
+  convertSquadMatch: (matchId: string) => `/api/matches/${matchId}/opponent/convert`,
   publish: (matchId: string) => `/api/matches/${matchId}/publish`,
   cancel: (matchId: string) => `/api/matches/${matchId}/cancel`,
   rsvp: (matchId: string) => `/api/matches/${matchId}/rsvp`,
@@ -1094,6 +1105,8 @@ export const routes = {
    * a name, a handle and a size, never a roster.
    */
   searchSquads: (query: string) => `/api/squads/search?q=${encodeURIComponent(query)}`,
+  squadOpponents: (homeSquadId: string, query: string) =>
+    `/api/squads/${homeSquadId}/opponents?q=${encodeURIComponent(query)}`,
   /**
    * CV-135, owner-authorized 2026-08-25. The `n` most popular public squads, so orientation
    * can offer them before someone creates a duplicate not knowing the real one exists. Same

@@ -22,6 +22,8 @@ import {
   type AddPlayerInput,
   type ClaimRoleInput,
   type CreateMatchInput,
+  type CreateSquadMatchInput,
+  type ConvertSquadMatchInput,
   type CreateModerationReportInput,
   type CreateSquadInput,
   type GuestTapInInput,
@@ -208,6 +210,19 @@ export function createHttpMatchApi({
       request(routes.matchBySlug(encodeURIComponent(slug)), matchDetailSchema),
     getPublicMatch: (slug) => request(routes.publicMatch(encodeURIComponent(slug)), publicMatchSchema),
     createMatch: (input: CreateMatchInput) => post(routes.matches, input, matchDetailSchema),
+    createSquadMatch: (input: CreateSquadMatchInput) =>
+      post(routes.squadMatches, input, matchDetailSchema),
+    searchSquadOpponents: (homeSquadId, query) =>
+      request(
+        routes.squadOpponents(encodeURIComponent(homeSquadId), query),
+        squadSearchResultSchema.array(),
+      ),
+    acceptSquadMatch: (matchId) =>
+      post(routes.acceptSquadMatch(encodeURIComponent(matchId)), {}, matchDetailSchema),
+    declineSquadMatch: (matchId) =>
+      post(routes.declineSquadMatch(encodeURIComponent(matchId)), {}, matchDetailSchema),
+    convertSquadMatch: (matchId, input: ConvertSquadMatchInput) =>
+      post(routes.convertSquadMatch(encodeURIComponent(matchId)), input, matchDetailSchema),
     setRsvp: (matchId, input: RsvpInput) =>
       post(routes.rsvp(encodeURIComponent(matchId)), input, matchDetailSchema),
     transferHost: (matchId, input: TransferHostInput) =>

@@ -1,5 +1,5 @@
 import { and, eq, inArray } from "drizzle-orm";
-import { events, matchPlayers, matches, profiles, squadMembers, type Db } from "@campus-ball/db";
+import { events, matchPlayers, matches, profiles, type Db } from "@campus-ball/db";
 import type { GenerateLineupInput, LineupAssignment, SaveLineupInput } from "@campus-ball/shared";
 import { balanceLineup, lineupRosterIsStale } from "@campus-ball/shared/lineup";
 import { countsAsConfirmed, isPastScheduledEnd } from "@campus-ball/shared/match-rules";
@@ -9,18 +9,14 @@ import { recordEvent, type DbLike } from "../match/repository";
 import type { ApnsSender } from "../push/apns";
 import { notifyLineupReleased } from "../push/match-events";
 import { bestEffortApnsSender } from "../push/runtime";
+import { loadSquadMatchAuthority } from "../match/authority";
 
 type MatchRow = typeof matches.$inferSelect;
 
 async function assertWriteAllowed(tx: DbLike, match: MatchRow, actorId: string, now: Date): Promise<void> {
-  if (match.hostId !== actorId) {
-    const [membership] = await tx.select({ role: squadMembers.role }).from(squadMembers).where(and(
-      eq(squadMembers.squadId, match.squadId),
-      eq(squadMembers.userId, actorId),
-    ));
-    if (membership?.role !== "owner" && membership?.role !== "manager") {
-      throw new ApiError("forbidden", "Only the match host, squad owner, or squad manager can change the lineup");
-    }
+  const authority = await loadSquadMatchAuthority(tx, match, actorId);
+  if (!authority.canManageMatch) {
+    throw new ApiError("forbidden", "Only a match controller can change the lineup");
   }
   if (match.cancelledAt !== null) {
     throw new ApiError("match_cancelled", "This match was cancelled");

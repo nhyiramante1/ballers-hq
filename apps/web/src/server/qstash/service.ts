@@ -6,6 +6,7 @@ import { loadMatchForUpdate } from "../match/repository";
 import { confirmedCount, deriveStatus } from "../match/state";
 import { notifyMatchCancelled } from "../push/match-events";
 import { bestEffortApnsSender } from "../push/runtime";
+import { loadSquadMatchAuthority } from "../match/authority";
 import {
   ratingRevealAtForMatch,
   ratingRevealWasScheduled,
@@ -276,13 +277,25 @@ export async function cancelMatch(db: Db, client: QStashClient | null, args: {
     const loaded = await loadMatchForUpdate(tx, args.matchId);
     const [match] = await tx.select().from(matches).where(eq(matches.id, args.matchId));
     if (!match) throw new ApiError("not_found", "Match not found");
-    if (match.hostId !== args.hostId) throw new ApiError("forbidden", "Only the host can cancel this match");
+    const authority = await loadSquadMatchAuthority(tx, match, args.hostId);
+    if (!authority.canManageMatch) {
+      throw new ApiError("forbidden", "Only a match controller can cancel this match");
+    }
     if (match.cancelledAt) return false;
     const status = deriveStatus(loaded.facts, loaded.players, loaded.roles, now);
     assertCancellationAllowed(status);
     await tx.update(matches).set({ status: "cancelled", cancelledAt: now, updatedAt: now })
       .where(eq(matches.id, args.matchId));
-    await recordEvent(tx, { kind: "match.cancelled", matchId: args.matchId, userId: args.hostId });
+    await recordEvent(tx, {
+      kind: "match.cancelled",
+      matchId: args.matchId,
+      userId: args.hostId,
+      payload: {
+        actingSquadId: authority.controlsAway && !authority.controlsHome
+          ? match.awaySquadId
+          : match.squadId,
+      },
+    });
     return true;
   });
   // The cancellation is committed. Cleanup is best effort from this point: reporting a 500
