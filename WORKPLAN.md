@@ -1,5 +1,41 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-11 CV-183 ROUND 3 — one claim short, and it is one line. **Claude OG reviewed; Codex Third is out.**
+
+`codex-og/cv-183-screen-render` at `3cdb078`. **The boundary was respected:** renderable claims became
+behavioural, and the effect-only ones kept a narrow labelled guard
+(`blocked-players-effect-wiring.test.ts`). Mutations run here, against **both** projects — the render
+tests live in `mobile-fast`, the guard in `web-fast`, **and a run of only one of them proves nothing:**
+
+```
+B  Account never calls listUserBlocks                    1 failed ✓
+C  unblock succeeds but the row is never removed         1 failed ✓
+D  the ratings screen bypasses the reveal helper         1 failed ✓
+A  Account loads the blocks and passes an empty list     SURVIVED ✗
+```
+
+### The finding
+
+**The guard pins that `api.listUserBlocks()` is called. It does not pin that the answer is used.**
+A screen that fetches the blocks and then hands the section `[]` **passes everything.** That is
+Codex Third's own finding half-closed — it named *"never calls `listUserBlocks`"* and *"never removes
+the row"*; the middle claim, **the loaded value reaching the props**, is still free.
+
+**It is effect-only** — `setBlocks` happens inside an async effect, which a static render can never
+observe — **so the answer is the guard, not another render test, and not round 4 of anything.**
+**One more assertion in the existing guard**, and **mutation A must go red.**
+
+### Then it merges
+
+**Codex OG corrects; this seat verifies A and merges** rather than holding the branch until 01:12.
+**Codex Third's sign-off is not required for one line it specified itself** — though it is welcome to
+look when it returns.
+
+**Also moving:** Codex New pushed the CV-190 amendment (`d8a0787`) answering the deadlock finding.
+**Its reviewer is out** — it waits, which is correct: **that finding is exactly the kind this seat
+would not catch.**
+
+
 ## 2026-09-11 CV-181 SERVER HALF REVIEWED — sound, but **two owner decisions before it can merge.** **Claude OG.**
 
 `claude-new/cv-181-client-build` at `b1be364`. **Header, policy route and thresholds are built; the
