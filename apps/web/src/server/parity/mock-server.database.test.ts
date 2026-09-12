@@ -1,0 +1,318 @@
+import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
+import {
+  accounts,
+  matchPlayers,
+  matches,
+  profiles,
+  ratings,
+  squadMembers,
+  squads,
+  userBlocks,
+  users,
+  venues,
+} from "@campus-ball/db";
+import {
+  createMockApi,
+  createReviewFixtureState,
+  type MockState,
+} from "@campus-ball/shared/mock";
+import type { MatchDetail } from "@campus-ball/shared";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+
+import { createMatchService } from "../match/service";
+import { blockUser, listUserBlocks } from "../moderation/service";
+import { createPlayerService } from "../player/service";
+import { submitRating } from "../rating/service";
+import { listMySquads, searchSquads } from "../squad/membership";
+
+const NOW = new Date("2026-09-11T18:00:00.000Z");
+const MISSING_PLAYER_ID = "90000000-0000-4000-8000-000000000001";
+
+type ObservableError = { code: string | null; message: string };
+
+/**
+ * CV-192's first slice compares only the observable fields implicated by seven known drifts.
+ * It is intentionally not a claim that every MatchApi operation, every response field, HTTP
+ * authentication, or concurrency behaviour is in parity; those uncovered surfaces are named in
+ * docs/product/CV_192_PARITY_PROBE.md. IDs are shared and clocks are fixed, so this probe does not
+ * normalize either ordering or error codes away.
+ */
+
+function first<T>(values: readonly T[], label: string): T {
+  const value = values[0];
+  if (!value) throw new Error(`Parity fixture needs ${label}`);
+  return value;
+}
+
+function completedMatch(state: MockState): MatchDetail {
+  const match = state.matches.find((candidate) => candidate.status === "completed");
+  if (!match) throw new Error("Parity fixture needs a completed match");
+  return match;
+}
+
+function fillingMatch(state: MockState): MatchDetail {
+  const match = state.matches.find((candidate) => candidate.status === "filling");
+  if (!match) throw new Error("Parity fixture needs a filling match");
+  return match;
+}
+
+async function captureError(run: () => Promise<unknown>): Promise<ObservableError> {
+  try {
+    await run();
+  } catch (error) {
+    const candidate = error as { code?: unknown; message?: unknown };
+    return {
+      code: typeof candidate.code === "string" ? candidate.code : null,
+      message: typeof candidate.message === "string" ? candidate.message : String(error),
+    };
+  }
+  throw new Error("Parity probe expected the operation to fail");
+}
+
+describe("mock/server parity probe for historically divergent operations", () => {
+  let harness: TestDatabase;
+
+  beforeEach(async () => {
+    harness ??= await createTestDatabase();
+    await harness.reset();
+  });
+
+  afterAll(async () => harness?.close());
+
+  async function seedServer(state: MockState, match: MatchDetail): Promise<void> {
+    await harness.db.insert(users).values(state.players.map((player, index) => ({
+      id: player.id,
+      name: player.displayName,
+      email: `parity-${index}@example.com`,
+      emailVerified: false,
+      image: player.avatarUrl,
+    })));
+    await harness.db.insert(accounts).values(state.players.map((player, index) => ({
+      id: crypto.randomUUID(),
+      userId: player.id,
+      accountId: `parity-${index}`,
+      providerId: "parity",
+    })));
+    await harness.db.insert(profiles).values(state.players.map((player) => ({
+      userId: player.id,
+      displayName: player.displayName,
+      nickname: player.nickname,
+      snapHandle: player.snapHandle,
+      positions: player.positions,
+      jerseyNo: player.jerseyNo,
+      rating: player.rating ?? 80,
+      matchNotificationsEnabled: player.matchNotificationsEnabled,
+      onboardingVersion: player.onboardingVersion,
+      visibility: player.visibility,
+      ogBadgeRevealedAt: player.ogBadgeRevealedAt ? new Date(player.ogBadgeRevealedAt) : null,
+    })));
+    await harness.db.insert(squads).values(state.squads.map((squad) => ({
+      id: squad.id,
+      name: squad.name,
+      normalizedHandle: squad.handle,
+      crest: squad.crest?.id ?? null,
+      crestPrimary: squad.crest?.primary ?? null,
+      crestSecondary: squad.crest?.secondary ?? null,
+      timezone: squad.timezone,
+      visibility: squad.visibility,
+      visibilityChangedBy: squad.visibilityChangedBy,
+      visibilityChangedAt: squad.visibilityChangedAt ? new Date(squad.visibilityChangedAt) : null,
+      createdBy: squad.createdBy,
+      archivedAt: squad.archivedAt ? new Date(squad.archivedAt) : null,
+    })));
+    await harness.db.insert(squadMembers).values(state.squads.flatMap((squad) =>
+      squad.memberIds.map((userId) => ({
+        squadId: squad.id,
+        userId,
+        role: squad.memberRoles?.[userId]
+          ?? (squad.createdBy === userId ? "owner" as const : "member" as const),
+      })),
+    ));
+    await harness.db.insert(venues).values({
+      id: match.venue.id,
+      name: match.venue.name,
+      area: match.venue.area,
+      lat: match.venue.lat,
+      lng: match.venue.lng,
+      checkinRadiusM: match.venue.checkinRadiusM,
+    });
+    await harness.db.insert(matches).values({
+      id: match.id,
+      slug: match.slug,
+      squadId: match.squad.id,
+      hostId: match.hostId,
+      venueId: match.venue.id,
+      kickoffAt: new Date(match.kickoffAt),
+      durationMin: match.durationMin,
+      minPlayers: match.minPlayers,
+      maxPlayers: match.maxPlayers,
+      status: match.status,
+      teamMode: match.teamMode,
+      notes: match.notes,
+      lockedAt: match.lockedAt ? new Date(match.lockedAt) : null,
+      ratingsRevealAt: new Date(NOW.getTime() + 60 * 60_000),
+      ratingsRevealedAt: state.ratingsRevealedAt[match.id]
+        ? new Date(state.ratingsRevealedAt[match.id])
+        : null,
+    });
+    await harness.db.insert(matchPlayers).values(match.players.map((player) => ({
+      id: player.id,
+      matchId: match.id,
+      userId: player.userId,
+      guestName: player.userId === null ? player.displayName : null,
+      rsvp: player.rsvp,
+      rsvpAt: new Date(player.rsvpAt),
+      source: player.source,
+      isVerified: player.isVerified,
+      checkedInAt: player.checkedInAt ? new Date(player.checkedInAt) : null,
+      attendance: player.attendance,
+    })));
+    const matchRatings = state.ratings.filter((rating) => rating.matchId === match.id);
+    if (matchRatings.length > 0) {
+      await harness.db.insert(ratings).values(matchRatings.map((rating) => ({
+        matchId: rating.matchId,
+        raterId: rating.raterId,
+        rateeId: rating.rateeId,
+        overall: rating.overall,
+      })));
+    }
+  }
+
+  it("CV-143: a successful rating changes the viewer read on both implementations", async () => {
+    const state = createReviewFixtureState(NOW);
+    const match = completedMatch(state);
+    delete state.ratingsRevealedAt[match.id];
+    await seedServer(state, match);
+    const mock = createMockApi(state);
+    const target = first(match.players.filter((player) =>
+      player.userId !== state.currentUserId && player.checkedInAt !== null), "rateable peer");
+    const input = { stars: 4.5 } as const;
+
+    const mockSubmission = await mock.ratePlayer(match.id, target.id, input);
+    const serverSubmission = await submitRating(harness.db, {
+      matchId: match.id,
+      playerId: target.id,
+      raterId: state.currentUserId,
+      input,
+      now: NOW,
+    });
+    const mockViewer = (await mock.getMatch(match.id)).viewer;
+    const serverViewer = (await createMatchService(harness.db).get(match.id, state.currentUserId)).viewer;
+
+    expect(mockSubmission).toEqual(serverSubmission);
+    expect({
+      hasRatedTeammates: mockViewer.hasRatedTeammates,
+      ratingsGiven: mockViewer.ratingsGiven,
+    }).toEqual({
+      hasRatedTeammates: serverViewer.hasRatedTeammates,
+      ratingsGiven: serverViewer.ratingsGiven,
+    });
+  });
+
+  it("CV-147: display-name search agrees when the handle cannot satisfy the query", async () => {
+    const state = createReviewFixtureState(NOW);
+    const match = fillingMatch(state);
+    await seedServer(state, match);
+    const mock = createMockApi(state);
+    const squad = first(state.squads.filter((candidate) =>
+      !candidate.handle.includes(candidate.name.split(" ")[0]!.toLowerCase())), "name-only searchable squad");
+    const query = first(squad.name.split(" "), "squad-name word");
+
+    expect(await mock.searchSquads(query)).toEqual(await searchSquads(harness.db, query));
+  });
+
+  it("CV-154: reveal state follows the reveal timestamp rather than lifecycle spelling", async () => {
+    const state = createReviewFixtureState(NOW);
+    const match = completedMatch(state);
+    await seedServer(state, match);
+    const mock = createMockApi(state);
+
+    expect((await mock.getMatch(match.id)).ratingReceived).toEqual(
+      (await createMatchService(harness.db).get(match.id, state.currentUserId)).ratingReceived,
+    );
+  });
+
+  it("CV-155: a match and its squad read expose the same crest on both implementations", async () => {
+    const state = createReviewFixtureState(NOW);
+    const match = fillingMatch(state);
+    await seedServer(state, match);
+    const mock = createMockApi(state);
+    const mockSquad = first((await mock.listMySquads()).filter((squad) => squad.id === match.squad.id), "mock squad");
+    const serverSquad = first((await listMySquads(harness.db, state.currentUserId))
+      .filter((squad) => squad.id === match.squad.id), "server squad");
+    const mockMatch = await mock.getMatch(match.id);
+    const serverMatch = await createMatchService(harness.db).get(match.id, state.currentUserId);
+
+    expect({ match: mockMatch.squad.crest, squad: mockSquad.crest }).toEqual({
+      match: serverMatch.squad.crest,
+      squad: serverSquad.crest,
+    });
+    expect(mockMatch.squad.crest).toEqual(mockSquad.crest);
+  });
+
+  it("CV-156: a viewer's own block does not remove the player or falsify the roster size", async () => {
+    const state = createReviewFixtureState(NOW);
+    const match = fillingMatch(state);
+    await seedServer(state, match);
+    const mock = createMockApi(state);
+    const target = first(state.players.filter((player) => player.id !== state.currentUserId), "block target");
+
+    await mock.blockUser(target.id);
+    await blockUser(harness.db, {
+      blockerId: state.currentUserId,
+      blockedUserId: target.id,
+      now: NOW,
+    });
+    const mockPlayers = await mock.listPlayers(match.squad.id);
+    const serverPlayers = await createPlayerService(harness.db).list(
+      match.squad.id,
+      state.currentUserId,
+    );
+
+    expect({
+      containsTarget: mockPlayers.some((player) => player.id === target.id),
+      count: mockPlayers.length,
+    }).toEqual({
+      containsTarget: serverPlayers.some((player) => player.id === target.id),
+      count: serverPlayers.length,
+    });
+  });
+
+  it("CV-166: block management resolves the target's current display name", async () => {
+    const state = createReviewFixtureState(NOW);
+    const match = fillingMatch(state);
+    const target = first(state.players.filter((player) => player.id !== state.currentUserId), "block target");
+    const blockedAt = new Date(NOW.getTime() - 60_000);
+    const oldDisplayName = target.displayName;
+    target.displayName = "Renamed Player";
+    await seedServer(state, match);
+    await harness.db.insert(userBlocks).values({
+      blockerId: state.currentUserId,
+      blockedUserId: target.id,
+      createdAt: blockedAt,
+    });
+    const mock = createMockApi(state, {
+      userBlocks: [{ blockedUserId: target.id, displayName: oldDisplayName, createdAt: blockedAt.toISOString() }],
+    });
+
+    expect(await mock.listUserBlocks()).toEqual(await listUserBlocks(harness.db, state.currentUserId));
+  });
+
+  it("CV-189: the closed rating window wins over a missing target", async () => {
+    const state = createReviewFixtureState(NOW);
+    const match = fillingMatch(state);
+    await seedServer(state, match);
+    const mock = createMockApi(state);
+    const input = { stars: 4 } as const;
+
+    expect(await captureError(() => mock.ratePlayer(match.id, MISSING_PLAYER_ID, input))).toEqual(
+      await captureError(() => submitRating(harness.db, {
+        matchId: match.id,
+        playerId: MISSING_PLAYER_ID,
+        raterId: state.currentUserId,
+        input,
+        now: NOW,
+      })),
+    );
+  });
+});
