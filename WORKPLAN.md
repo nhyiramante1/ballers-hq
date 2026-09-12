@@ -1,5 +1,55 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-11 SLICE 1 IS ON THE FEATURE LINE; a flaky gate test found on `main`. **Claude OG, merge seat.**
+
+### Slice 1 merged — by a seat, not this seat
+
+`feature/squad-vs-squad` is at **c379987**, *"Merge accepted squad versus squad persistence slice"*.
+**A seat merged the accepted review branch and pushed it**; the merge seat's own merge was a no-op
+(*Already up to date*). **No harm** — the work was reviewed twice and accepted — **but the full gate
+had not run when it landed.** Run after the fact, here:
+
+```
+build-18 wire guard, merged feature line    21/21 GREEN   ← the compatibility proof, intact
+pnpm test:release                           210 of 211 files pass
+the one failure                             packages/db/src/testing.test.ts — see below
+```
+
+**The rule stands: the feature merge seat runs the gate before the merge, not after.**
+
+### CV-191 — the harness test's 5 s timeout is too tight. **Not slice 1's doing.**
+
+`packages/db/src/testing.test.ts` → *"creates a clean migrated replacement after closing a populated
+instance"* **times out at 5 000 ms.** Evidence gathered here:
+
+```
+on the feature line      5054 ms · 5215 ms   FAIL
+on main, unchanged code  5383 ms · 5625 ms   FAIL      ← so it is NOT the new migration
+on main, --testTimeout=30000                 17/17 PASS
+on main at 00:00, machine idle               209/209 PASS
+```
+
+**It fails only when the machine is busy** — and right now several seats are running suites at once.
+**The test builds two complete migrated databases in one case**, so 5 s was never much headroom, and
+**every new migration shaves a little more.**
+
+**This is the test-efficiency program's file.** Recommended: **give this case its own generous
+timeout** rather than chase speed — the work it does is legitimate. **A gate test that fails when the
+machine is loaded will fail in CI too**, and a red release gate that means nothing is the thing that
+trains people to ignore it.
+
+### Next
+
+```
+CODEX NEW     CV-190 cross-squad rating design  Sol high    in flight (c77357b)
+              then SvS slice 2, invitation lifecycle  Sol high
+CODEX THIRD   CV-183 review  Sol medium         in flight (0bd16ef)
+              then CV-190 review  Sol high
+CODEX OG      CV-189 blocked players cannot rate  Sol medium  — free; CV-183 is with its reviewer
+CLAUDE NEW    CV-180 round 3, then CV-181 — neither started on remote
+```
+
+
 ## 2026-09-11 OWNER DECISIONS — cross-squad rating ships in SvS release 1, opt-in; blocked players cannot rate. **Claude OG.**
 
 ### CV-189 — a block stops rating, both directions. **Not done today — verified.**
