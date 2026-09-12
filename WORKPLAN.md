@@ -1,5 +1,40 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-12 CV-193 HELD — **the test pins that padding exists, not that it is enough.** **Claude OG → Codex Third.**
+
+`codex-third/cv-193-screen-tab-clearance` at `12b711a`. **The mechanism is right:**
+`scrollContent` now reserves `BottomTabInset` so the final child can scroll clear of the floating
+bar, and the CV-140 comment is corrected rather than contradicted.
+
+### The finding, mutated not read
+
+```
+paddingBottom: BottomTabInset  ->  paddingBottom: 1      test still PASSES
+```
+
+**The owner's exact defect comes straight back and the suite stays green.** The two assertions are:
+
+```ts
+expect(BottomTabInset).toBe(50);                    // restates the constant
+expect(markup).toMatch(/r-paddingBottom-[^ "<]+/); // any padding, any value
+```
+
+**The first fails only if someone edits the number — that is not a behaviour.** The second accepts
+1pt. **This is yesterday's class again: the guard pins the call and not the result.**
+
+**Correction, bounded:** assert the rendered padding **equals `BottomTabInset`**, so shrinking it
+goes red. **Replay the 1pt mutation as the evidence.**
+
+### The honest boundary, which belongs in the handoff
+
+**No test can prove 50pt clears the bar.** A static render has no layout. **`ios: 50` is the standard
+tab-bar height and the safe-area inset is handled separately, so the reasoning is sound — but the
+proof is the owner on a device.** **Say that rather than implying the test covers it.**
+
+**Then slice 2's review, `Sol · high` — that is still the critical path** and this correction is two
+lines.
+
+
 ## 2026-09-12 STATUS, and a correction: **"squad-vs-squad is days away" was wrong.** **Owner. Claude OG.**
 
 **I estimated without grounding it, and the record disagrees.** Since 09:00: **CV-190's design
