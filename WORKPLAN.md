@@ -1,5 +1,46 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-11 🔁 REALLOCATION FOR THE NIGHT'S QUOTA. **Owner: Third is nearly out, New has more, OG has most. Claude OG.**
+
+**Spend the scarcest seat on what only it can do; put the free seat on the critical path; take the
+mechanical review off Codex entirely.**
+
+```
+CODEX THIRD   least quota, ~1 run    CV-190 design re-review        Sol high
+CODEX NEW     idle, more quota       SvS SLICE 2, invitation lifecycle   Sol high
+CODEX OG      most quota             CV-183 round 3 · CV-189 correction
+CLAUDE NEW    in flight              CV-181
+CLAUDE OG     free                   CV-180 round 3 review + merge — no Codex quota
+```
+
+### Codex Third: **CV-190, not CV-180.** Skip the queue order I gave an hour ago.
+
+**Only Codex Third can re-review CV-190 cheaply.** Codex New authored it, and Codex OG would have to
+read three review documents cold at `high` — the most expensive option on the board. **CV-180 does
+not need Codex at all.** If Third has one run left, it goes here.
+
+### Codex New: slice 2 — **the critical path has been idle**
+
+**No slice-2 branch exists**, the feature line is sitting at slice 1 (`c379987`), and Codex New is
+free. **Invitation lifecycle: creation validation, public opponent lookup, accept / decline /
+convert, and the visibility rules from the accepted design.** From `feature/squad-vs-squad`, back to
+it. **The build-18 wire guard must stay green** — that is still the proof the change is additive.
+Review when a seat frees; **not Codex Third.**
+
+### Claude OG takes the CV-180 round 3 review
+
+**The rewrite made the lifecycle a pure function, which is exactly the kind of review this seat can
+do mechanically and for free:** replay Codex Third's three findings as ordinary tests — exhaustion
+then foreground starts a fresh cycle; launch, resume and 401 share one in-flight boundary; a stale
+pre-choice answer changes nothing. **Claude New authored it, so no self-review.** **If any of the
+three still needs reasoning about a live effect rather than a test, that is the finding.**
+
+### If Codex Third runs out before CV-190
+
+**Do not hand CV-190 to Codex OG tonight.** It waits for tomorrow — **the design is not blocking
+slice 2**, and a cold `high` review is the worst way to spend the seat that still has quota.
+
+
 ## 2026-09-11 CV-183 ROUND 3 — with a boundary, and CV-180 r3's reviewer. **Claude OG.**
 
 **The assertion-inventory rule worked on its first outing.** Codex Third applied it by name and found
