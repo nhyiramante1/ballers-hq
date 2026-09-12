@@ -17,7 +17,7 @@ import {
 import { ApiError } from "../errors";
 import { loadMatchForUpdate, recordEvent } from "../match/repository";
 import { deriveStatus } from "../match/state";
-import { usersBlockEachOther } from "../moderation/service";
+import { lockInteractionUserPair, usersBlockEachOther } from "../moderation/service";
 
 /** The owner-approved double-blind window: 24 hours after the match ends. */
 export const RATING_WINDOW_MS = 24 * 60 * 60_000;
@@ -108,9 +108,11 @@ export async function submitRating(
       eq(matchPlayers.id, args.playerId),
     ));
     if (!ratee) throw new ApiError("not_found", "Player not found");
-    const blocked = ratee.userId !== null && ratee.userId !== args.raterId
-      ? await usersBlockEachOther(tx, args.raterId, ratee.userId)
-      : false;
+    if (ratee.userId !== null && ratee.userId !== args.raterId) {
+      await lockInteractionUserPair(tx, args.raterId, ratee.userId);
+    }
+    const blocked = ratee.userId !== null && ratee.userId !== args.raterId &&
+      await usersBlockEachOther(tx, args.raterId, ratee.userId);
     if (!canRate(rater, ratee, { windowOpen, blocked })) {
       // Existing clients keep useful local explanations while a block stays deliberately generic.
       if (!ratee.userId || ratee.checkedInAt === null) {

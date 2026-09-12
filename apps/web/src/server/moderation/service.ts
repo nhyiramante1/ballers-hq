@@ -1,4 +1,4 @@
-import { and, desc, eq, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, or } from "drizzle-orm";
 import {
   accounts,
   moderationReports,
@@ -51,7 +51,7 @@ export function assertModerationOperator(userId: string, raw?: string): void {
 }
 
 async function assertReportTargetExists(
-  db: Db,
+  db: DbLike,
   targetType: CreateModerationReportInput["targetType"],
   targetId: string,
 ): Promise<string> {
@@ -68,6 +68,28 @@ async function assertReportTargetExists(
     .where(eq(squads.id, targetId));
   if (!target) throw new ApiError("squad_not_found", "Squad not found");
   return target.name;
+}
+
+/**
+ * Serializes relationship decisions for two users even when no `user_blocks` row exists yet.
+ * The durable user rows are acquired in lexical id order so opposite-direction actions take the
+ * same locks in the same order. Rating submission, block/unblock, and CV-190's preference update
+ * share this boundary; the relation or preference must be read only after it returns.
+ */
+export async function lockInteractionUserPair(
+  tx: DbLike,
+  leftId: string,
+  rightId: string,
+): Promise<void> {
+  const userIds = interactionUserPairIds(leftId, rightId);
+  await tx.select({ id: users.id }).from(users)
+    .where(inArray(users.id, userIds))
+    .orderBy(asc(users.id))
+    .for("update");
+}
+
+export function interactionUserPairIds(leftId: string, rightId: string): string[] {
+  return [...new Set([leftId, rightId])].sort();
 }
 
 export async function createModerationReport(
@@ -117,36 +139,42 @@ export async function blockUser(
   if (args.blockerId === args.blockedUserId) {
     throw new ApiError("validation_failed", "You cannot block yourself");
   }
-  await assertReportTargetExists(db, "user", args.blockedUserId);
-  const [blockedProfile] = await db.select({ displayName: profiles.displayName }).from(profiles)
-    .where(eq(profiles.userId, args.blockedUserId));
-  if (!blockedProfile) throw new Error("Blocked player profile not found");
-  const now = args.now ?? new Date();
-  const inserted = await db.insert(userBlocks).values({
-    blockerId: args.blockerId,
-    blockedUserId: args.blockedUserId,
-    createdAt: now,
-  }).onConflictDoNothing().returning();
-  const row = inserted[0] ?? (await db.select().from(userBlocks).where(and(
-    eq(userBlocks.blockerId, args.blockerId),
-    eq(userBlocks.blockedUserId, args.blockedUserId),
-  )))[0];
-  if (!row) throw new Error("User block insert returned no row");
-  return {
-    blockedUserId: row.blockedUserId,
-    displayName: blockedProfile.displayName,
-    createdAt: row.createdAt.toISOString(),
-  };
+  return db.transaction(async (tx) => {
+    await lockInteractionUserPair(tx, args.blockerId, args.blockedUserId);
+    await assertReportTargetExists(tx, "user", args.blockedUserId);
+    const [blockedProfile] = await tx.select({ displayName: profiles.displayName }).from(profiles)
+      .where(eq(profiles.userId, args.blockedUserId));
+    if (!blockedProfile) throw new Error("Blocked player profile not found");
+    const now = args.now ?? new Date();
+    const inserted = await tx.insert(userBlocks).values({
+      blockerId: args.blockerId,
+      blockedUserId: args.blockedUserId,
+      createdAt: now,
+    }).onConflictDoNothing().returning();
+    const row = inserted[0] ?? (await tx.select().from(userBlocks).where(and(
+      eq(userBlocks.blockerId, args.blockerId),
+      eq(userBlocks.blockedUserId, args.blockedUserId),
+    )))[0];
+    if (!row) throw new Error("User block insert returned no row");
+    return {
+      blockedUserId: row.blockedUserId,
+      displayName: blockedProfile.displayName,
+      createdAt: row.createdAt.toISOString(),
+    };
+  });
 }
 
 export async function unblockUser(
   db: Db,
   args: { blockerId: string; blockedUserId: string },
 ): Promise<void> {
-  await db.delete(userBlocks).where(and(
-    eq(userBlocks.blockerId, args.blockerId),
-    eq(userBlocks.blockedUserId, args.blockedUserId),
-  ));
+  await db.transaction(async (tx) => {
+    await lockInteractionUserPair(tx, args.blockerId, args.blockedUserId);
+    await tx.delete(userBlocks).where(and(
+      eq(userBlocks.blockerId, args.blockerId),
+      eq(userBlocks.blockedUserId, args.blockedUserId),
+    ));
+  });
 }
 
 export async function listUserBlocks(db: Db, blockerId: string): Promise<UserBlock[]> {

@@ -116,6 +116,14 @@ describe("ratePlayer", () => {
       await expectCode(api.ratePlayer(match.id, ratee.id, { stars: 4 }), "rsvp_closed");
     },
   );
+
+  it("checks the closed window before looking up a missing target", async () => {
+    const { seed, match } = completedWithCheckedInPeers();
+    match.status = "filling";
+    const api = createMockApi(seed);
+
+    await expectCode(api.ratePlayer(match.id, "missing-player", { stars: 4 }), "rsvp_closed");
+  });
 });
 
 describe("received rating reveal", () => {

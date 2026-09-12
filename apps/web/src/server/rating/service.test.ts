@@ -1,5 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { describe, expect, it, vi } from "vitest";
 
+import type { DbLike } from "../match/repository";
+import {
+  interactionUserPairIds,
+  lockInteractionUserPair,
+} from "../moderation/service";
 import {
   persistedRatingScore,
   ratingRevealDecision,
@@ -27,5 +33,57 @@ describe("rating policy", () => {
       ratingsRevealedAt: null,
       now: NOW,
     })).toBe("not_due");
+  });
+});
+
+describe("interaction user-pair serialization", () => {
+  it("sorts either direction to one key and takes row locks", async () => {
+    const forUpdate = vi.fn(async () => []);
+    const orderBy = vi.fn(() => ({ for: forUpdate }));
+    const where = vi.fn(() => ({ orderBy }));
+    const from = vi.fn(() => ({ where }));
+    const select = vi.fn(() => ({ from }));
+
+    expect(interactionUserPairIds("user-z", "user-a")).toEqual(["user-a", "user-z"]);
+    expect(interactionUserPairIds("user-a", "user-z")).toEqual(["user-a", "user-z"]);
+    await lockInteractionUserPair({ select } as unknown as DbLike, "user-z", "user-a");
+
+    expect(orderBy).toHaveBeenCalledOnce();
+    expect(forUpdate).toHaveBeenCalledWith("update");
+  });
+
+  it("keeps the pair lock before every block relation read or write", () => {
+    // PGlite is deliberately single-connection, so a concurrent transaction probe passes even
+    // when these locks are deleted. This guard covers placement; the database cases cover both
+    // committed orders and both directions, while independent review checks the lock boundary.
+    const ratingSource = readFileSync(new URL("./service.ts", import.meta.url), "utf8");
+    const moderationSource = readFileSync(new URL("../moderation/service.ts", import.meta.url), "utf8");
+    const section = (source: string, start: string, end: string) => {
+      const fromIndex = source.indexOf(start);
+      const toIndex = source.indexOf(end, fromIndex + start.length);
+      expect(fromIndex).toBeGreaterThanOrEqual(0);
+      expect(toIndex).toBeGreaterThan(fromIndex);
+      return source.slice(fromIndex, toIndex);
+    };
+    const before = (source: string, first: string, second: string) => {
+      expect(source.indexOf(first)).toBeGreaterThanOrEqual(0);
+      expect(source.indexOf(second)).toBeGreaterThan(source.indexOf(first));
+    };
+
+    before(
+      section(ratingSource, "export async function submitRating", "type Aggregate"),
+      "await lockInteractionUserPair",
+      "await usersBlockEachOther",
+    );
+    before(
+      section(moderationSource, "export async function blockUser", "export async function unblockUser"),
+      "await lockInteractionUserPair",
+      "insert(userBlocks)",
+    );
+    before(
+      section(moderationSource, "export async function unblockUser", "export async function listUserBlocks"),
+      "await lockInteractionUserPair",
+      "delete(userBlocks)",
+    );
   });
 });

@@ -1323,7 +1323,13 @@ export function createMockApi(
      */
     async ratePlayer(matchId, playerId, input) {
       const match = findMatch(matchId);
+      if (match.status !== "completed") {
+        throw new ApiClientError("rsvp_closed", "The rating window is not open");
+      }
       const rater = currentRosterPlayer(match);
+      if (!rater || rater.checkedInAt === null) {
+        throw new ApiClientError("forbidden", "Only a checked-in player may rate");
+      }
       const ratee = match.players.find((player) => player.id === playerId);
       if (!ratee) throw new ApiClientError("not_found", "Player not found");
       const blocked = ratee.userId !== null && (
@@ -1335,12 +1341,6 @@ export function createMockApi(
         blocked,
       });
       if (!allowed) {
-        if (match.status !== "completed") {
-          throw new ApiClientError("rsvp_closed", "The rating window is not open");
-        }
-        if (!rater || rater.checkedInAt === null) {
-          throw new ApiClientError("forbidden", "Only a checked-in player may rate");
-        }
         if (ratee.userId === null || ratee.checkedInAt === null) {
           throw new ApiClientError("forbidden", "Only a checked-in member may be rated");
         }

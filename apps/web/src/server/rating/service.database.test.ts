@@ -1,5 +1,6 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
 import {
+  accounts,
   events,
   matchPlayers,
   matches,
@@ -8,7 +9,6 @@ import {
   ratings,
   squadMembers,
   squads,
-  userBlocks,
   users,
   venues,
 } from "@campus-ball/db";
@@ -19,6 +19,7 @@ import { computePlayerRating } from "@campus-ball/shared/rating";
 
 import { ApiError } from "../errors";
 import { createMatchService } from "../match/service";
+import { blockUser } from "../moderation/service";
 import { scheduleRatingReveal } from "../qstash/service";
 import {
   revealRatings,
@@ -55,6 +56,12 @@ describe("rating write and reveal against a real database", () => {
       email: `${name.toLowerCase()}-${crypto.randomUUID()}@example.com`,
       emailVerified: false,
     }).returning(), "user");
+    await harness.db.insert(accounts).values({
+      id: crypto.randomUUID(),
+      userId: user.id,
+      accountId: crypto.randomUUID(),
+      providerId: "google",
+    });
     await harness.db.insert(profiles).values({ userId: user.id, displayName: name });
     return user;
   }
@@ -192,7 +199,7 @@ describe("rating write and reveal against a real database", () => {
     "refuses a rating when participants block in either direction: %s",
     async (direction) => {
       const world = await seedWorld();
-      await harness.db.insert(userBlocks).values(direction === "rater_blocks_ratee"
+      await blockUser(harness.db, direction === "rater_blocks_ratee"
         ? { blockerId: world.rater.id, blockedUserId: world.ratee.id }
         : { blockerId: world.ratee.id, blockedUserId: world.rater.id });
 
@@ -354,34 +361,36 @@ describe("rating write and reveal against a real database", () => {
     });
   });
 
-  it("keeps an eligible submitted rating standing when a later block is added", async () => {
-    const world = await seedWorld(new Date(NOW.getTime() + 60_000));
-    for (const [raterId, stars] of [
-      [world.rater.id, 5],
-      [world.secondRater.id, 4.3],
-      [world.thirdRater.id, 4],
-    ] as const) {
-      await submitRating(harness.db, {
+  it.each(["rater_blocks_ratee", "ratee_blocks_rater"] as const)(
+    "keeps a rating that commits before a later block in either direction: %s",
+    async (direction) => {
+      const world = await seedWorld(new Date(NOW.getTime() + 60_000));
+      for (const [raterId, stars] of [
+        [world.rater.id, 5],
+        [world.secondRater.id, 4.3],
+        [world.thirdRater.id, 4],
+      ] as const) {
+        await submitRating(harness.db, {
+          matchId: world.match.id,
+          playerId: world.rateePlayer.id,
+          raterId,
+          input: { stars },
+          now: NOW,
+        });
+      }
+      await blockUser(harness.db, direction === "rater_blocks_ratee"
+        ? { blockerId: world.rater.id, blockedUserId: world.ratee.id }
+        : { blockerId: world.ratee.id, blockedUserId: world.rater.id });
+
+      await revealRatings(harness.db, {
         matchId: world.match.id,
-        playerId: world.rateePlayer.id,
-        raterId,
-        input: { stars },
-        now: NOW,
+        now: new Date(NOW.getTime() + 2 * 60_000),
       });
-    }
-    await harness.db.insert(userBlocks).values({
-      blockerId: world.ratee.id,
-      blockedUserId: world.rater.id,
-    });
 
-    await revealRatings(harness.db, {
-      matchId: world.match.id,
-      now: new Date(NOW.getTime() + 2 * 60_000),
-    });
-
-    const [history] = await harness.db.select().from(ratingHistory);
-    expect(history?.raterCount).toBe(3);
-  });
+      const [history] = await harness.db.select().from(ratingHistory);
+      expect(history?.raterCount).toBe(3);
+    },
+  );
 
   it("places an older kickoff chronologically when later matches revealed first", async () => {
     const world = await seedWorld(new Date(NOW.getTime() + 60_000));
