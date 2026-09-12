@@ -1,5 +1,66 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-12 📮 iPad / layout pass for build 19 — **CV-193 to CV-196.** **Owner on device, with screenshots. Claude OG.**
+
+**Four are ours. Two are iOS doing what iOS does.**
+
+### CV-193 — content sits under the tab bar. **Every screen, both devices. `Sol · medium`.**
+
+**Root cause, one line:** `components/ui/screen.tsx:244` — `scrollContent: { flexGrow: 1,
+alignItems: 'center' }`. **No bottom padding for the tab bar**, which floats above the content.
+Screenshots: Profile's **ACCOUNT** button half-hidden; Home's explanatory paragraph cut mid-sentence.
+**Scrolling cannot reveal them** — the content ends where the bar begins.
+
+**Fix in `Screen`, not per screen** — the comment at `:89` already reasons about the bottom edge and
+stops short of the bar's own height. **Pin it with a render test** through CV-183's harness.
+**Owner: "always been there and reported before but never fixed."**
+
+```
+author  CODEX THIRD   Sol medium      review  CODEX OG
+```
+
+### CV-194 — the theme toggle is pinned over whatever is top-right. **`Sol · medium` + a design call.**
+
+`screen.tsx:195` places it `position: absolute`, `top: insets.top`, `right: insets.right + 3`. **On
+Squad that is exactly where Manage lives** — the screenshot shows the moon sitting on Manage's
+corner. **It is not a Squad bug; it is every screen with a top-right control.**
+
+**The mechanical fix is easy; where the toggle should live is a design decision.** → **Claude New,
+with the owner**, alongside the CV-181 redesign.
+
+### CV-195 + CV-196 — the profile pill and the account jump. **`Sol · medium`.**
+
+- **The rating's last digit is clipped** — "80" loses the right edge of the 0 on the profile pill.
+- **Account's first open jumps.** The screenshot catches **"Loading…"** where the details go; when
+  they arrive, Sign out, the policy buttons and Delete are all pushed down. **Reserve the space, or
+  hold the actions until the section resolves.**
+- **Not a bug:** the same screenshot's right-hand clipping is the push transition caught mid-frame.
+
+```
+author  CODEX OG   Sol medium   both, one branch      review  CODEX THIRD
+```
+
+### Not ours
+
+- **The iPad tab bar is a bar, not a pill.** `app-tabs.tsx` uses `NativeTabs` — **the OS draws it**,
+  and iPad compatibility mode draws the standard bottom bar. **Nothing to fix.**
+- **"Too zoomed in" is compatibility mode.** `app.config.ts:55` sets `supportsTablet: false`, so
+  iPadOS scales the iPhone canvas up. **Real iPad layout means `supportsTablet: true` and designing
+  for it** — a large piece of work, **not required for review**, and its own decision.
+
+### Build plan
+
+**Build 19 = this pass + CV-180 + CV-181. Squad-vs-squad goes in build 20.**
+
+**Not out of fear of the reviewer — out of arithmetic.** Slices 2 to 5 are not written, and each
+needs review. **19 is ready in days; squad-vs-squad is not.** Keeping the review surface small is a
+bonus, not the reason.
+
+**Are these blockers? Probably not** — none is a guideline violation. **The one to respect is the
+account-deletion path**, which a reviewer must find and use under 5.1.1(v). **The jump does not
+prevent that**, so this is polish that should ship anyway.
+
+
 ## 2026-09-11 LADDER REFINEMENT — **effort is priced by surface, not only by stakes.** **Owner's data. Claude OG.**
 
 **CV-192 took Codex OG's whole hour limit in one shot** — about a thousand lines at `Sol · high`. The
