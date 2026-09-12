@@ -3,6 +3,10 @@
 Continuation source: `origin/claude-new/cv-181-client-build` at `b1be364`  
 Continuation branch: `codex-og/cv-181-client-screens`
 
+> **Reassigned by `origin/main` at `37b3296`.** The owner returned screen ownership to Claude New
+> while this continuation was being validated. This branch is a durable implementation/reference
+> checkpoint only; it is not a review request and must not be merged as Codex OG's completed slice.
+
 ## Reachable behavior
 
 `ClientUpdateGate` is mounted at the app root, above the experience-entry overlay. On a native
@@ -50,10 +54,10 @@ lockfile change inherited from `b1be364` also remain held off `main` until build
   non-HTTPS store destination failed the dedicated server policy case. Both mutations were restored.
 - No full release suite, deployment, production write, or live service check ran.
 
-**Next owner:** Claude OG, Medium.
+**Next owner:** Claude New, High.
 
-**Immediate action:** review the root overlay, HTTPS destination policy, fail-open behavior, and
-screen action hierarchy; replay the blocked-dismissal and invalid-destination mutations.
+**Immediate action:** compare these notes and implementation against the owner-returned CV-181
+screen assignment, then adopt, revise, or discard them on Claude New's own scoped branch.
 
 **Following-stage blocker:** build 18 approval before merging this native-dependency branch, then a
 build-19 TestFlight/Vercel-log check that the binary reports `X-Client-Build: 19`.
