@@ -153,6 +153,12 @@ vi.mock('@/components/lineup/formation-pitch', () => ({ FormationPitch: () => nu
  * This removes avatar imagery only; no assertion here concerns identity artwork or its layout.
  */
 vi.mock('@/components/ui/avatar', () => ({ Avatar: () => null }));
+// Reanimated's native worklet entry cannot load in the server renderer. These stand-ins retain
+// the loading labels that this composition suite proves while leaving animation to its own tests.
+vi.mock('@/components/ui/loading-ball', () => ({
+  LoadingBall: ({ label }: { label: string }) => label,
+  CenteredLoadingScreen: ({ label }: { label: string }) => label,
+}));
 /**
  * Jersey and crest artwork also use Metro-only numeric assets. These leaves are replaced so the
  * safety-composition test makes no claim about profile artwork, badge imagery, or their layout.
@@ -194,6 +200,21 @@ const block = {
 } as UserBlock;
 
 describe('mobile screen composition', () => {
+  it('holds account actions until the profile request resolves', () => {
+    actionSeams.buttons = [];
+    const markup = renderStaticScreen(AccountScreen, {
+      api,
+      pathname: '/account',
+    });
+
+    expect(markup).toContain('ACCOUNT');
+    expect(markup).toContain('Loading account…');
+    expect(markup).not.toContain('Sign out');
+    expect(markup).not.toContain('HELP &amp; POLICIES');
+    expect(markup).not.toContain('Delete account');
+    expect(actionSeams.buttons).toEqual([]);
+  });
+
   it('passes loaded blocks and removes only the row whose working unblock action succeeds', async () => {
     blockedPlayerSeams.props = null;
     screenStateSeams.updates = [];

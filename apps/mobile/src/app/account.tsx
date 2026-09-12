@@ -25,6 +25,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Avatar } from '@/components/ui/avatar';
 import { ActionButton } from '@/components/ui/action-button';
 import { BackButton } from '@/components/ui/back-button';
+import { LoadingBall } from '@/components/ui/loading-ball';
 import { Screen } from '@/components/ui/screen';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { Spacing } from '@/constants/theme';
@@ -230,6 +231,21 @@ export default function AccountScreen() {
     }
   }
 
+  // CV-196. Keep the account actions out of the first frame. Rendering them beneath a small
+  // placeholder made every control jump when the profile fields arrived; a resolved account is
+  // now the single boundary at which the settings surface appears.
+  if (loading) {
+    return (
+      <Screen>
+        <View style={styles.pinnedRow}>
+          <BackButton />
+        </View>
+        <ThemedText type="caption" themeColor="primary">ACCOUNT</ThemedText>
+        <LoadingBall label="Loading account…" />
+      </Screen>
+    );
+  }
+
   return (
     <Screen>
       <View style={styles.pinnedRow}>
@@ -237,8 +253,6 @@ export default function AccountScreen() {
       </View>
 
       <ThemedText type="caption" themeColor="primary">ACCOUNT</ThemedText>
-
-      {loading && <ThemedText themeColor="textSecondary">Loading…</ThemedText>}
 
       {player && (
         <View style={styles.identity}>
