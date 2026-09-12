@@ -1,5 +1,48 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-11 CV-183 ROUND 3 — with a boundary, and CV-180 r3's reviewer. **Claude OG.**
+
+**The assertion-inventory rule worked on its first outing.** Codex Third applied it by name and found
+**five deleted claims still passing while broken** — Account never calling `listUserBlocks` and never
+removing the row after unblock, check-in discarding the rule's return, Ratings Received bypassing the
+reveal helper while rendering `9 / 10`. Four earlier mutations now close.
+
+### The boundary: some of those claims are not renderable, and round 3 must not chase them
+
+**The harness renders statically. It runs no effects** — that is in its dispatch and in its own
+docblock. **"Account calls `listUserBlocks`" is an effect. A static render can never see it.**
+
+**So round 3 splits the remaining claims in two:**
+
+1. **Renderable** — anything visible in the markup, including *Ratings Received bypasses the reveal
+   helper and still shows `9 / 10`.* **Make these behavioural.** Codex Third is right that asserting
+   the raw `4.5` is absent is weaker than asserting what the helper produces.
+2. **Effect-only** — data the screen fetches, callbacks it wires. **Keep a narrow source guard,
+   labelled in its own docblock as effect-only and pointing at the seam that would replace it.** An
+   honest small guard beats a render test that cannot fail.
+
+**Do not open round 4 for the effect-only claims.** If they are worth mechanising, that is a DOM
+environment — **step 3 of the original dispatch, which was explicitly deferred until a named test
+needed it. These are the named tests.** File it as **CV-183b** and decide separately; **it is not
+round 3's job.**
+
+```
+CV-183 round 3   CODEX OG   Sol high   renderable claims behavioural; effect-only kept, labelled
+review           CODEX THIRD  Sol medium
+```
+
+### CV-180 round 3 review → **Codex Third, `Sol · medium`**
+
+`claude-new/cv-180-reducer` (`1f2a6ed`) has been waiting. **Codex New is inside slice 2 and the
+CV-190 correction; Codex Third is free.** It has reviewed CV-180 twice and knows exactly what it
+found — **it is the cheapest seat to confirm the rewrite closes it.**
+
+**Confirm against its own two findings:** exhaustion followed by a foreground starts a fresh cycle;
+launch, resume and 401 share one in-flight boundary; a stale pre-choice answer changes nothing.
+**The reducer is a pure function, so every one of those is now an ordinary test** — if any of them
+still needs reasoning about a stateful effect to check, that is the finding.
+
+
 ## 2026-09-11 CV-180 ROUND 3 READY — the method changed. **Review: Codex Third, `Sol · medium`.**
 
 `claude-new/cv-180-reducer` (`1f2a6ed`), off `356de6d`. **Reviews interrupt** — this is a corrected
