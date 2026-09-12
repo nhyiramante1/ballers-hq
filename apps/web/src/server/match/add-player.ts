@@ -9,6 +9,8 @@ import { acceptableName } from "../moderation/name-filter";
 import { loadMatchForUpdate, recordEvent } from "./repository";
 import { countsAsConfirmed, deriveStatus, effectsOfTransition } from "./state";
 import { applyStatusTransition } from "./transition";
+import { loadSquadMatchAuthority } from "./authority";
+import { controlledRosterSquadIds, resolveRosterSideOrThrow } from "./squad-side";
 
 /**
  * A host adding somebody who is not on the app.
@@ -52,7 +54,7 @@ export function decideAddPlayer(args: {
   // `not_found` rather than `forbidden` would be the wrong trade here: the caller already
   // knows the match exists — they are looking at it — so hiding it says nothing and costs a
   // usable message.
-  if (!args.isHost) throw new ApiError("forbidden", "Only the host can add a player");
+  if (!args.isHost) throw new ApiError("forbidden", "Only a match controller can add a player");
   if (args.status === "cancelled") {
     throw new ApiError("match_cancelled", "This match was cancelled");
   }
@@ -79,23 +81,38 @@ export function decideAddPlayer(args: {
  */
 export async function addPlayer(
   db: Db,
-  args: { matchId: string; hostId: string; name: string; now?: Date },
+  args: { matchId: string; hostId: string; name: string; squadId?: string; now?: Date },
 ): Promise<void> {
   const now = args.now ?? new Date();
   const name = normalizeHostAddedName(args.name);
   const effects = await db.transaction(async (tx) => {
     const loaded = await loadMatchForUpdate(tx, args.matchId);
     const [match] = await tx
-      .select({ hostId: matches.hostId })
+      .select({
+        hostId: matches.hostId,
+        squadId: matches.squadId,
+        awaySquadId: matches.awaySquadId,
+        awaySquadAcceptedAt: matches.awaySquadAcceptedAt,
+        awaySquadDeclinedAt: matches.awaySquadDeclinedAt,
+        lockedAt: matches.lockedAt,
+      })
       .from(matches)
       .where(eq(matches.id, args.matchId));
     if (!match) throw new ApiError("not_found", "Match not found");
 
     const statusBefore = deriveStatus(loaded.facts, loaded.players, loaded.roles, now);
+    const authority = await loadSquadMatchAuthority(tx, match, args.hostId);
+    const rosterSquadId = resolveRosterSideOrThrow({
+      match,
+      requestedSquadId: args.squadId,
+      availableSquadIds: match.awaySquadId === null
+        ? []
+        : controlledRosterSquadIds(match, authority),
+    });
     const isFull = loaded.facts.maxPlayers !== null &&
       loaded.players.filter(countsAsConfirmed).length >= loaded.facts.maxPlayers;
     const decision = decideAddPlayer({
-      isHost: match.hostId === args.hostId,
+      isHost: match.awaySquadId === null ? match.hostId === args.hostId : authority.canManageMatch,
       status: statusBefore,
       isFull,
     });
@@ -113,12 +130,13 @@ export async function addPlayer(
       rsvpAt: now,
       source: "host_added",
       isVerified: true,
+      squadId: rosterSquadId,
     });
     await recordEvent(tx, {
       kind: "player.host_added",
       matchId: args.matchId,
       userId: args.hostId,
-      payload: { name, rsvp: decision.rsvp },
+      payload: { name, rsvp: decision.rsvp, squadId: rosterSquadId },
     });
 
     const after = await loadMatchForUpdate(tx, args.matchId);

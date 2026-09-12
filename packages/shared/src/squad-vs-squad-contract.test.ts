@@ -242,4 +242,67 @@ describe("squad-vs-squad additive contract", () => {
       { id: away.id, name: away.name },
     ]);
   });
+
+  it("keeps accepted public guest and controller-add ingress on explicit persisted sides", async () => {
+    const state = createReviewFixtureState(new Date("2026-09-11T12:00:00.000Z"));
+    const match = state.matches[0];
+    const away = state.squads[1];
+    const awayOwner = state.players.find((player) => away?.createdBy === player.id);
+    if (!match || !away || !awayOwner) throw new Error("Missing squad fixture");
+    match.awaySquad = { id: away.id, name: away.name, timezone: away.timezone, crest: away.crest };
+    match.opponentResponse = { status: "accepted", respondedAt: state.now.toISOString() };
+    match.players = match.players.map((player) => ({ ...player, squadId: match.squad.id }));
+
+    await expect(createMockApi(state).tapInAsGuest(match.slug, { name: "Ambiguous Guest" }))
+      .rejects.toMatchObject({ code: "validation_failed" });
+    const withGuest = await createMockApi(state).tapInAsGuest(match.slug, {
+      name: "Away Guest",
+      squadId: away.id,
+    });
+    expect(withGuest.players.some((player) => player.displayName === "Away Guest")).toBe(true);
+
+    state.currentUserId = awayOwner.id;
+    const added = await createMockApi(state).addPlayer(match.id, {
+      name: "Away Friend",
+      squadId: away.id,
+    });
+    expect(added.players.find((player) => player.displayName === "Away Friend")?.squadId)
+      .toBe(away.id);
+  });
+
+  it("generates and validates the mock lineup against persisted squad sides", async () => {
+    const state = createReviewFixtureState(new Date("2026-09-11T12:00:00.000Z"));
+    const match = state.matches[0];
+    const away = state.squads[1];
+    if (!match || !away) throw new Error("Missing squad fixture");
+    match.awaySquad = { id: away.id, name: away.name, timezone: away.timezone, crest: away.crest };
+    match.opponentResponse = { status: "accepted", respondedAt: state.now.toISOString() };
+    match.players = match.players.slice(0, 5).map((player, index) => ({
+      ...player,
+      rsvp: "in" as const,
+      isVerified: true,
+      squadId: index < 3 ? match.squad.id : away.id,
+    }));
+
+    const api = createMockApi(state);
+    const generated = await api.generateLineup(match.id, {
+      expectedRevision: match.lineup.revision,
+    });
+    expect(generated.players.filter((player) => player.team === "a")).toHaveLength(3);
+    expect(generated.players.filter((player) => player.team === "b")).toHaveLength(2);
+    const crossed = generated.players.flatMap((player) => player.lineupSlot && player.team
+      ? [{
+          playerId: player.id,
+          team: player.id === generated.players[0]?.id
+            ? (player.team === "a" ? "b" as const : "a" as const)
+            : player.team,
+          slot: player.lineupSlot,
+        }]
+      : []);
+    await expect(api.saveLineup(match.id, {
+      expectedRevision: generated.lineup.revision,
+      assignments: crossed,
+    }))
+      .rejects.toMatchObject({ code: "lineup_conflict" });
+  });
 });

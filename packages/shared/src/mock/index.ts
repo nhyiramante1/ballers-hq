@@ -47,6 +47,7 @@ import {
 } from "../contract";
 import { expectedTurnout, showRate } from "@campus-ball/shared/reliability";
 import {
+  resolveSquadRosterSide,
   acceptsMatchActions,
   confirmedCount,
   countsAsConfirmed,
@@ -60,7 +61,7 @@ import {
 } from "../rating";
 import { LEGACY_SQUAD_HANDLE, normalizeSquadHandle } from "../squad";
 import { resolveSquadTimeZone } from "../time";
-import { balanceLineup, lineupRosterIsStale } from "../lineup";
+import { assignLineupSide, balanceLineup, lineupRosterIsStale } from "../lineup";
 import { footballDisplayName } from "../player-name";
 import {
   createFixtureState,
@@ -704,6 +705,99 @@ export function createMockApi(
     return awayRole === "owner" || awayRole === "manager";
   }
 
+  function memberSideIds(match: MatchDetail, userId: string): string[] {
+    return state.squads.flatMap((squad) =>
+      (squad.id === match.squad.id || squad.id === match.awaySquad?.id) &&
+      squad.archivedAt === null && squad.suspendedAt == null && squad.memberIds.includes(userId)
+        ? [squad.id]
+        : []);
+  }
+
+  function controlledSideIds(match: MatchDetail): string[] {
+    return state.squads.flatMap((squad) => {
+      if (squad.id !== match.squad.id && squad.id !== match.awaySquad?.id) return [];
+      const role = squad.memberIds.includes(state.currentUserId)
+        ? mockSquadRole(squad, state.currentUserId)
+        : undefined;
+      const controls = (squad.id === match.squad.id && match.hostId === state.currentUserId) ||
+        role === "owner" || role === "manager";
+      return controls ? [squad.id] : [];
+    });
+  }
+
+  function resolveRosterSide(
+    match: MatchDetail,
+    requestedSquadId: string | undefined,
+    availableSquadIds: readonly string[],
+    unavailableCode: ApiErrorCode = "forbidden",
+  ): string | null {
+    const resolved = resolveSquadRosterSide({
+      homeSquadId: match.squad.id,
+      awaySquadId: match.awaySquad?.id ?? null,
+      opponentStatus: match.opponentResponse?.status ?? null,
+    }, requestedSquadId, availableSquadIds);
+    if (resolved.ok) return resolved.squadId;
+    if (resolved.reason === "closed") {
+      throw new ApiClientError("rsvp_closed", "This squad match is not accepting roster changes");
+    }
+    if (resolved.reason === "unavailable") {
+      throw new ApiClientError(unavailableCode, "No eligible squad side is available");
+    }
+    throw new ApiClientError(
+      "validation_failed",
+      resolved.reason === "ambiguous"
+        ? "Choose which squad side this player represents"
+        : "That squad side is not available for this match",
+    );
+  }
+
+  function controlsPlayerSide(match: MatchDetail, squadId: string | null): boolean {
+    if (!match.awaySquad) return match.hostId === state.currentUserId;
+    if (squadId === match.squad.id) return controlledSideIds(match).includes(match.squad.id);
+    return match.opponentResponse?.status === "accepted" &&
+      squadId === match.awaySquad.id && controlledSideIds(match).includes(match.awaySquad.id);
+  }
+
+  function detailForCurrentViewer(match: MatchDetail): MatchDetail {
+    const players = match.players.filter((player) => {
+      if (player.source !== "web_guest" || player.isVerified) return true;
+      const squadId = match.awaySquad ? player.squadId ?? match.squad.id : null;
+      return controlsPlayerSide(match, squadId);
+    });
+    return copy({
+      ...match,
+      players,
+      counts: {
+        ...match.counts,
+        guestsPending: players.filter((player) =>
+          player.source === "web_guest" && !player.isVerified).length,
+      },
+    });
+  }
+
+  function generatedLineup(match: MatchDetail): SaveLineupInput["assignments"] {
+    const eligible = eligibleLineupPlayers(match);
+    const candidates = eligible.map((row) => {
+      const profile = state.players.find((player) => player.id === row.userId);
+      return {
+        playerId: row.id,
+        rating: profile?.rating ?? null,
+        positions: profile?.positions ?? [],
+      };
+    });
+    if (!match.awaySquad) return balanceLineup(candidates);
+    if (eligible.some((player) =>
+      player.squadId !== match.squad.id && player.squadId !== match.awaySquad?.id)) {
+      throw new ApiClientError("lineup_conflict", "A squad roster player has no valid persisted side");
+    }
+    return [
+      ...assignLineupSide(candidates.filter((row) =>
+        eligible.find((player) => player.id === row.playerId)?.squadId === match.squad.id), "a"),
+      ...assignLineupSide(candidates.filter((row) =>
+        eligible.find((player) => player.id === row.playerId)?.squadId === match.awaySquad?.id), "b"),
+    ].sort((left, right) => left.playerId.localeCompare(right.playerId));
+  }
+
   function findVisibleMatch(matchId: string): MatchDetail {
     const match = findMatch(matchId);
     if (!visibleToCurrentUser(match)) {
@@ -720,19 +814,12 @@ export function createMockApi(
       result.lineup.generated &&
       result.lineup.isStale
     ) {
-      const assignments = balanceLineup(eligibleLineupPlayers(result).map((row) => {
-        const profile = state.players.find((player) => player.id === row.userId);
-        return {
-          playerId: row.id,
-          rating: profile?.rating ?? null,
-          positions: profile?.positions ?? [],
-        };
-      }));
+      const assignments = generatedLineup(result);
       return storeLineup(match, assignments, true);
     }
     const index = state.matches.findIndex((candidate) => candidate.id === match.id);
     state.matches[index] = result;
-    return copy(result);
+    return detailForCurrentViewer(result);
   }
 
   function currentRosterPlayer(match: MatchDetail): MatchPlayer | undefined {
@@ -745,6 +832,9 @@ export function createMockApi(
     }
     if (match.status === "cancelled") {
       throw new ApiClientError("match_cancelled", "This match was cancelled");
+    }
+    if (match.awaySquad && match.opponentResponse?.status !== "accepted") {
+      throw new ApiClientError("rsvp_closed", "The opponent must accept before setting a squad lineup");
     }
     if (isPastScheduledEnd(state.now, new Date(match.kickoffAt), match.durationMin)) {
       throw new ApiClientError("rsvp_closed", "The lineup closes when the match ends");
@@ -769,15 +859,28 @@ export function createMockApi(
         throw new ApiClientError("validation_failed", "A player may appear only once");
       }
       playerIds.add(assignment.playerId);
+      if (match.awaySquad) {
+        const player = eligible.find((row) => row.id === assignment.playerId);
+        const expectedTeam = player?.squadId === match.squad.id
+          ? "a"
+          : player?.squadId === match.awaySquad.id
+            ? "b"
+            : null;
+        if (expectedTeam !== assignment.team) {
+          throw new ApiClientError("lineup_conflict", "A squad player cannot be moved to the opposing side");
+        }
+      }
       const slotId = `${assignment.team}:${assignment.slot.position}:${assignment.slot.ordinal}`;
       if (slotIds.has(slotId)) {
         throw new ApiClientError("validation_failed", "A lineup slot may be used only once");
       }
       slotIds.add(slotId);
     }
-    const teams = (["a", "b"] as const).map((team) => input.assignments.filter((row) => row.team === team));
-    if (Math.abs((teams[0]?.length ?? 0) - (teams[1]?.length ?? 0)) > 1) {
-      throw new ApiClientError("validation_failed", "Teams must differ by at most one player");
+    if (!match.awaySquad) {
+      const teams = (["a", "b"] as const).map((team) => input.assignments.filter((row) => row.team === team));
+      if (Math.abs((teams[0]?.length ?? 0) - (teams[1]?.length ?? 0)) > 1) {
+        throw new ApiClientError("validation_failed", "Teams must differ by at most one player");
+      }
     }
     for (const team of ["a", "b"] as const) {
       const rows = input.assignments.filter((assignment) => assignment.team === team);
@@ -819,6 +922,10 @@ export function createMockApi(
     const candidates = match.players.filter((player) =>
       player.userId !== null &&
       player.userId !== match.hostId &&
+      (!match.awaySquad || (
+        player.squadId === match.squad.id &&
+        state.squads.find((squad) => squad.id === match.squad.id)?.memberIds.includes(player.userId)
+      )) &&
       countsAsConfirmed(player));
     const explicit = nomineeId
       ? candidates.find((player) => player.userId === nomineeId)
@@ -844,13 +951,16 @@ export function createMockApi(
     async listMatches() {
       return copy(
         state.matches.filter(visibleToCurrentUser).map((match) =>
-          summary(recompute(match, state.players, state.squads, state.currentUserId, state.now, state.ratings, state.ratingsRevealedAt)),
+          summary(detailForCurrentViewer(recompute(
+            match, state.players, state.squads, state.currentUserId, state.now, state.ratings,
+            state.ratingsRevealedAt,
+          ))),
         ),
       );
     },
 
     async getMatch(matchId) {
-      return copy(recompute(
+      return detailForCurrentViewer(recompute(
         findVisibleMatch(matchId), state.players, state.squads, state.currentUserId, state.now, state.ratings,
         state.ratingsRevealedAt,
       ));
@@ -869,7 +979,7 @@ export function createMockApi(
       if (!match || !visibleToCurrentUser(match)) {
         throw new ApiClientError("not_found", "Match not found");
       }
-      return copy(updated(match));
+      return updated(match);
     },
 
     async getPublicMatch(slug) {
@@ -1162,6 +1272,22 @@ export function createMockApi(
       }
 
       let rosterPlayer = currentRosterPlayer(match);
+      if (rosterPlayer?.squadId && input.squadId && rosterPlayer.squadId !== input.squadId) {
+        throw new ApiClientError("validation_failed", "An existing roster side cannot be changed");
+      }
+      const availableSides = rosterPlayer?.squadId &&
+        (countsAsConfirmed(rosterPlayer) || !rsvpCountsAsConfirmed(input.rsvp))
+        ? [rosterPlayer.squadId]
+        : memberSideIds(match, state.currentUserId);
+      if (match.hostId === state.currentUserId && !availableSides.includes(match.squad.id)) {
+        availableSides.push(match.squad.id);
+      }
+      const rosterSquadId = resolveRosterSide(
+        match,
+        rosterPlayer?.squadId ?? input.squadId,
+        availableSides,
+        "not_found",
+      );
       const alreadyConfirmed = rosterPlayer !== undefined && countsAsConfirmed(rosterPlayer);
       const confirmed = recompute(match, state.players, state.squads, state.currentUserId, state.now).counts
         .confirmed;
@@ -1188,6 +1314,7 @@ export function createMockApi(
           rsvpAt: state.now.toISOString(),
           source: "app",
           isVerified: true,
+          squadId: rosterSquadId,
           checkedInAt: null,
           attendance: "unknown",
           team: null,
@@ -1198,6 +1325,9 @@ export function createMockApi(
       } else {
         rosterPlayer.rsvp = input.rsvp;
         rosterPlayer.rsvpAt = state.now.toISOString();
+        if (rosterPlayer.squadId == null && rosterSquadId !== null) {
+          rosterPlayer.squadId = rosterSquadId;
+        }
       }
       if (input.rsvp === "out" && match.hostId === state.currentUserId) passHost(match, null);
       return updated(match);
@@ -1223,14 +1353,7 @@ export function createMockApi(
       if (input.expectedRevision !== match.lineup.revision) {
         throw new ApiClientError("lineup_conflict", "The lineup changed. Refresh before generating");
       }
-      const assignments = balanceLineup(eligibleLineupPlayers(match).map((row) => {
-        const profile = state.players.find((player) => player.id === row.userId);
-        return {
-          playerId: row.id,
-          rating: profile?.rating ?? null,
-          positions: profile?.positions ?? [],
-        };
-      }));
+      const assignments = generatedLineup(match);
       validateCompleteLineup(match, { expectedRevision: match.lineup.revision, assignments });
       return storeLineup(match, assignments, true);
     },
@@ -1280,7 +1403,7 @@ export function createMockApi(
 
     async approveGuest(matchId, playerId) {
       const match = findMatch(matchId);
-      if (match.hostId !== state.currentUserId) {
+      if (!match.awaySquad && match.hostId !== state.currentUserId) {
         throw new ApiClientError("forbidden", "Only the host can approve guests");
       }
       if (match.status === "cancelled") {
@@ -1297,18 +1420,30 @@ export function createMockApi(
       if (!guest) {
         throw new ApiClientError("not_found", "Pending guest not found");
       }
-      if (guest.isVerified) return copy(match);
+      const persistedSquadId = match.awaySquad
+        ? guest.squadId ?? match.squad.id
+        : null;
+      if (match.awaySquad && !controlsPlayerSide(match, persistedSquadId)) {
+        throw new ApiClientError("not_found", "Pending guest not found");
+      }
+      const rosterSquadId = resolveRosterSide(
+        match,
+        persistedSquadId ?? undefined,
+        persistedSquadId ? [persistedSquadId] : [],
+      );
+      if (guest.isVerified) return detailForCurrentViewer(match);
       const confirmed = confirmedCount(match.players);
       if (match.maxPlayers !== null && confirmed >= match.maxPlayers) {
         throw new ApiClientError("match_full", "This match is full");
       }
       guest.isVerified = true;
+      guest.squadId = rosterSquadId;
       return updated(match);
     },
 
     async rejectGuest(matchId, playerId) {
       const match = findMatch(matchId);
-      if (match.hostId !== state.currentUserId) {
+      if (!match.awaySquad && match.hostId !== state.currentUserId) {
         throw new ApiClientError("forbidden", "Only the host can reject guests");
       }
       if (match.status === "cancelled") {
@@ -1321,6 +1456,17 @@ export function createMockApi(
         (player) => player.id === playerId && player.source === "web_guest",
       );
       if (!guest) throw new ApiClientError("not_found", "Pending guest not found");
+      const persistedSquadId = match.awaySquad
+        ? guest.squadId ?? match.squad.id
+        : null;
+      if (match.awaySquad && !controlsPlayerSide(match, persistedSquadId)) {
+        throw new ApiClientError("not_found", "Pending guest not found");
+      }
+      resolveRosterSide(
+        match,
+        persistedSquadId ?? undefined,
+        persistedSquadId ? [persistedSquadId] : [],
+      );
       if (guest.isVerified) {
         throw new ApiClientError("forbidden", "Only pending guests can be rejected");
       }
@@ -1418,8 +1564,13 @@ export function createMockApi(
      */
     async addPlayer(matchId, input) {
       const match = findMatch(matchId);
-      if (match.hostId !== state.currentUserId) {
-        throw new ApiClientError("forbidden", "Only the host can add a player");
+      const rosterSquadId = resolveRosterSide(
+        match,
+        input.squadId,
+        match.awaySquad ? controlledSideIds(match) : [],
+      );
+      if (match.awaySquad ? !controlsMatch(match) : match.hostId !== state.currentUserId) {
+        throw new ApiClientError("forbidden", "Only a match controller can add a player");
       }
       if (match.status === "cancelled") {
         throw new ApiClientError("match_cancelled", "This match was cancelled");
@@ -1448,6 +1599,7 @@ export function createMockApi(
         rsvpAt: state.now.toISOString(),
         source: "host_added",
         isVerified: true,
+        squadId: rosterSquadId,
         checkedInAt: null,
         attendance: "unknown",
         team: null,
@@ -1566,6 +1718,12 @@ export function createMockApi(
       if (ratee.userId === state.currentUserId) {
         throw new ApiClientError("forbidden", "You cannot rate yourself");
       }
+      if (
+        match.awaySquad &&
+        (rater.squadId == null || ratee.squadId == null || rater.squadId !== ratee.squadId)
+      ) {
+        throw new ApiClientError("forbidden", "Squad match ratings stay within the player's persisted side");
+      }
 
       const stored: MockRating = {
         matchId,
@@ -1593,6 +1751,17 @@ export function createMockApi(
       }
       const guest = parsed.data;
       const match = findBySlug(slug);
+      const rosterSquadId = resolveRosterSide(
+        match,
+        guest.squadId,
+        match.awaySquad
+          ? match.opponentResponse?.status === "accepted"
+            ? [match.squad.id, match.awaySquad.id]
+            : match.opponentResponse?.status === "pending"
+              ? [match.squad.id]
+              : []
+          : [],
+      );
       match.players.push({
         id: createId(),
         userId: null,
@@ -1602,6 +1771,7 @@ export function createMockApi(
         rsvpAt: state.now.toISOString(),
         source: "web_guest",
         isVerified: false,
+        squadId: rosterSquadId,
         checkedInAt: null,
         attendance: "unknown",
         team: null,
@@ -1610,7 +1780,8 @@ export function createMockApi(
         jerseyNo: guest.jerseyNo ?? null,
         preferredPositions: guest.preferredPosition ? [guest.preferredPosition] : [],
       });
-      return copy(publicMatch(updated(match), state, null));
+      updated(match);
+      return copy(publicMatch(findBySlug(slug), state, null));
     },
 
     async me() {

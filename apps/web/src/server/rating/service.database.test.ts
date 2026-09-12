@@ -97,7 +97,7 @@ describe("rating write and reveal against a real database", () => {
     const secondPlayer = playerRows.find((row) => row.userId === secondRater.id);
     const rateePlayer = playerRows.find((row) => row.userId === ratee.id);
     if (!raterPlayer || !secondPlayer || !rateePlayer) throw new Error("Failed to seed roster");
-    return { match, rater, secondRater, thirdRater, ratee, raterPlayer, secondPlayer, rateePlayer };
+    return { match, squad, rater, secondRater, thirdRater, ratee, raterPlayer, secondPlayer, rateePlayer };
   }
 
   it("stores the reveal deadline when the match is created", async () => {
@@ -185,6 +185,50 @@ describe("rating write and reveal against a real database", () => {
       input: { stars: 4 },
       now: NOW,
     })).rejects.toMatchObject({ code: "rsvp_closed" } satisfies Partial<ApiError>);
+  });
+
+  it("uses persisted match side for squad ratings rather than current membership", async () => {
+    const world = await seedWorld();
+    const away = inserted(await harness.db.insert(squads).values({
+      name: "Rating Visitors",
+      normalizedHandle: `rating-visitors-${crypto.randomUUID().slice(0, 8)}`,
+      createdBy: world.ratee.id,
+    }).returning(), "away squad");
+    await harness.db.update(matches).set({
+      awaySquadId: away.id,
+      awaySquadAcceptedAt: NOW,
+    }).where(eq(matches.id, world.match.id));
+    await harness.db.update(matchPlayers).set({ squadId: world.squad.id }).where(and(
+      eq(matchPlayers.matchId, world.match.id),
+      eq(matchPlayers.userId, world.rater.id),
+    ));
+    await harness.db.update(matchPlayers).set({ squadId: world.squad.id }).where(and(
+      eq(matchPlayers.matchId, world.match.id),
+      eq(matchPlayers.userId, world.secondRater.id),
+    ));
+    await harness.db.update(matchPlayers).set({ squadId: away.id }).where(
+      eq(matchPlayers.id, world.rateePlayer.id),
+    );
+
+    await expect(submitRating(harness.db, {
+      matchId: world.match.id,
+      playerId: world.rateePlayer.id,
+      raterId: world.rater.id,
+      input: { stars: 4 },
+      now: NOW,
+    })).rejects.toMatchObject({ code: "forbidden" } satisfies Partial<ApiError>);
+
+    await harness.db.delete(squadMembers).where(and(
+      eq(squadMembers.squadId, world.squad.id),
+      eq(squadMembers.userId, world.secondRater.id),
+    ));
+    await expect(submitRating(harness.db, {
+      matchId: world.match.id,
+      playerId: world.secondPlayer.id,
+      raterId: world.rater.id,
+      input: { stars: 4 },
+      now: NOW,
+    })).resolves.toMatchObject({ playerId: world.secondPlayer.id });
   });
 
   it("advertises the same checked-in window that the write enforces", async () => {

@@ -46,10 +46,11 @@ describe("cancelMatch", () => {
     expect(result.status).toBe("cancelled");
   });
 
-  it("refuses anyone who is not the host", async () => {
+  it("refuses a viewer who controls neither squad nor match", async () => {
     const seed = matchWithStatus("filling");
     const match = seed.matches[0];
     if (match) match.hostId = "somebody-else";
+    seed.currentUserId = "unrelated-viewer";
     const api = createMockApi(seed);
 
     await expect(api.cancelMatch(firstMatchId(seed))).rejects.toMatchObject({
