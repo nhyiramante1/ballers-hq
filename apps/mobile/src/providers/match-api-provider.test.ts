@@ -138,3 +138,45 @@ describe('mobile match API selection', () => {
     expect(mocks.createHttpMatchApi).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * CV-181. `configuredApi` reads the build through `@/lib/client-build`, which resolves to the
+ * non-native file under the test runner and therefore reports no build at all — so the two cases
+ * worth pinning are "a build exists, it is forwarded" and "no build, the option is absent". The
+ * number itself can only be proved on a device; see the handoff.
+ */
+describe('the client build header reaches the API client', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.resetModules();
+    vi.stubGlobal('__DEV__', false);
+    mocks.platform.OS = 'ios';
+    delete process.env.EXPO_PUBLIC_MATCH_API;
+    delete process.env.EXPO_PUBLIC_API_URL;
+  });
+
+  it('forwards the build when the binary reports one', async () => {
+    vi.doMock('@/lib/client-build', () => ({
+      clientBuildHeaders: () => ({ 'X-Client-Build': '19' }),
+    }));
+    const { configuredApi } = await import('./match-api-provider');
+
+    configuredApi();
+
+    expect(mocks.createHttpMatchApi).toHaveBeenCalledWith(
+      expect.objectContaining({ clientBuildHeaders: { 'X-Client-Build': '19' } }),
+    );
+  });
+
+  /** Absent, not empty — an empty object would read as "asked and got nothing". */
+  it('passes no build option at all when there is no binary to ask', async () => {
+    vi.doMock('@/lib/client-build', () => ({ clientBuildHeaders: () => ({}) }));
+    const { configuredApi } = await import('./match-api-provider');
+
+    configuredApi();
+
+    expect(mocks.createHttpMatchApi).toHaveBeenCalledWith(
+      expect.not.objectContaining({ clientBuildHeaders: expect.anything() }),
+    );
+  });
+});

@@ -10,6 +10,8 @@ import * as SecureStore from 'expo-secure-store';
 import { createContext, type PropsWithChildren, useContext } from 'react';
 import { Platform } from 'react-native';
 
+import { clientBuildHeaders } from '@/lib/client-build';
+
 /**
  * Native fetch has no browser cookie jar. Better Auth's Expo client keeps the same
  * server-issued cookie session as the web app, but persists it in SecureStore and
@@ -52,6 +54,12 @@ const expoAuthPlugin = expoClient({
 
 export const authClient = createAuthClient({
   baseURL: process.env.EXPO_PUBLIC_API_URL ?? (Platform.OS === 'web' ? undefined : SITE_URL),
+  /**
+   * CV-181. **Sign-in and session traffic identifies its build too.** These requests are the ones
+   * an old binary makes before it makes any other, so leaving them out would hide exactly the
+   * clients the thresholds exist to find.
+   */
+  fetchOptions: { headers: clientBuildHeaders() },
   plugins: [
     // @better-auth/expo and better-auth resolve through different React peer sets in this
     // hoisted monorepo. Their runtime versions are both 1.6.27, but TypeScript treats the

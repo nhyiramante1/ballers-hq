@@ -471,3 +471,70 @@ describe('moderation requests', () => {
     expect(JSON.parse(String(calls[0]?.init?.body))).not.toHaveProperty('reporterId');
   });
 });
+
+/**
+ * CV-181. The header is the half of the item no test can prove is *correct* — only the binary
+ * knows its own build number, and the check for that is the owner's first TestFlight install
+ * showing `X-Client-Build: 19` in the Vercel logs. What is provable here is that whatever the
+ * caller supplies reaches every request, including the ones that carry nothing else.
+ */
+describe('the client build header', () => {
+  const match = () => {
+    const fixture = createFixtureState().matches[0];
+    if (!fixture) throw new Error('Missing match fixture');
+    return fixture;
+  };
+
+  it('rides on an ordinary unauthenticated request', async () => {
+    const target = match();
+    const fetcher = vi.fn(async () => Response.json(target));
+    const api = createHttpMatchApi({
+      baseUrl: 'https://ball.example',
+      fetcher,
+      clientBuildHeaders: { 'X-Client-Build': '19' },
+    });
+
+    await api.getMatch(target.id);
+
+    expect(fetcher).toHaveBeenCalledWith(
+      `https://ball.example/api/matches/${target.id}`,
+      expect.objectContaining({ headers: { 'X-Client-Build': '19' } }),
+    );
+  });
+
+  it('rides alongside the cookie and the content type rather than replacing either', async () => {
+    const target = match();
+    const fetcher = vi.fn(async () => Response.json(target));
+    const api = createHttpMatchApi({
+      baseUrl: 'https://ball.example',
+      fetcher,
+      getCookie: () => 'better-auth.session_token=token',
+      clientBuildHeaders: { 'X-Client-Build': '19' },
+    });
+
+    await api.setRsvp(target.id, { rsvp: 'in' });
+
+    expect(fetcher).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Client-Build': '19',
+          Cookie: 'better-auth.session_token=token',
+        },
+      }),
+    );
+  });
+
+  /** Web has no binary to name, and a header claiming a build it does not have would be a lie. */
+  it('sends nothing when the build is unknown', async () => {
+    const target = match();
+    const fetcher = vi.fn(async (_input: string, _init?: RequestInit) => Response.json(target));
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+
+    await api.getMatch(target.id);
+
+    const init = fetcher.mock.calls[0]?.[1];
+    expect(init?.headers ?? {}).not.toHaveProperty('X-Client-Build');
+  });
+});
