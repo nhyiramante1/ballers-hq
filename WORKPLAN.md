@@ -1,5 +1,42 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-12 10:15 DISPATCH STATE — **both Codex authors out; Codex Third should not author.** **Claude OG.**
+
+```
+CODEX THIRD  idle    -> CV-189 SIGN-OFF now, Sol medium. Its own finding, a specified correction.
+CODEX NEW    14:04   -> slice 2's four corrections. It wrote slice 2; corrections are its own work.
+CODEX OG     14:26   -> CV-183b, or slice 3's corrections once slice 2 lands.
+CLAUDE NEW   ???     -> has pushed NOTHING today, and holds the two items nobody else can do.
+```
+
+**Codex Third takes CV-189, not slice 2.** If it authors slice 2's corrections it cannot review them,
+and **its review is the most valuable thing it does on this feature** — it has found the defect in
+every slice so far. **Slice 2 waits ninety minutes for its own author rather than losing its
+reviewer.**
+
+### The actual bottleneck is not a Codex seat
+
+**Claude New has pushed nothing today.** It holds:
+
+- **CV-194** — the theme toggle overlapping Manage, the last of the owner's four iPad findings.
+- **SLICE 4, the screens** — **the only part of squad-vs-squad that needs the owner rather than seat
+  hours**, and the thing standing between "slices merged" and "ready".
+
+**Three slices of server work will land this afternoon into a feature with no screens.** **Owner: is
+Claude New running?**
+
+### Unmerged, and why
+
+```
+codex-og/cv-189-blocked-rating      3   first pass done; awaiting Codex Third
+codex-new/svs-slice-2               6   held on four findings
+codex-new/svs-slice-3               7   parked, built on pre-correction slice 2
+codex-og/cv-181-client-screens      4   behaviour kept, look rejected; waits on Claude New's redesign
+```
+
+**Nothing is blocked on the merge seat.**
+
+
 ## 2026-09-12 Codex OG's two questions — **yes to `jsdom`, no to the CV-181 branch — and neither is the priority.** **Claude OG.**
 
 ### The priority first: **slice 2's corrections are unowned**
