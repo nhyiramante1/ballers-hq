@@ -222,6 +222,32 @@ describe("rating write and reveal against a real database", () => {
     },
   );
 
+  it.each(["rater", "ratee"] as const)(
+    "refuses a rating when the %s profile is retained but no longer account-backed",
+    async (participant) => {
+      const world = await seedWorld();
+      const deletedUserId = participant === "rater" ? world.rater.id : world.ratee.id;
+      await harness.db.delete(accounts).where(eq(accounts.userId, deletedUserId));
+
+      await expect(submitRating(harness.db, {
+        matchId: world.match.id,
+        playerId: world.rateePlayer.id,
+        raterId: world.rater.id,
+        input: { stars: 4 },
+        now: NOW,
+      })).rejects.toMatchObject({
+        code: "forbidden",
+        message: "This interaction is not available",
+      } satisfies Partial<ApiError>);
+
+      expect(await harness.db.select().from(ratings)).toEqual([]);
+      expect(await harness.db.select().from(events).where(and(
+        eq(events.matchId, world.match.id),
+        eq(events.kind, "rating.submitted"),
+      ))).toEqual([]);
+    },
+  );
+
   it("advertises the same checked-in window that the write enforces", async () => {
     const world = await seedWorld(new Date(Date.now() + 60 * 60_000));
     const detail = await createMatchService(harness.db).get(world.match.id, world.rater.id);

@@ -1,15 +1,17 @@
 import { readFileSync } from "node:fs";
+import type { Db } from "@campus-ball/db";
 import { describe, expect, it, vi } from "vitest";
 
 import type { DbLike } from "../match/repository";
 import {
   interactionUserPairIds,
-  lockInteractionUserPair,
+  lockRatingInteraction,
 } from "../moderation/service";
 import {
   persistedRatingScore,
   ratingRevealDecision,
   scheduledRatingRevealAt,
+  submitRating,
 } from "./service";
 
 const NOW = new Date("2026-08-17T18:00:00.000Z");
@@ -36,9 +38,9 @@ describe("rating policy", () => {
   });
 });
 
-describe("interaction user-pair serialization", () => {
-  it("sorts either direction to one key and takes row locks", async () => {
-    const forUpdate = vi.fn(async () => []);
+describe("rating-interaction serialization", () => {
+  it("sorts either direction to one key and locks retained profile rows", async () => {
+    const forUpdate = vi.fn(async () => [{ userId: "user-a" }, { userId: "user-z" }]);
     const orderBy = vi.fn(() => ({ for: forUpdate }));
     const where = vi.fn(() => ({ orderBy }));
     const from = vi.fn(() => ({ where }));
@@ -46,7 +48,11 @@ describe("interaction user-pair serialization", () => {
 
     expect(interactionUserPairIds("user-z", "user-a")).toEqual(["user-a", "user-z"]);
     expect(interactionUserPairIds("user-a", "user-z")).toEqual(["user-a", "user-z"]);
-    await lockInteractionUserPair({ select } as unknown as DbLike, "user-z", "user-a");
+    await expect(lockRatingInteraction(
+      { select } as unknown as DbLike,
+      "user-z",
+      "user-a",
+    )).resolves.toEqual(new Set(["user-a", "user-z"]));
 
     expect(orderBy).toHaveBeenCalledOnce();
     expect(forUpdate).toHaveBeenCalledWith("update");
@@ -69,21 +75,44 @@ describe("interaction user-pair serialization", () => {
       expect(source.indexOf(first)).toBeGreaterThanOrEqual(0);
       expect(source.indexOf(second)).toBeGreaterThan(source.indexOf(first));
     };
+    const submissionSource = section(
+      ratingSource,
+      "export async function submitRating",
+      "type Aggregate",
+    );
 
     before(
-      section(ratingSource, "export async function submitRating", "type Aggregate"),
-      "await lockInteractionUserPair",
+      submissionSource,
+      "await lockRatingInteraction",
       "await usersBlockEachOther",
     );
+    before(submissionSource, "retryPostgresDeadlock", "db.transaction");
+    before(submissionSource, "db.transaction", "const now = args.now ?? new Date()");
     before(
       section(moderationSource, "export async function blockUser", "export async function unblockUser"),
-      "await lockInteractionUserPair",
+      "await lockRatingInteraction",
       "insert(userBlocks)",
     );
     before(
       section(moderationSource, "export async function unblockUser", "export async function listUserBlocks"),
-      "await lockInteractionUserPair",
+      "await lockRatingInteraction",
       "delete(userBlocks)",
     );
+  });
+
+  it("restarts rating submission after PostgreSQL aborts its transaction for a deadlock", async () => {
+    const afterRetry = new Error("fresh transaction reached");
+    const transaction = vi.fn()
+      .mockRejectedValueOnce(Object.assign(new Error("deadlock"), { code: "40P01" }))
+      .mockRejectedValueOnce(afterRetry);
+
+    await expect(submitRating({ transaction } as unknown as Db, {
+      matchId: "match-1",
+      playerId: "player-1",
+      raterId: "rater-1",
+      input: { stars: 4 },
+      now: NOW,
+    })).rejects.toBe(afterRetry);
+    expect(transaction).toHaveBeenCalledTimes(2);
   });
 });
