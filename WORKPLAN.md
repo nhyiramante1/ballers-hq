@@ -1,5 +1,38 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-11 CV-181's screens already exist — **Codex OG finished before the reassignment reached it.** **Owner's call. Claude OG.**
+
+`codex-og/cv-181-client-screens` at `fbf6a6a`. **Codex OG then did exactly the right thing:** marked
+the branch a reference checkpoint, *"not a review request and must not be merged as Codex OG's
+completed slice"*, rather than deleting the work or pushing for a merge.
+
+### What is in it
+
+- **Option B implemented.** `APP_STORE_URL` is the complete destination served beside the thresholds;
+  **`config.ts` is back to its pre-CV-181 state.** Server and client both reject missing, malformed
+  and non-HTTPS values, so **iOS falls back to instructions and never to a dead button.**
+- **Mounted at the app root**, above the entry overlay — *"a person does not navigate to this
+  feature"*. Below minimum: a full-screen modal with **no dismissal**. Below recommended: the same
+  seam with **Not now**, and **the dismissal lasts only for that open** — which is the owner's
+  "recurring on every open".
+- **A detail the dispatch did not ask for and should have:** a failed policy request supplies **no new
+  answer** — with no prior policy the gate stays absent, **but a previously known minimum is kept**,
+  so **going offline is not a route around a block.**
+
+### The recommendation
+
+**Adopt it, with Claude New as the reviewer.**
+
+- **It is built and it matches the specification**, including the offline case above.
+- **Claude New's remaining quota is the scarce thing**, and CV-184 and CV-185 are what only it can do
+   — **iterating live in the browser with the owner.** Spending it re-implementing a finished screen
+  is the expensive choice.
+- **It keeps Claude New on the screens without breaking the rule:** it wrote the logic underneath, so
+  **it is the best-placed reviewer**, and **nobody reviews their own work.**
+
+**Still merged only after build 18 clears** — the `expo-application` lockfile change waits, as agreed.
+
+
 ## 2026-09-11 🔁 CV-181's screens go back to **Claude New**; Codex OG takes **CV-192, the parity probe.** **Owner. Claude OG.**
 
 **Owner: Claude New keeps the screen work.** It wrote CV-181's logic, it is back at 01:30, and
