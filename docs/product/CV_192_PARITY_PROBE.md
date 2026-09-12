@@ -49,3 +49,17 @@ notifications; transaction isolation, deadlock retries, or concurrent writes. CV
 is specifically error precedence, not the full block-versus-rating implementation currently held
 for CV-190. Expanding any of those areas should be a separately reviewed slice rather than an
 implied claim attached to these seven cases.
+
+## Handoff
+
+**Next owner:** Codex Third or Codex New, whichever seat is free and has not authored this branch.
+
+**Required reasoning:** High.
+
+**Immediate action:** Independently review `origin/codex-og/cv-192-parity-probe` at `34c911d`, replay
+representative mutations from all seven rows, run the focused database file and scoped web
+typecheck, and accept or return one consolidated correction set.
+
+**Following-stage blocker:** CV-192 must not integrate until that independent review accepts both
+the comparisons and the stated uncovered surface; the designated merger, not the author, owns any
+broader gate required by the live board.
