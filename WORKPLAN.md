@@ -1,5 +1,52 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-11 ⛔ CV-180 ROUND 3 HELD — **Claude OG passed it; Codex Third caught a regression. The merge was discarded unpushed.**
+
+**What this seat did:** replayed the three findings from rounds 1 and 2 as reducer mutations — all
+three killed (2/32, 1/32, 1/32) — confirmed the provider is a thin shell, ran the full gate
+(210 files / 2130 tests) and typecheck clean. **Then I was going to merge.**
+
+**What Codex Third found, in the run my reallocation told it not to spend:**
+
+> `sessionExpired` dispatches `unauthorized`, and that reducer case **sets `mode = null` with no
+> probe.** A transient 401 means "signed out" again — **the original CV-180 defect, on the 401 path**
+> — and 401 does not share the launch/resume in-flight boundary the round-3 dispatch required.
+
+**The suite stayed green because the 401 test was updated alongside the code to assert the new
+behaviour.** Codex Third's own test — 401 preserves `real` while emitting one verification probe —
+fails exactly there.
+
+### Why I missed it, and the rule that should have caught it
+
+**I checked the findings and not the invariant.** Rounds 1 and 2 were about resume and staleness, so
+I replayed those and stopped. **The thing CV-180 exists for — *only an affirmative "no session" may
+sign you out* — I never mutated.**
+
+**This is the assertion-inventory rule, which I wrote this morning, applied to a rewrite instead of a
+deletion.** Extending it:
+
+> **When a rewrite replaces an implementation, inventory the invariants the old one held — including
+> the ones its own tests assert — and show each still holds. A test edited in the same commit as the
+> code it checks proves nothing about the change.**
+
+**That is the general form of the trap: green suite, updated test, lost behaviour.** It is the third
+time this week and the first where it was mine to catch.
+
+### Round 4
+
+```
+author   CLAUDE NEW     one bounded correction, inside the reducer
+review   whoever has quota — Codex Third may be out
+```
+
+**A protected-route 401 starts or joins one verification cycle; only a verified signed-out answer
+clears the mode; signed-in and indeterminate preserve it; duplicate 401 and foreground events cannot
+stack probes; `/entry` and `/sign-in` stay ignored. Replay direct clearing as the mutation.**
+
+**Note for the owner:** **my reallocation told Codex Third to skip this review.** Had it obeyed, I
+would have merged the regression. **The seat's judgement was better than the routing.**
+
+
 ## 2026-09-11 🔁 REALLOCATION FOR THE NIGHT'S QUOTA. **Owner: Third is nearly out, New has more, OG has most. Claude OG.**
 
 **Spend the scarcest seat on what only it can do; put the free seat on the critical path; take the
