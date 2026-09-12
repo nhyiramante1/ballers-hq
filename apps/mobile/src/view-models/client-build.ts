@@ -10,13 +10,39 @@
  * to argue with it.
  */
 
-/** The two thresholds the server publishes. Kept local to the client and the route: `contract.ts` is frozen, and two numbers do not need it. */
+/** The small launch policy stays local to its one client and route; `contract.ts` remains frozen. */
 export type ClientBuildPolicy = {
   minimumBuild: number;
   recommendedBuild: number;
+  appStoreUrl: string | null;
 };
 
 export type UpdateGate = 'blocked' | 'nudge' | 'none';
+
+/** Treat an invalid server payload exactly like a failed request: no new policy answer. */
+export function parseClientBuildPolicy(value: unknown): ClientBuildPolicy | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const candidate = value as Partial<ClientBuildPolicy>;
+  if (!Number.isSafeInteger(candidate.minimumBuild) || (candidate.minimumBuild ?? -1) < 0) {
+    return null;
+  }
+  if (!Number.isSafeInteger(candidate.recommendedBuild) || (candidate.recommendedBuild ?? -1) < 0) {
+    return null;
+  }
+  if (candidate.appStoreUrl !== null && typeof candidate.appStoreUrl !== 'string') return null;
+  if (typeof candidate.appStoreUrl === 'string') {
+    try {
+      if (new URL(candidate.appStoreUrl).protocol !== 'https:') return null;
+    } catch {
+      return null;
+    }
+  }
+  return {
+    minimumBuild: candidate.minimumBuild as number,
+    recommendedBuild: candidate.recommendedBuild as number,
+    appStoreUrl: candidate.appStoreUrl,
+  };
+}
 
 /**
  * **`Application.nativeBuildVersion` is the binary's own `CFBundleVersion` / `versionCode`**, which
@@ -58,22 +84,23 @@ export function updateGate(
 /**
  * **Where "Update" sends somebody, and `null` when there is nowhere to send them.**
  *
- * Android is built from the package name, which is already known. **iOS needs the numeric App
- * Store id, which is issued when the app record is created and is not in this repository yet** —
- * so until `APP_STORE_ID` is filled in, the blocking screen states what to do instead of offering
- * a button that opens nothing. A dead button on a screen somebody cannot leave is worse than no
- * button: there is no other way out of that screen by design.
- *
- * `itms-apps://` opens the App Store app directly rather than bouncing through a browser.
+ * Android is built from the package name, which is already known. iOS receives the whole HTTPS
+ * destination with the thresholds, so App Store and TestFlight destinations can change without
+ * freezing another value into the obsolete binary that needs the link. A malformed destination
+ * becomes no button: a dead button on a screen somebody cannot leave is worse than no button.
  */
 export function storeUrl(
   os: 'ios' | 'android' | 'web' | string,
-  appStoreId: string | null,
+  appStoreUrl: string | null,
   bundleId: string,
 ): string | null {
   if (os === 'android') return `market://details?id=${bundleId}`;
-  if (os === 'ios') return appStoreId === null ? null : `itms-apps://apps.apple.com/app/id${appStoreId}`;
-  return null;
+  if (os !== 'ios' || appStoreUrl === null) return null;
+  try {
+    return new URL(appStoreUrl).protocol === 'https:' ? appStoreUrl : null;
+  } catch {
+    return null;
+  }
 }
 
 /**

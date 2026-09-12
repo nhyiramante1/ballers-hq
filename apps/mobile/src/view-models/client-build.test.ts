@@ -5,12 +5,18 @@ import {
   type UpdateGateState,
   initialUpdateGateState,
   parseClientBuild,
+  parseClientBuildPolicy,
   storeUrl,
   updateGate,
   updateGateReducer,
 } from './client-build';
 
-const OFF: ClientBuildPolicy = { minimumBuild: 0, recommendedBuild: 0 };
+const OFF: ClientBuildPolicy = { minimumBuild: 0, recommendedBuild: 0, appStoreUrl: null };
+const policy = (minimumBuild: number, recommendedBuild: number): ClientBuildPolicy => ({
+  minimumBuild,
+  recommendedBuild,
+  appStoreUrl: null,
+});
 
 describe('parseClientBuild', () => {
   it('reads the build the binary reports', () => {
@@ -54,22 +60,22 @@ describe('updateGate', () => {
   });
 
   it('blocks a build below the minimum', () => {
-    expect(updateGate(18, { minimumBuild: 19, recommendedBuild: 19 }, false)).toBe('blocked');
+    expect(updateGate(18, policy(19, 19), false)).toBe('blocked');
   });
 
   it('nudges a build below the recommendation but at or above the minimum', () => {
-    expect(updateGate(19, { minimumBuild: 19, recommendedBuild: 20 }, false)).toBe('nudge');
+    expect(updateGate(19, policy(19, 20), false)).toBe('nudge');
   });
 
   it('leaves a current build alone', () => {
-    expect(updateGate(20, { minimumBuild: 19, recommendedBuild: 20 }, false)).toBe('none');
-    expect(updateGate(21, { minimumBuild: 19, recommendedBuild: 20 }, false)).toBe('none');
+    expect(updateGate(20, policy(19, 20), false)).toBe('none');
+    expect(updateGate(21, policy(19, 20), false)).toBe('none');
   });
 
   /** The boundary both thresholds are named for: *below*, not *at*. */
   it('treats each threshold as the first acceptable build', () => {
-    expect(updateGate(19, { minimumBuild: 19, recommendedBuild: 0 }, false)).toBe('none');
-    expect(updateGate(19, { minimumBuild: 20, recommendedBuild: 0 }, false)).toBe('blocked');
+    expect(updateGate(19, policy(19, 0), false)).toBe('none');
+    expect(updateGate(19, policy(20, 0), false)).toBe('blocked');
   });
 
   /**
@@ -82,16 +88,16 @@ describe('updateGate', () => {
 
   /** Unreadable build, same reasoning from the other side. */
   it('shows nothing when the build could not be read', () => {
-    expect(updateGate(null, { minimumBuild: 99, recommendedBuild: 99 }, false)).toBe('none');
+    expect(updateGate(null, policy(99, 99), false)).toBe('none');
   });
 
   it('lets the nudge be waved away', () => {
-    expect(updateGate(19, { minimumBuild: 0, recommendedBuild: 20 }, true)).toBe('none');
+    expect(updateGate(19, policy(0, 20), true)).toBe('none');
   });
 
   /** Dismissal is for the nudge only. The blocking screen is not negotiable. */
   it('does not let a dismissal get past the minimum', () => {
-    expect(updateGate(18, { minimumBuild: 19, recommendedBuild: 20 }, true)).toBe('blocked');
+    expect(updateGate(18, policy(19, 20), true)).toBe('blocked');
   });
 
   /**
@@ -99,7 +105,34 @@ describe('updateGate', () => {
    * than the order of the checks deciding it by accident.
    */
   it('blocks rather than nudges when the thresholds are set the wrong way round', () => {
-    expect(updateGate(15, { minimumBuild: 20, recommendedBuild: 10 }, false)).toBe('blocked');
+    expect(updateGate(15, policy(20, 10), false)).toBe('blocked');
+  });
+});
+
+describe('parseClientBuildPolicy', () => {
+  it('accepts the complete local policy shape', () => {
+    expect(parseClientBuildPolicy({
+      minimumBuild: 19,
+      recommendedBuild: 20,
+      appStoreUrl: 'https://apps.apple.com/app/id123',
+    })).toEqual({
+      minimumBuild: 19,
+      recommendedBuild: 20,
+      appStoreUrl: 'https://apps.apple.com/app/id123',
+    });
+  });
+
+  it('fails open on an invalid threshold or store destination', () => {
+    expect(parseClientBuildPolicy({
+      minimumBuild: '19',
+      recommendedBuild: 20,
+      appStoreUrl: null,
+    })).toBeNull();
+    expect(parseClientBuildPolicy({
+      minimumBuild: 19,
+      recommendedBuild: 20,
+      appStoreUrl: 'http://apps.apple.com/app/id123',
+    })).toBeNull();
   });
 });
 
@@ -109,9 +142,12 @@ describe('storeUrl', () => {
       .toBe('market://details?id=com.nhyiramante.realballers');
   });
 
-  it('opens the App Store app directly once the id exists', () => {
-    expect(storeUrl('ios', '6478123456', 'com.nhyiramante.realballers'))
-      .toBe('itms-apps://apps.apple.com/app/id6478123456');
+  it('uses the server-published HTTPS destination on iOS', () => {
+    expect(storeUrl(
+      'ios',
+      'https://apps.apple.com/us/app/calvin-ballers/id6478123456',
+      'com.nhyiramante.realballers',
+    )).toBe('https://apps.apple.com/us/app/calvin-ballers/id6478123456');
   });
 
   /**
@@ -124,7 +160,14 @@ describe('storeUrl', () => {
   });
 
   it('has no link on web, which does not install anything', () => {
-    expect(storeUrl('web', '6478123456', 'com.nhyiramante.realballers')).toBeNull();
+    expect(storeUrl('web', 'https://apps.apple.com/app/id6478123456', 'com.nhyiramante.realballers'))
+      .toBeNull();
+  });
+
+  it('does not expose a malformed or non-HTTPS iOS destination', () => {
+    expect(storeUrl('ios', 'not a URL', 'com.nhyiramante.realballers')).toBeNull();
+    expect(storeUrl('ios', 'http://apps.apple.com/app/id6478123456', 'com.nhyiramante.realballers'))
+      .toBeNull();
   });
 });
 
@@ -140,10 +183,10 @@ describe('the open lifecycle', () => {
   it('records the answer', () => {
     const answered = updateGateReducer(open().state, {
       type: 'policy-answered',
-      policy: { minimumBuild: 19, recommendedBuild: 20 },
+      policy: policy(19, 20),
     });
 
-    expect(answered.state.policy).toEqual({ minimumBuild: 19, recommendedBuild: 20 });
+    expect(answered.state.policy).toEqual(policy(19, 20));
   });
 
   /**
@@ -161,8 +204,8 @@ describe('the open lifecycle', () => {
   });
 
   it('shows the nudge again after a reopen, end to end', () => {
-    const policy: ClientBuildPolicy = { minimumBuild: 0, recommendedBuild: 20 };
-    const answered = updateGateReducer(open().state, { type: 'policy-answered', policy });
+    const answer = policy(0, 20);
+    const answered = updateGateReducer(open().state, { type: 'policy-answered', policy: answer });
     const dismissed = updateGateReducer(answered.state, { type: 'nudge-dismissed' });
 
     expect(updateGate(19, dismissed.state.policy, dismissed.state.nudgeDismissedThisOpen))
@@ -175,10 +218,10 @@ describe('the open lifecycle', () => {
 
   /** An open keeps what it already knew, so the nudge does not blink off while the refetch runs. */
   it('keeps the known policy across an open', () => {
-    const policy: ClientBuildPolicy = { minimumBuild: 19, recommendedBuild: 20 };
-    const answered = updateGateReducer(open().state, { type: 'policy-answered', policy });
+    const answer = policy(19, 20);
+    const answered = updateGateReducer(open().state, { type: 'policy-answered', policy: answer });
 
-    expect(open(answered.state).state.policy).toEqual(policy);
+    expect(open(answered.state).state.policy).toEqual(answer);
   });
 
   /**
@@ -186,11 +229,11 @@ describe('the open lifecycle', () => {
    * past the blocking screen.
    */
   it('holds the last answer when a later fetch fails', () => {
-    const policy: ClientBuildPolicy = { minimumBuild: 19, recommendedBuild: 20 };
-    const answered = updateGateReducer(open().state, { type: 'policy-answered', policy });
+    const answer = policy(19, 20);
+    const answered = updateGateReducer(open().state, { type: 'policy-answered', policy: answer });
     const failed = updateGateReducer(answered.state, { type: 'policy-answered', policy: null });
 
-    expect(failed.state.policy).toEqual(policy);
+    expect(failed.state.policy).toEqual(answer);
     expect(updateGate(18, failed.state.policy, false)).toBe('blocked');
   });
 

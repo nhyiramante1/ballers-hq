@@ -19,7 +19,20 @@
 export type ClientBuildPolicy = {
   minimumBuild: number;
   recommendedBuild: number;
+  appStoreUrl: string | null;
 };
+
+/** Only a complete HTTPS destination may become the sole button on a blocking screen. */
+export function readAppStoreUrl(raw: string | undefined): string | null {
+  const candidate = raw?.trim();
+  if (!candidate) return null;
+  try {
+    const parsed = new URL(candidate);
+    return parsed.protocol === "https:" ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * **Anything that is not a plain non-negative integer reads as unset, which reads as zero.**
@@ -40,9 +53,11 @@ export function readBuildThreshold(raw: string | undefined): number {
 export function clientBuildPolicy(env: {
   CLIENT_MINIMUM_BUILD?: string;
   CLIENT_RECOMMENDED_BUILD?: string;
+  APP_STORE_URL?: string;
 }): ClientBuildPolicy {
   return {
     minimumBuild: readBuildThreshold(env.CLIENT_MINIMUM_BUILD),
     recommendedBuild: readBuildThreshold(env.CLIENT_RECOMMENDED_BUILD),
+    appStoreUrl: readAppStoreUrl(env.APP_STORE_URL),
   };
 }

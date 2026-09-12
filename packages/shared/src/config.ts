@@ -81,21 +81,6 @@ export const COPYRIGHT_URL = `${SITE_URL}/copyright`;
 export const SUPPORT_EMAIL = "nhyiramante1@gmail.com";
 
 /**
- * **The numeric App Store id, which does not exist yet — CV-181.**
- *
- * An App Store link needs this number; the bundle identifier cannot stand in for it. It is issued
- * when the app record is created in App Store Connect and **nothing in this repository knows it**,
- * so the update gate treats a missing id as "no store link available" and shows the person what to
- * do in words rather than a button that opens nothing.
- *
- * **Android needs no equivalent** — `market://details?id=${BUNDLE_ID}` is built from the package
- * name, which is already known.
- *
- * Fill this in once the record exists. It is one line here and nothing else moves.
- */
-export const APP_STORE_ID: string | null = null;
-
-/**
  * Where the squad actually plays. Every kickoff time is formatted in this zone.
  *
  * ⚠️ CONFIRM THIS. An earlier version of the codebase had "Africa/Accra" hardcoded in
