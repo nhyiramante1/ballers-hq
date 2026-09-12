@@ -1,5 +1,47 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-11 🔁 CV-181's screens go back to **Claude New**; Codex OG takes **CV-192, the parity probe.** **Owner. Claude OG.**
+
+**Owner: Claude New keeps the screen work.** It wrote CV-181's logic, it is back at 01:30, and
+**CV-181 cannot merge until build 18 clears anyway** — so nothing is lost by waiting for it.
+
+```
+CLAUDE NEW   from 01:30   CV-181's two update screens + option B     then CV-184, CV-185
+CODEX OG     now          CV-192 — the parity probe                  Sol high
+CODEX NEW    in flight    SvS slice 2 — no branch yet
+CODEX THIRD  from 01:12   CV-190 re-review, then CV-187 design
+```
+
+**Codex OG: whatever exists of CV-181's screens, leave it as notes on the branch for Claude New and
+switch.** Do not delete it and do not finish it.
+
+### CV-192 — the parity probe. **Seven divergences, all caught by a person.**
+
+```
+CV-143 · CV-147 · CV-154 · CV-155 · CV-156 · CV-166 · CV-189
+```
+
+**The board named this item at build 17 and it has been unowned since**, while the manual answer kept
+working and kept costing a review round. **Tonight's was error precedence:** the mock looked up the
+target before checking the window; the server checks the window first — **same request, different
+error.** A probe comparing only happy paths would have missed it.
+
+### The acceptance criterion, which is also the anti-vacuity check
+
+> **Replay the historical divergences. The probe must go red on each one.** A probe that compares
+> nothing passes everything — **that is the failure mode of this item**, and replaying known-bad
+> states is the only evidence that rules it out.
+
+**Scope it to a first slice, not the whole surface:** pick the operations those seven touched, drive
+**the mock and the server handler from the same inputs**, and compare **observable results including
+which error wins.** Normalise ids and timestamps; **do not normalise away error codes or ordering.**
+
+**Say what it cannot see** — a probe over chosen operations is not a proof about the rest. **Name the
+uncovered surface in the handoff** rather than implying coverage it does not have.
+
+**Review: Codex Third or Codex New, whoever is free.** Not the author.
+
+
 ## 2026-09-11 CV-181 — the three environment variables, named. **Owner asked where the App Store id goes. Claude OG.**
 
 ```
