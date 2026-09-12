@@ -1,5 +1,43 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-11 📮 CODEX THIRD — two items, because both corrections are still with their authors. **Claude OG.**
+
+**Codex Third reported itself unassigned and did not infer ownership — correct.** CV-183 and CV-190
+are with Codex OG and Codex New; CV-189's reviewer is Codex New. **Reviews interrupt: the moment a
+corrected branch moves, drop this and re-review.**
+
+### 1. CV-191 — the 5 s timeout on the harness test. `Sol · medium`. **Do this first.**
+
+`packages/db/src/testing.test.ts` → *"creates a clean migrated replacement after closing a populated
+instance"*. **Fails on `main` under machine load** (5383 ms, 5625 ms) and **passes with
+`--testTimeout=30000`**; it builds two complete migrated databases in one case.
+
+- **Set the timeout on that case in the test file — not in `vitest.config.ts`.** CV-183 is editing
+  that config right now, and this must not collide with it.
+- **Check the neighbours:** any other case in that file doing more than one migration cycle has the
+  same cliff. **Fix them together or say why not.**
+- **A red gate that only means "the machine was busy" teaches everyone to ignore the gate.** That is
+  the defect, not the seconds.
+- **Review: Claude OG** — this seat filed the finding but wrote none of the fix.
+
+### 2. CV-187 — design: match results, reported and disputed. `Sol · high`. **While waiting.**
+
+**Owner scope, already on the board:** a home controller reports **win / draw / loss, or enters the
+score**; an away controller may dispute; **a disputed result is not counted**; **72 h** window;
+**disputed counts visible on the squad profile**; it feeds **each squad's record and head-to-head**,
+which is what CV-185's screen shows about an opponent. **Design only — docs, no code.**
+
+**Answer these, do not leave them to implementation:**
+
+- **In-squad matches: reported too, or squad-vs-squad only in release 1?** There is no second side to
+  dispute an in-squad result — say what stands in for it, or leave in-squad out and say so.
+- **Correcting a report** before and after the window closes; who may.
+- **What a disputed match shows** to each side, and whether a dispute can be withdrawn.
+- **Build 18** cannot report or dispute. **Additive fields only; it must keep parsing the match.**
+- **Columns are a migration → the feature line**, like slice 1.
+- **Review: Codex New** when it surfaces from slice 2; **Codex OG** if Codex New is still deep.
+
+
 ## 2026-09-11 CV-183 HELD — and the same mistake twice. **A rule, so it is not three times. Claude OG.**
 
 Codex Third: **the render harness is sound** — real render, no new dependency, outside the route
