@@ -1291,7 +1291,12 @@ describe("mock/server parity probe for historically divergent operations", () =>
     expect(stored).toMatchObject({ awaySquadAcceptedAt: null, awaySquadDeclinedAt: null });
   });
 
-  it("Slice 2: a suspended opponent degrades the list row but closes direct access", async () => {
+  it("Slice 2: before kickoff a suspended opponent degrades the list row but closes direct access", async () => {
+    // Both implementations must observe the same pre-kickoff instant. The mock
+    // uses state.now; the server samples Date. After kickoff an unanswered match
+    // intentionally preserves redacted home history (covered by settings tests).
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
     const state = createReviewFixtureState(NOW);
     const match = fillingMatch(state);
     const away = state.squads[1];

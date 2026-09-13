@@ -321,7 +321,37 @@ error are retained in the groundwork history; they are not successful samples.
 the single milestone release gate after acceptance/assembly; none of these author
 checks is represented as that gate.
 
-## Handoff
+## Merge-gate correction — 2026-09-13
+
+Main dispatch `0eeab60` requested a Medium diagnosis of two reproduced failures
+without reopening Third's accepted projection boundaries. The initial focused
+parity/profile run reproduced both: 2 failed / 63 passed, 14.80s.
+
+The suspended-opponent parity fixture used `state.now = 2026-09-11T18:00Z`,
+but left the server's Date at the September 13 wall clock. The mock therefore
+tested pre-kickoff refusal while the server tested intentional post-kickoff
+unconfirmed home history. Pinning Date to the fixture's NOW preserves the
+original closed-door assertion, rather than removing it or changing runtime
+access. Existing mock/database settings tests separately retain redacted
+unconfirmed home history and accepted-but-unavailable opponent refusal controls.
+
+Claude OG independently corrected the profile expectation on feature `40bbfac`:
+the expected fixture is parsed with `myProfileSchema`, preserving exact equality
+while accounting for additive default fields. That commit was merged here at
+`70b1672`; no duplicate correction was authored.
+
+Restored focused validation: parity, profile routes, mock settings and database
+settings **4 files / 113 tests passed in 23.75s**. The local source-resolution
+overlay was temporary and removed before publication. No production projection,
+mock access logic, schema, migration, harness or runner semantics changed. No
+full release suite ran. This is a correction handoff, not self-review acceptance.
+
+Next owner: **Codex Third, Sol Medium**. Confirm only the two merge-gate failures
+are closed and the previously accepted projection boundary is unchanged. The
+feature merger owns subsequent integration and its release gate; production and
+Build 18 remain untouched.
+
+## Earlier author handoff (superseded by independent acceptance and correction handoff above)
 
 Next owner: **Codex OG or another owner-designated independent reviewer, Sol High**.
 Immediate action: review this whole backend/settings batch on settled feature
