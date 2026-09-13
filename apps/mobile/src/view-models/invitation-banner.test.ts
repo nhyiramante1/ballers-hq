@@ -105,27 +105,41 @@ describe('invitationBanner', () => {
   });
 
   /**
-   * **A known defect, written down rather than hidden — Codex Third's P1, deferred to item 10.**
+   * **The defect this used to document is closed, so the case is inverted — item 10.**
    *
-   * An away owner or manager who answers without separately RSVPing holds no `matchPlayers` row,
-   * and their answer capability goes false the moment they use it. With nothing durable left to
-   * read, this view-model correctly reports what the payload says — `onlooker` — and the screen
-   * then loses the star and speaks about them in the third person.
-   *
-   * **The fix is a durable read-side identity on the wire**, which the accepted settings addendum
-   * specifies and item 10 implements. It is deliberately not patched here: inventing a second
-   * mechanism now would have to be unpicked when the real one lands.
-   *
-   * **When item 10 ships, this test should fail.** That is the point of it: invert it then.
+   * It read: an away owner or manager who answers without separately RSVPing holds no
+   * `matchPlayers` row, and their answer capability goes false the moment they use it, so the
+   * client called them an onlooker — losing the own-squad star and speaking about them in the third
+   * person. **The server now states `viewerSquadId`, and this asserts it is honoured.**
    */
-  it('loses an answered away controller who has no roster row — pending item 10', () => {
+  it('keeps an answered away controller on their own side with no roster row', () => {
     const answeredNoRow = {
       ...challenge({ canRespondForAwaySquad: false }),
       players: [player('caller', HOME.id)],
+      viewer: { canRespondForAwaySquad: false, viewerSquadId: AWAY.id },
     };
-    expect(invitationSide(answeredNoRow, 'invited')).toBe('onlooker');
+    expect(invitationSide(answeredNoRow, 'invited')).toBe('away');
     expect(invitationBanner(answeredNoRow, 'accepted', 'invited').body)
-      .toBe('Knollcrest United are in against Riverside FC. Each squad locks on its own number.');
+      .toContain('You are in against Riverside FC');
+    expect(viewerSquadName(answeredNoRow, 'invited')).toBe('Knollcrest United');
+  });
+
+  /** The stated side outranks a capability that only describes what may be done right now. */
+  it('prefers the stated side over the answer capability', () => {
+    const statedHome = {
+      ...challenge({ canRespondForAwaySquad: true }),
+      viewer: { canRespondForAwaySquad: true, viewerSquadId: HOME.id },
+    };
+    expect(invitationSide(statedHome, 'anyone')).toBe('home');
+  });
+
+  /**
+   * An older payload cannot carry the field and must still produce a sensible screen, so the
+   * inference stays — as a fallback, not as the answer.
+   */
+  it('still infers a side when the payload states none', () => {
+    expect(invitationSide(challenge(), 'caller')).toBe('home');
+    expect(invitationSide(challenge({ canRespondForAwaySquad: true }), 'nobody')).toBe('away');
   });
 
   it('marks only a decline as a warning', () => {

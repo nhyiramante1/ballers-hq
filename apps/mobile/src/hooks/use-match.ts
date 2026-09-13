@@ -1,4 +1,4 @@
-import type { AddPlayerInput, ClaimRoleInput, GenerateLineupInput, MatchDetail, RsvpInput, SaveLineupInput, TransferHostInput, ConvertSquadMatchInput } from '@campus-ball/shared/contract';
+import type { AddPlayerInput, ClaimRoleInput, GenerateLineupInput, MatchDetail, RsvpInput, SaveLineupInput, TransferHostInput, ConvertSquadMatchInput, UpdateMatchLineupViewInput } from '@campus-ball/shared/contract';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
@@ -112,6 +112,7 @@ export function useMatch(matchId: string) {
      * chosen rather than assumed.
      */
     convertToInSquad: (input: ConvertSquadMatchInput) => mutate(() => api.convertSquadMatch(matchId, input)),
+    setLineupView: (input: UpdateMatchLineupViewInput) => mutate(() => api.updateMatchLineupView(matchId, input)),
     approveGuest: (playerId: string) => mutate(() => api.approveGuest(matchId, playerId)),
     rejectGuest: (playerId: string) => mutate(() => api.rejectGuest(matchId, playerId)),
     // CB-30. Same `mutate` wrapper as every other write, so a failure lands in `error`

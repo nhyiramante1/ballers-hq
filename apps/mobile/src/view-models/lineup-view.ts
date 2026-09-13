@@ -18,8 +18,24 @@ export type ViewedMatch = {
   squad: { id: string; name: string };
   awaySquad?: { id: string; name: string } | null;
   players: MatchPlayer[];
-  viewer: { canRespondForAwaySquad?: boolean };
+  viewer: {
+    canRespondForAwaySquad?: boolean;
+    viewerSquadId?: string | null;
+    lineupView?: { mode: 'both' | 'ours'; visibleHome: boolean; visibleAway: boolean } | null;
+  };
 };
+
+/**
+ * **Whether this viewer can choose between the two drawings at all — item 10.**
+ *
+ * A choice only exists when there is something to choose between: the opposition must actually be
+ * visible to this viewer. When the other squad keeps its lineup private the server redacts it, and
+ * offering a "show both" control then would promise a view the server will not serve.
+ */
+export function canChooseLineupView(match: ViewedMatch): boolean {
+  const view = match.viewer.lineupView ?? null;
+  return view !== null && view.visibleHome && view.visibleAway;
+}
 
 /**
  * The side the viewer is looking from.
@@ -39,6 +55,12 @@ export function viewedSquadId(match: ViewedMatch, viewerId: string | null): stri
 export function lineupView(match: ViewedMatch, viewerId: string | null): LineupView {
   const away = match.awaySquad ?? null;
   if (away === null) return 'both-sides';
+  /**
+   * **The viewer's own choice comes first, where they have one.** Redaction still decides what is
+   * *possible* — a hidden opponent simply is not in the payload — but when both sides are visible
+   * the reader may still prefer their own.
+   */
+  if (match.viewer.lineupView?.mode === 'ours') return 'own-side-only';
   const shown = viewedSquadId(match, viewerId);
   const otherSideIsPlaced = match.players.some(
     (player) => player.squadId !== null && player.squadId !== shown && player.lineupSlot !== null,

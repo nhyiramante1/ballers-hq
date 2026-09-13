@@ -1,7 +1,14 @@
 import type { MatchPlayer } from '@campus-ball/shared/contract';
 import { describe, expect, it } from 'vitest';
 
-import { editablePlayers, editableTeams, lineupView, ownSidePlayers, viewedSquadId } from './lineup-view';
+import {
+  canChooseLineupView,
+  editablePlayers,
+  editableTeams,
+  lineupView,
+  ownSidePlayers,
+  viewedSquadId,
+} from './lineup-view';
 
 const HOME = 'squad-home';
 const AWAY = 'squad-away';
@@ -209,5 +216,38 @@ describe('what a one-sided editor may show and save', () => {
   it('needs both sides before balance is a rule at all', () => {
     expect(editableTeams(squadMatch, 'h1')).toHaveLength(1);
     expect(editableTeams({ ...squadMatch, awaySquad: null }, 'h1')).toHaveLength(2);
+  });
+});
+
+describe('the viewer’s own view choice', () => {
+  const base = {
+    squad: { id: HOME, name: 'Home FC' },
+    awaySquad: { id: AWAY, name: 'Away FC' },
+    players: [
+      player({ id: 'h1', squadId: HOME, userId: 'h1', lineupSlot: placed }),
+      player({ id: 'a1', squadId: AWAY, userId: 'a1', lineupSlot: placed }),
+    ],
+  };
+  const withView = (mode: 'both' | 'ours', visibleAway = true) => ({
+    ...base,
+    viewer: { canRespondForAwaySquad: false, lineupView: { mode, visibleHome: true, visibleAway } },
+  });
+
+  it('shows one side when the reader has chosen theirs, even though both are visible', () => {
+    expect(lineupView(withView('ours'), 'h1')).toBe('own-side-only');
+  });
+
+  it('shows both when that is the choice', () => {
+    expect(lineupView(withView('both'), 'h1')).toBe('both-sides');
+  });
+
+  /**
+   * A choice needs two things to choose between. When the opponent is hidden the server has
+   * already redacted them, so offering "show both" would promise a view it will not serve.
+   */
+  it('offers no choice when the opposition is not visible', () => {
+    expect(canChooseLineupView(withView('both', false))).toBe(false);
+    expect(canChooseLineupView(withView('both'))).toBe(true);
+    expect(canChooseLineupView({ ...base, viewer: { canRespondForAwaySquad: false } })).toBe(false);
   });
 });

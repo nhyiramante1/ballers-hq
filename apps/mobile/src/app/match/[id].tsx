@@ -22,7 +22,7 @@ import { StatusPill } from '@/components/ui/status-pill';
 import { Spacing } from '@/constants/theme';
 import { MatchupStrip } from '@/components/match/matchup-strip';
 import { invitationBanner, invitationBannerApplies, invitationSide } from '@/view-models/invitation-banner';
-import { lineupView, ownSidePlayers, viewedSquadId } from '@/view-models/lineup-view';
+import { canChooseLineupView, lineupView, ownSidePlayers, viewedSquadId } from '@/view-models/lineup-view';
 import { venueNeedsSaying } from '@/view-models/match-title';
 import { useMatch } from '@/hooks/use-match';
 import { useBlockedIds } from '@/hooks/use-blocked-ids';
@@ -46,7 +46,7 @@ export default function MatchDetailScreen() {
    * from the match payload, so the two cannot disagree about who is blocked.
    */
   const blocked = useBlockedIds();
-  const { match, viewerId, loading, pending, error, refresh, setRsvp, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer, acceptInvitation, declineInvitation, convertToInSquad } = useMatch(matchId);
+  const { match, viewerId, loading, pending, error, refresh, setRsvp, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer, acceptInvitation, declineInvitation, convertToInSquad, setLineupView } = useMatch(matchId);
   // Held here rather than in RsvpControl so that control stays a pure function of props —
   // the mobile test project has no renderer. Declared above the early returns; it is a hook.
   const [handingOff, setHandingOff] = useState(false);
@@ -330,6 +330,29 @@ export default function MatchDetailScreen() {
           the pitch is empty, and an empty half reads as a bug rather than as a wait. So that case
           gets the whole pitch for one side, angled, and says who is missing underneath.
         */}
+        {/*
+          **The view choice — the owner's last item from review 4.**
+
+          Offered only where a choice exists: the opposition must actually be visible to this
+          viewer. When the other squad keeps its lineup private the server redacts it, and a
+          "show both" control would promise a view the server will not serve.
+        */}
+        {canChooseLineupView(match) && (
+          <View style={styles.viewChoice}>
+            <ActionButton
+              label={lineupView(match, viewerId) === 'own-side-only' ? 'Show both squads' : 'Show only ours'}
+              tone="secondary"
+              disabled={pending}
+              onPress={() => {
+                void setLineupView({
+                  mode: lineupView(match, viewerId) === 'own-side-only' ? 'both' : 'ours',
+                  sideSquadId: viewedSquadId(match, viewerId),
+                  expectedPreferenceRevision: match.viewer.lineupPreferenceRevision ?? 0,
+                });
+              }}
+            />
+          </View>
+        )}
         {lineupView(match, viewerId) === 'own-side-only' ? (
           <AngledFormationPitch
             players={ownSidePlayers(match, viewerId)}
@@ -652,6 +675,7 @@ const styles = StyleSheet.create({
   convertChoice: { minHeight: 36, justifyContent: 'center', borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.two },
   heading: { gap: Spacing.two },
   matchup: { borderWidth: 1, borderRadius: 12, padding: Spacing.compact },
+  viewChoice: { alignItems: 'flex-start', paddingBottom: Spacing.one },
   rejoin: { gap: Spacing.one },
   lineupActions: { gap: Spacing.two },
   // Filled with `backgroundSelected` by its callers, not `backgroundElement`: this card sits

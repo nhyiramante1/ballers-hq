@@ -26,10 +26,27 @@ export type BanneredMatch = {
   squad: { id: string; name: string };
   awaySquad?: { id: string; name: string } | null;
   players: MatchPlayer[];
-  viewer: { canRespondForAwaySquad?: boolean };
+  viewer: { canRespondForAwaySquad?: boolean; viewerSquadId?: string | null };
 };
 
+/**
+ * **The server states the side now — item 10 — and that is the whole point.**
+ *
+ * This inferred it, because there was nothing durable to read: `canRespondForAwaySquad` means *may
+ * answer now* and goes false the moment it is used, and an away owner who answers without RSVPing
+ * holds no player row. Between those two, an away controller became an onlooker the instant they
+ * accepted: the own-squad star vanished and the screen spoke about them in the third person.
+ *
+ * `viewerSquadId` is that durable fact. **The inference stays only as a fallback for older
+ * payloads**, which cannot carry the field and must still produce a sensible screen.
+ */
 export function invitationSide(match: BanneredMatch, viewerId: string | null): InvitationSide {
+  const stated = match.viewer.viewerSquadId ?? null;
+  if (stated !== null) {
+    if (stated === match.squad.id) return 'home';
+    if (stated === (match.awaySquad?.id ?? null)) return 'away';
+    return 'onlooker';
+  }
   if (match.viewer.canRespondForAwaySquad === true) return 'away';
   const mine = match.players.find((player) => player.userId === viewerId)?.squadId ?? null;
   if (mine === null) return 'onlooker';
