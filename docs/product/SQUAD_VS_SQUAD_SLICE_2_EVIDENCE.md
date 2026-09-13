@@ -1,7 +1,8 @@
 # Squad versus squad — Slice 2 invitation lifecycle evidence
 
-**Author:** Codex New · **branch:** `codex-new/svs-slice-2-invitation-lifecycle`  
-**Base:** `origin/feature/squad-vs-squad` at `c379987` · **risk:** Sol High
+**Author:** Codex New · **correction author:** Codex OG · **branch:** `codex-og/svs-slice-2-corrections`
+**Base:** `origin/feature/squad-vs-squad` at `c379987` · **implementation risk:** Sol High ·
+**correction reasoning:** Sol Medium by current dispatch
 
 ## Implemented boundary
 
@@ -39,6 +40,29 @@ not regenerated.
 | test collection parity | 211 files, pass |
 | `git diff --check` | pass |
 
+## Held-review corrections
+
+- A suspended away squad now degrades only that list row to `awaySquad: null`; the match and its
+  opponent-response state stay visible to roster members, while direct reads and writes retain the
+  server's `not_found` boundary.
+- Server and mock capability flags consume the same kickoff/cancellation clock boundary as accept,
+  decline, and conversion writes. The mock also applies active-squad guards before visibility and
+  broad-control writes.
+- The parity probe now exercises Slice 2 conversion, response, capability, suspended-opponent list,
+  and direct-read behavior against both implementations.
+- Creation notifies active away controllers, decline notifies home controllers, and cancellation
+  names the represented squad in both its event and push copy. An exclusive controller is inferred;
+  a controller of both squads must send `actingSquadId`, preventing the audit row from guessing.
+
+Correction validation: 3 shared files / 51 tests, the mobile HTTP seam / 27 tests, and 3
+disposable-database files / 46 tests passed; shared, web, and mobile scoped typechecks passed;
+collection parity is exact at 212 files. A combined replay that removed suspended-away isolation,
+closed-state capability gates, active-squad mock refusal, notification wiring, and the dual-side
+choice failed 9 tests across the shared, server, and parity suites before every mutation was
+restored. The worktree dependency junction points at `main`, so database tests and scoped typechecks
+used temporary source aliases for this isolated feature branch; those aliases were removed before
+the checkpoint.
+
 The author did not run the full release suite. The independent Slice 2 reviewer owns the cohesive
 review; the feature milestone merger owns the eventual single full release gate.
 
@@ -60,9 +84,9 @@ error precedence as one cohesive batch. Slice 3 must add side selection to RSVP,
 public guest ingress; side-scoped pending-guest decisions; fixed-side lineup constraints/generation;
 and same-side ratings before product surfaces can ship.
 
-**Next owner:** independent Slice 2 reviewer.  
-**Required reasoning:** Sol High.  
+**Next owner:** Codex Third, independent Slice 2 reviewer.
+**Required reasoning:** Sol High.
 **Immediate action:** review this branch as one invitation-lifecycle boundary, then merge only to
-`feature/squad-vs-squad` if accepted.  
+`feature/squad-vs-squad` if accepted.
 **Following-stage blocker:** Build 18 clearance plus accepted Slice 3; no preview/production writes,
 deployment, or `main` integration before both gates.

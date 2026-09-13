@@ -41,7 +41,14 @@ import { scheduleMatchReminders } from "../qstash/service";
 import { loadHistories, toPlayerSummary } from "../player/service";
 import { ratingWindowIsOpen, scheduledRatingRevealAt } from "../rating/service";
 import { searchSquads } from "../squad/membership";
-import { isLockEffect, notifyLineupFinalized, notifyMatchCreated, notifyMatchLocked } from "../push/match-events";
+import {
+  isLockEffect,
+  notifyLineupFinalized,
+  notifyMatchCreated,
+  notifyMatchLocked,
+  notifySquadMatchDeclined,
+  notifySquadMatchInvited,
+} from "../push/match-events";
 import { bestEffortApnsSender } from "../push/runtime";
 import { loadMatchForUpdate, recordEvent, type DbLike } from "./repository";
 import { loadSquadMatchAuthority } from "./authority";
@@ -335,8 +342,9 @@ async function loadDetail(
   db: Db,
   matchId: string,
   userId: string,
-  now = new Date(),
+  options: { now?: Date; allowUnavailableAwaySquad?: boolean } = {},
 ): Promise<MatchDetail> {
+  const now = options.now ?? new Date();
   const [base] = await db
     // `innerJoin` on squads rather than `leftJoin`: `matches.squad_id` is non-null and
     // foreign-keyed since migration 0001, so a match with no squad row cannot exist. A left
@@ -360,7 +368,7 @@ async function loadDetail(
     .from(matches)
     .where(and(eq(matches.id, matchId), visibleToViewer(db, userId)));
   if (!visible) throw new ApiError("not_found", "Match not found");
-  const authority = await loadSquadMatchAuthority(db, base.match, userId);
+  const authority = await loadSquadMatchAuthority(db, base.match, userId, now);
   const opponentStatus = base.match.awaySquadId === null
     ? null
     : base.match.awaySquadAcceptedAt !== null
@@ -371,7 +379,9 @@ async function loadDetail(
   const [awaySquad] = base.match.awaySquadId === null
     ? []
     : await db.select().from(squads).where(eq(squads.id, base.match.awaySquadId));
-  if (base.match.awaySquadId !== null && (!awaySquad || awaySquad.suspendedAt !== null)) {
+  const awaySquadUnavailable = base.match.awaySquadId !== null &&
+    (!awaySquad || awaySquad.suspendedAt !== null);
+  if (awaySquadUnavailable && !options.allowUnavailableAwaySquad) {
     throw new ApiError("not_found", "Match not found");
   }
 
@@ -528,7 +538,7 @@ async function loadDetail(
       timezone: base.squad.timezone,
       crest: squadCrest(base.squad.crest, base.squad.crestPrimary, base.squad.crestSecondary),
     },
-    awaySquad: awaySquad ? {
+    awaySquad: awaySquad && !awaySquadUnavailable ? {
       id: awaySquad.id,
       name: awaySquad.name,
       timezone: awaySquad.timezone,
@@ -853,7 +863,9 @@ export function createMatchService(db: Db = getDb()): MatchService {
         .orderBy(asc(matches.kickoffAt));
       const visibleRows = excludeDemoMatches(rows);
       return Promise.all([...hostedDrafts, ...visibleRows]
-        .map(async (row) => summary(await loadDetail(db, row.id, userId))));
+        .map(async (row) => summary(await loadDetail(db, row.id, userId, {
+          allowUnavailableAwaySquad: true,
+        }))));
     },
 
     get(matchId, userId) {
@@ -1062,7 +1074,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
           throw error;
         }
       }
-      await notifyMatchCreated(db, bestEffortApnsSender(), id, userId);
+      await notifySquadMatchInvited(db, bestEffortApnsSender(), id, userId);
       return loadDetail(db, id, userId);
     },
 
@@ -1091,6 +1103,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
 
     async declineSquadMatch(matchId, userId) {
       await writeOpponentResponse(db, { matchId, userId, response: "declined" });
+      await notifySquadMatchDeclined(db, bestEffortApnsSender(), matchId, userId);
       return loadDetail(db, matchId, userId);
     },
 

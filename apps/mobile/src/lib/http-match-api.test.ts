@@ -82,6 +82,21 @@ describe('createHttpMatchApi', () => {
     );
   });
 
+  it('sends the represented squad when a dual controller cancels', async () => {
+    const match = createFixtureState().matches[0];
+    if (!match) throw new Error('Missing match fixture');
+    const input = { actingSquadId: match.squad.id };
+    const fetcher = vi.fn(async () => Response.json({ ...match, status: 'cancelled' }));
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+
+    await api.cancelMatch(match.id, input);
+
+    expect(fetcher).toHaveBeenCalledWith(
+      `https://ball.example/api/matches/${match.id}/cancel`,
+      expect.objectContaining({ method: 'POST', body: JSON.stringify(input) }),
+    );
+  });
+
   it('forwards the selected squad when calling ball', async () => {
     const match = createFixtureState().matches[0];
     if (!match) throw new Error('Missing match fixture');

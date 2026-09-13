@@ -95,6 +95,8 @@ export async function addPlayer(
         awaySquadAcceptedAt: matches.awaySquadAcceptedAt,
         awaySquadDeclinedAt: matches.awaySquadDeclinedAt,
         lockedAt: matches.lockedAt,
+        cancelledAt: matches.cancelledAt,
+        kickoffAt: matches.kickoffAt,
       })
       .from(matches)
       .where(eq(matches.id, args.matchId));
