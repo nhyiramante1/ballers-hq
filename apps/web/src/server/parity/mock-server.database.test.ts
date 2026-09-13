@@ -664,6 +664,41 @@ describe("mock/server parity probe for historically divergent operations", () =>
     );
   });
 
+  it("Slice 3: approving a guest refreshes an uneven provisional lineup within fixed sides", async () => {
+    const { state, match, home } = squadWorld();
+    const guest = { ...first(match.players, "provisional guest template"),
+      id: "90000000-0000-4000-8000-000000000032", userId: null,
+      source: "web_guest" as const, displayName: "Provisional guest",
+      squadId: home.id, isVerified: false, team: null, lineupSlot: null };
+    match.players.push(guest);
+    await seedServer(state, match);
+    const mock = createMockApi(state);
+    const initial = await mock.generateLineup(match.id, { expectedRevision: 0 });
+    await generateLineup(harness.db, { matchId: match.id, hostId: state.currentUserId,
+      input: { expectedRevision: 0 }, now: NOW }, null);
+    expect(initial.players.find((row) => row.id === guest.id)?.team).toBeNull();
+    await mock.approveGuest(match.id, guest.id);
+    await approveGuest(harness.db, { matchId: match.id, playerId: guest.id,
+      hostId: state.currentUserId, now: NOW });
+    const actual = await mock.getMatch(match.id);
+    const stored = await createMatchService(harness.db).get(match.id, state.currentUserId);
+    const assignment = (detail: MatchDetail) => detail.players.map((row) => ({
+      id: row.id, side: row.squadId, team: row.team, slot: row.lineupSlot,
+    })).sort((a, b) => a.id.localeCompare(b.id));
+    expect(assignment(actual)).toEqual(assignment(stored));
+    for (const detail of [actual, stored]) {
+      expect(detail.lockedAt).toBeNull();
+      expect(detail.lineup.revision).toBeGreaterThan(initial.lineup.revision);
+      expect(detail.lineup.isStale).toBe(false);
+      expect(detail.players.find((row) => row.id === guest.id)).toMatchObject({
+        squadId: home.id, isVerified: true, team: "a",
+      });
+      expect(detail.players.filter((row) => row.team === "a")).toHaveLength(4);
+      expect(detail.players.filter((row) => row.team === "b")).toHaveLength(3);
+      expect(detail.players.every((row) => row.team === (row.squadId === home.id ? "a" : "b"))).toBe(true);
+    }
+  });
+
   it("Slice 3: rating permits a checked-in teammate but refuses a checked-in opponent", async () => {
     const { state, match, home, away } = squadWorld(true);
     const rater = first(match.players, "rater");

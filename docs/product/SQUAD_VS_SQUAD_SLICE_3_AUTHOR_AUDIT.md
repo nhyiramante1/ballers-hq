@@ -1,5 +1,34 @@
 # Slice 3 author audit — checkpoint, not definition-of-done sign-off
 
+## Continued author evidence after `2e8417f`
+
+Current main `ee7e850` spot-checks the lookup correction; it does not make this
+unfinished audit an acceptance. No takeover or new Codex New assignment was found.
+
+| Design rule | Individual mutation | Named test / observed red |
+|---|---|---|
+| Rating uses persisted played sides, not an opposing participant | Disable only mock rater/ratee side refusal | **rating permits a checked-in teammate but refuses a checked-in opponent**: 1 unexpected-success failure |
+| Same server rating boundary | Disable only server rater/ratee side refusal | Same parity case: 1 unexpected-success failure |
+| Guest approval refreshes an automatic provisional fixed-side lineup | Disable only mock `updated` stale-refresh branch | **approving a guest refreshes an uneven provisional lineup within fixed sides**: 1 assignment mismatch |
+| Same server composition boundary | Make only `refreshProvisionalAutomaticLineup` return null at its guard | Same parity case: 1 assignment mismatch |
+
+The rating case moves the rater's current membership to away before seeding while
+keeping its played side home. The provisional case first proves the guest is unverified
+and unassigned, then approves it and compares all persisted sides/teams/slots. Both
+implementations stay unlocked, advance revision, clear staleness and retain uneven
+home 4 / away 3 counts. This is test-only coverage in the existing parity file.
+
+All four probes were restored. Clean branch-local parity plus unchanged Build 18
+guard: **2 files / 50 tests pass**. Scoped branch-local web typecheck and diff hygiene
+pass. Temporary configs removed before push; no production sources remain changed,
+no full release run or installation occurred.
+
+Still outstanding: exhaustive ingress/decision rule removal evidence, confirmed-side
+immutability after membership changes, host authority/succession partitions, automatic
+lock and independent position partition mutations, invitation cleanup traceability,
+and guest notification dispatch composition. Existing earlier reds are retained below;
+they do not establish every subrule in these groups. No intermediate review requested.
+
 ## Held-review correction checkpoint
 
 Dispatch main `198241d`; independent HOLD `2c138e9` against `9652eb2`.
