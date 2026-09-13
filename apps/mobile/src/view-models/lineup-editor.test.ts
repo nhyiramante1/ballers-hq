@@ -1,11 +1,13 @@
 import type { LineupAssignment } from '@campus-ball/shared/contract';
 import { lineupMarkerX, lineupMarkerY } from '@campus-ball/shared/lineup';
+import { projectedMarkerPoint } from './angled-pitch';
 import { describe, expect, it } from 'vitest';
 
 import {
   dragGhostPoint,
   lineupDropPlacement,
   editorDropSlot,
+  lineupEditorState,
   lineupDropSlot,
   lineupInsertionAnchorPlayerId,
   lineupInsertionMarkerX,
@@ -380,5 +382,78 @@ describe('the drop marker and the goalkeeper rule cannot disagree', () => {
         expect(slot?.xPercent).toBe(lineupMarkerX(landed, row.length, position));
       }
     }
+  });
+});
+
+describe('lineupEditorState — the three mutations that got through', () => {
+  const MID_A = { team: 'a', position: 'mid' } as const;
+
+  const bothSides = [
+    { playerId: 'h1', team: 'a', slot: { position: 'gk', ordinal: 1 } },
+    { playerId: 'h2', team: 'a', slot: { position: 'mid', ordinal: 1 } },
+    { playerId: 'h3', team: 'a', slot: { position: 'def', ordinal: 1 } },
+    { playerId: 'h4', team: 'a', slot: { position: 'fwd', ordinal: 1 } },
+    { playerId: 'h5', team: 'a', slot: { position: 'mid', ordinal: 2 } },
+    { playerId: 'a1', team: 'b', slot: { position: 'gk', ordinal: 1 } },
+    { playerId: 'a2', team: 'b', slot: { position: 'mid', ordinal: 1 } },
+    { playerId: 'a3', team: 'b', slot: { position: 'def', ordinal: 1 } },
+  ] satisfies LineupAssignment[];
+
+  const ask = (over: Partial<Parameters<typeof lineupEditorState>[0]> = {}) => lineupEditorState({
+    editable: ['a'],
+    assignments: bothSides,
+    complete: true,
+    balanced: false,
+    angled: true,
+    hovered: { target: MID_A, insertionIndex: 0, surface: 'pitch' },
+    playerInHand: 'h9',
+    project: projectedMarkerPoint,
+    ...over,
+  });
+
+  /**
+   * **Mutation 2, which passed 4 files / 57 tests.** Sending the full roster back to the pitch made
+   * placed opponent markers visible and interactive again on a pitch claiming one side.
+   */
+  it('draws only the editable side, and still submits the opponent', () => {
+    const state = ask();
+    expect(state.shownPlayers).toEqual(['h1', 'h2', 'h3', 'h4', 'h5']);
+    expect(state.submittedPlayers).toContain('a1');
+    expect(state.submittedPlayers).toHaveLength(8);
+  });
+
+  /**
+   * **Mutation 3, which passed 2 files / 46 tests.** `saveReady = complete && balanced` disables a
+   * valid uneven fixed-side lineup and tells a controller to rebalance teams they cannot move a
+   * player between. 5-v-3 here, deliberately unbalanced.
+   */
+  it('enables Save on an uneven fixed side, and still requires balance when both sides are owned', () => {
+    expect(ask().saveReady).toBe(true);
+    expect(ask({ editable: ['a', 'b'] }).saveReady).toBe(false);
+    expect(ask({ editable: ['a', 'b'], balanced: true }).saveReady).toBe(true);
+  });
+
+  /**
+   * **Mutation 1, which passed 4 files / 43 tests.** The hover shirt drawn from flat coordinates
+   * while bands and markers were projected stopped marking where the drop would land.
+   */
+  it('draws the hover shirt where the projection puts it, not where the flat rule does', () => {
+    const projected = ask().dropPoint;
+    const flat = ask({ angled: false }).dropPoint;
+    expect(projected).not.toBeNull();
+    expect(flat).not.toBeNull();
+    expect(projected!.yPercent).not.toBeCloseTo(flat!.yPercent, 1);
+    expect(projected).toEqual(
+      projectedMarkerPoint({ xPercent: flat!.xPercent, yPercent: flat!.yPercent }, 'a', true),
+    );
+  });
+
+  it('draws no shirt with nobody in hand', () => {
+    expect(ask({ playerInHand: null }).dropPoint).toBeNull();
+  });
+
+  it('draws no shirt while the finger is over a team section', () => {
+    expect(ask({ hovered: { target: MID_A, insertionIndex: 0, surface: 'section' } }).dropPoint)
+      .toBeNull();
   });
 });

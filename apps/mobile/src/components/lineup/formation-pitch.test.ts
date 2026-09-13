@@ -53,6 +53,16 @@ describe('FormationPitch editing layers', () => {
     const pendingLayers = Children.toArray(pending.props.children).length;
     expect(pendingLayers - editingLayers).toBe(1);
     expect(editingLayers).toBeGreaterThan(0);
+
+    /*
+      **And the extra layer has to say something.** The relative assertion above survives replacing
+      the pending message with an empty `View` — Codex Third replayed exactly that and it passed
+      4/4. A layer count cannot tell a message from a blank box, so the words are asserted too.
+    */
+    const pendingText = JSON.stringify(pending, (key, value) => (key === '_owner' ? undefined : value));
+    const editingText = JSON.stringify(editing, (key, value) => (key === '_owner' ? undefined : value));
+    expect(pendingText).toContain('Lineup not ready');
+    expect(editingText).not.toContain('Lineup not ready');
   });
 
   it('keeps tactical-zone hit targets behind directly interactive player markers', () => {

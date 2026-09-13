@@ -28,6 +28,7 @@ import {
   lineupDropPlacement,
   lineupInsertionAnchorPlayerId,
   editorDropSlot,
+  lineupEditorState,
   lineupTargetKey,
   lineupTargetKeyAt,
   normalizeLineupAssignments,
@@ -227,12 +228,25 @@ export default function LineupEditorScreen() {
    * **Their assignments are not discarded** — `preview` still carries them into the save payload;
    * they are simply not drawn on, or offered by, this pitch.
    */
-  const shownPlayers = useMemo(
-    () => preview.filter((player) => player.team === null || editable.includes(player.team)),
-    [preview, editable],
-  );
   const teamCounts = teams.map((team) => assignments?.filter((assignment) => assignment.team === team).length ?? 0);
   const balanced = Math.abs((teamCounts[0] ?? 0) - (teamCounts[1] ?? 0)) <= 1;
+
+  const editorState = lineupEditorState({
+    editable,
+    assignments,
+    complete,
+    balanced,
+    angled,
+    hovered: hoveredPlacement,
+    playerInHand: draggingPlayerId ?? selectedPlayerId,
+    project: projectedMarkerPoint,
+  });
+  const shownIds = new Set(editorState.shownPlayers);
+  const shownPlayers = useMemo(
+    () => preview.filter((player) => player.team === null || shownIds.has(player.id)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [preview, editorState.shownPlayers.join(',')],
+  );
   /**
    * **CV-168. The screen has to stop calling its least-bad attempt "balanced" without saying so.**
    *
@@ -267,14 +281,7 @@ export default function LineupEditorScreen() {
   const unevenNote = strength === null || teamColours === null
     ? null
     : unevenSidesNote(strength, (team) => TEAM_COLOUR_STYLE[teamColours[team]].label);
-  /**
-   * **Balance is an ordinary-match rule — Codex Third's P1.**
-   *
-   * Fixed squad sides deliberately bypass the server's team-size balance check: a squad brings who
-   * it brings. A valid 5-v-3 squad lineup was therefore disabling Save and telling a controller to
-   * rebalance teams **they are not permitted to move a player between.**
-   */
-  const saveReady = complete && (editable.length > 1 ? balanced : true);
+  const saveReady = editorState.saveReady;
 
   function placePlayer(playerId: string, target: Target, insertionIndex?: number) {
     if (!assignments) return;
@@ -613,7 +620,7 @@ export default function LineupEditorScreen() {
                * drop would land — the exact drift CV-184's shared placement helper exists to
                * prevent, reintroduced in a second dimension.
                */
-              const shown = projectedMarkerPoint(dropSlot, dropSlot.target.team, angled);
+              const shown = editorState.dropPoint ?? projectedMarkerPoint(dropSlot, dropSlot.target.team, angled);
               return (
                 <View
                   pointerEvents="none"

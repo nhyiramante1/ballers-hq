@@ -280,3 +280,70 @@ export function editorDropSlot(state: {
     { target: hoveredPlacement.target, insertionIndex: hoveredPlacement.insertionIndex },
   );
 }
+
+export type LineupEditorState = {
+  /** The teams whose bands are mounted and whose players may be moved. */
+  editable: readonly ('a' | 'b')[];
+  /** Drawn on the pitch and offered for interaction. */
+  shownPlayers: LineupAssignment['playerId'][];
+  /** Every assignment that must still reach the server, opponent placements included. */
+  submittedPlayers: LineupAssignment['playerId'][];
+  /** Whether Save may be pressed. */
+  saveReady: boolean;
+  /** Where the hover shirt is drawn, in the same coordinates the final marker uses. */
+  dropPoint: { xPercent: number; yPercent: number; scale: number } | null;
+};
+
+/**
+ * **What the lineup editor decides, in one place a test can reach — Codex Third's P1, twice.**
+ *
+ * The rules were right and the screen stopped consuming them, and nothing caught it: three reviewer
+ * mutations against corrected code stayed green because the tests called `editableTeams` and then
+ * **restated the screen's rule inside the test** rather than exercising it. Testing a rule in
+ * isolation cannot detect whether the screen still asks.
+ *
+ * So the screen now asks this, and this is what the tests exercise. The three mutations it must
+ * catch, named because they are the ones that got through:
+ *
+ * 1. the hover shirt drawn from flat coordinates while the markers are projected;
+ * 2. the full roster sent to the pitch, making opponent markers visible and draggable again;
+ * 3. `saveReady` gated on balance for a fixed side, which disables a valid uneven squad lineup.
+ */
+export function lineupEditorState(input: {
+  editable: readonly ('a' | 'b')[];
+  assignments: LineupAssignment[] | null;
+  complete: boolean;
+  balanced: boolean;
+  angled: boolean;
+  hovered: { target: LineupTarget; insertionIndex: number; surface: 'pitch' | 'section' } | null;
+  playerInHand: string | null;
+  project: (point: { xPercent: number; yPercent: number }, team: 'a' | 'b', angled: boolean)
+  => { xPercent: number; yPercent: number; scale: number };
+}): LineupEditorState {
+  const assignments = input.assignments ?? [];
+  const shown = assignments.filter((assignment) => input.editable.includes(assignment.team));
+  const slot = lineupEditorDropSlot(input);
+  return {
+    editable: input.editable,
+    shownPlayers: shown.map((assignment) => assignment.playerId),
+    submittedPlayers: assignments.map((assignment) => assignment.playerId),
+    /** Balance is an ordinary-match rule; a squad brings who it brings. */
+    saveReady: input.complete && (input.editable.length > 1 ? input.balanced : true),
+    dropPoint: slot === null
+      ? null
+      : input.project(slot, slot.target.team, input.angled),
+  };
+}
+
+function lineupEditorDropSlot(input: {
+  assignments: LineupAssignment[] | null;
+  playerInHand: string | null;
+  hovered: { target: LineupTarget; insertionIndex: number; surface: 'pitch' | 'section' } | null;
+}) {
+  return editorDropSlot({
+    assignments: input.assignments,
+    draggingPlayerId: input.playerInHand,
+    selectedPlayerId: null,
+    hoveredPlacement: input.hovered,
+  });
+}

@@ -336,7 +336,14 @@ export default function MatchDetailScreen() {
             squadName={viewedSquadId(match, viewerId) === match.squad.id
               ? match.squad.name
               : match.awaySquad?.name ?? match.squad.name}
-            colour={match.lineup.teamColours.a}
+            /*
+              The viewed side's own shirt. This passed `a` unconditionally, so an away viewer saw
+              their own squad wearing the home colour — the same one-sided assumption that collapsed
+              the away geometry, in a second place.
+            */
+            colour={viewedSquadId(match, viewerId) === match.squad.id
+              ? match.lineup.teamColours.a
+              : match.lineup.teamColours.b}
             viewerId={viewerId}
           />
         ) : (
