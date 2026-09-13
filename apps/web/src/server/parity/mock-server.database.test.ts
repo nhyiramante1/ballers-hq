@@ -17,13 +17,15 @@ import {
   type MockState,
 } from "@campus-ball/shared/mock";
 import type { MatchDetail } from "@campus-ball/shared";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { eq } from "drizzle-orm";
 
 import { createMatchService } from "../match/service";
 import { blockUser, listUserBlocks } from "../moderation/service";
 import { createPlayerService } from "../player/service";
 import { submitRating } from "../rating/service";
 import { listMySquads, searchSquads } from "../squad/membership";
+import { generateLineup, saveLineup } from "../lineup/service";
 
 const NOW = new Date("2026-09-11T18:00:00.000Z");
 const MISSING_PLAYER_ID = "90000000-0000-4000-8000-000000000001";
@@ -78,6 +80,7 @@ describe("mock/server parity probe for historically divergent operations", () =>
   });
 
   afterAll(async () => harness?.close());
+  afterEach(() => vi.useRealTimers());
 
   async function seedServer(state: MockState, match: MatchDetail): Promise<void> {
     await harness.db.insert(users).values(state.players.map((player, index) => ({
@@ -378,6 +381,97 @@ describe("mock/server parity probe for historically divergent operations", () =>
     expect(await captureError(() => mock.declineSquadMatch(match.id))).toEqual(
       await captureError(() => server.declineSquadMatch(match.id, controller.id)),
     );
+  });
+
+  it.each(["home", "away"] as const)("Slice 2: %s suspension refuses generation and save before stale-revision checks", async (side) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    const state = createReviewFixtureState(NOW);
+    const match = fillingMatch(state);
+    const home = state.squads.find((squad) => squad.id === match.squad.id);
+    const away = state.squads.find((squad) => squad.id !== match.squad.id);
+    if (!home || !away) throw new Error("Parity fixture needs both squads");
+    state.currentUserId = match.hostId;
+    match.awaySquad = { id: away.id, name: away.name, timezone: away.timezone, crest: away.crest };
+    match.opponentResponse = { status: "accepted", respondedAt: NOW.toISOString() };
+    match.kickoffAt = new Date(NOW.getTime() + 3 * 60 * 60_000).toISOString();
+    match.lockedAt = null;
+    match.lineup = { ...match.lineup, revision: 0, generatedAt: null, updatedAt: null, generated: false, isStale: false };
+    match.players = match.players.filter((row) => row.userId !== null).slice(0, 4).map((row) => ({
+      ...row, rsvp: "in" as const, isVerified: true, team: null, lineupSlot: null,
+    }));
+    await seedServer(state, match);
+    const activeMock = createMockApi(state);
+    const generated = await activeMock.generateLineup(match.id, { expectedRevision: 0 });
+    expect(await generateLineup(harness.db, {
+      matchId: match.id, hostId: state.currentUserId, input: { expectedRevision: 0 }, now: NOW,
+    }, null)).toBe(generated.lineup.revision);
+    const assignments = generated.players.flatMap((row) => row.team && row.lineupSlot
+      ? [{ playerId: row.id, team: row.team, slot: row.lineupSlot }] : []);
+    const validInput = { expectedRevision: generated.lineup.revision, assignments };
+    const saved = await activeMock.saveLineup(match.id, validInput);
+    expect(await saveLineup(harness.db, {
+      matchId: match.id, hostId: state.currentUserId, input: validInput, now: NOW,
+    }, null)).toBe(saved.lineup.revision);
+    Object.assign(match, saved);
+    const suspended = side === "home" ? home : away;
+    suspended.suspendedAt = NOW.toISOString();
+    await harness.db.update(squads).set({ suspendedAt: NOW }).where(eq(squads.id, suspended.id));
+    const beforeRows = await harness.db.select().from(matchPlayers).where(eq(matchPlayers.matchId, match.id));
+    const [beforeMatch] = await harness.db.select().from(matches).where(eq(matches.id, match.id));
+    const mock = createMockApi(state);
+    const closedGeneration = { expectedRevision: 999 };
+    const closedSave = { expectedRevision: 999, assignments: [] };
+    for (const [mockRun, serverRun] of [
+      [
+        () => mock.generateLineup(match.id, closedGeneration),
+        () => generateLineup(harness.db, { matchId: match.id, hostId: state.currentUserId, input: closedGeneration, now: NOW }, null),
+      ],
+      [
+        () => mock.saveLineup(match.id, closedSave),
+        () => saveLineup(harness.db, { matchId: match.id, hostId: state.currentUserId, input: closedSave, now: NOW }, null),
+      ],
+    ] as const) {
+      const mockError = await captureError(mockRun);
+      const serverError = await captureError(serverRun);
+      expect(mockError).toEqual({ code: "not_found", message: "Match not found" });
+      expect(serverError).toEqual(mockError);
+    }
+    expect(await harness.db.select().from(matchPlayers).where(eq(matchPlayers.matchId, match.id))).toEqual(beforeRows);
+    expect((await harness.db.select().from(matches).where(eq(matches.id, match.id)))[0]).toEqual(beforeMatch);
+  });
+
+  it("Slice 2: suspended-away acceptance and decline refuse before modifying the pending invitation", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    const state = createReviewFixtureState(NOW);
+    const match = fillingMatch(state);
+    const home = state.squads.find((squad) => squad.id === match.squad.id);
+    const away = state.squads.find((squad) => squad.id !== match.squad.id);
+    const controller = state.players[2];
+    if (!home || !away || !controller) throw new Error("Parity fixture needs an away controller");
+    home.memberIds = home.memberIds.filter((id) => id !== controller.id);
+    if (!away.memberIds.includes(controller.id)) away.memberIds.push(controller.id);
+    away.memberRoles = { ...away.memberRoles, [controller.id]: "manager" };
+    state.currentUserId = controller.id;
+    away.suspendedAt = NOW.toISOString();
+    match.awaySquad = { id: away.id, name: away.name, timezone: away.timezone, crest: away.crest };
+    match.opponentResponse = { status: "pending", respondedAt: null };
+    match.kickoffAt = new Date(NOW.getTime() + 3 * 60 * 60_000).toISOString();
+    await seedServer(state, match);
+    const mock = createMockApi(state);
+    const server = createMatchService(harness.db);
+    for (const [mockRun, serverRun] of [
+      [() => mock.acceptSquadMatch(match.id), () => server.acceptSquadMatch(match.id, controller.id)],
+      [() => mock.declineSquadMatch(match.id), () => server.declineSquadMatch(match.id, controller.id)],
+    ] as const) {
+      const mockError = await captureError(mockRun);
+      const serverError = await captureError(serverRun);
+      expect(mockError).toEqual({ code: "not_found", message: "Match not found" });
+      expect(serverError).toEqual(mockError);
+    }
+    const [stored] = await harness.db.select().from(matches).where(eq(matches.id, match.id));
+    expect(stored).toMatchObject({ awaySquadAcceptedAt: null, awaySquadDeclinedAt: null });
   });
 
   it("Slice 2: a suspended opponent degrades the list row but closes direct access", async () => {
