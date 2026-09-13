@@ -16,6 +16,7 @@ import {
   STAR_CHOICES,
   canRateMatch,
   rateableTeammates,
+  ratingEmptyNotice,
   ratingsAlreadyGiven,
   ratingStoredNotice,
   starRefusal,
@@ -186,10 +187,10 @@ export default function RateMatchScreen() {
       {error && <ThemedText themeColor="warning">{error}</ThemedText>}
 
       {teammates.length === 0 ? (
-        /* You checked in and nobody else did. Saying so is better than an empty screen that
-           looks like a loading failure. */
+        /* One generic message also covers a private opt-out or block without disclosing which
+           relationship made a checked-in opponent unavailable. */
         <ThemedText themeColor="textSecondary">
-          Nobody else checked in to this match, so there is nobody to rate.
+          {ratingEmptyNotice(detail, viewerUserId)}
         </ThemedText>
       ) : teammates.map((player) => {
         /**

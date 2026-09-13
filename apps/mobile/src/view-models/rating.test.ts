@@ -6,6 +6,7 @@ import {
   canStepStars,
   matchAwaitingRating,
   rateableTeammates,
+  ratingEmptyNotice,
   ratingMark,
   starRefusal,
   starsAsTenScale,
@@ -19,6 +20,7 @@ const player = (overrides: Partial<MatchPlayer> & { id: string }): MatchPlayer =
     userId: `user-${overrides.id}`,
     displayName: overrides.id,
     checkedInAt: '2026-08-16T19:00:00.000Z',
+    showAsRatingCandidateToViewer: true,
     ...overrides,
   } as unknown as MatchPlayer);
 
@@ -77,6 +79,15 @@ describe('rateableTeammates', () => {
     expect(list).toEqual([]);
   });
 
+  it('trusts the private server projection instead of offering an unavailable opponent', () => {
+    const list = rateableTeammates(detail([
+      player({ id: 'available' }),
+      player({ id: 'private', showAsRatingCandidateToViewer: false }),
+    ]), 'user-me');
+
+    expect(list.map((entry) => entry.id)).toEqual(['available']);
+  });
+
   /**
    * The case the screen has to have copy for: you checked in and nobody else did. Returning a
    * list rather than filtering inside the component is what makes this assertable at all.
@@ -88,6 +99,17 @@ describe('rateableTeammates', () => {
     );
 
     expect(list).toEqual([]);
+  });
+});
+
+describe('ratingEmptyNotice', () => {
+  it('distinguishes nobody checked in from a generic unavailable result without naming why', () => {
+    expect(ratingEmptyNotice(detail([player({ id: 'me' })]), 'user-me'))
+      .toBe('Nobody else checked in to this match.');
+    expect(ratingEmptyNotice(detail([
+      player({ id: 'me' }),
+      player({ id: 'opponent', showAsRatingCandidateToViewer: false }),
+    ]), 'user-me')).toBe('No players are available to rate.');
   });
 });
 

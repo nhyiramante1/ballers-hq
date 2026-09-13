@@ -82,6 +82,7 @@ export async function submitRating(
     const loaded = await loadMatchForUpdate(tx, args.matchId);
     const [match] = await tx.select({
       ratingsRevealAt: matches.ratingsRevealAt,
+      homeSquadId: matches.squadId,
       awaySquadId: matches.awaySquadId,
     }).from(matches).where(eq(matches.id, args.matchId));
     if (!match) throw new ApiError("not_found", "Match not found");
@@ -116,19 +117,30 @@ export async function submitRating(
     ));
     if (!ratee) throw new ApiError("not_found", "Player not found");
     let accountBacked = false;
+    let rateeAllowsCrossSquadRatings = false;
     if (ratee.userId !== null && ratee.userId !== args.raterId) {
       const lockedProfiles = await lockRatingInteraction(tx, args.raterId, ratee.userId);
       if (lockedProfiles.size === 2) {
         const accountRows = await tx.select({ userId: accounts.userId }).from(accounts)
           .where(inArray(accounts.userId, [args.raterId, ratee.userId]));
         accountBacked = new Set(accountRows.map((row) => row.userId)).size === 2;
+        const [rateePreference] = await tx.select({
+          allowCrossSquadRatings: profiles.allowCrossSquadRatings,
+        }).from(profiles).where(eq(profiles.userId, ratee.userId));
+        rateeAllowsCrossSquadRatings = rateePreference?.allowCrossSquadRatings ?? false;
       }
     }
     const blocked = ratee.userId !== null && ratee.userId !== args.raterId &&
       await usersBlockEachOther(tx, args.raterId, ratee.userId);
     const eligibleRater = accountBacked ? rater : { ...rater, userId: null };
     const eligibleRatee = accountBacked ? ratee : { ...ratee, userId: null };
-    if (!canRate(eligibleRater, eligibleRatee, { windowOpen, blocked })) {
+    if (!canRate(eligibleRater, eligibleRatee, {
+      windowOpen,
+      blocked,
+      homeSquadId: match.homeSquadId,
+      awaySquadId: match.awaySquadId,
+      rateeAllowsCrossSquadRatings,
+    })) {
       // Existing clients keep useful local explanations while a block stays deliberately generic.
       if (!ratee.userId || ratee.checkedInAt === null) {
         throw new ApiError("forbidden", "Only a checked-in member may be rated");
@@ -137,12 +149,6 @@ export async function submitRating(
         throw new ApiError("forbidden", "You cannot rate yourself");
       }
       throw new ApiError("forbidden", "This interaction is not available");
-    }
-    if (
-      match.awaySquadId !== null &&
-      (rater.squadId === null || ratee.squadId === null || rater.squadId !== ratee.squadId)
-    ) {
-      throw new ApiError("forbidden", "Squad match ratings stay within the player's persisted side");
     }
     const rateeId = ratee.userId;
     if (!rateeId) throw new Error("Rating eligibility admitted an accountless player");

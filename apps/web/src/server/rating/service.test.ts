@@ -86,6 +86,11 @@ describe("rating-interaction serialization", () => {
     before(
       submissionSource,
       "await lockRatingInteraction",
+      "allowCrossSquadRatings: profiles.allowCrossSquadRatings",
+    );
+    before(
+      submissionSource,
+      "allowCrossSquadRatings: profiles.allowCrossSquadRatings",
       "await usersBlockEachOther",
     );
     before(submissionSource, "db.transaction", "const now = args.now ?? new Date()");

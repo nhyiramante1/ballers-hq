@@ -23,6 +23,33 @@ function completedWithCheckedInPeers() {
   return { seed, match, rater, ratee };
 }
 
+function completedSquadMatch() {
+  const world = completedWithCheckedInPeers();
+  const home = world.seed.squads[0];
+  const rateeUserId = world.ratee.userId;
+  if (!home || !rateeUserId) throw new Error("Missing squad rating fixtures");
+  const away = {
+    ...home,
+    id: "60000000-0000-4000-8000-000000000099",
+    name: "Rating Visitors",
+    handle: "rating-visitors",
+    createdBy: rateeUserId,
+    memberIds: [rateeUserId],
+    memberRoles: {},
+  };
+  world.seed.squads.push(away);
+  world.match.awaySquad = {
+    id: away.id,
+    name: away.name,
+    crest: away.crest,
+    timezone: away.timezone,
+  };
+  world.match.opponentResponse = { status: "accepted", respondedAt: world.match.kickoffAt };
+  for (const player of world.match.players) player.squadId = world.match.squad.id;
+  world.ratee.squadId = away.id;
+  return world;
+}
+
 describe("ratePlayer", () => {
   it("stores one optional peer rating and maps stars to the engine scale", async () => {
     const { seed, match, ratee } = completedWithCheckedInPeers();
@@ -53,6 +80,40 @@ describe("ratePlayer", () => {
 
     expect(api.listRatings()).toHaveLength(1);
     expect(api.listRatings()[0]).toMatchObject({ stars: 4, overall: 86.75 });
+  });
+
+  it("defaults an opponent to hidden and refused, then projects and accepts the ratee opt-in", async () => {
+    const { seed, match, ratee } = completedSquadMatch();
+    const api = createMockApi(seed);
+
+    expect((await api.getMatch(match.id)).players.find((player) => player.id === ratee.id)
+      ?.showAsRatingCandidateToViewer).toBe(false);
+    await expectCode(api.ratePlayer(match.id, ratee.id, { stars: 4 }), "forbidden");
+
+    const rateeProfile = seed.players.find((player) => player.id === ratee.userId);
+    if (!rateeProfile) throw new Error("Missing ratee profile");
+    rateeProfile.allowCrossSquadRatings = true;
+    const optedInApi = createMockApi(seed);
+    expect((await optedInApi.getMatch(match.id)).players.find((player) => player.id === ratee.id)
+      ?.showAsRatingCandidateToViewer).toBe(true);
+    await expect(optedInApi.ratePlayer(match.id, ratee.id, { stars: 4 }))
+      .resolves.toMatchObject({ playerId: ratee.id });
+  });
+
+  it("consults the receiving player's consent and lets either block override an opt-in", async () => {
+    const { seed, match, ratee } = completedSquadMatch();
+    const viewerProfile = seed.players.find((player) => player.id === seed.currentUserId);
+    const rateeProfile = seed.players.find((player) => player.id === ratee.userId);
+    if (!viewerProfile || !rateeProfile || !ratee.userId) throw new Error("Missing rating profiles");
+    viewerProfile.allowCrossSquadRatings = true;
+
+    await expectCode(createMockApi(seed).ratePlayer(match.id, ratee.id, { stars: 4 }), "forbidden");
+
+    rateeProfile.allowCrossSquadRatings = true;
+    const blockedApi = createMockApi(seed, { blockedByUserIds: [ratee.userId] });
+    expect((await blockedApi.getMatch(match.id)).players.find((player) => player.id === ratee.id)
+      ?.showAsRatingCandidateToViewer).toBe(false);
+    await expectCode(blockedApi.ratePlayer(match.id, ratee.id, { stars: 4 }), "forbidden");
   });
 
   it("advertises the window only to a checked-in player on a completed match", async () => {

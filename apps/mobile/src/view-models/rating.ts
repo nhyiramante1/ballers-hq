@@ -86,9 +86,24 @@ export function rateableTeammates(
   viewerUserId: string | null,
 ): MatchPlayer[] {
   return detail.players.filter((player) =>
+    player.showAsRatingCandidateToViewer === true &&
     player.checkedInAt !== null &&
     player.userId !== null &&
     player.userId !== viewerUserId);
+}
+
+/** Empty copy without disclosing whether an opponent opted out or a block exists. */
+export function ratingEmptyNotice(
+  detail: MatchDetail,
+  viewerUserId: string | null,
+): string {
+  const anotherCheckedInAccount = detail.players.some((player) =>
+    player.checkedInAt !== null &&
+    player.userId !== null &&
+    player.userId !== viewerUserId);
+  return anotherCheckedInAccount
+    ? "No players are available to rate."
+    : "Nobody else checked in to this match.";
 }
 
 /**

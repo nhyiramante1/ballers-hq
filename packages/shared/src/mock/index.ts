@@ -61,6 +61,7 @@ import {
   engineScoreToRatingStars,
   ratingStarsToEngineScore,
   receivedRatingResult,
+  showAsRatingCandidateToViewer,
 } from "../rating";
 import {
   LEGACY_SQUAD_HANDLE,
@@ -796,10 +797,39 @@ export function createMockApi(
   }
 
   function detailForCurrentViewer(match: MatchDetail): MatchDetail {
-    const players = match.players.filter((player) => {
+    const visiblePlayers = match.players.filter((player) => {
       if (player.source !== "web_guest" || player.isVerified) return true;
       const squadId = match.awaySquad ? player.squadId ?? match.squad.id : null;
       return controlsPlayerSide(match, squadId);
+    });
+    const viewer = match.players.find((player) => player.userId === state.currentUserId);
+    const activeViewer = viewer && !state.deletedUserIds.includes(state.currentUserId)
+      ? viewer
+      : viewer ? { ...viewer, userId: null } : null;
+    const windowOpen = match.status === "completed" && viewer?.checkedInAt !== null && viewer !== undefined;
+    const players = visiblePlayers.map((player) => {
+      const profile = state.players.find((candidate) => candidate.id === player.userId);
+      const activeCandidate = player.userId && !state.deletedUserIds.includes(player.userId)
+        ? player
+        : { ...player, userId: null };
+      const blocked = player.userId !== null && (
+        blockedUsers.some((block) => block.blockedUserId === player.userId) ||
+        blockedByUsers.has(player.userId)
+      );
+      return {
+        ...player,
+        showAsRatingCandidateToViewer: showAsRatingCandidateToViewer(
+          activeViewer,
+          activeCandidate,
+          {
+            windowOpen,
+            blocked,
+            homeSquadId: match.squad.id,
+            awaySquadId: match.awaySquad?.id ?? null,
+            rateeAllowsCrossSquadRatings: profile?.allowCrossSquadRatings ?? false,
+          },
+        ),
+      };
     });
     return copy({
       ...match,
@@ -1873,9 +1903,19 @@ export function createMockApi(
         blockedUsers.some((block) => block.blockedUserId === ratee.userId) ||
         blockedByUsers.has(ratee.userId)
       );
-      const allowed = canRate(rater, ratee, {
+      const accountBacked = ratee.userId !== null &&
+        !state.deletedUserIds.includes(state.currentUserId) &&
+        !state.deletedUserIds.includes(ratee.userId);
+      const rateeProfile = state.players.find((player) => player.id === ratee.userId);
+      const allowed = canRate(
+        accountBacked ? rater : { ...rater, userId: null },
+        accountBacked ? ratee : { ...ratee, userId: null },
+        {
         windowOpen: match.status === "completed",
         blocked,
+        homeSquadId: match.squad.id,
+        awaySquadId: match.awaySquad?.id ?? null,
+        rateeAllowsCrossSquadRatings: rateeProfile?.allowCrossSquadRatings ?? false,
       });
       if (!allowed) {
         if (ratee.userId === null || ratee.checkedInAt === null) {
@@ -1885,12 +1925,6 @@ export function createMockApi(
           throw new ApiClientError("forbidden", "You cannot rate yourself");
         }
         throw new ApiClientError("forbidden", "This interaction is not available");
-      }
-      if (
-        match.awaySquad &&
-        (rater.squadId == null || ratee.squadId == null || rater.squadId !== ratee.squadId)
-      ) {
-        throw new ApiClientError("forbidden", "Squad match ratings stay within the player's persisted side");
       }
       const rateeId = ratee.userId;
       if (!rateeId) throw new Error("Rating eligibility admitted an accountless player");
@@ -1960,7 +1994,10 @@ export function createMockApi(
         throw new ApiClientError("unauthorized", "No signed-in player");
       }
       const { history: _history, ...summaryPlayer } = player;
-      return copy(summaryPlayer);
+      return copy({
+        ...summaryPlayer,
+        allowCrossSquadRatings: player.allowCrossSquadRatings ?? false,
+      });
     },
 
     async updateProfile(input) {
@@ -1987,12 +2024,18 @@ export function createMockApi(
       if (update.matchNotificationsEnabled !== undefined) {
         player.matchNotificationsEnabled = update.matchNotificationsEnabled;
       }
+      if (update.allowCrossSquadRatings !== undefined) {
+        player.allowCrossSquadRatings = update.allowCrossSquadRatings;
+      }
       if (update.visibility !== undefined) player.visibility = update.visibility;
       if (update.onboardingVersion !== undefined) {
         player.onboardingVersion = update.onboardingVersion;
       }
       const { history: _history, ...summaryPlayer } = player;
-      return copy(summaryPlayer);
+      return copy({
+        ...summaryPlayer,
+        allowCrossSquadRatings: player.allowCrossSquadRatings ?? false,
+      });
     },
 
     async createModerationReport(input) {
@@ -2076,6 +2119,7 @@ export function createMockApi(
       const {
         history: _history,
         matchNotificationsEnabled: _matchNotificationsEnabled,
+        allowCrossSquadRatings: _allowCrossSquadRatings,
         visibility: _visibility,
         onboardingVersion: _onboardingVersion,
         ...summary
@@ -2105,6 +2149,7 @@ export function createMockApi(
           .map(({
             history: _history,
             matchNotificationsEnabled: _preference,
+            allowCrossSquadRatings: _ratingPreference,
             visibility: _visibility,
             onboardingVersion: _onboardingVersion,
             ...player
@@ -2117,6 +2162,7 @@ export function createMockApi(
         .map(({
           history: _history,
           matchNotificationsEnabled: _preference,
+          allowCrossSquadRatings: _ratingPreference,
           visibility: _visibility,
           onboardingVersion: _onboardingVersion,
           ...player

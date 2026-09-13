@@ -9,11 +9,12 @@ import {
   receivedRatingResult,
   ratingMatchWeight,
   ratingStarsToEngineScore,
+  showAsRatingCandidateToViewer,
 } from "./index.js";
 
 describe("canRate", () => {
-  const rater = { userId: "rater", checkedInAt: new Date() };
-  const ratee = { userId: "ratee", checkedInAt: new Date() };
+  const rater = { userId: "rater", checkedInAt: new Date(), squadId: "home" };
+  const ratee = { userId: "ratee", checkedInAt: new Date(), squadId: "home" };
   const match = { windowOpen: true, blocked: false };
 
   it.each([
@@ -30,6 +31,50 @@ describe("canRate", () => {
 
   it("allows two distinct checked-in account players in an open unblocked match", () => {
     expect(canRate(rater, ratee, match)).toBe(true);
+  });
+
+  it("defaults cross-squad rating to refusal and consults only the ratee opt-in", () => {
+    const opponent = { ...ratee, squadId: "away" };
+    const squadMatch = { ...match, homeSquadId: "home", awaySquadId: "away" };
+
+    expect(canRate(rater, opponent, squadMatch)).toBe(false);
+    expect(canRate(rater, opponent, { ...squadMatch, rateeAllowsCrossSquadRatings: false }))
+      .toBe(false);
+    expect(canRate(rater, opponent, { ...squadMatch, rateeAllowsCrossSquadRatings: true }))
+      .toBe(true);
+  });
+
+  it("keeps same-side rating independent of opt-in and refuses invalid persisted sides", () => {
+    const squadMatch = {
+      ...match,
+      homeSquadId: "home",
+      awaySquadId: "away",
+      rateeAllowsCrossSquadRatings: false,
+    };
+    expect(canRate(rater, ratee, squadMatch)).toBe(true);
+    expect(canRate(rater, { ...ratee, squadId: null }, squadMatch)).toBe(false);
+    expect(canRate(rater, { ...ratee, squadId: "third" }, squadMatch)).toBe(false);
+  });
+});
+
+describe("showAsRatingCandidateToViewer", () => {
+  const viewer = { userId: "viewer", checkedInAt: new Date(), squadId: "home" };
+  const teammate = { userId: "teammate", checkedInAt: new Date(), squadId: "home" };
+  const opponent = { userId: "opponent", checkedInAt: new Date(), squadId: "away" };
+  const match = { windowOpen: true, blocked: false, homeSquadId: "home", awaySquadId: "away" };
+
+  it("keeps same-side candidates block-neutral but hides unavailable opponents", () => {
+    expect(showAsRatingCandidateToViewer(viewer, teammate, { ...match, blocked: true })).toBe(true);
+    expect(showAsRatingCandidateToViewer(viewer, opponent, match)).toBe(false);
+    expect(showAsRatingCandidateToViewer(viewer, opponent, {
+      ...match,
+      rateeAllowsCrossSquadRatings: true,
+    })).toBe(true);
+    expect(showAsRatingCandidateToViewer(viewer, opponent, {
+      ...match,
+      blocked: true,
+      rateeAllowsCrossSquadRatings: true,
+    })).toBe(false);
   });
 });
 

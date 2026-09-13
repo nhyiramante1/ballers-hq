@@ -191,6 +191,7 @@ const player = {
   positions: [],
   shirtNumber: null,
   matchNotificationsEnabled: true,
+  allowCrossSquadRatings: false,
   visibility: 'public',
 } as unknown as MyProfile & PlayerSummary;
 
@@ -228,6 +229,7 @@ describe('mobile screen composition', () => {
         false,
         initial,
         initial,
+        initial,
         null,
         initial,
         initial,
@@ -241,6 +243,8 @@ describe('mobile screen composition', () => {
     });
 
     expect(markup).toContain('BLOCKED_PLAYERS_SECTION');
+    expect(markup).toContain('CROSS-SQUAD RATINGS');
+    expect(markup).toContain('Opponents&#x27; ratings count toward your player rating');
     const blockedPlayersProps = requireBlockedPlayerProps();
     expect(blockedPlayersProps.blocks).toEqual([block]);
 
