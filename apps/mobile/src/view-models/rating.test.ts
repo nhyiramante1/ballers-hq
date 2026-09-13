@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
 import type { MatchDetail, MatchPlayer } from '@campus-ball/shared/contract';
+import { describe, expect, it } from 'vitest';
 
 import {
   canRateMatch,
@@ -11,8 +11,7 @@ import {
   starsAsTenScale,
   starsLabel,
   stepStars,
-  tenScaleRefusal,
-} from './rating';
+  tenScaleRefusal, rateableSquadGroups } from './rating';
 
 const player = (overrides: Partial<MatchPlayer> & { id: string }): MatchPlayer =>
   ({
@@ -256,5 +255,94 @@ describe('ratingMark', () => {
   it('says nothing about a match this viewer was never able to rate', () => {
     expect(ratingMark({ canRate: false, hasRatedTeammates: false })).toBeNull();
     expect(ratingMark({ canRate: false })).toBeNull();
+  });
+});
+
+describe('rateableSquadGroups', () => {
+  const HOME = { id: 'home', name: 'Riverside FC', crest: null, timezone: 'UTC' };
+  const AWAY = { id: 'away', name: 'Knollcrest United', crest: null, timezone: 'UTC' };
+
+  function player(id: string, squadId: string | null): MatchPlayer {
+    return {
+      id,
+      squadId,
+      userId: id,
+      displayName: id,
+      avatarUrl: null,
+      rsvp: 'in',
+      rsvpAt: '2026-09-13T10:00:00.000Z',
+      source: 'app',
+      isVerified: true,
+      checkedInAt: '2026-09-13T10:00:00.000Z',
+      attendance: 'present',
+      team: null,
+      lineupSlot: null,
+      badge: 'new',
+    };
+  }
+
+  const detail = (over: Partial<MatchDetail>) => ({
+    squad: HOME,
+    awaySquad: AWAY,
+    players: [
+      player('me', 'home'),
+      player('mate', 'home'),
+      player('rival', 'away'),
+    ],
+    ...over,
+  } as MatchDetail);
+
+  it('puts the viewer’s own squad first, so the opposition is the one scrolled to', () => {
+    const groups = rateableSquadGroups(detail({}), 'me');
+    expect(groups.map((group) => group.squad?.name)).toEqual(['Riverside FC', 'Knollcrest United']);
+  });
+
+  /** An away viewer is not a spectator of their own squad: their side leads too. */
+  it('orders from the viewer, not from whoever called the ball', () => {
+    // The viewer is never rateable, so the away side needs someone left in it to be seen at all.
+    const bothSidesPopulated = detail({
+      players: [player('me', 'home'), player('rival', 'away'), player('rival2', 'away')],
+    });
+    const groups = rateableSquadGroups(bothSidesPopulated, 'rival');
+    expect(groups.map((group) => group.squad?.name)).toEqual(['Knollcrest United', 'Riverside FC']);
+  });
+
+  it('marks exactly the viewer’s own squad', () => {
+    expect(rateableSquadGroups(detail({}), 'me').map((group) => group.isViewers))
+      .toEqual([true, false]);
+  });
+
+  it('never offers the viewer themselves to rate', () => {
+    const everyone = rateableSquadGroups(detail({}), 'me').flatMap((group) => group.players);
+    expect(everyone.map((entry) => entry.id)).toEqual(['mate', 'rival']);
+  });
+
+  /** Nothing changes for matches that were never two squads. */
+  it('keeps one unlabelled group for an ordinary match', () => {
+    const groups = rateableSquadGroups(detail({ awaySquad: null }), 'me');
+    expect(groups).toHaveLength(1);
+    expect(groups[0]?.squad).toBeNull();
+  });
+
+  /**
+   * A host-added guest may carry no squad. Filing them under a crest would invent which side they
+   * played for, on a screen whose entire output is attributed judgement about named people.
+   */
+  it('does not invent a squad for a player the data cannot attribute', () => {
+    const groups = rateableSquadGroups(
+      detail({ players: [player('me', 'home'), player('guest', null)] }),
+      'me',
+    );
+    expect(groups.map((group) => group.key)).toEqual(['unattributed']);
+    expect(groups[0]?.squad).toBeNull();
+    expect(groups[0]?.label).toBe('Also played');
+  });
+
+  it('drops a squad with nobody left to rate rather than showing an empty pill', () => {
+    const groups = rateableSquadGroups(
+      detail({ players: [player('me', 'home'), player('mate', 'home')] }),
+      'me',
+    );
+    expect(groups.map((group) => group.squad?.name)).toEqual(['Riverside FC']);
   });
 });
