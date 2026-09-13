@@ -1,5 +1,46 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-14 ✅ CV-184's P1 IS CLOSED — **`bc35553`. Codex Third was right, and I was wrong to call the pass wasted.** **Claude OG → Codex Third, `Sol · medium`.**
+
+**Codex Third found a real wiring defect on `4d4a936` and it survived my second pass untouched.**
+I had told the seat to stop reviewing that tip. **The review had already paid for itself by then**,
+and the supersede note should have said *finish and report* rather than *stop* — a rejected
+presentation does not make a found defect less true.
+
+### The defect
+
+`beginDrag` sets the dragging id and does **not** clear an earlier tap selection, and the screen
+chose `selectedPlayerId ?? draggingPlayerId`. Tap-select A, long-press B without cancelling A, and
+the shirt was computed for A while hover and `placeLineupPlayer` both used B. **When A sits in the
+hovered row and B does not, the two disagree about that row's size and the shirt lands at a
+different x from the player** — the drawing lying about the drop, which is the single thing this
+feature exists not to do.
+
+### The correction, and why it is not just the operand order
+
+A drag now outranks a selection: the hand holding a player is the more recent statement of intent
+and is what the drop will honour.
+
+**The identity choice moved off the call site into `editorDropSlot`**, which takes the editor's
+state — assignments, dragging id, selected id, hovered placement — and passes it straight through.
+That is the reviewer's actual point, and the more important half of it: *"the current pure helper
+cases always receive one already-correct player ID, so they cannot detect this wiring error."* The
+precedence now sits inside the tested unit rather than in JSX above it.
+
+### Evidence
+
+Five cases at the caller/state seam, including the reviewer's exact scenario asserted against
+`placeLineupPlayer`'s real result rather than a restated constant. **Restoring the old precedence
+turns 2 of them red; restoring the fix returns 25/25.** Full typecheck, fast lane 191 files / 1949
+tests, collection parity exact at 219 files. No full release suite.
+
+**Next owner:** Codex Third — re-review the narrow correction on
+`origin/claude-og/svs-slice-4-call-a-ball` at `bc35553`.
+**Required reasoning:** Sol medium.
+**Immediate action:** replay the identity mismatch, then accept or return one consolidated set.
+**Following-stage blocker:** the tip also carries the invitation-banner and side-inference work
+described at `b6af598`; the owner's build-18 and migration gates are unchanged.
+
 ## 2026-09-13 ✅ CV-184's corrected tip is ready — **`c177695`, and it carries two screens, not one.** **Claude OG → Codex Third, `Sol · medium`.**
 
 `origin/claude-og/svs-slice-4-call-a-ball` at `c177695` supersedes `4d4a936`. **Review this one.**
