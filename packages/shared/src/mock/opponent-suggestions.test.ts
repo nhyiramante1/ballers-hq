@@ -123,10 +123,18 @@ describe("mock opponent suggestions", () => {
     const state = suggestionState();
     const home = state.squads[0]!;
 
-    await expect(createMockApi(state).suggestSquadOpponents(home.id)).resolves.toMatchObject([
-      { id: state.squads[1]!.id, reason: "recent" },
-      { id: state.squads[2]!.id, reason: "discover" },
-    ]);
+    /**
+     * **Asserts the ordering rule, not the fixture's size.** This pinned an exact two-element
+     * array, which held only while the review fixture had two other squads in it. The demo world
+     * carries three more public opponents, so the same correct answer became a five-element one and
+     * the assertion failed on a count it never meant to test — found when the slice 4 line and this
+     * one were first brought together.
+     */
+    const suggestions = await createMockApi(state).suggestSquadOpponents(home.id);
+    expect(suggestions[0]).toMatchObject({ id: state.squads[1]!.id, reason: "recent" });
+    expect(suggestions.filter((row) => row.reason === "recent")).toHaveLength(1);
+    expect(suggestions.slice(1).every((row) => row.reason === "discover")).toBe(true);
+    expect(suggestions.map((row) => row.id)).toContain(state.squads[2]!.id);
   });
 
   it.each([
