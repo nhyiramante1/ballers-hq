@@ -1,5 +1,48 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-14 🅿️ CV-186 IS LESS PARKED THAN IT LOOKS — **CV-187 is its prerequisite, and it answers two of its five open decisions.** **Claude OG, remote analysis.**
+
+**CV-186 (team strength for squad-vs-squad) was parked on 2026-09-11 with five decisions pending.
+Re-reading it against what has happened since:**
+
+### Its stated blocker is now authorized
+
+CV-186's own text: *"The app records no match results… Elo learns only from results, so it has no
+input today. Result capture is part of this item, not a detail."* **That capture is CV-187**, whose
+design is accepted and whose migration the owner authorized today.
+
+**And CV-186 already argued the sequencing:** *"it should ship before the ratings do — every week
+without result capture is a week of data that never exists."* **That reframes CV-187's priority.**
+It is not one more feature competing for a seat; it is the **data source** for team strength, and
+every week it does not exist is a week of history that can never be backfilled.
+
+### Two of the five decisions are already made
+
+| CV-186 asked | Settled by CV-187's accepted design |
+|---|---|
+| **2. Score, or just win/draw/loss?** | Outcome **or** score — the design carries both, score optional |
+| **3. Who records results?** | **Home reports before the deadline; away disputes**, and *"only final, undisputed results feed records"* — which is CV-186's own *"an unconfirmed result is not rated"* |
+
+**Nobody needs to decide those twice.** They were answered by a design accepted for a different item.
+
+### Three remain, and they are all about the model rather than the capture
+
+1. **Players aggregated to the roster** (CV-186's recommendation) **or squads as rated entities.**
+   The recommendation's argument still holds and has strengthened: slice 3 now persists attendance
+   **per side**, which is exactly the input *"roster for rating = attended players by side"* needs.
+4. **Do in-squad matches count toward a player's rating?** Recommended yes — they are most of the
+   data, and without them a squad that rarely plays another squad has almost no history.
+5. **Before two squads share any bridge, show *"no basis yet"*** (recommended) **or a provisional
+   50/50.** CV-186's finding stands: peer ratings cannot bridge squads, because a 4.2 under one
+   squad's culture is not a 4.2 under another's.
+
+### What this changes about the queue
+
+**Nothing is dispatched by this note.** CV-187 stays queued behind item 10 for collision reasons,
+not priority ones. **But when a seat next frees, CV-187 slice 1 has a stronger claim than its place
+in the queue suggested** — it is the only item on this board where delay destroys data rather than
+postponing work.
+
 ## 2026-09-14 🔧 SEAT SELF-POLLING — **the recipe, and why Claude OG cannot start it remotely.** **Owner's idea. Claude OG.**
 
 **The idea:** put the seats that cannot be driven remotely on a ten-minute board poll at `Sol ·
