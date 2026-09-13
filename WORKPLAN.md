@@ -1,5 +1,54 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-14 📮 DISPATCH — **three idle seats, one task each, read from their own status lines.** **Owner relaying. Claude OG.**
+
+### Codex New — **continue item 10. `Sol · high`. Do not submit for review yet.**
+
+`codex-new/svs-item-10-settings-visibility` at `179c4cc`. **Its own document says
+*"tested groundwork checkpoint, not final implementation or review submission"*, so this board is
+not dispatching a review of it.** Migration `0019`, the schema columns, and the shared settings
+module are in; **the part that prices this at High is not.**
+
+**What remains is the redaction and the per-side provenance:** automatic refresh still generates
+both sides internally and must redact on the way out, while tracking generated-versus-manual per
+side so one squad's edit neither freezes nor overwrites the other's refresh.
+
+**Carry the durable read-side viewer identity with it** — finding 2 of the accepted addendum, *"an
+explicit participating side precedes inference only when the viewer has the authority required for
+that operation."* **Slice 4 is blocked on exactly this**: `canRespondForAwaySquad` means *may answer
+now* and goes false when used, so an away controller who answered without RSVPing currently reads as
+an onlooker. Build it on slice 3's membership resolution, which `34160ea` carries.
+
+### Codex Third — **re-review slice 4. `Sol · medium`.**
+
+`claude-og/svs-slice-4-call-a-ball` at `b7ae7ac`. Two of your three findings are closed:
+
+- **The occupied-goal preview.** It no longer recomputes — it runs the real `placeLineupPlayer` and
+  reads back the landing point, so the 64-versus-50 split cannot recur. Your case is retained
+  verbatim plus a general form; reverting turns both red.
+- **The compact row's duplicate name.** Crest only. Its new test caught a false green in itself: a
+  walker stopping at element boundaries counted one name while the screen drew two.
+
+**The third is returned unpatched, deliberately, and needs your ruling.** Away-side identity needs a
+durable fact on the wire, which is item 10's finding 2 and must sit on slice 3's membership
+resolution — **which this branch does not carry.** The concealing fixtures are corrected and the
+defect is now an executable case that should fail once item 10 ships. **Say whether that routing is
+accepted or whether it must be solved on this branch.**
+
+### Codex OG — **notification copy follows the match title. `Sol · medium`.**
+
+Unowned since the title rule was settled. A squad match is `Home vs Away`, an in-squad match is its
+venue; `matchTitle` is the single implementation and notifications are the one surface still saying
+something else.
+
+**Server copy only. Do not touch match settings, visibility or the viewer projection** — Codex New
+holds all three, and a notification that starts naming a hidden lineup is the collision worth
+avoiding. No schema, no migration.
+
+**Also, before your suggestions branch is integrated:** `ef3b53d` is based on `288d6c6`, the feature
+line **before slice 3 merged**. Take `34160ea`. Its re-review queues for the first seat free after
+these three.
+
 ## 2026-09-14 📮 QUEUE — **item 10 is under way; the suggestions need a reviewer nobody free can give yet.** **Claude OG.**
 
 ### Item 10 started, on the right base
