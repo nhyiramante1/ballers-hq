@@ -22,6 +22,7 @@ import { KickoffPicker } from '@/components/create/kickoff-picker';
 import { ResourceRetry } from '@/components/create/resource-retry';
 import { resolveCreateSquad } from '@/view-models/selected-squad';
 import { isSignedOut } from '@/view-models/sign-in';
+import { opponentAfterSquadChange, squadChangeClearedOpponent } from '@/view-models/opponent-choice';
 
 const roleOptions: RoleKind[] = ['ball', 'cones', 'bibs'];
 
@@ -82,6 +83,7 @@ export default function CreateMatchScreen() {
   const [opponentQuery, setOpponentQuery] = useState('');
   const [opponentResults, setOpponentResults] = useState<SquadSearchResult[]>([]);
   const [opponentSearching, setOpponentSearching] = useState(false);
+  const [opponentCleared, setOpponentCleared] = useState(false);
   const [requiredRoles, setRequiredRoles] = useState<RoleKind[]>(['ball']);
   const [notes, setNotes] = useState('');
   const [issues, setIssues] = useState<Record<string, string>>({});
@@ -163,6 +165,21 @@ export default function CreateMatchScreen() {
   const chooseSquad = useCallback((nextSquadId: string) => {
     setSquadId(nextSquadId);
     void writeSelectedSquad(nextSquadId);
+    /**
+     * **A squad cannot challenge itself, and the owner reached that state in a minute — CV-185.**
+     *
+     * Pick an opponent, then change your own squad to that same squad: the header read
+     * "Eastside United vs Eastside United" and the only thing that objected was the server, at the
+     * end, with "Opponent squad not found". The opponent was filtered against the squad selected
+     * **at search time**, so changing squads afterwards left a selection nothing rechecked.
+     *
+     * Cleared here rather than refused at submit, because the person is mid-form and the fix is
+     * "pick someone else", not "undo what you just did".
+     */
+    setOpponent((current) => {
+      if (squadChangeClearedOpponent(current, nextSquadId)) setOpponentCleared(true);
+      return opponentAfterSquadChange(current, nextSquadId);
+    });
   }, []);
 
   const searchOpponents = useCallback(async (query: string) => {
@@ -300,7 +317,7 @@ export default function CreateMatchScreen() {
           </View>
         </View>
       )}
-      <Field label="Squad" error={issues.squadId}>
+      <Field label="My squad" error={issues.squadId}>
         {squadsFailed ? (
           <>
             <ThemedText themeColor="warning">Could not load your squads.</ThemedText>
@@ -360,7 +377,7 @@ export default function CreateMatchScreen() {
       </Field>
 
       {againstSquad && (
-        <Field label="Opponent">
+        <Field label="Opponent" error={issues.awaySquadId}>
           {opponent === null ? (
             <>
               <TextInput
@@ -381,7 +398,7 @@ export default function CreateMatchScreen() {
                 <Pressable
                   key={squad.id}
                   accessibilityRole="button"
-                  onPress={() => { setOpponent(squad); setOpponentResults([]); setOpponentQuery(''); }}
+                  onPress={() => { setOpponent(squad); setOpponentResults([]); setOpponentQuery(''); setOpponentCleared(false); }}
                   style={[styles.venue, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
                   <View style={styles.opponentRow}>
                     <SquadCrestMark name={squad.name} crest={squad.crest} size={36} />
@@ -392,27 +409,40 @@ export default function CreateMatchScreen() {
                   </View>
                 </Pressable>
               ))}
+              {opponentCleared && (
+                <ThemedText type="caption" themeColor="warning">
+                  That was the squad you picked as the opponent. A squad cannot play itself, so pick
+                  another to challenge.
+                </ThemedText>
+              )}
+              {/* Said once, while it is still being decided — it is why a challenge feels different to call. */}
+              <ThemedText type="caption" themeColor="textSecondary">
+                They have to accept before the match can lock. Your squad can fill up meanwhile.
+              </ThemedText>
             </>
           ) : (
+            /*
+              **Chosen, so this stops repeating the header and becomes a control.**
+
+              The matchup is the page title now; a block restating it below would put the same fact
+              on screen twice and make neither authoritative. This is the row pattern the Squad
+              field already uses — crest, name, count, Change — so the only thing it adds is the way
+              to change your mind.
+            */
             <Pressable
               accessibilityRole="button"
               onPress={() => setOpponent(null)}
-              style={[styles.venue, { borderColor: theme.primary, backgroundColor: theme.backgroundElement }]}>
+              style={[styles.venue, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
               <View style={styles.opponentRow}>
                 <SquadCrestMark name={opponent.name} crest={opponent.crest} size={36} />
                 <View style={styles.opponentCopy}>
                   <ThemedText>{opponent.name}</ThemedText>
-                  <ThemedText type="caption" themeColor="textSecondary">
-                    {opponent.memberCount} members · tap to choose another
-                  </ThemedText>
+                  <ThemedText type="caption" themeColor="textSecondary">{opponent.memberCount} members</ThemedText>
                 </View>
+                <ThemedText type="caption" themeColor="primary">Change</ThemedText>
               </View>
             </Pressable>
           )}
-          {/* Said once, here, because it is the thing that makes a challenge different to call. */}
-          <ThemedText type="caption" themeColor="textSecondary">
-            They have to accept before the match can lock. Your squad can fill up meanwhile.
-          </ThemedText>
         </Field>
       )}
 
