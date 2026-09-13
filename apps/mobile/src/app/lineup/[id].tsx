@@ -25,7 +25,7 @@ import {
   dragGhostPoint,
   lineupDropPlacement,
   lineupInsertionAnchorPlayerId,
-  lineupDropSlot,
+  editorDropSlot,
   lineupTargetKey,
   lineupTargetKeyAt,
   normalizeLineupAssignments,
@@ -400,13 +400,7 @@ export default function LineupEditorScreen() {
    * CV-184, second pass. One shirt, only where the finger is, and only while it is over the pitch.
    * The owner rejected a shirt in every band: it advertised a default nobody had chosen.
    */
-  const dropSlot = lineupDropSlot(
-    assignments ?? [],
-    selectedPlayerId ?? draggingPlayerId,
-    hoveredPlacement?.surface === 'pitch'
-      ? { target: hoveredPlacement.target, insertionIndex: hoveredPlacement.insertionIndex }
-      : null,
-  );
+  const dropSlot = editorDropSlot({ assignments, draggingPlayerId, selectedPlayerId, hoveredPlacement });
 
   return (
     <GestureHandlerRootView style={styles.gestureRoot}>

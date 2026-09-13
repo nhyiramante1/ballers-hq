@@ -211,3 +211,34 @@ export function lineupDropSlot(
     yPercent: lineupMarkerY(target.team, target.position),
   };
 }
+
+/**
+ * **The editor's whole drop-shirt decision, in one testable place — CV-184, Codex Third's P1.**
+ *
+ * The screen used to choose the player itself, as `selectedPlayerId ?? draggingPlayerId`, and that
+ * was the wrong way round. **Tap-select player A, then long-press player B without cancelling A:**
+ * `beginDrag` sets the dragging id but does not clear the earlier selection, so the shirt was drawn
+ * for A while hover and `placeLineupPlayer` both used B. When A sits in the hovered row and B does
+ * not, the two disagree about the row's size, and the shirt lands at a different x from the player.
+ *
+ * **A drag outranks a selection**, because the hand holding a player is the more recent statement
+ * of intent and is what the drop will honour.
+ *
+ * **The identity choice lives inside this function rather than at the call site**, which is the
+ * point: the pure slot helper always received one already-correct id, so no test of it could ever
+ * see this. Here the caller passes its state straight through and the precedence is under test.
+ */
+export function editorDropSlot(state: {
+  assignments: LineupAssignment[] | null;
+  draggingPlayerId: string | null;
+  selectedPlayerId: string | null;
+  hoveredPlacement: { surface: 'pitch' | 'section'; target: LineupTarget; insertionIndex: number } | null;
+}): LineupDropSlot | null {
+  const { hoveredPlacement } = state;
+  if (hoveredPlacement === null || hoveredPlacement.surface !== 'pitch') return null;
+  return lineupDropSlot(
+    state.assignments ?? [],
+    state.draggingPlayerId ?? state.selectedPlayerId,
+    { target: hoveredPlacement.target, insertionIndex: hoveredPlacement.insertionIndex },
+  );
+}

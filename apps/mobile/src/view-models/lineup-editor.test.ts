@@ -1,10 +1,11 @@
 import type { LineupAssignment } from '@campus-ball/shared/contract';
-import { lineupMarkerY } from '@campus-ball/shared/lineup';
+import { lineupMarkerX, lineupMarkerY } from '@campus-ball/shared/lineup';
 import { describe, expect, it } from 'vitest';
 
 import {
   dragGhostPoint,
   lineupDropPlacement,
+  editorDropSlot,
   lineupDropSlot,
   lineupInsertionAnchorPlayerId,
   lineupInsertionMarkerX,
@@ -201,5 +202,86 @@ describe('lineupDropSlot', () => {
   it('clamps an insertion index that ran past the end of the line', () => {
     const slot = lineupDropSlot(roster, 'p9', { target: midB, insertionIndex: 99 });
     expect(slot?.xPercent).toBe(lineupInsertionMarkerX(roster, 'p9', midB, 2));
+  });
+});
+
+describe('editorDropSlot — drag identity outranks a stale tap selection', () => {
+  const MID_B = { team: 'b', position: 'mid' } as const;
+
+  /**
+   * Codex Third's P1, reproduced. `beginDrag` sets the dragging id but does not clear an earlier
+   * tap selection, so the screen's old `selectedPlayerId ?? draggingPlayerId` drew the shirt for
+   * the tapped player while hover and the drop both used the dragged one.
+   *
+   * The two only disagree when the tapped player sits in the hovered row and the dragged one does
+   * not: excluding the wrong player changes the row's size, and the shirt moves.
+   */
+  const roster = [
+    { playerId: 'tapped', team: 'b', slot: { position: 'mid', ordinal: 1 } },
+    { playerId: 'bystander', team: 'b', slot: { position: 'mid', ordinal: 2 } },
+    { playerId: 'dragged', team: 'a', slot: { position: 'gk', ordinal: 1 } },
+  ] satisfies LineupAssignment[];
+
+  const hoveredPlacement = { surface: 'pitch', target: MID_B, insertionIndex: 1 } as const;
+
+  it('draws the shirt where the dragged player actually lands, not the tapped one', () => {
+    const slot = editorDropSlot({
+      assignments: roster,
+      draggingPlayerId: 'dragged',
+      selectedPlayerId: 'tapped',
+      hoveredPlacement,
+    });
+
+    // Where `placeLineupPlayer` really puts the dragged player, read back from the result.
+    const placed = placeLineupPlayer(roster, 'dragged', MID_B, 1);
+    const row = placed
+      .filter((entry) => entry.team === MID_B.team && entry.slot.position === MID_B.position)
+      .sort((left, right) => left.slot.ordinal - right.slot.ordinal);
+    const landedIndex = row.findIndex((entry) => entry.playerId === 'dragged');
+
+    expect(slot?.xPercent).toBe(lineupMarkerX(landedIndex, row.length, MID_B.position));
+  });
+
+  it('disagrees with the shirt the stale selection would have drawn', () => {
+    const correct = editorDropSlot({
+      assignments: roster,
+      draggingPlayerId: 'dragged',
+      selectedPlayerId: 'tapped',
+      hoveredPlacement,
+    });
+    const whatTheBugDrew = lineupDropSlot(roster, 'tapped', {
+      target: MID_B,
+      insertionIndex: 1,
+    });
+    expect(correct?.xPercent).not.toBe(whatTheBugDrew?.xPercent);
+  });
+
+  it('still uses the tap selection when nothing is being dragged', () => {
+    const slot = editorDropSlot({
+      assignments: roster,
+      draggingPlayerId: null,
+      selectedPlayerId: 'tapped',
+      hoveredPlacement,
+    });
+    expect(slot).not.toBeNull();
+  });
+
+  it('draws nothing while the finger is over a team section rather than the pitch', () => {
+    const slot = editorDropSlot({
+      assignments: roster,
+      draggingPlayerId: 'dragged',
+      selectedPlayerId: null,
+      hoveredPlacement: { surface: 'section', target: MID_B, insertionIndex: 1 },
+    });
+    expect(slot).toBeNull();
+  });
+
+  it('draws nothing with nobody in hand', () => {
+    expect(editorDropSlot({
+      assignments: roster,
+      draggingPlayerId: null,
+      selectedPlayerId: null,
+      hoveredPlacement,
+    })).toBeNull();
   });
 });
