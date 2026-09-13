@@ -1,5 +1,65 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-13 📮 DISPATCHES — per-side locking, lineup visibility, and the demo world. **Owner. Claude OG.**
+
+### The owner's rule: **each squad sets its own number**
+
+> **Home proposes its own threshold. The away squad sets its own when it accepts — and sees what
+> home set for home.** Neither side can impose a number on the other, and **the match locks when
+> each side meets its own.**
+
+**Better than both options this seat offered.** A single total let 9–1 lock; a shared per-side number
+still let one squad dictate to the other. **This is the only version where the number each squad
+commits to is its own.**
+
+**It changes the accepted design** — `minPlayers` becomes per side, and the lock rule reads both.
+
+### 1. Design addendum — **CODEX NEW after 01:44, `Sol · high` → CODEX THIRD review**
+
+**Two things in one addendum, because they touch the same contract:**
+
+**a. Per-side lock thresholds.** Home's number at creation, away's at acceptance, **away sees home's
+before committing**, locking reads both. **Say what an away squad that accepts without setting one
+gets** — a default, a refusal, or home's number as a starting point.
+
+**b. Lineup visibility, per side.** Each squad chooses whether the opposition sees its lineup.
+
+```
+both visible    the full pitch, both formations, and each side can switch to "only ours"
+one hidden      the other side sees ONLY its own squad, filling the pitch, with perspective
+```
+
+**The hidden view is not a restyle.** The formation screen draws a flat full pitch; the owner's
+reference is **one half, tilted, players spread across it**. **Say so in the addendum** so nobody
+estimates it as a style change.
+
+**Build 18 compatibility is the usual bar:** additive fields, no enum members, the wire guard green.
+
+### 2. Demo world — **CODEX NEW now, `Sol · medium`, while it has 16%**
+
+**Bounded, mock-only, and it unblocks the screens.** In `packages/shared/src/mock/fixtures.ts`,
+using the people already there:
+
+- **More public squads** — two is why search looks broken; every query but one returns nothing.
+- **Upcoming squad-vs-squad matches**, and **completed ones.**
+- **An incoming invitation the demo account can answer** — the account must be **owner or manager of
+  the invited squad**, or the accept/decline screen cannot be reached at all in the demo.
+
+**If it hits the limit, it resumes at 01:44.** **No screen files** — `apps/mobile/src/app/create.tsx`
+is this seat's and in flight.
+
+### 3. At 01:44
+
+```
+CODEX THIRD   slice 3 acceptance          Sol high     held for this
+CODEX OG      CV-194 rework               Sol medium   then CV-183b
+CODEX NEW     the design addendum         Sol high     after the demo world
+```
+
+**Still unowned: CV-187's implementation and CV-184's drop zones.** **CV-184 should wait for the
+lineup addendum** — it is the same screen.
+
+
 ## 2026-09-13 OWNER REVIEW OF SLICE 4'S FIRST STAB — twelve items, one of them new scope. **Claude OG.**
 
 ### The question that is not a screen fix: **what does "players to lock" mean here?**
