@@ -62,6 +62,8 @@ export async function loadMatchForUpdate(
       homeSquadId: row.squadId,
       awaySquadId: row.awaySquadId,
       awaySquadAcceptedAt: row.awaySquadAcceptedAt,
+      homeMinPlayers: row.homeMinPlayers,
+      awayMinPlayers: row.awayMinPlayers,
     },
     players: playerRows.map((p) => ({
       id: p.id,
@@ -82,7 +84,7 @@ export async function loadMatchForUpdate(
 /** Direct writes share this refusal; the list-only degraded projection does not call it. */
 export async function assertMatchSquadsAvailable(
   tx: DbLike,
-  row: { squadId: string; awaySquadId: string | null },
+  row: { squadId: string; awaySquadId: string | null; awaySquadAcceptedAt?: Date | null; kickoffAt?: Date },
 ): Promise<void> {
   const [activeSquad] = await tx
     .select({ id: squads.id })
@@ -93,7 +95,8 @@ export async function assertMatchSquadsAvailable(
   // previously known match id. List filtering alone would leave RSVP and guest actions live.
   if (!activeSquad) throw new ApiError("not_found", "Match not found");
 
-  if (row.awaySquadId !== null) {
+  const unconfirmedHomeGame = row.awaySquadAcceptedAt === null && row.kickoffAt !== undefined && row.kickoffAt <= new Date();
+  if (row.awaySquadId !== null && !unconfirmedHomeGame) {
     const [activeAwaySquad] = await tx
       .select({ id: squads.id })
       .from(squads)

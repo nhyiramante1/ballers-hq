@@ -10,6 +10,8 @@ export async function GET(
     const userId = await requireUserId(request);
     const { id: rawId } = await params;
     const id = parseId(rawId);
-    return matchDetailSchema.parse(await createMatchService().get(id, userId));
+    const side = new URL(request.url).searchParams.get("sideSquadId");
+    const service = createMatchService();
+    return matchDetailSchema.parse(await (side === null ? service.get(id, userId) : service.get(id, userId, parseId(side))));
   });
 }

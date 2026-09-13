@@ -134,6 +134,20 @@
       "when": 1789099703882,
       "tag": "0018_squad_vs_squad_persistence",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1789315523869,
+      "tag": "0019_squad_match_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1789317445395,
+      "tag": "0020_lineup_view_preferences",
+      "breakpoints": true
     }
   ]
 }

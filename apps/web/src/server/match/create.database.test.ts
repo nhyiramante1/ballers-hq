@@ -197,7 +197,7 @@ describe("multi-squad match creation against a real database", () => {
       awaySquadId,
       kickoffAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
       durationMin: 90,
-      minPlayers: 2,
+      homeMinPlayers: 2,
       maxPlayers: 12,
       teamMode: "auto",
       requiredRoles: [],
@@ -354,7 +354,7 @@ describe("multi-squad match creation against a real database", () => {
 
     expect((await service.get(pending.id, world.awayOwner.id)).viewer.canRespondForAwaySquad).toBe(false);
     expect((await service.get(pending.id, world.host.id)).viewer.canConvertToInSquad).toBe(false);
-    await expectCode(service.acceptSquadMatch(pending.id, world.awayOwner.id), "rsvp_closed");
+    await expectCode(service.acceptSquadMatch(pending.id, world.awayOwner.id, { awayMinPlayers: 2 }), "rsvp_closed");
     await expectCode(service.declineSquadMatch(pending.id, world.awayOwner.id), "rsvp_closed");
     await expectCode(service.convertSquadMatch(pending.id, { teamMode: "none" }, world.host.id), "rsvp_closed");
 
@@ -383,7 +383,7 @@ describe("multi-squad match creation against a real database", () => {
     const service = createMatchService(harness.db);
 
     await expectCode(service.acceptSquadMatch(created.id, world.awayMember.id), "forbidden");
-    const accepted = await service.acceptSquadMatch(created.id, world.awayOwner.id);
+    const accepted = await service.acceptSquadMatch(created.id, world.awayOwner.id, { awayMinPlayers: 2 });
     expect(accepted.opponentResponse?.status).toBe("accepted");
     expect(accepted.viewer.canManageMatch).toBe(true);
     expect((await service.get(created.id, world.awayMember.id)).awaySquad?.id).toBe(world.away.id);
@@ -401,7 +401,7 @@ describe("multi-squad match creation against a real database", () => {
       hostId: world.awayOwner.id,
     }), "forbidden");
 
-    await service.acceptSquadMatch(created.id, world.awayOwner.id);
+    await service.acceptSquadMatch(created.id, world.awayOwner.id, { awayMinPlayers: 2 });
     await cancelMatch(harness.db, null, { matchId: created.id, hostId: world.awayOwner.id });
     expect((await service.get(created.id, world.awayOwner.id)).status).toBe("cancelled");
     const [event] = (await harness.db.select().from(events))
@@ -421,7 +421,7 @@ describe("multi-squad match creation against a real database", () => {
       squadInput(world.venue.id, world.home.id, world.away.id),
       world.host.id,
     );
-    await service.acceptSquadMatch(created.id, world.awayOwner.id);
+    await service.acceptSquadMatch(created.id, world.awayOwner.id, { awayMinPlayers: 2 });
 
     await expectCode(cancelMatch(harness.db, null, {
       matchId: created.id,
@@ -443,7 +443,7 @@ describe("multi-squad match creation against a real database", () => {
       squadInput(world.venue.id, world.home.id, world.away.id),
       world.host.id,
     );
-    const accepted = await createMatchService(harness.db).acceptSquadMatch(created.id, world.awayOwner.id);
+    const accepted = await createMatchService(harness.db).acceptSquadMatch(created.id, world.awayOwner.id, { awayMinPlayers: 2 });
     expect(accepted.status).toBe("filling");
     expect(accepted.lockedAt).toBeNull();
   });
@@ -455,6 +455,9 @@ describe("multi-squad match creation against a real database", () => {
       squadInput(world.venue.id, world.home.id, world.away.id),
       world.host.id,
     );
+    // An explicitly seeded pre-addendum challenge retains the reviewed total + side floor.
+    await harness.db.update(matches).set({ homeMinPlayers: null, awayMinPlayers: null,
+      homeSharesLineup: null, awaySharesLineup: null }).where(eq(matches.id, created.id));
     await harness.db.insert(matchPlayers).values({
       matchId: created.id,
       squadId: world.away.id,
@@ -464,7 +467,7 @@ describe("multi-squad match creation against a real database", () => {
       isVerified: true,
     });
 
-    const accepted = await service.acceptSquadMatch(created.id, world.awayOwner.id);
+    const accepted = await service.acceptSquadMatch(created.id, world.awayOwner.id, { awayMinPlayers: 2 });
     expect(accepted.status).toBe("locked");
     expect(accepted.lockedAt).not.toBeNull();
     expect(accepted.players.find((player) => player.userId === world.awayMember.id)?.rsvp).toBe("in");
@@ -522,7 +525,7 @@ describe("multi-squad match creation against a real database", () => {
     expect((await getPublicMatch(harness.db, created.slug)).guestSquadChoices).toEqual([
       { id: world.home.id, name: world.home.name },
     ]);
-    await service.acceptSquadMatch(created.id, world.awayOwner.id);
+    await service.acceptSquadMatch(created.id, world.awayOwner.id, { awayMinPlayers: 2 });
     expect((await getPublicMatch(harness.db, created.slug)).guestSquadChoices).toEqual([
       { id: world.home.id, name: world.home.name },
       { id: world.away.id, name: world.away.name },

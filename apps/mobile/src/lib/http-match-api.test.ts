@@ -82,6 +82,53 @@ describe('createHttpMatchApi', () => {
     );
   });
 
+  it('forwards explicit read context on ID and slug without changing context-free URLs', async () => {
+    const match = createFixtureState().matches[0]!;
+    const fetcher = vi.fn(async (_url: string) => Response.json(match));
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+    await api.getMatch(match.id, match.squad.id);
+    await api.getMatchBySlug(match.slug, match.squad.id);
+    await api.getMatchBySlug(match.slug);
+    expect(fetcher.mock.calls.map(call => call[0])).toEqual([
+      `https://ball.example/api/matches/${match.id}?sideSquadId=${match.squad.id}`,
+      `https://ball.example/api/matches/by-slug/${match.slug}?sideSquadId=${match.squad.id}`,
+      `https://ball.example/api/matches/by-slug/${match.slug}`,
+    ]);
+  });
+
+  it('keeps all item-10 writes side/revision explicit, and legacy acceptance body empty', async () => {
+    const match = createFixtureState().matches[0]!;
+    const profile = await createMockApi().me();
+    const fetcher = vi.fn(async (url: string) => Response.json(url.endsWith('/me/lineup-view') ? profile : match));
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+    const side = { sideSquadId: match.squad.id, expectedRevision: 4, expectedSettingsRevision: 3 };
+    const save = { ...side, assignments: [] };
+    const sharing = { sideSquadId: match.squad.id, expectedSettingsRevision: 3, shareLineupWithOpponent: false };
+    const view = { sideSquadId: match.squad.id, expectedPreferenceRevision: 2, mode: null };
+    const account = { expectedPreferenceRevision: 2, mode: 'ours' as const };
+    const acceptance = { awayMinPlayers: 5, shareLineupWithOpponent: false };
+    await api.generateSideLineup(match.id, side);
+    await api.saveSideLineup(match.id, save);
+    await api.updateSideSharing(match.id, sharing);
+    await api.updateMatchLineupView(match.id, view);
+    await api.updateAccountLineupView(account);
+    await api.acceptSquadMatch(match.id, acceptance);
+    await api.acceptSquadMatch(match.id);
+    const calls = [
+      [`/api/matches/${match.id}/lineup/side/generate`, 'POST', side],
+      [`/api/matches/${match.id}/lineup/side`, 'PUT', save],
+      [`/api/matches/${match.id}/lineup/sharing`, 'PUT', sharing],
+      [`/api/matches/${match.id}/lineup/view`, 'PUT', view],
+      ['/api/me/lineup-view', 'PUT', account],
+      [`/api/matches/${match.id}/opponent/accept`, 'POST', acceptance],
+      [`/api/matches/${match.id}/opponent/accept`, 'POST', {}],
+    ];
+    for (const [index, [path, method, body]] of calls.entries()) {
+      expect(fetcher).toHaveBeenNthCalledWith(index + 1, `https://ball.example${path}`,
+        expect.objectContaining({ method, body: JSON.stringify(body), credentials: 'include' }));
+    }
+  });
+
   it('sends the represented squad when a dual controller cancels', async () => {
     const match = createFixtureState().matches[0];
     if (!match) throw new Error('Missing match fixture');
