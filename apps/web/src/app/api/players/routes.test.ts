@@ -1,3 +1,4 @@
+import { myProfileSchema } from "@campus-ball/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const USER_ID = "10000000-0000-4000-8000-000000000001";
@@ -65,7 +66,19 @@ describe("player routes", () => {
     const response = await getMe(new Request("https://ball.example/api/me"));
 
     expect(mocks.getMine).toHaveBeenCalledWith(USER_ID);
-    await expect(response.json()).resolves.toEqual(mine);
+    /**
+     * **The expectation is parsed by the same schema the route parses with.**
+     *
+     * This compared the response to a raw literal, and the route returns
+     * `myProfileSchema.parse(...)` — so **every additive profile field with a parse-time default
+     * broke it**, which is the one evolution this contract is built to allow. Three separate
+     * branches arrived at the merge gate red on this single assertion, for three different fields,
+     * before anyone noticed the test was the thing at fault.
+     *
+     * Parsing the fixture keeps the assertion **exact** — a route inventing a field it was not
+     * given still fails — while additive growth is tracked rather than fought.
+     */
+    await expect(response.json()).resolves.toEqual(myProfileSchema.parse(mine));
   });
 
   it("lists registered profiles only after authentication", async () => {
