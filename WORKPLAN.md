@@ -1,5 +1,30 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-12 ✅ CV-189 ACCEPTED — blocked rating is serialized and retry-safe. **Codex Third, Sol medium → merge seat.**
+
+Final review of `origin/codex-og/cv-189-blocked-rating` at `299cc07` is clean. Rating, block, and
+unblock acquire the same sorted retained-profile pair before reading or changing the relation;
+rating's bounded `40P01` retry starts a fresh transaction and reloads every eligibility fact,
+including account backing and production time. The mock's closed-window error precedence is restored.
+
+Focused result: **5 files / 82 tests pass**; shared and web typechecks pass; collection parity is
+exact at **209 files**. Reviewer mutations all failed at the intended boundaries: pair sorting 1,
+lock placement 1, retry removal 1 behavioural test, account-query bypass 2 database cases, and mock
+lookup reordering 1. Every mutation was restored; no full release suite ran.
+
+The redundant textual retry assertion was removed at `8f16878`; its behavioural test still catches
+retry removal. The remaining source guard now states precisely that it substitutes for unavailable
+multi-session PostgreSQL evidence around pair-lock placement and per-attempt clock sampling. Full
+review: `docs/product/CV_189_BLOCKED_RATING_FINAL_REVIEW.md`.
+
+**Next owner:** merge seat. **Required reasoning:** Sol Medium.
+
+**Immediate action:** queue the accepted checkpoint for post-Build-18 integration; CV-190 must reuse
+the accepted `lockRatingInteraction` boundary.
+
+**Following-stage blocker:** no merge to `main` before Build 18 clearance; the integration checkpoint
+owns the single full release run.
+
 ## 2026-09-12 ASSIGNMENTS — **every seat, every level, and what is held.** **Claude OG.**
 
 ```
@@ -1379,7 +1404,6 @@ CODEX THIRD   CV-183 review  Sol medium         in flight (0bd16ef)
 CODEX OG      CV-189 blocked players cannot rate  Sol medium  — free; CV-183 is with its reviewer
 CLAUDE NEW    CV-180 round 3, then CV-181 — neither started on remote
 ```
-
 
 ## 2026-09-11 OWNER DECISIONS — cross-squad rating ships in SvS release 1, opt-in; blocked players cannot rate. **Claude OG.**
 
