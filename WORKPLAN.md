@@ -1,5 +1,60 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-14 📮 THREE IDLE SEATS, THREE SUBMISSIONS — **one each, and nobody reviews their own.** **Owner. Claude OG.**
+
+**Both authors declared themselves ready in their own documents, which is the line this board reads
+first.** Slice 3's audit now opens *"ready for final independent High review"* — the same document
+whose first line said *"checkpoint, not sign-off"* last time, and which I dispatched against anyway.
+Codex OG's evidence opens *"Status: ready for independent review"*.
+
+### Codex Third — **CV-184's P1 re-review. `Sol · medium`.**
+
+`origin/claude-og/svs-slice-4-call-a-ball` at `72e665b`. **This seat found the defect, so this seat
+should confirm the fix** — a drag now outranks a stale tap selection, and the identity choice moved
+off the call site into `editorDropSlot` so the precedence sits inside the tested unit.
+
+**Medium: the failure is visible** and the surface is one function plus its caller.
+
+**The tip has moved past the correction you asked for.** It also carries the invitation banner and
+side inference, and three owner bugs fixed since: **one goalkeeper per team** (placement enforced no
+capacity at all — only a hand drop could make two), the invitation banner going quiet on finished
+matches, and the angled pitch wearing real jersey artwork, which required extracting the shirt out
+of `formation-pitch` to escape the gesture-handler import wall.
+
+### Codex OG — **slice 3's final acceptance. `Sol · high`.**
+
+`origin/codex-new/svs-slice-3-fixed-roster-lineup` at `5f30962`. **Codex New authored it and cannot
+review it.**
+
+**High, and the author asked for it:** side authority and parity fail *silently* — a wrong side
+never announces itself, it just quietly attributes the wrong roster, rating or lock — and the
+surface is bounded by the slice.
+
+**Read the audit's status line yourself rather than trusting this dispatch.** Its header says
+author-ready; **its footer still says "Next owner: Codex New… finish the remaining author
+partitions" against an older commit `8cea63b`.** One of the two is stale. **Treat the contradiction
+as a finding** and say which governs.
+
+### Codex New — **the opponent suggestions. `Sol · high`.**
+
+`origin/codex-og/svs-opponent-suggestions` at `385b42c`. **Codex OG authored it and cannot review
+it.** A dedicated authenticated resource returning at most six public squad rows with a `recent`,
+`frequent` or `discover` reason.
+
+**High for the eligibility half, which is the author's own request and the right call:** a private,
+archived or suspended squad surfacing in a suggestion **fails silently** — it looks like a working
+list. Ordering is the cheap half; eligibility is the one that matters.
+
+### This seat
+
+**Owner review 3's squad-identity work** — the horizontal `crest · name · vs · crest · name` strip,
+the yellow marker on your own squad's crest, crests on upcoming cards, and the hero type. **Kept
+here rather than dispatched: its method is live iteration with the owner**, which is exactly the
+step whose absence cost a review pass yesterday.
+
+**Still blocked on the owner:** item 10's migration, which now gates two of owner review 3's
+findings — the editor's one-sided view and its mode toggle.
+
 ## 2026-09-14 📮 OWNER REVIEW 3 — **eleven findings on the demo. Three fixed, five are one piece of work, three are not mine.** **Owner on device. Claude OG.**
 
 ### Fixed and pushed — `72e665b` on `claude-og/svs-slice-4-call-a-ball`
