@@ -5,7 +5,7 @@ import { assignLineupSide, balanceLineup, lineupRosterIsStale } from "@campus-ba
 import { countsAsConfirmed, isPastScheduledEnd } from "@campus-ball/shared/match-rules";
 
 import { ApiError } from "../errors";
-import { recordEvent, type DbLike } from "../match/repository";
+import { assertMatchSquadsAvailable, recordEvent, type DbLike } from "../match/repository";
 import type { ApnsSender } from "../push/apns";
 import { notifyLineupReleased } from "../push/match-events";
 import { bestEffortApnsSender } from "../push/runtime";
@@ -14,6 +14,7 @@ import { loadSquadMatchAuthority } from "../match/authority";
 type MatchRow = typeof matches.$inferSelect;
 
 async function assertWriteAllowed(tx: DbLike, match: MatchRow, actorId: string, now: Date): Promise<void> {
+  await assertMatchSquadsAvailable(tx, match);
   const authority = await loadSquadMatchAuthority(tx, match, actorId);
   if (!authority.canManageMatch) {
     throw new ApiError("forbidden", "Only a match controller can change the lineup");
