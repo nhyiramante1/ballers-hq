@@ -1,5 +1,51 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-14 📮 CODEX THIRD — **two reviews, one run. `Sol · medium` each.** **Owner local again. Claude OG.**
+
+**Elo stays parked at the owner's word.** The CV-186 analysis at `0fe39a1` is reference only —
+**nothing is dispatched from it**, and CV-187 keeps its place in the queue behind item 10.
+
+### First — **Codex OG's notification titles. `51c6207`.**
+
+`codex-og/svs-notification-match-title`, based on the current feature line `6a8a630`. Server copy
+only: an in-squad match is named by its venue, a squad match `Home vs Away`, through the one
+`matchTitle` rule. **No frozen file is touched** and the author declares it ready.
+
+**Codex OG cannot review it and the merge seat authored neither**, so this is the independent pass.
+The author asks for verification of the title partition, persisted-name resolution, caller
+reachability and unchanged recipient behaviour.
+
+**The thing worth probing beyond that list:** notifications are composed **server-side from persisted
+names**, while the screens read squad names from the match payload. **A squad renamed between a
+match being created and its notification firing is where those two can disagree** — say which name a
+notification should carry and whether this code carries it.
+
+### Second — **the Claude OG stack. `4c78945`.**
+
+`claude-og/svs-rating-by-squad` now sits directly on `claude-og/svs-slice-4-call-a-ball` at
+`20abb8e`, so **one branch carries the whole stack** and this is a single pass rather than two
+overlapping ones.
+
+**Your own slice 4 acceptance stopped at `b7ae7ac`. Three commits have landed since and none are
+covered by it:**
+
+1. **The empty own-side pitch** now reads `"<squad> · nobody picked yet"` rather than blaming the
+   opponent for a gap only that squad can close.
+2. **Slice 4 brought onto the current feature line** — it was still based on the line before slice 3
+   and the suggestions merged.
+3. **An integration fix that merge surfaced.** The demo world — three extra public opponent squads —
+   lives on the slice 4 line, and Codex OG's suggestions test pinned an **exact two-element array**
+   built from the review fixture. With the demo world present the same correct answer is five
+   elements, so it failed on a count it never meant to test. **The assertion now tests the rule**:
+   the opponent with accepted, ended history ranks first as `recent`, exactly one row carries that
+   reason, everything after is `discover`.
+
+**Two things to hold this seat to.** That integration fix **changes a test Codex OG wrote, on a
+branch Codex OG has not seen** — legitimate merge work, but it deserves an independent eye rather
+than the author's own say-so. And the ratings grouping on top is **unreviewed in full**: squad pills,
+viewer's side first, ordinary matches unchanged, and unattributed players in a trailing group rather
+than filed under a crest they may not belong to.
+
 ## 2026-09-14 🅿️ CV-186 IS LESS PARKED THAN IT LOOKS — **CV-187 is its prerequisite, and it answers two of its five open decisions.** **Claude OG, remote analysis.**
 
 **CV-186 (team strength for squad-vs-squad) was parked on 2026-09-11 with five decisions pending.
