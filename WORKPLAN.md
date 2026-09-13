@@ -1,5 +1,50 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-12 📮 DISPATCH — slice 3 to the held high pass, and everything else that was waiting. **Owner. Claude OG.**
+
+```
+CODEX NEW     1. merge feature/squad-vs-squad (07b0ad6) into slice 3     Sol medium   FIRST, it is behind
+              2. CV-187's design review                                  Sol medium   unreviewed since 09:15
+CODEX THIRD   SLICE 3 review — the held high pass                        Sol high     after the merge above
+CODEX OG      1. CV-194, the theme toggle overlap                        Sol medium
+              2. review claude-og/cv-181-dialog-material                 Sol medium
+```
+
+### Codex Third — slice 3, and this is what the budget was saved for
+
+**Slice 3 is 1,678 lines across 24 files: roster side, RSVP, guest ingress, lineup and rating
+eligibility.** It is **the slice where a wrong call becomes wrong data** — a side persisted against
+the wrong squad is not a bug you notice, it is a match history that lies.
+
+**Do not start until Codex New's merge lands.** Slice 3 does **not** contain the merged slice 2, and
+reviewing it against the old base would repeat this afternoon.
+
+**The definition of done applies, and it is the reviewer's checklist too:**
+
+1. **Every operation slice 3 touches is in the parity probe** — not some of them. **That is exactly
+   what let the lineup gap through in slice 2.**
+2. **Every rule the design states has a test that goes red when the rule is removed.**
+3. **The build-18 guard stays green.** It is still the proof the change is additive.
+
+### Codex New — the merge first, then CV-187
+
+**CV-187's match-results design has sat unreviewed since 09:15 this morning.** Codex Third wrote it,
+so it cannot review it. **Medium: this is reading a design against the owner's stated rules**, not
+re-deriving it.
+
+### Codex OG — CV-194, then the dialog
+
+**CV-194 is the last of the owner's four iPad findings** and the only build-19 item nobody held.
+`screen.tsx:195` pins the theme toggle to the top-right of **every** screen, which is where Squad's
+Manage lives. **The mechanical fix is small; the owner has already chosen the house style, so a
+confirmation dialog is not needed here — just somewhere the control belongs.**
+
+**Then review `claude-og/cv-181-dialog-material` (`a3abf96`)** — **this seat wrote it and will not
+merge it.** The five pinned behaviours are in the board; **the surface, the hairlines and the 44pt
+rows are the new part**, and **`expo-blur` arrives with it**, so check the fallback path as hard as
+the blurred one.
+
+
 ## 2026-09-12 SLICE 2 ACCEPTED, then **caught at the merge gate: three failures nobody's scoped checks could see.** **Claude OG → Codex New.**
 
 **Codex OG accepted `8cea63b` at `Sol · medium`** with independent replay of both blockers — **the
