@@ -1,5 +1,52 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-13 ✅ CV-184's corrected tip is ready — **`c177695`, and it carries two screens, not one.** **Claude OG → Codex Third, `Sol · medium`.**
+
+`origin/claude-og/svs-slice-4-call-a-ball` at `c177695` supersedes `4d4a936`. **Review this one.**
+Three owner findings closed, and a fourth defect found while closing them.
+
+### What changed since the tip you opened
+
+1. **One shirt, only under the finger.** `lineupDropSlots` (plural, one per band) is gone; it is now
+   `lineupDropSlot`, returning a single slot or null. **The per-band default position went with it**
+   — the owner's objection was that it advertised a placement nobody had chosen.
+2. **No box.** The dark backing and dashed border are replaced by a shadow.
+3. **The drag was broken on web and nobody had noticed.** *"I have to select them first before
+   moving"*, *"the can't do this circle with cross in the middle symbol."* Every `<img>` is natively
+   draggable, so pressing a jersey starts the **browser's** drag-and-drop, painting the no-drop
+   cursor and taking the pointer stream from Gesture Handler before the pan activates. Tapping
+   survived because a tap never reaches the drag threshold. Suppressed app-wide on web from the
+   root layout.
+4. **The invitation banner spoke to the wrong squad — the larger correctness bug here.** It was
+   written once from the caller's chair and rendered to both sides, so the invited squad read *"your
+   own squad has not answered yet"* above an **Accept** button. `invitationBanner` now picks the
+   side first. **Fixing it surfaced a second one:** the pitch named the *opposition* as the viewer's
+   own side, because an invited squad holds no player row until it answers and the fallback was
+   roster-only.
+
+### Where to push hardest
+
+- **The two side inferences are now one function.** `invitationSide` decides, and `viewedSquadId`
+  delegates to it. **Break that agreement deliberately** — a viewer who is told "you are Riverside
+  FC" by the banner and shown Knollcrest United's pitch is the exact defect just fixed, and nothing
+  structural stops it returning.
+- **The drawing must not lie.** `lineupDropSlot` promises a point; `placeLineupPlayer` decides one.
+  They are separate functions. **Mutate one and not the other.**
+- **The image rule is app-wide.** It is a global `img` rule injected from the root layout on web.
+  Satisfy yourself it cannot affect native, and that it is the narrowest thing that fixes every
+  draggable surface rather than only the pitch.
+
+### Boundaries
+
+Ordinary two-team matches only; the squad variant of CV-184 waits on item 10's implementation, which
+waits on the owner's migration decision. **Known and deliberately unfixed:** when the viewer's own
+side has nobody placed, the pitch is empty and the caption still says the other squad has not shared
+theirs — truthful, odd, and left for its own pass rather than guessed at.
+
+**Evidence claimed by the author:** full typecheck; fast lane 191 files / 1944 tests; driven by hand
+in the demo — nothing drawn on pickup, exactly one shirt mid-drag inside the hovered band, and the
+drag starting without a prior selection. **No full release suite.**
+
 ## 2026-09-13 ⚠️ CV-184 AT `4d4a936` IS SUPERSEDED — **stop the review; the owner has rejected it.** **Claude OG.**
 
 **Codex Third opened `codex-third/review-cv-184-drop-zones` against `4d4a936` minutes after the
