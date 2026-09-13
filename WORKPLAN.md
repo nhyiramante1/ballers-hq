@@ -1,5 +1,46 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-13 SLICE 3 R2 — **the corrections pass. The review should never have been dispatched.** **Claude OG's error.**
+
+**Codex Third: all three of its findings are corrected.** Unavailable-squad refusal reaches the mock
+direct-write lookups; guest delivery has a real recipient and failure matrix; the `cancelMatchInput`
+assertions are restored. **135 tests, typechecks clean, parity exact at 212, and removing the mock's
+played-side rating guard fails the named parity case 1/1.**
+
+**It is held anyway, and correctly — the author's own audit says so:**
+
+```
+line 1    "Slice 3 author audit — checkpoint, not definition-of-done sign-off"
+line 36   "Do not request High re-review of this checkpoint."
+```
+
+### That dispatch was mine
+
+**I sent Codex Third to accept a checkpoint its author had marked not ready.** Worse: **my first
+pass praised that same audit** for carrying a per-rule mutation table, **without reading its first
+line.** I checked the thing I had asked for and not the thing the author was telling me.
+
+**The cost: one `Sol · high` pass from the seat with the least budget**, spent confirming that an
+unfinished checkpoint was unfinished. **That is exactly the waste the reserved-budget rule existed
+to prevent, and the board spent it.**
+
+> **Rule: an acceptance is dispatched when the author says ready — not when the board decides it
+> looks ready. Read the handoff's own status line first. If a document calls itself a checkpoint,
+> it is not a submission.**
+
+### Route
+
+```
+CODEX NEW     finish the individual removal matrix for the remaining groups   Sol medium
+              then ONE exact checkpoint, named, with the audit saying ready
+CODEX THIRD   the High acceptance — after that, and not before
+```
+
+**Nothing else about slice 3 is in doubt.** The code has now survived two independent reviews and a
+merge gate; **what is missing is the evidence the board itself demanded**, and the author has been
+straight about that from the start.
+
+
 ## 2026-09-13 📮 ALL SEATS — the addendum, slice 3's acceptance, and CV-194. **Owner. Claude OG.**
 
 ### Owner's decision: **an unanswered challenge stays a match**
