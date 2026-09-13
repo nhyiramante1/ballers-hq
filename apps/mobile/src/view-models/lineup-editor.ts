@@ -1,6 +1,6 @@
 import type { Position, Team } from '@campus-ball/shared';
 import type { LineupAssignment } from '@campus-ball/shared/contract';
-import { lineupMarkerX } from '@campus-ball/shared/lineup';
+import { lineupMarkerX, lineupMarkerY } from '@campus-ball/shared/lineup';
 
 export type LineupTarget = { team: Team; position: Position };
 export type ViewportRect = { x: number; y: number; width: number; height: number };
@@ -165,4 +165,65 @@ export function placeLineupPlayer(
 
 function isPosition(value: string | undefined): value is Position {
   return value === 'gk' || value === 'def' || value === 'mid' || value === 'fwd';
+}
+
+export type LineupDropSlot = {
+  key: string;
+  target: LineupTarget;
+  /** Where on the pitch the dragged player would stand if dropped in this band. */
+  xPercent: number;
+  /** The marker line's own height, not the band's centre — see the note on `lineupDropSlots`. */
+  yPercent: number;
+  /** True for the band the finger is currently over. */
+  lit: boolean;
+};
+
+/**
+ * **A shirt at every place the player could land, instead of one bar where they will — CV-184.**
+ *
+ * **Owner:** *"greyed-out shirt at every valid drop slot, lighting as a player is dragged over it —
+ * replacing the insertion bar."*
+ *
+ * The bar answered *where in this line* but never *what are my choices*, and on a phone there is no
+ * hover to go looking with — a finger is already covering the answer. So every band gets a shirt
+ * showing the position that band would give this player, and the one under the finger lights.
+ *
+ * **This changes what is drawn, not where anyone lands.** The placement rule is untouched: the lit
+ * band's shirt sits at the live insertion point, and every other band shows the end of its line,
+ * which is exactly where a drop with no insertion index goes. A band's shirt is therefore a promise
+ * the existing `placeLineupPlayer` already keeps.
+ *
+ * **Both coordinates come from the marker geometry, not from the band.** A band is a hit area and
+ * is taller than the row of players inside it, so centring the shirt in the band drew it above the
+ * line it was promising — a decoration that lies about where the player lands.
+ *
+ * Nothing is returned with no player in hand, which keeps the pitch clean when nobody is placing —
+ * the rule the bands already follow.
+ */
+export function lineupDropSlots(
+  assignments: LineupAssignment[],
+  playerId: string | null,
+  targets: readonly LineupTarget[],
+  hovered: { target: LineupTarget; insertionIndex: number } | null,
+): LineupDropSlot[] {
+  if (playerId === null) return [];
+  const hoveredKey = hovered ? lineupTargetKey(hovered.target) : null;
+  return targets.map((target) => {
+    const key = lineupTargetKey(target);
+    const rowSize = assignments.filter((assignment) =>
+      assignment.playerId !== playerId
+      && assignment.team === target.team
+      && assignment.slot.position === target.position).length;
+    const lit = key === hoveredKey;
+    const index = lit && hovered
+      ? Math.max(0, Math.min(rowSize, Math.floor(hovered.insertionIndex)))
+      : rowSize;
+    return {
+      key,
+      target,
+      xPercent: lineupMarkerX(index, rowSize + 1, target.position),
+      yPercent: lineupMarkerY(target.team, target.position),
+      lit,
+    };
+  });
 }

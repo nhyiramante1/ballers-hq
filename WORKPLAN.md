@@ -1,5 +1,61 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-13 📮 DISPATCH — **two idle seats, and one board entry that was stale.** **Owner asked. Claude OG.**
+
+### Codex Third — **review the visibility and thresholds addendum. `Sol · high`.**
+
+`origin/codex-new/svs-threshold-visibility-addendum` at `1f63fa7` carries
+`docs/product/SQUAD_VS_SQUAD_SETTINGS_ADDENDUM.md` and `docs/product/VISIBILITY_BRIEF.md`. **Codex
+New wrote it, so Codex New cannot review it, and nobody else has** — there is no review document on
+any branch.
+
+**High, and the justification is the shape of the failure, not the stakes.** A wrong design here
+fails *silently*: it is accepted, built against, and only contradicts slice 2's already-accepted
+per-side lock rule once the code exists. The surface is two documents. That is exactly the pair the
+ladder prices at high.
+
+**What it holds up:** the owner's item 10 — each squad choosing whether its lineup is visible — and
+with it the second half of CV-185 and the squad variant of CV-184. **It is the largest blocked item
+on the board.**
+
+**Read it against three things the owner has already said**, and say plainly where it departs:
+1. **Players-to-lock is per side**, which reopens slice 2's accepted rule — the addendum must own
+   that consequence rather than assume it.
+2. **An unanswered challenge stays a match with an unconfirmed opponent.** The owner's reason:
+   *"they may have showed up though and not accepted in the app"*, and zero opponent check-ins is
+   the evidence, not the clock.
+3. **No silent conversion and no silent cancellation**, against **time wins over headcount**.
+
+### Codex OG — **suggest squads before anybody types. `Sol · medium`.**
+
+**Owner:** *"opponent should probably list popular or recently shown squads before you type each
+time."* The create screen's opponent field is an empty box that asks people to guess a name.
+
+**Medium: the failure is visible.** A wrong list is wrong on screen the moment it renders.
+
+**Scope, and the boundary that keeps it off slice 3's toes.** A read-only suggestion answer —
+most-played-against, or recent opponents, for the calling squad — plus mock parity and the create
+screen's use of it. **Branch off `feature/squad-vs-squad`. No schema and no migration:** the fact is
+already in `matches.away_squad_id` and derivable. **Do not touch roster ingress, fixed-side lineup,
+or ratings** — Codex New holds those in slice 3, and two seats already collided once on slice 2.
+
+### A correction to this board
+
+**"CV-187's design has sat unreviewed since 09:15" is stale and I repeated it.** Codex New reviewed
+it on `origin/codex-new/review-cv-187-match-results-design`: **ACCEPT, design only.** So CV-187's
+*implementation* is the unowned piece, not its review.
+
+**It is not dispatched, and the reason is a permission I do not hold.** The design needs nullable
+additive result state — schema and migration, both frozen. The squad-vs-squad unfreeze was granted
+for named slices on the feature line, and **CV-187 is not one of them.** **Owner's word needed
+before that starts.**
+
+### Not theirs
+
+**CV-183b is accepted** — Codex Third signed it off at `2ce64ca`. It needs *merging*, and the author
+cannot merge their own work, so that is this seat's. **CV-184 is being written by this seat now**
+and will need a reviewer, not an author, when it lands.
+
 ## 2026-09-13 CV-185 — **the hidden-lineup pitch is in the demo, and the feature line finally took `main`.** **Claude OG.**
 
 The tilted half-pitch the owner approved is live at `/match/…` on localhost 8091, on the demo's

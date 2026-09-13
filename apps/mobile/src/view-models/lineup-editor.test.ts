@@ -1,9 +1,11 @@
 import type { LineupAssignment } from '@campus-ball/shared/contract';
+import { lineupMarkerY } from '@campus-ball/shared/lineup';
 import { describe, expect, it } from 'vitest';
 
 import {
   dragGhostPoint,
   lineupDropPlacement,
+  lineupDropSlots,
   lineupInsertionAnchorPlayerId,
   lineupInsertionMarkerX,
   lineupInsertionIndex,
@@ -144,5 +146,92 @@ describe('lineup player movement', () => {
     expect(placeLineupPlayer(assignments, 'p4', { team: 'b', position: 'gk' }))
       .toContainEqual({ playerId: 'p4', team: 'b', slot: { position: 'gk', ordinal: 1 } });
     expect(normalizeLineupAssignments(assignments).find((item) => item.playerId === 'p2')?.slot.ordinal).toBe(2);
+  });
+});
+
+describe('lineupDropSlots', () => {
+  const targets = [
+    { team: 'a', position: 'gk' },
+    { team: 'a', position: 'mid' },
+    { team: 'b', position: 'mid' },
+  ] as const;
+
+  const roster = [
+    { playerId: 'p1', team: 'b', slot: { position: 'mid', ordinal: 1 } },
+    { playerId: 'p2', team: 'b', slot: { position: 'mid', ordinal: 2 } },
+    { playerId: 'p3', team: 'a', slot: { position: 'gk', ordinal: 1 } },
+  ] satisfies LineupAssignment[];
+
+  it('draws nothing when no player is in hand', () => {
+    expect(lineupDropSlots(roster, null, targets, null)).toEqual([]);
+  });
+
+  it('offers one shirt per band, so the choices are all visible at once', () => {
+    const slots = lineupDropSlots(roster, 'p9', targets, null);
+    expect(slots.map((slot) => slot.key)).toEqual(['a:gk', 'a:mid', 'b:mid']);
+    expect(slots.every((slot) => slot.lit)).toBe(false);
+  });
+
+  it('lights exactly the band under the finger', () => {
+    const slots = lineupDropSlots(roster, 'p9', targets, {
+      target: { team: 'b', position: 'mid' },
+      insertionIndex: 1,
+    });
+    expect(slots.filter((slot) => slot.lit).map((slot) => slot.key)).toEqual(['b:mid']);
+  });
+
+  /**
+   * The shirt has to stand where the player will actually stand, or it is a decoration that lies.
+   * Both halves are pinned: the lit band follows the live insertion point, and an unlit band shows
+   * the end of its line — which is where a drop carrying no insertion index lands.
+   */
+  it('puts each shirt where that band would actually place the player', () => {
+    const hovered = { target: { team: 'b', position: 'mid' }, insertionIndex: 1 } as const;
+    const slots = lineupDropSlots(roster, 'p9', targets, hovered);
+    const lit = slots.find((slot) => slot.key === 'b:mid');
+    expect(lit?.xPercent).toBe(lineupInsertionMarkerX(roster, 'p9', hovered.target, 1));
+    const unlit = slots.find((slot) => slot.key === 'a:gk');
+    expect(unlit?.xPercent).toBe(
+      lineupInsertionMarkerX(roster, 'p9', { team: 'a', position: 'gk' }, 1),
+    );
+  });
+
+  /**
+   * Dragging someone already in a line must not count them twice: the line they are leaving has
+   * one fewer player while they are in the air.
+   */
+  it('excludes the dragged player from the line they came from', () => {
+    const slots = lineupDropSlots(roster, 'p1', targets, null);
+    const fromTheirOwnLine = slots.find((slot) => slot.key === 'b:mid');
+    expect(fromTheirOwnLine?.xPercent).toBe(
+      lineupInsertionMarkerX(roster, 'p1', { team: 'b', position: 'mid' }, 1),
+    );
+  });
+
+  it('clamps an insertion index that ran past the end of the line', () => {
+    const slots = lineupDropSlots(roster, 'p9', targets, {
+      target: { team: 'b', position: 'mid' },
+      insertionIndex: 99,
+    });
+    expect(slots.find((slot) => slot.key === 'b:mid')?.xPercent).toBe(
+      lineupInsertionMarkerX(roster, 'p9', { team: 'b', position: 'mid' }, 2),
+    );
+  });
+});
+
+describe('lineupDropSlots vertical placement', () => {
+  const targets = [
+    { team: 'a', position: 'gk' },
+    { team: 'b', position: 'fwd' },
+  ] as const;
+
+  /**
+   * The bands are hit areas and are taller than the row of players inside them. Taking the band's
+   * centre drew every shirt above the line it was promising.
+   */
+  it('stands each shirt on its own marker line, not in the middle of the band', () => {
+    const slots = lineupDropSlots([], 'p9', targets, null);
+    expect(slots.find((slot) => slot.key === 'a:gk')?.yPercent).toBe(lineupMarkerY('a', 'gk'));
+    expect(slots.find((slot) => slot.key === 'b:fwd')?.yPercent).toBe(lineupMarkerY('b', 'fwd'));
   });
 });

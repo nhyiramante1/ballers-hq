@@ -251,6 +251,15 @@ const JERSEY_ART: Record<TeamColours[Team], unknown> = {
   black: jerseyBlack,
 };
 
+/**
+ * **The empty shirt a drop zone shows — CV-184.** Exported from here, rather than redrawn in the
+ * editor, so the promised shirt and the placed one are the same artwork. Opacity and the outline
+ * are the caller's: this only guarantees the shape and the team's colour are right.
+ */
+export function GhostJersey({ colour }: { colour: TeamColours[Team] }) {
+  return <Image source={JERSEY_ART[colour] as never} style={styles.jerseyArt} contentFit="contain" />;
+}
+
 function Jersey({ colour, number }: { colour: TeamColours[Team]; number?: number | null }) {
   const colours = TEAM_COLOUR_STYLE[colour];
   return (

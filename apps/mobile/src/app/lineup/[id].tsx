@@ -8,7 +8,7 @@ import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { DragPreviewLayer } from '@/components/lineup/drag-preview-layer';
-import { FormationPitch, compactLineupName } from '@/components/lineup/formation-pitch';
+import { FormationPitch, GhostJersey, compactLineupName } from '@/components/lineup/formation-pitch';
 import { TEAM_COLOUR_OPTIONS, TEAM_COLOUR_STYLE } from '@/components/lineup/team-colours';
 import { TeamSummaryHeading } from '@/components/lineup/team-summary-heading';
 import { useLineupDragGesture } from '@/components/lineup/use-lineup-drag-gesture';
@@ -25,7 +25,7 @@ import {
   dragGhostPoint,
   lineupDropPlacement,
   lineupInsertionAnchorPlayerId,
-  lineupInsertionMarkerX,
+  lineupDropSlots,
   lineupTargetKey,
   lineupTargetKeyAt,
   normalizeLineupAssignments,
@@ -396,17 +396,18 @@ export default function LineupEditorScreen() {
   const placing = selectedPlayerId !== null || draggingPlayerId !== null;
   const selectedPlayer = eligible.find((player) => player.id === selectedPlayerId) ?? null;
   const hoveredTargetKey = hoveredPlacement ? lineupTargetKey(hoveredPlacement.target) : null;
-  const pitchIndicatorZone = hoveredPlacement?.surface === 'pitch'
-    ? pitchZoneLayout.find(({ target }) => lineupTargetKey(target) === hoveredTargetKey) ?? null
-    : null;
-  const pitchIndicatorX = assignments && draggingPlayerId && hoveredPlacement?.surface === 'pitch'
-    ? lineupInsertionMarkerX(
-      assignments,
-      draggingPlayerId,
-      hoveredPlacement.target,
-      hoveredPlacement.insertionIndex,
-    )
-    : null;
+  /**
+   * CV-184. The drop zones are shirts, one per band, drawn whenever somebody is in hand — by drag
+   * or by tap. The band under the finger lights; the rest show what that band would give.
+   */
+  const dropSlots = lineupDropSlots(
+    assignments ?? [],
+    selectedPlayerId ?? draggingPlayerId,
+    pitchZoneLayout.map(({ target }) => target),
+    hoveredPlacement?.surface === 'pitch'
+      ? { target: hoveredPlacement.target, insertionIndex: hoveredPlacement.insertionIndex }
+      : null,
+  );
 
   return (
     <GestureHandlerRootView style={styles.gestureRoot}>
@@ -545,19 +546,20 @@ export default function LineupEditorScreen() {
                 </Pressable>
               );
             })}
-            {pitchIndicatorZone && pitchIndicatorX !== null && (
+            {dropSlots.map((slot) => (
               <View
+                key={`slot:${slot.key}`}
                 pointerEvents="none"
                 style={[
-                  styles.pitchInsertionIndicator,
-                  {
-                    left: `${pitchIndicatorX}%`,
-                    top: pitchIndicatorZone.top,
-                    height: pitchIndicatorZone.height,
-                  },
-                ]}
-              />
-            )}
+                  styles.dropSlot,
+                  slot.lit && styles.dropSlotLit,
+                  { left: `${slot.xPercent}%`, top: `${slot.yPercent}%` },
+                ]}>
+                <View style={[styles.dropSlotShirt, slot.lit && styles.dropSlotShirtLit]}>
+                  <GhostJersey colour={teamColours[slot.target.team]} />
+                </View>
+              </View>
+            ))}
           </View>
         )}
       />
@@ -757,7 +759,15 @@ const styles = StyleSheet.create({
   player: { minHeight: 52, justifyContent: 'center', gap: 2, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.two, paddingVertical: Spacing.one },
   playerName: { fontSize: 13, lineHeight: 16, fontWeight: '800' },
   pitchZone: { position: 'absolute', left: 10, right: 10, alignItems: 'flex-start', justifyContent: 'center', borderWidth: 1, borderRadius: Radius.sm, paddingLeft: Spacing.one },
-  pitchInsertionIndicator: { position: 'absolute', width: 4, marginLeft: -2, zIndex: 2, borderRadius: Radius.pill, backgroundColor: '#f7dd42', shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 4 },
+  /*
+    The dark backing is not decoration. A faded shirt drawn straight onto turf takes the turf's
+    colour, so every zone read green and the White team's slots were indistinguishable from the
+    Green team's — the one thing a drop zone has to tell you.
+  */
+  dropSlot: { position: 'absolute', width: 44, height: 40, marginLeft: -22, marginTop: -20, zIndex: 2, alignItems: 'center', justifyContent: 'center', borderRadius: Radius.sm, borderWidth: 2, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.5)', backgroundColor: 'rgba(8,18,12,0.5)' },
+  dropSlotLit: { borderStyle: 'solid', borderColor: '#f7dd42', backgroundColor: 'rgba(247,221,66,0.32)', shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 4 },
+  dropSlotShirt: { width: 30, height: 27, opacity: 0.62 },
+  dropSlotShirtLit: { opacity: 1 },
   zoneLabel: { color: 'rgba(255,255,255,0.76)', fontSize: 8, lineHeight: 10, fontWeight: '900' },
   zonePressed: { backgroundColor: 'rgba(247,221,66,0.24)' },
   teams: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
