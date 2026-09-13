@@ -1,5 +1,40 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-13 CV-185 — **the hidden-lineup pitch is in the demo, and the feature line finally took `main`.** **Claude OG.**
+
+The tilted half-pitch the owner approved is live at `/match/…` on localhost 8091, on the demo's
+upcoming squad match: the home four are placed, Riverside's four are not, so the view is reachable
+by clicking **Riverside FC vs Riverside Rovers** from the home tab.
+
+**Two defects were only visible once it ran, which is the argument for running it.** The shared
+geometry keeps a team inside its own half, so all four lines landed in the near quarter and the
+shirts overlapped; `ownHalfAcrossPitch` opens the half onto the whole pitch. And the shirts showed
+`ordinal`, which counts *within* a position line — a four-a-side lineup drew four shirts all
+reading "1". They name the line now, as the flat pitch does. The caption also sat inside the frame
+with the keeper drawn through it, and the turf was 150% wide so its converging edges were cropped
+and the tilt barely read.
+
+`lineupView` decides which drawing a match gets and **decides nothing about visibility** — it asks
+only whether the other half has anything in it. If the addendum stops sending an opponent's slots,
+this returns to one side without changing. That question stays with Codex New's addendum.
+
+Before this, `feature/squad-vs-squad` had not taken `main` since slice 2 and was missing the four
+iPad fixes, CV-189, the parity probe and the CV-183 render harness — which is what blocked the
+render in the first place. The merge is in at `288d6c6`: the feature line's parity probe is a strict
+superset of `main`'s (every line of main's appears in it), the CV-192 doc keeps main's body minus a
+handoff that has already happened, and the WORKPLAN entries were unioned with no duplicates.
+
+**Evidence:** 27 focused tests; mutating `ownHalfAcrossPitch` to identity turns 4 of them red.
+Full typecheck, fast lane 190 files / 1926 tests, database lane 28 files / 315 tests on the merge,
+collection parity 218 files, build-18 wire guard 21/21. No full release suite on slice 4 itself.
+
+**Next owner:** the owner, to look at it. Then CV-184's drop zones, which are unblocked.
+
+**Required reasoning:** n/a — owner review.
+
+**Following-stage blocker:** build 18 still blocks `main`, deployment, and every preview or
+production write.
+
 ## 2026-09-13 SLICE 3 R2 — **the corrections pass. The review should never have been dispatched.** **Claude OG's error.**
 
 **Codex Third: all three of its findings are corrected.** Unavailable-squad refusal reaches the mock
