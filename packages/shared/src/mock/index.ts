@@ -837,7 +837,27 @@ export function createMockApi(
   }
 
   function updated(match: MatchDetail): MatchDetail {
+    // Squad writes share the server's pre-kickoff assurance boundary. Acceptance is
+    // not the only way to cross it: approval, RSVP and role writes can lock/recover.
+    // Ordinary fixtures retain their existing lifecycle; this is the fixed-side seam.
+    let generateOnLock = false;
+    if (match.awaySquad && acceptsMatchActions(match.status) && new Date(match.kickoffAt) > state.now) {
+      const confirmed = match.players.filter(countsAsConfirmed);
+      const ready = match.opponentResponse?.status === "accepted" &&
+        confirmed.length >= match.minPlayers &&
+        confirmed.some(player => player.squadId === match.squad.id) &&
+        confirmed.some(player => player.squadId === match.awaySquad?.id) &&
+        match.roles.every(role => !role.isRequired || role.claimedBy !== null);
+      generateOnLock = ready && match.status !== "locked";
+      match.status = ready ? "locked" : match.lockedAt === null ? "filling" : "at_risk";
+      if (generateOnLock) {
+        match.lockedAt ??= state.now.toISOString();
+        match.players = match.players.map(player =>
+          player.rsvp === "conditional" ? { ...player, rsvp: "in" as const } : player);
+      }
+    }
     const result = recompute(match, state.players, state.squads, state.currentUserId, state.now, state.ratings, state.ratingsRevealedAt);
+    if (generateOnLock) return storeLineup(result, generatedLineup(result), true);
     if (
       result.lockedAt === null &&
       result.lineup.generatedAt !== null &&
@@ -1225,16 +1245,6 @@ export function createMockApi(
         throw new ApiClientError("rsvp_closed", "This invitation is closed");
       }
       match.opponentResponse = { status: "accepted", respondedAt: state.now.toISOString() };
-      const confirmed = match.players.filter(countsAsConfirmed);
-      const hasBothSides = confirmed.some((player) => player.squadId === match.squad.id) &&
-        confirmed.some((player) => player.squadId === away.id);
-      const rolesReady = match.roles.every((role) => !role.isRequired || role.claimedBy !== null);
-      if (confirmed.length >= match.minPlayers && hasBothSides && rolesReady) {
-        match.status = "locked";
-        match.lockedAt ??= state.now.toISOString();
-        match.players = match.players.map((player) =>
-          player.rsvp === "conditional" ? { ...player, rsvp: "in" as const } : player);
-      }
       return copy(updated(match));
     },
 
@@ -1604,7 +1614,7 @@ export function createMockApi(
     async checkIn(matchId, input) {
       const match = findMatch(matchId);
       const rosterPlayer = currentRosterPlayer(match);
-      if (!rosterPlayer) {
+      if (!rosterPlayer || !countsAsConfirmed(rosterPlayer)) {
         throw new ApiClientError("forbidden", "RSVP before checking in");
       }
       if (rosterPlayer.checkedInAt) {

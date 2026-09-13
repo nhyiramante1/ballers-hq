@@ -29,6 +29,7 @@ import { submitRating } from "../rating/service";
 import { listMySquads, searchSquads } from "../squad/membership";
 import { setRsvp, dropHostAndTransfer } from "../match/rsvp";
 import { addPlayer } from "../match/add-player";
+import { checkIn } from "../match/check-in";
 import { tapInAsGuest, getPublicMatch, approveGuest, rejectGuest } from "../match/guest";
 import { generateLineup, saveLineup } from "../lineup/service";
 import * as matchRepository from "../match/repository";
@@ -697,15 +698,67 @@ describe("mock/server parity probe for historically divergent operations", () =>
     );
   });
 
+  it("Slice 3: declined conversion removes only away rows and normalizes surviving home rows", async () => {
+    const { state, match, home, away } = squadWorld();
+    match.opponentResponse = { status: "declined", respondedAt: NOW.toISOString() };
+    await seedServer(state, match);
+    const before = await harness.db.select().from(matchPlayers).where(eq(matchPlayers.matchId, match.id));
+    expect(before.filter(row => row.squadId === away.id)).toHaveLength(3);
+    const surviving = before.filter(row => row.squadId === home.id).map(row => row.id).sort();
+    expect(surviving).toHaveLength(3);
+    const mock = createMockApi(state);
+    const details = [await mock.convertSquadMatch(match.id, { teamMode: "auto" }),
+      await createMatchService(harness.db).convertSquadMatch(match.id, { teamMode: "auto" }, match.hostId)];
+    for (const detail of details) {
+      expect(detail).toMatchObject({ awaySquad: null, opponentResponse: null, teamMode: "auto" });
+      expect(detail.players.map(row => row.id).sort()).toEqual(surviving);
+      expect(detail.players.every(row => row.squadId === null)).toBe(true);
+    }
+    const [stored] = await harness.db.select().from(matches).where(eq(matches.id, match.id));
+    expect(stored).toMatchObject({ awaySquadId: null, awaySquadAcceptedAt: null, awaySquadDeclinedAt: null, teamMode: "auto" });
+  });
+
+  it.each(["pending-opponent", "missing-away", "required-role"] as const)("Slice 3: approval cannot bypass the %s lock boundary", async boundary => {
+    const { state, match, home, away } = squadWorld();
+    match.minPlayers = 3;
+    if (boundary === "pending-opponent") match.opponentResponse = { status: "pending", respondedAt: null };
+    if (boundary === "missing-away") for (const row of match.players.filter(row => row.squadId === away.id)) {
+      row.userId = null; row.source = "web_guest"; row.isVerified = false;
+    }
+    if (boundary === "required-role") match.roles = [{ kind: "ball", isRequired: true, claimedBy: null }];
+    const guest = { ...first(match.players, "approval guard guest"),
+      id: "90000000-0000-4000-8000-000000000034", userId: null,
+      source: "web_guest" as const, displayName: "Guard guest", squadId: home.id, isVerified: false };
+    match.players.push(guest);
+    await seedServer(state, match);
+    if (boundary === "required-role") await harness.db.insert(matchRoles).values({ matchId: match.id, kind: "ball", isRequired: true });
+    const mock = createMockApi(state);
+    await mock.approveGuest(match.id, guest.id);
+    await approveGuest(harness.db, { matchId: match.id, playerId: guest.id, hostId: match.hostId, now: NOW });
+    for (const detail of [await mock.getMatch(match.id), await createMatchService(harness.db).get(match.id, match.hostId)]) {
+      expect(detail.players.find(row => row.id === guest.id)).toMatchObject({ isVerified: true, squadId: home.id });
+      expect(detail.counts.confirmed).toBeGreaterThanOrEqual(match.minPlayers);
+      expect(detail.status).toBe("filling");
+      expect(detail.lockedAt).toBeNull();
+      expect(detail.lineup.generated).toBe(false);
+    }
+  });
+
   it("Slice 3: approving the threshold guest atomically locks and generates independent fixed sides", async () => {
     const { state, match, home } = squadWorld();
     match.minPlayers = 7;
+    const keepers = [match.players[0]!, match.players[3]!];
+    for (const profile of state.players) {
+      profile.positions = keepers.some(row => row.userId === profile.id) ? ["gk"] : ["fwd"];
+      profile.rating = keepers.some(row => row.userId === profile.id) ? 10 : 90;
+    }
     const guest = { ...first(match.players, "threshold guest template"),
       id: "90000000-0000-4000-8000-000000000033", userId: null,
       source: "web_guest" as const, displayName: "Threshold guest",
       squadId: home.id, isVerified: false, team: null, lineupSlot: null };
     match.players.push(guest);
     await seedServer(state, match);
+    const seedSnapshot = JSON.stringify(state);
     const mock = createMockApi(state);
     const server = createMatchService(harness.db);
     for (const detail of [await mock.getMatch(match.id), await server.get(match.id, state.currentUserId)]) {
@@ -731,12 +784,41 @@ describe("mock/server parity probe for historically divergent operations", () =>
       for (const team of ["a", "b"] as const) {
         const players = detail.players.filter(row => row.team === team);
         expect(players.filter(row => row.lineupSlot?.position === "gk")).toHaveLength(1);
+        expect(players.find(row => row.lineupSlot?.position === "gk")?.id).toBe(keepers[team === "a" ? 0 : 1]?.id);
         expect(new Set(players.map(row => `${row.lineupSlot?.position}:${row.lineupSlot?.ordinal}`)).size).toBe(players.length);
       }
     }
     const recorded = await harness.db.select().from(events).where(eq(events.matchId, match.id));
     expect(recorded.filter(row => row.kind === "match.locked")).toHaveLength(1);
     expect(recorded.filter(row => row.kind === "lineup.generated")).toHaveLength(1);
+    // Cross the threshold down and up through RSVP, not only approval. Recovery
+    // regenerates once but retains the original lock history; withdrawal does not.
+    const actor = first(match.players.filter(row => row.squadId === home.id && row.userId !== match.hostId), "home RSVP actor");
+    const recoveryState = JSON.parse(seedSnapshot) as MockState;
+    const recoveryNow = new Date(NOW.getTime() + 5 * 60_000);
+    recoveryState.now = recoveryNow;
+    recoveryState.currentUserId = actor.userId!;
+    // The approving controller remains the original host. Reuse its locked result
+    // as a fresh actor view without manufacturing any additional roster rows.
+    recoveryState.matches = [details[0]!];
+    const actorMock = createMockApi(recoveryState);
+    await actorMock.setRsvp(match.id, { rsvp: "out" });
+    await setRsvp(harness.db, { matchId: match.id, userId: actor.userId!, requested: "out", now: recoveryNow });
+    for (const detail of [await actorMock.getMatch(match.id), await server.get(match.id, actor.userId!)]) {
+      expect(detail.status).toBe("at_risk");
+      expect(detail.lockedAt).toBe(NOW.toISOString());
+      expect(detail.lineup.revision).toBe(details[0]!.lineup.revision);
+    }
+    await actorMock.setRsvp(match.id, { rsvp: "in", squadId: home.id });
+    await setRsvp(harness.db, { matchId: match.id, userId: actor.userId!, requested: "in", squadId: home.id, now: recoveryNow });
+    const recovered = [await actorMock.getMatch(match.id), await server.get(match.id, actor.userId!)];
+    expect(assignments(recovered[0]!)).toEqual(assignments(recovered[1]!));
+    for (const detail of recovered) {
+      expect(detail.status).toBe("locked");
+      expect(detail.lockedAt).toBe(NOW.toISOString());
+      expect(detail.lineup.revision).toBe(details[0]!.lineup.revision + 1);
+    }
+    expect(JSON.stringify(state)).toBe(seedSnapshot);
   });
 
   it("Slice 3: approving a guest refreshes an uneven provisional lineup within fixed sides", async () => {
@@ -772,6 +854,44 @@ describe("mock/server parity probe for historically divergent operations", () =>
       expect(detail.players.filter((row) => row.team === "b")).toHaveLength(3);
       expect(detail.players.every((row) => row.team === (row.squadId === home.id ? "a" : "b"))).toBe(true);
     }
+  });
+
+  it("Slice 3: a claimed pending guest cannot check in or rate before approval", async () => {
+    const { state, match, home } = squadWorld();
+    match.kickoffAt = new Date(NOW.getTime() + 10 * 60_000).toISOString();
+    const guest = first(match.players.filter(row => row.userId !== match.hostId && row.squadId === home.id), "claimed guest");
+    guest.source = "web_guest";
+    guest.isVerified = false;
+    expect(guest.checkedInAt).toBeNull();
+    const teammate = first(match.players.filter(row => row.userId !== guest.userId && row.squadId === home.id), "guest teammate");
+    teammate.checkedInAt = NOW.toISOString();
+    await seedServer(state, match);
+    const guestState = { ...state, currentUserId: guest.userId! };
+    const guestMock = createMockApi(guestState);
+    const input = { lat: match.venue.lat, lng: match.venue.lng, accuracyM: 1 };
+    await sameErrorCode(() => guestMock.checkIn(match.id, input),
+      () => checkIn(harness.db, { matchId: match.id, userId: guest.userId!, input, now: NOW }), "forbidden");
+    const ratingNow = new Date(new Date(match.kickoffAt).getTime() + (match.durationMin + 1) * 60_000);
+    await harness.db.update(matches).set({ ratingsRevealAt: new Date(ratingNow.getTime() + 60 * 60_000) }).where(eq(matches.id, match.id));
+    const ratingMock = createMockApi({ ...guestState, now: ratingNow,
+      matches: [{ ...match, status: "completed" }] });
+    // Existing ordinary rating guards use different codes for no check-in. Assert
+    // each refusal explicitly; do not normalize it into an invented parity claim.
+    expect((await captureError(() => ratingMock.ratePlayer(match.id, teammate.id, { stars: 4 }))).code).toBe("forbidden");
+    expect((await captureError(() => submitRating(harness.db, { matchId: match.id, playerId: teammate.id, raterId: guest.userId!, input: { stars: 4 }, now: ratingNow }))).code).toBe("rsvp_closed");
+    expect((await harness.db.select().from(matchPlayers).where(eq(matchPlayers.id, guest.id)))[0])
+      .toMatchObject({ isVerified: false, checkedInAt: null });
+    expect(await harness.db.select().from(ratings).where(eq(ratings.matchId, match.id))).toHaveLength(0);
+    const hostMock = createMockApi(state);
+    const approved = await hostMock.approveGuest(match.id, guest.id);
+    await approveGuest(harness.db, { matchId: match.id, playerId: guest.id, hostId: match.hostId, now: NOW });
+    const approvedMock = createMockApi({ ...guestState, matches: [approved] });
+    const checked = await approvedMock.checkIn(match.id, input);
+    await checkIn(harness.db, { matchId: match.id, userId: guest.userId!, input, now: NOW });
+    expect(checked.players.find(row => row.id === guest.id)).toMatchObject({ isVerified: true, checkedInAt: NOW.toISOString(), squadId: home.id });
+    const eligibleMock = createMockApi({ ...guestState, now: ratingNow, matches: [{ ...checked, status: "completed" }] });
+    expect(await eligibleMock.ratePlayer(match.id, teammate.id, { stars: 4 })).toEqual(
+      await submitRating(harness.db, { matchId: match.id, playerId: teammate.id, raterId: guest.userId!, input: { stars: 4 }, now: ratingNow }));
   });
 
   it("Slice 3: rating permits a checked-in teammate but refuses a checked-in opponent", async () => {

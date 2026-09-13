@@ -1,4 +1,126 @@
-# Slice 3 author audit — checkpoint, not definition-of-done sign-off
+# Slice 3 author audit — ready for final independent High review
+
+## Finished author submission: fixed-side Slice 2+3, not the settings implementation
+
+Owner authorized High after checkpoint `1319963`. No takeover was found: that remained the
+remote author tip; newly advanced work was the separate settings design acceptance and
+Claude OG / Third's CV-184 work. Settled feature base remains `288d6c6`; newer main changes
+are board documentation, not a replacement Slice 3 implementation. **This is now author-ready
+for one consolidated independent High review.** Author readiness is not acceptance or merge permission.
+
+### Corrections and reachable boundaries
+
+The reproduced first-lock case is green, active, and unfiltered. The mock's shared squad
+write path now recalculates pre-kickoff assurance from verified confirmations, the accepted
+opponent, both participating sides and claimed required roles. A first lock or at-risk recovery
+converts conditionals, preserves the original lock stamp, and generates the fixed-side lineup
+once. Acceptance delegates to that same path instead of its separate partial transition.
+Ordinary-match lock behavior is not changed; the squad transition does not run at/after kickoff
+or for draft/cancelled/finished statuses. Existing provisional refresh remains in place.
+
+The threshold case now also crosses below and above seven through an eligible home player's
+RSVP, with the recovery clock five minutes later. It proves withdrawal does not regenerate,
+recovery advances exactly one revision, the original lock stamp survives, each side owns its
+players and unique positions, keeper preferences are respected, and the input seed is unchanged.
+Switching mock actor uses the prior returned locked detail in a fresh mock instance; server
+writes continue against the same real database. This is not a multi-process race experiment.
+
+A second clean-source reproducer exposed mock check-in accepting an account-linked,
+unverified `web_guest`. It failed 1/1 through unexpected success before correction.
+Mock check-in now uses the server's existing verified-confirmation predicate before admission.
+The new case retains a real pending row, refuses check-in, proves no rating or check-in was
+stored, approves through the proper controller, then succeeds through check-in and same-side
+rating. This represents the account-linked pending state; it does **not** execute the claim
+service or assert that every claim partition is covered. Ordinary/server rating refusal codes
+for a rater without check-in remain different (`forbidden` mock / `rsvp_closed` server): both
+are asserted explicitly, not normalized away or claimed identical. Changing that pre-existing
+rating code convention is outside this correction. No new verification rule is added to ratings.
+
+### Completed nine-domain evidence map
+
+Historical evidence below is retained with its original checkpoint and result; this map supersedes
+the old remaining-work lists. It is bounded rule/input evidence, not exhaustive API coverage.
+
+| Domain | Surviving boundary and caller evidence | Observed mutation evidence |
+|---|---|---|
+| Pending public ingress | Omission selects home; away/unrelated choices leave no row | Medium forwarding/persistence probes, plus earlier side-resolver partitions |
+| Accepted / declined / conversion | Home/away controls, unrelated/omission refusal, declined closure; conversion has exact home survivors and null sides | Medium public partitions; High server/mock away deletion and home normalization |
+| Controller inference and guest decisions | Single/dual omission, both-side dual decisions, other-side refusal; get/slug/list pending visibility/count | Medium inference/approval/rejection/persistence; High side-filter probes |
+| Pending exclusion / approval | Pending does not count or receive a team; lock prerequisite controls; no unapproved check-in or rating; approval opens the valid path | Shared confirmed predicate; server/mock eligible-lineup and check-in probes; exact approval-side probes |
+| Persisted RSVP / played rating side | Membership moves do not move a confirmed or withdrawn row; out re-entry revalidates; checked-in opponent refuses | Medium membership/explicit-conflict probes; server/mock played-side rating guards replayed on aligned base |
+| Host actor / nominee | Home controller acts on actual host, actor stays unchanged/absent; eligible home nominee, active membership, audit and timing | High 14-probe actor matrix and four individually restored nominee probes below |
+| Fixed / uneven / automatic / provisional lineup | Independent 4/3 sides, exact positions and revision; first lock and recovery, unchanged original stamp; provisional approval refresh | High global-rebalance / position / generation / history / recovery probes; earlier two provisional composition probes |
+| Guest push composition | Exact home/away/ordinary recipients, opt-out/dedup/copy; real service dispatch after commit; transport rejection retains pending row | Earlier host-only recipient mutation; Medium selected argument and pre-commit dispatch probes |
+| Accepted Slice 2 inheritance | `8cea63b` and `8049bb4` are ancestors; availability, response timing, degraded list exception, explicit ordinary attendance nulls retained | Existing accepted review/probe records; active/refusal controls and attendance included in current focused replay |
+
+No test deletion, assertion consolidation, lane/collection change or runner change is introduced.
+The settings amendment `1f63fa7` is independently accepted by Third `58bc7e0`, but side thresholds,
+sharing/redaction, preferences and their required persistence changes are a **following batch**.
+This submission preserves the existing implemented global threshold plus each-side presence floor;
+it does not claim to implement the newly accepted per-side threshold contract.
+
+### Individually observed High probes
+
+Every run used the existing parity database suite, the local-source config and the named filter.
+Each mutation ran alone. This phase has **23 runs / 22 distinct mutations**, including one exact
+restoration replay of the mock check-in probe. All runs exit 1 with the observed outcomes below.
+
+| Mutation | Named witness | Observed failure |
+|---|---|---|
+| Omit mock first-lock generation | Threshold guest | 1 exact assignment mismatch |
+| Omit server automatic generation call | Threshold guest | 1 exact assignment mismatch |
+| Rewrite mock lock stamp on recovery | Threshold guest | 1: 18:05 replaces original 18:00 |
+| Drop server position preferences | Threshold guest | 1 exact position mismatch |
+| Drop mock position preferences | Threshold guest | 1 exact position mismatch |
+| Remove mock opponent acceptance prerequisite | Approval prerequisite controls | 1 pending opponent locks |
+| Remove mock away verified-player floor | Same controls | 1 missing-away case locks |
+| Remove mock required-role prerequisite | Same controls | 1 unclaimed required role locks |
+| Remove mock verified check-in guard (and replay) | Claimed pending guest | Each run 1 unexpected success |
+| Remove server verified check-in guard | Same guest case | 1 unexpected success |
+| Omit server away-row conversion cleanup | Declined conversion | 1 exact survivor mismatch: six instead of three |
+| Omit mock away-row conversion cleanup | Declined conversion | 1 exact survivor mismatch |
+| Omit server home-row side normalization | Declined conversion | 1 non-null survivor side |
+| Omit mock home-row side normalization | Declined conversion | 1 non-null survivor side |
+| Admit other-side pending rows in server read | Pending guest visibility | 1 hidden home guest appears |
+| Admit other-side pending rows in mock read | Same visibility case | 1 hidden home guest appears |
+| Drop verification from shared confirmed predicate | Generated lineup / threshold | 2: pending team becomes A, confirmed seven instead of six |
+| Admit pending rows into mock eligible lineup | Generated lineup | 1 stack overflow through stale provisional refresh (not an assertion-level result) |
+| Admit pending rows into server generation input | Generated lineup | 1 `lineup_conflict` from complete-assignment validation |
+| Substitute server global balance for fixed sides | Threshold / uneven provisional | 2 exact assignment mismatches |
+| Substitute mock global balance for fixed sides | Same two cases | 2: assignment mismatch and fixed-side validation refusal |
+| Suppress mock regeneration when recovering an old lock | Threshold guest | 1 revision stays one instead of two |
+
+The first broad replay exposed a **probe restoration mistake**, not an accepted implementation
+result: restoring a repeated one-line guard placed it in RSVP instead of check-in. It produced
+2 failures / 390 passes across 20 selected files. The erroneous placement was removed, the guard
+restored to check-in with unique context, and its probe replayed. The later six probes and final
+three composition probes check whole-file `git hash-object` equality before/after restoration;
+all nine hashes match. Final diff confirms server probe files and shared confirmation source are
+unchanged. The corrected six-file replay passes 150/150; no earlier failing replay is hidden.
+
+### Current validation and review handoff
+
+Clean final cohesive replay: **21 files / 413 tests pass**, no filtered or skipped reproducer.
+Selected files: parity; host; RSVP pure/database; push database; mock index/lineup/host-actions/
+guest-tap-in/rating; squad contract; shared match-rules; unchanged Build 18 wire; server lineup
+database; match creation database; check-in pure/database; rating pure/database/shared; attendance.
+Web and shared scoped typechecks and contribution-only diff hygiene pass. Node/Vitest remain
+the existing local dependencies; temporary alias/typecheck configs are removed before publication.
+After the final three individually restored probes, clean parity/push/wire replay passes
+**3 files / 98 tests** as the final restoration check. Collection parity remains exact at
+**213 files**. No full release gate is represented by any of these focused results.
+Final remote check: main `b6af598` remains board-only since `75209b2`; feature remains `288d6c6`.
+OG's new suggestions `385b42c` names an unspecified independent reviewer, not a takeover or New
+dispatch. It is not integrated here. Settings review `58bc7e0` is accepted, design only.
+
+Next owner: Codex Third, Sol High, independently review this **finished cohesive author branch**
+on settled `288d6c6`, including the host correction, merge resolutions and these two new mock
+corrections—not merely the latest test diff. Immediate action: one consolidated final acceptance
+review. Following-stage gate: independent acceptance before feature integration; designated
+merger/reviewer owns its full release gate. Settings persistence, production, native/Build 18,
+deployment and main publication remain separately owner-gated. No such action occurred here.
+
+## Historical checkpoints — superseded status, preserved evidence
 
 ## Medium evidence checkpoint — blocked on automatic-lock parity
 

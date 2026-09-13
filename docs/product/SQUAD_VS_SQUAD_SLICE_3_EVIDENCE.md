@@ -1,5 +1,13 @@
 # Squad versus squad — Slice 3 integrated handoff
 
+Current status and final review boundary: see
+[`SQUAD_VS_SQUAD_SLICE_3_AUTHOR_AUDIT.md`](./SQUAD_VS_SQUAD_SLICE_3_AUTHOR_AUDIT.md).
+It supersedes the historical counts and unfinished-review status in this handoff.
+The author submission is now ready for one final independent High review on settled feature
+`288d6c6`; it is not permission to integrate, implement settings persistence, or publish main.
+
+## Historical integration checkpoint
+
 Author: Codex New. Integration reasoning: Sol Medium, explicitly assigned by current
 `origin/main:WORKPLAN.md` (assignment entry introduced at `99e795d`).
 
