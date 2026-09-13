@@ -618,6 +618,10 @@ async function loadDetail(
       teamColours: { a: base.match.teamAColour, b: base.match.teamBColour },
     },
     viewer: {
+      viewerSquadId: context.viewerSquadId,
+      sideSelectionNeeded: context.selectionNeeded,
+      lineupView: null,
+      lineupPreferenceRevision: null,
       isHost: base.match.hostId === userId,
       canManageMatch: authority.canManageMatch,
       canRespondForAwaySquad: authority.canRespondForAwaySquad,
@@ -835,9 +839,9 @@ async function convertSquadMatchToOrdinary(
   db: Db,
   args: { matchId: string; userId: string; input: ConvertSquadMatchInput; now?: Date },
 ): Promise<void> {
-  const now = args.now ?? new Date();
   await db.transaction(async (tx) => {
     const before = await loadMatchForUpdate(tx, args.matchId);
+    const now = args.now ?? new Date();
     const [match] = await tx.select().from(matches).where(eq(matches.id, args.matchId)).for("update");
     if (!match?.awaySquadId) throw new ApiError("not_found", "Squad match not found");
     if (match.hostId !== args.userId) {

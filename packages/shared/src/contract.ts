@@ -184,11 +184,18 @@ export const matchCountsSchema = z.object({
 });
 export type MatchCounts = z.infer<typeof matchCountsSchema>;
 
+export const squadLineupViewSchema = z.object({
+  mode: z.enum(["both", "ours"]), visibleHome: z.boolean(), visibleAway: z.boolean(),
+});
+
 /** Viewer-relative state. Lets the UI render without re-deriving permissions. */
 export const matchViewerSchema = z.object({
   /** Durable read context, not the expiring invitation-answer capability. */
   viewerSquadId: z.preprocess(value => value === undefined ? null : value, id.nullable().optional()),
   sideSelectionNeeded: z.boolean().optional(),
+  /** Feed/Home uses the same resolved choice as detail, without one preference request per card. */
+  lineupView: z.preprocess(value => value === undefined ? null : value, squadLineupViewSchema.nullable().optional()),
+  lineupPreferenceRevision: z.number().int().nonnegative().nullable().optional(),
   isHost: z.boolean(),
   /** Additive squad-match capabilities. Older servers safely parse as false. */
   canManageMatch: z.preprocess(
@@ -399,11 +406,7 @@ export const matchDetailSchema = matchSummarySchema.extend({
       home: z.enum(["generated", "manual"]).nullable(),
       away: z.enum(["generated", "manual"]).nullable(),
     }).nullable().optional(),
-    view: z.object({
-      mode: z.enum(["both", "ours"]),
-      visibleHome: z.boolean(),
-      visibleAway: z.boolean(),
-    }).nullable().optional(),
+    view: squadLineupViewSchema.nullable().optional(),
     revision: z.number().int().nonnegative(),
     generatedAt: isoDateTime.nullable(),
     updatedAt: isoDateTime.nullable(),

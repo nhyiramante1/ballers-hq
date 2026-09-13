@@ -197,7 +197,7 @@ export function projectSquadMatchDetail(detail: MatchDetail, args: {
   const awaySource = view.visibleAway ? args.awaySource : null;
   const visibleSources = [homeSource, awaySource].filter(source => source !== null);
   const colours = { ...detail.lineup.teamColours };
-  if (!view.visibleHome) colours.a = colours.b === "green" ? "white" : "green";
+  if (!view.visibleHome) colours.a = view.visibleAway && colours.b === "green" ? "white" : "green";
   if (!view.visibleAway) colours.b = colours.a === "white" ? "green" : "white";
   return {
     ...detail,
@@ -206,6 +206,8 @@ export function projectSquadMatchDetail(detail: MatchDetail, args: {
       ...detail.viewer,
       viewerSquadId: args.context.viewerSquadId,
       sideSelectionNeeded: args.context.selectionNeeded,
+      lineupView: settings ? view : null,
+      lineupPreferenceRevision: settings ? detail.lineup.preference?.revision ?? 0 : null,
     },
     lineup: {
       ...detail.lineup,

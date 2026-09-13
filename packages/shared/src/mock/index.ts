@@ -377,6 +377,15 @@ function playerRate(player: MockPlayerFixture | undefined): number {
   return showRate(player?.history ?? []);
 }
 
+/** Settings-mode games follow the server's scheduled 24-hour rating window.
+ * Ordinary fixtures retain their existing lifecycle contract. */
+function settingsRatingWindowIsOpen(match: MatchDetail, now: Date,
+  revealedAt: Readonly<Record<string, string>>,
+): boolean {
+  return !match.squadMatchSettings || (revealedAt[match.id] === undefined &&
+    now.getTime() < new Date(match.kickoffAt).getTime() + (match.durationMin + 24 * 60) * 60_000);
+}
+
 function recompute(
   match: MatchDetail,
   players: MockPlayerFixture[],
@@ -540,7 +549,7 @@ function recompute(
         hasConfirmedRsvp &&
         currentPlayer?.checkedInAt === null &&
         now >= checkInOpens &&
-        now <= checkInCloses,
+        now < checkInCloses,
       hasCheckedIn: currentPlayer?.checkedInAt !== null && currentPlayer !== undefined,
       // The record, not the intent — mirrors `matchPlayers.attendance` on the server.
       attendance: currentPlayer?.attendance ?? "unknown",
@@ -562,6 +571,7 @@ function recompute(
       ),
       canRate:
         match.status === "completed" &&
+        settingsRatingWindowIsOpen(match, now, revealedAt) &&
         currentPlayer?.checkedInAt !== null &&
         currentPlayer !== undefined,
     },
@@ -775,7 +785,7 @@ export function createMockApi(
   function controlledSideIds(match: MatchDetail): string[] {
     return state.squads.flatMap((squad) => {
       if (squad.id !== match.squad.id && squad.id !== match.awaySquad?.id) return [];
-      const role = squad.memberIds.includes(state.currentUserId)
+      const role = squad.archivedAt === null && squad.suspendedAt == null && squad.memberIds.includes(state.currentUserId)
         ? mockSquadRole(squad, state.currentUserId)
         : undefined;
       const controls = (squad.id === match.squad.id && match.hostId === state.currentUserId) ||
@@ -837,17 +847,22 @@ export function createMockApi(
   }
 
   function detailForCurrentViewer(match: MatchDetail, sideSquadId?: string): MatchDetail {
-    const context = contextForCurrentViewer(match, "read", sideSquadId);
+    // A degraded read may omit the unavailable away ref, but must not turn its
+    // persisted roster into ordinary-match assignments or forget its consent.
+    const canonical = state.matches.find(candidate => candidate.id === match.id) ?? match;
+    const context = contextForCurrentViewer(canonical, "read", sideSquadId);
     const account = state.players.find(player => player.id === state.currentUserId);
     const override = state.lineupPreferences?.find(row => row.userId === state.currentUserId &&
       row.matchId === match.id && row.squadId === context.viewerSquadId);
     const players = match.players.filter((player) => {
       if (player.source !== "web_guest" || player.isVerified) return true;
-      const squadId = match.awaySquad ? player.squadId ?? match.squad.id : null;
-      return controlsPlayerSide(match, squadId);
+      const squadId = canonical.awaySquad ? player.squadId ?? canonical.squad.id : null;
+      return controlsPlayerSide(canonical, squadId);
     });
     const detail = copy({
       ...match,
+      viewer: { ...match.viewer, viewerSquadId: context.viewerSquadId,
+        sideSelectionNeeded: context.selectionNeeded, lineupView: null, lineupPreferenceRevision: null },
       lineup: { ...match.lineup, preference: match.squadMatchSettings ? {
         accountMode: account?.lineupViewMode ?? "both", overrideMode: override?.mode ?? null,
         revision: account?.lineupViewRevision ?? 0,
@@ -867,14 +882,24 @@ export function createMockApi(
       squadMatchSettings: match.squadMatchSettings ? {
         ...match.squadMatchSettings,
         homeConfirmed: match.players.filter(player => countsAsConfirmed(player) && player.squadId === match.squad.id).length,
-        awayConfirmed: match.players.filter(player => countsAsConfirmed(player) && player.squadId === match.awaySquad?.id).length,
+        awayConfirmed: match.players.filter(player => countsAsConfirmed(player) && player.squadId === canonical.awaySquad?.id).length,
       } : null,
     });
     return projectSquadMatchDetail(detail, {
       context,
+      awaySquadId: canonical.awaySquad?.id,
+      awayAvailable: canonical.awaySquad == null || match.awaySquad != null,
       homeSource: match.lineup.sideSources?.home ?? null, awaySource: match.lineup.sideSources?.away ?? null,
       accountMode: account?.lineupViewMode ?? "both", overrideMode: override?.mode ?? null,
     });
+  }
+
+  function privateProfileForCurrentViewer(): MyProfile {
+    const player = state.players.find(candidate => candidate.id === state.currentUserId);
+    if (!player) throw new ApiClientError("unauthorized", "No signed-in player");
+    const { history: _history, ...summaryPlayer } = player;
+    return copy({ ...summaryPlayer, supportsSquadMatchSettings: true,
+      lineupViewMode: player.lineupViewMode ?? "both", lineupViewRevision: player.lineupViewRevision ?? 0 });
   }
 
   function generatedLineup(match: MatchDetail): SaveLineupInput["assignments"] {
@@ -1648,7 +1673,7 @@ export function createMockApi(
         account.lineupViewMode = input.mode;
         account.lineupViewRevision = (account.lineupViewRevision ?? 0) + 1;
       }
-      return this.me();
+      return privateProfileForCurrentViewer();
     },
     async updateMatchLineupView(matchId, input) {
       const parsed = updateMatchLineupViewInput.safeParse(input);
@@ -1870,7 +1895,7 @@ export function createMockApi(
       const kickoff = new Date(match.kickoffAt);
       const opensAt = new Date(kickoff.getTime() - 30 * 60_000);
       const closesAt = new Date(kickoff.getTime() + match.durationMin * 60_000);
-      if (state.now < opensAt || state.now > closesAt) {
+      if (state.now < opensAt || state.now >= closesAt) {
         throw new ApiClientError("outside_checkin_window", "Check-in is not open");
       }
       const verificationSkipped = state.checkInGeofenceBypass === true;
@@ -2021,10 +2046,12 @@ export function createMockApi(
      */
     async vouchForPlayer(matchId, playerId) {
       const match = findMatch(matchId);
-      if (match.status === "settled") {
+      const status = recompute(match, state.players, state.squads, state.currentUserId,
+        state.now, state.ratings, state.ratingsRevealedAt).status;
+      if (status === "settled") {
         throw new ApiClientError("rsvp_closed", "Attendance review has closed");
       }
-      if (match.status !== "completed") {
+      if (status !== "completed") {
         throw new ApiClientError("rsvp_closed", "Attendance review is not open");
       }
 
@@ -2055,7 +2082,9 @@ export function createMockApi(
      */
     async ratePlayer(matchId, playerId, input) {
       const match = findMatch(matchId);
-      if (match.status !== "completed") {
+      const status = recompute(match, state.players, state.squads, state.currentUserId,
+        state.now, state.ratings, state.ratingsRevealedAt).status;
+      if (status !== "completed" || !settingsRatingWindowIsOpen(match, state.now, state.ratingsRevealedAt)) {
         throw new ApiClientError("rsvp_closed", "The rating window is not open");
       }
       const rater = currentRosterPlayer(match);
@@ -2069,7 +2098,7 @@ export function createMockApi(
         blockedByUsers.has(ratee.userId)
       );
       const allowed = canRate(rater, ratee, {
-        windowOpen: match.status === "completed",
+        windowOpen: status === "completed",
         blocked,
       });
       if (!allowed) {
@@ -2150,13 +2179,7 @@ export function createMockApi(
     },
 
     async me() {
-      const player = state.players.find((candidate) => candidate.id === state.currentUserId);
-      if (!player) {
-        throw new ApiClientError("unauthorized", "No signed-in player");
-      }
-      const { history: _history, ...summaryPlayer } = player;
-      return copy({ ...summaryPlayer, supportsSquadMatchSettings: true,
-        lineupViewMode: player.lineupViewMode ?? "both", lineupViewRevision: player.lineupViewRevision ?? 0 });
+      return privateProfileForCurrentViewer();
     },
 
     async updateProfile(input) {
@@ -2187,8 +2210,7 @@ export function createMockApi(
       if (update.onboardingVersion !== undefined) {
         player.onboardingVersion = update.onboardingVersion;
       }
-      const { history: _history, ...summaryPlayer } = player;
-      return copy(summaryPlayer);
+      return privateProfileForCurrentViewer();
     },
 
     async createModerationReport(input) {

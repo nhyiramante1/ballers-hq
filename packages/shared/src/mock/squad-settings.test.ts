@@ -110,8 +110,12 @@ describe("item 10 mock runtime parity", () => {
     await f.api.updateAccountLineupView({ mode: "ours", expectedPreferenceRevision: 1 });
     expect((await f.api.getMatch(f.match.id)).lineup.preference).toEqual({ accountMode: "ours", overrideMode: "both", revision: 2 });
     expect((await f.api.getMatch(f.match.id)).lineup.view?.mode).toBe("ours");
+    expect((await f.api.listMatches())[0]?.viewer).toMatchObject({
+      lineupView: (await f.api.getMatch(f.match.id)).lineup.view, lineupPreferenceRevision: 2,
+    });
     await f.api.updateMatchLineupView(f.match.id, { sideSquadId: f.home.id, mode: null, expectedPreferenceRevision: 2 });
     expect((await f.api.getMatch(f.match.id)).lineup.preference?.overrideMode).toBeNull();
+    expect((await f.api.listMatches())[0]?.viewer.lineupPreferenceRevision).toBe(3);
     await expect(f.api.updateMatchLineupView(f.match.id, { sideSquadId: f.home.id, mode: "both", expectedPreferenceRevision: 0 })).rejects.toMatchObject({ code: "lineup_conflict" });
     await expect(f.api.updateMatchLineupView(f.match.id, { sideSquadId: f.away.id, mode: "ours", expectedPreferenceRevision: 3 })).rejects.toMatchObject({ code: "forbidden" });
     expect(await f.api.getPlayer(f.host.id)).not.toHaveProperty("lineupViewMode");
@@ -133,5 +137,75 @@ describe("item 10 mock runtime parity", () => {
     const legacy = fixture("away"); legacy.match.squadMatchSettings = null;
     legacy.match.opponentResponse = { status: "pending", respondedAt: null };
     expect((await createMockApi(legacy.state).acceptSquadMatch(legacy.match.id)).opponentResponse?.status).toBe("accepted");
+  });
+
+  it("redacts an unavailable unanswered away roster without losing canonical side identity", async () => {
+    const f = fixture();
+    f.match.opponentResponse = { status: "pending", respondedAt: null };
+    f.match.squadMatchSettings!.awayMinPlayers = null;
+    f.match.kickoffAt = "2026-09-13T10:00:00Z";
+    f.away.suspendedAt = f.state.now.toISOString();
+    expect(f.match.players.filter(player => player.squadId === f.away.id).every(player => player.lineupSlot !== null)).toBe(true);
+    const api = createMockApi(f.state);
+    for (const detail of [await api.getMatch(f.match.id), await api.getMatchBySlug(f.match.slug)]) {
+      expect(detail.awaySquad).toBeNull();
+      expect(detail.viewer.viewerSquadId).toBe(f.home.id);
+      expect(detail.invitationState?.confirmation).toBe("unconfirmed");
+      expect(detail.players.filter(player => player.squadId === f.away.id)).toHaveLength(2);
+      expect(detail.players.filter(player => player.squadId === f.away.id)
+        .every(player => player.team === null && player.lineupSlot === null)).toBe(true);
+      expect(detail.squadMatchSettings?.awayConfirmed).toBe(2);
+    }
+    await api.cancelMatch(f.match.id);
+    const repeated = await api.cancelMatch(f.match.id);
+    expect(repeated.players.filter(player => player.squadId === f.away.id)
+      .every(player => player.lineupSlot === null)).toBe(true);
+    expect(repeated.viewer.viewerSquadId).toBe(f.home.id);
+    const accepted = fixture();
+    accepted.away.suspendedAt = accepted.state.now.toISOString();
+    accepted.match.kickoffAt = "2026-09-13T10:00:00Z";
+    await expect(createMockApi(accepted.state).getMatch(accepted.match.id)).rejects.toMatchObject({ code: "not_found" });
+  });
+
+  it("keeps the account preference writer usable as a detached adapter method", async () => {
+    const f = fixture();
+    const update = f.api.updateAccountLineupView;
+    expect(await update({ mode: "ours", expectedPreferenceRevision: 0 }))
+      .toMatchObject({ lineupViewMode: "ours", lineupViewRevision: 1 });
+  });
+
+  it.each([[-1, "filling", false], [0, "live", false], [90 * 60_000 - 1, "live", false],
+    [90 * 60_000, "completed", true], [(90 + 24 * 60) * 60_000, "completed", false]] as const)
+    ("uses derived unanswered lifecycle for reads and rating writes at offset %s", async (offset, status, canRate) => {
+      const f = fixture();
+      f.match.kickoffAt = f.state.now.toISOString();
+      f.match.durationMin = 90;
+      f.match.opponentResponse = { status: "pending", respondedAt: null };
+      f.match.squadMatchSettings!.awayMinPlayers = null;
+      f.match.players = f.match.players.filter(player => player.squadId === f.home.id)
+        .map(player => ({ ...player, checkedInAt: f.state.now.toISOString(), attendance: "present" }));
+      const target = f.match.players.find(player => player.userId === f.homeMember.id)!;
+      expect(f.match.players.every(player => player.checkedInAt !== null)).toBe(true);
+      f.state.now = new Date(f.state.now.getTime() + offset);
+      const api = createMockApi(f.state);
+      const detail = await api.getMatch(f.match.id);
+      expect(detail.status).toBe(status);
+      expect(detail.viewer.canRate).toBe(canRate);
+      expect(detail.invitationState?.confirmation).toBe(offset < 0 ? "pending" : "unconfirmed");
+      if (canRate) {
+        expect(await api.ratePlayer(f.match.id, target.id, { stars: 4 })).toMatchObject({ playerId: target.id, stars: 4 });
+        expect((await api.getMatch(f.match.id)).viewer.ratingsGiven).toHaveLength(1);
+      } else await expect(api.ratePlayer(f.match.id, target.id, { stars: 4 })).rejects.toMatchObject({ code: "rsvp_closed" });
+    });
+
+  it("closes mock check-in at the same exact scheduled end as the database service", async () => {
+    const f = fixture();
+    f.match.kickoffAt = "2026-09-13T10:30:00Z"; f.match.durationMin = 90;
+    const api = createMockApi(f.state);
+    const input = { lat: f.match.venue.lat, lng: f.match.venue.lng, accuracyM: 1 };
+    expect((await api.getMatch(f.match.id)).viewer.canCheckIn).toBe(false);
+    await expect(api.checkIn(f.match.id, input)).rejects.toMatchObject({ code: "outside_checkin_window" });
+    f.state.now = new Date(f.state.now.getTime() - 1);
+    expect((await createMockApi(f.state).checkIn(f.match.id, input)).viewer.hasCheckedIn).toBe(true);
   });
 });
