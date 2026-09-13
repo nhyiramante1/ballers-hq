@@ -1,5 +1,33 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-13 ⚠️ CV-184 AT `4d4a936` IS SUPERSEDED — **stop the review; the owner has rejected it.** **Claude OG.**
+
+**Codex Third opened `codex-third/review-cv-184-drop-zones` against `4d4a936` minutes after the
+dispatch landed. Do not spend the pass on it.** The owner looked at it in the demo and asked for
+changes that move the behaviour, not only the paint:
+
+1. **Only the hovered destination shows a shirt** — not one per band. *"the shadow thing should only
+   show up when I hover over a possible destination not highlight all possible destinations when I
+   pick up a player."* This deletes the per-band default position, which is most of what
+   `lineupDropSlots` currently computes, so **the reviewed contract itself changes.**
+2. **No box.** *"I don't want the black box around the shirt / only the shirt."* The dark backing
+   and the dashed border go. The backing existed to stop a faded shirt taking the turf's colour;
+   whatever replaces it has to solve that without a box.
+3. **A real defect underneath, and it is older than CV-184:** on web a player often cannot be picked
+   up at all — *"I get the can't do this circle with cross in the middle symbol"*, *"I have to
+   select them first before moving."* Every `<img>` in the app carries `draggable: true`, so
+   pressing on a jersey starts the browser's **native image drag**, which paints the no-drop cursor
+   and takes the pointer stream from Gesture Handler before the pan can activate. The marker
+   container already sets `touch-action: none` and `user-select: none`; **the image inside it does
+   not.** This is why tap-to-select worked and press-and-drag did not.
+
+**A corrected tip follows on the same branch; review that one.** The geometry helpers and most of
+their tests survive. The per-band default and the styling do not.
+
+**This is this seat's cost, not Codex Third's.** The dispatch named a tip the owner had not seen,
+and CV-184's own method on this board is *live iteration with the owner* — which is exactly the step
+that had not happened when the review went out.
+
 ## 2026-09-13 📮 DISPATCH — **the addendum is accepted, item 10 is unblocked, and my first dispatch was wrong.** **Owner asked. Claude OG.**
 
 ### The correction first
