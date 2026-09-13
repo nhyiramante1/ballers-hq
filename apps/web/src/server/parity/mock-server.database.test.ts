@@ -449,6 +449,15 @@ describe("mock/server parity probe for historically divergent operations", () =>
       expect(detail.players.some((row) => row.id === homeGuest.id)).toBe(false);
       expect(detail.players.some((row) => row.id === awayGuest.id)).toBe(true);
     }
+    for (const detail of [await mock.getMatchBySlug(match.slug), await server.getBySlug(match.slug, actor.id)]) {
+      expect(detail.players.some((row) => row.id === homeGuest.id)).toBe(false);
+      expect(detail.players.some((row) => row.id === awayGuest.id)).toBe(true);
+      expect(detail.counts.guestsPending).toBe(2);
+    }
+    const mockSummary = (await mock.listMatches()).find((row) => row.id === match.id);
+    const serverSummary = (await server.list(actor.id)).find((row) => row.id === match.id);
+    expect(mockSummary?.counts.guestsPending).toBe(2);
+    expect(serverSummary?.counts.guestsPending).toBe(2);
     await sameErrorCode(
       () => mock.approveGuest(match.id, homeGuest.id),
       () => approveGuest(harness.db, { matchId: match.id, playerId: homeGuest.id, hostId: actor.id, now: NOW }),
@@ -488,8 +497,9 @@ describe("mock/server parity probe for historically divergent operations", () =>
     const saved = await mock.saveLineup(match.id, validInput);
     await saveLineup(harness.db, { matchId: match.id, hostId: state.currentUserId, input: validInput, now: NOW }, null);
     expect(assignment(saved)).toEqual(assignment(await createMatchService(harness.db).get(match.id, state.currentUserId)));
-    const crossed = first(assignments, "generated assignment");
-    crossed.team = crossed.team === "a" ? "b" : "a";
+    // Swap complete sides: slot uniqueness, contiguous ordinals and headcounts remain valid.
+    // Only the persisted-side rule can refuse this otherwise valid save.
+    for (const crossed of assignments) crossed.team = crossed.team === "a" ? "b" : "a";
     const input = { expectedRevision: saved.lineup.revision, assignments };
     await sameErrorCode(
       () => mock.saveLineup(match.id, input),
