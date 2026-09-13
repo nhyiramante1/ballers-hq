@@ -78,7 +78,71 @@ export const LEGACY_SQUAD_HANDLE = normalizeSquadHandle(LEGACY_SQUAD_NAME);
  * after filing the row about it.
  * ------------------------------------------------------------------ */
 
-import type { Squad, SquadSearchResult } from "../contract";
+import type { Squad, SquadOpponentSuggestion, SquadSearchResult } from "../contract";
+
+export type SquadOpponentHistory = {
+  opponentId: string;
+  latestEndedAt: string;
+  matchupCount: number;
+};
+
+/**
+ * Deterministic two-phase opponent ranking shared by the real and mock APIs.
+ * Eligibility is supplied separately so historical private or unavailable squads cannot leak.
+ */
+export function rankSquadOpponentSuggestions(
+  eligible: readonly SquadSearchResult[],
+  history: readonly SquadOpponentHistory[],
+): SquadOpponentSuggestion[] {
+  const eligibleById = new Map(eligible.map((squad) => [squad.id, squad]));
+  const historyById = new Map<string, SquadOpponentHistory>();
+  for (const row of history) {
+    if (!eligibleById.has(row.opponentId)) continue;
+    const previous = historyById.get(row.opponentId);
+    if (!previous) {
+      historyById.set(row.opponentId, row);
+      continue;
+    }
+    historyById.set(row.opponentId, {
+      opponentId: row.opponentId,
+      latestEndedAt: previous.latestEndedAt > row.latestEndedAt
+        ? previous.latestEndedAt
+        : row.latestEndedAt,
+      matchupCount: previous.matchupCount + row.matchupCount,
+    });
+  }
+
+  const rows = [...historyById.values()];
+  const recent = [...rows]
+    .sort((left, right) =>
+      right.latestEndedAt.localeCompare(left.latestEndedAt) ||
+      left.opponentId.localeCompare(right.opponentId))
+    .slice(0, 3);
+  const selected = new Set(recent.map((row) => row.opponentId));
+  const frequent = [...rows]
+    .filter((row) => !selected.has(row.opponentId))
+    .sort((left, right) =>
+      right.matchupCount - left.matchupCount ||
+      right.latestEndedAt.localeCompare(left.latestEndedAt) ||
+      left.opponentId.localeCompare(right.opponentId))
+    .slice(0, 3);
+  for (const row of frequent) selected.add(row.opponentId);
+
+  const ranked: SquadOpponentSuggestion[] = [
+    ...recent.map((row) => ({ ...eligibleById.get(row.opponentId)!, reason: "recent" as const })),
+    ...frequent.map((row) => ({ ...eligibleById.get(row.opponentId)!, reason: "frequent" as const })),
+  ];
+  const discovery = eligible
+    .filter((squad) => !selected.has(squad.id))
+    .sort((left, right) =>
+      normalizeSquadHandle(left.name).localeCompare(normalizeSquadHandle(right.name)) ||
+      left.id.localeCompare(right.id));
+  for (const squad of discovery) {
+    if (ranked.length === 6) break;
+    ranked.push({ ...squad, reason: "discover" });
+  }
+  return ranked;
+}
 
 
 /**

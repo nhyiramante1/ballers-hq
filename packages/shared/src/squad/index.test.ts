@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { LEGACY_SQUAD_HANDLE, LEGACY_SQUAD_NAME, normalizeSquadHandle, squadCrest } from "./index";
+import {
+  LEGACY_SQUAD_HANDLE,
+  LEGACY_SQUAD_NAME,
+  normalizeSquadHandle,
+  rankSquadOpponentSuggestions,
+  squadCrest,
+} from "./index";
 
 describe("squad handle", () => {
   it("collapses case, spacing and punctuation so lookalikes collide", () => {
@@ -38,6 +44,57 @@ describe("squad handle", () => {
   it("derives the legacy handle from the legacy name", () => {
     expect(LEGACY_SQUAD_HANDLE).toBe("calvin-ballers");
     expect(LEGACY_SQUAD_HANDLE).toBe(normalizeSquadHandle(LEGACY_SQUAD_NAME));
+  });
+});
+
+describe("opponent suggestions", () => {
+  const squad = (id: string, name = `Squad ${id}`) => ({
+    id,
+    name,
+    handle: normalizeSquadHandle(name),
+    crest: null,
+    memberCount: 4,
+  });
+
+  it("fills recent then deduplicated frequent rows with deterministic boundary ties", () => {
+    const eligible = ["g", "f", "e", "d", "c", "b", "a"].map((id) => squad(id));
+    const history = [
+      { opponentId: "d", latestEndedAt: "2026-09-07T20:00:00.000Z", matchupCount: 3 },
+      { opponentId: "d", latestEndedAt: "2026-09-06T20:00:00.000Z", matchupCount: 3 },
+      { opponentId: "c", latestEndedAt: "2026-09-11T20:00:00.000Z", matchupCount: 1 },
+      { opponentId: "b", latestEndedAt: "2026-09-11T20:00:00.000Z", matchupCount: 2 },
+      { opponentId: "a", latestEndedAt: "2026-09-12T20:00:00.000Z", matchupCount: 1 },
+      { opponentId: "e", latestEndedAt: "2026-09-09T20:00:00.000Z", matchupCount: 5 },
+      { opponentId: "f", latestEndedAt: "2026-09-09T20:00:00.000Z", matchupCount: 5 },
+      { opponentId: "g", latestEndedAt: "2026-09-08T20:00:00.000Z", matchupCount: 6 },
+    ];
+
+    expect(rankSquadOpponentSuggestions(eligible, history).map(({ id, reason }) => [id, reason]))
+      .toEqual([
+        ["a", "recent"], ["b", "recent"], ["c", "recent"],
+        ["g", "frequent"], ["d", "frequent"], ["e", "frequent"],
+      ]);
+    expect(rankSquadOpponentSuggestions([...eligible].reverse(), [...history].reverse()))
+      .toEqual(rankSquadOpponentSuggestions(eligible, history));
+  });
+
+  it("fills short history from normalized-name discovery without relabelling it frequent", () => {
+    const eligible = [squad("z", "Éclair"), squad("a", "Alpha"), squad("b", "Bravo")];
+    expect(rankSquadOpponentSuggestions(eligible, [{
+      opponentId: "b",
+      latestEndedAt: "2026-09-12T20:00:00.000Z",
+      matchupCount: 1,
+    }]).map(({ id, reason }) => [id, reason])).toEqual([
+      ["b", "recent"], ["a", "discover"], ["z", "discover"],
+    ]);
+  });
+
+  it("filters historical rows that are absent from the current eligible set", () => {
+    expect(rankSquadOpponentSuggestions([squad("public")], [{
+      opponentId: "private",
+      latestEndedAt: "2026-09-12T20:00:00.000Z",
+      matchupCount: 9,
+    }])).toEqual([{ ...squad("public"), reason: "discover" }]);
   });
 });
 
