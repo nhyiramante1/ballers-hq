@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
@@ -156,6 +157,7 @@ export function AlertDialog({
                   onPress={action.onPress}
                   style={[
                     styles.action,
+                    sideBySide && styles.actionGrow,
                     index > 0 && sideBySide && [styles.actionDivide, { borderLeftColor: separator }],
                   ]}>
                   <ThemedText
@@ -196,7 +198,16 @@ const styles = StyleSheet.create({
   message: { fontSize: 13, lineHeight: 18, textAlign: 'center' },
   actions: { borderTopWidth: StyleSheet.hairlineWidth },
   actionsRow: { flexDirection: 'row' },
-  action: { flex: 1, height: 44, alignItems: 'center', justifyContent: 'center' },
+  /**
+   * **`minHeight`, and `flex` only when the buttons sit side by side.**
+   *
+   * It was `{ flex: 1, height: 44 }` for both shapes. With two buttons the row is horizontal, the
+   * flex spreads them across it and the height survives. **With one button the row is a column, so
+   * `flex: 1` grows it from a zero basis inside a parent sized by its own content** — and the 44
+   * collapsed to the height of the text, which is what the owner measured.
+   */
+  action: { minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Spacing.two },
+  actionGrow: { flex: 1 },
   actionDivide: { borderLeftWidth: StyleSheet.hairlineWidth },
   actionLabel: { fontSize: 17 },
   actionPreferred: { fontWeight: '600' },
