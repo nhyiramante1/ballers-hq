@@ -4,7 +4,9 @@
  * FROZEN FILE unless the owner explicitly authorizes a schema pass. Gate 2 moderation
  * tables and migration 0010 were authorized on 2026-08-22; the four additive squad-vs-squad
  * columns were authorized for isolated feature work on 2026-09-11. Unrelated schema work
- * remains frozen. A workaround here is how the schema quietly forks between two agents.
+ * remains frozen; item-10 settings/provenance/account columns are authorized on the
+ * feature line by the owner dispatch at origin/main 29828c7, disposable PGlite only.
+ * A workaround here is how the schema quietly forks between two agents.
  *
  * Conventions:
  * - All ids are UUIDs, including Better Auth's. Better Auth is configured with
@@ -139,6 +141,9 @@ export const profiles = pgTable("profiles", {
   matchNotificationsEnabled: boolean("match_notifications_enabled").notNull().default(true),
   /** Zero until the account completes or deliberately skips the current setup flow. */
   onboardingVersion: integer("onboarding_version").notNull().default(0),
+  /** Private item-10 default; never add it to a public player projection. */
+  lineupViewMode: text("lineup_view_mode").$type<"both" | "ours">().notNull().default("both"),
+  lineupViewRevision: integer("lineup_view_revision").notNull().default(0),
 
   /**
    * Who may see this person beyond the squads they share — `VISIBILITY_BRIEF.md`, stage 2.
@@ -183,7 +188,10 @@ export const profiles = pgTable("profiles", {
   suspensionReason: text("suspension_reason"),
   createdAt,
   updatedAt,
-});
+}, (t) => [
+  check("profiles_lineup_view_mode_valid", sql`${t.lineupViewMode} in ('both', 'ours')`),
+  check("profiles_lineup_view_revision_valid", sql`${t.lineupViewRevision} >= 0`),
+]);
 
 /* ------------------------------------------------------------------ *
  * Venues and matches
@@ -377,6 +385,15 @@ export const matches = pgTable(
     /** Mutually exclusive invitation decisions; null/null is pending. */
     awaySquadAcceptedAt: timestamp("away_squad_accepted_at", { withTimezone: true }),
     awaySquadDeclinedAt: timestamp("away_squad_declined_at", { withTimezone: true }),
+    /** Null pairs preserve the existing combined-threshold/shared-lineup rule. */
+    homeMinPlayers: integer("home_min_players"),
+    awayMinPlayers: integer("away_min_players"),
+    homeSharesLineup: boolean("home_shares_lineup"),
+    awaySharesLineup: boolean("away_shares_lineup"),
+    squadSettingsRevision: integer("squad_settings_revision").notNull().default(0),
+    /** Manual ownership on one side must not freeze the other side's automatic proposal. */
+    homeLineupSource: text("home_lineup_source").$type<"generated" | "manual">(),
+    awayLineupSource: text("away_lineup_source").$type<"generated" | "manual">(),
     hostId: uuid("host_id")
       .notNull()
       .references(() => users.id),
@@ -421,6 +438,20 @@ export const matches = pgTable(
       "matches_away_squad_response_exclusive",
       sql`${t.awaySquadAcceptedAt} is null or ${t.awaySquadDeclinedAt} is null`,
     ),
+    check("matches_squad_settings_shape", sql`
+      (${t.homeMinPlayers} is null and ${t.awayMinPlayers} is null and
+       ${t.homeSharesLineup} is null and ${t.awaySharesLineup} is null and
+       ${t.homeLineupSource} is null and ${t.awayLineupSource} is null) or
+      (${t.awaySquadId} is not null and ${t.homeMinPlayers} is not null and
+       ${t.homeMinPlayers} between 2 and 30 and
+       ${t.homeSharesLineup} is not null and ${t.awaySharesLineup} is not null and
+       ((${t.awaySquadAcceptedAt} is null and ${t.awayMinPlayers} is null) or
+        (${t.awaySquadAcceptedAt} is not null and ${t.awayMinPlayers} is not null and
+         ${t.awayMinPlayers} between 2 and 30)))
+    `),
+    check("matches_squad_settings_revision_valid", sql`${t.squadSettingsRevision} >= 0`),
+    check("matches_home_lineup_source_valid", sql`${t.homeLineupSource} is null or ${t.homeLineupSource} in ('generated', 'manual')`),
+    check("matches_away_lineup_source_valid", sql`${t.awayLineupSource} is null or ${t.awayLineupSource} in ('generated', 'manual')`),
   ],
 );
 
