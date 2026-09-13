@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import { createMockApi, createReviewFixtureState, type MockState } from "./index";
 
+const NOW = new Date("2026-09-13T12:00:00.000Z");
+
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
 function suggestionState(): MockState {
-  const state = createReviewFixtureState(new Date("2026-09-13T12:00:00.000Z"));
+  const state = createReviewFixtureState(NOW);
   const home = state.squads[0];
   const away = state.squads[1];
   const template = state.matches[0];
@@ -34,6 +36,88 @@ function suggestionState(): MockState {
   return state;
 }
 
+function rankedState(reverse: boolean): MockState {
+  const state = createReviewFixtureState(NOW);
+  const home = state.squads[0];
+  const templateSquad = state.squads[1];
+  const templateMatch = state.matches[0];
+  if (!home || !templateSquad || !templateMatch) throw new Error("Missing ranked suggestion fixtures");
+
+  const opponents = Array.from({ length: 8 }, (_, offset) => {
+    const index = offset + 101;
+    return {
+      ...clone(templateSquad),
+      id: `60000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
+      name: `Opponent ${index}`,
+      handle: `opponent-${index}`,
+      memberIds: [],
+      createdBy: state.currentUserId,
+      visibility: "public" as const,
+      archivedAt: null,
+      suspendedAt: null,
+    };
+  });
+  const byIndex = (index: number) => {
+    const opponent = opponents[index - 101];
+    if (!opponent) throw new Error(`Missing opponent ${index}`);
+    return opponent;
+  };
+  let matchIndex = 1;
+  const matches: MockState["matches"] = [];
+  const addHistory = (opponentIndex: number, latestEnd: string, count: number) => {
+    for (let offset = 0; offset < count; offset += 1) {
+      const opponent = byIndex(opponentIndex);
+      const end = new Date(new Date(latestEnd).getTime() - offset * 24 * 60 * 60_000);
+      matches.push({
+        ...clone(templateMatch),
+        id: `70000000-0000-4000-8000-${String(matchIndex).padStart(12, "0")}`,
+        slug: `ranked-suggestion-${matchIndex++}`,
+        squad: { id: home.id, name: home.name, crest: home.crest, timezone: home.timezone },
+        awaySquad: { id: opponent.id, name: opponent.name, crest: opponent.crest, timezone: opponent.timezone },
+        opponentResponse: { status: "accepted", respondedAt: "2026-09-01T00:00:00.000Z" },
+        kickoffAt: new Date(end.getTime() - 60 * 60_000).toISOString(),
+        durationMin: 60,
+        status: "completed",
+      });
+    }
+  };
+
+  addHistory(101, "2026-09-13T12:00:00.000Z", 1);
+  addHistory(102, "2026-09-13T11:00:00.000Z", 1);
+  addHistory(103, "2026-09-13T10:00:00.000Z", 1);
+  addHistory(104, "2026-09-13T10:00:00.000Z", 6);
+  addHistory(105, "2026-09-13T08:00:00.000Z", 7);
+  addHistory(106, "2026-09-13T08:00:00.000Z", 5);
+  addHistory(107, "2026-09-13T09:00:00.000Z", 5);
+  addHistory(108, "2026-09-13T09:00:00.000Z", 5);
+
+  state.squads = [home, ...(reverse ? [...opponents].reverse() : opponents)];
+  state.matches = reverse ? [...matches].reverse() : matches;
+  return state;
+}
+
+function clockBoundaryState(): MockState {
+  const state = rankedState(false);
+  const home = state.squads.find((squad) => squad.id.endsWith("000001"));
+  const exact = state.squads.find((squad) => squad.id.endsWith("000101"));
+  const future = state.squads.find((squad) => squad.id.endsWith("000102"));
+  const template = state.matches[0];
+  if (!home || !exact || !future || !template) throw new Error("Missing clock-boundary fixtures");
+  state.squads = [home, exact, future];
+  const matchAt = (opponent: typeof exact, index: number, end: Date) => ({
+    ...clone(template),
+    id: `70000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
+    slug: `clock-boundary-${index}`,
+    awaySquad: { id: opponent.id, name: opponent.name, crest: opponent.crest, timezone: opponent.timezone },
+    kickoffAt: new Date(end.getTime() - 60 * 60_000).toISOString(),
+  });
+  state.matches = [
+    matchAt(exact, 901, NOW),
+    matchAt(future, 902, new Date(NOW.getTime() + 1)),
+  ];
+  return state;
+}
+
 describe("mock opponent suggestions", () => {
   it("uses the fixture clock and labels verified history before discovery", async () => {
     const state = suggestionState();
@@ -45,29 +129,86 @@ describe("mock opponent suggestions", () => {
     ]);
   });
 
-  it("does not treat pending, future, cancelled, or currently private opponents as history", async () => {
+  it.each([
+    ["pending", (state: MockState) => {
+      state.matches[0]!.opponentResponse = { status: "pending", respondedAt: null };
+    }],
+    ["cancelled", (state: MockState) => {
+      state.matches[0]!.status = "cancelled";
+    }],
+    ["one millisecond before scheduled end", (state: MockState) => {
+      state.matches[0]!.kickoffAt = "2026-09-13T11:00:00.001Z";
+    }],
+  ] as const)("keeps an eligible public opponent discover-only when its history is %s", async (_label, arrange) => {
     const state = suggestionState();
     const home = state.squads[0]!;
     const away = state.squads[1]!;
-    const accepted = state.matches[0]!;
-    state.matches = [
-      { ...clone(accepted), id: "70000000-0000-4000-8000-000000000002", opponentResponse: { status: "pending", respondedAt: null } },
-      { ...clone(accepted), id: "70000000-0000-4000-8000-000000000003", kickoffAt: "2026-09-14T12:00:00.000Z" },
-      { ...clone(accepted), id: "70000000-0000-4000-8000-000000000004", status: "cancelled" },
-    ];
-    away.visibility = "private";
+    arrange(state);
 
     const suggestions = await createMockApi(state).suggestSquadOpponents(home.id);
-    expect(suggestions).toHaveLength(1);
-    expect(suggestions[0]).toMatchObject({ id: state.squads[2]!.id, reason: "discover" });
+    expect(suggestions.find((row) => row.id === away.id)).toMatchObject({ reason: "discover" });
   });
 
-  it("requires membership in the selected active home squad", async () => {
-    const state = suggestionState();
+  it.each(["visibility", "archivedAt", "suspendedAt"] as const)(
+    "excludes an otherwise recent opponent whose %s is ineligible",
+    async (field) => {
+      const state = suggestionState();
+      const home = state.squads[0]!;
+      const away = state.squads[1]!;
+      if (field === "visibility") away.visibility = "private";
+      else away[field] = NOW.toISOString();
+
+      const suggestions = await createMockApi(state).suggestSquadOpponents(home.id);
+      expect(suggestions.some((row) => row.id === away.id)).toBe(false);
+      expect(suggestions).toContainEqual(expect.objectContaining({
+        id: state.squads[2]!.id,
+        reason: "discover",
+      }));
+    },
+  );
+
+  it("counts an accepted matchup ending exactly at the fixture clock, but not one ending 1 ms later", async () => {
+    const state = clockBoundaryState();
     const home = state.squads[0]!;
-    home.memberIds = home.memberIds.filter((id) => id !== state.currentUserId);
-
-    await expect(createMockApi(state).suggestSquadOpponents(home.id))
-      .rejects.toMatchObject({ code: "not_a_squad_member" });
+    expect((await createMockApi(state).suggestSquadOpponents(home.id)).map(({ id, reason }) => [id, reason]))
+      .toEqual([
+        [state.squads[1]!.id, "recent"],
+        [state.squads[2]!.id, "discover"],
+      ]);
   });
+
+  it.each(["forward", "reverse"] as const)(
+    "keeps the third-slot and frequent tie-breaks stable for %s fixture order",
+    async (order) => {
+      const state = rankedState(order === "reverse");
+      const home = state.squads.find((squad) => squad.id === "60000000-0000-4000-8000-000000000001")!;
+      expect((await createMockApi(state).suggestSquadOpponents(home.id)).map(({ id, reason }) => [id, reason]))
+        .toEqual([
+          ["60000000-0000-4000-8000-000000000101", "recent"],
+          ["60000000-0000-4000-8000-000000000102", "recent"],
+          ["60000000-0000-4000-8000-000000000103", "recent"],
+          ["60000000-0000-4000-8000-000000000105", "frequent"],
+          ["60000000-0000-4000-8000-000000000104", "frequent"],
+          ["60000000-0000-4000-8000-000000000107", "frequent"],
+        ]);
+    },
+  );
+
+  it.each(["membership", "archived", "suspended"] as const)(
+    "requires active-home authorization when %s is invalid",
+    async (invalid) => {
+      const state = suggestionState();
+      const home = state.squads[0]!;
+      if (invalid === "membership") {
+        home.memberIds = home.memberIds.filter((id) => id !== state.currentUserId);
+      } else if (invalid === "archived") {
+        home.archivedAt = NOW.toISOString();
+      } else {
+        home.suspendedAt = NOW.toISOString();
+      }
+
+      await expect(createMockApi(state).suggestSquadOpponents(home.id))
+        .rejects.toMatchObject({ code: "not_a_squad_member" });
+    },
+  );
 });

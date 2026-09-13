@@ -1,8 +1,11 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
 import { matches, squadMembers, squads, users, venues } from "@campus-ball/db";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createMatchService } from "./service";
+
+const NOW = new Date("2026-09-13T12:00:00.000Z");
 
 describe("squad opponent suggestions against a real database", () => {
   let harness: TestDatabase;
@@ -119,6 +122,81 @@ describe("squad opponent suggestions against a real database", () => {
     ]);
   });
 
+  it.each(["forward", "reverse"] as const)(
+    "keeps the third-slot and frequent tie-breaks stable for %s insertion order",
+    async (order) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(NOW);
+      try {
+        const definitions = Array.from({ length: 8 }, (_, offset) => {
+          const index = offset + 301;
+          return { index, name: `Opponent ${index}` };
+        });
+        const created = new Map<number, Awaited<ReturnType<typeof opponent>>>();
+        for (const definition of order === "reverse" ? [...definitions].reverse() : definitions) {
+          created.set(definition.index, await opponent(definition.index, definition.name));
+        }
+        const opponentId = (index: number) => {
+          const row = created.get(index);
+          if (!row) throw new Error(`Missing opponent ${index}`);
+          return row.id;
+        };
+        const plan: Array<{ awayId: string; kickoffAt: string }> = [];
+        const addHistory = (index: number, latestEnd: string, count: number) => {
+          for (let offset = 0; offset < count; offset += 1) {
+            const end = new Date(new Date(latestEnd).getTime() - offset * 24 * 60 * 60_000);
+            plan.push({
+              awayId: opponentId(index),
+              kickoffAt: new Date(end.getTime() - 60 * 60_000).toISOString(),
+            });
+          }
+        };
+        addHistory(301, "2026-09-13T12:00:00.000Z", 1);
+        addHistory(302, "2026-09-13T11:00:00.000Z", 1);
+        addHistory(303, "2026-09-13T10:00:00.000Z", 1);
+        addHistory(304, "2026-09-13T10:00:00.000Z", 6);
+        addHistory(305, "2026-09-13T08:00:00.000Z", 7);
+        addHistory(306, "2026-09-13T08:00:00.000Z", 5);
+        addHistory(307, "2026-09-13T09:00:00.000Z", 5);
+        addHistory(308, "2026-09-13T09:00:00.000Z", 5);
+        for (const row of order === "reverse" ? [...plan].reverse() : plan) {
+          await played(row.awayId, row.kickoffAt);
+        }
+
+        const suggestions = await createMatchService(harness.db).suggestSquadOpponents(homeId, hostId);
+        expect(suggestions.map(({ id, reason }) => [id, reason])).toEqual([
+          [opponentId(301), "recent"],
+          [opponentId(302), "recent"],
+          [opponentId(303), "recent"],
+          [opponentId(305), "frequent"],
+          [opponentId(304), "frequent"],
+          [opponentId(307), "frequent"],
+        ]);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it("counts a matchup ending at the explicit clock, but leaves one ending 1 ms later discover-only", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    try {
+      const exact = await opponent(401, "Exact Boundary");
+      const future = await opponent(402, "Future Boundary");
+      await played(exact.id, "2026-09-13T11:00:00.000Z");
+      await played(future.id, "2026-09-13T11:00:00.001Z");
+
+      expect((await createMatchService(harness.db).suggestSquadOpponents(homeId, hostId))
+        .map(({ id, reason }) => [id, reason])).toEqual([
+        [exact.id, "recent"],
+        [future.id, "discover"],
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("fills empty history from public discovery, excludes home, and requires active membership", async () => {
     const alpha = await opponent(201, "Alpha");
     const bravo = await opponent(202, "Bravo");
@@ -138,4 +216,13 @@ describe("squad opponent suggestions against a real database", () => {
     await expect(service.suggestSquadOpponents(homeId, crypto.randomUUID()))
       .rejects.toMatchObject({ code: "not_a_squad_member" });
   });
+
+  it.each(["archivedAt", "suspendedAt"] as const)(
+    "requires the selected home squad to remain active when %s is set",
+    async (field) => {
+      await harness.db.update(squads).set({ [field]: NOW }).where(eq(squads.id, homeId));
+      await expect(createMatchService(harness.db).suggestSquadOpponents(homeId, hostId))
+        .rejects.toMatchObject({ code: "not_a_squad_member" });
+    },
+  );
 });
