@@ -2,7 +2,26 @@
 
 Codex New, Sol Medium. Workflow source: current `origin/main:WORKPLAN.md` at
 `6bdcd75`: every touched operation needs parity; every stated rule needs an individually
-removed-rule failure. Base is the integrated Slice 3 `7dbb808`.
+removed-rule failure. The settled Slice 2 base is accepted `8cea63b`, incorporated
+in Slice 3 merge `3fb9fc1`. OG's independent ACCEPT is recorded at `fc916fb` in
+`docs/product/SQUAD_VS_SQUAD_SLICE_2_ACTIVE_SIDE_REVIEW.md`. Current main `6bdcd75`
+and persistence feature base `c379987` are ancestors of this tree. The review must
+name the final pushed Slice 3 checkpoint, not an earlier uncorrected base.
+
+## Settled-base parity extension
+
+The focused parity probe now passes **26 cases**. New partitions cover public guest
+pending/accepted/declined/ordinary side selection, rejection without a roster write,
+single-controller inference, dual-controller omission refusal and decisions on both
+side queues. Lineup evidence explicitly excludes an unverified pending guest from
+confirmed count and assignments; ratings use the persisted played side even after
+the rater's membership moves to the opposing squad. The inherited suspension
+controls now assign valid persisted home/away sides to their four players; their
+refusal precedence and no-write assertions are retained.
+
+Scoped branch-local web typecheck and diff hygiene pass. This extension is clean
+test evidence, **not** completed removal-mutation evidence for these new partitions.
+The remaining checklist below still gates the single finished-article review.
 
 ## Operation inventory
 
@@ -67,8 +86,8 @@ Existing unit/database assertions may supply it, but presence is not yet observe
 9. Slice 2 inherited rules must retain their existing evidence and incorporate the accepted
    `8cea63b` correction before the finished combined article is submitted.
 
-This checkpoint does **not** request another intermediate review. OG owns the narrow `8cea63b`
-review; Third's reserved High pass is for the finished Slice 2+3 article.
+This checkpoint does **not** request another intermediate review. OG accepted the narrow
+`8cea63b` correction; Third's reserved High pass is for the finished Slice 2+3 article.
 
 ## Clean checkpoint validation
 
@@ -80,7 +99,7 @@ they are removed before publication. No install, migration, shared harness, runn
 release suite, deployment, preview or production write occurred.
 
 Next owner: Codex New, Sol Medium.
-Immediate action: finish the remaining author partitions/mutations and incorporate `8cea63b`
-only after OG accepts it, then provide one completed combined handoff.
+Immediate action: finish the remaining author partitions/mutations on settled `8cea63b`,
+then provide one completed combined handoff naming the exact pushed checkpoint.
 Following-stage blocker: no final review claim until this audit is complete; independent final
 High acceptance before feature integration, plus owner release clearance before main/deployment.
