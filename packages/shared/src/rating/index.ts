@@ -18,6 +18,31 @@ export type MatchRatingAggregate = {
   raterCount: number;
 };
 
+export type RatingParticipant = {
+  userId: string | null;
+  checkedInAt: Date | string | null;
+};
+
+/**
+ * One rating eligibility boundary shared by the HTTP service and the in-memory review API.
+ * `windowOpen` deliberately carries each runtime's authoritative match-clock decision; the
+ * participant, self-rating, and symmetric block rules must not be reimplemented on either side.
+ * CV-190 extends this same match argument with cross-squad permission rather than adding a second
+ * eligibility function beside it.
+ */
+export function canRate(
+  rater: RatingParticipant | null | undefined,
+  ratee: RatingParticipant | null | undefined,
+  match: { windowOpen: boolean; blocked: boolean },
+): boolean {
+  if (!rater?.userId || !ratee?.userId) return false;
+  return match.windowOpen &&
+    !match.blocked &&
+    rater.checkedInAt !== null &&
+    ratee.checkedInAt !== null &&
+    rater.userId !== ratee.userId;
+}
+
 /** 20. The integer number of legal steps in one star, so rounding never multiplies 0.05 back. */
 const STEPS_PER_STAR = Math.round(1 / STARS_STEP);
 
