@@ -4,6 +4,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { SquadSide } from '@/components/match/matchup-strip';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { Avatar } from '@/components/ui/avatar';
@@ -15,6 +16,7 @@ import { useTheme } from '@/hooks/use-theme';
 import {
   STAR_CHOICES,
   canRateMatch,
+  rateableSquadGroups,
   rateableTeammates,
   ratingsAlreadyGiven,
   ratingStoredNotice,
@@ -176,6 +178,12 @@ export default function RateMatchScreen() {
   }
 
   const teammates = rateableTeammates(detail, viewerUserId);
+  /**
+   * Owner review 3: a squad match is rated squad by squad, the viewer's own side first. The flat
+   * list stays exactly as it was for matches that were never two squads — `rateableSquadGroups`
+   * returns a single unlabelled group for those.
+   */
+  const groups = rateableSquadGroups(detail, viewerUserId);
 
   return (
     <Screen pinnedHeader={BACK}>
@@ -191,7 +199,15 @@ export default function RateMatchScreen() {
         <ThemedText themeColor="textSecondary">
           Nobody else checked in to this match, so there is nobody to rate.
         </ThemedText>
-      ) : teammates.map((player) => {
+      ) : groups.flatMap((group) => [
+        group.squad === null && group.label === null ? null : (
+          <View key={`heading:${group.key}`} style={styles.squadHeading}>
+            {group.squad === null
+              ? <ThemedText type="label" themeColor="textSecondary">{group.label}</ThemedText>
+              : <SquadSide squad={group.squad} isViewers={group.isViewers} size="compact" />}
+          </View>
+        ),
+        ...group.players.map((player) => {
         /**
          * Cumulative fill, not a single lit box — a star row reads as "how many", so tapping
          * the third star has to fill the first two as well. `stars <= given` is the whole
@@ -312,7 +328,8 @@ export default function RateMatchScreen() {
             </ThemedText>
           </View>
         );
-      })}
+        }),
+      ])}
 
       {/*
         **CV-153.** The docblock on the typed box used to end *"the screen has no Save button on
@@ -348,6 +365,9 @@ export default function RateMatchScreen() {
 }
 
 const styles = StyleSheet.create({
+  /* The pill that says whose half of the list this is. Spaced above, not around, so the first
+     group sits tight under the screen's own heading. */
+  squadHeading: { paddingTop: Spacing.two, paddingBottom: Spacing.one },
   // `row` is a column (name, then the star strip), so this only groups the name with the
   // rating beneath it. No `flex` — in a column parent that would stretch the group vertically.
   tenScale: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
