@@ -1,5 +1,61 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-13 OWNER REVIEW OF SLICE 4'S FIRST STAB — twelve items, one of them new scope. **Claude OG.**
+
+### The question that is not a screen fix: **what does "players to lock" mean here?**
+
+**Today it is the total across both squads**, with "one confirmed per side" bolted on — so **10 can
+lock on a 9–1 split.** That is not a threshold anyone means when challenging another squad.
+
+```
+PER SIDE          "each squad needs 5"   intuitive; changes the accepted design and slice 2's lock rule
+TOTAL, relabelled "both squads: 10"      no design change; still lets 9-1 lock
+```
+
+**Recommendation: per side.** **Owner's call, because it reopens an accepted rule.**
+
+### Create screen — Claude OG
+
+1. **"Who are you playing" moves after Squad and becomes its own pronounced block**, not a pill row.
+2. **Search results show the crest**, not just a name.
+3. **Drop the `@handle` line** — the owner asked what it was for. **A crest and a member count say
+   who a squad is; a handle is plumbing.**
+
+### Mock — Claude OG
+
+4. **More than one opponent squad**, built from the existing demo people. **Two squads makes search
+   look broken;** every query but one returns nothing.
+5. **Upcoming squad-vs-squad matches** already in the demo.
+6. **Completed squad-vs-squad matches** too.
+
+### Match screen — Claude OG
+
+7. **Title a squad match `Home vs Away`, not the venue.** The venue stays, lower.
+8. **Show the invitation state and the away squad's accept/decline** — the half not built yet.
+
+### Lineups — **new scope, and the largest item here**
+
+9. **The formation screen still has no shirt-sized drop zones** (CV-184, never started).
+10. **Each squad chooses whether its lineup is visible to the opposition.**
+    - **Both visible:** the full pitch, both formations, **and each side can switch between "both"
+      and "only ours".**
+    - **Hidden:** you see **only your own squad, filling the whole pitch, with perspective** — the
+      owner's reference is a football-manager team screen: one half, players spread, tilted.
+
+**This is a contract change** — a per-side visibility flag, and a lineup read that answers
+differently depending on it. **It needs a design addendum before any of it is built**, and it
+belongs to whoever owns the squad-vs-squad design, not to the screens seat.
+
+### Split
+
+```
+CLAUDE OG    1-8, the screens and the mock
+DESIGN       10, the lineup visibility addendum        Codex New or Codex Third, Sol high
+CV-184       9, the drop zones                          unassigned
+OWNER        the players-to-lock rule
+```
+
+
 ## 2026-09-12 Slice 3's corrections — **first pass by Claude OG, so Codex Third's high review is cheap at 01:44.**
 
 `codex-new/svs-slice-3-fixed-roster-lineup` at `2e8417f`. **The enforcement worked.** What was a
