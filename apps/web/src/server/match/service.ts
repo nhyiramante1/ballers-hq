@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
-import { squadCrest } from "@campus-ball/shared/squad";
+import { squadCrest, projectSquadMatchDetail, squadCreationFitsCapacity, squadAcceptanceFitsCapacity } from "@campus-ball/shared/squad";
+import { lineupContext } from "../lineup/context";
 import { engineScoreToRatingStars, receivedRatingResult } from "@campus-ball/shared/rating";
 import { lineupRosterIsStale } from "@campus-ball/shared/lineup";
 import {
@@ -10,6 +11,7 @@ import {
   matchRoles,
   matches,
   profiles,
+  lineupPreferences,
   squadMembers,
   squads,
   users,
@@ -20,6 +22,7 @@ import type {
   ClaimRoleInput,
   CreateMatchInput,
   CreateSquadMatchInput,
+  AcceptSquadMatchInput,
   ConvertSquadMatchInput,
   MatchDetail,
   MatchPlayer,
@@ -73,14 +76,14 @@ type PlayerView = {
 
 export type MatchService = {
   list(userId: string): Promise<MatchSummary[]>;
-  get(matchId: string, userId: string): Promise<MatchDetail>;
+  get(matchId: string, userId: string, sideSquadId?: string): Promise<MatchDetail>;
   /** CB-32: the same match, addressed by the slug a shared link carries. */
-  getBySlug(slug: string, userId: string): Promise<MatchDetail>;
+  getBySlug(slug: string, userId: string, sideSquadId?: string): Promise<MatchDetail>;
   create(input: CreateMatchInput, userId: string): Promise<MatchDetail>;
   createSquadMatch(input: CreateSquadMatchInput, userId: string): Promise<MatchDetail>;
   searchSquadOpponents(homeSquadId: string, query: string, userId: string): Promise<SquadSearchResult[]>;
   suggestSquadOpponents(homeSquadId: string, userId: string): Promise<SquadOpponentSuggestion[]>;
-  acceptSquadMatch(matchId: string, userId: string): Promise<MatchDetail>;
+  acceptSquadMatch(matchId: string, userId: string, input?: AcceptSquadMatchInput): Promise<MatchDetail>;
   declineSquadMatch(matchId: string, userId: string): Promise<MatchDetail>;
   convertSquadMatch(matchId: string, input: ConvertSquadMatchInput, userId: string): Promise<MatchDetail>;
   publish(matchId: string, userId: string): Promise<MatchDetail>;
@@ -345,7 +348,7 @@ async function loadDetail(
   db: Db,
   matchId: string,
   userId: string,
-  options: { now?: Date; allowUnavailableAwaySquad?: boolean } = {},
+  options: { now?: Date; allowUnavailableAwaySquad?: boolean; sideSquadId?: string } = {},
 ): Promise<MatchDetail> {
   const now = options.now ?? new Date();
   const [base] = await db
@@ -384,7 +387,8 @@ async function loadDetail(
     : await db.select().from(squads).where(eq(squads.id, base.match.awaySquadId));
   const awaySquadUnavailable = base.match.awaySquadId !== null &&
     (!awaySquad || awaySquad.suspendedAt !== null);
-  if (awaySquadUnavailable && !options.allowUnavailableAwaySquad) {
+  const unconfirmedHomeGame = base.match.awaySquadAcceptedAt === null && now >= base.match.kickoffAt;
+  if (awaySquadUnavailable && !options.allowUnavailableAwaySquad && !unconfirmedHomeGame) {
     throw new ApiError("not_found", "Match not found");
   }
 
@@ -467,6 +471,8 @@ async function loadDetail(
     homeSquadId: base.match.squadId,
     awaySquadId: base.match.awaySquadId,
     awaySquadAcceptedAt: base.match.awaySquadAcceptedAt,
+    homeMinPlayers: base.match.homeMinPlayers,
+    awayMinPlayers: base.match.awayMinPlayers,
   };
   const status = deriveStatus(facts, players, roles.map((role) => ({
     kind: role.kind,
@@ -531,7 +537,16 @@ async function loadDetail(
   const currentLineupEvent = lineupEvents.find((event) =>
     (event.payload as { revision?: unknown } | null)?.revision === base.match.lineupRevision);
 
-  return {
+  const context = await lineupContext(db, base.match, userId, "read", options.sideSquadId, now);
+  const [account] = base.match.homeMinPlayers === null ? [] : await db.select({
+    mode: profiles.lineupViewMode, revision: profiles.lineupViewRevision,
+  }).from(profiles).where(eq(profiles.userId, userId));
+  const [override] = base.match.homeMinPlayers === null || context.viewerSquadId === null ? []
+    : await db.select({ mode: lineupPreferences.mode }).from(lineupPreferences).where(and(
+      eq(lineupPreferences.userId, userId), eq(lineupPreferences.matchId, matchId),
+      eq(lineupPreferences.squadId, context.viewerSquadId),
+    ));
+  const detail: MatchDetail = {
     id: base.match.id,
     slug: base.match.slug,
     status,
@@ -550,6 +565,20 @@ async function loadDetail(
     opponentResponse: opponentStatus === null ? null : {
       status: opponentStatus,
       respondedAt: (base.match.awaySquadAcceptedAt ?? base.match.awaySquadDeclinedAt)?.toISOString() ?? null,
+    },
+    invitationState: opponentStatus === null ? null : {
+      isOpen: opponentStatus === "pending" && base.match.cancelledAt === null && now < base.match.kickoffAt,
+      closesAt: base.match.kickoffAt.toISOString(),
+      confirmation: opponentStatus === "pending" && now >= base.match.kickoffAt ? "unconfirmed" : opponentStatus,
+    },
+    squadMatchSettings: base.match.homeMinPlayers === null ? null : {
+      homeMinPlayers: base.match.homeMinPlayers,
+      awayMinPlayers: base.match.awayMinPlayers,
+      homeConfirmed: confirmedPlayers.filter(player => player.squadId === base.match.squadId).length,
+      awayConfirmed: confirmedPlayers.filter(player => player.squadId === base.match.awaySquadId).length,
+      homeSharesLineup: base.match.homeSharesLineup === true,
+      awaySharesLineup: base.match.awaySharesLineup === true,
+      revision: base.match.squadSettingsRevision,
     },
     hostId: base.match.hostId,
     venue: {
@@ -577,6 +606,9 @@ async function loadDetail(
     roles,
     ratingReceived,
     lineup: {
+      preference: base.match.homeMinPlayers === null ? null : {
+        accountMode: account?.mode ?? "both", overrideMode: override?.mode ?? null, revision: account?.revision ?? 0,
+      },
       revision: base.match.lineupRevision,
       generatedAt: base.match.lineupGeneratedAt?.toISOString() ?? null,
       updatedAt: base.match.lineupUpdatedAt?.toISOString() ?? null,
@@ -586,6 +618,10 @@ async function loadDetail(
       teamColours: { a: base.match.teamAColour, b: base.match.teamBColour },
     },
     viewer: {
+      viewerSquadId: context.viewerSquadId,
+      sideSelectionNeeded: context.selectionNeeded,
+      lineupView: null,
+      lineupPreferenceRevision: null,
       isHost: base.match.hostId === userId,
       canManageMatch: authority.canManageMatch,
       canRespondForAwaySquad: authority.canRespondForAwaySquad,
@@ -630,6 +666,11 @@ async function loadDetail(
       }),
     },
   };
+  return projectSquadMatchDetail(detail, {
+    context, homeSource: base.match.homeLineupSource, awaySource: base.match.awayLineupSource,
+    awaySquadId: base.match.awaySquadId ?? undefined, awayAvailable: !awaySquadUnavailable,
+    accountMode: account?.mode ?? "both", overrideMode: override?.mode ?? null,
+  });
 }
 
 function summary(detail: MatchDetail): MatchSummary {
@@ -640,6 +681,8 @@ function summary(detail: MatchDetail): MatchSummary {
     squad: detail.squad,
     awaySquad: detail.awaySquad ?? null,
     opponentResponse: detail.opponentResponse ?? null,
+    squadMatchSettings: detail.squadMatchSettings ?? null,
+    invitationState: detail.invitationState ?? null,
     hostId: detail.hostId,
     venue: detail.venue,
     kickoffAt: detail.kickoffAt,
@@ -737,11 +780,11 @@ async function requireSquadController(
 
 async function writeOpponentResponse(
   db: Db,
-  args: { matchId: string; userId: string; response: "accepted" | "declined"; now?: Date },
+  args: { matchId: string; userId: string; response: "accepted" | "declined"; now?: Date; input?: AcceptSquadMatchInput },
 ): Promise<MatchEffect[]> {
-  const now = args.now ?? new Date();
   return db.transaction(async (tx) => {
     const before = await loadMatchForUpdate(tx, args.matchId);
+    const now = args.now ?? new Date();
     const [match] = await tx.select().from(matches).where(eq(matches.id, args.matchId)).for("update");
     if (!match?.awaySquadId) throw new ApiError("not_found", "Squad match not found");
     await requireSquadController(tx, match.awaySquadId, args.userId);
@@ -751,10 +794,19 @@ async function writeOpponentResponse(
     if (match.cancelledAt || match.kickoffAt <= now) {
       throw new ApiError("rsvp_closed", "This invitation is closed");
     }
+    if (args.response === "accepted" && match.homeMinPlayers !== null &&
+      !squadAcceptanceFitsCapacity(match.homeMinPlayers, args.input?.awayMinPlayers ?? NaN, match.maxPlayers)) {
+      throw new ApiError("validation_failed", "Choose how many your squad needs before accepting, within the total capacity");
+    }
 
     const statusBefore = deriveStatus(before.facts, before.players, before.roles, now);
     await tx.update(matches).set(args.response === "accepted" ? {
       awaySquadAcceptedAt: now,
+      ...(match.homeMinPlayers !== null ? {
+        awayMinPlayers: args.input?.awayMinPlayers,
+        awaySharesLineup: args.input?.shareLineupWithOpponent ?? true,
+        minPlayers: match.homeMinPlayers + (args.input?.awayMinPlayers ?? 0),
+      } : {}),
       awaySquadDeclinedAt: null,
       updatedAt: now,
     } : {
@@ -787,9 +839,9 @@ async function convertSquadMatchToOrdinary(
   db: Db,
   args: { matchId: string; userId: string; input: ConvertSquadMatchInput; now?: Date },
 ): Promise<void> {
-  const now = args.now ?? new Date();
   await db.transaction(async (tx) => {
     const before = await loadMatchForUpdate(tx, args.matchId);
+    const now = args.now ?? new Date();
     const [match] = await tx.select().from(matches).where(eq(matches.id, args.matchId)).for("update");
     if (!match?.awaySquadId) throw new ApiError("not_found", "Squad match not found");
     if (match.hostId !== args.userId) {
@@ -817,6 +869,8 @@ async function convertSquadMatchToOrdinary(
       awaySquadId: null,
       awaySquadAcceptedAt: null,
       awaySquadDeclinedAt: null,
+      homeMinPlayers: null, awayMinPlayers: null, homeSharesLineup: null, awaySharesLineup: null,
+      homeLineupSource: null, awayLineupSource: null, squadSettingsRevision: 0,
       teamMode: args.input.teamMode,
       updatedAt: now,
     }).where(eq(matches.id, args.matchId));
@@ -871,8 +925,8 @@ export function createMatchService(db: Db = getDb()): MatchService {
         }))));
     },
 
-    get(matchId, userId) {
-      return loadDetail(db, matchId, userId);
+    get(matchId, userId, sideSquadId) {
+      return loadDetail(db, matchId, userId, { sideSquadId });
     },
 
     /**
@@ -886,13 +940,13 @@ export function createMatchService(db: Db = getDb()): MatchService {
      * somebody a match exists but is not theirs to see is information the public poster is
      * built to withhold.
      */
-    async getBySlug(slug, userId) {
+    async getBySlug(slug, userId, sideSquadId) {
       const [match] = await db
         .select({ id: matches.id })
         .from(matches)
         .where(eq(matches.slug, slug));
       if (!match) throw new ApiError("not_found", "Match not found");
-      return loadDetail(db, match.id, userId);
+      return loadDetail(db, match.id, userId, { sideSquadId });
     },
 
     async create(input, userId) {
@@ -980,11 +1034,11 @@ export function createMatchService(db: Db = getDb()): MatchService {
     },
 
     async createSquadMatch(input, userId) {
+      if (!squadCreationFitsCapacity(input.homeMinPlayers, input.maxPlayers)) {
+        throw new ApiError("validation_failed", "Choose a home threshold that leaves capacity for the opponent");
+      }
       if (input.homeSquadId === input.awaySquadId) {
         throw new ApiError("squad_not_found", "Opponent squad not found");
-      }
-      if (input.maxPlayers !== null && input.maxPlayers < input.minPlayers) {
-        throw new ApiError("validation_failed", "Maximum players cannot be below the lock threshold");
       }
       const now = new Date();
       const kickoffAt = new Date(input.kickoffAt);
@@ -1029,7 +1083,10 @@ export function createMatchService(db: Db = getDb()): MatchService {
           venueId: input.venueId,
           kickoffAt,
           durationMin: input.durationMin,
-          minPlayers: input.minPlayers,
+          minPlayers: input.homeMinPlayers,
+          homeMinPlayers: input.homeMinPlayers,
+          homeSharesLineup: input.shareLineupWithOpponent ?? true,
+          awaySharesLineup: true,
           maxPlayers: input.maxPlayers,
           // Side is independent from generated teams. Squad matches begin without a lineup.
           teamMode: "none",
@@ -1109,8 +1166,8 @@ export function createMatchService(db: Db = getDb()): MatchService {
       return loadSquadOpponentSuggestions(db, homeSquadId, new Date());
     },
 
-    async acceptSquadMatch(matchId, userId) {
-      const effects = await writeOpponentResponse(db, { matchId, userId, response: "accepted" });
+    async acceptSquadMatch(matchId, userId, input = {}) {
+      const effects = await writeOpponentResponse(db, { matchId, userId, response: "accepted", input });
       if (isLockEffect(effects)) {
         await notifyMatchLocked(db, bestEffortApnsSender(), matchId);
         await notifyLineupFinalized(db, bestEffortApnsSender(), matchId);

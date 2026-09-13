@@ -250,7 +250,8 @@ export async function getPublicMatch(
     : await db.select({ id: squads.id, name: squads.name, suspendedAt: squads.suspendedAt })
       .from(squads)
       .where(eq(squads.id, base.match.awaySquadId));
-  if (base.match.awaySquadId !== null && (!awaySquad || awaySquad.suspendedAt !== null)) {
+  const awayUnavailable = base.match.awaySquadId !== null && (!awaySquad || awaySquad.suspendedAt !== null);
+  if (awayUnavailable && (base.match.awaySquadAcceptedAt !== null || now < base.match.kickoffAt)) {
     throw new ApiError("not_found", "Match not found");
   }
   if (base.match.cancelledAt) {
@@ -318,6 +319,8 @@ export async function getPublicMatch(
     homeSquadId: base.match.squadId,
     awaySquadId: base.match.awaySquadId,
     awaySquadAcceptedAt: base.match.awaySquadAcceptedAt,
+    homeMinPlayers: base.match.homeMinPlayers,
+    awayMinPlayers: base.match.awayMinPlayers,
   }, playerFacts, roleFacts, now);
   const confirmed = playerFacts.filter(countsAsConfirmed).length;
   const confirmedRows = visiblePlayerRows.filter((row) => countsAsConfirmed(row.player));
@@ -345,7 +348,7 @@ export async function getPublicMatch(
       expectedTurnout: rates.length === 0 ? null : expectedTurnout(rates),
       checkedIn: visiblePlayerRows.filter((row) => row.player.checkedInAt !== null).length,
     },
-    guestSquadChoices: awaySquad === undefined
+    guestSquadChoices: awayUnavailable || awaySquad === undefined
       ? []
       : base.match.awaySquadAcceptedAt !== null
         ? [
@@ -378,7 +381,10 @@ export async function getPublicMatch(
         badge: reliabilityBadge(history.length === 0 ? 0.8 : showRate(history), matchesPlayed),
         isVerified: row.player.isVerified,
         jerseyNo: row.player.userId ? null : row.player.guestJerseyNo,
-        preferredPosition: row.player.userId ? null : row.player.guestPreferredPosition,
+        preferredPosition: row.player.userId || (base.match.homeMinPlayers !== null && (
+          row.player.squadId === base.match.squadId ? base.match.homeSharesLineup !== true
+            : row.player.squadId === base.match.awaySquadId ? base.match.awaySharesLineup !== true : true
+        )) ? null : row.player.guestPreferredPosition,
         snapHandle: row.suspendedAt || !row.player.userId || !maySeeIdentity
           ? null
           : row.snapHandle,

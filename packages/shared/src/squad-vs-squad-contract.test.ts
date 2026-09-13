@@ -89,7 +89,7 @@ describe("squad-vs-squad additive contract", () => {
     const base = {
       venueId: "30000000-0000-4000-8000-000000000001",
       kickoffAt: "2026-10-01T20:00:00.000Z",
-      minPlayers: 10,
+      homeMinPlayers: 10,
     };
     expect(createSquadMatchInput.safeParse({
       ...base,
@@ -138,7 +138,7 @@ describe("squad-vs-squad additive contract", () => {
       venueId: template.venue.id,
       kickoffAt: template.kickoffAt,
       durationMin: 90,
-      minPlayers: 2,
+      homeMinPlayers: 2,
       maxPlayers: 12,
       teamMode: "auto",
       requiredRoles: [],
@@ -168,7 +168,7 @@ describe("squad-vs-squad additive contract", () => {
       venueId: template.venue.id,
       kickoffAt: template.kickoffAt,
       durationMin: 90,
-      minPlayers: 2,
+      homeMinPlayers: 2,
       maxPlayers: null,
       teamMode: "none",
       requiredRoles: [],

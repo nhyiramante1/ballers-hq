@@ -1,6 +1,8 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { events, matchPlayers, matches, profiles, type Db } from "@campus-ball/db";
-import type { GenerateLineupInput, LineupAssignment, SaveLineupInput } from "@campus-ball/shared";
+import type { GenerateLineupInput, LineupAssignment, SaveLineupInput, GenerateSideLineupInput, SaveSideLineupInput, UpdateSideSharingInput } from "@campus-ball/shared";
+import { mergeAutomaticSquadAssignments } from "@campus-ball/shared/squad";
+import { lineupContext } from "./context";
 import { assignLineupSide, balanceLineup, lineupRosterIsStale } from "@campus-ball/shared/lineup";
 import { countsAsConfirmed, isPastScheduledEnd } from "@campus-ball/shared/match-rules";
 
@@ -13,16 +15,22 @@ import { loadSquadMatchAuthority } from "../match/authority";
 
 type MatchRow = typeof matches.$inferSelect;
 
-async function assertWriteAllowed(tx: DbLike, match: MatchRow, actorId: string, now: Date): Promise<void> {
+async function assertWriteAllowed(tx: DbLike, match: MatchRow, actorId: string, now: Date, sideSquadId?: string): Promise<void> {
   await assertMatchSquadsAvailable(tx, match);
-  const authority = await loadSquadMatchAuthority(tx, match, actorId);
+  const authority = await loadSquadMatchAuthority(tx, match, actorId, now);
+  if (match.homeMinPlayers !== null) {
+    if (sideSquadId === undefined) throw new ApiError("forbidden", "Use the updated side-owned lineup editor");
+    await lineupContext(tx, match, actorId, "write", sideSquadId, now);
+  } else if (sideSquadId !== undefined) {
+    throw new ApiError("forbidden", "This match uses the legacy lineup editor");
+  }
   if (!authority.canManageMatch) {
     throw new ApiError("forbidden", "Only a match controller can change the lineup");
   }
   if (match.cancelledAt !== null) {
     throw new ApiError("match_cancelled", "This match was cancelled");
   }
-  if (match.awaySquadId !== null && match.awaySquadAcceptedAt === null) {
+  if (match.awaySquadId !== null && match.awaySquadAcceptedAt === null && sideSquadId !== match.squadId) {
     throw new ApiError("rsvp_closed", "The opponent must accept before setting a squad lineup");
   }
   /**
@@ -157,13 +165,16 @@ async function storeAssignments(
   now: Date,
   generated: boolean,
   teamColours?: SaveLineupInput["teamColours"],
+  sideSquadId?: string,
 ): Promise<number> {
+  const scope = sideSquadId === undefined ? eq(matchPlayers.matchId, match.id)
+    : and(eq(matchPlayers.matchId, match.id), eq(matchPlayers.squadId, sideSquadId));
   await tx.update(matchPlayers).set({
     team: null,
     lineupPosition: null,
     lineupOrdinal: null,
     updatedAt: now,
-  }).where(eq(matchPlayers.matchId, match.id));
+  }).where(scope);
 
   for (const assignment of assignments) {
     const updated = await tx.update(matchPlayers).set({
@@ -172,7 +183,7 @@ async function storeAssignments(
       lineupOrdinal: assignment.slot.ordinal,
       updatedAt: now,
     }).where(and(
-      eq(matchPlayers.matchId, match.id),
+      scope,
       eq(matchPlayers.id, assignment.playerId),
     )).returning({ id: matchPlayers.id });
     if (updated.length !== 1) {
@@ -185,6 +196,14 @@ async function storeAssignments(
     lineupRevision: revision,
     lineupGeneratedAt: match.lineupGeneratedAt ?? now,
     lineupUpdatedAt: now,
+    ...(match.homeMinPlayers !== null ? {
+      homeLineupSource: sideSquadId === match.awaySquadId ? match.homeLineupSource
+        : generated && sideSquadId === undefined && match.homeLineupSource === "manual"
+          ? "manual" as const : generated ? "generated" as const : "manual" as const,
+      awayLineupSource: sideSquadId === match.squadId ? match.awayLineupSource
+        : generated && sideSquadId === undefined && match.awayLineupSource === "manual"
+          ? "manual" as const : generated ? "generated" as const : "manual" as const,
+    } : {}),
     ...(teamColours ? {
       teamAColour: teamColours.a,
       teamBColour: teamColours.b,
@@ -194,7 +213,7 @@ async function storeAssignments(
   await recordEvent(tx, {
     kind: generated ? "lineup.generated" : "lineup.updated",
     matchId: match.id,
-    payload: { revision },
+    payload: { revision, ...(sideSquadId ? { sideSquadId } : {}) },
   });
   return revision;
 }
@@ -218,7 +237,20 @@ export async function generateAutomaticLineupOnLock(
   const eligible = rows.filter((row) => countsAsConfirmed(row.player));
   const { assignments, fixedTeams } = generatedAssignments(match, eligible);
   assertCompleteAssignments(eligible.map((row) => row.player.id), assignments, fixedTeams);
-  return storeAssignments(tx, match, assignments, now, true);
+  return storeAssignments(tx, match, automaticAssignments(match, eligible, assignments, fixedTeams), now, true);
+}
+
+function automaticAssignments(match: MatchRow, rows: RosterRows, generated: LineupAssignment[],
+  fixedTeams: Map<string, "a" | "b"> | null,
+): LineupAssignment[] {
+  if (match.homeMinPlayers === null || fixedTeams === null) return generated;
+  const canonical: LineupAssignment[] = rows.flatMap(({ player }) =>
+    player.team && player.lineupPosition && player.lineupOrdinal !== null ? [{
+      playerId: player.id, team: player.team,
+      slot: { position: player.lineupPosition, ordinal: player.lineupOrdinal },
+    }] : []);
+  return mergeAutomaticSquadAssignments({ canonical, generated, eligibleTeams: fixedTeams,
+    homeSource: match.homeLineupSource, awaySource: match.awayLineupSource });
 }
 
 /**
@@ -248,19 +280,22 @@ export async function refreshProvisionalAutomaticLineup(
   const currentEvent = lineupEvents.find((event) =>
     (event.payload as { revision?: unknown } | null)?.revision === match.lineupRevision);
   // A manual edit deliberately ends automatic movement for this provisional revision.
-  if (currentEvent?.kind !== "lineup.generated") return null;
+  if (match.homeMinPlayers === null && currentEvent?.kind !== "lineup.generated") return null;
 
   const rows = await roster(tx, match.id);
   const eligible = rows.filter((row) => countsAsConfirmed(row.player));
-  const assignedIds = rows.flatMap((row) =>
+  const automaticallyOwned = (row: RosterRows[number]) => match.homeMinPlayers === null ||
+    (row.player.squadId === match.squadId ? match.homeLineupSource !== "manual"
+      : row.player.squadId === match.awaySquadId && match.awayLineupSource !== "manual");
+  const assignedIds = rows.filter(automaticallyOwned).flatMap((row) =>
     row.player.team && row.player.lineupPosition && row.player.lineupOrdinal !== null
       ? [row.player.id]
       : []);
-  if (!lineupRosterIsStale(eligible.map((row) => row.player.id), assignedIds)) return null;
+  if (!lineupRosterIsStale(eligible.filter(automaticallyOwned).map((row) => row.player.id), assignedIds)) return null;
 
   const { assignments, fixedTeams } = generatedAssignments(match, eligible);
   assertCompleteAssignments(eligible.map((row) => row.player.id), assignments, fixedTeams);
-  return storeAssignments(tx, match, assignments, now, true);
+  return storeAssignments(tx, match, automaticAssignments(match, eligible, assignments, fixedTeams), now, true);
 }
 
 async function lockedMatch(tx: DbLike, matchId: string): Promise<MatchRow> {
@@ -275,8 +310,8 @@ export async function generateLineup(
   sender: ApnsSender | null = bestEffortApnsSender(),
 ): Promise<number> {
   const outcome = await db.transaction(async (tx) => {
-    const now = args.now ?? new Date();
     const match = await lockedMatch(tx, args.matchId);
+    const now = args.now ?? new Date();
     await assertWriteAllowed(tx, match, args.hostId, now);
     if (match.lineupRevision !== args.input.expectedRevision) {
       throw new ApiError("lineup_conflict", "The lineup changed. Refresh before generating");
@@ -302,8 +337,8 @@ export async function saveLineup(
   sender: ApnsSender | null = bestEffortApnsSender(),
 ): Promise<number> {
   const outcome = await db.transaction(async (tx) => {
-    const now = args.now ?? new Date();
     const match = await lockedMatch(tx, args.matchId);
+    const now = args.now ?? new Date();
     await assertWriteAllowed(tx, match, args.hostId, now);
     if (match.lineupRevision !== args.input.expectedRevision) {
       throw new ApiError("lineup_conflict", "The lineup changed. Refresh before saving");
@@ -328,4 +363,74 @@ export async function saveLineup(
     await notifyLineupReleased(db, sender, args.matchId, outcome.userIds, !outcome.firstRelease);
   }
   return outcome.revision;
+}
+
+/** Dedicated writers validate only the represented side. Opposing slots are neither
+ * required as input nor disclosed through a validation error or the write scope. */
+async function writeSideLineup(db: Db, args: {
+  matchId: string; actorId: string; input: GenerateSideLineupInput | SaveSideLineupInput; now?: Date;
+}, generated: boolean, sender: ApnsSender | null): Promise<number> {
+  const outcome = await db.transaction(async tx => {
+    const match = await lockedMatch(tx, args.matchId);
+    const now = args.now ?? new Date();
+    const side = args.input.sideSquadId;
+    await assertWriteAllowed(tx, match, args.actorId, now, side);
+    if (match.lineupRevision !== args.input.expectedRevision ||
+      match.squadSettingsRevision !== args.input.expectedSettingsRevision) {
+      throw new ApiError("lineup_conflict", "The lineup or sharing changed. Refresh before saving");
+    }
+    const rows = (await roster(tx, match.id)).filter(row => row.player.squadId === side);
+    const eligible = rows.filter(row => countsAsConfirmed(row.player));
+    const calculated = generatedAssignments(match, eligible);
+    const assignments = "assignments" in args.input ? args.input.assignments : calculated.assignments;
+    assertCompleteAssignments(eligible.map(row => row.player.id), assignments, calculated.fixedTeams);
+    const revision = await storeAssignments(tx, match, assignments, now, generated, undefined, side);
+    return { revision, isFinal: match.lockedAt !== null,
+      userIds: lineupNotificationUserIds(rows, assignments, args.actorId, match.lineupGeneratedAt === null),
+      firstRelease: match.lineupGeneratedAt === null };
+  });
+  if (outcome.isFinal) await notifyLineupReleased(db, sender, args.matchId, outcome.userIds, !outcome.firstRelease);
+  return outcome.revision;
+}
+
+export async function generateSideLineup(db: Db, args: {
+  matchId: string; actorId: string; input: GenerateSideLineupInput; now?: Date;
+}, sender: ApnsSender | null = bestEffortApnsSender()) {
+  return writeSideLineup(db, args, true, sender);
+}
+
+export async function saveSideLineup(db: Db, args: {
+  matchId: string; actorId: string; input: SaveSideLineupInput; now?: Date;
+}, sender: ApnsSender | null = bestEffortApnsSender()) {
+  return writeSideLineup(db, args, false, sender);
+}
+
+export async function updateSideSharing(db: Db, args: {
+  matchId: string; actorId: string; input: UpdateSideSharingInput; now?: Date;
+}): Promise<number> {
+  return db.transaction(async tx => {
+    const match = await lockedMatch(tx, args.matchId);
+    const now = args.now ?? new Date();
+    await assertMatchSquadsAvailable(tx, match);
+    if (match.homeMinPlayers === null) throw new ApiError("forbidden", "This match uses legacy shared lineups");
+    await lineupContext(tx, match, args.actorId, "write", args.input.sideSquadId, now);
+    if (match.cancelledAt) throw new ApiError("match_cancelled", "This match was cancelled");
+    if (isPastScheduledEnd(now, match.kickoffAt, match.durationMin)) {
+      throw new ApiError("rsvp_closed", "Sharing closes when the match ends");
+    }
+    if (match.squadSettingsRevision !== args.input.expectedSettingsRevision) {
+      throw new ApiError("lineup_conflict", "Sharing changed. Refresh before saving");
+    }
+    const home = args.input.sideSquadId === match.squadId;
+    const value = args.input.shareLineupWithOpponent;
+    if ((home ? match.homeSharesLineup : match.awaySharesLineup) === value) return match.squadSettingsRevision;
+    const revision = match.squadSettingsRevision + 1;
+    await tx.update(matches).set({
+      ...(home ? { homeSharesLineup: value } : { awaySharesLineup: value }),
+      squadSettingsRevision: revision, updatedAt: now,
+    }).where(eq(matches.id, match.id));
+    await recordEvent(tx, { kind: "lineup.sharing_changed", matchId: match.id, userId: args.actorId,
+      payload: { sideSquadId: args.input.sideSquadId, shareLineupWithOpponent: value, revision } });
+    return revision;
+  });
 }

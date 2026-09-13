@@ -15,6 +15,8 @@ import { CURRENT_ONBOARDING_VERSION, TIMEZONE } from "../config";
 import { demoAvatarUrl, type DemoAvatar } from "../avatar";
 
 export type MockPlayerFixture = PlayerSummary & {
+  lineupViewMode?: "both" | "ours";
+  lineupViewRevision?: number;
   /** Private account preference; stripped from roster and player-card responses. */
   matchNotificationsEnabled: boolean;
   /** Private account setting; stripped from roster and player-card responses. */
@@ -88,6 +90,7 @@ export type MockSquad = {
 };
 
 export type MockState = {
+  lineupPreferences?: Array<{ userId: string; matchId: string; squadId: string; mode: "both" | "ours" }>;
   currentUserId: string;
   players: MockPlayerFixture[];
   matches: MatchDetail[];
