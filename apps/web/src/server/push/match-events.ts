@@ -1,12 +1,14 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { matchPlayers, matches, squadMembers, squads, venues, type Db } from "@campus-ball/db";
 import { countsAsConfirmed } from "@campus-ball/shared/match-rules";
+import { matchTitle } from "@campus-ball/shared/match-title";
 import type { ApnsSender } from "./apns";
 import { sendMatchNotification, type PushDeliveryResult } from "./transactional";
 
 type MatchPushFacts = {
   slug: string;
   venueName: string;
+  title: string;
   hostId: string;
   squadId: string;
   awaySquadId: string | null;
@@ -22,7 +24,20 @@ async function matchFacts(db: Db, matchId: string): Promise<MatchPushFacts | nul
   }).from(matches)
     .innerJoin(venues, eq(venues.id, matches.venueId))
     .where(eq(matches.id, matchId));
-  return row ?? null;
+  if (!row) return null;
+  const [homeSquadName, awaySquadName] = await Promise.all([
+    squadName(db, row.squadId),
+    row.awaySquadId === null ? null : squadName(db, row.awaySquadId),
+  ]);
+  if (!homeSquadName || (row.awaySquadId !== null && !awaySquadName)) return null;
+  return {
+    ...row,
+    title: matchTitle({
+      venue: { name: row.venueName },
+      squad: { name: homeSquadName },
+      awaySquad: awaySquadName === null ? null : { name: awaySquadName },
+    }),
+  };
 }
 
 async function squadName(db: Db, squadId: string): Promise<string | null> {
@@ -72,7 +87,7 @@ export async function notifyMatchLocked(
     if (!facts) return nothing();
     return sendMatchNotification(db, sender, await confirmedUserIds(db, matchId), {
       title: "Match is on",
-      body: `${facts.venueName} has enough players. Your place is confirmed.`,
+      body: `${facts.title} has enough players. Your place is confirmed.`,
       slug: facts.slug,
     });
   });
@@ -96,7 +111,7 @@ export async function notifyMatchCreated(
       members.flatMap((member) => member.userId === creatorId ? [] : [member.userId]),
       {
         title: "New ball called",
-        body: `${facts.venueName} needs players. Tap to RSVP.`,
+        body: `${facts.title} needs players. Tap to RSVP.`,
         slug: facts.slug,
       },
     );
@@ -112,13 +127,11 @@ export async function notifySquadMatchInvited(
   return bestEffort(async () => {
     const facts = await matchFacts(db, matchId);
     if (!facts?.awaySquadId) return nothing();
-    const homeName = await squadName(db, facts.squadId);
-    if (!homeName) return nothing();
     const recipients = (await controllerUserIds(db, facts.awaySquadId))
       .filter((userId) => userId !== creatorId);
     return sendMatchNotification(db, sender, recipients, {
       title: "Squad match invitation",
-      body: `${homeName} called you out at ${facts.venueName}. Accept or decline the invitation.`,
+      body: `${facts.title} at ${facts.venueName}. Accept or decline the invitation.`,
       slug: facts.slug,
     });
   });
@@ -133,17 +146,12 @@ export async function notifySquadMatchDeclined(
   return bestEffort(async () => {
     const facts = await matchFacts(db, matchId);
     if (!facts?.awaySquadId) return nothing();
-    const [homeName, awayName, homeControllers] = await Promise.all([
-      squadName(db, facts.squadId),
-      squadName(db, facts.awaySquadId),
-      controllerUserIds(db, facts.squadId),
-    ]);
-    if (!homeName || !awayName) return nothing();
+    const homeControllers = await controllerUserIds(db, facts.squadId);
     const recipients = [...new Set([facts.hostId, ...homeControllers])]
       .filter((userId) => userId !== actorId);
     return sendMatchNotification(db, sender, recipients, {
       title: "Squad match declined",
-      body: `${awayName} declined ${homeName}'s ball at ${facts.venueName}. Make it an in-squad ball or cancel it.`,
+      body: `${facts.title} was declined at ${facts.venueName}. Make it an in-squad ball or cancel it.`,
       slug: facts.slug,
     });
   });
@@ -171,8 +179,8 @@ export async function notifyLineupReleased(
     return sendMatchNotification(db, sender, userIds, {
       title: updated ? "Your final lineup changed" : "Your lineup is final",
       body: updated
-        ? `${facts.venueName} has an updated formation. Tap to see your place.`
-        : `${facts.venueName} has your final teams and formation. Tap to see your place.`,
+        ? `${facts.title} has an updated formation. Tap to see your place.`
+        : `${facts.title} has your final teams and formation. Tap to see your place.`,
       slug: facts.slug,
     });
   });
@@ -229,8 +237,8 @@ export async function notifyMatchCancelled(
     return sendMatchNotification(db, sender, recipients, {
       title: "Ball called off",
       body: actingSquadName
-        ? `${actingSquadName} withdrew from the squad match at ${facts.venueName}.`
-        : `${facts.venueName} is no longer going ahead.`,
+        ? `${actingSquadName} withdrew from ${facts.title}.`
+        : `${facts.title} is no longer going ahead.`,
       slug: facts.slug,
     });
   });
@@ -248,7 +256,7 @@ export async function notifyHostTransferred(
     if (!facts) return nothing();
     return sendMatchNotification(db, sender, [newHostId], {
       title: "You're hosting this ball",
-      body: `${facts.venueName} is yours now — ${reason}.`,
+      body: `${facts.title} is yours now — ${reason}.`,
       slug: facts.slug,
     });
   });
@@ -290,7 +298,7 @@ export async function notifyGuestRequest(
     if (squadId === facts.squadId) controllers.push(facts.hostId);
     return sendMatchNotification(db, sender, [...new Set(controllers)], {
       title: "Guest waiting for approval",
-      body: `${guestName} tapped in for ${facts.venueName}.`,
+      body: `${guestName} tapped in for ${facts.title}.`,
       slug: facts.slug,
     });
   });

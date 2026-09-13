@@ -10,6 +10,7 @@ import {
   users,
   venues,
 } from "@campus-ball/db";
+import { matchTitle } from "@campus-ball/shared/match-title";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { tapInAsGuest } from "../match/guest";
 import * as runtime from "./runtime";
@@ -25,6 +26,21 @@ import {
   notifySquadMatchDeclined,
   notifySquadMatchInvited,
 } from "./match-events";
+
+describe("match notification title", () => {
+  it("uses the venue for an in-squad match and both squads for a challenge", () => {
+    expect(matchTitle({
+      venue: { name: "Phi Chi Field" },
+      squad: { name: "Riverside FC" },
+      awaySquad: null,
+    })).toBe("Phi Chi Field");
+    expect(matchTitle({
+      venue: { name: "Phi Chi Field" },
+      squad: { name: "Riverside FC" },
+      awaySquad: { name: "Eastside United" },
+    })).toBe("Riverside FC vs Eastside United");
+  });
+});
 
 describe("transactional match notifications against a real database", () => {
   let harness: TestDatabase;
@@ -165,7 +181,42 @@ describe("transactional match notifications against a real database", () => {
     expect(fake.calls).toHaveLength(2);
     expect(fake.calls.map((call) => call.tokens)).toEqual([["token-Host"], ["token-Host"]]);
     expect(fake.calls[0]?.notification).toMatchObject({ title: "Match is on", slug: match.slug });
+    expect(fake.calls[0]?.notification.body).toContain("Phi Chi Field");
     expect(fake.calls[1]?.notification.title).toBe("Ball called off");
+    expect(fake.calls[1]?.notification.body).toContain("Phi Chi Field");
+  });
+
+  it("names squad-match notifications by the matchup rather than the venue", async () => {
+    const { host, match, squad } = await seededMatch();
+    const awayOwner = await player("Title Away Owner");
+    const [away] = await harness.db.insert(squads).values({
+      name: "Title Away",
+      normalizedHandle: `title-away-${crypto.randomUUID().slice(0, 8)}`,
+      createdBy: awayOwner.id,
+    }).returning();
+    if (!away) throw new Error("Failed to seed title opponent");
+    await harness.db.insert(squadMembers).values({
+      squadId: away.id,
+      userId: awayOwner.id,
+      role: "owner",
+    });
+    await harness.db.update(matches).set({
+      awaySquadId: away.id,
+      awaySquadAcceptedAt: new Date(),
+    }).where(eq(matches.id, match.id));
+    const fake = sender();
+
+    await notifyMatchLocked(harness.db, fake.send, match.id);
+    await notifyLineupReleased(harness.db, fake.send, match.id, [host.id]);
+    await notifyMatchCancelled(harness.db, fake.send, match.id);
+    await notifyHostTransferred(harness.db, fake.send, match.id, host.id, "the prior host withdrew");
+    await notifyGuestRequest(harness.db, fake.send, match.id, "Ama", squad.id);
+
+    expect(fake.calls).toHaveLength(5);
+    for (const call of fake.calls) {
+      expect(call.notification.body).toContain("Squad vs Title Away");
+      expect(call.notification.body).not.toContain("Phi Chi Field");
+    }
   });
 
   it("tells the new host why ownership changed", async () => {
@@ -220,7 +271,8 @@ describe("transactional match notifications against a real database", () => {
     expect(fake.calls).toHaveLength(1);
     expect(fake.calls[0]?.tokens).toEqual(expect.arrayContaining(["token-Away Owner", "token-Away Manager"]));
     expect(fake.calls[0]?.tokens).not.toContain("token-Away Member");
-    expect(fake.calls[0]?.notification.body).toContain("Squad");
+    expect(fake.calls[0]?.notification.body)
+      .toContain("Squad vs Away Athletic at Phi Chi Field");
   });
 
   it("notifies home controllers of a decline and names the withdrawing squad on cancellation", async () => {
@@ -248,10 +300,10 @@ describe("transactional match notifications against a real database", () => {
     await notifyMatchCancelled(harness.db, fake.send, match.id, away.id);
 
     expect(fake.calls[0]?.tokens).toEqual(expect.arrayContaining(["token-Host", "token-Audience"]));
-    expect(fake.calls[0]?.notification.body).toContain("Away Athletic declined Squad");
+    expect(fake.calls[0]?.notification.body).toContain("Squad vs Away Athletic was declined");
     expect(fake.calls[1]?.tokens).toEqual(expect.arrayContaining(["token-Host", "token-Audience", "token-Away Owner"]));
-    expect(fake.calls[1]?.notification.body).toContain("Away Athletic withdrew");
-    expect(fake.calls[1]?.notification.body).toContain("Phi Chi Field");
+    expect(fake.calls[1]?.notification.body)
+      .toContain("Away Athletic withdrew from Squad vs Away Athletic");
   });
 
   it("sends lineup finality and revision copy only to the supplied opted-in players", async () => {
