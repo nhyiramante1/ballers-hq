@@ -1,8 +1,43 @@
+import { BlurView } from 'expo-blur';
 import type { ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
+
+/**
+ * **The material, and why it is two different things — CV-181.**
+ *
+ * A platform alert is translucent over a blur, and the owner's note was that without it the dialog
+ * "looks unfinished". **`expo-blur` renders natively on iOS. On Android its blur is an experimental
+ * method that can be absent or poor**, so Android takes the opaque raised surface instead. **Both
+ * have to look deliberate** — the fallback is not a failed effect, it is the Android appearance.
+ *
+ * **The surface is the raised token, not the element token.** The first version used
+ * `backgroundElement`, the same colour as every card, so the most-raised surface in the app lifted
+ * about half as far off the background as the platform's does.
+ */
+const BLUR_INTENSITY = 40;
+
+/**
+ * **Light or dark is read off the palette, not asked of a second provider.** The palette is already
+ * the resolved answer; consulting `useThemePreference` as well would give this component two
+ * sources of truth for one fact — and would ignore the theme a caller passed in.
+ */
+function isDarkSurface(hex: string): boolean {
+  const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  if (!match) return true;
+  const [r, g, b] = match.slice(1).map((part) => parseInt(part, 16));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 128;
+}
+
+/** Hex to rgba, so the translucent material stays derived from the token rather than copied. */
+function withAlpha(hex: string, alpha: number): string {
+  const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  if (!match) return hex;
+  const [r, g, b] = match.slice(1).map((part) => parseInt(part, 16));
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
 
 /**
  * **The house confirmation, shaped like the platform alert — the owner's direction, CV-181.**
@@ -58,6 +93,17 @@ export function AlertDialog({
 }: AlertDialogProps) {
   const theme = useTheme();
   const sideBySide = actions.length === 2;
+  const dark = isDarkSurface(theme.background);
+  const blurred = Platform.OS === 'ios';
+  const surface = blurred
+    ? withAlpha(theme.backgroundSelected, dark ? 0.72 : 0.8)
+    : theme.backgroundSelected;
+  /**
+   * **Not `theme.border`.** That token is a few points from the surface it sits on, so the
+   * hairlines all but disappeared — and on an alert those rules are most of what makes it read as
+   * built rather than drawn.
+   */
+  const separator = withAlpha(theme.textSecondary, 0.22);
 
   const tintFor = (emphasis: AlertDialogAction['emphasis']) =>
     emphasis === 'destructive' ? theme.danger : theme.primary;
@@ -77,7 +123,15 @@ export function AlertDialog({
         <Pressable
           accessible={false}
           onPress={() => undefined}
-          style={[styles.dialog, { backgroundColor: theme.backgroundElement }]}>
+          style={[styles.dialog, { backgroundColor: surface }]}>
+          {blurred && (
+            <BlurView
+              intensity={BLUR_INTENSITY}
+              tint={dark ? 'dark' : 'light'}
+              style={StyleSheet.absoluteFill}
+              pointerEvents="none"
+            />
+          )}
           <View style={styles.body}>
             <ThemedText style={styles.title}>{title}</ThemedText>
             {message !== undefined && (
@@ -93,7 +147,7 @@ export function AlertDialog({
               style={[
                 styles.actions,
                 sideBySide && styles.actionsRow,
-                { borderTopColor: theme.border },
+                { borderTopColor: separator },
               ]}>
               {actions.map((action, index) => (
                 <Pressable
@@ -102,7 +156,7 @@ export function AlertDialog({
                   onPress={action.onPress}
                   style={[
                     styles.action,
-                    index > 0 && sideBySide && [styles.actionDivide, { borderLeftColor: theme.border }],
+                    index > 0 && sideBySide && [styles.actionDivide, { borderLeftColor: separator }],
                   ]}>
                   <ThemedText
                     style={[

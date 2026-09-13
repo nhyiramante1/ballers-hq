@@ -1,6 +1,12 @@
 import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+/**
+ * `expo-blur` reads `__DEV__` at module load, like `expo-image` and `expo-symbols` before it, so a
+ * suite that imports the dialog fails at collection rather than in a test. Same idiom as the others.
+ */
+vi.mock('expo-blur', () => ({ BlurView: () => null }));
+
 vi.mock('@/hooks/use-theme', () => ({
   useTheme: () => ({
     backgroundElement: '#111',
