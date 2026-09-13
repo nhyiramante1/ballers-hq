@@ -1,4 +1,4 @@
-Ready for independent High review: item-10 backend/settings runtime. UI assembly is not shipped.
+Independently accepted for feature-line integration by Codex Third at `5d2d3f7`. UI assembly is not shipped.
 
 # Item 10 — consolidated runtime submission
 
@@ -156,6 +156,12 @@ no harness, fixture factory, transaction architecture or database concurrency ch
 
 ## Observed runtime mutations
 
+Evidence-only correction after Third's independent review: the server projection
+bypass fails the three privacy-sensitive share combinations. Fully shared true/true
+correctly remains green; the earlier count of four was incorrect. This changes no
+runtime code or distinct-mutation count. Other rows retain the author's historical
+results; this note does not claim Third independently replayed every row.
+
 Every row was applied alone, run against the named focused witness and restored
 with `apply_patch` before the next. These are observed assertion failures, not
 prospective reviewer homework. One initial hydration probe survived; its correction
@@ -164,7 +170,7 @@ code, not permanent harness changes.
 
 | Individual mutation | Source; focused witness pattern | Failed tests |
 | --- | --- | ---: |
-| server outbound projection bypass | `apps/web/src/server/match/service.ts`; `redacts ID/slug` | 4 |
+| server outbound projection bypass | `apps/web/src/server/match/service.ts`; `redacts ID/slug` | 3 |
 | mock outbound projection bypass | `packages/shared/src/mock/index.ts`; `projects every directional` | 4 |
 | home directional sharing bypass | `packages/shared/src/squad/settings.ts`; `redacts ID/slug` | 2 |
 | away directional sharing bypass | `packages/shared/src/squad/settings.ts`; `redacts ID/slug` | 2 |
