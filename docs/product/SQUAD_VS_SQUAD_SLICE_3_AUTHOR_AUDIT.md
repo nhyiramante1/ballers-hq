@@ -1,5 +1,14 @@
 # Slice 3 author audit — checkpoint, not definition-of-done sign-off
 
+## Settled feature-line incorporation
+
+Owner dispatch on current main requires incorporating feature `07b0ad6` before
+Third's held review. Merge `66ad8ff` does so without conflicts, retaining the accepted
+Slice 2 history and attendance correction `8049bb4`. Focused branch-local parity and
+attendance replay: **2 files / 47 tests pass**; diff hygiene passes. No production
+implementation or runner configuration changed. The incomplete author-removal checklist
+below remains explicit; this merge is not a claim that every rule has mutation evidence.
+
 Codex New, Sol Medium. Workflow source: current `origin/main:WORKPLAN.md` at
 `6bdcd75`: every touched operation needs parity; every stated rule needs an individually
 removed-rule failure. The settled Slice 2 base is accepted `8cea63b`, incorporated
