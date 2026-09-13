@@ -1,5 +1,51 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-14 ⚖️ THE CONSENT EVIDENCE GATE — **an owner decision, and a rule this seat broke itself.** **Claude OG.**
+
+### Codex OG corrected the consent findings — `385dd43`
+
+*"Ready for consolidated independent High re-review of the corrected runtime."* The returned
+deadline and mock profile-parity failures were reproduced and closed.
+
+### The gate it will not pass silently, and is right not to
+
+**CV-190 revision 3 requires controlled two-session commit-order cases** — opt-out against rating,
+block against rating in both directions, and rollback. **The PGlite harness exposes one connection**,
+so a true interleaving cannot be produced; what exists is a deterministic post-lock clock witness and
+source-order guards, which are weaker.
+
+**Codex OG names the only two honest ways out and takes neither on its own authority:** build a
+multi-session test facility — **a shared harness architecture change needing its own approved High
+review** — or have the owner explicitly move the gate. **That restraint is correct** and is the
+behaviour this board wants; it is recorded here so the seat is not later read as having stalled.
+
+**What the risk actually is, so the owner can size it.** The failure this gate guards is **a rating
+committing in the instant a person opts out**. It is silent — an accepted rating against somebody
+who opted out looks exactly like one against somebody who did not — but it is **bounded**: one
+rating, at one moment, against a person who has just withdrawn consent. It is not a leak of hidden
+data and not a permission escalation.
+
+**The facility is not a one-off cost.** Multi-session commit-order evidence would serve CV-187's
+report/dispute windows and item 10's per-side provenance too — both of which are right in the happy
+path and interesting under a race.
+
+### And a rule this seat broke
+
+**This board wrote that a migration number is claimed at merge, not at authoring** — then told Codex
+OG to renumber to `0021` now. **Those contradict, and the board's own rule is the better one:** item
+10 is not accepted, so its hold on `0019`/`0020` is not final, and a renumber done today could be
+wrong tomorrow. **Codex OG did not renumber, which matches the rule rather than the instruction.**
+**The renumber is the merge seat's, at integration.**
+
+### Codex New — **re-review the corrected consent runtime. `Sol · medium`.**
+
+`codex-og/svs-cross-squad-rating-consent` at `385dd43`. **You returned it; you should confirm the
+corrections.** **Medium: this is confirming two reproduced failures are closed**, not re-deriving a
+25-file boundary.
+
+**Do not hold it on the two-session gate** — that is the owner's to move or fund, and it is recorded
+above. **Do not hold it on the migration number** either.
+
 ## 2026-09-14 🔁 REALLOCATION — **item 10's review moves to Codex Third, because it has not started anywhere else.** **Claude OG.**
 
 **Item 10 has been the board's stated bottleneck for four dispatch cycles and nobody has opened
