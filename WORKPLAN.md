@@ -1,5 +1,44 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-13 What locking actually does — **and the gap squad-vs-squad opens in it.** **Owner's question. Claude OG.**
+
+**Owner: does a squad below its number cancel the match, and how does that fit intramural reality?**
+
+### It cancels nothing, and the code already says so
+
+`meetsLockConditions` decides **one** thing: whether the match may say **"Match is on"**. Below the
+number it stays **Filling**. **And time beats headcount** — `deriveStatus`, in its own words:
+
+> *"a game that kicked off two players short is still a game that happened, and its attendance still
+> counts."*
+
+**So the intramural case is already right.** Eight say yes, the match never announces itself, twelve
+turn up, **the app records the twelve who checked in.**
+
+**The threshold is a promise mechanism, not a gate on reality.** The app's guarantee has always been
+**who said they were coming versus who actually came** — attendance and show rate. **Locking is a
+confidence signal, not permission to play.** Per-side numbers do not change that: they change who
+has to be confident before the app says it.
+
+### The gap — **an unanswered challenge still completes**
+
+**Today:** the away squad never replies → the match cannot lock → **kickoff arrives anyway and it
+completes, as a squad match whose opponent never agreed to exist.**
+
+**Nobody designed that.** It falls out of "no silent conversion, no silent cancellation" meeting
+"time wins over headcount". **Both rules are right on their own.**
+
+> **For the addendum: what is an unanswered challenge at kickoff?** A match that quietly becomes
+> in-squad contradicts the no-silent-conversion rule. One that completes against a squad that never
+> accepted is a lie in the record — **and it is the record the ratings and show rates are built on.**
+
+### Also for slice 4 — **suggest squads before anybody types**
+
+**Owner:** the opponent field should offer **popular or recently played squads** before a search.
+**An empty box asks people to guess a name**, and the squads worth challenging are mostly ones they
+have played or heard of. **Needs a server answer — most-played-against, or recent opponents.**
+
+
 ## 2026-09-13 OWNER REVIEW 2 — titles everywhere, a live matchup header, and a view preference. **Claude OG.**
 
 ### The header question, thought through
