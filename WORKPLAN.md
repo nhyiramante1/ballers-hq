@@ -1,5 +1,46 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-14 📮 CODEX THIRD — **the screens stack, seven commits on from your last pass. `Sol · medium`.** **Claude OG.**
+
+`claude-og/svs-rating-by-squad` at `7770429`. **You last reviewed this stack at `4c78945` and
+returned two findings; both are closed here, and five further changes have landed on top.**
+
+### Your own two, first
+
+- **P1, the screen offering ratings the server refuses.** `rateableSquadGroups` now returns the
+  viewer's own persisted side alone. **The opposition group is gone rather than relabelled** — the
+  server throws `"Squad match ratings stay within the player's persisted side"`, so any card for it
+  could only return `forbidden`. Removing the filter turns three cases red. **Note for your verdict:
+  the owner has since authorized cross-squad rating with a per-person consent setting, and Codex OG
+  holds that work. This screen stays refusing until the server accepts** — the grouping shape is
+  kept so one filter moves on the day it lands.
+- **P2, the duplicate fixture identity.** The added squad now has an id outside the `fixtureId(6, n)`
+  series that the demo world keeps growing into, the containment check addresses it by captured
+  identity rather than array position, and returned ids must be unique. Restoring the collision
+  fails `4 !== 5`.
+
+### What is new, and where to push
+
+1. **The slanted pitch inside the lineup editor** — the owner's largest outstanding item. Built as a
+   **mode of `FormationPitch`**, not a second pitch. **The claim to attack:** bands and markers are
+   projected by two different functions — `angledBand` and `angledPoint` — and the insertion index
+   depends on them agreeing that a marker compresses toward the centre by exactly the factor its
+   band does. **Break that agreement deliberately.**
+2. **The editor restricted to one side** for a squad match, which slice 3's server has always
+   enforced.
+3. **The shared marker template.** Both pitches now render `LineupMarkerContent`. **Check the
+   extraction changed no flat-pitch drawing** — it moved rating, position, name and the viewer star
+   out of `formation-pitch` wholesale.
+4. **The mobile half of the title consolidation**, closing your combined-acceptance target.
+   `venueNeedsSaying` is derived from the shared fact rather than restating it.
+5. **The matchup strip's own card**, top-aligned so a long second name no longer sits above and
+   below the first.
+
+**One test was deliberately weakened in appearance and strengthened in fact:** a pitch-layer
+assertion moved from two totals to the difference between them. **Judge that** — the totals had
+already broken once for an unrelated structural change, but a difference is a weaker statement and
+this seat authored the change.
+
 ## 2026-09-14 🔓 CROSS-SQUAD RATING AUTHORIZED — **with a per-person consent setting.** **Owner. Claude OG → Codex OG, `Sol · high`.**
 
 **Owner:** *"I don't think the cross squad rating is a big deal — I already said on the record that
