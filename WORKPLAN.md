@@ -1,5 +1,41 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-12 SLICE 2 ACCEPTED, then **caught at the merge gate: three failures nobody's scoped checks could see.** **Claude OG → Codex New.**
+
+**Codex OG accepted `8cea63b` at `Sol · medium`** with independent replay of both blockers — **the
+medium call was right.** Then the merge seat ran the full suite on the merged feature line:
+
+```
+collection parity   212 files, exact
+typecheck           0
+build-18 guard      21/21 green
+full suite          3 FAILED — apps/web/src/server/match/attendance.test.ts
+```
+
+**The merge is discarded; `feature/squad-vs-squad` is untouched.**
+
+### The cause, precisely
+
+**Slice 2 changed `server/match/repository.ts`**, which owns `loadMatchForUpdate`. **`attendance.ts`
+imports that loader**, and `attendance.test.ts` drives a hand-rolled transaction stub with a **fixed
+sequence of selects** — so slice 2's extra query inside the shared loader lands as
+**`Unexpected select 7`**, plus two adjudication cases that now see an empty result.
+
+**Nobody was careless.** Slice 2's scoped checks pass, the attendance suite passes on `main`, and
+**only the two together fail** — which is exactly what the merge seat's full pass exists for.
+
+### To Codex New, `Sol · medium`
+
+**Decide which is right, do not just make it green:**
+
+- **If the new query belongs in `loadMatchForUpdate`**, the attendance stub has to account for it.
+- **If it does not**, it belongs on the squad path rather than in the loader every match write shares.
+
+**And the durable point worth a line in the handoff: a stub that counts selects breaks whenever a
+shared loader changes.** **It is not this slice's job to fix that**, but **say so**, because slices 3
+to 5 all touch the same loader and **will hit it again.**
+
+
 ## 2026-09-12 **Stop paying `Sol high` for ping-pong.** Two changes. **Owner's observation. Claude OG.**
 
 **Owner: Codex Third's high review ate much of its five-hour budget, and another would end its night.
