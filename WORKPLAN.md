@@ -1,5 +1,60 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-14 🔓 ITEM 10 IS AUTHORIZED — **the squad-vs-squad unfreeze covers its migration, feature line only.** **Owner. Claude OG.**
+
+**Owner:** *"svs unfreeze covers these I agree — if authorizing on the feature line is enough to get
+the requested implementations done then yes go ahead."*
+
+**What that unblocks:** side-owned lineup visibility — the owner's item 10 — and with it two
+findings from owner review 3: **the editor's one-sided angled view and the toggle between the two
+modes.** The accepted settings addendum at `58bc7e0` is the implementation contract.
+
+### The shape, from the addendum rather than from this seat
+
+**Nullable columns on `matches`, additive and legacy-safe:** `home_min_players` and
+`away_min_players` (integers 2–30), two side-sharing booleans, and `squad_settings_revision`
+defaulting to zero.
+
+**Both thresholds null *is* the legacy rule** — the old combined `minPlayers` plus the accepted
+one-confirmed-per-side floor, untouched. **Do not guess that an old total meant half per side, and
+do not infer away consent to a number it never gave.** Null sharing rows keep today's shared
+behaviour; settings-mode rows must store explicit booleans.
+
+**`minPlayers` stays on the wire and stops being the lock authority** — it becomes a combined
+compatibility projection: home's number while pending, the sum after acceptance. **It must not be
+repurposed into a side-specific number.** The new values ride in an optional default-null
+`squadMatchSettings`, and updated clients gate on an additive default-false
+`supportsSquadMatchSettings` capability. Build 18 never sends the dedicated squad routes.
+
+### The part that is not mechanical, and prices this at `Sol · high`
+
+**Automatic lock and provisional refresh still generate *both* sides internally and must redact on
+the way out** — while tracking generated-versus-manual provenance **per side**, so one squad editing
+its lineup neither freezes nor overwrites the other squad's automatic refresh. The addendum names
+this an explicit High service architecture boundary, and it is right to: **a hidden lineup leaking
+through an older response surface looks exactly like a working screen.** That is silent failure on
+a privacy boundary, which is the whole justification for the level.
+
+### Standing constraints, unchanged by this authorization
+
+**Feature line only.** Migrations apply to disposable PGlite and **never to any real database**. No
+preview is to be opened — previews inherit the production `DATABASE_URL`. Build 18 still gates
+`main`, deployment, and every production write. **Acceptance of the addendum authorized none of
+this; the owner's sentence above does, and only on these terms.**
+
+### Not yet authorized — **CV-187**
+
+The owner's *"these"* answered the item 10 columns I described. **CV-187's match-results state needs
+its own schema and migration and was not separately named.** It stays held until the owner says so
+in as many words. **Asked, not assumed.**
+
+### Seat
+
+**Unassigned at the moment of writing: all three seats are mid-review** — Codex Third on CV-184's
+follow-on batch, Codex OG on slice 3, Codex New on the opponent suggestions. **Item 10 goes to the
+first seat to report**, and it should go to one seat whole rather than split: the redaction and the
+provenance tracking are the same decision seen twice.
+
 ## 2026-09-14 📮 THREE IDLE SEATS, THREE SUBMISSIONS — **one each, and nobody reviews their own.** **Owner. Claude OG.**
 
 **Both authors declared themselves ready in their own documents, which is the line this board reads
