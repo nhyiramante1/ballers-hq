@@ -1,8 +1,25 @@
 import { usePathname } from 'expo-router';
-import { createContext, type PropsWithChildren, useContext, useEffect, useRef, useState } from 'react';
+import {
+  createContext,
+  type PropsWithChildren,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { AppState } from 'react-native';
 
 import { useAuthClient } from '@/providers/auth-session-provider';
-import { type ExperienceMode, unauthorizedClearsMode } from '@/view-models/experience-entry';
+import type { ExperienceMode } from '@/view-models/experience-entry';
+import {
+  type ExperienceEffect,
+  type ExperienceEvent,
+  experienceReducer,
+  initialExperienceState,
+  sessionProbeOutcome,
+} from '@/view-models/experience-session';
 
 export type { ExperienceMode } from '@/view-models/experience-entry';
 
@@ -24,18 +41,16 @@ const ExperienceModeContext = createContext<ExperienceModeContextValue | null>(n
  * The choice intentionally lives only for this app process. A guest can move through every
  * route without being asked again, while reopening the app gives an unsigned visitor the
  * honest choice again. An existing authenticated session skips the choice altogether.
+ *
+ * **Every decision about that lives in `view-models/experience-session`, and none of it lives
+ * here — CV-180 round three.** What is left is the part that genuinely needs the platform:
+ * calling `getSession`, holding `setTimeout`, hearing `AppState`. This file chooses nothing, so
+ * there is nothing in it a test cannot reach. The two previous rounds put the state in closures
+ * inside this component, which is why a dead recovery branch could ship twice.
  */
-/**
- * How long the entry screen waits before offering the choices anyway. The session request is
- * **not** cancelled when this elapses — see the effect below.
- */
-const SESSION_PROBE_MS = 1500;
-
 export function ExperienceModeProvider({ children }: PropsWithChildren) {
   const authClient = useAuthClient();
   const pathname = usePathname();
-  const [mode, setMode] = useState<ExperienceMode | null>(null);
-  const [checkingSession, setCheckingSession] = useState(true);
   /**
    * Read through a ref because `MatchApiProvider` builds its client once (`apiRef.current ??=`)
    * and holds whichever `sessionExpired` existed at that moment. A value captured directly
@@ -44,55 +59,95 @@ export function ExperienceModeProvider({ children }: PropsWithChildren) {
   const pathnameRef = useRef(pathname);
   pathnameRef.current = pathname;
 
-  useEffect(() => {
-    let active = true;
+  const [state, setState] = useState(initialExperienceState);
+  const stateRef = useRef(state);
+  const mountedRef = useRef(true);
+  const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const dispatchRef = useRef<(event: ExperienceEvent) => void>(() => undefined);
 
-    /**
-     * **A slow answer is not a missing session — CV-114, owner-reported 2026-08-24.**
-     *
-     * This raced `getSession()` against a 1500 ms timer and treated the timer winning exactly
-     * like "no session": `setMode('real')` never fired, so the entry screen appeared and the
-     * person signed in again. **The account was never signed out.** Production shows the
-     * damage — one account with eleven session rows created every day or two, almost all with
-     * `updated_at === created_at`, meaning they were issued and then never used again.
-     *
-     * The window exists for a real reason and is kept: the entry screen must stay usable when
-     * the auth service is unreachable. What changes is that **losing the race no longer decides
-     * anything.** The real request stays alive, and if it comes back with a session the app
-     * switches to the real account then — so a cold serverless start or a slow phone network
-     * costs a moment on the choices screen instead of a login.
-     */
-    let settled = false;
-    const timer = setTimeout(() => {
-      if (active && !settled) setCheckingSession(false);
-    }, SESSION_PROBE_MS);
-
-    authClient.getSession()
-      .then((session: { data?: unknown } | null | undefined) => {
-        settled = true;
-        if (active && session?.data) setMode('real');
-      })
-      .catch(() => {
-        // A visitor can still browse the bundled demo if the auth service is unavailable.
-        settled = true;
-      })
-      .finally(() => {
-        clearTimeout(timer);
-        if (active) setCheckingSession(false);
-      });
-    return () => { active = false; clearTimeout(timer); };
+  const perform = useCallback((effect: ExperienceEffect) => {
+    const send = (event: ExperienceEvent) => dispatchRef.current(event);
+    switch (effect.type) {
+      case 'probe':
+        /**
+         * A rejection and a `{ data: null, error }` body are the same event to us — the question
+         * was not answered — so both arrive as the outcome the reducer retries on.
+         */
+        void authClient.getSession()
+          .then((result: { data?: unknown; error?: unknown } | null | undefined) => send({
+            type: 'probe-answered',
+            generation: effect.generation,
+            outcome: sessionProbeOutcome(result),
+          }))
+          .catch(() => send({
+            type: 'probe-answered',
+            generation: effect.generation,
+            outcome: sessionProbeOutcome(null),
+          }));
+        return;
+      /**
+       * Timers are never cancelled individually. One that fires after the reducer has moved on
+       * carries a stale generation or lands on a closed cycle and is dropped there, which is why
+       * this file does not have to track which timer belongs to which attempt.
+       */
+      case 'schedule-retry':
+        timersRef.current.push(setTimeout(
+          () => send({ type: 'retry-due', generation: effect.generation }),
+          effect.delayMs,
+        ));
+        return;
+      case 'schedule-grace':
+        timersRef.current.push(setTimeout(() => send({ type: 'grace-elapsed' }), effect.delayMs));
+        return;
+    }
   }, [authClient]);
 
+  dispatchRef.current = (event: ExperienceEvent) => {
+    if (!mountedRef.current) return;
+    const step = experienceReducer(stateRef.current, event);
+    if (step.state !== stateRef.current) {
+      stateRef.current = step.state;
+      setState(step.state);
+    }
+    step.effects.forEach(perform);
+  };
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const timers = timersRef.current;
+    dispatchRef.current({ type: 'launch' });
+
+    /**
+     * **The second chance a finite backoff needs.** A launch with no signal gives up after three
+     * retries; coming back to the app is when asking again is worth something. The reducer decides
+     * whether this does anything — it is ignored while a request is already in flight.
+     */
+    const subscription = AppState.addEventListener('change', (status) => {
+      if (status === 'active') dispatchRef.current({ type: 'foreground' });
+    });
+
+    return () => {
+      mountedRef.current = false;
+      subscription.remove();
+      for (const timer of timers) clearTimeout(timer);
+      timers.length = 0;
+    };
+  }, []);
+
+  const value = useMemo<ExperienceModeContextValue>(() => ({
+    mode: state.mode,
+    checkingSession: state.covered,
+    browseAsGuest: () => dispatchRef.current({ type: 'chose', mode: 'guest' }),
+    useRealAccount: () => dispatchRef.current({ type: 'chose', mode: 'real' }),
+    returnToChoices: () => dispatchRef.current({ type: 'chose', mode: null }),
+    sessionExpired: () => dispatchRef.current({
+      type: 'unauthorized',
+      pathname: pathnameRef.current,
+    }),
+  }), [state.mode, state.covered]);
+
   return (
-    <ExperienceModeContext.Provider
-      value={{
-        mode,
-        checkingSession,
-        browseAsGuest: () => setMode('guest'),
-        useRealAccount: () => setMode('real'),
-        returnToChoices: () => setMode(null),
-        sessionExpired: () => { if (unauthorizedClearsMode(pathnameRef.current)) setMode(null); },
-      }}>
+    <ExperienceModeContext.Provider value={value}>
       {children}
     </ExperienceModeContext.Provider>
   );

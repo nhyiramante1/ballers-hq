@@ -85,12 +85,14 @@ const styles = StyleSheet.create({
   identity: { flex: 1, minWidth: 0, gap: Spacing.one },
   // Overhangs the edge deliberately: fully inside, an 88pt circle swallows a 20pt mark.
   badgeSlot: { position: 'absolute', right: -2, bottom: -2 },
-  numberColumn: { minWidth: 76, flexShrink: 0, alignItems: 'flex-end', gap: 2, paddingRight: Spacing.one },
+  numberColumn: { minWidth: 84, flexShrink: 0, alignItems: 'flex-end', gap: 2 },
   number: {
-    minWidth: 68,
+    // The mono face overhangs its measured box on iOS. Keep the breathing room on the Text
+    // itself: padding its parent does not stop the final glyph from being clipped first.
+    minWidth: 76,
+    paddingRight: Spacing.one,
     fontVariant: ['tabular-nums'],
     fontSize: 52,
-    lineHeight: 64,
     textAlign: 'right',
   },
   qualifier: { fontSize: 9, lineHeight: 11, fontWeight: '800', letterSpacing: 0.6 },

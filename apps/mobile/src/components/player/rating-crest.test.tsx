@@ -20,7 +20,7 @@ vi.mock('@/hooks/use-theme', () => ({
 import { RatingCrest } from './rating-crest';
 
 describe('RatingCrest rating layout', () => {
-  it('reserves enough trailing width and line height for a two-digit rating', () => {
+  it('reserves internal trailing space for a two-digit rating without tightening the shared line height', () => {
     const output = RatingCrest({
       player: {
         id: '10000000-0000-4000-8000-000000000001',
@@ -43,7 +43,9 @@ describe('RatingCrest rating layout', () => {
     const numberColumn = output.props.children[2] as ReactElement<{ children: ReactElement[]; style: object }>;
     const number = numberColumn.props.children[0] as ReactElement<{ style: object }>;
 
-    expect(StyleSheet.flatten(numberColumn.props.style)).toMatchObject({ minWidth: 76, flexShrink: 0 });
-    expect(StyleSheet.flatten(number.props.style)).toMatchObject({ minWidth: 68, lineHeight: 64 });
+    expect(StyleSheet.flatten(numberColumn.props.style)).toMatchObject({ minWidth: 84, flexShrink: 0 });
+    const numberStyle = StyleSheet.flatten(number.props.style);
+    expect(numberStyle).toMatchObject({ minWidth: 76, paddingRight: 4 });
+    expect(numberStyle).not.toHaveProperty('lineHeight');
   });
 });

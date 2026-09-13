@@ -368,6 +368,11 @@ than a crisis.
   broken binary.
 - [ ] Triage findings into server/web fixes, OTA-eligible JavaScript fixes only if an updates
   pipeline is deliberately added, and native changes requiring the next App Store version.
+- [ ] **Open `APP_STORE_URL` once the app is public and confirm it lands on Calvin Ballers.**
+  Set in Vercel 2026-09-11 as `https://apps.apple.com/app/id6802320742`. **It cannot resolve before
+  release**, so today's only check is that the number matches the **Apple ID** on App Information.
+  **CV-181's blocking screen is the one screen with no way out** — the app will not open a malformed
+  URL, but it cannot tell a well-formed one that 404s from a working one.
 
 ## Apple references checked 2026-08-22
 
