@@ -104,6 +104,8 @@ const activeSquadRow = [{ id: SQUAD_ID }];
 const matchRow = {
   id: MATCH_ID,
   squadId: SQUAD_ID,
+  awaySquadId: null,
+  awaySquadAcceptedAt: null,
   hostId: HOST_ID,
   status: "locked",
   createdAt: new Date("2026-08-14T20:00:00Z"),

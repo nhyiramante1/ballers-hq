@@ -6,6 +6,7 @@ import { loadMatchForUpdate } from "../match/repository";
 import { confirmedCount, deriveStatus } from "../match/state";
 import { notifyMatchCancelled } from "../push/match-events";
 import { bestEffortApnsSender } from "../push/runtime";
+import { loadSquadMatchAuthority } from "../match/authority";
 import {
   ratingRevealAtForMatch,
   ratingRevealWasScheduled,
@@ -269,27 +270,52 @@ export async function cancelScheduledMatchReminders(
 export async function cancelMatch(db: Db, client: QStashClient | null, args: {
   matchId: string;
   hostId: string;
+  actingSquadId?: string;
   now?: Date;
 }): Promise<void> {
   const now = args.now ?? new Date();
-  const changed = await db.transaction(async (tx) => {
+  const actingSquadId = await db.transaction(async (tx) => {
     const loaded = await loadMatchForUpdate(tx, args.matchId);
     const [match] = await tx.select().from(matches).where(eq(matches.id, args.matchId));
     if (!match) throw new ApiError("not_found", "Match not found");
-    if (match.hostId !== args.hostId) throw new ApiError("forbidden", "Only the host can cancel this match");
-    if (match.cancelledAt) return false;
+    const authority = await loadSquadMatchAuthority(tx, match, args.hostId, now);
+    if (!authority.canManageMatch) {
+      throw new ApiError("forbidden", "Only a match controller can cancel this match");
+    }
+    if (match.cancelledAt) return null;
+    const controlledSideIds = [
+      ...(authority.controlsHome ? [match.squadId] : []),
+      ...(authority.controlsAway && match.awaySquadAcceptedAt !== null && match.awaySquadId
+        ? [match.awaySquadId]
+        : []),
+    ];
+    if (args.actingSquadId !== undefined && !controlledSideIds.includes(args.actingSquadId)) {
+      throw new ApiError("forbidden", "You cannot cancel for that squad");
+    }
+    if (args.actingSquadId === undefined && controlledSideIds.length > 1) {
+      throw new ApiError("validation_failed", "Choose which squad is withdrawing");
+    }
+    const representedSquadId = args.actingSquadId ?? controlledSideIds[0];
+    if (!representedSquadId) {
+      throw new ApiError("forbidden", "Only a match controller can cancel this match");
+    }
     const status = deriveStatus(loaded.facts, loaded.players, loaded.roles, now);
     assertCancellationAllowed(status);
     await tx.update(matches).set({ status: "cancelled", cancelledAt: now, updatedAt: now })
       .where(eq(matches.id, args.matchId));
-    await recordEvent(tx, { kind: "match.cancelled", matchId: args.matchId, userId: args.hostId });
-    return true;
+    await recordEvent(tx, {
+      kind: "match.cancelled",
+      matchId: args.matchId,
+      userId: args.hostId,
+      payload: { actingSquadId: representedSquadId },
+    });
+    return representedSquadId;
   });
   // The cancellation is committed. Cleanup is best effort from this point: reporting a 500
   // would invite the host to retry a match that is already off.
   await cancelScheduledMatchReminders(db, client, args.matchId).catch(() => undefined);
-  if (changed) {
-    await notifyMatchCancelled(db, bestEffortApnsSender(), args.matchId);
+  if (actingSquadId) {
+    await notifyMatchCancelled(db, bestEffortApnsSender(), args.matchId, actingSquadId);
   }
 }
 

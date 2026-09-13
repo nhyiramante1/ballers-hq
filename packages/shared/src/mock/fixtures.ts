@@ -83,6 +83,8 @@ export type MockSquad = {
   /** Roles are sparse for backwards-compatible fixtures: creator implies owner, others member. */
   memberRoles?: Record<string, "owner" | "manager" | "member">;
   archivedAt: string | null;
+  /** Optional for legacy fixtures; a non-null value mirrors server moderation suspension. */
+  suspendedAt?: string | null;
 };
 
 export type MockState = {

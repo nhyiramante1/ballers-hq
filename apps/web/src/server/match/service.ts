@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, ne, or } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import { squadCrest } from "@campus-ball/shared/squad";
 import { engineScoreToRatingStars, receivedRatingResult } from "@campus-ball/shared/rating";
 import { lineupRosterIsStale } from "@campus-ball/shared/lineup";
@@ -19,11 +19,14 @@ import type { Db } from "@campus-ball/db";
 import type {
   ClaimRoleInput,
   CreateMatchInput,
+  CreateSquadMatchInput,
+  ConvertSquadMatchInput,
   MatchDetail,
   MatchPlayer,
   MatchRole,
   MatchSummary,
   PlayerSummary,
+  SquadSearchResult,
 } from "@campus-ball/shared";
 import {
   expectedTurnout,
@@ -37,9 +40,18 @@ import { excludeDemoMatches } from "../demo-match/config";
 import { scheduleMatchReminders } from "../qstash/service";
 import { loadHistories, toPlayerSummary } from "../player/service";
 import { ratingWindowIsOpen, scheduledRatingRevealAt } from "../rating/service";
-import { isLockEffect, notifyLineupFinalized, notifyMatchCreated, notifyMatchLocked } from "../push/match-events";
+import { searchSquads } from "../squad/membership";
+import {
+  isLockEffect,
+  notifyLineupFinalized,
+  notifyMatchCreated,
+  notifyMatchLocked,
+  notifySquadMatchDeclined,
+  notifySquadMatchInvited,
+} from "../push/match-events";
 import { bestEffortApnsSender } from "../push/runtime";
 import { loadMatchForUpdate, recordEvent, type DbLike } from "./repository";
+import { loadSquadMatchAuthority } from "./authority";
 import { applyStatusTransition } from "./transition";
 import {
   countsAsConfirmed,
@@ -62,6 +74,11 @@ export type MatchService = {
   /** CB-32: the same match, addressed by the slug a shared link carries. */
   getBySlug(slug: string, userId: string): Promise<MatchDetail>;
   create(input: CreateMatchInput, userId: string): Promise<MatchDetail>;
+  createSquadMatch(input: CreateSquadMatchInput, userId: string): Promise<MatchDetail>;
+  searchSquadOpponents(homeSquadId: string, query: string, userId: string): Promise<SquadSearchResult[]>;
+  acceptSquadMatch(matchId: string, userId: string): Promise<MatchDetail>;
+  declineSquadMatch(matchId: string, userId: string): Promise<MatchDetail>;
+  convertSquadMatch(matchId: string, input: ConvertSquadMatchInput, userId: string): Promise<MatchDetail>;
   publish(matchId: string, userId: string): Promise<MatchDetail>;
   claimRole(matchId: string, input: ClaimRoleInput, userId: string): Promise<MatchDetail>;
   releaseRole(matchId: string, input: ClaimRoleInput, userId: string): Promise<MatchDetail>;
@@ -212,6 +229,7 @@ function toMatchPlayer(
   const row = view.matchPlayer;
   return {
     id: row.id,
+    squadId: row.squadId,
     userId: row.userId,
     displayName: summary
       ? footballDisplayName(summary)
@@ -296,9 +314,24 @@ function visibleToViewer(db: Db, userId: string) {
     .select({ matchId: matchPlayers.matchId })
     .from(matchPlayers)
     .where(eq(matchPlayers.userId, userId));
+  const myControlledSquadIds = db
+    .select({ squadId: squadMembers.squadId })
+    .from(squadMembers)
+    .innerJoin(squads, eq(squads.id, squadMembers.squadId))
+    .where(and(
+      eq(squadMembers.userId, userId),
+      inArray(squadMembers.role, ["owner", "manager"]),
+      isNull(squads.archivedAt),
+      isNull(squads.suspendedAt),
+    ));
 
   return or(
     inArray(matches.squadId, mySquadIds),
+    and(
+      isNotNull(matches.awaySquadAcceptedAt),
+      inArray(matches.awaySquadId, mySquadIds),
+    ),
+    inArray(matches.awaySquadId, myControlledSquadIds),
     inArray(matches.id, myRosterMatchIds),
     eq(matches.hostId, userId),
   );
@@ -308,8 +341,9 @@ async function loadDetail(
   db: Db,
   matchId: string,
   userId: string,
-  now = new Date(),
+  options: { now?: Date; allowUnavailableAwaySquad?: boolean } = {},
 ): Promise<MatchDetail> {
+  const now = options.now ?? new Date();
   const [base] = await db
     // `innerJoin` on squads rather than `leftJoin`: `matches.squad_id` is non-null and
     // foreign-keyed since migration 0001, so a match with no squad row cannot exist. A left
@@ -333,10 +367,22 @@ async function loadDetail(
     .from(matches)
     .where(and(eq(matches.id, matchId), visibleToViewer(db, userId)));
   if (!visible) throw new ApiError("not_found", "Match not found");
-  const [viewerMembership] = await db
-    .select({ role: squadMembers.role })
-    .from(squadMembers)
-    .where(and(eq(squadMembers.squadId, base.match.squadId), eq(squadMembers.userId, userId)));
+  const authority = await loadSquadMatchAuthority(db, base.match, userId, now);
+  const opponentStatus = base.match.awaySquadId === null
+    ? null
+    : base.match.awaySquadAcceptedAt !== null
+      ? "accepted" as const
+      : base.match.awaySquadDeclinedAt !== null
+        ? "declined" as const
+        : "pending" as const;
+  const [awaySquad] = base.match.awaySquadId === null
+    ? []
+    : await db.select().from(squads).where(eq(squads.id, base.match.awaySquadId));
+  const awaySquadUnavailable = base.match.awaySquadId !== null &&
+    (!awaySquad || awaySquad.suspendedAt !== null);
+  if (awaySquadUnavailable && !options.allowUnavailableAwaySquad) {
+    throw new ApiError("not_found", "Match not found");
+  }
 
   /**
    * CV-85. Only this viewer's rows: ratings are double-blind until the reveal, so a query that
@@ -407,6 +453,9 @@ async function loadDetail(
     minPlayers: base.match.minPlayers,
     maxPlayers: base.match.maxPlayers,
     ratingsRevealedAt: base.match.ratingsRevealedAt,
+    homeSquadId: base.match.squadId,
+    awaySquadId: base.match.awaySquadId,
+    awaySquadAcceptedAt: base.match.awaySquadAcceptedAt,
   };
   const status = deriveStatus(facts, players, roles.map((role) => ({
     kind: role.kind,
@@ -481,6 +530,16 @@ async function loadDetail(
       timezone: base.squad.timezone,
       crest: squadCrest(base.squad.crest, base.squad.crestPrimary, base.squad.crestSecondary),
     },
+    awaySquad: awaySquad && !awaySquadUnavailable ? {
+      id: awaySquad.id,
+      name: awaySquad.name,
+      timezone: awaySquad.timezone,
+      crest: squadCrest(awaySquad.crest, awaySquad.crestPrimary, awaySquad.crestSecondary),
+    } : null,
+    opponentResponse: opponentStatus === null ? null : {
+      status: opponentStatus,
+      respondedAt: (base.match.awaySquadAcceptedAt ?? base.match.awaySquadDeclinedAt)?.toISOString() ?? null,
+    },
     hostId: base.match.hostId,
     venue: {
       id: base.venue.id,
@@ -517,7 +576,10 @@ async function loadDetail(
     },
     viewer: {
       isHost: base.match.hostId === userId,
-      canEditLineup: base.match.hostId === userId || viewerMembership?.role === "owner" || viewerMembership?.role === "manager",
+      canManageMatch: authority.canManageMatch,
+      canRespondForAwaySquad: authority.canRespondForAwaySquad,
+      canConvertToInSquad: authority.canConvertToInSquad,
+      canEditLineup: authority.canManageMatch,
       rsvp: viewerPlayer?.rsvp ?? null,
       canCheckIn:
         canCheckInStatus &&
@@ -565,6 +627,8 @@ function summary(detail: MatchDetail): MatchSummary {
     slug: detail.slug,
     status: detail.status,
     squad: detail.squad,
+    awaySquad: detail.awaySquad ?? null,
+    opponentResponse: detail.opponentResponse ?? null,
     hostId: detail.hostId,
     venue: detail.venue,
     kickoffAt: detail.kickoffAt,
@@ -637,6 +701,135 @@ async function roleWrite(
   });
 }
 
+function isSquadController(role: string | undefined): boolean {
+  return role === "owner" || role === "manager";
+}
+
+async function requireSquadController(
+  tx: DbLike,
+  squadId: string,
+  userId: string,
+): Promise<void> {
+  const [membership] = await tx.select({ role: squadMembers.role })
+    .from(squadMembers)
+    .innerJoin(squads, eq(squads.id, squadMembers.squadId))
+    .where(and(
+      eq(squadMembers.squadId, squadId),
+      eq(squadMembers.userId, userId),
+      isNull(squads.archivedAt),
+      isNull(squads.suspendedAt),
+    ));
+  if (!isSquadController(membership?.role)) {
+    throw new ApiError("forbidden", "A squad owner or manager must do that");
+  }
+}
+
+async function writeOpponentResponse(
+  db: Db,
+  args: { matchId: string; userId: string; response: "accepted" | "declined"; now?: Date },
+): Promise<MatchEffect[]> {
+  const now = args.now ?? new Date();
+  return db.transaction(async (tx) => {
+    const before = await loadMatchForUpdate(tx, args.matchId);
+    const [match] = await tx.select().from(matches).where(eq(matches.id, args.matchId)).for("update");
+    if (!match?.awaySquadId) throw new ApiError("not_found", "Squad match not found");
+    await requireSquadController(tx, match.awaySquadId, args.userId);
+    if (match.awaySquadAcceptedAt || match.awaySquadDeclinedAt) {
+      throw new ApiError("validation_failed", "This invitation already has a response");
+    }
+    if (match.cancelledAt || match.kickoffAt <= now) {
+      throw new ApiError("rsvp_closed", "This invitation is closed");
+    }
+
+    const statusBefore = deriveStatus(before.facts, before.players, before.roles, now);
+    await tx.update(matches).set(args.response === "accepted" ? {
+      awaySquadAcceptedAt: now,
+      awaySquadDeclinedAt: null,
+      updatedAt: now,
+    } : {
+      awaySquadAcceptedAt: null,
+      awaySquadDeclinedAt: now,
+      updatedAt: now,
+    }).where(eq(matches.id, args.matchId));
+    await recordEvent(tx, {
+      kind: `match.opponent_${args.response}`,
+      matchId: args.matchId,
+      userId: args.userId,
+      payload: { awaySquadId: match.awaySquadId },
+    });
+
+    const after = await loadMatchForUpdate(tx, args.matchId);
+    const statusAfter = deriveStatus(after.facts, after.players, after.roles, now);
+    await applyStatusTransition(tx, {
+      matchId: args.matchId,
+      statusBefore,
+      lockedAtBefore: before.facts.lockedAt,
+      statusAfter,
+      after,
+      now,
+    });
+    return effectsOfTransition(statusBefore, statusAfter);
+  });
+}
+
+async function convertSquadMatchToOrdinary(
+  db: Db,
+  args: { matchId: string; userId: string; input: ConvertSquadMatchInput; now?: Date },
+): Promise<void> {
+  const now = args.now ?? new Date();
+  await db.transaction(async (tx) => {
+    const before = await loadMatchForUpdate(tx, args.matchId);
+    const [match] = await tx.select().from(matches).where(eq(matches.id, args.matchId)).for("update");
+    if (!match?.awaySquadId) throw new ApiError("not_found", "Squad match not found");
+    if (match.hostId !== args.userId) {
+      await requireSquadController(tx, match.squadId, args.userId);
+    }
+    if (match.awaySquadAcceptedAt !== null || match.lockedAt !== null) {
+      throw new ApiError("validation_failed", "An accepted or locked match cannot be converted");
+    }
+    if (match.cancelledAt || match.kickoffAt <= now) {
+      throw new ApiError("rsvp_closed", "This match can no longer be converted");
+    }
+
+    const awayRows = await tx.select({ id: matchPlayers.id })
+      .from(matchPlayers)
+      .where(and(eq(matchPlayers.matchId, args.matchId), eq(matchPlayers.squadId, match.awaySquadId)));
+    if (awayRows.length > 0) {
+      await tx.delete(matchPlayers).where(and(
+        eq(matchPlayers.matchId, args.matchId),
+        eq(matchPlayers.squadId, match.awaySquadId),
+      ));
+    }
+    await tx.update(matchPlayers).set({ squadId: null, updatedAt: now })
+      .where(eq(matchPlayers.matchId, args.matchId));
+    await tx.update(matches).set({
+      awaySquadId: null,
+      awaySquadAcceptedAt: null,
+      awaySquadDeclinedAt: null,
+      teamMode: args.input.teamMode,
+      updatedAt: now,
+    }).where(eq(matches.id, args.matchId));
+    await recordEvent(tx, {
+      kind: "match.opponent_converted",
+      matchId: args.matchId,
+      userId: args.userId,
+      payload: { awaySquadId: match.awaySquadId, removedPlayerIds: awayRows.map((row) => row.id) },
+    });
+
+    const statusBefore = deriveStatus(before.facts, before.players, before.roles, now);
+    const after = await loadMatchForUpdate(tx, args.matchId);
+    const statusAfter = deriveStatus(after.facts, after.players, after.roles, now);
+    await applyStatusTransition(tx, {
+      matchId: args.matchId,
+      statusBefore,
+      lockedAtBefore: before.facts.lockedAt,
+      statusAfter,
+      after,
+      now,
+    });
+  });
+}
+
 export function createMatchService(db: Db = getDb()): MatchService {
   return {
     async list(userId) {
@@ -662,7 +855,9 @@ export function createMatchService(db: Db = getDb()): MatchService {
         .orderBy(asc(matches.kickoffAt));
       const visibleRows = excludeDemoMatches(rows);
       return Promise.all([...hostedDrafts, ...visibleRows]
-        .map(async (row) => summary(await loadDetail(db, row.id, userId))));
+        .map(async (row) => summary(await loadDetail(db, row.id, userId, {
+          allowUnavailableAwaySquad: true,
+        }))));
     },
 
     get(matchId, userId) {
@@ -771,6 +966,142 @@ export function createMatchService(db: Db = getDb()): MatchService {
       // scheduling failed above, the compensating delete means there is no match to announce.
       await notifyMatchCreated(db, bestEffortApnsSender(), id, userId);
       return loadDetail(db, id, userId);
+    },
+
+    async createSquadMatch(input, userId) {
+      if (input.homeSquadId === input.awaySquadId) {
+        throw new ApiError("squad_not_found", "Opponent squad not found");
+      }
+      if (input.maxPlayers !== null && input.maxPlayers < input.minPlayers) {
+        throw new ApiError("validation_failed", "Maximum players cannot be below the lock threshold");
+      }
+      const now = new Date();
+      const kickoffAt = new Date(input.kickoffAt);
+      assertCreateTiming(kickoffAt, now, input.durationMin);
+      const [venue] = await db.select({ id: venues.id }).from(venues).where(
+        and(eq(venues.id, input.venueId), eq(venues.isActive, true)),
+      );
+      if (!venue) throw new ApiError("validation_failed", "Venue is not available");
+      const qstash = qstashClientFromEnv();
+      const id = crypto.randomUUID();
+
+      await db.transaction(async (tx) => {
+        const sideIds = [input.homeSquadId, input.awaySquadId].sort();
+        const sides = await tx.select().from(squads)
+          .where(inArray(squads.id, sideIds))
+          .orderBy(asc(squads.id))
+          .for("update");
+        const home = sides.find((squad) => squad.id === input.homeSquadId);
+        const away = sides.find((squad) => squad.id === input.awaySquadId);
+        if (!home || home.archivedAt !== null || home.suspendedAt !== null) {
+          throw new ApiError("squad_not_found", "Home squad not found");
+        }
+        const [homeMembership] = await tx.select({ id: squadMembers.id })
+          .from(squadMembers)
+          .where(and(
+            eq(squadMembers.squadId, home.id),
+            eq(squadMembers.userId, userId),
+          ));
+        if (!homeMembership) {
+          throw new ApiError("not_a_squad_member", "Join the home squad before calling this match");
+        }
+        if (!away || away.archivedAt !== null || away.suspendedAt !== null || away.visibility !== "public") {
+          throw new ApiError("squad_not_found", "Opponent squad not found");
+        }
+
+        await tx.insert(matches).values({
+          id,
+          slug: crypto.randomUUID().replaceAll("-", "").slice(0, 12),
+          squadId: home.id,
+          awaySquadId: away.id,
+          hostId: userId,
+          venueId: input.venueId,
+          kickoffAt,
+          durationMin: input.durationMin,
+          minPlayers: input.minPlayers,
+          maxPlayers: input.maxPlayers,
+          // Side is independent from generated teams. Squad matches begin without a lineup.
+          teamMode: "none",
+          notes: input.notes,
+          ratingsRevealAt: scheduledRatingRevealAt(kickoffAt, input.durationMin),
+          status: "filling",
+        });
+        await tx.insert(matchPlayers).values({
+          matchId: id,
+          squadId: home.id,
+          userId,
+          rsvp: "in",
+          source: "app",
+          isVerified: true,
+        });
+        if (input.requiredRoles.length > 0) {
+          await tx.insert(matchRoles).values(
+            [...new Set(input.requiredRoles)].map((kind) => ({ matchId: id, kind, isRequired: true })),
+          );
+        }
+        await recordEvent(tx, { kind: "match.created", matchId: id, userId });
+        await recordEvent(tx, {
+          kind: "match.opponent_invited",
+          matchId: id,
+          userId,
+          payload: { homeSquadId: home.id, awaySquadId: away.id },
+        });
+        await recordEvent(tx, {
+          kind: "rsvp.in",
+          matchId: id,
+          userId,
+          payload: { requested: "in", granted: "in", reason: "host_created_match", squadId: home.id },
+        });
+        await recordEvent(tx, { kind: "match.published", matchId: id, userId });
+      });
+      if (qstash) {
+        try {
+          await scheduleMatchReminders(db, qstash, {
+            matchId: id,
+            kickoffAt,
+            durationMin: input.durationMin,
+          });
+        } catch (error) {
+          await db.delete(matches).where(eq(matches.id, id));
+          throw error;
+        }
+      }
+      await notifySquadMatchInvited(db, bestEffortApnsSender(), id, userId);
+      return loadDetail(db, id, userId);
+    },
+
+    async searchSquadOpponents(homeSquadId, query, userId) {
+      const [membership] = await db.select({ id: squadMembers.id })
+        .from(squadMembers)
+        .innerJoin(squads, eq(squads.id, squadMembers.squadId))
+        .where(and(
+          eq(squadMembers.squadId, homeSquadId),
+          eq(squadMembers.userId, userId),
+          isNull(squads.archivedAt),
+          isNull(squads.suspendedAt),
+        ));
+      if (!membership) throw new ApiError("not_a_squad_member", "Join this squad before choosing an opponent");
+      return (await searchSquads(db, query)).filter((squad) => squad.id !== homeSquadId);
+    },
+
+    async acceptSquadMatch(matchId, userId) {
+      const effects = await writeOpponentResponse(db, { matchId, userId, response: "accepted" });
+      if (isLockEffect(effects)) {
+        await notifyMatchLocked(db, bestEffortApnsSender(), matchId);
+        await notifyLineupFinalized(db, bestEffortApnsSender(), matchId);
+      }
+      return loadDetail(db, matchId, userId);
+    },
+
+    async declineSquadMatch(matchId, userId) {
+      await writeOpponentResponse(db, { matchId, userId, response: "declined" });
+      await notifySquadMatchDeclined(db, bestEffortApnsSender(), matchId, userId);
+      return loadDetail(db, matchId, userId);
+    },
+
+    async convertSquadMatch(matchId, input, userId) {
+      await convertSquadMatchToOrdinary(db, { matchId, input, userId });
+      return loadDetail(db, matchId, userId);
     },
 
     async publish(matchId, userId) {

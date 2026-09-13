@@ -34,14 +34,7 @@ export async function loadMatchForUpdate(
 
   if (!row) throw new ApiError("not_found", "Match not found");
 
-  const [activeSquad] = await tx
-    .select({ id: squads.id })
-    .from(squads)
-    .where(and(eq(squads.id, row.squadId), isNull(squads.suspendedAt)));
-
-  // Moderation removes a squad from every surface, including write paths addressed by a
-  // previously known match id. List filtering alone would leave RSVP and guest actions live.
-  if (!activeSquad) throw new ApiError("not_found", "Match not found");
+  await assertMatchSquadsAvailable(tx, row);
 
   const playerRows = await tx
     .select()
@@ -66,12 +59,16 @@ export async function loadMatchForUpdate(
       minPlayers: row.minPlayers,
       maxPlayers: row.maxPlayers,
       ratingsRevealedAt: row.ratingsRevealedAt,
+      homeSquadId: row.squadId,
+      awaySquadId: row.awaySquadId,
+      awaySquadAcceptedAt: row.awaySquadAcceptedAt,
     },
     players: playerRows.map((p) => ({
       id: p.id,
       userId: p.userId,
       rsvp: p.rsvp,
       isVerified: p.isVerified,
+      squadId: p.squadId,
       rsvpAt: p.rsvpAt,
     })),
     roles: roleRows.map((r) => ({
@@ -80,6 +77,29 @@ export async function loadMatchForUpdate(
       claimedBy: r.claimedBy,
     })),
   };
+}
+
+/** Direct writes share this refusal; the list-only degraded projection does not call it. */
+export async function assertMatchSquadsAvailable(
+  tx: DbLike,
+  row: { squadId: string; awaySquadId: string | null },
+): Promise<void> {
+  const [activeSquad] = await tx
+    .select({ id: squads.id })
+    .from(squads)
+    .where(and(eq(squads.id, row.squadId), isNull(squads.suspendedAt)));
+
+  // Moderation removes a squad from every surface, including write paths addressed by a
+  // previously known match id. List filtering alone would leave RSVP and guest actions live.
+  if (!activeSquad) throw new ApiError("not_found", "Match not found");
+
+  if (row.awaySquadId !== null) {
+    const [activeAwaySquad] = await tx
+      .select({ id: squads.id })
+      .from(squads)
+      .where(and(eq(squads.id, row.awaySquadId), isNull(squads.suspendedAt)));
+    if (!activeAwaySquad) throw new ApiError("not_found", "Match not found");
+  }
 }
 
 export async function findPlayer(

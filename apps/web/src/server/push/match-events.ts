@@ -1,10 +1,16 @@
-import { eq } from "drizzle-orm";
-import { matchPlayers, matches, squadMembers, venues, type Db } from "@campus-ball/db";
+import { and, eq, inArray } from "drizzle-orm";
+import { matchPlayers, matches, squadMembers, squads, venues, type Db } from "@campus-ball/db";
 import { countsAsConfirmed } from "@campus-ball/shared/match-rules";
 import type { ApnsSender } from "./apns";
 import { sendMatchNotification, type PushDeliveryResult } from "./transactional";
 
-type MatchPushFacts = { slug: string; venueName: string; hostId: string; squadId: string };
+type MatchPushFacts = {
+  slug: string;
+  venueName: string;
+  hostId: string;
+  squadId: string;
+  awaySquadId: string | null;
+};
 
 async function matchFacts(db: Db, matchId: string): Promise<MatchPushFacts | null> {
   const [row] = await db.select({
@@ -12,10 +18,24 @@ async function matchFacts(db: Db, matchId: string): Promise<MatchPushFacts | nul
     venueName: venues.name,
     hostId: matches.hostId,
     squadId: matches.squadId,
+    awaySquadId: matches.awaySquadId,
   }).from(matches)
     .innerJoin(venues, eq(venues.id, matches.venueId))
     .where(eq(matches.id, matchId));
   return row ?? null;
+}
+
+async function squadName(db: Db, squadId: string): Promise<string | null> {
+  const [row] = await db.select({ name: squads.name }).from(squads).where(eq(squads.id, squadId));
+  return row?.name ?? null;
+}
+
+async function controllerUserIds(db: Db, squadId: string): Promise<string[]> {
+  const rows = await db.select({ userId: squadMembers.userId }).from(squadMembers).where(and(
+    eq(squadMembers.squadId, squadId),
+    inArray(squadMembers.role, ["owner", "manager"]),
+  ));
+  return rows.map((row) => row.userId);
 }
 
 async function confirmedUserIds(db: Db, matchId: string): Promise<string[]> {
@@ -83,6 +103,52 @@ export async function notifyMatchCreated(
   });
 }
 
+export async function notifySquadMatchInvited(
+  db: Db,
+  sender: ApnsSender | null,
+  matchId: string,
+  creatorId: string,
+): Promise<PushDeliveryResult> {
+  return bestEffort(async () => {
+    const facts = await matchFacts(db, matchId);
+    if (!facts?.awaySquadId) return nothing();
+    const homeName = await squadName(db, facts.squadId);
+    if (!homeName) return nothing();
+    const recipients = (await controllerUserIds(db, facts.awaySquadId))
+      .filter((userId) => userId !== creatorId);
+    return sendMatchNotification(db, sender, recipients, {
+      title: "Squad match invitation",
+      body: `${homeName} called you out at ${facts.venueName}. Accept or decline the invitation.`,
+      slug: facts.slug,
+    });
+  });
+}
+
+export async function notifySquadMatchDeclined(
+  db: Db,
+  sender: ApnsSender | null,
+  matchId: string,
+  actorId: string,
+): Promise<PushDeliveryResult> {
+  return bestEffort(async () => {
+    const facts = await matchFacts(db, matchId);
+    if (!facts?.awaySquadId) return nothing();
+    const [homeName, awayName, homeControllers] = await Promise.all([
+      squadName(db, facts.squadId),
+      squadName(db, facts.awaySquadId),
+      controllerUserIds(db, facts.squadId),
+    ]);
+    if (!homeName || !awayName) return nothing();
+    const recipients = [...new Set([facts.hostId, ...homeControllers])]
+      .filter((userId) => userId !== actorId);
+    return sendMatchNotification(db, sender, recipients, {
+      title: "Squad match declined",
+      body: `${awayName} declined ${homeName}'s ball at ${facts.venueName}. Make it an in-squad ball or cancel it.`,
+      slug: facts.slug,
+    });
+  });
+}
+
 /**
  * **Every caller of this already only fires once the match is locked** — `generateLineup` and
  * `saveLineup` both gate their notification on `outcome.isFinal` (`lockedAt !== null`), and
@@ -147,13 +213,24 @@ export async function notifyMatchCancelled(
   db: Db,
   sender: ApnsSender | null,
   matchId: string,
+  actingSquadId?: string,
 ): Promise<PushDeliveryResult> {
   return bestEffort(async () => {
     const facts = await matchFacts(db, matchId);
     if (!facts) return nothing();
-    return sendMatchNotification(db, sender, await confirmedUserIds(db, matchId), {
+    const actingSquadName = actingSquadId ? await squadName(db, actingSquadId) : null;
+    const recipients = facts.awaySquadId
+      ? [...new Set([
+        ...await confirmedUserIds(db, matchId),
+        ...await controllerUserIds(db, facts.squadId),
+        ...await controllerUserIds(db, facts.awaySquadId),
+      ])]
+      : await confirmedUserIds(db, matchId);
+    return sendMatchNotification(db, sender, recipients, {
       title: "Ball called off",
-      body: `${facts.venueName} is no longer going ahead.`,
+      body: actingSquadName
+        ? `${actingSquadName} withdrew from the squad match at ${facts.venueName}.`
+        : `${facts.venueName} is no longer going ahead.`,
       slug: facts.slug,
     });
   });
