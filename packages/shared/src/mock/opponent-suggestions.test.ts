@@ -8,6 +8,14 @@ function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
+/**
+ * **A genuinely unused id.** `60000000-…-000000000003` is the demo world's first opponent squad —
+ * `fixtureId(6, index + 3)` — so pushing a fixture squad with it produced two squads sharing one
+ * identity, and five suggestions carrying four unique ids. Outside the `60000000` series nothing
+ * can collide with a demo world that keeps growing.
+ */
+const ADDED_FALLBACK_ID = "61000000-0000-4000-8000-000000000001";
+
 function suggestionState(): MockState {
   const state = createReviewFixtureState(NOW);
   const home = state.squads[0];
@@ -16,7 +24,7 @@ function suggestionState(): MockState {
   if (!home || !away || !template) throw new Error("Missing review suggestion fixtures");
   state.squads.push({
     ...clone(away),
-    id: "60000000-0000-4000-8000-000000000003",
+    id: ADDED_FALLBACK_ID,
     name: "Another Public Squad",
     handle: "another-public-squad",
     memberIds: [],
@@ -134,7 +142,14 @@ describe("mock opponent suggestions", () => {
     expect(suggestions[0]).toMatchObject({ id: state.squads[1]!.id, reason: "recent" });
     expect(suggestions.filter((row) => row.reason === "recent")).toHaveLength(1);
     expect(suggestions.slice(1).every((row) => row.reason === "discover")).toBe(true);
-    expect(suggestions.map((row) => row.id)).toContain(state.squads[2]!.id);
+    /**
+     * By captured identity, not array position: the position moved when the demo world grew, and
+     * the check silently began asserting a pre-existing demo squad instead of the fallback this
+     * fixture deliberately adds.
+     */
+    expect(suggestions.map((row) => row.id)).toContain(ADDED_FALLBACK_ID);
+    // Two squads sharing an id is an invalid world; every assertion above would pass over it.
+    expect(new Set(suggestions.map((row) => row.id)).size).toBe(suggestions.length);
   });
 
   it.each([
