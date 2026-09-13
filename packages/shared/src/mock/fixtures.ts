@@ -694,6 +694,65 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
     visibilityChangedAt: null,
   });
   const primarySquad = state.squads[0];
+  // Review-only expansion: reuse existing accounts; the deterministic base stays unchanged.
+  const opponents = [
+    ["Riverside Rovers", "riverside-rovers", 6],
+    ["Northgate Athletic", "northgate-athletic", 8],
+    ["Lakeshore FC", "lakeshore-fc", 10],
+  ] as const;
+  for (const [index, [name, handle, ownerIndex]] of opponents.entries()) {
+    const owner = players[ownerIndex];
+    if (!owner) throw new Error("Demo opponent needs an existing owner");
+    state.squads.push({
+      id: fixtureId(6, index + 3), name, handle, timezone: TIMEZONE,
+      crest: index % 2 === 0 ? DEMO_SECOND_SQUAD_CREST : FIXTURE_SQUAD_REF.crest,
+      createdBy: owner.id,
+      memberIds: players.slice(ownerIndex, ownerIndex + 4).map((player) => player.id),
+      memberRoles: { [owner.id]: "owner" },
+      archivedAt: null, visibility: "public",
+      visibilityChangedBy: null, visibilityChangedAt: null,
+    });
+  }
+  if (primarySquad) {
+    const riverside = state.squads[2]!;
+    const northgate = state.squads[3]!;
+    const ref = (squad: MockSquad) => ({
+      id: squad.id, name: squad.name, timezone: squad.timezone, crest: squad.crest,
+    });
+    const upcoming = makeMatch(clock, [...players.slice(0, 4), ...players.slice(6, 10)], 6, "filling", 8);
+    upcoming.slug = "review-squad-upcoming";
+    upcoming.awaySquad = ref(riverside);
+    upcoming.opponentResponse = { status: "accepted", respondedAt: state.now.toISOString() };
+    upcoming.players = upcoming.players.map((row, index) => ({
+      ...row, squadId: index < 4 ? primarySquad.id : riverside.id,
+    }));
+    const incoming = makeMatch(clock, players.slice(6, 10), 7, "filling", 4);
+    incoming.slug = "review-squad-incoming";
+    incoming.squad = ref(riverside);
+    incoming.hostId = riverside.createdBy;
+    incoming.awaySquad = ref(primarySquad);
+    incoming.opponentResponse = { status: "pending", respondedAt: null };
+    incoming.players = incoming.players.map((row) => ({
+      ...row,
+      squadId: riverside.id,
+    }));
+    const played = makeMatch(clock, [...players.slice(0, 4), ...players.slice(8, 12)], 8, "completed", 8);
+    played.slug = "review-squad-completed";
+    played.kickoffAt = new Date(anchor.getTime() - 4 * HOUR).toISOString();
+    played.lockedAt = new Date(anchor.getTime() - 5 * HOUR).toISOString();
+    played.awaySquad = ref(northgate);
+    played.opponentResponse = { status: "accepted", respondedAt: played.lockedAt };
+    played.lineup = { ...played.lineup, revision: 1, generated: true,
+      generatedAt: played.lockedAt, updatedAt: played.lockedAt, isStale: false };
+    played.players = played.players.map((row, index) => ({
+      ...row, squadId: index < 4 ? primarySquad.id : northgate.id,
+      team: index < 4 ? "a" as const : "b" as const,
+      lineupSlot: { position: "mid" as const, ordinal: index % 4 + 1 },
+      checkedInAt: new Date(anchor.getTime() - 4 * HOUR + 5 * 60_000).toISOString(),
+      attendance: "present" as const,
+    }));
+    state.matches.push(upcoming, incoming, played);
+  }
   const pendingPlayer = discoveryPlayers[0];
   if (primarySquad && pendingPlayer) {
     state.squadInvitations.push({

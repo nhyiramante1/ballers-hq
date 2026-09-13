@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createFixtureState, createReviewFixtureState, FIXTURE_ANCHOR } from "./index";
+import { createFixtureState, createReviewFixtureState, createMockApi, FIXTURE_ANCHOR } from "./index";
 
 /**
  * CB-29. The demo world used to be five hardcoded instants, and on 2026-08-15 the first of
@@ -86,7 +86,7 @@ describe("fixture clock", () => {
     const fullest = locked.reduce((best, match) =>
       match.players.length > best.players.length ? match : best);
 
-    expect(state.squads).toHaveLength(2);
+    expect(state.squads).toHaveLength(5);
     // Every locked match has its teams picked — a locked match with no lineup is the empty-pitch
     // state, and the demo must not land on one.
     expect(locked.every((match) => match.lineup.generated)).toBe(true);
@@ -133,11 +133,63 @@ describe("fixture clock", () => {
    */
   it("still demonstrates the build-a-lineup choice, one tap in", () => {
     const state = createReviewFixtureState(new Date("2028-01-09T06:00:00.000Z"));
-    const withoutLineup = state.matches.filter((match) => !match.lineup.generated);
+    const withoutLineup = state.matches.filter((match) => !match.awaySquad && !match.lineup.generated);
 
     expect(withoutLineup).toHaveLength(1);
     // Filling, not locked: opening it offers "Start a provisional lineup" with both routes.
     expect(withoutLineup[0]?.status).toBe("filling");
     expect(withoutLineup[0]?.lockedAt).toBeNull();
+  });
+});
+
+describe("review squad-match demo world", () => {
+  const anchor = new Date("2030-03-01T12:00:00.000Z");
+
+  it("offers multiple named public opponents made from existing demo people", async () => {
+    const state = createReviewFixtureState(anchor);
+    const api = createMockApi(state);
+    for (const query of ["Riverside", "Northgate", "Lakeshore"]) {
+      const results = await api.searchSquadOpponents(state.squads[0]!.id, query);
+      expect(results).toHaveLength(1);
+      expect(results[0]!.crest).not.toBeNull();
+    }
+    expect(new Set(state.squads.map((squad) => squad.id)).size).toBe(state.squads.length);
+    for (const squad of state.squads) {
+      expect(squad.memberIds).toContain(squad.createdBy);
+      expect(squad.memberIds.every((id) => state.players.some((player) => player.id === id))).toBe(true);
+    }
+  });
+
+  it.each(["accept", "decline"] as const)("demo account can %s the incoming invitation", async (action) => {
+    const state = createReviewFixtureState(anchor);
+    const match = state.matches.find((row) => row.slug === "review-squad-incoming")!;
+    const away = state.squads.find((row) => row.id === match.awaySquad?.id)!;
+    expect(away.createdBy).toBe(state.currentUserId);
+    expect(away.memberIds).toContain(state.currentUserId);
+    expect(match.hostId).not.toBe(state.currentUserId);
+    expect(new Date(match.kickoffAt).getTime()).toBeGreaterThan(anchor.getTime());
+    const api = createMockApi(state);
+    expect((await api.getMatch(match.id)).viewer.canRespondForAwaySquad).toBe(true);
+    const response = action === "accept" ? await api.acceptSquadMatch(match.id) : await api.declineSquadMatch(match.id);
+    expect(response.opponentResponse?.status).toBe(action === "accept" ? "accepted" : "declined");
+  });
+
+  it("exposes upcoming and completed accepted matches with valid persisted memberships", async () => {
+    const state = createReviewFixtureState(anchor);
+    const api = createMockApi(state);
+    for (const slug of ["review-squad-upcoming", "review-squad-completed"]) {
+      const match = state.matches.find((row) => row.slug === slug)!;
+      const detail = await api.getMatch(match.id);
+      expect(detail.opponentResponse?.status).toBe("accepted");
+      expect(detail.players.some((row) => row.squadId === detail.squad.id)).toBe(true);
+      expect(detail.players.some((row) => row.squadId === detail.awaySquad?.id)).toBe(true);
+      for (const row of detail.players) {
+        expect(state.squads.find((squad) => squad.id === row.squadId)?.memberIds).toContain(row.userId);
+      }
+      if (slug.endsWith("completed")) {
+        expect(detail.status).toBe("completed");
+        expect(new Date(detail.kickoffAt).getTime() + detail.durationMin * 60_000).toBeLessThan(anchor.getTime());
+      } else expect(new Date(detail.kickoffAt).getTime()).toBeGreaterThan(anchor.getTime());
+    }
   });
 });
