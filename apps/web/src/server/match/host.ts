@@ -102,6 +102,8 @@ async function reliabilityByUser(
 export async function transferHostLocked(tx: DbLike, args: {
   matchId: string;
   currentHostId: string;
+  /** Present for a dedicated transfer initiated on the current host's behalf. */
+  actorUserId?: string;
   candidates: readonly HostCandidate[];
   nomineeId: string | null;
   confirmedOnly: boolean;
@@ -131,7 +133,10 @@ export async function transferHostLocked(tx: DbLike, args: {
     kind: "match.host_transferred",
     matchId: args.matchId,
     userId: nextHostId,
-    payload: { fromHostId: args.currentHostId, toHostId: nextHostId, trigger: args.trigger },
+    payload: {
+      fromHostId: args.currentHostId, toHostId: nextHostId, trigger: args.trigger,
+      ...(args.actorUserId ? { actorUserId: args.actorUserId } : {}),
+    },
   });
   return nextHostId;
 }

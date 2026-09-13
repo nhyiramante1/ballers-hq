@@ -6,6 +6,7 @@ import { ApiError } from "../errors";
 import { isLockEffect, notifyHostTransferred, notifyLineupFinalized, notifyMatchLocked } from "../push/match-events";
 import { bestEffortApnsSender } from "../push/runtime";
 import { transferHostLocked } from "./host";
+import { canInitiateHostTransfer, loadSquadMatchAuthority } from "./authority";
 import { loadMatchForUpdate, recordEvent, type DbLike } from "./repository";
 import { activeMembershipSquadIds, resolveRosterSideOrThrow } from "./squad-side";
 import { applyStatusTransition } from "./transition";
@@ -60,29 +61,43 @@ export async function setRsvp(
     requested: Extract<Rsvp, "in" | "conditional" | "out">;
     squadId?: string;
     transferNomineeId?: string | null;
-    mustBeHost?: boolean;
+    /** Dedicated transfer: userId is the actor; the locked current host is withdrawn. */
+    transferCurrentHost?: boolean;
     now?: Date;
   },
 ): Promise<SetRsvpResult> {
-  const now = args.now ?? new Date();
+  const requestedAt = args.now ?? new Date();
 
   const result = await db.transaction(async (tx) => {
     const before = await loadMatchForUpdate(tx, args.matchId);
+    // Dedicated transfer must not outlive its action window while waiting for the lock.
+    const now = args.transferCurrentHost ? args.now ?? new Date() : requestedAt;
     const [match] = await tx.select({
       hostId: matches.hostId,
       squadId: matches.squadId,
       awaySquadId: matches.awaySquadId,
       awaySquadAcceptedAt: matches.awaySquadAcceptedAt,
       awaySquadDeclinedAt: matches.awaySquadDeclinedAt,
+      cancelledAt: matches.cancelledAt,
+      kickoffAt: matches.kickoffAt,
+      lockedAt: matches.lockedAt,
     }).from(matches)
       .where(eq(matches.id, args.matchId));
     if (!match) throw new ApiError("not_found", "Match not found");
-    if (args.mustBeHost && match.hostId !== args.userId) {
-      throw new ApiError("forbidden", "Only the current host can transfer this match");
+    if (args.transferCurrentHost) {
+      if (args.requested !== "out") {
+        throw new ApiError("validation_failed", "Host transfer requires withdrawing the current host");
+      }
+      const authority = await loadSquadMatchAuthority(tx, match, args.userId, now);
+      if (!canInitiateHostTransfer(match, args.userId, authority)) {
+        throw new ApiError("forbidden", "Only the current host or a home controller can transfer this match");
+      }
     }
+    const subjectUserId = args.transferCurrentHost ? match.hostId : args.userId;
+    const actorPayload = args.transferCurrentHost ? { actorUserId: args.userId } : {};
     const statusBefore = deriveStatus(before.facts, before.players, before.roles, now);
 
-    const existing = before.players.find((p) => p.userId === args.userId);
+    const existing = before.players.find((p) => p.userId === subjectUserId);
     let rosterSquadId: string | null = null;
     if (match.awaySquadId !== null) {
       if (existing?.squadId && args.squadId && existing.squadId !== args.squadId) {
@@ -91,8 +106,8 @@ export async function setRsvp(
       const membershipSquadIds = existing?.squadId &&
         (countsAsConfirmed(existing) || !rsvpCountsAsConfirmed(args.requested))
         ? [existing.squadId]
-        : await activeMembershipSquadIds(tx, args.userId, match);
-      if (match.hostId === args.userId && !membershipSquadIds.includes(match.squadId)) {
+        : await activeMembershipSquadIds(tx, subjectUserId, match);
+      if (match.hostId === subjectUserId && !membershipSquadIds.includes(match.squadId)) {
         membershipSquadIds.push(match.squadId);
       }
       rosterSquadId = resolveRosterSideOrThrow({
@@ -111,14 +126,14 @@ export async function setRsvp(
     if (
       match.awaySquadId === null &&
       (!existing || !countsAsConfirmed(existing)) &&
-      match.hostId !== args.userId
+      match.hostId !== subjectUserId
     ) {
       const [membership] = await tx
         .select({ id: squadMembers.id })
         .from(squadMembers)
         .where(and(
           eq(squadMembers.squadId, match.squadId),
-          eq(squadMembers.userId, args.userId),
+          eq(squadMembers.userId, subjectUserId),
         ));
       if (!membership) {
         // Match reads use not_found for the same viewer: admitting that the id is valid here
@@ -153,7 +168,7 @@ export async function setRsvp(
     } else {
       await tx.insert(matchPlayers).values({
         matchId: args.matchId,
-        userId: args.userId,
+        userId: subjectUserId,
         rsvp: decision.rsvp,
         rsvpAt: now,
         source: "app",
@@ -168,15 +183,15 @@ export async function setRsvp(
         .set({ claimedBy: null, claimedAt: null })
         .where(and(
           eq(matchRoles.matchId, args.matchId),
-          eq(matchRoles.claimedBy, args.userId),
+          eq(matchRoles.claimedBy, subjectUserId),
         ))
         .returning({ kind: matchRoles.kind });
       for (const role of releasedRoles) {
         await recordEvent(tx, {
           kind: "role.released",
           matchId: args.matchId,
-          userId: args.userId,
-          payload: { kind: role.kind, reason: `rsvp.${decision.rsvp}` },
+          userId: subjectUserId,
+          payload: { kind: role.kind, reason: `rsvp.${decision.rsvp}`, ...actorPayload },
         });
       }
     }
@@ -184,8 +199,8 @@ export async function setRsvp(
     await recordEvent(tx, {
       kind: `rsvp.${decision.rsvp}`,
       matchId: args.matchId,
-      userId: args.userId,
-      payload: { requested: args.requested, granted: decision.rsvp, squadId: rosterSquadId },
+      userId: subjectUserId,
+      payload: { requested: args.requested, granted: decision.rsvp, squadId: rosterSquadId, ...actorPayload },
     });
 
     const promotedPlayerIds = await promoteFromWaitlist(tx, args.matchId, now);
@@ -200,10 +215,11 @@ export async function setRsvp(
       : new Set((await tx.select({ userId: squadMembers.userId }).from(squadMembers).where(
           eq(squadMembers.squadId, match.squadId),
         )).map((membership) => membership.userId));
-    const hostTransferredTo = decision.rsvp === "out" && match.hostId === args.userId
+    const hostTransferredTo = decision.rsvp === "out" && match.hostId === subjectUserId
       ? await transferHostLocked(tx, {
           matchId: args.matchId,
-          currentHostId: args.userId,
+          currentHostId: subjectUserId,
+          ...(args.transferCurrentHost ? { actorUserId: args.userId } : {}),
           candidates: match.awaySquadId === null
             ? after.players
             : after.players.filter((player) =>
@@ -258,6 +274,7 @@ export async function setRsvp(
 
 export function dropHostAndTransfer(
   db: Db,
+  // hostId is the authenticated actor (the existing route/service parameter name).
   args: { matchId: string; hostId: string; nomineeId: string | null; now?: Date },
 ): Promise<SetRsvpResult> {
   return setRsvp(db, {
@@ -265,7 +282,7 @@ export function dropHostAndTransfer(
     userId: args.hostId,
     requested: "out",
     transferNomineeId: args.nomineeId,
-    mustBeHost: true,
+    transferCurrentHost: true,
     now: args.now,
   });
 }

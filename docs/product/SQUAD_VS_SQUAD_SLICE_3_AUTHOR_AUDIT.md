@@ -1,5 +1,101 @@
 # Slice 3 author audit — checkpoint, not definition-of-done sign-off
 
+## High correction: host-transfer actor and withdrawal subject
+
+Owner switched this run to High. Base is own clean checkpoint `1cd3e39`, still
+descended from settled feature `07b0ad6`; no feature integration or new settings
+implementation is included. The authority defect reproduced below is now corrected,
+not dismissed because mock and server formerly agreed. **The remaining Slice 3
+matrix is still unfinished. Do not dispatch acceptance of this checkpoint.**
+
+The dedicated server action uses the authenticated `hostId` parameter as actor,
+locks the match, rechecks current authority through a separate host-transfer
+predicate, and selects the locked current host as RSVP/role subject. Active home
+owners/managers may initiate only squad-mode transfers; accepted-away broad control
+does not grant host succession. Ordinary transfers remain current-host-only.
+The dedicated action samples an unsupplied production clock after match-lock
+acquisition; ordinary RSVP timing is unchanged. RSVP/role event `userId` still names
+the affected subject, and host-transfer `userId` still names the successor. An
+additive internal payload `actorUserId` records the initiating actor. There is no
+wire enum/descriptor or schema change.
+
+Mock follows the same narrow authority, current-host withdrawal, role-release and
+action-window rules. If the current host has no roster row and has unambiguous home
+membership, it records that host's out row, as the existing server path does; this
+does not grant a new dual-membership inference rule. An unrostered controller actor
+does not acquire a roster row merely by transferring somebody else's host role.
+
+Permanent evidence adds **22 cases to the existing parity file**, retaining every
+existing case. Four owner/manager × rostered/unrostered actor controls prove the
+old host's row existed, withdraw it, keep the actor's RSVP timestamp/side unchanged
+or absent, release only the old host's claimed role, and assert exact audit subjects,
+actor and transfer payload. Seven refusal controls cover member, away owner/manager,
+former home manager, archived home, stranger and ordinary non-host owner, retaining
+server match/roster state and an empty event log. Five temporal controls cover draft,
+cancellation, exact/past end and declined opponent. Two live controls retain ordinary
+and squad current-host behavior. Separate controls prove post-lock time sampling,
+current role revalidation after a previously issued capability, unambiguous missing
+host-row handling, and transaction rollback when the transfer audit fails. Clock
+advancement is injected immediately after the real loader returns, not claimed as a
+multi-process concurrency experiment.
+
+### Individually observed and restored correction probes
+
+All probes target `mock-server.database.test.ts` through the temporary branch-local
+config; each production-source edit is applied alone and restored before the next.
+
+| Boundary | Individual mutation | Observed red |
+|---|---|---|
+| Server home-controller actor grant | Replace separate predicate with actual-host-only | 4 owner/manager controls: unexpected `forbidden` |
+| Mock same actor grant | Restore direct actual-host-only guard | Same 4 controls: unexpected `forbidden` |
+| Server home-only authority | Substitute broad `canManageMatch` | 2 away-owner/manager controls: unexpected success |
+| Mock home-only authority | Substitute broad `controlsMatch` | Same 2 controls: unexpected success |
+| Server actor is not withdrawal subject | Set `subjectUserId = args.userId` | 4 controls: null successor in rostered cases; ambiguous-side refusal in unrostered cases |
+| Mock actor is not withdrawal subject | Set current-host subject to acting user | 4 controls: actual host remains in, or ambiguous-side refusal |
+| Server role-release subject | Release roles claimed by actor instead of subject | 4 controls: old host's ball role remains claimed |
+| Mock role-release subject | Release actor's roles instead of current host's | Same 4 controls: old host's ball role remains claimed |
+| Initiator audit attribution | Record subject as `actorPayload.actorUserId` | 4 controls: RSVP audit payload mismatch |
+| Transfer's post-lock clock | Reuse `requestedAt` | 1 exact-end injected-clock control: promise resolves instead of `rsvp_closed` |
+| Server active home authority | Remove only authority loader's archived filter | 1 archived-home control: unexpected success |
+| Mock active home authority | Remove only archived-home predicate clause | Same 1 control: unexpected success |
+| Current controller role | Treat every membership role as control | 1 previously-issued-capability/demotion control: unexpected success |
+| Transactional transfer audit | Replace awaited host-transfer event with fire-and-forget | 1 audit-failure control: action resolves rather than rolling back |
+
+Restored focused validation: **10 files / 237 tests pass**; branch-local web and
+shared `tsc --noEmit` pass. The selected files are parity, host selection, RSVP pure
+and database, general mock, push database, squad contract, mock rating, match-rules,
+and the unchanged Build 18 wire guard. Command:
+
+```text
+node .../node_modules/vitest/vitest.mjs run --config vitest.svs-local.config.ts
+  apps/web/src/server/parity/mock-server.database.test.ts
+  apps/web/src/server/match/host.test.ts
+  apps/web/src/server/match/rsvp.test.ts
+  apps/web/src/server/match/rsvp.database.test.ts
+  packages/shared/src/mock/index.test.ts
+  apps/web/src/server/push/match-events.database.test.ts
+  packages/shared/src/squad-vs-squad-contract.test.ts
+  packages/shared/src/mock/rating.test.ts
+  packages/shared/src/match-rules/index.test.ts
+  packages/shared/src/build-18-wire.test.ts
+```
+
+Initial new tests exposed author setup errors (role wire objects, viewer capability
+location, private stranger reads and a dual-membership missing-host-row fixture).
+Those are corrected explicitly; no runtime authority expectation was weakened to
+match the defect. Temporary validation configs are removed before publication.
+No full release suite, production/shared DB, migration, install, build, preview,
+deployment, feature integration or main publication ran.
+
+Next owner: Codex New, Medium after owner profile switch, finish remaining author
+partitions and individual mutations (ingress/decisions, persisted RSVP side,
+automatic lock/position allocation, invitation cleanup and guest-dispatch composition).
+Following-stage gate: one independent Third High finished-article review only after
+the audit declares ready. This correction does not make its author an independent
+reviewer, and the separate settings design amendment is not runtime authorization.
+
+## Historical checkpoint: host-succession reproducer before the correction
+
 ## Host-succession evidence and newly reproduced contract defect
 
 Third re-review `aaf9e24` confirms the three original corrections but holds the

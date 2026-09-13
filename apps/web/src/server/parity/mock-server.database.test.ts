@@ -1,7 +1,9 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
 import {
   accounts,
+  events,
   matchPlayers,
+  matchRoles,
   matches,
   profiles,
   ratings,
@@ -18,7 +20,7 @@ import {
 } from "@campus-ball/shared/mock";
 import type { MatchDetail } from "@campus-ball/shared";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { createMatchService } from "../match/service";
 import { blockUser, listUserBlocks } from "../moderation/service";
@@ -29,6 +31,7 @@ import { setRsvp, dropHostAndTransfer } from "../match/rsvp";
 import { addPlayer } from "../match/add-player";
 import { tapInAsGuest, getPublicMatch, approveGuest, rejectGuest } from "../match/guest";
 import { generateLineup, saveLineup } from "../lineup/service";
+import * as matchRepository from "../match/repository";
 
 const NOW = new Date("2026-09-11T18:00:00.000Z");
 const MISSING_PLAYER_ID = "90000000-0000-4000-8000-000000000001";
@@ -83,7 +86,7 @@ describe("mock/server parity probe for historically divergent operations", () =>
   });
 
   afterAll(async () => harness?.close());
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
   function squadWorld(completed = false) {
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -747,6 +750,207 @@ describe("mock/server parity probe for historically divergent operations", () =>
       expect(home.memberIds).toContain(detail.hostId);
       expect(detail.players.find((row) => row.userId === detail.hostId)?.squadId).toBe(home.id);
     }
+  });
+
+  it.each([
+    ["owner", true], ["manager", true], ["owner", false], ["manager", false],
+  ] as const)("Slice 3: home %s initiates transfer with rostered actor=%s, without withdrawing the actor", async (role, rostered) => {
+    const { state, match, home } = squadWorld();
+    const oldHostId = match.hostId;
+    const oldHost = first(match.players.filter(p => p.userId === oldHostId), "current host");
+    const actor = first(match.players.filter(p => p.userId !== oldHostId && p.squadId === home.id), "actor");
+    const nominee = first(match.players.filter(p => p.userId !== oldHostId && p.userId !== actor.userId && p.squadId === home.id), "nominee");
+    state.currentUserId = actor.userId!;
+    home.memberRoles = { ...home.memberRoles, [state.currentUserId]: role };
+    if (!rostered) match.players = match.players.filter(p => p.id !== actor.id);
+    match.roles = [
+      { kind: "ball", isRequired: false, claimedBy: { id: oldHostId, displayName: oldHost.displayName } },
+      { kind: "cones", isRequired: false, claimedBy: { id: state.currentUserId, displayName: actor.displayName } },
+    ];
+    await seedServer(state, match);
+    await harness.db.insert(matchRoles).values(match.roles.map(r => ({
+      matchId: match.id, ...r, claimedBy: r.claimedBy?.id ?? null, claimedAt: NOW,
+    })));
+    const rowsBefore = await harness.db.select().from(matchPlayers).where(eq(matchPlayers.matchId, match.id));
+    const result = await createMockApi(state).transferHost(match.id, { nomineeId: nominee.userId });
+    const transfer = await dropHostAndTransfer(harness.db, {
+      matchId: match.id, hostId: state.currentUserId, nomineeId: nominee.userId, now: NOW,
+    });
+    const stored = await createMatchService(harness.db).get(match.id, state.currentUserId);
+    expect(transfer.hostTransferredTo).toBe(nominee.userId);
+    for (const detail of [result, stored]) {
+      expect(detail.hostId).toBe(nominee.userId);
+      expect(detail.players.find(p => p.id === oldHost.id)).toMatchObject({ rsvp: "out", squadId: home.id });
+      expect(detail.roles.find(r => r.kind === "ball")?.claimedBy).toBeNull();
+      expect(detail.roles.find(r => r.kind === "cones")?.claimedBy?.id).toBe(state.currentUserId);
+      if (rostered) expect(detail.players.find(p => p.id === actor.id)).toMatchObject({ rsvp: actor.rsvp, rsvpAt: actor.rsvpAt, squadId: home.id });
+      else expect(detail.players.some(p => p.userId === state.currentUserId)).toBe(false);
+    }
+    const rowsAfter = await harness.db.select().from(matchPlayers).where(eq(matchPlayers.matchId, match.id));
+    expect(rowsAfter.filter(p => p.userId !== oldHostId)).toEqual(rowsBefore.filter(p => p.userId !== oldHostId));
+    const audit = await harness.db.select().from(events).where(eq(events.matchId, match.id));
+    expect(audit.filter(e => e.kind === "rsvp.out")).toEqual([
+      expect.objectContaining({ userId: oldHostId, payload: expect.objectContaining({ actorUserId: state.currentUserId, squadId: home.id }) }),
+    ]);
+    expect(audit.filter(e => e.kind === "role.released")).toEqual([
+      expect.objectContaining({ userId: oldHostId, payload: expect.objectContaining({ actorUserId: state.currentUserId, kind: "ball" }) }),
+    ]);
+    expect(audit.filter(e => e.kind === "match.host_transferred")).toEqual([
+      expect.objectContaining({ userId: nominee.userId, payload: {
+        fromHostId: oldHostId, toHostId: nominee.userId, trigger: "rsvp_out", actorUserId: state.currentUserId,
+      } }),
+    ]);
+  });
+
+  it.each(["member", "away owner", "away manager", "former home manager", "archived home", "stranger", "ordinary owner"] as const)(
+    "Slice 3: %s cannot initiate host transfer or mutate its subjects", async (kind) => {
+      const { state, match, home, away } = squadWorld();
+      const oldHostId = match.hostId;
+      const actor = first(match.players.filter(p => p.userId !== oldHostId && p.squadId === home.id), "actor");
+      const nominee = first(match.players.filter(p => p.userId !== oldHostId && p.userId !== actor.userId && p.squadId === home.id), "nominee");
+      state.currentUserId = actor.userId!;
+      home.memberRoles = { ...home.memberRoles, [state.currentUserId]: "member" };
+      if (kind === "away owner" || kind === "away manager") {
+        home.memberIds = home.memberIds.filter(id => id !== state.currentUserId);
+        if (!away.memberIds.includes(state.currentUserId)) away.memberIds.push(state.currentUserId);
+        away.memberRoles = { ...away.memberRoles, [state.currentUserId]: kind === "away owner" ? "owner" : "manager" };
+      } else if (kind === "former home manager" || kind === "stranger") {
+        home.memberIds = home.memberIds.filter(id => id !== state.currentUserId);
+        away.memberIds = away.memberIds.filter(id => id !== state.currentUserId);
+        home.memberRoles = { ...home.memberRoles, [state.currentUserId]: "manager" };
+      } else if (kind === "archived home") {
+        home.archivedAt = NOW.toISOString();
+        home.memberRoles = { ...home.memberRoles, [state.currentUserId]: "owner" };
+      } else if (kind === "ordinary owner") {
+        match.awaySquad = null;
+        match.opponentResponse = null;
+        match.players = match.players.map(p => ({ ...p, squadId: null }));
+        home.memberRoles = { ...home.memberRoles, [state.currentUserId]: "owner" };
+      }
+      if (kind === "stranger") match.players = match.players.filter(p => p.id !== actor.id);
+      await seedServer(state, match);
+      const before = await harness.db.select().from(matchPlayers).where(eq(matchPlayers.matchId, match.id));
+      expect(before.some(p => p.userId === oldHostId && p.rsvp === "in")).toBe(true);
+      const mock = createMockApi(state);
+      await sameErrorCode(() => mock.transferHost(match.id, { nomineeId: nominee.userId }),
+        () => dropHostAndTransfer(harness.db, { matchId: match.id, hostId: state.currentUserId, nomineeId: nominee.userId, now: NOW }), "forbidden");
+      if (kind === "stranger") await expect(mock.getMatch(match.id)).rejects.toMatchObject({ code: "not_found" });
+      else expect((await mock.getMatch(match.id)).hostId).toBe(oldHostId);
+      expect((await harness.db.select().from(matches).where(eq(matches.id, match.id)))[0]?.hostId).toBe(oldHostId);
+      expect(await harness.db.select().from(matchPlayers).where(eq(matchPlayers.matchId, match.id))).toEqual(before);
+      expect(await harness.db.select().from(events).where(eq(events.matchId, match.id))).toEqual([]);
+    });
+
+  it.each(["draft", "cancelled", "at end", "after end", "declined"] as const)(
+    "Slice 3: dedicated transfer refuses %s before withdrawing anyone", async (kind) => {
+      const { state, match } = squadWorld();
+      if (kind === "draft" || kind === "cancelled") match.status = kind;
+      else if (kind === "declined") match.opponentResponse = { status: "declined", respondedAt: NOW.toISOString() };
+      else {
+        match.kickoffAt = new Date(NOW.getTime() - match.durationMin * 60_000 - (kind === "after end" ? 1 : 0)).toISOString();
+        match.status = "live"; // Intentionally stale cache: the clock, not cached status, closes writes.
+      }
+      await seedServer(state, match);
+      const before = await harness.db.select().from(matchPlayers).where(eq(matchPlayers.matchId, match.id));
+      await sameErrorCode(() => createMockApi(state).transferHost(match.id, { nomineeId: null }),
+        () => dropHostAndTransfer(harness.db, { matchId: match.id, hostId: state.currentUserId, nomineeId: null, now: NOW }),
+        kind === "cancelled" ? "match_cancelled" : "rsvp_closed");
+      expect(await harness.db.select().from(matchPlayers).where(eq(matchPlayers.matchId, match.id))).toEqual(before);
+      expect(await harness.db.select().from(events).where(eq(events.matchId, match.id))).toEqual([]);
+    });
+
+  it.each([false, true])("Slice 3: current host retains ordinary=%s live transfer", async (ordinary) => {
+    const { state, match, home } = squadWorld();
+    const oldHostId = match.hostId;
+    const nominee = first(match.players.filter(p => p.userId !== oldHostId && p.squadId === home.id), "nominee");
+    match.kickoffAt = new Date(NOW.getTime() - 30 * 60_000).toISOString();
+    match.status = "live";
+    if (ordinary) {
+      match.awaySquad = null; match.opponentResponse = null;
+      match.players = match.players.map(p => ({ ...p, squadId: null }));
+    }
+    await seedServer(state, match);
+    const result = await createMockApi(state).transferHost(match.id, { nomineeId: nominee.userId });
+    await dropHostAndTransfer(harness.db, { matchId: match.id, hostId: oldHostId, nomineeId: nominee.userId, now: NOW });
+    const stored = await createMatchService(harness.db).get(match.id, oldHostId);
+    expect(result.hostId).toBe(nominee.userId);
+    expect(stored.hostId).toBe(nominee.userId);
+    expect(result.players.find(p => p.userId === oldHostId)?.rsvp).toBe("out");
+    expect(stored.players.find(p => p.userId === oldHostId)?.rsvp).toBe("out");
+  });
+
+  it("Slice 3: transfer samples its unsupplied clock after acquiring the match lock", async () => {
+    const { state, match } = squadWorld();
+    await seedServer(state, match);
+    const before = await harness.db.select().from(matchPlayers).where(eq(matchPlayers.matchId, match.id));
+    const load = matchRepository.loadMatchForUpdate;
+    vi.spyOn(matchRepository, "loadMatchForUpdate").mockImplementationOnce(async (tx, matchId) => {
+      const result = await load(tx, matchId);
+      vi.setSystemTime(new Date(new Date(match.kickoffAt).getTime() + match.durationMin * 60_000));
+      return result;
+    });
+    await expect(dropHostAndTransfer(harness.db, { matchId: match.id, hostId: state.currentUserId, nomineeId: null }))
+      .rejects.toMatchObject({ code: "rsvp_closed" });
+    expect(await harness.db.select().from(matchPlayers).where(eq(matchPlayers.matchId, match.id))).toEqual(before);
+    expect(await harness.db.select().from(events).where(eq(events.matchId, match.id))).toEqual([]);
+  });
+
+  it("Slice 3: transfer rechecks home controller role rather than trusting a prior capability", async () => {
+    const { state, match, home } = squadWorld();
+    const actor = first(match.players.filter(p => p.userId !== match.hostId && p.squadId === home.id), "actor");
+    home.memberRoles = { ...home.memberRoles, [actor.userId!]: "manager" };
+    await seedServer(state, match);
+    const detail = await createMatchService(harness.db).get(match.id, actor.userId!);
+    expect(detail.viewer.canManageMatch).toBe(true);
+    await harness.db.update(squadMembers).set({ role: "member" }).where(and(
+      eq(squadMembers.squadId, home.id), eq(squadMembers.userId, actor.userId!),
+    ));
+    await expect(dropHostAndTransfer(harness.db, { matchId: match.id, hostId: actor.userId!, nomineeId: null, now: NOW }))
+      .rejects.toMatchObject({ code: "forbidden" });
+    expect((await harness.db.select().from(matches).where(eq(matches.id, match.id)))[0]?.hostId).toBe(match.hostId);
+    expect((await harness.db.select().from(matchPlayers).where(eq(matchPlayers.matchId, match.id)))
+      .find(p => p.userId === match.hostId)?.rsvp).toBe("in");
+    expect(await harness.db.select().from(events).where(eq(events.matchId, match.id))).toEqual([]);
+  });
+
+  it("Slice 3: transfer without a current-host roster row records only that unambiguous home host's withdrawal", async () => {
+    const { state, match, home, away } = squadWorld();
+    const oldHostId = match.hostId;
+    away.memberIds = away.memberIds.filter(id => id !== oldHostId);
+    match.players = match.players.filter(p => p.userId !== oldHostId);
+    const nominee = first(match.players.filter(p => p.squadId === home.id), "nominee");
+    await seedServer(state, match);
+    const result = await createMockApi(state).transferHost(match.id, { nomineeId: nominee.userId });
+    await dropHostAndTransfer(harness.db, { matchId: match.id, hostId: oldHostId, nomineeId: nominee.userId, now: NOW });
+    const stored = await createMatchService(harness.db).get(match.id, oldHostId);
+    for (const detail of [result, stored]) {
+      expect(detail.hostId).toBe(nominee.userId);
+      expect(detail.players.filter(p => p.userId === oldHostId)).toEqual([
+        expect.objectContaining({ rsvp: "out", squadId: home.id }),
+      ]);
+    }
+  });
+
+  it("Slice 3: failed transfer audit rolls back host, RSVP, released roles and earlier events", async () => {
+    const { state, match } = squadWorld();
+    await seedServer(state, match);
+    await harness.db.insert(matchRoles).values({ matchId: match.id, kind: "ball", claimedBy: match.hostId, claimedAt: NOW });
+    const beforeMatch = await harness.db.select().from(matches).where(eq(matches.id, match.id));
+    const beforePlayers = await harness.db.select().from(matchPlayers).where(eq(matchPlayers.matchId, match.id));
+    const beforeRoles = await harness.db.select().from(matchRoles).where(eq(matchRoles.matchId, match.id));
+    expect(beforePlayers.find(p => p.userId === match.hostId)?.rsvp).toBe("in");
+    expect(beforeRoles[0]?.claimedBy).toBe(match.hostId);
+    const record = matchRepository.recordEvent;
+    vi.spyOn(matchRepository, "recordEvent").mockImplementation(async (tx, event) => {
+      if (event.kind === "match.host_transferred") throw new Error("transfer audit unavailable");
+      return record(tx, event);
+    });
+    await expect(dropHostAndTransfer(harness.db, { matchId: match.id, hostId: match.hostId, nomineeId: null, now: NOW }))
+      .rejects.toThrow("transfer audit unavailable");
+    expect(await harness.db.select().from(matches).where(eq(matches.id, match.id))).toEqual(beforeMatch);
+    expect(await harness.db.select().from(matchPlayers).where(eq(matchPlayers.matchId, match.id))).toEqual(beforePlayers);
+    expect(await harness.db.select().from(matchRoles).where(eq(matchRoles.matchId, match.id))).toEqual(beforeRoles);
+    expect(await harness.db.select().from(events).where(eq(events.matchId, match.id))).toEqual([]);
   });
 
   it("Slice 2: pending invitation capabilities and refusals agree at kickoff", async () => {

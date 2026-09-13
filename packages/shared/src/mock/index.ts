@@ -720,6 +720,16 @@ export function createMockApi(
     return awayRole === "owner" || awayRole === "manager";
   }
 
+  function canInitiateHostTransfer(match: MatchDetail): boolean {
+    if (match.hostId === state.currentUserId) return true;
+    if (!match.awaySquad) return false; // Ordinary matches retain current-host-only transfer.
+    const home = state.squads.find((squad) => squad.id === match.squad.id);
+    if (!home || home.archivedAt !== null || home.suspendedAt != null ||
+        !home.memberIds.includes(state.currentUserId)) return false;
+    const role = mockSquadRole(home, state.currentUserId);
+    return role === "owner" || role === "manager";
+  }
+
   function memberSideIds(match: MatchDetail, userId: string): string[] {
     return state.squads.flatMap((squad) =>
       (squad.id === match.squad.id || squad.id === match.awaySquad?.id) &&
@@ -1369,13 +1379,37 @@ export function createMockApi(
 
     async transferHost(matchId, input) {
       const match = findMatch(matchId);
-      if (match.hostId !== state.currentUserId) {
-        throw new ApiClientError("forbidden", "Only the current host can transfer this match");
+      if (!canInitiateHostTransfer(match)) {
+        throw new ApiClientError("forbidden", "Only the current host or a home controller can transfer this match");
       }
-      const rosterPlayer = currentRosterPlayer(match);
+      if (match.status === "cancelled") {
+        throw new ApiClientError("match_cancelled", "This match was cancelled");
+      }
+      if (!acceptsMatchActions(match.status) ||
+          isPastScheduledEnd(state.now, new Date(match.kickoffAt), match.durationMin)) {
+        throw new ApiClientError("rsvp_closed", "RSVPs are closed");
+      }
+      const currentHostId = match.hostId;
+      const rosterPlayer = match.players.find((player) => player.userId === currentHostId);
+      const rosterSquadId = resolveRosterSide(match, rosterPlayer?.squadId ?? undefined,
+        rosterPlayer?.squadId ? [rosterPlayer.squadId]
+          : [...new Set([...memberSideIds(match, currentHostId), match.squad.id])], "not_found");
       if (rosterPlayer) {
         rosterPlayer.rsvp = "out";
         rosterPlayer.rsvpAt = state.now.toISOString();
+        if (rosterPlayer.squadId == null && rosterSquadId !== null) rosterPlayer.squadId = rosterSquadId;
+      } else {
+        const player = state.players.find((candidate) => candidate.id === currentHostId);
+        if (!player) throw new ApiClientError("unauthorized", "No current host player");
+        match.players.push({
+          id: createId(), userId: currentHostId, displayName: footballDisplayName(player),
+          avatarUrl: player.avatarUrl, rsvp: "out", rsvpAt: state.now.toISOString(),
+          source: "app", isVerified: true, squadId: rosterSquadId, checkedInAt: null,
+          attendance: "unknown", team: null, lineupSlot: null, badge: player.badge,
+        });
+      }
+      for (const role of match.roles) {
+        if (role.claimedBy?.id === currentHostId) role.claimedBy = null;
       }
       passHost(match, input.nomineeId);
       return updated(match);
