@@ -11,6 +11,12 @@ import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { lineupMarkerCoordinates, type LineupMarker } from '@campus-ball/shared/lineup';
 import { GhostJersey, PlayerJersey } from '@/components/lineup/jersey';
+import {
+  LineupMarkerContent,
+  compactLineupName,
+  compactPreferredPosition,
+  markerLabel,
+} from '@/components/lineup/marker-content';
 import { TEAM_COLOUR_STYLE } from '@/components/lineup/team-colours';
 import { useLineupDragGesture } from '@/components/lineup/use-lineup-drag-gesture';
 import { useThemePreference } from '@/providers/theme-preference-provider';
@@ -40,18 +46,6 @@ export function formationDensity(playerCount: number): FormationDensity {
   if (playerCount <= 8) return 'roomy';
   if (playerCount >= 18) return 'dense';
   return 'standard';
-}
-
-export function compactLineupName(displayName: string): string {
-  const parts = displayName.trim().split(/\s+/).filter(Boolean);
-  if (parts.length < 2) return parts[0] ?? 'Player';
-  const first = parts[0] ?? 'Player';
-  const last = parts.at(-1);
-  return last ? `${first} ${last.slice(0, 1).toUpperCase()}.` : first;
-}
-
-export function compactPreferredPosition(position: Position | null): string {
-  return position?.toUpperCase() ?? 'NO PREF';
 }
 
 export function FormationPitch({
@@ -178,7 +172,7 @@ function PlayerMarker({
     <GestureDetector gesture={dragGesture}>
       <Pressable
         accessibilityRole={interaction ? 'button' : undefined}
-        accessibilityLabel={`${compactLineupName(player.displayName)}, rating ${player.rating ?? START_RATING}, prefers ${preferredPosition ?? 'no position'}${isViewer ? ', you' : ''}`}
+        accessibilityLabel={markerLabel(player, isViewer)}
         accessibilityHint={interaction ? 'Press and hold, then drag left or right for precise placement; or tap and then tap a position to append.' : undefined}
         accessibilityState={interaction ? { selected: interaction.selected } : undefined}
         onPress={interaction?.onPress}
@@ -190,19 +184,12 @@ function PlayerMarker({
           interaction?.dragging && styles.markerDragging,
           Platform.OS === 'web' && interaction && ({ touchAction: 'none' } as never),
         ]}>
-        <View style={[styles.markerContent, markerContentStyle[density]]}>
-          <View style={styles.jerseyWrap}>
-            <PlayerJersey colour={teamColours[player.team]} number={player.jerseyNo} />
-            {isViewer && (
-              <View accessibilityLabel="You" style={styles.viewerMark}>
-                <ThemedText style={styles.viewerStar}>★</ThemedText>
-              </View>
-            )}
-          </View>
-          <ThemedText style={styles.positionLabel}>{preferredLabel}</ThemedText>
-          <ThemedText style={styles.ratingText}>{player.rating ?? START_RATING}</ThemedText>
-          <ThemedText numberOfLines={1} style={styles.playerName}>{compactLineupName(player.displayName)}</ThemedText>
-        </View>
+        <LineupMarkerContent
+          player={player}
+          colour={teamColours[player.team]}
+          isViewer={isViewer}
+          density={density}
+        />
       </Pressable>
     </GestureDetector>
   );
@@ -238,6 +225,7 @@ const markerContentStyle = StyleSheet.create({
  * keeps it legible at this size.
  */
 export { GhostJersey, PlayerJersey };
+export { compactLineupName, compactPreferredPosition };
 
 function PitchMarkings() {
   return (

@@ -18,6 +18,7 @@ import { BackButton } from '@/components/ui/back-button';
 import { Screen } from '@/components/ui/screen';
 import { Radius, Spacing } from '@/constants/theme';
 import { useMatch } from '@/hooks/use-match';
+import { editablePlayers, editableTeams } from '@/view-models/lineup-view';
 import { lineupEditorLabel } from '@/lib/lineup-label';
 import { useTheme } from '@/hooks/use-theme';
 import { loadFailureMessage } from '@/view-models/load-failure';
@@ -188,7 +189,19 @@ export default function LineupEditorScreen() {
     if (match && teamColours === null) setTeamColours(match.lineup.teamColours);
   }, [assignments, match, teamColours]);
 
-  const eligible = useMemo(() => match?.players.filter(countsAsConfirmed) ?? [], [match]);
+  /**
+   * Owner review 4. In a squad match a player's side is fixed by their persisted squad, and the
+   * server refuses a cross-side move outright — so the editor offers one side's bands and one
+   * squad's players, rather than advertising a drop that can only fail.
+   */
+  const editable = useMemo(
+    () => (match ? editableTeams(match, viewerId) : ['a', 'b'] as ('a' | 'b')[]),
+    [match, viewerId],
+  );
+  const eligible = useMemo(
+    () => (match ? editablePlayers(match, viewerId).filter(countsAsConfirmed) : []),
+    [match, viewerId],
+  );
   const assignedIds = useMemo(() => new Set(assignments?.map((assignment) => assignment.playerId) ?? []), [assignments]);
   const unassigned = eligible.filter((player) => !assignedIds.has(player.id));
   const complete = eligible.length > 0 && unassigned.length === 0;
@@ -515,7 +528,7 @@ export default function LineupEditorScreen() {
                 style={StyleSheet.absoluteFill}
               />
             )}
-            {pitchZoneLayout.map(({ target, top, height }) => {
+            {pitchZoneLayout.filter(({ target }) => editable.includes(target.team)).map(({ target, top, height }) => {
               const key = lineupTargetKey(target);
               const active = draggingPlayerId !== null && hoveredTargetKey === key;
               return (

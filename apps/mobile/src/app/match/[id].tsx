@@ -330,6 +330,7 @@ export default function MatchDetailScreen() {
               ? match.squad.name
               : match.awaySquad?.name ?? match.squad.name}
             colour={match.lineup.teamColours.a}
+            viewerId={viewerId}
           />
         ) : (
           <FormationPitch

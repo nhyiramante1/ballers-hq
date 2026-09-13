@@ -2,7 +2,7 @@ import type { MatchPlayer, TeamColour } from '@campus-ball/shared/contract';
 import { lineupMarkerCoordinates, type LineupMarker } from '@campus-ball/shared/lineup';
 import { StyleSheet, View } from 'react-native';
 
-import { PlayerJersey } from '@/components/lineup/jersey';
+import { LineupMarkerContent, markerLabel } from '@/components/lineup/marker-content';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { angledPoint, ownHalfAcrossPitch } from '@/view-models/angled-pitch';
@@ -25,11 +25,14 @@ export function AngledFormationPitch({
   players,
   squadName,
   colour,
+  viewerId = null,
 }: {
   players: MatchPlayer[];
   squadName: string;
   /** The squad's shirt colour, so this pitch dresses players exactly as the flat one does. */
   colour: TeamColour;
+  /** So the viewer's own marker carries the same star it carries on the flat pitch. */
+  viewerId?: string | null;
 }) {
   const assigned = players.filter(
     (
@@ -74,24 +77,26 @@ export function AngledFormationPitch({
           return (
             <View
               key={player.id}
+              accessibilityLabel={markerLabel(player, player.userId !== null && player.userId === viewerId)}
               style={[
                 styles.marker,
                 {
                   left: `${point.xPercent}%`,
                   top: `${point.yPercent}%`,
-                  transform: [{ translateX: -36 }, { translateY: -22 }, { scale: point.scale }],
+                  transform: [{ translateX: -36 }, { translateY: -25 }, { scale: point.scale }],
                 },
               ]}>
               {/*
-                The real shirt, not a drawn box. The owner read the old rounded rectangle as a
-                square, and a second piece of jersey artwork would drift from the first anyway.
+                **The flat pitch's own player template, not a second one — the owner's remedy.**
+                It had drawn a shirt and an upper-cased first name, losing the rating, the position
+                and the name's real casing. Sharing the template means a change to how a player is
+                drawn reaches both pitches at once.
               */}
-              <View style={styles.shirt}>
-                <PlayerJersey colour={colour} number={player.jerseyNo ?? null} />
-              </View>
-              <ThemedText type="caption" numberOfLines={1} style={styles.markerName}>
-                {player.displayName.split(' ')[0]}
-              </ThemedText>
+              <LineupMarkerContent
+                player={player}
+                colour={colour}
+                isViewer={player.userId !== null && player.userId === viewerId}
+              />
             </View>
           );
         })}
@@ -187,19 +192,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: LINE,
   },
-  marker: { position: 'absolute', width: 72, alignItems: 'center', gap: 2 },
-  shirt: { width: 38, height: 33, alignItems: 'center', justifyContent: 'center' },
-  shirtNumber: {
-    color: '#11261a',
-    fontWeight: '700',
-    fontSize: 10,
-    lineHeight: 12,
-  },
-  markerName: {
-    color: '#ffffff',
-    fontSize: 11,
-    lineHeight: 14,
-    textAlign: 'center',
-  },
+  marker: { position: 'absolute', width: 72, height: 50 },
   caption: { paddingTop: Spacing.two },
 });

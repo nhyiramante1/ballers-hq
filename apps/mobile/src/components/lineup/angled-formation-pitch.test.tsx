@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('expo-image', () => ({ Image: 'img' }));
 
 import { AngledFormationPitch } from './angled-formation-pitch';
-import { PlayerJersey } from './jersey';
+import { LineupMarkerContent } from './marker-content';
 
 type TestElement = ReactElement<Record<string, unknown> & { children?: unknown }>;
 
@@ -114,11 +114,11 @@ describe('AngledFormationPitch', () => {
    * The owner read the old drawn rectangle as a square rather than a shirt. The marker now uses
    * the same artwork a placed player wears, so the two drawings cannot drift apart.
    */
-  it('dresses every player in the squad’s own shirt, not a drawn box', () => {
+  it('renders the flat pitch’s own player template rather than a second one', () => {
     const output = AngledFormationPitch({ players: lineup, squadName: 'Riverside FC', colour: 'green' });
-    const jerseys = walk(output).filter((element) => element.type === PlayerJersey);
-    expect(jerseys).toHaveLength(4);
-    expect(jerseys.every((jersey) => jersey.props.colour === 'green')).toBe(true);
+    const markers = walk(output).filter((element) => element.type === LineupMarkerContent);
+    expect(markers).toHaveLength(4);
+    expect(markers.every((marker) => marker.props.colour === 'green')).toBe(true);
   });
 
   it('says whose lineup this is and that the other squad is missing', () => {

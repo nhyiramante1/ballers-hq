@@ -1,7 +1,7 @@
 import type { MatchPlayer } from '@campus-ball/shared/contract';
 import { describe, expect, it } from 'vitest';
 
-import { lineupView, ownSidePlayers, viewedSquadId } from './lineup-view';
+import { editablePlayers, editableTeams, lineupView, ownSidePlayers, viewedSquadId } from './lineup-view';
 
 const HOME = 'squad-home';
 const AWAY = 'squad-away';
@@ -139,5 +139,42 @@ describe('lineupView', () => {
       ],
     };
     expect(ownSidePlayers(match, 'viewer').map((row) => row.id)).toEqual(['p1', 'p3']);
+  });
+});
+
+describe('editableTeams', () => {
+  const squadMatch = {
+    squad: { id: HOME, name: 'Home FC' },
+    awaySquad: { id: AWAY, name: 'Away FC' },
+    players: [
+      player({ id: 'h1', squadId: HOME, userId: 'h1' }),
+      player({ id: 'a1', squadId: AWAY, userId: 'a1' }),
+    ],
+    viewer: VIEWER,
+  };
+
+  it('leaves an ordinary match owning both teams', () => {
+    const ordinary = { ...squadMatch, awaySquad: null };
+    expect(editableTeams(ordinary, 'h1')).toEqual(['a', 'b']);
+    expect(editablePlayers(ordinary, 'h1')).toHaveLength(2);
+  });
+
+  /**
+   * The owner's report, and the server has always refused it: slice 3 raises `lineup_conflict`
+   * for a cross-side move, so the editor was offering a drop that could only fail.
+   */
+  it('gives a squad match exactly one editable side, the viewer’s own', () => {
+    expect(editableTeams(squadMatch, 'h1')).toEqual(['a']);
+    expect(editableTeams(squadMatch, 'a1')).toEqual(['b']);
+  });
+
+  it('offers only the viewer’s own squad as placeable players', () => {
+    expect(editablePlayers(squadMatch, 'h1').map((row) => row.id)).toEqual(['h1']);
+    expect(editablePlayers(squadMatch, 'a1').map((row) => row.id)).toEqual(['a1']);
+  });
+
+  it('reads the away side from answer authority when the viewer has no row yet', () => {
+    const noRow = { ...squadMatch, viewer: { canRespondForAwaySquad: true } };
+    expect(editableTeams(noRow, 'stranger')).toEqual(['b']);
   });
 });
