@@ -20,6 +20,7 @@ import { Section } from '@/components/ui/section';
 import { Screen } from '@/components/ui/screen';
 import { StatusPill } from '@/components/ui/status-pill';
 import { Spacing } from '@/constants/theme';
+import { invitationBanner, viewerSquadName } from '@/view-models/invitation-banner';
 import { lineupView, ownSidePlayers, viewedSquadId } from '@/view-models/lineup-view';
 import { matchTitle, venueNeedsSaying } from '@/view-models/match-title';
 import { useMatch } from '@/hooks/use-match';
@@ -202,7 +203,9 @@ export default function MatchDetailScreen() {
   const awaySquad = match.awaySquad ?? null;
   const whenLabel = live ? countdownLabel(match.kickoffAt, now) : playedOnLabel(match.kickoffAt, match.squad.timezone);
   const invitation = match.opponentResponse ?? null;
-  const mayAnswer = match.viewer.canRespondForAwaySquad === true && invitation?.status === 'pending';
+  const banner = invitation === null ? null : invitationBanner(match, invitation.status, viewerId);
+  /** Which of the two named squads is the viewer's. The title says both and neither is marked. */
+  const mySquadName = viewerSquadName(match, viewerId);
 
   return (
     <Screen pinnedHeader={pinnedHeader}>
@@ -218,22 +221,23 @@ export default function MatchDetailScreen() {
         <ThemedText themeColor="textSecondary">
           {venueNeedsSaying(match) ? `${match.venue.name} · ${whenLabel}` : whenLabel}
         </ThemedText>
+        {/*
+          **Owner:** *"I can't tell it was riverside rovers or riverside fc — the page should say
+          so."* A title of `A vs B` names both squads and marks neither as yours, and every sentence
+          below depends on knowing which one you are.
+        */}
+        {mySquadName !== null && venueNeedsSaying(match) && (
+          <ThemedText type="caption" themeColor="primary">You are {mySquadName}</ThemedText>
+        )}
       </View>
 
       {awaySquad !== null && invitation !== null && (
         <View style={[styles.invitation, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
-          <ThemedText type="caption" themeColor={invitation.status === 'declined' ? 'warning' : 'primary'}>
-            {invitation.status === 'pending' ? 'AWAITING THEIR ANSWER'
-              : invitation.status === 'accepted' ? 'CHALLENGE ACCEPTED' : 'CHALLENGE DECLINED'}
+          <ThemedText type="caption" themeColor={banner?.isWarning ? 'warning' : 'primary'}>
+            {banner?.heading}
           </ThemedText>
-          <ThemedText themeColor="textSecondary">
-            {invitation.status === 'pending'
-              ? `${awaySquad.name} has not answered yet. Your squad can keep filling meanwhile — the match cannot lock until they accept.`
-              : invitation.status === 'accepted'
-                ? `${awaySquad.name} are in. Each squad locks on its own number.`
-                : `${awaySquad.name} said no. You can convert this to an in-squad match or cancel it.`}
-          </ThemedText>
-          {mayAnswer && (
+          <ThemedText themeColor="textSecondary">{banner?.body}</ThemedText>
+          {banner?.showsAnswer === true && (
             <View style={styles.invitationActions}>
               <ActionButton
                 label={responding ? 'Answering…' : 'Accept'}

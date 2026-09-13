@@ -696,7 +696,7 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
   const primarySquad = state.squads[0];
   // Review-only expansion: reuse existing accounts; the deterministic base stays unchanged.
   const opponents = [
-    ["Riverside Rovers", "riverside-rovers", 6],
+    ["Knollcrest United", "knollcrest-united", 6],
     ["Northgate Athletic", "northgate-athletic", 8],
     ["Lakeshore FC", "lakeshore-fc", 10],
   ] as const;

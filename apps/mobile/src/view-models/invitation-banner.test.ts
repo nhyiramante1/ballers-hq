@@ -1,0 +1,107 @@
+import type { MatchPlayer } from '@campus-ball/shared/contract';
+import { describe, expect, it } from 'vitest';
+
+import { invitationBanner, invitationSide, viewerSquadName } from './invitation-banner';
+
+const HOME = { id: 'squad-home', name: 'Riverside FC' };
+const AWAY = { id: 'squad-away', name: 'Knollcrest United' };
+
+function player(id: string, squadId: string | null): MatchPlayer {
+  return {
+    id,
+    squadId,
+    userId: id,
+    displayName: 'Player',
+    avatarUrl: null,
+    rsvp: 'in',
+    rsvpAt: '2026-09-13T10:00:00.000Z',
+    source: 'app',
+    isVerified: true,
+    checkedInAt: null,
+    attendance: 'unknown',
+    team: null,
+    lineupSlot: null,
+    badge: 'new',
+  };
+}
+
+const challenge = (over: Partial<{ canRespondForAwaySquad: boolean; players: MatchPlayer[] }> = {}) => ({
+  squad: HOME,
+  awaySquad: AWAY,
+  players: over.players ?? [player('caller', HOME.id), player('invited', AWAY.id)],
+  viewer: { canRespondForAwaySquad: over.canRespondForAwaySquad ?? false },
+});
+
+describe('invitationSide', () => {
+  it('reads the away side from answer authority before any roster row', () => {
+    const match = { ...challenge({ canRespondForAwaySquad: true }), players: [] };
+    expect(invitationSide(match, 'nobody')).toBe('away');
+  });
+
+  it('falls back to the roster row when no authority is granted', () => {
+    expect(invitationSide(challenge(), 'caller')).toBe('home');
+    expect(invitationSide(challenge(), 'invited')).toBe('away');
+  });
+
+  it('treats someone on neither squad as an onlooker', () => {
+    expect(invitationSide(challenge(), 'stranger')).toBe('onlooker');
+    expect(viewerSquadName(challenge(), 'stranger')).toBeNull();
+  });
+
+  it('names the viewer their own squad, which the title alone does not', () => {
+    expect(viewerSquadName(challenge(), 'caller')).toBe('Riverside FC');
+    expect(viewerSquadName(challenge(), 'invited')).toBe('Knollcrest United');
+  });
+});
+
+describe('invitationBanner', () => {
+  /**
+   * The reported defect: the invited squad was shown the caller's sentence. It named its own squad
+   * as the one that had not answered, directly above an Accept button.
+   */
+  it('never tells the invited squad that it is waiting on itself', () => {
+    const match = challenge({ canRespondForAwaySquad: true });
+    const banner = invitationBanner(match, 'pending', 'invited');
+    expect(banner.body).not.toContain('Knollcrest United have not answered');
+    expect(banner.body).toContain('Riverside FC challenged you');
+    expect(banner.showsAnswer).toBe(true);
+  });
+
+  it('tells the caller who they are waiting on, and offers them nothing to answer', () => {
+    const banner = invitationBanner(challenge(), 'pending', 'caller');
+    expect(banner.heading).toBe('AWAITING THEIR ANSWER');
+    expect(banner.body).toContain('Knollcrest United have not answered yet');
+    expect(banner.showsAnswer).toBe(false);
+  });
+
+  /**
+   * The owner's question — "what does the accept on my screen do since I would have called the
+   * match" — is answered by there being no accept on the caller's screen at all.
+   */
+  it('offers the answer to nobody but the invited squad', () => {
+    expect(invitationBanner(challenge(), 'pending', 'caller').showsAnswer).toBe(false);
+    expect(invitationBanner(challenge(), 'pending', 'stranger').showsAnswer).toBe(false);
+    const onlooker = invitationBanner(challenge(), 'pending', 'stranger');
+    expect(onlooker.body).toBe('Knollcrest United have not answered Riverside FC yet.');
+  });
+
+  it('withdraws the answer once it has been given', () => {
+    const match = challenge({ canRespondForAwaySquad: true });
+    expect(invitationBanner(match, 'accepted', 'invited').showsAnswer).toBe(false);
+    expect(invitationBanner(match, 'declined', 'invited').showsAnswer).toBe(false);
+  });
+
+  it('speaks to each side in its own voice once answered', () => {
+    const match = challenge({ canRespondForAwaySquad: true });
+    expect(invitationBanner(match, 'accepted', 'invited').body).toContain('You are in against Riverside FC');
+    expect(invitationBanner(challenge(), 'accepted', 'caller').body).toContain('Knollcrest United are in');
+    expect(invitationBanner(match, 'declined', 'invited').body).toContain('You said no');
+    expect(invitationBanner(challenge(), 'declined', 'caller').body).toContain('Knollcrest United said no');
+  });
+
+  it('marks only a decline as a warning', () => {
+    expect(invitationBanner(challenge(), 'pending', 'caller').isWarning).toBe(false);
+    expect(invitationBanner(challenge(), 'accepted', 'caller').isWarning).toBe(false);
+    expect(invitationBanner(challenge(), 'declined', 'caller').isWarning).toBe(true);
+  });
+});

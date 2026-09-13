@@ -4,7 +4,7 @@ Codex New, Sol Medium. Owner dispatch: main `9cbbd45`. Branch starts from settle
 feature `07b0ad6`, not held Slice 3, and changes mock fixtures/tests only.
 
 The running review fixture now has five public squads: the existing two plus
-Riverside Rovers, Northgate Athletic and Lakeshore FC. Each new squad reuses existing
+Knollcrest United, Northgate Athletic and Lakeshore FC. Each new squad reuses existing
 demo accounts, has an existing owner/member graph and a crest. Searches for those
 three names each produce a real selectable opponent.
 
