@@ -4,18 +4,13 @@ import type { ReactNode } from 'react';
 import { Image } from 'expo-image';
 import turfDark from '@/assets/images/pitch-turf-dark.webp';
 import turfLight from '@/assets/images/pitch-turf-light.webp';
-import jerseyBlack from '@/assets/images/jersey/black.webp';
-import jerseyBlue from '@/assets/images/jersey/blue.webp';
-import jerseyGreen from '@/assets/images/jersey/green.webp';
-import jerseyRed from '@/assets/images/jersey/red.webp';
-import jerseyWhite from '@/assets/images/jersey/white.webp';
-import jerseyYellow from '@/assets/images/jersey/yellow.webp';
 import { Platform, Pressable, StyleSheet, View, type DimensionValue } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { lineupMarkerCoordinates, type LineupMarker } from '@campus-ball/shared/lineup';
+import { GhostJersey, PlayerJersey } from '@/components/lineup/jersey';
 import { TEAM_COLOUR_STYLE } from '@/components/lineup/team-colours';
 import { useLineupDragGesture } from '@/components/lineup/use-lineup-drag-gesture';
 import { useThemePreference } from '@/providers/theme-preference-provider';
@@ -197,7 +192,7 @@ function PlayerMarker({
         ]}>
         <View style={[styles.markerContent, markerContentStyle[density]]}>
           <View style={styles.jerseyWrap}>
-            <Jersey colour={teamColours[player.team]} number={player.jerseyNo} />
+            <PlayerJersey colour={teamColours[player.team]} number={player.jerseyNo} />
             {isViewer && (
               <View accessibilityLabel="You" style={styles.viewerMark}>
                 <ThemedText style={styles.viewerStar}>★</ThemedText>
@@ -242,35 +237,7 @@ const markerContentStyle = StyleSheet.create({
  * The number stays live text on top: it is data, it changes per player, and vector type is what
  * keeps it legible at this size.
  */
-const JERSEY_ART: Record<TeamColours[Team], unknown> = {
-  green: jerseyGreen,
-  white: jerseyWhite,
-  blue: jerseyBlue,
-  red: jerseyRed,
-  yellow: jerseyYellow,
-  black: jerseyBlack,
-};
-
-/**
- * **The empty shirt a drop zone shows — CV-184.** Exported from here, rather than redrawn in the
- * editor, so the promised shirt and the placed one are the same artwork. Opacity and the outline
- * are the caller's: this only guarantees the shape and the team's colour are right.
- */
-export function GhostJersey({ colour }: { colour: TeamColours[Team] }) {
-  return <Image source={JERSEY_ART[colour] as never} style={styles.jerseyArt} contentFit="contain" />;
-}
-
-function Jersey({ colour, number }: { colour: TeamColours[Team]; number?: number | null }) {
-  const colours = TEAM_COLOUR_STYLE[colour];
-  return (
-    <View aria-hidden style={styles.jersey}>
-      <Image source={JERSEY_ART[colour] as never} style={styles.jerseyArt} contentFit="contain" />
-      {number !== null && number !== undefined && (
-        <ThemedText style={[styles.jerseyNumber, { color: colours.number }]}>{number}</ThemedText>
-      )}
-    </View>
-  );
-}
+export { GhostJersey, PlayerJersey };
 
 function PitchMarkings() {
   return (

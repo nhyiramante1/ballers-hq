@@ -285,3 +285,49 @@ describe('editorDropSlot — drag identity outranks a stale tap selection', () =
     })).toBeNull();
   });
 });
+
+describe('one goalkeeper per team', () => {
+  const GK_A = { team: 'a', position: 'gk' } as const;
+
+  const roster = [
+    { playerId: 'keeper', team: 'a', slot: { position: 'gk', ordinal: 1 } },
+    { playerId: 'defender', team: 'a', slot: { position: 'def', ordinal: 1 } },
+    { playerId: 'their-keeper', team: 'b', slot: { position: 'gk', ordinal: 1 } },
+  ] satisfies LineupAssignment[];
+
+  /**
+   * The owner's standing bug: `lineupSlots` has always generated exactly one `gk` per team, so the
+   * balancer could not produce two — only a hand-placed drop could, because placement enforced no
+   * capacity at all.
+   */
+  it('never leaves two players in one goal', () => {
+    const placed = placeLineupPlayer(roster, 'defender', GK_A);
+    const keepers = placed.filter((entry) => entry.team === 'a' && entry.slot.position === 'gk');
+    expect(keepers).toHaveLength(1);
+    expect(keepers[0]?.playerId).toBe('defender');
+  });
+
+  it('returns the displaced keeper to the pool rather than refusing the drop', () => {
+    const placed = placeLineupPlayer(roster, 'defender', GK_A);
+    expect(placed.some((entry) => entry.playerId === 'keeper')).toBe(false);
+  });
+
+  it('leaves the other team’s keeper alone', () => {
+    const placed = placeLineupPlayer(roster, 'defender', GK_A);
+    expect(placed.filter((entry) => entry.team === 'b' && entry.slot.position === 'gk'))
+      .toHaveLength(1);
+  });
+
+  it('does not evict the keeper when they are re-placed into their own goal', () => {
+    const placed = placeLineupPlayer(roster, 'keeper', GK_A);
+    expect(placed.filter((entry) => entry.team === 'a' && entry.slot.position === 'gk'))
+      .toHaveLength(1);
+    expect(placed.some((entry) => entry.playerId === 'keeper')).toBe(true);
+  });
+
+  it('still lets outfield lines hold several players, which scale with the squad', () => {
+    const placed = placeLineupPlayer(roster, 'keeper', { team: 'a', position: 'def' });
+    expect(placed.filter((entry) => entry.team === 'a' && entry.slot.position === 'def'))
+      .toHaveLength(2);
+  });
+});

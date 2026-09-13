@@ -1,7 +1,8 @@
-import type { MatchPlayer } from '@campus-ball/shared/contract';
+import type { MatchPlayer, TeamColour } from '@campus-ball/shared/contract';
 import { lineupMarkerCoordinates, type LineupMarker } from '@campus-ball/shared/lineup';
 import { StyleSheet, View } from 'react-native';
 
+import { PlayerJersey } from '@/components/lineup/jersey';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { angledPoint, ownHalfAcrossPitch } from '@/view-models/angled-pitch';
@@ -23,9 +24,12 @@ import { angledPoint, ownHalfAcrossPitch } from '@/view-models/angled-pitch';
 export function AngledFormationPitch({
   players,
   squadName,
+  colour,
 }: {
   players: MatchPlayer[];
   squadName: string;
+  /** The squad's shirt colour, so this pitch dresses players exactly as the flat one does. */
+  colour: TeamColour;
 }) {
   const assigned = players.filter(
     (
@@ -78,15 +82,12 @@ export function AngledFormationPitch({
                   transform: [{ translateX: -36 }, { translateY: -22 }, { scale: point.scale }],
                 },
               ]}>
+              {/*
+                The real shirt, not a drawn box. The owner read the old rounded rectangle as a
+                square, and a second piece of jersey artwork would drift from the first anyway.
+              */}
               <View style={styles.shirt}>
-                {/*
-                  Not the ordinal. It counts within one position line, so a four-a-side lineup
-                  would show four shirts all reading "1". The flat pitch names the line instead,
-                  and this view says the same word so both drawings speak one language.
-                */}
-                <ThemedText type="caption" style={styles.shirtNumber}>
-                  {player.lineupSlot.position.toUpperCase()}
-                </ThemedText>
+                <PlayerJersey colour={colour} number={player.jerseyNo ?? null} />
               </View>
               <ThemedText type="caption" numberOfLines={1} style={styles.markerName}>
                 {player.displayName.split(' ')[0]}
@@ -179,14 +180,7 @@ const styles = StyleSheet.create({
     borderColor: LINE,
   },
   marker: { position: 'absolute', width: 72, alignItems: 'center', gap: 2 },
-  shirt: {
-    width: 30,
-    height: 30,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255,255,255,0.92)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  shirt: { width: 38, height: 33, alignItems: 'center', justifyContent: 'center' },
   shirtNumber: {
     color: '#11261a',
     fontWeight: '700',

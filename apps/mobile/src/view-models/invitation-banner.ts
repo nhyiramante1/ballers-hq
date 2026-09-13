@@ -1,3 +1,4 @@
+import type { MatchStatus } from '@campus-ball/shared';
 import type { MatchPlayer } from '@campus-ball/shared/contract';
 
 /**
@@ -52,6 +53,17 @@ export type InvitationBanner = {
   showsAnswer: boolean;
   isWarning: boolean;
 };
+
+/**
+ * **A challenge stops being news once the match is over — owner-reported.**
+ *
+ * A completed match against Northgate still read *"CHALLENGE ACCEPTED — Northgate Athletic are in.
+ * Each squad locks on its own number."* Nothing locks any more; the recap and the ratings are what
+ * the screen is for by then. The title still names both squads, so nothing is lost by going quiet.
+ */
+export function invitationBannerApplies(matchStatus: MatchStatus): boolean {
+  return matchStatus !== 'completed' && matchStatus !== 'settled' && matchStatus !== 'cancelled';
+}
 
 export function invitationBanner(
   match: BanneredMatch,

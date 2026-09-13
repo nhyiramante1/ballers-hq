@@ -160,6 +160,30 @@ export function placeLineupPlayer(
   targetRow.splice(insertAt, 0, placed);
   targetRow.forEach((assignment, index) => { assignment.slot.ordinal = index + 1; });
   next.push(placed);
+
+  /**
+   * **A team has one goalkeeper — owner-reported, and standing since manual placement shipped.**
+   *
+   * *"for some reason I can drop two players in the goalkeeper position; that should not be the
+   * case."* `lineupSlots` has always generated exactly one `gk` per team, so the balancer could
+   * never produce two; **only a hand-placed drop could, because placement enforced no capacity at
+   * all.** Every other line genuinely scales with the squad, so `gk` is the only cap here.
+   *
+   * **The player already in goal returns to the pool rather than the drop being refused.** A
+   * refusal mid-drag says no and explains nothing, and the editor lists unassigned players right
+   * below the pitch, so the displaced keeper is visible and one tap from being placed again.
+   */
+  if (target.position === 'gk') {
+    const displaced = next.filter((assignment) =>
+      assignment.team === target.team
+      && assignment.slot.position === 'gk'
+      && assignment.playerId !== playerId);
+    if (displaced.length > 0) {
+      const evicted = new Set(displaced.map((assignment) => assignment.playerId));
+      return normalizeLineupAssignments(next.filter((assignment) => !evicted.has(assignment.playerId)));
+    }
+  }
+
   return normalizeLineupAssignments(next);
 }
 

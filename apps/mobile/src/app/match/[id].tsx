@@ -20,7 +20,7 @@ import { Section } from '@/components/ui/section';
 import { Screen } from '@/components/ui/screen';
 import { StatusPill } from '@/components/ui/status-pill';
 import { Spacing } from '@/constants/theme';
-import { invitationBanner, viewerSquadName } from '@/view-models/invitation-banner';
+import { invitationBanner, invitationBannerApplies, viewerSquadName } from '@/view-models/invitation-banner';
 import { lineupView, ownSidePlayers, viewedSquadId } from '@/view-models/lineup-view';
 import { matchTitle, venueNeedsSaying } from '@/view-models/match-title';
 import { useMatch } from '@/hooks/use-match';
@@ -203,7 +203,9 @@ export default function MatchDetailScreen() {
   const awaySquad = match.awaySquad ?? null;
   const whenLabel = live ? countdownLabel(match.kickoffAt, now) : playedOnLabel(match.kickoffAt, match.squad.timezone);
   const invitation = match.opponentResponse ?? null;
-  const banner = invitation === null ? null : invitationBanner(match, invitation.status, viewerId);
+  const banner = invitation === null || !invitationBannerApplies(match.status)
+    ? null
+    : invitationBanner(match, invitation.status, viewerId);
   /** Which of the two named squads is the viewer's. The title says both and neither is marked. */
   const mySquadName = viewerSquadName(match, viewerId);
 
@@ -231,7 +233,7 @@ export default function MatchDetailScreen() {
         )}
       </View>
 
-      {awaySquad !== null && invitation !== null && (
+      {awaySquad !== null && banner !== null && (
         <View style={[styles.invitation, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
           <ThemedText type="caption" themeColor={banner?.isWarning ? 'warning' : 'primary'}>
             {banner?.heading}
@@ -252,7 +254,7 @@ export default function MatchDetailScreen() {
               />
             </View>
           )}
-          {invitation.status === 'declined' && match.viewer.canConvertToInSquad === true && (
+          {invitation?.status === 'declined' && match.viewer.canConvertToInSquad === true && (
             <View style={styles.convert}>
               <ThemedText type="caption" themeColor="textSecondary">
                 Keep the match for your own squad — pick how sides are made.
@@ -317,6 +319,7 @@ export default function MatchDetailScreen() {
             squadName={viewedSquadId(match, viewerId) === match.squad.id
               ? match.squad.name
               : match.awaySquad?.name ?? match.squad.name}
+            colour={match.lineup.teamColours.a}
           />
         ) : (
           <FormationPitch

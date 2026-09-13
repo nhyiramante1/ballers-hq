@@ -1,8 +1,15 @@
 import type { MatchPlayer } from '@campus-ball/shared/contract';
 import type { ReactElement } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+/**
+ * `expo-image` reads `__DEV__` at module load, which vitest does not define — the CN-15 wall. The
+ * angled pitch reaches it through `formation-pitch`, whose real jersey artwork it now shares.
+ */
+vi.mock('expo-image', () => ({ Image: 'img' }));
 
 import { AngledFormationPitch } from './angled-formation-pitch';
+import { PlayerJersey } from './jersey';
 
 type TestElement = ReactElement<Record<string, unknown> & { children?: unknown }>;
 
@@ -75,6 +82,7 @@ describe('AngledFormationPitch', () => {
     const output = AngledFormationPitch({
       players: [...lineup, player('p5', 'Unplaced Player', null)],
       squadName: 'Riverside FC',
+      colour: 'green',
     });
     expect(placements(output)).toHaveLength(4);
     expect(texts(output)).not.toContain('Unplaced');
@@ -86,7 +94,7 @@ describe('AngledFormationPitch', () => {
    * overlapped each other.
    */
   it('separates the formation lines down the pitch, keeper nearest', () => {
-    const output = AngledFormationPitch({ players: lineup, squadName: 'Riverside FC' });
+    const output = AngledFormationPitch({ players: lineup, squadName: 'Riverside FC', colour: 'green' });
     const tops = placements(output).map((entry) => Number.parseFloat(entry.top));
     expect(tops[0]).toBeGreaterThan(tops[3]!);
     for (let index = 1; index < tops.length; index += 1) {
@@ -95,23 +103,26 @@ describe('AngledFormationPitch', () => {
   });
 
   it('draws the far players smaller than the near ones', () => {
-    const output = AngledFormationPitch({ players: lineup, squadName: 'Riverside FC' });
+    const output = AngledFormationPitch({ players: lineup, squadName: 'Riverside FC', colour: 'green' });
     const scales = placements(output).map(
       (entry) => entry.transform.find((step) => 'scale' in step)?.scale ?? 0,
     );
     expect(scales[0]).toBeGreaterThan(scales[3]!);
   });
 
-  it('names the line rather than the ordinal, which repeats across lines', () => {
-    const output = AngledFormationPitch({ players: lineup, squadName: 'Riverside FC' });
-    const labels = texts(output);
-    expect(labels).toContain('GK');
-    expect(labels).toContain('FWD');
-    expect(labels).not.toContain('1');
+  /**
+   * The owner read the old drawn rectangle as a square rather than a shirt. The marker now uses
+   * the same artwork a placed player wears, so the two drawings cannot drift apart.
+   */
+  it('dresses every player in the squad’s own shirt, not a drawn box', () => {
+    const output = AngledFormationPitch({ players: lineup, squadName: 'Riverside FC', colour: 'green' });
+    const jerseys = walk(output).filter((element) => element.type === PlayerJersey);
+    expect(jerseys).toHaveLength(4);
+    expect(jerseys.every((jersey) => jersey.props.colour === 'green')).toBe(true);
   });
 
   it('says whose lineup this is and that the other squad is missing', () => {
-    const output = AngledFormationPitch({ players: lineup, squadName: 'Riverside FC' });
+    const output = AngledFormationPitch({ players: lineup, squadName: 'Riverside FC', colour: 'green' });
     expect(texts(output)).toContain('Riverside FC · the other squad has not shared theirs');
   });
 });
