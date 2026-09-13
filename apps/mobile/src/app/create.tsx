@@ -8,6 +8,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { SquadCrestMark } from '@/components/squad/squad-crest';
 import { SquadSelector } from '@/components/squad/squad-selector';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
@@ -308,6 +309,88 @@ export default function CreateMatchScreen() {
           />
         )}
       </Field>
+      {/*
+        **CV-185. Asked right after the squad, and given its own block — the owner's note.**
+
+        It was a pill row below the venue, which read as one more setting. It is not: it decides
+        whether this is the match this app has always called or a challenge, and everything below
+        changes meaning with it. So it sits where the answer is still cheap to change, directly under
+        the squad it is asked about, in a block big enough to be a decision.
+      */}
+      <Field label="Who are you playing" error={issues.awaySquadId}>
+        <View style={styles.opponentChoices}>
+          <OpponentChoice
+            title="Just us"
+            detail="Your squad, split into sides."
+            selected={!againstSquad}
+            onPress={() => { setAgainstSquad(false); setOpponent(null); }}
+          />
+          <OpponentChoice
+            title="Another squad"
+            detail="Challenge a squad. They pick their own side."
+            selected={againstSquad}
+            onPress={() => setAgainstSquad(true)}
+          />
+        </View>
+      </Field>
+
+      {againstSquad && (
+        <Field label="Opponent">
+          {opponent === null ? (
+            <>
+              <TextInput
+                style={fieldStyle}
+                placeholder="Search public squads"
+                placeholderTextColor={theme.textSecondary}
+                autoCorrect={false}
+                value={opponentQuery}
+                onChangeText={(text) => { void searchOpponents(text); }}
+              />
+              {opponentSearching && <ThemedText type="caption" themeColor="textSecondary">Searching…</ThemedText>}
+              {!opponentSearching && opponentQuery.trim().length >= 2 && opponentResults.length === 0 && (
+                <ThemedText type="caption" themeColor="textSecondary">
+                  No public squad by that name. Private squads do not appear here.
+                </ThemedText>
+              )}
+              {opponentResults.map((squad) => (
+                <Pressable
+                  key={squad.id}
+                  accessibilityRole="button"
+                  onPress={() => { setOpponent(squad); setOpponentResults([]); setOpponentQuery(''); }}
+                  style={[styles.venue, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
+                  <View style={styles.opponentRow}>
+                    <SquadCrestMark name={squad.name} crest={squad.crest} size={36} />
+                    <View style={styles.opponentCopy}>
+                      <ThemedText>{squad.name}</ThemedText>
+                      <ThemedText type="caption" themeColor="textSecondary">{squad.memberCount} members</ThemedText>
+                    </View>
+                  </View>
+                </Pressable>
+              ))}
+            </>
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setOpponent(null)}
+              style={[styles.venue, { borderColor: theme.primary, backgroundColor: theme.backgroundElement }]}>
+              <View style={styles.opponentRow}>
+                <SquadCrestMark name={opponent.name} crest={opponent.crest} size={36} />
+                <View style={styles.opponentCopy}>
+                  <ThemedText>{opponent.name}</ThemedText>
+                  <ThemedText type="caption" themeColor="textSecondary">
+                    {opponent.memberCount} members · tap to choose another
+                  </ThemedText>
+                </View>
+              </View>
+            </Pressable>
+          )}
+          {/* Said once, here, because it is the thing that makes a challenge different to call. */}
+          <ThemedText type="caption" themeColor="textSecondary">
+            They have to accept before the match can lock. Your squad can fill up meanwhile.
+          </ThemedText>
+        </Field>
+      )}
+
       <Field label="Venue" error={issues.venueId}>
         {venuesFailed ? (
           // Was a sentence saying "try again in a moment" with nothing to try it with —
@@ -352,73 +435,6 @@ export default function CreateMatchScreen() {
         `Local time` stays. It names the zone the value means — the squad's, not the phone's —
         which is worth saying precisely because a picker shows the device's own numbers.
       */}
-      {/*
-        **CV-185. The first question on the form, because it changes what the rest of it means.**
-
-        "Just us" is the match this app has always called. "Another squad" is a challenge: the sides
-        are the two squads, so the Teams control below disappears rather than greying out — there is
-        no decision left to offer.
-      */}
-      <Field label="Who are you playing" error={issues.awaySquadId}>
-        <View style={styles.options}>
-          <Choice
-            label="Just us"
-            selected={!againstSquad}
-            onPress={() => { setAgainstSquad(false); setOpponent(null); }}
-          />
-          <Choice label="Another squad" selected={againstSquad} onPress={() => setAgainstSquad(true)} />
-        </View>
-      </Field>
-
-      {againstSquad && (
-        <Field label="Opponent">
-          {opponent === null ? (
-            <>
-              <TextInput
-                style={fieldStyle}
-                placeholder="Search public squads"
-                placeholderTextColor={theme.textSecondary}
-                autoCorrect={false}
-                value={opponentQuery}
-                onChangeText={(text) => { void searchOpponents(text); }}
-              />
-              {opponentSearching && <ThemedText type="caption" themeColor="textSecondary">Searching…</ThemedText>}
-              {!opponentSearching && opponentQuery.trim().length >= 2 && opponentResults.length === 0 && (
-                <ThemedText type="caption" themeColor="textSecondary">
-                  No public squad by that name. Private squads do not appear here.
-                </ThemedText>
-              )}
-              {opponentResults.map((squad) => (
-                <Pressable
-                  key={squad.id}
-                  accessibilityRole="button"
-                  onPress={() => { setOpponent(squad); setOpponentResults([]); setOpponentQuery(''); }}
-                  style={[styles.venue, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
-                  <ThemedText>{squad.name}</ThemedText>
-                  <ThemedText type="caption" themeColor="textSecondary">
-                    @{squad.handle} · {squad.memberCount} members
-                  </ThemedText>
-                </Pressable>
-              ))}
-            </>
-          ) : (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setOpponent(null)}
-              style={[styles.venue, { borderColor: theme.primary, backgroundColor: theme.backgroundElement }]}>
-              <ThemedText>{opponent.name}</ThemedText>
-              <ThemedText type="caption" themeColor="textSecondary">
-                @{opponent.handle} · tap to choose a different squad
-              </ThemedText>
-            </Pressable>
-          )}
-          {/* Said once, here, because it is the thing that makes a challenge different to call. */}
-          <ThemedText type="caption" themeColor="textSecondary">
-            They have to accept before the match can lock. Your squad can fill up meanwhile.
-          </ThemedText>
-        </Field>
-      )}
-
       <Field label="Kickoff">
         <KickoffPicker value={kickoffAt} onChange={setKickoffAt} timeZone={createTimeZone} />
       </Field>
@@ -492,11 +508,34 @@ function VenueChoice({ venue, selected, onPress }: { venue: Venue; selected: boo
   );
 }
 
+/**
+ * **A choice with room to say what it means.** `Choice` is a pill, which is right for "draft teams"
+ * and wrong here: this one decides what kind of match is being called, so it gets a line of
+ * explanation and a target you cannot miss.
+ */
+function OpponentChoice({ title, detail, selected, onPress }: { title: string; detail: string; selected: boolean; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={[styles.opponentChoice, { borderColor: selected ? theme.primary : theme.border, backgroundColor: theme.backgroundElement }]}>
+      <ThemedText themeColor={selected ? 'primary' : 'text'}>{title}</ThemedText>
+      <ThemedText type="caption" themeColor="textSecondary">{detail}</ThemedText>
+    </Pressable>
+  );
+}
+
 function Choice({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
   const theme = useTheme();
   return <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={[styles.choice, { borderColor: selected ? theme.primary : theme.border, backgroundColor: theme.backgroundElement }]}><ThemedText type="caption" themeColor={selected ? 'primary' : 'textSecondary'}>{label}</ThemedText></Pressable>;
 }
 
 const styles = StyleSheet.create({ field: { gap: Spacing.one }, fieldSide: { flex: 1, justifyContent: 'flex-end' }, input: { minHeight: 48, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.compact, fontSize: 16 }, notes: { minHeight: 96, paddingVertical: Spacing.compact, textAlignVertical: 'top' }, twoColumns: { flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-end' }, options: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two }, venues: { gap: Spacing.one }, venue: { gap: 2, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.compact, paddingVertical: Spacing.two }, // minHeight rather than padding so the chip stays legal when its label is short.
+  opponentChoices: { gap: Spacing.one },
+  opponentChoice: { gap: 2, minHeight: MinTouchTarget, justifyContent: 'center', borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.compact, paddingVertical: Spacing.two },
+  opponentRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  opponentCopy: { flex: 1, minWidth: 0, gap: 2 },
   choice: { minHeight: MinTouchTarget, justifyContent: 'center', borderWidth: 1, borderRadius: Radius.pill, paddingHorizontal: Spacing.compact },
 });
