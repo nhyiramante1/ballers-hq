@@ -230,7 +230,14 @@ export default function MatchDetailScreen() {
           match keeps the venue as its title — the only thing telling one Tuesday from another —
           and the strip above it adds the squad, which that screen never stated at all.
         */}
-        <MatchupStrip home={match.squad} away={awaySquad} viewerSide={viewerSide} />
+        {/*
+          **Its own card — the owner asked whether it needed one, and it does.** Sat bare above the
+          venue line it read as loose type rather than as the thing naming the match, and it is the
+          only block on this screen carrying identity rather than state.
+        */}
+        <View style={[styles.matchup, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
+          <MatchupStrip home={match.squad} away={awaySquad} viewerSide={viewerSide} />
+        </View>
         {venueNeedsSaying(match)
           ? (
             <ThemedText themeColor="textSecondary">{`${match.venue.name} · ${whenLabel}`}</ThemedText>
@@ -637,6 +644,7 @@ const styles = StyleSheet.create({
   convert: { gap: Spacing.one },
   convertChoice: { minHeight: 36, justifyContent: 'center', borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.two },
   heading: { gap: Spacing.two },
+  matchup: { borderWidth: 1, borderRadius: 12, padding: Spacing.compact },
   rejoin: { gap: Spacing.one },
   lineupActions: { gap: Spacing.two },
   // Filled with `backgroundSelected` by its callers, not `backgroundElement`: this card sits

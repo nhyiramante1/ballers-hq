@@ -68,7 +68,7 @@ export function SquadSide({
   return (
     <View style={styles.side}>
       <View>
-        <SquadCrestMark name={squad.name} crest={squad.crest} size={compact ? 22 : 28} />
+        <SquadCrestMark name={squad.name} crest={squad.crest} size={compact ? 22 : 24} />
         {isViewers && (
           <View
             accessibilityLabel="Your squad"
@@ -77,10 +77,13 @@ export function SquadSide({
           </View>
         )}
       </View>
-      <ThemedText
-        type={compact ? 'default' : 'section'}
-        numberOfLines={2}
-        style={styles.name}>
+      {/*
+        **Body size with heading weight, not heading size.** At heading size a long single word —
+        "Knollcrest" — cannot fit half a phone's width beside a crest, and the renderer breaks it
+        mid-word, which is what the owner was seeing. Dropping one step in size while keeping the
+        weight buys a whole line back without the pairing losing its prominence.
+      */}
+      <ThemedText type="default" numberOfLines={2} style={[styles.name, !compact && styles.nameRegular]}>
         {squad.name}
       </ThemedText>
     </View>
@@ -88,19 +91,32 @@ export function SquadSide({
 }
 
 const styles = StyleSheet.create({
-  strip: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, width: '100%' },
+  /*
+    **`flex-start`, not `center` — owner review 4.** With one squad's name wrapping to two lines and
+    the other's fitting on one, centring put the longer name's text both above *and* below the
+    shorter one's line, and the row read as misaligned without an obvious cause. Aligning to the top
+    means both names start on the same line and a long one simply runs further down.
+  */
+  strip: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, width: '100%' },
   /*
     `flex: 1` with `minWidth: 0` on both sides, because two squad names at heading size do not fit
     a phone's width side by side — "Riverside FC" ran off the right edge on first render. Each side
     takes half the row and wraps within it; the crest never shrinks.
   */
-  side: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  /*
+    Tight, because the name is what has to fit. A squad name is one long word as often as not, and
+    at heading size "Knollcrest" needs every point the crest and the gaps can give back before the
+    renderer breaks it mid-word.
+  */
+  side: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'flex-start', gap: 4 },
   /*
     A squad name is one long word as often as not — "Knollcrest" broke mid-word at heading size
     before the crest gave the text room back.
   */
   name: { flexShrink: 1, minWidth: 0 },
-  versus: { textTransform: 'uppercase', letterSpacing: 1, flexGrow: 0, flexShrink: 0 },
+  nameRegular: { fontSize: 17, lineHeight: 21, fontWeight: '800' },
+  // Nudged onto the first line of the names rather than the middle of the tallest side.
+  versus: { textTransform: 'uppercase', letterSpacing: 1, flexGrow: 0, flexShrink: 0, paddingTop: 8 },
   // Deliberately the pitch marker's geometry and colours — see the note on MatchupStrip.
   viewerMark: {
     position: 'absolute', right: -4, top: -3, width: 15, height: 15,
