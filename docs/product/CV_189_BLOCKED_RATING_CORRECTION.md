@@ -1,6 +1,6 @@
 # CV-189 blocked-rating correction
 
-Review source: `origin/codex-new/review-cv-189-blocked-rating` at `853e37a`  
+Review source: `origin/codex-new/review-cv-189-blocked-rating` at `853e37a`
 Disposition: returned for consolidated re-review
 
 ## Corrections

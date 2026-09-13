@@ -60,8 +60,10 @@ describe("rating-interaction serialization", () => {
 
   it("keeps the pair lock before every block relation read or write", () => {
     // PGlite is deliberately single-connection, so a concurrent transaction probe passes even
-    // when these locks are deleted. This guard covers placement; the database cases cover both
-    // committed orders and both directions, while independent review checks the lock boundary.
+    // when these locks are deleted. This source guard stands in only for the two facts PGlite
+    // cannot exercise: acquiring the pair lock before reading/writing the relation, and sampling
+    // production time inside each retried transaction. A real two-session PostgreSQL interleaving
+    // test would replace it; the behavioural deadlock test below already pins the retry itself.
     const ratingSource = readFileSync(new URL("./service.ts", import.meta.url), "utf8");
     const moderationSource = readFileSync(new URL("../moderation/service.ts", import.meta.url), "utf8");
     const section = (source: string, start: string, end: string) => {
@@ -86,7 +88,6 @@ describe("rating-interaction serialization", () => {
       "await lockRatingInteraction",
       "await usersBlockEachOther",
     );
-    before(submissionSource, "retryPostgresDeadlock", "db.transaction");
     before(submissionSource, "db.transaction", "const now = args.now ?? new Date()");
     before(
       section(moderationSource, "export async function blockUser", "export async function unblockUser"),
