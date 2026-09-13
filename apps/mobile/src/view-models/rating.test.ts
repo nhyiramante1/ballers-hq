@@ -292,29 +292,52 @@ describe('rateableSquadGroups', () => {
     ...over,
   } as MatchDetail);
 
-  it('puts the viewer’s own squad first, so the opposition is the one scrolled to', () => {
+  /**
+   * Codex Third's P1. The server throws `"Squad match ratings stay within the player's persisted
+   * side"` whenever rater and ratee do not share a non-null squad, so an opposition card was an
+   * action that could only come back `forbidden` on a screen that looked usable.
+   */
+  it('never offers a player the server would refuse to rate', () => {
+    const offered = rateableSquadGroups(detail({}), 'me').flatMap((group) => group.players);
+    expect(offered.map((entry) => entry.id)).toEqual(['mate']);
+  });
+
+  it('names the group as the viewer own squad and marks it', () => {
     const groups = rateableSquadGroups(detail({}), 'me');
-    expect(groups.map((group) => group.squad?.name)).toEqual(['Riverside FC', 'Knollcrest United']);
+    expect(groups.map((group) => group.squad?.name)).toEqual(['Riverside FC']);
+    expect(groups[0]?.isViewers).toBe(true);
   });
 
-  /** An away viewer is not a spectator of their own squad: their side leads too. */
-  it('orders from the viewer, not from whoever called the ball', () => {
-    // The viewer is never rateable, so the away side needs someone left in it to be seen at all.
-    const bothSidesPopulated = detail({
-      players: [player('me', 'home'), player('rival', 'away'), player('rival2', 'away')],
-    });
-    const groups = rateableSquadGroups(bothSidesPopulated, 'rival');
-    expect(groups.map((group) => group.squad?.name)).toEqual(['Knollcrest United', 'Riverside FC']);
+  it('reads the side from the viewer, not from whoever called the ball', () => {
+    const groups = rateableSquadGroups(
+      detail({ players: [player('me', 'home'), player('rival', 'away'), player('rival2', 'away')] }),
+      'rival',
+    );
+    expect(groups.map((group) => group.squad?.name)).toEqual(['Knollcrest United']);
+    expect(groups[0]?.players.map((entry) => entry.id)).toEqual(['rival2']);
   });
 
-  it('marks exactly the viewer’s own squad', () => {
-    expect(rateableSquadGroups(detail({}), 'me').map((group) => group.isViewers))
-      .toEqual([true, false]);
+  it('never offers the viewer themselves', () => {
+    const offered = rateableSquadGroups(detail({}), 'me').flatMap((group) => group.players);
+    expect(offered.some((entry) => entry.id === 'me')).toBe(false);
   });
 
-  it('never offers the viewer themselves to rate', () => {
-    const everyone = rateableSquadGroups(detail({}), 'me').flatMap((group) => group.players);
-    expect(everyone.map((entry) => entry.id)).toEqual(['mate', 'rival']);
+  /** A viewer with no persisted side has nobody the server would accept a rating for. */
+  it('offers nothing to a viewer with no persisted side', () => {
+    expect(rateableSquadGroups(detail({}), 'stranger')).toEqual([]);
+    expect(rateableSquadGroups(
+      detail({ players: [player('me', null), player('mate', 'home')] }),
+      'me',
+    )).toEqual([]);
+  });
+
+  /** A side-less player is refused by the same server rule, so it is never offered either. */
+  it('does not offer a player carrying no side', () => {
+    const groups = rateableSquadGroups(
+      detail({ players: [player('me', 'home'), player('guest', null)] }),
+      'me',
+    );
+    expect(groups).toEqual([]);
   });
 
   /** Nothing changes for matches that were never two squads. */
@@ -322,27 +345,6 @@ describe('rateableSquadGroups', () => {
     const groups = rateableSquadGroups(detail({ awaySquad: null }), 'me');
     expect(groups).toHaveLength(1);
     expect(groups[0]?.squad).toBeNull();
-  });
-
-  /**
-   * A host-added guest may carry no squad. Filing them under a crest would invent which side they
-   * played for, on a screen whose entire output is attributed judgement about named people.
-   */
-  it('does not invent a squad for a player the data cannot attribute', () => {
-    const groups = rateableSquadGroups(
-      detail({ players: [player('me', 'home'), player('guest', null)] }),
-      'me',
-    );
-    expect(groups.map((group) => group.key)).toEqual(['unattributed']);
-    expect(groups[0]?.squad).toBeNull();
-    expect(groups[0]?.label).toBe('Also played');
-  });
-
-  it('drops a squad with nobody left to rate rather than showing an empty pill', () => {
-    const groups = rateableSquadGroups(
-      detail({ players: [player('me', 'home'), player('mate', 'home')] }),
-      'me',
-    );
-    expect(groups.map((group) => group.squad?.name)).toEqual(['Riverside FC']);
+    expect(groups[0]?.players.map((entry) => entry.id)).toEqual(['mate', 'rival']);
   });
 });

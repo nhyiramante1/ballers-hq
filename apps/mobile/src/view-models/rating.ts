@@ -265,29 +265,32 @@ export function rateableSquadGroups(
       : [{ key: 'all', squad: null, isViewers: false, label: null, players }];
   }
 
+  /**
+   * **Only the viewer's own side is rateable — Codex Third's P1.**
+   *
+   * The first version grouped the opposition below the viewer's squad and offered both as ordinary
+   * rating cards, which is what the owner asked for. **The server refuses it:**
+   * `"Squad match ratings stay within the player's persisted side"`, thrown whenever rater and
+   * ratee do not share a non-null `squadId`. So every opposition card was an action that could only
+   * come back `forbidden`, on a screen that looked entirely usable.
+   *
+   * **Cross-squad rating is a product and server change, not a grouping change**, and until it is
+   * made this screen must not advertise it. The grouping survives for the day it lands: the shape
+   * is already right, and only this filter would move.
+   */
   const viewerSquadId = detail.players.find((player) => player.userId === viewerUserId)?.squadId
-    ?? detail.squad.id;
-  const isHomeViewer = viewerSquadId === detail.squad.id;
-  const ordered = isHomeViewer ? [detail.squad, away] : [away, detail.squad];
+    ?? null;
+  if (viewerSquadId === null) return [];
 
-  const groups: RatingSquadGroup[] = ordered.map((squad) => ({
-    key: squad.id,
-    squad: { name: squad.name, crest: squad.crest },
-    isViewers: squad.id === viewerSquadId,
-    label: null,
-    players: players.filter((player) => player.squadId === squad.id),
-  })).filter((group) => group.players.length > 0);
-
-  const unattributed = players.filter((player) =>
-    player.squadId !== detail.squad.id && player.squadId !== away.id);
-  if (unattributed.length > 0) {
-    groups.push({
-      key: 'unattributed',
-      squad: null,
-      isViewers: false,
-      label: 'Also played',
-      players: unattributed,
-    });
-  }
-  return groups;
+  const ownSquad = viewerSquadId === detail.squad.id ? detail.squad : away;
+  const rateable = players.filter((player) => player.squadId === viewerSquadId);
+  return rateable.length === 0
+    ? []
+    : [{
+      key: ownSquad.id,
+      squad: { name: ownSquad.name, crest: ownSquad.crest },
+      isViewers: true,
+      label: null,
+      players: rateable,
+    }];
 }
