@@ -1,5 +1,6 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
 import {
+  accounts,
   events,
   matchPlayers,
   matches,
@@ -18,6 +19,7 @@ import { computePlayerRating } from "@campus-ball/shared/rating";
 
 import { ApiError } from "../errors";
 import { createMatchService } from "../match/service";
+import { blockUser } from "../moderation/service";
 import { scheduleRatingReveal } from "../qstash/service";
 import {
   revealRatings,
@@ -54,6 +56,12 @@ describe("rating write and reveal against a real database", () => {
       email: `${name.toLowerCase()}-${crypto.randomUUID()}@example.com`,
       emailVerified: false,
     }).returning(), "user");
+    await harness.db.insert(accounts).values({
+      id: crypto.randomUUID(),
+      userId: user.id,
+      accountId: crypto.randomUUID(),
+      providerId: "google",
+    });
     await harness.db.insert(profiles).values({ userId: user.id, displayName: name });
     return user;
   }
@@ -231,6 +239,59 @@ describe("rating write and reveal against a real database", () => {
     })).resolves.toMatchObject({ playerId: world.secondPlayer.id });
   });
 
+  it.each(["rater_blocks_ratee", "ratee_blocks_rater"] as const)(
+    "refuses a rating when participants block in either direction: %s",
+    async (direction) => {
+      const world = await seedWorld();
+      await blockUser(harness.db, direction === "rater_blocks_ratee"
+        ? { blockerId: world.rater.id, blockedUserId: world.ratee.id }
+        : { blockerId: world.ratee.id, blockedUserId: world.rater.id });
+
+      await expect(submitRating(harness.db, {
+        matchId: world.match.id,
+        playerId: world.rateePlayer.id,
+        raterId: world.rater.id,
+        input: { stars: 4 },
+        now: NOW,
+      })).rejects.toMatchObject({
+        code: "forbidden",
+        message: "This interaction is not available",
+      } satisfies Partial<ApiError>);
+
+      expect(await harness.db.select().from(ratings)).toEqual([]);
+      expect(await harness.db.select().from(events).where(and(
+        eq(events.matchId, world.match.id),
+        eq(events.kind, "rating.submitted"),
+      ))).toEqual([]);
+    },
+  );
+
+  it.each(["rater", "ratee"] as const)(
+    "refuses a rating when the %s profile is retained but no longer account-backed",
+    async (participant) => {
+      const world = await seedWorld();
+      const deletedUserId = participant === "rater" ? world.rater.id : world.ratee.id;
+      await harness.db.delete(accounts).where(eq(accounts.userId, deletedUserId));
+
+      await expect(submitRating(harness.db, {
+        matchId: world.match.id,
+        playerId: world.rateePlayer.id,
+        raterId: world.rater.id,
+        input: { stars: 4 },
+        now: NOW,
+      })).rejects.toMatchObject({
+        code: "forbidden",
+        message: "This interaction is not available",
+      } satisfies Partial<ApiError>);
+
+      expect(await harness.db.select().from(ratings)).toEqual([]);
+      expect(await harness.db.select().from(events).where(and(
+        eq(events.matchId, world.match.id),
+        eq(events.kind, "rating.submitted"),
+      ))).toEqual([]);
+    },
+  );
+
   it("advertises the same checked-in window that the write enforces", async () => {
     const world = await seedWorld(new Date(Date.now() + 60 * 60_000));
     const detail = await createMatchService(harness.db).get(world.match.id, world.rater.id);
@@ -369,6 +430,37 @@ describe("rating write and reveal against a real database", () => {
       raterNames: ["Rater", "Second", "Third"],
     });
   });
+
+  it.each(["rater_blocks_ratee", "ratee_blocks_rater"] as const)(
+    "keeps a rating that commits before a later block in either direction: %s",
+    async (direction) => {
+      const world = await seedWorld(new Date(NOW.getTime() + 60_000));
+      for (const [raterId, stars] of [
+        [world.rater.id, 5],
+        [world.secondRater.id, 4.3],
+        [world.thirdRater.id, 4],
+      ] as const) {
+        await submitRating(harness.db, {
+          matchId: world.match.id,
+          playerId: world.rateePlayer.id,
+          raterId,
+          input: { stars },
+          now: NOW,
+        });
+      }
+      await blockUser(harness.db, direction === "rater_blocks_ratee"
+        ? { blockerId: world.rater.id, blockedUserId: world.ratee.id }
+        : { blockerId: world.ratee.id, blockedUserId: world.rater.id });
+
+      await revealRatings(harness.db, {
+        matchId: world.match.id,
+        now: new Date(NOW.getTime() + 2 * 60_000),
+      });
+
+      const [history] = await harness.db.select().from(ratingHistory);
+      expect(history?.raterCount).toBe(3);
+    },
+  );
 
   it("places an older kickoff chronologically when later matches revealed first", async () => {
     const world = await seedWorld(new Date(NOW.getTime() + 60_000));

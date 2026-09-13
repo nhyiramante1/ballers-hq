@@ -49,3 +49,12 @@ notifications; transaction isolation, deadlock retries, or concurrent writes. CV
 is specifically error precedence, not the full block-versus-rating implementation currently held
 for CV-190. Expanding any of those areas should be a separately reviewed slice rather than an
 implied claim attached to these seven cases.
+
+## Later slices
+
+Squad-vs-squad slice 2 extended the same probe file with four further cases, all prefixed
+`Slice 2:`, covering pending-invitation capabilities at kickoff, the away-only controller's closed
+response boundary, suspended-away accept/decline refusal ordering, and a suspended opponent's
+degraded list row against closed direct access. Their mutation evidence lives in
+`docs/product/SQUAD_VS_SQUAD_SLICE_2_EVIDENCE.md`, not here. The boundary and blind-spot sections
+above describe the first slice only; the later cases do not widen them.

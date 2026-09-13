@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import {
+  accounts,
   events,
   matchPlayers,
   matches,
@@ -10,12 +11,15 @@ import {
 } from "@campus-ball/db";
 import type { MatchStatus, RatePlayerInput, RatingSubmission } from "@campus-ball/shared";
 import {
+  canRate,
   computePlayerRating,
   ratingStarsToEngineScore,
 } from "@campus-ball/shared/rating";
 import { ApiError } from "../errors";
 import { loadMatchForUpdate, recordEvent } from "../match/repository";
 import { deriveStatus } from "../match/state";
+import { retryPostgresDeadlock } from "../account/delete";
+import { lockRatingInteraction, usersBlockEachOther } from "../moderation/service";
 
 /** The owner-approved double-blind window: 24 hours after the match ends. */
 export const RATING_WINDOW_MS = 24 * 60 * 60_000;
@@ -71,8 +75,10 @@ export async function submitRating(
     now?: Date;
   },
 ): Promise<RatingSubmission> {
-  const now = args.now ?? new Date();
-  return db.transaction(async (tx) => {
+  return retryPostgresDeadlock(() => db.transaction(async (tx) => {
+    // An explicit test clock is stable by contract. Production time is sampled again for every
+    // transaction attempt so a deadlock retry cannot decide against a stale rating deadline.
+    const now = args.now ?? new Date();
     const loaded = await loadMatchForUpdate(tx, args.matchId);
     const [match] = await tx.select({
       ratingsRevealAt: matches.ratingsRevealAt,
@@ -89,12 +95,13 @@ export async function submitRating(
       eq(matchPlayers.matchId, args.matchId),
       eq(matchPlayers.userId, args.raterId),
     ));
-    if (!rater || !ratingWindowIsOpen({
+    const windowOpen = Boolean(rater && ratingWindowIsOpen({
       status,
       ratingsRevealAt: match.ratingsRevealAt,
-      checkedInAt: rater.checkedInAt,
+      checkedInAt: rater?.checkedInAt ?? null,
       now,
-    })) {
+    }));
+    if (!rater || !windowOpen) {
       throw new ApiError("rsvp_closed", "The rating window is not open");
     }
 
@@ -108,11 +115,28 @@ export async function submitRating(
       eq(matchPlayers.id, args.playerId),
     ));
     if (!ratee) throw new ApiError("not_found", "Player not found");
-    if (!ratee.userId || ratee.checkedInAt === null) {
-      throw new ApiError("forbidden", "Only a checked-in member may be rated");
+    let accountBacked = false;
+    if (ratee.userId !== null && ratee.userId !== args.raterId) {
+      const lockedProfiles = await lockRatingInteraction(tx, args.raterId, ratee.userId);
+      if (lockedProfiles.size === 2) {
+        const accountRows = await tx.select({ userId: accounts.userId }).from(accounts)
+          .where(inArray(accounts.userId, [args.raterId, ratee.userId]));
+        accountBacked = new Set(accountRows.map((row) => row.userId)).size === 2;
+      }
     }
-    if (ratee.userId === args.raterId) {
-      throw new ApiError("forbidden", "You cannot rate yourself");
+    const blocked = ratee.userId !== null && ratee.userId !== args.raterId &&
+      await usersBlockEachOther(tx, args.raterId, ratee.userId);
+    const eligibleRater = accountBacked ? rater : { ...rater, userId: null };
+    const eligibleRatee = accountBacked ? ratee : { ...ratee, userId: null };
+    if (!canRate(eligibleRater, eligibleRatee, { windowOpen, blocked })) {
+      // Existing clients keep useful local explanations while a block stays deliberately generic.
+      if (!ratee.userId || ratee.checkedInAt === null) {
+        throw new ApiError("forbidden", "Only a checked-in member may be rated");
+      }
+      if (ratee.userId === args.raterId) {
+        throw new ApiError("forbidden", "You cannot rate yourself");
+      }
+      throw new ApiError("forbidden", "This interaction is not available");
     }
     if (
       match.awaySquadId !== null &&
@@ -120,11 +144,13 @@ export async function submitRating(
     ) {
       throw new ApiError("forbidden", "Squad match ratings stay within the player's persisted side");
     }
+    const rateeId = ratee.userId;
+    if (!rateeId) throw new Error("Rating eligibility admitted an accountless player");
 
     await tx.insert(ratings).values({
       matchId: args.matchId,
       raterId: args.raterId,
-      rateeId: ratee.userId,
+      rateeId,
       overall: persistedRatingScore(args.input.stars),
     }).onConflictDoUpdate({
       target: [ratings.matchId, ratings.raterId, ratings.rateeId],
@@ -138,7 +164,7 @@ export async function submitRating(
     });
 
     return { matchId: args.matchId, playerId: ratee.id, stars: args.input.stars };
-  });
+  }));
 }
 
 type Aggregate = { rateeId: string; score: number; raterCount: number; stdDev: number | null };
@@ -247,6 +273,12 @@ export async function revealRatings(
     }
     if (decision === "ineligible") return { status: "skipped", updatedPlayers: 0 };
 
+    /**
+     * CV-189. Eligibility is decided when a rating is submitted. A later block stops future
+     * interaction but does not erase an already accepted rating: block rows disappear on unblock,
+     * so filtering here would make the result depend on transient state rather than what was true
+     * when the write occurred. The database test pins this as an explicit product decision.
+     */
     const rows = await tx.select({
       rateeId: ratings.rateeId,
       overall: ratings.overall,

@@ -1,5 +1,43 @@
 # Slice 3 author audit — checkpoint, not definition-of-done sign-off
 
+## Latest base alignment: accepted feature `288d6c6`
+
+The final assignment fetch found the feature line had merged current main
+`75209b2`. This author branch now merges that accepted feature checkpoint on top of
+the tested host correction `19d7c98`. It does **not** publish Slice 3 to the shared
+feature line or main. Slice 3 remains an unfinished author checkpoint.
+
+Three additive conflicts were resolved: server and mock rating submission keep both
+the persisted-side refusal and upstream's account/block eligibility plus non-null
+ratee identity; the database suite keeps both the played-side membership-change case
+and all upstream block/accountless/reveal cases. Upstream retains its ordered profile
+locks and bounded deadlock retry. No new rule, precedence exception, or shared-harness
+semantics was chosen. Host-transfer source is unchanged from `19d7c98`.
+
+Aligned focused checks: **14 files / 308 tests pass**, including the ten files listed
+below plus server rating pure/database, moderation database and shared rating.
+Branch-local web and shared typechecks pass. Individually disabling the server and
+then mock persisted-side rating guard each makes **rating permits a checked-in
+teammate but refuses a checked-in opponent** fail **1/1** through unexpected success.
+After restoring both, clean parity plus Build 18 replay is **2 files / 73 tests pass**.
+The earlier 237-test result describes the pre-alignment correction, not this merge.
+Collection parity derives **213 files** from the aligned tree, not the older board's
+212-file claim. The test filenames and runner settings match the incoming feature
+base; Slice 3 modifies existing suites rather than adding collection files here.
+
+Contribution-only diff hygiene against `288d6c6` passes. The incoming main merge
+contains existing whitespace warnings in board/review/timeout documentation; those
+upstream files are preserved, not silently reformatted. Incoming reviewed test
+deletions belong to main's accepted history, not new Slice 3 consolidation. The
+settings amendment `1f63fa7` remains separate and awaits independent design acceptance.
+Temporary validation configs are removed before publication. No full release gate,
+install, build, preview, deployment, production/shared database or main push ran.
+
+Next owner: Codex New, Medium after owner profile switch, finish the remaining
+matrix on this aligned base. Following-stage gate: author declaration of readiness,
+then one independent Third High review before Slice 3 integration. Do not dispatch
+an acceptance merely because the base-alignment checks are green.
+
 ## High correction: host-transfer actor and withdrawal subject
 
 Owner switched this run to High. Base is own clean checkpoint `1cd3e39`, still

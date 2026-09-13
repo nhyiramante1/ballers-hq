@@ -56,6 +56,7 @@ import {
   rsvpCountsAsConfirmed,
 } from "../match-rules";
 import {
+  canRate,
   engineScoreToRatingStars,
   ratingStarsToEngineScore,
   receivedRatingResult,
@@ -644,6 +645,8 @@ function distanceMetres(lat1: number, lng1: number, lat2: number, lng2: number):
 type MockApiOptions = {
   /** Existing rows may carry an old name; reads resolve identity from the live player fixture. */
   userBlocks?: readonly UserBlock[];
+  /** User ids that blocked the viewer; separate because that direction is intentionally hidden. */
+  blockedByUserIds?: readonly string[];
 };
 
 export function createMockApi(
@@ -655,6 +658,7 @@ export function createMockApi(
     blockedUserId: block.blockedUserId,
     createdAt: block.createdAt,
   }));
+  const blockedByUsers = new Set(options.blockedByUserIds ?? []);
   const state = cloneState(seed);
   let idCounter = 0;
 
@@ -1797,19 +1801,28 @@ export function createMockApi(
       if (match.status !== "completed") {
         throw new ApiClientError("rsvp_closed", "The rating window is not open");
       }
-
       const rater = currentRosterPlayer(match);
       if (!rater || rater.checkedInAt === null) {
         throw new ApiClientError("forbidden", "Only a checked-in player may rate");
       }
-
       const ratee = match.players.find((player) => player.id === playerId);
       if (!ratee) throw new ApiClientError("not_found", "Player not found");
-      if (ratee.userId === null || ratee.checkedInAt === null) {
-        throw new ApiClientError("forbidden", "Only a checked-in member may be rated");
-      }
-      if (ratee.userId === state.currentUserId) {
-        throw new ApiClientError("forbidden", "You cannot rate yourself");
+      const blocked = ratee.userId !== null && (
+        blockedUsers.some((block) => block.blockedUserId === ratee.userId) ||
+        blockedByUsers.has(ratee.userId)
+      );
+      const allowed = canRate(rater, ratee, {
+        windowOpen: match.status === "completed",
+        blocked,
+      });
+      if (!allowed) {
+        if (ratee.userId === null || ratee.checkedInAt === null) {
+          throw new ApiClientError("forbidden", "Only a checked-in member may be rated");
+        }
+        if (ratee.userId === state.currentUserId) {
+          throw new ApiClientError("forbidden", "You cannot rate yourself");
+        }
+        throw new ApiClientError("forbidden", "This interaction is not available");
       }
       if (
         match.awaySquad &&
@@ -1817,11 +1830,13 @@ export function createMockApi(
       ) {
         throw new ApiClientError("forbidden", "Squad match ratings stay within the player's persisted side");
       }
+      const rateeId = ratee.userId;
+      if (!rateeId) throw new Error("Rating eligibility admitted an accountless player");
 
       const stored: MockRating = {
         matchId,
         raterId: state.currentUserId,
-        rateeId: ratee.userId,
+        rateeId,
         stars: input.stars,
         overall: ratingStarsToEngineScore(input.stars),
       };
@@ -1829,7 +1844,7 @@ export function createMockApi(
         (rating) =>
           rating.matchId === matchId &&
           rating.raterId === state.currentUserId &&
-          rating.rateeId === ratee.userId,
+          rating.rateeId === rateeId,
       );
       if (existingIndex === -1) state.ratings.push(stored);
       else state.ratings[existingIndex] = stored;
