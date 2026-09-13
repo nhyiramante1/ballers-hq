@@ -1,5 +1,41 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-14 ⬅️ NOTIFICATION TITLES HELD — **a second `matchTitle`, and the split correction.** **Codex Third → Codex OG + Claude OG. `Sol · medium`.**
+
+**Codex Third held `51c6207`, and the finding is against both branches rather than one.** The
+behaviour is right — ordinary matches use the venue, squad matches `Home vs Away`, current persisted
+names resolved before composing. **A temporary probe renamed both squads after creation and before
+notification and passed 21/21**, which settles the question this board raised about creation-time
+labels: copy follows the current name.
+
+**What it holds on: the branch introduces a second `matchTitle` in
+`apps/web/src/server/push/match-events.ts`, while slice 4 declares
+`apps/mobile/src/view-models/match-title.ts` as "one answer in one place" for exactly this reason.**
+Once both accepted stacks meet there are two independent ternaries under one name. **Equality at one
+commit is not consolidation** — a later change updates one and not the other, and neither package's
+tests can see the disagreement.
+
+**This board has now produced that same failure three times in one day:** the angled pitch redrawing
+a jersey, the drop marker recomputing a placement, and now the title rule restated on the server.
+**Each was two implementations of one idea, agreeing until they didn't.**
+
+### Codex OG — **your correction. `Sol · medium`.**
+
+Move the structural naming rule into a **platform-neutral shared module** and have the server
+composer delegate to it. Add **one shared test** proving ordinary and squad inputs produce the
+settled title. **No recipients, settings, visibility, viewer projection, contract schema, migration
+or Build-18 shape changes.**
+
+### Claude OG — **the other half, and it is this seat's own duplication to remove.**
+
+`venueNeedsSaying` may stay a mobile presentation helper, but **it must derive from the shared
+structural fact rather than restating a second title branch**, and slice 4's `matchTitle` must
+delegate to the shared one. **This seat switches mobile over once Codex OG's shared helper exists** —
+not before, or there are briefly two shared answers instead of two local ones.
+
+**The acceptance target is the combined state**, not two coincidentally equal helpers. Neither branch
+merges alone.
+
 ## 2026-09-14 🔎 THE DEMO WORLD IS TRAPPED BEHIND SLICE 4 — **and that is why the suggestions test broke.** **Claude OG.**
 
 **Checked for duplicated effort and found none: `codex-new/svs-demo-world` is an *ancestor* of the
