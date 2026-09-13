@@ -1,5 +1,42 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-14 ✅ TWO ACCEPTANCES, ONE MERGE, and **CV-187 is authorized.** **Owner remote. Claude OG.**
+
+### Codex Third cleared both of its last-run reviews
+
+**Opponent suggestions — ACCEPTED** at `ef3b53d`, with a feature-base refresh required before
+integration. **Slice 4 batch — ACCEPTED with a sequencing hold on item 10**, which upholds the
+routing of the away-identity finding rather than sending it back to the screens branch.
+
+### Opponent suggestions are merged — feature line is `6a8a630`
+
+**The merge is the base refresh**, onto the line carrying slice 3. Gate checks first: the only
+frozen-file touch is `contract.ts`, and it is **purely additive** — one new schema and one new
+route, no existing shape altered, and build 18 never calls it. Typecheck, fast lane 1,919 tests,
+database lane green, build-18 guard 21/21, collection parity exact at 215.
+
+### CV-187 — **authorized, same terms as item 10**
+
+**Owner:** authorize now. Feature line only; migrations against disposable PGlite and **never a real
+database**; no preview may be opened; build 18 still gates `main`, deployment and every production
+write.
+
+**Not dispatched yet, and deliberately.** Codex New is finishing item 10 and Codex OG is the only
+other Codex seat while the owner is remote — **CV-187 and item 10 reach the same match services**,
+which is the collision this board has been scoping seats apart to avoid. It queues behind item 10.
+
+### The owner's standing guidance for the remote window
+
+**Queue work for review rather than stopping.** One author and one reviewer is how this project ran
+at the start. **Spend High sparingly** — if the review seat runs out there is no second one — and
+use the slower stretch to **document decisions, weigh implementation options and revisit parked
+features** rather than only to write code.
+
+### Also closed
+
+**The empty own-side pitch** now reads `"<squad> · nobody picked yet"` until there is a lineup to
+compare against. It previously blamed the opposition for a gap only this squad can close.
+
 ## 2026-09-14 📮 LAST PASS FOR TWO SEATS — **the owner goes remote and can drive only Codex OG and Claude OG.** **Owner. Claude OG.**
 
 **Codex New and Codex Third each get one run, now.** After that the board is this seat plus Codex
