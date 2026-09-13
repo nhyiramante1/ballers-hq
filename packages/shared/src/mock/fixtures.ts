@@ -750,6 +750,31 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
       ...row,
       squadId: riverside.id,
     }));
+    /**
+     * **The demo had no match the viewer plays as the away squad and can act on**, and that gap is
+     * why three away-side defects reached a reviewer instead of a screen: the only away-viewer
+     * match was pending with nobody placed, so an away pitch could never be looked at. This one is
+     * accepted, the away side is the viewer's, and its players are placed — so the away geometry,
+     * the away shirt colour and the away editor are all reachable by eye.
+     */
+    const awayAccepted = makeMatch(clock, [...players.slice(6, 10), ...players.slice(0, 4)], 9, "filling", 8);
+    awayAccepted.slug = "review-squad-away-accepted";
+    awayAccepted.squad = ref(riverside);
+    awayAccepted.hostId = riverside.createdBy;
+    awayAccepted.awaySquad = ref(primarySquad);
+    awayAccepted.opponentResponse = { status: "accepted", respondedAt: state.now.toISOString() };
+    const AWAY_SHAPE = [
+      { position: "gk" as const, ordinal: 1 },
+      { position: "def" as const, ordinal: 1 },
+      { position: "mid" as const, ordinal: 1 },
+      { position: "fwd" as const, ordinal: 1 },
+    ];
+    awayAccepted.players = awayAccepted.players.map((row, index) => ({
+      ...row,
+      squadId: index < 4 ? riverside.id : primarySquad.id,
+      lineupSlot: index < 4 ? null : AWAY_SHAPE[index - 4]!,
+    }));
+
     const played = makeMatch(clock, [...players.slice(0, 4), ...players.slice(8, 12)], 8, "completed", 8);
     played.slug = "review-squad-completed";
     played.kickoffAt = new Date(anchor.getTime() - 4 * HOUR).toISOString();
@@ -765,7 +790,7 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
       checkedInAt: new Date(anchor.getTime() - 4 * HOUR + 5 * 60_000).toISOString(),
       attendance: "present" as const,
     }));
-    state.matches.push(upcoming, incoming, played);
+    state.matches.push(upcoming, incoming, awayAccepted, played);
   }
   const pendingPlayer = discoveryPlayers[0];
   if (primarySquad && pendingPlayer) {
