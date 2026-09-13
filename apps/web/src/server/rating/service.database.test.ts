@@ -20,6 +20,7 @@ import { computePlayerRating } from "@campus-ball/shared/rating";
 import { ApiError } from "../errors";
 import { createMatchService } from "../match/service";
 import { blockUser } from "../moderation/service";
+import * as ratingInteraction from "../moderation/service";
 import { createPlayerService } from "../player/service";
 import { scheduleRatingReveal } from "../qstash/service";
 import {
@@ -314,6 +315,56 @@ describe("rating write and reveal against a real database", () => {
     const stored = await harness.db.select().from(ratings);
     expect(stored).toHaveLength(1);
     expect(stored[0]?.overall).toBe(87);
+  });
+
+  it.each(["rater", "ratee"] as const)("review witness: database refuses a missing %s profile", async (participant) => {
+    const world = await seedWorld();
+    await configureSquadMatch(world, true);
+    const missingId = participant === "rater" ? world.rater.id : world.ratee.id;
+    await harness.db.delete(profiles).where(eq(profiles.userId, missingId));
+    await expect(submitRating(harness.db, {
+      matchId: world.match.id, playerId: world.rateePlayer.id,
+      raterId: world.rater.id, input: { stars: 4 }, now: NOW,
+    })).rejects.toMatchObject({ code: "forbidden" });
+    expect(await harness.db.select().from(ratings)).toEqual([]);
+  });
+
+  it.each([30_000, 60_000])("review witness: evaluates the post-lock clock at +%s ms", async (offset) => {
+    const deadline = new Date(NOW.getTime() + 60_000);
+    const world = await seedWorld(deadline);
+    await configureSquadMatch(world, true);
+    const realLock = ratingInteraction.lockRatingInteraction;
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    const lockProbe = vi.spyOn(ratingInteraction, "lockRatingInteraction")
+      .mockImplementation(async (...args) => {
+        const rows = await realLock(...args);
+        // A deterministic clock transition after the actual SQL lock, not a claim of a
+        // two-session PGlite race. All application reads/writes and migrations are real.
+        vi.setSystemTime(new Date(NOW.getTime() + offset));
+        return rows;
+      });
+    try {
+      const attempt = submitRating(harness.db, {
+        matchId: world.match.id,
+        playerId: world.rateePlayer.id,
+        raterId: world.rater.id,
+        input: { stars: 4 },
+      });
+      if (offset < 60_000) {
+        await expect(attempt).resolves.toMatchObject({ playerId: world.rateePlayer.id });
+        expect(await harness.db.select().from(ratings)).toHaveLength(1);
+      } else {
+        await expect.soft(attempt).rejects.toMatchObject({ code: "rsvp_closed" });
+        expect.soft(await harness.db.select().from(ratings)).toEqual([]);
+        expect.soft(await harness.db.select().from(events).where(and(
+          eq(events.matchId, world.match.id), eq(events.kind, "rating.submitted"),
+        ))).toEqual([]);
+      }
+    } finally {
+      lockProbe.mockRestore();
+      vi.useRealTimers();
+    }
   });
 
   it("projects only currently reachable opponents without disclosing same-side blocks", async () => {

@@ -126,6 +126,20 @@ describe("ratePlayer", () => {
     expect((await createMockApi(seed).getMatch(match.id)).viewer.canRate).toBe(false);
   });
 
+  it("review witness: missing rater profile cannot project or submit an opted-in opponent", async () => {
+    const { seed, match, ratee } = completedSquadMatch();
+    const profile = seed.players.find((player) => player.id === ratee.userId);
+    if (!profile) throw new Error("Missing ratee profile");
+    profile.allowCrossSquadRatings = true;
+    seed.players = seed.players.filter((player) => player.id !== seed.currentUserId);
+    const api = createMockApi(seed);
+    expect.soft((await api.getMatch(match.id)).players.find((player) => player.id === ratee.id)
+      ?.showAsRatingCandidateToViewer).toBe(false);
+    await expect.soft(api.ratePlayer(match.id, ratee.id, { stars: 4 }))
+      .rejects.toMatchObject({ code: "forbidden" });
+    expect.soft(api.listRatings()).toEqual([]);
+  });
+
   it("refuses a rostered player who did not check in", async () => {
     const { seed, match, rater, ratee } = completedWithCheckedInPeers();
     rater.checkedInAt = null;
