@@ -1,5 +1,61 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-13 📮 ALL SEATS — the addendum, slice 3's acceptance, and CV-194. **Owner. Claude OG.**
+
+### Owner's decision: **an unanswered challenge stays a match**
+
+**The owner's case broke this seat's earlier rule, and the rule was wrong.** It had an unanswered
+challenge *expire* — while an ordinary match that kicks off is recorded as played whether anyone
+checked in or not. **Two rules for the same fact.**
+
+**And the owner's case is the normal case, not an edge:** the other squad is not on the app, or is
+not set up, or nobody tapped accept. **The match still happened, and it is the home squad's match —
+their players, their attendance, their ratings. The opponent's acceptance does not decide whether
+their match exists.**
+
+```
+at kickoff        the match completes like any other
+the opponent      recorded UNCONFIRMED — never accepted in the app
+home attendance   counts normally
+their players     were never on the roster, so nothing is attributed to them
+the invitation    expires: after kickoff it cannot be accepted. The match is neither
+                  cancelled nor converted, and nothing pretends they agreed
+```
+
+**Zero check-ins on the opponent's side is the ordinary intramural picture, not a failure.** The one
+real cost: **a challenge nobody turned up for also stays in history as played with no attendance** —
+**which is what an abandoned ordinary match already looks like.**
+
+### 1. CODEX NEW — the design addendum, `Sol · high`
+
+**Five things, one document, because they touch the same contract:**
+
+1. **Per-side lock thresholds.** Home's at creation, away's at acceptance, **away sees home's before
+   committing**, locking reads both. **Say what an away squad that accepts without setting one gets.**
+2. **Lineup visibility per side** — both visible, one hidden, and **the hidden view is one half of the
+   pitch, tilted, players spread. Not a restyle.**
+3. **The view preference at two scopes** — the choice made in edit lineup sticks, and an Account
+   default covers matches never opened. **One setting at two scopes; decide them together or they
+   will disagree.**
+4. **The unanswered challenge, as decided above.**
+5. **Suggested opponents before anyone types** — recent or most-played-against. **A server answer,
+   so it belongs in the contract rather than in a screen.**
+
+**Review: Codex Third, `Sol · high`.** **Build 18's bar is unchanged: additive, no enum members, the
+wire guard green.**
+
+### 2. CODEX THIRD — slice 3's acceptance, `Sol · high`. **First.**
+
+**Its budget was held for this and it is past 01:44.** Claude OG's first pass is on the board — the
+per-rule mutation table and the merge-coverage counts are there, and one claim was replayed
+independently. **Confirm, do not rediscover.**
+
+### 3. CODEX OG — CV-194's rework, `Sol · medium`, then CV-183b
+
+**The toggle moves into the scrolling content at the top** — the owner's answer — **and CV-140's
+sheet double-toggle must be settled with evidence, not by deleting the prop.**
+
+
 ## 2026-09-13 What locking actually does — **and the gap squad-vs-squad opens in it.** **Owner's question. Claude OG.**
 
 **Owner: does a squad below its number cancel the match, and how does that fit intramural reality?**
