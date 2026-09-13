@@ -6,11 +6,13 @@ import { describe, expect, it, vi } from 'vitest';
  * `expo-blur` reads `__DEV__` at module load, like `expo-image` and `expo-symbols` before it, so a
  * suite that imports the dialog fails at collection rather than in a test. Same idiom as the others.
  */
-vi.mock('expo-blur', () => ({ BlurView: () => null }));
+vi.mock('expo-blur', () => ({ BlurView: function BlurView() { return null; } }));
 
 vi.mock('@/hooks/use-theme', () => ({
   useTheme: () => ({
+    background: '#0f1612',
     backgroundElement: '#111',
+    backgroundSelected: '#35403b',
     border: '#333',
     primary: '#0f0',
     danger: '#f33',
@@ -20,7 +22,29 @@ vi.mock('@/hooks/use-theme', () => ({
   }),
 }));
 
+import { BlurView } from 'expo-blur';
+import { Platform } from 'react-native';
+
 import { AlertDialog } from './alert-dialog';
+
+/** Runs one case as a given platform and puts `Platform.OS` back, whatever happens. */
+function asPlatform<T>(os: string, run: () => T): T {
+  const original = Object.getOwnPropertyDescriptor(Platform, 'OS');
+  Object.defineProperty(Platform, 'OS', { value: os, configurable: true });
+  try {
+    return run();
+  } finally {
+    if (original) Object.defineProperty(Platform, 'OS', original);
+  }
+}
+
+/** Every node in the tree, so a case can ask whether the blur is among them. */
+function nodes(node: unknown): ReactElement<Props>[] {
+  if (Array.isArray(node)) return node.flatMap(nodes);
+  if (node === null || typeof node !== 'object') return [];
+  const el = element(node);
+  return [el, ...nodes(el.props?.children)];
+}
 
 type Props = Record<string, unknown>;
 
@@ -53,6 +77,43 @@ const modal = (node: unknown) => element(node);
 const backdrop = (node: unknown) => element(element(node).props?.children);
 
 describe('AlertDialog', () => {
+  /**
+   * **Codex OG reverted all three material choices at once and both suites stayed green.** The
+   * geometry was pinned because the owner had found that bug on a device; the material — which was
+   * the entire point of the change — was not pinned at all. These cases exist so each choice fails
+   * on its own.
+   */
+  describe('material', () => {
+    const surfaceOf = (node: unknown) =>
+      StyleSheet.flatten(element(backdrop(node).props?.children).props?.style) as Record<string, unknown>;
+
+    it('blurs on iOS, over a translucent raised surface', () => {
+      const node = asPlatform('ios', () => dialog());
+      const blur = nodes(node).find((el) => el.type === BlurView);
+      expect(blur, 'iOS renders no BlurView').toBeDefined();
+      expect(blur?.props).toMatchObject({ intensity: 40, tint: 'dark' });
+      expect(surfaceOf(node).backgroundColor).toBe('rgba(53, 64, 59, 0.72)');
+    });
+
+    it('falls back to the opaque raised surface where blur is unavailable', () => {
+      const node = asPlatform('android', () => dialog());
+      expect(nodes(node).find((el) => el.type === BlurView), 'Android must not blur').toBeUndefined();
+      expect(surfaceOf(node).backgroundColor).toBe('#35403b');
+    });
+
+    it('draws the hairlines from the secondary text colour, not the border token', () => {
+      const node = dialog({ actions: [
+        { label: 'Not now', onPress: () => {} },
+        { label: 'Update app', onPress: () => {} },
+      ] });
+      const hairline = 'rgba(170, 170, 170, 0.22)';
+      const rows = nodes(node).map((el) => StyleSheet.flatten(el.props?.style) as Record<string, unknown>);
+      expect(rows.some((style) => style?.borderTopColor === hairline), 'the action row separator').toBe(true);
+      expect(rows.some((style) => style?.borderLeftColor === hairline), 'the divider between two actions').toBe(true);
+      expect(rows.some((style) => style?.borderTopColor === '#333' || style?.borderLeftColor === '#333')).toBe(false);
+    });
+  });
+
   /**
    * **The owner measured this one on a device before anybody had tested it.** The row was
    * `{ flex: 1, height: 44 }` for both shapes: with two buttons the row is horizontal, so the flex

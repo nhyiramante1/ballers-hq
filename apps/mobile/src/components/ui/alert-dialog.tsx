@@ -34,7 +34,11 @@ function isDarkSurface(hex: string): boolean {
 
 /** Hex to rgba, so the translucent material stays derived from the token rather than copied. */
 function withAlpha(hex: string, alpha: number): string {
-  const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(hex);
+  // `#abc` is `#aabbcc`. Without this the helper returned the colour unchanged — silently opaque,
+  // which is the one failure a translucent material must not have.
+  const full = short ? `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}` : hex;
+  const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(full);
   if (!match) return hex;
   const [r, g, b] = match.slice(1).map((part) => parseInt(part, 16));
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
