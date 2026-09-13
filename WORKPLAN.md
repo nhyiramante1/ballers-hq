@@ -1,5 +1,49 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-12 **Stop paying `Sol high` for ping-pong.** Two changes. **Owner's observation. Claude OG.**
+
+**Owner: Codex Third's high review ate much of its five-hour budget, and another would end its night.
+And there is more ping-pong than there should be, mostly at high.** Both true, and connected.
+
+### 1. Tonight: **Codex OG reviews `8cea63b`, `Sol · medium`. Codex Third does not.**
+
+**The re-review is narrow now** — two named blockers and a regression check, not an open-ended read
+of a thousand lines. **That is medium work by the ladder**, and it does not need the seat that has
+the least left.
+
+**Codex Third's remaining budget is reserved for one high pass**, spent on the decisive thing: **the
+final acceptance of slice 2 with slice 3 on top.** One high review of the finished article beats
+three high reviews of intermediate states.
+
+**No-self-review holds:** `8cea63b` is Codex New's fix; Codex OG did not write it.
+
+### 2. The ping-pong is a definition-of-done problem, not a reasoning problem
+
+**Slice 2 has been round-tripped three times, and every round found something real** — so the
+reviews are not the waste. **What is wasteful is that the author could have found them.** Both of
+Codex Third's last two blockers were mechanically checkable:
+
+```
+the server let lineup writes cross a suspended squad    the parity probe covers chosen operations,
+                                                        and lineup writes were not among them
+deleting the acceptance guard left 23/23 green          a rule everyone had agreed and nobody had tested
+```
+
+**So, added to every slice's definition of done — and these are author checks, at medium:**
+
+> **1. Every operation the slice touches is in the parity probe.** Not "the slice extends the probe"
+> — **every operation it touches.** The lineup gap is what "some of them" costs.
+>
+> **2. Every rule the design states has a test that goes red when the rule is removed.** Walk the
+> design's own list; **remove each rule in turn; anything that stays green is the finding, and it is
+> the author's to find.**
+
+**This is the CV-178 lesson in its third form.** The mutation matrix made authors attack their own
+code. **These make authors attack their own contract** — which is where the last two rounds went.
+
+**Expected effect: reviews confirm rather than discover, and confirming is medium work.**
+
+
 ## 2026-09-12 ✅ CV-189 ACCEPTED — blocked rating is serialized and retry-safe. **Codex Third, Sol medium → merge seat.**
 
 Final review of `origin/codex-og/cv-189-blocked-rating` at `299cc07` is clean. Rating, block, and
