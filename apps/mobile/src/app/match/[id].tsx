@@ -1,7 +1,8 @@
 import type { SquadMember } from '@campus-ball/shared/contract';
+import type { TeamMode } from '@campus-ball/shared';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AddPlayerControl } from '@/components/match/add-player-control';
 import { FormationPitch } from '@/components/lineup/formation-pitch';
@@ -41,7 +42,7 @@ export default function MatchDetailScreen() {
    * from the match payload, so the two cannot disagree about who is blocked.
    */
   const blocked = useBlockedIds();
-  const { match, viewerId, loading, pending, error, refresh, setRsvp, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer, acceptInvitation, declineInvitation } = useMatch(matchId);
+  const { match, viewerId, loading, pending, error, refresh, setRsvp, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer, acceptInvitation, declineInvitation, convertToInSquad } = useMatch(matchId);
   // Held here rather than in RsvpControl so that control stays a pure function of props —
   // the mobile test project has no renderer. Declared above the early returns; it is a hook.
   const [handingOff, setHandingOff] = useState(false);
@@ -87,6 +88,7 @@ export default function MatchDetailScreen() {
    */
   const [responding, setResponding] = useState(false);
   const [responseError, setResponseError] = useState<string | null>(null);
+  const [convertMode, setConvertMode] = useState<TeamMode>('none');
 
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -152,6 +154,26 @@ export default function MatchDetailScreen() {
   // nobody, and telling them how to correct a mark they cannot touch is a dead instruction.
   const canCorrect = review?.rows.some((row) => row.canVouch) ?? false;
   const canEditLineup = match.viewer.canEditLineup ?? match.viewer.isHost;
+  /**
+   * **CV-185. The way out of a declined challenge that keeps the match.**
+   *
+   * Converting restores the sides a squad match did not need — the two squads were the sides — so
+   * the team mode is chosen here rather than assumed. Cancelling stays where every other
+   * cancellation lives; this is the other half of what the banner promises.
+   */
+  async function convertDeclined() {
+    if (responding) return;
+    setResponding(true);
+    setResponseError(null);
+    try {
+      await convertToInSquad({ teamMode: convertMode });
+    } catch {
+      setResponseError('Could not convert this match. Try again.');
+    } finally {
+      setResponding(false);
+    }
+  }
+
   async function answerInvitation(answer: 'accept' | 'decline') {
     if (responding) return;
     setResponding(true);
@@ -221,6 +243,30 @@ export default function MatchDetailScreen() {
                 tone="secondary"
                 disabled={responding}
                 onPress={() => { void answerInvitation('decline'); }}
+              />
+            </View>
+          )}
+          {invitation.status === 'declined' && match.viewer.canConvertToInSquad === true && (
+            <View style={styles.convert}>
+              <ThemedText type="caption" themeColor="textSecondary">
+                Keep the match for your own squad — pick how sides are made.
+              </ThemedText>
+              <View style={styles.invitationActions}>
+                {(['none', 'draft', 'auto'] as TeamMode[]).map((mode) => (
+                  <Pressable
+                    key={mode}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: convertMode === mode }}
+                    onPress={() => setConvertMode(mode)}
+                    style={[styles.convertChoice, { borderColor: convertMode === mode ? theme.primary : theme.border }]}>
+                    <ThemedText type="caption" themeColor={convertMode === mode ? 'primary' : 'textSecondary'}>{mode}</ThemedText>
+                  </Pressable>
+                ))}
+              </View>
+              <ActionButton
+                label={responding ? 'Converting…' : 'Convert to an in-squad match'}
+                disabled={responding}
+                onPress={() => { void convertDeclined(); }}
               />
             </View>
           )}
@@ -553,6 +599,8 @@ export default function MatchDetailScreen() {
 const styles = StyleSheet.create({
   invitation: { gap: Spacing.one, borderWidth: 1, borderRadius: 12, padding: Spacing.compact },
   invitationActions: { flexDirection: 'row', gap: Spacing.two },
+  convert: { gap: Spacing.one },
+  convertChoice: { minHeight: 36, justifyContent: 'center', borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.two },
   heading: { gap: Spacing.two },
   rejoin: { gap: Spacing.one },
   lineupActions: { gap: Spacing.two },
