@@ -1,0 +1,203 @@
+import type { MatchPlayer } from '@campus-ball/shared/contract';
+import { lineupMarkerCoordinates, type LineupMarker } from '@campus-ball/shared/lineup';
+import { StyleSheet, View } from 'react-native';
+
+import { ThemedText } from '@/components/themed-text';
+import { Radius, Spacing } from '@/constants/theme';
+import { angledPoint, ownHalfAcrossPitch } from '@/view-models/angled-pitch';
+
+/**
+ * **One squad's lineup on a pitch seen from behind the goal — CV-185.**
+ *
+ * This is the view when the opposition keeps its lineup private: there is no second half to draw,
+ * so yours takes the whole pitch and the pitch is angled rather than shown from above. The owner's
+ * reference is a team-management screen.
+ *
+ * **The turf is transformed; the players are not.** Tilting one container would tilt the names with
+ * it and they would lean over. So the surface gets the rotation and the markers get projected
+ * coordinates from `angledPoint`, which is why they stand on the pitch instead of lying on it.
+ *
+ * **Read-only, deliberately.** Dragging on a receding surface means un-projecting a touch back onto
+ * the pitch, and that is only worth building once the owner has agreed this is the view.
+ */
+export function AngledFormationPitch({
+  players,
+  squadName,
+}: {
+  players: MatchPlayer[];
+  squadName: string;
+}) {
+  const assigned = players.filter(
+    (
+      player,
+    ): player is MatchPlayer & {
+      lineupSlot: NonNullable<MatchPlayer['lineupSlot']>;
+    } => player.lineupSlot !== null,
+  );
+  const markers: LineupMarker[] = assigned.map((player) => ({
+    id: player.id,
+    /**
+     * Everyone here is on the one side that is showing, so the geometry is asked to lay out a
+     * single team across the whole pitch rather than two halves. A squad match carries the side on
+     * `squadId`, not on `team`, and `team` can be null for exactly that reason.
+     */
+    team: 'a',
+    position: player.lineupSlot.position,
+    ordinal: player.lineupSlot.ordinal,
+  }));
+
+  return (
+    <View accessibilityLabel={`${squadName} lineup, opponent hidden`}>
+      <View style={styles.frame}>
+        {/* The surface, and only the surface, is angled. */}
+        <View style={styles.turfWrapper}>
+          <View style={styles.turf}>
+            <View style={styles.outerLine} />
+            <View style={styles.halfway} />
+            <View style={styles.centreCircle} />
+            <View style={styles.farBox} />
+            <View style={styles.nearBox} />
+          </View>
+        </View>
+
+        {assigned.map((player, index) => {
+          const flat = lineupMarkerCoordinates(markers[index] as LineupMarker, markers);
+          // The shared geometry keeps a team inside its own half; here there is no other half.
+          const point = angledPoint({
+            ...flat,
+            yPercent: ownHalfAcrossPitch(flat.yPercent),
+          });
+          return (
+            <View
+              key={player.id}
+              style={[
+                styles.marker,
+                {
+                  left: `${point.xPercent}%`,
+                  top: `${point.yPercent}%`,
+                  transform: [{ translateX: -36 }, { translateY: -22 }, { scale: point.scale }],
+                },
+              ]}>
+              <View style={styles.shirt}>
+                {/*
+                  Not the ordinal. It counts within one position line, so a four-a-side lineup
+                  would show four shirts all reading "1". The flat pitch names the line instead,
+                  and this view says the same word so both drawings speak one language.
+                */}
+                <ThemedText type="caption" style={styles.shirtNumber}>
+                  {player.lineupSlot.position.toUpperCase()}
+                </ThemedText>
+              </View>
+              <ThemedText type="caption" numberOfLines={1} style={styles.markerName}>
+                {player.displayName.split(' ')[0]}
+              </ThemedText>
+            </View>
+          );
+        })}
+      </View>
+      {/*
+        Outside the pitch, not floating over it. Inside, the keeper — who stands nearest the
+        viewer, at the bottom — was drawn straight through the words.
+      */}
+      <ThemedText type="caption" themeColor="textSecondary" style={styles.caption}>
+        {squadName} · the other squad has not shared theirs
+      </ThemedText>
+    </View>
+  );
+}
+
+const PITCH = '#14361f';
+const LINE = 'rgba(255, 255, 255, 0.35)';
+
+const styles = StyleSheet.create({
+  frame: {
+    width: '100%',
+    aspectRatio: 1.25,
+    position: 'relative',
+    overflow: 'hidden',
+    borderRadius: Radius.md,
+    backgroundColor: PITCH,
+  },
+  turfWrapper: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  turf: {
+    width: '74%',
+    height: '150%',
+    backgroundColor: PITCH,
+    transform: [{ perspective: 900 }, { rotateX: '52deg' }],
+  },
+  outerLine: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    top: 12,
+    bottom: 12,
+    borderWidth: 2,
+    borderColor: LINE,
+  },
+  halfway: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    top: '50%',
+    height: 2,
+    backgroundColor: LINE,
+  },
+  centreCircle: {
+    position: 'absolute',
+    left: '35%',
+    right: '35%',
+    top: '38%',
+    height: '24%',
+    borderWidth: 2,
+    borderColor: LINE,
+    borderRadius: 999,
+  },
+  farBox: {
+    position: 'absolute',
+    left: '28%',
+    right: '28%',
+    top: 12,
+    height: '16%',
+    borderWidth: 2,
+    borderColor: LINE,
+  },
+  nearBox: {
+    position: 'absolute',
+    left: '28%',
+    right: '28%',
+    bottom: 12,
+    height: '16%',
+    borderWidth: 2,
+    borderColor: LINE,
+  },
+  marker: { position: 'absolute', width: 72, alignItems: 'center', gap: 2 },
+  shirt: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255,255,255,0.92)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shirtNumber: {
+    color: '#11261a',
+    fontWeight: '700',
+    fontSize: 10,
+    lineHeight: 12,
+  },
+  markerName: {
+    color: '#ffffff',
+    fontSize: 11,
+    lineHeight: 14,
+    textAlign: 'center',
+  },
+  caption: { paddingTop: Spacing.two },
+});

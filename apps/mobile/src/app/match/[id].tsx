@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AddPlayerControl } from '@/components/match/add-player-control';
+import { AngledFormationPitch } from '@/components/lineup/angled-formation-pitch';
 import { FormationPitch } from '@/components/lineup/formation-pitch';
 import { MatchLockProgress } from '@/components/match/match-lock-progress';
 import { AttendanceRow } from '@/components/match/attendance-row';
@@ -19,6 +20,7 @@ import { Section } from '@/components/ui/section';
 import { Screen } from '@/components/ui/screen';
 import { StatusPill } from '@/components/ui/status-pill';
 import { Spacing } from '@/constants/theme';
+import { lineupView, ownSidePlayers, viewedSquadId } from '@/view-models/lineup-view';
 import { matchTitle, venueNeedsSaying } from '@/view-models/match-title';
 import { useMatch } from '@/hooks/use-match';
 import { useBlockedIds } from '@/hooks/use-blocked-ids';
@@ -299,13 +301,28 @@ export default function MatchDetailScreen() {
           : match.lineup.generatedAt !== null && match.lineup.isStale
             ? <ThemedText type="small" themeColor="warning">Needs refreshing</ThemedText>
             : null}>
-        <FormationPitch
-          players={match.players}
-          viewerId={viewerId}
-          generated={match.lineup.generatedAt !== null}
-          editing={match.lockedAt === null}
-          teamColours={match.lineup.teamColours}
-        />
+        {/*
+          CV-185. Two teams on one pitch is the right drawing when both halves are ours to
+          arrange. In a squad match they are not: until the other squad has placed someone, half
+          the pitch is empty, and an empty half reads as a bug rather than as a wait. So that case
+          gets the whole pitch for one side, angled, and says who is missing underneath.
+        */}
+        {lineupView(match, viewerId) === 'own-side-only' ? (
+          <AngledFormationPitch
+            players={ownSidePlayers(match, viewerId)}
+            squadName={viewedSquadId(match, viewerId) === match.squad.id
+              ? match.squad.name
+              : match.awaySquad?.name ?? match.squad.name}
+          />
+        ) : (
+          <FormationPitch
+            players={match.players}
+            viewerId={viewerId}
+            generated={match.lineup.generatedAt !== null}
+            editing={match.lockedAt === null}
+            teamColours={match.lineup.teamColours}
+          />
+        )}
         {live && canEditLineup && match.lockedAt === null && match.lineup.generatedAt === null && (
           <View style={[styles.lineupChoice, { backgroundColor: theme.backgroundSelected, borderColor: theme.border }]}>
             <ThemedText type="label">Start a provisional lineup</ThemedText>

@@ -723,8 +723,22 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
     upcoming.slug = "review-squad-upcoming";
     upcoming.awaySquad = ref(riverside);
     upcoming.opponentResponse = { status: "accepted", respondedAt: state.now.toISOString() };
+    /**
+     * The demo needs the case where one squad has picked and the other has not: this is the match
+     * that draws the angled single-side pitch. The first four sit on the home squad and are
+     * placed; the away four belong to Riverside and carry no slot, because Riverside has not
+     * shared a lineup.
+     */
+    const HOME_SHAPE = [
+      { position: "gk" as const, ordinal: 1 },
+      { position: "def" as const, ordinal: 1 },
+      { position: "mid" as const, ordinal: 1 },
+      { position: "fwd" as const, ordinal: 1 },
+    ];
     upcoming.players = upcoming.players.map((row, index) => ({
-      ...row, squadId: index < 4 ? primarySquad.id : riverside.id,
+      ...row,
+      squadId: index < 4 ? primarySquad.id : riverside.id,
+      lineupSlot: index < 4 ? HOME_SHAPE[index]! : null,
     }));
     const incoming = makeMatch(clock, players.slice(6, 10), 7, "filling", 4);
     incoming.slug = "review-squad-incoming";

@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest';
+
+import { angledPoint, FAR_EDGE_SCALE, FAR_EDGE_WIDTH, ownHalfAcrossPitch } from './angled-pitch';
+
+describe('angledPoint', () => {
+  it('leaves the near edge alone', () => {
+    const near = angledPoint({ xPercent: 20, yPercent: 100 });
+    expect(near).toEqual({ xPercent: 20, yPercent: 100, scale: 1 });
+  });
+
+  it('pulls the far edge inward and draws it smaller', () => {
+    const far = angledPoint({ xPercent: 0, yPercent: 0 });
+    expect(far.xPercent).toBeCloseTo(50 - 50 * FAR_EDGE_WIDTH, 5);
+    expect(far.scale).toBeCloseTo(FAR_EDGE_SCALE, 5);
+  });
+
+  it('keeps the centre line central at every depth', () => {
+    for (const yPercent of [0, 25, 50, 75, 100]) {
+      expect(angledPoint({ xPercent: 50, yPercent }).xPercent).toBeCloseTo(50, 5);
+    }
+  });
+
+  /**
+   * The far half must take less of the image than the near half, or the drawing looks flat — which
+   * is the whole thing this view exists to avoid.
+   */
+  it('gives the near half more of the image than the far half', () => {
+    const middle = angledPoint({ xPercent: 50, yPercent: 50 }).yPercent;
+    expect(middle).toBeGreaterThan(50);
+  });
+
+  it('never leaves the pitch, whatever it is given', () => {
+    for (const yPercent of [-20, 0, 50, 100, 140]) {
+      const point = angledPoint({ xPercent: 120, yPercent });
+      expect(point.yPercent).toBeGreaterThanOrEqual(0);
+      expect(point.yPercent).toBeLessThanOrEqual(100);
+    }
+  });
+});
+
+describe('ownHalfAcrossPitch', () => {
+  it('keeps the halfway line and the goal line where they are', () => {
+    expect(ownHalfAcrossPitch(50)).toBe(0);
+    expect(ownHalfAcrossPitch(100)).toBe(100);
+  });
+
+  /**
+   * The real defect this exists to prevent: the four lines of a small-sided lineup sat 36 points
+   * apart on the pitch and were drawn about 12 apart, so the shirts overlapped each other.
+   */
+  it('spreads the four formation lines across the whole pitch', () => {
+    const lines = [93, 82, 69, 56.5].map(ownHalfAcrossPitch);
+    expect(lines).toEqual([86, 64, 38, 13]);
+    const projected = lines.map((y) => angledPoint({ xPercent: 50, yPercent: y }).yPercent);
+    for (let index = 1; index < projected.length; index += 1) {
+      expect(projected[index - 1]! - projected[index]!).toBeGreaterThan(12);
+    }
+  });
+
+  it('clamps rather than reflecting a value from the other half', () => {
+    expect(ownHalfAcrossPitch(20)).toBe(0);
+    expect(ownHalfAcrossPitch(140)).toBe(100);
+  });
+});
