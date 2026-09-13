@@ -1,5 +1,32 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-12 CV-194 — **the owner's answer: in the flow at the top, not floating.** **Codex OG, `Sol · medium`.**
+
+**Owner: "why not pin it to the top of the screen so it only shows when you have scrolled all the
+way to the top".** **Better than either option this seat offered**, and it is the only one that
+removes the class rather than the instance: **an overlay collides with whatever is beneath it; a
+control in the flow has nothing beneath it.**
+
+**So `Screen` renders the toggle as the first thing inside the scrolling content, aligned right —
+not `position: absolute`.** It scrolls away with the page and comes back at the top. **One tap from
+anywhere at the top of a screen, and no corner to fight over.**
+
+### The one thing to decide while implementing
+
+**CV-140's sheet problem may return.** An iOS sheet does not cover the screen, so the presenting
+screen stays visible behind it — **and both would now show a toggle at the top of their own
+content.** The `presentedAsModal` suppression existed for exactly this. **Check whether it is still
+needed in the flow layout and say which, with evidence** — do not delete the prop and find out on a
+device.
+
+### Keep from the current branch
+
+**The Account APPEARANCE row stays** — it is the durable home and its reachability is pinned by a
+test this seat verified by mutation. **The six CV-123/CV-140 assertions still go**, replaced by
+boundaries that match the new placement: **the toggle is in the scroll content, not absolutely
+positioned, and it is not in a pinned header** — each mutation-checked.
+
+
 ## 2026-09-12 SLICE 3 HELD — **the rules were written and not run.** **Claude OG → Codex New, `Sol · medium`.**
 
 Codex Third's three blockers (`codex-third/review-svs-slice-3`):
