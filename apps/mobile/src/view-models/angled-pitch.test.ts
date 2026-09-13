@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { angledPoint, FAR_EDGE_SCALE, FAR_EDGE_WIDTH, ownHalfAcrossPitch } from './angled-pitch';
+import { angledBand, angledPoint, FAR_EDGE_SCALE, FAR_EDGE_WIDTH, ownHalfAcrossPitch } from './angled-pitch';
 
 describe('angledPoint', () => {
   it('leaves the near edge alone', () => {
@@ -60,5 +60,46 @@ describe('ownHalfAcrossPitch', () => {
   it('clamps rather than reflecting a value from the other half', () => {
     expect(ownHalfAcrossPitch(20)).toBe(0);
     expect(ownHalfAcrossPitch(140)).toBe(100);
+  });
+});
+
+describe('angledBand', () => {
+  /** Team a's own bands, from the shared layout, top of its half downward. */
+  const fwd = { topPercent: 51, heightPercent: 11 };
+  const gk = { topPercent: 91, heightPercent: 7 };
+
+  it('keeps the near band wider than the far one', () => {
+    expect(angledBand(gk).widthPercent).toBeGreaterThan(angledBand(fwd).widthPercent);
+  });
+
+  it('centres every band, so the pitch does not lean', () => {
+    for (const band of [fwd, gk]) {
+      const projected = angledBand(band);
+      expect(projected.leftPercent + projected.widthPercent / 2).toBeCloseTo(50, 5);
+    }
+  });
+
+  it('orders bands down the pitch without overlapping', () => {
+    const above = angledBand(fwd);
+    const below = angledBand(gk);
+    expect(above.topPercent).toBeLessThan(below.topPercent);
+    expect(above.topPercent + above.heightPercent).toBeLessThanOrEqual(below.topPercent + 0.001);
+  });
+
+  /**
+   * The property the insertion index depends on: a marker inside a band is compressed toward the
+   * centre by exactly the factor the band is, so a touch's proportion across the band is unchanged
+   * by projection.
+   */
+  it('compresses markers by the same factor as the band that holds them', () => {
+    const band = angledBand(gk);
+    const middleY = ownHalfAcrossPitch(gk.topPercent + gk.heightPercent / 2);
+    const marker = angledPoint({ xPercent: 25, yPercent: middleY });
+    const proportion = (marker.xPercent - band.leftPercent) / band.widthPercent;
+    expect(proportion).toBeCloseTo(0.25, 2);
+  });
+
+  it('never gives a band negative height', () => {
+    expect(angledBand({ topPercent: 90, heightPercent: 0 }).heightPercent).toBe(0);
   });
 });

@@ -49,3 +49,44 @@ export function angledPoint({ xPercent, yPercent }: FlatPoint): AngledPoint {
 export function ownHalfAcrossPitch(yPercent: number): number {
   return Math.min(Math.max(yPercent * 2 - 100, 0), 100);
 }
+
+export type FlatBand = { topPercent: number; heightPercent: number };
+export type AngledBand = {
+  topPercent: number;
+  heightPercent: number;
+  leftPercent: number;
+  widthPercent: number;
+};
+
+/**
+ * **A drop band, projected onto the angled pitch — CV-185's editor half.**
+ *
+ * The editor resolves a drop by **measuring the band views that are actually on screen**, and it
+ * finds the insertion point from the touch's proportion across that measured rect. So an angled
+ * editor does not need a touch un-projected back onto a flat pitch: draw each band where the
+ * projection puts it, and both the hit test and the insertion index keep working unchanged.
+ *
+ * **A rectangle, not a trapezoid.** The real band narrows continuously from its near edge to its
+ * far one; this takes the width at its middle. The error is at the corners of a band that is
+ * already a generous target, and a trapezoid would buy nothing the hit test can use — a measured
+ * view rect is a rectangle whatever is painted inside it.
+ *
+ * **The proportion across a band survives projection**, which is what makes the insertion index
+ * safe: markers inside a band are compressed toward the centre by exactly the factor the band
+ * itself is, so a touch a third of the way across still lands a third of the way across.
+ */
+export function angledBand({ topPercent, heightPercent }: FlatBand): AngledBand {
+  const top = angledPoint({ xPercent: 50, yPercent: ownHalfAcrossPitch(topPercent) });
+  const bottom = angledPoint({
+    xPercent: 50,
+    yPercent: ownHalfAcrossPitch(topPercent + heightPercent),
+  });
+  const middleDepth = (top.yPercent + bottom.yPercent) / 200;
+  const width = FAR_EDGE_WIDTH + (1 - FAR_EDGE_WIDTH) * middleDepth;
+  return {
+    topPercent: top.yPercent,
+    heightPercent: Math.max(0, bottom.yPercent - top.yPercent),
+    leftPercent: 50 - (width * 100) / 2,
+    widthPercent: width * 100,
+  };
+}
