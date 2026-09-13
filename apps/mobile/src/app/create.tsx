@@ -1,7 +1,8 @@
 import type { RoleKind, TeamMode } from '@campus-ball/shared';
 import { LOCALE, TIMEZONE } from '@campus-ball/shared/config';
 import type { Squad, Venue } from '@campus-ball/shared/contract';
-import { createMatchInput } from '@campus-ball/shared/contract';
+import { createMatchInput, createSquadMatchInput } from '@campus-ball/shared/contract';
+import type { SquadSearchResult } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -67,6 +68,19 @@ export default function CreateMatchScreen() {
   const [minPlayers, setMinPlayers] = useState('10');
   const [maxPlayers, setMaxPlayers] = useState('14');
   const [teamMode, setTeamMode] = useState<TeamMode>('none');
+  /**
+   * **CV-185. Who you are playing, asked once, before anything else on the form.**
+   *
+   * An in-squad match and a challenge are the same match everywhere except here, so the choice sits
+   * at the top and changes as little as possible below it: with an opponent chosen, sides are the
+   * two squads, which is why the Teams control disappears rather than being disabled — there is no
+   * decision left to grey out.
+   */
+  const [opponent, setOpponent] = useState<SquadSearchResult | null>(null);
+  const [againstSquad, setAgainstSquad] = useState(false);
+  const [opponentQuery, setOpponentQuery] = useState('');
+  const [opponentResults, setOpponentResults] = useState<SquadSearchResult[]>([]);
+  const [opponentSearching, setOpponentSearching] = useState(false);
   const [requiredRoles, setRequiredRoles] = useState<RoleKind[]>(['ball']);
   const [notes, setNotes] = useState('');
   const [issues, setIssues] = useState<Record<string, string>>({});
@@ -147,6 +161,25 @@ export default function CreateMatchScreen() {
     void writeSelectedSquad(nextSquadId);
   }, []);
 
+  const searchOpponents = useCallback(async (query: string) => {
+    setOpponentQuery(query);
+    if (query.trim().length < 2) {
+      setOpponentResults([]);
+      return;
+    }
+    setOpponentSearching(true);
+    try {
+      const found = await api.searchSquads(query.trim());
+      // The home squad cannot play itself; the server refuses it too, but offering it would be a
+      // control that exists only to be rejected.
+      setOpponentResults(found.filter((squad) => squad.id !== squadId));
+    } catch {
+      setOpponentResults([]);
+    } finally {
+      setOpponentSearching(false);
+    }
+  }, [api, squadId]);
+
   async function submit() {
     setServerError(null);
     setSignedOut(false);
@@ -178,6 +211,36 @@ export default function CreateMatchScreen() {
     const minimum = Number(minPlayers);
     if (maximum !== null && maximum < minimum) {
       setIssues({ maxPlayers: 'Maximum players cannot be lower than players to lock.' });
+      return;
+    }
+    if (againstSquad && opponent === null) {
+      setIssues({ awaySquadId: 'Pick the squad you are playing.' });
+      return;
+    }
+    const shared = { venueId, kickoffAt: kickoffIsoValue, durationMin: duration, minPlayers: minimum, maxPlayers: maximum, requiredRoles, notes: notes.trim() === '' ? null : notes.trim() };
+    if (againstSquad && opponent !== null) {
+      /**
+       * **Sides are the two squads, so `teamMode` is `none`** — the wire carries no new value for a
+       * squad match, which is what keeps an older build able to read one.
+       */
+      const challenge = createSquadMatchInput.safeParse({ ...shared, teamMode: 'none', homeSquadId: squadId, awaySquadId: opponent.id });
+      if (!challenge.success) {
+        const nextIssues: Record<string, string> = {};
+        for (const issue of challenge.error.issues) nextIssues[String(issue.path[0] ?? 'form')] ??= issue.message;
+        setIssues(nextIssues);
+        return;
+      }
+      setIssues({});
+      setPending(true);
+      try {
+        const match = await api.createSquadMatch(challenge.data);
+        router.replace(`/match/${match.id}` as never);
+      } catch (cause) {
+        if (isSignedOut(cause)) setSignedOut(true);
+        else setServerError(cause instanceof ApiClientError ? cause.message : 'Could not call this match.');
+      } finally {
+        setPending(false);
+      }
       return;
     }
     const parsed = createMatchInput.safeParse({ squadId, venueId, kickoffAt: kickoffIsoValue, durationMin: duration, minPlayers: minimum, maxPlayers: maximum, teamMode, requiredRoles, notes: notes.trim() === '' ? null : notes.trim() });
@@ -289,6 +352,73 @@ export default function CreateMatchScreen() {
         `Local time` stays. It names the zone the value means — the squad's, not the phone's —
         which is worth saying precisely because a picker shows the device's own numbers.
       */}
+      {/*
+        **CV-185. The first question on the form, because it changes what the rest of it means.**
+
+        "Just us" is the match this app has always called. "Another squad" is a challenge: the sides
+        are the two squads, so the Teams control below disappears rather than greying out — there is
+        no decision left to offer.
+      */}
+      <Field label="Who are you playing" error={issues.awaySquadId}>
+        <View style={styles.options}>
+          <Choice
+            label="Just us"
+            selected={!againstSquad}
+            onPress={() => { setAgainstSquad(false); setOpponent(null); }}
+          />
+          <Choice label="Another squad" selected={againstSquad} onPress={() => setAgainstSquad(true)} />
+        </View>
+      </Field>
+
+      {againstSquad && (
+        <Field label="Opponent">
+          {opponent === null ? (
+            <>
+              <TextInput
+                style={fieldStyle}
+                placeholder="Search public squads"
+                placeholderTextColor={theme.textSecondary}
+                autoCorrect={false}
+                value={opponentQuery}
+                onChangeText={(text) => { void searchOpponents(text); }}
+              />
+              {opponentSearching && <ThemedText type="caption" themeColor="textSecondary">Searching…</ThemedText>}
+              {!opponentSearching && opponentQuery.trim().length >= 2 && opponentResults.length === 0 && (
+                <ThemedText type="caption" themeColor="textSecondary">
+                  No public squad by that name. Private squads do not appear here.
+                </ThemedText>
+              )}
+              {opponentResults.map((squad) => (
+                <Pressable
+                  key={squad.id}
+                  accessibilityRole="button"
+                  onPress={() => { setOpponent(squad); setOpponentResults([]); setOpponentQuery(''); }}
+                  style={[styles.venue, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
+                  <ThemedText>{squad.name}</ThemedText>
+                  <ThemedText type="caption" themeColor="textSecondary">
+                    @{squad.handle} · {squad.memberCount} members
+                  </ThemedText>
+                </Pressable>
+              ))}
+            </>
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setOpponent(null)}
+              style={[styles.venue, { borderColor: theme.primary, backgroundColor: theme.backgroundElement }]}>
+              <ThemedText>{opponent.name}</ThemedText>
+              <ThemedText type="caption" themeColor="textSecondary">
+                @{opponent.handle} · tap to choose a different squad
+              </ThemedText>
+            </Pressable>
+          )}
+          {/* Said once, here, because it is the thing that makes a challenge different to call. */}
+          <ThemedText type="caption" themeColor="textSecondary">
+            They have to accept before the match can lock. Your squad can fill up meanwhile.
+          </ThemedText>
+        </Field>
+      )}
+
       <Field label="Kickoff">
         <KickoffPicker value={kickoffAt} onChange={setKickoffAt} timeZone={createTimeZone} />
       </Field>
@@ -299,7 +429,7 @@ export default function CreateMatchScreen() {
         <ThemedText type="caption" themeColor="textSecondary">{endsAtLabel}</ThemedText>
       </Field>
       <View style={styles.twoColumns}><Field label="Players to lock" side error={issues.minPlayers}><TextInput accessibilityLabel="Players to lock" keyboardType="number-pad" value={minPlayers} onChangeText={setMinPlayers} style={fieldStyle} /></Field><Field label="Maximum (optional)" side error={issues.maxPlayers}><TextInput accessibilityLabel="Maximum players" keyboardType="number-pad" value={maxPlayers} onChangeText={setMaxPlayers} style={fieldStyle} /></Field></View>
-      <Field label="Teams" error={issues.teamMode}><View style={styles.options}>{(['none', 'draft', 'auto'] as TeamMode[]).map((mode) => <Choice key={mode} label={mode} selected={teamMode === mode} onPress={() => setTeamMode(mode)} />)}</View></Field>
+      {!againstSquad && <Field label="Teams" error={issues.teamMode}><View style={styles.options}>{(['none', 'draft', 'auto'] as TeamMode[]).map((mode) => <Choice key={mode} label={mode} selected={teamMode === mode} onPress={() => setTeamMode(mode)} />)}</View></Field>}
       <Field label="Required roles" error={issues.requiredRoles}><View style={styles.options}>{roleOptions.map((role) => <Choice key={role} label={role} selected={requiredRoles.includes(role)} onPress={() => toggleRole(role)} />)}</View></Field>
       <Field label="Notes (optional)" error={issues.notes}><TextInput accessibilityLabel="Match notes" multiline value={notes} onChangeText={setNotes} style={[fieldStyle, styles.notes]} /></Field>
       {signedOut && (
