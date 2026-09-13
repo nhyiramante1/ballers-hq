@@ -4,7 +4,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
-import { BottomTabInset, MaxContentWidth, MinTouchTarget, Radius, Spacing } from '@/constants/theme';
+import { BottomTabInset, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useExperienceMode } from '@/providers/experience-mode-provider';
 import { useThemePreference } from '@/providers/theme-preference-provider';
@@ -46,8 +46,6 @@ export function Screen({
   const insets = useSafeAreaInsets();
   const { mode, returnToChoices } = useExperienceMode();
   const { ready: themeReady, persists: themePersists } = useThemePreference();
-  const content = <View style={[styles.content, contentStyle]}>{children}</View>;
-
   /**
    * **CV-123. The phone's only route to the theme control, and it had none.**
    *
@@ -55,7 +53,7 @@ export function Screen({
    * **React Native never resolves a `.web.tsx` on a device**, so the toggle the owner sees in
    * the browser's top bar does not exist on a phone at all — leaving Profile → Account →
    * APPEARANCE, three levels deep, as the only way to change theme. Owner's decision, 2026-08-24:
-   * a persistent header carries it.
+   * a shared screen-level control carries it.
    *
    * **Here rather than in `app-tabs.tsx`, and that is a correctness choice, not a style one.**
    * The native tab bar is `NativeTabs` from `expo-router/unstable-native-tabs` — a real platform
@@ -69,18 +67,27 @@ export function Screen({
    * screen. This is `account.tsx`'s own rule — it hides the whole APPEARANCE section for the same
    * reason, because a stranded label is worse than the missing control it advertises.
    *
-   * **It no longer rides in a row of its own — CV-140, owner's decision 2026-08-26.** The
-   * argument above accounted for the *height* this bar costs and not for the ~85% of its width
-   * that held nothing: a full-width row containing one right-aligned control, on every screen.
-   * The owner asked for that horizontal band back and chose floating over letting the control
-   * scroll away, so it stays reachable at all times while content renders underneath it.
+   * **CV-194 — in the flow, at the top.** Floating traded a narrow right-hand overlap for the
+   * full-width band CV-140 removed, and Squad's Manage control proved that overlap was real. The
+   * toggle is now the first item in the content column, aligned right. It scrolls away with the
+   * page and has no content beneath it to collide with.
    *
-   * **Content passing under it is the intent, not a defect.** Screens open with a left-aligned
-   * eyebrow and title, so the collision surface is small in practice — but a full-width element
-   * at the very top of a screen will slide beneath this button, and that is the trade the
-   * decision buys.
+   * **The modal suppression remains load-bearing.** An iOS sheet leaves its presenting screen
+   * visible behind it. Putting the control in flow changes its layout, not that composition: if
+   * a presented sheet also mounted one, the user would still see two theme controls. The route
+   * continues to state that it is modal; this primitive continues to suppress the duplicate.
    */
   const showsThemeControl = themeReady && themePersists && !presentedAsModal;
+  const content = (
+    <View style={[styles.content, contentStyle]}>
+      {showsThemeControl && (
+        <View style={styles.themeControlRow}>
+          <ThemeToggle />
+        </View>
+      )}
+      {children}
+    </View>
+  );
 
   return (
     /*
@@ -107,17 +114,16 @@ export function Screen({
         that the demo is fictional, and so is anybody who opens it. So it stays unconditional and
         keeps its wording; it just stops dominating. One line, sized to its text.
 
-        **Left-aligned since CV-140, and the reason it was ever right-aligned is now gone.** It sat
-        right so it would line up with the theme control in the row above; that control now floats
-        in the top-right corner, so staying right would put the chip directly underneath it. This
-        way the two share one line — disclosure left, control right — instead of colliding.
+        **Left-aligned since CV-140.** It is sized to its copy rather than stretched into a banner.
+        The theme control now precedes it inside scrollable content, so the two no longer share or
+        compete for a fixed top row.
 
         **Still rendered inside a modal, unlike the theme control.** A duplicated *control* is a
         bug; a duplicated *disclosure* is only untidy, and suppressing it would be a decision about
         what App Review sees. Left for the owner rather than taken here.
       */}
       {mode === 'guest' && (
-        <View style={[styles.demoRow, showsThemeControl && styles.rowClearsControl]}>
+        <View style={styles.demoRow}>
           <View style={[styles.demoChip, { backgroundColor: theme.warning }]}>
             <ThemedText type="caption" style={{ color: theme.onWarning }}>DEMO · FICTIONAL DATA</ThemedText>
             <Pressable
@@ -130,16 +136,9 @@ export function Screen({
           </View>
         </View>
       )}
-      {/*
-        **The pinned header reserves the corner the floating control occupies — CV-140.**
-        `match/[id]` lays its header out as `justifyContent: 'space-between'`, which puts the
-        status pill hard against the right edge: exactly where the toggle now floats. Content
-        sliding under the control is the intent; *chrome* colliding with it is not, so this row
-        gives up the corner rather than fighting for it.
-      */}
       {pinnedHeader && (
         <View style={[styles.pinned, { backgroundColor: theme.background, borderColor: theme.divider }]}>
-          <View style={[styles.pinnedInner, showsThemeControl && styles.rowClearsControl]}>{pinnedHeader}</View>
+          <View style={styles.pinnedInner}>{pinnedHeader}</View>
         </View>
       )}
       {/*
@@ -180,31 +179,13 @@ export function Screen({
         */
         <View style={[styles.fixedContent, { paddingBottom: insets.bottom }]}>{content}</View>
       )}
-      {/*
-        **Last child and absolutely positioned, so it paints over the content rather than beside
-        it.** `pointerEvents="box-none"` on the wrapper matters: the wrapper spans a touch target's
-        worth of the top-right corner, and without it that strip would swallow taps aimed at
-        whatever scrolled underneath.
-
-        Absolute children do not inherit the parent's safe-area padding, so the wrapper repeats
-        the measured top/right insets explicitly. Without that, `top: 0` puts the control back
-        under the notch while the rest of the screen starts below it.
-      */}
-      {showsThemeControl && (
-        <View
-          pointerEvents="box-none"
-          style={[styles.floatingControl, { top: insets.top, right: insets.right + Spacing.three }]}>
-          <ThemeToggle />
-        </View>
-      )}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
-  // Left-aligned so it shares a line with the floating control instead of sitting under it, and
-  // sized to the chip rather than to the screen — the whole point is that it stops being a band.
+  // Sized to the chip rather than to the screen — the whole point is that it stops being a band.
   demoRow: {
     width: '100%',
     flexDirection: 'row',
@@ -223,17 +204,7 @@ const styles = StyleSheet.create({
   // Underlined rather than boxed: it has to read as tappable inside a chip too small for a
   // second control to sit in without crowding the label it belongs to.
   demoExit: { textDecorationLine: 'underline' },
-  /**
-   * The corner the floating control owns, given up by rows that would otherwise reach into it.
-   *
-   * `MinTouchTarget` is the control's own width floor, and `Spacing.three` is the inset it floats
-   * at — read from the same two constants the control is positioned with, so a change to either
-   * cannot move the button without moving the space reserved for it.
-   */
-  rowClearsControl: { paddingRight: MinTouchTarget + Spacing.three },
-  floatingControl: {
-    position: 'absolute',
-  },
+  themeControlRow: { alignSelf: 'flex-end' },
   pinned: { width: '100%', alignItems: 'center', borderBottomWidth: 1 },
   pinnedInner: {
     width: '100%',
