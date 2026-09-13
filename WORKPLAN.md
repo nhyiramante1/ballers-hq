@@ -1,5 +1,60 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-13 OWNER REVIEW 2 — titles everywhere, a live matchup header, and a view preference. **Claude OG.**
+
+### The header question, thought through
+
+**The create page's own title becomes the matchup once an opponent is locked** — a horizontal strip,
+crest · name · **vs** · crest · name, updating live. **The thing being created is then named the way
+the thing created is named**, which is the whole point of the title change.
+
+**The opponent block does not stay as it is.** Header plus an identical block below puts the same
+fact on screen twice and makes neither authoritative. **It collapses to the row pattern the Squad
+field already uses** — crest, name, member count, **Change** — and the search appears only while no
+opponent is chosen.
+
+> **The part to protect: "Who are you playing" keeps both choices visible.** It would be tidy to
+> collapse it once an opponent is set, and that **strands somebody in challenge mode** with no
+> obvious way back to Just us. **One tap, always.**
+
+### Titles — **the rule, everywhere**
+
+```
+just us        the venue          unchanged: it is the only thing telling one Tuesday from another
+squad match    Home vs Away       page title, hero card, upcoming rows, recent rows, notifications
+```
+
+**The owner: "upcoming should not say East Beltline Field."** **Every card, not only the page.**
+**And the same title is what a notification says** — which is server-side copy, not a screen change.
+
+**Where custom titles went: CV-188**, queued and unbuilt — a title box beside notes, filtered like
+every other name. **Unchanged by this:** a squad match names itself, so CV-188 is for the rest.
+
+### Lineup view preference — **into the addendum already dispatched**
+
+1. **The view a person picks in edit lineup sticks** — return to home and the card shows what they
+   chose.
+2. **A global default in Account** — *"when both squads share lineups, show me both / only ours"* —
+   **for every match they never opened.**
+
+**Both belong with the visibility design**, not after it: a per-match choice and a global default
+are the same setting at two scopes, and deciding them separately is how they end up disagreeing.
+
+### Small, and this seat's
+
+**The Cancel control on call-a-ball is transparent; the owner wants it yellow** — it currently reads
+as absent until you look for it.
+
+### Split
+
+```
+CLAUDE OG   the matchup header · card and row titles · the cancel tone
+ADDENDUM    the view preference at both scopes                      Codex New, Sol high
+SERVER      notification copy follows the match title               with slice 4 or CV-187
+OWNER       nothing outstanding from this batch
+```
+
+
 ## 2026-09-13 📮 DISPATCHES — per-side locking, lineup visibility, and the demo world. **Owner. Claude OG.**
 
 ### The owner's rule: **each squad sets its own number**
