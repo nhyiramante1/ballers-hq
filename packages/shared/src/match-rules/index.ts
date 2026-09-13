@@ -173,6 +173,54 @@ export function acceptsMatchActions(status: MatchStatus): boolean {
   return !CLOSED_STATUSES.includes(status);
 }
 
+export type SquadRosterSideState = {
+  homeSquadId: string;
+  awaySquadId: string | null;
+  opponentStatus: "pending" | "accepted" | "declined" | null;
+};
+
+export type SquadRosterSideResolution =
+  | { ok: true; squadId: string | null }
+  | { ok: false; reason: "closed" | "unavailable" | "ambiguous" | "invalid" };
+
+/**
+ * Resolves the immutable roster side for every Slice 3 ingress path.
+ *
+ * Ordinary matches keep the legacy null side. A pending challenge can only acquire home
+ * players; an accepted challenge can acquire either persisted side; a declined challenge
+ * acquires nobody. `availableSquadIds` is deliberately supplied by the caller because its
+ * meaning differs by ingress: active memberships for RSVP, controlled squads for host-add,
+ * and the public choices for a guest tap-in.
+ */
+export function resolveSquadRosterSide(
+  state: SquadRosterSideState,
+  requestedSquadId: string | undefined,
+  availableSquadIds: readonly string[],
+): SquadRosterSideResolution {
+  if (state.awaySquadId === null) {
+    return requestedSquadId === undefined
+      ? { ok: true, squadId: null }
+      : { ok: false, reason: "invalid" };
+  }
+
+  const eligible = state.opponentStatus === "pending"
+    ? [state.homeSquadId]
+    : state.opponentStatus === "accepted"
+      ? [state.homeSquadId, state.awaySquadId]
+      : [];
+  if (eligible.length === 0) return { ok: false, reason: "closed" };
+
+  const available = [...new Set(availableSquadIds)].filter((id) => eligible.includes(id));
+  if (requestedSquadId !== undefined) {
+    return eligible.includes(requestedSquadId) && available.includes(requestedSquadId)
+      ? { ok: true, squadId: requestedSquadId }
+      : { ok: false, reason: "invalid" };
+  }
+  if (available.length === 0) return { ok: false, reason: "unavailable" };
+  if (available.length > 1) return { ok: false, reason: "ambiguous" };
+  return { ok: true, squadId: available[0] ?? null };
+}
+
 /**
  * Exported so sweep tests iterate the whole domain rather than a literal list. A status
  * added to `MATCH_STATUS` arrives in every test that uses this without anyone remembering

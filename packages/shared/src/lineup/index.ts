@@ -233,6 +233,15 @@ function slotTeam(players: readonly LineupCandidate[], team: Team): SlottedTeam 
   };
 }
 
+/** Assigns positions within one persisted squad side without redistributing its players. */
+export function assignLineupSide(
+  candidates: readonly LineupCandidate[],
+  team: Team,
+): LineupAssignment[] {
+  return slotTeam(candidates, team).assignments
+    .sort((left, right) => left.playerId.localeCompare(right.playerId));
+}
+
 function proposal(teamA: readonly LineupCandidate[], teamB: readonly LineupCandidate[]) {
   const a = slotTeam(teamA, "a");
   const b = slotTeam(teamB, "b");

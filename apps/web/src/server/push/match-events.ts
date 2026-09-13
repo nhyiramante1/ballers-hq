@@ -273,11 +273,22 @@ export async function notifyGuestRequest(
   sender: ApnsSender | null,
   matchId: string,
   guestName: string,
+  squadId: string | null = null,
 ): Promise<PushDeliveryResult> {
   return bestEffort(async () => {
     const facts = await matchFacts(db, matchId);
     if (!facts) return nothing();
-    return sendMatchNotification(db, sender, [facts.hostId], {
+    const controllers = squadId === null
+      ? [facts.hostId]
+      : (await db.select({ userId: squadMembers.userId, role: squadMembers.role })
+          .from(squadMembers)
+          .where(eq(squadMembers.squadId, squadId)))
+        .flatMap((membership) =>
+          membership.role === "owner" || membership.role === "manager"
+            ? [membership.userId]
+            : []);
+    if (squadId === facts.squadId) controllers.push(facts.hostId);
+    return sendMatchNotification(db, sender, [...new Set(controllers)], {
       title: "Guest waiting for approval",
       body: `${guestName} tapped in for ${facts.venueName}.`,
       slug: facts.slug,

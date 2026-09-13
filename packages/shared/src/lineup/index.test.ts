@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  assignLineupSide,
   balanceLineup,
   lineupMarkerCoordinates,
   lineupMarkerX,
@@ -13,6 +14,21 @@ import {
   type LineupCandidate,
   type LineupMarker,
 } from "./index";
+
+describe("assignLineupSide", () => {
+  it("assigns positions without changing the persisted squad team", () => {
+    const assignments = assignLineupSide([
+      player("keeper", 40, ["gk"]),
+      player("forward", 99, ["fwd"]),
+      player("defender", 80, ["def"]),
+    ], "b");
+
+    expect(assignments.every((row) => row.team === "b")).toBe(true);
+    expect(assignments.find((row) => row.playerId === "keeper")?.slot.position).toBe("gk");
+    expect(new Set(assignments.map((row) => `${row.slot.position}:${row.slot.ordinal}`)).size)
+      .toBe(assignments.length);
+  });
+});
 
 function player(playerId: string, rating: number, positions: LineupCandidate["positions"] = []): LineupCandidate {
   return { playerId, rating, positions };

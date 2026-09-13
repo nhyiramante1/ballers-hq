@@ -10,7 +10,9 @@ import {
   users,
   venues,
 } from "@campus-ball/db";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { tapInAsGuest } from "../match/guest";
+import * as runtime from "./runtime";
 import type { ApnsSender, PushNotification } from "./apns";
 import {
   notifyGuestRequest,
@@ -33,6 +35,7 @@ describe("transactional match notifications against a real database", () => {
   });
 
   afterAll(async () => harness?.close());
+  afterEach(() => vi.restoreAllMocks());
 
   function sender() {
     const calls: Array<{ tokens: readonly string[]; notification: PushNotification }> = [];
@@ -102,6 +105,55 @@ describe("transactional match notifications against a real database", () => {
     ]);
     return { host, optedOut, audience, squad, venue, match };
   }
+
+  it.each(["home", "away"] as const)("public %s guest ingress dispatches to its controllers only after commit", async (side) => {
+    const { match, squad, audience } = await seededMatch();
+    const awayOwner = await player("PublicAwayOwner");
+    const [away] = await harness.db.insert(squads).values({
+      name: "Public Away", normalizedHandle: `away-${crypto.randomUUID().slice(0, 8)}`,
+      createdBy: awayOwner.id,
+    }).returning();
+    if (!away) throw new Error("Failed to seed away squad");
+    await harness.db.insert(squadMembers).values({ squadId: away.id, userId: awayOwner.id, role: "owner" });
+    await harness.db.update(squadMembers).set({ role: "manager" }).where(and(
+      eq(squadMembers.squadId, squad.id), eq(squadMembers.userId, audience.id),
+    ));
+    await harness.db.update(matches).set({ awaySquadId: away.id, awaySquadAcceptedAt: new Date() }).where(eq(matches.id, match.id));
+    const selected = side === "home" ? squad.id : away.id;
+    const guestName = `Public ${side} guest`;
+    // Keep the real transaction implementation. Observing settlement avoids a fake commit.
+    const transaction = vi.spyOn(harness.db, "transaction");
+    const deliveries: Array<{ tokens: readonly string[]; committed: boolean; rowPresent: boolean }> = [];
+    const send: ApnsSender = async (tokens) => {
+      const committed = transaction.mock.settledResults[0]?.type === "fulfilled";
+      // Never query the outer connection before commit: an incorrect caller must fail,
+      // not deadlock PGlite or have an assertion swallowed by best-effort notification.
+      const rows = committed ? await harness.db.select().from(matchPlayers).where(and(
+        eq(matchPlayers.matchId, match.id), eq(matchPlayers.guestName, guestName),
+      )) : [];
+      deliveries.push({ tokens, committed, rowPresent: rows.length === 1 && rows[0]?.squadId === selected && rows[0]?.isVerified === false });
+      return tokens.map((token) => ({ token, status: 200, outcome: "delivered" as const }));
+    };
+    vi.spyOn(runtime, "bestEffortApnsSender").mockReturnValue(send);
+    await tapInAsGuest(harness.db, match.slug, { name: guestName, squadId: selected });
+    expect(deliveries).toHaveLength(1);
+    expect(deliveries[0]).toMatchObject({ committed: true, rowPresent: true });
+    expect([...deliveries[0]!.tokens].sort()).toEqual((side === "home"
+      ? ["token-Host", "token-Audience"] : ["token-PublicAwayOwner"]).sort());
+  });
+
+  it("public guest ingress remains committed when its real notification transport fails", async () => {
+    const { match } = await seededMatch();
+    const send = vi.fn<ApnsSender>().mockRejectedValue(new Error("local transport probe"));
+    vi.spyOn(runtime, "bestEffortApnsSender").mockReturnValue(send);
+    await tapInAsGuest(harness.db, match.slug, { name: "Transport guest" });
+    expect(send).toHaveBeenCalledTimes(1);
+    const rows = await harness.db.select().from(matchPlayers).where(and(
+      eq(matchPlayers.matchId, match.id), eq(matchPlayers.guestName, "Transport guest"),
+    ));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ isVerified: false, rsvp: "in", squadId: null });
+  });
 
   it("sends lock and cancellation only to opted-in confirmed accounts", async () => {
     const { match } = await seededMatch();
@@ -280,5 +332,58 @@ describe("transactional match notifications against a real database", () => {
       sender().send,
       "00000000-0000-4000-8000-000000000001",
     )).resolves.toEqual({ sent: 0, failed: 1, retired: 0 });
+  });
+
+  it.each(["home", "away", "ordinary"] as const)("guest request targets only %s controllers, with dual deduplication and opt-out", async (side) => {
+    const { host, optedOut, audience, squad, match } = await seededMatch();
+    const awayOwner = await player("AwayOwner");
+    const dual = await player("Dual");
+    const [away] = await harness.db.insert(squads).values({
+      name: "Away", normalizedHandle: `away-${crypto.randomUUID().slice(0, 8)}`,
+      createdBy: awayOwner.id,
+    }).returning();
+    if (!away) throw new Error("Missing away squad");
+    await harness.db.update(squadMembers).set({ role: "manager" })
+      .where(and(eq(squadMembers.squadId, squad.id), eq(squadMembers.userId, audience.id)));
+    await harness.db.update(squadMembers).set({ role: "manager" })
+      .where(and(eq(squadMembers.squadId, squad.id), eq(squadMembers.userId, optedOut.id)));
+    await harness.db.insert(squadMembers).values([
+      { squadId: squad.id, userId: dual.id, role: "manager" },
+      { squadId: away.id, userId: dual.id, role: "manager" },
+      { squadId: away.id, userId: awayOwner.id, role: "owner" },
+      { squadId: away.id, userId: host.id, role: "member" },
+      { squadId: away.id, userId: optedOut.id, role: "manager" },
+    ]);
+    if (side !== "ordinary") await harness.db.update(matches).set({
+      awaySquadId: away.id, awaySquadAcceptedAt: new Date(),
+    }).where(eq(matches.id, match.id));
+    const fake = sender();
+    const result = await notifyGuestRequest(harness.db, fake.send, match.id, "Selected guest",
+      side === "ordinary" ? null : side === "home" ? squad.id : away.id);
+    const expected = side === "ordinary" ? ["token-Host"]
+      : side === "home" ? ["token-Audience", "token-Dual", "token-Host"]
+      : ["token-AwayOwner", "token-Dual"];
+    expect(fake.calls).toHaveLength(1);
+    expect([...fake.calls[0]!.tokens].sort()).toEqual(expected.sort());
+    expect(new Set(fake.calls[0]!.tokens).size).toBe(fake.calls[0]!.tokens.length);
+    expect(result.failed).toBe(0);
+    expect(fake.calls[0]!.notification).toMatchObject({
+      title: "Guest waiting for approval", slug: match.slug,
+    });
+    expect(fake.calls[0]!.notification.body).toContain("Selected guest");
+  });
+
+  it("a side request's post-commit sender failure leaves its committed pending row intact", async () => {
+    const { squad, match } = await seededMatch();
+    const [guest] = await harness.db.insert(matchPlayers).values({
+      matchId: match.id, userId: null, source: "web_guest", rsvp: "in",
+      isVerified: false, squadId: squad.id, guestName: "Committed guest",
+    }).returning();
+    if (!guest) throw new Error("Missing committed guest");
+    const broken: ApnsSender = async () => { throw new Error("transport unavailable"); };
+    await expect(notifyGuestRequest(harness.db, broken, match.id, "Committed guest", squad.id))
+      .resolves.toMatchObject({ failed: 1 });
+    expect(await harness.db.select().from(matchPlayers).where(eq(matchPlayers.id, guest.id)))
+      .toEqual([guest]);
   });
 });
