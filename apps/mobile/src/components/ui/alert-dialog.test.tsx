@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import { StyleSheet } from 'react-native';
 import { describe, expect, it, vi } from 'vitest';
 
 /**
@@ -52,6 +53,32 @@ const modal = (node: unknown) => element(node);
 const backdrop = (node: unknown) => element(element(node).props?.children);
 
 describe('AlertDialog', () => {
+  /**
+   * **The owner measured this one on a device before anybody had tested it.** The row was
+   * `{ flex: 1, height: 44 }` for both shapes: with two buttons the row is horizontal, so the flex
+   * spread them sideways and the height held. **With one button the row is a column, so `flex: 1`
+   * grew it from a zero basis inside a parent sized by its own content, and 44 collapsed to the
+   * height of the text.** So the height is pinned for both shapes, and the flex only where it
+   * belongs.
+   */
+  it('gives every action row the platform height, alone or paired', () => {
+    const flat = (node: unknown) => StyleSheet.flatten((node as ReactElement<Props>).props?.style);
+
+    const [only] = pressables(dialog({ actions: [{ label: 'Update app', onPress: () => {} }] }).props.children);
+    expect(flat(only)).toMatchObject({ minHeight: 44 });
+    expect(flat(only)).not.toHaveProperty('flex');
+
+    const paired = pressables(
+      dialog({ actions: [
+        { label: 'Not now', onPress: () => {} },
+        { label: 'Update app', onPress: () => {} },
+      ] }).props.children,
+    );
+    for (const action of paired) {
+      expect(flat(action)).toMatchObject({ minHeight: 44, flex: 1 });
+    }
+  });
+
   it('offers the actions it was given, in order', () => {
     const output = dialog({
       actions: [
