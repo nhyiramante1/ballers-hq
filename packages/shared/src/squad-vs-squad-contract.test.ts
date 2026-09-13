@@ -112,6 +112,9 @@ describe("squad-vs-squad additive contract", () => {
     expect(routes.squadOpponents(HOME_ID, "East & West")).toBe(
       `/api/squads/${HOME_ID}/opponents?q=East%20%26%20West`,
     );
+    expect(routes.squadOpponentSuggestions(HOME_ID)).toBe(
+      `/api/squads/${HOME_ID}/opponents/suggestions`,
+    );
     expect(convertSquadMatchInput.safeParse({ teamMode: "auto" }).success).toBe(true);
     expect(convertSquadMatchInput.safeParse({ teamMode: "squads" }).success).toBe(false);
     expect(cancelMatchInput.parse({})).toEqual({});

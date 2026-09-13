@@ -122,6 +122,26 @@ describe('createHttpMatchApi', () => {
     );
   });
 
+  it('loads the bounded suggestions resource before an opponent search', async () => {
+    const homeSquadId = crypto.randomUUID();
+    const suggestion = {
+      id: crypto.randomUUID(),
+      name: 'Eastside United',
+      handle: 'eastside-united',
+      crest: null,
+      memberCount: 8,
+      reason: 'recent' as const,
+    };
+    const fetcher = vi.fn(async () => Response.json([suggestion]));
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+
+    await expect(api.suggestSquadOpponents(homeSquadId)).resolves.toEqual([suggestion]);
+    expect(fetcher).toHaveBeenCalledWith(
+      `https://ball.example/api/squads/${homeSquadId}/opponents/suggestions`,
+      expect.objectContaining({ credentials: 'include' }),
+    );
+  });
+
   it('marks the current account-setup version through the private profile resource', async () => {
     const profile = await createMockApi().me();
     const fetcher = vi.fn(async () => Response.json({ ...profile, onboardingVersion: 1 }));

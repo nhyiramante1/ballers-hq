@@ -16,6 +16,7 @@ import {
   squadMemberSchema,
   squadPendingInvitationSchema,
   squadSearchResultSchema,
+  squadOpponentSuggestionSchema,
   userBlockSchema,
   venueSchema,
   type CheckInInput,
@@ -216,6 +217,11 @@ export function createHttpMatchApi({
       request(
         routes.squadOpponents(encodeURIComponent(homeSquadId), query),
         squadSearchResultSchema.array(),
+      ),
+    suggestSquadOpponents: (homeSquadId) =>
+      request(
+        routes.squadOpponentSuggestions(encodeURIComponent(homeSquadId)),
+        squadOpponentSuggestionSchema.array(),
       ),
     acceptSquadMatch: (matchId) =>
       post(routes.acceptSquadMatch(encodeURIComponent(matchId)), {}, matchDetailSchema),

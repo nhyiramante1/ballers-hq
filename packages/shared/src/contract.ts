@@ -534,6 +534,12 @@ export const squadSearchResultSchema = z.object({
 });
 export type SquadSearchResult = z.infer<typeof squadSearchResultSchema>;
 
+/** Why this squad appears before the host types an opponent search. */
+export const squadOpponentSuggestionSchema = squadSearchResultSchema.extend({
+  reason: z.enum(["recent", "frequent", "discover"]),
+});
+export type SquadOpponentSuggestion = z.infer<typeof squadOpponentSuggestionSchema>;
+
 /**
  * An invitation waiting on an answer — CV-77.
  *
@@ -1113,6 +1119,8 @@ export const routes = {
   searchSquads: (query: string) => `/api/squads/search?q=${encodeURIComponent(query)}`,
   squadOpponents: (homeSquadId: string, query: string) =>
     `/api/squads/${homeSquadId}/opponents?q=${encodeURIComponent(query)}`,
+  squadOpponentSuggestions: (homeSquadId: string) =>
+    `/api/squads/${homeSquadId}/opponents/suggestions`,
   /**
    * CV-135, owner-authorized 2026-08-25. The `n` most popular public squads, so orientation
    * can offer them before someone creates a duplicate not knowing the real one exists. Same
