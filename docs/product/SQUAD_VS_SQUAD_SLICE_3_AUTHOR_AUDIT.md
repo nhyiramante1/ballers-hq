@@ -1,5 +1,102 @@
 # Slice 3 author audit — checkpoint, not definition-of-done sign-off
 
+## Medium evidence checkpoint — blocked on automatic-lock parity
+
+This extension starts from own `385293a`, aligned with settled feature `288d6c6`.
+It adds five cases to existing suites, no runtime correction and no collection file:
+confirmed RSVP after a membership move, two real public guest dispatch cases,
+transport-failure durability, and the automatic-lock reproducer described below.
+**Not ready for final acceptance.** No intermediate acceptance is requested.
+
+### New runtime defect: first lock does not generate the mock lineup
+
+`Slice 3: approving the threshold guest atomically locks and generates independent fixed sides`
+starts with an accepted squad match, six verified players (three each side), minimum seven,
+and one pending home guest. Before approval both real service and mock report six confirmed,
+filling, no lock stamp, and no generated lineup. The home controller approves the guest through
+the real `approveGuest` service and the mock operation. Server automatic lock assigns all seven
+players within their persisted sides (four home / three away). The mock leaves all seven teams
+and slots null. Exact assignment comparison fails **1/1 on clean, unmutated source**.
+
+The mock's `updated` recomputes the detail and only generates an already-started, stale
+provisional lineup while `lockedAt === null`; it has no first-lock generation branch.
+The server's `applyStatusTransition` calls `generateAutomaticLineupOnLock` within its lock
+transaction. This is a transition/composition correction, not mechanical test evidence.
+Proposed High work: mirror first-lock automatic generation for accepted fixed-side matches,
+retain ordinary team-mode behavior, first-lock history and provisional refresh, and prove
+recovery behavior plus source immutability. Do not weaken the reproducer or change the
+shared database instrument. Runtime implementation is deliberately unchanged on Medium.
+
+The reproducer remains active, **not** `skip` or `todo`; this checkpoint therefore has a
+known red targeted case and is not an integration candidate. Its later assertions (lock stamp,
+unique positions, one keeper each side, one lock event and one lineup event) have **not** yet
+been reached on the failing mock. They are not claimed as successful coverage evidence.
+
+### Individually restored caller mutations
+
+Each server and mock probe below ran separately; the two columns are distinct runs.
+All production mutations were restored. Counts describe observed failures, not total cases.
+
+| Removed caller boundary | Named case family | Server failures | Mock failures |
+|---|---|---:|---:|
+| Public ingress forwards explicit side | `%s public guest partitions reject invalid input without leaving a row` | 3 | 3 |
+| Public ingress persists selected side rather than null | Same public partitions (pending / accepted controls) | 2 | 2 |
+| Dual controller omission must not infer home | `controller-add omission with dual control=%s` | 1 | 1 |
+| Approval refuses the other controller's persisted side | `pending guest visibility, approval and rejection stay on the controller's side` | 1 | 1 |
+| Rejection refuses the other controller's persisted side | Same pending guest case | 1 | 1 |
+| Approval preserves selected away side rather than writing home | Pending guest case plus `dual controllers can see and decide requests on both persisted sides` | 2 | 2 |
+| Confirmed RSVP side survives current membership moving home to away | `a confirmed RSVP keeps its played side after membership moves, including withdrawal` | 1 | 1 |
+| Explicit conflicting RSVP side must be refused | Confirmed membership case plus `ambiguous RSVP is refused and a selected side survives later conflicting input` | 2 | 2 |
+
+This accounts for **16 individual caller probes**, in addition to historical matrices below.
+The confirmed membership case proves the row exists and is verified first, moves membership
+before service seeding, preserves the played side on conditional RSVP and withdrawal, refuses
+explicit away selection, then refuses re-entry from out after home membership was lost.
+It does not claim withdrawn rows retain the eligibility of confirmed rows.
+
+### Real guest dispatch composition
+
+`public %s guest ingress dispatches to its controllers only after commit` (home / away)
+calls real `tapInAsGuest`, not a manually inserted row followed by a notifier call. The real
+database transaction is observed with a delegating spy, not mocked. The local APNs sender
+records transaction promise settlement and queries the committed pending row through the
+outer database only after settlement. Assertions occur outside the best-effort sender so
+notification error handling cannot swallow them. A pre-commit sender skips the outer read
+to avoid a PGlite connection deadlock and fails the later assertion instead.
+
+Dropping the caller's selected-side notification argument produces **2/2 failures** on exact
+recipient sets (home host plus manager; away owner only). Moving actual notification into the
+transaction, using its transaction handle and removing the post-commit call, produces
+**2/2 failures** with `committed: false`. Each probe was applied and restored individually.
+`public guest ingress remains committed when its real notification transport fails` additionally
+proves the real service returns and retains one unverified ordinary guest after sender rejection.
+No APNs network call is made.
+
+### Validation and remaining gate
+
+The three new dispatch cases pass **3/3**. A clean focused replay of both edited suites passes
+**71 tests**, explicitly excluding only the known automatic-lock reproducer via
+`-t '^(?!.*approving the threshold guest)'` (**2 files; 72 collected; 1 filtered**).
+The reproducer separately fails **1/1**. Web and shared scoped typechecks pass.
+Initial new dispatch assertions failed due to test fixture field mistakes (`awayResponse`
+instead of the accepted timestamp, and `displayName` instead of `guestName`); those were
+corrected in tests before passing baseline and mutation runs, not runtime corrections.
+No full release suite ran and the earlier aligned 308-test result is not claimed for this extension.
+
+Remaining checklist is still the nine-domain inventory below, reduced by the caller/dispatch
+evidence above. Automatic-lock correction and successful composition evidence are now explicit
+blockers; declined conversion cleanup, pending/checked-in/rating reachability and remaining
+independent position/inherited-rule traceability also need closure before final readiness.
+Fetch plus durable all-origin comparison found no replacement author or overriding New assignment.
+The three advanced tips were Claude OG's board/demo `a69bae8`, OG's CV-183b test correction
+`5e08fca`, and Third's CV-183b acceptance `2ce64ca`; their next work belongs to OG/Third/assembler,
+not a new assignment for this seat. Main and settled feature remained unchanged.
+
+Next owner: owner, approve Medium-to-High for the reproduced first-lock parity correction.
+Immediate next author: Codex New, High after approval, correct and validate that boundary, then
+finish the remaining evidence. Following-stage gate: one author-ready checkpoint, independent
+Third High acceptance, then separately authorized integration. No production or Build 18 action.
+
 ## Latest base alignment: accepted feature `288d6c6`
 
 The final assignment fetch found the feature line had merged current main

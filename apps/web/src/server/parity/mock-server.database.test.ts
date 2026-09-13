@@ -585,6 +585,36 @@ describe("mock/server parity probe for historically divergent operations", () =>
     }
   });
 
+  it("Slice 3: a confirmed RSVP keeps its played side after membership moves, including withdrawal", async () => {
+    const { state, match, home, away } = squadWorld();
+    const player = first(match.players.filter(p => p.userId !== match.hostId && p.squadId === home.id), "confirmed home player");
+    expect(player.rsvp).toBe("in");
+    expect(player.isVerified).toBe(true);
+    state.currentUserId = player.userId!;
+    home.memberIds = home.memberIds.filter(id => id !== state.currentUserId);
+    if (!away.memberIds.includes(state.currentUserId)) away.memberIds.push(state.currentUserId);
+    await seedServer(state, match);
+    const mock = createMockApi(state);
+    await mock.setRsvp(match.id, { rsvp: "conditional" });
+    await setRsvp(harness.db, { matchId: match.id, userId: state.currentUserId, requested: "conditional", now: NOW });
+    await sameErrorCode(() => mock.setRsvp(match.id, { rsvp: "in", squadId: away.id }),
+      () => setRsvp(harness.db, { matchId: match.id, userId: state.currentUserId, requested: "in", squadId: away.id, now: NOW }),
+      "validation_failed");
+    for (const detail of [await mock.getMatch(match.id), await createMatchService(harness.db).get(match.id, state.currentUserId)]) {
+      expect(detail.players.find(p => p.id === player.id)).toMatchObject({ squadId: home.id, rsvp: "conditional" });
+    }
+    await mock.setRsvp(match.id, { rsvp: "out" });
+    await setRsvp(harness.db, { matchId: match.id, userId: state.currentUserId, requested: "out", now: NOW });
+    for (const detail of [await mock.getMatch(match.id), await createMatchService(harness.db).get(match.id, state.currentUserId)]) {
+      expect(detail.players.find(p => p.id === player.id)).toMatchObject({ squadId: home.id, rsvp: "out" });
+    }
+    await sameErrorCode(() => mock.setRsvp(match.id, { rsvp: "in" }),
+      () => setRsvp(harness.db, { matchId: match.id, userId: state.currentUserId, requested: "in", now: NOW }),
+      "validation_failed");
+    expect((await harness.db.select().from(matchPlayers).where(eq(matchPlayers.id, player.id)))[0])
+      .toMatchObject({ squadId: home.id, rsvp: "out" });
+  });
+
   it("Slice 3: pending guest visibility, approval and rejection stay on the controller's side", async () => {
     const { state, match, home, away } = squadWorld();
     const actor = first(state.players.filter((player) => player.id === away.createdBy), "away controller");
@@ -665,6 +695,48 @@ describe("mock/server parity probe for historically divergent operations", () =>
       () => saveLineup(harness.db, { matchId: match.id, hostId: state.currentUserId, input, now: NOW }, null),
       "lineup_conflict",
     );
+  });
+
+  it("Slice 3: approving the threshold guest atomically locks and generates independent fixed sides", async () => {
+    const { state, match, home } = squadWorld();
+    match.minPlayers = 7;
+    const guest = { ...first(match.players, "threshold guest template"),
+      id: "90000000-0000-4000-8000-000000000033", userId: null,
+      source: "web_guest" as const, displayName: "Threshold guest",
+      squadId: home.id, isVerified: false, team: null, lineupSlot: null };
+    match.players.push(guest);
+    await seedServer(state, match);
+    const mock = createMockApi(state);
+    const server = createMatchService(harness.db);
+    for (const detail of [await mock.getMatch(match.id), await server.get(match.id, state.currentUserId)]) {
+      expect(detail.counts.confirmed).toBe(6);
+      expect(detail.status).toBe("filling");
+      expect(detail.lockedAt).toBeNull();
+      expect(detail.lineup.generated).toBe(false);
+      expect(detail.players.find(row => row.id === guest.id)).toMatchObject({ isVerified: false, team: null });
+    }
+    await mock.approveGuest(match.id, guest.id);
+    await approveGuest(harness.db, { matchId: match.id, playerId: guest.id, hostId: state.currentUserId, now: NOW });
+    const details = [await mock.getMatch(match.id), await server.get(match.id, state.currentUserId)];
+    const assignments = (detail: MatchDetail) => detail.players.map(row => ({ id: row.id, squadId: row.squadId, team: row.team, slot: row.lineupSlot })).sort((a, b) => a.id.localeCompare(b.id));
+    expect(assignments(details[0]!)).toEqual(assignments(details[1]!));
+    for (const detail of details) {
+      expect(detail.counts.confirmed).toBe(7);
+      expect(detail.status).toBe("locked");
+      expect(detail.lockedAt).toBe(NOW.toISOString());
+      expect(detail.lineup.generated).toBe(true);
+      expect(detail.players.filter(row => row.team === "a")).toHaveLength(4);
+      expect(detail.players.filter(row => row.team === "b")).toHaveLength(3);
+      expect(detail.players.every(row => row.team === (row.squadId === home.id ? "a" : "b"))).toBe(true);
+      for (const team of ["a", "b"] as const) {
+        const players = detail.players.filter(row => row.team === team);
+        expect(players.filter(row => row.lineupSlot?.position === "gk")).toHaveLength(1);
+        expect(new Set(players.map(row => `${row.lineupSlot?.position}:${row.lineupSlot?.ordinal}`)).size).toBe(players.length);
+      }
+    }
+    const recorded = await harness.db.select().from(events).where(eq(events.matchId, match.id));
+    expect(recorded.filter(row => row.kind === "match.locked")).toHaveLength(1);
+    expect(recorded.filter(row => row.kind === "lineup.generated")).toHaveLength(1);
   });
 
   it("Slice 3: approving a guest refreshes an uneven provisional lineup within fixed sides", async () => {
