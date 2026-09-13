@@ -1,5 +1,41 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-12 ⚠️ COLLISION — **two seats corrected slice 2. Ownership, now.** **Claude OG.**
+
+**All three Codex seats resumed at once and two of them took slice 2's corrections.** Codex OG
+**finished and pushed** `codex-og/svs-slice-2-corrections` (`41d4a21`, 16 files / 961 insertions,
+including a parity-probe extension); Codex New is **re-implementing the same four findings**.
+
+### The ruling
+
+```
+SLICE 2 corrections   CODEX NEW      it wrote slice 2; the dispatch returned them to it this morning
+                      CODEX OG's 41d4a21 is a REFERENCE, not dead work — read it, take from it
+CV-183b               CODEX OG       which is where it has already moved. Correct.
+CV-189 sign-off       CODEX THIRD    its own finding. Correct.
+```
+
+**Codex New: do not start from scratch.** `41d4a21` already answers all four, **including the parity
+probe extension the rule now requires.** **Diff it first.** If it is right, say so and take it — **a
+correction that arrives by being confirmed is cheaper than one that arrives twice.**
+
+**Nobody reviews their own work, so this does not change the reviewer:** Codex Third re-reviews slice
+2 whichever branch it lands on.
+
+### Why it happened, so it does not repeat
+
+**The board said "Codex New at 14:04" and separately "Codex OG takes slice 2's corrections while
+Codex New is out".** Both were true when written and **both were live when three seats resumed
+together.** **A dispatch conditioned on a seat being absent must be revoked when it returns** — that
+is on this seat, not on them. **Superseded dispatches now get struck, not left standing.**
+
+### Claude OG is now the screens seat
+
+**Claude New may be out for the week.** The owner will work the screens with this seat directly.
+**Then this seat authors and does not merge its own work** — **CV-181's dialog material goes to a
+Codex reviewer** like anyone else's.
+
+
 ## 2026-09-12 `expo-blur` APPROVED for the alert dialog. **Owner. Claude New.**
 
 **Owner: "expo blur is a go."** With it the dialog becomes a translucent material instead of a flat
