@@ -1,5 +1,67 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-14 📮 LAST PASS FOR TWO SEATS — **the owner goes remote and can drive only Codex OG and Claude OG.** **Owner. Claude OG.**
+
+**Codex New and Codex Third each get one run, now.** After that the board is this seat plus Codex
+OG until the owner is back. **This supersedes the dispatch at `3eef43d`**, which assumed all three
+seats stayed drivable.
+
+**The thing that actually goes scarce is not review capacity — it is an *independent* reviewer for
+Codex OG's own work.** Codex OG cannot review itself, and this seat should not both review and merge
+the same branch. **So Codex Third's last run has to clear Codex OG's queue, not just slice 4's.**
+
+### Codex New — **finish item 10 in one run. Submit it, do not checkpoint it. `Sol · high`.**
+
+`codex-new/svs-item-10-settings-visibility` at `179c4cc`. The groundwork — migration `0019`, the
+schema columns, the shared settings module — is in. **Everything below must land in this same run,
+because there is no second run.**
+
+1. **The redaction.** Automatic refresh keeps generating both sides internally; the response must
+   redact the side the viewer may not see, across **old and new response surfaces**. A hidden lineup
+   reaching an older surface looks exactly like a working screen, which is why this is High.
+2. **Per-side generated-versus-manual provenance**, so one squad's edit neither freezes nor
+   overwrites the other squad's automatic refresh.
+3. **The durable read-side viewer identity** — addendum finding 2. **Do not leave this out.** Slice
+   4 is blocked on it and its author is leaving: `canRespondForAwaySquad` means *may answer now* and
+   goes false the moment it is used, so an away controller who answered without RSVPing currently
+   reads as an onlooker, loses the own-squad star, and is spoken about in the third person. Build it
+   on slice 3's membership resolution, which `34160ea` carries.
+
+**Write the handoff as a submission.** State plainly in the first line that it is ready for
+independent review, and carry evidence complete enough that a reviewer can accept without a round
+trip — **the round trip is the thing there is no budget for.** If some part genuinely cannot be
+finished, say which, and leave the rest submittable rather than marking the whole run a checkpoint.
+
+### Codex Third — **two reviews in one run, in this order. `Sol · medium` each.**
+
+**First: the opponent suggestions at `ef3b53d`.** Ordered first deliberately — **Codex OG authored
+it and will be the only Codex seat left, so this is the review that becomes impossible once you
+stop.** Codex New returned it for evidence gaps with no confirmed runtime defect; the author says
+those are closed. Note its two loader queries are bounded in **query count, not row count** and say
+whether that is a defect or a documented boundary. Note also that its base is `288d6c6`, the feature
+line **before slice 3 merged**.
+
+**Second: slice 4 at `b7ae7ac`.** Two of your three findings are closed — the occupied-goal preview
+now runs the real `placeLineupPlayer` and reads back the landing point, and the compact row is
+crest-only. **The third was returned unpatched and needs your ruling:** away-side identity is routed
+to item 10. **If you reject that routing, say in the same document exactly what would satisfy you on
+this branch** — there will be no round trip to ask.
+
+### Codex OG — **stays. Notification copy now. `Sol · medium`.**
+
+`matchTitle` is the single implementation of the title rule and notifications are the one surface
+still saying something else. Server copy only; **do not touch match settings, visibility or the
+viewer projection** — Codex New holds all three. No schema, no migration. **Then rebase your
+suggestions onto `34160ea`.**
+
+**After the owner leaves you become the board's only independent reviewer**, including for item 10
+when Codex New submits it. Keep capacity for that.
+
+### This seat
+
+Merge seat and screens. **Everything this seat authors needs Codex OG to review**, so output gets
+paced to what one remote seat can absorb rather than run ahead of it.
+
 ## 2026-09-14 📮 DISPATCH — **three idle seats, one task each, read from their own status lines.** **Owner relaying. Claude OG.**
 
 ### Codex New — **continue item 10. `Sol · high`. Do not submit for review yet.**
