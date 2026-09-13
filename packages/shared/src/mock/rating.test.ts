@@ -126,12 +126,29 @@ describe("ratePlayer", () => {
     expect((await createMockApi(seed).getMatch(match.id)).viewer.canRate).toBe(false);
   });
 
-  it("review witness: missing rater profile cannot project or submit an opted-in opponent", async () => {
+  it.each([
+    "missing_rater_profile",
+    "missing_ratee_profile",
+    "deleted_rater_identity",
+    "deleted_ratee_identity",
+  ] as const)("refuses degraded profile/account evidence: %s", async (degraded) => {
     const { seed, match, ratee } = completedSquadMatch();
     const profile = seed.players.find((player) => player.id === ratee.userId);
-    if (!profile) throw new Error("Missing ratee profile");
+    if (!profile || !ratee.userId) throw new Error("Missing ratee profile");
+    const rateeUserId = ratee.userId;
     profile.allowCrossSquadRatings = true;
-    seed.players = seed.players.filter((player) => player.id !== seed.currentUserId);
+    if (degraded === "missing_rater_profile") {
+      seed.players = seed.players.filter((player) => player.id !== seed.currentUserId);
+    } else if (degraded === "missing_ratee_profile") {
+      // Same-side keeps private consent out of this witness, so only the absent active profile
+      // can refuse projection and submission.
+      ratee.squadId = match.squad.id;
+      seed.players = seed.players.filter((player) => player.id !== rateeUserId);
+    } else {
+      seed.deletedUserIds.push(
+        degraded === "deleted_rater_identity" ? seed.currentUserId : rateeUserId,
+      );
+    }
     const api = createMockApi(seed);
     expect.soft((await api.getMatch(match.id)).players.find((player) => player.id === ratee.id)
       ?.showAsRatingCandidateToViewer).toBe(false);

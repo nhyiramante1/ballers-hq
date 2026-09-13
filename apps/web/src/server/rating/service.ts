@@ -96,13 +96,13 @@ export async function submitRating(
       eq(matchPlayers.matchId, args.matchId),
       eq(matchPlayers.userId, args.raterId),
     ));
-    const windowOpen = Boolean(rater && ratingWindowIsOpen({
+    const initialWindowOpen = Boolean(rater && ratingWindowIsOpen({
       status,
       ratingsRevealAt: match.ratingsRevealAt,
       checkedInAt: rater?.checkedInAt ?? null,
       now,
     }));
-    if (!rater || !windowOpen) {
+    if (!rater || !initialWindowOpen) {
       throw new ApiError("rsvp_closed", "The rating window is not open");
     }
 
@@ -132,6 +132,24 @@ export async function submitRating(
     }
     const blocked = ratee.userId !== null && ratee.userId !== args.raterId &&
       await usersBlockEachOther(tx, args.raterId, ratee.userId);
+    // A production request may have waited on either participant profile. Explicit test clocks
+    // remain stable, while wall time is sampled again at the authoritative decision boundary.
+    const eligibilityNow = args.now ?? new Date();
+    const eligibilityStatus = deriveStatus(
+      loaded.facts,
+      loaded.players,
+      loaded.roles,
+      eligibilityNow,
+    );
+    const windowOpen = ratingWindowIsOpen({
+      status: eligibilityStatus,
+      ratingsRevealAt: match.ratingsRevealAt,
+      checkedInAt: rater.checkedInAt,
+      now: eligibilityNow,
+    });
+    if (!windowOpen) {
+      throw new ApiError("rsvp_closed", "The rating window is not open");
+    }
     const eligibleRater = accountBacked ? rater : { ...rater, userId: null };
     const eligibleRatee = accountBacked ? ratee : { ...ratee, userId: null };
     if (!canRate(eligibleRater, eligibleRatee, {

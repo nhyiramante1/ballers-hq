@@ -367,6 +367,44 @@ describe("rating write and reveal against a real database", () => {
     }
   });
 
+  it("refuses a correction whose participant locks complete at the exact deadline", async () => {
+    const deadline = new Date(NOW.getTime() + 60_000);
+    const world = await seedWorld(deadline);
+    await configureSquadMatch(world, true);
+    await submitRating(harness.db, {
+      matchId: world.match.id,
+      playerId: world.rateePlayer.id,
+      raterId: world.rater.id,
+      input: { stars: 3 },
+      now: NOW,
+    });
+    const realLock = ratingInteraction.lockRatingInteraction;
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    const lockProbe = vi.spyOn(ratingInteraction, "lockRatingInteraction")
+      .mockImplementation(async (...args) => {
+        const rows = await realLock(...args);
+        vi.setSystemTime(deadline);
+        return rows;
+      });
+    try {
+      await expect(submitRating(harness.db, {
+        matchId: world.match.id,
+        playerId: world.rateePlayer.id,
+        raterId: world.rater.id,
+        input: { stars: 5 },
+      })).rejects.toMatchObject({ code: "rsvp_closed" });
+      expect(await harness.db.select().from(ratings)).toHaveLength(1);
+      expect(await harness.db.select().from(events).where(and(
+        eq(events.matchId, world.match.id),
+        eq(events.kind, "rating.submitted"),
+      ))).toHaveLength(1);
+    } finally {
+      lockProbe.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it("projects only currently reachable opponents without disclosing same-side blocks", async () => {
     const world = await seedWorld(new Date(Date.now() + 60 * 60_000));
     await configureSquadMatch(world);

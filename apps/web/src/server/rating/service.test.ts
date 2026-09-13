@@ -93,6 +93,8 @@ describe("rating-interaction serialization", () => {
       "allowCrossSquadRatings: profiles.allowCrossSquadRatings",
       "await usersBlockEachOther",
     );
+    before(submissionSource, "await usersBlockEachOther", "const eligibilityNow");
+    before(submissionSource, "const eligibilityNow", "if (!canRate");
     before(submissionSource, "db.transaction", "const now = args.now ?? new Date()");
     before(
       section(moderationSource, "export async function blockUser", "export async function unblockUser"),

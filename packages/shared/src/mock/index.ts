@@ -796,6 +796,12 @@ export function createMockApi(
       squadId === match.awaySquad.id && controlledSideIds(match).includes(match.awaySquad.id);
   }
 
+  function hasActiveProfileAccount(userId: string | null): userId is string {
+    return userId !== null &&
+      !state.deletedUserIds.includes(userId) &&
+      state.players.some((player) => player.id === userId);
+  }
+
   function detailForCurrentViewer(match: MatchDetail): MatchDetail {
     const visiblePlayers = match.players.filter((player) => {
       if (player.source !== "web_guest" || player.isVerified) return true;
@@ -803,13 +809,13 @@ export function createMockApi(
       return controlsPlayerSide(match, squadId);
     });
     const viewer = match.players.find((player) => player.userId === state.currentUserId);
-    const activeViewer = viewer && !state.deletedUserIds.includes(state.currentUserId)
+    const activeViewer = viewer && hasActiveProfileAccount(state.currentUserId)
       ? viewer
       : viewer ? { ...viewer, userId: null } : null;
     const windowOpen = match.status === "completed" && viewer?.checkedInAt !== null && viewer !== undefined;
     const players = visiblePlayers.map((player) => {
       const profile = state.players.find((candidate) => candidate.id === player.userId);
-      const activeCandidate = player.userId && !state.deletedUserIds.includes(player.userId)
+      const activeCandidate = hasActiveProfileAccount(player.userId)
         ? player
         : { ...player, userId: null };
       const blocked = player.userId !== null && (
@@ -1903,20 +1909,20 @@ export function createMockApi(
         blockedUsers.some((block) => block.blockedUserId === ratee.userId) ||
         blockedByUsers.has(ratee.userId)
       );
-      const accountBacked = ratee.userId !== null &&
-        !state.deletedUserIds.includes(state.currentUserId) &&
-        !state.deletedUserIds.includes(ratee.userId);
+      const accountBacked = hasActiveProfileAccount(state.currentUserId) &&
+        hasActiveProfileAccount(ratee.userId);
       const rateeProfile = state.players.find((player) => player.id === ratee.userId);
       const allowed = canRate(
         accountBacked ? rater : { ...rater, userId: null },
         accountBacked ? ratee : { ...ratee, userId: null },
         {
-        windowOpen: match.status === "completed",
-        blocked,
-        homeSquadId: match.squad.id,
-        awaySquadId: match.awaySquad?.id ?? null,
-        rateeAllowsCrossSquadRatings: rateeProfile?.allowCrossSquadRatings ?? false,
-      });
+          windowOpen: match.status === "completed",
+          blocked,
+          homeSquadId: match.squad.id,
+          awaySquadId: match.awaySquad?.id ?? null,
+          rateeAllowsCrossSquadRatings: rateeProfile?.allowCrossSquadRatings ?? false,
+        },
+      );
       if (!allowed) {
         if (ratee.userId === null || ratee.checkedInAt === null) {
           throw new ApiClientError("forbidden", "Only a checked-in member may be rated");
