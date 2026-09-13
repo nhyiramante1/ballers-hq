@@ -9,6 +9,7 @@ import { RsvpBadge } from '@/components/ui/rsvp-badge';
 import { StatusPill } from '@/components/ui/status-pill';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { matchTitle, venueNeedsSaying } from '@/view-models/match-title';
 
 export function kickoffLabel(value: string, timeZone: string): string {
   return new Intl.DateTimeFormat(LOCALE, {
@@ -39,8 +40,8 @@ export function MatchCard({ match, onPress }: { match: MatchDetail; onPress?: ()
         <RsvpBadge match={match} />
       </View>
       <View style={styles.heading}>
-        <ThemedText type="section">{match.venue.name}</ThemedText>
-        <ThemedText themeColor="textSecondary">{kickoffLabel(match.kickoffAt, match.squad.timezone)}</ThemedText>
+        <ThemedText type="section">{matchTitle(match)}</ThemedText>
+        <ThemedText themeColor="textSecondary">{venueNeedsSaying(match) ? `${match.venue.name} · ${kickoffLabel(match.kickoffAt, match.squad.timezone)}` : kickoffLabel(match.kickoffAt, match.squad.timezone)}</ThemedText>
       </View>
       <CountStrip counts={match.counts} />
       <View style={styles.roles}>
@@ -71,7 +72,7 @@ export function MatchCard({ match, onPress }: { match: MatchDetail; onPress?: ()
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Open ${match.venue.name} match`}
+      accessibilityLabel={`Open ${matchTitle(match)} match`}
       onPress={onPress}
       style={({ pressed }) => [
         styles.card,

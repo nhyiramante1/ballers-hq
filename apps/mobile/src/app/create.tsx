@@ -103,6 +103,9 @@ export default function CreateMatchScreen() {
    * submit path refuses anyway. Derived once so the preview label and the stored instant cannot
    * disagree about which zone the entered time meant.
    */
+  const homeSquad = squads.find((squad) => squad.id === squadId) ?? null;
+  const homeSquadName = homeSquad?.name ?? 'Your squad';
+  const homeSquadCrest = homeSquad?.crest ?? null;
   const createTimeZone = squads.find((squad) => squad.id === squadId)?.timezone ?? TIMEZONE;
   const endsAtLabel = matchEndsLabel(kickoffAt, durationMin, createTimeZone);
 
@@ -272,9 +275,31 @@ export default function CreateMatchScreen() {
 
   return (
     <Screen presentedAsModal>
-      <ActionButton label="Cancel" tone="secondary" onPress={() => router.back()} />
+      {/* Outlined, it read as absent on a dark form; the owner asked for the warning tone. */}
+      <ActionButton label="Cancel" tone="warning" onPress={() => router.back()} />
       <ThemedText type="caption" themeColor="primary">CALL A BALL</ThemedText>
-      <ThemedText type="title">New match</ThemedText>
+      {/*
+        **CV-185. The page names what is being created, live — the owner's note.**
+
+        Until an opponent is chosen this is "New match". After, it is the matchup itself, in the
+        same shape the match page and every card now use, so the thing being made is named the way
+        the thing made will be.
+      */}
+      {opponent === null || !againstSquad ? (
+        <ThemedText type="title">New match</ThemedText>
+      ) : (
+        <View style={styles.matchup}>
+          <View style={styles.matchupSide}>
+            <SquadCrestMark name={homeSquadName} crest={homeSquadCrest} size={34} />
+            <ThemedText type="section" numberOfLines={2}>{homeSquadName}</ThemedText>
+          </View>
+          <ThemedText type="caption" themeColor="textSecondary">VS</ThemedText>
+          <View style={styles.matchupSide}>
+            <SquadCrestMark name={opponent.name} crest={opponent.crest} size={34} />
+            <ThemedText type="section" numberOfLines={2}>{opponent.name}</ThemedText>
+          </View>
+        </View>
+      )}
       <Field label="Squad" error={issues.squadId}>
         {squadsFailed ? (
           <>
@@ -533,6 +558,8 @@ function Choice({ label, selected, onPress }: { label: string; selected: boolean
 }
 
 const styles = StyleSheet.create({ field: { gap: Spacing.one }, fieldSide: { flex: 1, justifyContent: 'flex-end' }, input: { minHeight: 48, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.compact, fontSize: 16 }, notes: { minHeight: 96, paddingVertical: Spacing.compact, textAlignVertical: 'top' }, twoColumns: { flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-end' }, options: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two }, venues: { gap: Spacing.one }, venue: { gap: 2, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.compact, paddingVertical: Spacing.two }, // minHeight rather than padding so the chip stays legal when its label is short.
+  matchup: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  matchupSide: { flex: 1, alignItems: 'center', gap: Spacing.one },
   opponentChoices: { gap: Spacing.one },
   opponentChoice: { gap: 2, minHeight: MinTouchTarget, justifyContent: 'center', borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.compact, paddingVertical: Spacing.two },
   opponentRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },

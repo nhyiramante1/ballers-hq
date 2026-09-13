@@ -18,6 +18,7 @@ import { Section } from '@/components/ui/section';
 import { Screen } from '@/components/ui/screen';
 import { StatusPill } from '@/components/ui/status-pill';
 import { Spacing } from '@/constants/theme';
+import { matchTitle, venueNeedsSaying } from '@/view-models/match-title';
 import { useMatch } from '@/hooks/use-match';
 import { useBlockedIds } from '@/hooks/use-blocked-ids';
 import { useMatchApi } from '@/hooks/use-match-api';
@@ -189,11 +190,9 @@ export default function MatchDetailScreen() {
         venue drops to the line below with the time.
       */}
       <View style={styles.heading}>
-        <ThemedText type="title">
-          {awaySquad ? `${match.squad.name} vs ${awaySquad.name}` : match.venue.name}
-        </ThemedText>
+        <ThemedText type="title">{matchTitle(match)}</ThemedText>
         <ThemedText themeColor="textSecondary">
-          {awaySquad ? `${match.venue.name} · ${whenLabel}` : whenLabel}
+          {venueNeedsSaying(match) ? `${match.venue.name} · ${whenLabel}` : whenLabel}
         </ThemedText>
       </View>
 
