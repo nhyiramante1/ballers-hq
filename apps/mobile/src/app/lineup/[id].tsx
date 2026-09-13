@@ -18,6 +18,7 @@ import { BackButton } from '@/components/ui/back-button';
 import { Screen } from '@/components/ui/screen';
 import { Radius, Spacing } from '@/constants/theme';
 import { useMatch } from '@/hooks/use-match';
+import { angledBand } from '@/view-models/angled-pitch';
 import { editablePlayers, editableTeams } from '@/view-models/lineup-view';
 import { lineupEditorLabel } from '@/lib/lineup-label';
 import { useTheme } from '@/hooks/use-theme';
@@ -202,6 +203,12 @@ export default function LineupEditorScreen() {
     () => (match ? editablePlayers(match, viewerId).filter(countsAsConfirmed) : []),
     [match, viewerId],
   );
+  /**
+   * **One editable side means one pitch — owner review 4.** There is no opposing half to arrange,
+   * so the squad takes the whole pitch and it is seen from behind the goal, the same drawing the
+   * match screen gives a hidden opponent.
+   */
+  const angled = editable.length === 1;
   const assignedIds = useMemo(() => new Set(assignments?.map((assignment) => assignment.playerId) ?? []), [assignments]);
   const unassigned = eligible.filter((player) => !assignedIds.has(player.id));
   const complete = eligible.length > 0 && unassigned.length === 0;
@@ -433,7 +440,14 @@ export default function LineupEditorScreen() {
       <ThemedText themeColor="textSecondary">
         {complete
           ? 'Press and hold a player, then drag left or right within a pitch zone or team section to set their order. Tapping a section appends.'
-          : `Assign every player to Green or White and a pitch section. Press and hold a card to drag it. ${unassigned.length} left.`}
+          : angled
+            /*
+              One side means there is no team to choose — only where on the pitch each player
+              stands. Telling a squad to "assign every player to Green or White" when White is the
+              opposition is an instruction they cannot follow.
+            */
+            ? `Give every player a pitch section. Press and hold a card to drag it. ${unassigned.length} left.`
+            : `Assign every player to Green or White and a pitch section. Press and hold a card to drag it. ${unassigned.length} left.`}
       </ThemedText>
 
       <View style={[styles.colourEditor, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
@@ -490,6 +504,7 @@ export default function LineupEditorScreen() {
       )}
 
       <FormationPitch
+        angled={angled}
         players={preview}
         viewerId={viewerId}
         generated={match.lineup.generatedAt !== null}
@@ -529,6 +544,18 @@ export default function LineupEditorScreen() {
               />
             )}
             {pitchZoneLayout.filter(({ target }) => editable.includes(target.team)).map(({ target, top, height }) => {
+              /**
+               * Projected when the pitch is. The editor resolves a drop by measuring these very
+               * views, and takes the insertion point from the touch's proportion across the
+               * measured rect — so putting a band where the projection puts it leaves both the hit
+               * test and the insertion index working untouched.
+               */
+              const band = angled
+                ? angledBand({
+                  topPercent: Number.parseFloat(top),
+                  heightPercent: Number.parseFloat(height),
+                })
+                : null;
               const key = lineupTargetKey(target);
               const active = draggingPlayerId !== null && hoveredTargetKey === key;
               return (
@@ -540,9 +567,14 @@ export default function LineupEditorScreen() {
                   onPress={() => pressTarget(target)}
                   style={({ pressed }) => [
                     styles.pitchZone,
+                    band !== null && {
+                      left: `${band.leftPercent}%`,
+                      right: undefined as never,
+                      width: `${band.widthPercent}%`,
+                    },
                     {
-                      top,
-                      height,
+                      top: band ? `${band.topPercent}%` : top,
+                      height: band ? `${band.heightPercent}%` : height,
                       borderColor: active ? '#f7dd42' : placing ? 'rgba(255,255,255,0.42)' : 'transparent',
                       backgroundColor: active ? 'rgba(247,221,66,0.13)' : 'transparent',
                     },

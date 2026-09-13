@@ -10,6 +10,7 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { lineupMarkerCoordinates, type LineupMarker } from '@campus-ball/shared/lineup';
+import { angledPoint, ownHalfAcrossPitch } from '@/view-models/angled-pitch';
 import { GhostJersey, PlayerJersey } from '@/components/lineup/jersey';
 import {
   LineupMarkerContent,
@@ -56,6 +57,7 @@ export function FormationPitch({
   overlay,
   playerInteraction,
   teamColours = DEFAULT_TEAM_COLOURS,
+  angled = false,
 }: {
   players: MatchPlayer[];
   viewerId: string | null;
@@ -65,6 +67,11 @@ export function FormationPitch({
   overlay?: ReactNode;
   playerInteraction?: (player: MatchPlayer) => PlayerMarkerInteraction;
   teamColours?: TeamColours;
+  /**
+   * Draw one squad across the whole pitch, seen from behind the goal. A mode of this pitch
+   * rather than a second one — see `markerPosition`.
+   */
+  angled?: boolean;
 }) {
   const { mode } = useThemePreference();
   const assigned = players.filter(isAssigned);
@@ -90,13 +97,21 @@ export function FormationPitch({
         would drift off the box they are supposed to be standing in. The image supplies grass and
         nothing else.
       */}
-      <Image
-        source={(mode === 'dark' ? turfDark : turfLight) as never}
-        style={styles.turf}
-        contentFit="cover"
-        transition={0}
-      />
-      <PitchMarkings />
+      {/*
+        **The grass and its lines tilt together, or not at all.** Transforming the image alone
+        would recede the turf while the boxes stayed flat on top of it — and `expo-image` does not
+        carry the transform anyway. One wrapper owns the surface; markers sit outside it and are
+        positioned by projection instead, which is what keeps the names upright.
+      */}
+      <View style={[styles.surface, angled && styles.surfaceAngled]} pointerEvents="none">
+        <Image
+          source={(mode === 'dark' ? turfDark : turfLight) as never}
+          style={styles.turf}
+          contentFit="cover"
+          transition={0}
+        />
+        <PitchMarkings />
+      </View>
       {overlay}
       {(ready || editing) && assigned.map((player) => (
         <PlayerMarker
@@ -107,6 +122,7 @@ export function FormationPitch({
           isViewer={player.userId !== null && player.userId === viewerId}
           interaction={playerInteraction?.(player)}
           teamColours={teamColours}
+          angled={angled}
         />
       ))}
       {!ready && !editing && (
@@ -132,7 +148,22 @@ function isAssigned(player: MatchPlayer): player is AssignedPlayer {
  * cannot drift from this one. What stays here is the only part that is genuinely React Native:
  * turning percentages into `DimensionValue` strings.
  */
-function markerPosition(player: AssignedPlayer, peers: AssignedPlayer[]): { left: DimensionValue; top: DimensionValue } {
+/**
+ * **One pitch, drawn flat or angled — CV-185's editor half.**
+ *
+ * The angled view is a *mode of this component*, not a second pitch. A second one would have to
+ * grow its own markers, its own gestures and its own drop handling, and this file has already
+ * watched a jersey, a drop marker and a title rule each become two implementations that agreed
+ * until they didn't.
+ *
+ * Angled, the whole squad takes the pitch alone: `ownHalfAcrossPitch` opens its half across all of
+ * it and `angledPoint` projects, returning a scale so the far end draws smaller.
+ */
+function markerPosition(
+  player: AssignedPlayer,
+  peers: AssignedPlayer[],
+  angled: boolean,
+): { left: DimensionValue; top: DimensionValue; scale: number } {
   const toMarker = (candidate: AssignedPlayer): LineupMarker => ({
     id: candidate.id,
     team: candidate.team,
@@ -140,7 +171,9 @@ function markerPosition(player: AssignedPlayer, peers: AssignedPlayer[]): { left
     ordinal: candidate.lineupSlot.ordinal,
   });
   const { xPercent, yPercent } = lineupMarkerCoordinates(toMarker(player), peers.map(toMarker));
-  return { left: `${xPercent}%`, top: `${yPercent}%` };
+  if (!angled) return { left: `${xPercent}%`, top: `${yPercent}%`, scale: 1 };
+  const point = angledPoint({ xPercent, yPercent: ownHalfAcrossPitch(yPercent) });
+  return { left: `${point.xPercent}%`, top: `${point.yPercent}%`, scale: point.scale };
 }
 
 function PlayerMarker({
@@ -150,6 +183,7 @@ function PlayerMarker({
   isViewer,
   interaction,
   teamColours,
+  angled,
 }: {
   player: AssignedPlayer;
   peers: AssignedPlayer[];
@@ -157,8 +191,9 @@ function PlayerMarker({
   isViewer: boolean;
   interaction?: PlayerMarkerInteraction;
   teamColours: TeamColours;
+  angled: boolean;
 }) {
-  const position = markerPosition(player, peers);
+  const { scale, ...position } = markerPosition(player, peers, angled);
   const preferredPosition = player.preferredPositions?.[0] ?? null;
   const preferredLabel = compactPreferredPosition(preferredPosition);
   const dragGesture = useLineupDragGesture({
@@ -180,6 +215,8 @@ function PlayerMarker({
           styles.markerBox,
           markerBoxStyle[density],
           position,
+          // Upright on a receding surface: the turf tilts, the player does not.
+          scale !== 1 && { transform: [{ scale }] },
           interaction?.selected && styles.markerSelected,
           interaction?.dragging && styles.markerDragging,
           Platform.OS === 'web' && interaction && ({ touchAction: 'none' } as never),
@@ -256,6 +293,12 @@ const styles = StyleSheet.create({
   pitchPending: { aspectRatio: 1.25 },
   // Behind the markings and the markers, filling the pitch box exactly.
   turf: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
+  /*
+    The surface tilts and the players do not — markers are positioned by projection and drawn
+    upright, which is why the names stay readable instead of lying down with the grass.
+  */
+  surface: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
+  surfaceAngled: { transform: [{ perspective: 900 }, { rotateX: '52deg' }] },
   outerLine: { position: 'absolute', inset: 8, borderWidth: 1.5, borderColor: LINE },
   halfway: { position: 'absolute', left: 8, right: 8, top: '50%', borderTopWidth: 1.5, borderColor: LINE },
   centreCircle: {
