@@ -92,11 +92,40 @@ describe('invitationBanner', () => {
   });
 
   it('speaks to each side in its own voice once answered', () => {
-    const match = challenge({ canRespondForAwaySquad: true });
-    expect(invitationBanner(match, 'accepted', 'invited').body).toContain('You are in against Riverside FC');
-    expect(invitationBanner(challenge(), 'accepted', 'caller').body).toContain('Knollcrest United are in');
-    expect(invitationBanner(match, 'declined', 'invited').body).toContain('You said no');
-    expect(invitationBanner(challenge(), 'declined', 'caller').body).toContain('Knollcrest United said no');
+    /**
+     * **Production state, not a convenient one.** `canRespondForAwaySquad` means *may answer now*
+     * and both the server and the mock set it false once an answer exists. An earlier version of
+     * this test left it true after answering, which quietly hid the defect below.
+     */
+    const answered = challenge({ canRespondForAwaySquad: false });
+    expect(invitationBanner(answered, 'accepted', 'invited').body).toContain('You are in against Riverside FC');
+    expect(invitationBanner(answered, 'accepted', 'caller').body).toContain('Knollcrest United are in');
+    expect(invitationBanner(answered, 'declined', 'invited').body).toContain('You said no');
+    expect(invitationBanner(answered, 'declined', 'caller').body).toContain('Knollcrest United said no');
+  });
+
+  /**
+   * **A known defect, written down rather than hidden — Codex Third's P1, deferred to item 10.**
+   *
+   * An away owner or manager who answers without separately RSVPing holds no `matchPlayers` row,
+   * and their answer capability goes false the moment they use it. With nothing durable left to
+   * read, this view-model correctly reports what the payload says — `onlooker` — and the screen
+   * then loses the star and speaks about them in the third person.
+   *
+   * **The fix is a durable read-side identity on the wire**, which the accepted settings addendum
+   * specifies and item 10 implements. It is deliberately not patched here: inventing a second
+   * mechanism now would have to be unpicked when the real one lands.
+   *
+   * **When item 10 ships, this test should fail.** That is the point of it: invert it then.
+   */
+  it('loses an answered away controller who has no roster row — pending item 10', () => {
+    const answeredNoRow = {
+      ...challenge({ canRespondForAwaySquad: false }),
+      players: [player('caller', HOME.id)],
+    };
+    expect(invitationSide(answeredNoRow, 'invited')).toBe('onlooker');
+    expect(invitationBanner(answeredNoRow, 'accepted', 'invited').body)
+      .toBe('Knollcrest United are in against Riverside FC. Each squad locks on its own number.');
   });
 
   it('marks only a decline as a warning', () => {

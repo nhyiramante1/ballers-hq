@@ -331,3 +331,54 @@ describe('one goalkeeper per team', () => {
       .toHaveLength(2);
   });
 });
+
+describe('the drop marker and the goalkeeper rule cannot disagree', () => {
+  const GK_A = { team: 'a', position: 'gk' } as const;
+  const roster = [
+    { playerId: 'keeper', team: 'a', slot: { position: 'gk', ordinal: 1 } },
+    { playerId: 'defender', team: 'a', slot: { position: 'def', ordinal: 1 } },
+  ] satisfies LineupAssignment[];
+
+  /**
+   * Codex Third's P1, retained exactly: the preview drew a two-player goalkeeper row and promised
+   * **64%**, then the drop evicted the sitting keeper and stood the replacement alone at **50%**.
+   * The preview is now the placement, so the two cannot drift again.
+   */
+  it('previews the occupied goal at the point the drop actually lands on', () => {
+    const slot = lineupDropSlot(roster, 'defender', { target: GK_A, insertionIndex: 0 });
+
+    const placed = placeLineupPlayer(roster, 'defender', GK_A, 0);
+    const row = placed
+      .filter((entry) => entry.team === 'a' && entry.slot.position === 'gk')
+      .sort((left, right) => left.slot.ordinal - right.slot.ordinal);
+    expect(row.map((entry) => entry.playerId)).toEqual(['defender']);
+
+    expect(slot?.xPercent).toBe(lineupMarkerX(0, row.length, 'gk'));
+    expect(slot?.xPercent).toBe(50);
+  });
+
+  /**
+   * The general form of the same promise, so it holds for any capacity rule added later rather
+   * than only for goalkeepers.
+   */
+  it('always draws the shirt where the player ends up, across every line', () => {
+    const crowded = [
+      ...roster,
+      { playerId: 'mid1', team: 'a', slot: { position: 'mid', ordinal: 1 } },
+      { playerId: 'mid2', team: 'a', slot: { position: 'mid', ordinal: 2 } },
+    ] satisfies LineupAssignment[];
+
+    for (const position of ['gk', 'def', 'mid', 'fwd'] as const) {
+      for (const insertionIndex of [0, 1, 5]) {
+        const target = { team: 'a', position } as const;
+        const slot = lineupDropSlot(crowded, 'newcomer', { target, insertionIndex });
+        const placed = placeLineupPlayer(crowded, 'newcomer', target, insertionIndex);
+        const row = placed
+          .filter((entry) => entry.team === 'a' && entry.slot.position === position)
+          .sort((left, right) => left.slot.ordinal - right.slot.ordinal);
+        const landed = row.findIndex((entry) => entry.playerId === 'newcomer');
+        expect(slot?.xPercent).toBe(lineupMarkerX(landed, row.length, position));
+      }
+    }
+  });
+});

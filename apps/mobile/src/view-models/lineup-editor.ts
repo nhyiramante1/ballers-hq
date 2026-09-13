@@ -223,15 +223,29 @@ export function lineupDropSlot(
 ): LineupDropSlot | null {
   if (playerId === null || hovered === null) return null;
   const { target } = hovered;
-  const rowSize = assignments.filter((assignment) =>
-    assignment.playerId !== playerId
-    && assignment.team === target.team
-    && assignment.slot.position === target.position).length;
-  const index = Math.max(0, Math.min(rowSize, Math.floor(hovered.insertionIndex)));
+  /**
+   * **The preview is the placement — Codex Third's second P1.**
+   *
+   * This used to recompute the landing point from the current row, and that recomputation did not
+   * know about the one-goalkeeper rule. With a keeper already in goal the preview drew a two-player
+   * goalkeeper row and promised **64%**; the drop then evicted the sitting keeper and stood the
+   * replacement alone at **50%**. Two rules, one of them a copy, disagreeing exactly where the copy
+   * had not been told about the other.
+   *
+   * So it no longer recomputes anything. It **runs the real placement** and reads back where the
+   * player actually ended up. A capacity rule added to `placeLineupPlayer` tomorrow is honoured by
+   * this drawing on the same day, because there is no second opinion left to forget to update.
+   */
+  const placed = placeLineupPlayer(assignments, playerId, target, hovered.insertionIndex);
+  const row = placed
+    .filter((assignment) =>
+      assignment.team === target.team && assignment.slot.position === target.position)
+    .sort((left, right) => left.slot.ordinal - right.slot.ordinal);
+  const index = Math.max(0, row.findIndex((assignment) => assignment.playerId === playerId));
   return {
     key: lineupTargetKey(target),
     target,
-    xPercent: lineupMarkerX(index, rowSize + 1, target.position),
+    xPercent: lineupMarkerX(index, row.length, target.position),
     yPercent: lineupMarkerY(target.team, target.position),
   };
 }

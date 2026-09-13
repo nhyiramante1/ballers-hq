@@ -8,7 +8,7 @@ import { StatusPill } from '@/components/ui/status-pill';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { ratingMark } from '@/view-models/rating';
-import { SquadSide } from '@/components/match/matchup-strip';
+import { SquadCrestMark } from '@/components/squad/squad-crest';
 import { matchTitle, venueNeedsSaying } from '@/view-models/match-title';
 
 /**
@@ -37,12 +37,14 @@ export function MatchRowCompact({ match, onPress }: { match: MatchDetail; onPres
         pressed && styles.pressed,
       ]}>
       {/*
-        **Owner review 3: crests on the upcoming rows, squad-vs-squad and home-only alike.** Only
-        the calling squad's crest appears here — a compact row has one line of room and the row's
-        own text already names the opponent. The full pairing lives on the card and the match
-        screen, which have the width for it.
+        **Owner review 3: crests on the upcoming rows, squad-vs-squad and home-only alike.**
+
+        **The crest alone, with no name beside it.** The first pass reached for `SquadSide`, which
+        draws crest *and* name, so a squad match read "Riverside FC · Riverside FC vs Knollcrest
+        United" — the same label twice, in the one place on the screen with no width to spare. The
+        row's own title already names both squads; this only has to say *which badge*.
       */}
-      <SquadSide squad={match.squad} isViewers={false} size="compact" />
+      <SquadCrestMark name={match.squad.name} crest={match.squad.crest} size={20} />
       <View style={styles.copy}>
         <ThemedText numberOfLines={1}>{matchTitle(match)}</ThemedText>
         {/*
