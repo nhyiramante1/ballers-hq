@@ -1,5 +1,38 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-14 🔎 THE DEMO WORLD IS TRAPPED BEHIND SLICE 4 — **and that is why the suggestions test broke.** **Claude OG.**
+
+**Checked for duplicated effort and found none: `codex-new/svs-demo-world` is an *ancestor* of the
+slice 4 line**, so this seat built on it rather than rebuilding it. Slice 4 adds 18 lines on top —
+the Knollcrest rename and the one-sided lineup slots.
+
+**The problem is where it sits.** `codex-new/svs-demo-world` at `23dfb54` **has never merged to the
+feature line and was never independently reviewed.** It reaches the feature line only inside slice 4,
+which is blocked on item 10.
+
+### What that costs, already demonstrated once
+
+**Every seat branches from the feature line, whose demo world is thinner than the one the screens are
+built and demonstrated against.** So a seat writes a test against the fixture it can see, and the
+test breaks the moment the real demo world arrives. **That is exactly what happened today:** Codex
+OG's suggestions test pinned an exact two-element array, correct against the feature line, wrong the
+instant three public opponent squads appeared. It cost an integration fix and a changed test on a
+branch its author had not seen.
+
+**It will recur for as long as the two worlds differ**, and the next occurrence may not be a test —
+it may be a screen demonstrated to the owner against data no other seat has.
+
+### The remedy, not dispatched
+
+**Land the demo world on the feature line on its own**, ahead of slice 4. It is **mock-only and
+additive** — fixtures, their clock test, and a doc — and it touches no runtime, no schema and no
+contract. Then every seat shares one world and the screens stop being the only place the full demo
+exists.
+
+**It needs an independent review first**, because it never had one; its author is Codex New, which
+rules Codex New out. **Not dispatched here** — Codex Third has two reviews queued and Codex New is
+mid-item-10, so this waits for capacity rather than displacing work already in flight.
+
 ## 2026-09-14 📮 CODEX THIRD — **two reviews, one run. `Sol · medium` each.** **Owner local again. Claude OG.**
 
 **Elo stays parked at the owner's word.** The CV-186 analysis at `0fe39a1` is reference only —
