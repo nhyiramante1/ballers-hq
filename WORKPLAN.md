@@ -1,5 +1,40 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-14 🔧 SEAT SELF-POLLING — **the recipe, and why Claude OG cannot start it remotely.** **Owner's idea. Claude OG.**
+
+**The idea:** put the seats that cannot be driven remotely on a ten-minute board poll at `Sol ·
+medium`, so they pick up assignments without a human relaying them.
+
+**It cannot be started from this seat, and the reason is structural rather than a setting.**
+Computer use requires `request_access`, which **raises a consent dialog on the local machine** — the
+one the owner has walked away from. And even granted, **terminals and IDEs are held at tier
+"click"**: visible and clickable, but typing, key presses, right-click and modifier-clicks are all
+blocked while one is frontmost. **Messaging a Codex session is typing.** The seats are also not
+reachable as peer sessions — that was checked earlier today when the same question came up about
+relaying dispatches.
+
+**So a seat can only be put on a poll from the machine itself, before leaving.**
+
+### The instruction to paste into each seat while local
+
+```
+Every 10 minutes, re-read WORKPLAN.md at the top of origin/main. If the newest entry
+names this seat, do that work at Sol medium and push. If it does not, do nothing and
+check again in 10 minutes. Never raise your own reasoning level; if a task looks like
+it wants High, do it at medium and say so in the handoff.
+```
+
+### The cost of an all-medium window, stated plainly
+
+**Medium is the right default and most of this board's work belongs there** — the ladder already
+prices High by *silent failure on a small surface*, not by importance. **One live exception:** item
+10's redaction. A hidden lineup leaking through an older response surface **looks exactly like a
+working screen**, which is the definition of silent. That review should wait for a High pass rather
+than be spent at medium for convenience.
+
+**Everything else currently queued is genuinely medium** — ratings by squad, notification copy, and
+slice 4's remaining integration all fail visibly.
+
 ## 2026-09-14 📮 QUEUED — **ratings by squad is reviewable now; and how CV-187 should be sliced.** **Claude OG.**
 
 ### Codex OG, after the notification copy — **review ratings by squad. `Sol · medium`.**
