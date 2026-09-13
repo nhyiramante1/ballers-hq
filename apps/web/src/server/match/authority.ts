@@ -21,6 +21,15 @@ export type SquadMatchAuthority = {
   canConvertToInSquad: boolean;
 };
 
+/** Host succession never inherits the broader accepted-away match-control grant. */
+export function canInitiateHostTransfer(
+  match: Pick<SquadMatchAuthoritySubject, "hostId" | "awaySquadId">,
+  actorId: string,
+  authority: Pick<SquadMatchAuthority, "controlsHome">,
+): boolean {
+  return match.hostId === actorId || (match.awaySquadId !== null && authority.controlsHome);
+}
+
 /** One active-membership predicate feeds detail capabilities and every broad match write. */
 export async function loadSquadMatchAuthority(
   db: DbLike,

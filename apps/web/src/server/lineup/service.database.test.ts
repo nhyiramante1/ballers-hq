@@ -441,4 +441,79 @@ describe("saved lineups against a real database", () => {
     await expect(harness.db.update(matchPlayers).set({ team: "a" }).where(eq(matchPlayers.id, row.id)))
       .rejects.toThrow();
   });
+
+  it("assigns positions within persisted squad sides and accepts an uneven fixed roster", async () => {
+    const fixture = await seed();
+    const [away] = await harness.db.insert(squads).values({
+      name: "Fixed Visitors",
+      normalizedHandle: `fixed-visitors-${crypto.randomUUID()}`,
+      createdBy: fixture.host.id,
+    }).returning();
+    if (!away) throw new Error("Missing away squad");
+    await harness.db.update(matches).set({
+      awaySquadId: away.id,
+      awaySquadAcceptedAt: fixture.now,
+      teamMode: "none",
+    }).where(eq(matches.id, fixture.match.id));
+    for (const [index, player] of fixture.roster.slice(0, 6).entries()) {
+      await harness.db.update(matchPlayers).set({
+        squadId: index < 4 ? fixture.match.squadId : away.id,
+      }).where(eq(matchPlayers.id, player.id));
+    }
+
+    await generateLineup(harness.db, {
+      matchId: fixture.match.id,
+      hostId: fixture.host.id,
+      input: { expectedRevision: 0 },
+      now: fixture.now,
+    }, null);
+    const generated = await assignments(fixture.match.id);
+
+    expect(generated.filter((row) => row.team === "a")).toHaveLength(4);
+    expect(generated.filter((row) => row.team === "b")).toHaveLength(2);
+    expect(generated.every((assignment) => {
+      const index = fixture.roster.findIndex((player) => player.id === assignment.playerId);
+      return assignment.team === (index < 4 ? "a" : "b");
+    })).toBe(true);
+  });
+
+  it("rejects a manual assignment that crosses a persisted squad side", async () => {
+    const fixture = await seed();
+    const [away] = await harness.db.insert(squads).values({
+      name: "Manual Visitors",
+      normalizedHandle: `manual-visitors-${crypto.randomUUID()}`,
+      createdBy: fixture.host.id,
+    }).returning();
+    if (!away) throw new Error("Missing away squad");
+    await harness.db.update(matches).set({
+      awaySquadId: away.id,
+      awaySquadAcceptedAt: fixture.now,
+    }).where(eq(matches.id, fixture.match.id));
+    for (const [index, player] of fixture.roster.slice(0, 6).entries()) {
+      await harness.db.update(matchPlayers).set({
+        squadId: index < 3 ? fixture.match.squadId : away.id,
+      }).where(eq(matchPlayers.id, player.id));
+    }
+    await generateLineup(harness.db, {
+      matchId: fixture.match.id,
+      hostId: fixture.host.id,
+      input: { expectedRevision: 0 },
+      now: fixture.now,
+    }, null);
+    const generated = await assignments(fixture.match.id);
+    const first = generated[0];
+    if (!first) throw new Error("Missing generated assignment");
+
+    await expectCode(saveLineup(harness.db, {
+      matchId: fixture.match.id,
+      hostId: fixture.host.id,
+      input: {
+        expectedRevision: 1,
+        assignments: generated.map((row) => row.playerId === first.playerId
+          ? { ...row, team: row.team === "a" ? "b" as const : "a" as const }
+          : row),
+      },
+      now: new Date(fixture.now.getTime() + 1_000),
+    }, null), "lineup_conflict");
+  });
 });

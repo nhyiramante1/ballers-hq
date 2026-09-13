@@ -82,6 +82,7 @@ export async function submitRating(
     const loaded = await loadMatchForUpdate(tx, args.matchId);
     const [match] = await tx.select({
       ratingsRevealAt: matches.ratingsRevealAt,
+      awaySquadId: matches.awaySquadId,
     }).from(matches).where(eq(matches.id, args.matchId));
     if (!match) throw new ApiError("not_found", "Match not found");
 
@@ -89,6 +90,7 @@ export async function submitRating(
     const [rater] = await tx.select({
       userId: matchPlayers.userId,
       checkedInAt: matchPlayers.checkedInAt,
+      squadId: matchPlayers.squadId,
     }).from(matchPlayers).where(and(
       eq(matchPlayers.matchId, args.matchId),
       eq(matchPlayers.userId, args.raterId),
@@ -107,6 +109,7 @@ export async function submitRating(
       id: matchPlayers.id,
       userId: matchPlayers.userId,
       checkedInAt: matchPlayers.checkedInAt,
+      squadId: matchPlayers.squadId,
     }).from(matchPlayers).where(and(
       eq(matchPlayers.matchId, args.matchId),
       eq(matchPlayers.id, args.playerId),
@@ -134,6 +137,12 @@ export async function submitRating(
         throw new ApiError("forbidden", "You cannot rate yourself");
       }
       throw new ApiError("forbidden", "This interaction is not available");
+    }
+    if (
+      match.awaySquadId !== null &&
+      (rater.squadId === null || ratee.squadId === null || rater.squadId !== ratee.squadId)
+    ) {
+      throw new ApiError("forbidden", "Squad match ratings stay within the player's persisted side");
     }
     const rateeId = ratee.userId;
     if (!rateeId) throw new Error("Rating eligibility admitted an accountless player");

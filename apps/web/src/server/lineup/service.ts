@@ -1,7 +1,7 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { events, matchPlayers, matches, profiles, type Db } from "@campus-ball/db";
 import type { GenerateLineupInput, LineupAssignment, SaveLineupInput } from "@campus-ball/shared";
-import { balanceLineup, lineupRosterIsStale } from "@campus-ball/shared/lineup";
+import { assignLineupSide, balanceLineup, lineupRosterIsStale } from "@campus-ball/shared/lineup";
 import { countsAsConfirmed, isPastScheduledEnd } from "@campus-ball/shared/match-rules";
 
 import { ApiError } from "../errors";
@@ -22,6 +22,9 @@ async function assertWriteAllowed(tx: DbLike, match: MatchRow, actorId: string, 
   if (match.cancelledAt !== null) {
     throw new ApiError("match_cancelled", "This match was cancelled");
   }
+  if (match.awaySquadId !== null && match.awaySquadAcceptedAt === null) {
+    throw new ApiError("rsvp_closed", "The opponent must accept before setting a squad lineup");
+  }
   /**
    * **The lineup stays editable through the match — owner 2026-08-25.** It used to close at
    * kickoff, which is wrong about football: teams get rearranged after the whistle, and the
@@ -38,6 +41,7 @@ async function assertWriteAllowed(tx: DbLike, match: MatchRow, actorId: string, 
 function assertCompleteAssignments(
   eligiblePlayerIds: readonly string[],
   assignments: readonly LineupAssignment[],
+  fixedTeams: ReadonlyMap<string, "a" | "b"> | null = null,
 ): void {
   const expected = [...eligiblePlayerIds].sort();
   const received = assignments.map((assignment) => assignment.playerId).sort();
@@ -52,6 +56,9 @@ function assertCompleteAssignments(
       throw new ApiError("validation_failed", "A player may appear only once");
     }
     players.add(assignment.playerId);
+    if (fixedTeams !== null && fixedTeams.get(assignment.playerId) !== assignment.team) {
+      throw new ApiError("lineup_conflict", "A squad player cannot be moved to the opposing side");
+    }
     const slot = `${assignment.team}:${assignment.slot.position}:${assignment.slot.ordinal}`;
     if (slots.has(slot)) {
       throw new ApiError("validation_failed", "A lineup slot may be used only once");
@@ -59,10 +66,12 @@ function assertCompleteAssignments(
     slots.add(slot);
   }
 
-  const teamSizes = (["a", "b"] as const).map((team) =>
-    assignments.filter((assignment) => assignment.team === team).length);
-  if (Math.abs((teamSizes[0] ?? 0) - (teamSizes[1] ?? 0)) > 1) {
-    throw new ApiError("validation_failed", "Teams must differ by at most one player");
+  if (fixedTeams === null) {
+    const teamSizes = (["a", "b"] as const).map((team) =>
+      assignments.filter((assignment) => assignment.team === team).length);
+    if (Math.abs((teamSizes[0] ?? 0) - (teamSizes[1] ?? 0)) > 1) {
+      throw new ApiError("validation_failed", "Teams must differ by at most one player");
+    }
   }
 
   for (const team of ["a", "b"] as const) {
@@ -85,6 +94,40 @@ async function roster(tx: DbLike, matchId: string) {
     .from(matchPlayers)
     .leftJoin(profiles, eq(profiles.userId, matchPlayers.userId))
     .where(eq(matchPlayers.matchId, matchId));
+}
+
+type RosterRows = Awaited<ReturnType<typeof roster>>;
+
+function fixedSquadTeams(
+  match: MatchRow,
+  rows: RosterRows,
+): Map<string, "a" | "b"> | null {
+  if (match.awaySquadId === null) return null;
+  const teams = new Map<string, "a" | "b">();
+  for (const row of rows.filter((entry) => countsAsConfirmed(entry.player))) {
+    if (row.player.squadId === match.squadId) teams.set(row.player.id, "a");
+    else if (row.player.squadId === match.awaySquadId) teams.set(row.player.id, "b");
+    else throw new ApiError("lineup_conflict", "A squad roster player has no valid persisted side");
+  }
+  return teams;
+}
+
+function generatedAssignments(match: MatchRow, eligible: RosterRows): {
+  assignments: LineupAssignment[];
+  fixedTeams: Map<string, "a" | "b"> | null;
+} {
+  const candidates = eligible.map((row) => ({
+    playerId: row.player.id,
+    rating: row.profile?.rating ?? null,
+    positions: row.profile?.positions ?? [],
+  }));
+  const fixedTeams = fixedSquadTeams(match, eligible);
+  if (fixedTeams === null) return { assignments: balanceLineup(candidates), fixedTeams };
+  const assignments = [
+    ...assignLineupSide(candidates.filter((row) => fixedTeams.get(row.playerId) === "a"), "a"),
+    ...assignLineupSide(candidates.filter((row) => fixedTeams.get(row.playerId) === "b"), "b"),
+  ].sort((left, right) => left.playerId.localeCompare(right.playerId));
+  return { assignments, fixedTeams };
 }
 
 function lineupNotificationUserIds(
@@ -169,16 +212,12 @@ export async function generateAutomaticLineupOnLock(
   now: Date,
 ): Promise<number | null> {
   const match = await lockedMatch(tx, matchId);
-  if (match.teamMode !== "auto") return null;
+  if (match.awaySquadId === null && match.teamMode !== "auto") return null;
 
   const rows = await roster(tx, match.id);
   const eligible = rows.filter((row) => countsAsConfirmed(row.player));
-  const assignments = balanceLineup(eligible.map((row) => ({
-    playerId: row.player.id,
-    rating: row.profile?.rating ?? null,
-    positions: row.profile?.positions ?? [],
-  })));
-  assertCompleteAssignments(eligible.map((row) => row.player.id), assignments);
+  const { assignments, fixedTeams } = generatedAssignments(match, eligible);
+  assertCompleteAssignments(eligible.map((row) => row.player.id), assignments, fixedTeams);
   return storeAssignments(tx, match, assignments, now, true);
 }
 
@@ -219,12 +258,8 @@ export async function refreshProvisionalAutomaticLineup(
       : []);
   if (!lineupRosterIsStale(eligible.map((row) => row.player.id), assignedIds)) return null;
 
-  const assignments = balanceLineup(eligible.map((row) => ({
-    playerId: row.player.id,
-    rating: row.profile?.rating ?? null,
-    positions: row.profile?.positions ?? [],
-  })));
-  assertCompleteAssignments(eligible.map((row) => row.player.id), assignments);
+  const { assignments, fixedTeams } = generatedAssignments(match, eligible);
+  assertCompleteAssignments(eligible.map((row) => row.player.id), assignments, fixedTeams);
   return storeAssignments(tx, match, assignments, now, true);
 }
 
@@ -248,12 +283,8 @@ export async function generateLineup(
     }
     const rows = await roster(tx, match.id);
     const eligible = rows.filter((row) => countsAsConfirmed(row.player));
-    const assignments = balanceLineup(eligible.map((row) => ({
-      playerId: row.player.id,
-      rating: row.profile?.rating ?? null,
-      positions: row.profile?.positions ?? [],
-    })));
-    assertCompleteAssignments(eligible.map((row) => row.player.id), assignments);
+    const { assignments, fixedTeams } = generatedAssignments(match, eligible);
+    assertCompleteAssignments(eligible.map((row) => row.player.id), assignments, fixedTeams);
     const firstRelease = match.lineupGeneratedAt === null;
     const userIds = lineupNotificationUserIds(rows, assignments, args.hostId, firstRelease);
     const revision = await storeAssignments(tx, match, assignments, now, true);
@@ -278,8 +309,9 @@ export async function saveLineup(
       throw new ApiError("lineup_conflict", "The lineup changed. Refresh before saving");
     }
     const rows = await roster(tx, match.id);
-    const eligibleIds = rows.filter((row) => countsAsConfirmed(row.player)).map((row) => row.player.id);
-    assertCompleteAssignments(eligibleIds, args.input.assignments);
+    const eligible = rows.filter((row) => countsAsConfirmed(row.player));
+    const eligibleIds = eligible.map((row) => row.player.id);
+    assertCompleteAssignments(eligibleIds, args.input.assignments, fixedSquadTeams(match, eligible));
     const firstRelease = match.lineupGeneratedAt === null;
     const userIds = lineupNotificationUserIds(rows, args.input.assignments, args.hostId, firstRelease);
     const revision = await storeAssignments(

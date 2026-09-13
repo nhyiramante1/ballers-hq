@@ -1,9 +1,10 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
 import { events, matchPlayers, matchRoles, matches, profiles, squadMembers, squads, users, venues } from "@campus-ball/db";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { getPublicMatch, rejectGuest, tapInAsGuest } from "./guest";
+import { approveGuest, getPublicMatch, rejectGuest, tapInAsGuest } from "./guest";
+import { addPlayer } from "./add-player";
 import { createMatchService } from "./service";
 
 describe("guest request truthfulness against a real database", () => {
@@ -117,8 +118,9 @@ describe("guest request truthfulness against a real database", () => {
       name: "Declined Guest",
       snapHandle: "declinedguest",
     });
-    const [guest] = await harness.db.select().from(matchPlayers)
-      .where(eq(matchPlayers.matchId, match.id));
+    const [guest] = await harness.db.select().from(matchPlayers).where(and(
+      eq(matchPlayers.matchId, match.id), eq(matchPlayers.source, "web_guest"),
+    ));
     if (!guest) throw new Error("Tap-in did not create a guest row");
 
     await rejectGuest(harness.db, { matchId: match.id, playerId: guest.id, hostId: host.id });
@@ -209,5 +211,182 @@ describe("guest request truthfulness against a real database", () => {
     const row = (await getPublicMatch(harness.db, match.slug, viewer.id)).players
       .find((player) => player.displayName === "Private");
     expect(row).toMatchObject({ displayName: "Private", snapHandle: null });
+  });
+
+  it("infers home for a pending guest request", async () => {
+    const { match, squad } = await seedMatch();
+    const awayOwner = await addMemberToMatch(match.id, "Away Owner", "public");
+    const [away] = await harness.db.insert(squads).values({
+      name: "Pending Away",
+      normalizedHandle: `pending-away-${crypto.randomUUID().slice(0, 8)}`,
+      createdBy: awayOwner.id,
+    }).returning();
+    if (!away) throw new Error("failed to seed pending away squad");
+    await harness.db.insert(squadMembers).values({
+      squadId: away.id, userId: awayOwner.id, role: "owner",
+    });
+    await harness.db.update(matches).set({ awaySquadId: away.id }).where(eq(matches.id, match.id));
+
+    await expect(tapInAsGuest(harness.db, match.slug, {
+      name: "Rejected Away Guest",
+      squadId: away.id,
+    })).rejects.toMatchObject({ code: "validation_failed" });
+    expect(await harness.db.select().from(matchPlayers).where(and(
+      eq(matchPlayers.matchId, match.id), eq(matchPlayers.source, "web_guest"),
+    ))).toHaveLength(0);
+
+    await tapInAsGuest(harness.db, match.slug, { name: "Pending Home Guest" });
+
+    const [guest] = await harness.db.select().from(matchPlayers)
+      .where(eq(matchPlayers.matchId, match.id));
+    expect(guest?.squadId).toBe(squad.id);
+  });
+
+  it("requires an explicit accepted side and scopes approval to that side's controller", async () => {
+    const { host, match } = await seedMatch();
+    const awayOwner = await addMemberToMatch(match.id, "Away Controller", "public");
+    const [away] = await harness.db.insert(squads).values({
+      name: "Accepted Away",
+      normalizedHandle: `accepted-away-${crypto.randomUUID().slice(0, 8)}`,
+      createdBy: awayOwner.id,
+    }).returning();
+    if (!away) throw new Error("failed to seed accepted away squad");
+    await harness.db.insert(squadMembers).values({
+      squadId: away.id, userId: awayOwner.id, role: "owner",
+    });
+    await harness.db.update(matches).set({
+      awaySquadId: away.id,
+      awaySquadAcceptedAt: new Date(),
+    }).where(eq(matches.id, match.id));
+
+    await expect(tapInAsGuest(harness.db, match.slug, { name: "Ambiguous Guest" }))
+      .rejects.toMatchObject({ code: "validation_failed" });
+    await tapInAsGuest(harness.db, match.slug, {
+      name: "Away Guest",
+      squadId: away.id,
+    });
+    await tapInAsGuest(harness.db, match.slug, {
+      name: "Home Guest",
+      squadId: match.squadId,
+    });
+    const [guest] = await harness.db.select().from(matchPlayers).where(and(
+      eq(matchPlayers.matchId, match.id), eq(matchPlayers.source, "web_guest"),
+      eq(matchPlayers.guestName, "Away Guest"),
+    ));
+    if (!guest) throw new Error("failed to seed away guest");
+    expect(guest.squadId).toBe(away.id);
+    const homeDetail = await createMatchService(harness.db).get(match.id, host.id);
+    const awayDetail = await createMatchService(harness.db).get(match.id, awayOwner.id);
+    expect(homeDetail.players.some((player) => player.id === guest.id)).toBe(false);
+    expect(homeDetail.players.some((player) => player.displayName === "Home Guest")).toBe(true);
+    expect(homeDetail.counts.guestsPending).toBe(1);
+    expect(awayDetail.players.some((player) => player.id === guest.id)).toBe(true);
+    expect(awayDetail.players.some((player) => player.displayName === "Home Guest")).toBe(false);
+    expect(awayDetail.counts.guestsPending).toBe(1);
+
+    await expect(approveGuest(harness.db, {
+      matchId: match.id, playerId: guest.id, hostId: host.id,
+    })).rejects.toMatchObject({ code: "not_found" });
+    await expect(approveGuest(harness.db, {
+      matchId: match.id, playerId: guest.id, hostId: awayOwner.id,
+    })).resolves.toBeUndefined();
+    const [approved] = await harness.db.select().from(matchPlayers).where(eq(matchPlayers.id, guest.id));
+    expect(approved).toMatchObject({ isVerified: true, squadId: away.id });
+  });
+
+  it("infers the only controlled side for a controller-added player", async () => {
+    const { match } = await seedMatch();
+    const awayOwner = await addMemberToMatch(match.id, "Away Add Controller", "public");
+    const [away] = await harness.db.insert(squads).values({
+      name: "Add Visitors",
+      normalizedHandle: `add-away-${crypto.randomUUID().slice(0, 8)}`,
+      createdBy: awayOwner.id,
+    }).returning();
+    if (!away) throw new Error("failed to seed add-player away squad");
+    await harness.db.insert(squadMembers).values({
+      squadId: away.id, userId: awayOwner.id, role: "owner",
+    });
+    await harness.db.update(matches).set({
+      awaySquadId: away.id,
+      awaySquadAcceptedAt: new Date(),
+    }).where(eq(matches.id, match.id));
+
+    await addPlayer(harness.db, {
+      matchId: match.id,
+      hostId: awayOwner.id,
+      name: "Away Friend",
+    });
+
+    const [added] = await harness.db.select().from(matchPlayers).where(and(
+      eq(matchPlayers.matchId, match.id), eq(matchPlayers.source, "host_added"),
+    ));
+    expect(added).toMatchObject({ guestName: "Away Friend", squadId: away.id, isVerified: true });
+  });
+
+  it("requires a dual controller to choose the add-player side", async () => {
+    const { host, match } = await seedMatch();
+    const [away] = await harness.db.insert(squads).values({
+      name: "Dual Control Away",
+      normalizedHandle: `dual-control-${crypto.randomUUID().slice(0, 8)}`,
+      createdBy: host.id,
+    }).returning();
+    if (!away) throw new Error("failed to seed dual-control away squad");
+    await harness.db.insert(squadMembers).values({
+      squadId: away.id, userId: host.id, role: "manager",
+    });
+    await harness.db.update(matches).set({
+      awaySquadId: away.id,
+      awaySquadAcceptedAt: new Date(),
+    }).where(eq(matches.id, match.id));
+
+    await expect(addPlayer(harness.db, {
+      matchId: match.id, hostId: host.id, name: "Ambiguous Friend",
+    })).rejects.toMatchObject({ code: "validation_failed" });
+    await expect(addPlayer(harness.db, {
+      matchId: match.id,
+      hostId: host.id,
+      name: "Chosen Away Friend",
+      squadId: away.id,
+    })).resolves.toBeUndefined();
+    const [added] = await harness.db.select().from(matchPlayers).where(and(
+      eq(matchPlayers.matchId, match.id), eq(matchPlayers.source, "host_added"),
+    ));
+    expect(added?.squadId).toBe(away.id);
+  });
+
+  it("lets a dual controller discover and decide pending guests on either side", async () => {
+    const { host, match } = await seedMatch();
+    const [away] = await harness.db.insert(squads).values({
+      name: "Dual Guest Away",
+      normalizedHandle: `dual-guest-${crypto.randomUUID().slice(0, 8)}`,
+      createdBy: host.id,
+    }).returning();
+    if (!away) throw new Error("failed to seed dual guest squad");
+    await harness.db.insert(squadMembers).values({
+      squadId: away.id, userId: host.id, role: "owner",
+    });
+    await harness.db.update(matches).set({
+      awaySquadId: away.id,
+      awaySquadAcceptedAt: new Date(),
+    }).where(eq(matches.id, match.id));
+    await tapInAsGuest(harness.db, match.slug, { name: "Dual Home Guest", squadId: match.squadId });
+    await tapInAsGuest(harness.db, match.slug, { name: "Dual Away Guest", squadId: away.id });
+    const pending = await harness.db.select().from(matchPlayers).where(and(
+      eq(matchPlayers.matchId, match.id), eq(matchPlayers.source, "web_guest"),
+    ));
+    const homeGuest = pending.find((player) => player.squadId === match.squadId);
+    const awayGuest = pending.find((player) => player.squadId === away.id);
+    if (!homeGuest || !awayGuest) throw new Error("failed to seed both pending sides");
+
+    expect((await createMatchService(harness.db).get(match.id, host.id)).counts.guestsPending).toBe(2);
+    await approveGuest(harness.db, { matchId: match.id, playerId: awayGuest.id, hostId: host.id });
+    await rejectGuest(harness.db, { matchId: match.id, playerId: homeGuest.id, hostId: host.id });
+
+    const [approvedAway] = await harness.db.select().from(matchPlayers)
+      .where(eq(matchPlayers.id, awayGuest.id));
+    const [rejectedHome] = await harness.db.select().from(matchPlayers)
+      .where(eq(matchPlayers.id, homeGuest.id));
+    expect(approvedAway).toMatchObject({ isVerified: true, squadId: away.id });
+    expect(rejectedHome).toBeUndefined();
   });
 });
