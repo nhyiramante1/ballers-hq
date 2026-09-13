@@ -41,8 +41,16 @@ only safe way, because the snapshot carries a parent hash.
 
 ### Codex New — **re-review the screens stack. `Sol · medium`.**
 
-`claude-og/svs-rating-by-squad` at `d051551`. **You have not reviewed this stack, so you come to it
-fresh**, which is worth something after three rounds with one reviewer.
+`claude-og/svs-rating-by-squad` at **`8ba4668`** — the tip moved after this dispatch was written and
+before anyone opened it, so the reference is corrected here rather than left to mislead. **You have
+not reviewed this stack, so you come to it fresh**, which is worth something after three rounds with
+one reviewer.
+
+**The one added commit is the demo world**, not a further correction: `review-squad-away-accepted`
+gives the demo a match the viewer plays as the **away** squad with its players placed. Three
+away-side defects reached review today rather than a screen because no such match existed — every
+"verified in the demo" on this stack was verified from the home viewer's chair, because it was the
+only chair. **The away shirt colour fix is now visible rather than asserted.**
 
 Codex Third's three r3 mutations all now fail a case each: the hover shirt returned to flat
 coordinates, the full roster returned to the pitch, and `saveReady` gated on balance for a fixed
