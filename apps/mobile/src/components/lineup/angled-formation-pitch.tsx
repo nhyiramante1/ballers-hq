@@ -100,8 +100,16 @@ export function AngledFormationPitch({
         Outside the pitch, not floating over it. Inside, the keeper — who stands nearest the
         viewer, at the bottom — was drawn straight through the words.
       */}
+      {/*
+        **Owner: say what your own side has done, not what theirs hasn't.** With nobody placed the
+        pitch was empty and still read "the other squad has not shared theirs", which blames the
+        opposition for a gap only this squad can close. The line now reports the fact the reader can
+        act on, and only mentions the opponent once there is a lineup here to compare against.
+      */}
       <ThemedText type="caption" themeColor="textSecondary" style={styles.caption}>
-        {squadName} · the other squad has not shared theirs
+        {assigned.length === 0
+          ? `${squadName} · nobody picked yet`
+          : `${squadName} · the other squad has not shared theirs`}
       </ThemedText>
     </View>
   );

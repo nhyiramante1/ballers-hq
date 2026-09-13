@@ -126,3 +126,19 @@ describe('AngledFormationPitch', () => {
     expect(texts(output)).toContain('Riverside FC · the other squad has not shared theirs');
   });
 });
+
+describe('the empty own side', () => {
+  /**
+   * The owner's note: with nobody placed the pitch was empty and still blamed the opposition for a
+   * gap only this squad can close.
+   */
+  it('reports its own side rather than the opponent when nobody is picked', () => {
+    const output = AngledFormationPitch({ players: [], squadName: 'Riverside FC', colour: 'green' });
+    expect(texts(output)).toContain('Riverside FC · nobody picked yet');
+  });
+
+  it('mentions the opponent only once there is a lineup to compare against', () => {
+    const output = AngledFormationPitch({ players: lineup, squadName: 'Riverside FC', colour: 'green' });
+    expect(texts(output)).toContain('Riverside FC · the other squad has not shared theirs');
+  });
+});
