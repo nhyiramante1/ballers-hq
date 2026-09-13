@@ -10,7 +10,7 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { lineupMarkerCoordinates, type LineupMarker } from '@campus-ball/shared/lineup';
-import { angledPoint, ownHalfAcrossPitch } from '@/view-models/angled-pitch';
+import { projectedMarkerPoint } from '@/view-models/angled-pitch';
 import { GhostJersey, PlayerJersey } from '@/components/lineup/jersey';
 import {
   LineupMarkerContent,
@@ -170,9 +170,8 @@ function markerPosition(
     position: candidate.lineupSlot.position,
     ordinal: candidate.lineupSlot.ordinal,
   });
-  const { xPercent, yPercent } = lineupMarkerCoordinates(toMarker(player), peers.map(toMarker));
-  if (!angled) return { left: `${xPercent}%`, top: `${yPercent}%`, scale: 1 };
-  const point = angledPoint({ xPercent, yPercent: ownHalfAcrossPitch(yPercent) });
+  const flat = lineupMarkerCoordinates(toMarker(player), peers.map(toMarker));
+  const point = projectedMarkerPoint(flat, player.team, angled);
   return { left: `${point.xPercent}%`, top: `${point.yPercent}%`, scale: point.scale };
 }
 

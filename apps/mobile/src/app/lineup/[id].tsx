@@ -18,7 +18,7 @@ import { BackButton } from '@/components/ui/back-button';
 import { Screen } from '@/components/ui/screen';
 import { Radius, Spacing } from '@/constants/theme';
 import { useMatch } from '@/hooks/use-match';
-import { angledBand } from '@/view-models/angled-pitch';
+import { angledBand, projectedMarkerPoint } from '@/view-models/angled-pitch';
 import { editablePlayers, editableTeams } from '@/view-models/lineup-view';
 import { lineupEditorLabel } from '@/lib/lineup-label';
 import { useTheme } from '@/hooks/use-theme';
@@ -216,6 +216,21 @@ export default function LineupEditorScreen() {
     () => match && assignments ? previewPlayers(match.players, assignments) : [],
     [assignments, match],
   );
+  /**
+   * **Codex Third's P1: the view-model was right and the screen did not consume it.**
+   *
+   * `editableTeams` already said which side this controller owns, but the pitch received every
+   * assigned player and offered an interaction for each — so once both squads had placements, the
+   * opponent's markers stayed visible and draggable on a pitch claiming to be one side's. Dropping
+   * one into the only mounted bands created exactly the cross-side assignment the server refuses.
+   *
+   * **Their assignments are not discarded** — `preview` still carries them into the save payload;
+   * they are simply not drawn on, or offered by, this pitch.
+   */
+  const shownPlayers = useMemo(
+    () => preview.filter((player) => player.team === null || editable.includes(player.team)),
+    [preview, editable],
+  );
   const teamCounts = teams.map((team) => assignments?.filter((assignment) => assignment.team === team).length ?? 0);
   const balanced = Math.abs((teamCounts[0] ?? 0) - (teamCounts[1] ?? 0)) <= 1;
   /**
@@ -252,7 +267,14 @@ export default function LineupEditorScreen() {
   const unevenNote = strength === null || teamColours === null
     ? null
     : unevenSidesNote(strength, (team) => TEAM_COLOUR_STYLE[teamColours[team]].label);
-  const saveReady = complete && balanced;
+  /**
+   * **Balance is an ordinary-match rule — Codex Third's P1.**
+   *
+   * Fixed squad sides deliberately bypass the server's team-size balance check: a squad brings who
+   * it brings. A valid 5-v-3 squad lineup was therefore disabling Save and telling a controller to
+   * rebalance teams **they are not permitted to move a player between.**
+   */
+  const saveReady = complete && (editable.length > 1 ? balanced : true);
 
   function placePlayer(playerId: string, target: Target, insertionIndex?: number) {
     if (!assignments) return;
@@ -452,7 +474,7 @@ export default function LineupEditorScreen() {
 
       <View style={[styles.colourEditor, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
         <ThemedText type="caption" themeColor="textSecondary">TEAM COLOURS</ThemedText>
-        {teams.map((team) => {
+        {teams.filter((team) => editable.includes(team)).map((team) => {
           const selected = teamColours[team];
           const other = teamColours[team === 'a' ? 'b' : 'a'];
           return (
@@ -505,7 +527,7 @@ export default function LineupEditorScreen() {
 
       <FormationPitch
         angled={angled}
-        players={preview}
+        players={shownPlayers}
         viewerId={viewerId}
         generated={match.lineup.generatedAt !== null}
         editing
@@ -554,7 +576,7 @@ export default function LineupEditorScreen() {
                 ? angledBand({
                   topPercent: Number.parseFloat(top),
                   heightPercent: Number.parseFloat(height),
-                })
+                }, target.team)
                 : null;
               const key = lineupTargetKey(target);
               const active = draggingPlayerId !== null && hoveredTargetKey === key;
@@ -584,16 +606,26 @@ export default function LineupEditorScreen() {
                 </Pressable>
               );
             })}
-            {dropSlot !== null && (
-              <View
-                pointerEvents="none"
-                style={[
-                  styles.dropSlot,
-                  { left: `${dropSlot.xPercent}%`, top: `${dropSlot.yPercent}%` },
-                ]}>
-                <GhostJersey colour={teamColours[dropSlot.target.team]} />
-              </View>
-            )}
+            {dropSlot !== null && (() => {
+              /**
+               * **Through the same projection the marker uses.** The shirt was drawn from flat
+               * coordinates while bands and markers were projected, so it stopped marking where the
+               * drop would land — the exact drift CV-184's shared placement helper exists to
+               * prevent, reintroduced in a second dimension.
+               */
+              const shown = projectedMarkerPoint(dropSlot, dropSlot.target.team, angled);
+              return (
+                <View
+                  pointerEvents="none"
+                  style={[
+                    styles.dropSlot,
+                    { left: `${shown.xPercent}%`, top: `${shown.yPercent}%` },
+                    shown.scale !== 1 && { transform: [{ scale: shown.scale }] },
+                  ]}>
+                  <GhostJersey colour={teamColours[dropSlot.target.team]} />
+                </View>
+              );
+            })()}
           </View>
         )}
       />
@@ -644,7 +676,7 @@ export default function LineupEditorScreen() {
         </>
       ) : (
         <View style={styles.teams}>
-          {teams.map((team) => (
+          {teams.filter((team) => editable.includes(team)).map((team) => (
             <View
               key={team}
               style={[

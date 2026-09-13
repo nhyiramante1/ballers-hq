@@ -178,3 +178,36 @@ describe('editableTeams', () => {
     expect(editableTeams(noRow, 'stranger')).toEqual(['b']);
   });
 });
+
+describe('what a one-sided editor may show and save', () => {
+  const squadMatch = {
+    squad: { id: HOME, name: 'Home FC' },
+    awaySquad: { id: AWAY, name: 'Away FC' },
+    players: [
+      player({ id: 'h1', squadId: HOME, userId: 'h1' }),
+      player({ id: 'h2', squadId: HOME, userId: 'h2' }),
+      player({ id: 'a1', squadId: AWAY, userId: 'a1' }),
+    ],
+    viewer: VIEWER,
+  };
+
+  /**
+   * Codex Third's P1: the rule was right and the screen did not consume it. A pitch claiming to be
+   * one side's still drew and offered the opponent's markers once they had placements.
+   */
+  it('shows the viewer only the side they may edit', () => {
+    const shown = squadMatch.players.filter((row) =>
+      row.squadId !== null && editableTeams(squadMatch, 'h1').includes(row.squadId === HOME ? 'a' : 'b'));
+    expect(shown.map((row) => row.id)).toEqual(['h1', 'h2']);
+  });
+
+  /**
+   * A squad brings who it brings, and the server's balance check does not apply to fixed sides —
+   * so an uneven squad lineup must not disable Save and tell a controller to rebalance teams they
+   * cannot move a player between.
+   */
+  it('needs both sides before balance is a rule at all', () => {
+    expect(editableTeams(squadMatch, 'h1')).toHaveLength(1);
+    expect(editableTeams({ ...squadMatch, awaySquad: null }, 'h1')).toHaveLength(2);
+  });
+});

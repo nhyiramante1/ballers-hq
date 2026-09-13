@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { angledBand, angledPoint, FAR_EDGE_SCALE, FAR_EDGE_WIDTH, ownHalfAcrossPitch } from './angled-pitch';
+import {
+  angledBand,
+  angledPoint,
+  FAR_EDGE_SCALE,
+  FAR_EDGE_WIDTH,
+  ownHalfAcrossPitch,
+  projectedMarkerPoint,
+} from './angled-pitch';
 
 describe('angledPoint', () => {
   it('leaves the near edge alone', () => {
@@ -49,7 +56,7 @@ describe('ownHalfAcrossPitch', () => {
    * apart on the pitch and were drawn about 12 apart, so the shirts overlapped each other.
    */
   it('spreads the four formation lines across the whole pitch', () => {
-    const lines = [93, 82, 69, 56.5].map(ownHalfAcrossPitch);
+    const lines = [93, 82, 69, 56.5].map((y) => ownHalfAcrossPitch(y));
     expect(lines).toEqual([86, 64, 38, 13]);
     const projected = lines.map((y) => angledPoint({ xPercent: 50, yPercent: y }).yPercent);
     for (let index = 1; index < projected.length; index += 1) {
@@ -101,5 +108,51 @@ describe('angledBand', () => {
 
   it('never gives a band negative height', () => {
     expect(angledBand({ topPercent: 90, heightPercent: 0 }).heightPercent).toBe(0);
+  });
+});
+
+describe('both sides are seen from their own goal', () => {
+  /**
+   * Codex Third's P1. `ownHalfAcrossPitch` documented team A's lower half, and the editor fed it
+   * team B's upper-half bands (2..49) and markers (7..43.5). Every value clamped to zero, so all
+   * four away drop targets collapsed onto the far edge with the away markers piled on top of them.
+   */
+  it('does not collapse team B to the far edge', () => {
+    for (const y of [7, 18, 31, 43.5]) {
+      expect(ownHalfAcrossPitch(y, 'b')).toBeGreaterThan(0);
+    }
+  });
+
+  /** A keeper is nearest their own goal on either side; the drawing is symmetric. */
+  it('gives each side the same drawing from its own goal', () => {
+    expect(ownHalfAcrossPitch(93, 'a')).toBe(ownHalfAcrossPitch(7, 'b'));
+    expect(ownHalfAcrossPitch(56.5, 'a')).toBe(ownHalfAcrossPitch(43.5, 'b'));
+  });
+
+  it('keeps every away band measurable rather than zero-height', () => {
+    const awayBands = [
+      { topPercent: 2, heightPercent: 7 },
+      { topPercent: 10, heightPercent: 14 },
+      { topPercent: 25, heightPercent: 12 },
+      { topPercent: 38, heightPercent: 11 },
+    ];
+    for (const band of awayBands) {
+      const projected = angledBand(band, 'b');
+      expect(projected.heightPercent).toBeGreaterThan(0);
+      expect(projected.widthPercent).toBeGreaterThan(0);
+    }
+  });
+
+  it('orders away bands down the pitch, keeper nearest', () => {
+    const keeper = angledBand({ topPercent: 2, heightPercent: 7 }, 'b');
+    const forward = angledBand({ topPercent: 38, heightPercent: 11 }, 'b');
+    expect(keeper.topPercent).toBeGreaterThan(forward.topPercent);
+  });
+
+  it('leaves a flat pitch untouched whichever side asks', () => {
+    for (const team of ['a', 'b'] as const) {
+      expect(projectedMarkerPoint({ xPercent: 30, yPercent: 82 }, team, false))
+        .toEqual({ xPercent: 30, yPercent: 82, scale: 1 });
+    }
   });
 });
