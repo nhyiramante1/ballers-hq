@@ -668,6 +668,7 @@ export function createMockApi(
     if (!match) {
       throw new ApiClientError("not_found", "Match not found");
     }
+    assertMatchSquadsAvailable(match);
     return match;
   }
 
@@ -676,6 +677,7 @@ export function createMockApi(
     if (!match) {
       throw new ApiClientError("not_found", "Match not found");
     }
+    assertMatchSquadsAvailable(match);
     return match;
   }
 

@@ -1,5 +1,62 @@
 # Slice 3 author audit — checkpoint, not definition-of-done sign-off
 
+## Held-review correction checkpoint
+
+Dispatch main `198241d`; independent HOLD `2c138e9` against `9652eb2`.
+The three specified corrections are implemented, but the full nine-group author
+matrix below is still unfinished. **Do not request High re-review of this checkpoint.**
+
+- Both mock direct lookup paths now assert home/away availability before returning
+  a mutable match. The list-only degraded projection does not use these lookups.
+- Parity executes eligible controls and unavailable-home/unavailable-away refusals
+  for RSVP, controller-add, public guest ingress, approval, rejection, host transfer
+  and rating. Refused server writes retain match, roster and rating snapshots.
+- Push tests now assert exact home/away/ordinary recipient sets, dual-controller
+  deduplication, member exclusion, preference opt-out, guest copy and a committed
+  pending row remaining intact when the notification sender fails. That final case
+  tests post-commit notification failure containment, not the entire ingress route's
+  dispatch composition.
+- Restore all three accepted `cancelMatchInput` assertions inside **addresses every
+  invitation operation through a dedicated additive route**: legacy `{}`, UUID
+  `actingSquadId`, and non-UUID refusal. The previous survivor claim was incorrect.
+
+### Individually observed correction mutations
+
+| Rule | Individually removed/inverted code | Observed red |
+|---|---|---|
+| Direct ID operations refuse unavailable squads | Remove only `findMatch` availability call | 2 parity cases fail through unexpected success (home and away) |
+| Public slug ingress refuses unavailable squads | Remove only `findBySlug` availability call | 2 parity cases fail through unexpected success (home and away) |
+| Guest request targets chosen side controllers | Replace recipients with `[facts.hostId]` | 2 push failures: missing home managers and wrong away recipients |
+
+Every mutation was restored before **6 files / 134 tests passed**, including parity,
+push, squad contract, general mock, mock rating and the unchanged Build 18 wire guard.
+Branch-local web and shared typechecks and diff hygiene pass. Temporary local-source
+Vitest/TypeScript configs are removed before publication. No full release suite ran.
+
+### Named contract survival check
+
+Static `it`/`expect` call-site counts (not runtime assertion totals):
+
+| Tree | Named cases | `expect` call sites |
+|---|---:|---:|
+| Accepted feature `07b0ad6` | 13 | 51 |
+| Held Slice 3 `9652eb2` | 15 | 54 |
+| Corrected checkpoint | 15 | 57 |
+
+Compared each accepted feature `it` declaration by its full name with the corrected
+file: **none missing**. Slice 3 retains its two additional names: **keeps accepted
+public guest and controller-add ingress on explicit persisted sides** and **generates
+and validates the mock lineup against persisted squad sides**. The three restored
+cancel assertions account for 54 → 57; no test or assertion was deleted here.
+This named check is specific to the affected contract file, not an assertion that
+every earlier merge across every test file has been exhaustively audited.
+
+Next owner: Codex New, Sol Medium.
+Immediate action: finish the outstanding rule partitions, composition evidence and
+individual removal matrix; then provide one exact checkpoint to Codex Third.
+Following-stage gate: completed author matrix before the independent High re-review;
+feature integration, main publication and production/Build 18 holds remain unchanged.
+
 ## Settled feature-line incorporation
 
 Owner dispatch on current main requires incorporating feature `07b0ad6` before

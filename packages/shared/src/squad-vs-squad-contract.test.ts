@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   addPlayerInput,
+  cancelMatchInput,
   convertSquadMatchInput,
   createSquadMatchInput,
   guestTapInInput,
@@ -113,6 +114,9 @@ describe("squad-vs-squad additive contract", () => {
     );
     expect(convertSquadMatchInput.safeParse({ teamMode: "auto" }).success).toBe(true);
     expect(convertSquadMatchInput.safeParse({ teamMode: "squads" }).success).toBe(false);
+    expect(cancelMatchInput.parse({})).toEqual({});
+    expect(cancelMatchInput.parse({ actingSquadId: AWAY_ID })).toEqual({ actingSquadId: AWAY_ID });
+    expect(cancelMatchInput.safeParse({ actingSquadId: "away" }).success).toBe(false);
   });
 
   it("creates and searches the same pending challenge in the mock implementation", async () => {

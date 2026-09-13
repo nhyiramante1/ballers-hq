@@ -235,6 +235,59 @@ describe("mock/server parity probe for historically divergent operations", () =>
     }
   }
 
+  it.each(["home", "away"] as const)("Slice 3: %s suspension closes every touched ingress/decision write", async (side) => {
+    for (const operation of ["rsvp", "add", "tap", "approve", "reject", "transfer", "rate"] as const) {
+      await harness.reset();
+      const { state, match, home, away } = squadWorld(operation === "rate");
+      if (operation === "rate") state.currentUserId = first(match.players, "rater").userId!;
+      const peer = first(match.players.filter((row) => row.userId !== state.currentUserId && row.squadId === home.id), "home peer");
+      const guest = { ...first(match.players, "guest template"),
+        id: "90000000-0000-4000-8000-000000000031", userId: null,
+        source: "web_guest" as const, squadId: home.id, isVerified: false,
+        displayName: "Pending control", checkedInAt: null };
+      match.players.push(guest);
+      let mock = createMockApi(state);
+      const runMock = () => {
+        switch (operation) {
+          case "rsvp": return mock.setRsvp(match.id, { rsvp: "out", squadId: home.id });
+          case "add": return mock.addPlayer(match.id, { name: "Controller control", squadId: home.id });
+          case "tap": return mock.tapInAsGuest(match.slug, { name: "Public control", squadId: home.id });
+          case "approve": return mock.approveGuest(match.id, guest.id);
+          case "reject": return mock.rejectGuest(match.id, guest.id);
+          case "transfer": return mock.transferHost(match.id, { nomineeId: peer.userId! });
+          case "rate": return mock.ratePlayer(match.id, peer.id, { stars: 4 });
+        }
+      };
+      const runServer = () => {
+        const args = { matchId: match.id, hostId: state.currentUserId, now: NOW };
+        switch (operation) {
+          case "rsvp": return setRsvp(harness.db, { ...args, userId: state.currentUserId, requested: "out", squadId: home.id });
+          case "add": return addPlayer(harness.db, { ...args, name: "Controller control", squadId: home.id });
+          case "tap": return tapInAsGuest(harness.db, match.slug, { name: "Public control", squadId: home.id });
+          case "approve": return approveGuest(harness.db, { ...args, playerId: guest.id });
+          case "reject": return rejectGuest(harness.db, { ...args, playerId: guest.id });
+          case "transfer": return dropHostAndTransfer(harness.db, { ...args, nomineeId: peer.userId! });
+          case "rate": return submitRating(harness.db, { matchId: match.id, playerId: peer.id, raterId: state.currentUserId, input: { stars: 4 }, now: NOW });
+        }
+      };
+      // Otherwise-eligible controls prevent refusal through an unrelated fixture defect.
+      await seedServer(state, match);
+      await runMock();
+      await runServer();
+      await harness.reset();
+      (side === "home" ? home : away).suspendedAt = NOW.toISOString();
+      await seedServer(state, match);
+      mock = createMockApi(state);
+      const storedMatch = await harness.db.select().from(matches).where(eq(matches.id, match.id));
+      const storedRoster = await harness.db.select().from(matchPlayers).where(eq(matchPlayers.matchId, match.id));
+      const storedRatings = await harness.db.select().from(ratings).where(eq(ratings.matchId, match.id));
+      await sameErrorCode(runMock, runServer, "not_found");
+      expect(await harness.db.select().from(matches).where(eq(matches.id, match.id)), operation).toEqual(storedMatch);
+      expect(await harness.db.select().from(matchPlayers).where(eq(matchPlayers.matchId, match.id)), operation).toEqual(storedRoster);
+      expect(await harness.db.select().from(ratings).where(eq(ratings.matchId, match.id)), operation).toEqual(storedRatings);
+    }
+  });
+
   it("CV-143: a successful rating changes the viewer read on both implementations", async () => {
     const state = createReviewFixtureState(NOW);
     const match = completedMatch(state);
