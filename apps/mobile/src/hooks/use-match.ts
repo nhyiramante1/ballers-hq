@@ -99,6 +99,13 @@ export function useMatch(matchId: string) {
     claimRole: (input: ClaimRoleInput) => mutate(() => api.claimRole(matchId, input)),
     releaseRole: (input: ClaimRoleInput) => mutate(() => api.releaseRole(matchId, input)),
     cancelMatch: () => mutate(() => api.cancelMatch(matchId)),
+    /**
+     * CV-185. The away squad's answer, through `mutate` like every other write — so a refusal
+     * (the window closed, somebody else answered first, the squad was suspended) lands in `error`
+     * with the server's own reason rather than a message this screen invented.
+     */
+    acceptInvitation: () => mutate(() => api.acceptSquadMatch(matchId)),
+    declineInvitation: () => mutate(() => api.declineSquadMatch(matchId)),
     approveGuest: (playerId: string) => mutate(() => api.approveGuest(matchId, playerId)),
     rejectGuest: (playerId: string) => mutate(() => api.rejectGuest(matchId, playerId)),
     // CB-30. Same `mutate` wrapper as every other write, so a failure lands in `error`

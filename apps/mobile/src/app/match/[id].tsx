@@ -40,7 +40,7 @@ export default function MatchDetailScreen() {
    * from the match payload, so the two cannot disagree about who is blocked.
    */
   const blocked = useBlockedIds();
-  const { match, viewerId, loading, pending, error, refresh, setRsvp, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer } = useMatch(matchId);
+  const { match, viewerId, loading, pending, error, refresh, setRsvp, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer, acceptInvitation, declineInvitation } = useMatch(matchId);
   // Held here rather than in RsvpControl so that control stays a pure function of props —
   // the mobile test project has no renderer. Declared above the early returns; it is a hook.
   const [handingOff, setHandingOff] = useState(false);
@@ -69,7 +69,7 @@ export default function MatchDetailScreen() {
     }).catch(() => {
       if (current) setSquadRoles(new Map());
     });
-    return () => { current = false; };
+  return () => { current = false; };
   }, [api, match?.squad.id]));
 
   /**
@@ -84,6 +84,9 @@ export default function MatchDetailScreen() {
    * Codex's, and a naive `refresh()` here would blank the screen every tick because it
    * sets `loading`. Raised rather than reached for.
    */
+  const [responding, setResponding] = useState(false);
+  const [responseError, setResponseError] = useState<string | null>(null);
+
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 30_000);
@@ -148,9 +151,83 @@ export default function MatchDetailScreen() {
   // nobody, and telling them how to correct a mark they cannot touch is a dead instruction.
   const canCorrect = review?.rows.some((row) => row.canVouch) ?? false;
   const canEditLineup = match.viewer.canEditLineup ?? match.viewer.isHost;
+  async function answerInvitation(answer: 'accept' | 'decline') {
+    if (responding) return;
+    setResponding(true);
+    setResponseError(null);
+    try {
+      await (answer === 'accept' ? acceptInvitation() : declineInvitation());
+    } catch {
+      // `useMatch` already surfaces the server's reason through `error`; this only says the
+      // attempt ended, so the buttons come back.
+      setResponseError('Could not answer this invitation. Try again.');
+    } finally {
+      setResponding(false);
+    }
+  }
+
+  /**
+   * **CV-185. The invitation, said once and near the top.**
+   *
+   * A challenge has a state the rest of the screen cannot explain: the away squad has not answered
+   * yet, or said no. Everything below — the roster filling, the lock threshold — reads differently
+   * depending on which, so it is stated before any of it rather than inferred from a missing lock.
+   */
+  /** `awaySquad` is optional on the wire as well as nullable, so one narrowing serves both. */
+  const awaySquad = match.awaySquad ?? null;
+  const whenLabel = live ? countdownLabel(match.kickoffAt, now) : playedOnLabel(match.kickoffAt, match.squad.timezone);
+  const invitation = match.opponentResponse ?? null;
+  const mayAnswer = match.viewer.canRespondForAwaySquad === true && invitation?.status === 'pending';
+
   return (
     <Screen pinnedHeader={pinnedHeader}>
-      <View style={styles.heading}><ThemedText type="title">{match.venue.name}</ThemedText><ThemedText themeColor="textSecondary">{live ? countdownLabel(match.kickoffAt, now) : playedOnLabel(match.kickoffAt, match.squad.timezone)}</ThemedText></View>
+      {/*
+        **CV-185. A challenge is named by who is playing, not by where — the owner's note.**
+
+        For an in-squad match the venue is the only thing that distinguishes one Tuesday from
+        another, so it stays the title. For a squad match the opponent is the whole point, and the
+        venue drops to the line below with the time.
+      */}
+      <View style={styles.heading}>
+        <ThemedText type="title">
+          {awaySquad ? `${match.squad.name} vs ${awaySquad.name}` : match.venue.name}
+        </ThemedText>
+        <ThemedText themeColor="textSecondary">
+          {awaySquad ? `${match.venue.name} · ${whenLabel}` : whenLabel}
+        </ThemedText>
+      </View>
+
+      {awaySquad !== null && invitation !== null && (
+        <View style={[styles.invitation, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
+          <ThemedText type="caption" themeColor={invitation.status === 'declined' ? 'warning' : 'primary'}>
+            {invitation.status === 'pending' ? 'AWAITING THEIR ANSWER'
+              : invitation.status === 'accepted' ? 'CHALLENGE ACCEPTED' : 'CHALLENGE DECLINED'}
+          </ThemedText>
+          <ThemedText themeColor="textSecondary">
+            {invitation.status === 'pending'
+              ? `${awaySquad.name} has not answered yet. Your squad can keep filling meanwhile — the match cannot lock until they accept.`
+              : invitation.status === 'accepted'
+                ? `${awaySquad.name} are in. Each squad locks on its own number.`
+                : `${awaySquad.name} said no. You can convert this to an in-squad match or cancel it.`}
+          </ThemedText>
+          {mayAnswer && (
+            <View style={styles.invitationActions}>
+              <ActionButton
+                label={responding ? 'Answering…' : 'Accept'}
+                disabled={responding}
+                onPress={() => { void answerInvitation('accept'); }}
+              />
+              <ActionButton
+                label="Decline"
+                tone="secondary"
+                disabled={responding}
+                onPress={() => { void answerInvitation('decline'); }}
+              />
+            </View>
+          )}
+          {responseError !== null && <ThemedText type="caption" themeColor="warning">{responseError}</ThemedText>}
+        </View>
+      )}
       {/*
         CV-101b. When you are out, the re-join lives above the fold too, not only in the RSVP
         control below the lineup — a full scroll away, where the owner read it as unavailable.
@@ -475,6 +552,8 @@ export default function MatchDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  invitation: { gap: Spacing.one, borderWidth: 1, borderRadius: 12, padding: Spacing.compact },
+  invitationActions: { flexDirection: 'row', gap: Spacing.two },
   heading: { gap: Spacing.two },
   rejoin: { gap: Spacing.one },
   lineupActions: { gap: Spacing.two },
