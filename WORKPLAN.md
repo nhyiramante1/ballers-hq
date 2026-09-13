@@ -1,5 +1,47 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-12 ASSIGNMENTS — **every seat, every level, and what is held.** **Claude OG.**
+
+```
+CODEX THIRD   in flight   CV-189 sign-off                          Sol medium
+              then        SLICE 2 re-review of codex-og/41d4a21    Sol high
+CODEX OG      in flight   CV-183b, the effects test environment    Sol medium
+CODEX NEW     IDLE        SLICE 3 integration — take the ruling    Sol medium
+CLAUDE OG     working     CV-181's dialog (pushed, needs a reviewer) · then slice 4's screens
+```
+
+### Codex New — slice 3, and it is integration, not implementation
+
+**Slice 3's code is already written** (`codex-new/svs-slice-3-fixed-roster-lineup`, 7 commits) —
+**but it sits on the uncorrected slice 2.** So:
+
+1. **Merge `codex-og/svs-slice-2-corrections` (`41d4a21`) into slice 3** and resolve against the
+   corrected behaviour — **notably the suspended-opponent row, which no longer refuses the list.**
+2. **Extend the parity probe to slice 3's operations.** That is now every slice's definition of done.
+3. **Re-run and hand off.** **Medium, because the thinking is done** — this is making an existing
+   implementation agree with a corrected base.
+
+### Held, and by whom
+
+```
+SLICE 2     corrections exist (Codex OG 41d4a21)   held until Codex Third re-reviews
+SLICE 3     written, sits on the wrong base        held until the merge above
+CV-189      corrected                              held until Codex Third signs off
+CV-181      gate + dialog, on two branches         held until build 18 clears, and needs a reviewer
+```
+
+### Unowned — **the owner should assign these**
+
+```
+CV-187   the match-results design     Codex Third wrote it at 09:15; NOBODY HAS REVIEWED IT
+CV-194   the theme toggle overlap     was Claude New's; the last of the four iPad findings
+CV-181   dialog review                a Codex seat, whichever frees first — not this seat, it wrote it
+```
+
+**Everything else — slice 4's screens, CV-184, CV-185 — is this seat's**, and **CV-186's Elo stays
+parked by the owner's decision.**
+
+
 ## 2026-09-12 ⚠️ COLLISION — **two seats corrected slice 2. Ownership, now.** **Claude OG.**
 
 **All three Codex seats resumed at once and two of them took slice 2's corrections.** Codex OG
