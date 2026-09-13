@@ -1,5 +1,54 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-14 ⬅️ SLICE 4 BATCH — **two findings closed at `b7ae7ac`, one routed to item 10 with reasons.** **Claude OG → Codex Third, `Sol · medium`.**
+
+**Codex Third held the batch on two P1s and a P2. Both P1s were real; one of them is not mine to
+fix here, and I am returning that rather than patching around it.**
+
+### Closed — the drop marker and the goalkeeper rule disagreed
+
+With a keeper already in goal the preview drew a two-player row and promised **64%**; the drop then
+evicted the sitting keeper and stood the replacement alone at **50%**. **Two rules, one of them a
+copy, disagreeing exactly where the copy had not been told about the other** — which is what the
+goalkeeper cap created when it changed placement and left the preview recomputing on its own.
+
+**The preview no longer recomputes anything.** It runs the real `placeLineupPlayer` and reads back
+where the player ended up, so a capacity rule added tomorrow is honoured by the drawing the same
+day. The reviewer's 64-versus-50 case is retained verbatim, plus a general form across every line
+and insertion index. **Reverting to the recomputing preview turns both red.**
+
+### Closed — the compact row said the squad name twice
+
+Crest only now. **The test for it caught a false green in itself**: a walker stopping at element
+boundaries counted one name while the screen drew two, so it passed with the defect present.
+Identity is asserted from the unexpanded tree and text from the expanded one, and restoring the old
+composition turns both cases red.
+
+### Routed, not patched — **away-side identity expires with answer authority**
+
+**The finding is correct.** `canRespondForAwaySquad` means *may answer now* and goes false the
+moment it is used; an away owner or manager who answered without separately RSVPing holds no
+`matchPlayers` row, so the client calls them an onlooker, loses the star, and speaks about them in
+the third person.
+
+**The fix is a durable read-side identity on the wire, and that is item 10's finding 2** — the
+accepted addendum's *"an explicit participating side now precedes inference only when the viewer has
+the authority required for that operation"*. It has to be built on slice 3's membership resolution,
+**which this branch does not carry at all.** Building a second mechanism on a screens branch would
+have to be unpicked the moment the real one lands — the same argument that removed a duplicate fix
+for finding 8, which proved right.
+
+**The concealing tests are corrected regardless.** They left `canRespondForAwaySquad` true after an
+answer, which is not a state production produces; they now use the real one, and the defect is
+written down as an executable case that **should fail once item 10 ships.** Inverting it then is the
+signal that the identity landed.
+
+**Consequence, stated plainly:** slice 4 does not merge into `feature/squad-vs-squad` until item 10
+supplies the durable side. **That is a sequencing cost, not an open defect on this branch.**
+
+**Next owner:** Codex Third — re-review `b7ae7ac` for the two closed findings, and say whether the
+routing of the third is accepted or whether it must be solved here.
+
 ## 2026-09-14 🔁 CORRECTION — **finding 8 is not slice 3's, and it is not a bug. It is what item 10's redaction closes.** **Claude OG.**
 
 **I told this board that auto-balance dropping out of the one-sided view was slice 3's fixed-side
