@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { PushRegistration } from '@/components/push-registration';
+import { NoNativeImageDrag } from '@/components/no-native-image-drag';
 import { NotificationRuntime } from '@/components/notification-runtime';
 import { ExperienceEntry } from '@/components/experience-entry';
 import { OnboardingRedirect } from '@/components/onboarding-redirect';
@@ -59,6 +60,7 @@ function ExperienceRoot() {
      * gestures were not registered. A development build is the only thing that surfaces it.
      */
     <GestureHandlerRootView style={styles.root}>
+      <NoNativeImageDrag />
       <View style={styles.root}>
         <View
           style={styles.root}

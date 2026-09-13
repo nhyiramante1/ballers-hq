@@ -6,6 +6,9 @@ import { lineupView, ownSidePlayers, viewedSquadId } from './lineup-view';
 const HOME = 'squad-home';
 const AWAY = 'squad-away';
 
+/** No answer authority: these cases exercise the roster fallback on purpose. */
+const VIEWER = { canRespondForAwaySquad: false };
+
 function player(over: Partial<MatchPlayer> & { id: string }): MatchPlayer {
   return {
     squadId: null,
@@ -30,8 +33,9 @@ const placed = { position: 'mid' as const, ordinal: 1 };
 describe('lineupView', () => {
   it('draws both sides for an ordinary match, which has no opponent squad to wait on', () => {
     const match = {
-      squad: { id: HOME },
+      squad: { id: HOME, name: 'Home FC' },
       awaySquad: null,
+      viewer: VIEWER,
       players: [player({ id: 'p1', team: 'a', lineupSlot: placed })],
     };
     expect(lineupView(match, 'viewer')).toBe('both-sides');
@@ -39,8 +43,9 @@ describe('lineupView', () => {
 
   it('shows one side while the opposing squad has placed nobody', () => {
     const match = {
-      squad: { id: HOME },
-      awaySquad: { id: AWAY },
+      squad: { id: HOME, name: 'Home FC' },
+      awaySquad: { id: AWAY, name: 'Away FC' },
+      viewer: VIEWER,
       players: [
         player({ id: 'p1', squadId: HOME, userId: 'viewer', lineupSlot: placed }),
         player({ id: 'p2', squadId: AWAY }),
@@ -51,8 +56,9 @@ describe('lineupView', () => {
 
   it('returns to both sides as soon as one opposing player is placed', () => {
     const match = {
-      squad: { id: HOME },
-      awaySquad: { id: AWAY },
+      squad: { id: HOME, name: 'Home FC' },
+      awaySquad: { id: AWAY, name: 'Away FC' },
+      viewer: VIEWER,
       players: [
         player({ id: 'p1', squadId: HOME, userId: 'viewer', lineupSlot: placed }),
         player({ id: 'p2', squadId: AWAY, lineupSlot: placed }),
@@ -69,8 +75,9 @@ describe('lineupView', () => {
    */
   it('reads the viewed side from the viewer, not from which squad called the ball', () => {
     const match = {
-      squad: { id: HOME },
-      awaySquad: { id: AWAY },
+      squad: { id: HOME, name: 'Home FC' },
+      awaySquad: { id: AWAY, name: 'Away FC' },
+      viewer: VIEWER,
       players: [
         player({ id: 'p1', squadId: HOME, lineupSlot: placed }),
         player({ id: 'p2', squadId: AWAY, userId: 'viewer' }),
@@ -82,8 +89,9 @@ describe('lineupView', () => {
 
   it('gives an away viewer the single-side pitch once the host half is empty too', () => {
     const match = {
-      squad: { id: HOME },
-      awaySquad: { id: AWAY },
+      squad: { id: HOME, name: 'Home FC' },
+      awaySquad: { id: AWAY, name: 'Away FC' },
+      viewer: VIEWER,
       players: [
         player({ id: 'p1', squadId: HOME }),
         player({ id: 'p2', squadId: AWAY, userId: 'viewer', lineupSlot: placed }),
@@ -93,10 +101,26 @@ describe('lineupView', () => {
     expect(lineupView(match, 'viewer')).toBe('own-side-only');
   });
 
+  /**
+   * The reported defect. An invited squad's members hold no row in the host's match until they
+   * answer, so a roster-only fallback handed them the opposition as their own side: the owner saw
+   * "Knollcrest United · the other squad has not shared theirs" on a challenge sent *to* them.
+   */
+  it('gives an invited squad its own side before it has a single player row', () => {
+    const match = {
+      squad: { id: HOME, name: 'Home FC' },
+      awaySquad: { id: AWAY, name: 'Away FC' },
+      players: [player({ id: 'p1', squadId: HOME, lineupSlot: placed })],
+      viewer: { canRespondForAwaySquad: true },
+    };
+    expect(viewedSquadId(match, 'invited')).toBe(AWAY);
+  });
+
   it('falls back to the squad that called the ball when the viewer has no row', () => {
     const match = {
-      squad: { id: HOME },
-      awaySquad: { id: AWAY },
+      squad: { id: HOME, name: 'Home FC' },
+      awaySquad: { id: AWAY, name: 'Away FC' },
+      viewer: VIEWER,
       players: [player({ id: 'p1', squadId: HOME, lineupSlot: placed })],
     };
     expect(viewedSquadId(match, 'stranger')).toBe(HOME);
@@ -105,8 +129,9 @@ describe('lineupView', () => {
 
   it('keeps only the viewed squad on a single-side pitch', () => {
     const match = {
-      squad: { id: HOME },
-      awaySquad: { id: AWAY },
+      squad: { id: HOME, name: 'Home FC' },
+      awaySquad: { id: AWAY, name: 'Away FC' },
+      viewer: VIEWER,
       players: [
         player({ id: 'p1', squadId: HOME, userId: 'viewer', lineupSlot: placed }),
         player({ id: 'p2', squadId: AWAY, lineupSlot: placed }),

@@ -25,7 +25,7 @@ import {
   dragGhostPoint,
   lineupDropPlacement,
   lineupInsertionAnchorPlayerId,
-  lineupDropSlots,
+  lineupDropSlot,
   lineupTargetKey,
   lineupTargetKeyAt,
   normalizeLineupAssignments,
@@ -397,13 +397,12 @@ export default function LineupEditorScreen() {
   const selectedPlayer = eligible.find((player) => player.id === selectedPlayerId) ?? null;
   const hoveredTargetKey = hoveredPlacement ? lineupTargetKey(hoveredPlacement.target) : null;
   /**
-   * CV-184. The drop zones are shirts, one per band, drawn whenever somebody is in hand — by drag
-   * or by tap. The band under the finger lights; the rest show what that band would give.
+   * CV-184, second pass. One shirt, only where the finger is, and only while it is over the pitch.
+   * The owner rejected a shirt in every band: it advertised a default nobody had chosen.
    */
-  const dropSlots = lineupDropSlots(
+  const dropSlot = lineupDropSlot(
     assignments ?? [],
     selectedPlayerId ?? draggingPlayerId,
-    pitchZoneLayout.map(({ target }) => target),
     hoveredPlacement?.surface === 'pitch'
       ? { target: hoveredPlacement.target, insertionIndex: hoveredPlacement.insertionIndex }
       : null,
@@ -546,20 +545,16 @@ export default function LineupEditorScreen() {
                 </Pressable>
               );
             })}
-            {dropSlots.map((slot) => (
+            {dropSlot !== null && (
               <View
-                key={`slot:${slot.key}`}
                 pointerEvents="none"
                 style={[
                   styles.dropSlot,
-                  slot.lit && styles.dropSlotLit,
-                  { left: `${slot.xPercent}%`, top: `${slot.yPercent}%` },
+                  { left: `${dropSlot.xPercent}%`, top: `${dropSlot.yPercent}%` },
                 ]}>
-                <View style={[styles.dropSlotShirt, slot.lit && styles.dropSlotShirtLit]}>
-                  <GhostJersey colour={teamColours[slot.target.team]} />
-                </View>
+                <GhostJersey colour={teamColours[dropSlot.target.team]} />
               </View>
-            ))}
+            )}
           </View>
         )}
       />
@@ -760,14 +755,25 @@ const styles = StyleSheet.create({
   playerName: { fontSize: 13, lineHeight: 16, fontWeight: '800' },
   pitchZone: { position: 'absolute', left: 10, right: 10, alignItems: 'flex-start', justifyContent: 'center', borderWidth: 1, borderRadius: Radius.sm, paddingLeft: Spacing.one },
   /*
-    The dark backing is not decoration. A faded shirt drawn straight onto turf takes the turf's
-    colour, so every zone read green and the White team's slots were indistinguishable from the
-    Green team's — the one thing a drop zone has to tell you.
+    No box. The owner: "I don't want the black box around the shirt / only the shirt." The backing
+    existed because a faded shirt on turf takes the turf's colour; a shadow separates it from the
+    grass instead, and the shirt itself can stay near-opaque now that it only appears under the
+    finger rather than eight at a time.
   */
-  dropSlot: { position: 'absolute', width: 44, height: 40, marginLeft: -22, marginTop: -20, zIndex: 2, alignItems: 'center', justifyContent: 'center', borderRadius: Radius.sm, borderWidth: 2, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.5)', backgroundColor: 'rgba(8,18,12,0.5)' },
-  dropSlotLit: { borderStyle: 'solid', borderColor: '#f7dd42', backgroundColor: 'rgba(247,221,66,0.32)', shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 4 },
-  dropSlotShirt: { width: 30, height: 27, opacity: 0.62 },
-  dropSlotShirtLit: { opacity: 1 },
+  dropSlot: {
+    position: 'absolute',
+    width: 34,
+    height: 30,
+    marginLeft: -17,
+    marginTop: -15,
+    zIndex: 2,
+    opacity: 0.9,
+    shadowColor: '#000',
+    shadowOpacity: 0.55,
+    shadowRadius: 5,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 5,
+  },
   zoneLabel: { color: 'rgba(255,255,255,0.76)', fontSize: 8, lineHeight: 10, fontWeight: '900' },
   zonePressed: { backgroundColor: 'rgba(247,221,66,0.24)' },
   teams: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },

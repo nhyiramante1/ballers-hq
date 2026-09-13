@@ -170,60 +170,44 @@ function isPosition(value: string | undefined): value is Position {
 export type LineupDropSlot = {
   key: string;
   target: LineupTarget;
-  /** Where on the pitch the dragged player would stand if dropped in this band. */
+  /** Where on the pitch the dragged player would stand if dropped here. */
   xPercent: number;
-  /** The marker line's own height, not the band's centre — see the note on `lineupDropSlots`. */
+  /** The marker line's own height, not the band's centre — a band is a taller hit area. */
   yPercent: number;
-  /** True for the band the finger is currently over. */
-  lit: boolean;
 };
 
 /**
- * **A shirt at every place the player could land, instead of one bar where they will — CV-184.**
+ * **One shirt, where this player would actually land — CV-184, second pass.**
  *
- * **Owner:** *"greyed-out shirt at every valid drop slot, lighting as a player is dragged over it —
- * replacing the insertion bar."*
+ * The first pass drew a shirt in every band at once, each showing the end of its line. **The owner
+ * rejected it:** *"the shadow thing should only show up when I hover over a possible destination
+ * not highlight all possible destinations when I pick up a player"*, and the per-band shirts also
+ * advertised a default — *"the screen shows me I can put the player to the already on the row
+ * players right as a default but not when I hover over there"* — a position nobody had asked for.
  *
- * The bar answered *where in this line* but never *what are my choices*, and on a phone there is no
- * hover to go looking with — a finger is already covering the answer. So every band gets a shirt
- * showing the position that band would give this player, and the one under the finger lights.
+ * So there is no default. Nothing is drawn until the finger is over a band, and then exactly one
+ * shirt is drawn, at the live insertion point.
  *
- * **This changes what is drawn, not where anyone lands.** The placement rule is untouched: the lit
- * band's shirt sits at the live insertion point, and every other band shows the end of its line,
- * which is exactly where a drop with no insertion index goes. A band's shirt is therefore a promise
- * the existing `placeLineupPlayer` already keeps.
- *
- * **Both coordinates come from the marker geometry, not from the band.** A band is a hit area and
- * is taller than the row of players inside it, so centring the shirt in the band drew it above the
- * line it was promising — a decoration that lies about where the player lands.
- *
- * Nothing is returned with no player in hand, which keeps the pitch clean when nobody is placing —
- * the rule the bands already follow.
+ * **This changes what is drawn, not where anyone lands.** `placeLineupPlayer` is untouched, and the
+ * returned point is the same one `lineupInsertionMarkerX` resolves for that insertion, so the shirt
+ * cannot promise a place the drop will not honour.
  */
-export function lineupDropSlots(
+export function lineupDropSlot(
   assignments: LineupAssignment[],
   playerId: string | null,
-  targets: readonly LineupTarget[],
   hovered: { target: LineupTarget; insertionIndex: number } | null,
-): LineupDropSlot[] {
-  if (playerId === null) return [];
-  const hoveredKey = hovered ? lineupTargetKey(hovered.target) : null;
-  return targets.map((target) => {
-    const key = lineupTargetKey(target);
-    const rowSize = assignments.filter((assignment) =>
-      assignment.playerId !== playerId
-      && assignment.team === target.team
-      && assignment.slot.position === target.position).length;
-    const lit = key === hoveredKey;
-    const index = lit && hovered
-      ? Math.max(0, Math.min(rowSize, Math.floor(hovered.insertionIndex)))
-      : rowSize;
-    return {
-      key,
-      target,
-      xPercent: lineupMarkerX(index, rowSize + 1, target.position),
-      yPercent: lineupMarkerY(target.team, target.position),
-      lit,
-    };
-  });
+): LineupDropSlot | null {
+  if (playerId === null || hovered === null) return null;
+  const { target } = hovered;
+  const rowSize = assignments.filter((assignment) =>
+    assignment.playerId !== playerId
+    && assignment.team === target.team
+    && assignment.slot.position === target.position).length;
+  const index = Math.max(0, Math.min(rowSize, Math.floor(hovered.insertionIndex)));
+  return {
+    key: lineupTargetKey(target),
+    target,
+    xPercent: lineupMarkerX(index, rowSize + 1, target.position),
+    yPercent: lineupMarkerY(target.team, target.position),
+  };
 }

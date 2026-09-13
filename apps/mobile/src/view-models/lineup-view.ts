@@ -1,5 +1,7 @@
 import type { MatchPlayer } from '@campus-ball/shared/contract';
 
+import { invitationSide } from './invitation-banner';
+
 /**
  * **Which pitch a match gets — CV-185.**
  *
@@ -13,19 +15,25 @@ import type { MatchPlayer } from '@campus-ball/shared/contract';
 export type LineupView = 'both-sides' | 'own-side-only';
 
 export type ViewedMatch = {
-  squad: { id: string };
-  awaySquad?: { id: string } | null;
+  squad: { id: string; name: string };
+  awaySquad?: { id: string; name: string } | null;
   players: MatchPlayer[];
+  viewer: { canRespondForAwaySquad?: boolean };
 };
 
 /**
- * The side the viewer is looking from. A squad match carries the side on `squadId`; when the
- * viewer has no row — a guest, or someone browsing — the home squad is the side on show, which is
- * the same side the match is titled from.
+ * The side the viewer is looking from.
+ *
+ * **This used to read the roster alone, and it named the wrong squad.** An invited squad's members
+ * have no row in the host's match until they answer, so the fallback handed them the *opposition*
+ * as their own side — the owner saw "Knollcrest United · the other squad has not shared theirs" on
+ * a challenge sent *to* Riverside FC. One inference for the whole screen fixes it: `invitationSide`
+ * reads answer authority before roster membership, exactly as the accepted settings addendum says.
  */
 export function viewedSquadId(match: ViewedMatch, viewerId: string | null): string {
-  const mine = match.players.find((player) => player.userId === viewerId)?.squadId ?? null;
-  return mine ?? match.squad.id;
+  const side = invitationSide(match, viewerId);
+  if (side === 'away') return match.awaySquad?.id ?? match.squad.id;
+  return match.squad.id;
 }
 
 export function lineupView(match: ViewedMatch, viewerId: string | null): LineupView {

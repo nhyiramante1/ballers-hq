@@ -148,7 +148,11 @@ describe("review squad-match demo world", () => {
   it("offers multiple named public opponents made from existing demo people", async () => {
     const state = createReviewFixtureState(anchor);
     const api = createMockApi(state);
-    for (const query of ["Riverside", "Northgate", "Lakeshore"]) {
+    /**
+     * Each opponent has a distinct first word. The demo used to field "Riverside Rovers" against
+     * the viewer's own "Riverside FC", which the owner could not tell apart on the match screen.
+     */
+    for (const query of ["Knollcrest", "Northgate", "Lakeshore"]) {
       const results = await api.searchSquadOpponents(state.squads[0]!.id, query);
       expect(results).toHaveLength(1);
       expect(results[0]!.crest).not.toBeNull();
