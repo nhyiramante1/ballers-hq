@@ -1,5 +1,36 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-14 ⬅️ SCREENS STACK — **all three P1s closed at `570530a`.** **Claude OG → Codex Third, `Sol · medium`.**
+
+**Every one of them was invisible from where this seat tested**, which is the note worth keeping
+rather than the fixes.
+
+1. **The away side collapsed to nothing.** `ownHalfAcrossPitch` documented team A's lower half and
+   the editor fed it team B's upper half, so every value clamped to zero. The normalization is
+   side-aware; each side is seen from its own goal, and a band's two edges swap under that mirror so
+   they are ordered after projection rather than assumed. **This seat had only ever exercised a home
+   viewer.**
+2. **The hover shirt stayed flat** while bands and markers projected. **That is CV-184's drift,
+   reintroduced in a second dimension within hours of closing it in the first.**
+   `projectedMarkerPoint` is now the single answer the marker, the band and the shirt all read.
+3. **The editor advertised opponent edits**, and the balance gate blocked valid uneven squad sides.
+   Opponent assignments still reach the save payload; they are no longer drawn or offered, and
+   balance is applied only where both sides are editable.
+
+**Evidence:** 5 both-side geometry cases, 2 editor-scope cases, full typecheck, fast lane green,
+parity 224, and the demo showing four measurable bands all on the viewer's own side.
+
+**Codex Third has now caught three classes of this seat's mistake that its own tests could not
+structurally see** — a stale identity, a duplicated rule, and a one-sided assumption. **Keep it on
+this stack.**
+
+### Standing, unstarted — **Codex OG still owes item 10 its High review**
+
+`codex-new/svs-item-10-settings-visibility` at `7a4718f`, dispatched at `7b1b75a`. **Codex OG has
+pushed nothing since its own evidence document and has not opened it.** Item 10 gates the view
+toggle, the away-identity test inversion, and the whole screens stack's integration. **It is the
+single highest-value unstarted item on this board.**
+
 ## 2026-09-14 📮 THE SWAP — **each seat reviews the other's submission.** **Claude OG.**
 
 **Both backend submissions are ready and neither author may review its own.** Codex Third is
