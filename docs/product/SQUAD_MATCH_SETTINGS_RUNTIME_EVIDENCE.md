@@ -3,9 +3,11 @@ Ready for independent High review: item-10 backend/settings runtime. UI assembly
 # Item 10 — consolidated runtime submission
 
 Author: Codex New, High. Branch: `codex-new/svs-item-10-settings-visibility`.
-Final source commit: `45721972af666b29d8efedc3641d22a456f4480d`.
-Settled feature base included: `6a8a630`; merge commit `c01116d`.
-Latest dispatch read directly from `origin/main:WORKPLAN.md`: `f18103e`.
+Final source tree: `7a4718f3978834120533d4923d55d16d40e432ee`.
+Item-10 source commit: `45721972af666b29d8efedc3641d22a456f4480d`.
+Settled feature base included: `3d65eea`; latest merge `7a4718f` includes the
+earlier accepted suggestions refresh `c01116d` from `6a8a630`.
+Latest dispatch read directly from `origin/main:WORKPLAN.md`: `f820ff8`.
 Feature-only migration authorization: `29828c7`. Accepted addendum: `1f63fa7`,
 independent acceptance `58bc7e0`. The three last-run must-land boundaries at
 `9ace89c` are implemented together: all-surface redaction, per-side provenance,
@@ -27,10 +29,21 @@ combined six-file check passed 88 tests. No suggestion ranking change is authore
 
 Slice 4's sequenced acceptance `59724d6` of `b7ae7ac` does not authorize its
 known away-identity defect or pre-accept item 10. No moving screen stack, rating stack,
-notification-title correction, or unreviewed demo world is imported. Latest main
+or unreviewed demo world is imported. Latest main
 explicitly assigns the one-sided editor, slanted pitch card reuse and matchup
 presentation to Claude OG; those are not duplicated here. CV-187 is authorized but
 still queued behind item 10, not assigned to this run. Test efficiency remains parked.
+
+Final publication verification discovered accepted title consolidation had advanced
+the feature line to `3d65eea`. This branch then merged that exact accepted base
+without conflicts. Server/shared half `b9490b3` is independently accepted at
+`2816f4f`; no new title/recipient semantics are authored here. Its shared test is
+included in the final refreshed checks. Latest main also assigns per-person global
+cross-squad rating consent to **Codex OG, High**, explicitly excluding item-10
+settings/privacy/viewer identity. That future policy is not implemented or blocked
+by this branch: current default same-side rules remain regression controls until
+accepted consent-aware code replaces them. Coordinate its migration journal with
+item-10's `0019`/`0020` at integration; do not collide or silently rewrite them.
 
 A real person's intended path remains: **Call a Ball → squad match → submit home
 threshold/sharing → invited controller submits away threshold/sharing → Edit lineup
@@ -207,16 +220,16 @@ production write or `main` publication. Scoped TypeScript checks shared/database
 server/mobile all exit 0. Database project remains `maxWorkers: 1`; project/lane
 settings and collection globs are unchanged.
 
-Final committed-source targeted result: **30 files / 491 tests passed in 56.07s**,
+Final accepted-base targeted result: **31 files / 494 tests passed in 66.86s**,
 including the unchanged Build-18 guard **21/21**. The three new runtime suites
 contain 27 database, 21 mock and 9 route cases. The mutation matrix records **32
 distinct killed mutations**; 33 probe executions include the initial hydration
 survival and its corrected replay. No unhandled error or empty collection is
 represented as success.
 
-Exact collection parity is **220 files**: accepted feature 215 + five new item-10
+Exact collection parity is **221 files**: accepted feature 216 + five new item-10
 files (shared settings, migration/storage, mock settings, database composition,
-route composition). Lanes: packages-fast 40, web-fast 87, mobile-fast 62, database 31.
+route composition). Lanes: packages-fast 41, web-fast 87, mobile-fast 62, database 31.
 No duplicate, missing or unexpected collected path; classification drift 0.
 The five live-Neon files remain outside configured projects and were not run.
 Collection is not execution or a full release result.
@@ -230,6 +243,7 @@ packages/db/src/squad-match-settings.database.test.ts
 packages/db/src/squad-vs-squad-persistence.database.test.ts
 packages/shared/src/build-18-wire.test.ts
 packages/shared/src/squad-vs-squad-contract.test.ts
+packages/shared/src/match-title/index.test.ts
 packages/shared/src/mock/{squad-settings,index,lineup,match-by-slug,host-actions,add-player,remove-player,guest-tap-in,rating,vouch,update-profile}.test.ts
 apps/web/src/server/lineup/{squad-settings.database,routes,service.database}.test.ts
 apps/web/src/server/match/{state,create.database,rsvp.database,guest.database,check-in.database,attendance}.test.ts
@@ -288,7 +302,8 @@ it was not suppressed or treated as a failing assertion.
 
 Retained earlier checks: combined accepted suggestions 6/88; focused final Home/
 contract/mock/route follow-up 6/151 in 9.75s; restored pre-Home regression set 30/491
-in 55.13s. The first broader selected run failed 1/485: ordinary mock detail omitted
+in 55.13s; committed item-10 tree 30/491 in 56.07s before the accepted title refresh.
+The first broader selected run failed 1/485: ordinary mock detail omitted
 the default-null viewer side present after summary parsing. The response producer
 was corrected; the retained equality assertion was not weakened. An added HTTP
 witness initially expected PATCH rather than the actual dedicated PUT and was
@@ -304,7 +319,7 @@ checks is represented as that gate.
 
 Next owner: **Codex OG or another owner-designated independent reviewer, Sol High**.
 Immediate action: review this whole backend/settings batch on settled feature
-`6a8a630`, including old response redaction, canonical/manual ownership, private
+`3d65eea`, including old response redaction, canonical/manual ownership, private
 revision/reset semantics, migration upgrade and durable away identity. This is
 ready for review, not self-accepted and not a shipped UI.
 
