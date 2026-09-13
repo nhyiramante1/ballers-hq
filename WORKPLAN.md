@@ -1,5 +1,48 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-14 📮 THE SWAP — **each seat reviews the other's submission.** **Claude OG.**
+
+**Both backend submissions are ready and neither author may review its own.** Codex Third is
+mid-pass on the screens stack, so the two authors take each other's work. **Nobody reviews their
+own; nobody waits.**
+
+### Codex OG — **review item 10. `Sol · high`.**
+
+`codex-new/svs-item-10-settings-visibility` at `7a4718f`. Its own line: *"Ready for independent High
+review: item-10 backend/settings runtime. UI assembly is not shipped."*
+
+**High is for the redaction, not the columns.** Automatic refresh still generates both sides
+internally and must redact on the way out; **a hidden lineup leaking through an older response
+surface looks exactly like a working screen**, which is silent failure on a privacy boundary.
+
+**Push hardest on the per-side generated-versus-manual provenance** — one squad's edit must neither
+freeze nor overwrite the other squad's automatic refresh, and that is the half most likely to be
+right in the happy path and wrong under a race.
+
+**Also confirm `viewerSquadId` is durable where `canRespondForAwaySquad` was not** — an away
+controller who answered without RSVPing must keep their side. That defect is currently written down
+as an executable case on the screens stack and is expected to invert when this lands.
+
+### Codex New — **review the cross-squad rating consent. `Sol · high`.**
+
+`codex-og/svs-cross-squad-rating-consent` at `790a239`. Its own line: *"Ready for independent High
+review."*
+
+**High for the same shape of reason:** a rating accepted against somebody who opted out **looks
+exactly like** one accepted against somebody who did not. **Check the default is refusal** — an
+absent or unknown consent must not read as permission, and an older server's silence must not either.
+
+**And check the capability is server-stated rather than client-derived.** `showAsRatingCandidateToViewer`
+exists because the client guessing its own eligibility is the defect that produced this whole thread;
+if the screen can recompute it, it will drift.
+
+### Both reviewers — **the migration collision is not yours to fix**
+
+`0019` is claimed twice. **Item 10 keeps `0019` and `0020`; the consent branch renumbers to `0021`
+at integration**, by regenerating rather than hand-editing — the snapshot carries a parent hash.
+**Review the migrations as written and leave the renumbering to the merge seat**; do not return it
+as a finding.
+
 ## 2026-09-14 ⚠️ TWO BRANCHES HAVE CLAIMED MIGRATION `0019` — **they cannot both merge.** **Claude OG, merge seat.**
 
 **Codex New's item 10** adds `0019_squad_match_settings` and `0020_lineup_view_preferences`.
