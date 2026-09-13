@@ -249,6 +249,43 @@ map `@campus-ball/shared/*` and `@campus-ball/db/*` to local sources while
 retaining each package's tsconfig; the server overlay includes server and API routes.
 These temporary configs are removed before push; no runner configuration is authored.
 
+For a junction-backed review worktree, recreate the temporary Vitest overlay at its
+root with the following source (normal independently linked worktrees need no alias
+workaround):
+
+```ts
+import base from "./vitest.config";
+import { resolve } from "node:path";
+import { readFileSync } from "node:fs";
+const local = ["shared", "db"].flatMap(name => {
+  const manifest = JSON.parse(readFileSync(resolve("packages", name, "package.json"), "utf8"));
+  return Object.entries(manifest.exports).map(([key, target]) => ({
+    find: new RegExp("^@campus-ball/" + name + (key === "." ? "" : key.slice(1)) + "$"),
+    replacement: resolve("packages", name, target as string),
+  }));
+});
+export default { ...base, test: { ...base.test, projects: base.test!.projects!.map(project => {
+  if (typeof project === "string") throw new Error("Unexpected project reference");
+  const prior = project.resolve?.alias ?? [];
+  const alias = Array.isArray(prior) ? prior : Object.entries(prior).map(([find, replacement]) => ({ find, replacement }));
+  return { ...project, resolve: { ...project.resolve, alias: [...local, ...alias] } };
+}) } };
+```
+
+Scoped TypeScript overlays extend the local shared/web/mobile tsconfig respectively,
+and use root-relative paths for `@campus-ball/shared` →
+`./packages/shared/src/index.ts`, `@campus-ball/shared/*` →
+`./packages/shared/src/*`, `@campus-ball/db` → `./packages/db/src/index.ts`,
+and `@campus-ball/db/*` → `./packages/db/src/*`. Preserve web `@/*` →
+`./apps/web/src/*`, mobile `@/*` → `./apps/mobile/src/*` and mobile `@/assets/*`
+→ `./apps/mobile/assets/*`. The server overlay includes
+`apps/web/src/server/**/*.ts` and `apps/web/src/app/api/**/*.ts`; shared and
+mobile inherit their original include sets. Run `node node_modules/typescript/bin/tsc
+--noEmit -p <overlay>` for each and `-p packages/db/tsconfig.json` for database.
+Do not launch a build or an install to resolve aliases. The Vitest overlay's existing
+extensionless config import produced a Vite future-loader warning, not a test error;
+it was not suppressed or treated as a failing assertion.
+
 Retained earlier checks: combined accepted suggestions 6/88; focused final Home/
 contract/mock/route follow-up 6/151 in 9.75s; restored pre-Home regression set 30/491
 in 55.13s. The first broader selected run failed 1/485: ordinary mock detail omitted
