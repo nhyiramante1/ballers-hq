@@ -732,6 +732,23 @@ describe("mock/server parity probe for historically divergent operations", () =>
     expect(result.hostId).not.toBe(opponent.userId);
   });
 
+  it("Slice 3: host transfer excludes a nominated former home member", async () => {
+    const { state, match, home } = squadWorld();
+    const former = first(match.players.filter((row) => row.userId !== state.currentUserId && row.squadId === home.id), "former nominee");
+    home.memberIds = home.memberIds.filter((id) => id !== former.userId);
+    await seedServer(state, match);
+    const result = await createMockApi(state).transferHost(match.id, { nomineeId: former.userId });
+    await dropHostAndTransfer(harness.db, { matchId: match.id, hostId: state.currentUserId,
+      nomineeId: former.userId, now: NOW });
+    const stored = await createMatchService(harness.db).get(match.id, state.currentUserId);
+    expect(result.hostId).toBe(stored.hostId);
+    for (const detail of [result, stored]) {
+      expect(detail.hostId).not.toBe(former.userId);
+      expect(home.memberIds).toContain(detail.hostId);
+      expect(detail.players.find((row) => row.userId === detail.hostId)?.squadId).toBe(home.id);
+    }
+  });
+
   it("Slice 2: pending invitation capabilities and refusals agree at kickoff", async () => {
     const state = createReviewFixtureState(NOW);
     const match = fillingMatch(state);

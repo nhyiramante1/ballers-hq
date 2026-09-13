@@ -1,5 +1,78 @@
 # Slice 3 author audit — checkpoint, not definition-of-done sign-off
 
+## Host-succession evidence and newly reproduced contract defect
+
+Third re-review `aaf9e24` confirms the three original corrections but holds the
+unfinished matrix. This continued Medium run adds these individually restored rows:
+
+| Rule | Individual mutation | Observed red |
+|---|---|---|
+| Host nominee must have persisted home side | Remove only mock candidate's home-side equality | **host transfer never selects the nominated away-side player**: 1 host-ID mismatch |
+| Same server nominee boundary | Remove only server candidate's home-side equality | Same parity case: 1 host-ID mismatch |
+| Persisted home side does not replace current home membership | Remove only mock candidate's home membership check | **host transfer excludes a nominated former home member**: 1 host-ID mismatch |
+| Same server membership boundary | Remove only server `activeHomeMemberIds.has` filter | Same new parity case: 1 host-ID mismatch |
+
+The former-member control retains a verified home roster row but removes its user
+from home membership before seeding. Both normal implementations choose a different
+confirmed home member. This is new evidence in the existing parity file, not deletion.
+
+### Blocking actor-authority defect (not a mutation result)
+
+Accepted `SQUAD_VS_SQUAD_BRIEF.md`, **Authority and visibility**, permits the current
+host **or an active home owner/manager** to initiate host transfer. On restored
+`6828aac`, eligible non-host home owners and managers both receive `forbidden` from
+both implementations. Away/private/inactive ambiguity is not involved. The temporary
+two-case diagnostic observed **2 failures**, each:
+`[mock: forbidden, server: forbidden]`, expected `[success, success]`.
+
+Cause: mock `transferHost` requires `match.hostId === currentUserId`; server
+`dropHostAndTransfer` sets `mustBeHost: true` and uses the acting ID as the RSVP
+subject. Merely accepting the owner's role would drop the wrong user's RSVP and
+would not transfer the actual host. Parity agreement therefore does not prove the
+accepted actor contract. Do not change this reproducer to expect forbidden.
+
+Reproducer retained here; temporarily insert into the existing parity describe with
+its `squadWorld`, `first` and `seedServer` helpers, then run `-t 'diagnostic: non-host'`:
+
+```ts
+it.each(["owner", "manager"] as const)("diagnostic: non-host home %s can initiate transfer", async (role) => {
+  const { state, match, home } = squadWorld();
+  const actor = first(match.players.filter(p => p.userId !== match.hostId && p.squadId === home.id), "actor");
+  const nominee = first(match.players.filter(p => p.userId !== match.hostId && p.userId !== actor.userId && p.squadId === home.id), "nominee");
+  state.currentUserId = actor.userId!;
+  home.memberRoles = { ...home.memberRoles, [state.currentUserId]: role };
+  await seedServer(state, match);
+  const mock = createMockApi(state);
+  const outcome = async (run: () => Promise<unknown>) => {
+    try { await run(); return "success"; }
+    catch (error) { return (error as { code: string }).code; }
+  };
+  expect([
+    await outcome(() => mock.transferHost(match.id, { nomineeId: nominee.userId })),
+    await outcome(() => dropHostAndTransfer(harness.db, { matchId: match.id, hostId: state.currentUserId, nomineeId: nominee.userId, now: NOW })),
+  ]).toEqual(["success", "success"]);
+});
+```
+
+The diagnostic was removed from executable tests after capture (no pre-existing
+test removed), so this pushed author checkpoint remains clean; the defect is not
+claimed fixed or green. Proposed correction: distinguish authenticated actor from
+locked current host, authorize host/active home controller, mutate the actual host's
+RSVP/roles and select an eligible home heir under the same match lock. Attribute audit
+events truthfully to actor and subject; retain ordinary current-host behavior and
+deny away-only controllers. This authority/transaction composition warrants High
+before implementation; no runtime source was changed in this run.
+
+Clean restored branch-local parity and unchanged Build 18 guard: **2 files / 51
+tests pass**. Diff hygiene passes. No full suite ran; the diagnostic failures above
+remain the authority gap, not part of the clean replay's success claim.
+
+Next owner: Codex New, High after owner profile switch.
+Immediate action: implement the accepted home-controller transfer rule with the
+reproducer as permanent regression coverage, then finish the remaining matrix.
+Following-stage gate: independent Third High acceptance of one finished article;
+no feature/main integration, production or Build 18 changes in this checkpoint.
+
 ## Continued author evidence after `2e8417f`
 
 Current main `ee7e850` spot-checks the lookup correction; it does not make this
