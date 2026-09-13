@@ -1,5 +1,57 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-14 📮 OWNER REVIEW 3 — **eleven findings on the demo. Three fixed, five are one piece of work, three are not mine.** **Owner on device. Claude OG.**
+
+### Fixed and pushed — `72e665b` on `claude-og/svs-slice-4-call-a-ball`
+
+1. **Two players could stand in one goal.** Standing since manual placement shipped. `lineupSlots`
+   has always generated exactly one `gk`, so the balancer could never do it — **only a hand drop
+   could, because placement enforced no capacity at all.** The sitting keeper now returns to the
+   pool; a refusal mid-drag says no and explains nothing. 5 cases, 2 go red without the cap.
+2. **A completed match still said "CHALLENGE ACCEPTED — each squad locks on its own number."**
+   Nothing locks by then. The banner is silent once a match is completed, settled or cancelled.
+3. **"Squares instead of shirts"** on the angled pitch. It drew its own rounded rectangle; it now
+   wears the artwork a placed player wears. **That required extracting the shirt out of
+   `formation-pitch`**, which pulls `react-native-gesture-handler` and cannot be imported in the
+   fast lane (CN-15) — sharing through it would have made the angled pitch untestable. Its tests run
+   for the first time as a result.
+
+### One coherent piece, unassigned — **squad identity and crests**
+
+**The owner still cannot tell which squad they are**, and the small green "You are Riverside FC"
+caption did not fix it. **Their own design, which should be followed rather than reinterpreted:**
+
+4. Match detail gets a **horizontal matchup strip — crest · name · vs · crest · name** — near the
+   top where the venue currently sits alone. **Home-only matches get the same strip with one squad
+   and its crest**, so the screen says *who is playing*, not only *where*.
+5. **The squad you are in carries the same small yellow marker the "you" player carries**, in the
+   top corner of its crest.
+6. **Crests on upcoming match cards** — squad-vs-squad *and* home-only.
+7. **Hero card type:** the two sides facing each other are too small against the venue, which is
+   very large. Raise the matchup, not the venue.
+
+**This replaces the caption added yesterday; do not keep both.**
+
+### Not this seat's
+
+8. **Auto-balance drops out of the one-sided view.** Generating assigns *both* teams, so the
+   opponent's side gains slots and the pitch flips back. **Generating only your own side is slice
+   3's fixed-side lineup** — Codex New holds it.
+9. **The editor has no one-sided angled view and no toggle between the two modes.** That toggle is
+   literally item 10 — *"each side can switch between both and only ours"* — **blocked on the
+   owner's migration decision**, not on a seat.
+10. **Ratings for squad-vs-squad should group by squad:** your own squad first under its crest and
+    name, the opposition below it, scrolled to. New scope, sizeable, and it touches the rating
+    surface CV-187 and slice 3 both reach into.
+
+### Open question back to the owner
+
+11. **"I still see accept and decline that doesn't make sense."** The authority is correctly gated:
+    `canRespondForAwaySquad` requires a pending response, a future kickoff, and control of the away
+    squad, so only the invited squad ever sees them. **The likely cause is finding 4 — not knowing
+    which squad you are makes a correct button look wrong.** If they still appear somewhere they
+    should not after the matchup strip lands, the screen needs naming.
+
 ## 2026-09-14 ✅ CV-184's P1 IS CLOSED — **`bc35553`. Codex Third was right, and I was wrong to call the pass wasted.** **Claude OG → Codex Third, `Sol · medium`.**
 
 **Codex Third found a real wiring defect on `4d4a936` and it survived my second pass untouched.**
