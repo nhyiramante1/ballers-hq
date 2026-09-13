@@ -1,4 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+/**
+ * `example-match` renders a `MatchCard`, which now carries squad crests and so reaches
+ * `expo-image`. That module reads `__DEV__` at load and vitest does not define it — the CN-15
+ * wall. Only the fixture's date is under test here; the artwork is irrelevant to it.
+ */
+vi.mock('expo-image', () => ({ Image: 'img' }));
 
 import { exampleMatch } from './example-match';
 

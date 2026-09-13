@@ -9,6 +9,7 @@ import { RsvpBadge } from '@/components/ui/rsvp-badge';
 import { StatusPill } from '@/components/ui/status-pill';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { MatchupStrip } from '@/components/match/matchup-strip';
 import { matchTitle, venueNeedsSaying } from '@/view-models/match-title';
 
 export function kickoffLabel(value: string, timeZone: string): string {
@@ -40,7 +41,22 @@ export function MatchCard({ match, onPress }: { match: MatchDetail; onPress?: ()
         <RsvpBadge match={match} />
       </View>
       <View style={styles.heading}>
-        <ThemedText type="section">{matchTitle(match)}</ThemedText>
+        {/*
+          **Owner review 3:** crests belong on the cards too, for squad matches *and* home-only
+          ones — a card that names a venue and no squad says where and not who. The strip carries
+          the same crest-and-name pairing the match screen uses rather than a second arrangement.
+          `viewerSide` is 'onlooker' here: a list row is not the place to answer which squad you
+          are, and the star is reserved for the screen that does.
+
+          **Full size, not compact.** The owner asked for the two sides facing each other to be
+          *larger* against the venue line, so the hero keeps the heading-sized pairing; the venue
+          and kickoff stay secondary beneath it.
+        */}
+        <MatchupStrip
+          home={match.squad}
+          away={match.awaySquad ?? null}
+          viewerSide="onlooker"
+        />
         <ThemedText themeColor="textSecondary">{venueNeedsSaying(match) ? `${match.venue.name} · ${kickoffLabel(match.kickoffAt, match.squad.timezone)}` : kickoffLabel(match.kickoffAt, match.squad.timezone)}</ThemedText>
       </View>
       <CountStrip counts={match.counts} />

@@ -8,6 +8,7 @@ import { StatusPill } from '@/components/ui/status-pill';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { ratingMark } from '@/view-models/rating';
+import { SquadSide } from '@/components/match/matchup-strip';
 import { matchTitle, venueNeedsSaying } from '@/view-models/match-title';
 
 /**
@@ -35,6 +36,13 @@ export function MatchRowCompact({ match, onPress }: { match: MatchDetail; onPres
         { backgroundColor: theme.backgroundElement, borderColor: theme.border },
         pressed && styles.pressed,
       ]}>
+      {/*
+        **Owner review 3: crests on the upcoming rows, squad-vs-squad and home-only alike.** Only
+        the calling squad's crest appears here — a compact row has one line of room and the row's
+        own text already names the opponent. The full pairing lives on the card and the match
+        screen, which have the width for it.
+      */}
+      <SquadSide squad={match.squad} isViewers={false} size="compact" />
       <View style={styles.copy}>
         <ThemedText numberOfLines={1}>{matchTitle(match)}</ThemedText>
         {/*

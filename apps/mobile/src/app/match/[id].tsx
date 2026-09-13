@@ -20,9 +20,10 @@ import { Section } from '@/components/ui/section';
 import { Screen } from '@/components/ui/screen';
 import { StatusPill } from '@/components/ui/status-pill';
 import { Spacing } from '@/constants/theme';
-import { invitationBanner, invitationBannerApplies, viewerSquadName } from '@/view-models/invitation-banner';
+import { MatchupStrip } from '@/components/match/matchup-strip';
+import { invitationBanner, invitationBannerApplies, invitationSide } from '@/view-models/invitation-banner';
 import { lineupView, ownSidePlayers, viewedSquadId } from '@/view-models/lineup-view';
-import { matchTitle, venueNeedsSaying } from '@/view-models/match-title';
+import { venueNeedsSaying } from '@/view-models/match-title';
 import { useMatch } from '@/hooks/use-match';
 import { useBlockedIds } from '@/hooks/use-blocked-ids';
 import { useMatchApi } from '@/hooks/use-match-api';
@@ -206,8 +207,8 @@ export default function MatchDetailScreen() {
   const banner = invitation === null || !invitationBannerApplies(match.status)
     ? null
     : invitationBanner(match, invitation.status, viewerId);
-  /** Which of the two named squads is the viewer's. The title says both and neither is marked. */
-  const mySquadName = viewerSquadName(match, viewerId);
+  /** Which side the viewer is on, for the crest that carries the "you" mark. */
+  const viewerSide = invitationSide(match, viewerId);
 
   return (
     <Screen pinnedHeader={pinnedHeader}>
@@ -219,18 +220,27 @@ export default function MatchDetailScreen() {
         venue drops to the line below with the time.
       */}
       <View style={styles.heading}>
-        <ThemedText type="title">{matchTitle(match)}</ThemedText>
-        <ThemedText themeColor="textSecondary">
-          {venueNeedsSaying(match) ? `${match.venue.name} · ${whenLabel}` : whenLabel}
-        </ThemedText>
         {/*
-          **Owner:** *"I can't tell it was riverside rovers or riverside fc — the page should say
-          so."* A title of `A vs B` names both squads and marks neither as yours, and every sentence
-          below depends on knowing which one you are.
+          **Owner review 3, replacing yesterday's caption rather than joining it.** A line of text
+          reading "You are Riverside FC" under a title naming both squads did not answer *"I still
+          can't tell what team I am on"* — it put the answer where the eye was not. The strip carries
+          crests and marks the viewer's own squad with the pitch's own star.
+
+          A squad match is titled by the strip, because the matchup *is* the title. A home-only
+          match keeps the venue as its title — the only thing telling one Tuesday from another —
+          and the strip above it adds the squad, which that screen never stated at all.
         */}
-        {mySquadName !== null && venueNeedsSaying(match) && (
-          <ThemedText type="caption" themeColor="primary">You are {mySquadName}</ThemedText>
-        )}
+        <MatchupStrip home={match.squad} away={awaySquad} viewerSide={viewerSide} />
+        {venueNeedsSaying(match)
+          ? (
+            <ThemedText themeColor="textSecondary">{`${match.venue.name} · ${whenLabel}`}</ThemedText>
+          )
+          : (
+            <>
+              <ThemedText type="title">{match.venue.name}</ThemedText>
+              <ThemedText themeColor="textSecondary">{whenLabel}</ThemedText>
+            </>
+          )}
       </View>
 
       {awaySquad !== null && banner !== null && (
