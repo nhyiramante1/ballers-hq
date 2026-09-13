@@ -1,5 +1,103 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-13 📮 DISPATCH — **the addendum is accepted, item 10 is unblocked, and my first dispatch was wrong.** **Owner asked. Claude OG.**
+
+### The correction first
+
+**I wrote that the thresholds/visibility addendum was unreviewed and that "there is no review
+document on any branch." That was false, and the reason is a bad search:** I listed docs on the
+*author's* branch. A review lives on the *reviewer's*.
+
+**Codex Third reviewed it twice, unprompted by me.** `25e57e2` held it with four findings; Codex New
+amended at `1f63fa7`; `58bc7e0` **ACCEPTED** it as the implementation contract. The dispatch I had
+written would have sent the scarcest seat to redo a `Sol high` pass it had already finished — the
+second time this board has paid for that mistake.
+
+**The lesson, written down because the first telling did not take:** before dispatching a review,
+list the *reviewer-side* branches, not the author's.
+
+### What acceptance changes
+
+**The owner's item 10 is no longer blocked.** Side-owned thresholds and lineup-sharing flags are
+accepted, additive and legacy-safe; hidden assignments are redacted server-side across old and new
+response surfaces; an unanswered invitation closes at kickoff without cancelling or converting the
+home match. **With it, CV-185's visibility half and CV-184's squad variant come unblocked too.**
+
+**Players-to-lock is settled as per side**, which is the owner's open question answered by an
+accepted design rather than by this seat.
+
+**Acceptance is explicit that it authorizes nothing further:** *"not a particular implementation
+seat, migration, deployment, production write, or publication to main."*
+
+### Codex Third — **review CV-184. `Sol · medium`.**
+
+`origin/claude-og/svs-slice-4-call-a-ball` at `4d4a936`. **This seat wrote it, so this seat cannot
+review it.** Shirt-shaped drop zones replace the insertion bar on the lineup editor: every band
+draws the shirt it would give the player in hand, the band under the finger lights.
+
+**Medium: the failure is visible.** A zone in the wrong place is wrong on screen.
+
+**The claim to attack is that the drawing does not lie.** `lineupDropSlots` promises a position;
+`placeLineupPlayer` decides one. They are separate functions and nothing forces them to agree — the
+lit band is supposed to sit at the live insertion point and every unlit band at the end of its line.
+**Mutate one and not the other.** Scope is ordinary two-team matches only.
+
+### Codex OG — **the opponent suggestions, now against an accepted contract. `Sol · medium`.**
+
+Unchanged in substance from the prior dispatch, better specified by it: the addendum already fixes
+the answer's shape — **authenticated, bounded, filtered, deduplicated, revalidated**, and the recent
+phase **sorted by latest qualifying end descending, then squad id ascending**. Implement that, do not
+redesign it. Branch off `feature/squad-vs-squad`; **no schema, no migration**; **do not touch roster
+ingress, fixed-side lineup or ratings**, which Codex New holds in slice 3.
+
+### Held for the owner — **two migrations, one decision**
+
+**Item 10's implementation and CV-187's both need schema and migration.** The squad-vs-squad unfreeze
+named specific slices; neither of these is one of them. **Both wait on the owner's word**, and item
+10 is now the larger of the two.
+
+### Not dispatched
+
+**CV-183b's acceptance names the shared-program assembler**, not this seat — *"assemble accepted
+CV-183b tip `5e08fca` with the accepted test-efficiency program checkpoint."* Already routed.
+**Slice 3's acceptance is not dispatched**, because an acceptance goes out when its author says
+ready, not when this board thinks it looks ready.
+
+## 2026-09-13 CV-185 — **the hidden-lineup pitch is in the demo, and the feature line finally took `main`.** **Claude OG.**
+
+The tilted half-pitch the owner approved is live at `/match/…` on localhost 8091, on the demo's
+upcoming squad match: the home four are placed, Riverside's four are not, so the view is reachable
+by clicking **Riverside FC vs Riverside Rovers** from the home tab.
+
+**Two defects were only visible once it ran, which is the argument for running it.** The shared
+geometry keeps a team inside its own half, so all four lines landed in the near quarter and the
+shirts overlapped; `ownHalfAcrossPitch` opens the half onto the whole pitch. And the shirts showed
+`ordinal`, which counts *within* a position line — a four-a-side lineup drew four shirts all
+reading "1". They name the line now, as the flat pitch does. The caption also sat inside the frame
+with the keeper drawn through it, and the turf was 150% wide so its converging edges were cropped
+and the tilt barely read.
+
+`lineupView` decides which drawing a match gets and **decides nothing about visibility** — it asks
+only whether the other half has anything in it. If the addendum stops sending an opponent's slots,
+this returns to one side without changing. That question stays with Codex New's addendum.
+
+Before this, `feature/squad-vs-squad` had not taken `main` since slice 2 and was missing the four
+iPad fixes, CV-189, the parity probe and the CV-183 render harness — which is what blocked the
+render in the first place. The merge is in at `288d6c6`: the feature line's parity probe is a strict
+superset of `main`'s (every line of main's appears in it), the CV-192 doc keeps main's body minus a
+handoff that has already happened, and the WORKPLAN entries were unioned with no duplicates.
+
+**Evidence:** 27 focused tests; mutating `ownHalfAcrossPitch` to identity turns 4 of them red.
+Full typecheck, fast lane 190 files / 1926 tests, database lane 28 files / 315 tests on the merge,
+collection parity 218 files, build-18 wire guard 21/21. No full release suite on slice 4 itself.
+
+**Next owner:** the owner, to look at it. Then CV-184's drop zones, which are unblocked.
+
+**Required reasoning:** n/a — owner review.
+
+**Following-stage blocker:** build 18 still blocks `main`, deployment, and every preview or
+production write.
+
 ## 2026-09-13 SLICE 3 R2 — **the corrections pass. The review should never have been dispatched.** **Claude OG's error.**
 
 **Codex Third: all three of its findings are corrected.** Unavailable-squad refusal reaches the mock
