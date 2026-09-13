@@ -10,6 +10,7 @@ import type {
   SquadPendingInvitation,
   SquadMember,
   SquadSearchResult,
+  SquadOpponentSuggestion,
   CheckInInput,
   ClaimRoleInput,
   CreateMatchInput,
@@ -61,7 +62,12 @@ import {
   ratingStarsToEngineScore,
   receivedRatingResult,
 } from "../rating";
-import { LEGACY_SQUAD_HANDLE, normalizeSquadHandle } from "../squad";
+import {
+  LEGACY_SQUAD_HANDLE,
+  normalizeSquadHandle,
+  rankSquadOpponentSuggestions,
+  type SquadOpponentHistory,
+} from "../squad";
 import { resolveSquadTimeZone } from "../time";
 import { assignLineupSide, balanceLineup, lineupRosterIsStale } from "../lineup";
 import { footballDisplayName } from "../player-name";
@@ -107,6 +113,8 @@ export interface MatchApi {
   createSquadMatch(input: CreateSquadMatchInput): Promise<MatchDetail>;
   /** Public, active, distinct squads available to the selected home squad. */
   searchSquadOpponents(homeSquadId: string, query: string): Promise<SquadSearchResult[]>;
+  /** Bounded, deduplicated choices shown before an opponent search begins. */
+  suggestSquadOpponents(homeSquadId: string): Promise<SquadOpponentSuggestion[]>;
   acceptSquadMatch(matchId: string): Promise<MatchDetail>;
   declineSquadMatch(matchId: string): Promise<MatchDetail>;
   convertSquadMatch(matchId: string, input: ConvertSquadMatchInput): Promise<MatchDetail>;
@@ -1224,6 +1232,50 @@ export function createMockApi(
           crest: squad.crest ?? null,
           memberCount: squad.memberIds.length,
         })));
+    },
+
+    async suggestSquadOpponents(homeSquadId) {
+      const home = state.squads.find((squad) => squad.id === homeSquadId);
+      if (!home?.memberIds.includes(state.currentUserId) || home.archivedAt !== null || home.suspendedAt != null) {
+        throw new ApiClientError("not_a_squad_member", "Join this squad before choosing an opponent");
+      }
+      const eligible = state.squads
+        .filter((squad) =>
+          squad.id !== homeSquadId && squad.visibility === "public" &&
+          squad.archivedAt === null && squad.suspendedAt == null)
+        .map((squad) => ({
+          id: squad.id,
+          name: squad.name,
+          handle: squad.handle,
+          crest: squad.crest ?? null,
+          memberCount: squad.memberIds.length,
+        }));
+      const historyById = new Map<string, SquadOpponentHistory>();
+      for (const match of state.matches) {
+        if (
+          match.opponentResponse?.status !== "accepted" || match.status === "cancelled" ||
+          !match.awaySquad ||
+          !isPastScheduledEnd(state.now, new Date(match.kickoffAt), match.durationMin)
+        ) continue;
+        const opponentId = match.squad.id === homeSquadId
+          ? match.awaySquad.id
+          : match.awaySquad.id === homeSquadId
+            ? match.squad.id
+            : null;
+        if (opponentId === null) continue;
+        const latestEndedAt = new Date(
+          new Date(match.kickoffAt).getTime() + match.durationMin * 60_000,
+        ).toISOString();
+        const previous = historyById.get(opponentId);
+        historyById.set(opponentId, {
+          opponentId,
+          latestEndedAt: previous && previous.latestEndedAt > latestEndedAt
+            ? previous.latestEndedAt
+            : latestEndedAt,
+          matchupCount: (previous?.matchupCount ?? 0) + 1,
+        });
+      }
+      return copy(rankSquadOpponentSuggestions(eligible, [...historyById.values()]));
     },
 
     async acceptSquadMatch(matchId) {

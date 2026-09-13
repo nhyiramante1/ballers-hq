@@ -27,6 +27,7 @@ import type {
   MatchSummary,
   PlayerSummary,
   SquadSearchResult,
+  SquadOpponentSuggestion,
 } from "@campus-ball/shared";
 import {
   expectedTurnout,
@@ -54,6 +55,7 @@ import { loadMatchForUpdate, recordEvent, type DbLike } from "./repository";
 import { loadSquadMatchAuthority } from "./authority";
 import { controlsRosterSide } from "./squad-side";
 import { applyStatusTransition } from "./transition";
+import { suggestSquadOpponents as loadSquadOpponentSuggestions } from "./opponent-suggestions";
 import {
   countsAsConfirmed,
   deriveStatus,
@@ -77,6 +79,7 @@ export type MatchService = {
   create(input: CreateMatchInput, userId: string): Promise<MatchDetail>;
   createSquadMatch(input: CreateSquadMatchInput, userId: string): Promise<MatchDetail>;
   searchSquadOpponents(homeSquadId: string, query: string, userId: string): Promise<SquadSearchResult[]>;
+  suggestSquadOpponents(homeSquadId: string, userId: string): Promise<SquadOpponentSuggestion[]>;
   acceptSquadMatch(matchId: string, userId: string): Promise<MatchDetail>;
   declineSquadMatch(matchId: string, userId: string): Promise<MatchDetail>;
   convertSquadMatch(matchId: string, input: ConvertSquadMatchInput, userId: string): Promise<MatchDetail>;
@@ -1090,6 +1093,20 @@ export function createMatchService(db: Db = getDb()): MatchService {
         ));
       if (!membership) throw new ApiError("not_a_squad_member", "Join this squad before choosing an opponent");
       return (await searchSquads(db, query)).filter((squad) => squad.id !== homeSquadId);
+    },
+
+    async suggestSquadOpponents(homeSquadId, userId) {
+      const [membership] = await db.select({ id: squadMembers.id })
+        .from(squadMembers)
+        .innerJoin(squads, eq(squads.id, squadMembers.squadId))
+        .where(and(
+          eq(squadMembers.squadId, homeSquadId),
+          eq(squadMembers.userId, userId),
+          isNull(squads.archivedAt),
+          isNull(squads.suspendedAt),
+        ));
+      if (!membership) throw new ApiError("not_a_squad_member", "Join this squad before choosing an opponent");
+      return loadSquadOpponentSuggestions(db, homeSquadId, new Date());
     },
 
     async acceptSquadMatch(matchId, userId) {
