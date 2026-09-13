@@ -95,6 +95,8 @@ describe("player projection", () => {
       positions: ["mid" as const],
       jerseyNo: 8,
       matchNotificationsEnabled: true,
+      lineupViewMode: "both" as const,
+      lineupViewRevision: 0,
       onboardingVersion: 0,
       // Migration 0012's column. `public` is the row default, so this fixture keeps
       // representing an ordinary existing account rather than opting into a new state.

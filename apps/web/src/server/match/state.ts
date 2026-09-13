@@ -1,5 +1,6 @@
 import type { MatchStatus, RoleKind, Rsvp } from "@campus-ball/shared";
 import { confirmedCount, countsAsConfirmed } from "@campus-ball/shared/match-rules";
+import { squadThresholdsSatisfied } from "@campus-ball/shared/squad";
 
 /**
  * Match status is a *derived* value, not a field that transitions are applied to.
@@ -36,6 +37,8 @@ export type MatchFacts = {
   homeSquadId?: string;
   awaySquadId?: string | null;
   awaySquadAcceptedAt?: Date | null;
+  homeMinPlayers?: number | null;
+  awayMinPlayers?: number | null;
 };
 
 export type PlayerFacts = {
@@ -89,14 +92,13 @@ export function meetsLockConditions(
   roles: readonly RoleFacts[],
 ): boolean {
   const confirmed = players.filter(countsAsConfirmed);
-  const squadMatchReady = match.awaySquadId == null || (
-    match.awaySquadAcceptedAt != null &&
-    match.homeSquadId != null &&
-    confirmed.some((player) => player.squadId === match.homeSquadId) &&
-    confirmed.some((player) => player.squadId === match.awaySquadId)
-  );
+  const squadMatchReady = match.awaySquadId == null ? confirmed.length >= match.minPlayers
+    : match.homeSquadId != null && squadThresholdsSatisfied({
+      homeSquadId: match.homeSquadId, awaySquadId: match.awaySquadId,
+      accepted: match.awaySquadAcceptedAt != null, minPlayers: match.minPlayers,
+      homeMinPlayers: match.homeMinPlayers ?? null, awayMinPlayers: match.awayMinPlayers ?? null,
+    }, players);
   return (
-    confirmed.length >= match.minPlayers &&
     squadMatchReady &&
     unclaimedRequiredRoles(roles).length === 0
   );

@@ -1,4 +1,5 @@
-import type { LineupAssignment } from "../contract";
+import type { LineupAssignment, MatchDetail } from "../contract";
+import { lineupRosterIsStale } from "../lineup";
 import { countsAsConfirmed, type ConfirmablePlayer } from "../match-rules";
 
 export type LineupViewMode = "both" | "ours";
@@ -154,4 +155,70 @@ export function mergeAutomaticSquadAssignments(args: {
       .map(row => ({ ...row, slot: { ...row.slot } })));
   }
   return result.sort((left, right) => left.playerId.localeCompare(right.playerId));
+}
+
+/** One outbound boundary used by detail, feeds, slug and every mutation return.
+ * Never write this projection back to the canonical match/roster. */
+export function projectSquadMatchDetail(detail: MatchDetail, args: {
+  context: { viewerSquadId: string | null; selectionNeeded: boolean };
+  homeSource: SideLineupSource | null;
+  awaySource: SideLineupSource | null;
+  accountMode?: LineupViewMode;
+  awaySquadId?: string;
+  overrideMode?: LineupViewMode | null;
+  awayAvailable?: boolean;
+}): MatchDetail {
+  const awaySquadId = detail.awaySquad?.id ?? args.awaySquadId;
+  if (!awaySquadId) return detail;
+  const settings = detail.squadMatchSettings;
+  const view = resolveSquadLineupView({
+    homeSquadId: detail.squad.id,
+    awaySquadId,
+    viewerSquadId: args.context.viewerSquadId,
+    homeShares: settings?.homeSharesLineup ?? true,
+    awayShares: settings?.awaySharesLineup ?? true,
+    ...(settings && args.accountMode ? { accountMode: args.accountMode } : {}),
+    ...(settings ? { overrideMode: args.overrideMode } : {}),
+  });
+  if (args.awayAvailable === false) view.visibleAway = false;
+  const players = (settings || args.awayAvailable === false ? projectSquadLineupPlayers(detail.players, {
+    homeSquadId: detail.squad.id,
+    awaySquadId,
+    ...view,
+  }) : detail.players).map(player => player.team === null && player.lineupSlot === null && (settings || args.awayAvailable === false) && (
+    (player.squadId === detail.squad.id && !view.visibleHome) ||
+    (player.squadId === awaySquadId && !view.visibleAway) ||
+    (player.squadId !== detail.squad.id && player.squadId !== awaySquadId)
+  ) ? { ...player, preferredPositions: [], rating: null } : player);
+  const visible = detail.players.filter(player =>
+    (player.squadId === detail.squad.id && view.visibleHome) ||
+    (player.squadId === awaySquadId && view.visibleAway));
+  const homeSource = view.visibleHome ? args.homeSource : null;
+  const awaySource = view.visibleAway ? args.awaySource : null;
+  const visibleSources = [homeSource, awaySource].filter(source => source !== null);
+  const colours = { ...detail.lineup.teamColours };
+  if (!view.visibleHome) colours.a = colours.b === "green" ? "white" : "green";
+  if (!view.visibleAway) colours.b = colours.a === "white" ? "green" : "white";
+  return {
+    ...detail,
+    players,
+    viewer: {
+      ...detail.viewer,
+      viewerSquadId: args.context.viewerSquadId,
+      sideSelectionNeeded: args.context.selectionNeeded,
+    },
+    lineup: {
+      ...detail.lineup,
+      view,
+      sideSources: settings ? { home: homeSource, away: awaySource } : null,
+      ...(settings ? {
+        generated: visibleSources.length > 0 && visibleSources.every(source => source === "generated"),
+        isStale: detail.lineup.generatedAt !== null && lineupRosterIsStale(
+          visible.filter(countsAsConfirmed).map(player => player.id),
+          visible.filter(player => player.team !== null && player.lineupSlot !== null).map(player => player.id),
+        ),
+        teamColours: colours,
+      } : {}),
+    },
+  };
 }

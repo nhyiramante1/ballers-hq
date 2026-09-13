@@ -204,10 +204,12 @@ export function createHttpMatchApi({
     // `GET /api/venues` is not built yet, so this 404s in HTTP mode until Codex adds it;
     // the app runs in mock mode today, so nothing reaches it in the meantime.
     listVenues: () => request(routes.venues, venueSchema.array()),
-    getMatch: (matchId) => request(routes.match(encodeURIComponent(matchId)), matchDetailSchema),
+    getMatch: (matchId, sideSquadId) => request(routes.match(encodeURIComponent(matchId)) +
+      (sideSquadId === undefined ? '' : `?sideSquadId=${encodeURIComponent(sideSquadId)}`), matchDetailSchema),
     // CB-32. Cross-lane, declared: forced by the new `MatchApi` method.
-    getMatchBySlug: (slug) =>
-      request(routes.matchBySlug(encodeURIComponent(slug)), matchDetailSchema),
+    getMatchBySlug: (slug, sideSquadId) =>
+      request(routes.matchBySlug(encodeURIComponent(slug)) +
+        (sideSquadId === undefined ? '' : `?sideSquadId=${encodeURIComponent(sideSquadId)}`), matchDetailSchema),
     getPublicMatch: (slug) => request(routes.publicMatch(encodeURIComponent(slug)), publicMatchSchema),
     createMatch: (input: CreateMatchInput) => post(routes.matches, input, matchDetailSchema),
     createSquadMatch: (input: CreateSquadMatchInput) =>
@@ -217,8 +219,8 @@ export function createHttpMatchApi({
         routes.squadOpponents(encodeURIComponent(homeSquadId), query),
         squadSearchResultSchema.array(),
       ),
-    acceptSquadMatch: (matchId) =>
-      post(routes.acceptSquadMatch(encodeURIComponent(matchId)), {}, matchDetailSchema),
+    acceptSquadMatch: (matchId, input = {}) =>
+      post(routes.acceptSquadMatch(encodeURIComponent(matchId)), input, matchDetailSchema),
     declineSquadMatch: (matchId) =>
       post(routes.declineSquadMatch(encodeURIComponent(matchId)), {}, matchDetailSchema),
     convertSquadMatch: (matchId, input: ConvertSquadMatchInput) =>
@@ -229,6 +231,15 @@ export function createHttpMatchApi({
       post(routes.transferHost(encodeURIComponent(matchId)), input, matchDetailSchema),
     generateLineup: (matchId, input: GenerateLineupInput) =>
       post(routes.generateLineup(encodeURIComponent(matchId)), input, matchDetailSchema),
+    generateSideLineup: (matchId, input) => post(routes.generateSideLineup(encodeURIComponent(matchId)), input, matchDetailSchema),
+    updateAccountLineupView: (input) => request(routes.accountLineupView, myProfileSchema,
+      { method: 'PUT', body: JSON.stringify(input) }),
+    updateMatchLineupView: (matchId, input) => request(routes.matchLineupView(encodeURIComponent(matchId)), matchDetailSchema,
+      { method: 'PUT', body: JSON.stringify(input) }),
+    saveSideLineup: (matchId, input) => request(routes.sideLineup(encodeURIComponent(matchId)), matchDetailSchema,
+      { method: 'PUT', body: JSON.stringify(input) }),
+    updateSideSharing: (matchId, input) => request(routes.sideSharing(encodeURIComponent(matchId)), matchDetailSchema,
+      { method: 'PUT', body: JSON.stringify(input) }),
     saveLineup: (matchId, input: SaveLineupInput) =>
       request(routes.lineup(encodeURIComponent(matchId)), matchDetailSchema, {
         method: 'PUT',

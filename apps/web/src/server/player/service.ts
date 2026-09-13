@@ -276,6 +276,8 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
           notificationsEnabled: profiles.matchNotificationsEnabled,
           onboardingVersion: profiles.onboardingVersion,
           visibility: profiles.visibility,
+          lineupViewMode: profiles.lineupViewMode,
+          lineupViewRevision: profiles.lineupViewRevision,
         })
           .from(profiles)
           .where(eq(profiles.userId, playerId)),
@@ -285,6 +287,9 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
       return {
         ...summary,
         matchNotificationsEnabled: row.notificationsEnabled,
+        lineupViewMode: row.lineupViewMode,
+        lineupViewRevision: row.lineupViewRevision,
+        supportsSquadMatchSettings: true,
         onboardingVersion: row.onboardingVersion,
         visibility: row.visibility,
       };

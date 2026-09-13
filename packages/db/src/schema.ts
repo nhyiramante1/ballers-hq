@@ -765,3 +765,17 @@ export const pushTokens = pgTable(
   },
   (t) => [index("push_tokens_user_idx").on(t.userId)],
 );
+
+/** Item-10 private explicit choices only. The account revision is the durable
+ * preference clock, so deleting/resetting an override cannot create an ABA hole. */
+export const lineupPreferences = pgTable("lineup_preferences", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  matchId: uuid("match_id").notNull().references(() => matches.id, { onDelete: "cascade" }),
+  squadId: uuid("squad_id").notNull().references(() => squads.id, { onDelete: "cascade" }),
+  mode: text("mode").$type<"both" | "ours">().notNull(),
+  updatedAt,
+}, t => [
+  uniqueIndex("lineup_preferences_user_match_side_idx").on(t.userId, t.matchId, t.squadId),
+  check("lineup_preferences_mode", sql`${t.mode} IN ('both', 'ours')`),
+]);
