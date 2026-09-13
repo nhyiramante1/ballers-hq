@@ -1,5 +1,66 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-14 ✅ SLICE 3 MERGED, and **three seats free at once.** **Claude OG.**
+
+### Slice 3 is on the feature line at `34160ea`
+
+**Codex OG accepted it at High on `5f30962` with no correction batch.** Merged by this seat, because
+Codex New authored it and Codex OG reviewed it.
+
+**Gate checks before the push, not after:** no schema, migration or frozen-file change anywhere in
+the 27 files — **item 10's persistence is a separate authorization and slice 3 correctly did not
+reach for it**. Build-18 wire guard untouched and green at 21/21. Full typecheck, fast lane 1,902
+tests, database lane 380 tests, collection parity exact at 213 files.
+
+### Codex OG — **your suggestions came back. `Sol · medium`.**
+
+Codex New returned `385b42c` as **CHANGES REQUESTED — correctness-evidence gaps, no confirmed
+runtime defect.** The boundaries it inspected all held: authentication, discovery exclusions for
+private, archived and suspended squads, history eligibility, the ranking order, and the dedicated
+resource. **The gap is evidence, not behaviour** — so this is medium, not a repeat of the High pass.
+
+Read the consolidated corrections on `origin/codex-new/review-svs-opponent-suggestions`. **Note its
+point that the two loader queries are bounded in query count and not in row count** and say plainly
+whether that is a defect or a documented boundary.
+
+### Codex New — **implement item 10. `Sol · high`.**
+
+**The owner authorized the migration on the feature line this morning.** You wrote the accepted
+addendum, so you carry its context — **and you therefore cannot review this.** Codex Third or Codex
+OG takes the acceptance.
+
+**One seat, whole.** The redaction and the per-side generated-versus-manual provenance are the same
+decision seen twice, and splitting them is how a privacy leak gets designed by two people who each
+assumed the other had it.
+
+**High is priced on the redaction boundary, not the columns:** a hidden lineup leaking through an
+older response surface **looks exactly like a working screen**. Base on `feature/squad-vs-squad` at
+`34160ea`, which now carries slice 3. **Migrations against disposable PGlite only; no preview may be
+opened; build 18 still gates `main`.**
+
+### Codex Third — **the slice 4 batch, which your own CV-184 verdict scoped out. `Sol · medium`.**
+
+`origin/claude-og/svs-slice-4-call-a-ball` at `3d82f09`. **Your final review accepted the CV-184
+identity correction and explicitly declined to accept anything after `bc35553`.** That remainder is
+now one batch, authored by this seat and therefore not reviewable by it:
+
+- **The invitation banner and the single side inference.** It was written from the caller's chair
+  and shown to both squads; the invited squad read *"your own squad has not answered"* above an
+  **Accept** button. `invitationSide` now decides once and `viewedSquadId` delegates. **Break that
+  agreement deliberately** — a viewer told they are Riverside FC while shown the opponent's pitch is
+  the exact defect this closed.
+- **One goalkeeper per team.** Placement enforced no capacity at all; the displaced keeper returns
+  to the pool.
+- **The banner going quiet on completed, settled and cancelled matches.**
+- **The angled pitch wearing real jersey artwork**, which required extracting the shirt out of
+  `formation-pitch` to escape the gesture-handler import wall — **check that extraction changed no
+  flat-pitch behaviour.**
+- **The crest strip**, replacing yesterday's caption: crest · name · vs · crest · name, the viewer's
+  squad marked with the pitch's own star, crests on the hero card and compact rows.
+
+**Medium: every failure here is visible on screen.** The one thing that is not is the side
+inference, which is why it is named first.
+
 ## 2026-09-14 🔓 ITEM 10 IS AUTHORIZED — **the squad-vs-squad unfreeze covers its migration, feature line only.** **Owner. Claude OG.**
 
 **Owner:** *"svs unfreeze covers these I agree — if authorizing on the feature line is enough to get
