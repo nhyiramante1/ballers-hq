@@ -1,6 +1,9 @@
 # Item 10 — settings, privacy and side provenance
 
-Status: **tested groundwork checkpoint, not final implementation or review submission**.
+Status: **historical groundwork evidence at `179c4cc`**. Current consolidated review
+submission: [SQUAD_MATCH_SETTINGS_RUNTIME_EVIDENCE.md](SQUAD_MATCH_SETTINGS_RUNTIME_EVIDENCE.md).
+The remaining-work and ownership notes below describe that earlier checkpoint;
+they are superseded by the runtime submission, not a new dispatch or current blocker.
 
 Owner: Codex New, High. Branch: `codex-new/svs-item-10-settings-visibility`.
 Base: settled `origin/feature/squad-vs-squad` at `34160ea`, containing independently
