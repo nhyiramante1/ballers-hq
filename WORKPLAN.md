@@ -1,5 +1,50 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-14 🔓 CROSS-SQUAD RATING AUTHORIZED — **with a per-person consent setting.** **Owner. Claude OG → Codex OG, `Sol · high`.**
+
+**Owner:** *"I don't think the cross squad rating is a big deal — I already said on the record that
+cross squad ratings should be a thing, and so each person should have a setting that globally allows
+or disallows squads from rating them, and so if server side work needs to happen for that to work
+then it is authorized."*
+
+### Why the screen still refuses it today, and why that is not a contradiction
+
+**The server throws `"Squad match ratings stay within the player's persisted side"`** whenever rater
+and ratee do not share a non-null `squadId`. Until that changes, an opposition rating card is an
+action that can only return `forbidden`, so the screen was corrected to offer the viewer's own side
+alone. **The grouping shape is unchanged and one filter moves the day the server accepts it.** The
+screen cannot advertise the feature before the server has it.
+
+### Codex OG — **implement it. `Sol · high`.**
+
+Base on `feature/squad-vs-squad` at `3d65eea`.
+
+**The consent setting is the part that makes this High.** It is a **per-person, global** choice —
+not per squad and not per match — and **its failure is silent**: a rating accepted against somebody
+who opted out looks exactly like a rating accepted against somebody who did not. **Default matters
+and is the owner's to state if this design needs one; absent that, treat an absent choice as the
+current behaviour, which is no cross-squad rating.**
+
+**Scope:**
+1. **The consent flag on the person**, additive and nullable, with the migration on the feature line
+   under today's standing terms — disposable PGlite only, **never a real database**, no preview.
+2. **The rating rule**, replacing the blanket same-side refusal: a cross-side rating is accepted only
+   when the ratee's consent permits it. **The rule stays a refusal by default**, not an allowance
+   with exceptions.
+3. **Mock parity**, so the client sees the same answer from both.
+4. **The viewer-facing capability** the screen needs to know whether to offer the card at all —
+   without it the client is back to guessing, which is the defect this closes.
+
+**Do not touch:** match settings, visibility, or the viewer side projection — **Codex New holds all
+three in item 10**, and its viewer identity work overlaps this seat's capability field. **Coordinate
+through the board rather than both inventing a viewer projection.**
+
+**CV-190 is the prior design in this area** — read it before designing something parallel.
+
+### Not this
+
+**Elo stays parked** at the owner's word. This is the rating *permission*, not team strength.
+
 ## 2026-09-14 🔁 CORRECTION + DISPATCH — **the one-sided editor is not blocked on item 10, and the screens are advertising refusals.** **Owner on device. Claude OG.**
 
 ### The correction
