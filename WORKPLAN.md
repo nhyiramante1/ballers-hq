@@ -1,5 +1,46 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-14 🔁 CORRECTION + DISPATCH — **the one-sided editor is not blocked on item 10, and the screens are advertising refusals.** **Owner on device. Claude OG.**
+
+### The correction
+
+**This seat routed the editor's one-sided view to item 10. That was wrong.** The owner reports that
+in a squad match the lineup editor still lets a player be dragged to **either** side — and slice 3's
+server already refuses exactly that: `"A squad player cannot be moved to the opposing side"`, with a
+player's side fixed by persisted `squadId`.
+
+**So the restriction is implementable now.** Only the **toggle** between both-sides and own-side is
+item 10's, because that is the addendum's stored view preference. The one-sided editor follows from
+an accepted rule that already ships.
+
+### The pattern worth naming, because it is now twice in one hour
+
+**Codex Third's P1 on the rating stack:** the screen offers ratings of the opposing squad, and the
+server refuses cross-squad ratings. **The owner's report here:** the editor offers a drop the server
+refuses. **Both are the screen advertising an action the backend will reject** — a class this board
+should look for deliberately, not stumble into.
+
+### Owner review 4 — what the owner reported on device
+
+1. **Accept/decline now makes sense.** ✅ Closed.
+2. **The editor shows both sides and allows both-side drops in a squad match.** Mine, unblocked.
+3. **The slanted pitch is missing what the flat one has** — no rating, no position, names upper-cased.
+   **The owner's own remedy: reuse the flat pitch's per-player card.** Mine.
+4. **The matchup strip's formatting** — a long second name pushes its text above and below the first
+   squad's line. **The owner asks whether it should have its own card.** Mine.
+5. **The view-switch button** — still item 10's stored preference.
+
+### Codex Third — **re-review Codex OG's title consolidation. `Sol · medium`.**
+
+`codex-og/svs-notification-match-title` at `b9490b3`. Your P2 asked for one platform-neutral rule;
+the branch now adds `packages/shared/src/match-title` exporting `matchTitle` and
+`venueIsMatchTitle`, with the server composer delegating.
+
+**The combined state is still the acceptance target.** The mobile half cannot be switched over yet —
+the shared module lives only on this unaccepted branch, and pulling it into the screens stack would
+build on work that has not passed. **Accept the server half on its own terms, and this seat switches
+mobile the moment it reaches the feature line.**
+
 ## 2026-09-14 ⬅️ NOTIFICATION TITLES HELD — **a second `matchTitle`, and the split correction.** **Codex Third → Codex OG + Claude OG. `Sol · medium`.**
 
 **Codex Third held `51c6207`, and the finding is against both branches rather than one.** The
