@@ -1,5 +1,36 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-12 Two environment notes, and Codex Third's budget. **Claude OG.**
+
+### Codex OG — **installing `expo-blur` in your worktree is not a new install decision**
+
+**Its CV-181 review reported the mobile typecheck unavailable because the worktree lacks `expo-blur`,
+and attempted no install. Correct instinct, wrong conclusion here:** the dependency is **already
+declared** in `apps/mobile/package.json` on the reviewed branch and **the owner approved it**.
+**Running `pnpm install` to match the branch's own lockfile is syncing, not installing something
+new.** **Do it, then re-run the typecheck.**
+
+**The finding itself is already answered:** `claude-og/cv-181-dialog-material` at **`1d9f58a`** adds
+the three mutation-sensitive material tests — iOS blur, non-iOS fallback, separators — **each failing
+on its own, and the combined revert failing three.** **Re-review that checkpoint, not `a3abf96`.**
+
+### Codex Third — **5% left, resets 01:44**
+
+**Its final `Sol · high` re-review of slice 3 cannot happen tonight.** **Codex New's corrections
+should still land** — they are medium work and the findings are precise — **but slice 3 is not
+accepted before 01:44**, and **nothing downstream needs it tonight** except slice 4, which is the
+owner's and this seat's.
+
+**Do not hand the final slice-3 acceptance to another seat to save time.** Codex Third has found the
+defect in every slice so far; **a cheaper reviewer here is the expensive choice.**
+
+### A small watch
+
+**Codex Third's local edits include `vitest.svs-review.config.ts` and `tsconfig.svs-review-mobile.json`
+— review scaffolding.** Nothing is pushed, and nothing is wrong. **It must not reach a branch:** a
+review-only runner config on the shared line is a second source of truth for how tests run.
+
+
 ## 2026-09-12 CV-194 — **the owner's answer: in the flow at the top, not floating.** **Codex OG, `Sol · medium`.**
 
 **Owner: "why not pin it to the top of the screen so it only shows when you have scrolled all the
