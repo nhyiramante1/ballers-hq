@@ -10,6 +10,7 @@
     "./config": "./src/config.ts",
     "./contract": "./src/contract.ts",
     "./match-rules": "./src/match-rules/index.ts",
+    "./match-title": "./src/match-title/index.ts",
     "./mock": "./src/mock/index.ts",
     "./avatar": "./src/avatar/index.ts",
     "./rating": "./src/rating/index.ts",

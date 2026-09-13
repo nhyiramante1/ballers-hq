@@ -10,12 +10,12 @@ import {
   users,
   venues,
 } from "@campus-ball/db";
+import { matchTitle } from "@campus-ball/shared/match-title";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { tapInAsGuest } from "../match/guest";
 import * as runtime from "./runtime";
 import type { ApnsSender, PushNotification } from "./apns";
 import {
-  matchTitle,
   notifyGuestRequest,
   notifyHostTransferred,
   notifyLineupFinalized,
@@ -30,14 +30,14 @@ import {
 describe("match notification title", () => {
   it("uses the venue for an in-squad match and both squads for a challenge", () => {
     expect(matchTitle({
-      venueName: "Phi Chi Field",
-      homeSquadName: "Riverside FC",
-      awaySquadName: null,
+      venue: { name: "Phi Chi Field" },
+      squad: { name: "Riverside FC" },
+      awaySquad: null,
     })).toBe("Phi Chi Field");
     expect(matchTitle({
-      venueName: "Phi Chi Field",
-      homeSquadName: "Riverside FC",
-      awaySquadName: "Eastside United",
+      venue: { name: "Phi Chi Field" },
+      squad: { name: "Riverside FC" },
+      awaySquad: { name: "Eastside United" },
     })).toBe("Riverside FC vs Eastside United");
   });
 });

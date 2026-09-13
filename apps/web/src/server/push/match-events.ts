@@ -1,6 +1,7 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { matchPlayers, matches, squadMembers, squads, venues, type Db } from "@campus-ball/db";
 import { countsAsConfirmed } from "@campus-ball/shared/match-rules";
+import { matchTitle } from "@campus-ball/shared/match-title";
 import type { ApnsSender } from "./apns";
 import { sendMatchNotification, type PushDeliveryResult } from "./transactional";
 
@@ -12,16 +13,6 @@ type MatchPushFacts = {
   squadId: string;
   awaySquadId: string | null;
 };
-
-export function matchTitle(facts: {
-  venueName: string;
-  homeSquadName: string;
-  awaySquadName: string | null;
-}): string {
-  return facts.awaySquadName === null
-    ? facts.venueName
-    : `${facts.homeSquadName} vs ${facts.awaySquadName}`;
-}
 
 async function matchFacts(db: Db, matchId: string): Promise<MatchPushFacts | null> {
   const [row] = await db.select({
@@ -41,7 +32,11 @@ async function matchFacts(db: Db, matchId: string): Promise<MatchPushFacts | nul
   if (!homeSquadName || (row.awaySquadId !== null && !awaySquadName)) return null;
   return {
     ...row,
-    title: matchTitle({ venueName: row.venueName, homeSquadName, awaySquadName }),
+    title: matchTitle({
+      venue: { name: row.venueName },
+      squad: { name: homeSquadName },
+      awaySquad: awaySquadName === null ? null : { name: awaySquadName },
+    }),
   };
 }
 

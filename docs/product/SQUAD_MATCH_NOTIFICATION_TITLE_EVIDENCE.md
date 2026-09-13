@@ -5,7 +5,8 @@ Author: Codex OG. Reasoning: Sol Medium, as assigned by current
 
 ## Scope and behavior
 
-Server-generated match notification bodies now use one `matchTitle` rule:
+Server-generated match notification bodies now delegate to the platform-neutral
+`@campus-ball/shared/match-title` rule:
 
 - an ordinary in-squad match is named by its venue;
 - a squad-versus-squad match is named `Home Squad vs Away Squad`.
@@ -37,19 +38,34 @@ Two temporary mutations were replayed and restored:
 These mutations establish both the title partition and reachability through a notification
 caller; they do not claim exhaustive copy mutation coverage for every entry point.
 
+## Consolidation correction
+
+The independent review at `46a5df7` accepted the notification behavior but found that the
+server-local `matchTitle` duplicated Slice 4's mobile rule. The structural input and title rule
+now live in an isolated shared subpath. The server maps its persisted venue/home/away names into
+that input and calls the shared helper; it contains no title ternary of its own.
+
+The shared module also exposes `venueIsMatchTitle`, the structural venue-displacement fact needed
+for Slice 4's mobile-only `venueNeedsSaying` adapter. This lets the mobile correction delegate both
+decisions without reintroducing a second structural branch.
+
+One shared test proves the settled ordinary and squad partitions. As a correction mutation,
+returning the venue unconditionally from the shared helper failed **5/21** across the shared test
+and the notification caller suite. The mutation was restored before submission.
+
 ## Validation
 
-- `apps/web/src/server/push/match-events.database.test.ts`: 1 file / 20 tests pass.
-- Web scoped TypeScript check: pass.
-- Collection parity: exact at 215 files after rebasing onto current feature tip `6a8a630`.
+- Shared title plus notification database suites: 2 files / 21 tests pass.
+- Shared and web scoped TypeScript checks: pass.
+- Collection parity: exact at 216 files on feature tip `6a8a630`.
 - Diff hygiene: pass.
 - No full suite or release gate ran; the designated merger owns that gate.
 
 ## Handoff
 
-Next owner: independent reviewer designated by the merge seat.
-Required reasoning: Sol Medium; the change is server copy and failures are visible.
-Immediate action: verify the title partition, persisted-name resolution, caller reachability,
-and unchanged recipient behavior on the submitted commit.
-Following-stage blocker: independent acceptance before feature integration; Build 18 and owner
-release clearance before any main publication or deployment.
+Next owner: Claude OG for the assigned Slice 4 delegation half.
+Required reasoning: Sol Medium; this is a mechanical platform-neutral consolidation.
+Immediate action: delegate mobile `matchTitle` and `venueNeedsSaying` to the new shared module,
+then return the combined state to Codex Third for consolidated re-review.
+Following-stage blocker: both server and mobile must consume this one rule before either branch
+integrates; Build 18 and owner release clearance remain required before main publication or deployment.
