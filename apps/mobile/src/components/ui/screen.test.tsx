@@ -22,7 +22,7 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { BottomTabInset } from '@/constants/theme';
 import { Screen } from './screen';
 
-type StyleEntry = { paddingRight?: number; paddingBottom?: number; position?: string } | undefined;
+type StyleEntry = { alignSelf?: string; paddingBottom?: number; position?: string } | undefined;
 type TestElement = ReactElement<{
   children?: unknown;
   scrollEnabled?: boolean;
@@ -42,6 +42,13 @@ function findByType(node: unknown, type: unknown): TestElement | null {
   const element = node as TestElement;
   if (element.type === type) return element;
   return findByType(element.props?.children, type);
+}
+
+function countByType(node: unknown, type: unknown): number {
+  if (Array.isArray(node)) return node.reduce((total, child) => total + countByType(child, type), 0);
+  if (node === null || typeof node !== 'object') return 0;
+  const element = node as TestElement;
+  return (element.type === type ? 1 : 0) + countByType(element.props?.children, type);
 }
 
 /** The element wrapping `type`, which is where positioning lives when the child is a bare mount. */
@@ -96,7 +103,7 @@ describe('Screen scroll ownership', () => {
  * survive a restart, because `ThemeToggle` self-hides in that case and an unconditional mount
  * would reserve empty chrome on all twenty screens that use `Screen`.
  */
-describe('CV-123 — the theme control rides in the screen header', () => {
+describe('CV-123 — the theme control remains reachable from shared screen content', () => {
   it('mounts the toggle when a theme choice would persist', () => {
     themePreference.ready = true;
     themePreference.persists = true;
@@ -123,11 +130,10 @@ describe('CV-123 — the theme control rides in the screen header', () => {
 });
 
 /**
- * **CV-140 — the chrome stopped costing a band at each end, and stopped doubling in modals.**
+ * **CV-140 — the chrome stopped costing a band at each end.**
  *
- * Three separate faults shared one file. What a suite can prove is the wiring: which edges
- * `SafeAreaView` pads, that the control is positioned rather than laid out in flow, that rows
- * reaching into its corner give the corner up, and that a sheet does not repeat it.
+ * What a suite can prove is the wiring: which edges `SafeAreaView` pads and where trailing
+ * clearance belongs. CV-194 separately owns the theme control's new in-flow placement.
  *
  * **What it cannot prove is that any of this looks right**, because `SafeAreaView` is mocked as a
  * plain `View` above and a native tab bar does not exist in this environment at all. The layout
@@ -162,25 +168,33 @@ describe('CV-140 — the screen gives back the band at each end', () => {
     expect(collectStyles(Screen({ children: 'fixed screen', scroll: false })).some(inset)).toBe(true);
     expect(collectStyles(Screen({ children: 'scrolling screen' })).some(inset)).toBe(false);
   });
+});
 
-  it('floats the control instead of giving it a row of its own', () => {
-    const toggle = findByType(Screen({ children: 'any screen' }), ThemeToggle);
-    const wrapper = findParentOf(Screen({ children: 'any screen' }), ThemeToggle);
-    const style = StyleSheet.flatten(wrapper?.props.style) as { position?: string; top?: number } | undefined;
+describe('CV-194 — the theme control starts the content flow', () => {
+  it('lives only inside scrollable content, never in the pinned header', () => {
+    const output = Screen({ children: 'body', pinnedHeader: 'header' });
+    const scrollView = findByType(output, ScrollView);
 
-    expect(toggle).not.toBeNull();
-    expect(style?.position).toBe('absolute');
-    expect(style?.top).toBe(47);
+    expect(countByType(output, ThemeToggle)).toBe(1);
+    expect(countByType(scrollView, ThemeToggle)).toBe(1);
   });
 
-  it('gives the floating control its corner back in a pinned header', () => {
-    // `match/[id]` lays its header out space-between, so the status pill sits exactly where the
-    // control floats. Chrome colliding with chrome is the one overlap that is not intended.
-    themePreference.persists = true;
-    const output = Screen({ children: 'any screen', pinnedHeader: 'header' });
-    const styles = collectStyles(output);
+  it('aligns right without absolute positioning', () => {
+    const output = Screen({ children: 'body' });
+    const wrapper = findParentOf(output, ThemeToggle);
+    const style = StyleSheet.flatten(wrapper?.props.style) as StyleEntry;
 
-    expect(styles.some((entry) => typeof entry?.paddingRight === 'number')).toBe(true);
+    expect(style?.alignSelf).toBe('flex-end');
+    expect(style?.position).not.toBe('absolute');
+  });
+
+  it('renders before the screen body', () => {
+    const scrollView = findByType(Screen({ children: 'body' }), ScrollView);
+    const content = scrollView?.props.children as TestElement;
+    const items = content.props.children as unknown[];
+
+    expect(findByType(items[0], ThemeToggle)).not.toBeNull();
+    expect(items[1]).toBe('body');
   });
 
   it('does not repeat the control inside a sheet', () => {
