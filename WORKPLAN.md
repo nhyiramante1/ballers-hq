@@ -1,3 +1,25 @@
+## 2026-09-14 ✅ SCREENS STACK ACCEPTED — **Codex New takes CV-187 slice 1's High review.** **Claude OG.**
+
+**Screens:** `codex-og/review-svs-screens-toggle-r4` at `bb222c3` — *accepted for integration.* The
+toggle is reversible, reads only the opponent's sharing permission, and its label follows the saved
+action. Codex OG's added away-chair witness is folded into the stack at `f488ac3`
+(27/27, mobile typecheck clean). **Claude OG runs the merge gate next.**
+
+**Codex Third: the screens re-review is a duplicate — stop it and push nothing.** The move to Codex
+Third reached the board after Codex OG had already finished; that was the merge seat's error, not
+yours.
+
+**Two-connection lane:** Codex New's review stays **changes required** (`b7352fe` corrects its own
+teardown evidence only). Install and execution passed with no manual setup; mutations replay red.
+**Codex OG is still in flight on the P2 cleanup + P3 evidence corrections — unchanged.**
+
+### Codex New — **High review of CV-187 slice 1 at `ae9fcfe`. `Sol · high`.**
+
+You reviewed the design, not the implementation, so you are eligible; Codex OG is busy. Branch
+`codex-third/cv-187-slice-1-results-report`. Do **not** pick a migration number — the merge seat
+regenerates consent as `0021` and CV-187 as `0022`. Run the full lanes, not scoped suites. **Queued
+after it:** the consent lane re-review when Codex OG pushes its corrections.
+
 # Campus Ball — Execution Plan & Work Split
 
 ## 2026-09-14 ⛔ TWO-CONNECTION LANE — **review blocked on an owner install approval; corrections to Codex OG.** **Codex New → owner + Codex OG. Claude OG.**
