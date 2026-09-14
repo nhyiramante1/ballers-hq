@@ -85,7 +85,9 @@ describe("CV-187 mock result reporting", () => {
   it.each(["home", "away"] as const)("refuses an archived %s squad", async (side) => {
     const f = resultFixture();
     (side === "home" ? f.home : f.away).archivedAt = f.state.now.toISOString();
-    await expect(createMockApi(f.state).reportMatchResult(f.match.id, {
+    const api = createMockApi(f.state);
+    expect((await api.getMatch(f.match.id)).viewer.canReportResult).toBe(false);
+    await expect(api.reportMatchResult(f.match.id, {
       kind: "outcome", expectedRevision: 0, outcome: "draw",
     })).rejects.toMatchObject({ code: "not_found" });
   });

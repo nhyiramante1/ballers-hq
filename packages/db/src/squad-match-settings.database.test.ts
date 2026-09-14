@@ -47,8 +47,8 @@ describe("item-10 additive settings storage", () => {
     const client = new PGlite();
     try {
       const migrations = readMigrationFiles({ migrationsFolder: fileURLToPath(new URL("../migrations", import.meta.url)) });
-      const last = migrations[19];
-      if (!last || migrations.length !== 21) throw new Error("Review this upgrade witness when migration order changes");
+      const item10Migrations = migrations.slice(19, 21);
+      if (item10Migrations.length !== 2) throw new Error("Review this upgrade witness when item-10 migration order changes");
       for (const migration of migrations.slice(0, 19)) for (const statement of migration.sql) await client.exec(statement);
       const ids = Array.from({ length: 7 }, () => crypto.randomUUID());
       const [host, home, away, venue, ordinary, pending, accepted] = ids;
@@ -65,8 +65,7 @@ describe("item-10 additive settings storage", () => {
       const assignments = await client.query("select id, squad_id, team, lineup_position, lineup_ordinal from match_players");
       expect(before.rows).toHaveLength(3);
       expect(assignments.rows).toHaveLength(1);
-      for (const statement of last.sql) await client.exec(statement);
-      for (const statement of migrations[20]!.sql) await client.exec(statement);
+      for (const migration of item10Migrations) for (const statement of migration.sql) await client.exec(statement);
       expect((await client.query("select id, min_players, lineup_revision, away_squad_id, away_squad_accepted_at from matches order by id")).rows).toEqual(before.rows);
       expect((await client.query("select id, squad_id, team, lineup_position, lineup_ordinal from match_players")).rows).toEqual(assignments.rows);
       const upgraded = await client.query("select home_min_players, away_min_players, home_shares_lineup, away_shares_lineup, home_lineup_source, away_lineup_source, squad_settings_revision from matches");

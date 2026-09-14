@@ -1,6 +1,6 @@
 # CV-187 slice 1 — result persistence and first home report
 
-Status: ready for independent High implementation review.
+Status: ready for independent High correction re-review.
 
 Implementation branch: `codex-third/cv-187-slice-1-results-report`
 Feature base: `feature/squad-vs-squad` at `1f47a1d`
@@ -38,8 +38,37 @@ regenerate/number it after the consent migration takes its place.
 - Build 18 wire guard passed without baseline regeneration.
 - Collection parity passed at **226 files**.
 - `git diff --check` passed.
-- No full release suite ran; the independent High implementation reviewer owns the designated
-  feature-line release gate.
+- The initial implementation checkpoint did not run the full release suite; the correction
+  checkpoint below records the later board-required author-side full run.
+
+## Review correction checkpoint
+
+Codex New returned two P2 findings at `3719ed1`, both corrected together:
+
+- Server and mock `canReportResult` now require both participating squads to remain unarchived
+  and unsuspended, matching the report write's active-squad refusal. Existing result projection
+  is unchanged, so archiving does not erase a historical report.
+- The populated item-10 upgrade witness now selects migrations 19–20 as its intended boundary
+  instead of assuming those two migrations remain the end of the collection. Its populated-row
+  and assignment-survival assertions remain intact; CV-187's migration remains unnumbered.
+- The reviewer's two server database regressions were retained, and matching home/away mock
+  capability assertions were added before each archived-squad write refusal.
+
+Correction verification:
+
+- Restored focused checkpoint: **3 files / 42 tests passed**.
+- Removing the server active-squad capability checks failed both reviewer regressions.
+- Removing the mock active-squad capability checks failed both matching mock regressions.
+- Restoring the old exact-21-migrations assumption failed the populated-upgrade witness.
+- Shared, database, mobile, Next route-generation and web TypeScript checks all passed.
+- Exact collection parity passed at **226 files**.
+- Full restored release checkpoint: **226 files / 2,474 tests passed** in 228.62 seconds.
+
+The literal `pnpm typecheck` command stopped before execution because pnpm refuses this worktree's
+existing cross-worktree `node_modules` junction. No install or dependency mutation was attempted.
+All five commands underlying that workspace script were run directly against this checkout. For
+the same reason, the two exact `test:release` stages—collection parity and full Vitest—were invoked
+directly rather than through pnpm.
 
 ## Independent mutation matrix
 
@@ -67,12 +96,12 @@ Re-run the mutation matrix against the committed tip and inspect the unnumbered 
 The two highest-risk assertions are that production time remains sampled after `loadMatchForUpdate`
 and that no accepted result shape can pass SQL with only part of its core or score pair populated.
 
-Next owner: independent implementation reviewer.
+Next owner: Codex New, independent correction reviewer.
 
 Required reasoning: Sol High.
 
-Immediate action: review this slice and own its single release gate at the designated feature-line
-checkpoint.
+Immediate action: confirm both P2 corrections and accept or return the consolidated slice. The
+author-side full release checkpoint is already green and must not be counted as reviewer sign-off.
 
 Following-stage blocker: the merge seat must assign the migration number after consent ordering;
 feature-to-`main`, deployment and production migration remain blocked until Build 18 is approved.
