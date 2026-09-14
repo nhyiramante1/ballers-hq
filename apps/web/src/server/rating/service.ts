@@ -75,6 +75,13 @@ export async function submitRating(
     now?: Date;
   },
 ): Promise<RatingSubmission> {
+  /**
+   * Isolation assumption: neither this transaction nor the repository connection overrides
+   * PostgreSQL's default READ COMMITTED level. After a conflicting profile lock is released, the
+   * separate consent SELECT below therefore sees the other transaction's committed opt-out. Under
+   * REPEATABLE READ the waiter can instead abort with 40001, which the intentionally deadlock-only
+   * retry wrapper does not handle; changing isolation requires revisiting this boundary.
+   */
   return retryPostgresDeadlock(() => db.transaction(async (tx) => {
     // An explicit test clock is stable by contract. Production time is sampled again for every
     // transaction attempt so a deadlock retry cannot decide against a stale rating deadline.
@@ -124,6 +131,8 @@ export async function submitRating(
         const accountRows = await tx.select({ userId: accounts.userId }).from(accounts)
           .where(inArray(accounts.userId, [args.raterId, ratee.userId]));
         accountBacked = new Set(accountRows.map((row) => row.userId)).size === 2;
+        // This stays a separate post-lock statement: at READ COMMITTED it observes an opt-out that
+        // committed while this transaction waited for the ratee's profile row.
         const [rateePreference] = await tx.select({
           allowCrossSquadRatings: profiles.allowCrossSquadRatings,
         }).from(profiles).where(eq(profiles.userId, ratee.userId));

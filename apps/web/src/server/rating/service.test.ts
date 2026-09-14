@@ -82,6 +82,16 @@ describe("rating-interaction serialization", () => {
       "export async function submitRating",
       "type Aggregate",
     );
+    const ratingLockSource = section(
+      moderationSource,
+      "export async function lockRatingInteraction",
+      "export async function usersBlockEachOther",
+    );
+    const consentReadSource = section(
+      submissionSource,
+      "const [rateePreference] = await tx.select",
+      "rateeAllowsCrossSquadRatings =",
+    );
 
     before(
       submissionSource,
@@ -96,6 +106,9 @@ describe("rating-interaction serialization", () => {
     before(submissionSource, "await usersBlockEachOther", "const eligibilityNow");
     before(submissionSource, "const eligibilityNow", "if (!canRate");
     before(submissionSource, "db.transaction", "const now = args.now ?? new Date()");
+    expect(consentReadSource).toContain(".from(profiles)");
+    expect(consentReadSource).toContain(".where(eq(profiles.userId, ratee.userId))");
+    expect(ratingLockSource).not.toContain("allowCrossSquadRatings");
     before(
       section(moderationSource, "export async function blockUser", "export async function unblockUser"),
       "await lockRatingInteraction",
@@ -106,6 +119,24 @@ describe("rating-interaction serialization", () => {
       "await lockRatingInteraction",
       "delete(userBlocks)",
     );
+  });
+
+  it("pins consent serialization to the repository's READ COMMITTED default", () => {
+    const submissionSource = readFileSync(new URL("./service.ts", import.meta.url), "utf8");
+    const databaseSource = readFileSync(
+      new URL("../../../../../packages/db/src/index.ts", import.meta.url),
+      "utf8",
+    );
+    const start = submissionSource.indexOf("export async function submitRating");
+    const end = submissionSource.indexOf("type Aggregate", start);
+    const submission = submissionSource.slice(start, end);
+
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(end).toBeGreaterThan(start);
+    expect(submission).toContain("PostgreSQL's default READ COMMITTED");
+    expect(submission).not.toMatch(/isolationLevel\s*:/);
+    expect(databaseSource).not.toMatch(/isolationLevel\s*:/);
+    expect(databaseSource).not.toMatch(/SET\s+(?:SESSION\s+)?TRANSACTION\s+ISOLATION\s+LEVEL/i);
   });
 
   it("restarts rating submission after PostgreSQL aborts its transaction for a deadlock", async () => {

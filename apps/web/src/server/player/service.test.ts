@@ -42,7 +42,10 @@ describe("profilePatch", () => {
     const consentBranch = source.slice(start, source.indexOf("} else {", start));
     expect(start).toBeGreaterThanOrEqual(0);
     expect(consentBranch).toContain("db.transaction");
+    expect(consentBranch).toContain(".where(eq(profiles.userId, playerId))");
     expect(consentBranch).toContain('.for("update")');
+    expect(consentBranch.indexOf(".where(eq(profiles.userId, playerId))"))
+      .toBeLessThan(consentBranch.indexOf('.for("update")'));
     expect(consentBranch.indexOf('.for("update")'))
       .toBeLessThan(consentBranch.indexOf(".update(profiles)"));
   });

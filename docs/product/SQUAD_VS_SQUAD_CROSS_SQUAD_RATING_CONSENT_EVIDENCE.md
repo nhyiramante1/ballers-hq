@@ -1,4 +1,4 @@
-Ready for consolidated independent High re-review of the corrected runtime; final acceptance remains blocked on the owner-set controlled two-session evidence gate.
+Ready for consolidated independent Medium re-review; the structural serialization evidence is hardened, and the separately owner-held two-session gate is not part of this correction verdict.
 
 # Squad-vs-squad cross-squad rating consent — author evidence
 
@@ -37,6 +37,31 @@ locks used by rating submissions. A consent update locks its profile row before 
 so a preference change and a rating cannot independently commit against stale consent.
 An already accepted rating remains stored after opt-out, while a later correction must
 pass current eligibility and is therefore refused.
+
+This serialization argument depends on the repository's current transaction isolation:
+neither the shared database client nor `submitRating` configures an isolation level, so
+PostgreSQL uses its default **READ COMMITTED** behavior. The consent read deliberately
+remains a separate statement after `lockRatingInteraction`; after waiting for a conflicting
+profile-row lock, that new statement sees the other transaction's committed preference.
+The opt-out transaction locks the same ratee `profiles` row before updating it.
+
+The two possible commit orders therefore have explicit outcomes:
+
+1. **Opt-out first.** The opt-out locks the ratee profile, writes `false`, and commits. A
+   concurrent initial rating or correction waits on that same row. Once admitted, its
+   separate post-lock consent statement sees `false`, so it refuses without a rating or
+   event write.
+2. **Rating first.** The rating locks the ratee profile, reads the then-current consent,
+   and either refuses or commits its rating and event before releasing the lock. The
+   opt-out waits and then writes `false`. A rating accepted in this order precedes the
+   withdrawal; no rating commits after that withdrawal.
+
+If the opt-out rolls back, no `false` value becomes committed and the waiting rating sees
+the last committed preference. If the rating rolls back, it leaves neither a rating nor
+an event, releases the profile lock, and the opt-out can proceed. Under **REPEATABLE READ**
+a waiter could instead abort with `40001`; the existing retry boundary handles only
+deadlock `40P01`. Any isolation-level change must therefore revisit the retry contract or
+the design rather than silently relying on this argument.
 
 The mock API applies the same rule and privacy boundary. The private preference is
 returned only on `MyProfile`; public player and roster summaries strip it. The Account
@@ -83,6 +108,9 @@ was restored before final validation.
 | Ignore a block when projecting an opted-in opponent | Shared, mock, and disposable-database projection witnesses failed: 3 failures |
 | Reuse the pre-lock production clock at the final decision | Exact-deadline initial submission and correction witnesses failed: 2 cases; the initial case also exposed the forbidden rating and event writes |
 | Ignore represented mock profiles while retaining deletion checks | Missing-rater and missing-ratee profile witnesses failed: 2 cases with capability, refusal, and storage assertions |
+| Move the ratee consent read before the participant-profile lock | Rating serialization source guard failed: 1 failure |
+| Remove the opt-out transaction's ratee-profile `FOR UPDATE` | Player consent serialization source guard failed: 1 failure |
+| Configure rating submission as `REPEATABLE READ` without expanding its retry contract | Isolation-assumption source guard failed: 1 failure |
 
 The lock-order source guards additionally pin consent reads after participant locks and
 consent writes after their profile lock. The current PGlite harness is single-connection,
@@ -98,23 +126,24 @@ the behavioral retry failure when removing the `40P01` wrapper, and two failures
 bypassing active-account results. Those are inherited accepted domains, not newly replayed
 mutation claims in this correction.
 
-## Remaining acceptance evidence gate
+## Separately owner-held evidence gate
 
 CV-190 revision 3 requires controlled two-session commit-order cases for opt-out/rating,
 block/rating in both directions, and rollback. The current PGlite harness exposes one
 connection, so the deterministic post-lock clock witness and source-order guards do not
-satisfy that requirement. A new multi-session test facility would change shared harness
-architecture and requires its separately approved High review; alternatively, the owner
-must explicitly change the evidence gate. This correction does neither silently.
+satisfy that separate gate. The current board assigns the decision on that gate to the
+owner and explicitly says independent re-review must not hold this correction on it. A
+new multi-session test facility would change shared harness architecture and still
+requires its separately approved High review. This correction does neither silently.
 
 ## Persistence and integration
 
 Migration generation was offline and validation used disposable PGlite only. The assigned
 base contains migrations through `0018`, so this isolated branch currently carries
-`0019_cross_squad_rating_consent`. Item 10 independently owns `0019` and `0020`.
-**Expect this migration and its journal/snapshot entry to be regenerated as `0021` after
-item 10 lands on the feature line.** Do not resolve the collision by overwriting either
-accepted migration.
+`0019_cross_squad_rating_consent`. Item 10 has now landed on the feature line with `0019`
+and `0020`. The current board assigns regeneration of this migration and its journal and
+snapshot entry as `0021` to the merge seat during integration. This correction does not
+pre-empt that ownership or overwrite either accepted migration.
 
 The ratings-by-squad screen stack currently retains its temporary own-side-only filter.
 After this branch is accepted and assembled with that stack, the screen owner must remove
@@ -126,6 +155,9 @@ that filter and consume the server capability rather than re-derive the side rul
 - Focused shared, server, mobile, Build-18, and disposable-PGlite suites:
   **11 files / 201 tests passed**.
 - Corrected reviewer and rating regression set: **3 files / 54 tests passed**.
+- Hardened rating/player structural baseline: **2 files / 19 tests passed**.
+- Three hardened structural mutations each produced the intended focused failure and were
+  restored before final validation.
 - Exact collection parity: **217 files**.
 - Diff hygiene: pass.
 - Full release suite: not run; the designated reviewer/merger owns that single gate.
@@ -133,11 +165,12 @@ that filter and consume the server capability rather than re-derive the side rul
 ## Handoff
 
 Next owner: Codex New or another owner-designated independent reviewer, followed by the owner for the evidence-gate decision.
-Required reasoning: High.  
-Immediate action: re-review correction `1e81da4` with the complete consent boundary,
+Required reasoning: Medium.
+Immediate action: re-review the consolidated corrected branch with the complete consent boundary,
 including post-lock clock sampling, degraded mock participants, safe defaults, privacy
-projection, lock ordering, mutation witnesses, and item-10 composition.
-Following-stage blocker: controlled two-session evidence or an explicit owner change to
-that gate, then independent High acceptance, item-10 integration, and migration renumbering
-to `0021` before feature-line assembly; Build 18 and owner release clearance continue to
-block `main`, deployment, and production database work.
+projection, explicit READ COMMITTED isolation assumption, lock ordering, mutation
+witnesses, and item-10 composition.
+Following-stage blocker: independent acceptance and merge-seat regeneration of the
+consent migration as `0021`; the owner separately decides the two-session gate, while
+Build 18 and owner release clearance continue to block `main`, deployment, and production
+database work.

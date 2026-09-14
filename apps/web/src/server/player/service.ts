@@ -331,6 +331,8 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
         if (!existing) throw new ApiError("not_found", "Player not found");
       } else if (input.allowCrossSquadRatings !== undefined) {
         const updatedCount = await db.transaction(async (tx) => {
+          // Rating submission locks this same profile row before its separate consent read. The
+          // conflicting row locks serialize consent withdrawal with both initial and corrected taps.
           const [locked] = await tx.select({ userId: profiles.userId })
             .from(profiles)
             .where(eq(profiles.userId, playerId))
