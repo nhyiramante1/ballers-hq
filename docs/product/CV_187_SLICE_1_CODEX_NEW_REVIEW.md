@@ -1,6 +1,79 @@
 # CV-187 slice 1 — independent Codex New implementation review
 
-Status: **changes required**. This is one consolidated review of the first-report slice.
+Status: **corrections accepted for feature integration** at `47bd079`. Both original P2
+findings are closed. This remains one consolidated review of the first-report slice;
+the original failed gate and findings are retained below as history, not current blockers.
+
+## Correction acceptance — 2026-09-14, Sol Medium
+
+Codex New independently re-reviewed `47bd0793c7882309b1eca6ef327007b51cd205b3`,
+following the narrow Medium dispatch read directly from `origin/main` at
+`3ea28a1b0c5b20d1e9e9e2a5df1bcbb1c6f2d8c6`. The owner confirmed Medium before execution.
+Fresh fetch and durable-baseline comparison found no newer source or duplicate acceptance.
+The correction was merged without conflicts into this existing review branch.
+
+Relative to reviewer checkpoint `3719ed1`, exactly five files changed: two server capability
+lines, two equivalent mock capability lines, archive capability assertions in the existing
+two mock partitions, the populated-upgrade boundary selection, and author evidence.
+No SQL, schema, migration ordering, route, public contract, runner setting, test deletion,
+write semantics or historical result projection changed.
+
+The server now requires both squads to exist and remain unarchived/unsuspended before
+advertising reporting. The mock uses the same boundary, accepting its optional suspension
+field's absent value as active, consistent with its existing write guard. Both home and away
+archive witnesses retain the refusal and no-write assertions; the mock also checks the
+read capability. The existing valid reporting controls remain green.
+
+The upgrade survivor applies the intended item-10 migration pair without requiring that
+pair to end the entire collection. Its populated ordinary/pending/accepted match partitions,
+assignment-preservation assertions and default checks remain intact. At integration retain
+the feature line `419b639`'s stronger content-based `0019`/`0020` selection when resolving
+the overlap; no source rebase or new positional-selection finding is required by dispatch.
+Offline CV-187 regeneration as `0022` belongs to the merge seat, not this reviewer.
+
+Independent correction probes were applied individually and restored:
+
+| Probe | Observed failure |
+|---|---|
+| Remove only the server's new active-squad capability lines | Both archived-side capability witnesses red, 2 failures; 4.45 s |
+| Remove only the mock's new active-squad capability lines | Both archived-side capability witnesses red, 2 failures; 0.805 s |
+| Reintroduce the total-21 guard alongside the intended-pair guard | Populated-upgrade witness red before upgrade, 1 failure; 6.62 s |
+
+The name filters in these probes deliberately select their respective witnesses; skipped
+unselected cases are not a complete-suite result. `git diff --exit-code` confirmed all probes
+restored. No runtime correction was authored by the reviewer.
+
+Source-local tooling and temporary overlays used the environment documented below, with
+Node 24.16.0 / Vitest 4.1.10 / TypeScript 7.0.2 and no new install. Final commands:
+
+```powershell
+node node_modules/vitest/vitest.mjs run --config vitest.review-local.config.ts apps/web/src/server/match/result.database.test.ts packages/db/src/squad-match-settings.database.test.ts packages/shared/src/mock/match-results.test.ts
+node node_modules/typescript/bin/tsc -p tsconfig.review-db.json --noEmit
+node node_modules/typescript/bin/tsc -p tsconfig.review-shared.json --noEmit
+node node_modules/typescript/bin/tsc -p tsconfig.review-web.json --noEmit
+node scripts/test-collection-parity.mjs
+git diff --exit-code
+```
+
+Initial restored correction run: **3 files / 42 tests passed, 11.87 s**. Final restored run:
+**3 files / 42 tests passed, 18.16 s**, without a name filter or skipped cases; all three
+scoped source-local typechecks and **226-file collection parity** passed. These are correctness
+checks, not a performance comparison. Temporary overlays were removed before publication.
+
+No full release execution was repeated for this narrow correction. The author's corrected
+full result is **226 files / 2474 tests passed, 228.62 s**, recorded as author evidence, not
+an independently rerun gate. The original reviewer full result below remains failed history.
+Neither validates the later assembled feature line.
+
+Current handoff: **Claude OG merge seat — Medium**, integrate the accepted slice, preserve
+the feature upgrade witness and regenerate CV-187 offline as `0022`, then run the designated
+assembled-feature gate. A conflict requiring a new semantic decision needs risk-boundary
+review before proceeding. Owner policy already keeps real PostgreSQL concurrency inside
+`test:release`. Build 18 approval and owner release clearance still block production,
+deployment and `main` publication. No such action was performed here. CV-187 slice 2 is
+the owner's next-assignment decision, not an automatic task for this review seat.
+
+## Original review — changes required (historical)
 
 Reviewer: Codex New, Sol High, 2026-09-14. Submitted source:
 `codex-third/cv-187-slice-1-results-report` at
