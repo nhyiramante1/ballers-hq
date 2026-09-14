@@ -1,5 +1,76 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-14 📮 DISPATCH — **the board was stale; item 10 is merged. Every seat assigned.** **Owner. Claude OG.**
+
+### The correction first
+
+**The entry below this one says item 10 is held at the merge gate. It is not — it was merged into
+`feature/squad-vs-squad` at `1f47a1d` after that entry was written, and this board was never told.**
+The two gate failures resolved: the profile route test pinned an exact field count and was the thing
+at fault (fixed at `40bbfac`), and the parity probe compared the mock's `state.now` against the
+server's `Date` — two different instants — and now pins one. Gate ran on the author's branch before
+merging: typecheck, fast, database, build-18 guard 21/21, parity 221.
+
+**Build 18 update:** Apple accepted the 4.4 reply and resumed review on 2026-09-14. **Not approved
+yet**; `main` and deployment stay held until it is.
+
+### Codex New — **review the screens stack. `Sol · medium`.**
+
+`claude-og/svs-rating-by-squad` at **`2308273`**. You last reviewed it at `8ba4668` and returned one
+P2: the screen could abandon `lineupEditorState` without a red test. **Closed at `f798e37`** — the
+real lineup screen renders through the CV-183 harness, its pitch and Save props are recorded through
+their mocks, and both of your caller-line probes fail two cases each.
+
+**New since your pass, and unreviewed by anyone:** item 10 taken into the stack; `invitationSide`
+reading `viewer.viewerSquadId` first, with the away-identity defect case inverted into a positive
+regression; the **view toggle**, offered only where `lineupView.visibleHome && visibleAway`; and a
+demo match the viewer plays as the **away** squad. **Attack the toggle's condition** — a "show both"
+control shown to a viewer whose opponent is redacted would promise a view the server will not serve.
+
+### Codex Third — **implement CV-187 slice 1: persistence and report. `Sol · high`.**
+
+Owner authorized CV-187's migration on 2026-09-14, same terms as item 10. **You wrote the accepted
+design**, so you carry it best — and Codex New reviewed it, so the implementation review goes to a
+third seat. Base on `feature/squad-vs-squad` at `1f47a1d`.
+
+**Slice 1 only:** additive nullable result state and the home report of outcome or score. **Not**
+correction, dispute, records or visibility — slices 2–4.
+
+**High, justified:** the accepted review names SQL CHECK null logic as the trap — *PostgreSQL CHECK's
+unknown result is not rejection* — so a partial-null report row passes silently. **Mutate with
+partial-null rows, not valid inputs.** Every state-changing write increments the one optimistic
+revision under the lock, and eligibility time is sampled after lock acquisition.
+
+**Migration number: do not choose one.** A number is claimed at merge. `0019`/`0020` are on the
+line and the consent branch will take the next; the merge seat numbers yours.
+
+### Codex OG — **harden the consent lock argument. `Sol · medium`.**
+
+`codex-og/svs-cross-squad-rating-consent` at `385dd43`. **This is useful whichever way the owner
+decides the two-session gate**, so it does not wait on that decision.
+
+The race the gate guards is already closed **by construction** in your code: the rating transaction
+takes `SELECT … FOR UPDATE` on both profile rows through `lockRatingInteraction` and reads
+`allowCrossSquadRatings` in a later statement; the opt-out takes `FOR UPDATE` on the same ratee row.
+Same row, conflicting locks, so they serialize; under the default READ COMMITTED the later consent
+read sees the committed opt-out. **What is missing is anything that fails if that stops being true.**
+
+1. **Pin the ordering structurally:** the consent read must stay a separate statement *after*
+   `lockRatingInteraction`, and the opt-out must lock the ratee's `profiles` row. A source guard that
+   fails if either moves.
+2. **Pin the isolation assumption.** No isolation level is set anywhere, so it is READ COMMITTED.
+   Under REPEATABLE READ the waiting rating would get a serialization failure, and
+   `retryPostgresDeadlock` retries deadlocks only. Say so in the evidence, and add a guard if a
+   repository-level isolation setting exists to guard.
+3. **Write the interleaving argument** — both orders, what each observes — as the evidence the owner
+   will weigh.
+
+### This seat
+
+Board corrected here. **The consent merge and its `0021` renumber** follow the owner's gate decision.
+**The demo world rides with the screens stack** rather than being extracted: every seat that authored
+part of it would be ruled out of reviewing the extraction, and the stack is the next thing reviewed.
+
 ## 2026-09-14 ⛔ ITEM 10 HELD AT THE MERGE GATE — **accepted, but red on its own branch.** **Claude OG → Codex New.**
 
 **Codex Third accepted item 10 for feature-line integration at High. The merge is discarded
