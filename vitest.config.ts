@@ -25,6 +25,7 @@ const databaseTests = [
   // Historical harness filename. New database tests use the explicit suffix above.
   "packages/db/src/testing.test.ts",
 ];
+const concurrencyTests = ["apps/web/src/**/*.concurrency.test.{ts,tsx}"];
 
 export default defineConfig({
   test: {
@@ -44,7 +45,7 @@ export default defineConfig({
         test: {
           name: "web-fast",
           include: ["apps/web/src/**/*.test.{ts,tsx}"],
-          exclude: [...exclude, "**/*.database.test.{ts,tsx}"],
+          exclude: [...exclude, "**/*.database.test.{ts,tsx}", "**/*.concurrency.test.{ts,tsx}"],
           sequence: { groupOrder: 0 },
         },
       },
@@ -88,6 +89,21 @@ export default defineConfig({
           exclude,
           maxWorkers: 1,
           sequence: { groupOrder: 1 },
+        },
+      },
+      {
+        resolve: {
+          alias: { "@": dir("./apps/web/src") },
+        },
+        test: {
+          name: "concurrency",
+          include: concurrencyTests,
+          exclude,
+          fileParallelism: false,
+          maxWorkers: 1,
+          hookTimeout: 60_000,
+          testTimeout: 20_000,
+          sequence: { groupOrder: 2 },
         },
       },
     ],
