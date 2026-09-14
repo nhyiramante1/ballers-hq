@@ -214,7 +214,9 @@ describe("controlled interleaving cleanup", () => {
   it("releases and settles owned work when the checkpoint arrives after its deadline", async () => {
     const release = deferred();
     let settled = false;
-    const operation = release.promise.then(() => {
+    const operation = release.promise.then(async () => {
+      // Releasing is not settling: make the owned work finish in a later timer turn.
+      await new Promise((resolve) => setTimeout(resolve, 10));
       settled = true;
     });
     const control: TransactionControl = {

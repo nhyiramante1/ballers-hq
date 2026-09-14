@@ -1,4 +1,102 @@
-# Two-connection consent lane — High review checkpoint
+# Two-connection consent lane — consolidated independent High review
+
+Current status: **code corrections accepted; feature integration remains gated on the
+owner's release-lane decision**. Updated by Codex New, Sol High, 2026-09-14, after completing
+the separately dispatched CV-187 slice-1 review at `3719ed1` (changes required).
+
+Corrected source: `origin/codex-og/svs-consent-two-connection` at
+`7c095c122f4682bc832c94b86c1a1a8c7226bc12`, including cleanup `79a1cf2` and evidence
+correction `7c095c1`. Dispatch read directly from current `origin/main:WORKPLAN.md`
+at `666624ec18bda6678474497283838ab09e84d8ca`; the queued re-review has not been picked
+up elsewhere. The same review branch incorporates these preserved author commits.
+No production, schema, migration, runner or application behavior correction was authored
+by the reviewer.
+
+## Correction disposition and independently restored validation
+
+- **P2 lifetime cleanup: closed.** Directory acquisition, port allocation, construction,
+  initialise/start and migration now share one failure boundary. Registered clients are
+  settled/closed, server shutdown is attempted even after partial start, and only the owned
+  directory is removed. Primary and cleanup errors remain distinguishable through the
+  AggregateError/cause. Reset rejects closed use before connecting and retains its client's
+  ownership if ending fails.
+- Test control owns the first operation before awaiting the checkpoint; the same finally
+  releases the pause and settles every owned competing operation after late checkpoints
+  or PID/observer errors. Observer SQL now has a bounded deadline and closes its connection
+  on failure while retaining primary and close errors. A missed positive lock observation
+  remains a failure. No timeout was widened or converted to a pass.
+- **P3 contradictory evidence: closed.** The author now consistently distinguishes inherited
+  single-connection PGlite/structural evidence from the true independent PostgreSQL sessions,
+  with its own block and rollback mutation rows. Earlier accepted evidence is retained.
+- **Install authority: already resolved.** The previous owner-approved clean install remains
+  in this same review worktree. The correction changed no dependencies; no new installation
+  or reconciliation ran.
+
+Direct execution used the existing Node 24.16.0 / Vitest 4.1.10 installation and source-local
+workspace exports, without a donor-worktree alias overlay:
+
+```powershell
+node node_modules/vitest/vitest.mjs run packages/db/src/concurrency-testing.test.ts apps/web/src/server/rating/consent.concurrency.test.ts
+node node_modules/typescript/bin/tsc -p packages/db/tsconfig.json --noEmit
+node node_modules/typescript/bin/tsc -p apps/web/tsconfig.json --noEmit
+node scripts/test-collection-parity.mjs
+```
+
+Initial corrected checkpoint: **2 files / 12 tests passed, 24.37 s**. Database and web
+TypeScript checks passed; exact collection parity passed at **219 files** (the extra fast
+file is the injected harness lifecycle suite, not another PostgreSQL startup). These
+typechecks did not run a build or regenerate migrations.
+
+The reviewer strengthened the existing late-checkpoint fixture by making released fake
+work finish in a later timer turn. An immediate resolved promise does not distinguish
+release from awaited settlement. The stronger witness passes normally and fails if the
+helper stops awaiting settlement. This changes only test evidence, adds no file or test
+case, and is retained for the author/merge seat to fold in.
+
+### Independently replayed correction probes
+
+Every probe ran alone and was restored before the next; only the stronger fixture above
+survives in the review branch.
+
+| Probe | Observed failure |
+|---|---|
+| Remove the consent service's explicit profile FOR UPDATE | Required opt-out post-lock checkpoint never arrives: 1 red / 7 skipped; 21.24 s |
+| Bypass blockUser's participant locks while retaining its real block insert | Both actual block directions fail positive backend Lock-wait observation: 2 red / 6 skipped; 25.07 s |
+| Remove the real controlled transaction's rollback sentinel, forcing commit | Expected rollback instead receives committed false preference: 1 red / 7 skipped; 18.00 s; **no unhandled-error section** |
+| Replace await of all owned settlements by a non-awaited call | Strengthened late-checkpoint witness sees settled=false: 1 red / 7 skipped; 2.84 s; no PostgreSQL started |
+| Skip server cleanup | Injected partial-start, primary/cleanup aggregation and normal-close controls fail: 3 red / 1 passed; 1.61 s; no PostgreSQL started |
+
+The forced-commit probe mutates the test's real transaction-control seam, **not the
+PostgreSQL rollback engine**. Unlike the earlier replay retained below, it has no unhandled
+forbidden-rating rejection: the competing promise is now owned and settled even when the
+rollback assertion fails. The new block probe attacks production lock ordering, rather
+than relying only on the earlier eligibility-decision mutation.
+
+Final restored checkpoint, including the stronger fixture: **2 files / 12 tests passed,
+23.55 s**, with no skipped cases or unhandled-error section. Runtime services and harness
+were verified unchanged from the corrected author source. Each real test process closed
+its own harness successfully; no machine-wide temporary-directory cleanup claim is made,
+and no unidentified directory or another worktree's process was removed.
+
+## Remaining gate, not a code finding
+
+The owner must still decide whether `test:release` intentionally requires the real local
+PostgreSQL project or whether `test:concurrency` is a separate explicit release step.
+Both script/config interpretations remain unchanged in this review. **No full release
+suite ran for the consent correction** while that policy and the assembled-feature
+checkpoint remain unsettled; the focused results are not advertised as its release gate.
+The previously completed CV-187 full gate is separate and failed its own two findings.
+
+Next owner: **owner — Medium**, confirm the release-lane policy; **Claude OG — High**,
+fold this reviewer fixture and assemble the independently accepted consent correction
+on the settled feature line, regenerate its migration offline as 0021, and own the single
+designated assembled-feature release gate once its scope/policy is settled. CV-187 remains
+with Codex Third for its two corrections and cannot be included as accepted work.
+Build 18 approval and owner release clearance still block `main`, deployment and production
+database work. The historical checkpoint below records why this correction was required;
+it does not override the current disposition.
+
+## Previous checkpoint and original findings — retained history
 
 Status: **changes required; independent execution completed after owner install approval**.
 Reviewer: Codex New, High, 2026-09-14. Dispatch read directly from current
