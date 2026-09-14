@@ -797,6 +797,21 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
       checkedInAt: new Date(anchor.getTime() - 4 * HOUR + 5 * 60_000).toISOString(),
       attendance: "present" as const,
     }));
+    /**
+     * **Item 10's settings on the seeded squad matches — owner, 2026-09-14: "I can't see any button to
+     * toggle".** These matches predated item 10 and carried no settings, so the demo treated them as
+     * legacy: no view toggle, no per-side thresholds, no sharing — only a match the owner created by
+     * hand showed any of it. Riverside keeps its lineup private on the home-viewer match (the toggle
+     * shows, disabled, with the reason) and shares on the away-viewer match (the toggle works).
+     */
+    const settings = (homeSharesLineup: boolean, awaySharesLineup: boolean) => ({
+      homeMinPlayers: 5, awayMinPlayers: 5, homeConfirmed: 0, awayConfirmed: 0,
+      homeSharesLineup, awaySharesLineup, revision: 0,
+    });
+    upcoming.squadMatchSettings = settings(true, false);
+    // Not yet accepted: the away squad chooses its own number when it answers.
+    incoming.squadMatchSettings = { ...settings(true, true), awayMinPlayers: null };
+    awayAccepted.squadMatchSettings = settings(true, true);
     state.matches.push(upcoming, incoming, awayAccepted, played);
   }
   const pendingPlayer = discoveryPlayers[0];

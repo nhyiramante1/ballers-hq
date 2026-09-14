@@ -71,6 +71,89 @@ export function projectedMarkerPoint(
   });
 }
 
+export type DrawnSegment = { x1: number; y1: number; x2: number; y2: number };
+export type DrawnStripe = { top: number; height: number; centreX: number; topWidth: number; bottomWidth: number };
+
+/**
+ * **The paint of the angled pitch, in pixels, from the players' own projection — owner 2026-09-14.**
+ *
+ * Pitch coordinates are `u` across (0–100 = touchline to touchline) and `v` in depth (0 = far goal
+ * line, 100 = near). Everything is pushed through `angledPoint`, the function the markers and drop
+ * bands already use, so the far goal line sits exactly where a striker's projection expects it.
+ * Proportions follow a 68 × 105 m pitch: boxes 40.3 × 16.5 m and 18.3 × 5.5 m, a 9.15 m circle.
+ */
+export function angledPitchDrawing(width: number, height: number): {
+  stripes: DrawnStripe[];
+  segments: DrawnSegment[];
+  spots: { x: number; y: number }[];
+} {
+  const at = (u: number, v: number) => {
+    const point = angledPoint({ xPercent: u, yPercent: v });
+    return { x: (point.xPercent / 100) * width, y: (point.yPercent / 100) * height };
+  };
+  const segment = (u1: number, v1: number, u2: number, v2: number): DrawnSegment => {
+    const a = at(u1, v1);
+    const b = at(u2, v2);
+    return { x1: a.x, y1: a.y, x2: b.x, y2: b.y };
+  };
+  const box = (halfWidthU: number, depthV: number, far: boolean): DrawnSegment[] => {
+    const edge = far ? 0 : 100;
+    const inner = far ? depthV : 100 - depthV;
+    return [
+      segment(50 - halfWidthU, edge, 50 - halfWidthU, inner),
+      segment(50 - halfWidthU, inner, 50 + halfWidthU, inner),
+      segment(50 + halfWidthU, inner, 50 + halfWidthU, edge),
+    ];
+  };
+
+  const STRIPES = 10;
+  const stripes = Array.from({ length: STRIPES }, (_, index) => {
+    const top = at(0, (index * 100) / STRIPES);
+    const topRight = at(100, (index * 100) / STRIPES);
+    const bottom = at(0, ((index + 1) * 100) / STRIPES);
+    const bottomRight = at(100, ((index + 1) * 100) / STRIPES);
+    return {
+      top: top.y,
+      height: Math.max(0, bottom.y - top.y),
+      centreX: width / 2,
+      topWidth: topRight.x - top.x,
+      bottomWidth: bottomRight.x - bottom.x,
+    };
+  });
+
+  const PENALTY_HALF_U = (40.3 / 68) * 50;
+  const PENALTY_DEPTH_V = (16.5 / 105) * 100;
+  const GOAL_HALF_U = (18.3 / 68) * 50;
+  const GOAL_DEPTH_V = (5.5 / 105) * 100;
+  const CIRCLE_U = (9.15 / 68) * 100;
+  const CIRCLE_V = (9.15 / 105) * 100;
+  const circle = Array.from({ length: 32 }, (_, index) => {
+    const from = (index / 32) * Math.PI * 2;
+    const to = ((index + 1) / 32) * Math.PI * 2;
+    return segment(
+      50 + CIRCLE_U * Math.cos(from), 50 + CIRCLE_V * Math.sin(from),
+      50 + CIRCLE_U * Math.cos(to), 50 + CIRCLE_V * Math.sin(to),
+    );
+  });
+
+  return {
+    stripes,
+    segments: [
+      segment(0, 0, 100, 0),
+      segment(100, 0, 100, 100),
+      segment(100, 100, 0, 100),
+      segment(0, 100, 0, 0),
+      segment(0, 50, 100, 50),
+      ...box(PENALTY_HALF_U, PENALTY_DEPTH_V, true),
+      ...box(GOAL_HALF_U, GOAL_DEPTH_V, true),
+      ...box(PENALTY_HALF_U, PENALTY_DEPTH_V, false),
+      ...box(GOAL_HALF_U, GOAL_DEPTH_V, false),
+      ...circle,
+    ],
+    spots: [at(50, 50), at(50, (11 / 105) * 100), at(50, 100 - (11 / 105) * 100)],
+  };
+}
+
 export type FlatBand = { topPercent: number; heightPercent: number };
 export type AngledBand = {
   topPercent: number;

@@ -135,10 +135,14 @@ describe('the lineup view toggle on the real match screen', () => {
     });
   });
 
+  /**
+   * **Shown, but disabled, against a private opponent — owner 2026-09-14.** A hidden control read as
+   * a missing feature; a disabled one still never offers the view the server will not serve.
+   */
   it('never offers a private opponent view to the home reader, in either mode', async () => {
     const base = await squadMatch();
     for (const mode of ['both', 'ours'] as const) {
-      expect(render(withView(base, base.squad.id, false, mode))).toBeUndefined();
+      expect(render(withView(base, base.squad.id, false, mode))?.disabled).toBe(true);
     }
   });
 });

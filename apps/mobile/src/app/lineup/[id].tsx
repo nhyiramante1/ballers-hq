@@ -19,7 +19,7 @@ import { Screen } from '@/components/ui/screen';
 import { Radius, Spacing } from '@/constants/theme';
 import { useMatch } from '@/hooks/use-match';
 import { angledBand, projectedMarkerPoint } from '@/view-models/angled-pitch';
-import { editablePlayers, editableTeams } from '@/view-models/lineup-view';
+import { editablePlayers, editableTeams, viewedSquadId } from '@/view-models/lineup-view';
 import { lineupEditorLabel } from '@/lib/lineup-label';
 import { useTheme } from '@/hooks/use-theme';
 import { loadFailureMessage } from '@/view-models/load-failure';
@@ -467,7 +467,13 @@ export default function LineupEditorScreen() {
         </ThemedText>
       )}
       <ThemedText themeColor="textSecondary">
-        {complete
+        {eligible.length === 0
+          /*
+            **Nobody to place is a state, not a zero — owner, 2026-09-14.** "0 left" above an empty
+            player list read as a broken screen. Only confirmed players can be placed, so say that.
+          */
+          ? 'None of your players have confirmed yet. Players appear here to place once they are in.'
+          : complete
           ? 'Press and hold a player, then drag left or right within a pitch zone or team section to set their order. Tapping a section appends.'
           : angled
             /*
@@ -488,7 +494,12 @@ export default function LineupEditorScreen() {
             <View key={team} style={styles.colourRow}>
               <View style={styles.colourLabel}>
                 <View style={[styles.teamSwatch, { backgroundColor: TEAM_COLOUR_STYLE[selected].jersey, borderColor: TEAM_COLOUR_STYLE[selected].border }]} />
-                <ThemedText type="smallBold">Team {team === 'a' ? '1' : '2'} · {TEAM_COLOUR_STYLE[selected].label}</ThemedText>
+                {/* A squad match names the squad; "Team 2" meant nothing to the away side (owner, 2026-09-14). */}
+                <ThemedText type="smallBold">
+                  {angled && match.awaySquad
+                    ? (viewedSquadId(match, viewerId) === match.squad.id ? match.squad.name : match.awaySquad.name)
+                    : `Team ${team === 'a' ? '1' : '2'}`} · {TEAM_COLOUR_STYLE[selected].label}
+                </ThemedText>
               </View>
               <View style={styles.colourOptions}>
                 {TEAM_COLOUR_OPTIONS.map((option) => {

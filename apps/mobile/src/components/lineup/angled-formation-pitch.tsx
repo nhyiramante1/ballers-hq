@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { LineupMarkerContent, markerLabel } from '@/components/lineup/marker-content';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
+import { AngledPitchSurface } from '@/components/lineup/angled-pitch-surface';
 import { angledPoint, ownHalfAcrossPitch } from '@/view-models/angled-pitch';
 
 /**
@@ -56,17 +57,12 @@ export function AngledFormationPitch({
   return (
     <View accessibilityLabel={`${squadName} lineup, opponent hidden`}>
       <View style={styles.frame}>
-        {/* The surface, and only the surface, is angled. */}
-        <View style={styles.turfWrapper}>
-          <View style={styles.turf}>
-            <View style={styles.outerLine} />
-            <View style={styles.halfway} />
-            <View style={styles.centreCircle} />
-            <View style={styles.farBox} />
-            <View style={styles.nearBox} />
-          </View>
-        </View>
-
+        {/*
+          **Drawn from the markers' own projection, shared with the editor — owner 2026-09-14.** A
+          CSS-tilted turf disagreed with `angledPoint`, so players stood off the painted pitch.
+        */}
+        <View style={styles.stage}>
+        <AngledPitchSurface />
         {assigned.map((player, index) => {
           const flat = lineupMarkerCoordinates(markers[index] as LineupMarker, markers);
           // The shared geometry keeps a team inside its own half; here there is no other half.
@@ -100,6 +96,7 @@ export function AngledFormationPitch({
             </View>
           );
         })}
+        </View>
       </View>
       {/*
         Outside the pitch, not floating over it. Inside, the keeper — who stands nearest the
@@ -120,78 +117,16 @@ export function AngledFormationPitch({
   );
 }
 
-const PITCH = '#14361f';
-const LINE = 'rgba(255, 255, 255, 0.35)';
-
 const styles = StyleSheet.create({
   frame: {
     width: '100%',
-    aspectRatio: 1.25,
+    aspectRatio: 1.1,
     position: 'relative',
     overflow: 'hidden',
     borderRadius: Radius.md,
-    backgroundColor: PITCH,
+    backgroundColor: '#123a22',
   },
-  turfWrapper: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    top: 0,
-    bottom: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  turf: {
-    width: '74%',
-    height: '150%',
-    backgroundColor: PITCH,
-    transform: [{ perspective: 900 }, { rotateX: '52deg' }],
-  },
-  outerLine: {
-    position: 'absolute',
-    left: 12,
-    right: 12,
-    top: 12,
-    bottom: 12,
-    borderWidth: 2,
-    borderColor: LINE,
-  },
-  halfway: {
-    position: 'absolute',
-    left: 12,
-    right: 12,
-    top: '50%',
-    height: 2,
-    backgroundColor: LINE,
-  },
-  centreCircle: {
-    position: 'absolute',
-    left: '35%',
-    right: '35%',
-    top: '38%',
-    height: '24%',
-    borderWidth: 2,
-    borderColor: LINE,
-    borderRadius: 999,
-  },
-  farBox: {
-    position: 'absolute',
-    left: '28%',
-    right: '28%',
-    top: 12,
-    height: '16%',
-    borderWidth: 2,
-    borderColor: LINE,
-  },
-  nearBox: {
-    position: 'absolute',
-    left: '28%',
-    right: '28%',
-    bottom: 12,
-    height: '16%',
-    borderWidth: 2,
-    borderColor: LINE,
-  },
+  stage: { position: 'absolute', top: '7%', bottom: '5%', left: '3%', right: '3%' },
   marker: { position: 'absolute', width: 72, height: 50 },
   caption: { paddingTop: Spacing.two },
 });

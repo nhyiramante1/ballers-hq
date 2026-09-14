@@ -22,7 +22,7 @@ import { StatusPill } from '@/components/ui/status-pill';
 import { Spacing } from '@/constants/theme';
 import { MatchupStrip } from '@/components/match/matchup-strip';
 import { invitationBanner, invitationBannerApplies, invitationSide } from '@/view-models/invitation-banner';
-import { canChooseLineupView, lineupView, ownSidePlayers, viewedSquadId } from '@/view-models/lineup-view';
+import { lineupView, lineupViewToggle, ownSidePlayers, viewedSquadId } from '@/view-models/lineup-view';
 import { venueNeedsSaying } from '@/view-models/match-title';
 import { useMatch } from '@/hooks/use-match';
 import { useBlockedIds } from '@/hooks/use-blocked-ids';
@@ -337,7 +337,7 @@ export default function MatchDetailScreen() {
           viewer. When the other squad keeps its lineup private the server redacts it, and a
           "show both" control would promise a view the server will not serve.
         */}
-        {canChooseLineupView(match) && (
+        {lineupViewToggle(match).kind !== 'hidden' && (
           <View style={styles.viewChoice}>
             {/*
               **The saved choice, not the drawing.** The label read what the pitch shows, and the
@@ -348,7 +348,7 @@ export default function MatchDetailScreen() {
             <ActionButton
               label={(match.viewer.lineupView?.mode ?? 'both') === 'ours' ? 'Show both squads' : 'Show only ours'}
               tone="secondary"
-              disabled={pending}
+              disabled={pending || lineupViewToggle(match).kind === 'unavailable'}
               onPress={() => {
                 void setLineupView({
                   mode: (match.viewer.lineupView?.mode ?? 'both') === 'ours' ? 'both' : 'ours',
@@ -357,6 +357,12 @@ export default function MatchDetailScreen() {
                 });
               }}
             />
+            {(() => {
+              const toggle = lineupViewToggle(match);
+              return toggle.kind === 'unavailable'
+                ? <ThemedText type="small" themeColor="textSecondary">{toggle.reason}</ThemedText>
+                : null;
+            })()}
           </View>
         )}
         {lineupView(match, viewerId) === 'own-side-only' ? (

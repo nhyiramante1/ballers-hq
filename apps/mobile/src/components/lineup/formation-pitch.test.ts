@@ -94,7 +94,11 @@ describe('FormationPitch editing layers', () => {
       overlay,
       playerInteraction: () => interaction,
     }) as ReactElement<{ children: ReactElement[] }>;
-    const children = Children.toArray(output.props.children) as ReactElement<{
+    // Surface, overlay and markers share one stage so the angled pitch and its markers agree.
+    const stage = (Children.toArray(output.props.children) as ReactElement<{ children: ReactElement[] }>[])
+      .find((child) => Children.toArray(child.props.children).some((inner) =>
+        (inner as ReactElement<{ testID?: string }>).props?.testID === 'zone-overlay'));
+    const children = Children.toArray(stage?.props.children) as ReactElement<{
       testID?: string;
       player?: MatchPlayer;
       interaction?: PlayerMarkerInteraction;
