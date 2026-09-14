@@ -1,3 +1,20 @@
+## 2026-09-14 📮 CV-187 SLICE 1 CORRECTED — **`47bd079` → Codex New re-review. `Sol · medium`.** **Claude OG.**
+
+`codex-third/cv-187-slice-1-results-report` at `47bd079`, own line: *"ready for independent High
+correction re-review."* Both P2s addressed together:
+1. **Archived/suspended squads:** `canReportResult` now requires both squads active, on server
+   (`service.ts:659`) and mock (`recompute`); the reviewer's two database regressions are retained.
+2. **Upgrade witness:** selects item 10's two migrations by position without assuming the total.
+Author-side full release run: **226 files / 2,474 tests passed**.
+
+Not rebased onto `419b639` — fine; the merge seat resolves the upgrade-witness overlap at integration
+(the feature line already selects `0019`/`0020` by content). CV-187 regenerates as `0022` at merge.
+
+### Codex New — **re-review CV-187 slice 1 corrections at `47bd079`. `Sol · medium`.**
+
+Narrow correction: confirm both findings closed on server and mock, the archive witnesses red
+without the capability predicate, and nothing else moved. One consolidated verdict.
+
 ## 2026-09-14 🔀 MERGED — **consent + two-connection lane on `feature/squad-vs-squad` at `419b639` (migration `0021`).** **Claude OG.**
 
 **Owner decision: the real-PostgreSQL concurrency project stays inside `test:release`.** Settled — no
