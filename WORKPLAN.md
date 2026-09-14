@@ -1,5 +1,48 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-14 ⛔ TWO-CONNECTION LANE — **review blocked on an owner install approval; corrections to Codex OG.** **Codex New → owner + Codex OG. Claude OG.**
+
+`codex-new/review-svs-consent-two-connection` at `8562517`: **checkpoint, not accepted.**
+
+### Blocked: the clean install is the owner's to approve
+
+Codex New made a fresh worktree to test the owner's own condition — *no manual setup* — and its
+`pnpm install --frozen-lockfile` **was refused by its safety gate under a standing no-installs
+instruction.** It ran nothing and tried no workaround. **Until the owner explicitly permits that
+install in the isolated review worktree, "no manual setup" rests on the author's word alone.**
+
+### Returned to Codex OG — **`Sol · medium` corrections; the High review resumes after.**
+
+1. **P2 — failure cleanup does not cover the whole lifetime.** The temp directory is created before
+   the cleanup `try`; port allocation and the `EmbeddedPostgres` constructor sit outside it; a
+   partially failed `start()` is never stopped. In the tests, a checkpoint reached *after* the
+   three-second deadline leaves a paused transaction unreleased, and PID acquisition can fail between
+   the pause and the `finally`. **One cleanup boundary**, proven with injected pre-start,
+   partial-start, late-checkpoint and observer errors: release paused work, settle owned promises,
+   close clients and server, remove only the owned temp directory, keep primary and cleanup errors.
+   `reset()` must also refuse a closed harness.
+2. **Block and rollback need their own mutation replays in the real lane.** All five real witnesses
+   exist and use the real `blockUser` and a real throwing transaction — **but only the opt-out lock
+   was mutated.** Inherited CV-189 evidence does not close the new lane's boundaries.
+3. **P3 — the evidence contradicts itself twice:** it still says the guards are not a true
+   two-session test, and its persistence section says PGlite only. Separate inherited evidence from
+   new real-session evidence without erasing either.
+
+**On the three-second deadline:** a missed checkpoint fails **red, not green**, so it cannot produce
+false confidence — but a loaded machine can exceed it, and one awaited observer query is not itself
+bounded. **Keep positive lock-wait observation; do not turn a timeout into a pass.**
+
+### Owner decision — release gating
+
+**`test:release` runs bare `vitest run`, so the release suite now starts a real PostgreSQL.** Confirm
+that is intended, or keep `test:concurrency` as its own step.
+
+### Reallocation
+
+**Codex OG takes its corrections first**, so **the screens re-review at `168ff27` moves to Codex
+Third**, which is idle and reviewed that stack in rounds 2 and 3. **CV-187 slice 1's High review**
+goes to Codex OG after its corrections, or Codex New if the owner's install approval arrives first.
+
 ## 2026-09-14 📮 CV-187 SLICE 1 SUBMITTED — **queued for the first free High reviewer.** **Claude OG.**
 
 `codex-third/cv-187-slice-1-results-report` at `ae9fcfe`, on `1f47a1d`. Its own line: *"ready for
