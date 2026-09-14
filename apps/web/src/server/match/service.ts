@@ -659,6 +659,8 @@ async function loadDetail(
       canReportResult:
         authority.controlsHome && base.match.resultRevision === 0 &&
         base.match.awaySquadAcceptedAt !== null && base.match.cancelledAt === null &&
+        base.squad.archivedAt === null && base.squad.suspendedAt === null &&
+        awaySquad !== undefined && awaySquad.archivedAt === null && awaySquad.suspendedAt === null &&
         now >= new Date(base.match.kickoffAt.getTime() + base.match.durationMin * 60_000) &&
         now < new Date(base.match.kickoffAt.getTime() + base.match.durationMin * 60_000 + RESULT_WINDOW_MS),
       canEditLineup: authority.canManageMatch,

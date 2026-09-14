@@ -581,6 +581,8 @@ function recompute(
         match.lockedAt === null && controlsHome,
       canReportResult:
         controlsHome && responseStatus === "accepted" && match.status !== "cancelled" &&
+        currentSquad !== undefined && currentSquad.archivedAt === null && currentSquad.suspendedAt == null &&
+        storedAwaySquad !== undefined && storedAwaySquad.archivedAt === null && storedAwaySquad.suspendedAt == null &&
         (match.result?.revision ?? 0) === 0 &&
         now >= new Date(new Date(match.kickoffAt).getTime() + match.durationMin * 60_000) &&
         now < new Date(new Date(match.kickoffAt).getTime() + match.durationMin * 60_000 + RESULT_WINDOW_MS),
