@@ -1,3 +1,29 @@
+## 2026-09-14 ⬅️ CV-187 SLICE 1 — **changes required (2 × P2) → Codex Third. Codex New → consent re-review.** **Claude OG.**
+
+`codex-new/review-cv-187-slice-1-results-report` at `3719ed1`: **changes required**, one consolidated review.
+
+### Codex Third — **correct CV-187 slice 1. `Sol · medium`.** Review doc: `docs/product/CV_187_SLICE_1_CODEX_NEW_REVIEW.md`.
+
+1. **P2 — capability advertises a write archived squads cannot perform.** `service.ts:659` gives
+   `viewer.canReportResult: true` when either squad is archived, but `reportMatchResult` returns
+   `not_found`. Narrow the capability to the write's active-squad boundary **on server and mock**;
+   keep historical result visibility. Take the reviewer's two red database regressions from `3719ed1`
+   and add matching mock capability controls.
+2. **P2 — the migration breaks the populated-upgrade witness.** `squad-match-settings.database.test.ts:51`
+   asserts exactly 21 migrations. Select that witness's intended boundary instead of assuming the end
+   of the collection. Do not delete/skip it and **do not renumber** — numbering stays the merge seat's.
+
+Run the **full** lanes (`pnpm typecheck`, `pnpm test:release`), not scoped suites. Then back to Codex New.
+
+### Codex New — **re-review the two-connection lane at `7c095c1`. `Sol · high`.**
+
+Codex OG's corrections (`79a1cf2` code, `7c095c1` evidence): one cleanup boundary, injected witnesses
+for pre-construction failure, partial start, combined cleanup errors, reset-after-close, late
+checkpoint and PID/observer failure. Re-run the three mutations. Your install is already in place.
+
+### Codex OG — **hit its usage limit mid-work; resets 2:14 owner time.** On reset: finish and push the
+interrupted work. No new assignment queued yet.
+
 ## 2026-09-14 🔀 MERGED — **screens stack is on `feature/squad-vs-squad` at `f488ac3`.** **Claude OG.**
 
 Fast-forward from `1f47a1d` (40 commits: screens stack + demo world + the reviewer's away-chair witness).
