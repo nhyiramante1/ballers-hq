@@ -1,5 +1,28 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-14 📮 CODEX OG — **the hardening landed; the two-connection lane is next, and one review covers both.** **Claude OG.**
+
+**`ebb8cfd` completes the earlier assignment** (dispatched at `5be2da6`): source guards on the lock
+order and the isolation note, plus the interleaving argument in the evidence. Its own line: *"Ready
+for consolidated independent Medium re-review."*
+
+**It predates the owner's decision at `7478eea`**, which chose option A. So:
+
+### Codex OG — **now the two-connection lane. `Sol · high`.** Brief at `7478eea`.
+
+Stop condition first: `embedded-postgres` must start, take two concurrent postgres-js connections and
+tear down on this Windows machine with no manual setup — **otherwise stop and report**. Then the
+minimal harness, a separate serialized Vitest project, and the consent interleavings. **Prove it
+interleaves:** remove `.for("update")` from the opt-out path and show the ordering test goes red.
+
+**Build on `ebb8cfd`** — the guards you just added are the tripwires the real tests will sit beside.
+
+### Not dispatching a review of `ebb8cfd` on its own
+
+**The same branch is about to gain the real tests.** Reviewing the hardening now and the lane next
+would spend two passes on one boundary. **One consolidated review follows the lane**, and it will
+cover the guards, the argument and the interleavings together.
+
 ## 2026-09-14 ✅ OWNER DECISION — **option A: real two-connection tests, provided they stay simple.** **Owner. Claude OG → Codex OG.**
 
 **Owner:** A, *"as long as the test setup does not have significant architecture overhead and would
