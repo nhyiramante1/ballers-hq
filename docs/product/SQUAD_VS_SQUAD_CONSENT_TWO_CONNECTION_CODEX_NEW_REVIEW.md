@@ -31,8 +31,12 @@ the OS temp directory with the owned `campus-ball-postgres-` prefix. After await
 close, filesystem access rejected with ENOENT; client acquisition rejected as
 closed; repeated close succeeded. **1 diagnostic passed, 15.19s**. The diagnostic
 file was removed before publication; it did not add lasting lane membership.
-No matching temp directories remained after these runs. This proves normal
-teardown, not the injected failure paths already returned to OG.
+The directory sweep after restored validation found no matching temp directories.
+A later pre-publication sweep found `campus-ball-postgres-80ZEF2`, last modified
+after the diagnostic. Its ownership was not established and it was left untouched;
+no machine-wide cluster-cleanup claim is made. The diagnostic's own exact directory
+was verified absent. This proves normal teardown, not the injected failure paths
+already returned to OG.
 
 ### Independently replayed mutations on the submitted source
 
