@@ -107,6 +107,8 @@ export const myProfileSchema = playerSummarySchema.extend({
   lineupViewMode: z.preprocess(value => value === undefined ? "both" : value, z.enum(["both", "ours"]).optional()),
   lineupViewRevision: z.number().int().nonnegative().optional(),
   matchNotificationsEnabled: z.boolean(),
+  /** Private, global consent. Older servers are safely interpreted as opted out. */
+  allowCrossSquadRatings: z.boolean().default(false),
   /** Private account setting. Public player cards must not reveal it. */
   visibility: z.enum(PROFILE_VISIBILITY),
   /** Private first-run state. Never expose it on PlayerSummary or roster surfaces. */
@@ -158,6 +160,11 @@ export const matchPlayerSchema = z.object({
   jerseyNo: z.number().int().nullable().optional(),
   /** Ordered primary and secondary preferences; independent from the assigned lineup slot. */
   preferredPositions: z.array(z.enum(POSITION)).max(2).optional(),
+  /** Viewer-relative presentation capability; absence from an older payload means unavailable. */
+  showAsRatingCandidateToViewer: z.preprocess(
+    (value) => value === undefined ? false : value,
+    z.boolean().optional(),
+  ),
 }).refine((player) => (player.team === null) === (player.lineupSlot === null), {
   message: "Team and lineup slot must be assigned together",
 });
@@ -981,6 +988,7 @@ export const updateProfileInput = z.object({
   ).optional(),
   jerseyNo: z.number().int().min(1).max(99).nullable().optional(),
   matchNotificationsEnabled: z.boolean().optional(),
+  allowCrossSquadRatings: z.boolean().optional(),
   visibility: z.enum(PROFILE_VISIBILITY).optional(),
   /** A client may complete only the setup flow version it actually understands. */
   onboardingVersion: z.literal(CURRENT_ONBOARDING_VERSION).optional(),

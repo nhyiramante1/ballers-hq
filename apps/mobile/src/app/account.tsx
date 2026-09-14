@@ -74,6 +74,7 @@ export default function AccountScreen() {
   const [form, setForm] = useState<ProfileForm | null>(null);
   const [saving, setSaving] = useState(false);
   const [notificationSaving, setNotificationSaving] = useState(false);
+  const [crossSquadRatingSaving, setCrossSquadRatingSaving] = useState(false);
   const [visibilitySaving, setVisibilitySaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [blocks, setBlocks] = useState<UserBlock[]>([]);
@@ -94,7 +95,7 @@ export default function AccountScreen() {
    */
   const controls = accountControls({
     signingOut: pending,
-    saving: saving || notificationSaving || visibilitySaving,
+    saving: saving || notificationSaving || crossSquadRatingSaving || visibilitySaving,
     hasChanges: update !== null,
     errorCount: errors.length,
   });
@@ -109,7 +110,7 @@ export default function AccountScreen() {
   async function save() {
     // Guarded here as well as by `disabled`, because a disabled prop is a rendering
     // concern and this is the function that writes.
-    if (!update || saving || notificationSaving) return;
+    if (!update || saving || notificationSaving || crossSquadRatingSaving) return;
     setSaving(true);
     setError(null);
     try {
@@ -173,7 +174,7 @@ export default function AccountScreen() {
   }
 
   async function setMatchNotifications(enabled: boolean) {
-    if (!player || notificationSaving || visibilitySaving || saving || player.matchNotificationsEnabled === enabled) return;
+    if (!player || notificationSaving || crossSquadRatingSaving || visibilitySaving || saving || player.matchNotificationsEnabled === enabled) return;
     setNotificationSaving(true);
     setError(null);
     try {
@@ -189,9 +190,28 @@ export default function AccountScreen() {
     }
   }
 
+  async function setCrossSquadRatings(enabled: boolean) {
+    if (
+      !player || crossSquadRatingSaving || notificationSaving || visibilitySaving || saving ||
+      player.allowCrossSquadRatings === enabled
+    ) return;
+    setCrossSquadRatingSaving(true);
+    setError(null);
+    try {
+      setPlayer(await api.updateProfile({ allowCrossSquadRatings: enabled }));
+    } catch (cause) {
+      if (isSignedOut(cause)) { leaveToChoices(); return; }
+      setError(cause instanceof ApiClientError
+        ? cause.message
+        : 'Could not update cross-squad rating consent.');
+    } finally {
+      setCrossSquadRatingSaving(false);
+    }
+  }
+
   async function setProfileVisibility(isPublic: boolean) {
     const visibility = isPublic ? 'public' : 'private';
-    if (!player || visibilitySaving || notificationSaving || saving || player.visibility === visibility) return;
+    if (!player || visibilitySaving || notificationSaving || crossSquadRatingSaving || saving || player.visibility === visibility) return;
     setVisibilitySaving(true);
     setError(null);
     try {
@@ -320,10 +340,31 @@ export default function AccountScreen() {
             accessibilityLabel="Match notifications"
             accessibilityHint="Receive important match updates and kickoff reminders"
             value={player.matchNotificationsEnabled}
-            disabled={notificationSaving || visibilitySaving || saving || pending}
+            disabled={notificationSaving || crossSquadRatingSaving || visibilitySaving || saving || pending}
             onValueChange={(value) => void setMatchNotifications(value)}
             trackColor={{ false: theme.backgroundSelected, true: theme.primary }}
             thumbColor={player.matchNotificationsEnabled ? theme.onPrimary : theme.textSecondary}
+          />
+        </View>
+      )}
+
+      {player && (
+        <View style={[styles.notificationCard, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+          <View style={styles.notificationCopy}>
+            <ThemedText type="caption" themeColor="primary">CROSS-SQUAD RATINGS</ThemedText>
+            <ThemedText type="section">Let opponents rate me</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              Opponents' ratings count toward your player rating. Their names are shown with the other raters after the rating window closes.
+            </ThemedText>
+          </View>
+          <Switch
+            accessibilityLabel="Cross-squad ratings"
+            accessibilityHint="Let opponents submit ratings that count toward your player rating"
+            value={player.allowCrossSquadRatings}
+            disabled={crossSquadRatingSaving || notificationSaving || visibilitySaving || saving || pending}
+            onValueChange={(value) => void setCrossSquadRatings(value)}
+            trackColor={{ false: theme.backgroundSelected, true: theme.primary }}
+            thumbColor={player.allowCrossSquadRatings ? theme.onPrimary : theme.textSecondary}
           />
         </View>
       )}
@@ -341,7 +382,7 @@ export default function AccountScreen() {
             accessibilityLabel="Public profile"
             accessibilityHint="Let players outside your squads find and open your profile"
             value={player.visibility === 'public'}
-            disabled={visibilitySaving || notificationSaving || saving || pending}
+            disabled={visibilitySaving || notificationSaving || crossSquadRatingSaving || saving || pending}
             onValueChange={(value) => void setProfileVisibility(value)}
             trackColor={{ false: theme.backgroundSelected, true: theme.primary }}
             thumbColor={player.visibility === 'public' ? theme.onPrimary : theme.textSecondary}

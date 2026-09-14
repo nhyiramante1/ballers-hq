@@ -69,6 +69,7 @@ import {
   engineScoreToRatingStars,
   ratingStarsToEngineScore,
   receivedRatingResult,
+  showAsRatingCandidateToViewer,
 } from "../rating";
 import { LEGACY_SQUAD_HANDLE, normalizeSquadHandle, resolveSquadLineupContext,
   projectSquadMatchDetail, mergeAutomaticSquadAssignments, squadThresholdsSatisfied,
@@ -827,6 +828,12 @@ export function createMockApi(
       squadId === match.awaySquad.id && controlledSideIds(match).includes(match.awaySquad.id);
   }
 
+  function hasActiveProfileAccount(userId: string | null): userId is string {
+    return userId !== null &&
+      !state.deletedUserIds.includes(userId) &&
+      state.players.some((player) => player.id === userId);
+  }
+
   function contextForCurrentViewer(match: MatchDetail, operation: "read" | "write" | "preference", requestedSquadId?: string) {
     if (!match.awaySquad) {
       if (requestedSquadId !== undefined) throw new ApiClientError("forbidden", "No squad-match side is available");
@@ -854,10 +861,41 @@ export function createMockApi(
     const account = state.players.find(player => player.id === state.currentUserId);
     const override = state.lineupPreferences?.find(row => row.userId === state.currentUserId &&
       row.matchId === match.id && row.squadId === context.viewerSquadId);
-    const players = match.players.filter((player) => {
+    const visiblePlayers = match.players.filter((player) => {
       if (player.source !== "web_guest" || player.isVerified) return true;
       const squadId = canonical.awaySquad ? player.squadId ?? canonical.squad.id : null;
       return controlsPlayerSide(canonical, squadId);
+    });
+    const viewer = match.players.find((player) => player.userId === state.currentUserId);
+    const activeViewer = viewer && hasActiveProfileAccount(state.currentUserId)
+      ? viewer
+      : viewer ? { ...viewer, userId: null } : null;
+    const windowOpen = match.status === "completed" &&
+      settingsRatingWindowIsOpen(match, state.now, state.ratingsRevealedAt) &&
+      viewer?.checkedInAt !== null && viewer !== undefined;
+    const players = visiblePlayers.map((player) => {
+      const profile = state.players.find((candidate) => candidate.id === player.userId);
+      const activeCandidate = hasActiveProfileAccount(player.userId)
+        ? player
+        : { ...player, userId: null };
+      const blocked = player.userId !== null && (
+        blockedUsers.some((block) => block.blockedUserId === player.userId) ||
+        blockedByUsers.has(player.userId)
+      );
+      return {
+        ...player,
+        showAsRatingCandidateToViewer: showAsRatingCandidateToViewer(
+          activeViewer,
+          activeCandidate,
+          {
+            windowOpen,
+            blocked,
+            homeSquadId: match.squad.id,
+            awaySquadId: match.awaySquad?.id ?? null,
+            rateeAllowsCrossSquadRatings: profile?.allowCrossSquadRatings ?? false,
+          },
+        ),
+      };
     });
     const detail = copy({
       ...match,
@@ -899,7 +937,8 @@ export function createMockApi(
     if (!player) throw new ApiClientError("unauthorized", "No signed-in player");
     const { history: _history, ...summaryPlayer } = player;
     return copy({ ...summaryPlayer, supportsSquadMatchSettings: true,
-      lineupViewMode: player.lineupViewMode ?? "both", lineupViewRevision: player.lineupViewRevision ?? 0 });
+      lineupViewMode: player.lineupViewMode ?? "both", lineupViewRevision: player.lineupViewRevision ?? 0,
+      allowCrossSquadRatings: player.allowCrossSquadRatings ?? false });
   }
 
   function generatedLineup(match: MatchDetail): SaveLineupInput["assignments"] {
@@ -2097,10 +2136,20 @@ export function createMockApi(
         blockedUsers.some((block) => block.blockedUserId === ratee.userId) ||
         blockedByUsers.has(ratee.userId)
       );
-      const allowed = canRate(rater, ratee, {
-        windowOpen: status === "completed",
-        blocked,
-      });
+      const accountBacked = hasActiveProfileAccount(state.currentUserId) &&
+        hasActiveProfileAccount(ratee.userId);
+      const rateeProfile = state.players.find((player) => player.id === ratee.userId);
+      const allowed = canRate(
+        accountBacked ? rater : { ...rater, userId: null },
+        accountBacked ? ratee : { ...ratee, userId: null },
+        {
+          windowOpen: status === "completed",
+          blocked,
+          homeSquadId: match.squad.id,
+          awaySquadId: match.awaySquad?.id ?? null,
+          rateeAllowsCrossSquadRatings: rateeProfile?.allowCrossSquadRatings ?? false,
+        },
+      );
       if (!allowed) {
         if (ratee.userId === null || ratee.checkedInAt === null) {
           throw new ApiClientError("forbidden", "Only a checked-in member may be rated");
@@ -2109,12 +2158,6 @@ export function createMockApi(
           throw new ApiClientError("forbidden", "You cannot rate yourself");
         }
         throw new ApiClientError("forbidden", "This interaction is not available");
-      }
-      if (
-        match.awaySquad &&
-        (rater.squadId == null || ratee.squadId == null || rater.squadId !== ratee.squadId)
-      ) {
-        throw new ApiClientError("forbidden", "Squad match ratings stay within the player's persisted side");
       }
       const rateeId = ratee.userId;
       if (!rateeId) throw new Error("Rating eligibility admitted an accountless player");
@@ -2206,6 +2249,9 @@ export function createMockApi(
       if (update.matchNotificationsEnabled !== undefined) {
         player.matchNotificationsEnabled = update.matchNotificationsEnabled;
       }
+      if (update.allowCrossSquadRatings !== undefined) {
+        player.allowCrossSquadRatings = update.allowCrossSquadRatings;
+      }
       if (update.visibility !== undefined) player.visibility = update.visibility;
       if (update.onboardingVersion !== undefined) {
         player.onboardingVersion = update.onboardingVersion;
@@ -2294,6 +2340,7 @@ export function createMockApi(
       const {
         history: _history,
         matchNotificationsEnabled: _matchNotificationsEnabled,
+        allowCrossSquadRatings: _allowCrossSquadRatings,
         visibility: _visibility,
         onboardingVersion: _onboardingVersion,
         lineupViewMode: _lineupViewMode,
@@ -2325,6 +2372,7 @@ export function createMockApi(
           .map(({
             history: _history,
             matchNotificationsEnabled: _preference,
+            allowCrossSquadRatings: _ratingPreference,
             visibility: _visibility,
             onboardingVersion: _onboardingVersion,
             lineupViewMode: _lineupViewMode,
@@ -2339,6 +2387,7 @@ export function createMockApi(
         .map(({
           history: _history,
           matchNotificationsEnabled: _preference,
+          allowCrossSquadRatings: _ratingPreference,
           visibility: _visibility,
           onboardingVersion: _onboardingVersion,
           lineupViewMode: _lineupViewMode,

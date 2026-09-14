@@ -75,6 +75,13 @@ export async function submitRating(
     now?: Date;
   },
 ): Promise<RatingSubmission> {
+  /**
+   * Isolation assumption: neither this transaction nor the repository connection overrides
+   * PostgreSQL's default READ COMMITTED level. After a conflicting profile lock is released, the
+   * separate consent SELECT below therefore sees the other transaction's committed opt-out. Under
+   * REPEATABLE READ the waiter can instead abort with 40001, which the intentionally deadlock-only
+   * retry wrapper does not handle; changing isolation requires revisiting this boundary.
+   */
   return retryPostgresDeadlock(() => db.transaction(async (tx) => {
     // An explicit test clock is stable by contract. Production time is sampled again for every
     // transaction attempt so a deadlock retry cannot decide against a stale rating deadline.
@@ -82,6 +89,7 @@ export async function submitRating(
     const loaded = await loadMatchForUpdate(tx, args.matchId);
     const [match] = await tx.select({
       ratingsRevealAt: matches.ratingsRevealAt,
+      homeSquadId: matches.squadId,
       awaySquadId: matches.awaySquadId,
     }).from(matches).where(eq(matches.id, args.matchId));
     if (!match) throw new ApiError("not_found", "Match not found");
@@ -95,13 +103,13 @@ export async function submitRating(
       eq(matchPlayers.matchId, args.matchId),
       eq(matchPlayers.userId, args.raterId),
     ));
-    const windowOpen = Boolean(rater && ratingWindowIsOpen({
+    const initialWindowOpen = Boolean(rater && ratingWindowIsOpen({
       status,
       ratingsRevealAt: match.ratingsRevealAt,
       checkedInAt: rater?.checkedInAt ?? null,
       now,
     }));
-    if (!rater || !windowOpen) {
+    if (!rater || !initialWindowOpen) {
       throw new ApiError("rsvp_closed", "The rating window is not open");
     }
 
@@ -116,19 +124,50 @@ export async function submitRating(
     ));
     if (!ratee) throw new ApiError("not_found", "Player not found");
     let accountBacked = false;
+    let rateeAllowsCrossSquadRatings = false;
     if (ratee.userId !== null && ratee.userId !== args.raterId) {
       const lockedProfiles = await lockRatingInteraction(tx, args.raterId, ratee.userId);
       if (lockedProfiles.size === 2) {
         const accountRows = await tx.select({ userId: accounts.userId }).from(accounts)
           .where(inArray(accounts.userId, [args.raterId, ratee.userId]));
         accountBacked = new Set(accountRows.map((row) => row.userId)).size === 2;
+        // This stays a separate post-lock statement: at READ COMMITTED it observes an opt-out that
+        // committed while this transaction waited for the ratee's profile row.
+        const [rateePreference] = await tx.select({
+          allowCrossSquadRatings: profiles.allowCrossSquadRatings,
+        }).from(profiles).where(eq(profiles.userId, ratee.userId));
+        rateeAllowsCrossSquadRatings = rateePreference?.allowCrossSquadRatings ?? false;
       }
     }
     const blocked = ratee.userId !== null && ratee.userId !== args.raterId &&
       await usersBlockEachOther(tx, args.raterId, ratee.userId);
+    // A production request may have waited on either participant profile. Explicit test clocks
+    // remain stable, while wall time is sampled again at the authoritative decision boundary.
+    const eligibilityNow = args.now ?? new Date();
+    const eligibilityStatus = deriveStatus(
+      loaded.facts,
+      loaded.players,
+      loaded.roles,
+      eligibilityNow,
+    );
+    const windowOpen = ratingWindowIsOpen({
+      status: eligibilityStatus,
+      ratingsRevealAt: match.ratingsRevealAt,
+      checkedInAt: rater.checkedInAt,
+      now: eligibilityNow,
+    });
+    if (!windowOpen) {
+      throw new ApiError("rsvp_closed", "The rating window is not open");
+    }
     const eligibleRater = accountBacked ? rater : { ...rater, userId: null };
     const eligibleRatee = accountBacked ? ratee : { ...ratee, userId: null };
-    if (!canRate(eligibleRater, eligibleRatee, { windowOpen, blocked })) {
+    if (!canRate(eligibleRater, eligibleRatee, {
+      windowOpen,
+      blocked,
+      homeSquadId: match.homeSquadId,
+      awaySquadId: match.awaySquadId,
+      rateeAllowsCrossSquadRatings,
+    })) {
       // Existing clients keep useful local explanations while a block stays deliberately generic.
       if (!ratee.userId || ratee.checkedInAt === null) {
         throw new ApiError("forbidden", "Only a checked-in member may be rated");
@@ -137,12 +176,6 @@ export async function submitRating(
         throw new ApiError("forbidden", "You cannot rate yourself");
       }
       throw new ApiError("forbidden", "This interaction is not available");
-    }
-    if (
-      match.awaySquadId !== null &&
-      (rater.squadId === null || ratee.squadId === null || rater.squadId !== ratee.squadId)
-    ) {
-      throw new ApiError("forbidden", "Squad match ratings stay within the player's persisted side");
     }
     const rateeId = ratee.userId;
     if (!rateeId) throw new Error("Rating eligibility admitted an accountless player");

@@ -86,9 +86,24 @@ export function rateableTeammates(
   viewerUserId: string | null,
 ): MatchPlayer[] {
   return detail.players.filter((player) =>
+    player.showAsRatingCandidateToViewer === true &&
     player.checkedInAt !== null &&
     player.userId !== null &&
     player.userId !== viewerUserId);
+}
+
+/** Empty copy without disclosing whether an opponent opted out or a block exists. */
+export function ratingEmptyNotice(
+  detail: MatchDetail,
+  viewerUserId: string | null,
+): string {
+  const anotherCheckedInAccount = detail.players.some((player) =>
+    player.checkedInAt !== null &&
+    player.userId !== null &&
+    player.userId !== viewerUserId);
+  return anotherCheckedInAccount
+    ? "No players are available to rate."
+    : "Nobody else checked in to this match.";
 }
 
 /**
@@ -266,31 +281,27 @@ export function rateableSquadGroups(
   }
 
   /**
-   * **Only the viewer's own side is rateable — Codex Third's P1.**
-   *
-   * The first version grouped the opposition below the viewer's squad and offered both as ordinary
-   * rating cards, which is what the owner asked for. **The server refuses it:**
-   * `"Squad match ratings stay within the player's persisted side"`, thrown whenever rater and
-   * ratee do not share a non-null `squadId`. So every opposition card was an action that could only
-   * come back `forbidden`, on a screen that looked entirely usable.
-   *
-   * **Cross-squad rating is a product and server change, not a grouping change**, and until it is
-   * made this screen must not advertise it. The grouping survives for the day it lands: the shape
-   * is already right, and only this filter would move.
+   * **The server decides who is rateable; this only groups them.** Cross-squad rating shipped with
+   * per-person consent, and the server projects `showAsRatingCandidateToViewer` from the same
+   * predicate its write enforces (side, block, window, the ratee's opt-in). Re-deriving any of that
+   * here is how the screen previously offered cards the server refused — so an opponent appears
+   * exactly when the server marked them, grouped below the viewer's own squad.
    */
   const viewerSquadId = detail.players.find((player) => player.userId === viewerUserId)?.squadId
     ?? null;
-  if (viewerSquadId === null) return [];
+  const ordered = viewerSquadId === away.id ? [away, detail.squad] : [detail.squad, away];
+  const groups: RatingSquadGroup[] = ordered.map((squad) => ({
+    key: squad.id,
+    squad: { name: squad.name, crest: squad.crest },
+    isViewers: squad.id === viewerSquadId,
+    label: null,
+    players: players.filter((player) => player.squadId === squad.id),
+  })).filter((group) => group.players.length > 0);
 
-  const ownSquad = viewerSquadId === detail.squad.id ? detail.squad : away;
-  const rateable = players.filter((player) => player.squadId === viewerSquadId);
-  return rateable.length === 0
-    ? []
-    : [{
-      key: ownSquad.id,
-      squad: { name: ownSquad.name, crest: ownSquad.crest },
-      isViewers: true,
-      label: null,
-      players: rateable,
-    }];
+  const unattributed = players.filter((player) =>
+    player.squadId !== detail.squad.id && player.squadId !== away.id);
+  if (unattributed.length > 0) {
+    groups.push({ key: 'unattributed', squad: null, isViewers: false, label: 'Also played', players: unattributed });
+  }
+  return groups;
 }

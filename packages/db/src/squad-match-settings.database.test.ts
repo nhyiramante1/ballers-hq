@@ -47,8 +47,13 @@ describe("item-10 additive settings storage", () => {
     const client = new PGlite();
     try {
       const migrations = readMigrationFiles({ migrationsFolder: fileURLToPath(new URL("../migrations", import.meta.url)) });
+      // Item 10's boundary is 0019 (settings) then 0020 (lineup view). Later migrations append after it,
+      // so select those two by index and prove their identity, rather than assuming they end the set.
       const last = migrations[19];
-      if (!last || migrations.length !== 21) throw new Error("Review this upgrade witness when migration order changes");
+      const lineupView = migrations[20];
+      if (!last?.sql.join("").includes("home_min_players") || !lineupView?.sql.join("").includes("lineup_preferences")) {
+        throw new Error("Review this upgrade witness: item 10's migrations are no longer at 0019/0020");
+      }
       for (const migration of migrations.slice(0, 19)) for (const statement of migration.sql) await client.exec(statement);
       const ids = Array.from({ length: 7 }, () => crypto.randomUUID());
       const [host, home, away, venue, ordinary, pending, accepted] = ids;
@@ -66,7 +71,7 @@ describe("item-10 additive settings storage", () => {
       expect(before.rows).toHaveLength(3);
       expect(assignments.rows).toHaveLength(1);
       for (const statement of last.sql) await client.exec(statement);
-      for (const statement of migrations[20]!.sql) await client.exec(statement);
+      for (const statement of lineupView.sql) await client.exec(statement);
       expect((await client.query("select id, min_players, lineup_revision, away_squad_id, away_squad_accepted_at from matches order by id")).rows).toEqual(before.rows);
       expect((await client.query("select id, squad_id, team, lineup_position, lineup_ordinal from match_players")).rows).toEqual(assignments.rows);
       const upgraded = await client.query("select home_min_players, away_min_players, home_shares_lineup, away_shares_lineup, home_lineup_source, away_lineup_source, squad_settings_revision from matches");

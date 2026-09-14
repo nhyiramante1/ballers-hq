@@ -128,6 +128,29 @@ describe("profile updates against a real database", () => {
     expect(row?.matchNotificationsEnabled).toBe(false);
   });
 
+  it("defaults opponent-rating consent off and persists opt-in and opt-out", async () => {
+    const userId = await seedPlayer();
+    const service = createPlayerService(harness.db);
+
+    expect((await service.getMine(userId)).allowCrossSquadRatings).toBe(false);
+    expect((await service.update(userId, { allowCrossSquadRatings: true }))
+      .allowCrossSquadRatings).toBe(true);
+    expect((await service.update(userId, { allowCrossSquadRatings: false }))
+      .allowCrossSquadRatings).toBe(false);
+
+    const [row] = await harness.db.select().from(profiles).where(eq(profiles.userId, userId));
+    expect(row?.allowCrossSquadRatings).toBe(false);
+  });
+
+  it("keeps opponent-rating consent private and unchanged by unrelated profile edits", async () => {
+    const userId = await seedPlayer();
+    const service = createPlayerService(harness.db);
+    await service.update(userId, { allowCrossSquadRatings: true });
+
+    expect((await service.update(userId, { jerseyNo: 7 })).allowCrossSquadRatings).toBe(true);
+    expect(await service.get(userId, userId)).not.toHaveProperty("allowCrossSquadRatings");
+  });
+
   it("defaults account setup to due and persists completion of the current version", async () => {
     const userId = await seedPlayer();
     const service = createPlayerService(harness.db);

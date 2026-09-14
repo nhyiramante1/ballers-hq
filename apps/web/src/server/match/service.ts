@@ -1,10 +1,15 @@
 import { and, asc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import { squadCrest, projectSquadMatchDetail, squadCreationFitsCapacity, squadAcceptanceFitsCapacity } from "@campus-ball/shared/squad";
 import { lineupContext } from "../lineup/context";
-import { engineScoreToRatingStars, receivedRatingResult } from "@campus-ball/shared/rating";
+import {
+  engineScoreToRatingStars,
+  receivedRatingResult,
+  showAsRatingCandidateToViewer,
+} from "@campus-ball/shared/rating";
 import { lineupRosterIsStale } from "@campus-ball/shared/lineup";
 import {
   getDb,
+  accounts,
   events,
   matchPlayers,
   ratings,
@@ -14,6 +19,7 @@ import {
   lineupPreferences,
   squadMembers,
   squads,
+  userBlocks,
   users,
   venues,
 } from "@campus-ball/db";
@@ -499,6 +505,59 @@ async function loadDetail(
   const checkinOpens = new Date(base.match.kickoffAt.getTime() - 30 * 60_000);
   const checkinCloses = new Date(base.match.kickoffAt.getTime() + base.match.durationMin * 60_000);
   const canCheckInStatus = !["draft", "completed", "settled", "cancelled"].includes(status);
+  const viewerRatingWindowOpen = ratingWindowIsOpen({
+    status,
+    ratingsRevealAt: base.match.ratingsRevealAt ? new Date(base.match.ratingsRevealAt) : null,
+    checkedInAt: viewerPlayer?.checkedInAt ? new Date(viewerPlayer.checkedInAt) : null,
+    now,
+  });
+  const rosterUserIds = viewerRatingWindowOpen
+    ? [...new Set(players.flatMap((player) => player.userId ? [player.userId] : []))]
+    : [];
+  const activeAccounts = rosterUserIds.length === 0
+    ? []
+    : await db.select({ userId: accounts.userId }).from(accounts)
+        .where(inArray(accounts.userId, rosterUserIds));
+  const activeAccountIds = new Set(activeAccounts.map((account) => account.userId));
+  const profileBackedUserIds = new Set(playerRows.flatMap((view) =>
+    view.matchPlayer.userId && view.profile ? [view.matchPlayer.userId] : []));
+  const otherUserIds = rosterUserIds.filter((candidateId) => candidateId !== userId);
+  const blockRows = otherUserIds.length === 0
+    ? []
+    : await db.select({ blockerId: userBlocks.blockerId, blockedUserId: userBlocks.blockedUserId })
+        .from(userBlocks)
+        .where(or(
+          and(eq(userBlocks.blockerId, userId), inArray(userBlocks.blockedUserId, otherUserIds)),
+          and(inArray(userBlocks.blockerId, otherUserIds), eq(userBlocks.blockedUserId, userId)),
+        ));
+  const blockedCandidateIds = new Set(blockRows.map((block) =>
+    block.blockerId === userId ? block.blockedUserId : block.blockerId));
+  const playerViewById = new Map(playerRows.map((view) => [view.matchPlayer.id, view]));
+  const ratingViewer = viewerPlayer && activeAccountIds.has(userId) && profileBackedUserIds.has(userId)
+    ? viewerPlayer
+    : viewerPlayer ? { ...viewerPlayer, userId: null } : null;
+  const projectedPlayers = players.map((player) => {
+    const activeCandidate = player.userId &&
+      activeAccountIds.has(player.userId) &&
+      profileBackedUserIds.has(player.userId)
+      ? player
+      : { ...player, userId: null };
+    const preference = playerViewById.get(player.id)?.profile?.allowCrossSquadRatings ?? false;
+    return {
+      ...player,
+      showAsRatingCandidateToViewer: showAsRatingCandidateToViewer(
+        ratingViewer,
+        activeCandidate,
+        {
+          windowOpen: viewerRatingWindowOpen,
+          blocked: player.userId ? blockedCandidateIds.has(player.userId) : false,
+          homeSquadId: base.match.squadId,
+          awaySquadId: base.match.awaySquadId,
+          rateeAllowsCrossSquadRatings: preference,
+        },
+      ),
+    };
+  });
   const ratingResultEligible =
     viewerPlayer?.checkedInAt !== null &&
     viewerPlayer !== undefined &&
@@ -602,7 +661,7 @@ async function loadDetail(
       expectedTurnout: rates.length === 0 ? null : expectedTurnout(rates),
       checkedIn: players.filter((player) => player.checkedInAt !== null).length,
     },
-    players,
+    players: projectedPlayers,
     roles,
     ratingReceived,
     lineup: {
@@ -658,12 +717,7 @@ async function loadDetail(
        * serve it because the prompt reads summaries, not details.
        */
       hasRatedTeammates: viewerRatings.length > 0,
-      canRate: ratingWindowIsOpen({
-        status,
-        ratingsRevealAt: base.match.ratingsRevealAt ? new Date(base.match.ratingsRevealAt) : null,
-        checkedInAt: viewerPlayer?.checkedInAt ? new Date(viewerPlayer.checkedInAt) : null,
-        now,
-      }),
+      canRate: viewerRatingWindowOpen,
     },
   };
   return projectSquadMatchDetail(detail, {

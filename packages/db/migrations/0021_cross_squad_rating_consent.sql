@@ -1,0 +1,1 @@
+ALTER TABLE "profiles" ADD COLUMN "allow_cross_squad_ratings" boolean DEFAULT false NOT NULL;

@@ -139,6 +139,8 @@ export const profiles = pgTable("profiles", {
   jerseyNo: integer("jersey_no"),
   /** One owner-facing switch for every match notification. New accounts opt in by default. */
   matchNotificationsEnabled: boolean("match_notifications_enabled").notNull().default(true),
+  /** Global, private opt-in before an opposing match side may submit a peer rating. */
+  allowCrossSquadRatings: boolean("allow_cross_squad_ratings").notNull().default(false),
   /** Zero until the account completes or deliberately skips the current setup flow. */
   onboardingVersion: integer("onboarding_version").notNull().default(0),
   /** Private item-10 default; never add it to a public player projection. */

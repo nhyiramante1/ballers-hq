@@ -19,6 +19,8 @@ export type MockPlayerFixture = PlayerSummary & {
   lineupViewRevision?: number;
   /** Private account preference; stripped from roster and player-card responses. */
   matchNotificationsEnabled: boolean;
+  /** Private global opponent-rating consent; absent legacy fixtures safely mean false. */
+  allowCrossSquadRatings?: boolean;
   /** Private account setting; stripped from roster and player-card responses. */
   visibility: "public" | "private";
   /** Private first-run state; fixtures model established accounts by default. */
@@ -340,6 +342,7 @@ function makePlayers(clock: FixtureClock): MockPlayerFixture[] {
     showRate: pattern.length === 0 ? null : badge === "flaky" ? 0.62 : badge === "usually" ? 0.78 : 0.94,
     punctualityMinutes: pattern.length === 0 ? null : index % 3 === 0 ? 9 : -4,
     matchNotificationsEnabled: true,
+    allowCrossSquadRatings: false,
     visibility: "public",
     onboardingVersion: CURRENT_ONBOARDING_VERSION,
     history: history(clock, [...pattern]),
@@ -595,6 +598,7 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
     showRate: null,
     punctualityMinutes: null,
     matchNotificationsEnabled: true,
+    allowCrossSquadRatings: false,
     visibility: "public",
     onboardingVersion: CURRENT_ONBOARDING_VERSION,
     history: [],

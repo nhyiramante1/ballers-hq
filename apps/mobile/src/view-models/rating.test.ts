@@ -6,6 +6,7 @@ import {
   canStepStars,
   matchAwaitingRating,
   rateableTeammates,
+  ratingEmptyNotice,
   ratingMark,
   starRefusal,
   starsAsTenScale,
@@ -18,6 +19,7 @@ const player = (overrides: Partial<MatchPlayer> & { id: string }): MatchPlayer =
     userId: `user-${overrides.id}`,
     displayName: overrides.id,
     checkedInAt: '2026-08-16T19:00:00.000Z',
+    showAsRatingCandidateToViewer: true,
     ...overrides,
   } as unknown as MatchPlayer);
 
@@ -76,6 +78,15 @@ describe('rateableTeammates', () => {
     expect(list).toEqual([]);
   });
 
+  it('trusts the private server projection instead of offering an unavailable opponent', () => {
+    const list = rateableTeammates(detail([
+      player({ id: 'available' }),
+      player({ id: 'private', showAsRatingCandidateToViewer: false }),
+    ]), 'user-me');
+
+    expect(list.map((entry) => entry.id)).toEqual(['available']);
+  });
+
   /**
    * The case the screen has to have copy for: you checked in and nobody else did. Returning a
    * list rather than filtering inside the component is what makes this assertable at all.
@@ -87,6 +98,17 @@ describe('rateableTeammates', () => {
     );
 
     expect(list).toEqual([]);
+  });
+});
+
+describe('ratingEmptyNotice', () => {
+  it('distinguishes nobody checked in from a generic unavailable result without naming why', () => {
+    expect(ratingEmptyNotice(detail([player({ id: 'me' })]), 'user-me'))
+      .toBe('Nobody else checked in to this match.');
+    expect(ratingEmptyNotice(detail([
+      player({ id: 'me' }),
+      player({ id: 'opponent', showAsRatingCandidateToViewer: false }),
+    ]), 'user-me')).toBe('No players are available to rate.');
   });
 });
 
@@ -262,7 +284,8 @@ describe('rateableSquadGroups', () => {
   const HOME = { id: 'home', name: 'Riverside FC', crest: null, timezone: 'UTC' };
   const AWAY = { id: 'away', name: 'Knollcrest United', crest: null, timezone: 'UTC' };
 
-  function player(id: string, squadId: string | null): MatchPlayer {
+  /** `offered` is the server's projection for this viewer — the screen must not second-guess it. */
+  function player(id: string, squadId: string | null, offered = true): MatchPlayer {
     return {
       id,
       squadId,
@@ -278,6 +301,7 @@ describe('rateableSquadGroups', () => {
       team: null,
       lineupSlot: null,
       badge: 'new',
+      showAsRatingCandidateToViewer: offered,
     };
   }
 
@@ -285,7 +309,7 @@ describe('rateableSquadGroups', () => {
     squad: HOME,
     awaySquad: AWAY,
     players: [
-      player('me', 'home'),
+      player('me', 'home', false),
       player('mate', 'home'),
       player('rival', 'away'),
     ],
@@ -293,51 +317,49 @@ describe('rateableSquadGroups', () => {
   } as MatchDetail);
 
   /**
-   * Codex Third's P1. The server throws `"Squad match ratings stay within the player's persisted
-   * side"` whenever rater and ratee do not share a non-null squad, so an opposition card was an
-   * action that could only come back `forbidden` on a screen that looked usable.
+   * Codex Third's P1, as it stands after consent: an opposition card is offered exactly when the
+   * server marked that opponent rateable for this viewer, and never otherwise.
    */
-  it('never offers a player the server would refuse to rate', () => {
-    const offered = rateableSquadGroups(detail({}), 'me').flatMap((group) => group.players);
-    expect(offered.map((entry) => entry.id)).toEqual(['mate']);
+  it('offers an opponent only when the server marked them rateable', () => {
+    const consenting = rateableSquadGroups(detail({}), 'me').flatMap((group) => group.players);
+    expect(consenting.map((entry) => entry.id)).toEqual(['mate', 'rival']);
+
+    const privateOpponent = rateableSquadGroups(
+      detail({ players: [player('me', 'home', false), player('mate', 'home'), player('rival', 'away', false)] }),
+      'me',
+    ).flatMap((group) => group.players);
+    expect(privateOpponent.map((entry) => entry.id)).toEqual(['mate']);
   });
 
-  it('names the group as the viewer own squad and marks it', () => {
+  it('puts the viewer own squad first and marks it', () => {
     const groups = rateableSquadGroups(detail({}), 'me');
-    expect(groups.map((group) => group.squad?.name)).toEqual(['Riverside FC']);
-    expect(groups[0]?.isViewers).toBe(true);
+    expect(groups.map((group) => group.squad?.name)).toEqual(['Riverside FC', 'Knollcrest United']);
+    expect(groups.map((group) => group.isViewers)).toEqual([true, false]);
   });
 
   it('reads the side from the viewer, not from whoever called the ball', () => {
     const groups = rateableSquadGroups(
-      detail({ players: [player('me', 'home'), player('rival', 'away'), player('rival2', 'away')] }),
+      detail({ players: [player('me', 'home'), player('rival', 'away', false), player('rival2', 'away')] }),
       'rival',
     );
-    expect(groups.map((group) => group.squad?.name)).toEqual(['Knollcrest United']);
+    expect(groups.map((group) => group.squad?.name)).toEqual(['Knollcrest United', 'Riverside FC']);
+    expect(groups.map((group) => group.isViewers)).toEqual([true, false]);
     expect(groups[0]?.players.map((entry) => entry.id)).toEqual(['rival2']);
   });
 
-  it('never offers the viewer themselves', () => {
-    const offered = rateableSquadGroups(detail({}), 'me').flatMap((group) => group.players);
+  it('never offers the viewer themselves, even if marked', () => {
+    const offered = rateableSquadGroups(
+      detail({ players: [player('me', 'home'), player('mate', 'home')] }),
+      'me',
+    ).flatMap((group) => group.players);
     expect(offered.some((entry) => entry.id === 'me')).toBe(false);
   });
 
-  /** A viewer with no persisted side has nobody the server would accept a rating for. */
-  it('offers nothing to a viewer with no persisted side', () => {
-    expect(rateableSquadGroups(detail({}), 'stranger')).toEqual([]);
+  it('offers nothing when the server marked nobody', () => {
     expect(rateableSquadGroups(
-      detail({ players: [player('me', null), player('mate', 'home')] }),
+      detail({ players: [player('me', 'home', false), player('mate', 'home', false)] }),
       'me',
     )).toEqual([]);
-  });
-
-  /** A side-less player is refused by the same server rule, so it is never offered either. */
-  it('does not offer a player carrying no side', () => {
-    const groups = rateableSquadGroups(
-      detail({ players: [player('me', 'home'), player('guest', null)] }),
-      'me',
-    );
-    expect(groups).toEqual([]);
   });
 
   /** Nothing changes for matches that were never two squads. */
