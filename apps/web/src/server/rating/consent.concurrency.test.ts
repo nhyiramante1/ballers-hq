@@ -47,17 +47,44 @@ function deferred(): Deferred {
   return { promise, resolve };
 }
 
-async function beforeDeadline(promise: Promise<void>, label: string): Promise<void> {
+async function beforeDeadline<T>(
+  promise: PromiseLike<T>,
+  label: string,
+  timeoutMs = 3_000,
+): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    await Promise.race([
-      promise,
+    return await Promise.race([
+      Promise.resolve(promise),
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error(`Timed out waiting for ${label}`)), 3_000);
+        timer = setTimeout(() => reject(new Error(`Timed out waiting for ${label}`)), timeoutMs);
       }),
     ]);
   } finally {
     if (timer) clearTimeout(timer);
+  }
+}
+
+async function withTransactionControl(
+  control: TransactionControl,
+  firstOperation: Promise<unknown>,
+  checkpoint: string,
+  action: (own: <T>(operation: Promise<T>) => Promise<T>) => Promise<void>,
+  timeoutMs = 3_000,
+): Promise<void> {
+  const owned = new Set<Promise<unknown>>();
+  const own = <T>(operation: Promise<T>): Promise<T> => {
+    owned.add(operation);
+    void operation.catch(() => {});
+    return operation;
+  };
+  own(firstOperation);
+  try {
+    await beforeDeadline(control.reached, checkpoint, timeoutMs);
+    await action(own);
+  } finally {
+    control.release();
+    await Promise.allSettled(owned);
   }
 }
 
@@ -156,16 +183,83 @@ async function backendPid(client: ConcurrentTestClient): Promise<number> {
 async function waitForLockWait(observer: ConcurrentTestClient, pid: number): Promise<void> {
   const deadline = Date.now() + 3_000;
   while (Date.now() < deadline) {
-    const [row] = await observer.sql<{ waiting: boolean }[]>`
-      select wait_event_type = 'Lock' as waiting
-      from pg_stat_activity
-      where pid = ${pid}
-    `;
+    const remainingMs = deadline - Date.now();
+    let rows: { waiting: boolean }[];
+    try {
+      rows = await beforeDeadline(observer.sql<{ waiting: boolean }[]>`
+        select wait_event_type = 'Lock' as waiting
+        from pg_stat_activity
+        where pid = ${pid}
+      `, `the lock observer query for backend ${pid}`, remainingMs);
+    } catch (primaryError) {
+      try {
+        await observer.sql.end({ timeout: 1 });
+      } catch (cleanupError) {
+        throw new AggregateError(
+          [primaryError, cleanupError],
+          "Lock observation failed and its client could not close",
+          { cause: primaryError },
+        );
+      }
+      throw primaryError;
+    }
+    const [row] = rows;
     if (row?.waiting) return;
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
   throw new Error(`Backend ${pid} never entered a database lock wait`);
 }
+
+describe("controlled interleaving cleanup", () => {
+  it("releases and settles owned work when the checkpoint arrives after its deadline", async () => {
+    const release = deferred();
+    let settled = false;
+    const operation = release.promise.then(() => {
+      settled = true;
+    });
+    const control: TransactionControl = {
+      db: null as unknown as Db,
+      reached: new Promise((resolve) => setTimeout(resolve, 20)),
+      release: release.resolve,
+    };
+
+    await expect(withTransactionControl(
+      control,
+      operation,
+      "a deliberately late checkpoint",
+      async () => {},
+      1,
+    )).rejects.toThrow("Timed out waiting for a deliberately late checkpoint");
+    expect(settled).toBe(true);
+  });
+
+  it.each(["backend PID", "lock observer"])(
+    "releases and settles owned work after an injected %s error",
+    async (boundary) => {
+      const release = deferred();
+      let settled = false;
+      const operation = release.promise.then(() => {
+        settled = true;
+      });
+      const primary = new Error(`${boundary} failed`);
+      const control: TransactionControl = {
+        db: null as unknown as Db,
+        reached: Promise.resolve(),
+        release: release.resolve,
+      };
+
+      await expect(withTransactionControl(
+        control,
+        operation,
+        "the injected checkpoint",
+        async () => {
+          throw primary;
+        },
+      )).rejects.toBe(primary);
+      expect(settled).toBe(true);
+    },
+  );
+});
 
 describe("cross-squad rating consent against concurrent PostgreSQL sessions", () => {
   let harness: ConcurrentTestDatabase;
@@ -289,21 +383,18 @@ describe("cross-squad rating consent against concurrent PostgreSQL sessions", ()
 
     const optOutResult = createPlayerService(controlled.db)
       .update(world.ratee.id, { allowCrossSquadRatings: false });
-    await beforeDeadline(controlled.reached, "the opt-out profile lock");
-    const raterPid = await backendPid(rater);
-    const ratingResult = rating(rater, world);
-    const ratingRefusal = expect(ratingResult).rejects.toMatchObject({
+    let ratingResult: Promise<Awaited<ReturnType<typeof rating>>> | undefined;
+    await withTransactionControl(controlled, optOutResult, "the opt-out profile lock", async (own) => {
+      const raterPid = await backendPid(rater);
+      ratingResult = own(rating(rater, world));
+      await waitForLockWait(observer, raterPid);
+    });
+
+    await expect(optOutResult).resolves.toMatchObject({ allowCrossSquadRatings: false });
+    await expect(ratingResult).rejects.toMatchObject({
       code: "forbidden",
       message: "This interaction is not available",
     } satisfies Partial<ApiError>);
-    try {
-      await waitForLockWait(observer, raterPid);
-    } finally {
-      controlled.release();
-    }
-
-    await expect(optOutResult).resolves.toMatchObject({ allowCrossSquadRatings: false });
-    await ratingRefusal;
     await expectNoRating(seed.db, world.match.id);
   });
 
@@ -316,15 +407,13 @@ describe("cross-squad rating consent against concurrent PostgreSQL sessions", ()
     const controlled = controlledTransaction(rater.db);
 
     const ratingResult = rating({ ...rater, db: controlled.db }, world);
-    await beforeDeadline(controlled.reached, "the uncommitted rating");
-    const optOutPid = await backendPid(optOut);
-    const optOutResult = createPlayerService(optOut.db)
-      .update(world.ratee.id, { allowCrossSquadRatings: false });
-    try {
+    let optOutResult: ReturnType<ReturnType<typeof createPlayerService>["update"]> | undefined;
+    await withTransactionControl(controlled, ratingResult, "the uncommitted rating", async (own) => {
+      const optOutPid = await backendPid(optOut);
+      optOutResult = own(createPlayerService(optOut.db)
+        .update(world.ratee.id, { allowCrossSquadRatings: false }));
       await waitForLockWait(observer, optOutPid);
-    } finally {
-      controlled.release();
-    }
+    });
 
     await expect(ratingResult).resolves.toMatchObject({ stars: 4 });
     await expect(optOutResult).resolves.toMatchObject({ allowCrossSquadRatings: false });
@@ -346,20 +435,17 @@ describe("cross-squad rating consent against concurrent PostgreSQL sessions", ()
         : { blockerId: world.ratee.id, blockedUserId: world.rater.id };
 
       const blockResult = blockUser(controlled.db, blockArgs);
-      await beforeDeadline(controlled.reached, "the uncommitted block");
-      const raterPid = await backendPid(rater);
-      const ratingResult = rating(rater, world);
-      const ratingRefusal = expect(ratingResult).rejects.toMatchObject({
-        code: "forbidden",
-      } satisfies Partial<ApiError>);
-      try {
+      let ratingResult: Promise<Awaited<ReturnType<typeof rating>>> | undefined;
+      await withTransactionControl(controlled, blockResult, "the uncommitted block", async (own) => {
+        const raterPid = await backendPid(rater);
+        ratingResult = own(rating(rater, world));
         await waitForLockWait(observer, raterPid);
-      } finally {
-        controlled.release();
-      }
+      });
 
       await expect(blockResult).resolves.toMatchObject({ blockedUserId: blockArgs.blockedUserId });
-      await ratingRefusal;
+      await expect(ratingResult).rejects.toMatchObject({
+        code: "forbidden",
+      } satisfies Partial<ApiError>);
       await expectNoRating(seed.db, world.match.id);
     },
   );
@@ -374,17 +460,14 @@ describe("cross-squad rating consent against concurrent PostgreSQL sessions", ()
 
     const optOutResult = createPlayerService(controlled.db)
       .update(world.ratee.id, { allowCrossSquadRatings: false });
-    const optOutRollback = expect(optOutResult).rejects.toBe(ROLLBACK);
-    await beforeDeadline(controlled.reached, "the uncommitted opt-out");
-    const raterPid = await backendPid(rater);
-    const ratingResult = rating(rater, world);
-    try {
+    let ratingResult: Promise<Awaited<ReturnType<typeof rating>>> | undefined;
+    await withTransactionControl(controlled, optOutResult, "the uncommitted opt-out", async (own) => {
+      const raterPid = await backendPid(rater);
+      ratingResult = own(rating(rater, world));
       await waitForLockWait(observer, raterPid);
-    } finally {
-      controlled.release();
-    }
+    });
 
-    await optOutRollback;
+    await expect(optOutResult).rejects.toBe(ROLLBACK);
     await expect(ratingResult).resolves.toMatchObject({ stars: 4 });
     expect(await createPlayerService(seed.db).getMine(world.ratee.id))
       .toMatchObject({ allowCrossSquadRatings: true });
