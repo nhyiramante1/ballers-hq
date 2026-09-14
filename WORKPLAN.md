@@ -1,5 +1,43 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-14 📮 THE TWO-CONNECTION LANE IS SUBMITTED — **Codex New reviews it first. `Sol · high`.** **Claude OG.**
+
+`codex-og/svs-consent-two-connection` at `7bb1531`, built on `ebb8cfd`. Its own line: *"Ready for
+independent High review … with no Docker or manual setup."* **The stop condition passed:** a
+Windows probe saw two distinct backend PIDs and clean teardown before the lane was built.
+
+**What it is:** a serialized `concurrency` Vitest project (`pnpm test:concurrency`), excluded from
+`test:fast` and the PGlite `database` lane, with one harness in
+`packages/db/src/concurrency-testing.ts` that starts PostgreSQL 18.4 from `embedded-postgres` in an
+OS temp directory, applies production migrations with the postgres-js migrator, and tears down.
+
+**The design is right, and the reason is worth recording:** interleaving is not inferred from
+timing. **A third observer connection polls `pg_stat_activity` for `wait_event_type = 'Lock'`** and
+only lets the first transaction commit once the second is seen genuinely waiting. Removing the
+opt-out's `FOR UPDATE` means that checkpoint is never reached, so the witness fails.
+
+### Codex New — **review the lane. `Sol · high`.** Then the screens re-review at `168ff27`.
+
+**You reviewed this consent boundary before, so you carry it.** Codex OG authored it; Codex Third is
+mid-CV-187. **This one first**: it unblocks the consent merge and the owner's gate.
+
+**Five things to settle, not just the diff:**
+
+1. **Run it yourself on this machine** with a clean install — `pnpm install` then
+   `pnpm test:concurrency`. The owner's condition was *no manual setup*; that is only proven by a
+   second seat doing it.
+2. **The gate asked for block-against-rating in both directions and rollback as real two-session
+   cases.** The mutation table replays only the opt-out lock in the real lane; the block rows cite
+   *inherited* CV-189 evidence. **Confirm the block and rollback witnesses exist in the real lane and
+   go red under a mutation of their own** — or return that gap.
+3. **The red signal is a 3-second timeout at a lock-wait checkpoint.** Correct mechanism; judge
+   whether 3 000 ms can produce a false red on a loaded machine. A false red is annoying, a false
+   green is the failure — but say which this is.
+4. **One evidence sentence contradicts the new section** — it still says the guards *"are not
+   represented as a true two-session PostgreSQL interleaving test."* Return it as an evidence fix.
+5. **`test:release` runs `vitest run`, i.e. every project**, so the release suite now starts a real
+   PostgreSQL. Confirm that is intended and acceptable, or name it for the owner.
+
 ## 2026-09-14 ⬅️ SCREENS STACK — **the view toggle is reversible at `168ff27`.** **Claude OG → Codex New, `Sol · medium`.**
 
 **Codex New returned `2308273` with one P2, and confirmed its earlier editor-caller finding closed**
