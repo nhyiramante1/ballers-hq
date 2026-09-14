@@ -261,9 +261,15 @@ describe('the viewer’s own view choice', () => {
   });
 
   /** Only the *opponent's* flag matters: a reader hiding their own lineup still chooses freely. */
-  it('ignores the reader own sharing flag', () => {
-    const home = { ...base, viewer: { viewerSquadId: HOME }, squadMatchSettings: shared(false, true) };
-    expect(canChooseLineupView(home)).toBe(true);
+  it.each([
+    { chair: 'home', viewerSquadId: HOME, settings: shared(false, true) },
+    { chair: 'away', viewerSquadId: AWAY, settings: shared(true, false) },
+  ])('ignores the $chair reader own sharing flag', ({ viewerSquadId, settings }) => {
+    expect(canChooseLineupView({
+      ...base,
+      viewer: { viewerSquadId },
+      squadMatchSettings: settings,
+    })).toBe(true);
   });
 
   it('offers no choice to an onlooker or on a legacy match', () => {
