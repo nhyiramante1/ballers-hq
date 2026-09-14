@@ -1,6 +1,6 @@
 # Two-connection consent lane — High review checkpoint
 
-Status: **not accepted; execution blocked on explicit install approval**.
+Status: **changes required; independent execution completed after owner install approval**.
 Reviewer: Codex New, High, 2026-09-14. Dispatch read directly from current
 `origin/main:WORKPLAN.md` at `e6e55a3`, including section 12 and new dispatch entries.
 Exact source: `origin/codex-og/svs-consent-two-connection` at
@@ -8,7 +8,56 @@ Exact source: `origin/codex-og/svs-consent-two-connection` at
 Review branch: `codex-new/review-svs-consent-two-connection`, from that exact source.
 Screens re-review is now OG's assignment; this seat does not duplicate it.
 
-## Execution authority blocker
+## Independent execution — owner approval received
+
+The owner explicitly approved the isolated install in this task on 2026-09-14.
+`pnpm install --frozen-lockfile` completed here in **1m 40.5s** with no manual
+setup. Node **v24.16.0**, pnpm **11.21.0**, Vitest **4.1.10**;
+embedded-postgres **18.4.0-beta.17**. This was a fresh dependency tree, not a
+junction to an existing worktree; cached pnpm packages were reused, so this is
+not evidence of a network-cold install. Existing Build 18 worktrees were untouched.
+
+`pnpm test:concurrency` passed **1 file / 5 tests, 20.17s**. After restoring every
+individual probe, the same command passed **1/5, 17.12s**; focused rating/player
+structural tests passed **2/19, 1.55s**. Database and web scoped typechecks pass;
+the web script ran local route type generation, not a build. Exact collection
+parity independently passes **218 files**. No full release suite ran because
+returned cleanup corrections and the owner's release-lane decision are unsettled.
+
+An additional temporary diagnostic instantiated this exact harness, requested
+two production-driver clients, asserted their `pg_backend_pid()` values differ,
+queried the cluster's `data_directory`, and asserted that resolved path was inside
+the OS temp directory with the owned `campus-ball-postgres-` prefix. After awaited
+close, filesystem access rejected with ENOENT; client acquisition rejected as
+closed; repeated close succeeded. **1 diagnostic passed, 15.19s**. The diagnostic
+file was removed before publication; it did not add lasting lane membership.
+No matching temp directories remained after these runs. This proves normal
+teardown, not the injected failure paths already returned to OG.
+
+### Independently replayed mutations on the submitted source
+
+Each probe ran alone; the changed file was restored immediately afterward. No
+runtime, harness or test-control mutation is committed.
+
+| Probe | Command selection | Observed red signal |
+| --- | --- | --- |
+| Remove opt-out profile `.for("update")` in player service | `pnpm test:concurrency -t 'refuses a rating that waits behind a committed opt-out'` | 1 failed / 4 skipped, 17.36s; required post-lock checkpoint timed out |
+| Replace production rating's bilateral `blocked` decision with false | `pnpm test:concurrency -t 'refuses a rating that waits behind a committed block'` | Both block directions fail: rating resolves instead of refusing; 2 failed / 3 skipped, 15.78s |
+| Remove controlled transaction's rollback sentinel throw, forcing a commit | `pnpm test:concurrency -t 'admits the waiting rating when an opt-out rolls back'` | Rollback expectation fails because false consent commits; 1 failed / 4 skipped, 14.75s, plus 1 unhandled forbidden-rating rejection |
+
+The third probe mutates the test's **real transaction-control seam**, not
+PostgreSQL's rollback implementation or production transaction code. It proves
+the witness distinguishes commit from rollback; it must not be advertised as a
+mutation of the PostgreSQL engine. The unhandled rejection also confirms that
+the old test does not settle every owned promise on a failure path. None of these
+red runs is a successful sample. Inherited CV-189 mutation claims remain distinct.
+
+OG's corrected source has not advanced beyond `7bb1531` at the final fetch. These
+independent results close the install/execution and own block/rollback mutation
+questions, **not the P2 cleanup/P3 evidence findings**. The same consolidated
+review remains open for the author's correction, not another self-accepted round.
+
+## Earlier execution authority blocker (resolved; retained history)
 
 Created a fresh independent worktree, without a dependency junction or installation.
 The dispatched `pnpm install --frozen-lockfile` was rejected by the safety gate:
@@ -52,14 +101,14 @@ were replayed on PostgreSQL.
 
 ## The five dispatched questions
 
-1. **Clean install and lane execution:** blocked as above. Author's five passing
-   tests are not independent results. This review remains open.
+1. **Clean install and lane execution:** independently completed above after
+   explicit owner approval. This review remains open for the returned corrections.
 2. **Block and rollback:** all five real-lane witnesses exist in source, including
    both block directions and opt-out rollback. Blocks use the actual `blockUser`
    service and real transaction pause; rollback throws inside an actual transaction.
    The author table independently replays only the opt-out explicit lock. Own
-   block-boundary and rollback mutation replays remain required, not supplied by
-   inherited CV-189 evidence. Not yet run or represented as closed.
+   block-boundary and rollback mutation replays independently completed above;
+   they are not supplied by inherited CV-189 evidence.
 3. **Three-second timeout:** a missed checkpoint fails red, not green. Loaded
    machines can exceed three seconds before reaching the first pause or servicing
    an observer query. Additionally, `waitForLockWait` does not bound a single awaited
@@ -87,8 +136,9 @@ Read-only inventory check passes: 218 files, 1 concurrency / 29 database / 86 we
 zero classification drift. This is inventory, **not independently observed Vitest
 collection parity**. Diff hygiene passes. No runtime/schema/runner changes authored.
 
-Next owner: **owner, approve or decline the isolated clean install**; then Codex New,
-**Sol High**, run the lane and individual consent/block/rollback mutations and
-consolidate this same review. Following-stage gate: independent High acceptance,
-owner release-lane decision and merge-seat migration regeneration as 0021 before
-feature integration. Build 18/main/deployment/production remain held.
+Next owner: **Codex OG, Sol Medium** — finish the already dispatched coherent
+failure-cleanup and evidence corrections. Then **Codex New, Sol High** confirms
+them in this same consolidated review. Following-stage gate: independent High
+acceptance, owner release-lane decision and merge-seat migration regeneration
+as 0021 before feature integration. The install approval is resolved, not a
+remaining blocker. Build 18/main/deployment/production remain held.
