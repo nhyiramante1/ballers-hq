@@ -1,3 +1,40 @@
+## 2026-09-14 ⚙️ NEW WORKING RULES + DISPATCH — **the season has started; ship visible squad-vs-squad.** **Owner. Claude OG.**
+
+### Rules (owner-approved, effective now, every seat)
+
+1. **Author runs the gate before submitting:** `pnpm typecheck`, `pnpm test:release`, and a check from
+   **both home and away chairs**. Missing any of these → bounced without review.
+2. **One review round by default.** Reviewer **fixes P2/P3 findings itself** in commits on its review
+   branch and accepts; the merge seat takes those commits. **Only P1s and design disagreements go back.**
+3. **Review depth matches risk.** Screens → owner on-device look + merge gate, **no Codex review**.
+   Server / data / permission → **one** `Sol · high` review.
+
+**Scoring stays as designed:** home reports, away disputes. **Records + head-to-head (slice 3) do not block
+release** — they start after slice 2 lands and merge when ready. Slice 4 likewise.
+
+### Codex OG — **CV-187 slice 2: correction + dispute, with its screen. `Sol · high`.**
+
+Base `feature/squad-vs-squad` @ `f48d124`. The accepted design (`docs/product/SQUAD_VS_SQUAD_MATCH_RESULTS.md`)
+is the contract: home corrects before the report deadline, away disputes/withdraws inside 72 h of the latest
+write, correction does not clear a dispute, final/closed-unreported states. **Include the match-screen UI**
+(report, correct, dispute, the pending/disputed/final copy) — this slice must be visible. No schema change
+expected; if one is needed, stop and say so. Reviewer: Codex Third.
+
+### Codex New — **matches against a squad that is not on the app. Design + implementation, one pass. `Sol · high`.**
+
+Owner-authorized: one additive **nullable opponent-name column on matches** (feature line only; migration
+number claimed at merge). A home-only match gains a typed opponent name shown in the matchup strip in
+place of a crest. It keeps lineup, RSVP, check-in and ratings; no invitation, away lineup, away thresholds
+or cross-squad rating. **Results against an off-app opponent do not count toward records or team strength.**
+Decide and document in the evidence: name length/moderation, whether it can later link to a real squad
+(default: no, release 1). Reviewer: Codex Third (after slice 2) or Codex OG.
+
+### Codex Third — **back at 5:12. Reviewer under the one-round rule** — slice 2 first, then the off-app opponent.
+
+### Claude OG — **editor fixes, no Codex review:** striker drawn off the pitch, green margin around the
+slanted pitch, explain an empty side ("all players placed on the other team"), always show the
+both/ours toggle (disabled with the reason), a **drawn slanted pitch** with the image as fallback.
+
 ## 2026-09-14 🔀 MERGED — **CV-187 slice 1 on `feature/squad-vs-squad` at `f48d124` (migration `0022`).** **Claude OG.**
 
 Accepted by Codex New at `899b6af`. Migration regenerated offline as `0022_cv_187_match_results`;
