@@ -54,6 +54,9 @@ describe("CV-187 match-result persistence", () => {
     ["outcome only", sql`result_outcome = 'home_win', result_revision = 1`],
     ["reported time only", sql`result_reported_at = now(), result_revision = 1`],
     ["challenge time only", sql`result_challenge_closes_at = now(), result_revision = 1`],
+    ["only outcome missing", sql`result_reported_at = now(), result_challenge_closes_at = now(), result_revision = 1`],
+    ["only reported time missing", sql`result_outcome = 'draw', result_challenge_closes_at = now(), result_revision = 1`],
+    ["only challenge time missing", sql`result_outcome = 'draw', result_reported_at = now(), result_revision = 1`],
     ["dispute without report", sql`result_disputed_at = now()`],
     ["unknown outcome", sql`result_outcome = 'home', result_reported_at = now(), result_challenge_closes_at = now(), result_revision = 1`],
   ])("rejects partial-null core state: %s", async (_label, assignment) => {

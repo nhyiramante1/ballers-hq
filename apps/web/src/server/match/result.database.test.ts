@@ -64,6 +64,39 @@ describe("CV-187 first result report", () => {
     },
   );
 
+  it("reviewer: rechecks the deadline using time after the lock completes", async () => {
+    const f = await seed();
+    const closesAt = new Date(end.getTime() + RESULT_WINDOW_MS);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(closesAt.getTime() - 1);
+    const original = matchRepository.loadMatchForUpdate;
+    vi.spyOn(matchRepository, "loadMatchForUpdate").mockImplementation(async (...args) => {
+      const loaded = await original(...args);
+      vi.setSystemTime(closesAt);
+      return loaded;
+    });
+    await expect(reportMatchResult(harness.db, { matchId: f.match.id, actorId: f.host.id,
+      input: { kind: "outcome", expectedRevision: 0, outcome: "draw" } }))
+      .rejects.toMatchObject({ code: "validation_failed" });
+    const [row] = await harness.db.select().from(matches).where(eq(matches.id, f.match.id));
+    expect(row?.resultRevision).toBe(0);
+    expect(await harness.db.select().from(events).where(eq(events.matchId, f.match.id))).toHaveLength(0);
+  });
+
+  it.each(["home", "away"] as const)("reviewer: does not advertise reporting with an archived %s squad", async (side) => {
+    const f = await seed();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(end.getTime() + 1);
+    await harness.db.update(squads).set({ archivedAt: new Date() }).where(eq(squads.id,
+      side === "home" ? f.match.squadId : f.match.awaySquadId!));
+    await expect(reportMatchResult(harness.db, { matchId: f.match.id, actorId: f.host.id,
+      input: { kind: "outcome", expectedRevision: 0, outcome: "draw" } }, null))
+      .rejects.toMatchObject({ code: "not_found" });
+    expect(await harness.db.select().from(events).where(eq(events.matchId, f.match.id))).toHaveLength(0);
+    const detail = await createMatchService(harness.db).get(f.match.id, f.host.id);
+    expect(detail.viewer.canReportResult).toBe(false);
+  });
+
   it("stores an outcome-only report without inventing scores", async () => {
     const f = await seed();
     await reportMatchResult(harness.db, { matchId: f.match.id, actorId: f.homeOwner.id,
