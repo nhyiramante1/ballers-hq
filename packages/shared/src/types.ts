@@ -17,6 +17,10 @@ export const MATCH_STATUS = [
 ] as const;
 export type MatchStatus = (typeof MATCH_STATUS)[number];
 
+/** Canonical squad-match result, always oriented from the persisted home side. */
+export const MATCH_RESULT_OUTCOME = ["home_win", "draw", "away_win"] as const;
+export type MatchResultOutcome = (typeof MATCH_RESULT_OUTCOME)[number];
+
 /**
  * `conditional` is the assurance-contract pledge — "I'm in if we hit the threshold".
  * It counts toward the threshold and auto-converts to `in` the moment the match locks.

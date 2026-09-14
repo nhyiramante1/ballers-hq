@@ -35,6 +35,7 @@ import { sql } from "drizzle-orm";
 import type {
   Attendance,
   MatchStatus,
+  MatchResultOutcome,
   PlayerSource,
   Position,
   ProfileVisibility,
@@ -396,6 +397,14 @@ export const matches = pgTable(
     /** Manual ownership on one side must not freeze the other side's automatic proposal. */
     homeLineupSource: text("home_lineup_source").$type<"generated" | "manual">(),
     awayLineupSource: text("away_lineup_source").$type<"generated" | "manual">(),
+    /** CV-187: nullable, revisioned squad-match result; zero/null preserves every old row. */
+    resultOutcome: text("result_outcome").$type<MatchResultOutcome>(),
+    resultHomeScore: integer("result_home_score"),
+    resultAwayScore: integer("result_away_score"),
+    resultReportedAt: timestamp("result_reported_at", { withTimezone: true }),
+    resultChallengeClosesAt: timestamp("result_challenge_closes_at", { withTimezone: true }),
+    resultDisputedAt: timestamp("result_disputed_at", { withTimezone: true }),
+    resultRevision: integer("result_revision").notNull().default(0),
     hostId: uuid("host_id")
       .notNull()
       .references(() => users.id),
@@ -454,6 +463,28 @@ export const matches = pgTable(
     check("matches_squad_settings_revision_valid", sql`${t.squadSettingsRevision} >= 0`),
     check("matches_home_lineup_source_valid", sql`${t.homeLineupSource} is null or ${t.homeLineupSource} in ('generated', 'manual')`),
     check("matches_away_lineup_source_valid", sql`${t.awayLineupSource} is null or ${t.awayLineupSource} in ('generated', 'manual')`),
+    check("matches_result_revision_valid", sql`${t.resultRevision} >= 0`),
+    check("matches_result_outcome_valid", sql`${t.resultOutcome} is null or ${t.resultOutcome} in ('home_win', 'draw', 'away_win')`),
+    check("matches_result_core_complete", sql`
+      (${t.resultRevision} = 0 and ${t.resultOutcome} is null and ${t.resultReportedAt} is null and
+       ${t.resultChallengeClosesAt} is null and ${t.resultDisputedAt} is null and
+       ${t.resultHomeScore} is null and ${t.resultAwayScore} is null) or
+      (${t.resultRevision} > 0 and ${t.resultOutcome} is not null and ${t.resultReportedAt} is not null and
+       ${t.resultChallengeClosesAt} is not null)
+    `),
+    check("matches_result_score_complete", sql`
+      (${t.resultHomeScore} is null and ${t.resultAwayScore} is null) or
+      (${t.resultHomeScore} is not null and ${t.resultAwayScore} is not null and
+       ${t.resultHomeScore} between 0 and 99 and ${t.resultAwayScore} between 0 and 99 and
+       ((${t.resultHomeScore} > ${t.resultAwayScore} and ${t.resultOutcome} = 'home_win') or
+        (${t.resultHomeScore} = ${t.resultAwayScore} and ${t.resultOutcome} = 'draw') or
+        (${t.resultHomeScore} < ${t.resultAwayScore} and ${t.resultOutcome} = 'away_win')))
+    `),
+    check("matches_result_requires_accepted_squad_match", sql`
+      ${t.resultRevision} = 0 or
+      (${t.awaySquadId} is not null and ${t.awaySquadAcceptedAt} is not null and
+       ${t.awaySquadDeclinedAt} is null and ${t.cancelledAt} is null)
+    `),
   ],
 );
 

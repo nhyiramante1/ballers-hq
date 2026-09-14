@@ -157,6 +157,30 @@ export async function notifySquadMatchDeclined(
   });
 }
 
+export async function notifyMatchResultReported(
+  db: Db,
+  sender: ApnsSender | null,
+  matchId: string,
+  actorId: string,
+  result: { outcome: "home_win" | "draw" | "away_win"; homeScore: number | null; awayScore: number | null },
+): Promise<PushDeliveryResult> {
+  return bestEffort(async () => {
+    const facts = await matchFacts(db, matchId);
+    if (!facts?.awaySquadId) return nothing();
+    const recipients = (await controllerUserIds(db, facts.awaySquadId))
+      .filter((userId) => userId !== actorId);
+    const report = result.homeScore !== null && result.awayScore !== null
+      ? `${result.homeScore}-${result.awayScore}`
+      : result.outcome === "home_win" ? "a home win"
+        : result.outcome === "away_win" ? "an away win" : "a draw";
+    return sendMatchNotification(db, sender, recipients, {
+      title: "Match result reported",
+      body: `${facts.title}: ${report}. Review it within 72 hours.`,
+      slug: facts.slug,
+    });
+  });
+}
+
 /**
  * **Every caller of this already only fires once the match is locked** — `generateLineup` and
  * `saveLineup` both gate their notification on `outcome.isFinal` (`lockedAt !== null`), and

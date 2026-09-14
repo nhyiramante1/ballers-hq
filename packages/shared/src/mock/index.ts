@@ -26,6 +26,7 @@ import type {
   UpdateAccountLineupViewInput,
   UpdateMatchLineupViewInput,
   MatchDetail,
+  MatchResult,
   MatchPlayer,
   MatchSummary,
   ModerationReport,
@@ -33,6 +34,7 @@ import type {
   SaveLineupInput,
   PlayerSummary,
   PublicMatch,
+  ReportMatchResultInput,
   PushTokenRegistration,
   RatePlayerInput,
   RatingSubmission,
@@ -50,6 +52,7 @@ import {
   createSquadInput,
   guestTapInInput,
   renameSquadInput,
+  reportMatchResultInput,
   updateSquadVisibilityInput,
   updateProfileInput,
   updateAccountLineupViewInput,
@@ -135,6 +138,8 @@ export interface MatchApi {
   updateSideSharing(matchId: string, input: UpdateSideSharingInput): Promise<MatchDetail>;
   updateAccountLineupView(input: UpdateAccountLineupViewInput): Promise<MyProfile>;
   updateMatchLineupView(matchId: string, input: UpdateMatchLineupViewInput): Promise<MatchDetail>;
+  /** Files the first canonical home-side result for an accepted squad match. */
+  reportMatchResult(matchId: string, input: ReportMatchResultInput): Promise<MatchDetail>;
   /** Calls off a ball. Dual-squad controllers identify the side they represent. */
   cancelMatch(matchId: string, input?: CancelMatchInput): Promise<MatchDetail>;
   /**
@@ -387,6 +392,38 @@ function settingsRatingWindowIsOpen(match: MatchDetail, now: Date,
     now.getTime() < new Date(match.kickoffAt).getTime() + (match.durationMin + 24 * 60) * 60_000);
 }
 
+const RESULT_WINDOW_MS = 72 * 60 * 60 * 1_000;
+
+function mockResult(match: MatchDetail, now: Date): MatchResult | null {
+  if (!match.awaySquad || match.opponentResponse?.status !== "accepted" || match.status === "cancelled") {
+    return null;
+  }
+  const reportClosesAt = new Date(
+    new Date(match.kickoffAt).getTime() + match.durationMin * 60_000 + RESULT_WINDOW_MS,
+  );
+  const stored = match.result ?? null;
+  if (!stored || stored.revision === 0) {
+    return {
+      status: now >= reportClosesAt ? "closed_unreported" : "unreported",
+      reportClosesAt: reportClosesAt.toISOString(),
+      revision: 0,
+      outcome: null,
+      homeScore: null,
+      awayScore: null,
+      reportedAt: null,
+      challengeClosesAt: null,
+    };
+  }
+  return {
+    ...stored,
+    status: stored.status === "disputed"
+      ? "disputed"
+      : stored.challengeClosesAt !== null && now >= new Date(stored.challengeClosesAt)
+        ? "final"
+        : "pending",
+  };
+}
+
 function recompute(
   match: MatchDetail,
   players: MockPlayerFixture[],
@@ -469,6 +506,7 @@ function recompute(
 
   return {
     ...match,
+    result: mockResult(match, now),
     squad: currentSquad
       ? {
         id: currentSquad.id,
@@ -542,6 +580,13 @@ function recompute(
         (responseStatus === "pending" || responseStatus === "declined") &&
         match.status !== "cancelled" && kickoff > now &&
         match.lockedAt === null && controlsHome,
+      canReportResult:
+        controlsHome && responseStatus === "accepted" && match.status !== "cancelled" &&
+        currentSquad !== undefined && currentSquad.archivedAt === null && currentSquad.suspendedAt == null &&
+        storedAwaySquad !== undefined && storedAwaySquad.archivedAt === null && storedAwaySquad.suspendedAt == null &&
+        (match.result?.revision ?? 0) === 0 &&
+        now >= new Date(new Date(match.kickoffAt).getTime() + match.durationMin * 60_000) &&
+        now < new Date(new Date(match.kickoffAt).getTime() + match.durationMin * 60_000 + RESULT_WINDOW_MS),
       canEditLineup: controlsHome || (responseStatus === "accepted" && controlsAway),
       isHost: match.hostId === currentUserId,
       rsvp: currentPlayer?.rsvp ?? null,
@@ -583,6 +628,7 @@ function summary(match: MatchDetail): MatchSummary {
   // Explicit like the HTTP server: a destructuring rest would silently start returning the
   // next detail-only field added to MatchDetail because TypeScript does not strip properties.
   return {
+    result: match.result ?? null,
     id: match.id,
     slug: match.slug,
     status: match.status,
@@ -1542,6 +1588,58 @@ export function createMockApi(
       match.lineup.sideSources = null;
       match.opponentResponse = null;
       match.teamMode = input.teamMode;
+      return copy(updated(match));
+    },
+
+    async reportMatchResult(matchId, input) {
+      const parsed = reportMatchResultInput.safeParse(input);
+      if (!parsed.success) throw new ApiClientError("validation_failed", "Choose an outcome or a valid 0-99 score");
+      const match = findMatch(matchId);
+      if (!match.awaySquad || match.opponentResponse?.status !== "accepted" || match.status === "cancelled") {
+        throw new ApiClientError("validation_failed", "Only an accepted squad match can have a result");
+      }
+      const home = state.squads.find((squad) => squad.id === match.squad.id);
+      const away = state.squads.find((squad) => squad.id === match.awaySquad?.id);
+      if (!home || !away || home.archivedAt !== null || away.archivedAt !== null ||
+          home.suspendedAt != null || away.suspendedAt != null) {
+        throw new ApiClientError("not_found", "Match not found");
+      }
+      const revision = match.result?.revision ?? 0;
+      if (revision !== input.expectedRevision) {
+        throw new ApiClientError("lineup_conflict", "The match result changed. Refresh before reporting again.");
+      }
+      if (revision !== 0) {
+        throw new ApiClientError("validation_failed", "Result corrections are not available in this release slice");
+      }
+      const role = home?.memberIds.includes(state.currentUserId)
+        ? mockSquadRole(home, state.currentUserId)
+        : undefined;
+      if (match.hostId !== state.currentUserId && role !== "owner" && role !== "manager") {
+        throw new ApiClientError("forbidden", "Only a home squad controller can report this result");
+      }
+      const endsAt = new Date(new Date(match.kickoffAt).getTime() + match.durationMin * 60_000);
+      const reportClosesAt = new Date(endsAt.getTime() + RESULT_WINDOW_MS);
+      if (state.now < endsAt) {
+        throw new ApiClientError("validation_failed", "The result can be reported after the final whistle");
+      }
+      if (state.now >= reportClosesAt) {
+        throw new ApiClientError("validation_failed", "The result reporting window has closed");
+      }
+      const homeScore = input.kind === "score" ? input.homeScore : null;
+      const awayScore = input.kind === "score" ? input.awayScore : null;
+      const outcome = input.kind === "outcome" ? input.outcome
+        : input.homeScore > input.awayScore ? "home_win"
+          : input.homeScore < input.awayScore ? "away_win" : "draw";
+      match.result = {
+        status: "pending",
+        reportClosesAt: reportClosesAt.toISOString(),
+        revision: 1,
+        outcome,
+        homeScore,
+        awayScore,
+        reportedAt: state.now.toISOString(),
+        challengeClosesAt: new Date(state.now.getTime() + RESULT_WINDOW_MS).toISOString(),
+      };
       return copy(updated(match));
     },
 

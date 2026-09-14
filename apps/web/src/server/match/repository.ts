@@ -8,6 +8,8 @@ import type { MatchFacts, PlayerFacts, RoleFacts } from "./state";
 export type DbLike = Db | Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 export type LoadedMatch = {
+  /** Locked source row for write paths that own facts beyond the lifecycle projection. */
+  match?: typeof matches.$inferSelect;
   facts: MatchFacts;
   players: (PlayerFacts & { id: string; userId: string | null; rsvpAt: Date })[];
   roles: RoleFacts[];
@@ -48,6 +50,7 @@ export async function loadMatchForUpdate(
     .where(eq(matchRoles.matchId, matchId));
 
   return {
+    match: row,
     facts: {
       // `status` on the row is a cached projection for querying; the authoritative
       // value is always derived. See state.ts.

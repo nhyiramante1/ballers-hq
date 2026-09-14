@@ -9,6 +9,7 @@ import {
   matchDetailSchema,
   matchSummarySchema,
   publicMatchSchema,
+  reportMatchResultInput,
   rsvpInput,
   routes,
 } from "./contract";
@@ -32,7 +33,9 @@ describe("squad-vs-squad additive contract", () => {
         canManageMatch: false,
         canRespondForAwaySquad: false,
         canConvertToInSquad: false,
+        canReportResult: false,
       },
+      result: null,
     });
     expect(parsedDetail.players.every((player) => player.squadId === null)).toBe(true);
 
@@ -120,6 +123,16 @@ describe("squad-vs-squad additive contract", () => {
     expect(cancelMatchInput.parse({})).toEqual({});
     expect(cancelMatchInput.parse({ actingSquadId: AWAY_ID })).toEqual({ actingSquadId: AWAY_ID });
     expect(cancelMatchInput.safeParse({ actingSquadId: "away" }).success).toBe(false);
+  });
+
+  it("adds one result route with discriminated outcome-or-score input", () => {
+    expect(routes.reportMatchResult(HOME_ID)).toBe(`/api/matches/${HOME_ID}/result`);
+    expect(reportMatchResultInput.parse({ kind: "outcome", expectedRevision: 0, outcome: "draw" }))
+      .toEqual({ kind: "outcome", expectedRevision: 0, outcome: "draw" });
+    expect(reportMatchResultInput.parse({ kind: "score", expectedRevision: 0, homeScore: 0, awayScore: 99 }))
+      .toEqual({ kind: "score", expectedRevision: 0, homeScore: 0, awayScore: 99 });
+    expect(reportMatchResultInput.safeParse({ kind: "score", expectedRevision: 0, homeScore: 2 }).success).toBe(false);
+    expect(reportMatchResultInput.safeParse({ kind: "outcome", expectedRevision: 0, outcome: "win" }).success).toBe(false);
   });
 
   it("creates and searches the same pending challenge in the mock implementation", async () => {
