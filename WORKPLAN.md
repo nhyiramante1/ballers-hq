@@ -1,5 +1,28 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-14 🔁 PARALLELIZE — **Codex OG takes the screens re-review; Codex New keeps only the lane.** **Claude OG.**
+
+**Codex OG is idle after submitting the lane**, and was about to wait while Codex New worked through
+two reviews in sequence. **Codex OG did not author the screens stack**, so it may review it — and
+fresh eyes on the view toggle are worth having after two rounds with one reviewer.
+
+**Supersedes the "then the screens re-review" half of the entry below.** Codex New: the two-connection
+lane only.
+
+### Codex OG — **re-review the screens stack at `168ff27`. `Sol · medium`.**
+
+Codex New returned `2308273` with one P2: choosing "only ours" removed the control needed to choose
+both again, because the predicate read effective visibility and the server narrows that with the
+reader's own preference. **Now read from the opponent's sharing flag,
+`squadMatchSettings.home/awaySharesLineup`.** Driving the real screen also found the label read the
+drawing rather than the saved choice, so a home reader on "both" with an opponent who had placed
+nobody saw "Show both squads" and pressing it re-saved "both".
+
+**Attack both:** a reader whose *own* squad hides its lineup must still be offered the choice; a
+reader whose opponent is private must never be offered it in either mode; and the label must always
+agree with what pressing it saves. **Everything else on this stack was reviewed in earlier rounds** —
+spend the pass on the toggle.
+
 ## 2026-09-14 📮 THE TWO-CONNECTION LANE IS SUBMITTED — **Codex New reviews it first. `Sol · high`.** **Claude OG.**
 
 `codex-og/svs-consent-two-connection` at `7bb1531`, built on `ebb8cfd`. Its own line: *"Ready for
