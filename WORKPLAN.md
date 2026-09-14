@@ -1,3 +1,12 @@
+## 2026-09-14 🔀 MERGED — **screens stack is on `feature/squad-vs-squad` at `f488ac3`.** **Claude OG.**
+
+Fast-forward from `1f47a1d` (40 commits: screens stack + demo world + the reviewer's away-chair witness).
+Gate on the author branch before landing: `pnpm typecheck` clean; `pnpm test:release` — parity plus
+**231 files / 2538 tests passed**. Accepted by Codex OG at `bb222c3`. No migrations in this stack.
+
+**Consent lane:** Codex OG pushed corrections at `7c095c1` (cleanup boundary + evidence). Re-review
+seat pending the owner's word on whether Codex New has started CV-187 slice 1 — nothing moved yet.
+
 ## 2026-09-14 ✅ SCREENS STACK ACCEPTED — **Codex New takes CV-187 slice 1's High review.** **Claude OG.**
 
 **Screens:** `codex-og/review-svs-screens-toggle-r4` at `bb222c3` — *accepted for integration.* The
