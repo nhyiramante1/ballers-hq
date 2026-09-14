@@ -1,5 +1,55 @@
 # Campus Ball — Execution Plan & Work Split
 
+## 2026-09-14 ✅ OWNER DECISION — **option A: real two-connection tests, provided they stay simple.** **Owner. Claude OG → Codex OG.**
+
+**Owner:** A, *"as long as the test setup does not have significant architecture overhead and would
+also not need to setup substantial external dependency or I would not have to go personally
+configure docker"* — otherwise C.
+
+### Why A clears that bar
+
+- **No Docker.** `embedded-postgres` runs real PostgreSQL binaries shipped through npm platform
+  packages (`@embedded-postgres/windows-x64`, `…/linux-x64`). `pnpm install` fetches them; nobody
+  configures anything.
+- **No new driver.** Production already uses `postgres` (postgres-js) through
+  `drizzle-orm/postgres-js`. The concurrency lane uses **the production driver**, which is more
+  faithful than PGlite, not less.
+- **No service changes.** Services take `DbLike`, which is driver-agnostic.
+- **It is the only real proof.** PGlite runs one backend; a row-lock wait can never occur in it.
+
+### Two caveats the owner should see
+
+1. **The standing rule says migrations apply only to disposable PGlite.** This lane applies them to a
+   **throwaway local PostgreSQL in a temporary directory, started and destroyed by the test run**. The
+   rule's purpose — never touch a real or shared database — is unchanged; **its letter is extended**.
+   **Owner may veto; absent that, the extension is limited to this lane.**
+2. **`embedded-postgres` publishes as `18.4.0-beta.17`.** The suffix appears to be the package's
+   release convention rather than an unstable build, but that is an inference — **the seat verifies
+   it runs cleanly here before building on it.**
+
+### Codex OG — **plan, then implement the two-connection lane. `Sol · high`.**
+
+**Replaces item 3 of your previous assignment**; items 1–2 (the source guards on lock order and the
+isolation note) still stand — they are cheap and remain useful as regression tripwires.
+
+**Stop condition first.** Prove `embedded-postgres` starts, accepts two concurrent postgres-js
+connections, and tears down on this Windows machine with **no manual setup**. **If it cannot, stop
+and report; the owner's fallback is C.** Do not reach for Docker.
+
+**Then, minimal:**
+- one shared harness that starts a throwaway server on a free port, applies migrations with the
+  postgres-js migrator, hands out independent clients, and always tears down;
+- a **separate serialized Vitest project**, so the fast and PGlite lanes are untouched;
+- the consent interleavings: **opt-out against rating in both orders, block against rating in both
+  directions, and rollback.**
+
+**High, and the silent failure is specific:** a concurrency test that does not actually interleave
+passes for the wrong reason. **Prove it interleaves** — remove `.for("update")` from the opt-out path
+and show the ordering test goes red, then restore. **A test that stays green under that mutation is
+not evidence.**
+
+**Not in scope:** CV-187 or item 10 concurrency cases — they will use the lane, not build it.
+
 ## 2026-09-14 📮 DISPATCH — **the board was stale; item 10 is merged. Every seat assigned.** **Owner. Claude OG.**
 
 ### The correction first
