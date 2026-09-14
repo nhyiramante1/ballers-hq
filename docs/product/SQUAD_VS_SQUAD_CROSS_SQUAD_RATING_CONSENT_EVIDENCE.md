@@ -1,12 +1,14 @@
-Ready for consolidated independent Medium re-review; the structural serialization evidence is hardened, and the separately owner-held two-session gate is not part of this correction verdict.
+Ready for independent High review: the corrected consent runtime now includes the owner-authorized real two-connection PostgreSQL gate, with no Docker or manual setup.
 
 # Squad-vs-squad cross-squad rating consent — author evidence
 
 Author: Codex OG, High  
-Branch: `codex-og/svs-cross-squad-rating-consent`  
+Branch: `codex-og/svs-consent-two-connection`
 Implementation commit: `29fb40c`  
 Review witnesses: `0d81398` (review source `08e726e`)
 Correction commit: `1e81da4`
+Structural evidence commit: `ebb8cfd`
+Two-connection lane commit: `5bc75dc`
 Assigned base: `feature/squad-vs-squad` at `3d65eea`
 
 ## Consolidated review correction
@@ -109,7 +111,7 @@ was restored before final validation.
 | Reuse the pre-lock production clock at the final decision | Exact-deadline initial submission and correction witnesses failed: 2 cases; the initial case also exposed the forbidden rating and event writes |
 | Ignore represented mock profiles while retaining deletion checks | Missing-rater and missing-ratee profile witnesses failed: 2 cases with capability, refusal, and storage assertions |
 | Move the ratee consent read before the participant-profile lock | Rating serialization source guard failed: 1 failure |
-| Remove the opt-out transaction's ratee-profile `FOR UPDATE` | Player consent serialization source guard failed: 1 failure |
+| Remove the opt-out transaction's ratee-profile `FOR UPDATE` | Player source guard failed: 1 failure; the real opt-out-first ordering witness separately timed out at its required post-lock checkpoint: 1 failure |
 | Configure rating submission as `REPEATABLE READ` without expanding its retry contract | Isolation-assumption source guard failed: 1 failure |
 
 The lock-order source guards additionally pin consent reads after participant locks and
@@ -126,15 +128,32 @@ the behavioral retry failure when removing the `40P01` wrapper, and two failures
 bypassing active-account results. Those are inherited accepted domains, not newly replayed
 mutation claims in this correction.
 
-## Separately owner-held evidence gate
+## Controlled two-session gate
 
-CV-190 revision 3 requires controlled two-session commit-order cases for opt-out/rating,
-block/rating in both directions, and rollback. The current PGlite harness exposes one
-connection, so the deterministic post-lock clock witness and source-order guards do not
-satisfy that separate gate. The current board assigns the decision on that gate to the
-owner and explicitly says independent re-review must not hold this correction on it. A
-new multi-session test facility would change shared harness architecture and still
-requires its separately approved High review. This correction does neither silently.
+The owner selected the bounded real-PostgreSQL option. The new `concurrency` Vitest project
+is serialized, excluded from `test:fast` and the PGlite `database` project, and has one
+shared harness. That harness starts PostgreSQL 18.4 in an operating-system temporary
+directory, applies the production migrations with the postgres-js migrator, hands out
+independent clients using the production postgres-js driver, and closes every client,
+server process, and temporary directory. It requires no Docker, service, account, or manual
+configuration. The initial Windows stop-condition probe observed two distinct backend PIDs
+and clean teardown before the lane was implemented.
+
+Every competing operation is observed in PostgreSQL's `Lock` wait state before the winning
+transaction is released; a promise merely being unfinished is not treated as evidence. The
+five cases prove:
+
+- committed opt-out first → waiting rating refuses with no rating or event;
+- committed rating first → waiting opt-out commits and the earlier rating remains;
+- rater-blocks-ratee first → waiting rating refuses with no write;
+- ratee-blocks-rater first → waiting rating refuses with no write; and
+- rolled-back opt-out → waiting rating observes the last committed `true` preference and
+  succeeds.
+
+The opt-out-first case pauses immediately after the application service's explicit
+`SELECT ... FOR UPDATE` resolves and before its update begins. Removing that lock prevents
+the checkpoint from being reached and turns the focused test red. This distinguishes the
+claimed lock ordering from the row lock that the later `UPDATE` would acquire anyway.
 
 ## Persistence and integration
 
@@ -158,19 +177,21 @@ that filter and consume the server capability rather than re-derive the side rul
 - Hardened rating/player structural baseline: **2 files / 19 tests passed**.
 - Three hardened structural mutations each produced the intended focused failure and were
   restored before final validation.
-- Exact collection parity: **217 files**.
+- Serialized real-PostgreSQL concurrency project: **1 file / 5 tests passed**.
+- Database and web scoped TypeScript checks: pass after the lane addition.
+- Inventory classification: **1 concurrency file**, zero drift; `web-fast` exclusion
+  independently checked at **86 files**.
+- Exact collection parity: **218 files**.
 - Diff hygiene: pass.
 - Full release suite: not run; the designated reviewer/merger owns that single gate.
 
 ## Handoff
 
-Next owner: Codex New or another owner-designated independent reviewer, followed by the owner for the evidence-gate decision.
-Required reasoning: Medium.
-Immediate action: re-review the consolidated corrected branch with the complete consent boundary,
-including post-lock clock sampling, degraded mock participants, safe defaults, privacy
-projection, explicit READ COMMITTED isolation assumption, lock ordering, mutation
-witnesses, and item-10 composition.
-Following-stage blocker: independent acceptance and merge-seat regeneration of the
-consent migration as `0021`; the owner separately decides the two-session gate, while
-Build 18 and owner release clearance continue to block `main`, deployment, and production
-database work.
+Next owner: Codex New or another owner-designated independent reviewer.
+Required reasoning: High.
+Immediate action: audit `5bc75dc` and this evidence update, replay the explicit-lock
+mutation, inspect failure/cleanup paths, and run the reviewer-owned gate required by the
+board.
+Following-stage blocker: independent High acceptance and merge-seat regeneration of the
+consent migration as `0021`; Build 18 and owner release clearance continue to block `main`,
+deployment, and production database work.
