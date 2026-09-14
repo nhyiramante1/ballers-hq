@@ -339,13 +339,19 @@ export default function MatchDetailScreen() {
         */}
         {canChooseLineupView(match) && (
           <View style={styles.viewChoice}>
+            {/*
+              **The saved choice, not the drawing.** The label read what the pitch shows, and the
+              pitch also shows one side when the opponent shares but has placed nobody — so a home
+              reader on "both" saw "Show both squads", and pressing it re-saved the mode already
+              set. Found by driving the real screen, not by testing the predicate.
+            */}
             <ActionButton
-              label={lineupView(match, viewerId) === 'own-side-only' ? 'Show both squads' : 'Show only ours'}
+              label={(match.viewer.lineupView?.mode ?? 'both') === 'ours' ? 'Show both squads' : 'Show only ours'}
               tone="secondary"
               disabled={pending}
               onPress={() => {
                 void setLineupView({
-                  mode: lineupView(match, viewerId) === 'own-side-only' ? 'both' : 'ours',
+                  mode: (match.viewer.lineupView?.mode ?? 'both') === 'ours' ? 'both' : 'ours',
                   sideSquadId: viewedSquadId(match, viewerId),
                   expectedPreferenceRevision: match.viewer.lineupPreferenceRevision ?? 0,
                 });

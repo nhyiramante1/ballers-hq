@@ -23,19 +23,9 @@ export type ViewedMatch = {
     viewerSquadId?: string | null;
     lineupView?: { mode: 'both' | 'ours'; visibleHome: boolean; visibleAway: boolean } | null;
   };
+  /** Each side's own sharing permission — distinct from what this reader currently sees. */
+  squadMatchSettings?: { homeSharesLineup: boolean; awaySharesLineup: boolean } | null;
 };
-
-/**
- * **Whether this viewer can choose between the two drawings at all — item 10.**
- *
- * A choice only exists when there is something to choose between: the opposition must actually be
- * visible to this viewer. When the other squad keeps its lineup private the server redacts it, and
- * offering a "show both" control then would promise a view the server will not serve.
- */
-export function canChooseLineupView(match: ViewedMatch): boolean {
-  const view = match.viewer.lineupView ?? null;
-  return view !== null && view.visibleHome && view.visibleAway;
-}
 
 /**
  * The side the viewer is looking from.
@@ -50,6 +40,31 @@ export function viewedSquadId(match: ViewedMatch, viewerId: string | null): stri
   const side = invitationSide(match, viewerId);
   if (side === 'away') return match.awaySquad?.id ?? match.squad.id;
   return match.squad.id;
+}
+
+/**
+ * **Whether this viewer can choose between the two drawings at all — item 10.**
+ *
+ * **A choice exists exactly when the opposing squad shares its lineup.** That is a permission, and
+ * it has to be read as one.
+ *
+ * The first version read the *effective* visibility flags instead, and Codex New found why that
+ * cannot work: the server folds the reader's own preference into those flags. Choosing "only ours"
+ * turns the opponent's flag off **even when they share** — so the control that set it disappeared
+ * with the choice, "Show both squads" became unreachable, and a saved preference hid it on every
+ * later read. A one-way switch. **Effective visibility cannot tell "they keep it private" from "I
+ * chose not to look"**; only the opponent's own sharing flag can.
+ *
+ * An onlooker holds no side and so no preference; a legacy match carries no settings. Neither is
+ * offered a choice.
+ */
+export function canChooseLineupView(match: ViewedMatch): boolean {
+  const settings = match.squadMatchSettings ?? null;
+  const side = match.viewer.viewerSquadId ?? null;
+  if (settings === null || side === null) return false;
+  if (side === match.squad.id) return settings.awaySharesLineup;
+  if (side === (match.awaySquad?.id ?? null)) return settings.homeSharesLineup;
+  return false;
 }
 
 export function lineupView(match: ViewedMatch, viewerId: string | null): LineupView {

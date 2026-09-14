@@ -1,4 +1,5 @@
 import type { MatchPlayer } from '@campus-ball/shared/contract';
+import { resolveSquadLineupView } from '@campus-ball/shared/squad';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -241,13 +242,76 @@ describe('the viewer’s own view choice', () => {
     expect(lineupView(withView('both'), 'h1')).toBe('both-sides');
   });
 
+  const shared = (homeShares: boolean, awayShares: boolean) =>
+    ({ homeSharesLineup: homeShares, awaySharesLineup: awayShares });
+
   /**
-   * A choice needs two things to choose between. When the opponent is hidden the server has
-   * already redacted them, so offering "show both" would promise a view it will not serve.
+   * **The choice follows the opponent's permission, not what the reader currently sees.** The
+   * first predicate read effective visibility, which the server narrows with the reader's own
+   * preference — so it could not tell a private opponent from a reader who chose not to look.
    */
-  it('offers no choice when the opposition is not visible', () => {
-    expect(canChooseLineupView(withView('both', false))).toBe(false);
-    expect(canChooseLineupView(withView('both'))).toBe(true);
-    expect(canChooseLineupView({ ...base, viewer: { canRespondForAwaySquad: false } })).toBe(false);
+  it('offers the choice to a reader whose opponent shares, and withholds it when they do not', () => {
+    const home = { ...base, viewer: { viewerSquadId: HOME } };
+    expect(canChooseLineupView({ ...home, squadMatchSettings: shared(true, true) })).toBe(true);
+    expect(canChooseLineupView({ ...home, squadMatchSettings: shared(true, false) })).toBe(false);
+
+    const away = { ...base, viewer: { viewerSquadId: AWAY } };
+    expect(canChooseLineupView({ ...away, squadMatchSettings: shared(true, true) })).toBe(true);
+    expect(canChooseLineupView({ ...away, squadMatchSettings: shared(false, true) })).toBe(false);
+  });
+
+  /** Only the *opponent's* flag matters: a reader hiding their own lineup still chooses freely. */
+  it('ignores the reader own sharing flag', () => {
+    const home = { ...base, viewer: { viewerSquadId: HOME }, squadMatchSettings: shared(false, true) };
+    expect(canChooseLineupView(home)).toBe(true);
+  });
+
+  it('offers no choice to an onlooker or on a legacy match', () => {
+    expect(canChooseLineupView({ ...base, viewer: { viewerSquadId: null }, squadMatchSettings: shared(true, true) }))
+      .toBe(false);
+    expect(canChooseLineupView({ ...base, viewer: { viewerSquadId: HOME } })).toBe(false);
+  });
+
+  /**
+   * A saved "ours" preference must not strand the reader. The server returns that preference on
+   * every later read, which is exactly the state the first version hid the control in.
+   */
+  it('keeps the choice after a persisted ours preference, from both chairs', () => {
+    for (const viewerSquadId of [HOME, AWAY]) {
+      const view = resolveSquadLineupView({ homeSquadId: HOME, awaySquadId: AWAY,
+        viewerSquadId, homeShares: true, awayShares: true, accountMode: 'ours' });
+      const match = { ...base, viewer: { viewerSquadId, lineupView: view }, squadMatchSettings: shared(true, true) };
+      expect(lineupView(match, null)).toBe('own-side-only');
+      expect(canChooseLineupView(match)).toBe(true);
+    }
+  });
+
+  /** And never promises a private opponent's view, whichever mode the reader asked for. */
+  it('offers no route to a private opponent in either mode', () => {
+    for (const overrideMode of ['both', 'ours'] as const) {
+      const view = resolveSquadLineupView({ homeSquadId: HOME, awaySquadId: AWAY,
+        viewerSquadId: HOME, homeShares: true, awayShares: false, overrideMode });
+      expect(view.visibleAway).toBe(false);
+      expect(canChooseLineupView({ ...base, viewer: { viewerSquadId: HOME, lineupView: view }, squadMatchSettings: shared(true, false) }))
+        .toBe(false);
+    }
+  });
+
+  /*
+    **Codex New's two defect witnesses, inverted on closure as its review asked.** They were
+    `it.fails`: choosing ours hid the opposite side even when both squads shared. The one change to
+    the fixture is that the match now carries the `squadMatchSettings` the real payload carries —
+    the same sharing the resolver was given — because the corrected predicate reads the opponent's
+    permission from there rather than inferring it from what the reader sees.
+  */
+  it.each([HOME, AWAY])('can return from ours to both when both squads share: %s', viewerSquadId => {
+    const view = resolveSquadLineupView({ homeSquadId: HOME, awaySquadId: AWAY,
+      viewerSquadId, homeShares: true, awayShares: true, overrideMode: 'ours' });
+    expect(view.mode).toBe('ours');
+    expect(canChooseLineupView({
+      ...base,
+      viewer: { viewerSquadId, lineupView: view },
+      squadMatchSettings: { homeSharesLineup: true, awaySharesLineup: true },
+    })).toBe(true);
   });
 });
