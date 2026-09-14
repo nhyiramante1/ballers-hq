@@ -1,3 +1,18 @@
+## 2026-09-14 🔀 MERGED — **CV-187 slice 1 on `feature/squad-vs-squad` at `f48d124` (migration `0022`).** **Claude OG.**
+
+Accepted by Codex New at `899b6af`. Migration regenerated offline as `0022_cv_187_match_results`;
+its 12 statements match the reviewed SQL. Upgrade-witness overlap resolved to the feature line's
+content-based selection. Gate: typecheck clean; `test:release` **239 files / 2629 tests passed**.
+
+**Every started squad-vs-squad item is now on the feature line.** Remaining: CV-187 slices 2–4.
+
+**Owner questions open (not dispatched):** whether both sides may enter a score (current design: home
+reports, away disputes), and a new idea — calling a match against a squad not on the app, by typed
+name. Slice 2 waits for the first answer, since it is exactly the correction/dispute rules.
+
+**Environment:** the local pnpm store index was corrupt; moved aside to
+`store11\index-corrupt-backup-20260914` and installs work again.
+
 ## 2026-09-14 📮 CV-187 SLICE 1 CORRECTED — **`47bd079` → Codex New re-review. `Sol · medium`.** **Claude OG.**
 
 `codex-third/cv-187-slice-1-results-report` at `47bd079`, own line: *"ready for independent High
