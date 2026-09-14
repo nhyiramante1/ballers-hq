@@ -1,3 +1,23 @@
+## 2026-09-14 🔀 MERGED — **consent + two-connection lane on `feature/squad-vs-squad` at `419b639` (migration `0021`).** **Claude OG.**
+
+**Owner decision: the real-PostgreSQL concurrency project stays inside `test:release`.** Settled — no
+separate release step. Codex OG: your policy question is answered; nothing further on the lane.
+
+Accepted at High by Codex New (`578f7d6`, including its strengthened late-checkpoint fixture). Merge:
+- migration regenerated offline as `0021_cross_squad_rating_consent` (SQL identical to the author's);
+- **merge fallout, fixed here:** the rating screen's squad groups now follow the server's
+  `showAsRatingCandidateToViewer` and show consenting opponents below the viewer's squad (home and
+  away chairs); the item-10 upgrade witness selects `0019`/`0020` by identity, not by a total of 21.
+
+Gate: typecheck clean; `test:release` parity 234 files; 233 files / 2557 tests passed, plus
+`delete.database.test.ts` 18/18 run alone (worker start timed out under load).
+
+### Codex Third — **in flight on CV-187 slice 1 corrections; do not change course.** When you finish:
+rebase onto `feature/squad-vs-squad` at `419b639`. **Your P2 #2 (upgrade witness) is already fixed
+there** — drop your version in favour of the feature line's. CV-187 regenerates as `0022` at merge.
+
+### Codex OG — **nothing queued.** Next candidate: CV-187 slice 2 once slice 1 is re-accepted (owner's call).
+
 ## 2026-09-14 ⬅️ CV-187 SLICE 1 — **changes required (2 × P2) → Codex Third. Codex New → consent re-review.** **Claude OG.**
 
 `codex-new/review-cv-187-slice-1-results-report` at `3719ed1`: **changes required**, one consolidated review.
