@@ -25,6 +25,7 @@ import type {
   AcceptSquadMatchInput,
   ConvertSquadMatchInput,
   MatchDetail,
+  MatchResult,
   MatchPlayer,
   MatchRole,
   MatchSummary,
@@ -55,6 +56,7 @@ import {
 } from "../push/match-events";
 import { bestEffortApnsSender } from "../push/runtime";
 import { loadMatchForUpdate, recordEvent, type DbLike } from "./repository";
+import { RESULT_WINDOW_MS } from "./result";
 import { loadSquadMatchAuthority } from "./authority";
 import { controlsRosterSide } from "./squad-side";
 import { applyStatusTransition } from "./transition";
@@ -73,6 +75,33 @@ type PlayerView = {
   userImage: string | null;
   profile: typeof profiles.$inferSelect | null;
 };
+
+export function projectMatchResult(
+  match: typeof matches.$inferSelect,
+  now: Date,
+): MatchResult | null {
+  if (match.awaySquadId === null || match.awaySquadAcceptedAt === null ||
+      match.awaySquadDeclinedAt !== null || match.cancelledAt !== null) return null;
+  const endsAt = new Date(match.kickoffAt.getTime() + match.durationMin * 60_000);
+  const reportClosesAt = new Date(endsAt.getTime() + RESULT_WINDOW_MS);
+  const status = match.resultRevision === 0
+    ? (now >= reportClosesAt ? "closed_unreported" as const : "unreported" as const)
+    : match.resultDisputedAt !== null
+      ? "disputed" as const
+      : match.resultChallengeClosesAt !== null && now >= match.resultChallengeClosesAt
+        ? "final" as const
+        : "pending" as const;
+  return {
+    status,
+    reportClosesAt: reportClosesAt.toISOString(),
+    revision: match.resultRevision,
+    outcome: match.resultOutcome,
+    homeScore: match.resultHomeScore,
+    awayScore: match.resultAwayScore,
+    reportedAt: match.resultReportedAt?.toISOString() ?? null,
+    challengeClosesAt: match.resultChallengeClosesAt?.toISOString() ?? null,
+  };
+}
 
 export type MatchService = {
   list(userId: string): Promise<MatchSummary[]>;
@@ -547,6 +576,7 @@ async function loadDetail(
       eq(lineupPreferences.squadId, context.viewerSquadId),
     ));
   const detail: MatchDetail = {
+    result: projectMatchResult(base.match, now),
     id: base.match.id,
     slug: base.match.slug,
     status,
@@ -626,6 +656,11 @@ async function loadDetail(
       canManageMatch: authority.canManageMatch,
       canRespondForAwaySquad: authority.canRespondForAwaySquad,
       canConvertToInSquad: authority.canConvertToInSquad,
+      canReportResult:
+        authority.controlsHome && base.match.resultRevision === 0 &&
+        base.match.awaySquadAcceptedAt !== null && base.match.cancelledAt === null &&
+        now >= new Date(base.match.kickoffAt.getTime() + base.match.durationMin * 60_000) &&
+        now < new Date(base.match.kickoffAt.getTime() + base.match.durationMin * 60_000 + RESULT_WINDOW_MS),
       canEditLineup: authority.canManageMatch,
       rsvp: viewerPlayer?.rsvp ?? null,
       canCheckIn:
@@ -675,6 +710,7 @@ async function loadDetail(
 
 function summary(detail: MatchDetail): MatchSummary {
   return {
+    result: detail.result,
     id: detail.id,
     slug: detail.slug,
     status: detail.status,

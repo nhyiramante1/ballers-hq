@@ -1,0 +1,103 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { eq, sql } from "drizzle-orm";
+
+import { createTestDatabase, type TestDatabase } from "./testing";
+import { matches, squads, users, venues } from "./schema";
+
+describe("CV-187 match-result persistence", () => {
+  let harness: TestDatabase;
+
+  beforeAll(async () => { harness = await createTestDatabase(); });
+  beforeEach(async () => { await harness.reset(); });
+  afterAll(async () => { await harness.close(); });
+
+  async function seedMatch(values: Partial<typeof matches.$inferInsert> = {}) {
+    const userId = crypto.randomUUID();
+    await harness.db.insert(users).values({ id: userId, name: "Reporter", email: `${userId}@example.com` });
+    const [venue] = await harness.db.insert(venues).values({ name: "Result pitch", area: "Test", lat: 1, lng: 1 }).returning();
+    const [home, away] = await harness.db.insert(squads).values([
+      { name: "Home", normalizedHandle: `home-${userId}`, createdBy: userId },
+      { name: "Away", normalizedHandle: `away-${userId}`, createdBy: userId },
+    ]).returning();
+    const acceptedAt = new Date("2026-09-14T09:00:00.000Z");
+    const [match] = await harness.db.insert(matches).values({
+      slug: `result-${crypto.randomUUID()}`,
+      squadId: home!.id,
+      awaySquadId: away!.id,
+      awaySquadAcceptedAt: acceptedAt,
+      hostId: userId,
+      venueId: venue!.id,
+      kickoffAt: new Date("2026-09-14T10:00:00.000Z"),
+      durationMin: 90,
+      minPlayers: 4,
+      ...values,
+    }).returning();
+    return { match: match!, home: home!, away: away!, userId };
+  }
+
+  it("keeps every legacy result field null at revision zero", async () => {
+    const { match } = await seedMatch({ awaySquadId: null, awaySquadAcceptedAt: null });
+    const [row] = await harness.db.select({
+      outcome: matches.resultOutcome,
+      homeScore: matches.resultHomeScore,
+      awayScore: matches.resultAwayScore,
+      reportedAt: matches.resultReportedAt,
+      challengeClosesAt: matches.resultChallengeClosesAt,
+      disputedAt: matches.resultDisputedAt,
+      revision: matches.resultRevision,
+    }).from(matches).where(eq(matches.id, match.id));
+    expect(row).toEqual({ outcome: null, homeScore: null, awayScore: null, reportedAt: null,
+      challengeClosesAt: null, disputedAt: null, revision: 0 });
+  });
+
+  it.each([
+    ["outcome only", sql`result_outcome = 'home_win', result_revision = 1`],
+    ["reported time only", sql`result_reported_at = now(), result_revision = 1`],
+    ["challenge time only", sql`result_challenge_closes_at = now(), result_revision = 1`],
+    ["dispute without report", sql`result_disputed_at = now()`],
+    ["unknown outcome", sql`result_outcome = 'home', result_reported_at = now(), result_challenge_closes_at = now(), result_revision = 1`],
+  ])("rejects partial-null core state: %s", async (_label, assignment) => {
+    const { match } = await seedMatch();
+    await expect(harness.db.execute(sql`update matches set ${assignment} where id = ${match.id}`))
+      .rejects.toMatchObject({ cause: { code: "23514" } });
+  });
+
+  it.each([
+    ["one-sided score", sql`result_home_score = 2`],
+    ["contradictory outcome", sql`result_home_score = 1, result_away_score = 2`],
+    ["negative score", sql`result_home_score = -1, result_away_score = 0`],
+    ["score above 99", sql`result_home_score = 100, result_away_score = 0`],
+  ])("rejects %s", async (_label, scoreAssignment) => {
+    const { match } = await seedMatch();
+    await expect(harness.db.execute(sql`update matches set result_outcome = 'home_win',
+      result_reported_at = now(), result_challenge_closes_at = now() + interval '72 hours',
+      result_revision = 1, ${scoreAssignment} where id = ${match.id}`))
+      .rejects.toMatchObject({ cause: { code: "23514" } });
+  });
+
+  it("accepts outcome-only and every valid score ordering including 0 and 99", async () => {
+    const outcomeOnly = await seedMatch();
+    await expect(harness.db.execute(sql`update matches set result_outcome = 'away_win',
+      result_reported_at = now(), result_challenge_closes_at = now() + interval '72 hours',
+      result_revision = 1 where id = ${outcomeOnly.match.id}`)).resolves.toBeDefined();
+
+    for (const [homeScore, awayScore, outcome] of [[99, 0, "home_win"], [0, 0, "draw"], [0, 99, "away_win"]] as const) {
+      const seeded = await seedMatch();
+      await expect(harness.db.update(matches).set({ resultOutcome: outcome, resultHomeScore: homeScore,
+        resultAwayScore: awayScore, resultReportedAt: new Date(), resultChallengeClosesAt: new Date(),
+        resultRevision: 1 }).where(eq(matches.id, seeded.match.id))).resolves.toBeDefined();
+    }
+  });
+
+  it.each([
+    ["ordinary", { awaySquadId: null, awaySquadAcceptedAt: null }],
+    ["pending", { awaySquadAcceptedAt: null }],
+    ["declined", { awaySquadAcceptedAt: null, awaySquadDeclinedAt: new Date("2026-09-14T09:00:00Z") }],
+    ["cancelled", { cancelledAt: new Date("2026-09-14T09:30:00Z") }],
+  ] as const)("rejects a result on a %s match", async (_label, values) => {
+    const { match } = await seedMatch(values);
+    await expect(harness.db.update(matches).set({ resultOutcome: "draw", resultReportedAt: new Date(),
+      resultChallengeClosesAt: new Date(), resultRevision: 1 }).where(eq(matches.id, match.id)))
+      .rejects.toMatchObject({ cause: { code: "23514" } });
+  });
+});

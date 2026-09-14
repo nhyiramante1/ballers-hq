@@ -32,6 +32,7 @@ import { addPlayer } from "../match/add-player";
 import { checkIn } from "../match/check-in";
 import { tapInAsGuest, getPublicMatch, approveGuest, rejectGuest } from "../match/guest";
 import { generateLineup, saveLineup } from "../lineup/service";
+import { reportMatchResult } from "../match/result";
 import * as matchRepository from "../match/repository";
 
 const NOW = new Date("2026-09-11T18:00:00.000Z");
@@ -1317,6 +1318,34 @@ describe("mock/server parity probe for historically divergent operations", () =>
     expect(mockSummary?.awaySquad).toBeNull();
     expect(await captureError(() => mock.getMatch(match.id))).toEqual(
       await captureError(() => server.get(match.id, state.currentUserId)),
+    );
+  });
+
+  it("CV-187 slice 1: first score report and stale-revision refusal agree", async () => {
+    const { state, match } = squadWorld(true);
+    await seedServer(state, match);
+    const mock = createMockApi(state);
+    const input = { kind: "score", expectedRevision: 0, homeScore: 2, awayScore: 1 } as const;
+
+    const mockDetail = await mock.reportMatchResult(match.id, input);
+    await reportMatchResult(harness.db, {
+      matchId: match.id,
+      actorId: state.currentUserId,
+      input,
+      now: NOW,
+    });
+    const serverDetail = await createMatchService(harness.db).get(match.id, state.currentUserId);
+    expect(serverDetail.result).toEqual(mockDetail.result);
+    expect(serverDetail.viewer.canReportResult).toBe(mockDetail.viewer.canReportResult);
+
+    const stale = { kind: "outcome", expectedRevision: 0, outcome: "away_win" } as const;
+    expect(await captureError(() => mock.reportMatchResult(match.id, stale))).toEqual(
+      await captureError(() => reportMatchResult(harness.db, {
+        matchId: match.id,
+        actorId: state.currentUserId,
+        input: stale,
+        now: NOW,
+      })),
     );
   });
 });

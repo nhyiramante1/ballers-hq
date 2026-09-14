@@ -107,6 +107,7 @@ describe('createHttpMatchApi', () => {
     const view = { sideSquadId: match.squad.id, expectedPreferenceRevision: 2, mode: null };
     const account = { expectedPreferenceRevision: 2, mode: 'ours' as const };
     const acceptance = { awayMinPlayers: 5, shareLineupWithOpponent: false };
+    const result = { kind: 'score' as const, expectedRevision: 0, homeScore: 2, awayScore: 1 };
     await api.generateSideLineup(match.id, side);
     await api.saveSideLineup(match.id, save);
     await api.updateSideSharing(match.id, sharing);
@@ -114,6 +115,7 @@ describe('createHttpMatchApi', () => {
     await api.updateAccountLineupView(account);
     await api.acceptSquadMatch(match.id, acceptance);
     await api.acceptSquadMatch(match.id);
+    await api.reportMatchResult(match.id, result);
     const calls = [
       [`/api/matches/${match.id}/lineup/side/generate`, 'POST', side],
       [`/api/matches/${match.id}/lineup/side`, 'PUT', save],
@@ -122,6 +124,7 @@ describe('createHttpMatchApi', () => {
       ['/api/me/lineup-view', 'PUT', account],
       [`/api/matches/${match.id}/opponent/accept`, 'POST', acceptance],
       [`/api/matches/${match.id}/opponent/accept`, 'POST', {}],
+      [`/api/matches/${match.id}/result`, 'POST', result],
     ];
     for (const [index, [path, method, body]] of calls.entries()) {
       expect(fetcher).toHaveBeenNthCalledWith(index + 1, `https://ball.example${path}`,

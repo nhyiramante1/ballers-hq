@@ -231,6 +231,8 @@ export function createHttpMatchApi({
       post(routes.declineSquadMatch(encodeURIComponent(matchId)), {}, matchDetailSchema),
     convertSquadMatch: (matchId, input: ConvertSquadMatchInput) =>
       post(routes.convertSquadMatch(encodeURIComponent(matchId)), input, matchDetailSchema),
+    reportMatchResult: (matchId, input) =>
+      post(routes.reportMatchResult(encodeURIComponent(matchId)), input, matchDetailSchema),
     setRsvp: (matchId, input: RsvpInput) =>
       post(routes.rsvp(encodeURIComponent(matchId)), input, matchDetailSchema),
     transferHost: (matchId, input: TransferHostInput) =>

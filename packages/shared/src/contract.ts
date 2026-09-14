@@ -15,6 +15,7 @@ import { CURRENT_ONBOARDING_VERSION } from "./config";
 import {
   ATTENDANCE,
   CREST_COLOUR,
+  MATCH_RESULT_OUTCOME,
   MATCH_STATUS,
   MIN_RATERS_TO_APPLY,
   PLAYER_SOURCE,
@@ -188,6 +189,18 @@ export const squadLineupViewSchema = z.object({
   mode: z.enum(["both", "ours"]), visibleHome: z.boolean(), visibleAway: z.boolean(),
 });
 
+export const matchResultSchema = z.object({
+  status: z.enum(["unreported", "pending", "disputed", "final", "closed_unreported"]),
+  reportClosesAt: isoDateTime,
+  revision: z.number().int().nonnegative(),
+  outcome: z.enum(MATCH_RESULT_OUTCOME).nullable(),
+  homeScore: z.number().int().min(0).max(99).nullable(),
+  awayScore: z.number().int().min(0).max(99).nullable(),
+  reportedAt: isoDateTime.nullable(),
+  challengeClosesAt: isoDateTime.nullable(),
+});
+export type MatchResult = z.infer<typeof matchResultSchema>;
+
 /** Viewer-relative state. Lets the UI render without re-deriving permissions. */
 export const matchViewerSchema = z.object({
   /** Durable read context, not the expiring invitation-answer capability. */
@@ -207,6 +220,11 @@ export const matchViewerSchema = z.object({
     z.boolean().optional(),
   ),
   canConvertToInSquad: z.preprocess(
+    (value) => value === undefined ? false : value,
+    z.boolean().optional(),
+  ),
+  /** Slice 1: a current home controller may file the first result before its deadline. */
+  canReportResult: z.preprocess(
     (value) => value === undefined ? false : value,
     z.boolean().optional(),
   ),
@@ -350,6 +368,11 @@ export const guestSquadChoiceSchema = z.object({ id, name: z.string() });
 export type GuestSquadChoice = z.infer<typeof guestSquadChoiceSchema>;
 
 export const matchSummarySchema = z.object({
+  /** Absent on older servers and ordinary matches; accepted squad matches expose unreported state. */
+  result: z.preprocess(
+    (value) => value === undefined ? null : value,
+    matchResultSchema.nullable().optional(),
+  ),
   squadMatchSettings: z.preprocess(value => value === undefined ? null : value, z.object({
     homeMinPlayers: z.number().int().min(2).max(30),
     awayMinPlayers: z.number().int().min(2).max(30).nullable(),
@@ -893,6 +916,22 @@ export const updateMatchLineupViewInput = z.object({
 });
 export type UpdateMatchLineupViewInput = z.infer<typeof updateMatchLineupViewInput>;
 
+const resultReportCoreInput = z.object({
+  expectedRevision: z.number().int().nonnegative(),
+});
+export const reportMatchResultInput = z.discriminatedUnion("kind", [
+  resultReportCoreInput.extend({
+    kind: z.literal("outcome"),
+    outcome: z.enum(MATCH_RESULT_OUTCOME),
+  }),
+  resultReportCoreInput.extend({
+    kind: z.literal("score"),
+    homeScore: z.number().int().min(0).max(99),
+    awayScore: z.number().int().min(0).max(99),
+  }),
+]);
+export type ReportMatchResultInput = z.infer<typeof reportMatchResultInput>;
+
 export const claimRoleInput = z.object({
   kind: z.enum(ROLE_KIND),
 });
@@ -1109,6 +1148,7 @@ export const routes = {
   /** Dedicated creation keeps an older server from silently stripping the opponent. */
   squadMatches: "/api/matches/squad",
   match: (matchId: string) => `/api/matches/${matchId}`,
+  reportMatchResult: (matchId: string) => `/api/matches/${matchId}/result`,
   acceptSquadMatch: (matchId: string) => `/api/matches/${matchId}/opponent/accept`,
   declineSquadMatch: (matchId: string) => `/api/matches/${matchId}/opponent/decline`,
   convertSquadMatch: (matchId: string) => `/api/matches/${matchId}/opponent/convert`,
