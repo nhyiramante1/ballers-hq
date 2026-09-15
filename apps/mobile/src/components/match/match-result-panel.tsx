@@ -116,8 +116,10 @@ export function MatchResultPanel({ match, disabled, onReport, onDispute, onWithd
           <ThemedText type="small" themeColor="textSecondary">{scoreReading}</ThemedText>
         </View>
       )}
+      {/* Owner, 2026-09-15: "a little more symmetric". Three equal rows, the squads either side of Draw. */}
       {canWrite && kind === 'outcome' && (
-        <View style={styles.actions}>
+        <View style={[styles.board, { borderColor: theme.border }]}>
+          <ThemedText type="smallBold">Who won?</ThemedText>
           {([
             ['home_win', `${homeName} won`], ['draw', 'Draw'], ['away_win', `${awayName} won`],
           ] as const).map(([value, label]) => (

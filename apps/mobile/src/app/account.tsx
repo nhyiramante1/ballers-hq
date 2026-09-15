@@ -414,8 +414,9 @@ export default function AccountScreen() {
               return (
                 <ActionButton
                   key={mode}
-                  label={selected ? `✓ ${label}` : label}
-                  tone="secondary"
+                  // Owner, 2026-09-15: the selected choice is the green box, as on the match screen, not a check mark.
+                  label={label}
+                  tone={selected ? 'primary' : 'secondary'}
                   accessibilityRole="radio"
                   accessibilityLabel={`${label}${selected ? ', selected' : ''}`}
                   accessibilityState={{ checked: selected }}
