@@ -159,7 +159,9 @@ describe('CV-187 result actions on the real match screen', () => {
       disputesRaisedBySubject: 0, disputesRaisedByOpponent: 1,
       unreportedBySubject: 0, unreportedByOpponent: 0,
     } });
-    expect(headToHead.markup).toContain('HEAD TO HEAD');
-    expect(headToHead.markup).toContain('2-1-3');
+    // Owner walk-through, 2026-09-15: labelled figures instead of "2-1-3 · Wins · Draws · Losses".
+    expect(headToHead.markup).toContain('Your record against');
+    expect(headToHead.markup).toContain('WINS');
+    expect(headToHead.markup).toContain('LOSSES');
   });
 });
