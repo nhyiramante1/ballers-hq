@@ -37,9 +37,15 @@
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — `Status: WAITING`
+### Codex Third — `Status: ASSIGNED`
 - **Done:** generate-own-side (merged) and the off-app opponent review (merged as migration `0023`).
-- Nothing to do until this block says `ASSIGNED`.
+- **Task (screens + demo, no Codex review — owner looks on device):** make two merged features visible in the demo.
+  1. **Rating screen:** in a squad match, when no opponent is offered, say why in one quiet line — e.g.
+     "Northgate Athletic players appear here if they allow cross-squad ratings." Seed **one opponent in the demo's
+     completed squad match who has opted in**, so the opposition group actually shows.
+  2. **Off-app opponent in the demo:** seed one upcoming match against a typed opponent (e.g. "Eastside Rovers") so
+     the matchup strip, cards and match screen show it without creating one by hand.
+- **Branch:** `codex-third/svs-demo-visibility` from `feature/squad-vs-squad` (now includes `0023`). Gate as usual.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
