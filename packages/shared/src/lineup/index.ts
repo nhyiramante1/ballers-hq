@@ -185,7 +185,7 @@ function slotTeam(players: readonly LineupCandidate[], team: Team): SlottedTeam 
    * **Exact assignment over how many of each position remain** — Codex New's P1 on the bitmask
    * version, 2026-09-15. Slots differ only by position (their ordinals are just order within a
    * line), so the state is the player index plus the remaining count for each of the four positions.
-   * A 20-player side has about 16,000 states and no size limit applies, so a 40-player ordinary
+   * A 20-player side has at most 784 remaining-count vectors and no size limit applies, so a 40-player ordinary
    * roster or a 17-player squad side is served rather than refused, and swaps in `balanceLineup`
    * stay cheap.
    *

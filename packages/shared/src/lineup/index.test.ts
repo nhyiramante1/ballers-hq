@@ -92,6 +92,22 @@ describe("ordinary match reachability at the existing create contract", () => {
     expect(Math.abs(assignments.filter(row => row.team === "a").length -
       assignments.filter(row => row.team === "b").length)).toBeLessThanOrEqual(1);
   });
+
+  it("generates the contract's 40-player ordinary maximum without dropping a slot", () => {
+    const roster = Array.from({ length: 40 }, (_, index) =>
+      player(`maximum-${index.toString().padStart(2, "0")}`, 60 + index % 30,
+        index % 7 === 0 ? ["gk"] : index % 3 === 0 ? ["def", "mid"] : ["fwd"]));
+    const assignments = balanceLineup(roster);
+    expect(assignments).toHaveLength(40);
+    expect(new Set(assignments.map(row => row.playerId)).size).toBe(40);
+    expect(assignments.filter(row => row.team === "a")).toHaveLength(20);
+    expect(assignments.filter(row => row.team === "b")).toHaveLength(20);
+    for (const team of ["a", "b"] as const) {
+      const slots = assignments.filter(row => row.team === team).map(row =>
+        `${row.slot.position}:${row.slot.ordinal}`);
+      expect(new Set(slots).size).toBe(20);
+    }
+  });
 });
 
 describe("persisted squad side reachability", () => {
