@@ -99,8 +99,40 @@ describe("item 10 mock runtime parity", () => {
     expect(after.players.filter(player => player.squadId === own.id).map(player => [player.id, player.team, player.lineupSlot])).toEqual(before);
     const generated = await f.api.getMatch(f.match.id, other.id);
     expect(generated.players.find(player => player.displayName === "New confirmation")?.team).toBe(side === "home" ? "b" : "a");
-    await expect(f.api.generateLineup(f.match.id, { expectedRevision: after.lineup.revision })).rejects.toMatchObject({ code: "forbidden" });
     await expect(f.api.saveSideLineup(f.match.id, { sideSquadId: own.id, expectedRevision: 1, expectedSettingsRevision: 0, assignments })).rejects.toMatchObject({ code: "lineup_conflict" });
+  });
+
+  it.each(["home", "away"] as const)("generates only the persisted %s side and returns the one-sided projection", async side => {
+    const f = fixture(side);
+    f.match.squadMatchSettings!.homeSharesLineup = true;
+    f.match.squadMatchSettings!.awaySharesLineup = true;
+    f.match.lineup.sideSources = { home: "manual", away: "manual" };
+    const actor = side === "home" ? f.host : f.awayOwner;
+    const ownSquad = side === "home" ? f.home : f.away;
+    const otherSquad = side === "home" ? f.away : f.home;
+    const team = side === "home" ? "a" : "b";
+    const profile = f.state.players.find(player => player.id === actor.id)!;
+    profile.lineupViewMode = "ours";
+    profile.lineupViewRevision = 0;
+    const untouched = f.match.players.filter(player => player.squadId === otherSquad.id)
+      .map(player => [player.id, player.team, player.lineupSlot] as const);
+    const api = createMockApi(f.state);
+
+    const generated = await api.generateLineup(f.match.id, { expectedRevision: 1 });
+    expect(generated.viewer.lineupView).toEqual({ mode: "ours",
+      visibleHome: side === "home", visibleAway: side === "away" });
+    expect(generated.players.filter(player => player.squadId === otherSquad.id)
+      .every(player => player.team === null && player.lineupSlot === null)).toBe(true);
+    expect(generated.players.filter(player => player.squadId === ownSquad.id)
+      .every(player => player.team === team && player.lineupSlot !== null)).toBe(true);
+
+    await api.updateAccountLineupView({ mode: "both", expectedPreferenceRevision: 0 });
+    const both = await api.getMatch(f.match.id);
+    expect(both.players.filter(player => player.squadId === otherSquad.id)
+      .map(player => [player.id, player.team, player.lineupSlot] as const)).toEqual(untouched);
+    expect(both.lineup.sideSources).toEqual(side === "home"
+      ? { home: "generated", away: "manual" }
+      : { home: "manual", away: "generated" });
   });
 
   it("persists account/explicit/reset choices with a durable revision and no authority grant", async () => {

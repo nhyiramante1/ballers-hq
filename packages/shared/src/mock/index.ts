@@ -1776,13 +1776,22 @@ export function createMockApi(
 
     async generateLineup(matchId, input) {
       const match = findMatch(matchId);
-      assertLineupWriteAllowed(match);
+      const sideSquadId = match.squadMatchSettings
+        ? contextForCurrentViewer(match, "read").viewerSquadId ?? undefined
+        : undefined;
+      if (match.squadMatchSettings && sideSquadId === undefined) {
+        throw new ApiClientError("forbidden", "Choose the squad side you represent");
+      }
+      assertLineupWriteAllowed(match, sideSquadId);
       if (input.expectedRevision !== match.lineup.revision) {
         throw new ApiClientError("lineup_conflict", "The lineup changed. Refresh before generating");
       }
-      const assignments = generatedLineup(match);
-      validateCompleteLineup(match, { expectedRevision: match.lineup.revision, assignments });
-      return storeLineup(match, assignments, true);
+      const generationMatch = sideSquadId === undefined
+        ? match
+        : { ...match, players: match.players.filter((player) => player.squadId === sideSquadId) };
+      const assignments = generatedLineup(generationMatch);
+      validateCompleteLineup(generationMatch, { expectedRevision: match.lineup.revision, assignments });
+      return storeLineup(match, assignments, true, undefined, sideSquadId);
     },
 
     async saveLineup(matchId, input) {
