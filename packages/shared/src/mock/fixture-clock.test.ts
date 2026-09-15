@@ -90,7 +90,9 @@ describe("fixture clock", () => {
     // Every locked match has its teams picked — a locked match with no lineup is the empty-pitch
     // state, and the demo must not land on one.
     expect(locked.every((match) => match.lineup.generated)).toBe(true);
+    // The hero squad match: seven a side, both formations placed (owner, 2026-09-15: four a side was too few).
     expect(fullest.players).toHaveLength(14);
+    expect(fullest.awaySquad).not.toBeNull();
     expect(fullest.players.every((player) => player.team !== null && player.lineupSlot !== null)).toBe(true);
   });
 
@@ -139,6 +141,35 @@ describe("fixture clock", () => {
     // Filling, not locked: opening it offers "Start a provisional lineup" with both routes.
     expect(withoutLineup[0]?.status).toBe("filling");
     expect(withoutLineup[0]?.lockedAt).toBeNull();
+  });
+});
+
+/**
+ * **Owner, 2026-09-15: four upcoming matches, each a different state, with a squad match as the hero;
+ * one completed squad match and one completed in-squad match under Recent.**
+ */
+describe("review demo world shape", () => {
+  it("has four distinct upcoming states and two recent matches", () => {
+    const anchor = new Date("2028-01-09T06:00:00.000Z");
+    const state = createReviewFixtureState(anchor);
+    const upcoming = state.matches.filter((match) => new Date(match.kickoffAt) > anchor);
+    const recent = state.matches.filter((match) => new Date(match.kickoffAt) <= anchor);
+    expect(upcoming).toHaveLength(4);
+    expect(recent).toHaveLength(2);
+    expect(upcoming.filter((match) => match.awaySquad && match.opponentResponse?.status === "accepted")).toHaveLength(1);
+    expect(upcoming.filter((match) => match.opponentResponse?.status === "pending")).toHaveLength(1);
+    expect(upcoming.filter((match) => match.opponentName)).toHaveLength(1);
+    expect(recent.filter((match) => match.awaySquad)).toHaveLength(1);
+  });
+
+  it("seats every placed keeper who prefers goal, and never an outfield-only player, on squad sides", () => {
+    const state = createReviewFixtureState(new Date("2028-01-09T06:00:00.000Z"));
+    for (const match of state.matches.filter((row) => row.awaySquad && row.lineup.generated)) {
+      for (const row of match.players.filter((player) => player.lineupSlot?.position === "gk")) {
+        const profile = state.players.find((player) => player.id === row.userId);
+        expect(profile?.positions).toContain("gk");
+      }
+    }
   });
 });
 
