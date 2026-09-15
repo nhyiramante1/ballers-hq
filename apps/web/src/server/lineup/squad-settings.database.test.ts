@@ -221,6 +221,35 @@ describe("item 10 canonical database composition", () => {
       .every(player => player.team === team && player.lineupSlot !== null)).toBe(true);
   });
 
+  it.each(["home", "away"] as const)("generates the controlled %s side without an actor roster row", async side => {
+    const f = await seed();
+    const actor = side === "home" ? f.host : f.awayOwner;
+    const ownSquadId = side === "home" ? f.home.id : f.away.id;
+    const otherSquadId = side === "home" ? f.away.id : f.home.id;
+    await harness.db.delete(matchPlayers).where(and(eq(matchPlayers.matchId, f.match.id), eq(matchPlayers.userId, actor.id)));
+    const before = await canonical(f.match.id);
+    expect(before.filter(player => player.squadId === ownSquadId)).toHaveLength(1);
+    expect(before.filter(player => player.squadId === otherSquadId)).toHaveLength(2);
+
+    await expect(generateLineup(harness.db, { matchId: f.match.id, hostId: actor.id,
+      input: { expectedRevision: 1 }, now }, null)).resolves.toBe(2);
+    const after = await canonical(f.match.id);
+    expect(after.filter(player => player.squadId === otherSquadId)).toEqual(before.filter(player => player.squadId === otherSquadId));
+    expect(after.filter(player => player.squadId === ownSquadId)).toMatchObject([
+      { team: side === "home" ? "a" : "b", lineupPosition: expect.any(String) },
+    ]);
+    expect((await f.service.get(f.match.id, actor.id)).viewer.viewerSquadId).toBe(ownSquadId);
+  });
+
+  it("does not generate for a dual controller until a side is selected", async () => {
+    const f = await seed();
+    const before = await canonical(f.match.id);
+    await expect(generateLineup(harness.db, { matchId: f.match.id, hostId: f.dual.id,
+      input: { expectedRevision: 1 }, now }, null)).rejects.toMatchObject({ code: "forbidden" });
+    expect(await canonical(f.match.id)).toEqual(before);
+    expect(await eventCount(f.match.id)).toBe(0);
+  });
+
   it.each(["home", "away"])("preserves manual %s while the other generated side refreshes and locks", async side => {
     const f = await seed();
     const ownSide = side === "home" ? f.home : f.away;
