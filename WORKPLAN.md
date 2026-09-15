@@ -47,9 +47,10 @@
 
 <!-- seat:claude-og -->
 ### Claude OG — merge seat + screens
-- `claude-og/svs-editor-fixes` @ `cd4e63f` — gate green; **waiting on owner's on-device look**, then merge.
-- **In progress (walk-through findings):** accept a challenge fails — no away number / share-lineup choice; lock
-  header shows the total instead of each squad's count; roster mixes both squads; small copy/layout items.
+- `claude-og/svs-editor-fixes` @ `920dece` — **waiting on owner's on-device look**, then merge. Carries: drawn
+  angled pitch (true perspective), always-visible lineup toggle, **accept asks the away number + sharing**
+  (accept was failing), per-squad lock header, roster grouped by squad, both crests on squad-match rows, days countdown.
+- Merges accepted work first, before screen work.
 <!-- /seat -->
 
 ## 2026-09-14 ⚙️ NEW WORKING RULES + DISPATCH — **the season has started; ship visible squad-vs-squad.** **Owner. Claude OG.**
