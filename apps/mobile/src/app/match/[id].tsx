@@ -260,8 +260,8 @@ export default function MatchDetailScreen() {
           <MatchupStrip home={match.squad} away={awaySquad} opponentName={match.opponentName} viewerSide={viewerSide} />
         </View>
         {match.opponentName != null && (
-          <ThemedText type="caption" themeColor="textSecondary">
-            Off-app opponent · no away roster or invitation. This match does not count toward squad records or strength.
+          <ThemedText type="small" themeColor="textSecondary">
+            {`${match.opponentName} isn't on Calvin Ballers, so there's no invitation or away lineup, and this match won't count toward your squad's record.`}
           </ThemedText>
         )}
         {venueNeedsSaying(match)

@@ -268,6 +268,12 @@ function fixtureId(group: number, item: number): string {
  */
 const DEMO_SQUAD_CREST = { id: "lion", primary: "crimson", secondary: "gold" } as const;
 const DEMO_SECOND_SQUAD_CREST = { id: "eagle", primary: "royal", secondary: "white" } as const;
+/** Knollcrest United, Northgate Athletic and Lakeshore FC — distinct from the two demo squads and each other. */
+const OPPONENT_CRESTS = [
+  { id: "wolf", primary: "navy", secondary: "sky" },
+  { id: "bull", primary: "forest", secondary: "gold" },
+  { id: "flame", primary: "teal", secondary: "orange" },
+] as const;
 
 const FIXTURE_SQUAD_REF = { id: fixtureId(6, 1), name: DEMO_SQUAD_NAME, timezone: TIMEZONE, crest: DEMO_SQUAD_CREST } as const;
 
@@ -751,7 +757,8 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
     if (!owner) throw new Error("Demo opponent needs an existing owner");
     state.squads.push({
       id: fixtureId(6, index + 3), name, handle, timezone: TIMEZONE,
-      crest: index % 2 === 0 ? DEMO_SECOND_SQUAD_CREST : FIXTURE_SQUAD_REF.crest,
+      // Owner, 2026-09-15: three seeded squads shared one crest. Each opponent now has its own.
+      crest: OPPONENT_CRESTS[index] ?? DEMO_SECOND_SQUAD_CREST,
       createdBy: owner.id,
       memberIds: (SQUAD_SIDES[name] ?? []).map((person) => players[byName(person)]!.id),
       memberRoles: { [owner.id]: "owner" },

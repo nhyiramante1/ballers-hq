@@ -49,8 +49,18 @@ export function MatchupStrip({
       {opponent === null && opponentName != null && (
         <>
           <ThemedText type="caption" themeColor="textSecondary" style={styles.versus}>vs</ThemedText>
+          {/*
+            **Laid out like a squad, marked as not on the app — owner, 2026-09-15:** "the formatting of
+            the text for the typed squad could be a little better". The bare name sat unaligned where a
+            crest and name sit on the other side. It now takes the same crest slot (initials, since it
+            has no crest) and says in one small line that it is not on the app.
+          */}
           <View style={styles.side}>
-            <ThemedText accessibilityLabel="Off-app opponent" type="default" numberOfLines={2} style={[styles.name, size === 'regular' && styles.nameRegular]}>{opponentName}</ThemedText>
+            <SquadCrestMark name={opponentName} crest={null} size={size === 'compact' ? 22 : 24} />
+            <View style={styles.offAppCopy}>
+              <ThemedText accessibilityLabel={`${opponentName}, not on the app`} type="default" numberOfLines={2} style={[styles.name, size === 'regular' && styles.nameRegular]}>{opponentName}</ThemedText>
+              <ThemedText type="caption" themeColor="textSecondary">Not on the app</ThemedText>
+            </View>
           </View>
         </>
       )}
@@ -101,6 +111,7 @@ export function SquadSide({
 }
 
 const styles = StyleSheet.create({
+  offAppCopy: { flex: 1, minWidth: 0 },
   /*
     **`flex-start`, not `center` — owner review 4.** With one squad's name wrapping to two lines and
     the other's fitting on one, centring put the longer name's text both above *and* below the

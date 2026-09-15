@@ -379,7 +379,7 @@ describe('mobile screen composition', () => {
 
     const card = renderStaticScreen(MatchCardProbe, { api: reviewApi });
     expect(card).toContain('Eastside Rovers');
-    expect(card).toContain('Off-app opponent');
+    expect(card).toContain('Not on the app');
 
     const idle = () => {};
     const matchHook = {
@@ -408,7 +408,7 @@ describe('mobile screen composition', () => {
       values: { matchHook },
     });
     expect(screen).toContain('Eastside Rovers');
-    expect(screen).toContain('Off-app opponent · no away roster or invitation.');
+    expect(screen).toContain('on Calvin Ballers, so there');
   });
 
   it('shows the demo opponent rating group and explains its absence without exposing an individual opt-out', async () => {
