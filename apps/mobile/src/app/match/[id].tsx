@@ -408,18 +408,40 @@ export default function MatchDetailScreen() {
               reader on "both" saw "Show both squads", and pressing it re-saved the mode already
               set. Found by driving the real screen, not by testing the predicate.
             */}
-            <ActionButton
-              label={(match.viewer.lineupView?.mode ?? 'both') === 'ours' ? 'Show both squads' : 'Show only ours'}
-              tone="secondary"
-              disabled={pending || lineupViewToggle(match).kind === 'unavailable'}
-              onPress={() => {
+            {/*
+              **Both choices on screen, the active one in green — owner, 2026-09-15:** "whatever is being
+              applied should be in green so I know what I have mine set to". One button naming the other
+              mode never said which was current. Against a private opponent "Only ours" is what applies,
+              so it shows active and "Both squads" is disabled with the reason below.
+            */}
+            {(() => {
+              const toggle = lineupViewToggle(match);
+              const saved = (match.viewer.lineupView?.mode ?? 'both') as 'both' | 'ours';
+              const active = toggle.kind === 'unavailable' ? 'ours' : saved;
+              const choose = (mode: 'both' | 'ours') => {
+                if (mode === active || toggle.kind !== 'available') return;
                 void setLineupView({
-                  mode: (match.viewer.lineupView?.mode ?? 'both') === 'ours' ? 'both' : 'ours',
+                  mode,
                   sideSquadId: viewedSquadId(match, viewerId),
                   expectedPreferenceRevision: match.viewer.lineupPreferenceRevision ?? 0,
                 });
-              }}
-            />
+              };
+              return (
+                <View style={styles.viewChoiceRow}>
+                  {(['both', 'ours'] as const).map((mode) => (
+                    <View key={mode} style={styles.viewChoiceOption}>
+                      <ActionButton
+                        label={mode === 'both' ? 'Both squads' : 'Only ours'}
+                        accessibilityState={{ selected: mode === active }}
+                        tone={mode === active ? 'primary' : 'secondary'}
+                        disabled={pending || (toggle.kind === 'unavailable' && mode === 'both')}
+                        onPress={() => choose(mode)}
+                      />
+                    </View>
+                  ))}
+                </View>
+              );
+            })()}
             {(() => {
               const toggle = lineupViewToggle(match);
               return toggle.kind === 'unavailable'
@@ -744,6 +766,8 @@ export default function MatchDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  viewChoiceRow: { flexDirection: 'row', gap: Spacing.two },
+  viewChoiceOption: { flex: 1 },
   acceptChoices: { gap: Spacing.two },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   shareRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
