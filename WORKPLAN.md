@@ -18,6 +18,7 @@
 
 <!-- seat:codex-og -->
 ### Codex OG — `Status: ASSIGNED`
+- **Out of usage until 5:03 AM** with slice 3 work unpushed locally. On reset: finish and push it. Nothing else changes.
 - **Merged:** suggestions + account view default (via Claude OG's screens merge).
 - **Task:** **CV-187 slice 3 — records + head-to-head, with UI.** Only final, undisputed results count; no invented
   losses; off-app-opponent matches never count. Show a squad's W-D-L on its squad page and the head-to-head on a squad
@@ -40,27 +41,10 @@
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — `Status: ASSIGNED`
-- **Done:** generate-own-side (merged) and the off-app opponent review (merged as migration `0023`).
-- **Task (screens + demo, no Codex review — owner looks on device):** make two merged features visible in the demo.
-  1. **Rating screen:** in a squad match, when no opponent is offered, say why in one quiet line — e.g.
-     "Northgate Athletic players appear here if they allow cross-squad ratings." Seed **one opponent in the demo's
-     completed squad match who has opted in**, so the opposition group actually shows.
-  2. **Off-app opponent in the demo:** seed one upcoming match against a typed opponent (e.g. "Eastside Rovers") so
-     the matchup strip, cards and match screen show it without creating one by hand.
-- **Branch:** `codex-third/svs-demo-visibility` from `feature/squad-vs-squad` (now includes `0023`). Gate as usual.
-- **Queued next — after you push the task above (do not restart it):** **rebuild the demo world**, owner 2026-09-15.
-  Base: `feature/squad-vs-squad` @ `72cbbfa` (now carries Claude OG's screens and the seeded squad-match settings).
-  1. **Home shows 4 upcoming matches (5 max)**, each demonstrating a distinct state; **the hero card is a squad match.**
-     Suggested set: squad match accepted and filling (hero) · challenge waiting for your answer · off-app opponent ·
-     ordinary in-squad match locked. Recent: one completed squad match, one completed ordinary match. Drop the rest.
-  2. **Realistic squad sizes:** ~6–7 confirmed per side in squad matches, not 4. Create new demo players if needed and
-     reuse existing images for now.
-  3. **Seeded lineups respect preferences:** a GK plays in goal, defenders defend, etc. — no "PREF · ATT" in goal.
-  4. **The completed squad match's lineup is a real formation** (it currently draws each team as one straight line
-     because every seeded slot is `mid`). Same for any seeded lineup.
-  5. Keep every demo test green; update the fixture tests that pin counts rather than deleting them.
-  Branch: `codex-third/svs-demo-world` from `72cbbfa`. Screens/demo — owner looks, no Codex review.
+### Codex Third — `Status: WAITING`
+- **Done:** demo visibility @ `15e3efc` (opted-in Northgate opponent, rating guidance, Eastside Rovers off-app match) — Claude OG merges it.
+- **The demo-world rebuild moved to Claude OG** (your 7-day limit is at 9%; keep it for reviews). **Do not start it.**
+- **Next, when submitted:** review Codex New's build-18 compatibility audit (this block will say `ASSIGNED`). One round.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
