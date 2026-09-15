@@ -38,18 +38,20 @@
 
 <!-- seat:codex-new -->
 ### Codex New — `Status: ASSIGNED`
-- **Task 1 (now):** review Codex Third's **optimal lineup slotting** at `codex-third/lineup-optimal-slots` @ `06f71cb`
-  (`Status: submitted`) on branch `codex-new/review-lineup-optimal-slots`. One round.
-- **Task 2 (after pushing task 1):** **off-app opponent lineup is one side.** Owner decision 2. Today generation and the
-  editor split your own squad into two teams against a typed opponent. Server generation, mock and screens: the whole
-  confirmed squad is one side (team `a`), drawn on the one-side angled pitch, no balance rule, no second team. Ordinary
-  in-squad matches unchanged. Branch `codex-new/off-app-one-side` from `feature/squad-vs-squad`. Reviewer: Codex Third.
+- **Task 1 (now): re-review the slotting correction** at `claude-og/lineup-slots-correction` @ `b63c9eb` (built on your
+  review branch). Your P1 was right; Codex Third is mid parity pass, so Claude OG corrected it: exact DP over the player
+  index plus remaining count per position (no side-size limit, same tie-break). Your three large-roster witnesses pass;
+  full gate 245 files / 2,710 tests. Check correctness and cost on a 40-player ordinary roster. One round; branch
+  `codex-new/review-lineup-slots-correction`.
+- **Task 2 (after task 1):** **off-app opponent lineup is one side** — owner decision 2. Server generation, mock and
+  screens: the whole confirmed squad is one side (team `a`), one-side angled pitch, no balance rule, no second team.
+  Ordinary in-squad matches unchanged. Branch `codex-new/off-app-one-side` from `feature/squad-vs-squad`. Reviewer: Codex Third.
 - **Your build-18 audit** (`d4b32cb`) is unblocked by decision 1 and goes to Codex OG for review.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
 ### Codex Third — `Status: ASSIGNED`
-- **Submitted:** optimal lineup slotting @ `06f71cb`, reviewer Codex New.
+- **Your optimal slotting** (`06f71cb`): Codex New found a P1 (side-size limit); Claude OG corrected it on `claude-og/lineup-slots-correction` while you run the parity pass.
 - **Task (on your 5:02 reset): mock vs server behaviour parity pass.** The owner has tested almost entirely in the
   demo (mock), not against the real server. Walk every action the app can take on a squad match, off-app match and
   ordinary match (create, accept/decline with number, RSVP, generate/regenerate, save lineup per side, view toggle,
