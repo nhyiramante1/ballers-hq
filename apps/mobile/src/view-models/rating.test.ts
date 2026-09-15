@@ -5,6 +5,7 @@ import {
   canRateMatch,
   canStepStars,
   matchAwaitingRating,
+  opponentRatingConsentNotice,
   rateableTeammates,
   ratingEmptyNotice,
   ratingMark,
@@ -368,5 +369,50 @@ describe('rateableSquadGroups', () => {
     expect(groups).toHaveLength(1);
     expect(groups[0]?.squad).toBeNull();
     expect(groups[0]?.players.map((entry) => entry.id)).toEqual(['mate', 'rival']);
+  });
+});
+
+describe('opponentRatingConsentNotice', () => {
+  const HOME = { id: 'home', name: 'Riverside FC', crest: null, timezone: 'UTC' };
+  const AWAY = { id: 'away', name: 'Northgate Athletic', crest: null, timezone: 'UTC' };
+  const candidate = (id: string, squadId: string, offered: boolean): MatchPlayer => ({
+    id,
+    userId: id,
+    squadId,
+    displayName: id,
+    checkedInAt: '2026-09-13T10:00:00.000Z',
+    showAsRatingCandidateToViewer: offered,
+  } as MatchPlayer);
+  const squadMatch = (players: MatchPlayer[]) => ({
+    squad: HOME,
+    awaySquad: AWAY,
+    players,
+  } as MatchDetail);
+
+  it('names the other squad when no opponent card is offered from either chair', () => {
+    expect(opponentRatingConsentNotice(squadMatch([
+      candidate('home-viewer', 'home', false),
+      candidate('home-peer', 'home', true),
+      candidate('away-private', 'away', false),
+    ]), 'home-viewer')).toBe(
+      'Northgate Athletic players appear here if they allow cross-squad ratings.',
+    );
+    expect(opponentRatingConsentNotice(squadMatch([
+      candidate('away-viewer', 'away', false),
+      candidate('away-peer', 'away', true),
+      candidate('home-private', 'home', false),
+    ]), 'away-viewer')).toBe(
+      'Riverside FC players appear here if they allow cross-squad ratings.',
+    );
+  });
+
+  it('stays quiet once an opponent is offered and for an ordinary match', () => {
+    const players = [
+      candidate('home-viewer', 'home', false),
+      candidate('away-consenting', 'away', true),
+    ];
+    expect(opponentRatingConsentNotice(squadMatch(players), 'home-viewer')).toBeNull();
+    expect(opponentRatingConsentNotice({ ...squadMatch(players), awaySquad: null }, 'home-viewer'))
+      .toBeNull();
   });
 });

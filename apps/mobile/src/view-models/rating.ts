@@ -106,6 +106,28 @@ export function ratingEmptyNotice(
     : "Nobody else checked in to this match.";
 }
 
+/** Quietly explains why an accepted squad opponent has no rating cards without naming an opt-out. */
+export function opponentRatingConsentNotice(
+  detail: MatchDetail,
+  viewerUserId: string | null,
+): string | null {
+  const away = detail.awaySquad ?? null;
+  if (away === null) return null;
+  const viewerSquadId = detail.players.find((player) => player.userId === viewerUserId)?.squadId
+    ?? null;
+  const opponent = viewerSquadId === detail.squad.id
+    ? away
+    : viewerSquadId === away.id
+      ? detail.squad
+      : null;
+  if (opponent === null) return null;
+  const opponentIsOffered = rateableTeammates(detail, viewerUserId)
+    .some((player) => player.squadId === opponent.id);
+  return opponentIsOffered
+    ? null
+    : `${opponent.name} players appear here if they allow cross-squad ratings.`;
+}
+
 /**
  * Why a star value cannot be submitted, or `null` when it can.
  *

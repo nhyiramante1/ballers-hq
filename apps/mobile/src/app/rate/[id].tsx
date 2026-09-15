@@ -16,6 +16,7 @@ import { useTheme } from '@/hooks/use-theme';
 import {
   STAR_CHOICES,
   canRateMatch,
+  opponentRatingConsentNotice,
   rateableSquadGroups,
   rateableTeammates,
   ratingEmptyNotice,
@@ -185,6 +186,7 @@ export default function RateMatchScreen() {
    * returns a single unlabelled group for those.
    */
   const groups = rateableSquadGroups(detail, viewerUserId);
+  const opponentNotice = opponentRatingConsentNotice(detail, viewerUserId);
 
   return (
     <Screen pinnedHeader={BACK}>
@@ -193,6 +195,10 @@ export default function RateMatchScreen() {
       <ThemedText themeColor="textSecondary">{ratingStoredNotice()}</ThemedText>
 
       {error && <ThemedText themeColor="warning">{error}</ThemedText>}
+
+      {opponentNotice && (
+        <ThemedText type="small" themeColor="textSecondary">{opponentNotice}</ThemedText>
+      )}
 
       {teammates.length === 0 ? (
         /* One generic message also covers a private opt-out or block without disclosing which
