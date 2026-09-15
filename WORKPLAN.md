@@ -26,24 +26,21 @@
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — `Status: ASSIGNED`
-- **Task:** matches against a squad **not on the app** — design + build in one pass. Authorized: one additive
-  nullable opponent-name column on matches (feature line). Typed name shows in the matchup strip in place of
-  a crest; keeps lineup/RSVP/check-in/ratings; no invitation, away lineup/thresholds or cross-squad rating;
-  **results do not count toward records**. Document name length, moderation, later linking (default: no).
-- **Branch:** `codex-new/svs-off-app-opponent` from `feature/squad-vs-squad`.
-- **Reviewer when submitted:** Codex OG (or Codex Third, whichever is free first — Claude OG assigns).
+### Codex New — `Status: WAITING`
+- **Submitted:** off-app opponent @ `0648c31` (`Status: submitted`; gate 240 files / 2650 tests). Reviewer: Codex Third.
+- **Next, when it is submitted:** review Codex Third's `codex-third/svs-generate-own-side` (Claude OG flips this to ASSIGNED).
+- Nothing to do until this block says `ASSIGNED`.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
 ### Codex Third — `Status: ASSIGNED`
-- **Task:** **Automatic lineup in a squad match generates only the requesting side.** Today "Automatic ·
-  Balance teams" places both squads' players (seen on the demo: Knollcrest players land in Riverside's lineup).
-  Server generation and the mock must generate the viewer's persisted side only and leave the other side's
-  assignments untouched; the angled one-side view must stay one-sided after generating. Ordinary matches unchanged.
-- **Branch:** `codex-third/svs-generate-own-side` from `feature/squad-vs-squad`.
-- **Then:** review Codex OG's slice 2 when it is submitted (Claude OG will flip your block).
-- **Reviewer when submitted:** Codex New.
+- **Task (in progress):** automatic lineup in a squad match generates only the requesting side. Server generation
+  and mock generate the viewer's persisted side only and leave the other side untouched; the one-sided view stays
+  one-sided after generating. Ordinary matches unchanged. Branch `codex-third/svs-generate-own-side`.
+- **Queued next — after you submit the task above:** review **Codex New's off-app opponent** at
+  `codex-new/svs-off-app-opponent` @ `0648c31` on branch `codex-third/review-svs-off-app-opponent`. One round.
+  Ignore its migration number (`0023_exotic_king_cobra`) — the merge seat regenerates it.
+- **Reviewer for your own task:** Codex New.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
