@@ -163,6 +163,16 @@ export default function MatchDetailScreen() {
   const canCorrect = review?.rows.some((row) => row.canVouch) ?? false;
   const canEditLineup = match.viewer.canEditLineup ?? match.viewer.isHost;
   /**
+   * **Nothing to generate from — owner, 2026-09-15: "when I hit regenerate nothing happens".** After
+   * accepting a challenge nobody from the squad had said they were in, so generation produced an empty
+   * side and the button looked broken. A squad side with no confirmed players now says so instead.
+   */
+  const ownSideConfirmed = match.awaySquad
+    ? match.players.filter((player) => player.squadId === viewedSquadId(match, viewerId) &&
+      player.isVerified && player.rsvp === 'in').length
+    : null;
+  const nobodyToPlace = ownSideConfirmed === 0;
+  /**
    * **CV-185. The way out of a declined challenge that keeps the match.**
    *
    * Converting restores the sides a squad match did not need — the two squads were the sides — so
@@ -481,11 +491,17 @@ export default function MatchDetailScreen() {
             <ThemedText type="small" themeColor="textSecondary">
               Build with the confirmed players now. Automatic proposals update as confirmations change, then become final when the match locks.
             </ThemedText>
-            <ActionButton
-              label={pending ? 'Balancing teams…' : 'Automatic · Balance teams'}
-              disabled={pending}
-              onPress={() => { void generateLineup({ expectedRevision: match.lineup.revision }); }}
-            />
+            {nobodyToPlace ? (
+              <ThemedText type="small" themeColor="warning">
+                Nobody from your squad is in yet. Automatic needs confirmed players — say you're in below first.
+              </ThemedText>
+            ) : (
+              <ActionButton
+                label={pending ? 'Balancing teams…' : 'Automatic · Balance teams'}
+                disabled={pending}
+                onPress={() => { void generateLineup({ expectedRevision: match.lineup.revision }); }}
+              />
+            )}
             <ActionButton label="Manual · Build it myself" tone="secondary" onPress={() => router.push(`/lineup/${match.id}` as never)} />
           </View>
         )}
@@ -495,22 +511,34 @@ export default function MatchDetailScreen() {
             <ThemedText type="small" themeColor="textSecondary">
               Automatic balances the confirmed players now. Manual opens the pitch editor so you stay in control.
             </ThemedText>
-            <ActionButton
-              label={pending ? 'Balancing teams…' : 'Automatic · Balance teams'}
-              disabled={pending}
-              onPress={() => { void generateLineup({ expectedRevision: match.lineup.revision }); }}
-            />
+            {nobodyToPlace ? (
+              <ThemedText type="small" themeColor="warning">
+                Nobody from your squad is in yet. Automatic needs confirmed players — say you're in below first.
+              </ThemedText>
+            ) : (
+              <ActionButton
+                label={pending ? 'Balancing teams…' : 'Automatic · Balance teams'}
+                disabled={pending}
+                onPress={() => { void generateLineup({ expectedRevision: match.lineup.revision }); }}
+              />
+            )}
             <ActionButton label="Manual · Build it myself" tone="secondary" onPress={() => router.push(`/lineup/${match.id}` as never)} />
           </View>
         )}
         {live && canEditLineup && match.lineup.generatedAt !== null && (
           <View style={styles.lineupActions}>
             <ActionButton label="Edit lineup" tone="secondary" onPress={() => router.push(`/lineup/${match.id}` as never)} />
-            <ActionButton
-              label={pending ? 'Regenerating…' : 'Regenerate balanced lineup'}
-              disabled={pending}
-              onPress={() => { void generateLineup({ expectedRevision: match.lineup.revision }); }}
-            />
+            {nobodyToPlace ? (
+              <ThemedText type="small" themeColor="warning">
+                Nobody from your squad is in yet, so there is no lineup to balance.
+              </ThemedText>
+            ) : (
+              <ActionButton
+                label={pending ? 'Regenerating…' : 'Regenerate balanced lineup'}
+                disabled={pending}
+                onPress={() => { void generateLineup({ expectedRevision: match.lineup.revision }); }}
+              />
+            )}
           </View>
         )}
       </Section>

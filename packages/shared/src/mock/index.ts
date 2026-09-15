@@ -1869,7 +1869,7 @@ export function createMockApi(
     async generateLineup(matchId, input) {
       const match = findMatch(matchId);
       const sideSquadId = match.squadMatchSettings
-        ? contextForCurrentViewer(match, "read").viewerSquadId ?? undefined
+        ? contextForCurrentViewer(match, "write").viewerSquadId ?? undefined
         : undefined;
       if (match.squadMatchSettings && sideSquadId === undefined) {
         throw new ApiClientError("forbidden", "Choose the squad side you represent");
