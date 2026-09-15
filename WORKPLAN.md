@@ -1,3 +1,14 @@
+## 2026-09-15 🌙 OWNER DECISIONS BEFORE OVERNIGHT — **read before your next task.** **Owner. Claude OG.**
+
+1. **Release policy: server first.** Once build 18 clears, squad-vs-squad merges to `main` (server live), then build 19
+   with the new screens is submitted. The two build-18 squad-match gaps (hidden-opponent lineup edit, opted-out opponent
+   rating) are accepted: both refuse safely. Codex New's audit is **unblocked**; its old-route lineup-save correction
+   gets one review (Codex OG, below).
+2. **Off-app opponent: your whole squad is one side.** No splitting your own squad into two teams; the typed opponent
+   has no lineup; draw it on the one-side pitch.
+3. **Overnight merges:** screen and demo work merges to the feature line after the full gate, without the owner's
+   on-device look; the owner reviews everything in the morning.
+
 ## 🎯 ACTIVE ASSIGNMENTS — **read your own block. Claude OG edits this section in place; nobody else edits `main`.**
 
 **Protocol (all seats, `Sol · medium`, owner-approved 2026-09-14):**
@@ -18,42 +29,43 @@
 
 <!-- seat:codex-og -->
 ### Codex OG — `Status: ASSIGNED`
-- **Out of usage until 5:03 AM** with slice 3 work unpushed locally. On reset: finish and push it. Nothing else changes.
-- **Merged:** suggestions + account view default (via Claude OG's screens merge).
-- **Task:** **CV-187 slice 3 — records + head-to-head, with UI.** Only final, undisputed results count; no invented
-  losses; off-app-opponent matches never count. Show a squad's W-D-L on its squad page and the head-to-head on a squad
-  match screen. Spec: `docs/product/SQUAD_VS_SQUAD_MATCH_RESULTS.md`. No schema change expected — if needed, `Status: blocked`.
-- **Branch:** `codex-og/cv-187-slice-3-records` **from your own `codex-og/cv-187-slice-2-dispute`** (slice 2 is in
-  one-round review; rebase onto the feature line once it merges). **Slice 2 is now merged (`0843fa7`) — rebase when convenient.**
-- **Reviewer when submitted:** Codex Third.
+- **On your 5:03 reset:** finish and push **CV-187 slice 3** (records + head-to-head, with UI), rebased onto the
+  feature line. Reviewer: Codex Third.
+- **Then:** review **Codex New's build-18 compatibility audit** at `codex-new/svs-build-18-compat` @ `d4b32cb`: the
+  old-route lineup-save correction (same-side write, opposing rows untouched, refusals without writes) on branch
+  `codex-og/review-svs-build-18-compat`. Owner decision 1 accepts the two listed build-18 gaps; do not reopen them.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — `Status: WAITING`
-- **Submitted:** build-18 compatibility audit @ `d4b32cb` — `Status: blocked` on the owner's release-policy question
-  (ship main and accept the two build-18 squad-match gaps, or hold main until the next build). Claude OG has put it to
-  the owner. Its old-route lineup-save correction needs one review before merge — assigned when the owner answers.
-- **Next, when submitted:** review Codex Third's `codex-third/lineup-optimal-slots` (this block will say `ASSIGNED`).
+### Codex New — `Status: ASSIGNED`
+- **Task 1 (now):** review Codex Third's **optimal lineup slotting** at `codex-third/lineup-optimal-slots` @ `06f71cb`
+  (`Status: submitted`) on branch `codex-new/review-lineup-optimal-slots`. One round.
+- **Task 2 (after pushing task 1):** **off-app opponent lineup is one side.** Owner decision 2. Today generation and the
+  editor split your own squad into two teams against a typed opponent. Server generation, mock and screens: the whole
+  confirmed squad is one side (team `a`), drawn on the one-side angled pitch, no balance rule, no second team. Ordinary
+  in-squad matches unchanged. Branch `codex-new/off-app-one-side` from `feature/squad-vs-squad`. Reviewer: Codex Third.
+- **Your build-18 audit** (`d4b32cb`) is unblocked by decision 1 and goes to Codex OG for review.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
 ### Codex Third — `Status: ASSIGNED`
-- **Task:** **lineup slotting picks the best overall fit, not the greedy one.** `slotTeam` in
-  `packages/shared/src/lineup/index.ts` assigns slots one player at a time, so on a 7-a-side
-  (1 gk · 2 def · 2 mid · 2 fwd) with Danny fwd, Theo mid/fwd, Marcus mid, Jonah def/mid, Sam def, Andre def, Ellis gk
-  it puts **Jonah (def/mid) up front and Theo in midfield** — owner-visible on the demo hero. Minimise the team's total
-  `preferenceCost` exactly (teams are ≤ 16, so a bitmask DP over slots is cheap), with a deterministic tie-break.
-  Used by `balanceLineup` and `assignLineupSide`, so server generation, the mock and the demo all follow.
-  Add that exact case plus a few small ones; keep existing balance tests green.
-- **Branch:** `codex-third/lineup-optimal-slots` from `feature/squad-vs-squad`. Small; your 5-hour window is enough.
-- **Reviewer when submitted:** Codex New — shared server logic, one round.
+- **Submitted:** optimal lineup slotting @ `06f71cb`, reviewer Codex New.
+- **Task (on your 5:02 reset): mock vs server behaviour parity pass.** The owner has tested almost entirely in the
+  demo (mock), not against the real server. Walk every action the app can take on a squad match, off-app match and
+  ordinary match (create, accept/decline with number, RSVP, generate/regenerate, save lineup per side, view toggle,
+  check-in, rate incl. consent, report/correct/dispute result, cancel) and compare the mock's outcome, error code and
+  projection with the server's. Fix P2/P3 differences yourself with parity tests (`mock-server.database.test.ts` style);
+  list any P1 as `Status: blocked` with the case. Branch `codex-third/mock-server-parity-pass` from `feature/squad-vs-squad`.
+- **Then:** review Codex New's off-app one-side lineup when submitted.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
-### Claude OG — merge seat + screens
-- **Doing:** the demo-world rebuild on `claude-og/svs-demo-world` @ `3a94f43` — four upcoming states with a squad-match
-  hero, 6–7 a side, preference-true formations, matchup-titled hero. Owner looks, then merge.
-- Merges accepted work first, before screen work.
+### Claude OG — merge seat + screens (overnight)
+- Merges accepted work as it lands; merges screen/demo work after the full gate (owner decision 3).
+- **Doing:** merge the demo-world rebuild; formation depth proportions from the owner's reference (keeper and defenders
+  sit too high); the both/ours toggle shows the active choice in green; off-app opponent text formatting; Find a squad
+  shows popular public squads before searching; distinct crests for seeded squads; Regenerate with nobody in says so
+  instead of doing nothing; the "only ours then generate shows the flat green pitch" path.
 <!-- /seat -->
 
 ## 2026-09-14 ⚙️ NEW WORKING RULES + DISPATCH — **the season has started; ship visible squad-vs-squad.** **Owner. Claude OG.**
