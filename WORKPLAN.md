@@ -56,6 +56,13 @@
   check-in, rate incl. consent, report/correct/dispute result, cancel) and compare the mock's outcome, error code and
   projection with the server's. Fix P2/P3 differences yourself with parity tests (`mock-server.database.test.ts` style);
   list any P1 as `Status: blocked` with the case. Branch `codex-third/mock-server-parity-pass` from `feature/squad-vs-squad`.
+- **Start with this reproduced case (likely P1, check the server too):** on the demo's Lakeshore FC challenge, accept as
+  Riverside with **nobody from Riverside RSVP'd**, then tap Automatic. Riverside's side generates empty, but the match now
+  has `generatedAt`, and the **automatic provisional refresh fills Lakeshore's side** (home source `null` → treated as
+  automatic → `home: "generated"`) though Lakeshore never started a lineup. Server `refreshProvisionalAutomaticLineup`
+  looks like it can do the same for a settings match. A side that never generated or saved must not be auto-filled by the
+  other side's action. Also align the mock's `generateLineup` side resolution with the server's `write` context (Claude OG
+  switched `read` → `write` on `claude-og/svs-overnight-screens`; keep or correct it).
 - **Then:** review Codex New's off-app one-side lineup when submitted.
 <!-- /seat -->
 
