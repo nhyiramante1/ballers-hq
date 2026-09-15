@@ -409,6 +409,23 @@ describe('mobile screen composition', () => {
     });
     expect(screen).toContain('Eastside Rovers');
     expect(screen).toContain('on Calvin Ballers, so there');
+    expect(screen).toContain('no Eastside Rovers lineup on the app');
+    expect(screen).toContain('Regenerate our lineup');
+    expect(screen).not.toContain('Regenerate balanced lineup');
+
+    const nobodyConfirmed = {
+      ...match,
+      players: match.players.map((row) => ({ ...row, rsvp: 'out' as const })),
+      lineup: { ...match.lineup, generatedAt: null, revision: 0 },
+    };
+    const waiting = renderStaticScreen(MatchDetailScreen, {
+      api: reviewApi,
+      params: { id: match.id },
+      pathname: `/match/${match.id}`,
+      values: { matchHook: { ...matchHook, match: nobodyConfirmed } },
+    });
+    expect(waiting).toContain('Nobody from your squad is in yet');
+    expect(waiting).not.toContain('Automatic · Place our side');
   });
 
   it('shows the demo opponent rating group and explains its absence without exposing an individual opt-out', async () => {

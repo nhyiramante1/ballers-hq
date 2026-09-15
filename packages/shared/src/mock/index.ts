@@ -1021,7 +1021,9 @@ export function createMockApi(
         positions: profile?.positions ?? [],
       };
     });
-    if (!match.awaySquad) return balanceLineup(candidates);
+    if (!match.awaySquad) return match.opponentName == null
+      ? balanceLineup(candidates)
+      : assignLineupSide(candidates, "a");
     if (eligible.some((player) =>
       player.squadId !== match.squad.id && player.squadId !== match.awaySquad?.id)) {
       throw new ApiClientError("lineup_conflict", "A squad roster player has no valid persisted side");
@@ -1122,6 +1124,9 @@ export function createMockApi(
         throw new ApiClientError("validation_failed", "A player may appear only once");
       }
       playerIds.add(assignment.playerId);
+      if (match.opponentName != null && !match.awaySquad && assignment.team !== "a") {
+        throw new ApiClientError("lineup_conflict", "A squad player cannot be moved to the opposing side");
+      }
       if (match.awaySquad) {
         const player = eligible.find((row) => row.id === assignment.playerId);
         const expectedTeam = player?.squadId === match.squad.id
@@ -1139,7 +1144,7 @@ export function createMockApi(
       }
       slotIds.add(slotId);
     }
-    if (!match.awaySquad) {
+    if (!match.awaySquad && match.opponentName == null) {
       const teams = (["a", "b"] as const).map((team) => input.assignments.filter((row) => row.team === team));
       if (Math.abs((teams[0]?.length ?? 0) - (teams[1]?.length ?? 0)) > 1) {
         throw new ApiClientError("validation_failed", "Teams must differ by at most one player");

@@ -419,6 +419,8 @@ function makeMatch(
      * — `formation-pitch` labels exactly this case "Provisional" and keeps the pitch editable.
      */
     provisionalLineup?: boolean;
+    /** A typed off-app opponent has no second roster, even in the seeded provisional sheet. */
+    oneSideLineup?: boolean;
     teamMode?: MatchDetail["teamMode"];
   } = {},
 ): MatchDetail {
@@ -447,14 +449,16 @@ function makeMatch(
   }
 
   if (options.generatedLineup || options.provisionalLineup) {
-    const assignments = balanceLineup(roster.filter((player) => player.isVerified).map((player) => {
+    const candidates = roster.filter((player) => player.isVerified).map((player) => {
       const profile = players.find((candidate) => candidate.id === player.userId);
       return {
         playerId: player.id,
         rating: profile?.rating ?? null,
         positions: profile?.positions ?? [],
       };
-    }));
+    });
+    const assignments = options.oneSideLineup ? assignLineupSide(candidates, "a")
+      : balanceLineup(candidates);
     const byPlayer = new Map(assignments.map((assignment) => [assignment.playerId, assignment]));
     for (const player of roster) {
       const assignment = byPlayer.get(player.id);
@@ -834,7 +838,8 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
     incoming.squadMatchSettings = settings(6, null, true, true);
 
     // 3. Against a squad that is not on the app: still filling, with a provisional lineup.
-    const offApp = makeMatch(clock, players, 5, "filling", 8, { provisionalLineup: true, teamMode: "auto" });
+    const offApp = makeMatch(clock, players, 5, "filling", 8,
+      { provisionalLineup: true, teamMode: "auto", oneSideLineup: true });
     offApp.slug = "review-off-app-upcoming";
     offApp.kickoffAt = new Date(anchor.getTime() + 2 * DAY).toISOString();
     offApp.opponentName = "Eastside Rovers";

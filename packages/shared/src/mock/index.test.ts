@@ -13,7 +13,7 @@ import {
 } from "../contract";
 import { acceptsMatchActions } from "../match-rules";
 import { MATCH_STATUS } from "../types";
-import { ApiClientError, createFixtureState, createMockApi } from "./index";
+import { ApiClientError, createFixtureState, createMockApi, createReviewFixtureState } from "./index";
 
 async function expectCode(promise: Promise<unknown>, code: ApiClientError["code"]): Promise<void> {
   await expect(promise).rejects.toMatchObject({ code });
@@ -31,6 +31,42 @@ describe("mock match API", () => {
     expect((await api.getMatch(created.id)).awaySquad).toBeNull();
     expect((await api.getMatch(created.id)).viewer.canReportResult).toBe(false);
     expect((await api.listMatches()).find(row => row.id === created.id)?.opponentName).toBe("Northside FC");
+  });
+
+  it("keeps the seeded off-app sheet and regeneration wholly on the home side", async () => {
+    const state = createReviewFixtureState(new Date("2030-03-01T12:00:00.000Z"));
+    const matchId = state.matches.find((row) => row.slug === "review-off-app-upcoming")?.id;
+    if (!matchId) throw new Error("Missing off-app review fixture");
+    const api = createMockApi(state);
+    const before = await api.getMatch(matchId);
+    const confirmed = before.players.filter((row) => row.isVerified && row.rsvp === "in");
+    expect(confirmed).toHaveLength(8);
+    expect(confirmed.every((row) => row.team === "a" && row.lineupSlot !== null)).toBe(true);
+
+    await api.generateLineup(matchId, { expectedRevision: before.lineup.revision });
+    const after = await api.getMatch(matchId);
+    expect(after.lineup.revision).toBe(before.lineup.revision + 1);
+    expect(after.players.filter((row) => row.team === "a")).toHaveLength(confirmed.length);
+    expect(after.players.filter((row) => row.team === "b")).toHaveLength(0);
+
+    const saved = after.players.flatMap((row) => row.team && row.lineupSlot
+      ? [{ playerId: row.id, team: row.team, slot: row.lineupSlot }] : []);
+    const moved = saved.map((row, index) => index === 0 ? { ...row, team: "b" as const } : row);
+    await expectCode(api.saveLineup(matchId, { expectedRevision: after.lineup.revision,
+      assignments: moved }), "lineup_conflict");
+    expect((await api.getMatch(matchId)).lineup.revision).toBe(after.lineup.revision);
+  });
+
+  it("still balances a no-opponent ordinary fixture into two teams", async () => {
+    const state = createFixtureState();
+    const matchId = state.matches[0]?.id;
+    if (!matchId) throw new Error("Missing ordinary fixture");
+    const api = createMockApi(state);
+    const before = await api.getMatch(matchId);
+    await api.generateLineup(matchId, { expectedRevision: before.lineup.revision });
+    const after = await api.getMatch(matchId);
+    expect(after.players.filter((row) => row.team === "a").length).toBeGreaterThan(0);
+    expect(after.players.filter((row) => row.team === "b").length).toBeGreaterThan(0);
   });
   it("keeps every fixture within the frozen API contract", async () => {
     const api = createMockApi();

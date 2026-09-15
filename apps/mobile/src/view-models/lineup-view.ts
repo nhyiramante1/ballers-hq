@@ -17,6 +17,7 @@ export type LineupView = 'both-sides' | 'own-side-only';
 export type ViewedMatch = {
   squad: { id: string; name: string };
   awaySquad?: { id: string; name: string } | null;
+  opponentName?: string | null;
   players: MatchPlayer[];
   viewer: {
     canRespondForAwaySquad?: boolean;
@@ -91,7 +92,7 @@ export function lineupViewToggle(match: ViewedMatch): LineupViewToggle {
 
 export function lineupView(match: ViewedMatch, viewerId: string | null): LineupView {
   const away = match.awaySquad ?? null;
-  if (away === null) return 'both-sides';
+  if (away === null) return match.opponentName == null ? 'both-sides' : 'own-side-only';
   /**
    * **The viewer's own choice comes first, where they have one.** Redaction still decides what is
    * *possible* — a hidden opponent simply is not in the payload — but when both sides are visible
@@ -107,6 +108,11 @@ export function lineupView(match: ViewedMatch, viewerId: string | null): LineupV
 
 /** The players drawn on a single-side pitch: the viewed squad's, and only those placed. */
 export function ownSidePlayers(match: ViewedMatch, viewerId: string | null): MatchPlayer[] {
+  // A typed opponent has no away roster. Even legacy ordinary rows with no squadId belong to
+  // this one home side; any old team-b placement must be rebuilt rather than drawn as ours.
+  if ((match.awaySquad ?? null) === null && match.opponentName != null) {
+    return match.players.filter((player) => player.team !== 'b');
+  }
   const shown = viewedSquadId(match, viewerId);
   return match.players.filter((player) => player.squadId === shown);
 }
@@ -126,7 +132,7 @@ export function ownSidePlayers(match: ViewedMatch, viewerId: string | null): Mat
  * squad, and nothing about it changes.
  */
 export function editableTeams(match: ViewedMatch, viewerId: string | null): ('a' | 'b')[] {
-  if ((match.awaySquad ?? null) === null) return ['a', 'b'];
+  if ((match.awaySquad ?? null) === null) return match.opponentName == null ? ['a', 'b'] : ['a'];
   return [viewedSquadId(match, viewerId) === match.squad.id ? 'a' : 'b'];
 }
 

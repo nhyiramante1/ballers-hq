@@ -182,7 +182,7 @@ export default function LineupEditorScreen() {
   useEffect(() => {
     if (match && assignments === null) {
       const sides = editableTeams(match, viewerId);
-      const side = match.awaySquad ? (sides[0] ?? 'a') : null;
+      const side = match.awaySquad || match.opponentName != null ? (sides[0] ?? 'a') : null;
       setAssignments(initialAssignments(
         side === null ? match.players : editablePlayers(match, viewerId),
         sides,
@@ -461,7 +461,7 @@ export default function LineupEditorScreen() {
           {lineupEditorLabel(match.lineup)}
         </ThemedText>
       </View>
-      <ThemedText type="title">Build the teams</ThemedText>
+      <ThemedText type="title">{match.opponentName != null ? 'Build our lineup' : 'Build the teams'}</ThemedText>
       {match.lockedAt === null && (
         <ThemedText type="small" themeColor="warning">
           Provisional lineup · it can change as confirmations change before lock.
@@ -497,8 +497,8 @@ export default function LineupEditorScreen() {
                 <View style={[styles.teamSwatch, { backgroundColor: TEAM_COLOUR_STYLE[selected].jersey, borderColor: TEAM_COLOUR_STYLE[selected].border }]} />
                 {/* A squad match names the squad; "Team 2" meant nothing to the away side (owner, 2026-09-14). */}
                 <ThemedText type="smallBold">
-                  {angled && match.awaySquad
-                    ? (viewedSquadId(match, viewerId) === match.squad.id ? match.squad.name : match.awaySquad.name)
+                  {angled && (match.awaySquad || match.opponentName != null)
+                    ? (viewedSquadId(match, viewerId) === match.squad.id ? match.squad.name : match.awaySquad?.name ?? match.squad.name)
                     : `Team ${team === 'a' ? '1' : '2'}`} · {TEAM_COLOUR_STYLE[selected].label}
                 </ThemedText>
               </View>
@@ -708,10 +708,10 @@ export default function LineupEditorScreen() {
                 { borderColor: TEAM_COLOUR_STYLE[teamColours[team]].border },
               ]}>
               <TeamSummaryHeading
-                label={angled && match.awaySquad
-                  ? (viewedSquadId(match, viewerId) === match.squad.id ? match.squad.name : match.awaySquad.name)
+                label={angled && (match.awaySquad || match.opponentName != null)
+                  ? (viewedSquadId(match, viewerId) === match.squad.id ? match.squad.name : match.awaySquad?.name ?? match.squad.name)
                   : TEAM_COLOUR_STYLE[teamColours[team]].label}
-                isSquadName={angled && match.awaySquad !== null && match.awaySquad !== undefined}
+                isSquadName={angled && (match.awaySquad != null || match.opponentName != null)}
                 playerCount={teamCounts[team === 'a' ? 0 : 1] ?? 0}
                 average={strength?.[team].average ?? null}
                 jerseyColour={TEAM_COLOUR_STYLE[teamColours[team]].jersey}
