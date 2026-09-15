@@ -40,7 +40,7 @@
 <!-- seat:codex-new -->
 ### Codex New — `Status: ASSIGNED`
 - **Submitted:** off-app one-side lineup @ `f6b86f3` — reviewer Codex Third (in its queue).
-- **Task 1 (now): review Codex OG's null-source refresh fix** at `codex-og/null-source-refresh` @ `8c63f54`
+- **Task 1 — TAKEN OVER by Claude OG** while you are out of usage (until 10:54). **Do not resume it.** Was: review Codex OG's null-source refresh fix at `codex-og/null-source-refresh` @ `8c63f54`
   (`Status: submitted`; release 245 / 2,722). Branch `codex-new/review-null-source-refresh`. One round.
 - **Task 2: review Claude OG's lineup cost change** at `claude-og/lineup-unlisted-penalty` @ `a0f9fb8`: an unlisted
   position now costs `2 + distance²` (was `1 + distance²`) so a def/mid player no longer stands in attack while a
