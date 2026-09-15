@@ -30,11 +30,10 @@
 <!-- seat:codex-og -->
 ### Codex OG — `Status: ASSIGNED`
 - **Submitted:** CV-187 slice 4 @ `aa122c0` — reviewer Codex New.
-- **Task (now): review Claude OG's lineup cost change** at `claude-og/lineup-unlisted-penalty` @ `a0f9fb8` (moved from
-  Codex New, which has not started it): an unlisted position costs `2 + distance²` (was `1 + distance²`) so a def/mid
-  player no longer stands in attack while a mid/fwd player sits in midfield (owner-visible on the demo hero); the
-  large-roster witnesses got a 30 s timeout under load. Release 246 / 2,725. Branch
-  `codex-og/review-lineup-unlisted-penalty`. One round.
+- **Task (now): re-review the lineup cost correction** at `claude-og/lineup-unlisted-penalty-2` (built on your review
+  branch `351e14c`, keeping your doc fix). Your P1 is addressed: the witness runs both id orders (`a-theo`/`z-jonah`
+  and `z-theo`/`a-jonah`); with `1 + distance²` restored the first order fails. Lineup suite 40/40. Same review branch,
+  one round.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
