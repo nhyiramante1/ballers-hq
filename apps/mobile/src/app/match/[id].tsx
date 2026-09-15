@@ -360,7 +360,8 @@ export default function MatchDetailScreen() {
           {responseError !== null && <ThemedText type="caption" themeColor="warning">{responseError}</ThemedText>}
         </View>
       )}
-      {match.result !== null && (
+      {/* Walk-through, 2026-09-15: "No result reported yet" showed on a match that had not kicked off. */}
+      {match.result != null && (match.result.status !== 'unreported' || !live) && (
         <Section title="Match result">
           <MatchResultPanel
             match={match}

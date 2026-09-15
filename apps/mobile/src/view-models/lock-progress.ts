@@ -31,7 +31,9 @@ export function sideLockProgress(match: Match): SideLockProgress | null {
     needed: settings.awayMinPlayers, isViewers: viewer === away.id };
   const rows = other.isViewers ? [other, home] : [home, other];
   if (match.lockedAt !== null) return { rows, copy: 'Match locked' };
-  if (other.needed === null) return { rows, copy: `Waiting for ${away.name} to accept` };
+  if (other.needed === null) {
+    return { rows, copy: other.isViewers ? 'Waiting for your answer' : `Waiting for ${away.name} to accept` };
+  }
   const short = rows.filter((row) => row.needed !== null && row.confirmed < row.needed);
   if (short.length === 0) return { rows, copy: 'Both squads have their numbers · required roles still open' };
   const [first] = short;

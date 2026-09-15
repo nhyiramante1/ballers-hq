@@ -192,7 +192,10 @@ export default function RateMatchScreen() {
     <Screen pinnedHeader={BACK}>
       <ThemedText type="caption" themeColor="primary">RATE</ThemedText>
       <ThemedText type="title">Today's ratings</ThemedText>
-      <ThemedText themeColor="textSecondary">{ratingStoredNotice()}</ThemedText>
+      {/* Walk-through, 2026-09-15: "Saved." sat above a list where nobody had been rated yet. */}
+      <ThemedText themeColor="textSecondary">
+        {Object.keys(saved).length > 0 ? ratingStoredNotice() : 'Ratings stay hidden until everyone has had their say.'}
+      </ThemedText>
 
       {error && <ThemedText themeColor="warning">{error}</ThemedText>}
 

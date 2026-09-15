@@ -35,6 +35,9 @@ describe('sideLockProgress', () => {
   it('waits for an unanswered challenge, and leaves ordinary matches to the total', () => {
     expect(sideLockProgress({ ...base, squadMatchSettings: { ...base.squadMatchSettings, awayMinPlayers: null } })!.copy)
       .toBe('Waiting for Knollcrest United to accept');
+    // The invited squad's own members are asked, not told they are being waited on.
+    expect(sideLockProgress({ ...base, viewer: { viewerSquadId: 'away' },
+      squadMatchSettings: { ...base.squadMatchSettings, awayMinPlayers: null } })!.copy).toBe('Waiting for your answer');
     expect(sideLockProgress({ ...base, squadMatchSettings: null })).toBeNull();
     expect(sideLockProgress({ ...base, awaySquad: null })).toBeNull();
   });
