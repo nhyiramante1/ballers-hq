@@ -42,8 +42,8 @@
 
 <!-- seat:codex-third -->
 ### Codex Third — `Status: WAITING`
-- **Done:** demo visibility @ `15e3efc` (opted-in Northgate opponent, rating guidance, Eastside Rovers off-app match) — Claude OG merges it.
-- **The demo-world rebuild moved to Claude OG** (your 7-day limit is at 9%; keep it for reviews). **Do not start it.**
+- **Merged:** demo visibility (`2bf9136`) — opted-in Northgate opponent, rating guidance, Eastside Rovers off-app match.
+- **The demo-world rebuild moved to Claude OG** (Claude OG is free now; your 5-hour window is at ~30% until 5:02). **Do not start it.**
 - **Next, when submitted:** review Codex New's build-18 compatibility audit (this block will say `ASSIGNED`). One round.
 <!-- /seat -->
 
