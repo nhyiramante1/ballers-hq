@@ -135,6 +135,31 @@ describe("item 10 mock runtime parity", () => {
       : { home: "manual", away: "generated" });
   });
 
+  it.each(["home", "away"] as const)("keeps the opposing %s lineup intact on a Build 18 save", async side => {
+    const f = fixture(side);
+    f.match.squadMatchSettings!.homeSharesLineup = true;
+    f.match.squadMatchSettings!.awaySharesLineup = true;
+    const api = createMockApi(f.state);
+    const ownId = side === "home" ? f.home.id : f.away.id;
+    const otherId = side === "home" ? f.away.id : f.home.id;
+    const before = await api.getMatch(f.match.id);
+    const assignments = before.players.map(player => ({ playerId: player.id, team: player.team!, slot:
+      player.squadId === ownId ? { position: "fwd" as const, ordinal: player.lineupSlot!.ordinal }
+        : player.lineupSlot! }));
+    const input = { expectedRevision: 1, assignments, teamColours: before.lineup.teamColours };
+    const saved = await api.saveLineup(f.match.id, input);
+    expect(saved.lineup.revision).toBe(2);
+    expect(saved.lineup.sideSources).toEqual(side === "home"
+      ? { home: "manual", away: "generated" } : { home: "generated", away: "manual" });
+    expect(saved.players.filter(player => player.squadId === otherId)).toEqual(before.players.filter(player => player.squadId === otherId));
+    let opponentIndex = 0;
+    await expect(api.saveLineup(f.match.id, { ...input, expectedRevision: 2,
+      assignments: assignments.map(row => before.players.some(player => player.id === row.playerId && player.squadId === otherId)
+        ? { ...row, slot: { position: opponentIndex++ === 0 ? "gk" as const : "fwd" as const, ordinal: 1 } } : row) }))
+      .rejects.toMatchObject({ code: "lineup_conflict" });
+    expect((await api.getMatch(f.match.id)).lineup.revision).toBe(2);
+  });
+
   it.each(["home", "away"] as const)("generates the controlled %s side without an actor roster row", async side => {
     const f = fixture(side);
     f.match.squadMatchSettings!.homeSharesLineup = true;

@@ -1893,12 +1893,35 @@ export function createMockApi(
 
     async saveLineup(matchId, input) {
       const match = findMatch(matchId);
-      assertLineupWriteAllowed(match);
+      const sideSquadId = match.squadMatchSettings
+        ? contextForCurrentViewer(match, "write").viewerSquadId ?? undefined
+        : undefined;
+      if (match.squadMatchSettings && sideSquadId === undefined) {
+        throw new ApiClientError("forbidden", "Choose the squad side you represent");
+      }
+      assertLineupWriteAllowed(match, sideSquadId);
       if (input.expectedRevision !== match.lineup.revision) {
         throw new ApiClientError("lineup_conflict", "The lineup changed. Refresh before saving");
       }
       validateCompleteLineup(match, input);
-      return storeLineup(match, input.assignments, false, input.teamColours);
+      const assignments = sideSquadId === undefined ? input.assignments
+        : input.assignments.filter((assignment) => match.players.some((player) =>
+            player.id === assignment.playerId && player.squadId === sideSquadId));
+      if (sideSquadId !== undefined) {
+        for (const player of eligibleLineupPlayers(match).filter((row) => row.squadId !== sideSquadId)) {
+          const proposed = input.assignments.find((assignment) => assignment.playerId === player.id);
+          if (proposed?.team !== player.team || proposed.slot.position !== player.lineupSlot?.position ||
+            proposed.slot.ordinal !== player.lineupSlot.ordinal) {
+            throw new ApiClientError("lineup_conflict", "The opposing lineup changed. Refresh before saving");
+          }
+        }
+        if (input.teamColours && (sideSquadId === match.squad.id
+          ? input.teamColours.b !== match.lineup.teamColours.b
+          : input.teamColours.a !== match.lineup.teamColours.a)) {
+          throw new ApiClientError("lineup_conflict", "The opposing team colour changed. Refresh before saving");
+        }
+      }
+      return storeLineup(match, assignments, false, input.teamColours, sideSquadId);
     },
 
     async generateSideLineup(matchId, input) {
