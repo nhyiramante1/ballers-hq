@@ -13,7 +13,7 @@ export type FlatPoint = { xPercent: number; yPercent: number };
 export type AngledPoint = { xPercent: number; yPercent: number; scale: number };
 
 /** How much narrower the far end of the pitch is than the near end. 1 would be no perspective. */
-export const FAR_EDGE_WIDTH = 0.7;
+export const FAR_EDGE_WIDTH = 0.72;
 /** How much smaller a player at the far end is drawn — the same foreshortening as the ground. */
 export const FAR_EDGE_SCALE = FAR_EDGE_WIDTH;
 
@@ -122,35 +122,46 @@ export function angledPitchDrawing(width: number, height: number): {
     ];
   };
 
-  const STRIPES = 10;
-  const stripes = Array.from({ length: STRIPES }, (_, index) => {
-    const top = at(0, (index * 100) / STRIPES);
-    const topRight = at(100, (index * 100) / STRIPES);
-    const bottom = at(0, ((index + 1) * 100) / STRIPES);
-    const bottomRight = at(100, ((index + 1) * 100) / STRIPES);
-    return {
-      top: top.y,
-      height: Math.max(0, bottom.y - top.y),
-      centreX: width / 2,
-      topWidth: topRight.x - top.x,
-      bottomWidth: bottomRight.x - bottom.x,
-    };
-  });
+  /**
+   * **The owner's reference, 2026-09-15 — a football-manager team screen.** Measured from it: the
+   * far edge is 0.72 of the near edge and the far half takes ~42% of the height (exactly `1/z` at
+   * 0.72); the surface is one flat dark fill with no stripes; lines are thin and quiet; and it is the
+   * small marks — corner arcs, the penalty "D"s, a centre circle across halfway — that make it read
+   * as a pitch. One stripe covers the whole surface so the trapezoid fill stays a single shape.
+   */
+  const farLeft = at(0, 0);
+  const farRight = at(100, 0);
+  const nearLeft = at(0, 100);
+  const nearRight = at(100, 100);
+  const stripes = [{
+    top: farLeft.y,
+    height: nearLeft.y - farLeft.y,
+    centreX: width / 2,
+    topWidth: farRight.x - farLeft.x,
+    bottomWidth: nearRight.x - nearLeft.x,
+  }];
 
-  const PENALTY_HALF_U = (40.3 / 68) * 50;
-  const PENALTY_DEPTH_V = (16.5 / 105) * 100;
-  const GOAL_HALF_U = (18.3 / 68) * 50;
-  const GOAL_DEPTH_V = (5.5 / 105) * 100;
-  const CIRCLE_U = (9.15 / 68) * 100;
-  const CIRCLE_V = (9.15 / 105) * 100;
-  const circle = Array.from({ length: 64 }, (_, index) => {
-    const from = (index / 64) * Math.PI * 2;
-    const to = ((index + 1) / 64) * Math.PI * 2;
-    return segment(
-      50 + CIRCLE_U * Math.cos(from), 50 + CIRCLE_V * Math.sin(from),
-      50 + CIRCLE_U * Math.cos(to), 50 + CIRCLE_V * Math.sin(to),
-    );
-  });
+  const U = (metres: number) => (metres / 68) * 100;
+  const V = (metres: number) => (metres / 105) * 100;
+  const PENALTY_HALF_U = U(40.3) / 2;
+  const PENALTY_DEPTH_V = V(16.5);
+  const GOAL_HALF_U = U(18.3) / 2;
+  const GOAL_DEPTH_V = V(5.5);
+
+  /** An arc of a ground circle, in metres-derived pitch units, split finely enough to read smooth. */
+  const arc = (cu: number, cv: number, radiusMetres: number, from: number, to: number, keep?: (v: number) => boolean) => {
+    const steps = 48;
+    const out: DrawnSegment[] = [];
+    for (let index = 0; index < steps; index += 1) {
+      const t1 = from + ((to - from) * index) / steps;
+      const t2 = from + ((to - from) * (index + 1)) / steps;
+      const v1 = cv + V(radiusMetres) * Math.sin(t1);
+      const v2 = cv + V(radiusMetres) * Math.sin(t2);
+      if (keep && !(keep(v1) && keep(v2))) continue;
+      out.push(segment(cu + U(radiusMetres) * Math.cos(t1), v1, cu + U(radiusMetres) * Math.cos(t2), v2));
+    }
+    return out;
+  };
 
   return {
     stripes,
@@ -164,9 +175,17 @@ export function angledPitchDrawing(width: number, height: number): {
       ...box(GOAL_HALF_U, GOAL_DEPTH_V, true),
       ...box(PENALTY_HALF_U, PENALTY_DEPTH_V, false),
       ...box(GOAL_HALF_U, GOAL_DEPTH_V, false),
-      ...circle,
+      ...arc(50, 50, 9.15, 0, Math.PI * 2),
+      // The "D": the part of the penalty-spot circle outside each box.
+      ...arc(50, V(11), 9.15, 0, Math.PI, (v) => v >= PENALTY_DEPTH_V - 0.01),
+      ...arc(50, 100 - V(11), 9.15, Math.PI, Math.PI * 2, (v) => v <= 100 - PENALTY_DEPTH_V + 0.01),
+      // Corner arcs, a metre in from each corner.
+      ...arc(0, 0, 1, 0, Math.PI / 2),
+      ...arc(100, 0, 1, Math.PI / 2, Math.PI),
+      ...arc(100, 100, 1, Math.PI, Math.PI * 1.5),
+      ...arc(0, 100, 1, Math.PI * 1.5, Math.PI * 2),
     ],
-    spots: [at(50, 50), at(50, (11 / 105) * 100), at(50, 100 - (11 / 105) * 100)],
+    spots: [at(50, 50)],
   };
 }
 

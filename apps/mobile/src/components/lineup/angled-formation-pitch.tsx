@@ -120,13 +120,13 @@ export function AngledFormationPitch({
 const styles = StyleSheet.create({
   frame: {
     width: '100%',
-    aspectRatio: 0.82,
+    aspectRatio: 1.45,
     position: 'relative',
     overflow: 'hidden',
     borderRadius: Radius.md,
-    backgroundColor: '#123a22',
+    backgroundColor: 'transparent',
   },
-  stage: { position: 'absolute', top: '7%', bottom: '5%', left: '3%', right: '3%' },
+  stage: { position: 'absolute', top: '6%', bottom: '3%', left: '1%', right: '1%' },
   marker: { position: 'absolute', width: 72, height: 50 },
   caption: { paddingTop: Spacing.two },
 });

@@ -21,7 +21,8 @@ export function AngledPitchSurface() {
   const dark = useThemePreference().mode === 'dark';
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const drawing = size ? angledPitchDrawing(size.width, size.height) : null;
-  const [light, deep] = dark ? ['#21552f', '#1b4a28'] : ['#2f7a3f', '#296e38'];
+  // One flat slate surface, as in the owner's reference; slightly lifted in light mode so it is not a hole.
+  const surface = dark ? '#23292d' : '#2c3438';
   return (
     <View
       pointerEvents="none"
@@ -31,11 +32,11 @@ export function AngledPitchSurface() {
         if (!size || size.width !== width || size.height !== height) setSize({ width, height });
       }}>
       {drawing?.stripes.map((stripe, index) => (
-        <Stripe key={`s${index}`} stripe={stripe} colour={index % 2 === 0 ? light : deep} />
+        <Stripe key={`s${index}`} stripe={stripe} colour={surface} />
       ))}
       {drawing?.segments.map((segment, index) => <Segment key={`l${index}`} segment={segment} />)}
       {drawing?.spots.map((spot, index) => (
-        <View key={`p${index}`} style={[styles.spot, { left: spot.x - 2.5, top: spot.y - 2.5 }]} />
+        <View key={`p${index}`} style={[styles.spot, { left: spot.x - 2, top: spot.y - 2 }]} />
       ))}
     </View>
   );
@@ -82,10 +83,10 @@ function Segment({ segment }: { segment: DrawnSegment }) {
   );
 }
 
-const LINE_WIDTH = 1.5;
-const LINE = 'rgba(245, 247, 239, 0.7)';
+const LINE_WIDTH = 1.25;
+const LINE = 'rgba(226, 232, 236, 0.55)';
 
 const styles = StyleSheet.create({
   line: { position: 'absolute', height: LINE_WIDTH, backgroundColor: LINE },
-  spot: { position: 'absolute', width: 5, height: 5, borderRadius: 3, backgroundColor: LINE },
+  spot: { position: 'absolute', width: 4, height: 4, borderRadius: 2, backgroundColor: LINE },
 });
