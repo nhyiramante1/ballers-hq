@@ -371,6 +371,19 @@ export default function MatchDetailScreen() {
           />
         </Section>
       )}
+      {match.headToHead && (
+        <Section title="Head to head">
+          <View style={styles.headToHead}>
+            <ThemedText type="caption" themeColor="primary">HEAD TO HEAD</ThemedText>
+            <ThemedText type="section">
+              {match.headToHead.wins}-{match.headToHead.draws}-{match.headToHead.losses}
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              Against {match.headToHead.opponent.name} · Wins · Draws · Losses
+            </ThemedText>
+          </View>
+        </Section>
+      )}
       {/*
         CV-101b. When you are out, the re-join lives above the fold too, not only in the RSVP
         control below the lineup — a full scroll away, where the owner read it as unavailable.
@@ -806,6 +819,7 @@ const styles = StyleSheet.create({
   convertChoice: { minHeight: 36, justifyContent: 'center', borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.two },
   heading: { gap: Spacing.two },
   matchup: { borderWidth: 1, borderRadius: 12, padding: Spacing.compact },
+  headToHead: { gap: Spacing.half, paddingTop: Spacing.two },
   viewChoice: { alignItems: 'flex-start', paddingBottom: Spacing.one },
   rejoin: { gap: Spacing.one },
   lineupActions: { gap: Spacing.two },

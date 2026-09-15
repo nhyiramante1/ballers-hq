@@ -151,5 +151,13 @@ describe('CV-187 result actions on the real match screen', () => {
     expect(final.markup).toContain('This result is final');
     expect(final.button('Dispute this result')).toBeUndefined();
     expect(final.button('Withdraw result dispute')).toBeUndefined();
+
+    const headToHead = render({ ...base, headToHead: {
+      opponent: base.squad, wins: 2, draws: 1, losses: 3,
+      disputesRaisedBySubject: 0, disputesRaisedByOpponent: 1,
+      unreportedBySubject: 0, unreportedByOpponent: 0,
+    } });
+    expect(headToHead.markup).toContain('HEAD TO HEAD');
+    expect(headToHead.markup).toContain('2-1-3');
   });
 });

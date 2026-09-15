@@ -11,6 +11,7 @@ import { normalizeSquadHandle, squadCrest } from "@campus-ball/shared/squad";
 import { ApiError } from "../errors";
 import type { DbLike } from "../match/repository";
 import { acceptableName } from "../moderation/name-filter";
+import { loadSquadResultRecords } from "./results";
 
 async function memberSquadView(
   db: DbLike,
@@ -18,6 +19,7 @@ async function memberSquadView(
   viewerId: string,
   viewerRole: SquadRole,
 ): Promise<Squad> {
+  const record = (await loadSquadResultRecords(db, [squad.id])).get(squad.id) ?? null;
   const [counted] = await db.select({ value: sql<number>`count(*)::int` })
     .from(squadMembers)
     .where(and(
@@ -25,6 +27,7 @@ async function memberSquadView(
       inArray(squadMembers.userId, db.select({ userId: accounts.userId }).from(accounts)),
     ));
   return {
+    resultRecord: record,
     id: squad.id,
     name: squad.name,
     handle: squad.normalizedHandle,

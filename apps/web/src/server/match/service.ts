@@ -54,6 +54,7 @@ import { scheduleMatchReminders } from "../qstash/service";
 import { loadHistories, toPlayerSummary } from "../player/service";
 import { ratingWindowIsOpen, scheduledRatingRevealAt } from "../rating/service";
 import { searchSquads } from "../squad/membership";
+import { loadSquadHeadToHead } from "../squad/results";
 import {
   isLockEffect,
   notifyLineupFinalized,
@@ -645,24 +646,31 @@ async function loadDetail(
   const reportWindowOpen = result !== null && now < new Date(result.reportClosesAt);
   const challengeWindowOpen = result?.challengeClosesAt !== null && result?.challengeClosesAt !== undefined &&
     now < new Date(result.challengeClosesAt);
+  const homeRef = {
+    id: base.squad.id, name: base.squad.name, timezone: base.squad.timezone,
+    crest: squadCrest(base.squad.crest, base.squad.crestPrimary, base.squad.crestSecondary),
+  };
+  const awayRef = awaySquad && !awaySquadUnavailable ? {
+    id: awaySquad.id, name: awaySquad.name, timezone: awaySquad.timezone,
+    crest: squadCrest(awaySquad.crest, awaySquad.crestPrimary, awaySquad.crestSecondary),
+  } : null;
+  const headToHead = context.viewerSquadId && awayRef
+    ? await loadSquadHeadToHead(
+        db,
+        context.viewerSquadId,
+        context.viewerSquadId === homeRef.id ? awayRef : homeRef,
+        now,
+      )
+    : null;
   const detail: MatchDetail = {
+    headToHead,
     opponentName: base.match.opponentName,
     result,
     id: base.match.id,
     slug: base.match.slug,
     status,
-    squad: {
-      id: base.squad.id,
-      name: base.squad.name,
-      timezone: base.squad.timezone,
-      crest: squadCrest(base.squad.crest, base.squad.crestPrimary, base.squad.crestSecondary),
-    },
-    awaySquad: awaySquad && !awaySquadUnavailable ? {
-      id: awaySquad.id,
-      name: awaySquad.name,
-      timezone: awaySquad.timezone,
-      crest: squadCrest(awaySquad.crest, awaySquad.crestPrimary, awaySquad.crestSecondary),
-    } : null,
+    squad: homeRef,
+    awaySquad: awayRef,
     opponentResponse: opponentStatus === null ? null : {
       status: opponentStatus,
       respondedAt: (base.match.awaySquadAcceptedAt ?? base.match.awaySquadDeclinedAt)?.toISOString() ?? null,
