@@ -312,17 +312,26 @@ export async function generateLineup(
   const outcome = await db.transaction(async (tx) => {
     const match = await lockedMatch(tx, args.matchId);
     const now = args.now ?? new Date();
-    await assertWriteAllowed(tx, match, args.hostId, now);
+    const sideSquadId = match.homeMinPlayers === null
+      ? undefined
+      : (await lineupContext(tx, match, args.hostId, "read", undefined, now)).viewerSquadId ?? undefined;
+    if (match.homeMinPlayers !== null && sideSquadId === undefined) {
+      throw new ApiError("forbidden", "Choose the squad side you represent");
+    }
+    await assertWriteAllowed(tx, match, args.hostId, now, sideSquadId);
     if (match.lineupRevision !== args.input.expectedRevision) {
       throw new ApiError("lineup_conflict", "The lineup changed. Refresh before generating");
     }
-    const rows = await roster(tx, match.id);
+    const allRows = await roster(tx, match.id);
+    const rows = sideSquadId === undefined
+      ? allRows
+      : allRows.filter((row) => row.player.squadId === sideSquadId);
     const eligible = rows.filter((row) => countsAsConfirmed(row.player));
     const { assignments, fixedTeams } = generatedAssignments(match, eligible);
     assertCompleteAssignments(eligible.map((row) => row.player.id), assignments, fixedTeams);
     const firstRelease = match.lineupGeneratedAt === null;
     const userIds = lineupNotificationUserIds(rows, assignments, args.hostId, firstRelease);
-    const revision = await storeAssignments(tx, match, assignments, now, true);
+    const revision = await storeAssignments(tx, match, assignments, now, true, undefined, sideSquadId);
     return { revision, firstRelease, userIds, isFinal: match.lockedAt !== null };
   });
   if (outcome.isFinal) {

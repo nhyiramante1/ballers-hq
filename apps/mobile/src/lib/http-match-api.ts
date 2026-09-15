@@ -212,7 +212,7 @@ export function createHttpMatchApi({
       request(routes.matchBySlug(encodeURIComponent(slug)) +
         (sideSquadId === undefined ? '' : `?sideSquadId=${encodeURIComponent(sideSquadId)}`), matchDetailSchema),
     getPublicMatch: (slug) => request(routes.publicMatch(encodeURIComponent(slug)), publicMatchSchema),
-    createMatch: (input: CreateMatchInput) => post(routes.matches, input, matchDetailSchema),
+    createMatch: (input: CreateMatchInput) => post(input.opponentName == null ? routes.matches : routes.offAppMatches, input, matchDetailSchema),
     createSquadMatch: (input: CreateSquadMatchInput) =>
       post(routes.squadMatches, input, matchDetailSchema),
     searchSquadOpponents: (homeSquadId, query) =>
@@ -233,6 +233,10 @@ export function createHttpMatchApi({
       post(routes.convertSquadMatch(encodeURIComponent(matchId)), input, matchDetailSchema),
     reportMatchResult: (matchId, input) =>
       post(routes.reportMatchResult(encodeURIComponent(matchId)), input, matchDetailSchema),
+    disputeMatchResult: (matchId, input) =>
+      post(routes.disputeMatchResult(encodeURIComponent(matchId)), input, matchDetailSchema),
+    withdrawMatchResultDispute: (matchId, input) =>
+      post(routes.withdrawMatchResultDispute(encodeURIComponent(matchId)), input, matchDetailSchema),
     setRsvp: (matchId, input: RsvpInput) =>
       post(routes.rsvp(encodeURIComponent(matchId)), input, matchDetailSchema),
     transferHost: (matchId, input: TransferHostInput) =>

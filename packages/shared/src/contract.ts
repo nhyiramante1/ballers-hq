@@ -205,6 +205,8 @@ export const matchResultSchema = z.object({
   awayScore: z.number().int().min(0).max(99).nullable(),
   reportedAt: isoDateTime.nullable(),
   challengeClosesAt: isoDateTime.nullable(),
+  /** Viewer-independent deadline fact for disputed copy; old servers default to closed. */
+  disputeWindowOpen: z.preprocess(value => value === undefined ? false : value, z.boolean().optional()),
 });
 export type MatchResult = z.infer<typeof matchResultSchema>;
 
@@ -232,6 +234,19 @@ export const matchViewerSchema = z.object({
   ),
   /** Slice 1: a current home controller may file the first result before its deadline. */
   canReportResult: z.preprocess(
+    (value) => value === undefined ? false : value,
+    z.boolean().optional(),
+  ),
+  /** Slice 2: server-stated result transitions; clients do not recreate side or deadline rules. */
+  canCorrectResult: z.preprocess(
+    (value) => value === undefined ? false : value,
+    z.boolean().optional(),
+  ),
+  canDisputeResult: z.preprocess(
+    (value) => value === undefined ? false : value,
+    z.boolean().optional(),
+  ),
+  canWithdrawResultDispute: z.preprocess(
     (value) => value === undefined ? false : value,
     z.boolean().optional(),
   ),
@@ -375,6 +390,8 @@ export const guestSquadChoiceSchema = z.object({ id, name: z.string() });
 export type GuestSquadChoice = z.infer<typeof guestSquadChoiceSchema>;
 
 export const matchSummarySchema = z.object({
+  /** Display label only, never a squad identity or a records-eligible opponent. */
+  opponentName: z.string().nullable().optional(),
   /** Absent on older servers and ordinary matches; accepted squad matches expose unreported state. */
   result: z.preprocess(
     (value) => value === undefined ? null : value,
@@ -801,6 +818,7 @@ export type DeleteAccountOutcome = z.infer<typeof deleteAccountOutcomeSchema>;
  * ------------------------------------------------------------------ */
 
 export const createMatchInput = z.object({
+  opponentName: z.string().trim().min(2).max(60).regex(/^[^\p{Cc}\p{Cf}]+$/u, "Opponent name cannot contain control characters").nullable().optional(),
   /**
    * The squad this ball belongs to. A caller may omit it only while the viewer belongs to
    * exactly one active squad; the server refuses to guess once there is a real choice.
@@ -820,11 +838,12 @@ export const createMatchInput = z.object({
 export type CreateMatchInput = z.infer<typeof createMatchInput>;
 
 /** Dedicated route input: an older server rejects the route instead of stripping the opponent. */
-export const createSquadMatchInput = createMatchInput.omit({ squadId: true, minPlayers: true }).extend({
+export const createSquadMatchInput = createMatchInput.omit({ squadId: true, minPlayers: true, opponentName: true }).extend({
   homeMinPlayers: z.number().int().min(2).max(30),
   shareLineupWithOpponent: z.boolean().optional(),
   homeSquadId: id,
   awaySquadId: id,
+  opponentName: z.never().optional(),
 });
 export type CreateSquadMatchInput = z.infer<typeof createSquadMatchInput>;
 /** Optional only for pending legacy rows; settings-mode service requires explicit away consent. */
@@ -938,6 +957,11 @@ export const reportMatchResultInput = z.discriminatedUnion("kind", [
   }),
 ]);
 export type ReportMatchResultInput = z.infer<typeof reportMatchResultInput>;
+
+export const reviseMatchResultInput = z.object({
+  expectedRevision: z.number().int().nonnegative(),
+});
+export type ReviseMatchResultInput = z.infer<typeof reviseMatchResultInput>;
 
 export const claimRoleInput = z.object({
   kind: z.enum(ROLE_KIND),
@@ -1137,6 +1161,7 @@ export type ApiError = z.infer<typeof apiErrorSchema>;
  * ------------------------------------------------------------------ */
 
 export const routes = {
+  offAppMatches: "/api/matches/off-app",
   me: "/api/me",
   /**
    * Every registered profile, or one squad's members — CV-79.
@@ -1157,6 +1182,8 @@ export const routes = {
   squadMatches: "/api/matches/squad",
   match: (matchId: string) => `/api/matches/${matchId}`,
   reportMatchResult: (matchId: string) => `/api/matches/${matchId}/result`,
+  disputeMatchResult: (matchId: string) => `/api/matches/${matchId}/result/dispute`,
+  withdrawMatchResultDispute: (matchId: string) => `/api/matches/${matchId}/result/dispute/withdraw`,
   acceptSquadMatch: (matchId: string) => `/api/matches/${matchId}/opponent/accept`,
   declineSquadMatch: (matchId: string) => `/api/matches/${matchId}/opponent/decline`,
   convertSquadMatch: (matchId: string) => `/api/matches/${matchId}/opponent/convert`,

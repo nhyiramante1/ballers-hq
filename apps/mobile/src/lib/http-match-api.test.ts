@@ -6,6 +6,15 @@ import { createFixtureState, createMockApi } from '@campus-ball/shared/mock';
 import { createHttpMatchApi } from './http-match-api';
 
 describe('createHttpMatchApi', () => {
+  it('uses the dedicated off-app path rather than silently stripping a label on older servers', async () => {
+    const match = createFixtureState().matches[0];
+    if (!match) throw new Error('Missing fixture');
+    const fetcher = vi.fn(async () => Response.json(match));
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+    const input = { venueId: match.venue.id, kickoffAt: match.kickoffAt, durationMin: 90, minPlayers: 4, maxPlayers: null, teamMode: 'none' as const, requiredRoles: [], notes: null, opponentName: 'Northside FC' };
+    await api.createMatch(input);
+    expect(fetcher).toHaveBeenCalledWith('https://ball.example/api/matches/off-app', expect.objectContaining({ method: 'POST', body: JSON.stringify(input) }));
+  });
   it('calls the contract route with credentials and validates the response', async () => {
     const match = createFixtureState().matches[0];
     if (!match) throw new Error('Missing match fixture');
@@ -116,6 +125,8 @@ describe('createHttpMatchApi', () => {
     await api.acceptSquadMatch(match.id, acceptance);
     await api.acceptSquadMatch(match.id);
     await api.reportMatchResult(match.id, result);
+    await api.disputeMatchResult(match.id, { expectedRevision: 1 });
+    await api.withdrawMatchResultDispute(match.id, { expectedRevision: 2 });
     const calls = [
       [`/api/matches/${match.id}/lineup/side/generate`, 'POST', side],
       [`/api/matches/${match.id}/lineup/side`, 'PUT', save],
@@ -125,6 +136,8 @@ describe('createHttpMatchApi', () => {
       [`/api/matches/${match.id}/opponent/accept`, 'POST', acceptance],
       [`/api/matches/${match.id}/opponent/accept`, 'POST', {}],
       [`/api/matches/${match.id}/result`, 'POST', result],
+      [`/api/matches/${match.id}/result/dispute`, 'POST', { expectedRevision: 1 }],
+      [`/api/matches/${match.id}/result/dispute/withdraw`, 'POST', { expectedRevision: 2 }],
     ];
     for (const [index, [path, method, body]] of calls.entries()) {
       expect(fetcher).toHaveBeenNthCalledWith(index + 1, `https://ball.example${path}`,

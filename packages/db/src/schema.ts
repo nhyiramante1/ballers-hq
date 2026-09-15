@@ -385,6 +385,8 @@ export const matches = pgTable(
       .references(() => squads.id),
     /** Invited opponent. Null preserves every ordinary, single-squad match. */
     awaySquadId: uuid("away_squad_id").references(() => squads.id),
+    /** Off-app display label; nullable and never an away squad identity. */
+    opponentName: text("opponent_name"),
     /** Mutually exclusive invitation decisions; null/null is pending. */
     awaySquadAcceptedAt: timestamp("away_squad_accepted_at", { withTimezone: true }),
     awaySquadDeclinedAt: timestamp("away_squad_declined_at", { withTimezone: true }),
@@ -440,6 +442,7 @@ export const matches = pgTable(
   },
   (t) => [
     index("matches_kickoff_idx").on(t.kickoffAt),
+    check("matches_off_app_opponent", sql`${t.opponentName} is null or (${t.awaySquadId} is null and char_length(btrim(${t.opponentName})) between 2 and 60)`),
     index("matches_status_idx").on(t.status),
     // Every authenticated match read is scoped to a squad the viewer belongs to, so this is
     // the access path rather than a nice-to-have.

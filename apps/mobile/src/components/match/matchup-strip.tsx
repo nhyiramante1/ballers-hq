@@ -26,11 +26,13 @@ export type MatchupSize = 'regular' | 'compact';
 export function MatchupStrip({
   home,
   away,
+  opponentName,
   viewerSide,
   size = 'regular',
 }: {
   home: Pick<SquadRef, 'name' | 'crest'>;
   away?: Pick<SquadRef, 'name' | 'crest'> | null;
+  opponentName?: string | null;
   /** Which side the viewer belongs to, or null when they belong to neither. */
   viewerSide: InvitationSide;
   /** `compact` is the list-row form: the same strip, sized for a card rather than a heading. */
@@ -40,10 +42,18 @@ export function MatchupStrip({
   return (
     <View
       style={styles.strip}
-      accessibilityLabel={opponent === null
+      accessibilityLabel={opponent === null && opponentName == null
         ? `${home.name}`
-        : `${home.name} versus ${opponent.name}`}>
+        : `${home.name} versus ${opponent?.name ?? opponentName}`}>
       <SquadSide squad={home} isViewers={viewerSide === 'home'} size={size} />
+      {opponent === null && opponentName != null && (
+        <>
+          <ThemedText type="caption" themeColor="textSecondary" style={styles.versus}>vs</ThemedText>
+          <View style={styles.side}>
+            <ThemedText accessibilityLabel="Off-app opponent" type="default" numberOfLines={2} style={[styles.name, size === 'regular' && styles.nameRegular]}>{opponentName}</ThemedText>
+          </View>
+        </>
+      )}
       {opponent !== null && (
         <>
           <ThemedText type="caption" themeColor="textSecondary" style={styles.versus}>vs</ThemedText>

@@ -8,6 +8,7 @@ import { AddPlayerControl } from '@/components/match/add-player-control';
 import { AngledFormationPitch } from '@/components/lineup/angled-formation-pitch';
 import { FormationPitch } from '@/components/lineup/formation-pitch';
 import { MatchLockProgress } from '@/components/match/match-lock-progress';
+import { MatchResultPanel } from '@/components/match/match-result-panel';
 import { AttendanceRow } from '@/components/match/attendance-row';
 import { RoleRow, roleClaimantAvatarUrl } from '@/components/match/role-row';
 import { RosterRow } from '@/components/match/roster-row';
@@ -46,7 +47,7 @@ export default function MatchDetailScreen() {
    * from the match payload, so the two cannot disagree about who is blocked.
    */
   const blocked = useBlockedIds();
-  const { match, viewerId, loading, pending, error, refresh, setRsvp, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer, acceptInvitation, declineInvitation, convertToInSquad, setLineupView } = useMatch(matchId);
+  const { match, viewerId, loading, pending, error, refresh, setRsvp, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer, acceptInvitation, declineInvitation, convertToInSquad, setLineupView, reportMatchResult, disputeMatchResult, withdrawMatchResultDispute } = useMatch(matchId);
   // Held here rather than in RsvpControl so that control stays a pure function of props —
   // the mobile test project has no renderer. Declared above the early returns; it is a hook.
   const [handingOff, setHandingOff] = useState(false);
@@ -246,8 +247,13 @@ export default function MatchDetailScreen() {
           only block on this screen carrying identity rather than state.
         */}
         <View style={[styles.matchup, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
-          <MatchupStrip home={match.squad} away={awaySquad} viewerSide={viewerSide} />
+          <MatchupStrip home={match.squad} away={awaySquad} opponentName={match.opponentName} viewerSide={viewerSide} />
         </View>
+        {match.opponentName != null && (
+          <ThemedText type="caption" themeColor="textSecondary">
+            Off-app opponent · no away roster or invitation. This match does not count toward squad records or strength.
+          </ThemedText>
+        )}
         {venueNeedsSaying(match)
           ? (
             <ThemedText themeColor="textSecondary">{`${match.venue.name} · ${whenLabel}`}</ThemedText>
@@ -343,6 +349,17 @@ export default function MatchDetailScreen() {
           )}
           {responseError !== null && <ThemedText type="caption" themeColor="warning">{responseError}</ThemedText>}
         </View>
+      )}
+      {match.result !== null && (
+        <Section title="Match result">
+          <MatchResultPanel
+            match={match}
+            disabled={pending}
+            onReport={(input) => { void reportMatchResult(input); }}
+            onDispute={(input) => { void disputeMatchResult(input); }}
+            onWithdraw={(input) => { void withdrawMatchResultDispute(input); }}
+          />
+        </Section>
       )}
       {/*
         CV-101b. When you are out, the re-join lives above the fold too, not only in the RSVP

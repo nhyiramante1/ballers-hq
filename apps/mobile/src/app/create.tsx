@@ -81,6 +81,8 @@ export default function CreateMatchScreen() {
    */
   const [opponent, setOpponent] = useState<SquadSearchResult | null>(null);
   const [againstSquad, setAgainstSquad] = useState(false);
+  const [offApp, setOffApp] = useState(false);
+  const [opponentName, setOpponentName] = useState('');
   const [opponentQuery, setOpponentQuery] = useState('');
   const [opponentResults, setOpponentResults] = useState<SquadSearchResult[]>([]);
   const [opponentSearching, setOpponentSearching] = useState(false);
@@ -277,7 +279,7 @@ export default function CreateMatchScreen() {
       }
       return;
     }
-    const parsed = createMatchInput.safeParse({ squadId, venueId, kickoffAt: kickoffIsoValue, durationMin: duration, minPlayers: minimum, maxPlayers: maximum, teamMode, requiredRoles, notes: notes.trim() === '' ? null : notes.trim() });
+    const parsed = createMatchInput.safeParse({ squadId, venueId, kickoffAt: kickoffIsoValue, durationMin: duration, minPlayers: minimum, maxPlayers: maximum, teamMode, requiredRoles, opponentName: offApp ? opponentName : null, notes: notes.trim() === '' ? null : notes.trim() });
     if (!parsed.success) {
       const nextIssues: Record<string, string> = {};
       for (const issue of parsed.error.issues) {
@@ -377,18 +379,32 @@ export default function CreateMatchScreen() {
           <OpponentChoice
             title="Just us"
             detail="Your squad, split into sides."
-            selected={!againstSquad}
-            onPress={() => { setAgainstSquad(false); setOpponent(null); }}
+            selected={!againstSquad && !offApp}
+            onPress={() => { setAgainstSquad(false); setOffApp(false); setOpponent(null); }}
           />
           <OpponentChoice
             title="Another squad"
             detail="Challenge a squad. They pick their own side."
             selected={againstSquad}
-            onPress={() => setAgainstSquad(true)}
+            onPress={() => { setAgainstSquad(true); setOffApp(false); }}
+          />
+          <OpponentChoice
+            title="Squad not on the app"
+            detail="Name your opponent. Your squad keeps its usual match activity."
+            selected={offApp}
+            onPress={() => { setAgainstSquad(false); setOffApp(true); setOpponent(null); }}
           />
         </View>
       </Field>
 
+      {offApp && (
+        <Field label="Opponent name" error={issues.opponentName}>
+          <TextInput accessibilityLabel="Opponent name" style={fieldStyle} value={opponentName} onChangeText={setOpponentName} maxLength={60} placeholder="e.g. Northside FC" placeholderTextColor={theme.textSecondary} />
+          <ThemedText type="caption" themeColor="textSecondary">
+            No invitation or away roster. This match does not count toward squad records or strength.
+          </ThemedText>
+        </Field>
+      )}
       {againstSquad && (
         <Field label="Opponent" error={issues.awaySquadId}>
           {opponent === null ? (

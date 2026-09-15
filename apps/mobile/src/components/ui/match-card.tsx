@@ -55,6 +55,7 @@ export function MatchCard({ match, onPress }: { match: MatchDetail; onPress?: ()
         <MatchupStrip
           home={match.squad}
           away={match.awaySquad ?? null}
+          opponentName={match.opponentName}
           viewerSide="onlooker"
         />
         <ThemedText themeColor="textSecondary">{venueNeedsSaying(match) ? `${match.venue.name} · ${kickoffLabel(match.kickoffAt, match.squad.timezone)}` : kickoffLabel(match.kickoffAt, match.squad.timezone)}</ThemedText>

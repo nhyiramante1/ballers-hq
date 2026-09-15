@@ -1,4 +1,4 @@
-import type { AcceptSquadMatchInput, AddPlayerInput, ClaimRoleInput, GenerateLineupInput, MatchDetail, RsvpInput, SaveLineupInput, TransferHostInput, ConvertSquadMatchInput, UpdateMatchLineupViewInput } from '@campus-ball/shared/contract';
+import type { AcceptSquadMatchInput, AddPlayerInput, ClaimRoleInput, GenerateLineupInput, MatchDetail, ReportMatchResultInput, ReviseMatchResultInput, RsvpInput, SaveLineupInput, TransferHostInput, ConvertSquadMatchInput, UpdateMatchLineupViewInput } from '@campus-ball/shared/contract';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
@@ -113,6 +113,10 @@ export function useMatch(matchId: string) {
      */
     convertToInSquad: (input: ConvertSquadMatchInput) => mutate(() => api.convertSquadMatch(matchId, input)),
     setLineupView: (input: UpdateMatchLineupViewInput) => mutate(() => api.updateMatchLineupView(matchId, input)),
+    reportMatchResult: (input: ReportMatchResultInput) => mutate(() => api.reportMatchResult(matchId, input)),
+    disputeMatchResult: (input: ReviseMatchResultInput) => mutate(() => api.disputeMatchResult(matchId, input)),
+    withdrawMatchResultDispute: (input: ReviseMatchResultInput) =>
+      mutate(() => api.withdrawMatchResultDispute(matchId, input)),
     approveGuest: (playerId: string) => mutate(() => api.approveGuest(matchId, playerId)),
     rejectGuest: (playerId: string) => mutate(() => api.rejectGuest(matchId, playerId)),
     // CB-30. Same `mutate` wrapper as every other write, so a failure lands in `error`

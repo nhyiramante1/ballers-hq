@@ -162,6 +162,13 @@
       "when": 1789413269457,
       "tag": "0022_cv_187_match_results",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1789447270400,
+      "tag": "0023_off_app_opponent",
+      "breakpoints": true
     }
   ]
 }

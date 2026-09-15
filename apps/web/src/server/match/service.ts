@@ -46,6 +46,8 @@ import {
 import { latestSchedulableEnd, remindersAreSchedulable } from "@campus-ball/shared/reminders";
 import { footballDisplayName } from "@campus-ball/shared/player-name";
 import { ApiError } from "../errors";
+import { acceptableName } from "../moderation/name-filter";
+import { createMatchInput } from "@campus-ball/shared/contract";
 import { qstashClientFromEnv } from "../qstash/client";
 import { excludeDemoMatches } from "../demo-match/config";
 import { scheduleMatchReminders } from "../qstash/service";
@@ -106,6 +108,8 @@ export function projectMatchResult(
     awayScore: match.resultAwayScore,
     reportedAt: match.resultReportedAt?.toISOString() ?? null,
     challengeClosesAt: match.resultChallengeClosesAt?.toISOString() ?? null,
+    disputeWindowOpen: status === "disputed" && match.resultChallengeClosesAt !== null &&
+      now < match.resultChallengeClosesAt,
   };
 }
 
@@ -634,8 +638,16 @@ async function loadDetail(
       eq(lineupPreferences.userId, userId), eq(lineupPreferences.matchId, matchId),
       eq(lineupPreferences.squadId, context.viewerSquadId),
     ));
+  const result = projectMatchResult(base.match, now);
+  const activeResultSides =
+    base.squad.archivedAt === null && base.squad.suspendedAt === null &&
+    awaySquad !== undefined && awaySquad.archivedAt === null && awaySquad.suspendedAt === null;
+  const reportWindowOpen = result !== null && now < new Date(result.reportClosesAt);
+  const challengeWindowOpen = result?.challengeClosesAt !== null && result?.challengeClosesAt !== undefined &&
+    now < new Date(result.challengeClosesAt);
   const detail: MatchDetail = {
-    result: projectMatchResult(base.match, now),
+    opponentName: base.match.opponentName,
+    result,
     id: base.match.id,
     slug: base.match.slug,
     status,
@@ -718,10 +730,21 @@ async function loadDetail(
       canReportResult:
         authority.controlsHome && base.match.resultRevision === 0 &&
         base.match.awaySquadAcceptedAt !== null && base.match.cancelledAt === null &&
-        base.squad.archivedAt === null && base.squad.suspendedAt === null &&
-        awaySquad !== undefined && awaySquad.archivedAt === null && awaySquad.suspendedAt === null &&
+        activeResultSides &&
         now >= new Date(base.match.kickoffAt.getTime() + base.match.durationMin * 60_000) &&
         now < new Date(base.match.kickoffAt.getTime() + base.match.durationMin * 60_000 + RESULT_WINDOW_MS),
+      canCorrectResult:
+        authority.controlsHome && base.match.resultRevision > 0 &&
+        base.match.awaySquadAcceptedAt !== null && base.match.cancelledAt === null &&
+        activeResultSides && reportWindowOpen,
+      canDisputeResult:
+        authority.controlsAway && base.match.resultRevision > 0 &&
+        base.match.awaySquadAcceptedAt !== null && base.match.cancelledAt === null &&
+        activeResultSides && base.match.resultDisputedAt === null && challengeWindowOpen,
+      canWithdrawResultDispute:
+        authority.controlsAway && base.match.resultRevision > 0 &&
+        base.match.awaySquadAcceptedAt !== null && base.match.cancelledAt === null &&
+        activeResultSides && base.match.resultDisputedAt !== null && challengeWindowOpen,
       canEditLineup: authority.canManageMatch,
       rsvp: viewerPlayer?.rsvp ?? null,
       canCheckIn:
@@ -771,6 +794,7 @@ function summary(detail: MatchDetail): MatchSummary {
     slug: detail.slug,
     status: detail.status,
     squad: detail.squad,
+    opponentName: detail.opponentName ?? null,
     awaySquad: detail.awaySquad ?? null,
     opponentResponse: detail.opponentResponse ?? null,
     squadMatchSettings: detail.squadMatchSettings ?? null,
@@ -1042,6 +1066,10 @@ export function createMatchService(db: Db = getDb()): MatchService {
     },
 
     async create(input, userId) {
+      const parsed = createMatchInput.safeParse(input);
+      if (!parsed.success) throw new ApiError("validation_failed", "Invalid match input");
+      input = parsed.data;
+      const opponentName = input.opponentName == null ? null : acceptableName(input.opponentName, "Opponent name");
       if (input.maxPlayers !== null && input.maxPlayers < input.minPlayers) {
         throw new ApiError("validation_failed", "Maximum players cannot be below the lock threshold");
       }
@@ -1078,6 +1106,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
           maxPlayers: input.maxPlayers,
           teamMode: input.teamMode,
           notes: input.notes,
+          opponentName,
           ratingsRevealAt: scheduledRatingRevealAt(kickoffAt, input.durationMin),
           // Calling a ball is the publish action. Keep draft support for legacy rows and
           // a possible future save-for-later flow, but never create an unreachable draft

@@ -91,4 +91,66 @@ describe("CV-187 mock result reporting", () => {
       kind: "outcome", expectedRevision: 0, outcome: "draw",
     })).rejects.toMatchObject({ code: "not_found" });
   });
+
+  it("mirrors correction, dispute preservation, withdrawal, and fresh dispute for a dual controller", async () => {
+    const f = resultFixture("away");
+    f.match.hostId = f.awayOwner.id;
+    const api = createMockApi(f.state);
+    let detail = await api.reportMatchResult(f.match.id, {
+      kind: "score", expectedRevision: 0, homeScore: 2, awayScore: 1,
+    });
+    expect(detail).toMatchObject({
+      result: { status: "pending", revision: 1 },
+      viewer: { canCorrectResult: true, canDisputeResult: true, canWithdrawResultDispute: false },
+    });
+    detail = await api.disputeMatchResult(f.match.id, { expectedRevision: 1 });
+    const firstChallengeClose = detail.result?.challengeClosesAt;
+    expect(detail).toMatchObject({
+      result: { status: "disputed", revision: 2 },
+      viewer: { canCorrectResult: true, canDisputeResult: false, canWithdrawResultDispute: true },
+    });
+    api.advanceTo(new Date(f.state.now.getTime() + 1_000));
+    detail = await api.reportMatchResult(f.match.id, {
+      kind: "outcome", expectedRevision: 2, outcome: "draw",
+    });
+    expect(detail).toMatchObject({ result: { status: "disputed", revision: 3, outcome: "draw" } });
+    expect(detail.result?.challengeClosesAt).not.toBe(firstChallengeClose);
+    const correctedChallengeClose = detail.result?.challengeClosesAt;
+    detail = await api.withdrawMatchResultDispute(f.match.id, { expectedRevision: 3 });
+    expect(detail).toMatchObject({ result: { status: "pending", revision: 4 } });
+    expect(detail.result?.challengeClosesAt).toBe(correctedChallengeClose);
+    detail = await api.disputeMatchResult(f.match.id, { expectedRevision: 4 });
+    expect(detail).toMatchObject({ result: { status: "disputed", revision: 5, disputeWindowOpen: true } });
+    api.advanceTo(new Date(correctedChallengeClose!));
+    expect(await api.getMatch(f.match.id)).toMatchObject({
+      result: { status: "disputed", revision: 5, disputeWindowOpen: false },
+      viewer: { canWithdrawResultDispute: false },
+    });
+  });
+
+  it("makes repeated, stale, wrong-side, and deadline dispute failures explicit", async () => {
+    const home = resultFixture();
+    const homeApi = createMockApi(home.state);
+    await homeApi.reportMatchResult(home.match.id, {
+      kind: "outcome", expectedRevision: 0, outcome: "home_win",
+    });
+    await expect(homeApi.disputeMatchResult(home.match.id, { expectedRevision: 1 }))
+      .rejects.toMatchObject({ code: "forbidden" });
+
+    const dual = resultFixture("away");
+    dual.match.hostId = dual.awayOwner.id;
+    const api = createMockApi(dual.state);
+    const reported = await api.reportMatchResult(dual.match.id, {
+      kind: "outcome", expectedRevision: 0, outcome: "draw",
+    });
+    if (!reported.result?.challengeClosesAt) throw new Error("Missing challenge deadline");
+    await api.disputeMatchResult(dual.match.id, { expectedRevision: 1 });
+    await expect(api.disputeMatchResult(dual.match.id, { expectedRevision: 2 }))
+      .rejects.toMatchObject({ code: "validation_failed" });
+    await expect(api.withdrawMatchResultDispute(dual.match.id, { expectedRevision: 1 }))
+      .rejects.toMatchObject({ code: "lineup_conflict" });
+    api.advanceTo(new Date(reported.result.challengeClosesAt));
+    await expect(api.withdrawMatchResultDispute(dual.match.id, { expectedRevision: 2 }))
+      .rejects.toMatchObject({ code: "validation_failed" });
+  });
 });
