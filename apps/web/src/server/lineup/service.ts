@@ -110,7 +110,13 @@ function fixedSquadTeams(
   match: MatchRow,
   rows: RosterRows,
 ): Map<string, "a" | "b"> | null {
-  if (match.awaySquadId === null) return null;
+  if (match.awaySquadId === null) {
+    // A typed opponent has no roster or lineup. Every confirmed home-match player is one side;
+    // only an ordinary in-squad match may split this roster into two teams.
+    return match.opponentName === null ? null
+      : new Map(rows.filter((entry) => countsAsConfirmed(entry.player))
+        .map((entry) => [entry.player.id, "a" as const]));
+  }
   const teams = new Map<string, "a" | "b">();
   for (const row of rows.filter((entry) => countsAsConfirmed(entry.player))) {
     if (row.player.squadId === match.squadId) teams.set(row.player.id, "a");

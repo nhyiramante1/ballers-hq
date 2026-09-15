@@ -50,6 +50,26 @@ describe('lineupView', () => {
     expect(lineupView(match, 'viewer')).toBe('both-sides');
   });
 
+  it('draws a typed off-app opponent as one home side even without squadId roster rows', () => {
+    const match = {
+      squad: { id: HOME, name: 'Home FC' },
+      awaySquad: null,
+      opponentName: 'Eastside Rovers',
+      viewer: VIEWER,
+      players: [
+        player({ id: 'ours-placed', team: 'a', lineupSlot: placed }),
+        player({ id: 'ours-unplaced' }),
+        player({ id: 'old-team-b', team: 'b', lineupSlot: placed }),
+      ],
+    };
+    expect(lineupView(match, 'viewer')).toBe('own-side-only');
+    expect(ownSidePlayers(match, 'viewer').map((row) => row.id))
+      .toEqual(['ours-placed', 'ours-unplaced']);
+    expect(editableTeams(match, 'viewer')).toEqual(['a']);
+    expect(editablePlayers(match, 'viewer').map((row) => row.id))
+      .toEqual(['ours-placed', 'ours-unplaced', 'old-team-b']);
+  });
+
   it('shows one side while the opposing squad has placed nobody', () => {
     const match = {
       squad: { id: HOME, name: 'Home FC' },

@@ -236,6 +236,24 @@ describe('what the lineup editor hands its own controls', () => {
     expect(saveControl().disabled).toBe(false);
   });
 
+  it('offers only the home pitch and allows a complete 5-v-0 off-app lineup', () => {
+    const offApp = {
+      ...squadMatch(), awaySquad: null, opponentName: 'Eastside Rovers',
+      players: HOME_IDS.map((id) => player(id, null)),
+    };
+    const markup = renderEditorWith(offApp, 'h1', assignments.filter((row) => row.team === 'a'));
+    expect(pitchProps().angled).toBe(true);
+    expect(pitchProps().players.map((row) => row.id).sort()).toEqual(HOME_IDS);
+    expect(saveControl().disabled).toBe(false);
+    expect(markup).toContain('Build our lineup');
+    expect(markup).toContain('Riverside FC');
+    expect(markup).not.toContain('Team 2');
+    saveControl().onPress?.();
+    expect(saveLineup.mock.calls[0]?.[0]).toMatchObject({
+      assignments: assignments.filter((row) => row.team === 'a'),
+    });
+  });
+
   /**
    * The opponent is hidden from the pitch, **not dropped from the lineup**. Their placements must
    * still reach the server or saving would silently wipe the other squad.

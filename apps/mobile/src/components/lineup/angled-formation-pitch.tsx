@@ -27,6 +27,7 @@ export function AngledFormationPitch({
   squadName,
   colour,
   viewerId = null,
+  opponentName = null,
 }: {
   players: MatchPlayer[];
   squadName: string;
@@ -34,6 +35,8 @@ export function AngledFormationPitch({
   colour: TeamColour;
   /** So the viewer's own marker carries the same star it carries on the flat pitch. */
   viewerId?: string | null;
+  /** A typed off-app opponent has no hidden squad sheet to wait for. */
+  opponentName?: string | null;
 }) {
   const assigned = players.filter(
     (
@@ -55,7 +58,9 @@ export function AngledFormationPitch({
   }));
 
   return (
-    <View accessibilityLabel={`${squadName} lineup, opponent hidden`}>
+    <View accessibilityLabel={opponentName == null
+      ? `${squadName} lineup, opponent hidden`
+      : `${squadName} lineup against ${opponentName}, one side`}>
       <View style={styles.frame}>
         {/*
           **Drawn from the markers' own projection, shared with the editor — owner 2026-09-14.** A
@@ -111,7 +116,9 @@ export function AngledFormationPitch({
       <ThemedText type="caption" themeColor="textSecondary" style={styles.caption}>
         {assigned.length === 0
           ? `${squadName} · nobody picked yet`
-          : `${squadName} · the other squad has not shared theirs`}
+          : opponentName == null
+            ? `${squadName} · the other squad has not shared theirs`
+            : `${squadName} · no ${opponentName} lineup on the app`}
       </ThemedText>
     </View>
   );

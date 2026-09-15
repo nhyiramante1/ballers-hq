@@ -33,7 +33,7 @@ import { canShareMatch } from '@/lib/share-match';
 import { loadFailureMessage } from '@/view-models/load-failure';
 import { starsAsTenScale } from '@/view-models/rating';
 import { raterCountCopy } from '@/view-models/received-rating';
-import { addPlayerAvailability, attendanceReview, canRemovePlayer } from '@campus-ball/shared/match-rules';
+import { addPlayerAvailability, attendanceReview, canRemovePlayer, countsAsConfirmed } from '@campus-ball/shared/match-rules';
 import { acceptsActions, canApproveGuest, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, rosterSections, separateRoster, showsPreMatchSections, showsRejoinPrompt, playedOnLabel } from '@/view-models/match';
 
 export default function MatchDetailScreen() {
@@ -162,6 +162,7 @@ export default function MatchDetailScreen() {
   // nobody, and telling them how to correct a mark they cannot touch is a dead instruction.
   const canCorrect = review?.rows.some((row) => row.canVouch) ?? false;
   const canEditLineup = match.viewer.canEditLineup ?? match.viewer.isHost;
+  const offAppOpponent = match.awaySquad == null && match.opponentName != null;
   /**
    * **Nothing to generate from — owner, 2026-09-15: "when I hit regenerate nothing happens".** After
    * accepting a challenge nobody from the squad had said they were in, so generation produced an empty
@@ -170,7 +171,7 @@ export default function MatchDetailScreen() {
   const ownSideConfirmed = match.awaySquad
     ? match.players.filter((player) => player.squadId === viewedSquadId(match, viewerId) &&
       player.isVerified && player.rsvp === 'in').length
-    : null;
+    : offAppOpponent ? match.players.filter(countsAsConfirmed).length : null;
   const nobodyToPlace = ownSideConfirmed === 0;
   /**
    * **CV-185. The way out of a declined challenge that keeps the match.**
@@ -488,6 +489,7 @@ export default function MatchDetailScreen() {
         {lineupView(match, viewerId) === 'own-side-only' ? (
           <AngledFormationPitch
             players={ownSidePlayers(match, viewerId)}
+            opponentName={offAppOpponent ? match.opponentName : null}
             squadName={viewedSquadId(match, viewerId) === match.squad.id
               ? match.squad.name
               : match.awaySquad?.name ?? match.squad.name}
@@ -514,7 +516,9 @@ export default function MatchDetailScreen() {
           <View style={[styles.lineupChoice, { backgroundColor: theme.backgroundSelected, borderColor: theme.border }]}>
             <ThemedText type="label">Start a provisional lineup</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
-              Build with the confirmed players now. Automatic proposals update as confirmations change, then become final when the match locks.
+              {offAppOpponent
+                ? 'Place your confirmed squad on one side now. Automatic positions update as confirmations change, then become final when the match locks.'
+                : 'Build with the confirmed players now. Automatic proposals update as confirmations change, then become final when the match locks.'}
             </ThemedText>
             {nobodyToPlace ? (
               <ThemedText type="small" themeColor="warning">
@@ -522,7 +526,8 @@ export default function MatchDetailScreen() {
               </ThemedText>
             ) : (
               <ActionButton
-                label={pending ? 'Balancing teams…' : 'Automatic · Balance teams'}
+                label={pending ? (offAppOpponent ? 'Placing our side…' : 'Balancing teams…')
+                  : (offAppOpponent ? 'Automatic · Place our side' : 'Automatic · Balance teams')}
                 disabled={pending}
                 onPress={() => { void generateLineup({ expectedRevision: match.lineup.revision }); }}
               />
@@ -534,7 +539,9 @@ export default function MatchDetailScreen() {
           <View style={[styles.lineupChoice, { backgroundColor: theme.backgroundSelected, borderColor: theme.border }]}>
             <ThemedText type="label">Choose how to build the lineup</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
-              Automatic balances the confirmed players now. Manual opens the pitch editor so you stay in control.
+              {offAppOpponent
+                ? 'Automatic places your confirmed squad on one side now. Manual opens the pitch editor so you stay in control.'
+                : 'Automatic balances the confirmed players now. Manual opens the pitch editor so you stay in control.'}
             </ThemedText>
             {nobodyToPlace ? (
               <ThemedText type="small" themeColor="warning">
@@ -542,7 +549,8 @@ export default function MatchDetailScreen() {
               </ThemedText>
             ) : (
               <ActionButton
-                label={pending ? 'Balancing teams…' : 'Automatic · Balance teams'}
+                label={pending ? (offAppOpponent ? 'Placing our side…' : 'Balancing teams…')
+                  : (offAppOpponent ? 'Automatic · Place our side' : 'Automatic · Balance teams')}
                 disabled={pending}
                 onPress={() => { void generateLineup({ expectedRevision: match.lineup.revision }); }}
               />
@@ -559,7 +567,7 @@ export default function MatchDetailScreen() {
               </ThemedText>
             ) : (
               <ActionButton
-                label={pending ? 'Regenerating…' : 'Regenerate balanced lineup'}
+                label={pending ? 'Regenerating…' : offAppOpponent ? 'Regenerate our lineup' : 'Regenerate balanced lineup'}
                 disabled={pending}
                 onPress={() => { void generateLineup({ expectedRevision: match.lineup.revision }); }}
               />
