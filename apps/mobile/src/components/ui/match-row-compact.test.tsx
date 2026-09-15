@@ -91,11 +91,11 @@ describe('MatchRowCompact', () => {
     expect(mentions.join(' ').match(/Riverside FC/g) ?? []).toHaveLength(1);
   });
 
-  it('still carries the calling squad crest', () => {
+  /** Walk-through, 2026-09-15: a squad match carries both crests, home first. */
+  it('carries both squads crests, the calling squad first', () => {
     const output = MatchRowCompact({ match: squadMatch, onPress: () => {} });
     // `walk`, not `expand`: this asks which component the row composes, not what it draws.
     const crests = walk(output).filter((element) => element.type === SquadCrestMark);
-    expect(crests).toHaveLength(1);
-    expect((crests[0]?.props.name as string)).toBe('Riverside FC');
+    expect(crests.map((crest) => crest.props.name)).toEqual(['Riverside FC', squadMatch.awaySquad!.name]);
   });
 });
