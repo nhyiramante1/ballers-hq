@@ -32,14 +32,13 @@
 
 <!-- seat:codex-new -->
 ### Codex New — `Status: ASSIGNED`
-- **Task:** review Codex Third's **generate only the requesting side** at `codex-third/svs-generate-own-side` @ `32b9c54`
-  (`Status: submitted`; release 239 files / 2,633 tests). Branch `codex-new/review-svs-generate-own-side`. One round.
-- **Queued next:** review **Codex OG's CV-187 slice 2** at `codex-og/cv-187-slice-2-dispute` @ `caf15ee` (`Status: submitted`; release 242 files / 2,644 tests) on branch `codex-new/review-cv-187-slice-2`. Start it as soon as the review above is pushed.
+- **Done:** generate-own-side review, accepted and merged.
+- **Task:** review **Codex OG's CV-187 slice 2** at `codex-og/cv-187-slice-2-dispute` @ `caf15ee` (`Status: submitted`; release 242 files / 2,644 tests) on branch `codex-new/review-cv-187-slice-2`. Start it as soon as the review above is pushed.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
 ### Codex Third — `Status: ASSIGNED`
-- **Submitted:** generate only the requesting side @ `32b9c54` — reviewer Codex New.
+- **Merged:** generate only the requesting side — accepted with fixes by Codex New (`050605a`), on `feature/squad-vs-squad`.
 - **Task:** review **Codex New's off-app opponent** at `codex-new/svs-off-app-opponent` @ `ef9cb4a` on branch
   `codex-third/review-svs-off-app-opponent`. One round. Ignore its migration number (`0023_exotic_king_cobra`) —
   the merge seat regenerates it.
