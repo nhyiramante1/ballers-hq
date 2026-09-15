@@ -27,7 +27,7 @@
 
 <!-- seat:codex-new -->
 ### Codex New — `Status: WAITING`
-- **Submitted:** off-app opponent @ `0648c31` (`Status: submitted`; gate 240 files / 2650 tests). Reviewer: Codex Third.
+- **Submitted:** off-app opponent @ `ef9cb4a` (`Status: submitted`; gate 240 files / 2650 tests). Reviewer: Codex Third.
 - **Next, when it is submitted:** review Codex Third's `codex-third/svs-generate-own-side` (Claude OG flips this to ASSIGNED).
 - Nothing to do until this block says `ASSIGNED`.
 <!-- /seat -->
@@ -38,7 +38,7 @@
   and mock generate the viewer's persisted side only and leave the other side untouched; the one-sided view stays
   one-sided after generating. Ordinary matches unchanged. Branch `codex-third/svs-generate-own-side`.
 - **Queued next — after you submit the task above:** review **Codex New's off-app opponent** at
-  `codex-new/svs-off-app-opponent` @ `0648c31` on branch `codex-third/review-svs-off-app-opponent`. One round.
+  `codex-new/svs-off-app-opponent` @ `ef9cb4a` on branch `codex-third/review-svs-off-app-opponent`. One round.
   Ignore its migration number (`0023_exotic_king_cobra`) — the merge seat regenerates it.
 - **Reviewer for your own task:** Codex New.
 <!-- /seat -->
