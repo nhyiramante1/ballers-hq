@@ -53,18 +53,17 @@ function playerRating(player: LineupCandidate): number {
  * Squaring makes the far move dearer than any number of near ones — `9 > 3` — which is what makes
  * the rotation win.
  *
- * **`1 +` so that a declared secondary always beats an undeclared neighbour.** Without it, a
- * player listing `[fwd, mid]` would find `def` exactly as cheap as the `mid` they actually asked
- * for. Declaring a position has to be worth something:
+ * **`2 +` so an undeclared neighbour cannot tie the owner-reported all-listed arrangement.** A
+ * player listing `[fwd, mid]` still pays `1` for the declared secondary, while the closest
+ * undeclared position costs `3`. Declaring a position has to be worth something:
  *
  * ```
- * 0  primary        1  secondary        2  one step off        5  two steps        10  three steps
+ * 0  primary        1  secondary        3  one step off        6  two steps        11  three steps
  * ```
  *
- * **This is a redistribution, not an inflation, which is why `POSITION_COST_WEIGHT` stays at 2.**
- * The common case — a near miss — got *cheaper* than the old flat `3`; only the extreme got dear.
- * A uniform increase would have quietly re-tuned the rating-versus-position trade in `proposal`,
- * and the owner asked for a goalkeeper, not a different idea of a fair team.
+ * This deliberately adds one point to every undeclared placement while leaving primary,
+ * secondary and neutral-player costs unchanged. `POSITION_COST_WEIGHT` stays at 2, so the change
+ * is confined to the owner-requested listed-versus-unlisted preference boundary.
  */
 function preferenceCost(player: LineupCandidate, position: Position): number {
   // Neutral, not bad everywhere: someone who has stated nothing is not being displaced by anything.
@@ -79,7 +78,7 @@ function preferenceCost(player: LineupCandidate, position: Position): number {
    * **Unlisted costs more than a listed second choice plus a first choice — owner, 2026-09-15.** At
    * `1 + distance²` a defender moved one line up (2) tied with moving a mid/fwd player to his second
    * choice (1) while the defender took his (1), and the tie-break put the defender in attack on the
-   * demo hero. Two points of floor make any unlisted position lose to an arrangement of listed ones.
+   * demo hero. Two points of floor make that unlisted alternative lose to the all-listed arrangement.
    */
   return 2 + nearest * nearest;
 }
