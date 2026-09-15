@@ -33,7 +33,7 @@ import { removePlayer } from "../match/remove-player";
 import { checkIn } from "../match/check-in";
 import { vouchAttendance } from "../match/attendance";
 import { tapInAsGuest, getPublicMatch, approveGuest, rejectGuest } from "../match/guest";
-import { generateLineup, saveLineup } from "../lineup/service";
+import { generateLineup, generateSideLineup, saveLineup } from "../lineup/service";
 import { updateAccountLineupView, updateMatchLineupView } from "../lineup/preferences";
 import { disputeMatchResult, reportMatchResult, withdrawMatchResultDispute } from "../match/result";
 import { cancelMatch } from "../qstash/service";
@@ -967,6 +967,96 @@ describe("mock/server parity probe for historically divergent operations", () =>
       "lineup_conflict",
     );
   });
+
+  it.each(["home", "away"] as const)(
+    "generates and refreshes only the %s chair's side while the other side stays unstarted",
+    async side => {
+      const { state, match, home, away } = squadWorld();
+      match.squadMatchSettings = {
+        homeMinPlayers: 4, awayMinPlayers: 4, homeConfirmed: 3, awayConfirmed: 3,
+        homeSharesLineup: true, awaySharesLineup: true, revision: 0,
+      };
+      match.lineup = { ...match.lineup, sideSources: { home: null, away: null } };
+      const settings = match.squadMatchSettings;
+      if (!settings) throw new Error("Parity fixture needs squad match settings");
+      const sideSquadId = side === "home" ? home.id : away.id;
+      const otherSquadId = side === "home" ? away.id : home.id;
+      const changingPlayer = first(match.players.filter(row =>
+        row.squadId === sideSquadId && row.userId !== null && row.userId !== match.hostId), `${side} chair`);
+      const chairId = changingPlayer.userId!;
+      const chairSquad = side === "home" ? home : away;
+      if (!chairSquad.memberIds.includes(chairId)) chairSquad.memberIds.push(chairId);
+      chairSquad.memberRoles = { ...chairSquad.memberRoles, [chairId]: "manager" };
+      state.currentUserId = chairId;
+      await seedServer(state, match);
+      const mock = createMockApi(state);
+      const server = createMatchService(harness.db);
+      const input = {
+        sideSquadId,
+        expectedRevision: 0,
+        expectedSettingsRevision: settings.revision,
+      };
+
+      await mock.generateSideLineup(match.id, input);
+      await generateSideLineup(harness.db, {
+        matchId: match.id, actorId: chairId, input, now: NOW,
+      }, null);
+
+      const projection = (detail: MatchDetail) => ({
+        revision: detail.lineup.revision,
+        sources: detail.lineup.sideSources,
+        generated: detail.players.filter(row => row.squadId === sideSquadId).map(row => ({
+          id: row.id, rsvp: row.rsvp, team: row.team, slot: row.lineupSlot,
+        })).sort((left, right) => left.id.localeCompare(right.id)),
+        unstarted: detail.players.filter(row => row.squadId === otherSquadId).map(row => ({
+          id: row.id, rsvp: row.rsvp, team: row.team, slot: row.lineupSlot,
+        })).sort((left, right) => left.id.localeCompare(right.id)),
+      });
+      const generated = [
+        await mock.getMatch(match.id, sideSquadId),
+        await server.get(match.id, chairId, sideSquadId),
+      ];
+      expect(projection(generated[0]!)).toEqual(projection(generated[1]!));
+      for (const detail of generated) {
+        expect(detail.lineup.sideSources).toEqual(side === "home"
+          ? { home: "generated", away: null }
+          : { home: null, away: "generated" });
+        expect(detail.players.filter(row => row.squadId === sideSquadId)
+          .every(row => row.team === (side === "home" ? "a" : "b") && row.lineupSlot !== null)).toBe(true);
+        expect(detail.players.filter(row => row.squadId === otherSquadId)
+          .every(row => row.team === null && row.lineupSlot === null)).toBe(true);
+      }
+
+      const changedAt = new Date(NOW.getTime() + 60_000);
+      mock.advanceTo(changedAt);
+      await mock.setRsvp(match.id, { rsvp: "out", squadId: sideSquadId });
+      await setRsvp(harness.db, {
+        matchId: match.id, userId: changingPlayer.userId!, requested: "out",
+        squadId: sideSquadId, now: changedAt,
+      });
+      const refreshed = [
+        await mock.getMatch(match.id, sideSquadId),
+        await server.get(match.id, chairId, sideSquadId),
+      ];
+      expect(projection(refreshed[0]!)).toEqual(projection(refreshed[1]!));
+      for (const detail of refreshed) {
+        expect(detail.lineup.revision).toBe(generated[0]!.lineup.revision + 1);
+        expect(detail.lineup.sideSources).toEqual(side === "home"
+          ? { home: "generated", away: null }
+          : { home: null, away: "generated" });
+        expect(detail.players.find(row => row.id === changingPlayer.id)).toMatchObject({
+          rsvp: "out", team: null, lineupSlot: null,
+        });
+        const remainingGeneratedSide = detail.players.filter(row =>
+          row.squadId === sideSquadId && row.rsvp === "in");
+        expect(remainingGeneratedSide).toHaveLength(2);
+        expect(remainingGeneratedSide.every(row =>
+          row.team === (side === "home" ? "a" : "b") && row.lineupSlot !== null)).toBe(true);
+        expect(detail.players.filter(row => row.squadId === otherSquadId)
+          .every(row => row.team === null && row.lineupSlot === null)).toBe(true);
+      }
+    },
+  );
 
   it("Slice 3: declined conversion removes only away rows and normalizes surviving home rows", async () => {
     const { state, match, home, away } = squadWorld();
