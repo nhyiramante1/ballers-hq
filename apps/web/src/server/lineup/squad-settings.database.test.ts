@@ -250,6 +250,27 @@ describe("item 10 canonical database composition", () => {
     expect(await eventCount(f.match.id)).toBe(0);
   });
 
+  it("does not let a roster-side read default choose for a dual controller's legacy generation", async () => {
+    const f = await seed();
+    await harness.db.insert(squadMembers).values({ squadId: f.away.id, userId: f.host.id, role: "manager" });
+    const before = await canonical(f.match.id);
+    await expect(generateLineup(harness.db, { matchId: f.match.id, hostId: f.host.id,
+      input: { expectedRevision: 1 }, now }, null)).rejects.toMatchObject({ code: "forbidden" });
+    expect(await canonical(f.match.id)).toEqual(before);
+    expect(await eventCount(f.match.id)).toBe(0);
+  });
+
+  it("uses write authority rather than a readable pre-acceptance away context for legacy generation", async () => {
+    const f = await seed();
+    await harness.db.update(matches).set({ awaySquadAcceptedAt: null, awayMinPlayers: null })
+      .where(eq(matches.id, f.match.id));
+    const before = await canonical(f.match.id);
+    await expect(generateLineup(harness.db, { matchId: f.match.id, hostId: f.awayOwner.id,
+      input: { expectedRevision: 1 }, now }, null)).rejects.toMatchObject({ code: "forbidden" });
+    expect(await canonical(f.match.id)).toEqual(before);
+    expect(await eventCount(f.match.id)).toBe(0);
+  });
+
   it.each(["home", "away"])("preserves manual %s while the other generated side refreshes and locks", async side => {
     const f = await seed();
     const ownSide = side === "home" ? f.home : f.away;
@@ -271,6 +292,41 @@ describe("item 10 canonical database composition", () => {
     await harness.db.transaction(tx => generateAutomaticLineupOnLock(tx, f.match.id, now));
     expect((await canonical(f.match.id)).filter(player => player.squadId === ownSide.id).map(player => [player.id, player.team, player.lineupPosition, player.lineupOrdinal])).toEqual(manual);
     expect(await harness.db.transaction(tx => refreshProvisionalAutomaticLineup(tx, f.match.id, now))).toBeNull();
+  });
+
+  it.each(["home", "away"] as const)("refreshes the generated %s side without starting the untouched opponent", async side => {
+    const f = await seed();
+    const generatedSquad = side === "home" ? f.home : f.away;
+    const untouchedSquad = side === "home" ? f.away : f.home;
+    await harness.db.update(matches).set(side === "home"
+      ? { homeLineupSource: "generated", awayLineupSource: null }
+      : { homeLineupSource: null, awayLineupSource: "generated" }).where(eq(matches.id, f.match.id));
+    await harness.db.update(matchPlayers).set({ team: null, lineupPosition: null, lineupOrdinal: null })
+      .where(and(eq(matchPlayers.matchId, f.match.id), eq(matchPlayers.squadId, untouchedSquad.id)));
+    const [extra] = await harness.db.insert(matchPlayers).values({ matchId: f.match.id, squadId: generatedSquad.id,
+      guestName: "New confirmation", rsvp: "in", source: "host_added", isVerified: true }).returning();
+    expect(extra).toBeDefined();
+
+    expect(await harness.db.transaction(tx => refreshProvisionalAutomaticLineup(tx, f.match.id, now))).toBe(2);
+    const after = await canonical(f.match.id);
+    expect(after.find(player => player.id === extra?.id)).toMatchObject({
+      team: side === "home" ? "a" : "b", lineupPosition: expect.any(String), lineupOrdinal: expect.any(Number),
+    });
+    expect(after.filter(player => player.squadId === untouchedSquad.id)
+      .every(player => player.team === null && player.lineupPosition === null && player.lineupOrdinal === null)).toBe(true);
+    const [stored] = await harness.db.select().from(matches).where(eq(matches.id, f.match.id));
+    expect(stored).toMatchObject(side === "home"
+      ? { homeLineupSource: "generated", awayLineupSource: null }
+      : { homeLineupSource: null, awayLineupSource: "generated" });
+
+    const [unstartedExtra] = await harness.db.insert(matchPlayers).values({ matchId: f.match.id,
+      squadId: untouchedSquad.id, guestName: "Unstarted confirmation", rsvp: "in",
+      source: "host_added", isVerified: true }).returning();
+    expect(unstartedExtra).toBeDefined();
+    expect(await harness.db.transaction(tx => refreshProvisionalAutomaticLineup(tx, f.match.id, now))).toBeNull();
+    const [unstartedAfter] = await harness.db.select().from(matchPlayers).where(eq(matchPlayers.id, unstartedExtra!.id));
+    expect(unstartedAfter).toMatchObject({ team: null, lineupPosition: null, lineupOrdinal: null });
+    expect((await harness.db.select().from(matches).where(eq(matches.id, f.match.id)))[0]?.lineupRevision).toBe(2);
   });
 
   it("changes sharing atomically without roster/lineup writes; enforces end, side and stale guards", async () => {
