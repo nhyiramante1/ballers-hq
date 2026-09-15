@@ -3,9 +3,13 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { MaxContentWidth, MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 
+/**
+ * No theme control here — walk-through, 2026-09-15: web showed two moons on every tab screen. `Screen`
+ * already mounts the one theme control on every screen (CV-123/CV-194), so the tab bar no longer
+ * repeats it.
+ */
 export default function AppTabs() {
   // TabList is rendered before TabSlot on purpose. `Tabs` is a plain flex-column View
   // (see expo-router/ui), so whichever child comes first sits on top with no extra
@@ -30,7 +34,7 @@ function CustomTabList(props: TabListProps) {
   // split across two rows at an arbitrary place. Grouping them makes the only possible
   // break the one between identity and controls, which is the meaningful seam, and it
   // needs no width threshold to go stale.
-  return <View {...props} style={styles.shell}><ThemedView type="backgroundElement" style={styles.list}><ThemedText type="label" style={styles.brand}>Calvin Ballers</ThemedText><View style={styles.controls}>{props.children}<ThemeToggle /></View></ThemedView></View>;
+  return <View {...props} style={styles.shell}><ThemedView type="backgroundElement" style={styles.list}><ThemedText type="label" style={styles.brand}>Calvin Ballers</ThemedText><View style={styles.controls}>{props.children}</View></ThemedView></View>;
 }
 
 const styles = StyleSheet.create({
