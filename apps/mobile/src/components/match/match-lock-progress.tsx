@@ -4,9 +4,36 @@ import { StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { sideLockProgress } from '@/view-models/lock-progress';
 
 export function MatchLockProgress({ match }: { match: MatchDetail }) {
   const theme = useTheme();
+  const sides = sideLockProgress(match);
+  if (sides !== null) {
+    return (
+      <View
+        accessibilityLabel={`${sides.rows.map((row) => `${row.name} ${row.confirmed} of ${row.needed ?? 'not set'}`).join('. ')}. ${sides.copy}`}
+        style={[styles.card, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
+        <ThemedText type="label" style={{ color: match.lockedAt !== null ? theme.primary : theme.text }}>{sides.copy}</ThemedText>
+        {sides.rows.map((row) => (
+          <View key={row.squadId} style={styles.side}>
+            <View style={styles.sideRow}>
+              <ThemedText type="smallBold" numberOfLines={1} style={styles.sideName}>{row.isViewers ? `★ ${row.name}` : row.name}</ThemedText>
+              <ThemedText type="smallBold" style={{ color: theme.primary }}>
+                {row.needed === null ? `${row.confirmed} in` : `${row.confirmed} / ${row.needed}`}
+              </ThemedText>
+            </View>
+            <View style={[styles.track, { backgroundColor: theme.backgroundSelected }]}>
+              <View style={[styles.fill, {
+                width: `${row.needed === null ? 0 : Math.min(100, (row.confirmed / row.needed) * 100)}%`,
+                backgroundColor: theme.primary,
+              }]} />
+            </View>
+          </View>
+        ))}
+      </View>
+    );
+  }
   const remaining = Math.max(0, match.minPlayers - match.counts.confirmed);
   const percent = Math.min(100, (match.counts.confirmed / match.minPlayers) * 100);
   const locked = match.lockedAt !== null;
@@ -45,6 +72,9 @@ const styles = StyleSheet.create({
   count: { minWidth: 108 },
   confirmed: { fontSize: 52, lineHeight: 56 },
   copy: { flex: 1, gap: Spacing.one },
+  side: { gap: Spacing.one },
+  sideRow: { flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.two },
+  sideName: { flex: 1 },
   track: { height: 8, overflow: 'hidden', borderRadius: Radius.pill },
   fill: { height: 8, borderRadius: Radius.pill },
 });

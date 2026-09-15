@@ -172,6 +172,8 @@ export function countdownLabel(kickoffAt: string, now = new Date()): string {
   if (minutes <= 0) return 'Kickoff time reached';
   if (minutes < 60) return `Starts in ${minutes} min`;
   const hours = Math.floor(minutes / 60);
+  // "Starts in 221h" is arithmetic the reader has to do (walk-through, 2026-09-15).
+  if (hours >= 48) return `Starts in ${Math.floor(hours / 24)} days`;
   const remaining = minutes % 60;
   return remaining === 0 ? `Starts in ${hours}h` : `Starts in ${hours}h ${remaining}m`;
 }
@@ -279,6 +281,28 @@ export function separateRoster(players: MatchPlayer[]) {
     verified: players.filter((player) => player.isVerified),
     pendingGuests: players.filter((player) => !player.isVerified),
   };
+}
+
+/**
+ * **The roster grouped by squad in a squad match — walk-through, 2026-09-15.** "Verified squad · 8"
+ * listed both squads' players as one squad, so nothing said who was on which side. A squad match
+ * gets one section per squad, the reader's own first and starred; ordinary matches keep one list.
+ */
+export function rosterSections(
+  match: { squad: { id: string; name: string }; awaySquad?: { id: string; name: string } | null; viewer: { viewerSquadId?: string | null } },
+  verified: MatchPlayer[],
+): { key: string; title: string; players: MatchPlayer[] }[] {
+  const away = match.awaySquad ?? null;
+  if (away === null) return [{ key: 'all', title: `Verified squad · ${verified.length}`, players: verified }];
+  const viewer = match.viewer.viewerSquadId ?? null;
+  const sides = viewer === away.id ? [away, match.squad] : [match.squad, away];
+  const sections = sides.map((squad) => {
+    const players = verified.filter((player) => player.squadId === squad.id);
+    return { key: squad.id, title: `${squad.id === viewer ? '★ ' : ''}${squad.name} · ${players.length}`, players };
+  }).filter((section) => section.players.length > 0);
+  const unattributed = verified.filter((player) => player.squadId !== match.squad.id && player.squadId !== away.id);
+  if (unattributed.length > 0) sections.push({ key: 'other', title: `Also here · ${unattributed.length}`, players: unattributed });
+  return sections;
 }
 
 /**

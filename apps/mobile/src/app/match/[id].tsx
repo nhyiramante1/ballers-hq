@@ -2,7 +2,7 @@ import type { SquadMember } from '@campus-ball/shared/contract';
 import type { TeamMode } from '@campus-ball/shared';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, View } from 'react-native';
 
 import { AddPlayerControl } from '@/components/match/add-player-control';
 import { AngledFormationPitch } from '@/components/lineup/angled-formation-pitch';
@@ -22,8 +22,8 @@ import { Screen } from '@/components/ui/screen';
 import { StatusPill } from '@/components/ui/status-pill';
 import { Spacing } from '@/constants/theme';
 import { MatchupStrip } from '@/components/match/matchup-strip';
-import { invitationBanner, invitationBannerApplies, invitationSide } from '@/view-models/invitation-banner';
-import { canChooseLineupView, lineupView, ownSidePlayers, viewedSquadId } from '@/view-models/lineup-view';
+import { acceptChoice, invitationBanner, invitationBannerApplies, invitationSide } from '@/view-models/invitation-banner';
+import { lineupView, lineupViewToggle, ownSidePlayers, viewedSquadId } from '@/view-models/lineup-view';
 import { venueNeedsSaying } from '@/view-models/match-title';
 import { useMatch } from '@/hooks/use-match';
 import { useBlockedIds } from '@/hooks/use-blocked-ids';
@@ -34,7 +34,7 @@ import { loadFailureMessage } from '@/view-models/load-failure';
 import { starsAsTenScale } from '@/view-models/rating';
 import { raterCountCopy } from '@/view-models/received-rating';
 import { addPlayerAvailability, attendanceReview, canRemovePlayer } from '@campus-ball/shared/match-rules';
-import { acceptsActions, canApproveGuest, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, separateRoster, showsPreMatchSections, showsRejoinPrompt, playedOnLabel } from '@/view-models/match';
+import { acceptsActions, canApproveGuest, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, rosterSections, separateRoster, showsPreMatchSections, showsRejoinPrompt, playedOnLabel } from '@/view-models/match';
 
 export default function MatchDetailScreen() {
   const params = useLocalSearchParams<{ id: string }>();
@@ -92,6 +92,9 @@ export default function MatchDetailScreen() {
    * sets `loading`. Raised rather than reached for.
    */
   const [responding, setResponding] = useState(false);
+  /** The away squad's own lock number and sharing choice, asked before accepting (item 10). */
+  const [awayNumber, setAwayNumber] = useState<number | null>(null);
+  const [shareLineup, setShareLineup] = useState(true);
   const [responseError, setResponseError] = useState<string | null>(null);
   const [convertMode, setConvertMode] = useState<TeamMode>('none');
 
@@ -184,7 +187,14 @@ export default function MatchDetailScreen() {
     setResponding(true);
     setResponseError(null);
     try {
-      await (answer === 'accept' ? acceptInvitation() : declineInvitation());
+      if (answer === 'accept') {
+        const choice = acceptChoice(match!);
+        await acceptInvitation(choice.kind === 'number'
+          ? { awayMinPlayers: awayNumber ?? choice.initial, shareLineupWithOpponent: shareLineup }
+          : undefined);
+      } else {
+        await declineInvitation();
+      }
     } catch {
       // `useMatch` already surfaces the server's reason through `error`; this only says the
       // attempt ended, so the buttons come back.
@@ -262,6 +272,42 @@ export default function MatchDetailScreen() {
             {banner?.heading}
           </ThemedText>
           <ThemedText themeColor="textSecondary">{banner?.body}</ThemedText>
+          {banner?.showsAnswer === true && (() => {
+            const choice = acceptChoice(match);
+            if (choice.kind === 'plain') return null;
+            if (choice.kind === 'full') {
+              return (
+                <ThemedText type="small" themeColor="warning">
+                  {`${choice.opponentName} has filled the match's capacity, so there is no room for your squad's number.`}
+                </ThemedText>
+              );
+            }
+            const value = awayNumber ?? choice.initial;
+            return (
+              <View style={styles.acceptChoices}>
+                <ThemedText type="smallBold">How many does your squad need to lock?</ThemedText>
+                <View style={styles.stepper}>
+                  <ActionButton label="−" tone="secondary" disabled={responding || value <= choice.min}
+                    onPress={() => setAwayNumber(Math.max(choice.min, value - 1))} />
+                  <ThemedText type="section" accessibilityLabel={`Your squad needs ${value}`}>{value}</ThemedText>
+                  <ActionButton label="+" tone="secondary" disabled={responding || value >= choice.max}
+                    onPress={() => setAwayNumber(Math.min(choice.max, value + 1))} />
+                </View>
+                <View style={styles.shareRow}>
+                  <ThemedText type="small" themeColor="textSecondary" style={styles.shareCopy}>
+                    {`Share our lineup with ${choice.opponentName}`}
+                  </ThemedText>
+                  <Switch
+                    accessibilityLabel={`Share our lineup with ${choice.opponentName}`}
+                    value={shareLineup}
+                    disabled={responding}
+                    onValueChange={setShareLineup}
+                    trackColor={{ false: theme.backgroundSelected, true: theme.primary }}
+                  />
+                </View>
+              </View>
+            );
+          })()}
           {banner?.showsAnswer === true && (
             <View style={styles.invitationActions}>
               <ActionButton
@@ -354,7 +400,7 @@ export default function MatchDetailScreen() {
           viewer. When the other squad keeps its lineup private the server redacts it, and a
           "show both" control would promise a view the server will not serve.
         */}
-        {canChooseLineupView(match) && (
+        {lineupViewToggle(match).kind !== 'hidden' && (
           <View style={styles.viewChoice}>
             {/*
               **The saved choice, not the drawing.** The label read what the pitch shows, and the
@@ -365,7 +411,7 @@ export default function MatchDetailScreen() {
             <ActionButton
               label={(match.viewer.lineupView?.mode ?? 'both') === 'ours' ? 'Show both squads' : 'Show only ours'}
               tone="secondary"
-              disabled={pending}
+              disabled={pending || lineupViewToggle(match).kind === 'unavailable'}
               onPress={() => {
                 void setLineupView({
                   mode: (match.viewer.lineupView?.mode ?? 'both') === 'ours' ? 'both' : 'ours',
@@ -374,6 +420,12 @@ export default function MatchDetailScreen() {
                 });
               }}
             />
+            {(() => {
+              const toggle = lineupViewToggle(match);
+              return toggle.kind === 'unavailable'
+                ? <ThemedText type="small" themeColor="textSecondary">{toggle.reason}</ThemedText>
+                : null;
+            })()}
           </View>
         )}
         {lineupView(match, viewerId) === 'own-side-only' ? (
@@ -602,14 +654,14 @@ export default function MatchDetailScreen() {
         CV-84. **The same two people as Recap, tagged `IN`** — an RSVP state that stops
         meaning anything at kickoff. The record of who played is the one worth keeping.
       */}
-      {live && (
-        <Section title={`Verified squad · ${roster.verified.length}`}>
-          {roster.verified.map((player) => <RosterRow key={player.id} player={player} squadRole={player.userId ? squadRoles.get(player.userId) : undefined} blocked={player.userId ? blocked.ids.has(player.userId) : false} disabled={pending}
+      {live && rosterSections(match, roster.verified).map((section) => (
+        <Section key={section.key} title={section.title}>
+          {section.players.map((player) => <RosterRow key={player.id} player={player} squadRole={player.userId ? squadRoles.get(player.userId) : undefined} blocked={player.userId ? blocked.ids.has(player.userId) : false} disabled={pending}
             onRemove={canRemovePlayer({ status: match.status, isHost: match.viewer.isHost, source: player.source })
               ? () => { void removePlayer(player.id); }
               : undefined} />)}
         </Section>
-      )}
+      ))}
       {roster.pendingGuests.length > 0 && <Section title={`Pending guests · ${roster.pendingGuests.length}`}>{roster.pendingGuests.map((player) => <RosterRow key={player.id} player={player} blocked={player.userId ? blocked.ids.has(player.userId) : false} disabled={pending}
         onApprove={canApproveGuest(match.status, match.viewer.isHost, player, { maxPlayers: match.maxPlayers, confirmed: match.counts.confirmed }) ? () => { void approveGuest(player.id); } : undefined}
         onReject={canRejectGuest(match.status, match.viewer.isHost, player) ? () => { void rejectGuest(player.id); } : undefined} />)}</Section>}
@@ -692,6 +744,10 @@ export default function MatchDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  acceptChoices: { gap: Spacing.two },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  shareRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  shareCopy: { flex: 1 },
   invitation: { gap: Spacing.one, borderWidth: 1, borderRadius: 12, padding: Spacing.compact },
   invitationActions: { flexDirection: 'row', gap: Spacing.two },
   convert: { gap: Spacing.one },

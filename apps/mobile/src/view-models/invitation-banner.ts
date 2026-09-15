@@ -142,3 +142,33 @@ export function invitationBanner(
     isWarning,
   };
 }
+
+/**
+ * **What accepting a challenge asks for — owner, 2026-09-15: "I can't choose accept".**
+ *
+ * Item 10 made the away squad set its own lock number when it answers, and the server refuses an
+ * accept without one. The screen still sent a bare accept, so every challenge carrying settings came
+ * back "Choose how many your squad needs" on a screen that offered no way to choose. A legacy
+ * challenge (no settings) still accepts with one tap.
+ */
+export type AcceptChoice =
+  | { kind: 'plain' }
+  | { kind: 'number'; min: number; max: number; initial: number; opponentName: string }
+  | { kind: 'full'; opponentName: string };
+
+const MIN_SIDE = 2;
+const MAX_SIDE = 30;
+
+export function acceptChoice(match: {
+  squad: { name: string };
+  maxPlayers?: number | null;
+  squadMatchSettings?: { homeMinPlayers: number } | null;
+}): AcceptChoice {
+  const settings = match.squadMatchSettings ?? null;
+  if (settings === null) return { kind: 'plain' };
+  const cap = match.maxPlayers ?? null;
+  const max = Math.min(MAX_SIDE, cap === null ? MAX_SIDE : cap - settings.homeMinPlayers);
+  if (max < MIN_SIDE) return { kind: 'full', opponentName: match.squad.name };
+  const initial = Math.min(Math.max(settings.homeMinPlayers, MIN_SIDE), max);
+  return { kind: 'number', min: MIN_SIDE, max, initial, opponentName: match.squad.name };
+}

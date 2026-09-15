@@ -16,7 +16,7 @@ const ratingSeams = vi.hoisted(() => ({
 }));
 
 const actionSeams = vi.hoisted(() => ({
-  buttons: [] as { label: string; onPress?: (event: unknown) => void }[],
+  buttons: [] as { label: string; checked?: boolean | 'mixed'; onPress?: (event: unknown) => void }[],
 }));
 
 type BlockedPlayersSectionProps = {
@@ -122,6 +122,7 @@ vi.mock('@/components/ui/action-button', async (importOriginal) => {
     ActionButton: (props: Parameters<typeof actual.ActionButton>[0]) => {
       actionSeams.buttons.push({
         label: props.label,
+        checked: props.accessibilityState?.checked,
         onPress: props.onPress as ((event: unknown) => void) | undefined,
       });
       return actual.ActionButton(props);
@@ -192,6 +193,9 @@ const player = {
   shirtNumber: null,
   matchNotificationsEnabled: true,
   allowCrossSquadRatings: false,
+  supportsSquadMatchSettings: true,
+  lineupViewMode: 'both',
+  lineupViewRevision: 7,
   visibility: 'public',
 } as unknown as MyProfile & PlayerSummary;
 
@@ -219,8 +223,17 @@ describe('mobile screen composition', () => {
   it('passes loaded blocks and removes only the row whose working unblock action succeeds', async () => {
     blockedPlayerSeams.props = null;
     screenStateSeams.updates = [];
+    actionSeams.buttons = [];
     const unblockUser = vi.fn(async (_userId: string): Promise<void> => {});
-    const accountApi = Object.assign(Object.create(api) as typeof api, { unblockUser });
+    const updateAccountLineupView = vi.fn(async () => ({
+      ...player,
+      lineupViewMode: 'ours' as const,
+      lineupViewRevision: 8,
+    }));
+    const accountApi = Object.assign(Object.create(api) as typeof api, {
+      unblockUser,
+      updateAccountLineupView,
+    });
     const markup = renderStaticScreen(AccountScreen, {
       api: accountApi,
       pathname: '/account',
@@ -230,11 +243,12 @@ describe('mobile screen composition', () => {
         initial,
         initial,
         initial,
-        null,
-        initial,
-        initial,
-        initial,
-        initial,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
         [block],
         false,
         null,
@@ -245,6 +259,18 @@ describe('mobile screen composition', () => {
     expect(markup).toContain('BLOCKED_PLAYERS_SECTION');
     expect(markup).toContain('CROSS-SQUAD RATINGS');
     expect(markup).toContain('Opponents&#x27; ratings count toward your player rating');
+    expect(markup).toContain('When both squads share lineups');
+    expect(actionSeams.buttons).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: '✓ Both squads', checked: true }),
+      expect.objectContaining({ label: 'Only ours', checked: false }),
+    ]));
+    actionSeams.buttons.find((button) => button.label === 'Only ours')?.onPress?.(undefined);
+    await vi.waitFor(() => {
+      expect(updateAccountLineupView).toHaveBeenCalledWith({
+        mode: 'ours',
+        expectedPreferenceRevision: 7,
+      });
+    });
     const blockedPlayersProps = requireBlockedPlayerProps();
     expect(blockedPlayersProps.blocks).toEqual([block]);
 

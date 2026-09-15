@@ -11,6 +11,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { lineupMarkerCoordinates, type LineupMarker } from '@campus-ball/shared/lineup';
 import { projectedMarkerPoint } from '@/view-models/angled-pitch';
+import { AngledPitchSurface } from '@/components/lineup/angled-pitch-surface';
 import { GhostJersey, PlayerJersey } from '@/components/lineup/jersey';
 import {
   LineupMarkerContent,
@@ -81,50 +82,45 @@ export function FormationPitch({
   return (
     <View
       accessibilityLabel={editing ? `Manual lineup pitch with ${assigned.length} assigned players` : ready ? `Generated lineup with ${assigned.length} players` : 'Lineup not generated'}
-      style={[styles.pitch, !ready && !editing && styles.pitchPending]}>
+      style={[styles.pitch, angled && styles.pitchAngled, !ready && !editing && styles.pitchPending]}>
       {/*
-        **Real turf behind the markings — 2026-08-26.** The pitch was a flat `#174a2b` rectangle;
-        this is a photograph of mown grass at the same 68:105 proportions.
-
-        **Not softened in post.** An earlier pass blurred the texture to make it read as less
-        grassy; it read as a low-quality asset instead, because blur removes detail without
-        removing busyness. If the turf is still too busy the fix is a calmer source image, not a
-        filter over a detailed one.
-
-        **The lines stay vector on top, deliberately.** Marker positions are percentages that
-        assume a true top-down pitch, and `PitchMarkings` draws the boxes those percentages refer
-        to. Art carrying its own painted lines could never land on the same figures, so a player
-        would drift off the box they are supposed to be standing in. The image supplies grass and
-        nothing else.
+        **Angled: one stage, drawn from the markers' own projection — owner 2026-09-14.** The tilted
+        photograph disagreed with `angledPoint`, so the striker stood above the far goal line and a
+        band of empty green sat over the pitch. The drawn surface, the drop bands (`overlay`) and the
+        markers now share one inset stage, so all three read the same percentages.
       */}
-      {/*
-        **The grass and its lines tilt together, or not at all.** Transforming the image alone
-        would recede the turf while the boxes stayed flat on top of it — and `expo-image` does not
-        carry the transform anyway. One wrapper owns the surface; markers sit outside it and are
-        positioned by projection instead, which is what keeps the names upright.
-      */}
-      <View style={[styles.surface, angled && styles.surfaceAngled]} pointerEvents="none">
-        <Image
-          source={(mode === 'dark' ? turfDark : turfLight) as never}
-          style={styles.turf}
-          contentFit="cover"
-          transition={0}
-        />
-        <PitchMarkings />
+      <View pointerEvents="box-none" style={angled ? styles.angledStage : StyleSheet.absoluteFill}>
+        {angled ? (
+          <AngledPitchSurface />
+        ) : (
+          /*
+            **Real turf behind the markings — 2026-08-26.** A photograph of mown grass at 68:105; the
+            lines stay vector on top because marker percentages assume a true top-down pitch.
+          */
+          <View style={styles.surface} pointerEvents="none">
+            <Image
+              source={(mode === 'dark' ? turfDark : turfLight) as never}
+              style={styles.turf}
+              contentFit="cover"
+              transition={0}
+            />
+            <PitchMarkings />
+          </View>
+        )}
+        {overlay}
+        {(ready || editing) && assigned.map((player) => (
+          <PlayerMarker
+            key={player.id}
+            player={player}
+            peers={assigned}
+            density={density}
+            isViewer={player.userId !== null && player.userId === viewerId}
+            interaction={playerInteraction?.(player)}
+            teamColours={teamColours}
+            angled={angled}
+          />
+        ))}
       </View>
-      {overlay}
-      {(ready || editing) && assigned.map((player) => (
-        <PlayerMarker
-          key={player.id}
-          player={player}
-          peers={assigned}
-          density={density}
-          isViewer={player.userId !== null && player.userId === viewerId}
-          interaction={playerInteraction?.(player)}
-          teamColours={teamColours}
-          angled={angled}
-        />
-      ))}
       {!ready && !editing && (
         <View style={styles.pendingCopy}>
           <ThemedText type="label" style={styles.pitchText}>Lineup not ready</ThemedText>
@@ -297,7 +293,10 @@ const styles = StyleSheet.create({
     upright, which is why the names stay readable instead of lying down with the grass.
   */
   surface: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
-  surfaceAngled: { transform: [{ perspective: 900 }, { rotateX: '52deg' }] },
+  /* Near-square: the receding pitch is wider than it is deep on screen, so a 68:105 box left dead green above it. */
+  pitchAngled: { aspectRatio: 1.15, backgroundColor: 'transparent' },
+  /* Room above the far goal line for a striker's name and below the near one for the keeper's. */
+  angledStage: { position: 'absolute', top: '6%', bottom: '3%', left: '1%', right: '1%' },
   outerLine: { position: 'absolute', inset: 8, borderWidth: 1.5, borderColor: LINE },
   halfway: { position: 'absolute', left: 8, right: 8, top: '50%', borderTopWidth: 1.5, borderColor: LINE },
   centreCircle: {

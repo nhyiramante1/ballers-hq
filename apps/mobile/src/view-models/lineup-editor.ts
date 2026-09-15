@@ -1,6 +1,7 @@
 import type { Position, Team } from '@campus-ball/shared';
-import type { LineupAssignment } from '@campus-ball/shared/contract';
+import type { LineupAssignment, MatchPlayer } from '@campus-ball/shared/contract';
 import { lineupMarkerX, lineupMarkerY } from '@campus-ball/shared/lineup';
+import { countsAsConfirmed } from '@campus-ball/shared/match-rules';
 
 export type LineupTarget = { team: Team; position: Position };
 export type ViewportRect = { x: number; y: number; width: number; height: number };
@@ -347,3 +348,25 @@ function lineupEditorDropSlot(input: {
     hoveredPlacement: input.hovered,
   });
 }
+
+/**
+ * **Owner, 2026-09-15: auto-balance "did nothing", and Edit showed everyone unassigned.** In a squad
+ * match this compared the *editable side's* placements against *both squads'* confirmed players, so a
+ * complete generated lineup for Riverside (4 placed) never equalled 8 confirmed and was discarded.
+ * It now reads only the side this editor owns, and a squad row without a team letter takes its side's.
+ */
+export function initialAssignments(
+  players: MatchPlayer[],
+  editable: readonly ('a' | 'b')[] = ['a', 'b'],
+  sideTeam: (player: MatchPlayer) => 'a' | 'b' | null = (player) => player.team,
+): LineupAssignment[] {
+  const eligible = players.filter(countsAsConfirmed);
+  const existing = eligible.flatMap((player) => {
+    const team = player.team ?? sideTeam(player);
+    return team && player.lineupSlot && editable.includes(team)
+      ? [{ playerId: player.id, team, slot: player.lineupSlot }]
+      : [];
+  });
+  return existing.length === eligible.length ? normalizeLineupAssignments(existing) : [];
+}
+

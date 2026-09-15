@@ -20,9 +20,10 @@ import { useTheme } from '@/hooks/use-theme';
 import { defaultKickoffParts, kickoffIsoFromParts, type KickoffParts } from '@/view-models/match';
 import { KickoffPicker } from '@/components/create/kickoff-picker';
 import { ResourceRetry } from '@/components/create/resource-retry';
+import { OpponentRows } from '@/components/create/opponent-rows';
 import { resolveCreateSquad } from '@/view-models/selected-squad';
 import { isSignedOut } from '@/view-models/sign-in';
-import { opponentAfterSquadChange, squadChangeClearedOpponent } from '@/view-models/opponent-choice';
+import { opponentAfterSquadChange, opponentChoices, squadChangeClearedOpponent } from '@/view-models/opponent-choice';
 
 const roleOptions: RoleKind[] = ['ball', 'cones', 'bibs'];
 
@@ -94,6 +95,7 @@ export default function CreateMatchScreen() {
   const [signedOut, setSignedOut] = useState(false);
   const venueRequestGeneration = useRef(0);
   const squadRequestGeneration = useRef(0);
+  const opponentRequestGeneration = useRef(0);
 
   const fieldStyle = [styles.input, { color: theme.text, borderColor: theme.border, backgroundColor: theme.backgroundElement }];
   // Shown under the duration field. Check-in closes at kickoff + this, and CB-6 marks a
@@ -161,11 +163,15 @@ export default function CreateMatchScreen() {
     return () => {
       venueRequestGeneration.current += 1;
       squadRequestGeneration.current += 1;
+      opponentRequestGeneration.current += 1;
     };
   }, [loadSquads, loadVenues]);
 
   const chooseSquad = useCallback((nextSquadId: string) => {
+    opponentRequestGeneration.current += 1;
     setSquadId(nextSquadId);
+    setOpponentResults([]);
+    setOpponentQuery('');
     void writeSelectedSquad(nextSquadId);
     /**
      * **A squad cannot challenge itself, and the owner reached that state in a minute — CV-185.**
@@ -184,24 +190,31 @@ export default function CreateMatchScreen() {
     });
   }, []);
 
-  const searchOpponents = useCallback(async (query: string) => {
+  const loadOpponentChoices = useCallback(async (query: string) => {
     setOpponentQuery(query);
-    if (query.trim().length < 2) {
+    const generation = ++opponentRequestGeneration.current;
+    if (squadId === null) {
       setOpponentResults([]);
       return;
     }
     setOpponentSearching(true);
     try {
-      const found = await api.searchSquads(query.trim());
-      // The home squad cannot play itself; the server refuses it too, but offering it would be a
-      // control that exists only to be rejected.
-      setOpponentResults(found.filter((squad) => squad.id !== squadId));
+      const found = await opponentChoices(api, squadId, query);
+      if (generation !== opponentRequestGeneration.current) return;
+      setOpponentResults([...found]);
     } catch {
+      if (generation !== opponentRequestGeneration.current) return;
       setOpponentResults([]);
     } finally {
-      setOpponentSearching(false);
+      if (generation === opponentRequestGeneration.current) setOpponentSearching(false);
     }
   }, [api, squadId]);
+
+  useEffect(() => {
+    if (againstSquad && opponent === null && opponentQuery.trim() === '') {
+      void loadOpponentChoices('');
+    }
+  }, [againstSquad, loadOpponentChoices, opponent, opponentQuery]);
 
   async function submit() {
     setServerError(null);
@@ -402,7 +415,12 @@ export default function CreateMatchScreen() {
                 placeholderTextColor={theme.textSecondary}
                 autoCorrect={false}
                 value={opponentQuery}
-                onChangeText={(text) => { void searchOpponents(text); }}
+                onFocus={() => {
+                  if (opponentQuery.trim() === '' && opponentResults.length === 0) {
+                    void loadOpponentChoices('');
+                  }
+                }}
+                onChangeText={(text) => { void loadOpponentChoices(text); }}
               />
               {opponentSearching && <ThemedText type="caption" themeColor="textSecondary">Searching…</ThemedText>}
               {!opponentSearching && opponentQuery.trim().length >= 2 && opponentResults.length === 0 && (
@@ -410,21 +428,15 @@ export default function CreateMatchScreen() {
                   No public squad by that name. Private squads do not appear here.
                 </ThemedText>
               )}
-              {opponentResults.map((squad) => (
-                <Pressable
-                  key={squad.id}
-                  accessibilityRole="button"
-                  onPress={() => { setOpponent(squad); setOpponentResults([]); setOpponentQuery(''); setOpponentCleared(false); }}
-                  style={[styles.venue, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
-                  <View style={styles.opponentRow}>
-                    <SquadCrestMark name={squad.name} crest={squad.crest} size={36} />
-                    <View style={styles.opponentCopy}>
-                      <ThemedText>{squad.name}</ThemedText>
-                      <ThemedText type="caption" themeColor="textSecondary">{squad.memberCount} members</ThemedText>
-                    </View>
-                  </View>
-                </Pressable>
-              ))}
+              <OpponentRows
+                rows={opponentResults}
+                onSelect={(squad) => {
+                  setOpponent(squad);
+                  setOpponentResults([]);
+                  setOpponentQuery('');
+                  setOpponentCleared(false);
+                }}
+              />
               {opponentCleared && (
                 <ThemedText type="caption" themeColor="warning">
                   That was the squad you picked as the opponent. A squad cannot play itself, so pick

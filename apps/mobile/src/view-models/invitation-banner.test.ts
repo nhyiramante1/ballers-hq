@@ -1,7 +1,7 @@
 import type { MatchPlayer } from '@campus-ball/shared/contract';
 import { describe, expect, it } from 'vitest';
 
-import { invitationBanner, invitationSide, viewerSquadName } from './invitation-banner';
+import { invitationBanner, invitationSide, viewerSquadName, acceptChoice } from './invitation-banner';
 
 const HOME = { id: 'squad-home', name: 'Riverside FC' };
 const AWAY = { id: 'squad-away', name: 'Knollcrest United' };
@@ -146,5 +146,31 @@ describe('invitationBanner', () => {
     expect(invitationBanner(challenge(), 'pending', 'caller').isWarning).toBe(false);
     expect(invitationBanner(challenge(), 'accepted', 'caller').isWarning).toBe(false);
     expect(invitationBanner(challenge(), 'declined', 'caller').isWarning).toBe(true);
+  });
+});
+
+/** Owner, 2026-09-15: Accept failed on a screen that never asked for the away squad's number. */
+describe('acceptChoice', () => {
+  const squad = { name: 'Knollcrest United' };
+
+  it('asks for a number within the capacity left by the home squad', () => {
+    expect(acceptChoice({ squad, maxPlayers: 14, squadMatchSettings: { homeMinPlayers: 5 } }))
+      .toEqual({ kind: 'number', min: 2, max: 9, initial: 5, opponentName: 'Knollcrest United' });
+    expect(acceptChoice({ squad, maxPlayers: null, squadMatchSettings: { homeMinPlayers: 7 } }))
+      .toEqual({ kind: 'number', min: 2, max: 30, initial: 7, opponentName: 'Knollcrest United' });
+  });
+
+  it('starts inside the range when home asked for more than is left', () => {
+    expect(acceptChoice({ squad, maxPlayers: 10, squadMatchSettings: { homeMinPlayers: 7 } }))
+      .toMatchObject({ kind: 'number', max: 3, initial: 3 });
+  });
+
+  it('says there is no room rather than offering an impossible accept', () => {
+    expect(acceptChoice({ squad, maxPlayers: 6, squadMatchSettings: { homeMinPlayers: 5 } }))
+      .toEqual({ kind: 'full', opponentName: 'Knollcrest United' });
+  });
+
+  it('keeps one-tap accept for a challenge without settings', () => {
+    expect(acceptChoice({ squad, maxPlayers: 10, squadMatchSettings: null })).toEqual({ kind: 'plain' });
   });
 });

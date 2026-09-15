@@ -67,6 +67,28 @@ export function canChooseLineupView(match: ViewedMatch): boolean {
   return false;
 }
 
+/**
+ * **The toggle is always on screen for a squad side — owner, 2026-09-14: "I can't see any button".**
+ *
+ * Hiding the control when the opponent keeps its lineup private was correct about permission and
+ * wrong as a screen: an absent button reads as a missing feature. It is now shown **disabled, with
+ * the reason**, whenever the reader holds a side. Only an onlooker or a legacy match has no toggle.
+ */
+export type LineupViewToggle =
+  | { kind: 'hidden' }
+  | { kind: 'available' }
+  | { kind: 'unavailable'; reason: string };
+
+export function lineupViewToggle(match: ViewedMatch): LineupViewToggle {
+  const side = match.viewer.viewerSquadId ?? null;
+  if ((match.squadMatchSettings ?? null) === null || side === null || (match.awaySquad ?? null) === null) {
+    return { kind: 'hidden' };
+  }
+  if (canChooseLineupView(match)) return { kind: 'available' };
+  const opponent = side === match.squad.id ? match.awaySquad?.name : match.squad.name;
+  return { kind: 'unavailable', reason: `${opponent ?? 'The other squad'} keeps its lineup private` };
+}
+
 export function lineupView(match: ViewedMatch, viewerId: string | null): LineupView {
   const away = match.awaySquad ?? null;
   if (away === null) return 'both-sides';

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   canChooseLineupView,
+  lineupViewToggle,
   editablePlayers,
   editableTeams,
   lineupView,
@@ -270,6 +271,19 @@ describe('the viewer’s own view choice', () => {
       viewer: { viewerSquadId },
       squadMatchSettings: settings,
     })).toBe(true);
+  });
+
+  /** Owner: an absent button read as a missing feature. A side always sees it, greyed with the reason. */
+  it('shows the toggle disabled with the reason when the opponent is private, from both chairs', () => {
+    expect(lineupViewToggle({ ...base, viewer: { viewerSquadId: HOME }, squadMatchSettings: shared(true, false) }))
+      .toEqual({ kind: 'unavailable', reason: 'Away FC keeps its lineup private' });
+    expect(lineupViewToggle({ ...base, viewer: { viewerSquadId: AWAY }, squadMatchSettings: shared(false, true) }))
+      .toEqual({ kind: 'unavailable', reason: 'Home FC keeps its lineup private' });
+    expect(lineupViewToggle({ ...base, viewer: { viewerSquadId: AWAY }, squadMatchSettings: shared(true, false) }))
+      .toEqual({ kind: 'available' });
+    expect(lineupViewToggle({ ...base, viewer: { viewerSquadId: null }, squadMatchSettings: shared(true, true) }))
+      .toEqual({ kind: 'hidden' });
+    expect(lineupViewToggle({ ...base, viewer: { viewerSquadId: HOME } })).toEqual({ kind: 'hidden' });
   });
 
   it('offers no choice to an onlooker or on a legacy match', () => {

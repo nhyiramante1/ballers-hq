@@ -174,7 +174,10 @@ describe("review squad-match demo world", () => {
     expect(new Date(match.kickoffAt).getTime()).toBeGreaterThan(anchor.getTime());
     const api = createMockApi(state);
     expect((await api.getMatch(match.id)).viewer.canRespondForAwaySquad).toBe(true);
-    const response = action === "accept" ? await api.acceptSquadMatch(match.id) : await api.declineSquadMatch(match.id);
+    // The seeded invitation now carries item 10 settings, so accepting chooses the away number as it does for real.
+    const response = action === "accept"
+      ? await api.acceptSquadMatch(match.id, { awayMinPlayers: 5 })
+      : await api.declineSquadMatch(match.id);
     expect(response.opponentResponse?.status).toBe(action === "accept" ? "accepted" : "declined");
   });
 

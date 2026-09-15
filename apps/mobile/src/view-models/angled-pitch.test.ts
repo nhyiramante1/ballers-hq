@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
+import { lineupMarkerY } from '@campus-ball/shared/lineup';
+
 import {
   angledBand,
+  angledPitchDrawing,
   angledPoint,
   FAR_EDGE_SCALE,
   FAR_EDGE_WIDTH,
+  FORMATION_FAR,
+  FORMATION_NEAR,
   ownHalfAcrossPitch,
   projectedMarkerPoint,
 } from './angled-pitch';
@@ -32,8 +37,13 @@ describe('angledPoint', () => {
    * is the whole thing this view exists to avoid.
    */
   it('gives the near half more of the image than the far half', () => {
+    // The halfway line is drawn above the image's middle: 0 → middle is the far half. This asserted
+    // the opposite until 2026-09-15, which is how a far-stretched pitch passed (owner: "looks off").
     const middle = angledPoint({ xPercent: 50, yPercent: 50 }).yPercent;
-    expect(middle).toBeGreaterThan(50);
+    expect(middle).toBeLessThan(50);
+    const farBox = angledPoint({ xPercent: 50, yPercent: 16 }).yPercent;
+    const nearBox = 100 - angledPoint({ xPercent: 50, yPercent: 84 }).yPercent;
+    expect(nearBox).toBeGreaterThan(farBox);
   });
 
   it('never leaves the pitch, whatever it is given', () => {
@@ -47,8 +57,8 @@ describe('angledPoint', () => {
 
 describe('ownHalfAcrossPitch', () => {
   it('keeps the halfway line and the goal line where they are', () => {
-    expect(ownHalfAcrossPitch(50)).toBe(0);
-    expect(ownHalfAcrossPitch(100)).toBe(100);
+    expect(ownHalfAcrossPitch(50)).toBe(FORMATION_FAR);
+    expect(ownHalfAcrossPitch(100)).toBe(FORMATION_NEAR);
   });
 
   /**
@@ -57,7 +67,8 @@ describe('ownHalfAcrossPitch', () => {
    */
   it('spreads the four formation lines across the whole pitch', () => {
     const lines = [93, 82, 69, 56.5].map((y) => ownHalfAcrossPitch(y));
-    expect(lines).toEqual([86, 64, 38, 13]);
+    const span = FORMATION_NEAR - FORMATION_FAR;
+    expect(lines).toEqual([86, 64, 38, 13].map((y) => FORMATION_FAR + (y / 100) * span));
     const projected = lines.map((y) => angledPoint({ xPercent: 50, yPercent: y }).yPercent);
     for (let index = 1; index < projected.length; index += 1) {
       expect(projected[index - 1]! - projected[index]!).toBeGreaterThan(12);
@@ -65,8 +76,8 @@ describe('ownHalfAcrossPitch', () => {
   });
 
   it('clamps rather than reflecting a value from the other half', () => {
-    expect(ownHalfAcrossPitch(20)).toBe(0);
-    expect(ownHalfAcrossPitch(140)).toBe(100);
+    expect(ownHalfAcrossPitch(20)).toBe(FORMATION_FAR);
+    expect(ownHalfAcrossPitch(140)).toBe(FORMATION_NEAR);
   });
 });
 
@@ -119,7 +130,7 @@ describe('both sides are seen from their own goal', () => {
    */
   it('does not collapse team B to the far edge', () => {
     for (const y of [7, 18, 31, 43.5]) {
-      expect(ownHalfAcrossPitch(y, 'b')).toBeGreaterThan(0);
+      expect(ownHalfAcrossPitch(y, 'b')).toBeGreaterThan(FORMATION_FAR);
     }
   });
 
@@ -154,5 +165,39 @@ describe('both sides are seen from their own goal', () => {
       expect(projectedMarkerPoint({ xPercent: 30, yPercent: 82 }, team, false))
         .toEqual({ xPercent: 30, yPercent: 82, scale: 1 });
     }
+  });
+});
+
+/**
+ * **Owner, 2026-09-14: "the striker is also off the pitch".** The paint came from a CSS tilt and the
+ * players from `angledPoint`, so they disagreed. The drawing now uses the markers' own projection;
+ * every position, for either side, must stand between the painted goal lines and touchlines.
+ */
+describe('angledPitchDrawing', () => {
+  const W = 400;
+  const H = 400;
+  const drawing = angledPitchDrawing(W, H);
+  const farLine = drawing.segments[0]!;
+  const nearLine = drawing.segments[2]!;
+
+  it.each(['a', 'b'] as const)('keeps every position of team %s inside the painted pitch', (team) => {
+    for (const position of ['gk', 'def', 'mid', 'fwd'] as const) {
+      for (const xPercent of [10, 50, 90]) {
+        const point = projectedMarkerPoint({ xPercent, yPercent: lineupMarkerY(team, position) }, team, true);
+        const y = (point.yPercent / 100) * H;
+        expect(y).toBeGreaterThanOrEqual(farLine.y1);
+        expect(y).toBeLessThanOrEqual(nearLine.y1);
+        const edges = angledPoint({ xPercent: 0, yPercent: point.yPercent });
+        expect((point.xPercent / 100) * W).toBeGreaterThanOrEqual(0);
+        expect(point.xPercent).toBeGreaterThanOrEqual(edges.xPercent - 1e-9);
+      }
+    }
+  });
+
+  it('narrows the far goal line and fills the stage at the near one', () => {
+    expect(farLine.y1).toBe(0);
+    expect(nearLine.y1).toBe(H);
+    expect(Math.abs(farLine.x2 - farLine.x1)).toBeCloseTo(W * FAR_EDGE_WIDTH);
+    expect(Math.abs(nearLine.x2 - nearLine.x1)).toBeCloseTo(W);
   });
 });

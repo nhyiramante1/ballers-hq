@@ -5,6 +5,8 @@ import { Spacing } from '@/constants/theme';
 
 type TeamSummaryHeadingProps = {
   label: string;
+  /** A squad name is already a name; a colour needs "team" after it. */
+  isSquadName?: boolean;
   playerCount: number;
   average: number | null;
   jerseyColour: string;
@@ -14,6 +16,7 @@ type TeamSummaryHeadingProps = {
 /** A two-line team summary that can shrink and wrap inside either half of the lineup. */
 export function TeamSummaryHeading({
   label,
+  isSquadName = false,
   playerCount,
   average,
   jerseyColour,
@@ -25,12 +28,12 @@ export function TeamSummaryHeading({
   return (
     <View
       accessible
-      accessibilityLabel={`${label} team, ${playerCountLabel}${roundedAverage === null ? '' : `, average ${roundedAverage}`}`}
+      accessibilityLabel={`${isSquadName ? label : `${label} team`}, ${playerCountLabel}${roundedAverage === null ? '' : `, average ${roundedAverage}`}`}
       style={styles.heading}
     >
       <View style={[styles.swatch, { backgroundColor: jerseyColour, borderColor: borderColour }]} />
       <View style={styles.copy}>
-        <ThemedText type="label">{`${label} team`}</ThemedText>
+        <ThemedText type="label">{isSquadName ? label : `${label} team`}</ThemedText>
         <ThemedText type="caption" themeColor="textSecondary">
           {`${playerCountLabel}${roundedAverage === null ? '' : ` · avg ${roundedAverage}`}`}
         </ThemedText>

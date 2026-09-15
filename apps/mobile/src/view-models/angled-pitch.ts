@@ -13,23 +13,29 @@ export type FlatPoint = { xPercent: number; yPercent: number };
 export type AngledPoint = { xPercent: number; yPercent: number; scale: number };
 
 /** How much narrower the far end of the pitch is than the near end. 1 would be no perspective. */
-export const FAR_EDGE_WIDTH = 0.67;
-/** How much smaller a player at the far end is drawn. */
-export const FAR_EDGE_SCALE = 0.68;
+export const FAR_EDGE_WIDTH = 0.72;
+/** How much smaller a player at the far end is drawn — the same foreshortening as the ground. */
+export const FAR_EDGE_SCALE = FAR_EDGE_WIDTH;
 
 /**
- * `yPercent` 0 is the far end. The mapping is deliberately non-linear: on a real pitch seen at an
- * angle, the far half occupies much less of the image than the near half, and an even spread is
- * what makes a flat drawing look flat.
+ * `yPercent` 0 is the far end.
+ *
+ * **True perspective, owner 2026-09-15: "the drawing and proportions look quite off".** The first
+ * mapping was `depth^0.72`, which *stretches* the far end — the far penalty box drew twice the size
+ * of the near one, the opposite of looking down a pitch. A ground plane seen at an angle is uniform
+ * in `1/z`: with distance growing linearly from the near edge (1) to the far edge (`1/FAR_EDGE_WIDTH`),
+ * width, spacing and player size all scale by `1/z`, so the far half compresses and the near half
+ * opens up, and markers, bands and paint stay on one projection.
  */
 export function angledPoint({ xPercent, yPercent }: FlatPoint): AngledPoint {
   const depth = Math.min(Math.max(yPercent / 100, 0), 1);
-  const projected = Math.pow(depth, 0.72);
-  const width = FAR_EDGE_WIDTH + (1 - FAR_EDGE_WIDTH) * projected;
+  const farZ = 1 / FAR_EDGE_WIDTH;
+  const inverseZ = 1 / (farZ + (1 - farZ) * depth);
+  const projected = (inverseZ - FAR_EDGE_WIDTH) / (1 - FAR_EDGE_WIDTH);
   return {
-    xPercent: 50 + (xPercent - 50) * width,
+    xPercent: 50 + (xPercent - 50) * inverseZ,
     yPercent: projected * 100,
-    scale: FAR_EDGE_SCALE + (1 - FAR_EDGE_SCALE) * projected,
+    scale: inverseZ,
   };
 }
 
@@ -47,9 +53,19 @@ export function angledPoint({ xPercent, yPercent }: FlatPoint): AngledPoint {
  * far edge instead of silently appearing on the wrong side.
  */
 export function ownHalfAcrossPitch(yPercent: number, team: 'a' | 'b' = 'a'): number {
-  const stretched = team === 'a' ? yPercent * 2 - 100 : 100 - yPercent * 2;
-  return Math.min(Math.max(stretched, 0), 100);
+  const stretched = Math.min(Math.max(team === 'a' ? yPercent * 2 - 100 : 100 - yPercent * 2, 0), 100);
+  /**
+   * **Between the boxes, not goal line to goal line — owner 2026-09-15.** With true perspective the
+   * far end compresses, so a formation stretched to the far goal line put the striker on it. The
+   * formation now spans `FORMATION_FAR`..`FORMATION_NEAR` of the pitch's depth: a striker stands at
+   * the edge of the far box and the keeper in front of their own goal.
+   */
+  return FORMATION_FAR + (stretched / 100) * (FORMATION_NEAR - FORMATION_FAR);
 }
+
+/** Where a one-side formation starts and ends in pitch depth (0 = far goal line, 100 = near). */
+export const FORMATION_FAR = 18;
+export const FORMATION_NEAR = 92;
 
 /**
  * **Where a marker is drawn, flat or angled — the one answer both pitches and the drop shirt use.**
@@ -69,6 +85,108 @@ export function projectedMarkerPoint(
     xPercent: point.xPercent,
     yPercent: ownHalfAcrossPitch(point.yPercent, team),
   });
+}
+
+export type DrawnSegment = { x1: number; y1: number; x2: number; y2: number };
+export type DrawnStripe = { top: number; height: number; centreX: number; topWidth: number; bottomWidth: number };
+
+/**
+ * **The paint of the angled pitch, in pixels, from the players' own projection — owner 2026-09-14.**
+ *
+ * Pitch coordinates are `u` across (0–100 = touchline to touchline) and `v` in depth (0 = far goal
+ * line, 100 = near). Everything is pushed through `angledPoint`, the function the markers and drop
+ * bands already use, so the far goal line sits exactly where a striker's projection expects it.
+ * Proportions follow a 68 × 105 m pitch: boxes 40.3 × 16.5 m and 18.3 × 5.5 m, a 9.15 m circle.
+ */
+export function angledPitchDrawing(width: number, height: number): {
+  stripes: DrawnStripe[];
+  segments: DrawnSegment[];
+  spots: { x: number; y: number }[];
+} {
+  const at = (u: number, v: number) => {
+    const point = angledPoint({ xPercent: u, yPercent: v });
+    return { x: (point.xPercent / 100) * width, y: (point.yPercent / 100) * height };
+  };
+  const segment = (u1: number, v1: number, u2: number, v2: number): DrawnSegment => {
+    const a = at(u1, v1);
+    const b = at(u2, v2);
+    return { x1: a.x, y1: a.y, x2: b.x, y2: b.y };
+  };
+  const box = (halfWidthU: number, depthV: number, far: boolean): DrawnSegment[] => {
+    const edge = far ? 0 : 100;
+    const inner = far ? depthV : 100 - depthV;
+    return [
+      segment(50 - halfWidthU, edge, 50 - halfWidthU, inner),
+      segment(50 - halfWidthU, inner, 50 + halfWidthU, inner),
+      segment(50 + halfWidthU, inner, 50 + halfWidthU, edge),
+    ];
+  };
+
+  /**
+   * **The owner's reference, 2026-09-15 — a football-manager team screen.** Measured from it: the
+   * far edge is 0.72 of the near edge and the far half takes ~42% of the height (exactly `1/z` at
+   * 0.72); the surface is one flat dark fill with no stripes; lines are thin and quiet; and it is the
+   * small marks — corner arcs, the penalty "D"s, a centre circle across halfway — that make it read
+   * as a pitch. One stripe covers the whole surface so the trapezoid fill stays a single shape.
+   */
+  const farLeft = at(0, 0);
+  const farRight = at(100, 0);
+  const nearLeft = at(0, 100);
+  const nearRight = at(100, 100);
+  const stripes = [{
+    top: farLeft.y,
+    height: nearLeft.y - farLeft.y,
+    centreX: width / 2,
+    topWidth: farRight.x - farLeft.x,
+    bottomWidth: nearRight.x - nearLeft.x,
+  }];
+
+  const U = (metres: number) => (metres / 68) * 100;
+  const V = (metres: number) => (metres / 105) * 100;
+  const PENALTY_HALF_U = U(40.3) / 2;
+  const PENALTY_DEPTH_V = V(16.5);
+  const GOAL_HALF_U = U(18.3) / 2;
+  const GOAL_DEPTH_V = V(5.5);
+
+  /** An arc of a ground circle, in metres-derived pitch units, split finely enough to read smooth. */
+  const arc = (cu: number, cv: number, radiusMetres: number, from: number, to: number, keep?: (v: number) => boolean) => {
+    const steps = 48;
+    const out: DrawnSegment[] = [];
+    for (let index = 0; index < steps; index += 1) {
+      const t1 = from + ((to - from) * index) / steps;
+      const t2 = from + ((to - from) * (index + 1)) / steps;
+      const v1 = cv + V(radiusMetres) * Math.sin(t1);
+      const v2 = cv + V(radiusMetres) * Math.sin(t2);
+      if (keep && !(keep(v1) && keep(v2))) continue;
+      out.push(segment(cu + U(radiusMetres) * Math.cos(t1), v1, cu + U(radiusMetres) * Math.cos(t2), v2));
+    }
+    return out;
+  };
+
+  return {
+    stripes,
+    segments: [
+      segment(0, 0, 100, 0),
+      segment(100, 0, 100, 100),
+      segment(100, 100, 0, 100),
+      segment(0, 100, 0, 0),
+      segment(0, 50, 100, 50),
+      ...box(PENALTY_HALF_U, PENALTY_DEPTH_V, true),
+      ...box(GOAL_HALF_U, GOAL_DEPTH_V, true),
+      ...box(PENALTY_HALF_U, PENALTY_DEPTH_V, false),
+      ...box(GOAL_HALF_U, GOAL_DEPTH_V, false),
+      ...arc(50, 50, 9.15, 0, Math.PI * 2),
+      // The "D": the part of the penalty-spot circle outside each box.
+      ...arc(50, V(11), 9.15, 0, Math.PI, (v) => v >= PENALTY_DEPTH_V - 0.01),
+      ...arc(50, 100 - V(11), 9.15, Math.PI, Math.PI * 2, (v) => v <= 100 - PENALTY_DEPTH_V + 0.01),
+      // Corner arcs, a metre in from each corner.
+      ...arc(0, 0, 1, 0, Math.PI / 2),
+      ...arc(100, 0, 1, Math.PI / 2, Math.PI),
+      ...arc(100, 100, 1, Math.PI, Math.PI * 1.5),
+      ...arc(0, 100, 1, Math.PI * 1.5, Math.PI * 2),
+    ],
+    spots: [at(50, 50)],
+  };
 }
 
 export type FlatBand = { topPercent: number; heightPercent: number };
@@ -113,6 +231,7 @@ export function angledBand(
   });
   const top = first.yPercent <= second.yPercent ? first : second;
   const bottom = first.yPercent <= second.yPercent ? second : first;
+  // Screen depth is linear in 1/z, so the width at the band's screen middle is linear too.
   const middleDepth = (top.yPercent + bottom.yPercent) / 200;
   const width = FAR_EDGE_WIDTH + (1 - FAR_EDGE_WIDTH) * middleDepth;
   return {
