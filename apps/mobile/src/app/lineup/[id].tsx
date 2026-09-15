@@ -105,6 +105,7 @@ function DraggablePlayerCard({
   dragging,
   colour,
   fullWidth = false,
+  slotPosition,
 }: {
   player: MatchPlayer;
   subtitle: string;
@@ -117,10 +118,54 @@ function DraggablePlayerCard({
   dragging: boolean;
   colour?: TeamColour;
   fullWidth?: boolean;
+  /** Set on a team-sheet row: the slot the player occupies, so an out-of-position player is flagged. */
+  slotPosition?: Position;
 }) {
   const theme = useTheme();
   const dragGesture = useLineupDragGesture({ onDrop, onDragStart, onDragMove, onDragEnd });
   const teamColors = teamCardColors(colour);
+  /**
+   * **A team-sheet row, not a slab — owner, 2026-09-15: "this part of the team management is not the
+   * best looking".** Every placed player was a full-width block in the team colour repeating the pitch
+   * above it, and "PREF · DEF" read the same whether the player was in position or not. A placed row is
+   * now a slim neutral line with the team colour as a thin edge; it only speaks up, in amber, when the
+   * player stands outside the positions they listed.
+   */
+  if (slotPosition !== undefined) {
+    const preferred = player.preferredPositions ?? [];
+    const outOfPosition = preferred.length > 0 && !preferred.includes(slotPosition);
+    return (
+      <GestureDetector gesture={dragGesture}>
+        <View style={[styles.sheetRowWrap, dragging && styles.dragSource, Platform.OS === 'web' && ({ touchAction: 'none' } as never)]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${compactLineupName(player.displayName)}, ${subtitle}${outOfPosition ? ', out of position' : ''}`}
+            accessibilityHint="Press and hold, then drag to move; or tap and then tap a section to append."
+            accessibilityState={{ selected }}
+            onPress={onPress}
+            style={({ pressed }) => [
+              styles.sheetRow,
+              {
+                borderColor: selected ? '#f7dd42' : theme.border,
+                backgroundColor: selected ? theme.backgroundSelected : theme.backgroundElement,
+                borderLeftColor: teamColors?.borderColor ?? theme.primary,
+              },
+              pressed && styles.pressed,
+            ]}>
+            <ThemedText type="caption" themeColor="textSecondary" style={styles.sheetNumber}>
+              {player.jerseyNo != null ? `#${player.jerseyNo}` : ''}
+            </ThemedText>
+            <ThemedText numberOfLines={1} style={[styles.playerName, styles.sheetName]}>{compactLineupName(player.displayName)}</ThemedText>
+            {outOfPosition && (
+              <ThemedText type="caption" themeColor="warning" numberOfLines={1}>
+                {`prefers ${preferred.map((position) => positionLabel[position]).join('/')}`}
+              </ThemedText>
+            )}
+          </Pressable>
+        </View>
+      </GestureDetector>
+    );
+  }
 
   return (
     <GestureDetector gesture={dragGesture}>
@@ -746,7 +791,11 @@ export default function LineupEditorScreen() {
                       accessibilityRole="button"
                       accessibilityLabel={`Move selected player to ${TEAM_COLOUR_STYLE[teamColours[team]].label} ${positionLabel[position]}`}
                       onPress={() => pressTarget(target)}>
-                      <ThemedText type="caption" themeColor="primary">{positionLabel[position]} · {rows.length}</ThemedText>
+                      <View style={styles.sheetHeading}>
+                        <ThemedText type="caption" themeColor="textSecondary">{positionLabel[position]}</ThemedText>
+                        <View style={[styles.sheetRule, { backgroundColor: theme.border }]} />
+                        <ThemedText type="caption" themeColor="textSecondary">{rows.length}</ThemedText>
+                      </View>
                     </Pressable>
                     {rows.map((assignment) => {
                       const player = eligible.find((candidate) => candidate.id === assignment.playerId);
@@ -758,6 +807,7 @@ export default function LineupEditorScreen() {
                           <DraggablePlayerCard
                             player={player}
                             subtitle={preferredPositionCopy(player)}
+                            slotPosition={position}
                             fullWidth
                             selected={selectedPlayerId === player.id}
                             dragging={draggingPlayerId === player.id}
@@ -847,6 +897,12 @@ const styles = StyleSheet.create({
   sectionDragCard: { width: '100%', flexGrow: 0, flexBasis: 'auto' },
   player: { minHeight: 52, justifyContent: 'center', gap: 2, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.two, paddingVertical: Spacing.one },
   playerName: { fontSize: 13, lineHeight: 16, fontWeight: '800' },
+  sheetRowWrap: { width: '100%' },
+  sheetRow: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderLeftWidth: 4, borderRadius: Radius.sm, paddingHorizontal: Spacing.two, paddingVertical: Spacing.one },
+  sheetNumber: { minWidth: 26 },
+  sheetName: { flex: 1 },
+  sheetHeading: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: 2 },
+  sheetRule: { flex: 1, height: 1 },
   pitchZone: { position: 'absolute', left: 10, right: 10, alignItems: 'flex-start', justifyContent: 'center', borderWidth: 1, borderRadius: Radius.sm, paddingLeft: Spacing.one },
   /*
     No box. The owner: "I don't want the black box around the shirt / only the shirt." The backing
