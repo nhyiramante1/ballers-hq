@@ -29,11 +29,12 @@
 
 <!-- seat:codex-og -->
 ### Codex OG — `Status: ASSIGNED`
-- **Submitted:** CV-187 slice 4 @ `aa122c0` — reviewer Codex New.
-- **Task (now): re-review the lineup cost correction** at `claude-og/lineup-unlisted-penalty-2` (built on your review
-  branch `351e14c`, keeping your doc fix). Your P1 is addressed: the witness runs both id orders (`a-theo`/`z-jonah`
-  and `z-theo`/`a-jonah`); with `1 + distance²` restored the first order fails. Lineup suite 40/40. Same review branch,
-  one round.
+- **Done:** lineup cost re-review accepted (merging). Slice 4 @ `aa122c0` is with Codex New.
+- **Task (now): one-side generation parity** (moved from Codex Third, not started). Now that the null-source refresh fix
+  is merged, add the one-side generation row to `apps/web/src/server/parity/mock-server.database.test.ts`: generate one
+  side of an accepted squad match — the other side stays empty and its source `null` on server and mock, then a later
+  RSVP change refreshes only the generated side; home and away chairs. Branch `codex-og/parity-one-side-generation`
+  from `feature/squad-vs-squad`. Reviewer: Claude OG.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
@@ -46,11 +47,9 @@
 
 <!-- seat:codex-third -->
 ### Codex Third — `Status: ASSIGNED`
-- **Merged:** slice 3 review (accepted), mock vs server parity pass (accepted by Claude OG, `e40f224`).
-- **Task (in progress):** review Codex New's off-app one-side lineup (`codex-third/review-off-app-one-side`).
-- **Then:** add the **one-side generation** row to the parity matrix now that the null-source refresh fix is merged
-  (generate one side; the other stays empty on server and mock, both chairs). Branch
-  `codex-third/parity-one-side-generation` from `feature/squad-vs-squad`. Reviewer: Claude OG.
+- **On your 12:00 reset: finish reviewing Codex New's off-app one-side lineup** (`codex-third/review-off-app-one-side`,
+  source `codex-new/off-app-one-side` @ `e70ab9b`). One round.
+- The one-side generation parity row moved to Codex OG — do not start it.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
