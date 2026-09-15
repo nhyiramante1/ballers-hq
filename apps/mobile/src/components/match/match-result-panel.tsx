@@ -100,7 +100,7 @@ export function MatchResultPanel({ match, disabled, onReport, onDispute, onWithd
           {kind === 'outcome' ? (
             <View style={styles.actions}>
               {([
-                ['home_win', 'Home won'], ['draw', 'Draw'], ['away_win', 'Away won'],
+                ['home_win', `${match.squad.name} won`], ['draw', 'Draw'], ['away_win', `${match.awaySquad?.name ?? 'Away squad'} won`],
               ] as const).map(([value, label]) => (
                 <ActionButton key={value} label={label} tone={outcome === value ? 'primary' : 'secondary'}
                   disabled={disabled} onPress={() => setOutcome(value)} />

@@ -23,6 +23,7 @@ export type ViewedMatch = {
     viewerSquadId?: string | null;
     lineupView?: { mode: 'both' | 'ours'; visibleHome: boolean; visibleAway: boolean } | null;
   };
+  opponentResponse?: { status: 'pending' | 'accepted' | 'declined' } | null;
   /** Each side's own sharing permission — distinct from what this reader currently sees. */
   squadMatchSettings?: { homeSharesLineup: boolean; awaySharesLineup: boolean } | null;
 };
@@ -84,6 +85,9 @@ export function lineupViewToggle(match: ViewedMatch): LineupViewToggle {
   if ((match.squadMatchSettings ?? null) === null || side === null || (match.awaySquad ?? null) === null) {
     return { kind: 'hidden' };
   }
+  // Walk-through, 2026-09-15: there is no opponent lineup to choose between until the challenge is accepted.
+  const response = match.opponentResponse?.status ?? 'accepted';
+  if (response !== 'accepted') return { kind: 'hidden' };
   if (canChooseLineupView(match)) return { kind: 'available' };
   const opponent = side === match.squad.id ? match.awaySquad?.name : match.squad.name;
   return { kind: 'unavailable', reason: `${opponent ?? 'The other squad'} keeps its lineup private` };
