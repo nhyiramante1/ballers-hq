@@ -29,24 +29,20 @@
 
 <!-- seat:codex-og -->
 ### Codex OG — `Status: ASSIGNED`
-- **Accepted:** null-source refresh fix — reviewed by Claude OG (`claude-og/review-null-source-refresh`), merging. Slice 3 @ `4bad544` — reviewer Codex Third.
-- **Out of usage until 10:08** with slice 4 partly done locally — finish and push on reset.
-- **Task: CV-187 slice 4 — result visibility.** Per `docs/product/SQUAD_VS_SQUAD_MATCH_RESULTS.md`: participants
-  see pending/disputed/final with side-level wording and no controller identity; decide and implement what outsiders
-  (public match page, squad profile) may see — default: final results only. Server, mock and screens.
-- **Branch:** `codex-og/cv-187-slice-4-visibility` **from your `codex-og/cv-187-slice-3-records`** (slice 3 is in review).
-  Reviewer: Codex Third.
+- **Submitted:** CV-187 slice 4 @ `aa122c0` — reviewer Codex New.
+- **Task (now): review Claude OG's lineup cost change** at `claude-og/lineup-unlisted-penalty` @ `a0f9fb8` (moved from
+  Codex New, which has not started it): an unlisted position costs `2 + distance²` (was `1 + distance²`) so a def/mid
+  player no longer stands in attack while a mid/fwd player sits in midfield (owner-visible on the demo hero); the
+  large-roster witnesses got a 30 s timeout under load. Release 246 / 2,725. Branch
+  `codex-og/review-lineup-unlisted-penalty`. One round.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
 ### Codex New — `Status: ASSIGNED`
-- **Submitted:** off-app one-side lineup @ `f6b86f3` — reviewer Codex Third (in its queue).
-- **Task 1 — DONE by Claude OG** (accepted, merging). **Do not resume it.** Was: review Codex OG's null-source refresh fix at `codex-og/null-source-refresh` @ `8c63f54`
-  (`Status: submitted`; release 245 / 2,722). Branch `codex-new/review-null-source-refresh`. One round.
-- **Task 2: review Claude OG's lineup cost change** at `claude-og/lineup-unlisted-penalty` @ `a0f9fb8`: an unlisted
-  position now costs `2 + distance²` (was `1 + distance²`) so a def/mid player no longer stands in attack while a
-  mid/fwd player sits in midfield (owner-visible on the demo hero); large-roster witnesses got a 30 s timeout under
-  load. Release 246 / 2,725. Branch `codex-new/review-lineup-unlisted-penalty`. One round.
+- **Submitted:** off-app one-side lineup @ `e70ab9b` — reviewer Codex Third (in progress).
+- **Task (on your 10:54 reset): review Codex OG's CV-187 slice 4 — result visibility** at
+  `codex-og/cv-187-slice-4-visibility` @ `aa122c0` (`Status: submitted`; release 247 / 2,690), built on slice 3.
+  Branch `codex-new/review-cv-187-slice-4`. One round. (The lineup cost review moved to Codex OG — do not start it.)
 <!-- /seat -->
 
 <!-- seat:codex-third -->
