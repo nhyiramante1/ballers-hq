@@ -163,6 +163,16 @@ export default function MatchDetailScreen() {
   const canCorrect = review?.rows.some((row) => row.canVouch) ?? false;
   const canEditLineup = match.viewer.canEditLineup ?? match.viewer.isHost;
   /**
+   * **Nothing to generate from — owner, 2026-09-15: "when I hit regenerate nothing happens".** After
+   * accepting a challenge nobody from the squad had said they were in, so generation produced an empty
+   * side and the button looked broken. A squad side with no confirmed players now says so instead.
+   */
+  const ownSideConfirmed = match.awaySquad
+    ? match.players.filter((player) => player.squadId === viewedSquadId(match, viewerId) &&
+      player.isVerified && player.rsvp === 'in').length
+    : null;
+  const nobodyToPlace = ownSideConfirmed === 0;
+  /**
    * **CV-185. The way out of a declined challenge that keeps the match.**
    *
    * Converting restores the sides a squad match did not need — the two squads were the sides — so
@@ -250,8 +260,8 @@ export default function MatchDetailScreen() {
           <MatchupStrip home={match.squad} away={awaySquad} opponentName={match.opponentName} viewerSide={viewerSide} />
         </View>
         {match.opponentName != null && (
-          <ThemedText type="caption" themeColor="textSecondary">
-            Off-app opponent · no away roster or invitation. This match does not count toward squad records or strength.
+          <ThemedText type="small" themeColor="textSecondary">
+            {`${match.opponentName} isn't on Calvin Ballers, so there's no invitation or away lineup, and this match won't count toward your squad's record.`}
           </ThemedText>
         )}
         {venueNeedsSaying(match)
@@ -408,18 +418,40 @@ export default function MatchDetailScreen() {
               reader on "both" saw "Show both squads", and pressing it re-saved the mode already
               set. Found by driving the real screen, not by testing the predicate.
             */}
-            <ActionButton
-              label={(match.viewer.lineupView?.mode ?? 'both') === 'ours' ? 'Show both squads' : 'Show only ours'}
-              tone="secondary"
-              disabled={pending || lineupViewToggle(match).kind === 'unavailable'}
-              onPress={() => {
+            {/*
+              **Both choices on screen, the active one in green — owner, 2026-09-15:** "whatever is being
+              applied should be in green so I know what I have mine set to". One button naming the other
+              mode never said which was current. Against a private opponent "Only ours" is what applies,
+              so it shows active and "Both squads" is disabled with the reason below.
+            */}
+            {(() => {
+              const toggle = lineupViewToggle(match);
+              const saved = (match.viewer.lineupView?.mode ?? 'both') as 'both' | 'ours';
+              const active = toggle.kind === 'unavailable' ? 'ours' : saved;
+              const choose = (mode: 'both' | 'ours') => {
+                if (mode === active || toggle.kind !== 'available') return;
                 void setLineupView({
-                  mode: (match.viewer.lineupView?.mode ?? 'both') === 'ours' ? 'both' : 'ours',
+                  mode,
                   sideSquadId: viewedSquadId(match, viewerId),
                   expectedPreferenceRevision: match.viewer.lineupPreferenceRevision ?? 0,
                 });
-              }}
-            />
+              };
+              return (
+                <View style={styles.viewChoiceRow}>
+                  {(['both', 'ours'] as const).map((mode) => (
+                    <View key={mode} style={styles.viewChoiceOption}>
+                      <ActionButton
+                        label={mode === 'both' ? 'Both squads' : 'Only ours'}
+                        accessibilityState={{ selected: mode === active }}
+                        tone={mode === active ? 'primary' : 'secondary'}
+                        disabled={pending || (toggle.kind === 'unavailable' && mode === 'both')}
+                        onPress={() => choose(mode)}
+                      />
+                    </View>
+                  ))}
+                </View>
+              );
+            })()}
             {(() => {
               const toggle = lineupViewToggle(match);
               return toggle.kind === 'unavailable'
@@ -459,11 +491,17 @@ export default function MatchDetailScreen() {
             <ThemedText type="small" themeColor="textSecondary">
               Build with the confirmed players now. Automatic proposals update as confirmations change, then become final when the match locks.
             </ThemedText>
-            <ActionButton
-              label={pending ? 'Balancing teams…' : 'Automatic · Balance teams'}
-              disabled={pending}
-              onPress={() => { void generateLineup({ expectedRevision: match.lineup.revision }); }}
-            />
+            {nobodyToPlace ? (
+              <ThemedText type="small" themeColor="warning">
+                Nobody from your squad is in yet. Automatic needs confirmed players — say you're in below first.
+              </ThemedText>
+            ) : (
+              <ActionButton
+                label={pending ? 'Balancing teams…' : 'Automatic · Balance teams'}
+                disabled={pending}
+                onPress={() => { void generateLineup({ expectedRevision: match.lineup.revision }); }}
+              />
+            )}
             <ActionButton label="Manual · Build it myself" tone="secondary" onPress={() => router.push(`/lineup/${match.id}` as never)} />
           </View>
         )}
@@ -473,22 +511,34 @@ export default function MatchDetailScreen() {
             <ThemedText type="small" themeColor="textSecondary">
               Automatic balances the confirmed players now. Manual opens the pitch editor so you stay in control.
             </ThemedText>
-            <ActionButton
-              label={pending ? 'Balancing teams…' : 'Automatic · Balance teams'}
-              disabled={pending}
-              onPress={() => { void generateLineup({ expectedRevision: match.lineup.revision }); }}
-            />
+            {nobodyToPlace ? (
+              <ThemedText type="small" themeColor="warning">
+                Nobody from your squad is in yet. Automatic needs confirmed players — say you're in below first.
+              </ThemedText>
+            ) : (
+              <ActionButton
+                label={pending ? 'Balancing teams…' : 'Automatic · Balance teams'}
+                disabled={pending}
+                onPress={() => { void generateLineup({ expectedRevision: match.lineup.revision }); }}
+              />
+            )}
             <ActionButton label="Manual · Build it myself" tone="secondary" onPress={() => router.push(`/lineup/${match.id}` as never)} />
           </View>
         )}
         {live && canEditLineup && match.lineup.generatedAt !== null && (
           <View style={styles.lineupActions}>
             <ActionButton label="Edit lineup" tone="secondary" onPress={() => router.push(`/lineup/${match.id}` as never)} />
-            <ActionButton
-              label={pending ? 'Regenerating…' : 'Regenerate balanced lineup'}
-              disabled={pending}
-              onPress={() => { void generateLineup({ expectedRevision: match.lineup.revision }); }}
-            />
+            {nobodyToPlace ? (
+              <ThemedText type="small" themeColor="warning">
+                Nobody from your squad is in yet, so there is no lineup to balance.
+              </ThemedText>
+            ) : (
+              <ActionButton
+                label={pending ? 'Regenerating…' : 'Regenerate balanced lineup'}
+                disabled={pending}
+                onPress={() => { void generateLineup({ expectedRevision: match.lineup.revision }); }}
+              />
+            )}
           </View>
         )}
       </Section>
@@ -744,6 +794,8 @@ export default function MatchDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  viewChoiceRow: { flexDirection: 'row', gap: Spacing.two },
+  viewChoiceOption: { flex: 1 },
   acceptChoices: { gap: Spacing.two },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   shareRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },

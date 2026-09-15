@@ -36,11 +36,11 @@ describe('MatchupStrip', () => {
     const output = MatchupStrip({ home: HOME, away: null, opponentName: 'Northside FC', viewerSide: 'home' });
     expect(sides(output)).toHaveLength(1);
     expect(labels(output)).toContain('Riverside FC versus Northside FC');
-    expect(labels(output)).toContain('Off-app opponent');
+    expect(labels(output)).toContain('Northside FC, not on the app');
     expect(sides(output)[0]?.props.isViewers).toBe(true);
     const otherChair = MatchupStrip({ home: HOME, away: null, opponentName: 'Northside FC', viewerSide: 'away' });
     expect(sides(otherChair).map(side => side.props.isViewers)).toEqual([false]);
-    expect(labels(otherChair)).toContain('Off-app opponent');
+    expect(labels(otherChair)).toContain('Northside FC, not on the app');
   });
   it('shows both squads in a squad match', () => {
     const output = MatchupStrip({ home: HOME, away: AWAY, viewerSide: 'home' });

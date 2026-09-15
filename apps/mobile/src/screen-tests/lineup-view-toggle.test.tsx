@@ -108,7 +108,10 @@ function render(match: MatchDetail) {
   seams.buttons.length = 0;
   seams.setLineupView = vi.fn();
   renderStaticScreen(MatchScreen, { api: createMockApi(), params: { id: match.id } });
-  return seams.buttons.find((props) => /Show (both squads|only ours)/.test(String(props.label ?? '')));
+  return {
+    both: seams.buttons.find((props) => props.label === 'Both squads'),
+    ours: seams.buttons.find((props) => props.label === 'Only ours'),
+  };
 }
 
 describe('the lineup view toggle on the real match screen', () => {
@@ -116,9 +119,11 @@ describe('the lineup view toggle on the real match screen', () => {
     const base = await squadMatch();
     const side = chair === 'home' ? base.squad.id : base.awaySquad!.id;
 
+    // Owner, 2026-09-15: the choice in force is green (primary); the other is outlined.
     const onBoth = render(withView(base, side, true, 'both'));
-    expect(onBoth?.label).toBe('Show only ours');
-    (onBoth?.onPress as () => void)();
+    expect(onBoth.both?.tone).toBe('primary');
+    expect(onBoth.ours?.tone).toBe('secondary');
+    (onBoth.ours?.onPress as () => void)();
     expect(seams.setLineupView).toHaveBeenCalledWith({
       mode: 'ours', sideSquadId: side, expectedPreferenceRevision: 3,
     });
@@ -128,8 +133,9 @@ describe('the lineup view toggle on the real match screen', () => {
      * first predicate read visibility — so the control was gone here.
      */
     const onOurs = render(withView(base, side, true, 'ours'));
-    expect(onOurs?.label).toBe('Show both squads');
-    (onOurs?.onPress as () => void)();
+    expect(onOurs.ours?.tone).toBe('primary');
+    expect(onOurs.both?.tone).toBe('secondary');
+    (onOurs.both?.onPress as () => void)();
     expect(seams.setLineupView).toHaveBeenCalledWith({
       mode: 'both', sideSquadId: side, expectedPreferenceRevision: 3,
     });
@@ -142,7 +148,10 @@ describe('the lineup view toggle on the real match screen', () => {
   it('never offers a private opponent view to the home reader, in either mode', async () => {
     const base = await squadMatch();
     for (const mode of ['both', 'ours'] as const) {
-      expect(render(withView(base, base.squad.id, false, mode))?.disabled).toBe(true);
+      const rendered = render(withView(base, base.squad.id, false, mode));
+      expect(rendered.both?.disabled).toBe(true);
+      // "Only ours" is what applies against a private opponent, so it is the green one.
+      expect(rendered.ours?.tone).toBe('primary');
     }
   });
 });
