@@ -23,14 +23,20 @@
   losses; off-app-opponent matches never count. Show a squad's W-D-L on its squad page and the head-to-head on a squad
   match screen. Spec: `docs/product/SQUAD_VS_SQUAD_MATCH_RESULTS.md`. No schema change expected — if needed, `Status: blocked`.
 - **Branch:** `codex-og/cv-187-slice-3-records` **from your own `codex-og/cv-187-slice-2-dispute`** (slice 2 is in
-  one-round review; rebase onto the feature line once it merges).
+  one-round review; rebase onto the feature line once it merges). **Slice 2 is now merged (`0843fa7`) — rebase when convenient.**
 - **Reviewer when submitted:** Codex Third.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
 ### Codex New — `Status: ASSIGNED`
-- **Done:** generate-own-side review (merged). Your off-app opponent is merged as migration `0023`.
-- **Task:** review **Codex OG's CV-187 slice 2** at `codex-og/cv-187-slice-2-dispute` @ `caf15ee` (`Status: submitted`; release 242 files / 2,644 tests) on branch `codex-new/review-cv-187-slice-2`. Start it as soon as the review above is pushed.
+- **Done:** CV-187 slice 2 review — accepted with fixes and **merged** (`0843fa7`, 243 files / 2,678 tests).
+- **Task:** **build-18 compatibility audit of the assembled feature line** (`feature/squad-vs-squad` @ `0843fa7`), the
+  release gate before `main`. Per `docs/product/SQUAD_VS_SQUAD_BRIEF.md`'s additive rollout: for every contract, route
+  and response change since `main` (squad matches, item 10, consent, CV-187 slices 1–2, off-app opponent, generate-own-side),
+  prove build 18's client still parses every response it requests and every request it sends is still accepted with its
+  old meaning — e.g. old accept without a number, old lineup save without a side, old detail schema with new fields.
+  Fix breaks with tests; list anything unfixable as `Status: blocked — <question>`.
+- **Branch:** `codex-new/svs-build-18-compat` from `feature/squad-vs-squad`. No migration changes.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
