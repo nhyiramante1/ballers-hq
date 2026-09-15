@@ -16,7 +16,7 @@ const ratingSeams = vi.hoisted(() => ({
 }));
 
 const actionSeams = vi.hoisted(() => ({
-  buttons: [] as { label: string; checked?: boolean | 'mixed'; onPress?: (event: unknown) => void }[],
+  buttons: [] as { label: string; checked?: boolean | 'mixed'; tone?: string; onPress?: (event: unknown) => void }[],
 }));
 
 type BlockedPlayersSectionProps = {
@@ -123,6 +123,7 @@ vi.mock('@/components/ui/action-button', async (importOriginal) => {
       actionSeams.buttons.push({
         label: props.label,
         checked: props.accessibilityState?.checked,
+        tone: props.tone,
         onPress: props.onPress as ((event: unknown) => void) | undefined,
       });
       return actual.ActionButton(props);
@@ -263,8 +264,9 @@ describe('mobile screen composition', () => {
     expect(markup).toContain('Opponents&#x27; ratings count toward your player rating');
     expect(markup).toContain('When both squads share lineups');
     expect(actionSeams.buttons).toEqual(expect.arrayContaining([
-      expect.objectContaining({ label: '✓ Both squads', checked: true }),
-      expect.objectContaining({ label: 'Only ours', checked: false }),
+      // Owner, 2026-09-15: the selected default is the green box (primary), not a check mark.
+      expect.objectContaining({ label: 'Both squads', checked: true, tone: 'primary' }),
+      expect.objectContaining({ label: 'Only ours', checked: false, tone: 'secondary' }),
     ]));
     actionSeams.buttons.find((button) => button.label === 'Only ours')?.onPress?.(undefined);
     await vi.waitFor(() => {
