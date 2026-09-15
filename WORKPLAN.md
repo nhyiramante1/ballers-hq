@@ -51,11 +51,11 @@
 
 <!-- seat:codex-third -->
 ### Codex Third — `Status: ASSIGNED`
-- **Out of usage until the owner resets it.** The null-source refresh P1 moved to Codex OG — **do not start it**.
-- **On return:** (1) review Codex OG's CV-187 slice 3 at `codex-og/cv-187-slice-3-records` @ `4bad544` on branch
-  `codex-third/review-cv-187-slice-3`; (2) finish the mock vs server parity matrix on `codex-third/mock-server-parity-pass`
-  (squad, off-app and ordinary matches, every action), skipping the refresh P1; (3) review Codex New's off-app one-side
-  lineup when submitted. Start (1) as soon as your usage is back.
+- **Merged:** slice 3 review (accepted), mock vs server parity pass (accepted by Claude OG, `e40f224`).
+- **Task (in progress):** review Codex New's off-app one-side lineup (`codex-third/review-off-app-one-side`).
+- **Then:** add the **one-side generation** row to the parity matrix now that the null-source refresh fix is merged
+  (generate one side; the other stays empty on server and mock, both chairs). Branch
+  `codex-third/parity-one-side-generation` from `feature/squad-vs-squad`. Reviewer: Claude OG.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
