@@ -70,11 +70,13 @@
 
 <!-- seat:claude-og -->
 ### Claude OG — merge seat + screens (overnight)
-- Merges accepted work as it lands; merges screen/demo work after the full gate (owner decision 3).
-- **Doing:** merge the demo-world rebuild; formation depth proportions from the owner's reference (keeper and defenders
-  sit too high); the both/ours toggle shows the active choice in green; off-app opponent text formatting; Find a squad
-  shows popular public squads before searching; distinct crests for seeded squads; Regenerate with nobody in says so
-  instead of doing nothing; the "only ours then generate shows the flat green pitch" path.
+- **Merged to the feature line** @ `d85486c` (245 files / 2,706 tests): demo world rebuild; formation depths from the
+  owner's reference; both/ours choice with the active one green; "nobody from your squad is in yet" instead of a dead
+  generate; distinct seeded crests; typed opponent laid out like a squad; Find a squad shows popular squads.
+- **Corrected** Codex Third's slotting P1 on `claude-og/lineup-slots-correction` — Codex New re-reviewing.
+- Could not reproduce "only ours then generate shows the flat green pitch" on the rebuilt demo (stays one-sided);
+  it was likely the removed away-accepted seed. Owner to re-check in the morning.
+- Merges accepted work as it lands.
 <!-- /seat -->
 
 ## 2026-09-14 ⚙️ NEW WORKING RULES + DISPATCH — **the season has started; ship visible squad-vs-squad.** **Owner. Claude OG.**
