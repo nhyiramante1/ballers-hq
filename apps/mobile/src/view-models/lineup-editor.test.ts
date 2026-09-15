@@ -1,3 +1,4 @@
+import type { MatchPlayer } from '@campus-ball/shared/contract';
 import type { LineupAssignment } from '@campus-ball/shared/contract';
 import { lineupMarkerX, lineupMarkerY } from '@campus-ball/shared/lineup';
 import { projectedMarkerPoint } from './angled-pitch';
@@ -15,8 +16,7 @@ import {
   lineupTargetFromKey,
   lineupTargetKeyAt,
   normalizeLineupAssignments,
-  placeLineupPlayer,
-} from './lineup-editor';
+  placeLineupPlayer, initialAssignments } from './lineup-editor';
 
 describe('lineup drag geometry', () => {
   const rects = {
@@ -455,5 +455,25 @@ describe('lineupEditorState — the three mutations that got through', () => {
   it('draws no shirt while the finger is over a team section', () => {
     expect(ask({ hovered: { target: MID_A, insertionIndex: 0, surface: 'section' } }).dropPoint)
       .toBeNull();
+  });
+});
+
+/** Owner, 2026-09-15: after auto-balance in a squad match, Edit showed every player unassigned. */
+describe('initialAssignments', () => {
+  const row = (id: string, squadId: string, slot: { position: 'gk' | 'def' | 'mid' | 'fwd'; ordinal: number } | null, team: 'a' | 'b' | null = null) =>
+    ({ id, squadId, team, lineupSlot: slot, rsvp: 'in', isVerified: true, checkedInAt: null, source: 'app', userId: id }) as unknown as MatchPlayer;
+
+  it('keeps a complete side-owned lineup whose rows carry no team letter', () => {
+    const own = [row('h1', 'home', { position: 'gk', ordinal: 1 }), row('h2', 'home', { position: 'fwd', ordinal: 1 })];
+    expect(initialAssignments(own, ['a'], () => 'a').map((a) => [a.playerId, a.team])).toEqual([['h1', 'a'], ['h2', 'a']]);
+  });
+
+  it('from the away chair too', () => {
+    const own = [row('a1', 'away', { position: 'gk', ordinal: 1 }), row('a2', 'away', { position: 'def', ordinal: 1 })];
+    expect(initialAssignments(own, ['b'], () => 'b')).toHaveLength(2);
+  });
+
+  it('still starts empty when the lineup is incomplete', () => {
+    expect(initialAssignments([row('h1', 'home', { position: 'gk', ordinal: 1 }), row('h2', 'home', null)], ['a'], () => 'a')).toEqual([]);
   });
 });

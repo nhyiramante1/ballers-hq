@@ -28,6 +28,7 @@ import {
   lineupDropPlacement,
   lineupInsertionAnchorPlayerId,
   editorDropSlot,
+  initialAssignments,
   lineupEditorState,
   lineupTargetKey,
   lineupTargetKeyAt,
@@ -50,14 +51,6 @@ type HoveredPlacement = {
   target: Target;
   insertionIndex: number;
 };
-
-function initialAssignments(players: MatchPlayer[]): LineupAssignment[] {
-  const eligible = players.filter(countsAsConfirmed);
-  const existing = eligible.flatMap((player) => player.team && player.lineupSlot
-    ? [{ playerId: player.id, team: player.team, slot: player.lineupSlot }]
-    : []);
-  return existing.length === eligible.length ? normalizeLineupAssignments(existing) : [];
-}
 
 function previewPlayers(players: MatchPlayer[], assignments: LineupAssignment[]): MatchPlayer[] {
   const byPlayer = new Map(assignments.map((assignment) => [assignment.playerId, assignment]));
@@ -187,7 +180,15 @@ export default function LineupEditorScreen() {
   useEffect(() => () => webDragCleanup.current?.(), []);
 
   useEffect(() => {
-    if (match && assignments === null) setAssignments(initialAssignments(match.players));
+    if (match && assignments === null) {
+      const sides = editableTeams(match, viewerId);
+      const side = match.awaySquad ? (sides[0] ?? 'a') : null;
+      setAssignments(initialAssignments(
+        side === null ? match.players : editablePlayers(match, viewerId),
+        sides,
+        (player) => side === null ? player.team : side,
+      ));
+    }
     if (match && teamColours === null) setTeamColours(match.lineup.teamColours);
   }, [assignments, match, teamColours]);
 
@@ -707,7 +708,10 @@ export default function LineupEditorScreen() {
                 { borderColor: TEAM_COLOUR_STYLE[teamColours[team]].border },
               ]}>
               <TeamSummaryHeading
-                label={TEAM_COLOUR_STYLE[teamColours[team]].label}
+                label={angled && match.awaySquad
+                  ? (viewedSquadId(match, viewerId) === match.squad.id ? match.squad.name : match.awaySquad.name)
+                  : TEAM_COLOUR_STYLE[teamColours[team]].label}
+                isSquadName={angled && match.awaySquad !== null && match.awaySquad !== undefined}
                 playerCount={teamCounts[team === 'a' ? 0 : 1] ?? 0}
                 average={strength?.[team].average ?? null}
                 jerseyColour={TEAM_COLOUR_STYLE[teamColours[team]].jersey}
@@ -784,7 +788,8 @@ export default function LineupEditorScreen() {
       )}
 
       {builderNotice && <ThemedText type="small" themeColor="warning">{builderNotice}</ThemedText>}
-      {complete && !balanced && <ThemedText type="small" themeColor="warning">Move players until the teams differ by no more than one.</ThemedText>}
+      {/* Balance is an ordinary-match rule; one squad's side has nothing to balance against (owner, 2026-09-15). */}
+      {complete && !balanced && !angled && <ThemedText type="small" themeColor="warning">Move players until the teams differ by no more than one.</ThemedText>}
       {/*
         **CV-173 moved this line up beside the averages; it is deliberately not duplicated here.**
 
