@@ -1425,7 +1425,7 @@ export function createMockApi(
         viewer: { isHost: true, rsvp: "in", canCheckIn: false, hasCheckedIn: false, canRate: false, hasRatedTeammates: false, attendance: "unknown", ratingsGiven: [] },
       };
       state.matches.push(match);
-      return copy(match);
+      return copy(updated(match));
     },
 
     async createSquadMatch(input) {
