@@ -82,7 +82,8 @@ describe("assignLineupSide", () => {
   });
 });
 
-describe("ordinary match reachability at the existing create contract", () => {
+// Large rosters take about a second alone and several under full-suite load; they assert correctness, not speed.
+describe("ordinary match reachability at the existing create contract", { timeout: 30_000 }, () => {
   it("can generate a 34-player ordinary lineup when maxPlayers permits 40", () => {
     const roster = Array.from({ length: 34 }, (_, index) =>
       player(`ordinary-${index.toString().padStart(2, "0")}`, 80, index % 4 === 0 ? ["gk"] : []));
