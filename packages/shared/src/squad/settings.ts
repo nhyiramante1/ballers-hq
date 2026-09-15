@@ -139,7 +139,7 @@ export function projectSquadLineupPlayers<T extends {
   });
 }
 
-/** Automatic work owns both sides, but may replace only generated sides. */
+/** Automatic refresh replaces generated sides, preserves manual sides, and leaves unstarted sides empty. */
 export function mergeAutomaticSquadAssignments(args: {
   canonical: readonly LineupAssignment[];
   generated: readonly LineupAssignment[];
@@ -149,8 +149,9 @@ export function mergeAutomaticSquadAssignments(args: {
 }): LineupAssignment[] {
   const result: LineupAssignment[] = [];
   for (const team of ["a", "b"] as const) {
-    const manual = (team === "a" ? args.homeSource : args.awaySource) === "manual";
-    const source = manual ? args.canonical : args.generated;
+    const lineupSource = team === "a" ? args.homeSource : args.awaySource;
+    const source = lineupSource === "manual" ? args.canonical
+      : lineupSource === "generated" ? args.generated : [];
     result.push(...source.filter(row => row.team === team && args.eligibleTeams.get(row.playerId) === team)
       .map(row => ({ ...row, slot: { ...row.slot } })));
   }

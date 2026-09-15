@@ -1089,14 +1089,14 @@ export function createMockApi(
       }
     }
     const result = recompute(match, state.players, state.squads, state.currentUserId, state.now, state.ratings, state.ratingsRevealedAt);
-    if (generateOnLock) return storeLineup(result, automaticLineup(result), true);
+    if (generateOnLock) return storeLineup(result, automaticLineup(result, true), true);
     if (
       result.lockedAt === null &&
       result.lineup.generatedAt !== null &&
       (result.squadMatchSettings ? automaticallyStale(result) : result.lineup.generated && result.lineup.isStale)
     ) {
       const assignments = automaticLineup(result);
-      return storeLineup(match, assignments, true);
+      return storeLineup(match, assignments, true, undefined, undefined, true);
     }
     const index = state.matches.findIndex((candidate) => candidate.id === match.id);
     state.matches[index] = { ...result, awaySquad: match.awaySquad };
@@ -1188,6 +1188,7 @@ export function createMockApi(
     generated: boolean,
     teamColours?: SaveLineupInput["teamColours"],
     sideSquadId?: string,
+    preserveUnstartedSources = false,
   ): MatchDetail {
     const byPlayer = new Map(assignments.map((assignment) => [assignment.playerId, assignment]));
     for (const player of match.players) {
@@ -1206,9 +1207,11 @@ export function createMockApi(
       teamColours: teamColours ?? match.lineup.teamColours,
       ...(match.squadMatchSettings ? { sideSources: {
         home: sideSquadId === match.awaySquad?.id ? match.lineup.sideSources?.home ?? null
+          : generated && preserveUnstartedSources && match.lineup.sideSources?.home == null ? null
           : generated && sideSquadId === undefined && match.lineup.sideSources?.home === "manual"
             ? "manual" as const : generated ? "generated" as const : "manual" as const,
         away: sideSquadId === match.squad.id ? match.lineup.sideSources?.away ?? null
+          : generated && preserveUnstartedSources && match.lineup.sideSources?.away == null ? null
           : generated && sideSquadId === undefined && match.lineup.sideSources?.away === "manual"
             ? "manual" as const : generated ? "generated" as const : "manual" as const,
       } } : {}),
@@ -1218,12 +1221,12 @@ export function createMockApi(
 
   function automaticallyStale(match: MatchDetail): boolean {
     const owned = match.players.filter(player => (player.squadId === match.squad.id
-      ? match.lineup.sideSources?.home : match.lineup.sideSources?.away) !== "manual");
+      ? match.lineup.sideSources?.home : match.lineup.sideSources?.away) === "generated");
     return lineupRosterIsStale(owned.filter(countsAsConfirmed).map(player => player.id),
       owned.filter(player => player.team && player.lineupSlot).map(player => player.id));
   }
 
-  function automaticLineup(match: MatchDetail): SaveLineupInput["assignments"] {
+  function automaticLineup(match: MatchDetail, includeUnstarted = false): SaveLineupInput["assignments"] {
     const generated = generatedLineup(match);
     if (!match.squadMatchSettings) return generated;
     return mergeAutomaticSquadAssignments({ generated,
@@ -1232,7 +1235,10 @@ export function createMockApi(
       }] : []),
       eligibleTeams: new Map(eligibleLineupPlayers(match).map(player => [player.id,
         player.squadId === match.squad.id ? "a" as const : "b" as const])),
-      homeSource: match.lineup.sideSources?.home ?? null, awaySource: match.lineup.sideSources?.away ?? null,
+      homeSource: includeUnstarted && match.lineup.sideSources?.home == null
+        ? "generated" : match.lineup.sideSources?.home ?? null,
+      awaySource: includeUnstarted && match.lineup.sideSources?.away == null
+        ? "generated" : match.lineup.sideSources?.away ?? null,
     });
   }
 

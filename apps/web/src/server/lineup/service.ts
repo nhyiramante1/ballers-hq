@@ -166,6 +166,7 @@ async function storeAssignments(
   generated: boolean,
   teamColours?: SaveLineupInput["teamColours"],
   sideSquadId?: string,
+  preserveUnstartedSources = false,
 ): Promise<number> {
   const scope = sideSquadId === undefined ? eq(matchPlayers.matchId, match.id)
     : and(eq(matchPlayers.matchId, match.id), eq(matchPlayers.squadId, sideSquadId));
@@ -198,9 +199,11 @@ async function storeAssignments(
     lineupUpdatedAt: now,
     ...(match.homeMinPlayers !== null ? {
       homeLineupSource: sideSquadId === match.awaySquadId ? match.homeLineupSource
+        : generated && preserveUnstartedSources && match.homeLineupSource === null ? null
         : generated && sideSquadId === undefined && match.homeLineupSource === "manual"
           ? "manual" as const : generated ? "generated" as const : "manual" as const,
       awayLineupSource: sideSquadId === match.squadId ? match.awayLineupSource
+        : generated && preserveUnstartedSources && match.awayLineupSource === null ? null
         : generated && sideSquadId === undefined && match.awayLineupSource === "manual"
           ? "manual" as const : generated ? "generated" as const : "manual" as const,
     } : {}),
@@ -237,11 +240,12 @@ export async function generateAutomaticLineupOnLock(
   const eligible = rows.filter((row) => countsAsConfirmed(row.player));
   const { assignments, fixedTeams } = generatedAssignments(match, eligible);
   assertCompleteAssignments(eligible.map((row) => row.player.id), assignments, fixedTeams);
-  return storeAssignments(tx, match, automaticAssignments(match, eligible, assignments, fixedTeams), now, true);
+  return storeAssignments(tx, match, automaticAssignments(match, eligible, assignments, fixedTeams, true), now, true);
 }
 
 function automaticAssignments(match: MatchRow, rows: RosterRows, generated: LineupAssignment[],
   fixedTeams: Map<string, "a" | "b"> | null,
+  includeUnstarted = false,
 ): LineupAssignment[] {
   if (match.homeMinPlayers === null || fixedTeams === null) return generated;
   const canonical: LineupAssignment[] = rows.flatMap(({ player }) =>
@@ -250,7 +254,8 @@ function automaticAssignments(match: MatchRow, rows: RosterRows, generated: Line
       slot: { position: player.lineupPosition, ordinal: player.lineupOrdinal },
     }] : []);
   return mergeAutomaticSquadAssignments({ canonical, generated, eligibleTeams: fixedTeams,
-    homeSource: match.homeLineupSource, awaySource: match.awayLineupSource });
+    homeSource: includeUnstarted && match.homeLineupSource === null ? "generated" : match.homeLineupSource,
+    awaySource: includeUnstarted && match.awayLineupSource === null ? "generated" : match.awayLineupSource });
 }
 
 /**
@@ -285,8 +290,8 @@ export async function refreshProvisionalAutomaticLineup(
   const rows = await roster(tx, match.id);
   const eligible = rows.filter((row) => countsAsConfirmed(row.player));
   const automaticallyOwned = (row: RosterRows[number]) => match.homeMinPlayers === null ||
-    (row.player.squadId === match.squadId ? match.homeLineupSource !== "manual"
-      : row.player.squadId === match.awaySquadId && match.awayLineupSource !== "manual");
+    (row.player.squadId === match.squadId ? match.homeLineupSource === "generated"
+      : row.player.squadId === match.awaySquadId && match.awayLineupSource === "generated");
   const assignedIds = rows.filter(automaticallyOwned).flatMap((row) =>
     row.player.team && row.player.lineupPosition && row.player.lineupOrdinal !== null
       ? [row.player.id]
@@ -295,7 +300,8 @@ export async function refreshProvisionalAutomaticLineup(
 
   const { assignments, fixedTeams } = generatedAssignments(match, eligible);
   assertCompleteAssignments(eligible.map((row) => row.player.id), assignments, fixedTeams);
-  return storeAssignments(tx, match, automaticAssignments(match, eligible, assignments, fixedTeams), now, true);
+  return storeAssignments(tx, match, automaticAssignments(match, eligible, assignments, fixedTeams), now, true,
+    undefined, undefined, true);
 }
 
 async function lockedMatch(tx: DbLike, matchId: string): Promise<MatchRow> {
@@ -314,7 +320,7 @@ export async function generateLineup(
     const now = args.now ?? new Date();
     const sideSquadId = match.homeMinPlayers === null
       ? undefined
-      : (await lineupContext(tx, match, args.hostId, "read", undefined, now)).viewerSquadId ?? undefined;
+      : (await lineupContext(tx, match, args.hostId, "write", undefined, now)).viewerSquadId ?? undefined;
     if (match.homeMinPlayers !== null && sideSquadId === undefined) {
       throw new ApiError("forbidden", "Choose the squad side you represent");
     }

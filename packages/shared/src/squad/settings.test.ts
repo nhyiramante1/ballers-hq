@@ -171,9 +171,15 @@ describe("per-side automatic/manual provenance", () => {
     expect(mergeAutomaticSquadAssignments({ canonical, generated, eligibleTeams: eligible, homeSource: "manual", awaySource: "manual" }))
       .toEqual([canonical[1]]);
   });
-  it("generates both unowned sides without changing source inputs", () => {
+  it("leaves unstarted sides empty without changing source inputs", () => {
     expect(mergeAutomaticSquadAssignments({ canonical, generated, eligibleTeams, homeSource: null, awaySource: null }))
-      .toEqual([generated[1], generated[0], generated[2]]);
+      .toEqual([]);
     expect(canonical[0]?.slot.position).toBe("fwd");
+  });
+  it("refreshes the generated side while leaving the other unstarted", () => {
+    expect(mergeAutomaticSquadAssignments({ canonical, generated, eligibleTeams,
+      homeSource: null, awaySource: "generated" })).toEqual([generated[1], generated[2]]);
+    expect(mergeAutomaticSquadAssignments({ canonical, generated, eligibleTeams,
+      homeSource: "generated", awaySource: null })).toEqual([generated[0]]);
   });
 });
