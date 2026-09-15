@@ -68,9 +68,17 @@ export default function SquadsScreen() {
 
   const loadMine = useCallback(async () => {
     try {
-      const [squads, waiting] = await Promise.all([api.listMySquads(), api.listMyInvitations()]);
-      setMine(orderMySquads(squads));
+      const [squads, waiting, popular] = await Promise.all([
+        api.listMySquads(),
+        api.listMyInvitations(),
+        // Owner, 2026-09-15: "when I hit find a squad the popular public squads should display".
+        // Shown before any search; a search replaces them. A failure here must not hide your squads.
+        api.popularSquads().catch(() => []),
+      ]);
+      const ordered = orderMySquads(squads);
+      setMine(ordered);
       setInvitations(waiting);
+      setResults((current) => current.length === 0 ? markJoined(popular, ordered) : current);
     } catch (caught) {
       setError(caught instanceof ApiClientError ? caught.message : 'Could not load your squads.');
     }
@@ -358,6 +366,9 @@ export default function SquadsScreen() {
           screen. Gated on `searchedTerm` rather than on the field's contents, and it quotes the
           term that was actually sent, so it cannot report a miss for something half-typed.
         */}
+        {searchedTerm === null && results.length > 0 && (
+          <ThemedText type="caption" themeColor="textSecondary">POPULAR SQUADS</ThemedText>
+        )}
         {!searching && searchedTerm !== null && results.length === 0 && (
           <ThemedText type="small" themeColor="textSecondary">
             No squads found for “{searchedTerm}”.

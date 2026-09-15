@@ -67,8 +67,8 @@ describe('ownHalfAcrossPitch', () => {
    */
   it('spreads the four formation lines across the whole pitch', () => {
     const lines = [93, 82, 69, 56.5].map((y) => ownHalfAcrossPitch(y));
-    const span = FORMATION_NEAR - FORMATION_FAR;
-    expect(lines).toEqual([86, 64, 38, 13].map((y) => FORMATION_FAR + (y / 100) * span));
+    // Keeper, back line, midfield and striker at the owner's reference depths.
+    expect(lines).toEqual([90, 71, 48, 12]);
     const projected = lines.map((y) => angledPoint({ xPercent: 50, yPercent: y }).yPercent);
     for (let index = 1; index < projected.length; index += 1) {
       expect(projected[index - 1]! - projected[index]!).toBeGreaterThan(12);
