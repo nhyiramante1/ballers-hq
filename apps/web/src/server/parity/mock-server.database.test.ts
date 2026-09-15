@@ -29,10 +29,14 @@ import { submitRating } from "../rating/service";
 import { listMySquads, searchSquads } from "../squad/membership";
 import { setRsvp, dropHostAndTransfer } from "../match/rsvp";
 import { addPlayer } from "../match/add-player";
+import { removePlayer } from "../match/remove-player";
 import { checkIn } from "../match/check-in";
+import { vouchAttendance } from "../match/attendance";
 import { tapInAsGuest, getPublicMatch, approveGuest, rejectGuest } from "../match/guest";
 import { generateLineup, saveLineup } from "../lineup/service";
+import { updateAccountLineupView, updateMatchLineupView } from "../lineup/preferences";
 import { disputeMatchResult, reportMatchResult, withdrawMatchResultDispute } from "../match/result";
+import { cancelMatch } from "../qstash/service";
 import * as matchRepository from "../match/repository";
 
 const NOW = new Date("2026-09-11T18:00:00.000Z");
@@ -157,6 +161,9 @@ describe("mock/server parity probe for historically divergent operations", () =>
       onboardingVersion: player.onboardingVersion,
       visibility: player.visibility,
       ogBadgeRevealedAt: player.ogBadgeRevealedAt ? new Date(player.ogBadgeRevealedAt) : null,
+      lineupViewMode: player.lineupViewMode ?? "both",
+      lineupViewRevision: player.lineupViewRevision ?? 0,
+      allowCrossSquadRatings: player.allowCrossSquadRatings ?? false,
     })));
     await harness.db.insert(squads).values(state.squads.map((squad) => ({
       id: squad.id,
@@ -209,6 +216,12 @@ describe("mock/server parity probe for historically divergent operations", () =>
       status: match.status,
       teamMode: match.teamMode,
       notes: match.notes,
+      opponentName: match.opponentName ?? null,
+      homeMinPlayers: match.squadMatchSettings?.homeMinPlayers ?? null,
+      awayMinPlayers: match.squadMatchSettings?.awayMinPlayers ?? null,
+      homeSharesLineup: match.squadMatchSettings?.homeSharesLineup ?? null,
+      awaySharesLineup: match.squadMatchSettings?.awaySharesLineup ?? null,
+      squadSettingsRevision: match.squadMatchSettings?.revision ?? 0,
       lockedAt: match.lockedAt ? new Date(match.lockedAt) : null,
       cancelledAt: match.status === "cancelled" ? NOW : null,
       ratingsRevealAt: new Date(NOW.getTime() + 60 * 60_000),
@@ -239,6 +252,262 @@ describe("mock/server parity probe for historically divergent operations", () =>
       })));
     }
   }
+
+  function createdProjection(detail: MatchDetail) {
+    return {
+      status: detail.status,
+      squad: detail.squad,
+      awaySquad: detail.awaySquad ?? null,
+      settings: detail.squadMatchSettings ?? null,
+      response: detail.opponentResponse ?? null,
+      hostId: detail.hostId,
+      venue: detail.venue,
+      kickoffAt: detail.kickoffAt,
+      durationMin: detail.durationMin,
+      minPlayers: detail.minPlayers,
+      maxPlayers: detail.maxPlayers,
+      teamMode: detail.teamMode,
+      notes: detail.notes,
+      opponentName: detail.opponentName ?? null,
+      // The review fixture's in-memory player histories are not persisted as
+      // historical match rows by seedServer, so expectedTurnout describes two
+      // deliberately different prior worlds. Compare the creation-owned counts.
+      counts: {
+        confirmed: detail.counts.confirmed,
+        guestsPending: detail.counts.guestsPending,
+        checkedIn: detail.counts.checkedIn,
+      },
+      lineup: detail.lineup,
+      players: detail.players.map(player => ({
+        userId: player.userId, displayName: player.displayName, squadId: player.squadId ?? null,
+        rsvp: player.rsvp, source: player.source, isVerified: player.isVerified,
+        team: player.team, lineupSlot: player.lineupSlot,
+      })),
+      roles: detail.roles,
+      viewer: detail.viewer,
+    };
+  }
+
+  it.each(["ordinary", "off-app", "squad"] as const)("creates a %s match with the same initial projection", async kind => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    const state = createReviewFixtureState(NOW);
+    const oldMatch = fillingMatch(state);
+    const home = first(state.squads.filter(squad => squad.id === oldMatch.squad.id), "home squad");
+    const away = first(state.squads.filter(squad => squad.id !== home.id), "away squad");
+    away.visibility = "public";
+    state.currentUserId = oldMatch.hostId;
+    await seedServer(state, oldMatch);
+    await harness.db.delete(matches).where(eq(matches.id, oldMatch.id));
+    state.matches = [];
+    const mock = createMockApi(state);
+    const service = createMatchService(harness.db);
+    const common = {
+      venueId: oldMatch.venue.id,
+      kickoffAt: new Date(NOW.getTime() + 3 * 60 * 60_000).toISOString(),
+      durationMin: 90,
+      maxPlayers: 18,
+      teamMode: "none" as const,
+      requiredRoles: ["ball" as const],
+      notes: "Parity creation",
+    };
+    const [mockDetail, serverDetail] = kind === "squad"
+      ? await Promise.all([
+        mock.createSquadMatch({ ...common, homeSquadId: home.id, awaySquadId: away.id,
+          homeMinPlayers: 6, shareLineupWithOpponent: false }),
+        service.createSquadMatch({ ...common, homeSquadId: home.id, awaySquadId: away.id,
+          homeMinPlayers: 6, shareLineupWithOpponent: false }, state.currentUserId),
+      ])
+      : await Promise.all([
+        mock.createMatch({ ...common, squadId: home.id, minPlayers: 10,
+          opponentName: kind === "off-app" ? "Alumni XI" : null }),
+        service.create({ ...common, squadId: home.id, minPlayers: 10,
+          opponentName: kind === "off-app" ? "Alumni XI" : null }, state.currentUserId),
+      ]);
+    expect(createdProjection(mockDetail)).toEqual(createdProjection(serverDetail));
+  });
+
+  it.each(["accept", "decline"] as const)("applies a successful squad invitation %s with the same projection", async action => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    const state = createReviewFixtureState(NOW);
+    const match = fillingMatch(state);
+    const home = first(state.squads.filter(squad => squad.id === match.squad.id), "home squad");
+    const away = first(state.squads.filter(squad => squad.id !== home.id), "away squad");
+    const controller = first(state.players.filter(player => player.id !== match.hostId), "away controller");
+    home.memberIds = home.memberIds.filter(id => id !== controller.id);
+    if (!away.memberIds.includes(controller.id)) away.memberIds.push(controller.id);
+    away.memberRoles = { ...away.memberRoles, [controller.id]: "manager" };
+    state.currentUserId = controller.id;
+    match.awaySquad = { id: away.id, name: away.name, timezone: away.timezone, crest: away.crest };
+    match.squadMatchSettings = {
+      homeMinPlayers: 2, awayMinPlayers: null, homeConfirmed: 0, awayConfirmed: 0,
+      homeSharesLineup: true, awaySharesLineup: true, revision: 0,
+    };
+    match.opponentResponse = { status: "pending", respondedAt: null };
+    match.minPlayers = 2;
+    match.maxPlayers = 12;
+    match.kickoffAt = new Date(NOW.getTime() + 3 * 60 * 60_000).toISOString();
+    await seedServer(state, match);
+    const mock = createMockApi(state);
+    const server = createMatchService(harness.db);
+    const mockDetail = action === "accept"
+      ? await mock.acceptSquadMatch(match.id, { awayMinPlayers: 2, shareLineupWithOpponent: false })
+      : await mock.declineSquadMatch(match.id);
+    const serverDetail = action === "accept"
+      ? await server.acceptSquadMatch(match.id, controller.id, { awayMinPlayers: 2, shareLineupWithOpponent: false })
+      : await server.declineSquadMatch(match.id, controller.id);
+    expect({
+      status: mockDetail.status,
+      response: mockDetail.opponentResponse,
+      settings: mockDetail.squadMatchSettings,
+      minPlayers: mockDetail.minPlayers,
+      viewer: mockDetail.viewer,
+    }).toEqual({
+      status: serverDetail.status,
+      response: serverDetail.opponentResponse,
+      settings: serverDetail.squadMatchSettings,
+      minPlayers: serverDetail.minPlayers,
+      viewer: serverDetail.viewer,
+    });
+  });
+
+  it.each(["ordinary", "off-app"] as const)("keeps %s host actions aligned across role, player, and cancellation writes", async kind => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    const state = createReviewFixtureState(NOW);
+    const match = fillingMatch(state);
+    match.awaySquad = null;
+    match.opponentResponse = null;
+    match.squadMatchSettings = null;
+    match.opponentName = kind === "off-app" ? "Alumni XI" : null;
+    match.players = match.players.map(player => ({ ...player, squadId: null }));
+    match.roles = [{ kind: "ball", isRequired: false, claimedBy: null }];
+    state.currentUserId = match.hostId;
+    await seedServer(state, match);
+    await harness.db.insert(matchRoles).values({ matchId: match.id, kind: "ball", claimedBy: null, claimedAt: null });
+    const mock = createMockApi(state);
+    const server = createMatchService(harness.db);
+
+    let mockDetail = await mock.claimRole(match.id, { kind: "ball" });
+    let serverDetail = await server.claimRole(match.id, { kind: "ball" }, state.currentUserId);
+    expect(mockDetail.roles).toEqual(serverDetail.roles);
+    mockDetail = await mock.releaseRole(match.id, { kind: "ball" });
+    serverDetail = await server.releaseRole(match.id, { kind: "ball" }, state.currentUserId);
+    expect(mockDetail.roles).toEqual(serverDetail.roles);
+
+    mockDetail = await mock.addPlayer(match.id, { name: "Parity guest" });
+    await addPlayer(harness.db, { matchId: match.id, hostId: state.currentUserId, name: "Parity guest", now: NOW });
+    serverDetail = await server.get(match.id, state.currentUserId);
+    const mockGuest = first(mockDetail.players.filter(player => player.displayName === "Parity guest"), "mock guest");
+    const serverGuest = first(serverDetail.players.filter(player => player.displayName === "Parity guest"), "server guest");
+    expect({ ...mockGuest, id: null, rsvpAt: null }).toEqual({ ...serverGuest, id: null, rsvpAt: null });
+    mockDetail = await mock.removePlayer(match.id, mockGuest.id);
+    await removePlayer(harness.db, { matchId: match.id, playerId: serverGuest.id, hostId: state.currentUserId, now: NOW });
+    serverDetail = await server.get(match.id, state.currentUserId);
+    expect(mockDetail.players.some(player => player.displayName === "Parity guest")).toBe(false);
+    expect(serverDetail.players.some(player => player.displayName === "Parity guest")).toBe(false);
+
+    mockDetail = await mock.cancelMatch(match.id);
+    await cancelMatch(harness.db, null, { matchId: match.id, hostId: state.currentUserId, now: NOW });
+    serverDetail = await server.get(match.id, state.currentUserId);
+    expect({ status: mockDetail.status, viewer: mockDetail.viewer }).toEqual({
+      status: serverDetail.status,
+      viewer: serverDetail.viewer,
+    });
+  });
+
+  it.each(["home", "away"] as const)("keeps accepted squad cancellation aligned from the %s chair", async side => {
+    const { state, match, home, away } = squadWorld();
+    const actorId = side === "home" ? match.hostId : away.createdBy;
+    if (side === "away") {
+      home.memberIds = home.memberIds.filter(id => id !== actorId);
+      if (!away.memberIds.includes(actorId)) away.memberIds.push(actorId);
+      away.memberRoles = { ...away.memberRoles, [actorId]: "owner" };
+    }
+    state.currentUserId = actorId;
+    await seedServer(state, match);
+    const mock = createMockApi(state);
+    const actingSquadId = side === "home" ? home.id : away.id;
+    const mockDetail = await mock.cancelMatch(match.id, { actingSquadId });
+    await cancelMatch(harness.db, null, { matchId: match.id, hostId: actorId, actingSquadId, now: NOW });
+    const serverDetail = await createMatchService(harness.db).get(match.id, actorId, actingSquadId);
+    expect({ status: mockDetail.status, response: mockDetail.opponentResponse }).toEqual({
+      status: serverDetail.status,
+      response: serverDetail.opponentResponse,
+    });
+  });
+
+  it.each(["ordinary", "off-app", "squad"] as const)("keeps %s attendance vouch outcomes aligned", async kind => {
+    const world = kind === "squad"
+      ? squadWorld(true)
+      : (() => {
+        const state = createReviewFixtureState(NOW);
+        return { state, match: completedMatch(state) };
+      })();
+    const { state, match } = world;
+    match.status = "completed";
+    delete state.ratingsRevealedAt[match.id];
+    if (kind !== "squad") {
+      match.awaySquad = null;
+      match.opponentResponse = null;
+      match.squadMatchSettings = null;
+      match.opponentName = kind === "off-app" ? "Alumni XI" : null;
+      match.players = match.players.map(player => ({ ...player, squadId: null }));
+    }
+    state.matches = [match];
+    state.currentUserId = match.hostId;
+    const subject = first(match.players.filter(player => player.userId !== match.hostId), "vouch subject");
+    subject.attendance = "no_show";
+    await seedServer(state, match);
+    const mockDetail = await createMockApi(state).vouchForPlayer(match.id, subject.id);
+    expect(await vouchAttendance(harness.db, {
+      matchId: match.id, playerId: subject.id, reporterId: match.hostId, now: NOW,
+    })).toBe("vouch");
+    const serverDetail = await createMatchService(harness.db).get(match.id, match.hostId);
+    expect(mockDetail.players.find(player => player.id === subject.id)?.attendance).toBe("present");
+    expect(serverDetail.players.find(player => player.id === subject.id)?.attendance).toBe("present");
+  });
+
+  it("keeps account and per-match lineup view writes in squad-match parity", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    const state = createReviewFixtureState(NOW);
+    const match = fillingMatch(state);
+    const home = first(state.squads.filter(squad => squad.id === match.squad.id), "home squad");
+    const away = first(state.squads.filter(squad => squad.id !== home.id), "away squad");
+    state.currentUserId = match.hostId;
+    home.memberRoles = { ...home.memberRoles, [match.hostId]: "owner" };
+    match.awaySquad = { id: away.id, name: away.name, timezone: away.timezone, crest: away.crest };
+    match.opponentResponse = { status: "accepted", respondedAt: NOW.toISOString() };
+    match.squadMatchSettings = {
+      homeMinPlayers: 2, awayMinPlayers: 2, homeConfirmed: 0, awayConfirmed: 0,
+      homeSharesLineup: true, awaySharesLineup: true, revision: 0,
+    };
+    match.minPlayers = 4;
+    match.maxPlayers = 12;
+    await seedServer(state, match);
+    const mock = createMockApi(state);
+    const server = createMatchService(harness.db);
+
+    const mockProfile = await mock.updateAccountLineupView({ mode: "ours", expectedPreferenceRevision: 0 });
+    const serverRevision = await updateAccountLineupView(harness.db, state.currentUserId,
+      { mode: "ours", expectedPreferenceRevision: 0 });
+    const serverProfile = await createPlayerService(harness.db).getMine(state.currentUserId);
+    expect({ mode: mockProfile.lineupViewMode, revision: mockProfile.lineupViewRevision }).toEqual({
+      mode: serverProfile.lineupViewMode,
+      revision: serverRevision,
+    });
+
+    const input = { sideSquadId: home.id, mode: "both" as const, expectedPreferenceRevision: 1 };
+    const mockDetail = await mock.updateMatchLineupView(match.id, input);
+    expect(await updateMatchLineupView(harness.db, state.currentUserId, match.id, input)).toBe(2);
+    const serverDetail = await server.get(match.id, state.currentUserId, home.id);
+    expect({ preference: mockDetail.lineup.preference, viewer: mockDetail.viewer }).toEqual({
+      preference: serverDetail.lineup.preference,
+      viewer: serverDetail.viewer,
+    });
+  });
 
   it.each(["home", "away"] as const)("Slice 3: %s suspension closes every touched ingress/decision write", async (side) => {
     for (const operation of ["rsvp", "add", "tap", "approve", "reject", "transfer", "rate"] as const) {
