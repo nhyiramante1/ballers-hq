@@ -8,6 +8,8 @@ import {
   angledPoint,
   FAR_EDGE_SCALE,
   FAR_EDGE_WIDTH,
+  FORMATION_FAR,
+  FORMATION_NEAR,
   ownHalfAcrossPitch,
   projectedMarkerPoint,
 } from './angled-pitch';
@@ -35,8 +37,13 @@ describe('angledPoint', () => {
    * is the whole thing this view exists to avoid.
    */
   it('gives the near half more of the image than the far half', () => {
+    // The halfway line is drawn above the image's middle: 0 → middle is the far half. This asserted
+    // the opposite until 2026-09-15, which is how a far-stretched pitch passed (owner: "looks off").
     const middle = angledPoint({ xPercent: 50, yPercent: 50 }).yPercent;
-    expect(middle).toBeGreaterThan(50);
+    expect(middle).toBeLessThan(50);
+    const farBox = angledPoint({ xPercent: 50, yPercent: 16 }).yPercent;
+    const nearBox = 100 - angledPoint({ xPercent: 50, yPercent: 84 }).yPercent;
+    expect(nearBox).toBeGreaterThan(farBox);
   });
 
   it('never leaves the pitch, whatever it is given', () => {
@@ -50,8 +57,8 @@ describe('angledPoint', () => {
 
 describe('ownHalfAcrossPitch', () => {
   it('keeps the halfway line and the goal line where they are', () => {
-    expect(ownHalfAcrossPitch(50)).toBe(0);
-    expect(ownHalfAcrossPitch(100)).toBe(100);
+    expect(ownHalfAcrossPitch(50)).toBe(FORMATION_FAR);
+    expect(ownHalfAcrossPitch(100)).toBe(FORMATION_NEAR);
   });
 
   /**
@@ -60,7 +67,8 @@ describe('ownHalfAcrossPitch', () => {
    */
   it('spreads the four formation lines across the whole pitch', () => {
     const lines = [93, 82, 69, 56.5].map((y) => ownHalfAcrossPitch(y));
-    expect(lines).toEqual([86, 64, 38, 13]);
+    const span = FORMATION_NEAR - FORMATION_FAR;
+    expect(lines).toEqual([86, 64, 38, 13].map((y) => FORMATION_FAR + (y / 100) * span));
     const projected = lines.map((y) => angledPoint({ xPercent: 50, yPercent: y }).yPercent);
     for (let index = 1; index < projected.length; index += 1) {
       expect(projected[index - 1]! - projected[index]!).toBeGreaterThan(12);
@@ -68,8 +76,8 @@ describe('ownHalfAcrossPitch', () => {
   });
 
   it('clamps rather than reflecting a value from the other half', () => {
-    expect(ownHalfAcrossPitch(20)).toBe(0);
-    expect(ownHalfAcrossPitch(140)).toBe(100);
+    expect(ownHalfAcrossPitch(20)).toBe(FORMATION_FAR);
+    expect(ownHalfAcrossPitch(140)).toBe(FORMATION_NEAR);
   });
 });
 
@@ -122,7 +130,7 @@ describe('both sides are seen from their own goal', () => {
    */
   it('does not collapse team B to the far edge', () => {
     for (const y of [7, 18, 31, 43.5]) {
-      expect(ownHalfAcrossPitch(y, 'b')).toBeGreaterThan(0);
+      expect(ownHalfAcrossPitch(y, 'b')).toBeGreaterThan(FORMATION_FAR);
     }
   });
 

@@ -65,7 +65,8 @@ function Stripe({ stripe, colour }: { stripe: DrawnStripe; colour: string }) {
 function Segment({ segment }: { segment: DrawnSegment }) {
   const dx = segment.x2 - segment.x1;
   const dy = segment.y2 - segment.y1;
-  const length = Math.hypot(dx, dy);
+  // A hair longer than the chord, so the circle's short segments meet instead of reading dashed.
+  const length = Math.hypot(dx, dy) + 1;
   return (
     <View
       style={[
