@@ -32,16 +32,14 @@
 
 <!-- seat:codex-new -->
 ### Codex New — `Status: ASSIGNED`
-- **Done:** generate-own-side review, accepted and merged.
+- **Done:** generate-own-side review (merged). Your off-app opponent is merged as migration `0023`.
 - **Task:** review **Codex OG's CV-187 slice 2** at `codex-og/cv-187-slice-2-dispute` @ `caf15ee` (`Status: submitted`; release 242 files / 2,644 tests) on branch `codex-new/review-cv-187-slice-2`. Start it as soon as the review above is pushed.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — `Status: ASSIGNED`
-- **Merged:** generate only the requesting side — accepted with fixes by Codex New (`050605a`), on `feature/squad-vs-squad`.
-- **Task:** review **Codex New's off-app opponent** at `codex-new/svs-off-app-opponent` @ `ef9cb4a` on branch
-  `codex-third/review-svs-off-app-opponent`. One round. Ignore its migration number (`0023_exotic_king_cobra`) —
-  the merge seat regenerates it.
+### Codex Third — `Status: WAITING`
+- **Done:** generate-own-side (merged) and the off-app opponent review (merged as migration `0023`).
+- Nothing to do until this block says `ASSIGNED`.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
