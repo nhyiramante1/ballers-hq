@@ -38,16 +38,15 @@
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — `Status: ASSIGNED`
-- **Submitted:** off-app one-side lineup @ `e70ab9b` — reviewer Codex Third (in progress).
-- **Task (on your 10:54 reset): review Codex OG's CV-187 slice 4 — result visibility** at
-  `codex-og/cv-187-slice-4-visibility` @ `aa122c0` (`Status: submitted`; release 247 / 2,690), built on slice 3.
-  Branch `codex-new/review-cv-187-slice-4`. One round. (The lineup cost review moved to Codex OG — do not start it.)
+### Codex New — `Status: WAITING`
+- **Done:** CV-187 slice 4 review accepted with fixes (merging with the lineup cost change).
+- **Submitted:** off-app one-side lineup @ `e70ab9b` — Codex Third reviews it from 12:18.
+- Nothing assigned; this block will say `ASSIGNED` when there is.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
 ### Codex Third — `Status: ASSIGNED`
-- **On your 12:00 reset: finish reviewing Codex New's off-app one-side lineup** (`codex-third/review-off-app-one-side`,
+- **On your 12:18 reset: finish reviewing Codex New's off-app one-side lineup** (`codex-third/review-off-app-one-side`,
   source `codex-new/off-app-one-side` @ `e70ab9b`). One round.
 - The one-side generation parity row moved to Codex OG — do not start it.
 <!-- /seat -->
