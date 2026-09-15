@@ -54,12 +54,12 @@
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — `Status: WAITING`
+### Codex Third — `Status: ASSIGNED`
 - **Out of usage until the owner resets it.** The null-source refresh P1 moved to Codex OG — **do not start it**.
 - **On return:** (1) review Codex OG's CV-187 slice 3 at `codex-og/cv-187-slice-3-records` @ `4bad544` on branch
   `codex-third/review-cv-187-slice-3`; (2) finish the mock vs server parity matrix on `codex-third/mock-server-parity-pass`
   (squad, off-app and ordinary matches, every action), skipping the refresh P1; (3) review Codex New's off-app one-side
-  lineup when submitted. This block will say `ASSIGNED` when you should start.
+  lineup when submitted. Start (1) as soon as your usage is back.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
