@@ -567,15 +567,22 @@ describe("lineup marker geometry", () => {
 
 /** Owner, 2026-09-15: on the demo hero a def/mid player stood in attack while a mid/fwd player sat in midfield. */
 describe("unlisted positions lose to listed ones", () => {
-  it("puts the def/mid player in midfield and the mid/fwd player up front on a seven-a-side", () => {
+  /**
+   * Codex OG's P1: with names as ids, "jonah" sorted before "theo" and the tie-break alone produced the
+   * right answer, so the old cost passed too. Both id orders must give the same placement.
+   */
+  it.each([
+    { theo: "a-theo", jonah: "z-jonah" },
+    { theo: "z-theo", jonah: "a-jonah" },
+  ])("puts the def/mid player in midfield and the mid/fwd player up front ($theo, $jonah)", ({ theo, jonah }) => {
     const candidate = (playerId: string, positions: ("gk" | "def" | "mid" | "fwd")[]) => ({ playerId, rating: 80, positions });
     const slotted = assignLineupSide([
-      candidate("danny", ["fwd"]), candidate("theo", ["mid", "fwd"]), candidate("marcus", ["mid"]),
-      candidate("jonah", ["def", "mid"]), candidate("sam", ["def"]), candidate("andre", ["def"]), candidate("ellis", ["gk"]),
+      candidate("m-danny", ["fwd"]), candidate(theo, ["mid", "fwd"]), candidate("m-marcus", ["mid"]),
+      candidate(jonah, ["def", "mid"]), candidate("m-sam", ["def"]), candidate("m-andre", ["def"]), candidate("m-ellis", ["gk"]),
     ], "a");
     const at = (id: string) => slotted.find((row) => row.playerId === id)?.slot.position;
-    expect(at("jonah")).toBe("mid");
-    expect(at("theo")).toBe("fwd");
-    expect(at("ellis")).toBe("gk");
+    expect(at(jonah)).toBe("mid");
+    expect(at(theo)).toBe("fwd");
+    expect(at("m-ellis")).toBe("gk");
   });
 });
