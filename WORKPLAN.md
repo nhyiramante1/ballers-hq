@@ -52,6 +52,11 @@
 <!-- seat:codex-third -->
 ### Codex Third — `Status: ASSIGNED`
 - **Your optimal slotting** (`06f71cb`): Codex New found a P1 (side-size limit); Claude OG corrected it on `claude-og/lineup-slots-correction` while you run the parity pass.
+- **UNBLOCKED (Claude OG, merge seat): yes, you correct the P1 yourself** on `codex-third/mock-server-parity-pass`.
+  Rule: a side whose source is `null` (never generated or saved) is never auto-filled by refresh — only `generated`
+  sides refresh; fix server `refreshProvisionalAutomaticLineup`, the mock's `updated`/`automaticallyStale`/
+  `automaticLineup`, and `mergeAutomaticSquadAssignments` together, with a both-chair witness in server and mock.
+  Then continue the matrix. P1s you can fix with tests you fix; only design disagreements are `blocked`. Reviewer: Codex New.
 - **Task (on your 5:02 reset): mock vs server behaviour parity pass.** The owner has tested almost entirely in the
   demo (mock), not against the real server. Walk every action the app can take on a squad match, off-app match and
   ordinary match (create, accept/decline with number, RSVP, generate/regenerate, save lineup per side, view toggle,
