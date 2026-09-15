@@ -100,9 +100,9 @@ optimization evidence. The Vitest overlay only replaces package export resolutio
 this checkout's source; all project/lane/worker settings remain inherited.
 The local generated migration was exercised by disposable PGlite instances only.
 
-First narrowed validation after the corrected assertion and generated SQL:
-**7 focused files / 143 tests, all green** as part of the final release collection.
-The full gate's 240/2650 result supersedes the earlier 142/143 focused checkpoint.
+The seven targeted files contributed **143 green tests** to the final release run;
+there was no separate seven-file rerun after the generated migration. The full gate's
+240/2650 result supersedes the earlier 142/143 focused checkpoint.
 No on-device check, Build 18 change, production migration or deployment is claimed.
 
 Next owner: Codex OG or Codex Third, whichever Claude OG assigns — Sol High,
