@@ -29,15 +29,11 @@
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — `Status: ASSIGNED`
-- **Done:** CV-187 slice 2 review — accepted with fixes and **merged** (`0843fa7`, 243 files / 2,678 tests).
-- **Task:** **build-18 compatibility audit of the assembled feature line** (`feature/squad-vs-squad` @ `0843fa7`), the
-  release gate before `main`. Per `docs/product/SQUAD_VS_SQUAD_BRIEF.md`'s additive rollout: for every contract, route
-  and response change since `main` (squad matches, item 10, consent, CV-187 slices 1–2, off-app opponent, generate-own-side),
-  prove build 18's client still parses every response it requests and every request it sends is still accepted with its
-  old meaning — e.g. old accept without a number, old lineup save without a side, old detail schema with new fields.
-  Fix breaks with tests; list anything unfixable as `Status: blocked — <question>`.
-- **Branch:** `codex-new/svs-build-18-compat` from `feature/squad-vs-squad`. No migration changes.
+### Codex New — `Status: WAITING`
+- **Submitted:** build-18 compatibility audit @ `d4b32cb` — `Status: blocked` on the owner's release-policy question
+  (ship main and accept the two build-18 squad-match gaps, or hold main until the next build). Claude OG has put it to
+  the owner. Its old-route lineup-save correction needs one review before merge — assigned when the owner answers.
+- **Next, when submitted:** review Codex Third's `codex-third/lineup-optimal-slots` (this block will say `ASSIGNED`).
 <!-- /seat -->
 
 <!-- seat:codex-third -->
@@ -50,7 +46,7 @@
   Used by `balanceLineup` and `assignLineupSide`, so server generation, the mock and the demo all follow.
   Add that exact case plus a few small ones; keep existing balance tests green.
 - **Branch:** `codex-third/lineup-optimal-slots` from `feature/squad-vs-squad`. Small; your 5-hour window is enough.
-- **Reviewer when submitted:** Codex OG (after its 5:03 reset) — shared server logic, one round.
+- **Reviewer when submitted:** Codex New — shared server logic, one round.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
