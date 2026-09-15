@@ -180,6 +180,8 @@ describe('match view model', () => {
     const now = new Date('2026-08-15T14:30:00.000Z');
     expect(countdownLabel('2026-08-15T16:00:00.000Z', now)).toBe('Starts in 1h 30m');
     expect(countdownLabel('2026-08-15T14:00:00.000Z', now)).toBe('Kickoff time reached');
+    expect(countdownLabel('2026-08-24T19:30:00.000Z', now)).toBe('Starts in 9 days');
+    expect(countdownLabel('2026-08-16T16:30:00.000Z', now)).toBe('Starts in 26h');
   });
 
 

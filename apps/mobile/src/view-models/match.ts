@@ -172,6 +172,8 @@ export function countdownLabel(kickoffAt: string, now = new Date()): string {
   if (minutes <= 0) return 'Kickoff time reached';
   if (minutes < 60) return `Starts in ${minutes} min`;
   const hours = Math.floor(minutes / 60);
+  // "Starts in 221h" is arithmetic the reader has to do (walk-through, 2026-09-15).
+  if (hours >= 48) return `Starts in ${Math.floor(hours / 24)} days`;
   const remaining = minutes % 60;
   return remaining === 0 ? `Starts in ${hours}h` : `Starts in ${hours}h ${remaining}m`;
 }
