@@ -514,9 +514,11 @@ function recompute(
   const controlsAway = awayRole === "owner" || awayRole === "manager";
   const responseStatus = match.opponentResponse?.status ?? null;
   const result = mockResult(match, now);
-  const maySeeContestedResult = controlsHome || controlsAway ||
-    Boolean(homeSquad?.memberIds.includes(currentUserId)) ||
-    Boolean(responseStatus === "accepted" && currentAwaySquad?.memberIds.includes(currentUserId));
+  const maySeeContestedResult = match.hostId === currentUserId ||
+    Boolean(homeSquad?.archivedAt === null && homeSquad.suspendedAt == null &&
+      homeSquad.memberIds.includes(currentUserId)) ||
+    Boolean(responseStatus === "accepted" && currentAwaySquad?.archivedAt === null &&
+      currentAwaySquad.suspendedAt == null && currentAwaySquad.memberIds.includes(currentUserId));
   const visibleResult = result?.status === "final" || maySeeContestedResult ? result : null;
   const activeResultSides =
     currentSquad !== undefined && currentSquad.archivedAt === null && currentSquad.suspendedAt == null &&

@@ -249,8 +249,18 @@ describe("CV-187 first result report", () => {
 
     expect((await service.get(f.match.id, f.homeOwner.id)).result).toMatchObject({ status: "pending", homeScore: 3, awayScore: 2 });
     expect((await service.get(f.match.id, f.awayOwner.id)).result).toMatchObject({ status: "pending", homeScore: 3, awayScore: 2 });
+    expect((await service.get(f.match.id, f.member.id)).result).toMatchObject({ status: "pending" });
     expect((await service.get(f.match.id, outsider!.id)).result).toBeNull();
     expect((await getPublicMatch(harness.db, f.match.slug)).result).toBeNull();
+
+    await harness.db.update(squads).set({ archivedAt: reportedAt }).where(eq(squads.id, f.match.squadId));
+    expect((await service.get(f.match.id, f.member.id)).result).toBeNull();
+    await harness.db.update(squads).set({ archivedAt: null }).where(eq(squads.id, f.match.squadId));
+    expect((await service.get(f.match.id, f.member.id)).result).toMatchObject({ status: "pending" });
+    await harness.db.update(squads).set({ archivedAt: reportedAt }).where(eq(squads.id, f.match.awaySquadId!));
+    expect((await service.get(f.match.id, f.awayOwner.id)).result).toBeNull();
+    await harness.db.update(squads).set({ archivedAt: null }).where(eq(squads.id, f.match.awaySquadId!));
+    expect((await service.get(f.match.id, f.awayOwner.id)).result).toMatchObject({ status: "pending" });
 
     vi.setSystemTime(challengeClosesAt);
     expect((await service.get(f.match.id, outsider!.id)).result).toMatchObject({ status: "final", homeScore: 3, awayScore: 2 });

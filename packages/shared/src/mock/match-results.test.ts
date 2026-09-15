@@ -65,6 +65,28 @@ describe("CV-187 mock result reporting", () => {
     });
   });
 
+  it.each(["home", "away"] as const)("withholds a contested result when the %s membership becomes archived", async side => {
+    const f = resultFixture(side);
+    const memberId = side === "home"
+      ? f.home.memberIds.find((id) => id !== f.match.hostId && id !== f.home.createdBy &&
+          !f.away.memberIds.includes(id) && !f.home.memberRoles?.[id])
+      : f.awayOwner.id;
+    if (!memberId) throw new Error(`Missing ${side} member`);
+    f.state.currentUserId = memberId;
+    f.match.result = {
+      status: "pending", reportClosesAt: new Date(f.state.now.getTime() + 72 * 60 * 60_000).toISOString(),
+      revision: 1, outcome: "home_win", homeScore: null, awayScore: null,
+      reportedAt: f.state.now.toISOString(),
+      challengeClosesAt: new Date(f.state.now.getTime() + 72 * 60 * 60_000).toISOString(),
+      disputeWindowOpen: true,
+    };
+    expect((await createMockApi(f.state).getMatch(f.match.id)).result).toMatchObject({ status: "pending" });
+    (side === "home" ? f.home : f.away).archivedAt = f.state.now.toISOString();
+    expect((await createMockApi(f.state).getMatch(f.match.id)).result).toBeNull();
+    (side === "home" ? f.home : f.away).archivedAt = null;
+    expect((await createMockApi(f.state).getMatch(f.match.id)).result).toMatchObject({ status: "pending" });
+  });
+
   it("never publishes a disputed mock result after its challenge deadline", async () => {
     const f = resultFixture("away");
     f.match.hostId = f.awayOwner.id;
