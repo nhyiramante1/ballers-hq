@@ -30,6 +30,7 @@ function resultValue(match: MatchDetail): string {
 export function matchResultCopy(match: MatchDetail): string {
   const result = match.result;
   if (!result) return '';
+  const awaySquad = match.awaySquad?.name ?? 'Away squad';
   if (result.status === 'unreported') return 'No result has been reported yet.';
   if (result.status === 'closed_unreported') {
     return 'No result was reported before the deadline. This match does not count.';
@@ -40,10 +41,10 @@ export function matchResultCopy(match: MatchDetail): string {
     : '';
   if (result.status === 'disputed') {
     return result.disputeWindowOpen === true
-      ? `Result disputed. It will not count unless the away squad withdraws by ${challenge}.`
-      : 'Result disputed. This match does not count in either record.';
+      ? `${awaySquad} disputed this result. It will not count unless they withdraw by ${challenge}.`
+      : `${awaySquad} disputed this result. This match does not count in either record.`;
   }
-  return `${resultValue(match)}. The away squad can dispute until ${challenge}. This does not count yet.`;
+  return `${resultValue(match)}. ${awaySquad} can dispute until ${challenge}. This does not count yet.`;
 }
 
 function parsedScore(value: string): number | null {

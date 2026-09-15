@@ -210,6 +210,17 @@ export const matchResultSchema = z.object({
 });
 export type MatchResult = z.infer<typeof matchResultSchema>;
 
+/** A settled fact safe for a public match page; contested state and audit timing stay private. */
+export const publicMatchResultSchema = z.object({
+  status: z.literal("final"),
+  outcome: z.enum(MATCH_RESULT_OUTCOME),
+  homeScore: z.number().int().min(0).max(99).nullable(),
+  awayScore: z.number().int().min(0).max(99).nullable(),
+}).refine(value => (value.homeScore === null) === (value.awayScore === null), {
+  message: "A public result carries both scores or neither",
+});
+export type PublicMatchResult = z.infer<typeof publicMatchResultSchema>;
+
 /** Viewer-relative state. Lets the UI render without re-deriving permissions. */
 export const matchViewerSchema = z.object({
   /** Durable read context, not the expiring invitation-answer capability. */
@@ -495,6 +506,11 @@ export type MatchDetail = z.infer<typeof matchDetailSchema>;
  * display names and badges only, no user ids, no viewer block.
  */
 export const publicMatchSchema = z.object({
+  /** Outsiders receive only an undisputed final result, never a pending or disputed claim. */
+  result: z.preprocess(
+    (value) => value === undefined ? null : value,
+    publicMatchResultSchema.nullable().optional(),
+  ),
   slug: z.string(),
   status: z.enum(MATCH_STATUS),
   venueName: z.string(),

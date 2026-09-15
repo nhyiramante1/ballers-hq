@@ -67,7 +67,7 @@ import { bestEffortApnsSender } from "../push/runtime";
 import { loadMatchForUpdate, recordEvent, type DbLike } from "./repository";
 import { RESULT_WINDOW_MS } from "./result";
 import { loadSquadMatchAuthority } from "./authority";
-import { controlsRosterSide } from "./squad-side";
+import { activeMembershipSquadIds, controlsRosterSide } from "./squad-side";
 import { applyStatusTransition } from "./transition";
 import { suggestSquadOpponents as loadSquadOpponentSuggestions } from "./opponent-suggestions";
 import {
@@ -631,6 +631,9 @@ async function loadDetail(
     (event.payload as { revision?: unknown } | null)?.revision === base.match.lineupRevision);
 
   const context = await lineupContext(db, base.match, userId, "read", options.sideSquadId, now);
+  const participantSquadIds = base.match.awaySquadAcceptedAt === null
+    ? []
+    : await activeMembershipSquadIds(db, userId, base.match);
   const [account] = base.match.homeMinPlayers === null ? [] : await db.select({
     mode: profiles.lineupViewMode, revision: profiles.lineupViewRevision,
   }).from(profiles).where(eq(profiles.userId, userId));
@@ -639,7 +642,11 @@ async function loadDetail(
       eq(lineupPreferences.userId, userId), eq(lineupPreferences.matchId, matchId),
       eq(lineupPreferences.squadId, context.viewerSquadId),
     ));
-  const result = projectMatchResult(base.match, now);
+  const canonicalResult = projectMatchResult(base.match, now);
+  const maySeeContestedResult = authority.controlsHome || authority.controlsAway ||
+    participantSquadIds.includes(base.match.squadId) ||
+    (base.match.awaySquadId !== null && participantSquadIds.includes(base.match.awaySquadId));
+  const result = canonicalResult?.status === "final" || maySeeContestedResult ? canonicalResult : null;
   const activeResultSides =
     base.squad.archivedAt === null && base.squad.suspendedAt === null &&
     awaySquad !== undefined && awaySquad.archivedAt === null && awaySquad.suspendedAt === null;

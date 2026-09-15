@@ -514,6 +514,10 @@ function recompute(
   const controlsAway = awayRole === "owner" || awayRole === "manager";
   const responseStatus = match.opponentResponse?.status ?? null;
   const result = mockResult(match, now);
+  const maySeeContestedResult = controlsHome || controlsAway ||
+    Boolean(homeSquad?.memberIds.includes(currentUserId)) ||
+    Boolean(responseStatus === "accepted" && currentAwaySquad?.memberIds.includes(currentUserId));
+  const visibleResult = result?.status === "final" || maySeeContestedResult ? result : null;
   const activeResultSides =
     currentSquad !== undefined && currentSquad.archivedAt === null && currentSquad.suspendedAt == null &&
     storedAwaySquad !== undefined && storedAwaySquad.archivedAt === null && storedAwaySquad.suspendedAt == null;
@@ -523,7 +527,7 @@ function recompute(
 
   return {
     ...match,
-    result,
+    result: visibleResult,
     squad: currentSquad
       ? {
         id: currentSquad.id,
@@ -687,7 +691,16 @@ function mockMaySeeIdentity(
 }
 
 function publicMatch(match: MatchDetail, state: MockState, viewerId: string | null): PublicMatch {
+  const result = match.result?.status === "final" && match.result.outcome !== null
+    ? {
+        status: "final" as const,
+        outcome: match.result.outcome,
+        homeScore: match.result.homeScore,
+        awayScore: match.result.awayScore,
+      }
+    : null;
   return {
+    result,
     slug: match.slug,
     status: match.status,
     venueName: match.venue.name,

@@ -26,6 +26,58 @@ function resultFixture(viewer: "home" | "away" = "home") {
 }
 
 describe("CV-187 mock result reporting", () => {
+  it("withholds contested results from outsiders and publishes final facts only", async () => {
+    const f = resultFixture();
+    const outsider = f.state.players.find((player) =>
+      !f.home.memberIds.includes(player.id) && !f.away.memberIds.includes(player.id));
+    const rosterTemplate = f.match.players[0];
+    if (!outsider || !rosterTemplate) throw new Error("Missing outsider fixture");
+    f.match.players.push({
+      ...rosterTemplate,
+      id: "40000000-0000-4000-8000-000000000099",
+      userId: outsider.id,
+      displayName: outsider.displayName,
+      squadId: f.home.id,
+    });
+    f.state.currentUserId = outsider.id;
+    const reportClosesAt = new Date(f.match.kickoffAt).getTime() + 72 * 60 * 60 * 1_000;
+    const challengeClosesAt = new Date(f.state.now.getTime() + 72 * 60 * 60 * 1_000).toISOString();
+    f.match.result = {
+      status: "pending",
+      reportClosesAt: new Date(reportClosesAt).toISOString(),
+      revision: 1,
+      outcome: "home_win",
+      homeScore: 3,
+      awayScore: 2,
+      reportedAt: f.state.now.toISOString(),
+      challengeClosesAt,
+      disputeWindowOpen: true,
+    };
+    const api = createMockApi(f.state);
+
+    expect((await api.getMatch(f.match.id)).result).toBeNull();
+    expect((await api.getPublicMatch(f.match.slug)).result).toBeNull();
+
+    api.advanceTo(new Date(challengeClosesAt));
+    expect((await api.getMatch(f.match.id)).result).toMatchObject({ status: "final" });
+    expect((await api.getPublicMatch(f.match.slug)).result).toEqual({
+      status: "final", outcome: "home_win", homeScore: 3, awayScore: 2,
+    });
+  });
+
+  it("never publishes a disputed mock result after its challenge deadline", async () => {
+    const f = resultFixture("away");
+    f.match.hostId = f.awayOwner.id;
+    const api = createMockApi(f.state);
+    await api.reportMatchResult(f.match.id, {
+      kind: "outcome", expectedRevision: 0, outcome: "home_win",
+    });
+    const disputed = await api.disputeMatchResult(f.match.id, { expectedRevision: 1 });
+    api.advanceTo(new Date(disputed.result!.challengeClosesAt!));
+
+    expect((await api.getPublicMatch(f.match.slug)).result).toBeNull();
+  });
+
   it("reports an exact score, derives home orientation, and carries it through detail and summary", async () => {
     const f = resultFixture();
     const api = createMockApi(f.state);
