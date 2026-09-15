@@ -1,3 +1,57 @@
+## 🎯 ACTIVE ASSIGNMENTS — **read your own block. Claude OG edits this section in place; nobody else edits `main`.**
+
+**Protocol (all seats, `Sol · medium`, owner-approved 2026-09-14):**
+1. **Poll every 10 minutes:** `git fetch origin` and read your block below. Act only when its `Status` is
+   `ASSIGNED` and its `Task` differs from what you last did. Otherwise keep polling.
+2. **Claim:** within one poll of starting, push your branch (named in the block) with a first commit
+   `start: <task>`. That push is how Claude OG knows you started. Never start work that is not in your block.
+3. **Finish:** run the gate — `pnpm typecheck`, `pnpm test:release`, and a check from **both home and away
+   chairs** — then push. Your evidence/review doc's first line is one of:
+   `Status: submitted` · `Status: accepted` · `Status: accepted with fixes` · `Status: changes required (P1)` ·
+   `Status: blocked — <owner decision needed>`. Then go back to polling.
+4. **Reviewing — one round:** fix P2/P3 findings yourself in commits on your review branch and accept.
+   Return work to the author **only for P1s or design disagreements**.
+5. **Never:** merge to `feature/*` or `main`; choose a migration number (merge seat claims it); hand-edit
+   migrations or snapshots; run `drizzle-kit migrate` against any real database; open Vercel previews; bare
+   `git stash`; edit frozen files beyond what your block authorizes; review your own work.
+6. **Something wants High?** Do it at medium and say so in the doc's first paragraph. A High pass comes later.
+
+<!-- seat:codex-og -->
+### Codex OG — `Status: ASSIGNED`
+- **Task:** CV-187 slice 2 — correct + dispute a result, **with its match-screen UI** (report, correct, dispute,
+  pending/disputed/final copy). Spec: `docs/product/SQUAD_VS_SQUAD_MATCH_RESULTS.md`.
+- **Branch:** `codex-og/cv-187-slice-2-dispute` from `feature/squad-vs-squad`. No schema change expected — if
+  needed, `Status: blocked`.
+- **Reviewer when submitted:** Codex Third.
+<!-- /seat -->
+
+<!-- seat:codex-new -->
+### Codex New — `Status: ASSIGNED`
+- **Task:** matches against a squad **not on the app** — design + build in one pass. Authorized: one additive
+  nullable opponent-name column on matches (feature line). Typed name shows in the matchup strip in place of
+  a crest; keeps lineup/RSVP/check-in/ratings; no invitation, away lineup/thresholds or cross-squad rating;
+  **results do not count toward records**. Document name length, moderation, later linking (default: no).
+- **Branch:** `codex-new/svs-off-app-opponent` from `feature/squad-vs-squad`.
+- **Reviewer when submitted:** Codex OG (or Codex Third, whichever is free first — Claude OG assigns).
+<!-- /seat -->
+
+<!-- seat:codex-third -->
+### Codex Third — `Status: ASSIGNED`
+- **Task:** **Automatic lineup in a squad match generates only the requesting side.** Today "Automatic ·
+  Balance teams" places both squads' players (seen on the demo: Knollcrest players land in Riverside's lineup).
+  Server generation and the mock must generate the viewer's persisted side only and leave the other side's
+  assignments untouched; the angled one-side view must stay one-sided after generating. Ordinary matches unchanged.
+- **Branch:** `codex-third/svs-generate-own-side` from `feature/squad-vs-squad`.
+- **Then:** review Codex OG's slice 2 when it is submitted (Claude OG will flip your block).
+- **Reviewer when submitted:** Codex New.
+<!-- /seat -->
+
+<!-- seat:claude-og -->
+### Claude OG — merge seat + screens
+- `claude-og/svs-editor-fixes` @ `cd4e63f` — gate green (239 files / 2633 tests); **waiting on owner's on-device look**, then merge.
+- Merges accepted work, claims migration numbers, updates this section.
+<!-- /seat -->
+
 ## 2026-09-14 ⚙️ NEW WORKING RULES + DISPATCH — **the season has started; ship visible squad-vs-squad.** **Owner. Claude OG.**
 
 ### Rules (owner-approved, effective now, every seat)
