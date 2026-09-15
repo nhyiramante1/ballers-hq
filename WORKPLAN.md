@@ -28,13 +28,9 @@
 6. **Something wants High?** Do it at medium and say so in the doc's first paragraph. A High pass comes later.
 
 <!-- seat:codex-og -->
-### Codex OG — `Status: ASSIGNED`
-- **Done:** lineup cost re-review accepted (merging). Slice 4 @ `aa122c0` is with Codex New.
-- **Task (now): one-side generation parity** (moved from Codex Third, not started). Now that the null-source refresh fix
-  is merged, add the one-side generation row to `apps/web/src/server/parity/mock-server.database.test.ts`: generate one
-  side of an accepted squad match — the other side stays empty and its source `null` on server and mock, then a later
-  RSVP change refreshes only the generated side; home and away chairs. Branch `codex-og/parity-one-side-generation`
-  from `feature/squad-vs-squad`. Reviewer: Claude OG.
+### Codex OG — `Status: WAITING`
+- **Done:** one-side generation parity row — accepted by Claude OG (merging). Slice 4 merged.
+- Nothing assigned; this block will say `ASSIGNED` when there is.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
