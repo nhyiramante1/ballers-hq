@@ -116,6 +116,8 @@ describe('createHttpMatchApi', () => {
     await api.acceptSquadMatch(match.id, acceptance);
     await api.acceptSquadMatch(match.id);
     await api.reportMatchResult(match.id, result);
+    await api.disputeMatchResult(match.id, { expectedRevision: 1 });
+    await api.withdrawMatchResultDispute(match.id, { expectedRevision: 2 });
     const calls = [
       [`/api/matches/${match.id}/lineup/side/generate`, 'POST', side],
       [`/api/matches/${match.id}/lineup/side`, 'PUT', save],
@@ -125,6 +127,8 @@ describe('createHttpMatchApi', () => {
       [`/api/matches/${match.id}/opponent/accept`, 'POST', acceptance],
       [`/api/matches/${match.id}/opponent/accept`, 'POST', {}],
       [`/api/matches/${match.id}/result`, 'POST', result],
+      [`/api/matches/${match.id}/result/dispute`, 'POST', { expectedRevision: 1 }],
+      [`/api/matches/${match.id}/result/dispute/withdraw`, 'POST', { expectedRevision: 2 }],
     ];
     for (const [index, [path, method, body]] of calls.entries()) {
       expect(fetcher).toHaveBeenNthCalledWith(index + 1, `https://ball.example${path}`,

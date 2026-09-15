@@ -1,11 +1,18 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { matches, squads } from "@campus-ball/db";
 import type { Db } from "@campus-ball/db";
-import type { MatchResultOutcome, ReportMatchResultInput } from "@campus-ball/shared";
+import type {
+  MatchResultOutcome,
+  ReportMatchResultInput,
+  ReviseMatchResultInput,
+} from "@campus-ball/shared";
 import { ApiError } from "../errors";
 import { loadSquadMatchAuthority } from "./authority";
-import { loadMatchForUpdate, recordEvent } from "./repository";
-import { notifyMatchResultReported } from "../push/match-events";
+import { loadMatchForUpdate, recordEvent, type DbLike } from "./repository";
+import {
+  notifyMatchResultDisputeChanged,
+  notifyMatchResultReported,
+} from "../push/match-events";
 import { bestEffortApnsSender } from "../push/runtime";
 import type { ApnsSender } from "../push/apns";
 
@@ -15,6 +22,34 @@ export function outcomeFromScore(homeScore: number, awayScore: number): MatchRes
   if (homeScore > awayScore) return "home_win";
   if (homeScore < awayScore) return "away_win";
   return "draw";
+}
+
+type LockedMatch = typeof matches.$inferSelect;
+
+function assertAcceptedSquadMatch(match: LockedMatch): asserts match is LockedMatch & { awaySquadId: string } {
+  if (match.awaySquadId === null || match.awaySquadAcceptedAt === null ||
+      match.awaySquadDeclinedAt !== null || match.cancelledAt !== null) {
+    throw new ApiError("validation_failed", "Only an accepted squad match can have a result");
+  }
+}
+
+async function assertActiveResultSquads(tx: DbLike, match: LockedMatch & { awaySquadId: string }) {
+  const activeSquads = await tx.select({ id: squads.id }).from(squads).where(and(
+    inArray(squads.id, [match.squadId, match.awaySquadId]),
+    isNull(squads.archivedAt),
+    isNull(squads.suspendedAt),
+  ));
+  if (activeSquads.length !== 2) throw new ApiError("not_found", "Match not found");
+}
+
+function resultPayload(match: LockedMatch, revision: number) {
+  return {
+    revision,
+    outcome: match.resultOutcome,
+    homeScore: match.resultHomeScore,
+    awayScore: match.resultAwayScore,
+    representedSide: "away" as const,
+  };
 }
 
 export async function reportMatchResult(db: Db, args: {
@@ -33,19 +68,8 @@ export async function reportMatchResult(db: Db, args: {
     if (match.resultRevision !== args.input.expectedRevision) {
       throw new ApiError("lineup_conflict", "The match result changed. Refresh before reporting again.");
     }
-    if (match.resultRevision !== 0) {
-      throw new ApiError("validation_failed", "Result corrections are not available in this release slice");
-    }
-    if (match.awaySquadId === null || match.awaySquadAcceptedAt === null ||
-        match.awaySquadDeclinedAt !== null || match.cancelledAt !== null) {
-      throw new ApiError("validation_failed", "Only an accepted squad match can have a result");
-    }
-    const activeSquads = await tx.select({ id: squads.id }).from(squads).where(and(
-      inArray(squads.id, [match.squadId, match.awaySquadId]),
-      isNull(squads.archivedAt),
-      isNull(squads.suspendedAt),
-    ));
-    if (activeSquads.length !== 2) throw new ApiError("not_found", "Match not found");
+    assertAcceptedSquadMatch(match);
+    await assertActiveResultSquads(tx, match);
 
     const endsAt = new Date(match.kickoffAt.getTime() + match.durationMin * 60_000);
     const reportClosesAt = new Date(endsAt.getTime() + RESULT_WINDOW_MS);
@@ -66,6 +90,7 @@ export async function reportMatchResult(db: Db, args: {
     const outcome = args.input.kind === "score"
       ? outcomeFromScore(args.input.homeScore, args.input.awayScore)
       : args.input.outcome;
+    const corrected = match.resultRevision > 0;
     const revision = match.resultRevision + 1;
     const challengeClosesAt = new Date(now.getTime() + RESULT_WINDOW_MS);
 
@@ -75,17 +100,113 @@ export async function reportMatchResult(db: Db, args: {
       resultAwayScore: awayScore,
       resultReportedAt: now,
       resultChallengeClosesAt: challengeClosesAt,
+      // Deliberately preserve resultDisputedAt: correcting cannot erase the away side's challenge.
       resultRevision: revision,
       updatedAt: now,
     }).where(eq(matches.id, match.id));
     await recordEvent(tx, {
-      kind: "match.result_reported",
+      kind: corrected ? "match.result_corrected" : "match.result_reported",
       matchId: match.id,
       userId: args.actorId,
       payload: { revision, outcome, homeScore, awayScore, representedSide: "home" },
     });
-    return { revision, outcome, homeScore, awayScore };
+    return { revision, outcome, homeScore, awayScore, corrected };
   });
-  await notifyMatchResultReported(db, sender, args.matchId, args.actorId, decision);
+  await notifyMatchResultReported(db, sender, args.matchId, args.actorId, decision, decision.corrected);
   return { revision: decision.revision };
+}
+
+export async function disputeMatchResult(db: Db, args: {
+  matchId: string;
+  actorId: string;
+  input: ReviseMatchResultInput;
+  /** Test-only clock. Production deliberately samples after the match lock is acquired. */
+  now?: Date;
+}, sender: ApnsSender | null = bestEffortApnsSender()): Promise<{ revision: number }> {
+  const decision = await db.transaction(async (tx) => {
+    const loaded = await loadMatchForUpdate(tx, args.matchId);
+    const now = args.now ?? new Date();
+    const match = loaded.match;
+    if (!match) throw new Error("Locked match row is unavailable");
+    if (match.resultRevision !== args.input.expectedRevision) {
+      throw new ApiError("lineup_conflict", "The match result changed. Refresh before disputing it.");
+    }
+    assertAcceptedSquadMatch(match);
+    await assertActiveResultSquads(tx, match);
+    if (match.resultRevision === 0 || match.resultChallengeClosesAt === null) {
+      throw new ApiError("validation_failed", "There is no reported result to dispute");
+    }
+    if (now >= match.resultChallengeClosesAt) {
+      throw new ApiError("validation_failed", "The result challenge window has closed");
+    }
+    if (match.resultDisputedAt !== null) {
+      throw new ApiError("validation_failed", "This result is already disputed");
+    }
+    const authority = await loadSquadMatchAuthority(tx, match, args.actorId, now);
+    if (!authority.controlsAway) {
+      throw new ApiError("forbidden", "Only an away squad controller can dispute this result");
+    }
+
+    const revision = match.resultRevision + 1;
+    await tx.update(matches).set({
+      resultDisputedAt: now,
+      resultRevision: revision,
+      updatedAt: now,
+    }).where(eq(matches.id, match.id));
+    await recordEvent(tx, {
+      kind: "match.result_disputed",
+      matchId: match.id,
+      userId: args.actorId,
+      payload: resultPayload(match, revision),
+    });
+    return { revision };
+  });
+  await notifyMatchResultDisputeChanged(db, sender, args.matchId, args.actorId, true);
+  return decision;
+}
+
+export async function withdrawMatchResultDispute(db: Db, args: {
+  matchId: string;
+  actorId: string;
+  input: ReviseMatchResultInput;
+  /** Test-only clock. Production deliberately samples after the match lock is acquired. */
+  now?: Date;
+}, sender: ApnsSender | null = bestEffortApnsSender()): Promise<{ revision: number }> {
+  const decision = await db.transaction(async (tx) => {
+    const loaded = await loadMatchForUpdate(tx, args.matchId);
+    const now = args.now ?? new Date();
+    const match = loaded.match;
+    if (!match) throw new Error("Locked match row is unavailable");
+    if (match.resultRevision !== args.input.expectedRevision) {
+      throw new ApiError("lineup_conflict", "The match result changed. Refresh before withdrawing the dispute.");
+    }
+    assertAcceptedSquadMatch(match);
+    await assertActiveResultSquads(tx, match);
+    if (match.resultRevision === 0 || match.resultChallengeClosesAt === null || match.resultDisputedAt === null) {
+      throw new ApiError("validation_failed", "This result is not disputed");
+    }
+    if (now >= match.resultChallengeClosesAt) {
+      throw new ApiError("validation_failed", "The result challenge window has closed");
+    }
+    const authority = await loadSquadMatchAuthority(tx, match, args.actorId, now);
+    if (!authority.controlsAway) {
+      throw new ApiError("forbidden", "Only an away squad controller can withdraw this dispute");
+    }
+
+    const revision = match.resultRevision + 1;
+    await tx.update(matches).set({
+      resultDisputedAt: null,
+      resultRevision: revision,
+      updatedAt: now,
+    }).where(eq(matches.id, match.id));
+    await recordEvent(tx, {
+      kind: "match.result_dispute_withdrawn",
+      matchId: match.id,
+      userId: args.actorId,
+      payload: resultPayload(match, revision),
+    });
+    return { revision };
+  });
+  await notifyMatchResultDisputeChanged(db, sender, args.matchId, args.actorId, false);
+  return decision;
 }

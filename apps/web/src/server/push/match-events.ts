@@ -163,6 +163,7 @@ export async function notifyMatchResultReported(
   matchId: string,
   actorId: string,
   result: { outcome: "home_win" | "draw" | "away_win"; homeScore: number | null; awayScore: number | null },
+  corrected = false,
 ): Promise<PushDeliveryResult> {
   return bestEffort(async () => {
     const facts = await matchFacts(db, matchId);
@@ -174,8 +175,31 @@ export async function notifyMatchResultReported(
       : result.outcome === "home_win" ? "a home win"
         : result.outcome === "away_win" ? "an away win" : "a draw";
     return sendMatchNotification(db, sender, recipients, {
-      title: "Match result reported",
-      body: `${facts.title}: ${report}. Review it within 72 hours.`,
+      title: corrected ? "Match result corrected" : "Match result reported",
+      body: `${facts.title}: ${report}. Review ${corrected ? "the correction" : "it"} within 72 hours.`,
+      slug: facts.slug,
+    });
+  });
+}
+
+export async function notifyMatchResultDisputeChanged(
+  db: Db,
+  sender: ApnsSender | null,
+  matchId: string,
+  actorId: string,
+  disputed: boolean,
+): Promise<PushDeliveryResult> {
+  return bestEffort(async () => {
+    const facts = await matchFacts(db, matchId);
+    if (!facts?.awaySquadId) return nothing();
+    const homeControllers = await controllerUserIds(db, facts.squadId);
+    const recipients = [...new Set([facts.hostId, ...homeControllers])]
+      .filter((userId) => userId !== actorId);
+    return sendMatchNotification(db, sender, recipients, {
+      title: disputed ? "Match result disputed" : "Result dispute withdrawn",
+      body: disputed
+        ? `${facts.title}: the away squad disputed the result.`
+        : `${facts.title}: the away squad withdrew its result dispute.`,
       slug: facts.slug,
     });
   });

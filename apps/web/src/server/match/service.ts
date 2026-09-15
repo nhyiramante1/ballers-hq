@@ -634,8 +634,15 @@ async function loadDetail(
       eq(lineupPreferences.userId, userId), eq(lineupPreferences.matchId, matchId),
       eq(lineupPreferences.squadId, context.viewerSquadId),
     ));
+  const result = projectMatchResult(base.match, now);
+  const activeResultSides =
+    base.squad.archivedAt === null && base.squad.suspendedAt === null &&
+    awaySquad !== undefined && awaySquad.archivedAt === null && awaySquad.suspendedAt === null;
+  const reportWindowOpen = result !== null && now < new Date(result.reportClosesAt);
+  const challengeWindowOpen = result?.challengeClosesAt !== null && result?.challengeClosesAt !== undefined &&
+    now < new Date(result.challengeClosesAt);
   const detail: MatchDetail = {
-    result: projectMatchResult(base.match, now),
+    result,
     id: base.match.id,
     slug: base.match.slug,
     status,
@@ -718,10 +725,21 @@ async function loadDetail(
       canReportResult:
         authority.controlsHome && base.match.resultRevision === 0 &&
         base.match.awaySquadAcceptedAt !== null && base.match.cancelledAt === null &&
-        base.squad.archivedAt === null && base.squad.suspendedAt === null &&
-        awaySquad !== undefined && awaySquad.archivedAt === null && awaySquad.suspendedAt === null &&
+        activeResultSides &&
         now >= new Date(base.match.kickoffAt.getTime() + base.match.durationMin * 60_000) &&
         now < new Date(base.match.kickoffAt.getTime() + base.match.durationMin * 60_000 + RESULT_WINDOW_MS),
+      canCorrectResult:
+        authority.controlsHome && base.match.resultRevision > 0 &&
+        base.match.awaySquadAcceptedAt !== null && base.match.cancelledAt === null &&
+        activeResultSides && reportWindowOpen,
+      canDisputeResult:
+        authority.controlsAway && base.match.resultRevision > 0 &&
+        base.match.awaySquadAcceptedAt !== null && base.match.cancelledAt === null &&
+        activeResultSides && base.match.resultDisputedAt === null && challengeWindowOpen,
+      canWithdrawResultDispute:
+        authority.controlsAway && base.match.resultRevision > 0 &&
+        base.match.awaySquadAcceptedAt !== null && base.match.cancelledAt === null &&
+        activeResultSides && base.match.resultDisputedAt !== null && challengeWindowOpen,
       canEditLineup: authority.canManageMatch,
       rsvp: viewerPlayer?.rsvp ?? null,
       canCheckIn:

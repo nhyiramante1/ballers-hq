@@ -10,6 +10,7 @@ import {
   matchSummarySchema,
   publicMatchSchema,
   reportMatchResultInput,
+  reviseMatchResultInput,
   rsvpInput,
   routes,
 } from "./contract";
@@ -34,6 +35,9 @@ describe("squad-vs-squad additive contract", () => {
         canRespondForAwaySquad: false,
         canConvertToInSquad: false,
         canReportResult: false,
+        canCorrectResult: false,
+        canDisputeResult: false,
+        canWithdrawResultDispute: false,
       },
       result: null,
     });
@@ -125,14 +129,19 @@ describe("squad-vs-squad additive contract", () => {
     expect(cancelMatchInput.safeParse({ actingSquadId: "away" }).success).toBe(false);
   });
 
-  it("adds one result route with discriminated outcome-or-score input", () => {
+  it("adds dedicated revisioned result routes with discriminated outcome-or-score input", () => {
     expect(routes.reportMatchResult(HOME_ID)).toBe(`/api/matches/${HOME_ID}/result`);
+    expect(routes.disputeMatchResult(HOME_ID)).toBe(`/api/matches/${HOME_ID}/result/dispute`);
+    expect(routes.withdrawMatchResultDispute(HOME_ID))
+      .toBe(`/api/matches/${HOME_ID}/result/dispute/withdraw`);
     expect(reportMatchResultInput.parse({ kind: "outcome", expectedRevision: 0, outcome: "draw" }))
       .toEqual({ kind: "outcome", expectedRevision: 0, outcome: "draw" });
     expect(reportMatchResultInput.parse({ kind: "score", expectedRevision: 0, homeScore: 0, awayScore: 99 }))
       .toEqual({ kind: "score", expectedRevision: 0, homeScore: 0, awayScore: 99 });
     expect(reportMatchResultInput.safeParse({ kind: "score", expectedRevision: 0, homeScore: 2 }).success).toBe(false);
     expect(reportMatchResultInput.safeParse({ kind: "outcome", expectedRevision: 0, outcome: "win" }).success).toBe(false);
+    expect(reviseMatchResultInput.parse({ expectedRevision: 2 })).toEqual({ expectedRevision: 2 });
+    expect(reviseMatchResultInput.safeParse({ expectedRevision: -1 }).success).toBe(false);
   });
 
   it("creates and searches the same pending challenge in the mock implementation", async () => {
