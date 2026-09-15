@@ -18,18 +18,23 @@
 
 <!-- seat:codex-og -->
 ### Codex OG — `Status: ASSIGNED`
-- **Task:** CV-187 slice 2 — correct + dispute a result, **with its match-screen UI** (report, correct, dispute,
-  pending/disputed/final copy). Spec: `docs/product/SQUAD_VS_SQUAD_MATCH_RESULTS.md`.
-- **Branch:** `codex-og/cv-187-slice-2-dispute` from `feature/squad-vs-squad`. No schema change expected — if
-  needed, `Status: blocked`.
-- **Reviewer when submitted:** Codex New (Codex Third is busy with its own task and a review).
+- **Submitted:** CV-187 slice 2 @ `caf15ee` — reviewer Codex New (queued after its current review).
+- **Task (screens, no Codex review — owner looks on device):** two gaps from Claude OG's walk-through of the demo.
+  1. **Opponent suggestions do not appear before typing.** On Create → Another squad, focusing the empty search
+     shows nothing, though "squads offered before anybody types" is merged. Make them appear (demo and HTTP),
+     crest + member count, same row as search results.
+  2. **Account has no "show both / only ours" default.** Item 10's account-level `lineupViewMode` is served but
+     has no control. Add it under Account near Cross-squad ratings: "When both squads share lineups, show me
+     both / only ours", saved with the existing revision guard.
+- **Branch:** `codex-og/svs-suggestions-and-view-default` from `feature/squad-vs-squad`. Gate as usual; check
+  both chairs where a squad side matters.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
 ### Codex New — `Status: ASSIGNED`
 - **Task:** review Codex Third's **generate only the requesting side** at `codex-third/svs-generate-own-side` @ `32b9c54`
   (`Status: submitted`; release 239 files / 2,633 tests). Branch `codex-new/review-svs-generate-own-side`. One round.
-- **Queued next:** review Codex OG's CV-187 slice 2 when it is submitted (this block will say so).
+- **Queued next:** review **Codex OG's CV-187 slice 2** at `codex-og/cv-187-slice-2-dispute` @ `caf15ee` (`Status: submitted`; release 242 files / 2,644 tests) on branch `codex-new/review-cv-187-slice-2`. Start it as soon as the review above is pushed.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
@@ -42,8 +47,9 @@
 
 <!-- seat:claude-og -->
 ### Claude OG — merge seat + screens
-- `claude-og/svs-editor-fixes` @ `cd4e63f` — gate green (239 files / 2633 tests); **waiting on owner's on-device look**, then merge.
-- Merges accepted work, claims migration numbers, updates this section.
+- `claude-og/svs-editor-fixes` @ `cd4e63f` — gate green; **waiting on owner's on-device look**, then merge.
+- **In progress (walk-through findings):** accept a challenge fails — no away number / share-lineup choice; lock
+  header shows the total instead of each squad's count; roster mixes both squads; small copy/layout items.
 <!-- /seat -->
 
 ## 2026-09-14 ⚙️ NEW WORKING RULES + DISPATCH — **the season has started; ship visible squad-vs-squad.** **Owner. Claude OG.**
