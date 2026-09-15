@@ -782,6 +782,13 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
       lineupSlot: index < 4 ? null : AWAY_SHAPE[index - 4]!,
     }));
 
+    const offApp = makeMatch(clock, players, 5, "filling", 8, {
+      provisionalLineup: true,
+      teamMode: "auto",
+    });
+    offApp.slug = "review-off-app-upcoming";
+    offApp.opponentName = "Eastside Rovers";
+
     const played = makeMatch(clock, [...players.slice(0, 4), ...players.slice(8, 12)], 8, "completed", 8);
     played.slug = "review-squad-completed";
     played.kickoffAt = new Date(anchor.getTime() - 4 * HOUR).toISOString();
@@ -812,7 +819,12 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
     // Not yet accepted: the away squad chooses its own number when it answers.
     incoming.squadMatchSettings = { ...settings(true, true), awayMinPlayers: null };
     awayAccepted.squadMatchSettings = settings(true, true);
-    state.matches.push(upcoming, incoming, awayAccepted, played);
+    // One away player opts in, so the rating screen demonstrates both the opponent group and the
+    // privacy boundary: the other three checked-in opponents stay absent.
+    const consentingOpponent = players[8];
+    if (!consentingOpponent) throw new Error("Demo squad match needs an opponent rating candidate");
+    consentingOpponent.allowCrossSquadRatings = true;
+    state.matches.push(upcoming, incoming, awayAccepted, offApp, played);
   }
   const pendingPlayer = discoveryPlayers[0];
   if (primarySquad && pendingPlayer) {

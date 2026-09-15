@@ -1,5 +1,5 @@
 import type { MatchDetail, MyProfile, PlayerSummary, UserBlock } from '@campus-ball/shared/contract';
-import { createMockApi } from '@campus-ball/shared/mock';
+import { createMockApi, createReviewFixtureState } from '@campus-ball/shared/mock';
 import { describe, expect, it, vi } from 'vitest';
 
 const checkInSeams = vi.hoisted(() => ({
@@ -171,7 +171,9 @@ import AccountScreen from '@/app/account';
 import CheckInScreen from '@/app/check-in/[id]';
 import MatchDetailScreen from '@/app/match/[id]';
 import PlayerProfileScreen from '@/app/player/[id]';
+import RateMatchScreen from '@/app/rate/[id]';
 import RatingsReceivedScreen from '@/app/ratings-received/[id]';
+import { MatchCard } from '@/components/ui/match-card';
 import { renderStaticScreen, staticRouter, USE_INITIAL_SCREEN_STATE } from '@/test-support/screen-render';
 
 const api = createMockApi();
@@ -366,6 +368,79 @@ describe('mobile screen composition', () => {
     expect(markup).toContain('Scores stay anonymous. This list does not show who gave which rating.');
     expect(ratingSeams.inputs).toHaveLength(1);
     expect(ratingSeams.inputs[0]).toBe(ratingReceived);
+  });
+
+  it('renders the seeded off-app opponent on both its demo card and match screen', async () => {
+    const state = createReviewFixtureState(new Date('2030-03-01T12:00:00.000Z'));
+    const reviewApi = createMockApi(state);
+    const seeded = state.matches.find((row) => row.slug === 'review-off-app-upcoming')!;
+    const match = await reviewApi.getMatch(seeded.id);
+    const MatchCardProbe = () => <MatchCard match={match} />;
+
+    const card = renderStaticScreen(MatchCardProbe, { api: reviewApi });
+    expect(card).toContain('Eastside Rovers');
+    expect(card).toContain('Off-app opponent');
+
+    const idle = () => {};
+    const matchHook = {
+      match,
+      viewerId: state.currentUserId,
+      loading: false,
+      pending: false,
+      error: null,
+      refresh: idle,
+      setRsvp: idle,
+      transferHost: idle,
+      generateLineup: idle,
+      claimRole: idle,
+      releaseRole: idle,
+      cancelMatch: idle,
+      approveGuest: idle,
+      rejectGuest: idle,
+      addPlayer: idle,
+      removePlayer: idle,
+      vouchForPlayer: idle,
+    };
+    const screen = renderStaticScreen(MatchDetailScreen, {
+      api: reviewApi,
+      params: { id: match.id },
+      pathname: `/match/${match.id}`,
+      values: { matchHook },
+    });
+    expect(screen).toContain('Eastside Rovers');
+    expect(screen).toContain('Off-app opponent · no away roster or invitation.');
+  });
+
+  it('shows the demo opponent rating group and explains its absence without exposing an individual opt-out', async () => {
+    const state = createReviewFixtureState(new Date('2030-03-01T12:00:00.000Z'));
+    const reviewApi = createMockApi(state);
+    const match = state.matches.find((row) => row.slug === 'review-squad-completed')!;
+    const detail = await reviewApi.getMatch(match.id);
+    const opponent = detail.players.find((player) =>
+      player.squadId === detail.awaySquad?.id && player.showAsRatingCandidateToViewer === true)!;
+    const render = (loaded: MatchDetail) => renderStaticScreen(RateMatchScreen, {
+      api: reviewApi,
+      params: { id: loaded.id },
+      pathname: `/rate/${loaded.id}`,
+      state: [loaded, state.currentUserId, {}, null, {}, null, false],
+    });
+
+    const offered = render(detail);
+    expect(offered).toContain('Northgate Athletic');
+    expect(offered).toContain(opponent.displayName);
+    expect(offered).not.toContain('players appear here if they allow cross-squad ratings.');
+
+    const privateOpponent = {
+      ...detail,
+      players: detail.players.map((player) => player.squadId === detail.awaySquad?.id
+        ? { ...player, showAsRatingCandidateToViewer: false }
+        : player),
+    };
+    const withheld = render(privateOpponent);
+    expect(withheld).toContain(
+      'Northgate Athletic players appear here if they allow cross-squad ratings.',
+    );
+    expect(withheld).not.toContain(opponent.displayName);
   });
 
   it('calls the verification rule from the rendered check-in path', async () => {

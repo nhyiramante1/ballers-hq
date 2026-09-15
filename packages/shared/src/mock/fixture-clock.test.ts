@@ -199,4 +199,30 @@ describe("review squad-match demo world", () => {
       } else expect(new Date(detail.kickoffAt).getTime()).toBeGreaterThan(anchor.getTime());
     }
   });
+
+  it("shows exactly one opted-in opponent on the completed squad-match rating surface", async () => {
+    const state = createReviewFixtureState(anchor);
+    const match = state.matches.find((row) => row.slug === "review-squad-completed")!;
+    const detail = await createMockApi(state).getMatch(match.id);
+    const opponents = detail.players.filter((player) =>
+      player.squadId === detail.awaySquad?.id && player.showAsRatingCandidateToViewer === true);
+
+    expect(detail.viewer.canRate).toBe(true);
+    expect(opponents).toHaveLength(1);
+    expect(state.players.find((player) => player.id === opponents[0]?.userId)?.allowCrossSquadRatings)
+      .toBe(true);
+  });
+
+  it("includes an upcoming off-app opponent in demo list and detail data", async () => {
+    const state = createReviewFixtureState(anchor);
+    const api = createMockApi(state);
+    const seeded = state.matches.find((row) => row.slug === "review-off-app-upcoming")!;
+    const listed = (await api.listMatches()).find((row) => row.id === seeded.id);
+    const detail = await api.getMatch(seeded.id);
+
+    expect(new Date(seeded.kickoffAt).getTime()).toBeGreaterThan(anchor.getTime());
+    expect(listed?.opponentName).toBe("Eastside Rovers");
+    expect(detail).toMatchObject({ opponentName: "Eastside Rovers", awaySquad: null });
+    expect(detail.lineup.generated).toBe(true);
+  });
 });
