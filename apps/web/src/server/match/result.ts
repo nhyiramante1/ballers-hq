@@ -1,5 +1,5 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
-import { matches, squads } from "@campus-ball/db";
+import { matches, squadMembers, squads } from "@campus-ball/db";
 import type { Db } from "@campus-ball/db";
 import type {
   MatchResultOutcome,
@@ -40,6 +40,18 @@ async function assertActiveResultSquads(tx: DbLike, match: LockedMatch & { awayS
     isNull(squads.suspendedAt),
   ));
   if (activeSquads.length !== 2) throw new ApiError("not_found", "Match not found");
+}
+
+async function controllerUserIds(tx: DbLike, squadId: string): Promise<string[]> {
+  const rows = await tx.select({ userId: squadMembers.userId }).from(squadMembers).where(and(
+    eq(squadMembers.squadId, squadId), inArray(squadMembers.role, ["owner", "manager"]),
+  ));
+  return rows.map(row => row.userId);
+}
+
+async function homeResultRecipients(tx: DbLike, match: LockedMatch, actorId: string): Promise<string[]> {
+  return [...new Set([match.hostId, ...await controllerUserIds(tx, match.squadId)])]
+    .filter(userId => userId !== actorId);
 }
 
 function resultPayload(match: LockedMatch, revision: number) {
@@ -110,9 +122,12 @@ export async function reportMatchResult(db: Db, args: {
       userId: args.actorId,
       payload: { revision, outcome, homeScore, awayScore, representedSide: "home" },
     });
-    return { revision, outcome, homeScore, awayScore, corrected };
+    const recipientUserIds = (await controllerUserIds(tx, match.awaySquadId))
+      .filter(userId => userId !== args.actorId);
+    return { revision, outcome, homeScore, awayScore, corrected, recipientUserIds };
   });
-  await notifyMatchResultReported(db, sender, args.matchId, args.actorId, decision, decision.corrected);
+  await notifyMatchResultReported(db, sender, args.matchId, decision, decision.recipientUserIds,
+    decision.corrected);
   return { revision: decision.revision };
 }
 
@@ -159,10 +174,10 @@ export async function disputeMatchResult(db: Db, args: {
       userId: args.actorId,
       payload: resultPayload(match, revision),
     });
-    return { revision };
+    return { revision, recipientUserIds: await homeResultRecipients(tx, match, args.actorId) };
   });
-  await notifyMatchResultDisputeChanged(db, sender, args.matchId, args.actorId, true);
-  return decision;
+  await notifyMatchResultDisputeChanged(db, sender, args.matchId, true, decision.recipientUserIds);
+  return { revision: decision.revision };
 }
 
 export async function withdrawMatchResultDispute(db: Db, args: {
@@ -205,8 +220,8 @@ export async function withdrawMatchResultDispute(db: Db, args: {
       userId: args.actorId,
       payload: resultPayload(match, revision),
     });
-    return { revision };
+    return { revision, recipientUserIds: await homeResultRecipients(tx, match, args.actorId) };
   });
-  await notifyMatchResultDisputeChanged(db, sender, args.matchId, args.actorId, false);
-  return decision;
+  await notifyMatchResultDisputeChanged(db, sender, args.matchId, false, decision.recipientUserIds);
+  return { revision: decision.revision };
 }

@@ -12,6 +12,7 @@ import {
   withdrawMatchResultDispute,
 } from "./result";
 import * as matchRepository from "./repository";
+import * as matchEvents from "../push/match-events";
 
 describe("CV-187 first result report", () => {
   let harness: TestDatabase;
@@ -271,12 +272,17 @@ describe("CV-187 first result report", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(correctedAt);
     expect(await createMatchService(harness.db).get(f.match.id, f.homeOwner.id)).toMatchObject({
-      result: { status: "disputed", revision: 3 },
+      result: { status: "disputed", revision: 3, disputeWindowOpen: true },
       viewer: { canCorrectResult: true, canDisputeResult: false, canWithdrawResultDispute: false },
     });
     expect(await createMatchService(harness.db).get(f.match.id, f.awayOwner.id)).toMatchObject({
-      result: { status: "disputed", revision: 3 },
+      result: { status: "disputed", revision: 3, disputeWindowOpen: true },
       viewer: { canCorrectResult: false, canDisputeResult: false, canWithdrawResultDispute: true },
+    });
+    vi.setSystemTime(new Date(correctedAt.getTime() + RESULT_WINDOW_MS));
+    expect(await createMatchService(harness.db).get(f.match.id, f.homeOwner.id)).toMatchObject({
+      result: { status: "disputed", disputeWindowOpen: false },
+      viewer: { canWithdrawResultDispute: false },
     });
   });
 
@@ -393,6 +399,56 @@ describe("CV-187 first result report", () => {
     expect(sender).toHaveBeenLastCalledWith(expect.arrayContaining(["host-device", "home-device"]),
       expect.objectContaining({ title: "Result dispute withdrawn" }));
     expect(sender).toHaveBeenCalledTimes(3);
+  });
+
+  it("captures away result recipients before a post-commit role change", async () => {
+    const f = await seed();
+    await harness.db.insert(profiles).values({ userId: f.awayOwner.id, displayName: "Away owner" });
+    await harness.db.insert(pushTokens).values({ userId: f.awayOwner.id,
+      token: "away-snapshot-device", platform: "ios" });
+    const sender = vi.fn(async () => []);
+    const deliver = matchEvents.notifyMatchResultReported;
+    vi.spyOn(matchEvents, "notifyMatchResultReported").mockImplementation(async (...params) => {
+      await harness.db.update(squadMembers).set({ role: "member" }).where(and(
+        eq(squadMembers.squadId, f.match.awaySquadId!),
+        eq(squadMembers.userId, f.awayOwner.id),
+      ));
+      return deliver(...params);
+    });
+
+    await reportMatchResult(harness.db, { matchId: f.match.id, actorId: f.host.id,
+      now: new Date(end.getTime() + 1),
+      input: { kind: "outcome", expectedRevision: 0, outcome: "draw" } }, sender);
+    expect(sender).toHaveBeenCalledWith(["away-snapshot-device"], expect.any(Object));
+    const [membership] = await harness.db.select({ role: squadMembers.role }).from(squadMembers)
+      .where(and(eq(squadMembers.squadId, f.match.awaySquadId!), eq(squadMembers.userId, f.awayOwner.id)));
+    expect(membership?.role).toBe("member");
+  });
+
+  it("captures home dispute recipients before a post-commit role change", async () => {
+    const f = await seed();
+    await harness.db.insert(profiles).values({ userId: f.homeOwner.id, displayName: "Home owner" });
+    await harness.db.insert(pushTokens).values({ userId: f.homeOwner.id,
+      token: "home-snapshot-device", platform: "ios" });
+    await reportMatchResult(harness.db, { matchId: f.match.id, actorId: f.host.id,
+      now: new Date(end.getTime() + 1),
+      input: { kind: "outcome", expectedRevision: 0, outcome: "draw" } }, null);
+    const sender = vi.fn(async () => []);
+    const deliver = matchEvents.notifyMatchResultDisputeChanged;
+    vi.spyOn(matchEvents, "notifyMatchResultDisputeChanged").mockImplementation(async (...params) => {
+      await harness.db.update(squadMembers).set({ role: "member" }).where(and(
+        eq(squadMembers.squadId, f.match.squadId),
+        eq(squadMembers.userId, f.homeOwner.id),
+      ));
+      return deliver(...params);
+    });
+
+    await disputeMatchResult(harness.db, { matchId: f.match.id, actorId: f.awayOwner.id,
+      now: new Date(end.getTime() + 2), input: { expectedRevision: 1 } }, sender);
+    expect(sender).toHaveBeenCalledWith(["home-snapshot-device"], expect.any(Object));
+    const [membership] = await harness.db.select({ role: squadMembers.role }).from(squadMembers)
+      .where(and(eq(squadMembers.squadId, f.match.squadId), eq(squadMembers.userId, f.homeOwner.id)));
+    expect(membership?.role).toBe("member");
   });
 
   it("rechecks current side authority for correction and dispute after the match lock", async () => {

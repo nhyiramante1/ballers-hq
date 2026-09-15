@@ -205,6 +205,8 @@ export const matchResultSchema = z.object({
   awayScore: z.number().int().min(0).max(99).nullable(),
   reportedAt: isoDateTime.nullable(),
   challengeClosesAt: isoDateTime.nullable(),
+  /** Viewer-independent deadline fact for disputed copy; old servers default to closed. */
+  disputeWindowOpen: z.preprocess(value => value === undefined ? false : value, z.boolean().optional()),
 });
 export type MatchResult = z.infer<typeof matchResultSchema>;
 

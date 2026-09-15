@@ -106,6 +106,8 @@ export function projectMatchResult(
     awayScore: match.resultAwayScore,
     reportedAt: match.resultReportedAt?.toISOString() ?? null,
     challengeClosesAt: match.resultChallengeClosesAt?.toISOString() ?? null,
+    disputeWindowOpen: status === "disputed" && match.resultChallengeClosesAt !== null &&
+      now < match.resultChallengeClosesAt,
   };
 }
 

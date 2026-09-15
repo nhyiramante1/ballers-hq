@@ -124,6 +124,13 @@ describe('CV-187 result actions on the real match screen', () => {
       kind: 'score', expectedRevision: 4, homeScore: 2, awayScore: 1,
     });
     expect(corrected.button('Dispute this result')).toBeUndefined();
+
+    const liveDispute = render(withResult(base, { ...report('disputed', 5), disputeWindowOpen: true },
+      { canCorrectResult: true }));
+    expect(liveDispute.markup).toContain('will not count unless the away squad withdraws by');
+    expect(liveDispute.button('Withdraw result dispute')).toBeUndefined();
+    const closedDispute = render(withResult(base, { ...report('disputed', 5), disputeWindowOpen: false }, {}));
+    expect(closedDispute.markup).toContain('does not count in either record');
   });
 
   it('gives the away chair dispute then withdrawal, and states pending/disputed/final outcomes', async () => {
@@ -134,8 +141,9 @@ describe('CV-187 result actions on the real match screen', () => {
     expect(seams.dispute).toHaveBeenCalledWith({ expectedRevision: 2 });
     expect(pending.button('Save corrected result')).toBeUndefined();
 
-    const disputed = render(withResult(base, report('disputed', 3), { canWithdrawResultDispute: true }));
-    expect(disputed.markup).toContain('Result disputed');
+    const disputed = render(withResult(base, { ...report('disputed', 3), disputeWindowOpen: true },
+      { canWithdrawResultDispute: true }));
+    expect(disputed.markup).toContain('will not count unless the away squad withdraws by');
     (disputed.button('Withdraw result dispute')?.onPress as () => void)();
     expect(seams.withdraw).toHaveBeenCalledWith({ expectedRevision: 3 });
 

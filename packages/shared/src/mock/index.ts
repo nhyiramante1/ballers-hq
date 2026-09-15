@@ -416,15 +416,19 @@ function mockResult(match: MatchDetail, now: Date): MatchResult | null {
       awayScore: null,
       reportedAt: null,
       challengeClosesAt: null,
+      disputeWindowOpen: false,
     };
   }
+  const status = stored.status === "disputed"
+    ? "disputed"
+    : stored.challengeClosesAt !== null && now >= new Date(stored.challengeClosesAt)
+      ? "final"
+      : "pending";
   return {
     ...stored,
-    status: stored.status === "disputed"
-      ? "disputed"
-      : stored.challengeClosesAt !== null && now >= new Date(stored.challengeClosesAt)
-        ? "final"
-        : "pending",
+    status,
+    disputeWindowOpen: status === "disputed" && stored.challengeClosesAt !== null &&
+      now < new Date(stored.challengeClosesAt),
   };
 }
 

@@ -120,7 +120,12 @@ describe("CV-187 mock result reporting", () => {
     expect(detail).toMatchObject({ result: { status: "pending", revision: 4 } });
     expect(detail.result?.challengeClosesAt).toBe(correctedChallengeClose);
     detail = await api.disputeMatchResult(f.match.id, { expectedRevision: 4 });
-    expect(detail).toMatchObject({ result: { status: "disputed", revision: 5 } });
+    expect(detail).toMatchObject({ result: { status: "disputed", revision: 5, disputeWindowOpen: true } });
+    api.advanceTo(new Date(correctedChallengeClose!));
+    expect(await api.getMatch(f.match.id)).toMatchObject({
+      result: { status: "disputed", revision: 5, disputeWindowOpen: false },
+      viewer: { canWithdrawResultDispute: false },
+    });
   });
 
   it("makes repeated, stale, wrong-side, and deadline dispute failures explicit", async () => {

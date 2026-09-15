@@ -39,7 +39,7 @@ export function matchResultCopy(match: MatchDetail): string {
     ? new Date(result.challengeClosesAt).toLocaleString()
     : '';
   if (result.status === 'disputed') {
-    return match.viewer.canWithdrawResultDispute === true
+    return result.disputeWindowOpen === true
       ? `Result disputed. It will not count unless the away squad withdraws by ${challenge}.`
       : 'Result disputed. This match does not count in either record.';
   }
