@@ -82,7 +82,8 @@ describe("assignLineupSide", () => {
   });
 });
 
-describe("ordinary match reachability at the existing create contract", () => {
+// Large rosters take about a second alone and several under full-suite load; they assert correctness, not speed.
+describe("ordinary match reachability at the existing create contract", { timeout: 30_000 }, () => {
   it("can generate a 34-player ordinary lineup when maxPlayers permits 40", () => {
     const roster = Array.from({ length: 34 }, (_, index) =>
       player(`ordinary-${index.toString().padStart(2, "0")}`, 80, index % 4 === 0 ? ["gk"] : []));
@@ -561,5 +562,27 @@ describe("lineup marker geometry", () => {
     ];
     // Alone on b/mid despite two other markers present, so it takes the centre.
     expect(lineupMarkerCoordinates(marker("mine", "b", "mid", 1), peers).xPercent).toBe(50);
+  });
+});
+
+/** Owner, 2026-09-15: on the demo hero a def/mid player stood in attack while a mid/fwd player sat in midfield. */
+describe("unlisted positions lose to listed ones", () => {
+  /**
+   * Codex OG's P1: with names as ids, "jonah" sorted before "theo" and the tie-break alone produced the
+   * right answer, so the old cost passed too. Both id orders must give the same placement.
+   */
+  it.each([
+    { theo: "a-theo", jonah: "z-jonah" },
+    { theo: "z-theo", jonah: "a-jonah" },
+  ])("puts the def/mid player in midfield and the mid/fwd player up front ($theo, $jonah)", ({ theo, jonah }) => {
+    const candidate = (playerId: string, positions: ("gk" | "def" | "mid" | "fwd")[]) => ({ playerId, rating: 80, positions });
+    const slotted = assignLineupSide([
+      candidate("m-danny", ["fwd"]), candidate(theo, ["mid", "fwd"]), candidate("m-marcus", ["mid"]),
+      candidate(jonah, ["def", "mid"]), candidate("m-sam", ["def"]), candidate("m-andre", ["def"]), candidate("m-ellis", ["gk"]),
+    ], "a");
+    const at = (id: string) => slotted.find((row) => row.playerId === id)?.slot.position;
+    expect(at(jonah)).toBe("mid");
+    expect(at(theo)).toBe("fwd");
+    expect(at("m-ellis")).toBe("gk");
   });
 });
