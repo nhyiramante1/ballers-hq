@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { opponentAfterSquadChange, squadChangeClearedOpponent } from './opponent-choice';
+import { vi } from 'vitest';
+
+import { opponentAfterSquadChange, opponentChoices, squadChangeClearedOpponent } from './opponent-choice';
 
 const eastside = { id: 'squad-eastside', name: 'Eastside United' };
 
@@ -18,5 +20,34 @@ describe('opponentAfterSquadChange', () => {
   it('has nothing to do when no opponent was chosen', () => {
     expect(opponentAfterSquadChange(null, 'squad-eastside')).toBeNull();
     expect(squadChangeClearedOpponent(null, 'squad-eastside')).toBe(false);
+  });
+});
+
+describe('opponentChoices', () => {
+  it('uses ranked suggestions before typing and dedicated opponent search after two characters', async () => {
+    const suggested = [{ id: 'suggested', reason: 'recent' as const }];
+    const searched = [{ id: 'searched' }];
+    const api = {
+      suggestSquadOpponents: vi.fn(async () => suggested),
+      searchSquadOpponents: vi.fn(async () => searched),
+    };
+
+    await expect(opponentChoices(api, 'home', '   ')).resolves.toBe(suggested);
+    expect(api.suggestSquadOpponents).toHaveBeenCalledWith('home');
+    expect(api.searchSquadOpponents).not.toHaveBeenCalled();
+
+    await expect(opponentChoices(api, 'home', ' ea ')).resolves.toBe(searched);
+    expect(api.searchSquadOpponents).toHaveBeenCalledWith('home', 'ea');
+  });
+
+  it('waits for a second typed character instead of replacing suggestions with broad search', async () => {
+    const api = {
+      suggestSquadOpponents: vi.fn(async () => []),
+      searchSquadOpponents: vi.fn(async () => []),
+    };
+
+    await expect(opponentChoices(api, 'home', 'e')).resolves.toEqual([]);
+    expect(api.suggestSquadOpponents).not.toHaveBeenCalled();
+    expect(api.searchSquadOpponents).not.toHaveBeenCalled();
   });
 });
