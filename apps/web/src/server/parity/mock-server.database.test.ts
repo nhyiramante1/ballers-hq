@@ -32,7 +32,7 @@ import { addPlayer } from "../match/add-player";
 import { checkIn } from "../match/check-in";
 import { tapInAsGuest, getPublicMatch, approveGuest, rejectGuest } from "../match/guest";
 import { generateLineup, saveLineup } from "../lineup/service";
-import { reportMatchResult } from "../match/result";
+import { disputeMatchResult, reportMatchResult, withdrawMatchResultDispute } from "../match/result";
 import * as matchRepository from "../match/repository";
 
 const NOW = new Date("2026-09-11T18:00:00.000Z");
@@ -1347,5 +1347,46 @@ describe("mock/server parity probe for historically divergent operations", () =>
         now: NOW,
       })),
     );
+  });
+
+  it("CV-187 slice 2: correction, dispute, and withdrawal stay in mock/server parity", async () => {
+    const { state, match, away } = squadWorld(true);
+    if (!away.memberIds.includes(state.currentUserId)) away.memberIds.push(state.currentUserId);
+    away.memberRoles = { ...away.memberRoles, [state.currentUserId]: "manager" };
+    await seedServer(state, match);
+    const mock = createMockApi(state);
+    const server = createMatchService(harness.db);
+
+    const first = { kind: "outcome", expectedRevision: 0, outcome: "home_win" } as const;
+    await mock.reportMatchResult(match.id, first);
+    await reportMatchResult(harness.db, { matchId: match.id, actorId: state.currentUserId, input: first, now: NOW }, null);
+
+    let mockDetail = await mock.disputeMatchResult(match.id, { expectedRevision: 1 });
+    await disputeMatchResult(harness.db, { matchId: match.id, actorId: state.currentUserId,
+      input: { expectedRevision: 1 }, now: NOW }, null);
+    let serverDetail = await server.get(match.id, state.currentUserId);
+    expect(serverDetail.result).toEqual(mockDetail.result);
+    expect(serverDetail.viewer).toMatchObject({
+      canCorrectResult: mockDetail.viewer.canCorrectResult,
+      canDisputeResult: mockDetail.viewer.canDisputeResult,
+      canWithdrawResultDispute: mockDetail.viewer.canWithdrawResultDispute,
+    });
+
+    const correction = { kind: "score", expectedRevision: 2, homeScore: 1, awayScore: 1 } as const;
+    mockDetail = await mock.reportMatchResult(match.id, correction);
+    await reportMatchResult(harness.db, { matchId: match.id, actorId: state.currentUserId,
+      input: correction, now: NOW }, null);
+    serverDetail = await server.get(match.id, state.currentUserId);
+    expect(serverDetail.result).toEqual(mockDetail.result);
+    expect(serverDetail.result).toMatchObject({ status: "disputed", revision: 3, outcome: "draw" });
+
+    mockDetail = await mock.withdrawMatchResultDispute(match.id, { expectedRevision: 3 });
+    await withdrawMatchResultDispute(harness.db, { matchId: match.id, actorId: state.currentUserId,
+      input: { expectedRevision: 3 }, now: NOW }, null);
+    serverDetail = await server.get(match.id, state.currentUserId);
+    expect(serverDetail.result).toEqual(mockDetail.result);
+    expect(serverDetail.viewer).toMatchObject({
+      canDisputeResult: true, canWithdrawResultDispute: false,
+    });
   });
 });

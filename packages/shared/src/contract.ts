@@ -205,6 +205,8 @@ export const matchResultSchema = z.object({
   awayScore: z.number().int().min(0).max(99).nullable(),
   reportedAt: isoDateTime.nullable(),
   challengeClosesAt: isoDateTime.nullable(),
+  /** Viewer-independent deadline fact for disputed copy; old servers default to closed. */
+  disputeWindowOpen: z.preprocess(value => value === undefined ? false : value, z.boolean().optional()),
 });
 export type MatchResult = z.infer<typeof matchResultSchema>;
 
@@ -232,6 +234,19 @@ export const matchViewerSchema = z.object({
   ),
   /** Slice 1: a current home controller may file the first result before its deadline. */
   canReportResult: z.preprocess(
+    (value) => value === undefined ? false : value,
+    z.boolean().optional(),
+  ),
+  /** Slice 2: server-stated result transitions; clients do not recreate side or deadline rules. */
+  canCorrectResult: z.preprocess(
+    (value) => value === undefined ? false : value,
+    z.boolean().optional(),
+  ),
+  canDisputeResult: z.preprocess(
+    (value) => value === undefined ? false : value,
+    z.boolean().optional(),
+  ),
+  canWithdrawResultDispute: z.preprocess(
     (value) => value === undefined ? false : value,
     z.boolean().optional(),
   ),
@@ -943,6 +958,11 @@ export const reportMatchResultInput = z.discriminatedUnion("kind", [
 ]);
 export type ReportMatchResultInput = z.infer<typeof reportMatchResultInput>;
 
+export const reviseMatchResultInput = z.object({
+  expectedRevision: z.number().int().nonnegative(),
+});
+export type ReviseMatchResultInput = z.infer<typeof reviseMatchResultInput>;
+
 export const claimRoleInput = z.object({
   kind: z.enum(ROLE_KIND),
 });
@@ -1162,6 +1182,8 @@ export const routes = {
   squadMatches: "/api/matches/squad",
   match: (matchId: string) => `/api/matches/${matchId}`,
   reportMatchResult: (matchId: string) => `/api/matches/${matchId}/result`,
+  disputeMatchResult: (matchId: string) => `/api/matches/${matchId}/result/dispute`,
+  withdrawMatchResultDispute: (matchId: string) => `/api/matches/${matchId}/result/dispute/withdraw`,
   acceptSquadMatch: (matchId: string) => `/api/matches/${matchId}/opponent/accept`,
   declineSquadMatch: (matchId: string) => `/api/matches/${matchId}/opponent/decline`,
   convertSquadMatch: (matchId: string) => `/api/matches/${matchId}/opponent/convert`,
