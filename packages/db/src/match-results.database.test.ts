@@ -50,6 +50,33 @@ describe("CV-187 match-result persistence", () => {
       challengeClosesAt: null, disputedAt: null, revision: 0 });
   });
 
+  it("keeps the additive opponent column nullable and preserves real-squad result eligibility", async () => {
+    const { match } = await seedMatch();
+    expect(match.opponentName).toBeNull();
+    const metadata = await harness.db.execute(sql`select data_type, is_nullable, column_default from information_schema.columns where table_schema = 'public' and table_name = 'matches' and column_name = 'opponent_name'`) as unknown as { rows: unknown[] };
+    expect(metadata.rows).toEqual([{ data_type: "text", is_nullable: "YES", column_default: null }]);
+    await expect(harness.db.update(matches).set({ opponentName: "Northside FC" }).where(eq(matches.id, match.id)))
+      .rejects.toMatchObject({ cause: { code: "23514" } });
+  });
+
+  it("stores the off-app label without permitting a records-eligible report row", async () => {
+    const { match } = await seedMatch({ awaySquadId: null, awaySquadAcceptedAt: null, opponentName: "Northside FC" });
+    expect(match.opponentName).toBe("Northside FC");
+    expect(match.awaySquadId).toBeNull();
+    await expect(harness.db.update(matches).set({
+      resultRevision: 1, resultOutcome: "draw",
+      resultReportedAt: new Date(), resultChallengeClosesAt: new Date(),
+    }).where(eq(matches.id, match.id))).rejects.toMatchObject({ cause: { code: "23514" } });
+    const [restored] = await harness.db.select().from(matches).where(eq(matches.id, match.id));
+    expect(restored).toMatchObject({ opponentName: "Northside FC", resultRevision: 0, resultOutcome: null });
+  });
+
+  it.each(["x", "x".repeat(61), "   "])("rejects invalid raw opponent storage: %s", async opponentName => {
+    const { match } = await seedMatch({ awaySquadId: null, awaySquadAcceptedAt: null });
+    await expect(harness.db.update(matches).set({ opponentName }).where(eq(matches.id, match.id)))
+      .rejects.toMatchObject({ cause: { code: "23514" } });
+  });
+
   it.each([
     ["outcome only", sql`result_outcome = 'home_win', result_revision = 1`],
     ["reported time only", sql`result_reported_at = now(), result_revision = 1`],

@@ -1,0 +1,2 @@
+ALTER TABLE "matches" ADD COLUMN "opponent_name" text;--> statement-breakpoint
+ALTER TABLE "matches" ADD CONSTRAINT "matches_off_app_opponent" CHECK ("matches"."opponent_name" is null or ("matches"."away_squad_id" is null and char_length(btrim("matches"."opponent_name")) between 2 and 60));

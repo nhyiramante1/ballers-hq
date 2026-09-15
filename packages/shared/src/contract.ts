@@ -375,6 +375,8 @@ export const guestSquadChoiceSchema = z.object({ id, name: z.string() });
 export type GuestSquadChoice = z.infer<typeof guestSquadChoiceSchema>;
 
 export const matchSummarySchema = z.object({
+  /** Display label only, never a squad identity or a records-eligible opponent. */
+  opponentName: z.string().nullable().optional(),
   /** Absent on older servers and ordinary matches; accepted squad matches expose unreported state. */
   result: z.preprocess(
     (value) => value === undefined ? null : value,
@@ -801,6 +803,7 @@ export type DeleteAccountOutcome = z.infer<typeof deleteAccountOutcomeSchema>;
  * ------------------------------------------------------------------ */
 
 export const createMatchInput = z.object({
+  opponentName: z.string().trim().min(2).max(60).regex(/^[^\p{Cc}\p{Cf}]+$/u, "Opponent name cannot contain control characters").nullable().optional(),
   /**
    * The squad this ball belongs to. A caller may omit it only while the viewer belongs to
    * exactly one active squad; the server refuses to guess once there is a real choice.
@@ -820,11 +823,12 @@ export const createMatchInput = z.object({
 export type CreateMatchInput = z.infer<typeof createMatchInput>;
 
 /** Dedicated route input: an older server rejects the route instead of stripping the opponent. */
-export const createSquadMatchInput = createMatchInput.omit({ squadId: true, minPlayers: true }).extend({
+export const createSquadMatchInput = createMatchInput.omit({ squadId: true, minPlayers: true, opponentName: true }).extend({
   homeMinPlayers: z.number().int().min(2).max(30),
   shareLineupWithOpponent: z.boolean().optional(),
   homeSquadId: id,
   awaySquadId: id,
+  opponentName: z.never().optional(),
 });
 export type CreateSquadMatchInput = z.infer<typeof createSquadMatchInput>;
 /** Optional only for pending legacy rows; settings-mode service requires explicit away consent. */
@@ -1137,6 +1141,7 @@ export type ApiError = z.infer<typeof apiErrorSchema>;
  * ------------------------------------------------------------------ */
 
 export const routes = {
+  offAppMatches: "/api/matches/off-app",
   me: "/api/me",
   /**
    * Every registered profile, or one squad's members — CV-79.

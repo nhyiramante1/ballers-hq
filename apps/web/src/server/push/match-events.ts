@@ -8,6 +8,7 @@ import { sendMatchNotification, type PushDeliveryResult } from "./transactional"
 type MatchPushFacts = {
   slug: string;
   venueName: string;
+  opponentName: string | null;
   title: string;
   hostId: string;
   squadId: string;
@@ -18,6 +19,7 @@ async function matchFacts(db: Db, matchId: string): Promise<MatchPushFacts | nul
   const [row] = await db.select({
     slug: matches.slug,
     venueName: venues.name,
+    opponentName: matches.opponentName,
     hostId: matches.hostId,
     squadId: matches.squadId,
     awaySquadId: matches.awaySquadId,
@@ -36,6 +38,7 @@ async function matchFacts(db: Db, matchId: string): Promise<MatchPushFacts | nul
       venue: { name: row.venueName },
       squad: { name: homeSquadName },
       awaySquad: awaySquadName === null ? null : { name: awaySquadName },
+      opponentName: row.opponentName,
     }),
   };
 }

@@ -32,6 +32,16 @@ const HOME = { name: 'Riverside FC', crest: null };
 const AWAY = { name: 'Knollcrest United', crest: null };
 
 describe('MatchupStrip', () => {
+  it('renders the off-app label without an away crest or own-side mark', () => {
+    const output = MatchupStrip({ home: HOME, away: null, opponentName: 'Northside FC', viewerSide: 'home' });
+    expect(sides(output)).toHaveLength(1);
+    expect(labels(output)).toContain('Riverside FC versus Northside FC');
+    expect(labels(output)).toContain('Off-app opponent');
+    expect(sides(output)[0]?.props.isViewers).toBe(true);
+    const otherChair = MatchupStrip({ home: HOME, away: null, opponentName: 'Northside FC', viewerSide: 'away' });
+    expect(sides(otherChair).map(side => side.props.isViewers)).toEqual([false]);
+    expect(labels(otherChair)).toContain('Off-app opponent');
+  });
   it('shows both squads in a squad match', () => {
     const output = MatchupStrip({ home: HOME, away: AWAY, viewerSide: 'home' });
     expect(sides(output).map((side) => (side.props.squad as { name: string }).name))

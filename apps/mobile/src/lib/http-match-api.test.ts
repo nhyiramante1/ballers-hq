@@ -6,6 +6,15 @@ import { createFixtureState, createMockApi } from '@campus-ball/shared/mock';
 import { createHttpMatchApi } from './http-match-api';
 
 describe('createHttpMatchApi', () => {
+  it('uses the dedicated off-app path rather than silently stripping a label on older servers', async () => {
+    const match = createFixtureState().matches[0];
+    if (!match) throw new Error('Missing fixture');
+    const fetcher = vi.fn(async () => Response.json(match));
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+    const input = { venueId: match.venue.id, kickoffAt: match.kickoffAt, durationMin: 90, minPlayers: 4, maxPlayers: null, teamMode: 'none' as const, requiredRoles: [], notes: null, opponentName: 'Northside FC' };
+    await api.createMatch(input);
+    expect(fetcher).toHaveBeenCalledWith('https://ball.example/api/matches/off-app', expect.objectContaining({ method: 'POST', body: JSON.stringify(input) }));
+  });
   it('calls the contract route with credentials and validates the response', async () => {
     const match = createFixtureState().matches[0];
     if (!match) throw new Error('Missing match fixture');

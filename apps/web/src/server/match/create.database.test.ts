@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 
 import { ApiError } from "../errors";
 import { createMatchService } from "./service";
+import { reportMatchResult } from "./result";
 import { getPublicMatch } from "./guest";
 import { cancelMatch } from "../qstash/service";
 
@@ -120,6 +121,49 @@ describe("multi-squad match creation against a real database", () => {
     const rows = await harness.db.select().from(matches);
     expect(rows).toHaveLength(1);
     expect(rows[0]?.squadId).toBe(selected.id);
+  });
+
+  it("persists an off-app label while keeping ordinary-match permissions and home activity", async () => {
+    const host = await seedUser("Host");
+    const teammate = await seedUser("Teammate");
+    const outside = await seedUser("Outside");
+    const venue = await seedVenue();
+    const home = await seedSquad(host.id, "Home", [host.id, teammate.id]);
+    const service = createMatchService(harness.db);
+    const created = await service.create({ ...input(venue.id, home.id), opponentName: "  Northside FC  " }, host.id);
+    expect(created.opponentName).toBe("Northside FC");
+    expect(created.awaySquad).toBeNull();
+    expect(created.opponentResponse).toBeNull();
+    expect(created.result).toBeNull();
+    expect(created.viewer.canReportResult).toBe(false);
+    expect(created.teamMode).toBe("auto");
+    expect(created.counts.confirmed).toBe(1);
+    expect(created.roles).toHaveLength(1);
+    await expect(reportMatchResult(harness.db, {
+      matchId: created.id, actorId: host.id,
+      input: { kind: "outcome", expectedRevision: 0, outcome: "draw" },
+    }, null)).rejects.toMatchObject({ code: "validation_failed" });
+    expect(await harness.db.select().from(events).where(and(eq(events.matchId, created.id), eq(events.kind, "match.result_reported")))).toHaveLength(0);
+    const [stored] = await harness.db.select().from(matches).where(eq(matches.id, created.id));
+    expect(stored).toMatchObject({ opponentName: "Northside FC", awaySquadId: null, awayMinPlayers: null, resultRevision: 0 });
+    expect((await service.list(host.id)).find(row => row.id === created.id)?.opponentName).toBe("Northside FC");
+    const memberView = await service.get(created.id, teammate.id);
+    expect(memberView.opponentName).toBe("Northside FC");
+    expect(memberView.viewer.canReportResult).toBe(false);
+    await expectCode(service.get(created.id, outside.id), "not_found");
+    expect(notificationSpies.invited).not.toHaveBeenCalled();
+    const realAway = await seedSquad(outside.id, "Away", [outside.id]);
+    await expect(harness.db.update(matches).set({ awaySquadId: realAway.id }).where(eq(matches.id, created.id)))
+      .rejects.toMatchObject({ cause: { code: "23514" } });
+  });
+
+  it.each(["x", "x".repeat(61), "north\nside", "f u c k"])("refuses an invalid off-app label before writing: %s", async opponentName => {
+    const host = await seedUser("Host");
+    const venue = await seedVenue();
+    const home = await seedSquad(host.id, "Home", [host.id]);
+    await expectCode(createMatchService(harness.db).create({ ...input(venue.id, home.id), opponentName }, host.id), "validation_failed");
+    expect(await harness.db.select().from(matches)).toHaveLength(0);
+    expect(await harness.db.select().from(events)).toHaveLength(0);
   });
 
   it("keeps the one-squad fallback for the existing create screens", async () => {

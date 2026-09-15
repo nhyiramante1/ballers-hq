@@ -2,12 +2,13 @@
 export type TitledMatch = {
   squad: { name: string };
   awaySquad?: { name: string } | null;
+  opponentName?: string | null;
   venue: { name: string };
 };
 
 /** Whether the venue remains the title rather than moving to supporting copy. */
 export function venueIsMatchTitle(match: TitledMatch): boolean {
-  return (match.awaySquad ?? null) === null;
+  return (match.awaySquad ?? null) === null && (match.opponentName ?? null) === null;
 }
 
 /**
@@ -16,5 +17,5 @@ export function venueIsMatchTitle(match: TitledMatch): boolean {
  */
 export function matchTitle(match: TitledMatch): string {
   if (venueIsMatchTitle(match)) return match.venue.name;
-  return `${match.squad.name} vs ${match.awaySquad!.name}`;
+  return `${match.squad.name} vs ${match.awaySquad?.name ?? match.opponentName}`;
 }

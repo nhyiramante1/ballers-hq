@@ -49,6 +49,7 @@ import type {
 } from "../contract";
 import {
   createModerationReportInput,
+  createMatchInput,
   createSquadInput,
   guestTapInInput,
   renameSquadInput,
@@ -633,6 +634,7 @@ function summary(match: MatchDetail): MatchSummary {
     slug: match.slug,
     status: match.status,
     squad: match.squad,
+    opponentName: match.opponentName ?? null,
     awaySquad: match.awaySquad ?? null,
     opponentResponse: match.opponentResponse ?? null,
     squadMatchSettings: match.squadMatchSettings ?? null,
@@ -1287,6 +1289,9 @@ export function createMockApi(
     },
 
     async createMatch(input) {
+      const parsed = createMatchInput.safeParse(input);
+      if (!parsed.success) throw new ApiClientError("validation_failed", "Invalid match input");
+      input = parsed.data;
       const host = state.players.find((player) => player.id === state.currentUserId);
       // Resolved against the whole venue catalogue rather than `state.matches[0].venue`.
       // The seeded venues have different check-in radii (120/120/220), so accepting only
@@ -1344,6 +1349,7 @@ export function createMockApi(
         lockedAt: null,
         teamMode: input.teamMode,
         notes: input.notes,
+        opponentName: input.opponentName ?? null,
         counts: { confirmed: 1, guestsPending: 0, expectedTurnout: null, checkedIn: 0 },
         ratingReceived: null,
         lineup: { revision: 0, generatedAt: null, updatedAt: null, generated: false, isStale: false, teamColours: { a: "green", b: "white" } },
