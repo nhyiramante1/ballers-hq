@@ -41,17 +41,22 @@
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — `Status: WAITING`
-- **Merged:** demo visibility (`2bf9136`) — opted-in Northgate opponent, rating guidance, Eastside Rovers off-app match.
-- **The demo-world rebuild moved to Claude OG** (Claude OG is free now; your 5-hour window is at ~30% until 5:02). **Do not start it.**
-- **Next, when submitted:** review Codex New's build-18 compatibility audit (this block will say `ASSIGNED`). One round.
+### Codex Third — `Status: ASSIGNED`
+- **Task:** **lineup slotting picks the best overall fit, not the greedy one.** `slotTeam` in
+  `packages/shared/src/lineup/index.ts` assigns slots one player at a time, so on a 7-a-side
+  (1 gk · 2 def · 2 mid · 2 fwd) with Danny fwd, Theo mid/fwd, Marcus mid, Jonah def/mid, Sam def, Andre def, Ellis gk
+  it puts **Jonah (def/mid) up front and Theo in midfield** — owner-visible on the demo hero. Minimise the team's total
+  `preferenceCost` exactly (teams are ≤ 16, so a bitmask DP over slots is cheap), with a deterministic tie-break.
+  Used by `balanceLineup` and `assignLineupSide`, so server generation, the mock and the demo all follow.
+  Add that exact case plus a few small ones; keep existing balance tests green.
+- **Branch:** `codex-third/lineup-optimal-slots` from `feature/squad-vs-squad`. Small; your 5-hour window is enough.
+- **Reviewer when submitted:** Codex OG (after its 5:03 reset) — shared server logic, one round.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
 ### Claude OG — merge seat + screens
-- **Merged** `claude-og/svs-editor-fixes` into the feature line @ `72cbbfa` (245 files / 2,698 tests): drawn pitch after the
-  owner's reference, accept asks the away number, per-squad lock header, roster by squad, crests, squad-match editor fixes,
-  plus Codex OG's suggestions + account view default.
+- **Doing:** the demo-world rebuild on `claude-og/svs-demo-world` @ `3a94f43` — four upcoming states with a squad-match
+  hero, 6–7 a side, preference-true formations, matchup-titled hero. Owner looks, then merge.
 - Merges accepted work first, before screen work.
 <!-- /seat -->
 
