@@ -1,6 +1,6 @@
 import type { MatchDetail, MatchResultOutcome, ReportMatchResultInput, ReviseMatchResultInput } from '@campus-ball/shared';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
@@ -117,15 +117,36 @@ export function MatchResultPanel({ match, disabled, onReport, onDispute, onWithd
         </View>
       )}
       {/* Owner, 2026-09-15: "a little more symmetric". Three equal rows, the squads either side of Draw. */}
+      {/*
+        **One solid green on the panel — owner, 2026-09-15:** "three green buttons and you can't very well
+        tell what's going on". The chosen outcome is a green-outlined, green-tinted box; Report result is
+        the only filled button, so the choice and the action never look alike.
+      */}
       {canWrite && kind === 'outcome' && (
         <View style={[styles.board, { borderColor: theme.border }]}>
           <ThemedText type="smallBold">Who won?</ThemedText>
-          {([
-            ['home_win', `${homeName} won`], ['draw', 'Draw'], ['away_win', `${awayName} won`],
-          ] as const).map(([value, label]) => (
-            <ActionButton key={value} label={label} tone={outcome === value ? 'primary' : 'secondary'}
-              disabled={disabled} onPress={() => setOutcome(value)} />
-          ))}
+          <View accessibilityRole="radiogroup" style={styles.choices}>
+            {([
+              ['home_win', `${homeName} won`], ['draw', 'Draw'], ['away_win', `${awayName} won`],
+            ] as const).map(([value, label]) => {
+              const selected = outcome === value;
+              return (
+                <Pressable
+                  key={value}
+                  accessibilityRole="radio"
+                  accessibilityLabel={label}
+                  accessibilityState={{ checked: selected, disabled }}
+                  disabled={disabled}
+                  onPress={() => setOutcome(value)}
+                  style={[styles.choice, {
+                    borderColor: selected ? theme.primary : theme.border,
+                    backgroundColor: selected ? theme.backgroundSelected : 'transparent',
+                  }]}>
+                  <ThemedText type="smallBold" style={{ color: selected ? theme.primary : theme.text }}>{label}</ThemedText>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
       )}
       {!canWrite && reported && result.homeScore !== null && (
@@ -141,19 +162,22 @@ export function MatchResultPanel({ match, disabled, onReport, onDispute, onWithd
         {canWrite && !reported ? 'Report the result for both squads. The other squad can dispute it for 72 hours.' : matchResultCopy(match)}
       </ThemedText>
       {canWrite && (
-        <>
+        <View style={styles.footer}>
           <ActionButton
             label={match.viewer.canCorrectResult === true ? 'Save corrected result' : 'Report result'}
             disabled={disabled}
             onPress={submit}
           />
-          <ActionButton
-            label={kind === 'score' ? 'Only know who won?' : 'Enter the score instead'}
-            tone="secondary"
+          <Pressable
+            accessibilityRole="button"
             disabled={disabled}
             onPress={() => setKind(kind === 'score' ? 'outcome' : 'score')}
-          />
-        </>
+            style={styles.switchLink}>
+            <ThemedText type="small" themeColor="primary">
+              {kind === 'score' ? 'Only know who won?' : 'Enter the score instead'}
+            </ThemedText>
+          </Pressable>
+        </View>
       )}
       {match.viewer.canDisputeResult === true && (
         <ActionButton label="Dispute this result" tone="warning" disabled={disabled}
@@ -168,7 +192,11 @@ export function MatchResultPanel({ match, disabled, onReport, onDispute, onWithd
 }
 
 const styles = StyleSheet.create({
-  stack: { gap: Spacing.two },
+  stack: { gap: Spacing.three },
+  choices: { gap: Spacing.two },
+  choice: { borderWidth: 1.5, borderRadius: Radius.md, paddingVertical: Spacing.compact, paddingHorizontal: Spacing.three, alignItems: 'center' },
+  footer: { gap: Spacing.one, marginTop: Spacing.one },
+  switchLink: { alignSelf: 'center', paddingVertical: Spacing.two },
   board: { borderWidth: 1, borderRadius: Radius.md, gap: Spacing.two, padding: Spacing.compact },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   rowName: { flex: 1 },

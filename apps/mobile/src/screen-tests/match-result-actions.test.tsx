@@ -117,7 +117,7 @@ describe('CV-187 result actions on the real match screen', () => {
     (first.button('Report result')?.onPress as () => void)();
     // Owner, 2026-09-15: reporting starts from the scoreboard; outcome-only is the secondary path.
     expect(seams.report).toHaveBeenCalledWith({ kind: 'score', expectedRevision: 0, homeScore: 0, awayScore: 0 });
-    expect(first.button('Only know who won?')).toBeDefined();
+    expect(first.markup).toContain('Only know who won?');
     expect(first.button('Dispute this result')).toBeUndefined();
 
     const corrected = render(withResult(base, report('pending', 4), { canCorrectResult: true }));
