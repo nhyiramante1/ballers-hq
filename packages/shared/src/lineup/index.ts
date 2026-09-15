@@ -177,60 +177,56 @@ export function lineupSlots(teamSize: number): LineupSlot[] {
 }
 
 function slotTeam(players: readonly LineupCandidate[], team: Team): SlottedTeam {
-  const remaining = lineupSlots(players.length);
-  const ordered = [...players].sort((left, right) => {
-    const leftCosts = remaining.map((slot) => preferenceCost(left, slot.position));
-    const rightCosts = remaining.map((slot) => preferenceCost(right, slot.position));
-    const leftConstraint = Math.max(...leftCosts) - Math.min(...leftCosts);
-    const rightConstraint = Math.max(...rightCosts) - Math.min(...rightCosts);
-    return rightConstraint - leftConstraint || left.playerId.localeCompare(right.playerId);
-  });
+  const ordered = [...players].sort((left, right) => left.playerId.localeCompare(right.playerId));
+  const slots = lineupSlots(ordered.length);
+  if (ordered.length === 0) return { assignments: [], preferenceCost: 0 };
+
+  /**
+   * **Exact assignment over how many of each position remain** — Codex New's P1 on the bitmask
+   * version, 2026-09-15. Slots differ only by position (their ordinals are just order within a
+   * line), so the state is the player index plus the remaining count for each of the four positions.
+   * A 20-player side has at most 784 remaining-count vectors and no size limit applies, so a 40-player ordinary
+   * roster or a 17-player squad side is served rather than refused, and swaps in `balanceLineup`
+   * stay cheap.
+   *
+   * The tie-break is structural: players are ordered by id, positions in canonical order, and an
+   * equal-cost choice keeps the earlier position. Ordinals are then handed out within each position
+   * in player order, which is the lowest-slot-index sequence the bitmask version produced.
+   */
+  const positions = ["gk", "def", "mid", "fwd"] as const;
+  const remaining = positions.map((position) => slots.filter((slot) => slot.position === position).length);
+  const costs = ordered.map((player) => positions.map((position) => preferenceCost(player, position)));
+  const memo = new Map<string, { cost: number; choice: number }>();
+
+  function solve(playerIndex: number, counts: readonly number[]): number {
+    if (playerIndex === ordered.length) return 0;
+    const key = `${playerIndex}|${counts.join(",")}`;
+    const known = memo.get(key);
+    if (known) return known.cost;
+    let best = { cost: Number.POSITIVE_INFINITY, choice: -1 };
+    for (let positionIndex = 0; positionIndex < positions.length; positionIndex += 1) {
+      if ((counts[positionIndex] ?? 0) === 0) continue;
+      const next = counts.map((count, index) => index === positionIndex ? count - 1 : count);
+      const cost = (costs[playerIndex]?.[positionIndex] ?? 0) + solve(playerIndex + 1, next);
+      if (cost < best.cost) best = { cost, choice: positionIndex };
+    }
+    memo.set(key, best);
+    return best.cost;
+  }
+
+  const optimalCost = solve(0, remaining);
+  const counts = [...remaining];
+  const ordinals = positions.map(() => 0);
   const assignments: LineupAssignment[] = [];
-  for (const player of ordered) {
-    let bestIndex = 0;
-    for (let index = 1; index < remaining.length; index += 1) {
-      const candidate = remaining[index];
-      const best = remaining[bestIndex];
-      if (candidate && best && preferenceCost(player, candidate.position) < preferenceCost(player, best.position)) {
-        bestIndex = index;
-      }
-    }
-    const [slot] = remaining.splice(bestIndex, 1);
-    if (!slot) continue;
-    assignments.push({ playerId: player.playerId, team, slot });
+  for (const [playerIndex, player] of ordered.entries()) {
+    const choice = memo.get(`${playerIndex}|${counts.join(",")}`)?.choice ?? -1;
+    const position = positions[choice];
+    if (position === undefined) throw new Error("Optimal lineup slotting failed to choose a complete assignment");
+    counts[choice] = (counts[choice] ?? 0) - 1;
+    ordinals[choice] = (ordinals[choice] ?? 0) + 1;
+    assignments.push({ playerId: player.playerId, team, slot: { position, ordinal: ordinals[choice]! } });
   }
-
-  // A bounded swap pass repairs the common greedy failure without introducing a solver.
-  for (let pass = 0; pass < assignments.length; pass += 1) {
-    let changed = false;
-    for (let leftIndex = 0; leftIndex < assignments.length; leftIndex += 1) {
-      for (let rightIndex = leftIndex + 1; rightIndex < assignments.length; rightIndex += 1) {
-        const left = assignments[leftIndex];
-        const right = assignments[rightIndex];
-        if (!left || !right) continue;
-        const leftPlayer = players.find((player) => player.playerId === left.playerId);
-        const rightPlayer = players.find((player) => player.playerId === right.playerId);
-        if (!leftPlayer || !rightPlayer) continue;
-        const before = preferenceCost(leftPlayer, left.slot.position) + preferenceCost(rightPlayer, right.slot.position);
-        const after = preferenceCost(leftPlayer, right.slot.position) + preferenceCost(rightPlayer, left.slot.position);
-        if (after < before) {
-          const leftSlot = left.slot;
-          left.slot = right.slot;
-          right.slot = leftSlot;
-          changed = true;
-        }
-      }
-    }
-    if (!changed) break;
-  }
-
-  return {
-    assignments,
-    preferenceCost: assignments.reduce((total, assignment) => {
-      const player = players.find((candidate) => candidate.playerId === assignment.playerId);
-      return total + (player ? preferenceCost(player, assignment.slot.position) : 0);
-    }, 0),
-  };
+  return { assignments, preferenceCost: optimalCost };
 }
 
 /** Assigns positions within one persisted squad side without redistributing its players. */
