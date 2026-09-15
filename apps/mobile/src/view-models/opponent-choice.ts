@@ -8,6 +8,27 @@
  */
 export type ChosenOpponent = { id: string };
 
+type OpponentLookupApi<Row extends ChosenOpponent> = {
+  suggestSquadOpponents(homeSquadId: string): Promise<readonly Row[]>;
+  searchSquadOpponents(homeSquadId: string, query: string): Promise<readonly Row[]>;
+};
+
+/**
+ * The empty field is a real lookup state, not "no search". It shows the server-ranked opponent
+ * suggestions; once two characters are present the dedicated opponent search replaces them.
+ * Keeping that dispatch here makes the demo and HTTP providers share exactly the same screen rule.
+ */
+export async function opponentChoices<Row extends ChosenOpponent>(
+  api: OpponentLookupApi<Row>,
+  homeSquadId: string,
+  query: string,
+): Promise<readonly Row[]> {
+  const term = query.trim();
+  if (term === '') return api.suggestSquadOpponents(homeSquadId);
+  if (term.length < 2) return [];
+  return api.searchSquadOpponents(homeSquadId, term);
+}
+
 export function opponentAfterSquadChange<T extends ChosenOpponent>(
   opponent: T | null,
   nextSquadId: string,
