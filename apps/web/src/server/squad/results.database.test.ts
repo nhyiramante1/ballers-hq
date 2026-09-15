@@ -1,7 +1,8 @@
-import { matches, squads, users, venues } from '@campus-ball/db';
+import { matches, squadMembers, squads, users, venues } from '@campus-ball/db';
 import { createTestDatabase, type TestDatabase } from '@campus-ball/db/testing';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { loadSquadHeadToHead, loadSquadResultRecords } from './results';
+import { createMatchService } from '../match/service';
 
 const NOW = new Date('2026-09-15T00:00:00Z');
 
@@ -31,7 +32,7 @@ describe('squad result projections against a real database', () => {
     await harness.db.insert(matches).values({
       slug: crypto.randomUUID(), squadId: homeId, awaySquadId: awayId,
       awaySquadAcceptedAt: new Date('2026-09-01T00:00:00Z'), hostId, venueId,
-      kickoffAt: new Date('2026-09-10T00:00:00Z'), durationMin: 60, minPlayers: 2,
+      kickoffAt: new Date('2026-09-10T00:00:00Z'), durationMin: 60, minPlayers: 2, status: 'completed',
       resultOutcome: 'home_win', resultReportedAt: new Date('2026-09-10T02:00:00Z'),
       resultChallengeClosesAt: new Date('2026-09-13T02:00:00Z'), resultRevision: 1,
       ...patch,
@@ -52,5 +53,32 @@ describe('squad result projections against a real database', () => {
     await expect(loadSquadHeadToHead(harness.db, awayId, {
       id: homeId, name: 'Home', timezone: 'America/Detroit', crest: null,
     }, NOW)).resolves.toMatchObject({ wins: 0, draws: 1, losses: 1, disputesRaisedBySubject: 1 });
+  });
+
+  it('composes inverse head-to-head for both chairs and none for an ambiguous dual member', async () => {
+    const awayViewerId = crypto.randomUUID();
+    const dualViewerId = crypto.randomUUID();
+    await harness.db.insert(users).values([
+      { id: awayViewerId, name: 'Away viewer', email: `${awayViewerId}@example.com`, emailVerified: false },
+      { id: dualViewerId, name: 'Dual viewer', email: `${dualViewerId}@example.com`, emailVerified: false },
+    ]);
+    await harness.db.insert(squadMembers).values([
+      { squadId: homeId, userId: hostId, role: 'owner' },
+      { squadId: awayId, userId: awayViewerId, role: 'owner' },
+      { squadId: homeId, userId: dualViewerId, role: 'member' },
+      { squadId: awayId, userId: dualViewerId, role: 'member' },
+    ]);
+    await add({});
+    const [match] = await harness.db.select({ id: matches.id }).from(matches);
+    if (!match) throw new Error('missing composed match');
+    const service = createMatchService(harness.db);
+
+    await expect(service.get(match.id, hostId)).resolves.toMatchObject({
+      headToHead: { opponent: { id: awayId }, wins: 1, draws: 0, losses: 0 },
+    });
+    await expect(service.get(match.id, awayViewerId)).resolves.toMatchObject({
+      headToHead: { opponent: { id: homeId }, wins: 0, draws: 0, losses: 1 },
+    });
+    await expect(service.get(match.id, dualViewerId)).resolves.toMatchObject({ headToHead: null });
   });
 });

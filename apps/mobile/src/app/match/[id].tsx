@@ -313,17 +313,19 @@ export default function MatchDetailScreen() {
             onDispute={(input) => { void disputeMatchResult(input); }}
             onWithdraw={(input) => { void withdrawMatchResultDispute(input); }}
           />
-          {match.headToHead && (
-            <View style={styles.headToHead}>
-              <ThemedText type="caption" themeColor="primary">HEAD TO HEAD</ThemedText>
-              <ThemedText type="section">
-                {match.headToHead.wins}-{match.headToHead.draws}-{match.headToHead.losses}
-              </ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                Against {match.headToHead.opponent.name} · Wins · Draws · Losses
-              </ThemedText>
-            </View>
-          )}
+        </Section>
+      )}
+      {match.headToHead && (
+        <Section title="Head to head">
+          <View style={styles.headToHead}>
+            <ThemedText type="caption" themeColor="primary">HEAD TO HEAD</ThemedText>
+            <ThemedText type="section">
+              {match.headToHead.wins}-{match.headToHead.draws}-{match.headToHead.losses}
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              Against {match.headToHead.opponent.name} · Wins · Draws · Losses
+            </ThemedText>
+          </View>
         </Section>
       )}
       {/*
