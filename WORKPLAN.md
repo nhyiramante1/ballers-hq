@@ -22,7 +22,7 @@
   pending/disputed/final copy). Spec: `docs/product/SQUAD_VS_SQUAD_MATCH_RESULTS.md`.
 - **Branch:** `codex-og/cv-187-slice-2-dispute` from `feature/squad-vs-squad`. No schema change expected — if
   needed, `Status: blocked`.
-- **Reviewer when submitted:** Codex Third.
+- **Reviewer when submitted:** Codex New (Codex Third is busy with its own task and a review).
 <!-- /seat -->
 
 <!-- seat:codex-new -->
