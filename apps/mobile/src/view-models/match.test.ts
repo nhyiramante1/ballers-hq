@@ -7,7 +7,7 @@ import { TIMEZONE } from '@campus-ball/shared/config';
 import { acceptsMatchActions } from '@campus-ball/shared/match-rules';
 
 import type { MatchPlayer } from '@campus-ball/shared/contract';
-import { showsPreMatchSections, showsRejoinPrompt, playedOnLabel, kickoffIsoFromParts, kickoffPartsFromText, defaultKickoffParts, DEFAULT_KICKOFF_HOUR, DEFAULT_KICKOFF_MINUTE, acceptsActions, canApproveGuest, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, orderMatches, requiredRoleBlocker, roleCopy, separateRoster, statusLabel, viewerOwnsRole, recentMatches } from './match';
+import { showsPreMatchSections, showsRejoinPrompt, playedOnLabel, kickoffIsoFromParts, kickoffPartsFromText, defaultKickoffParts, DEFAULT_KICKOFF_HOUR, DEFAULT_KICKOFF_MINUTE, acceptsActions, canApproveGuest, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, orderMatches, requiredRoleBlocker, roleCopy, separateRoster, statusLabel, viewerOwnsRole, recentMatches, rosterSections } from './match';
 
 /** Kickoff 4:30 PM EDT, so the T-2h drop-out cutoff falls at 2:30 PM local / 18:30Z. */
 const KICKOFF = '2026-08-22T20:30:00.000Z';
@@ -714,5 +714,22 @@ describe('kickoffIsoFromParts reads the entered time in the squad zone', () => {
   it('round-trips the entered time back to itself in that same zone', () => {
     const iso = kickoffIsoFromParts(fourPm, 'Africa/Accra');
     expect(playedOnLabel(iso!, 'Africa/Accra')).toContain('4:00');
+  });
+});
+
+describe('rosterSections', () => {
+  const p = (id: string, squadId: string | null) => ({ id, squadId }) as MatchPlayer;
+  const match = { squad: { id: 'home', name: 'Riverside FC' }, awaySquad: { id: 'away', name: 'Knollcrest United' } };
+  const players = [p('h1', 'home'), p('a1', 'away'), p('h2', 'home')];
+
+  it('groups a squad match by squad, the reader first, from both chairs', () => {
+    expect(rosterSections({ ...match, viewer: { viewerSquadId: 'home' } }, players).map((s) => [s.title, s.players.map((x) => x.id)]))
+      .toEqual([['★ Riverside FC · 2', ['h1', 'h2']], ['Knollcrest United · 1', ['a1']]]);
+    expect(rosterSections({ ...match, viewer: { viewerSquadId: 'away' } }, players).map((s) => s.title))
+      .toEqual(['★ Knollcrest United · 1', 'Riverside FC · 2']);
+  });
+
+  it('keeps one list for an ordinary match', () => {
+    expect(rosterSections({ ...match, awaySquad: null, viewer: {} }, players).map((s) => s.title)).toEqual(['Verified squad · 3']);
   });
 });
