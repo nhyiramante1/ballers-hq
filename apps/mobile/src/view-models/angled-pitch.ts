@@ -54,18 +54,32 @@ export function angledPoint({ xPercent, yPercent }: FlatPoint): AngledPoint {
  */
 export function ownHalfAcrossPitch(yPercent: number, team: 'a' | 'b' = 'a'): number {
   const stretched = Math.min(Math.max(team === 'a' ? yPercent * 2 - 100 : 100 - yPercent * 2, 0), 100);
-  /**
-   * **Between the boxes, not goal line to goal line — owner 2026-09-15.** With true perspective the
-   * far end compresses, so a formation stretched to the far goal line put the striker on it. The
-   * formation now spans `FORMATION_FAR`..`FORMATION_NEAR` of the pitch's depth: a striker stands at
-   * the edge of the far box and the keeper in front of their own goal.
-   */
-  return FORMATION_FAR + (stretched / 100) * (FORMATION_NEAR - FORMATION_FAR);
+  return formationDepth(stretched);
+}
+
+/**
+ * **Line depths measured from the owner's team-management reference, 2026-09-15:** "the defenders and
+ * keeper are too high up the pitch". Read off that screen and un-projected, its lines stand at
+ * roughly 12% (striker), 50% (midfield), 71% (back line) and 90% (keeper) of the pitch's depth. The
+ * shared layout's four line anchors (13, 38, 64, 86 once opened across the pitch) are pinned to those
+ * depths and interpolated between, so drop bands stay contiguous and ordered.
+ */
+const DEPTH_STOPS: readonly (readonly [number, number])[] = [
+  [0, 3], [13, 12], [38, 48], [64, 71], [86, 90], [100, 98],
+];
+
+function formationDepth(stretched: number): number {
+  for (let index = 1; index < DEPTH_STOPS.length; index += 1) {
+    const [x1, y1] = DEPTH_STOPS[index]!;
+    const [x0, y0] = DEPTH_STOPS[index - 1]!;
+    if (stretched <= x1) return y0 + ((stretched - x0) / (x1 - x0)) * (y1 - y0);
+  }
+  return DEPTH_STOPS[DEPTH_STOPS.length - 1]![1];
 }
 
 /** Where a one-side formation starts and ends in pitch depth (0 = far goal line, 100 = near). */
-export const FORMATION_FAR = 18;
-export const FORMATION_NEAR = 92;
+export const FORMATION_FAR = 3;
+export const FORMATION_NEAR = 98;
 
 /**
  * **Where a marker is drawn, flat or angled — the one answer both pitches and the drop shirt use.**
