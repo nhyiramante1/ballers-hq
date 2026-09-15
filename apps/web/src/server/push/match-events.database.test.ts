@@ -219,6 +219,21 @@ describe("transactional match notifications against a real database", () => {
     }
   });
 
+  it("names off-app-opponent notifications by the typed matchup rather than the venue", async () => {
+    const { match } = await seededMatch();
+    await harness.db.update(matches).set({ opponentName: "Northside FC" }).where(eq(matches.id, match.id));
+    const fake = sender();
+
+    await notifyMatchLocked(harness.db, fake.send, match.id);
+    await notifyMatchCancelled(harness.db, fake.send, match.id);
+
+    expect(fake.calls).toHaveLength(2);
+    for (const call of fake.calls) {
+      expect(call.notification.body).toContain("Squad vs Northside FC");
+      expect(call.notification.body).not.toContain("Phi Chi Field");
+    }
+  });
+
   it("tells the new host why ownership changed", async () => {
     const { host, match } = await seededMatch();
     const fake = sender();
