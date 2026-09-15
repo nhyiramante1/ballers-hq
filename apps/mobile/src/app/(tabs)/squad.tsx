@@ -7,6 +7,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { PlayerRow } from '@/components/player/player-row';
 import { SquadNextMatch } from '@/components/squad/squad-next-match';
 import { SquadSelector } from '@/components/squad/squad-selector';
+import { SquadRecordCard } from '@/components/squad/squad-record-card';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { Avatar } from '@/components/ui/avatar';
@@ -237,6 +238,7 @@ export default function SquadScreen() {
 
       {state === 'ready' && selected && view === 'overview' && (
         <>
+          {selected.resultRecord && <SquadRecordCard record={selected.resultRecord} />}
           <SectionHeading title="Next match" />
           {next ? (
             <SquadNextMatch match={next} viewerId={viewerId} onPress={() => openMatch(next.id)} />

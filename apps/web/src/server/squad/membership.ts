@@ -6,6 +6,7 @@ import type { CreateSquadInput, Squad, SquadSearchResult } from "@campus-ball/sh
 import { ApiError } from "../errors";
 import type { DbLike } from "../match/repository";
 import { acceptableName } from "../moderation/name-filter";
+import { loadSquadResultRecords } from "./results";
 
 /**
  * Discovery and membership — CB-34, the server half of CB-28's four operations.
@@ -76,7 +77,9 @@ export async function listMySquads(db: Db, userId: string): Promise<Squad[]> {
     .where(and(eq(squadMembers.userId, userId), isNull(squads.suspendedAt)))
     .orderBy(squads.name);
 
+  const records = await loadSquadResultRecords(db, rows.map(row => row.id));
   return rows.map((row) => ({
+    resultRecord: records.get(row.id) ?? null,
     id: row.id,
     name: row.name,
     handle: row.handle,
@@ -282,6 +285,7 @@ export async function createSquad(
       await tx.insert(squadMembers).values({ squadId: squad.id, userId: args.userId, role: "owner" });
 
       return {
+        resultRecord: { wins: 0, draws: 0, losses: 0, disputesRaised: 0, unreportedAsHome: 0 },
         id: squad.id,
         name: squad.name,
         handle: squad.normalizedHandle,
@@ -340,6 +344,7 @@ export async function joinSquad(
       ));
 
     return {
+      resultRecord: (await loadSquadResultRecords(tx, [squad.id])).get(squad.id) ?? null,
       id: squad.id,
       name: squad.name,
       handle: squad.normalizedHandle,

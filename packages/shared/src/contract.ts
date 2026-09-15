@@ -379,6 +379,27 @@ export const squadRefSchema = z.object({
 });
 export type SquadRef = z.infer<typeof squadRefSchema>;
 
+export const squadResultRecordSchema = z.object({
+  wins: z.number().int().nonnegative(),
+  draws: z.number().int().nonnegative(),
+  losses: z.number().int().nonnegative(),
+  disputesRaised: z.number().int().nonnegative(),
+  unreportedAsHome: z.number().int().nonnegative(),
+});
+export type SquadResultRecord = z.infer<typeof squadResultRecordSchema>;
+
+export const squadHeadToHeadSchema = z.object({
+  opponent: squadRefSchema,
+  wins: z.number().int().nonnegative(),
+  draws: z.number().int().nonnegative(),
+  losses: z.number().int().nonnegative(),
+  disputesRaisedBySubject: z.number().int().nonnegative(),
+  disputesRaisedByOpponent: z.number().int().nonnegative(),
+  unreportedBySubject: z.number().int().nonnegative(),
+  unreportedByOpponent: z.number().int().nonnegative(),
+});
+export type SquadHeadToHead = z.infer<typeof squadHeadToHeadSchema>;
+
 export const opponentResponseSchema = z.object({
   status: z.enum(["pending", "accepted", "declined"]),
   respondedAt: isoDateTime.nullable(),
@@ -439,6 +460,7 @@ export const matchSummarySchema = z.object({
 export type MatchSummary = z.infer<typeof matchSummarySchema>;
 
 export const matchDetailSchema = matchSummarySchema.extend({
+  headToHead: squadHeadToHeadSchema.nullable().optional(),
   players: z.array(matchPlayerSchema),
   roles: z.array(matchRoleSchema),
   /** Null when this viewer did not check in and therefore could not receive a rating. */
@@ -533,6 +555,7 @@ export type PublicMatch = z.infer<typeof publicMatchSchema>;
  * needs people. Whoever adds a roster here should have to decide to.
  */
 export const squadSchema = z.object({
+  resultRecord: squadResultRecordSchema.nullable().optional(),
   /**
    * **The bundled crest this squad chose, or `null` for its initials — 2026-08-26.**
    *

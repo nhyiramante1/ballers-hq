@@ -313,6 +313,17 @@ export default function MatchDetailScreen() {
             onDispute={(input) => { void disputeMatchResult(input); }}
             onWithdraw={(input) => { void withdrawMatchResultDispute(input); }}
           />
+          {match.headToHead && (
+            <View style={styles.headToHead}>
+              <ThemedText type="caption" themeColor="primary">HEAD TO HEAD</ThemedText>
+              <ThemedText type="section">
+                {match.headToHead.wins}-{match.headToHead.draws}-{match.headToHead.losses}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                Against {match.headToHead.opponent.name} · Wins · Draws · Losses
+              </ThemedText>
+            </View>
+          )}
         </Section>
       )}
       {/*
@@ -698,6 +709,7 @@ const styles = StyleSheet.create({
   convertChoice: { minHeight: 36, justifyContent: 'center', borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.two },
   heading: { gap: Spacing.two },
   matchup: { borderWidth: 1, borderRadius: 12, padding: Spacing.compact },
+  headToHead: { gap: Spacing.half, paddingTop: Spacing.two },
   viewChoice: { alignItems: 'flex-start', paddingBottom: Spacing.one },
   rejoin: { gap: Spacing.one },
   lineupActions: { gap: Spacing.two },

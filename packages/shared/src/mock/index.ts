@@ -83,6 +83,7 @@ import { LEGACY_SQUAD_HANDLE, normalizeSquadHandle, resolveSquadLineupContext,
 import { resolveSquadTimeZone } from "../time";
 import { assignLineupSide, balanceLineup, lineupRosterIsStale } from "../lineup";
 import { footballDisplayName } from "../player-name";
+import { squadHeadToHead, squadResultRecord, type SquadResultRow } from "../squad-results";
 import {
   createFixtureState,
   createReviewFixtureState,
@@ -777,6 +778,22 @@ export function createMockApi(
     return `90000000-0000-4000-8000-${String(idCounter).padStart(12, "0")}`;
   }
 
+  function aggregateRows(): SquadResultRow[] {
+    return state.matches.map(row => ({
+      homeSquadId: row.squad.id, awaySquadId: row.awaySquad?.id ?? null,
+      opponentName: row.opponentName, accepted: row.opponentResponse?.status === "accepted",
+      cancelled: row.status === "cancelled",
+      scheduledEnd: new Date(new Date(row.kickoffAt).getTime() + row.durationMin * 60_000),
+      outcome: row.result?.outcome ?? null,
+      challengeClosesAt: row.result?.challengeClosesAt ? new Date(row.result.challengeClosesAt) : null,
+      disputedAt: row.result?.status === "disputed" ? new Date(row.result.reportedAt ?? row.kickoffAt) : null,
+    }));
+  }
+
+  function memberSquad(squad: MockSquad): Squad {
+    return { ...toSquad(squad, state.currentUserId), resultRecord: squadResultRecord(aggregateRows(), squad.id, state.now) };
+  }
+
   function findMatch(matchId: string): MatchDetail {
     const match = state.matches.find((candidate) => candidate.id === matchId);
     if (!match) {
@@ -928,6 +945,11 @@ export function createMockApi(
     // persisted roster into ordinary-match assignments or forget its consent.
     const canonical = state.matches.find(candidate => candidate.id === match.id) ?? match;
     const context = contextForCurrentViewer(canonical, "read", sideSquadId);
+    const opponent = context.viewerSquadId === canonical.squad.id
+      ? canonical.awaySquad
+      : context.viewerSquadId === canonical.awaySquad?.id
+        ? canonical.squad
+        : null;
     const account = state.players.find(player => player.id === state.currentUserId);
     const override = state.lineupPreferences?.find(row => row.userId === state.currentUserId &&
       row.matchId === match.id && row.squadId === context.viewerSquadId);
@@ -969,6 +991,9 @@ export function createMockApi(
     });
     const detail = copy({
       ...match,
+      headToHead: context.viewerSquadId && opponent
+        ? squadHeadToHead(aggregateRows(), context.viewerSquadId, opponent, state.now)
+        : null,
       viewer: { ...match.viewer, viewerSquadId: context.viewerSquadId,
         sideSelectionNeeded: context.selectionNeeded, lineupView: null, lineupPreferenceRevision: null },
       lineup: { ...match.lineup, preference: match.squadMatchSettings ? {
@@ -2644,7 +2669,7 @@ export function createMockApi(
     async listMySquads() {
       return state.squads
         .filter((squad) => squad.memberIds.includes(state.currentUserId))
-        .map((squad) => toSquad(squad, state.currentUserId));
+        .map(memberSquad);
     },
 
     /**
@@ -2746,7 +2771,7 @@ export function createMockApi(
         timezone: resolveSquadTimeZone(input.timezone),
       };
       state.squads.push(squad);
-      return toSquad(squad, state.currentUserId);
+      return memberSquad(squad);
     },
 
     async renameSquad(squadId, input) {
@@ -2768,7 +2793,7 @@ export function createMockApi(
       }
       if (parsed.data.crest !== undefined) squad.crest = parsed.data.crest ?? null;
       squad.name = name;
-      return toSquad(squad, state.currentUserId);
+      return memberSquad(squad);
     },
 
     async updateSquadVisibility(squadId, input) {
@@ -2794,7 +2819,7 @@ export function createMockApi(
         squad.visibilityChangedBy = state.currentUserId;
         squad.visibilityChangedAt = state.now.toISOString();
       }
-      return toSquad(squad, state.currentUserId);
+      return memberSquad(squad);
     },
 
     async archiveSquad(squadId) {
@@ -2804,7 +2829,7 @@ export function createMockApi(
         throw new ApiClientError("forbidden", "Only the squad owner can archive it");
       }
       squad.archivedAt ??= state.now.toISOString();
-      return toSquad(squad, state.currentUserId);
+      return memberSquad(squad);
     },
 
     /**
@@ -2995,7 +3020,7 @@ export function createMockApi(
         squad.memberRoles ??= { [squad.createdBy]: "owner" };
         squad.memberRoles[state.currentUserId] = "member";
       }
-      return toSquad(squad, state.currentUserId);
+      return memberSquad(squad);
     },
 
     /**
