@@ -31,6 +31,7 @@ import { acceptableName } from "../moderation/name-filter";
 import { fullIdentityUserIds } from "../player/visibility";
 import { loadSquadMatchAuthority } from "./authority";
 import { controlsRosterSide, resolveRosterSideOrThrow } from "./squad-side";
+import { projectMatchResult } from "./service";
 import {
   countsAsConfirmed,
   deriveStatus,
@@ -333,8 +334,18 @@ export async function getPublicMatch(
     const history = histories.get(row.player.userId) ?? [];
     return history.length === 0 ? 0.8 : showRate(history);
   }) : [];
+  const canonicalResult = projectMatchResult(base.match, now);
+  const publicResult = canonicalResult?.status === "final" && canonicalResult.outcome !== null
+    ? {
+        status: "final" as const,
+        outcome: canonicalResult.outcome,
+        homeScore: canonicalResult.homeScore,
+        awayScore: canonicalResult.awayScore,
+      }
+    : null;
 
   return {
+    result: publicResult,
     slug: base.match.slug,
     status,
     venueName: base.venue.name,

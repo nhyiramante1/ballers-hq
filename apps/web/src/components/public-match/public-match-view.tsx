@@ -18,6 +18,18 @@ import {
   thresholdSlots,
 } from "@/view-models/public-match";
 
+export function publicFinalResultCopy(match: PublicMatch): string | null {
+  const result = match.result;
+  if (!result) return null;
+  const home = match.guestSquadChoices?.[0]?.name ?? "Home squad";
+  const away = match.guestSquadChoices?.[1]?.name ?? "Away squad";
+  if (result.homeScore !== null && result.awayScore !== null) {
+    return `${home} ${result.homeScore}–${result.awayScore} ${away}`;
+  }
+  if (result.outcome === "draw") return "Draw";
+  return result.outcome === "home_win" ? `${home} won` : `${away} won`;
+}
+
 /**
  * The cold-open surface.
  *
@@ -80,6 +92,7 @@ export function PublicMatchView({
   const blocker = stillOpen ? publicRoleBlocker(match) : null;
   const slots = thresholdSlots(match);
   const { headline, tone } = publicHeadline(match);
+  const finalResult = publicFinalResultCopy(match);
 
   const headlineTone =
     tone === "primary"
@@ -109,6 +122,13 @@ export function PublicMatchView({
       <p className="text-lg text-foreground-muted">
         {formatKickoff(match.kickoffAt, match.timezone)}
       </p>
+
+      {finalResult ? (
+        <section className="mt-6 rounded-xl border border-divider bg-panel-raised px-4 py-4">
+          <h2 className="label-caps">Final result</h2>
+          <p className="mt-2 text-2xl font-bold tabular-nums text-foreground">{finalResult}</p>
+        </section>
+      ) : null}
 
       {/* Question 3 — and only while it is still a question. See `stillOpen`. */}
       {stillOpen ? (

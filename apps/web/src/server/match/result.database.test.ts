@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
-import { events, matches, profiles, pushTokens, squadMembers, squads, users, venues } from "@campus-ball/db";
+import { events, matchPlayers, matches, profiles, pushTokens, squadMembers, squads, users, venues } from "@campus-ball/db";
 
 import { createMatchService, projectMatchResult } from "./service";
 import {
@@ -13,6 +13,7 @@ import {
 } from "./result";
 import * as matchRepository from "./repository";
 import * as matchEvents from "../push/match-events";
+import { getPublicMatch } from "./guest";
 
 describe("CV-187 first result report", () => {
   let harness: TestDatabase;
@@ -230,6 +231,54 @@ describe("CV-187 first result report", () => {
     expect(projectMatchResult(row!, new Date(now.getTime() + RESULT_WINDOW_MS - 1))?.status).toBe("pending");
     expect(projectMatchResult(row!, new Date(now.getTime() + RESULT_WINDOW_MS))?.status).toBe("final");
     expect((await harness.db.select().from(matches).where(eq(matches.id, f.match.id)))[0]?.resultRevision).toBe(1);
+  });
+
+  it("shows contested results to both squads, withholds them from outsiders, and publishes only final facts", async () => {
+    const f = await seed();
+    const reportedAt = new Date(end.getTime() + 1_000);
+    const challengeClosesAt = new Date(reportedAt.getTime() + RESULT_WINDOW_MS);
+    await reportMatchResult(harness.db, { matchId: f.match.id, actorId: f.host.id, now: reportedAt,
+      input: { kind: "score", expectedRevision: 0, homeScore: 3, awayScore: 2 } }, null);
+    const [outsider] = await harness.db.insert(users).values({ id: crypto.randomUUID(), name: "Outsider",
+      email: `${crypto.randomUUID()}@example.com` }).returning();
+    await harness.db.insert(matchPlayers).values({ matchId: f.match.id, userId: outsider!.id,
+      squadId: f.match.squadId, rsvp: "in", isVerified: true });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(reportedAt);
+    const service = createMatchService(harness.db);
+
+    expect((await service.get(f.match.id, f.homeOwner.id)).result).toMatchObject({ status: "pending", homeScore: 3, awayScore: 2 });
+    expect((await service.get(f.match.id, f.awayOwner.id)).result).toMatchObject({ status: "pending", homeScore: 3, awayScore: 2 });
+    expect((await service.get(f.match.id, f.member.id)).result).toMatchObject({ status: "pending" });
+    expect((await service.get(f.match.id, outsider!.id)).result).toBeNull();
+    expect((await getPublicMatch(harness.db, f.match.slug)).result).toBeNull();
+
+    await harness.db.update(squads).set({ archivedAt: reportedAt }).where(eq(squads.id, f.match.squadId));
+    expect((await service.get(f.match.id, f.member.id)).result).toBeNull();
+    await harness.db.update(squads).set({ archivedAt: null }).where(eq(squads.id, f.match.squadId));
+    expect((await service.get(f.match.id, f.member.id)).result).toMatchObject({ status: "pending" });
+    await harness.db.update(squads).set({ archivedAt: reportedAt }).where(eq(squads.id, f.match.awaySquadId!));
+    expect((await service.get(f.match.id, f.awayOwner.id)).result).toBeNull();
+    await harness.db.update(squads).set({ archivedAt: null }).where(eq(squads.id, f.match.awaySquadId!));
+    expect((await service.get(f.match.id, f.awayOwner.id)).result).toMatchObject({ status: "pending" });
+
+    vi.setSystemTime(challengeClosesAt);
+    expect((await service.get(f.match.id, outsider!.id)).result).toMatchObject({ status: "final", homeScore: 3, awayScore: 2 });
+    expect((await getPublicMatch(harness.db, f.match.slug)).result).toEqual({
+      status: "final", outcome: "home_win", homeScore: 3, awayScore: 2,
+    });
+  });
+
+  it("never publishes a disputed claim, including after its challenge deadline", async () => {
+    const f = await seed();
+    const reportedAt = new Date(end.getTime() + 1_000);
+    await reportMatchResult(harness.db, { matchId: f.match.id, actorId: f.host.id, now: reportedAt,
+      input: { kind: "outcome", expectedRevision: 0, outcome: "home_win" } }, null);
+    await disputeMatchResult(harness.db, { matchId: f.match.id, actorId: f.awayOwner.id,
+      now: new Date(reportedAt.getTime() + 1), input: { expectedRevision: 1 } }, null);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(reportedAt.getTime() + RESULT_WINDOW_MS));
+    expect((await getPublicMatch(harness.db, f.match.slug)).result).toBeNull();
   });
 
   it("projects unreported and closed-unreported states with the matching report capability", async () => {

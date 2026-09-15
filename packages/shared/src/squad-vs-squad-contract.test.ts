@@ -44,8 +44,8 @@ describe("squad-vs-squad additive contract", () => {
     expect(parsedDetail.players.every((player) => player.squadId === null)).toBe(true);
 
     const publicPayload = await createMockApi(state).getPublicMatch(legacyDetail.slug);
-    const { guestSquadChoices: _omitted, ...legacyPublic } = publicPayload;
-    expect(publicMatchSchema.parse(legacyPublic).guestSquadChoices).toEqual([]);
+    const { guestSquadChoices: _omitted, result: _result, ...legacyPublic } = publicPayload;
+    expect(publicMatchSchema.parse(legacyPublic)).toMatchObject({ guestSquadChoices: [], result: null });
   });
 
   it("carries an accepted opponent and immutable roster sides without changing team mode", () => {
