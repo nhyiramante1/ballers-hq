@@ -40,15 +40,14 @@
 <!-- seat:codex-new -->
 ### Codex New — `Status: WAITING`
 - **Done:** CV-187 slice 4 review accepted with fixes (merging with the lineup cost change).
-- **Submitted:** off-app one-side lineup @ `e70ab9b` — Codex Third reviews it from 12:18.
+- **Accepted:** off-app one-side lineup (Codex Third), merging.
 - Nothing assigned; this block will say `ASSIGNED` when there is.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — `Status: ASSIGNED`
-- **On your 12:18 reset: finish reviewing Codex New's off-app one-side lineup** (`codex-third/review-off-app-one-side`,
-  source `codex-new/off-app-one-side` @ `e70ab9b`). One round.
-- The one-side generation parity row moved to Codex OG — do not start it.
+### Codex Third — `Status: WAITING`
+- **Done:** off-app one-side review accepted (merging).
+- Nothing assigned; this block will say `ASSIGNED` when there is.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
