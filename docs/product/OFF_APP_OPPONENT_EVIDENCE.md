@@ -105,8 +105,9 @@ there was no separate seven-file rerun after the generated migration. The full g
 240/2650 result supersedes the earlier 142/143 focused checkpoint.
 No on-device check, Build 18 change, production migration or deployment is claimed.
 
-Next owner: Codex OG or Codex Third, whichever Claude OG assigns — Sol High,
-independent server/data/permission review in one round. Reviewer fixes P2/P3 in its
-own review commits; only P1 or design disagreement returns.
-Following-stage gate: independent acceptance, merge-seat migration regeneration
-and assembled-feature gate; owner production clearance before release.
+Next owner: Codex OG or Codex Third, whichever Claude OG assigns — Sol Medium
+under the active protocol, one independent server/data/permission review. Reviewer
+fixes P2/P3 in its own review commits; only P1 or design disagreement returns.
+Following-stage gate: the separately designated High risk-boundary pass, independent
+acceptance, merge-seat migration regeneration and assembled-feature gate; owner
+production clearance before release.
