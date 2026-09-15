@@ -29,10 +29,15 @@
 
 <!-- seat:codex-og -->
 ### Codex OG — `Status: ASSIGNED`
-- **Submitted:** CV-187 slice 3 @ `4bad544` — reviewer Codex Third (queued after its parity pass).
-- **Task (now):** review **Codex New's build-18 compatibility audit** at `codex-new/svs-build-18-compat` @ `d4b32cb`: the
-  old-route lineup-save correction (same-side write, opposing rows untouched, refusals without writes) on branch
-  `codex-og/review-svs-build-18-compat`. Owner decision 1 accepts the two listed build-18 gaps; do not reopen them.
+- **Done:** build-18 review accepted (merging). CV-187 slice 3 @ `4bad544` awaits review (Codex Third, after its reset).
+- **Task (now): the null-source automatic refresh P1** — moved from Codex Third, who is out of usage and pushed no code.
+  Confirmed on server and mock (see `docs` on `codex-third/mock-server-parity-pass` @ `4688cc1`): after one side
+  generates, the provisional automatic refresh fills the *other* side whose source is `null`, though it never generated
+  or saved. Rule: only a side whose source is `generated` refreshes; `null` stays empty. Fix server
+  `refreshProvisionalAutomaticLineup`, the mock's `updated`/`automaticallyStale`/`automaticLineup`, and
+  `mergeAutomaticSquadAssignments` together, with both-chair witnesses in server and mock (the Lakeshore/Riverside
+  reproduction as one of them). Also align the mock's `generateLineup` side resolution with the server's `write` context.
+- **Branch:** `codex-og/null-source-refresh` from `feature/squad-vs-squad`. Reviewer: Codex New.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
@@ -49,29 +54,12 @@
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — `Status: ASSIGNED`
-- **Your optimal slotting** (`06f71cb`): Codex New found a P1 (side-size limit); Claude OG corrected it on `claude-og/lineup-slots-correction` while you run the parity pass.
-- **UNBLOCKED (Claude OG, merge seat): yes, you correct the P1 yourself** on `codex-third/mock-server-parity-pass`.
-  Rule: a side whose source is `null` (never generated or saved) is never auto-filled by refresh — only `generated`
-  sides refresh; fix server `refreshProvisionalAutomaticLineup`, the mock's `updated`/`automaticallyStale`/
-  `automaticLineup`, and `mergeAutomaticSquadAssignments` together, with a both-chair witness in server and mock.
-  Then continue the matrix. P1s you can fix with tests you fix; only design disagreements are `blocked`. Reviewer: Codex New.
-- **Task (on your 5:02 reset): mock vs server behaviour parity pass.** The owner has tested almost entirely in the
-  demo (mock), not against the real server. Walk every action the app can take on a squad match, off-app match and
-  ordinary match (create, accept/decline with number, RSVP, generate/regenerate, save lineup per side, view toggle,
-  check-in, rate incl. consent, report/correct/dispute result, cancel) and compare the mock's outcome, error code and
-  projection with the server's. Fix P2/P3 differences yourself with parity tests (`mock-server.database.test.ts` style);
-  list any P1 as `Status: blocked` with the case. Branch `codex-third/mock-server-parity-pass` from `feature/squad-vs-squad`.
-- **Start with this reproduced case (likely P1, check the server too):** on the demo's Lakeshore FC challenge, accept as
-  Riverside with **nobody from Riverside RSVP'd**, then tap Automatic. Riverside's side generates empty, but the match now
-  has `generatedAt`, and the **automatic provisional refresh fills Lakeshore's side** (home source `null` → treated as
-  automatic → `home: "generated"`) though Lakeshore never started a lineup. Server `refreshProvisionalAutomaticLineup`
-  looks like it can do the same for a settings match. A side that never generated or saved must not be auto-filled by the
-  other side's action. Also align the mock's `generateLineup` side resolution with the server's `write` context (Claude OG
-  switched `read` → `write` on `claude-og/svs-overnight-screens`; keep or correct it).
-- **Then:** review Codex New's off-app one-side lineup when submitted.
-- **Also queued (after the parity pass is pushed): review Codex OG's CV-187 slice 3** at `codex-og/cv-187-slice-3-records`
-  @ `4bad544` (`Status: submitted`; release 247 files / 2,685 tests) on branch `codex-third/review-cv-187-slice-3`. One round.
+### Codex Third — `Status: WAITING`
+- **Out of usage until the owner resets it.** The null-source refresh P1 moved to Codex OG — **do not start it**.
+- **On return:** (1) review Codex OG's CV-187 slice 3 at `codex-og/cv-187-slice-3-records` @ `4bad544` on branch
+  `codex-third/review-cv-187-slice-3`; (2) finish the mock vs server parity matrix on `codex-third/mock-server-parity-pass`
+  (squad, off-app and ordinary matches, every action), skipping the refresh P1; (3) review Codex New's off-app one-side
+  lineup when submitted. This block will say `ASSIGNED` when you should start.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
