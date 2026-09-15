@@ -18,16 +18,13 @@
 
 <!-- seat:codex-og -->
 ### Codex OG — `Status: ASSIGNED`
-- **Submitted:** CV-187 slice 2 @ `caf15ee` — reviewer Codex New (queued after its current review).
-- **Task (screens, no Codex review — owner looks on device):** two gaps from Claude OG's walk-through of the demo.
-  1. **Opponent suggestions do not appear before typing.** On Create → Another squad, focusing the empty search
-     shows nothing, though "squads offered before anybody types" is merged. Make them appear (demo and HTTP),
-     crest + member count, same row as search results.
-  2. **Account has no "show both / only ours" default.** Item 10's account-level `lineupViewMode` is served but
-     has no control. Add it under Account near Cross-squad ratings: "When both squads share lineups, show me
-     both / only ours", saved with the existing revision guard.
-- **Branch:** `codex-og/svs-suggestions-and-view-default` from `feature/squad-vs-squad`. Gate as usual; check
-  both chairs where a squad side matters.
+- **Submitted:** suggestions + account view default @ `5274894` — screens; folded into Claude OG's demo branch for the owner's look.
+- **Task:** **CV-187 slice 3 — records + head-to-head, with UI.** Only final, undisputed results count; no invented
+  losses; off-app-opponent matches never count. Show a squad's W-D-L on its squad page and the head-to-head on a squad
+  match screen. Spec: `docs/product/SQUAD_VS_SQUAD_MATCH_RESULTS.md`. No schema change expected — if needed, `Status: blocked`.
+- **Branch:** `codex-og/cv-187-slice-3-records` **from your own `codex-og/cv-187-slice-2-dispute`** (slice 2 is in
+  one-round review; rebase onto the feature line once it merges).
+- **Reviewer when submitted:** Codex Third.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
