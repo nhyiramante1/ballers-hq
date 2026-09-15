@@ -180,58 +180,51 @@ function slotTeam(players: readonly LineupCandidate[], team: Team): SlottedTeam 
   const ordered = [...players].sort((left, right) => left.playerId.localeCompare(right.playerId));
   const slots = lineupSlots(ordered.length);
   if (ordered.length === 0) return { assignments: [], preferenceCost: 0 };
-  if (ordered.length > 16) throw new Error("Optimal lineup slotting supports at most 16 players per team");
 
   /**
-   * Exact assignment over the remaining-slot bitmask. A mask is reached after assigning exactly
-   * `playerIndex` players, so it is the whole memo key. With at most sixteen players this visits
-   * no more than 65,536 states and considers at most sixteen transitions from each.
+   * **Exact assignment over how many of each position remain** — Codex New's P1 on the bitmask
+   * version, 2026-09-15. Slots differ only by position (their ordinals are just order within a
+   * line), so the state is the player index plus the remaining count for each of the four positions.
+   * A 20-player side has about 16,000 states and no size limit applies, so a 40-player ordinary
+   * roster or a 17-player squad side is served rather than refused, and swaps in `balanceLineup`
+   * stay cheap.
    *
-   * The tie-break is structural: players are ordered by id, slots by the canonical formation, and
-   * equal-cost choices retain the first (lowest slot index). Because every suffix uses the same
-   * rule, the resulting slot-index sequence is lexicographically smallest and independent of the
-   * caller's roster order.
+   * The tie-break is structural: players are ordered by id, positions in canonical order, and an
+   * equal-cost choice keeps the earlier position. Ordinals are then handed out within each position
+   * in player order, which is the lowest-slot-index sequence the bitmask version produced.
    */
-  const stateCount = 1 << ordered.length;
-  const fullMask = stateCount - 1;
-  const bestCost = new Float64Array(stateCount);
-  bestCost.fill(Number.POSITIVE_INFINITY);
-  bestCost[fullMask] = 0;
-  const bestSlot = new Int8Array(stateCount);
-  bestSlot.fill(-1);
-  const costs = ordered.map((player) =>
-    slots.map((slot) => preferenceCost(player, slot.position)));
+  const positions = ["gk", "def", "mid", "fwd"] as const;
+  const remaining = positions.map((position) => slots.filter((slot) => slot.position === position).length);
+  const costs = ordered.map((player) => positions.map((position) => preferenceCost(player, position)));
+  const memo = new Map<string, { cost: number; choice: number }>();
 
-  function solve(playerIndex: number, usedMask: number): number {
-    if (usedMask === fullMask) return 0;
-    if (Number.isFinite(bestCost[usedMask])) return bestCost[usedMask] ?? Number.POSITIVE_INFINITY;
-    let cost = Number.POSITIVE_INFINITY;
-    for (let slotIndex = 0; slotIndex < slots.length; slotIndex += 1) {
-      const bit = 1 << slotIndex;
-      if ((usedMask & bit) !== 0) continue;
-      const candidateCost = (costs[playerIndex]?.[slotIndex] ?? 0) +
-        solve(playerIndex + 1, usedMask | bit);
-      if (candidateCost < cost) {
-        cost = candidateCost;
-        bestSlot[usedMask] = slotIndex;
-      }
+  function solve(playerIndex: number, counts: readonly number[]): number {
+    if (playerIndex === ordered.length) return 0;
+    const key = `${playerIndex}|${counts.join(",")}`;
+    const known = memo.get(key);
+    if (known) return known.cost;
+    let best = { cost: Number.POSITIVE_INFINITY, choice: -1 };
+    for (let positionIndex = 0; positionIndex < positions.length; positionIndex += 1) {
+      if ((counts[positionIndex] ?? 0) === 0) continue;
+      const next = counts.map((count, index) => index === positionIndex ? count - 1 : count);
+      const cost = (costs[playerIndex]?.[positionIndex] ?? 0) + solve(playerIndex + 1, next);
+      if (cost < best.cost) best = { cost, choice: positionIndex };
     }
-    bestCost[usedMask] = cost;
-    return cost;
+    memo.set(key, best);
+    return best.cost;
   }
 
-  const optimalCost = solve(0, 0);
+  const optimalCost = solve(0, remaining);
+  const counts = [...remaining];
+  const ordinals = positions.map(() => 0);
   const assignments: LineupAssignment[] = [];
-  let usedMask = 0;
-  for (const player of ordered) {
-    const slotIndex = bestSlot[usedMask];
-    if (slotIndex === undefined || slotIndex < 0) {
-      throw new Error("Optimal lineup slotting failed to choose a complete assignment");
-    }
-    const slot = slots[slotIndex];
-    if (!slot) throw new Error("Optimal lineup slotting failed to choose a complete assignment");
-    assignments.push({ playerId: player.playerId, team, slot });
-    usedMask |= 1 << slotIndex;
+  for (const [playerIndex, player] of ordered.entries()) {
+    const choice = memo.get(`${playerIndex}|${counts.join(",")}`)?.choice ?? -1;
+    const position = positions[choice];
+    if (position === undefined) throw new Error("Optimal lineup slotting failed to choose a complete assignment");
+    counts[choice] = (counts[choice] ?? 0) - 1;
+    ordinals[choice] = (ordinals[choice] ?? 0) + 1;
+    assignments.push({ playerId: player.playerId, team, slot: { position, ordinal: ordinals[choice]! } });
   }
   return { assignments, preferenceCost: optimalCost };
 }
