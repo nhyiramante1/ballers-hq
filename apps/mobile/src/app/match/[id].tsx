@@ -374,14 +374,25 @@ export default function MatchDetailScreen() {
       )}
       {match.headToHead && (
         <Section title="Head to head">
+          {/*
+            Owner walk-through, 2026-09-15: the section repeated its own title and read "0-0-0 · Wins ·
+            Draws · Losses" as one line. Three labelled figures, and a first meeting says so.
+          */}
           <View style={styles.headToHead}>
-            <ThemedText type="caption" themeColor="primary">HEAD TO HEAD</ThemedText>
-            <ThemedText type="section">
-              {match.headToHead.wins}-{match.headToHead.draws}-{match.headToHead.losses}
-            </ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
-              Against {match.headToHead.opponent.name} · Wins · Draws · Losses
+              {match.headToHead.wins + match.headToHead.draws + match.headToHead.losses === 0
+                ? `First meeting with ${match.headToHead.opponent.name}`
+                : `Your record against ${match.headToHead.opponent.name}`}
             </ThemedText>
+            <View style={styles.headToHeadRow}>
+              {([['Wins', match.headToHead.wins], ['Draws', match.headToHead.draws], ['Losses', match.headToHead.losses]] as const)
+                .map(([label, value]) => (
+                  <View key={label} style={[styles.headToHeadStat, { borderColor: theme.border }]}>
+                    <ThemedText type="section">{value}</ThemedText>
+                    <ThemedText type="caption" themeColor="textSecondary">{label.toUpperCase()}</ThemedText>
+                  </View>
+                ))}
+            </View>
           </View>
         </Section>
       )}
@@ -808,6 +819,8 @@ export default function MatchDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  headToHeadRow: { flexDirection: 'row', gap: Spacing.two },
+  headToHeadStat: { flex: 1, alignItems: 'center', borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.two },
   viewChoiceRow: { flexDirection: 'row', gap: Spacing.two },
   viewChoiceOption: { flex: 1 },
   acceptChoices: { gap: Spacing.two },
