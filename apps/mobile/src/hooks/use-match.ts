@@ -1,4 +1,4 @@
-import type { AddPlayerInput, ClaimRoleInput, GenerateLineupInput, MatchDetail, RsvpInput, SaveLineupInput, TransferHostInput, ConvertSquadMatchInput, UpdateMatchLineupViewInput } from '@campus-ball/shared/contract';
+import type { AcceptSquadMatchInput, AddPlayerInput, ClaimRoleInput, GenerateLineupInput, MatchDetail, RsvpInput, SaveLineupInput, TransferHostInput, ConvertSquadMatchInput, UpdateMatchLineupViewInput } from '@campus-ball/shared/contract';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
@@ -104,7 +104,7 @@ export function useMatch(matchId: string) {
      * (the window closed, somebody else answered first, the squad was suspended) lands in `error`
      * with the server's own reason rather than a message this screen invented.
      */
-    acceptInvitation: () => mutate(() => api.acceptSquadMatch(matchId)),
+    acceptInvitation: (input?: AcceptSquadMatchInput) => mutate(() => api.acceptSquadMatch(matchId, input)),
     declineInvitation: () => mutate(() => api.declineSquadMatch(matchId)),
     /**
      * CV-185. The home side's way out of a declined challenge, and the only one that keeps the

@@ -2,7 +2,7 @@ import type { SquadMember } from '@campus-ball/shared/contract';
 import type { TeamMode } from '@campus-ball/shared';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, View } from 'react-native';
 
 import { AddPlayerControl } from '@/components/match/add-player-control';
 import { AngledFormationPitch } from '@/components/lineup/angled-formation-pitch';
@@ -21,7 +21,7 @@ import { Screen } from '@/components/ui/screen';
 import { StatusPill } from '@/components/ui/status-pill';
 import { Spacing } from '@/constants/theme';
 import { MatchupStrip } from '@/components/match/matchup-strip';
-import { invitationBanner, invitationBannerApplies, invitationSide } from '@/view-models/invitation-banner';
+import { acceptChoice, invitationBanner, invitationBannerApplies, invitationSide } from '@/view-models/invitation-banner';
 import { lineupView, lineupViewToggle, ownSidePlayers, viewedSquadId } from '@/view-models/lineup-view';
 import { venueNeedsSaying } from '@/view-models/match-title';
 import { useMatch } from '@/hooks/use-match';
@@ -91,6 +91,9 @@ export default function MatchDetailScreen() {
    * sets `loading`. Raised rather than reached for.
    */
   const [responding, setResponding] = useState(false);
+  /** The away squad's own lock number and sharing choice, asked before accepting (item 10). */
+  const [awayNumber, setAwayNumber] = useState<number | null>(null);
+  const [shareLineup, setShareLineup] = useState(true);
   const [responseError, setResponseError] = useState<string | null>(null);
   const [convertMode, setConvertMode] = useState<TeamMode>('none');
 
@@ -183,7 +186,14 @@ export default function MatchDetailScreen() {
     setResponding(true);
     setResponseError(null);
     try {
-      await (answer === 'accept' ? acceptInvitation() : declineInvitation());
+      if (answer === 'accept') {
+        const choice = acceptChoice(match!);
+        await acceptInvitation(choice.kind === 'number'
+          ? { awayMinPlayers: awayNumber ?? choice.initial, shareLineupWithOpponent: shareLineup }
+          : undefined);
+      } else {
+        await declineInvitation();
+      }
     } catch {
       // `useMatch` already surfaces the server's reason through `error`; this only says the
       // attempt ended, so the buttons come back.
@@ -256,6 +266,42 @@ export default function MatchDetailScreen() {
             {banner?.heading}
           </ThemedText>
           <ThemedText themeColor="textSecondary">{banner?.body}</ThemedText>
+          {banner?.showsAnswer === true && (() => {
+            const choice = acceptChoice(match);
+            if (choice.kind === 'plain') return null;
+            if (choice.kind === 'full') {
+              return (
+                <ThemedText type="small" themeColor="warning">
+                  {`${choice.opponentName} has filled the match's capacity, so there is no room for your squad's number.`}
+                </ThemedText>
+              );
+            }
+            const value = awayNumber ?? choice.initial;
+            return (
+              <View style={styles.acceptChoices}>
+                <ThemedText type="smallBold">How many does your squad need to lock?</ThemedText>
+                <View style={styles.stepper}>
+                  <ActionButton label="−" tone="secondary" disabled={responding || value <= choice.min}
+                    onPress={() => setAwayNumber(Math.max(choice.min, value - 1))} />
+                  <ThemedText type="section" accessibilityLabel={`Your squad needs ${value}`}>{value}</ThemedText>
+                  <ActionButton label="+" tone="secondary" disabled={responding || value >= choice.max}
+                    onPress={() => setAwayNumber(Math.min(choice.max, value + 1))} />
+                </View>
+                <View style={styles.shareRow}>
+                  <ThemedText type="small" themeColor="textSecondary" style={styles.shareCopy}>
+                    {`Share our lineup with ${choice.opponentName}`}
+                  </ThemedText>
+                  <Switch
+                    accessibilityLabel={`Share our lineup with ${choice.opponentName}`}
+                    value={shareLineup}
+                    disabled={responding}
+                    onValueChange={setShareLineup}
+                    trackColor={{ false: theme.backgroundSelected, true: theme.primary }}
+                  />
+                </View>
+              </View>
+            );
+          })()}
           {banner?.showsAnswer === true && (
             <View style={styles.invitationActions}>
               <ActionButton
@@ -681,6 +727,10 @@ export default function MatchDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  acceptChoices: { gap: Spacing.two },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  shareRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  shareCopy: { flex: 1 },
   invitation: { gap: Spacing.one, borderWidth: 1, borderRadius: 12, padding: Spacing.compact },
   invitationActions: { flexDirection: 'row', gap: Spacing.two },
   convert: { gap: Spacing.one },
