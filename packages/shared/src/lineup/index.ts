@@ -177,60 +177,63 @@ export function lineupSlots(teamSize: number): LineupSlot[] {
 }
 
 function slotTeam(players: readonly LineupCandidate[], team: Team): SlottedTeam {
-  const remaining = lineupSlots(players.length);
-  const ordered = [...players].sort((left, right) => {
-    const leftCosts = remaining.map((slot) => preferenceCost(left, slot.position));
-    const rightCosts = remaining.map((slot) => preferenceCost(right, slot.position));
-    const leftConstraint = Math.max(...leftCosts) - Math.min(...leftCosts);
-    const rightConstraint = Math.max(...rightCosts) - Math.min(...rightCosts);
-    return rightConstraint - leftConstraint || left.playerId.localeCompare(right.playerId);
-  });
+  const ordered = [...players].sort((left, right) => left.playerId.localeCompare(right.playerId));
+  const slots = lineupSlots(ordered.length);
+  if (ordered.length === 0) return { assignments: [], preferenceCost: 0 };
+  if (ordered.length > 16) throw new Error("Optimal lineup slotting supports at most 16 players per team");
+
+  /**
+   * Exact assignment over the remaining-slot bitmask. A mask is reached after assigning exactly
+   * `playerIndex` players, so it is the whole memo key. With at most sixteen players this visits
+   * no more than 65,536 states and considers at most sixteen transitions from each.
+   *
+   * The tie-break is structural: players are ordered by id, slots by the canonical formation, and
+   * equal-cost choices retain the first (lowest slot index). Because every suffix uses the same
+   * rule, the resulting slot-index sequence is lexicographically smallest and independent of the
+   * caller's roster order.
+   */
+  const stateCount = 1 << ordered.length;
+  const fullMask = stateCount - 1;
+  const bestCost = new Float64Array(stateCount);
+  bestCost.fill(Number.POSITIVE_INFINITY);
+  bestCost[fullMask] = 0;
+  const bestSlot = new Int8Array(stateCount);
+  bestSlot.fill(-1);
+  const costs = ordered.map((player) =>
+    slots.map((slot) => preferenceCost(player, slot.position)));
+
+  function solve(playerIndex: number, usedMask: number): number {
+    if (usedMask === fullMask) return 0;
+    if (Number.isFinite(bestCost[usedMask])) return bestCost[usedMask] ?? Number.POSITIVE_INFINITY;
+    let cost = Number.POSITIVE_INFINITY;
+    for (let slotIndex = 0; slotIndex < slots.length; slotIndex += 1) {
+      const bit = 1 << slotIndex;
+      if ((usedMask & bit) !== 0) continue;
+      const candidateCost = (costs[playerIndex]?.[slotIndex] ?? 0) +
+        solve(playerIndex + 1, usedMask | bit);
+      if (candidateCost < cost) {
+        cost = candidateCost;
+        bestSlot[usedMask] = slotIndex;
+      }
+    }
+    bestCost[usedMask] = cost;
+    return cost;
+  }
+
+  const optimalCost = solve(0, 0);
   const assignments: LineupAssignment[] = [];
+  let usedMask = 0;
   for (const player of ordered) {
-    let bestIndex = 0;
-    for (let index = 1; index < remaining.length; index += 1) {
-      const candidate = remaining[index];
-      const best = remaining[bestIndex];
-      if (candidate && best && preferenceCost(player, candidate.position) < preferenceCost(player, best.position)) {
-        bestIndex = index;
-      }
+    const slotIndex = bestSlot[usedMask];
+    if (slotIndex === undefined || slotIndex < 0) {
+      throw new Error("Optimal lineup slotting failed to choose a complete assignment");
     }
-    const [slot] = remaining.splice(bestIndex, 1);
-    if (!slot) continue;
+    const slot = slots[slotIndex];
+    if (!slot) throw new Error("Optimal lineup slotting failed to choose a complete assignment");
     assignments.push({ playerId: player.playerId, team, slot });
+    usedMask |= 1 << slotIndex;
   }
-
-  // A bounded swap pass repairs the common greedy failure without introducing a solver.
-  for (let pass = 0; pass < assignments.length; pass += 1) {
-    let changed = false;
-    for (let leftIndex = 0; leftIndex < assignments.length; leftIndex += 1) {
-      for (let rightIndex = leftIndex + 1; rightIndex < assignments.length; rightIndex += 1) {
-        const left = assignments[leftIndex];
-        const right = assignments[rightIndex];
-        if (!left || !right) continue;
-        const leftPlayer = players.find((player) => player.playerId === left.playerId);
-        const rightPlayer = players.find((player) => player.playerId === right.playerId);
-        if (!leftPlayer || !rightPlayer) continue;
-        const before = preferenceCost(leftPlayer, left.slot.position) + preferenceCost(rightPlayer, right.slot.position);
-        const after = preferenceCost(leftPlayer, right.slot.position) + preferenceCost(rightPlayer, left.slot.position);
-        if (after < before) {
-          const leftSlot = left.slot;
-          left.slot = right.slot;
-          right.slot = leftSlot;
-          changed = true;
-        }
-      }
-    }
-    if (!changed) break;
-  }
-
-  return {
-    assignments,
-    preferenceCost: assignments.reduce((total, assignment) => {
-      const player = players.find((candidate) => candidate.playerId === assignment.playerId);
-      return total + (player ? preferenceCost(player, assignment.slot.position) : 0);
-    }, 0),
-  };
+  return { assignments, preferenceCost: optimalCost };
 }
 
 /** Assigns positions within one persisted squad side without redistributing its players. */

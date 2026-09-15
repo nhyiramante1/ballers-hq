@@ -28,6 +28,58 @@ describe("assignLineupSide", () => {
     expect(new Set(assignments.map((row) => `${row.slot.position}:${row.slot.ordinal}`)).size)
       .toBe(assignments.length);
   });
+
+  it("finds the owner-reported seven-a-side optimum instead of stranding Jonah up front", () => {
+    const assignments = assignLineupSide([
+      player("Danny", 80, ["fwd"]),
+      player("Theo", 80, ["mid", "fwd"]),
+      player("Marcus", 80, ["mid"]),
+      player("Jonah", 80, ["def", "mid"]),
+      player("Sam", 80, ["def"]),
+      player("Andre", 80, ["def"]),
+      player("Ellis", 80, ["gk"]),
+    ], "a");
+    const positions = Object.fromEntries(assignments.map((row) => [row.playerId, row.slot.position]));
+
+    expect(positions).toEqual({
+      Andre: "def",
+      Danny: "fwd",
+      Ellis: "gk",
+      Jonah: "mid",
+      Marcus: "mid",
+      Sam: "def",
+      Theo: "fwd",
+    });
+  });
+
+  it("places a small set of exact specialists at zero displacement", () => {
+    const assignments = assignLineupSide([
+      player("forward", 80, ["fwd"]),
+      player("keeper", 80, ["gk"]),
+      player("midfielder", 80, ["mid"]),
+      player("defender", 80, ["def"]),
+    ], "b");
+
+    expect(Object.fromEntries(assignments.map((row) => [row.playerId, row.slot.position]))).toEqual({
+      defender: "def",
+      forward: "fwd",
+      keeper: "gk",
+      midfielder: "mid",
+    });
+  });
+
+  it("breaks an all-neutral tie by player id and canonical slot order", () => {
+    const candidates = [player("charlie", 80), player("alpha", 80), player("bravo", 80)];
+    const forward = assignLineupSide(candidates, "a");
+    const reversed = assignLineupSide([...candidates].reverse(), "a");
+
+    expect(forward).toEqual(reversed);
+    expect(forward).toEqual([
+      { playerId: "alpha", team: "a", slot: { position: "gk", ordinal: 1 } },
+      { playerId: "bravo", team: "a", slot: { position: "def", ordinal: 1 } },
+      { playerId: "charlie", team: "a", slot: { position: "mid", ordinal: 1 } },
+    ]);
+  });
 });
 
 function player(playerId: string, rating: number, positions: LineupCandidate["positions"] = []): LineupCandidate {
