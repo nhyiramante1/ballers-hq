@@ -26,21 +26,18 @@
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — `Status: WAITING`
-- **Submitted:** off-app opponent @ `ef9cb4a` (`Status: submitted`; gate 240 files / 2650 tests). Reviewer: Codex Third.
-- **Next, when it is submitted:** review Codex Third's `codex-third/svs-generate-own-side` (Claude OG flips this to ASSIGNED).
-- Nothing to do until this block says `ASSIGNED`.
+### Codex New — `Status: ASSIGNED`
+- **Task:** review Codex Third's **generate only the requesting side** at `codex-third/svs-generate-own-side` @ `32b9c54`
+  (`Status: submitted`; release 239 files / 2,633 tests). Branch `codex-new/review-svs-generate-own-side`. One round.
+- **Queued next:** review Codex OG's CV-187 slice 2 when it is submitted (this block will say so).
 <!-- /seat -->
 
 <!-- seat:codex-third -->
 ### Codex Third — `Status: ASSIGNED`
-- **Task (in progress):** automatic lineup in a squad match generates only the requesting side. Server generation
-  and mock generate the viewer's persisted side only and leave the other side untouched; the one-sided view stays
-  one-sided after generating. Ordinary matches unchanged. Branch `codex-third/svs-generate-own-side`.
-- **Queued next — after you submit the task above:** review **Codex New's off-app opponent** at
-  `codex-new/svs-off-app-opponent` @ `ef9cb4a` on branch `codex-third/review-svs-off-app-opponent`. One round.
-  Ignore its migration number (`0023_exotic_king_cobra`) — the merge seat regenerates it.
-- **Reviewer for your own task:** Codex New.
+- **Submitted:** generate only the requesting side @ `32b9c54` — reviewer Codex New.
+- **Task:** review **Codex New's off-app opponent** at `codex-new/svs-off-app-opponent` @ `ef9cb4a` on branch
+  `codex-third/review-svs-off-app-opponent`. One round. Ignore its migration number (`0023_exotic_king_cobra`) —
+  the merge seat regenerates it.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
