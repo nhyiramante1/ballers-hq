@@ -29,28 +29,23 @@
 
 <!-- seat:codex-og -->
 ### Codex OG — `Status: ASSIGNED`
-- **Done:** build-18 review accepted (merging). CV-187 slice 3 @ `4bad544` awaits review (Codex Third, after its reset).
-- **Task (now): the null-source automatic refresh P1** — moved from Codex Third, who is out of usage and pushed no code.
-  Confirmed on server and mock (see `docs` on `codex-third/mock-server-parity-pass` @ `4688cc1`): after one side
-  generates, the provisional automatic refresh fills the *other* side whose source is `null`, though it never generated
-  or saved. Rule: only a side whose source is `generated` refreshes; `null` stays empty. Fix server
-  `refreshProvisionalAutomaticLineup`, the mock's `updated`/`automaticallyStale`/`automaticLineup`, and
-  `mergeAutomaticSquadAssignments` together, with both-chair witnesses in server and mock (the Lakeshore/Riverside
-  reproduction as one of them). Also align the mock's `generateLineup` side resolution with the server's `write` context.
-- **Branch:** `codex-og/null-source-refresh` from `feature/squad-vs-squad`. Reviewer: Codex New.
+- **Submitted:** null-source refresh fix @ `8c63f54` — reviewer Codex New. Slice 3 @ `4bad544` — reviewer Codex Third.
+- **Task (now): CV-187 slice 4 — result visibility.** Per `docs/product/SQUAD_VS_SQUAD_MATCH_RESULTS.md`: participants
+  see pending/disputed/final with side-level wording and no controller identity; decide and implement what outsiders
+  (public match page, squad profile) may see — default: final results only. Server, mock and screens.
+- **Branch:** `codex-og/cv-187-slice-4-visibility` **from your `codex-og/cv-187-slice-3-records`** (slice 3 is in review).
+  Reviewer: Codex Third.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
 ### Codex New — `Status: ASSIGNED`
-- **Task 1 (now): re-review the slotting correction** at `claude-og/lineup-slots-correction` @ `b63c9eb` (built on your
-  review branch). Your P1 was right; Codex Third is mid parity pass, so Claude OG corrected it: exact DP over the player
-  index plus remaining count per position (no side-size limit, same tie-break). Your three large-roster witnesses pass;
-  full gate 245 files / 2,710 tests. Check correctness and cost on a 40-player ordinary roster. One round; branch
-  `codex-new/review-lineup-slots-correction`.
-- **Task 2 (after task 1):** **off-app opponent lineup is one side** — owner decision 2. Server generation, mock and
-  screens: the whole confirmed squad is one side (team `a`), one-side angled pitch, no balance rule, no second team.
-  Ordinary in-squad matches unchanged. Branch `codex-new/off-app-one-side` from `feature/squad-vs-squad`. Reviewer: Codex Third.
-- **Your build-18 audit** (`d4b32cb`) is unblocked by decision 1 and goes to Codex OG for review.
+- **Submitted:** off-app one-side lineup @ `f6b86f3` — reviewer Codex Third (in its queue).
+- **Task 1 (now): review Codex OG's null-source refresh fix** at `codex-og/null-source-refresh` @ `8c63f54`
+  (`Status: submitted`; release 245 / 2,722). Branch `codex-new/review-null-source-refresh`. One round.
+- **Task 2: review Claude OG's lineup cost change** at `claude-og/lineup-unlisted-penalty` @ `a0f9fb8`: an unlisted
+  position now costs `2 + distance²` (was `1 + distance²`) so a def/mid player no longer stands in attack while a
+  mid/fwd player sits in midfield (owner-visible on the demo hero); large-roster witnesses got a 30 s timeout under
+  load. Release 246 / 2,725. Branch `codex-new/review-lineup-unlisted-penalty`. One round.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
