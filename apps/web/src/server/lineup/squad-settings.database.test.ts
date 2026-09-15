@@ -183,8 +183,71 @@ describe("item 10 canonical database composition", () => {
     await generateSideLineup(harness.db, { matchId: f.match.id, actorId: f.awayOwner.id, input: {
       sideSquadId: f.away.id, expectedRevision: 2, expectedSettingsRevision: 0 }, now }, null);
     expect((await canonical(f.match.id)).filter(player => player.squadId === f.home.id)).toEqual(manual);
-    await expect(generateLineup(harness.db, { matchId: f.match.id, hostId: f.host.id, input: { expectedRevision: 3 }, now }, null)).rejects.toMatchObject({ code: "forbidden" });
     await expect(saveLineup(harness.db, { matchId: f.match.id, hostId: f.awayOwner.id, input: { expectedRevision: 3, assignments: [] }, now }, null)).rejects.toMatchObject({ code: "forbidden" });
+  });
+
+  it.each(["home", "away"] as const)("generates only the persisted %s side and keeps its projected view one-sided", async side => {
+    const f = await seed();
+    const actor = side === "home" ? f.host : f.awayOwner;
+    const ownSquad = side === "home" ? f.home : f.away;
+    const otherSquad = side === "home" ? f.away : f.home;
+    const team = side === "home" ? "a" : "b";
+    await harness.db.update(profiles).set({ lineupViewMode: "ours" }).where(eq(profiles.userId, actor.id));
+    await harness.db.update(matches).set({ homeLineupSource: "manual", awayLineupSource: "manual" })
+      .where(eq(matches.id, f.match.id));
+    const before = await canonical(f.match.id);
+    const untouched = before.filter(player => player.squadId === otherSquad.id);
+
+    await expect(generateLineup(harness.db, { matchId: f.match.id, hostId: actor.id,
+      input: { expectedRevision: 1 }, now }, null)).resolves.toBe(2);
+
+    const after = await canonical(f.match.id);
+    expect(after.filter(player => player.squadId === otherSquad.id)).toEqual(untouched);
+    expect(after.filter(player => player.squadId === ownSquad.id)
+      .every(player => player.team === team && player.lineupPosition !== null)).toBe(true);
+    const [stored] = await harness.db.select().from(matches).where(eq(matches.id, f.match.id));
+    expect(stored).toMatchObject(side === "home"
+      ? { homeLineupSource: "generated", awayLineupSource: "manual" }
+      : { homeLineupSource: "manual", awayLineupSource: "generated" });
+    const [event] = await harness.db.select().from(events).where(eq(events.matchId, f.match.id));
+    expect(event?.payload).toEqual({ revision: 2, sideSquadId: ownSquad.id });
+
+    const projected = await f.service.get(f.match.id, actor.id);
+    expect(projected.viewer.lineupView).toEqual({ mode: "ours",
+      visibleHome: side === "home", visibleAway: side === "away" });
+    expect(projected.players.filter(player => player.squadId === otherSquad.id)
+      .every(player => player.team === null && player.lineupSlot === null)).toBe(true);
+    expect(projected.players.filter(player => player.squadId === ownSquad.id)
+      .every(player => player.team === team && player.lineupSlot !== null)).toBe(true);
+  });
+
+  it.each(["home", "away"] as const)("generates the controlled %s side without an actor roster row", async side => {
+    const f = await seed();
+    const actor = side === "home" ? f.host : f.awayOwner;
+    const ownSquadId = side === "home" ? f.home.id : f.away.id;
+    const otherSquadId = side === "home" ? f.away.id : f.home.id;
+    await harness.db.delete(matchPlayers).where(and(eq(matchPlayers.matchId, f.match.id), eq(matchPlayers.userId, actor.id)));
+    const before = await canonical(f.match.id);
+    expect(before.filter(player => player.squadId === ownSquadId)).toHaveLength(1);
+    expect(before.filter(player => player.squadId === otherSquadId)).toHaveLength(2);
+
+    await expect(generateLineup(harness.db, { matchId: f.match.id, hostId: actor.id,
+      input: { expectedRevision: 1 }, now }, null)).resolves.toBe(2);
+    const after = await canonical(f.match.id);
+    expect(after.filter(player => player.squadId === otherSquadId)).toEqual(before.filter(player => player.squadId === otherSquadId));
+    expect(after.filter(player => player.squadId === ownSquadId)).toMatchObject([
+      { team: side === "home" ? "a" : "b", lineupPosition: expect.any(String) },
+    ]);
+    expect((await f.service.get(f.match.id, actor.id)).viewer.viewerSquadId).toBe(ownSquadId);
+  });
+
+  it("does not generate for a dual controller until a side is selected", async () => {
+    const f = await seed();
+    const before = await canonical(f.match.id);
+    await expect(generateLineup(harness.db, { matchId: f.match.id, hostId: f.dual.id,
+      input: { expectedRevision: 1 }, now }, null)).rejects.toMatchObject({ code: "forbidden" });
+    expect(await canonical(f.match.id)).toEqual(before);
+    expect(await eventCount(f.match.id)).toBe(0);
   });
 
   it.each(["home", "away"])("preserves manual %s while the other generated side refreshes and locks", async side => {
