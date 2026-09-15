@@ -18,7 +18,7 @@
 
 <!-- seat:codex-og -->
 ### Codex OG — `Status: ASSIGNED`
-- **Submitted:** suggestions + account view default @ `5274894` — screens; folded into Claude OG's demo branch for the owner's look.
+- **Merged:** suggestions + account view default (via Claude OG's screens merge).
 - **Task:** **CV-187 slice 3 — records + head-to-head, with UI.** Only final, undisputed results count; no invented
   losses; off-app-opponent matches never count. Show a squad's W-D-L on its squad page and the head-to-head on a squad
   match screen. Spec: `docs/product/SQUAD_VS_SQUAD_MATCH_RESULTS.md`. No schema change expected — if needed, `Status: blocked`.
@@ -49,13 +49,25 @@
   2. **Off-app opponent in the demo:** seed one upcoming match against a typed opponent (e.g. "Eastside Rovers") so
      the matchup strip, cards and match screen show it without creating one by hand.
 - **Branch:** `codex-third/svs-demo-visibility` from `feature/squad-vs-squad` (now includes `0023`). Gate as usual.
+- **Queued next — after you push the task above (do not restart it):** **rebuild the demo world**, owner 2026-09-15.
+  Base: `feature/squad-vs-squad` @ `72cbbfa` (now carries Claude OG's screens and the seeded squad-match settings).
+  1. **Home shows 4 upcoming matches (5 max)**, each demonstrating a distinct state; **the hero card is a squad match.**
+     Suggested set: squad match accepted and filling (hero) · challenge waiting for your answer · off-app opponent ·
+     ordinary in-squad match locked. Recent: one completed squad match, one completed ordinary match. Drop the rest.
+  2. **Realistic squad sizes:** ~6–7 confirmed per side in squad matches, not 4. Create new demo players if needed and
+     reuse existing images for now.
+  3. **Seeded lineups respect preferences:** a GK plays in goal, defenders defend, etc. — no "PREF · ATT" in goal.
+  4. **The completed squad match's lineup is a real formation** (it currently draws each team as one straight line
+     because every seeded slot is `mid`). Same for any seeded lineup.
+  5. Keep every demo test green; update the fixture tests that pin counts rather than deleting them.
+  Branch: `codex-third/svs-demo-world` from `72cbbfa`. Screens/demo — owner looks, no Codex review.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
 ### Claude OG — merge seat + screens
-- `claude-og/svs-editor-fixes` @ `920dece` — **waiting on owner's on-device look**, then merge. Carries: drawn
-  angled pitch (true perspective), always-visible lineup toggle, **accept asks the away number + sharing**
-  (accept was failing), per-squad lock header, roster grouped by squad, both crests on squad-match rows, days countdown.
+- **Merged** `claude-og/svs-editor-fixes` into the feature line @ `72cbbfa` (245 files / 2,698 tests): drawn pitch after the
+  owner's reference, accept asks the away number, per-squad lock header, roster by squad, crests, squad-match editor fixes,
+  plus Codex OG's suggestions + account view default.
 - Merges accepted work first, before screen work.
 <!-- /seat -->
 
