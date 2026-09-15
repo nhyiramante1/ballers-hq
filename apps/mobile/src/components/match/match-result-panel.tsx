@@ -1,6 +1,6 @@
 import type { MatchDetail, MatchResultOutcome, ReportMatchResultInput, ReviseMatchResultInput } from '@campus-ball/shared';
 import { useEffect, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
@@ -46,85 +46,112 @@ export function matchResultCopy(match: MatchDetail): string {
   return `${resultValue(match)}. The away squad can dispute until ${challenge}. This does not count yet.`;
 }
 
-function parsedScore(value: string): number | null {
-  if (!/^\d{1,2}$/.test(value)) return null;
-  const score = Number(value);
-  return score >= 0 && score <= 99 ? score : null;
-}
-
+/**
+ * **A scoreboard, not a form — owner, 2026-09-15: "the match result tab is a bit confusing".**
+ *
+ * It said "No result" twice, then stacked a mode switch, three long outcome buttons and a submit
+ * button in one box. Reporting now reads like the thing being reported: each squad on its own row
+ * with its score, a one-line reading of what that score means, and one button. Knowing only who won
+ * is the exception, so it is a quiet link to a compact picker rather than an equal first choice.
+ * Once reported, the same rows show the score read-only with the state beneath.
+ */
 export function MatchResultPanel({ match, disabled, onReport, onDispute, onWithdraw }: Props) {
   const theme = useTheme();
   const result = match.result;
+  const homeName = match.squad.name;
+  const awayName = match.awaySquad?.name ?? 'Away squad';
   const [kind, setKind] = useState<'outcome' | 'score'>(() =>
-    result?.homeScore !== null && result?.homeScore !== undefined ? 'score' : 'outcome');
+    result?.outcome != null && result.homeScore === null ? 'outcome' : 'score');
   const [outcome, setOutcome] = useState<MatchResultOutcome>(() => result?.outcome ?? 'draw');
-  const [homeScore, setHomeScore] = useState(() => result?.homeScore?.toString() ?? '');
-  const [awayScore, setAwayScore] = useState(() => result?.awayScore?.toString() ?? '');
+  const [homeScore, setHomeScore] = useState(() => result?.homeScore ?? 0);
+  const [awayScore, setAwayScore] = useState(() => result?.awayScore ?? 0);
 
   useEffect(() => {
     if (!result) return;
-    setKind(result.homeScore !== null ? 'score' : 'outcome');
+    setKind(result.outcome != null && result.homeScore === null ? 'outcome' : 'score');
     setOutcome(result.outcome ?? 'draw');
-    setHomeScore(result.homeScore?.toString() ?? '');
-    setAwayScore(result.awayScore?.toString() ?? '');
+    setHomeScore(result.homeScore ?? 0);
+    setAwayScore(result.awayScore ?? 0);
   }, [result?.revision]);
 
   if (!result) return null;
   const canWrite = match.viewer.canReportResult === true || match.viewer.canCorrectResult === true;
-  const parsedHome = parsedScore(homeScore);
-  const parsedAway = parsedScore(awayScore);
-  const scoreInvalid = kind === 'score' && (parsedHome === null || parsedAway === null);
+  const reported = result.outcome != null;
   const submit = () => {
     if (kind === 'score') {
-      if (parsedHome === null || parsedAway === null) return;
-      onReport({ kind, expectedRevision: result.revision, homeScore: parsedHome, awayScore: parsedAway });
+      onReport({ kind, expectedRevision: result.revision, homeScore, awayScore });
       return;
     }
     onReport({ kind, expectedRevision: result.revision, outcome });
   };
+  const scoreReading = homeScore === awayScore
+    ? `Draw, ${homeScore}–${awayScore}`
+    : `${homeScore > awayScore ? homeName : awayName} win ${Math.max(homeScore, awayScore)}–${Math.min(homeScore, awayScore)}`;
+
+  const row = (name: string, score: number | null, setScore?: (value: number) => void) => (
+    <View style={styles.row}>
+      <ThemedText type="smallBold" numberOfLines={1} style={styles.rowName}>{name}</ThemedText>
+      {setScore ? (
+        <View style={styles.stepper}>
+          <ActionButton label="−" tone="secondary" disabled={disabled || (score ?? 0) <= 0}
+            onPress={() => setScore(Math.max(0, (score ?? 0) - 1))} />
+          <ThemedText type="section" style={styles.scoreValue} accessibilityLabel={`${name} score ${score ?? 0}`}>
+            {score ?? 0}
+          </ThemedText>
+          <ActionButton label="+" tone="secondary" disabled={disabled || (score ?? 0) >= 99}
+            onPress={() => setScore(Math.min(99, (score ?? 0) + 1))} />
+        </View>
+      ) : (
+        <ThemedText type="section" style={styles.scoreValue}>{score === null ? '–' : score}</ThemedText>
+      )}
+    </View>
+  );
 
   return (
     <View style={styles.stack}>
-      <ThemedText type="label">{resultValue(match)}</ThemedText>
-      <ThemedText themeColor={result.status === 'disputed' ? 'warning' : 'textSecondary'}>
-        {matchResultCopy(match)}
+      {canWrite && kind === 'score' && (
+        <View style={[styles.board, { borderColor: theme.border }]}>
+          {row(homeName, homeScore, setHomeScore)}
+          {row(awayName, awayScore, setAwayScore)}
+          <ThemedText type="small" themeColor="textSecondary">{scoreReading}</ThemedText>
+        </View>
+      )}
+      {canWrite && kind === 'outcome' && (
+        <View style={styles.actions}>
+          {([
+            ['home_win', `${homeName} won`], ['draw', 'Draw'], ['away_win', `${awayName} won`],
+          ] as const).map(([value, label]) => (
+            <ActionButton key={value} label={label} tone={outcome === value ? 'primary' : 'secondary'}
+              disabled={disabled} onPress={() => setOutcome(value)} />
+          ))}
+        </View>
+      )}
+      {!canWrite && reported && result.homeScore !== null && (
+        <View style={[styles.board, { borderColor: theme.border }]}>
+          {row(homeName, result.homeScore)}
+          {row(awayName, result.awayScore)}
+        </View>
+      )}
+      {!canWrite && reported && result.homeScore === null && (
+        <ThemedText type="label">{resultValue(match)}</ThemedText>
+      )}
+      <ThemedText type="small" themeColor={result.status === 'disputed' ? 'warning' : 'textSecondary'}>
+        {canWrite && !reported ? 'Report the result for both squads. The other squad can dispute it for 72 hours.' : matchResultCopy(match)}
       </ThemedText>
       {canWrite && (
-        <View style={[styles.editor, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
-          <View style={styles.actions}>
-            <ActionButton label="Outcome only" tone={kind === 'outcome' ? 'primary' : 'secondary'}
-              disabled={disabled} onPress={() => setKind('outcome')} />
-            <ActionButton label="Exact score" tone={kind === 'score' ? 'primary' : 'secondary'}
-              disabled={disabled} onPress={() => setKind('score')} />
-          </View>
-          {kind === 'outcome' ? (
-            <View style={styles.actions}>
-              {([
-                ['home_win', `${match.squad.name} won`], ['draw', 'Draw'], ['away_win', `${match.awaySquad?.name ?? 'Away squad'} won`],
-              ] as const).map(([value, label]) => (
-                <ActionButton key={value} label={label} tone={outcome === value ? 'primary' : 'secondary'}
-                  disabled={disabled} onPress={() => setOutcome(value)} />
-              ))}
-            </View>
-          ) : (
-            <View style={styles.scores}>
-              <TextInput accessibilityLabel={`${match.squad.name} score`} value={homeScore}
-                onChangeText={setHomeScore} keyboardType="number-pad" maxLength={2}
-                placeholder="0" placeholderTextColor={theme.textSecondary}
-                style={[styles.score, { borderColor: theme.border, color: theme.text }]} />
-              <ThemedText>–</ThemedText>
-              <TextInput accessibilityLabel={`${match.awaySquad?.name ?? 'Away'} score`} value={awayScore}
-                onChangeText={setAwayScore} keyboardType="number-pad" maxLength={2}
-                placeholder="0" placeholderTextColor={theme.textSecondary}
-                style={[styles.score, { borderColor: theme.border, color: theme.text }]} />
-            </View>
-          )}
+        <>
           <ActionButton
             label={match.viewer.canCorrectResult === true ? 'Save corrected result' : 'Report result'}
-            disabled={disabled || scoreInvalid}
+            disabled={disabled}
             onPress={submit}
           />
-        </View>
+          <ActionButton
+            label={kind === 'score' ? 'Only know who won?' : 'Enter the score instead'}
+            tone="secondary"
+            disabled={disabled}
+            onPress={() => setKind(kind === 'score' ? 'outcome' : 'score')}
+          />
+        </>
       )}
       {match.viewer.canDisputeResult === true && (
         <ActionButton label="Dispute this result" tone="warning" disabled={disabled}
@@ -140,8 +167,10 @@ export function MatchResultPanel({ match, disabled, onReport, onDispute, onWithd
 
 const styles = StyleSheet.create({
   stack: { gap: Spacing.two },
-  editor: { borderWidth: 1, borderRadius: Radius.md, gap: Spacing.two, padding: Spacing.compact },
+  board: { borderWidth: 1, borderRadius: Radius.md, gap: Spacing.two, padding: Spacing.compact },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  rowName: { flex: 1 },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  scoreValue: { minWidth: 28, textAlign: 'center' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  scores: { alignItems: 'center', flexDirection: 'row', gap: Spacing.two },
-  score: { borderWidth: 1, borderRadius: Radius.sm, minWidth: 72, padding: Spacing.two, textAlign: 'center' },
 });
