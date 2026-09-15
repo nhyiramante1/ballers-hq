@@ -212,7 +212,7 @@ export function createHttpMatchApi({
       request(routes.matchBySlug(encodeURIComponent(slug)) +
         (sideSquadId === undefined ? '' : `?sideSquadId=${encodeURIComponent(sideSquadId)}`), matchDetailSchema),
     getPublicMatch: (slug) => request(routes.publicMatch(encodeURIComponent(slug)), publicMatchSchema),
-    createMatch: (input: CreateMatchInput) => post(routes.matches, input, matchDetailSchema),
+    createMatch: (input: CreateMatchInput) => post(input.opponentName == null ? routes.matches : routes.offAppMatches, input, matchDetailSchema),
     createSquadMatch: (input: CreateSquadMatchInput) =>
       post(routes.squadMatches, input, matchDetailSchema),
     searchSquadOpponents: (homeSquadId, query) =>

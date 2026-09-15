@@ -236,8 +236,13 @@ export default function MatchDetailScreen() {
           only block on this screen carrying identity rather than state.
         */}
         <View style={[styles.matchup, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
-          <MatchupStrip home={match.squad} away={awaySquad} viewerSide={viewerSide} />
+          <MatchupStrip home={match.squad} away={awaySquad} opponentName={match.opponentName} viewerSide={viewerSide} />
         </View>
+        {match.opponentName != null && (
+          <ThemedText type="caption" themeColor="textSecondary">
+            Off-app opponent · no away roster or invitation. This match does not count toward squad records or strength.
+          </ThemedText>
+        )}
         {venueNeedsSaying(match)
           ? (
             <ThemedText themeColor="textSecondary">{`${match.venue.name} · ${whenLabel}`}</ThemedText>

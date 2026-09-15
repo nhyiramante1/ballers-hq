@@ -46,6 +46,8 @@ import {
 import { latestSchedulableEnd, remindersAreSchedulable } from "@campus-ball/shared/reminders";
 import { footballDisplayName } from "@campus-ball/shared/player-name";
 import { ApiError } from "../errors";
+import { acceptableName } from "../moderation/name-filter";
+import { createMatchInput } from "@campus-ball/shared/contract";
 import { qstashClientFromEnv } from "../qstash/client";
 import { excludeDemoMatches } from "../demo-match/config";
 import { scheduleMatchReminders } from "../qstash/service";
@@ -635,6 +637,7 @@ async function loadDetail(
       eq(lineupPreferences.squadId, context.viewerSquadId),
     ));
   const detail: MatchDetail = {
+    opponentName: base.match.opponentName,
     result: projectMatchResult(base.match, now),
     id: base.match.id,
     slug: base.match.slug,
@@ -771,6 +774,7 @@ function summary(detail: MatchDetail): MatchSummary {
     slug: detail.slug,
     status: detail.status,
     squad: detail.squad,
+    opponentName: detail.opponentName ?? null,
     awaySquad: detail.awaySquad ?? null,
     opponentResponse: detail.opponentResponse ?? null,
     squadMatchSettings: detail.squadMatchSettings ?? null,
@@ -1042,6 +1046,10 @@ export function createMatchService(db: Db = getDb()): MatchService {
     },
 
     async create(input, userId) {
+      const parsed = createMatchInput.safeParse(input);
+      if (!parsed.success) throw new ApiError("validation_failed", "Invalid match input");
+      input = parsed.data;
+      const opponentName = input.opponentName == null ? null : acceptableName(input.opponentName, "Opponent name");
       if (input.maxPlayers !== null && input.maxPlayers < input.minPlayers) {
         throw new ApiError("validation_failed", "Maximum players cannot be below the lock threshold");
       }
@@ -1078,6 +1086,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
           maxPlayers: input.maxPlayers,
           teamMode: input.teamMode,
           notes: input.notes,
+          opponentName,
           ratingsRevealAt: scheduledRatingRevealAt(kickoffAt, input.durationMin),
           // Calling a ball is the publish action. Keep draft support for legacy rows and
           // a possible future save-for-later flow, but never create an unreachable draft

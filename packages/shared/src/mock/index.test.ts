@@ -20,6 +20,18 @@ async function expectCode(promise: Promise<unknown>, code: ApiClientError["code"
 }
 
 describe("mock match API", () => {
+  it("keeps an off-app label through create, list and read without an away identity", async () => {
+    const state = createFixtureState();
+    const api = createMockApi(state);
+    const [venue] = await api.listVenues();
+    if (!venue) throw new Error("Missing venue");
+    const request = createMatchInput.parse({ venueId: venue.id, kickoffAt: "2026-10-01T20:00:00Z", minPlayers: 4, opponentName: "  Northside FC  " });
+    const created = await api.createMatch(request);
+    expect(created.opponentName).toBe("Northside FC");
+    expect((await api.getMatch(created.id)).awaySquad).toBeNull();
+    expect((await api.getMatch(created.id)).viewer.canReportResult).toBe(false);
+    expect((await api.listMatches()).find(row => row.id === created.id)?.opponentName).toBe("Northside FC");
+  });
   it("keeps every fixture within the frozen API contract", async () => {
     const api = createMockApi();
     const summaries = await api.listMatches();
