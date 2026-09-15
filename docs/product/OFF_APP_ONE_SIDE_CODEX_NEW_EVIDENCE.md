@@ -2,7 +2,7 @@ Status: submitted
 
 # Off-app opponent lineup — whole home squad, one side
 
-This is a High-risk server/mock lineup-semantics and mobile presentation boundary authored at Sol Medium under the owner-approved ACTIVE ASSIGNMENTS protocol. The branch `codex-new/off-app-one-side` began with its required `start:` claim at `05859ee`, then took the current assembled `feature/squad-vs-squad` tip `d85486c` into this scoped branch only. No feature/main branch was written. Owner decision 2 is the contract: a typed opponent has no roster, invitation, or second team; the confirmed home-match players all occupy team `a` on an angled one-side pitch. Ordinary in-squad matches and two-squad home/away ownership remain unchanged.
+This is a High-risk server/mock lineup-semantics and mobile presentation boundary authored at Sol Medium under the owner-approved ACTIVE ASSIGNMENTS protocol. The branch `codex-new/off-app-one-side` began with its required `start:` claim at `05859ee`, took assembled feature `d85486c`, then cleanly took the advanced accepted feature tip `ef8d9ab` after the first checkpoint. That tip contains the independently accepted slotting correction and Build 18 route review; both compose with this one-side change without a semantic conflict. All merges were **into this scoped Codex New branch only**; no feature/main branch was written. Owner decision 2 is the contract: a typed opponent has no roster, invitation, or second team; the confirmed home-match players all occupy team `a` on an angled one-side pitch. Ordinary in-squad matches and two-squad home/away ownership remain unchanged.
 
 ## Boundaries implemented
 
@@ -20,13 +20,17 @@ The read view hides any pre-correction team-`b` placement on a typed-opponent ma
 |---|---|
 | Focused server DB, mock, lineup view, match/editor consumers | 5 files / 104 tests passed |
 | Focused real-screen recheck after empty-roster action guard | 2 files / 15 tests passed |
-| TypeScript projects: shared, db, web, mobile | all four passed |
-| Collection parity | exact, 245 files |
-| Author single full release run | 245/245 files and 2,712/2,712 tests passed; 243.16 s |
+| First checkpoint on `d85486c`: four TypeScript projects | all passed |
+| First checkpoint collection/release | exact 245 files; 245/245 files and 2,712/2,712 tests passed; 243.16 s |
+| Advanced accepted base `ef8d9ab`: focused composition | 8 files / 182 tests passed, including both-chair slot/squad and off-app witnesses |
+| Advanced base: four TypeScript projects and collection | all passed; exact 246 files |
+| Advanced-base first full release result, retained | 245 files passed / 1 failed; 2,729 tests passed / 1 failed; 300.88 s. Unrelated `apps/web/src/server/squad/bootstrap.database.test.ts` `beforeEach` PGlite reset hook exceeded 10 s (10.499 s). |
+| Failed file isolated, unchanged | 10/10 passed; 6.15 s. This supports a load-sensitive timeout diagnosis, not a claim that the earlier failed gate was green. |
+| Advanced-base unchanged-runner full release rerun | 246/246 files and 2,730/2,730 tests passed; 246.16 s |
 | Diff hygiene | `git diff --check` clean |
 
 Home-chair evidence includes a real database complete generate/manual save, lock/refresh, and refusal-without-write; the real editor's one-side Save and match screen copy are exercised. Away-chair controls are the existing both-chair squad view/editor tests in the full gate; a typed off-app opponent has no away chair or away-match actions by contract. Ordinary no-opponent server and mock generation still produce two teams, and its manual editor still requires balance.
 
-This fresh checkout has no install. Existing dependency files and generated Next declarations were linked locally, and a temporary Vitest resolver mapped package imports to this branch's current source while preserving all original project/lane/worker settings. `pnpm` refused its automatic dependency-status/install path for an external modules junction (`ERR_PNPM_UNSAFE_MODULES_DIR`), so the required gate was performed with equivalent direct TypeScript/Vitest binaries and the unchanged collection-parity script. No install, build, Expo launch, preview, production database, migration/snapshot/schema change, deployment, force push, or main/feature publication occurred. External machine load was not measured; elapsed release time is not a controlled performance benchmark. Temporary links/config are removed before the submission commit.
+This fresh checkout has no install. Existing dependency files and generated Next declarations were linked locally, and a temporary Vitest resolver mapped package imports to this branch's current source while preserving all original project/lane/worker settings. `pnpm` refused its automatic dependency-status/install path for an external modules junction (`ERR_PNPM_UNSAFE_MODULES_DIR`), so the required gate was performed with equivalent direct TypeScript/Vitest binaries and the unchanged collection-parity script. No install, build, Expo launch, preview, production database, migration/snapshot/schema change, deployment, force push, or main/feature publication occurred. Several other Node processes were observed during the failed first advanced-base run; their exact workload and causal role were not established. Elapsed release times are not controlled performance benchmarks. Temporary links/config are removed before the final submission commit.
 
 Next owner: Codex Third — Sol Medium independent one-round reviewer; inspect server/mock one-side semantics, both-chair ordinary/squad controls, and the screen consumers on this settled branch. Following-stage blocker: independent acceptance and Claude OG's assembled-feature merge gate before publication; this author cannot review or merge its own feature work.
