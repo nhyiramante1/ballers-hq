@@ -82,6 +82,28 @@ describe("assignLineupSide", () => {
   });
 });
 
+describe("ordinary match reachability at the existing create contract", () => {
+  it("can generate a 34-player ordinary lineup when maxPlayers permits 40", () => {
+    const roster = Array.from({ length: 34 }, (_, index) =>
+      player(`ordinary-${index.toString().padStart(2, "0")}`, 80, index % 4 === 0 ? ["gk"] : []));
+    const assignments = balanceLineup(roster);
+    expect(assignments).toHaveLength(roster.length);
+    expect(new Set(assignments.map(row => row.playerId)).size).toBe(roster.length);
+    expect(Math.abs(assignments.filter(row => row.team === "a").length -
+      assignments.filter(row => row.team === "b").length)).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("persisted squad side reachability", () => {
+  it.each(["a", "b"] as const)("can assign 17 confirmed players on the %s chair", team => {
+    const roster = Array.from({ length: 17 }, (_, index) =>
+      player(`${team}-member-${index.toString().padStart(2, "0")}`, 80, index === 0 ? ["gk"] : []));
+    const assignments = assignLineupSide(roster, team);
+    expect(assignments).toHaveLength(17);
+    expect(assignments.every(row => row.team === team)).toBe(true);
+  });
+});
+
 function player(playerId: string, rating: number, positions: LineupCandidate["positions"] = []): LineupCandidate {
   return { playerId, rating, positions };
 }
