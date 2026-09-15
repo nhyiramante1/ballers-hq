@@ -563,3 +563,18 @@ describe("lineup marker geometry", () => {
     expect(lineupMarkerCoordinates(marker("mine", "b", "mid", 1), peers).xPercent).toBe(50);
   });
 });
+
+/** Owner, 2026-09-15: on the demo hero a def/mid player stood in attack while a mid/fwd player sat in midfield. */
+describe("unlisted positions lose to listed ones", () => {
+  it("puts the def/mid player in midfield and the mid/fwd player up front on a seven-a-side", () => {
+    const candidate = (playerId: string, positions: ("gk" | "def" | "mid" | "fwd")[]) => ({ playerId, rating: 80, positions });
+    const slotted = assignLineupSide([
+      candidate("danny", ["fwd"]), candidate("theo", ["mid", "fwd"]), candidate("marcus", ["mid"]),
+      candidate("jonah", ["def", "mid"]), candidate("sam", ["def"]), candidate("andre", ["def"]), candidate("ellis", ["gk"]),
+    ], "a");
+    const at = (id: string) => slotted.find((row) => row.playerId === id)?.slot.position;
+    expect(at("jonah")).toBe("mid");
+    expect(at("theo")).toBe("fwd");
+    expect(at("ellis")).toBe("gk");
+  });
+});

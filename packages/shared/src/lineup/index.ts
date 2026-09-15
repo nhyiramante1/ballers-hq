@@ -75,7 +75,13 @@ function preferenceCost(player: LineupCandidate, position: Position): number {
   const nearest = Math.min(
     ...player.positions.map((listed) => Math.abs(POSITION.indexOf(listed) - target)),
   );
-  return 1 + nearest * nearest;
+  /**
+   * **Unlisted costs more than a listed second choice plus a first choice — owner, 2026-09-15.** At
+   * `1 + distance²` a defender moved one line up (2) tied with moving a mid/fwd player to his second
+   * choice (1) while the defender took his (1), and the tie-break put the defender in attack on the
+   * demo hero. Two points of floor make any unlisted position lose to an arrangement of listed ones.
+   */
+  return 2 + nearest * nearest;
 }
 
 /**
