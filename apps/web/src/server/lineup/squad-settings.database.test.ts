@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
 import { accounts, events, lineupPreferences, matchPlayers, matchRoles, matches, profiles, ratings, squadMembers, squads, users, venues } from "@campus-ball/db";
 import { matchDetailSchema, type LineupAssignment } from "@campus-ball/shared";
+import { build18MatchDetailSchema, build18MatchSummarySchema, build18PublicMatchSchema } from "../../../../../packages/shared/src/build-18-runtime-schema";
 import { createMatchService } from "../match/service";
 import { getPublicMatch } from "../match/guest";
 import { setRsvp } from "../match/rsvp";
@@ -74,6 +75,7 @@ describe("item 10 canonical database composition", () => {
       const slug = await f.service.getBySlug(f.match.slug, viewer.id);
       expect(slug).toEqual(id);
       expect(matchDetailSchema.safeParse(id).success).toBe(true);
+      expect(build18MatchDetailSchema.safeParse(id).success).toBe(true);
       const homeVisible = viewer === f.host || homeShares;
       const awayVisible = viewer === f.awayOwner || awayShares;
       for (const player of id.players) {
@@ -86,6 +88,7 @@ describe("item 10 canonical database composition", () => {
       expect(id.viewer.viewerSquadId).toBe(viewer === f.host ? f.home.id : viewer === f.awayOwner ? f.away.id : null);
     }
     const list = await f.service.list(f.awayOwner.id);
+    expect(build18MatchSummarySchema.array().safeParse(list).success).toBe(true);
     expect(list.find(match => match.id === f.match.id)?.viewer.viewerSquadId).toBe(f.away.id);
     expect(list.find(match => match.id === f.match.id)?.squadMatchSettings?.awaySharesLineup).toBe(awayShares);
     const guestRows = await harness.db.insert(matchPlayers).values([
@@ -94,11 +97,29 @@ describe("item 10 canonical database composition", () => {
     ]).returning();
     expect(guestRows).toHaveLength(2);
     const pub = await getPublicMatch(harness.db, f.match.slug, f.dual.id);
+    expect(build18PublicMatchSchema.safeParse(pub).success).toBe(true);
     expect(pub.players.find(player => player.displayName === "Home guest")?.preferredPosition).toBe(homeShares ? "fwd" : null);
     expect(pub.players.find(player => player.displayName === "Away guest")?.preferredPosition).toBe(awayShares ? "gk" : null);
     expect(JSON.stringify(pub)).not.toMatch(/lineupSlot|sideSources|viewerSquadId/);
     expect((await canonical(f.match.id)).filter(player => f.roster.some(original => original.id === player.id))
       .every(player => player.lineupPosition !== null)).toBe(true);
+  });
+
+  it("Build 18's all-roster editor cannot prefill a hidden opposing lineup", async () => {
+    const f = await seed();
+    const stored = await canonical(f.match.id);
+    expect(stored.every(player => player.team !== null && player.lineupPosition !== null)).toBe(true);
+    const detail = await f.service.get(f.match.id, f.host.id);
+    const eligible = detail.players.filter(player => player.isVerified &&
+      (player.rsvp === "in" || player.rsvp === "conditional"));
+    // df5bce1:apps/mobile/src/app/lineup/[id].tsx starts with [] unless
+    // every confirmed player's team and slot is available, then requires a
+    // complete all-roster assignment before it enables Save.
+    const existing = eligible.filter(player => player.team && player.lineupSlot);
+    expect(eligible).toHaveLength(4);
+    expect(existing).toHaveLength(2);
+    expect(detail.viewer.canEditLineup).toBe(true);
+    expect(build18MatchDetailSchema.safeParse(detail).success).toBe(true);
   });
 
   it("uses explicit authorized context before immutable roster identity; dual no-row reads are neutral", async () => {
@@ -183,7 +204,50 @@ describe("item 10 canonical database composition", () => {
     await generateSideLineup(harness.db, { matchId: f.match.id, actorId: f.awayOwner.id, input: {
       sideSquadId: f.away.id, expectedRevision: 2, expectedSettingsRevision: 0 }, now }, null);
     expect((await canonical(f.match.id)).filter(player => player.squadId === f.home.id)).toEqual(manual);
-    await expect(saveLineup(harness.db, { matchId: f.match.id, hostId: f.awayOwner.id, input: { expectedRevision: 3, assignments: [] }, now }, null)).rejects.toMatchObject({ code: "forbidden" });
+    await expect(saveLineup(harness.db, { matchId: f.match.id, hostId: f.awayOwner.id, input: { expectedRevision: 3, assignments: [] }, now }, null)).rejects.toMatchObject(conflict);
+  });
+
+  it.each(["home", "away"] as const)("accepts a Build 18 whole-roster save from the %s chair without changing the other side", async side => {
+    const f = await seed();
+    const actor = side === "home" ? f.host : f.awayOwner;
+    const ownSquad = side === "home" ? f.home : f.away;
+    const otherSquad = side === "home" ? f.away : f.home;
+    const before = await canonical(f.match.id);
+    let ownIndex = 0;
+    const assignments: LineupAssignment[] = before.map((player) => ({
+      playerId: player.id, team: player.team!, slot: player.squadId === ownSquad.id
+        ? { position: ownIndex++ === 0 ? "gk" : "fwd", ordinal: 1 }
+        : { position: player.lineupPosition!, ordinal: player.lineupOrdinal! },
+    }));
+    const ownAssignments = assignments.filter(row => before.some(player => player.id === row.playerId && player.squadId === ownSquad.id));
+    // The old editor sends neither a side nor a settings revision, but does
+    // submit both teams and their colours in one payload.
+    const input = { expectedRevision: 1, assignments, teamColours: { a: "green" as const, b: "white" as const } };
+    await expect(saveLineup(harness.db, { matchId: f.match.id, hostId: actor.id, input, now }, null)).resolves.toBe(2);
+    const after = await canonical(f.match.id);
+    expect(after.filter(player => player.squadId === otherSquad.id)).toEqual(before.filter(player => player.squadId === otherSquad.id));
+    expect(after.filter(player => player.squadId === ownSquad.id).map(player => ({
+      playerId: player.id, team: player.team, slot: { position: player.lineupPosition, ordinal: player.lineupOrdinal },
+    }))).toEqual(ownAssignments);
+    const [stored] = await harness.db.select().from(matches).where(eq(matches.id, f.match.id));
+    expect(stored).toMatchObject(side === "home" ? { homeLineupSource: "manual", awayLineupSource: "generated" }
+      : { homeLineupSource: "generated", awayLineupSource: "manual" });
+    const [event] = await harness.db.select().from(events).where(eq(events.matchId, f.match.id));
+    expect(event?.payload).toEqual({ revision: 2, sideSquadId: ownSquad.id });
+
+    // Same revision, new request: cross-side movement and silent changes to
+    // the opposing positions/colour must fail before any row is touched.
+    let opponentIndex = 0;
+    const opponentChanged = assignments.map(row => before.some(player => player.id === row.playerId && player.squadId === otherSquad.id)
+      ? { ...row, slot: { position: opponentIndex++ === 0 ? "gk" as const : "fwd" as const, ordinal: 1 } } : row);
+    await expect(saveLineup(harness.db, { matchId: f.match.id, hostId: actor.id,
+      input: { ...input, expectedRevision: 2, assignments: opponentChanged }, now }, null)).rejects.toMatchObject(conflict);
+    const colourChanged = side === "home" ? { a: "green" as const, b: "blue" as const }
+      : { a: "blue" as const, b: "white" as const };
+    await expect(saveLineup(harness.db, { matchId: f.match.id, hostId: actor.id,
+      input: { ...input, expectedRevision: 2, teamColours: colourChanged }, now }, null)).rejects.toMatchObject(conflict);
+    expect(await canonical(f.match.id)).toEqual(after);
+    expect(await eventCount(f.match.id)).toBe(1);
   });
 
   it.each(["home", "away"] as const)("generates only the persisted %s side and keeps its projected view one-sided", async side => {

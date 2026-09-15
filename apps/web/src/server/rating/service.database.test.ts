@@ -436,6 +436,26 @@ describe("rating write and reveal against a real database", () => {
       ?.showAsRatingCandidateToViewer).toBe(false);
   });
 
+  it("Build 18's shipped rating filter still offers an opted-out opponent whom the server must refuse", async () => {
+    const world = await seedWorld(new Date(Date.now() + 60 * 60_000));
+    await configureSquadMatch(world, false);
+    const detail = await createMatchService(harness.db).get(world.match.id, world.rater.id);
+    expect(detail.viewer.canRate).toBe(true);
+    // df5bce1:apps/mobile/src/view-models/rating.ts filters only checked-in,
+    // account-backed players other than the viewer. The new optional consent
+    // capability is stripped by Build 18 and cannot alter this old predicate.
+    const build18Candidates = detail.players.filter(player => player.checkedInAt !== null &&
+      player.userId !== null && player.userId !== world.rater.id);
+    expect(build18Candidates.some(player => player.id === world.rateePlayer.id)).toBe(true);
+    expect(detail.players.find(player => player.id === world.rateePlayer.id)
+      ?.showAsRatingCandidateToViewer).toBe(false);
+    await expect(submitRating(harness.db, {
+      matchId: world.match.id, playerId: world.rateePlayer.id, raterId: world.rater.id,
+      input: { stars: 4 }, now: NOW,
+    })).rejects.toMatchObject({ code: "forbidden" });
+    expect(await harness.db.select().from(ratings)).toEqual([]);
+  });
+
   it("includes same-side and opted-in opponent ratings in one reveal quorum", async () => {
     const world = await seedWorld(new Date(NOW.getTime() + 60_000));
     const away = await configureSquadMatch(world, true);

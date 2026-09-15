@@ -511,7 +511,9 @@ describe("multi-squad match creation against a real database", () => {
       isVerified: true,
     });
 
-    const accepted = await service.acceptSquadMatch(created.id, world.awayOwner.id, { awayMinPlayers: 2 });
+    // Pre-settings invitations are the one accept partition for which the
+    // old empty body has its original meaning; settings mode needs a number.
+    const accepted = await service.acceptSquadMatch(created.id, world.awayOwner.id);
     expect(accepted.status).toBe("locked");
     expect(accepted.lockedAt).not.toBeNull();
     expect(accepted.players.find((player) => player.userId === world.awayMember.id)?.rsvp).toBe("in");

@@ -348,7 +348,12 @@ export async function saveLineup(
   const outcome = await db.transaction(async (tx) => {
     const match = await lockedMatch(tx, args.matchId);
     const now = args.now ?? new Date();
-    await assertWriteAllowed(tx, match, args.hostId, now);
+    const sideSquadId = match.homeMinPlayers === null ? undefined
+      : (await lineupContext(tx, match, args.hostId, "write", undefined, now)).viewerSquadId ?? undefined;
+    if (match.homeMinPlayers !== null && sideSquadId === undefined) {
+      throw new ApiError("forbidden", "Choose the squad side you represent");
+    }
+    await assertWriteAllowed(tx, match, args.hostId, now, sideSquadId);
     if (match.lineupRevision !== args.input.expectedRevision) {
       throw new ApiError("lineup_conflict", "The lineup changed. Refresh before saving");
     }
@@ -356,15 +361,37 @@ export async function saveLineup(
     const eligible = rows.filter((row) => countsAsConfirmed(row.player));
     const eligibleIds = eligible.map((row) => row.player.id);
     assertCompleteAssignments(eligibleIds, args.input.assignments, fixedSquadTeams(match, eligible));
+    // Build 18 sends the entire visible roster on the old route. Treat the
+    // opposing assignments and colour as compare-only: an old editor cannot
+    // acquire write authority over the other squad by naming its players.
+    const assignments = sideSquadId === undefined ? args.input.assignments
+      : args.input.assignments.filter((assignment) =>
+          eligible.some((row) => row.player.id === assignment.playerId && row.player.squadId === sideSquadId));
+    const ownedRows = sideSquadId === undefined ? rows : rows.filter((row) => row.player.squadId === sideSquadId);
+    if (sideSquadId !== undefined) {
+      for (const row of eligible.filter((entry) => entry.player.squadId !== sideSquadId)) {
+        const proposed = args.input.assignments.find((assignment) => assignment.playerId === row.player.id);
+        if (proposed?.team !== row.player.team || proposed.slot.position !== row.player.lineupPosition ||
+          proposed.slot.ordinal !== row.player.lineupOrdinal) {
+          throw new ApiError("lineup_conflict", "The opposing lineup changed. Refresh before saving");
+        }
+      }
+      if (args.input.teamColours &&
+        (sideSquadId === match.squadId ? args.input.teamColours.b !== match.teamBColour
+          : args.input.teamColours.a !== match.teamAColour)) {
+        throw new ApiError("lineup_conflict", "The opposing team colour changed. Refresh before saving");
+      }
+    }
     const firstRelease = match.lineupGeneratedAt === null;
-    const userIds = lineupNotificationUserIds(rows, args.input.assignments, args.hostId, firstRelease);
+    const userIds = lineupNotificationUserIds(ownedRows, assignments, args.hostId, firstRelease);
     const revision = await storeAssignments(
       tx,
       match,
-      args.input.assignments,
+      assignments,
       now,
       false,
       args.input.teamColours,
+      sideSquadId,
     );
     return { revision, firstRelease, userIds, isFinal: match.lockedAt !== null };
   });
