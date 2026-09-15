@@ -29,9 +29,8 @@
 
 <!-- seat:codex-og -->
 ### Codex OG — `Status: ASSIGNED`
-- **On your 5:03 reset:** finish and push **CV-187 slice 3** (records + head-to-head, with UI), rebased onto the
-  feature line. Reviewer: Codex Third.
-- **Then:** review **Codex New's build-18 compatibility audit** at `codex-new/svs-build-18-compat` @ `d4b32cb`: the
+- **Submitted:** CV-187 slice 3 @ `4bad544` — reviewer Codex Third (queued after its parity pass).
+- **Task (now):** review **Codex New's build-18 compatibility audit** at `codex-new/svs-build-18-compat` @ `d4b32cb`: the
   old-route lineup-save correction (same-side write, opposing rows untouched, refusals without writes) on branch
   `codex-og/review-svs-build-18-compat`. Owner decision 1 accepts the two listed build-18 gaps; do not reopen them.
 <!-- /seat -->
@@ -71,6 +70,8 @@
   other side's action. Also align the mock's `generateLineup` side resolution with the server's `write` context (Claude OG
   switched `read` → `write` on `claude-og/svs-overnight-screens`; keep or correct it).
 - **Then:** review Codex New's off-app one-side lineup when submitted.
+- **Also queued (after the parity pass is pushed): review Codex OG's CV-187 slice 3** at `codex-og/cv-187-slice-3-records`
+  @ `4bad544` (`Status: submitted`; release 247 files / 2,685 tests) on branch `codex-third/review-cv-187-slice-3`. One round.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
