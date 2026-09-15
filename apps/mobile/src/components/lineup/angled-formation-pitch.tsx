@@ -120,7 +120,7 @@ export function AngledFormationPitch({
 const styles = StyleSheet.create({
   frame: {
     width: '100%',
-    aspectRatio: 1.45,
+    aspectRatio: 1.15,
     position: 'relative',
     overflow: 'hidden',
     borderRadius: Radius.md,

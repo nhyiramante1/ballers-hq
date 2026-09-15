@@ -294,7 +294,7 @@ const styles = StyleSheet.create({
   */
   surface: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
   /* Near-square: the receding pitch is wider than it is deep on screen, so a 68:105 box left dead green above it. */
-  pitchAngled: { aspectRatio: 1.2, backgroundColor: 'transparent' },
+  pitchAngled: { aspectRatio: 1.15, backgroundColor: 'transparent' },
   /* Room above the far goal line for a striker's name and below the near one for the keeper's. */
   angledStage: { position: 'absolute', top: '6%', bottom: '3%', left: '1%', right: '1%' },
   outerLine: { position: 'absolute', inset: 8, borderWidth: 1.5, borderColor: LINE },
