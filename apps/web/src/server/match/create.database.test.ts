@@ -458,6 +458,14 @@ describe("multi-squad match creation against a real database", () => {
     const accepted = await service.acceptSquadMatch(created.id, world.awayOwner.id, { awayMinPlayers: 2 });
     expect(accepted.opponentResponse?.status).toBe("accepted");
     expect(accepted.viewer.canManageMatch).toBe(true);
+    const homeEdit = await service.updateDetails(created.id, {
+      title: null, notes: "Home chair briefing.",
+    }, world.host.id);
+    expect(homeEdit.notes).toBe("Home chair briefing.");
+    const awayEdit = await service.updateDetails(created.id, {
+      title: null, notes: "Away chair amended the briefing.",
+    }, world.awayOwner.id);
+    expect(awayEdit.notes).toBe("Away chair amended the briefing.");
     expect((await service.get(created.id, world.awayMember.id)).awaySquad?.id).toBe(world.away.id);
   });
 

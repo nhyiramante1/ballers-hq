@@ -1,4 +1,4 @@
-Status: blocked — merge seat must assign the migration number and generate the migration/snapshot for the new match title and moderation match-target columns.
+Status: submitted
 
 # CV-188 — match titles and notes moderation
 
@@ -13,14 +13,17 @@ Status: blocked — merge seat must assign the migration number and generate the
 
 ## Evidence
 
-- Direct TypeScript checks: shared, database, web (including `next typegen`), and mobile — clean.
+- `pnpm typecheck`: shared, database, web (including `next typegen`), and mobile — clean. The run used `verify-deps-before-run=false` because this worktree's app-level dependency junctions resolve into another checkout; no dependency content was changed during verification.
 - Non-database projects: 215 files / 2,238 tests passed.
 - Focused contract/moderation/mock/Build-18 set: 6 files / 97 tests passed.
+- Focused database verification: 2 files / 38 tests passed; the expanded match suite separately passed 31/31 after adding the home/away-chair witness.
+- Both-chair authority: after an away squad accepts, the home controller and away controller each update the same match details through the real database service; the away write is read back.
+- Replacement full release gate: collection parity at 250 files; 250 files / 2,785 tests passed. The original run was interrupted after one item-10 upgrade witness failed under the parallel gate; that witness passed alone, and the complete replacement gate passed it with the rest of the suite.
 - Build-18 wire guard first failed on the widened response enum; the new additive Build-19 schema makes the frozen guard pass without weakening its baseline.
 - Database tests are written for create/edit moderation, real-sentence false positives, rejected profanity, match-label capture, match-target idempotence, and the stored one-target shape.
 
-## Remaining merge-seat step
+## Migration
 
-The working protocol forbids this seat from choosing a migration number or hand-editing migrations/snapshots. Until the merge seat assigns that number and generates the migration from this schema, the database tests and the required full release gate cannot run: the current migration catalogue has no `matches.title` or `moderation_reports.target_match_id` columns.
+Claude OG assigned and generated `0024_match_titles_and_reports` at `e049247`. This seat fast-forwarded to that immutable migration checkpoint without editing the SQL, snapshot, or journal.
 
-Next owner: merge seat / Claude OG · Required reasoning: medium · Immediate action: assign the CV-188 migration number and return the generated migration/snapshot to this branch · Blocker: database verification, both-chair runtime evidence, full release gate, and review submission wait on that migration.
+Next owner: Codex New · Required reasoning: medium · Immediate action: independently review `codex-og/cv-188-titles-notes` after the final checkpoint · Blocker: integration waits on that review; no author-side blocker remains.
