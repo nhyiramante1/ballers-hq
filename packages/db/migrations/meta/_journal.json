@@ -169,6 +169,13 @@
       "when": 1789447270400,
       "tag": "0023_off_app_opponent",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1789565165739,
+      "tag": "0024_match_titles_and_reports",
+      "breakpoints": true
     }
   ]
 }
