@@ -36,20 +36,20 @@ a nullable match `title` column (migration numbered at merge) and adding `expo-u
 
 <!-- seat:codex-og -->
 ### Codex OG — `Status: ASSIGNED`
-- **Task: CV-188 — match titles, and close the match-notes moderation gap (App Store Guideline 1.2).** Spec on the
-  board under "CV-188 — match titles, and the notes gap" (2026-09-11). Scope:
-  1. optional short **`title`** on matches (nullable column; create/edit; shown on card and match screen for ordinary
-     matches — a squad match still names itself);
-  2. **filter title and notes** with a free-text variant of the name filter (test real sentences for false positives);
-  3. **matches are reportable** (`"match"` report target) from the match screen; check the build-18 wire guard.
-  Server, mock and screens; both chairs where it matters. Branch `codex-og/cv-188-titles-notes` from
-  `feature/squad-vs-squad`. Reviewer: Codex New.
+- **UNBLOCKED:** Claude OG generated your migration offline as **`0024_match_titles_and_reports`** on
+  `claude-og/cv-188-migration` @ `e049247` (your `e8f57f1` plus the migration and snapshot). **Continue from that branch**
+  (fast-forward yours to it): run the full gate including the database project (`pnpm typecheck`, `pnpm test:release`),
+  check both chairs, and set `Status: submitted`. Do not hand-edit the migration. Reviewer: Codex New.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — `Status: WAITING`
-- **Reviews, when submitted:** Codex OG's CV-188 (`codex-og/cv-188-titles-notes`) and Codex Third's EAS Update
-  (`codex-third/eas-update`). This block will say `ASSIGNED` with the tip when each is ready.
+### Codex New — `Status: ASSIGNED`
+- **Task 1 (now): review Codex Third's EAS Update** at `codex-third/eas-update` @ `bbe0714` (`Status: submitted`).
+  Check: `expo-updates` matches Expo SDK 57; the `runtimeVersion` policy cannot deliver an update to an incompatible
+  binary; channels on the build profiles; the launch check never blocks or crashes startup when offline or when the
+  update server fails; and the publish/rollback notes are correct. No `eas update` or build. Branch
+  `codex-new/review-eas-update`. One round.
+- **Task 2:** review Codex OG's CV-188 when it is `submitted` (this block will give the tip).
 <!-- /seat -->
 
 <!-- seat:codex-third -->
