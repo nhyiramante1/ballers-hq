@@ -38,7 +38,7 @@ export default function ReportScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const validTarget = useMemo(
-    () => (params.targetType === 'user' || params.targetType === 'squad') && Boolean(params.targetId),
+    () => (params.targetType === 'user' || params.targetType === 'squad' || params.targetType === 'match') && Boolean(params.targetId),
     [params.targetId, params.targetType],
   );
 
@@ -51,7 +51,7 @@ export default function ReportScreen() {
     setError(null);
     try {
       await api.createModerationReport({
-        targetType: params.targetType as 'user' | 'squad',
+        targetType: params.targetType as 'user' | 'squad' | 'match',
         targetId: params.targetId,
         category,
         details: details.trim() || null,

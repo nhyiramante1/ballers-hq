@@ -227,6 +227,9 @@ importers:
 
   packages/shared:
     dependencies:
+      bad-words:
+        specifier: 4.1.5
+        version: 4.1.5
       zod:
         specifier: ^4.4.3
         version: 4.4.3

@@ -52,6 +52,7 @@ export function CreateMatchForm() {
   const [maxPlayers, setMaxPlayers] = useState("14");
   const [teamMode, setTeamMode] = useState<TeamMode>("none");
   const [requiredRoles, setRequiredRoles] = useState<RoleKind[]>(["ball"]);
+  const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
   const [issues, setIssues] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState<string | null>(null);
@@ -161,6 +162,7 @@ export function CreateMatchForm() {
       maxPlayers: maximum,
       teamMode,
       requiredRoles,
+      title: title.trim() === "" ? null : title.trim(),
       notes: notes.trim() === "" ? null : notes.trim(),
     });
     if (!parsed.success) {
@@ -270,6 +272,16 @@ export function CreateMatchForm() {
             ))}
           </div>
         )}
+      </Field>
+
+      <Field label="Match title (optional)" error={issues.title}>
+        <input
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          maxLength={60}
+          placeholder="e.g. Friday under the lights"
+          className={inputClass}
+        />
       </Field>
 
       {/*

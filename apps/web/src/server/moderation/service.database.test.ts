@@ -1,5 +1,5 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
-import { accounts, moderationReports, profiles, squads, users } from "@campus-ball/db";
+import { accounts, matches, moderationReports, profiles, squads, users, venues } from "@campus-ball/db";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -77,6 +77,36 @@ describe("Gate 2 moderation against a real database", () => {
       targetLabel: "Invalid double target",
       category: "other",
     })).rejects.toThrow();
+  });
+
+  it("stores an idempotent match report with a server-composed evidence label", async () => {
+    const reporter = await seedUser("Reporter");
+    const host = await seedUser("Host");
+    const [squad] = await harness.db.insert(squads).values({
+      name: "Home FC", normalizedHandle: "home-fc", createdBy: host.id,
+    }).returning();
+    const [venue] = await harness.db.insert(venues).values({
+      name: "Phi Chi Field", area: "Calvin", lat: 42.9, lng: -85.6,
+    }).returning();
+    if (!squad || !venue) throw new Error("Match target seed failed");
+    const [match] = await harness.db.insert(matches).values({
+      slug: crypto.randomUUID().replaceAll("-", "").slice(0, 12),
+      squadId: squad.id, hostId: host.id, venueId: venue.id,
+      kickoffAt: new Date("2030-01-01T20:00:00.000Z"), minPlayers: 4,
+      status: "filling", title: "Friday under the lights",
+    }).returning();
+    if (!match) throw new Error("Match target insert failed");
+
+    const input = { targetType: "match" as const, targetId: match.id, category: "abusive_content" as const };
+    const first = await createModerationReport(harness.db, { reporterId: reporter.id, input });
+    const second = await createModerationReport(harness.db, { reporterId: reporter.id, input });
+
+    expect(second.id).toBe(first.id);
+    expect(first).toMatchObject({
+      targetType: "match", targetId: match.id, targetLabel: "Friday under the lights",
+    });
+    const [stored] = await harness.db.select().from(moderationReports).where(eq(moderationReports.id, first.id));
+    expect(stored).toMatchObject({ targetUserId: null, targetSquadId: null, targetMatchId: match.id });
   });
 
   it("is idempotent for one open category and refuses self or missing targets", async () => {

@@ -25,6 +25,7 @@ import type {
   UpdateSideSharingInput,
   UpdateAccountLineupViewInput,
   UpdateMatchLineupViewInput,
+  UpdateMatchDetailsInput,
   MatchDetail,
   MatchResult,
   MatchPlayer,
@@ -60,7 +61,10 @@ import {
   updateProfileInput,
   updateAccountLineupViewInput,
   updateMatchLineupViewInput,
+  updateMatchDetailsInput,
 } from "../contract";
+import { matchTitle } from "../match-title";
+import { containsObjectionableText } from "../moderation/text";
 import { expectedTurnout, showRate } from "@campus-ball/shared/reliability";
 import {
   resolveSquadRosterSide,
@@ -122,6 +126,7 @@ export interface MatchApi {
   getMatchBySlug(slug: string, sideSquadId?: string): Promise<MatchDetail>;
   getPublicMatch(slug: string): Promise<PublicMatch>;
   createMatch(input: CreateMatchInput): Promise<MatchDetail>;
+  updateMatchDetails(matchId: string, input: UpdateMatchDetailsInput): Promise<MatchDetail>;
   /** Creates a pending challenge through the dedicated additive route. */
   createSquadMatch(input: CreateSquadMatchInput): Promise<MatchDetail>;
   /** Public, active, distinct squads available to the selected home squad. */
@@ -658,6 +663,7 @@ function summary(match: MatchDetail): MatchSummary {
   // Explicit like the HTTP server: a destructuring rest would silently start returning the
   // next detail-only field added to MatchDetail because TypeScript does not strip properties.
   return {
+    title: match.title ?? null,
     result: match.result ?? null,
     id: match.id,
     slug: match.slug,
@@ -1365,6 +1371,10 @@ export function createMockApi(
       const parsed = createMatchInput.safeParse(input);
       if (!parsed.success) throw new ApiClientError("validation_failed", "Invalid match input");
       input = parsed.data;
+      if ((input.title && containsObjectionableText(input.title)) ||
+          (input.notes && containsObjectionableText(input.notes))) {
+        throw new ApiClientError("validation_failed", "Match text contains language that is not allowed");
+      }
       const host = state.players.find((player) => player.id === state.currentUserId);
       // Resolved against the whole venue catalogue rather than `state.matches[0].venue`.
       // The seeded venues have different check-in radii (120/120/220), so accepting only
@@ -1421,6 +1431,7 @@ export function createMockApi(
         maxPlayers: input.maxPlayers,
         lockedAt: null,
         teamMode: input.teamMode,
+        title: input.title,
         notes: input.notes,
         opponentName: input.opponentName ?? null,
         counts: { confirmed: 1, guestsPending: 0, expectedTurnout: null, checkedIn: 0 },
@@ -1449,6 +1460,10 @@ export function createMockApi(
     },
 
     async createSquadMatch(input) {
+      if ((input.title && containsObjectionableText(input.title)) ||
+          (input.notes && containsObjectionableText(input.notes))) {
+        throw new ApiClientError("validation_failed", "Match text contains language that is not allowed");
+      }
       if (!squadCreationFitsCapacity(input.homeMinPlayers, input.maxPlayers)) {
         throw new ApiClientError("validation_failed", "Choose a home threshold that leaves capacity for the opponent");
       }
@@ -1490,6 +1505,7 @@ export function createMockApi(
         maxPlayers: input.maxPlayers,
         lockedAt: null,
         teamMode: "none",
+        title: input.title,
         notes: input.notes,
         counts: { confirmed: 1, guestsPending: 0, expectedTurnout: null, checkedIn: 0 },
         ratingReceived: null,
@@ -1514,6 +1530,20 @@ export function createMockApi(
         viewer: { isHost: true, rsvp: "in", canCheckIn: false, hasCheckedIn: false, canRate: false, hasRatedTeammates: false, attendance: "unknown", ratingsGiven: [] },
       };
       state.matches.push(match);
+      return copy(updated(match));
+    },
+
+    async updateMatchDetails(matchId, input) {
+      const parsed = updateMatchDetailsInput.safeParse(input);
+      if (!parsed.success) throw new ApiClientError("validation_failed", "Invalid match details");
+      if ((parsed.data.title && containsObjectionableText(parsed.data.title)) ||
+          (parsed.data.notes && containsObjectionableText(parsed.data.notes))) {
+        throw new ApiClientError("validation_failed", "Match text contains language that is not allowed");
+      }
+      const match = updated(findVisibleMatch(matchId));
+      if (match.viewer.canManageMatch !== true) throw new ApiClientError("not_found", "Match not found");
+      match.title = parsed.data.title;
+      match.notes = parsed.data.notes;
       return copy(updated(match));
     },
 
@@ -2554,7 +2584,13 @@ export function createMockApi(
         targetId: parsed.data.targetId,
         targetLabel: parsed.data.targetType === "user"
           ? state.players.find((player) => player.id === parsed.data.targetId)?.displayName ?? "Player"
-          : state.squads.find((squad) => squad.id === parsed.data.targetId)?.name ?? "Squad",
+          : parsed.data.targetType === "squad"
+            ? state.squads.find((squad) => squad.id === parsed.data.targetId)?.name ?? "Squad"
+            : (() => {
+              const target = state.matches.find((match) => match.id === parsed.data.targetId);
+              if (!target) throw new ApiClientError("not_found", "Match not found");
+              return matchTitle(target);
+            })(),
         category: parsed.data.category,
         details: parsed.data.details?.trim() || null,
         status: "open",

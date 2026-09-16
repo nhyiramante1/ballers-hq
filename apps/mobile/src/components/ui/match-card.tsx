@@ -41,6 +41,9 @@ export function MatchCard({ match, onPress }: { match: MatchDetail; onPress?: ()
         <RsvpBadge match={match} />
       </View>
       <View style={styles.heading}>
+        {match.awaySquad == null && match.title != null && (
+          <ThemedText type="section" numberOfLines={2}>{match.title}</ThemedText>
+        )}
         {/*
           **Owner review 3:** crests belong on the cards too, for squad matches *and* home-only
           ones — a card that names a venue and no squad says where and not who. The strip carries

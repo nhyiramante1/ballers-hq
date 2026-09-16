@@ -2,24 +2,26 @@ import { createModerationReportInput } from "@campus-ball/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const createReport = vi.fn();
+const listReports = vi.fn();
 const requireUser = vi.fn();
 
 vi.mock("@campus-ball/db", () => ({ getDb: () => ({}) }));
 vi.mock("@/server/moderation/service", () => ({
   createModerationReport: (...args: unknown[]) => createReport(...args),
-  listModerationReports: vi.fn(),
+  listModerationReports: (...args: unknown[]) => listReports(...args),
 }));
 vi.mock("@/server/http", async () => {
   const actual = await vi.importActual<typeof import("@/server/http")>("@/server/http");
   return { ...actual, requireUserId: (...args: unknown[]) => requireUser(...args) };
 });
 
-import { POST } from "./route";
+import { GET, POST } from "./route";
 
-describe("POST /api/moderation/reports", () => {
+describe("/api/moderation/reports", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     requireUser.mockResolvedValue("10000000-0000-4000-8000-000000000001");
+    listReports.mockResolvedValue([]);
     createReport.mockResolvedValue({
       id: "30000000-0000-4000-8000-000000000001",
       reporterId: "10000000-0000-4000-8000-000000000001",
@@ -66,5 +68,38 @@ describe("POST /api/moderation/reports", () => {
       targetId: "20000000-0000-4000-8000-000000000001",
       category: "spam",
     })).not.toHaveProperty("reporterId");
+  });
+
+  it("accepts a match as a reportable target", () => {
+    expect(createModerationReportInput.parse({
+      targetType: "match",
+      targetId: "20000000-0000-4000-8000-000000000001",
+      category: "abusive_content",
+    })).toMatchObject({ targetType: "match" });
+  });
+
+  it("returns match reports through the additive operator-queue contract", async () => {
+    listReports.mockResolvedValue([{
+      id: "30000000-0000-4000-8000-000000000001",
+      reporterId: "10000000-0000-4000-8000-000000000001",
+      targetType: "match",
+      targetId: "20000000-0000-4000-8000-000000000001",
+      targetLabel: "Friday under the lights",
+      category: "abusive_content",
+      details: null,
+      status: "open",
+      reviewedBy: null,
+      reviewedAt: null,
+      resolutionNote: null,
+      createdAt: "2026-09-16T14:00:00.000Z",
+      updatedAt: "2026-09-16T14:00:00.000Z",
+    }]);
+
+    const response = await GET(new Request("https://ball.example/api/moderation/reports"));
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual([
+      expect.objectContaining({ targetType: "match", targetLabel: "Friday under the lights" }),
+    ]);
   });
 });

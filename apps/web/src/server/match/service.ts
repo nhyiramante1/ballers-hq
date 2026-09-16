@@ -38,6 +38,7 @@ import type {
   PlayerSummary,
   SquadSearchResult,
   SquadOpponentSuggestion,
+  UpdateMatchDetailsInput,
 } from "@campus-ball/shared";
 import {
   expectedTurnout,
@@ -46,7 +47,7 @@ import {
 import { latestSchedulableEnd, remindersAreSchedulable } from "@campus-ball/shared/reminders";
 import { footballDisplayName } from "@campus-ball/shared/player-name";
 import { ApiError } from "../errors";
-import { acceptableName } from "../moderation/name-filter";
+import { acceptableName, acceptableText } from "../moderation/name-filter";
 import { createMatchInput } from "@campus-ball/shared/contract";
 import { qstashClientFromEnv } from "../qstash/client";
 import { excludeDemoMatches } from "../demo-match/config";
@@ -120,6 +121,7 @@ export type MatchService = {
   /** CB-32: the same match, addressed by the slug a shared link carries. */
   getBySlug(slug: string, userId: string, sideSquadId?: string): Promise<MatchDetail>;
   create(input: CreateMatchInput, userId: string): Promise<MatchDetail>;
+  updateDetails(matchId: string, input: UpdateMatchDetailsInput, userId: string): Promise<MatchDetail>;
   createSquadMatch(input: CreateSquadMatchInput, userId: string): Promise<MatchDetail>;
   searchSquadOpponents(homeSquadId: string, query: string, userId: string): Promise<SquadSearchResult[]>;
   suggestSquadOpponents(homeSquadId: string, userId: string): Promise<SquadOpponentSuggestion[]>;
@@ -672,6 +674,7 @@ async function loadDetail(
   const detail: MatchDetail = {
     headToHead,
     opponentName: base.match.opponentName,
+    title: base.match.title,
     result,
     id: base.match.id,
     slug: base.match.slug,
@@ -804,6 +807,7 @@ async function loadDetail(
 
 function summary(detail: MatchDetail): MatchSummary {
   return {
+    title: detail.title ?? null,
     result: detail.result,
     id: detail.id,
     slug: detail.slug,
@@ -1085,6 +1089,8 @@ export function createMatchService(db: Db = getDb()): MatchService {
       if (!parsed.success) throw new ApiError("validation_failed", "Invalid match input");
       input = parsed.data;
       const opponentName = input.opponentName == null ? null : acceptableName(input.opponentName, "Opponent name");
+      const title = input.title == null ? null : acceptableText(input.title, "Title");
+      const notes = input.notes == null ? null : acceptableText(input.notes, "Notes");
       if (input.maxPlayers !== null && input.maxPlayers < input.minPlayers) {
         throw new ApiError("validation_failed", "Maximum players cannot be below the lock threshold");
       }
@@ -1120,7 +1126,8 @@ export function createMatchService(db: Db = getDb()): MatchService {
           minPlayers: input.minPlayers,
           maxPlayers: input.maxPlayers,
           teamMode: input.teamMode,
-          notes: input.notes,
+          title,
+          notes,
           opponentName,
           ratingsRevealAt: scheduledRatingRevealAt(kickoffAt, input.durationMin),
           // Calling a ball is the publish action. Keep draft support for legacy rows and
@@ -1170,6 +1177,8 @@ export function createMatchService(db: Db = getDb()): MatchService {
     },
 
     async createSquadMatch(input, userId) {
+      const title = input.title == null ? null : acceptableText(input.title, "Title");
+      const notes = input.notes == null ? null : acceptableText(input.notes, "Notes");
       if (!squadCreationFitsCapacity(input.homeMinPlayers, input.maxPlayers)) {
         throw new ApiError("validation_failed", "Choose a home threshold that leaves capacity for the opponent");
       }
@@ -1226,7 +1235,8 @@ export function createMatchService(db: Db = getDb()): MatchService {
           maxPlayers: input.maxPlayers,
           // Side is independent from generated teams. Squad matches begin without a lineup.
           teamMode: "none",
-          notes: input.notes,
+          title,
+          notes,
           ratingsRevealAt: scheduledRatingRevealAt(kickoffAt, input.durationMin),
           status: "filling",
         });
@@ -1272,6 +1282,17 @@ export function createMatchService(db: Db = getDb()): MatchService {
       }
       await notifySquadMatchInvited(db, bestEffortApnsSender(), id, userId);
       return loadDetail(db, id, userId);
+    },
+
+    async updateDetails(matchId, input, userId) {
+      const [match] = await db.select().from(matches).where(eq(matches.id, matchId));
+      if (!match) throw new ApiError("not_found", "Match not found");
+      const authority = await loadSquadMatchAuthority(db, match, userId);
+      if (!authority.canManageMatch) throw new ApiError("not_found", "Match not found");
+      const title = input.title == null ? null : acceptableText(input.title, "Title");
+      const notes = input.notes == null ? null : acceptableText(input.notes, "Notes");
+      await db.update(matches).set({ title, notes, updatedAt: new Date() }).where(eq(matches.id, matchId));
+      return loadDetail(db, matchId, userId);
     },
 
     async searchSquadOpponents(homeSquadId, query, userId) {

@@ -88,6 +88,7 @@ export default function CreateMatchScreen() {
   const [opponentSearching, setOpponentSearching] = useState(false);
   const [opponentCleared, setOpponentCleared] = useState(false);
   const [requiredRoles, setRequiredRoles] = useState<RoleKind[]>(['ball']);
+  const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
   const [issues, setIssues] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
@@ -253,7 +254,7 @@ export default function CreateMatchScreen() {
       setIssues({ awaySquadId: 'Pick the squad you are playing.' });
       return;
     }
-    const shared = { venueId, kickoffAt: kickoffIsoValue, durationMin: duration, minPlayers: minimum, maxPlayers: maximum, requiredRoles, notes: notes.trim() === '' ? null : notes.trim() };
+    const shared = { venueId, kickoffAt: kickoffIsoValue, durationMin: duration, minPlayers: minimum, maxPlayers: maximum, requiredRoles, title: againstSquad || title.trim() === '' ? null : title.trim(), notes: notes.trim() === '' ? null : notes.trim() };
     if (againstSquad && opponent !== null) {
       /**
        * **Sides are the two squads, so `teamMode` is `none`** — the wire carries no new value for a
@@ -279,7 +280,7 @@ export default function CreateMatchScreen() {
       }
       return;
     }
-    const parsed = createMatchInput.safeParse({ squadId, venueId, kickoffAt: kickoffIsoValue, durationMin: duration, minPlayers: minimum, maxPlayers: maximum, teamMode, requiredRoles, opponentName: offApp ? opponentName : null, notes: notes.trim() === '' ? null : notes.trim() });
+    const parsed = createMatchInput.safeParse({ squadId, venueId, kickoffAt: kickoffIsoValue, durationMin: duration, minPlayers: minimum, maxPlayers: maximum, teamMode, requiredRoles, opponentName: offApp ? opponentName : null, title: title.trim() === '' ? null : title.trim(), notes: notes.trim() === '' ? null : notes.trim() });
     if (!parsed.success) {
       const nextIssues: Record<string, string> = {};
       for (const issue of parsed.error.issues) {
@@ -521,6 +522,7 @@ export default function CreateMatchScreen() {
       <Field label="Kickoff">
         <KickoffPicker value={kickoffAt} onChange={setKickoffAt} timeZone={createTimeZone} />
       </Field>
+      {!againstSquad && <Field label="Match title (optional)" error={issues.title}><TextInput accessibilityLabel="Match title" value={title} onChangeText={setTitle} maxLength={60} placeholder="e.g. Friday under the lights" placeholderTextColor={theme.textSecondary} style={fieldStyle} /></Field>}
       <ThemedText type="caption" themeColor="textSecondary">Local time</ThemedText>
       {issues.kickoffAt ? <ThemedText type="caption" themeColor="warning">{issues.kickoffAt}</ThemedText> : null}
       <Field label="Match length (minutes)" error={issues.durationMin}>
