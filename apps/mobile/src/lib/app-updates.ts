@@ -2,8 +2,8 @@ export type LaunchUpdateResult = 'disabled' | 'current' | 'reloading' | 'failed'
 
 export type LaunchUpdateClient = {
   readonly isEnabled: boolean;
-  checkForUpdateAsync(): Promise<{ isAvailable: boolean }>;
-  fetchUpdateAsync(): Promise<unknown>;
+  checkForUpdateAsync(): Promise<{ isAvailable: boolean; isRollBackToEmbedded: boolean }>;
+  fetchUpdateAsync(): Promise<{ isNew: boolean; isRollBackToEmbedded: boolean }>;
   reloadAsync(): Promise<void>;
 };
 
@@ -18,8 +18,11 @@ export async function checkAndApplyLaunchUpdate(
 
   try {
     const update = await client.checkForUpdateAsync();
-    if (!update.isAvailable) return 'current';
-    await client.fetchUpdateAsync();
+    if (!update.isAvailable && !update.isRollBackToEmbedded) return 'current';
+    const fetched = await client.fetchUpdateAsync();
+    // A check and fetch are separate network operations. If the selected update disappeared
+    // between them, keep running the current bundle instead of reloading it pointlessly.
+    if (!fetched.isNew && !fetched.isRollBackToEmbedded) return 'current';
     await client.reloadAsync();
     return 'reloading';
   } catch (error) {
