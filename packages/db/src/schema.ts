@@ -387,6 +387,8 @@ export const matches = pgTable(
     awaySquadId: uuid("away_squad_id").references(() => squads.id),
     /** Off-app display label; nullable and never an away squad identity. */
     opponentName: text("opponent_name"),
+    /** Optional public heading for an ordinary match; squad matchups keep structural names. */
+    title: text("title"),
     /** Mutually exclusive invitation decisions; null/null is pending. */
     awaySquadAcceptedAt: timestamp("away_squad_accepted_at", { withTimezone: true }),
     awaySquadDeclinedAt: timestamp("away_squad_declined_at", { withTimezone: true }),
@@ -705,6 +707,7 @@ export const moderationReports = pgTable(
     // invalid zero-target row if an operator later performs a true purge.
     targetUserId: uuid("target_user_id"),
     targetSquadId: uuid("target_squad_id"),
+    targetMatchId: uuid("target_match_id"),
     // Evidence captured at submission time so a later rename cannot erase what was reported.
     targetLabel: text("target_label").notNull(),
     category: text("category").$type<ModerationReportCategory>().notNull(),
@@ -721,15 +724,19 @@ export const moderationReports = pgTable(
     index("moderation_reports_reporter_idx").on(t.reporterId),
     index("moderation_reports_target_user_idx").on(t.targetUserId),
     index("moderation_reports_target_squad_idx").on(t.targetSquadId),
+    index("moderation_reports_target_match_idx").on(t.targetMatchId),
     uniqueIndex("moderation_reports_open_user_idx")
       .on(t.reporterId, t.targetUserId, t.category)
       .where(sql`${t.targetUserId} is not null and ${t.status} in ('open', 'reviewing')`),
     uniqueIndex("moderation_reports_open_squad_idx")
       .on(t.reporterId, t.targetSquadId, t.category)
       .where(sql`${t.targetSquadId} is not null and ${t.status} in ('open', 'reviewing')`),
+    uniqueIndex("moderation_reports_open_match_idx")
+      .on(t.reporterId, t.targetMatchId, t.category)
+      .where(sql`${t.targetMatchId} is not null and ${t.status} in ('open', 'reviewing')`),
     check(
       "moderation_reports_one_target",
-      sql`((${t.targetUserId} is not null)::int + (${t.targetSquadId} is not null)::int) = 1`,
+      sql`((${t.targetUserId} is not null)::int + (${t.targetSquadId} is not null)::int + (${t.targetMatchId} is not null)::int) = 1`,
     ),
     check(
       "moderation_reports_not_self",

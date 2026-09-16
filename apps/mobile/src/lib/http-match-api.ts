@@ -2,7 +2,7 @@ import {
   apiErrorSchema,
   matchDetailSchema,
   matchSummarySchema,
-  moderationReportSchema,
+  moderationReportV19Schema,
   myProfileSchema,
   playerSummarySchema,
   publicMatchSchema,
@@ -36,6 +36,7 @@ import {
   type SaveLineupInput,
   type TransferHostInput,
   type UpdateProfileInput,
+  type UpdateMatchDetailsInput,
   type UpdateSquadVisibilityInput,
 } from '@campus-ball/shared/contract';
 import { ApiClientError, type MatchApi } from '@campus-ball/shared/mock';
@@ -213,6 +214,10 @@ export function createHttpMatchApi({
         (sideSquadId === undefined ? '' : `?sideSquadId=${encodeURIComponent(sideSquadId)}`), matchDetailSchema),
     getPublicMatch: (slug) => request(routes.publicMatch(encodeURIComponent(slug)), publicMatchSchema),
     createMatch: (input: CreateMatchInput) => post(input.opponentName == null ? routes.matches : routes.offAppMatches, input, matchDetailSchema),
+    updateMatchDetails: (matchId, input: UpdateMatchDetailsInput) =>
+      request(routes.match(encodeURIComponent(matchId)), matchDetailSchema, {
+        method: 'PATCH', body: JSON.stringify(input),
+      }),
     createSquadMatch: (input: CreateSquadMatchInput) =>
       post(routes.squadMatches, input, matchDetailSchema),
     searchSquadOpponents: (homeSquadId, query) =>
@@ -321,7 +326,7 @@ export function createHttpMatchApi({
         body: JSON.stringify(input),
       }),
     createModerationReport: (input: CreateModerationReportInput) =>
-      post(routes.moderationReports, input, moderationReportSchema),
+      post(routes.moderationReports, input, moderationReportV19Schema),
     listUserBlocks: () => request(routes.userBlocks, userBlockSchema.array()),
     blockUser: (userId: string) =>
       request(routes.userBlock(encodeURIComponent(userId)), userBlockSchema, { method: 'PUT' }),

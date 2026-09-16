@@ -422,6 +422,8 @@ export const guestSquadChoiceSchema = z.object({ id, name: z.string() });
 export type GuestSquadChoice = z.infer<typeof guestSquadChoiceSchema>;
 
 export const matchSummarySchema = z.object({
+  /** Older servers omit this; squad match presentation deliberately ignores it. */
+  title: z.preprocess((value) => value === undefined ? null : value, z.string().nullable().optional()),
   /** Display label only, never a squad identity or a records-eligible opponent. */
   opponentName: z.string().nullable().optional(),
   /** Absent on older servers and ordinary matches; accepted squad matches expose unreported state. */
@@ -752,7 +754,7 @@ export type UpdateSquadVisibilityInput = z.infer<typeof updateSquadVisibilityInp
  * Public-safety moderation
  * ------------------------------------------------------------------ */
 
-export const MODERATION_REPORT_TARGET = ["user", "squad"] as const;
+export const MODERATION_REPORT_TARGET = ["user", "squad", "match"] as const;
 export const MODERATION_REPORT_CATEGORY = [
   "abusive_content",
   "harassment",
@@ -773,7 +775,7 @@ export type CreateModerationReportInput = z.infer<typeof createModerationReportI
 export const moderationReportSchema = z.object({
   id,
   reporterId: id,
-  targetType: z.enum(MODERATION_REPORT_TARGET),
+  targetType: z.enum(["user", "squad"]),
   targetId: id,
   targetLabel: z.string().min(1).max(120),
   category: z.enum(MODERATION_REPORT_CATEGORY),
@@ -785,7 +787,11 @@ export const moderationReportSchema = z.object({
   createdAt: isoDateTime,
   updatedAt: isoDateTime,
 });
-export type ModerationReport = z.infer<typeof moderationReportSchema>;
+/** Build-19 additive response; the Build-18 schema above must keep its closed enum. */
+export const moderationReportV19Schema = moderationReportSchema.extend({
+  targetType: z.enum(MODERATION_REPORT_TARGET),
+});
+export type ModerationReport = z.infer<typeof moderationReportV19Schema>;
 
 export const updateModerationReportInput = z.object({
   status: z.enum(MODERATION_REPORT_STATUS),
@@ -857,6 +863,7 @@ export type DeleteAccountOutcome = z.infer<typeof deleteAccountOutcomeSchema>;
  * ------------------------------------------------------------------ */
 
 export const createMatchInput = z.object({
+  title: z.string().trim().min(1).max(60).regex(/^[^\p{Cc}\p{Cf}]+$/u, "Title cannot contain control characters").nullable().optional(),
   opponentName: z.string().trim().min(2).max(60).regex(/^[^\p{Cc}\p{Cf}]+$/u, "Opponent name cannot contain control characters").nullable().optional(),
   /**
    * The squad this ball belongs to. A caller may omit it only while the viewer belongs to
@@ -875,6 +882,12 @@ export const createMatchInput = z.object({
   notes: z.string().max(500).nullable().default(null),
 });
 export type CreateMatchInput = z.infer<typeof createMatchInput>;
+
+export const updateMatchDetailsInput = z.object({
+  title: z.string().trim().min(1).max(60).regex(/^[^\p{Cc}\p{Cf}]+$/u, "Title cannot contain control characters").nullable(),
+  notes: z.string().max(500).nullable(),
+});
+export type UpdateMatchDetailsInput = z.infer<typeof updateMatchDetailsInput>;
 
 /** Dedicated route input: an older server rejects the route instead of stripping the opponent. */
 export const createSquadMatchInput = createMatchInput.omit({ squadId: true, minPlayers: true, opponentName: true }).extend({

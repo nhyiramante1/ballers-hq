@@ -20,6 +20,26 @@ async function expectCode(promise: Promise<unknown>, code: ApiClientError["code"
 }
 
 describe("mock match API", () => {
+  it("creates and edits an ordinary title and notes through the public API seam", async () => {
+    const state = createFixtureState();
+    const api = createMockApi(state);
+    const existing = state.matches[0]!;
+
+    const updated = await api.updateMatchDetails(existing.id, {
+      title: "Friday under the lights",
+      notes: "Bring the orange bibs.",
+    });
+
+    expect(updated).toMatchObject({ title: "Friday under the lights", notes: "Bring the orange bibs." });
+    expect((await api.listMatches()).find((match) => match.id === existing.id)).toMatchObject({
+      title: "Friday under the lights", notes: "Bring the orange bibs.",
+    });
+    await expectCode(api.updateMatchDetails(existing.id, {
+      title: "Friday match", notes: "This is a shit plan",
+    }), "validation_failed");
+    expect((await api.getMatch(existing.id)).notes).toBe("Bring the orange bibs.");
+  });
+
   it("keeps an off-app label through create, list and read without an away identity", async () => {
     const state = createFixtureState();
     const api = createMockApi(state);

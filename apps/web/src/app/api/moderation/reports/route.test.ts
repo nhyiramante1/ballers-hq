@@ -67,4 +67,12 @@ describe("POST /api/moderation/reports", () => {
       category: "spam",
     })).not.toHaveProperty("reporterId");
   });
+
+  it("accepts a match as a reportable target", () => {
+    expect(createModerationReportInput.parse({
+      targetType: "match",
+      targetId: "20000000-0000-4000-8000-000000000001",
+      category: "abusive_content",
+    })).toMatchObject({ targetType: "match" });
+  });
 });

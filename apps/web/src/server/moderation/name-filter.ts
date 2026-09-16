@@ -1,4 +1,4 @@
-import { Filter } from "bad-words";
+import { containsObjectionableName, containsObjectionableText } from "@campus-ball/shared/moderation";
 
 import { ApiError } from "../errors";
 
@@ -10,43 +10,14 @@ import { ApiError } from "../errors";
  * accents, common leetspeak, and separators inserted between letters. We refuse the write
  * instead of silently masking it so the stored identity and every surface stay consistent.
  */
-const filter = new Filter();
+export { containsObjectionableName, containsObjectionableText };
 
-const LEET = new Map<string, string>([
-  ["0", "o"],
-  ["1", "i"],
-  ["3", "e"],
-  ["4", "a"],
-  ["5", "s"],
-  ["7", "t"],
-  ["@", "a"],
-  ["$", "s"],
-  ["|", "i"],
-]);
-
-function canonicalCandidates(value: string): string[] {
-  const normalized = value
-    .normalize("NFKD")
-    .replace(/\p{Mark}/gu, "")
-    .toLocaleLowerCase("en-US");
-  const deobfuscated = [...normalized].map((character) => LEET.get(character) ?? character).join("");
-  const punctuationStripped = deobfuscated.replace(/[^a-z0-9\s]+/g, "");
-  const separatedLettersJoined = punctuationStripped.replace(
-    /\b(?:[a-z0-9]\s+){2,}[a-z0-9]\b/g,
-    (sequence) => sequence.replace(/\s+/g, ""),
-  );
-  const compact = deobfuscated.replace(/[^a-z0-9]+/g, "");
-  return [...new Set([
-    normalized,
-    deobfuscated,
-    punctuationStripped,
-    separatedLettersJoined,
-    compact,
-  ])].filter(Boolean);
-}
-
-export function containsObjectionableName(value: string): boolean {
-  return canonicalCandidates(value).some((candidate) => filter.isProfane(candidate));
+export function acceptableText(value: string, field: string): string {
+  const text = value.trim();
+  if (containsObjectionableText(text)) {
+    throw new ApiError("validation_failed", `${field} contains language that is not allowed`);
+  }
+  return text;
 }
 
 /** Returns the stored, trimmed name or a contract-shaped refusal. */

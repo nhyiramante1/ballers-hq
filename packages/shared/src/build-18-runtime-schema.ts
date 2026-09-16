@@ -30,7 +30,7 @@ const {
 const oldViewer = z.object(oldViewerShape);
 
 const {
-  opponentName: _opponentName, result: _result, squadMatchSettings: _squadMatchSettings,
+  title: _title, opponentName: _opponentName, result: _result, squadMatchSettings: _squadMatchSettings,
   invitationState: _invitationState, awaySquad: _awaySquad,
   opponentResponse: _opponentResponse, viewer: _newViewer, ...oldSummaryShape
 } = matchSummarySchema.shape;

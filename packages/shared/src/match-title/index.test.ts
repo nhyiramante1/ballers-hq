@@ -15,4 +15,10 @@ describe("matchTitle", () => {
     expect(matchTitle({ squad, venue, awaySquad: { name: "Eastside United" } }))
       .toBe("Riverside FC vs Eastside United");
   });
+
+  it("uses a custom ordinary title but never overrides a squad matchup", () => {
+    const input = { title: "Friday under the lights", squad: { name: "Home" }, venue: { name: "Pitch" } };
+    expect(matchTitle(input)).toBe("Friday under the lights");
+    expect(matchTitle({ ...input, awaySquad: { name: "Away" } })).toBe("Home vs Away");
+  });
 });

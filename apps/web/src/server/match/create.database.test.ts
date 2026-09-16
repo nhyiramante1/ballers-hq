@@ -123,6 +123,34 @@ describe("multi-squad match creation against a real database", () => {
     expect(rows[0]?.squadId).toBe(selected.id);
   });
 
+  it("creates and edits moderated ordinary titles and real-sentence notes", async () => {
+    const host = await seedUser("Host");
+    const venue = await seedVenue();
+    const squad = await seedSquad(host.id, "Home", [host.id]);
+    const service = createMatchService(harness.db);
+
+    const created = await service.create({
+      ...input(venue.id, squad.id),
+      title: "Class is out at six",
+      notes: "Pass the bibs to Sam and bring cones.",
+    }, host.id);
+    expect(created).toMatchObject({
+      title: "Class is out at six", notes: "Pass the bibs to Sam and bring cones.",
+    });
+
+    const edited = await service.updateDetails(created.id, {
+      title: "Friday under the lights",
+      notes: "The assistant coach has the ball.",
+    }, host.id);
+    expect(edited).toMatchObject({
+      title: "Friday under the lights", notes: "The assistant coach has the ball.",
+    });
+    await expectCode(service.updateDetails(created.id, {
+      title: "Friday match", notes: "This is a shit plan",
+    }, host.id), "validation_failed");
+    expect((await service.get(created.id, host.id)).notes).toBe("The assistant coach has the ball.");
+  });
+
   it("persists an off-app label while keeping ordinary-match permissions and home activity", async () => {
     const host = await seedUser("Host");
     const teammate = await seedUser("Teammate");

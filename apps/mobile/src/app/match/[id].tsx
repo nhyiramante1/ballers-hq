@@ -2,7 +2,7 @@ import type { SquadMember } from '@campus-ball/shared/contract';
 import type { TeamMode } from '@campus-ball/shared';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 
 import { AddPlayerControl } from '@/components/match/add-player-control';
 import { AngledFormationPitch } from '@/components/lineup/angled-formation-pitch';
@@ -24,7 +24,7 @@ import { Spacing } from '@/constants/theme';
 import { MatchupStrip } from '@/components/match/matchup-strip';
 import { acceptChoice, invitationBanner, invitationBannerApplies, invitationSide } from '@/view-models/invitation-banner';
 import { lineupView, lineupViewToggle, ownSidePlayers, viewedSquadId } from '@/view-models/lineup-view';
-import { venueNeedsSaying } from '@/view-models/match-title';
+import { matchTitle, venueNeedsSaying } from '@/view-models/match-title';
 import { useMatch } from '@/hooks/use-match';
 import { useBlockedIds } from '@/hooks/use-blocked-ids';
 import { useMatchApi } from '@/hooks/use-match-api';
@@ -47,7 +47,7 @@ export default function MatchDetailScreen() {
    * from the match payload, so the two cannot disagree about who is blocked.
    */
   const blocked = useBlockedIds();
-  const { match, viewerId, loading, pending, error, refresh, setRsvp, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer, acceptInvitation, declineInvitation, convertToInSquad, setLineupView, reportMatchResult, disputeMatchResult, withdrawMatchResultDispute } = useMatch(matchId);
+  const { match, viewerId, loading, pending, error, refresh, updateDetails, setRsvp, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer, acceptInvitation, declineInvitation, convertToInSquad, setLineupView, reportMatchResult, disputeMatchResult, withdrawMatchResultDispute } = useMatch(matchId);
   // Held here rather than in RsvpControl so that control stays a pure function of props —
   // the mobile test project has no renderer. Declared above the early returns; it is a hook.
   const [handingOff, setHandingOff] = useState(false);
@@ -60,6 +60,9 @@ export default function MatchDetailScreen() {
   // no renderer at all (CN-15) and props are the only thing a test can reason about.
   const [addingPlayer, setAddingPlayer] = useState(false);
   const [newPlayerName, setNewPlayerName] = useState('');
+  const [editingDetails, setEditingDetails] = useState(false);
+  const [draftTitle, setDraftTitle] = useState('');
+  const [draftNotes, setDraftNotes] = useState('');
   const [squadRoles, setSquadRoles] = useState<Map<string, SquadMember['role']>>(() => new Map());
 
   // Role marks are supplemental: a failed member-list read must never make the match itself
@@ -260,6 +263,7 @@ export default function MatchDetailScreen() {
         <View style={[styles.matchup, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
           <MatchupStrip home={match.squad} away={awaySquad} opponentName={match.opponentName} viewerSide={viewerSide} />
         </View>
+        {awaySquad === null && match.title != null && <ThemedText type="title">{match.title}</ThemedText>}
         {match.opponentName != null && (
           <ThemedText type="small" themeColor="textSecondary">
             {`${match.opponentName} isn't on Calvin Ballers, so there's no invitation or away lineup, and this match won't count toward your squad's record.`}
@@ -276,6 +280,33 @@ export default function MatchDetailScreen() {
             </>
           )}
       </View>
+
+      {match.viewer.canManageMatch === true && (
+        <Section title="Match details">
+          {editingDetails ? (
+            <>
+              {awaySquad === null && <TextInput accessibilityLabel="Match title" value={draftTitle} onChangeText={setDraftTitle} maxLength={60} placeholder="Optional match title" placeholderTextColor={theme.textSecondary} style={[styles.detailInput, { color: theme.text, borderColor: theme.border, backgroundColor: theme.backgroundElement }]} />}
+              <TextInput accessibilityLabel="Match notes" value={draftNotes} onChangeText={setDraftNotes} maxLength={500} multiline placeholder="Optional notes" placeholderTextColor={theme.textSecondary} style={[styles.detailInput, styles.detailNotes, { color: theme.text, borderColor: theme.border, backgroundColor: theme.backgroundElement }]} />
+              <ActionButton label={pending ? 'Saving…' : 'Save details'} disabled={pending} onPress={() => {
+                void updateDetails({
+                  title: awaySquad === null && draftTitle.trim() !== '' ? draftTitle.trim() : null,
+                  notes: draftNotes.trim() === '' ? null : draftNotes.trim(),
+                }).then((updated) => { if (updated) setEditingDetails(false); });
+              }} />
+              <ActionButton label="Cancel edit" tone="secondary" disabled={pending} onPress={() => setEditingDetails(false)} />
+            </>
+          ) : (
+            <>
+              {match.notes != null && <ThemedText themeColor="textSecondary">{match.notes}</ThemedText>}
+              <ActionButton label="Edit title and notes" tone="secondary" onPress={() => {
+                setDraftTitle(match.title ?? '');
+                setDraftNotes(match.notes ?? '');
+                setEditingDetails(true);
+              }} />
+            </>
+          )}
+        </Section>
+      )}
 
       {awaySquad !== null && banner !== null && (
         <View style={[styles.invitation, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
@@ -822,6 +853,12 @@ export default function MatchDetailScreen() {
           )}
         </Section>
       )}
+      <Section title="Safety">
+        <ActionButton label="Report this match" tone="warning" onPress={() => router.push({
+          pathname: '/report',
+          params: { targetType: 'match', targetId: match.id, label: matchTitle(match) },
+        } as never)} />
+      </Section>
     </Screen>
   );
 }
@@ -849,6 +886,8 @@ const styles = StyleSheet.create({
   // *inside* the Lineup panel, and a panel on a panel of the same fill has no edge to read.
   lineupChoice: { gap: Spacing.two, borderWidth: 1, borderRadius: 18, padding: Spacing.three },
   error: { gap: Spacing.two },
+  detailInput: { minHeight: 48, borderWidth: 1, borderRadius: 12, paddingHorizontal: Spacing.compact },
+  detailNotes: { minHeight: 96, paddingVertical: Spacing.compact, textAlignVertical: 'top' },
   // Only the extra breathing room above it; `Section` owns the gap and the padding now.
   cancelZone: { marginTop: Spacing.four },
   pinnedRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
