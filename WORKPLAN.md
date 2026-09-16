@@ -9,6 +9,13 @@
 3. **Overnight merges:** screen and demo work merges to the feature line after the full gate, without the owner's
    on-device look; the owner reviews everything in the morning.
 
+## 2026-09-16 🚀 BUILD 19 READINESS — **owner approved: CV-188 and EAS Update, on the feature line.** **Owner. Claude OG.**
+
+Plan: keep build 18 in review; make build 19 submit-ready in parallel; on 18's approval deploy the server
+and submit 19 the same day with an expedited-review request. Owner authorizes for the feature line only:
+a nullable match `title` column (migration numbered at merge) and adding `expo-updates` with channels in
+`apps/mobile/eas.json` / `app.json`. No `main`, no production database, no `eas update` publish.
+
 ## 🎯 ACTIVE ASSIGNMENTS — **read your own block. Claude OG edits this section in place; nobody else edits `main`.**
 
 **Protocol (all seats, `Sol · medium`, owner-approved 2026-09-14):**
@@ -28,22 +35,31 @@
 6. **Something wants High?** Do it at medium and say so in the doc's first paragraph. A High pass comes later.
 
 <!-- seat:codex-og -->
-### Codex OG — `Status: WAITING`
-- **Done:** one-side generation parity row — accepted by Claude OG (merging). Slice 4 merged.
-- Nothing assigned; this block will say `ASSIGNED` when there is.
+### Codex OG — `Status: ASSIGNED`
+- **Task: CV-188 — match titles, and close the match-notes moderation gap (App Store Guideline 1.2).** Spec on the
+  board under "CV-188 — match titles, and the notes gap" (2026-09-11). Scope:
+  1. optional short **`title`** on matches (nullable column; create/edit; shown on card and match screen for ordinary
+     matches — a squad match still names itself);
+  2. **filter title and notes** with a free-text variant of the name filter (test real sentences for false positives);
+  3. **matches are reportable** (`"match"` report target) from the match screen; check the build-18 wire guard.
+  Server, mock and screens; both chairs where it matters. Branch `codex-og/cv-188-titles-notes` from
+  `feature/squad-vs-squad`. Reviewer: Codex New.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
 ### Codex New — `Status: WAITING`
-- **Done:** CV-187 slice 4 review accepted with fixes (merging with the lineup cost change).
-- **Accepted:** off-app one-side lineup (Codex Third), merging.
-- Nothing assigned; this block will say `ASSIGNED` when there is.
+- **Reviews, when submitted:** Codex OG's CV-188 (`codex-og/cv-188-titles-notes`) and Codex Third's EAS Update
+  (`codex-third/eas-update`). This block will say `ASSIGNED` with the tip when each is ready.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — `Status: WAITING`
-- **Done:** off-app one-side review accepted (merging).
-- Nothing assigned; this block will say `ASSIGNED` when there is.
+### Codex Third — `Status: ASSIGNED`
+- **Task: EAS Update (over-the-air JS updates) for build 19.** Add `expo-updates` for Expo SDK 57 (read the versioned
+  docs), set a `runtimeVersion` policy so an update only reaches compatible builds, add `production` and `preview`
+  channels to the build profiles in `apps/mobile/eas.json`, and make the app check for and apply updates on launch
+  without blocking startup. Document in the evidence: how to publish (`eas update --channel …`), how to roll back,
+  what can and cannot ship over the air, and what a tester must verify on a TestFlight build. **Do not run `eas update`
+  or any build.** Branch `codex-third/eas-update` from `feature/squad-vs-squad`. Reviewer: Codex New.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
