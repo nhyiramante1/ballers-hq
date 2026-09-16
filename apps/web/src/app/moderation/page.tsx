@@ -1,6 +1,6 @@
 "use client";
 
-import { moderationReportSchema, type ModerationReport } from "@campus-ball/shared";
+import { moderationReportV19Schema, type ModerationReport } from "@campus-ball/shared";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -33,7 +33,7 @@ export default function ModerationPage() {
 
     async function load(): Promise<void> {
       try {
-        const loaded = moderationReportSchema.array().parse(
+        const loaded = moderationReportV19Schema.array().parse(
           await apiRequest("/api/moderation/reports"),
         );
         if (active) setReports(loaded);
@@ -57,7 +57,7 @@ export default function ModerationPage() {
     setPendingId(report.id);
     setError(null);
     try {
-      const updated = moderationReportSchema.parse(await apiRequest(
+      const updated = moderationReportV19Schema.parse(await apiRequest(
         `/api/moderation/reports/${encodeURIComponent(report.id)}`,
         { method: "PATCH", body: JSON.stringify({ status, resolutionNote }) },
       ));
@@ -70,6 +70,7 @@ export default function ModerationPage() {
   }
 
   async function suspend(report: ModerationReport) {
+    if (report.targetType === "match") return;
     const reason = window.prompt(`Why is ${report.targetLabel} being suspended?`)?.trim();
     if (!reason) return;
     setPendingId(report.id);
@@ -79,7 +80,7 @@ export default function ModerationPage() {
       : `/api/moderation/squads/${encodeURIComponent(report.targetId)}`;
     try {
       await apiRequest(path, { method: "PATCH", body: JSON.stringify({ suspended: true, reason }) });
-      const updated = moderationReportSchema.parse(await apiRequest(
+      const updated = moderationReportV19Schema.parse(await apiRequest(
         `/api/moderation/reports/${encodeURIComponent(report.id)}`,
         { method: "PATCH", body: JSON.stringify({ status: "resolved", resolutionNote: `Suspended: ${reason}` }) },
       ));
@@ -189,7 +190,9 @@ function ReportCard({
       </p>
       <div className="mt-5 flex flex-wrap gap-2">
         {report.status === "open" && <Button size="sm" disabled={pending} onClick={onReview}>Review</Button>}
-        <Button size="sm" variant="danger" disabled={pending} onClick={onSuspend}>Suspend target</Button>
+        {report.targetType !== "match" && (
+          <Button size="sm" variant="danger" disabled={pending} onClick={onSuspend}>Suspend target</Button>
+        )}
         <Button size="sm" variant="secondary" disabled={pending} onClick={onResolve}>Resolve</Button>
         <Button size="sm" variant="ghost" disabled={pending} onClick={onDismiss}>Dismiss</Button>
       </div>

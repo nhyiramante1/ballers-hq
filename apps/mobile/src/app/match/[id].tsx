@@ -607,7 +607,7 @@ export default function MatchDetailScreen() {
         )}
       </Section>
       {canShareMatch(match) && <ShareMatchButton match={match} />}
-      {match.notes && <ThemedText>{match.notes}</ThemedText>}
+      {match.viewer.canManageMatch !== true && match.notes && <ThemedText>{match.notes}</ThemedText>}
       {error !== null && <View style={styles.error}><ThemedText>{loadFailureMessage(error, 'Could not load this match.')}</ThemedText><ActionButton label="Reload" tone="secondary" onPress={refresh} /></View>}
       {/*
         CV-72, moved to the top of the screen — owner's call, 2026-08-19. It sat below Recap,
