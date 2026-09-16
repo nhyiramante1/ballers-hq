@@ -44,7 +44,7 @@ a nullable match `title` column (migration numbered at merge) and adding `expo-u
 
 <!-- seat:codex-new -->
 ### Codex New — `Status: ASSIGNED`
-- **Task 1 (now): review Codex Third's EAS Update** at `codex-third/eas-update` @ `bbe0714` (`Status: submitted`).
+- **Task 1 — DONE (accepted with fixes, merging).** Was: review Codex Third's EAS Update at `codex-third/eas-update` @ `bbe0714` (`Status: submitted`).
   Check: `expo-updates` matches Expo SDK 57; the `runtimeVersion` policy cannot deliver an update to an incompatible
   binary; channels on the build profiles; the launch check never blocks or crashes startup when offline or when the
   update server fails; and the publish/rollback notes are correct. No `eas update` or build. Branch
@@ -53,13 +53,9 @@ a nullable match `title` column (migration numbered at merge) and adding `expo-u
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — `Status: ASSIGNED`
-- **Task: EAS Update (over-the-air JS updates) for build 19.** Add `expo-updates` for Expo SDK 57 (read the versioned
-  docs), set a `runtimeVersion` policy so an update only reaches compatible builds, add `production` and `preview`
-  channels to the build profiles in `apps/mobile/eas.json`, and make the app check for and apply updates on launch
-  without blocking startup. Document in the evidence: how to publish (`eas update --channel …`), how to roll back,
-  what can and cannot ship over the air, and what a tester must verify on a TestFlight build. **Do not run `eas update`
-  or any build.** Branch `codex-third/eas-update` from `feature/squad-vs-squad`. Reviewer: Codex New.
+### Codex Third — `Status: WAITING`
+- **Done:** EAS Update — accepted with a rollback-handling fix by Codex New (merging).
+- Nothing assigned; this block will say `ASSIGNED` when there is.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
