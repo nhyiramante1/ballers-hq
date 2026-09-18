@@ -10,9 +10,9 @@ import type { KickoffPickerProps } from './kickoff-picker-props';
 /**
  * The non-native fallback — CV-50.
  *
- * **It exists so `@expo/ui` never enters a non-native module graph.** Its components call
- * `requireNativeView` at import time, which breaks test collection in a node runner and has no
- * meaning on Expo web — the same reason CV-51's storage adapter is platform-split.
+ * The native app resolves `kickoff-picker.native.tsx`, while this typed fallback remains for
+ * non-native targets and node collection. Keeping the two surfaces platform-split means the web
+ * graph never loads modal-only React Native behavior.
  *
  * **It validates through `kickoffPartsFromText`, not its own regexes**, which was Codex New's fourth
  * blocker. The first version pattern-matched the two fields and passed the numbers straight

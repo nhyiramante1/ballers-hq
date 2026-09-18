@@ -8,7 +8,6 @@
     "@campus-ball/shared": "workspace:*",
     "@expo/log-box": "^57.0.2",
     "@expo/metro-runtime": "~57.0.9",
-    "@expo/ui": "~57.0.10",
     "better-auth": "1.6.27",
     "expo": "~57.0.12",
     "expo-apple-authentication": "~57.0.1",
@@ -52,6 +51,13 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit"
+  },
+  "expo": {
+    "autolinking": {
+      "exclude": [
+        "@expo/ui"
+      ]
+    }
   },
   "private": true
 }
