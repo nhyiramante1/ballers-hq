@@ -18,6 +18,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 const seams = vi.hoisted(() => ({
   buttons: [] as Record<string, unknown>[],
+  layout: [] as string[],
   sections: [] as string[],
   match: null as unknown,
   setLineupView: null as unknown as ReturnType<typeof import('vitest')['vi']['fn']>,
@@ -38,7 +39,10 @@ vi.mock('expo-router', () => ({
 vi.mock('@/components/ui/screen', () => ({ Screen: passThrough }));
 vi.mock('@/components/ui/section', () => ({
   Section: ({ children, title }: { children?: unknown; title?: string | null }) => {
-    if (title) seams.sections.push(title);
+    if (title) {
+      seams.sections.push(title);
+      seams.layout.push(`section:${title}`);
+    }
     return children ?? null;
   },
 }));
@@ -50,7 +54,9 @@ vi.mock('@/components/ui/action-button', () => ({
   Named explicitly rather than through a catch-all Proxy: a Proxy that answers every key also
   answers `then`, which makes the module look like a promise and breaks module loading.
 */
-vi.mock('@/components/match/add-player-control', () => ({ AddPlayerControl: nothing }));
+vi.mock('@/components/match/add-player-control', () => ({
+  AddPlayerControl: () => { seams.layout.push('add-player'); return null; },
+}));
 vi.mock('@/components/lineup/angled-formation-pitch', () => ({ AngledFormationPitch: nothing }));
 vi.mock('@/components/lineup/formation-pitch', () => ({ FormationPitch: nothing }));
 vi.mock('@/components/match/match-lock-progress', () => ({ MatchLockProgress: nothing }));
@@ -112,17 +118,19 @@ function withView(match: MatchDetail, viewerSquadId: string, awayShares: boolean
 function render(match: MatchDetail) {
   seams.match = match;
   seams.buttons.length = 0;
+  seams.layout.length = 0;
   seams.sections.length = 0;
   seams.setLineupView = vi.fn();
-  renderStaticScreen(MatchScreen, { api: createMockApi(), params: { id: match.id } });
+  const markup = renderStaticScreen(MatchScreen, { api: createMockApi(), params: { id: match.id } });
   return {
     both: seams.buttons.find((props) => props.label === 'Both squads'),
     ours: seams.buttons.find((props) => props.label === 'Only ours'),
+    markup,
   };
 }
 
 describe('the lineup view toggle on the real match screen', () => {
-  it('puts squad metadata below the lineup and names the squad action as notes only', async () => {
+  it('keeps the compact match facts together and puts decisions in their settled order', async () => {
     const base = await squadMatch();
     const match = {
       ...base,
@@ -139,12 +147,20 @@ describe('the lineup view toggle on the real match screen', () => {
       viewer: { ...base.viewer, canManageMatch: true },
     } as MatchDetail;
 
-    render(match);
+    const rendered = render(match);
 
     expect(seams.sections.indexOf('Lineup')).toBeLessThan(seams.sections.indexOf('Match details'));
-    expect(seams.sections.indexOf('Match details')).toBeLessThan(seams.sections.indexOf('Head to head'));
+    expect(seams.sections).not.toContain('Head to head');
+    expect(seams.sections.indexOf('Your RSVP')).toBeLessThan(seams.sections.indexOf('Check-in'));
+    expect(seams.layout.indexOf('add-player')).toBeLessThan(seams.layout.indexOf('section:Match details'));
+    expect(seams.layout.indexOf('section:Match details')).toBeLessThan(seams.layout.indexOf('section:Call it off'));
     expect(seams.buttons.some((button) => button.label === 'Edit notes')).toBe(true);
     expect(seams.buttons.some((button) => button.label === 'Edit title and notes')).toBe(false);
+    expect(rendered.markup).toContain('HEAD TO HEAD');
+    expect(rendered.markup).toContain('First meeting');
+    expect(rendered.markup).toContain('Knollcrest United are in');
+    expect(rendered.markup).not.toContain('CHALLENGE ACCEPTED');
+    expect(rendered.markup).not.toContain('Each squad locks on its own number');
   });
 
   it.each(['home', 'away'] as const)('goes from both to ours and back again, as the %s reader', async (chair) => {

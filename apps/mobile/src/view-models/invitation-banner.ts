@@ -122,10 +122,10 @@ export function invitationBanner(
     return {
       heading: 'CHALLENGE ACCEPTED',
       body: side === 'away'
-        ? `You are in against ${home}. Each squad locks on its own number.`
+        ? `You're in against ${home}`
         : side === 'home'
-          ? `${away} are in. Each squad locks on its own number.`
-          : `${away} are in against ${home}. Each squad locks on its own number.`,
+          ? `${away} are in`
+          : `${away} are in against ${home}`,
       showsAnswer: false,
       isWarning,
     };

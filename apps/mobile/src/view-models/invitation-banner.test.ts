@@ -98,7 +98,7 @@ describe('invitationBanner', () => {
      * this test left it true after answering, which quietly hid the defect below.
      */
     const answered = challenge({ canRespondForAwaySquad: false });
-    expect(invitationBanner(answered, 'accepted', 'invited').body).toContain('You are in against Riverside FC');
+    expect(invitationBanner(answered, 'accepted', 'invited').body).toBe("You're in against Riverside FC");
     expect(invitationBanner(answered, 'accepted', 'caller').body).toContain('Knollcrest United are in');
     expect(invitationBanner(answered, 'declined', 'invited').body).toContain('You said no');
     expect(invitationBanner(answered, 'declined', 'caller').body).toContain('Knollcrest United said no');
@@ -120,7 +120,7 @@ describe('invitationBanner', () => {
     };
     expect(invitationSide(answeredNoRow, 'invited')).toBe('away');
     expect(invitationBanner(answeredNoRow, 'accepted', 'invited').body)
-      .toContain('You are in against Riverside FC');
+      .toBe("You're in against Riverside FC");
     expect(viewerSquadName(answeredNoRow, 'invited')).toBe('Knollcrest United');
   });
 

@@ -162,9 +162,9 @@ describe('CV-187 result actions on the real match screen', () => {
       disputesRaisedBySubject: 0, disputesRaisedByOpponent: 1,
       unreportedBySubject: 0, unreportedByOpponent: 0,
     } });
-    // Owner walk-through, 2026-09-15: labelled figures instead of "2-1-3 · Wins · Draws · Losses".
-    expect(headToHead.markup).toContain('Your record against');
-    expect(headToHead.markup).toContain('WINS');
-    expect(headToHead.markup).toContain('LOSSES');
+    // Owner walk-through, 2026-09-18: keep the record compact inside the matchup card.
+    expect(headToHead.markup).toContain('HEAD TO HEAD');
+    expect(headToHead.markup).toContain('2 W  ·  1 D  ·  3 L');
+    expect(headToHead.markup).not.toContain('Your record against');
   });
 });

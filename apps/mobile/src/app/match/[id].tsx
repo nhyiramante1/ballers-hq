@@ -262,6 +262,21 @@ export default function MatchDetailScreen() {
         */}
         <View style={[styles.matchup, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
           <MatchupStrip home={match.squad} away={awaySquad} opponentName={match.opponentName} viewerSide={viewerSide} />
+          {venueNeedsSaying(match) && (
+            <ThemedText type="small" themeColor="textSecondary">
+              {`${match.venue.name} · ${whenLabel}`}
+            </ThemedText>
+          )}
+          {match.headToHead && (
+            <View style={[styles.matchupRecord, { borderTopColor: theme.divider }]}>
+              <ThemedText type="caption" themeColor="textSecondary">HEAD TO HEAD</ThemedText>
+              <ThemedText type="smallBold">
+                {match.headToHead.wins + match.headToHead.draws + match.headToHead.losses === 0
+                  ? 'First meeting'
+                  : `${match.headToHead.wins} W  ·  ${match.headToHead.draws} D  ·  ${match.headToHead.losses} L`}
+              </ThemedText>
+            </View>
+          )}
         </View>
         {awaySquad === null && match.title != null && <ThemedText type="title">{match.title}</ThemedText>}
         {match.opponentName != null && (
@@ -269,11 +284,7 @@ export default function MatchDetailScreen() {
             {`${match.opponentName} isn't on Calvin Ballers, so there's no invitation or away lineup, and this match won't count toward your squad's record.`}
           </ThemedText>
         )}
-        {venueNeedsSaying(match)
-          ? (
-            <ThemedText themeColor="textSecondary">{`${match.venue.name} · ${whenLabel}`}</ThemedText>
-          )
-          : (
+        {!venueNeedsSaying(match) && (
             <>
               <ThemedText type="title">{match.venue.name}</ThemedText>
               <ThemedText themeColor="textSecondary">{whenLabel}</ThemedText>
@@ -282,11 +293,22 @@ export default function MatchDetailScreen() {
       </View>
 
       {awaySquad !== null && banner !== null && (
-        <View style={[styles.invitation, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
-          <ThemedText type="caption" themeColor={banner?.isWarning ? 'warning' : 'primary'}>
-            {banner?.heading}
-          </ThemedText>
-          <ThemedText themeColor="textSecondary">{banner?.body}</ThemedText>
+        <View style={invitation?.status === 'accepted'
+          ? [styles.acceptedInvitation, { borderColor: theme.primary, backgroundColor: theme.backgroundSelected }]
+          : [styles.invitation, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
+          {invitation?.status === 'accepted' ? (
+            <>
+              <ThemedText type="smallBold" style={{ color: theme.primary }}>✓</ThemedText>
+              <ThemedText type="smallBold" style={{ color: theme.primary }}>{banner.body}</ThemedText>
+            </>
+          ) : (
+            <>
+              <ThemedText type="caption" themeColor={banner?.isWarning ? 'warning' : 'primary'}>
+                {banner?.heading}
+              </ThemedText>
+              <ThemedText themeColor="textSecondary">{banner?.body}</ThemedText>
+            </>
+          )}
           {banner?.showsAnswer === true && (() => {
             const choice = acceptChoice(match);
             if (choice.kind === 'plain') return null;
@@ -555,58 +577,7 @@ export default function MatchDetailScreen() {
           </View>
         )}
       </Section>
-      {match.viewer.canManageMatch === true && (
-        <Section title="Match details">
-          {editingDetails ? (
-            <>
-              {awaySquad === null && <TextInput accessibilityLabel="Match title" value={draftTitle} onChangeText={setDraftTitle} maxLength={60} placeholder="Optional match title" placeholderTextColor={theme.textSecondary} style={[styles.detailInput, { color: theme.text, borderColor: theme.border, backgroundColor: theme.backgroundElement }]} />}
-              <TextInput accessibilityLabel="Match notes" value={draftNotes} onChangeText={setDraftNotes} maxLength={500} multiline placeholder="Optional notes" placeholderTextColor={theme.textSecondary} style={[styles.detailInput, styles.detailNotes, { color: theme.text, borderColor: theme.border, backgroundColor: theme.backgroundElement }]} />
-              <ActionButton label={pending ? 'Saving…' : 'Save details'} disabled={pending} onPress={() => {
-                void updateDetails({
-                  title: awaySquad === null && draftTitle.trim() !== '' ? draftTitle.trim() : null,
-                  notes: draftNotes.trim() === '' ? null : draftNotes.trim(),
-                }).then((updated) => { if (updated) setEditingDetails(false); });
-              }} />
-              <ActionButton label="Cancel edit" tone="secondary" disabled={pending} onPress={() => setEditingDetails(false)} />
-            </>
-          ) : (
-            <>
-              {match.notes != null && <ThemedText themeColor="textSecondary">{match.notes}</ThemedText>}
-              <ActionButton label={awaySquad === null ? 'Edit title and notes' : 'Edit notes'} tone="secondary" onPress={() => {
-                setDraftTitle(match.title ?? '');
-                setDraftNotes(match.notes ?? '');
-                setEditingDetails(true);
-              }} />
-            </>
-          )}
-        </Section>
-      )}
-      {match.headToHead && (
-        <Section title="Head to head">
-          {/*
-            Owner walk-through, 2026-09-15: the section repeated its own title and read "0-0-0 · Wins ·
-            Draws · Losses" as one line. Three labelled figures, and a first meeting says so.
-          */}
-          <View style={styles.headToHead}>
-            <ThemedText type="small" themeColor="textSecondary">
-              {match.headToHead.wins + match.headToHead.draws + match.headToHead.losses === 0
-                ? `First meeting with ${match.headToHead.opponent.name}`
-                : `Your record against ${match.headToHead.opponent.name}`}
-            </ThemedText>
-            <View style={styles.headToHeadRow}>
-              {([['Wins', match.headToHead.wins], ['Draws', match.headToHead.draws], ['Losses', match.headToHead.losses]] as const)
-                .map(([label, value]) => (
-                  <View key={label} style={[styles.headToHeadStat, { borderColor: theme.border }]}>
-                    <ThemedText type="section">{value}</ThemedText>
-                    <ThemedText type="caption" themeColor="textSecondary">{label.toUpperCase()}</ThemedText>
-                  </View>
-                ))}
-            </View>
-          </View>
-        </Section>
-      )}
       {canShareMatch(match) && <ShareMatchButton match={match} />}
-      {match.viewer.canManageMatch !== true && match.notes && <ThemedText>{match.notes}</ThemedText>}
       {error !== null && <View style={styles.error}><ThemedText>{loadFailureMessage(error, 'Could not load this match.')}</ThemedText><ActionButton label="Reload" tone="secondary" onPress={refresh} /></View>}
       {/*
         CV-72, moved to the top of the screen — owner's call, 2026-08-19. It sat below Recap,
@@ -757,6 +728,21 @@ export default function MatchDetailScreen() {
         } : null}
       />}
       </Section>
+      {/* Check-in is the next decision after RSVP, not a roster-management action. */}
+      {live && (
+        <Section title="Check-in">
+          {match.viewer.hasCheckedIn ? (
+            <ThemedText themeColor="textSecondary">You are checked in.</ThemedText>
+          ) : match.viewer.canCheckIn ? (
+            <>
+              <ThemedText themeColor="textSecondary">Check-in is open.</ThemedText>
+              <ActionButton label="Open check-in" onPress={() => router.push(`/check-in/${match.id}` as never)} />
+            </>
+          ) : (
+            <ThemedText themeColor="textSecondary">Check-in opens 30 minutes before kickoff.</ThemedText>
+          )}
+        </Section>
+      )}
       {/* Roles stay *visible* when closed — who brought the ball is a fact about the
           match worth reading afterwards — but stop being claimable, which is the part
           the server refuses. */}
@@ -793,23 +779,31 @@ export default function MatchDetailScreen() {
           void addPlayer({ name });
         }}
       />
-      {/*
-        CV-84. **Gone at full time, which also retires the tense bug the owner reported.**
-        `hasCheckedIn` never goes false, so this section said *"You are checked in"* — present
-        tense — about a match that had ended. Attendance is already stated as fact in Recap,
-        so the honest fix is removal rather than a rewording.
-      */}
-      {live && (
-        <Section title="Check-in">
-          {match.viewer.hasCheckedIn ? (
-            <ThemedText themeColor="textSecondary">You are checked in.</ThemedText>
-          ) : match.viewer.canCheckIn ? (
+      {(match.viewer.canManageMatch === true || match.notes != null) && (
+        <Section title="Match details">
+          {match.viewer.canManageMatch === true ? editingDetails ? (
             <>
-              <ThemedText themeColor="textSecondary">Check-in is open.</ThemedText>
-              <ActionButton label="Open check-in" onPress={() => router.push(`/check-in/${match.id}` as never)} />
+              {awaySquad === null && <TextInput accessibilityLabel="Match title" value={draftTitle} onChangeText={setDraftTitle} maxLength={60} placeholder="Optional match title" placeholderTextColor={theme.textSecondary} style={[styles.detailInput, { color: theme.text, borderColor: theme.border, backgroundColor: theme.backgroundElement }]} />}
+              <TextInput accessibilityLabel="Match notes" value={draftNotes} onChangeText={setDraftNotes} maxLength={500} multiline placeholder="Optional notes" placeholderTextColor={theme.textSecondary} style={[styles.detailInput, styles.detailNotes, { color: theme.text, borderColor: theme.border, backgroundColor: theme.backgroundElement }]} />
+              <ActionButton label={pending ? 'Saving…' : 'Save details'} disabled={pending} onPress={() => {
+                void updateDetails({
+                  title: awaySquad === null && draftTitle.trim() !== '' ? draftTitle.trim() : null,
+                  notes: draftNotes.trim() === '' ? null : draftNotes.trim(),
+                }).then((updated) => { if (updated) setEditingDetails(false); });
+              }} />
+              <ActionButton label="Cancel edit" tone="secondary" disabled={pending} onPress={() => setEditingDetails(false)} />
             </>
           ) : (
-            <ThemedText themeColor="textSecondary">Check-in opens 30 minutes before kickoff.</ThemedText>
+            <>
+              {match.notes != null && <ThemedText themeColor="textSecondary">{match.notes}</ThemedText>}
+              <ActionButton label={awaySquad === null ? 'Edit title and notes' : 'Edit notes'} tone="secondary" onPress={() => {
+                setDraftTitle(match.title ?? '');
+                setDraftNotes(match.notes ?? '');
+                setEditingDetails(true);
+              }} />
+            </>
+          ) : (
+            <ThemedText themeColor="textSecondary">{match.notes}</ThemedText>
           )}
         </Section>
       )}
@@ -863,8 +857,6 @@ export default function MatchDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  headToHeadRow: { flexDirection: 'row', gap: Spacing.two },
-  headToHeadStat: { flex: 1, alignItems: 'center', borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.two },
   viewChoiceRow: { flexDirection: 'row', gap: Spacing.two },
   viewChoiceOption: { flex: 1 },
   acceptChoices: { gap: Spacing.two },
@@ -872,12 +864,13 @@ const styles = StyleSheet.create({
   shareRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   shareCopy: { flex: 1 },
   invitation: { gap: Spacing.one, borderWidth: 1, borderRadius: 12, padding: Spacing.compact },
+  acceptedInvitation: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, borderWidth: 1, borderRadius: 12, paddingHorizontal: Spacing.compact, paddingVertical: Spacing.one },
   invitationActions: { flexDirection: 'row', gap: Spacing.two },
   convert: { gap: Spacing.one },
   convertChoice: { minHeight: 36, justifyContent: 'center', borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.two },
   heading: { gap: Spacing.two },
-  matchup: { borderWidth: 1, borderRadius: 12, padding: Spacing.compact },
-  headToHead: { gap: Spacing.half, paddingTop: Spacing.two },
+  matchup: { gap: Spacing.one, borderWidth: 1, borderRadius: 12, padding: Spacing.compact },
+  matchupRecord: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, borderTopWidth: 1, paddingTop: Spacing.one },
   viewChoice: { alignItems: 'flex-start', paddingBottom: Spacing.one },
   rejoin: { gap: Spacing.one },
   lineupActions: { gap: Spacing.two },
