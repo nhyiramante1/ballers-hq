@@ -718,15 +718,17 @@ describe('kickoffIsoFromParts reads the entered time in the squad zone', () => {
 });
 
 describe('rosterSections', () => {
-  const p = (id: string, squadId: string | null) => ({ id, squadId }) as MatchPlayer;
+  const p = (id: string, squadId: string | null, rsvp: MatchPlayer['rsvp'] = 'in') => ({
+    id, squadId, rsvp, isVerified: true,
+  }) as MatchPlayer;
   const match = { squad: { id: 'home', name: 'Riverside FC' }, awaySquad: { id: 'away', name: 'Knollcrest United' } };
-  const players = [p('h1', 'home'), p('a1', 'away'), p('h2', 'home')];
+  const players = [p('h1', 'home', 'out'), p('a1', 'away'), p('h2', 'home')];
 
-  it('groups a squad match by squad, the reader first, from both chairs', () => {
+  it('groups both chairs and counts confirmed players rather than every visible roster row', () => {
     expect(rosterSections({ ...match, viewer: { viewerSquadId: 'home' } }, players).map((s) => [s.title, s.players.map((x) => x.id)]))
-      .toEqual([['★ Riverside FC · 2', ['h1', 'h2']], ['Knollcrest United · 1', ['a1']]]);
+      .toEqual([['★ Riverside FC · 1 in', ['h1', 'h2']], ['Knollcrest United · 1 in', ['a1']]]);
     expect(rosterSections({ ...match, viewer: { viewerSquadId: 'away' } }, players).map((s) => s.title))
-      .toEqual(['★ Knollcrest United · 1', 'Riverside FC · 2']);
+      .toEqual(['★ Knollcrest United · 1 in', 'Riverside FC · 1 in']);
   });
 
   it('keeps one list for an ordinary match', () => {

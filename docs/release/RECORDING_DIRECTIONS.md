@@ -3,6 +3,13 @@
 For Apple's Guideline 2.1 item 1. The written answers to items 2–7 are in
 [`APP_REVIEW_2_1_REPLY.md`](APP_REVIEW_2_1_REPLY.md).
 
+> **Build 19 update, 2026-09-18.** Re-record rather than reuse the older video. The submitted app
+> now has squad-vs-squad matches and a materially different match screen; showing the old UI would
+> make the reviewer wonder whether the video belongs to the binary in front of them. This take
+> shows only the SVS facts a normal player needs: the two squads, each squad's lock progress, the
+> accepted challenge, the shared match card, lineup privacy, and the roster split. It deliberately
+> does not tour every manager or result feature.
+
 > **Rewritten 2026-09-01. This is the third version and the plan changed twice**, both times
 > because the owner pushed back on it. The earlier versions are recorded here because each is wrong
 > in a way that costs a take.
@@ -26,7 +33,7 @@ For Apple's Guideline 2.1 item 1. The written answers to items 2–7 are in
 
 | Apple asked for | Filmed in | Why |
 |---|---|---|
-| Typical flow through core features | **Demo** | Populated squads, a full lineup, matches in every state |
+| Typical flow through core features | **Demo** | A populated squad-vs-squad match, lineup, RSVP and matches in multiple states |
 | User-generated content, reporting, blocking | **Demo** | Fictional people to block and report |
 | Registration and login | **Real account** | The demo has no account to create |
 | Prompts for sensitive data (location) | **Real account, at Test Pitch** | Verifies genuinely — no caveat to explain |
@@ -53,7 +60,7 @@ the app right now.
 The reviewer's own check-in path is the demo, which has its **own** client-side bypass (CV-143) and
 is unaffected by this flag.
 
-### 2. Test Pitch — already added, 2026-09-01
+### 2. Test Pitch — reactivate before recording
 
 Inserted into production from the owner's plus code `fictional-campus-grid` → `fictional-campus-grid`:
 
@@ -63,6 +70,10 @@ Test Pitch · Grand Rapids · 0.0000000, 0.0000000 · radius 250m
 
 Venues are plain rows, so this needed **no build**. It sits about 0.5 km from the existing Calvin
 University venues, which is the corroboration that the decode is right.
+
+The venue was retired after the earlier recording window. Before this take, set its existing row
+back to active and open **Call a match** once to confirm `Test Pitch` appears in the venue list.
+Do not create a second venue with the same name.
 
 **Repeatedly verified on device by the owner**, so treat a check-in failure as unexpected rather
 than likely. The server refuses when GPS accuracy is worse than the venue radius; if it ever does
@@ -146,22 +157,32 @@ second on each screen before acting; a fast tap reads as a skipped step.
 |---|---|---|
 | 1 | Launch from the home icon | Let the splash and entry screen fully appear |
 | 2 | **Browse as guest** | The `DEMO · FICTIONAL DATA` chip is visible — your honesty, on camera |
-| 3 | Open a match → show the formation | Crest, confirmed count, the pitch |
-| 4 | Lineup → drag one player sideways | The insertion preview shows where it will land |
-| 5a | Open a player → **Report** → submit it | Report **first**. An opened form is not a mechanism — submit it |
-| 5b | Back, open a **different** player → **Block**, confirm | You are returned to the list automatically |
-| 5c | Point at the **blocked badge** on that player's row | It appears immediately. Proof the block took effect |
-| 5d | **Account → Blocked players** → show the row, do **not** unblock | Apple wants block management discoverable |
-| 6 | Rate the completed match | It is in Recent, marked as played |
-| 7 | **EXIT** on the demo chip → entry screen | Shows the demo is a mode, not the whole app |
-| 8 | **Sign in with Google**, brand-new account | Both provider buttons on screen first. **Let the profile-setup dialog play** — this is the registration Apple asked for |
-| 9 | **Create a squad**, then **call a match** at Test Pitch, kickoff **~25 min out** | Core-feature evidence, and it builds what shot 10 needs |
-| 10 | **Check in** → let the location dialog appear → **Allow** | It verifies for real. No caveat to explain |
-| 11 | **Delete the account** — five screens, below | **Last.** It ends the session |
+| 3 | Open **Riverside FC vs Knollcrest United** from the hero card | Pause on the two lock-progress rows, then the compact matchup/head-to-head card and one-line accepted-challenge bar |
+| 4 | Scroll through **Lineup** and the squad rosters | Show that the opponent controls its lineup privacy and that Riverside and Knollcrest have separate roster headings. Do not change RSVP for the take |
+| 5 | **Edit lineup** → drag one player sideways | The insertion preview shows where it will land; save and return to the match |
+| 6a | Open a player → **Report** → submit it | Report **first**. An opened form is not a mechanism — submit it |
+| 6b | Back, open a **different** player → **Block**, confirm | You are returned to the list automatically |
+| 6c | Pause on the **blocked badge** on that player's row | It appears immediately. Proof the block took effect |
+| 6d | **Account → Blocked players** → show the row, do **not** unblock | Apple wants block management discoverable |
+| 7 | Rate the completed match | It is in Recent, marked as played |
+| 8 | **EXIT** on the demo chip → entry screen | Shows the demo is a mode, not the whole app |
+| 9 | **Sign in with Google**, brand-new account | Both provider buttons on screen first. **Let the profile-setup dialog play** — this is the registration Apple asked for |
+| 10 | **Create a squad**, then **call a match** at Test Pitch, kickoff **~25 min out** | Core-feature evidence, and it builds what shot 11 needs |
+| 11 | **Check in** → let the location dialog appear → **Allow** | It verifies for real. No caveat to explain |
+| 12 | **Delete the account** — five screens, below | **Last.** It ends the session |
 
-**Shot 9 is the frame the whole reply rests on.** On playback, confirm the iOS dialog is actually
+**Shot 11 is the frame the whole reply rests on.** On playback, confirm the iOS dialog is actually
 visible. **If you see "Recorded without a location check", the bypass is still on** — stop, turn it
 off, redeploy, and re-record.
+
+### The SVS stopping point
+
+Stop after the lineup and roster split. Do **not** turn the recording into a tour of challenge
+creation, decline/cancel states, per-squad minimum editing, two-chair management, result disputes,
+or rating consent. Those features remain in the build, but the reviewer only needs enough to see
+that this is one match between two independently managed squads and that each side controls what it
+shares. The shorter path also leaves time for the reporting, blocking, location, and deletion
+evidence Apple explicitly requested.
 
 ### Shot 3: the match shown first may not be the nearest one
 
@@ -172,7 +193,7 @@ leading with a match five days out is wrong for an app whose question is "is the
 tonight", but changing match ordering affects every user and deserves a brief, not a patch into a
 binary about to be submitted.
 
-### Shot 10 in full, because "delete account" is five screens and stopping early does not count
+### Shot 12 in full, because "delete account" is five screens and stopping early does not count
 
 1. **Profile** → **Account** → scroll to the bottom → **Delete my account**.
 2. The confirmation screen appears, headed *"Delete your account"*. **Tap the acknowledgement row**
@@ -200,7 +221,7 @@ fine — it just creates a new, empty account.
 
 ## Afterwards
 
-- Watch it once at speed. Confirm **the location dialog is visible in shot 9**, and that no
+- Watch it once at speed. Confirm **the location dialog is visible in shot 11**, and that no
   "recorded without a location check" message appeared.
 - Attach it to the App Review reply in App Store Connect.
 Production check-ins require location verification.

@@ -287,6 +287,8 @@ export function separateRoster(players: MatchPlayer[]) {
  * **The roster grouped by squad in a squad match — walk-through, 2026-09-15.** "Verified squad · 8"
  * listed both squads' players as one squad, so nothing said who was on which side. A squad match
  * gets one section per squad, the reader's own first and starred; ordinary matches keep one list.
+ * The squad heading states how many are actually in, while the rows retain out players so their
+ * answer remains visible. Counting rows made a 6/7 lock card contradict a "Squad · 7" heading.
  */
 export function rosterSections(
   match: { squad: { id: string; name: string }; awaySquad?: { id: string; name: string } | null; viewer: { viewerSquadId?: string | null } },
@@ -298,7 +300,8 @@ export function rosterSections(
   const sides = viewer === away.id ? [away, match.squad] : [match.squad, away];
   const sections = sides.map((squad) => {
     const players = verified.filter((player) => player.squadId === squad.id);
-    return { key: squad.id, title: `${squad.id === viewer ? '★ ' : ''}${squad.name} · ${players.length}`, players };
+    const confirmed = players.filter(countsAsConfirmed).length;
+    return { key: squad.id, title: `${squad.id === viewer ? '★ ' : ''}${squad.name} · ${confirmed} in`, players };
   }).filter((section) => section.players.length > 0);
   const unattributed = verified.filter((player) => player.squadId !== match.squad.id && player.squadId !== away.id);
   if (unattributed.length > 0) sections.push({ key: 'other', title: `Also here · ${unattributed.length}`, players: unattributed });

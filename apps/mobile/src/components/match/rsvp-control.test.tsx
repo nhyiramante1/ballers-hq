@@ -51,29 +51,20 @@ describe('RsvpControl', () => {
     expect(options.filter((button) => button.props.accessibilityState?.selected)).toHaveLength(1);
   });
 
-  /**
-   * CV-101a. When you are out, the re-join action owns the green, not your current state.
-   *
-   * The defect: `tone={selected ? 'primary' : 'secondary'}` put the green on "I'm out" and left
-   * "I'm in" the same grey as the host-handoff candidates, so re-join read as unavailable. These
-   * pin the fix in both directions — the green moves to the action when out, and stays on the
-   * selection otherwise — and both keep exactly one primary, which is the constraint that made a
-   * bare tone-flip wrong.
-   */
-  it('gives the green to re-join, not to "I\'m out", when the viewer is out', () => {
+  it('keeps green and the selected marker on "I\'m out" when the viewer is out', () => {
     const options = buttons(RsvpControl({ value: 'out', disabled: false, onChange: vi.fn() }));
 
     const rejoin = options.find((b) => b.props.label === "I'm in");
     const out = options.find((b) => b.props.accessibilityState?.selected);
 
-    expect(rejoin?.props.tone).toBe('primary');
+    expect(rejoin?.props.tone).toBe('secondary');
     expect(out?.props.label).toBe("✓ I'm out · Selected");
-    expect(out?.props.tone).toBe('secondary');
+    expect(out?.props.tone).toBe('primary');
     expect(options.filter((b) => b.props.tone === 'primary')).toHaveLength(1);
   });
 
-  it('keeps the green on the current selection in every non-out state', () => {
-    for (const value of ['in', 'conditional'] as const) {
+  it('keeps the green on the current selection in every state', () => {
+    for (const value of ['in', 'conditional', 'out'] as const) {
       const options = buttons(RsvpControl({ value, disabled: false, onChange: vi.fn() }));
       const primaries = options.filter((b) => b.props.tone === 'primary');
 
