@@ -60,7 +60,7 @@ the app right now.
 The reviewer's own check-in path is the demo, which has its **own** client-side bypass (CV-143) and
 is unaffected by this flag.
 
-### 2. Test Pitch — reactivate before recording
+### 2. Test Pitch — confirmed active 2026-09-18
 
 Inserted into production from the owner's plus code `fictional-campus-grid` → `fictional-campus-grid`:
 
@@ -71,9 +71,9 @@ Test Pitch · Grand Rapids · 0.0000000, 0.0000000 · radius 250m
 Venues are plain rows, so this needed **no build**. It sits about 0.5 km from the existing Calvin
 University venues, which is the corroboration that the decode is right.
 
-The venue was retired after the earlier recording window. Before this take, set its existing row
-back to active and open **Call a match** once to confirm `Test Pitch` appears in the venue list.
-Do not create a second venue with the same name.
+A read-only production check on 2026-09-18 confirmed that this exact existing row is active. No
+second venue or database write is needed. Before the take, open **Call a match** once to confirm
+`Test Pitch` appears in the venue list on the submitted build.
 
 **Repeatedly verified on device by the owner**, so treat a check-in failure as unexpected rather
 than likely. The server refuses when GPS accuracy is worse than the venue radius; if it ever does
