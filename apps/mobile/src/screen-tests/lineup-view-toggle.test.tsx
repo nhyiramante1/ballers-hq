@@ -18,6 +18,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 const seams = vi.hoisted(() => ({
   buttons: [] as Record<string, unknown>[],
+  sections: [] as string[],
   match: null as unknown,
   setLineupView: null as unknown as ReturnType<typeof import('vitest')['vi']['fn']>,
 }));
@@ -35,7 +36,12 @@ vi.mock('expo-router', () => ({
   useFocusEffect: vi.fn(),
 }));
 vi.mock('@/components/ui/screen', () => ({ Screen: passThrough }));
-vi.mock('@/components/ui/section', () => ({ Section: passThrough }));
+vi.mock('@/components/ui/section', () => ({
+  Section: ({ children, title }: { children?: unknown; title?: string | null }) => {
+    if (title) seams.sections.push(title);
+    return children ?? null;
+  },
+}));
 vi.mock('@/components/themed-text', () => ({ ThemedText: passThrough }));
 vi.mock('@/components/ui/action-button', () => ({
   ActionButton: (props: Record<string, unknown>) => { seams.buttons.push(props); return null; },
@@ -106,6 +112,7 @@ function withView(match: MatchDetail, viewerSquadId: string, awayShares: boolean
 function render(match: MatchDetail) {
   seams.match = match;
   seams.buttons.length = 0;
+  seams.sections.length = 0;
   seams.setLineupView = vi.fn();
   renderStaticScreen(MatchScreen, { api: createMockApi(), params: { id: match.id } });
   return {
@@ -115,6 +122,31 @@ function render(match: MatchDetail) {
 }
 
 describe('the lineup view toggle on the real match screen', () => {
+  it('puts squad metadata below the lineup and names the squad action as notes only', async () => {
+    const base = await squadMatch();
+    const match = {
+      ...base,
+      headToHead: base.headToHead ?? {
+        opponent: base.awaySquad!,
+        wins: 0,
+        draws: 0,
+        losses: 0,
+        disputesRaisedBySubject: 0,
+        disputesRaisedByOpponent: 0,
+        unreportedBySubject: 0,
+        unreportedByOpponent: 0,
+      },
+      viewer: { ...base.viewer, canManageMatch: true },
+    } as MatchDetail;
+
+    render(match);
+
+    expect(seams.sections.indexOf('Lineup')).toBeLessThan(seams.sections.indexOf('Match details'));
+    expect(seams.sections.indexOf('Match details')).toBeLessThan(seams.sections.indexOf('Head to head'));
+    expect(seams.buttons.some((button) => button.label === 'Edit notes')).toBe(true);
+    expect(seams.buttons.some((button) => button.label === 'Edit title and notes')).toBe(false);
+  });
+
   it.each(['home', 'away'] as const)('goes from both to ours and back again, as the %s reader', async (chair) => {
     const base = await squadMatch();
     const side = chair === 'home' ? base.squad.id : base.awaySquad!.id;

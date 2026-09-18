@@ -281,33 +281,6 @@ export default function MatchDetailScreen() {
           )}
       </View>
 
-      {match.viewer.canManageMatch === true && (
-        <Section title="Match details">
-          {editingDetails ? (
-            <>
-              {awaySquad === null && <TextInput accessibilityLabel="Match title" value={draftTitle} onChangeText={setDraftTitle} maxLength={60} placeholder="Optional match title" placeholderTextColor={theme.textSecondary} style={[styles.detailInput, { color: theme.text, borderColor: theme.border, backgroundColor: theme.backgroundElement }]} />}
-              <TextInput accessibilityLabel="Match notes" value={draftNotes} onChangeText={setDraftNotes} maxLength={500} multiline placeholder="Optional notes" placeholderTextColor={theme.textSecondary} style={[styles.detailInput, styles.detailNotes, { color: theme.text, borderColor: theme.border, backgroundColor: theme.backgroundElement }]} />
-              <ActionButton label={pending ? 'Saving…' : 'Save details'} disabled={pending} onPress={() => {
-                void updateDetails({
-                  title: awaySquad === null && draftTitle.trim() !== '' ? draftTitle.trim() : null,
-                  notes: draftNotes.trim() === '' ? null : draftNotes.trim(),
-                }).then((updated) => { if (updated) setEditingDetails(false); });
-              }} />
-              <ActionButton label="Cancel edit" tone="secondary" disabled={pending} onPress={() => setEditingDetails(false)} />
-            </>
-          ) : (
-            <>
-              {match.notes != null && <ThemedText themeColor="textSecondary">{match.notes}</ThemedText>}
-              <ActionButton label="Edit title and notes" tone="secondary" onPress={() => {
-                setDraftTitle(match.title ?? '');
-                setDraftNotes(match.notes ?? '');
-                setEditingDetails(true);
-              }} />
-            </>
-          )}
-        </Section>
-      )}
-
       {awaySquad !== null && banner !== null && (
         <View style={[styles.invitation, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
           <ThemedText type="caption" themeColor={banner?.isWarning ? 'warning' : 'primary'}>
@@ -402,30 +375,6 @@ export default function MatchDetailScreen() {
             onDispute={(input) => { void disputeMatchResult(input); }}
             onWithdraw={(input) => { void withdrawMatchResultDispute(input); }}
           />
-        </Section>
-      )}
-      {match.headToHead && (
-        <Section title="Head to head">
-          {/*
-            Owner walk-through, 2026-09-15: the section repeated its own title and read "0-0-0 · Wins ·
-            Draws · Losses" as one line. Three labelled figures, and a first meeting says so.
-          */}
-          <View style={styles.headToHead}>
-            <ThemedText type="small" themeColor="textSecondary">
-              {match.headToHead.wins + match.headToHead.draws + match.headToHead.losses === 0
-                ? `First meeting with ${match.headToHead.opponent.name}`
-                : `Your record against ${match.headToHead.opponent.name}`}
-            </ThemedText>
-            <View style={styles.headToHeadRow}>
-              {([['Wins', match.headToHead.wins], ['Draws', match.headToHead.draws], ['Losses', match.headToHead.losses]] as const)
-                .map(([label, value]) => (
-                  <View key={label} style={[styles.headToHeadStat, { borderColor: theme.border }]}>
-                    <ThemedText type="section">{value}</ThemedText>
-                    <ThemedText type="caption" themeColor="textSecondary">{label.toUpperCase()}</ThemedText>
-                  </View>
-                ))}
-            </View>
-          </View>
         </Section>
       )}
       {/*
@@ -606,6 +555,56 @@ export default function MatchDetailScreen() {
           </View>
         )}
       </Section>
+      {match.viewer.canManageMatch === true && (
+        <Section title="Match details">
+          {editingDetails ? (
+            <>
+              {awaySquad === null && <TextInput accessibilityLabel="Match title" value={draftTitle} onChangeText={setDraftTitle} maxLength={60} placeholder="Optional match title" placeholderTextColor={theme.textSecondary} style={[styles.detailInput, { color: theme.text, borderColor: theme.border, backgroundColor: theme.backgroundElement }]} />}
+              <TextInput accessibilityLabel="Match notes" value={draftNotes} onChangeText={setDraftNotes} maxLength={500} multiline placeholder="Optional notes" placeholderTextColor={theme.textSecondary} style={[styles.detailInput, styles.detailNotes, { color: theme.text, borderColor: theme.border, backgroundColor: theme.backgroundElement }]} />
+              <ActionButton label={pending ? 'Saving…' : 'Save details'} disabled={pending} onPress={() => {
+                void updateDetails({
+                  title: awaySquad === null && draftTitle.trim() !== '' ? draftTitle.trim() : null,
+                  notes: draftNotes.trim() === '' ? null : draftNotes.trim(),
+                }).then((updated) => { if (updated) setEditingDetails(false); });
+              }} />
+              <ActionButton label="Cancel edit" tone="secondary" disabled={pending} onPress={() => setEditingDetails(false)} />
+            </>
+          ) : (
+            <>
+              {match.notes != null && <ThemedText themeColor="textSecondary">{match.notes}</ThemedText>}
+              <ActionButton label={awaySquad === null ? 'Edit title and notes' : 'Edit notes'} tone="secondary" onPress={() => {
+                setDraftTitle(match.title ?? '');
+                setDraftNotes(match.notes ?? '');
+                setEditingDetails(true);
+              }} />
+            </>
+          )}
+        </Section>
+      )}
+      {match.headToHead && (
+        <Section title="Head to head">
+          {/*
+            Owner walk-through, 2026-09-15: the section repeated its own title and read "0-0-0 · Wins ·
+            Draws · Losses" as one line. Three labelled figures, and a first meeting says so.
+          */}
+          <View style={styles.headToHead}>
+            <ThemedText type="small" themeColor="textSecondary">
+              {match.headToHead.wins + match.headToHead.draws + match.headToHead.losses === 0
+                ? `First meeting with ${match.headToHead.opponent.name}`
+                : `Your record against ${match.headToHead.opponent.name}`}
+            </ThemedText>
+            <View style={styles.headToHeadRow}>
+              {([['Wins', match.headToHead.wins], ['Draws', match.headToHead.draws], ['Losses', match.headToHead.losses]] as const)
+                .map(([label, value]) => (
+                  <View key={label} style={[styles.headToHeadStat, { borderColor: theme.border }]}>
+                    <ThemedText type="section">{value}</ThemedText>
+                    <ThemedText type="caption" themeColor="textSecondary">{label.toUpperCase()}</ThemedText>
+                  </View>
+                ))}
+            </View>
+          </View>
+        </Section>
+      )}
       {canShareMatch(match) && <ShareMatchButton match={match} />}
       {match.viewer.canManageMatch !== true && match.notes && <ThemedText>{match.notes}</ThemedText>}
       {error !== null && <View style={styles.error}><ThemedText>{loadFailureMessage(error, 'Could not load this match.')}</ThemedText><ActionButton label="Reload" tone="secondary" onPress={refresh} /></View>}
