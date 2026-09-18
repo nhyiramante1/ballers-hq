@@ -12,6 +12,7 @@ export function isDatabaseNamed(path) {
 }
 
 export function laneFor(path) {
+  if (/\.concurrency\.test\.(?:ts|tsx)$/.test(path)) return "concurrency";
   if (isDatabaseNamed(path) || DATABASE_EXPLICIT_FILES.has(path)) return "database";
 
   const project = projectFor(path);

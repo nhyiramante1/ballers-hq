@@ -1,0 +1,117 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import {
+  checkAndApplyLaunchUpdate,
+  type LaunchUpdateClient,
+} from './app-updates';
+
+function client(overrides: Partial<LaunchUpdateClient> = {}) {
+  return {
+    isEnabled: true,
+    checkForUpdateAsync: vi.fn(async () => ({ isAvailable: false, isRollBackToEmbedded: false })),
+    fetchUpdateAsync: vi.fn(async () => ({ isNew: true, isRollBackToEmbedded: false })),
+    reloadAsync: vi.fn(async () => undefined),
+    ...overrides,
+  } satisfies LaunchUpdateClient;
+}
+
+describe('launch update runtime', () => {
+  it('does nothing when updates are unavailable in the current runtime', async () => {
+    const updates = client({ isEnabled: false });
+
+    await expect(checkAndApplyLaunchUpdate(updates)).resolves.toBe('disabled');
+    expect(updates.checkForUpdateAsync).not.toHaveBeenCalled();
+  });
+
+  it('keeps the current bundle when the channel has no compatible update', async () => {
+    const updates = client();
+
+    await expect(checkAndApplyLaunchUpdate(updates)).resolves.toBe('current');
+    expect(updates.checkForUpdateAsync).toHaveBeenCalledOnce();
+    expect(updates.fetchUpdateAsync).not.toHaveBeenCalled();
+    expect(updates.reloadAsync).not.toHaveBeenCalled();
+  });
+
+  it('downloads and applies an available compatible update in order', async () => {
+    const calls: string[] = [];
+    const updates = client({
+      checkForUpdateAsync: vi.fn(async () => {
+        calls.push('check');
+        return { isAvailable: true, isRollBackToEmbedded: false };
+      }),
+      fetchUpdateAsync: vi.fn(async () => { calls.push('fetch'); return { isNew: true, isRollBackToEmbedded: false }; }),
+      reloadAsync: vi.fn(async () => { calls.push('reload'); }),
+    });
+
+    await expect(checkAndApplyLaunchUpdate(updates)).resolves.toBe('reloading');
+    expect(calls).toEqual(['check', 'fetch', 'reload']);
+  });
+
+  it('fetches and applies a rollback-to-embedded directive', async () => {
+    const calls: string[] = [];
+    const updates = client({
+      checkForUpdateAsync: vi.fn(async () => {
+        calls.push('check');
+        return { isAvailable: false, isRollBackToEmbedded: true };
+      }),
+      fetchUpdateAsync: vi.fn(async () => {
+        calls.push('fetch');
+        return { isNew: false, isRollBackToEmbedded: true };
+      }),
+      reloadAsync: vi.fn(async () => { calls.push('reload'); }),
+    });
+
+    await expect(checkAndApplyLaunchUpdate(updates)).resolves.toBe('reloading');
+    expect(calls).toEqual(['check', 'fetch', 'reload']);
+  });
+
+  it('does not reload when the checked update is unavailable by fetch time', async () => {
+    const updates = client({
+      checkForUpdateAsync: vi.fn(async () => ({ isAvailable: true, isRollBackToEmbedded: false })),
+      fetchUpdateAsync: vi.fn(async () => ({ isNew: false, isRollBackToEmbedded: false })),
+    });
+
+    await expect(checkAndApplyLaunchUpdate(updates)).resolves.toBe('current');
+    expect(updates.reloadAsync).not.toHaveBeenCalled();
+  });
+
+  it.each(['check', 'fetch'] as const)('contains a %s failure and never reloads', async phase => {
+    const failure = new Error(`${phase} unavailable`);
+    const updates = client({
+      checkForUpdateAsync: vi.fn(async () => {
+        if (phase === 'check') throw failure;
+        return { isAvailable: true, isRollBackToEmbedded: false };
+      }),
+      fetchUpdateAsync: vi.fn(async () => {
+        if (phase === 'fetch') throw failure;
+        return { isNew: true, isRollBackToEmbedded: false };
+      }),
+    });
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    await expect(checkAndApplyLaunchUpdate(updates)).resolves.toBe('failed');
+    expect(updates.reloadAsync).not.toHaveBeenCalled();
+    expect(warning).toHaveBeenCalledWith(
+      'EAS Update launch check failed; continuing with the current bundle.',
+      failure,
+    );
+    warning.mockRestore();
+  });
+
+  it('contains a reload failure after a successful download', async () => {
+    const failure = new Error('reload unavailable');
+    const updates = client({
+      checkForUpdateAsync: vi.fn(async () => ({ isAvailable: true, isRollBackToEmbedded: false })),
+      reloadAsync: vi.fn(async () => { throw failure; }),
+    });
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    await expect(checkAndApplyLaunchUpdate(updates)).resolves.toBe('failed');
+    expect(updates.reloadAsync).toHaveBeenCalledOnce();
+    expect(warning).toHaveBeenCalledWith(
+      'EAS Update launch check failed; continuing with the current bundle.',
+      failure,
+    );
+    warning.mockRestore();
+  });
+});

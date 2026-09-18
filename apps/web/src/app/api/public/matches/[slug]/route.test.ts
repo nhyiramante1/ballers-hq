@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { publicMatchSchema } from "@campus-ball/shared/contract";
 
 const VIEWER_ID = "10000000-0000-4000-8000-000000000001";
 const mocks = vi.hoisted(() => ({
@@ -42,6 +43,6 @@ describe("GET /api/public/matches/[slug]", () => {
     expect(mocks.optionalUserId).toHaveBeenCalledWith(request);
     expect(mocks.getPublicMatch).toHaveBeenCalledWith({}, "shared-match", VIEWER_ID);
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual(match);
+    await expect(response.json()).resolves.toEqual(publicMatchSchema.parse(match));
   });
 });

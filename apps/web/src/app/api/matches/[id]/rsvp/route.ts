@@ -13,7 +13,12 @@ export async function POST(
     const input = await parseJson(request, rsvpInput);
     const { id: rawId } = await params;
     const id = parseId(rawId);
-    await setRsvp(getDb(), { matchId: id, userId, requested: input.rsvp });
+    await setRsvp(getDb(), {
+      matchId: id,
+      userId,
+      requested: input.rsvp,
+      squadId: input.squadId,
+    });
     return matchDetailSchema.parse(await createMatchService().get(id, userId));
   });
 }

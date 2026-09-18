@@ -68,7 +68,7 @@ const projects = Object.fromEntries(
   ]),
 );
 
-const laneNames = ["packages-fast", "web-fast", "mobile-fast", "database"];
+const laneNames = ["packages-fast", "web-fast", "mobile-fast", "database", "concurrency"];
 const lanes = Object.fromEntries(
   laneNames.map((lane) => [lane, files.filter((file) => file.lane === lane).length]),
 );

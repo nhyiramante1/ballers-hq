@@ -127,6 +127,55 @@
       "when": 1787765484717,
       "tag": "0017_slimy_enchantress",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1789099703882,
+      "tag": "0018_squad_vs_squad_persistence",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1789315523869,
+      "tag": "0019_squad_match_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1789317445395,
+      "tag": "0020_lineup_view_preferences",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1789410218950,
+      "tag": "0021_cross_squad_rating_consent",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1789413269457,
+      "tag": "0022_cv_187_match_results",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1789447270400,
+      "tag": "0023_off_app_opponent",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1789565165739,
+      "tag": "0024_match_titles_and_reports",
+      "breakpoints": true
     }
   ]
 }

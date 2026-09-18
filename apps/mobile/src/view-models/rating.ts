@@ -1,5 +1,5 @@
 import { STARS_MAX, STARS_MIN } from '@campus-ball/shared';
-import type { MatchDetail, MatchPlayer } from '@campus-ball/shared/contract';
+import type { MatchDetail, MatchPlayer, SquadCrestChoice } from '@campus-ball/shared/contract';
 
 /**
  * Who a viewer may rate after a match, and what a star value has to be — CV-37's screen half.
@@ -86,9 +86,46 @@ export function rateableTeammates(
   viewerUserId: string | null,
 ): MatchPlayer[] {
   return detail.players.filter((player) =>
+    player.showAsRatingCandidateToViewer === true &&
     player.checkedInAt !== null &&
     player.userId !== null &&
     player.userId !== viewerUserId);
+}
+
+/** Empty copy without disclosing whether an opponent opted out or a block exists. */
+export function ratingEmptyNotice(
+  detail: MatchDetail,
+  viewerUserId: string | null,
+): string {
+  const anotherCheckedInAccount = detail.players.some((player) =>
+    player.checkedInAt !== null &&
+    player.userId !== null &&
+    player.userId !== viewerUserId);
+  return anotherCheckedInAccount
+    ? "No players are available to rate."
+    : "Nobody else checked in to this match.";
+}
+
+/** Quietly explains why an accepted squad opponent has no rating cards without naming an opt-out. */
+export function opponentRatingConsentNotice(
+  detail: MatchDetail,
+  viewerUserId: string | null,
+): string | null {
+  const away = detail.awaySquad ?? null;
+  if (away === null) return null;
+  const viewerSquadId = detail.players.find((player) => player.userId === viewerUserId)?.squadId
+    ?? null;
+  const opponent = viewerSquadId === detail.squad.id
+    ? away
+    : viewerSquadId === away.id
+      ? detail.squad
+      : null;
+  if (opponent === null) return null;
+  const opponentIsOffered = rateableTeammates(detail, viewerUserId)
+    .some((player) => player.squadId === opponent.id);
+  return opponentIsOffered
+    ? null
+    : `${opponent.name} players appear here if they allow cross-squad ratings.`;
 }
 
 /**
@@ -221,4 +258,72 @@ export function ratingMark(
 ): 'rated' | 'unrated' | null {
   if (viewer.hasRatedTeammates) return 'rated';
   return viewer.canRate ? 'unrated' : null;
+}
+
+export type RatingSquadGroup = {
+  key: string;
+  /** Null means "no heading": an ordinary match, or players the data cannot attribute. */
+  squad: { name: string; crest: SquadCrestChoice | null } | null;
+  /** Marked with the same star the viewer's own player carries. */
+  isViewers: boolean;
+  label: string | null;
+  players: MatchPlayer[];
+};
+
+/**
+ * **Rating a squad match, grouped by squad — owner review 3.**
+ *
+ * **Owner:** *"ratings screens for svs should show opposing team and then home team separated…
+ * squad a with crest with their pill and squad b you scroll to at the bottom with their name and
+ * crest… and then your squad always shows first so the opposing squad is the one that has to be
+ * scrolled to."*
+ *
+ * One flat list of everybody who checked in is fine when everybody was on one pitch together as a
+ * single squad. In a squad match it asks the rater to remember which of sixteen names was on their
+ * side, which is exactly the thing the pitch already knows.
+ *
+ * **An ordinary match keeps one unlabelled group**, so nothing changes for the matches that were
+ * never two squads.
+ *
+ * **Players the data cannot attribute get their own trailing group rather than being folded into
+ * one side.** A guest added by a host may carry no `squadId`, and putting them under a crest would
+ * be inventing which squad they played for — on a screen whose whole output is attributed judgement
+ * about named people.
+ */
+export function rateableSquadGroups(
+  detail: MatchDetail,
+  viewerUserId: string | null,
+): RatingSquadGroup[] {
+  const players = rateableTeammates(detail, viewerUserId);
+  const away = detail.awaySquad ?? null;
+  if (away === null) {
+    return players.length === 0
+      ? []
+      : [{ key: 'all', squad: null, isViewers: false, label: null, players }];
+  }
+
+  /**
+   * **The server decides who is rateable; this only groups them.** Cross-squad rating shipped with
+   * per-person consent, and the server projects `showAsRatingCandidateToViewer` from the same
+   * predicate its write enforces (side, block, window, the ratee's opt-in). Re-deriving any of that
+   * here is how the screen previously offered cards the server refused — so an opponent appears
+   * exactly when the server marked them, grouped below the viewer's own squad.
+   */
+  const viewerSquadId = detail.players.find((player) => player.userId === viewerUserId)?.squadId
+    ?? null;
+  const ordered = viewerSquadId === away.id ? [away, detail.squad] : [detail.squad, away];
+  const groups: RatingSquadGroup[] = ordered.map((squad) => ({
+    key: squad.id,
+    squad: { name: squad.name, crest: squad.crest },
+    isViewers: squad.id === viewerSquadId,
+    label: null,
+    players: players.filter((player) => player.squadId === squad.id),
+  })).filter((group) => group.players.length > 0);
+
+  const unattributed = players.filter((player) =>
+    player.squadId !== detail.squad.id && player.squadId !== away.id);
+  if (unattributed.length > 0) {
+    groups.push({ key: 'unattributed', squad: null, isViewers: false, label: 'Also played', players: unattributed });
+  }
+  return groups;
 }

@@ -267,7 +267,12 @@ describe("the test database", () => {
     await expect(harness.db.insert(squads).values({ ...values, normalizedHandle: "different" })).resolves.toBeDefined();
   });
 
-  it("isolates independent instances and resetting one preserves the other's rows", async () => {
+  /**
+   * Each of these creates one fully migrated extra database beside the shared harness. That stays
+   * under Vitest's 5 s default on a quiet machine and crosses it while other full gates share the host
+   * (seen 2026-09-16 on the feature tip, unchanged code). They assert lifecycle, not speed.
+   */
+  it("isolates independent instances and resetting one preserves the other's rows", { timeout: 20_000 }, async () => {
     const other = await createTestDatabase();
     try {
       const host = await seedHost();
@@ -281,7 +286,7 @@ describe("the test database", () => {
     }
   });
 
-  it("closing one instance leaves another usable and releases the closed client's query path", async () => {
+  it("closing one instance leaves another usable and releases the closed client's query path", { timeout: 20_000 }, async () => {
     const other = await createTestDatabase();
     try {
       await other.db.insert(users).values({ id: crypto.randomUUID(), name: "Closing", email: "closing@example.com" });

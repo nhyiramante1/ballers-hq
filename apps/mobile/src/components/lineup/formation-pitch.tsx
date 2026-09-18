@@ -4,18 +4,21 @@ import type { ReactNode } from 'react';
 import { Image } from 'expo-image';
 import turfDark from '@/assets/images/pitch-turf-dark.webp';
 import turfLight from '@/assets/images/pitch-turf-light.webp';
-import jerseyBlack from '@/assets/images/jersey/black.webp';
-import jerseyBlue from '@/assets/images/jersey/blue.webp';
-import jerseyGreen from '@/assets/images/jersey/green.webp';
-import jerseyRed from '@/assets/images/jersey/red.webp';
-import jerseyWhite from '@/assets/images/jersey/white.webp';
-import jerseyYellow from '@/assets/images/jersey/yellow.webp';
 import { Platform, Pressable, StyleSheet, View, type DimensionValue } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { lineupMarkerCoordinates, type LineupMarker } from '@campus-ball/shared/lineup';
+import { projectedMarkerPoint } from '@/view-models/angled-pitch';
+import { AngledPitchSurface } from '@/components/lineup/angled-pitch-surface';
+import { GhostJersey, PlayerJersey } from '@/components/lineup/jersey';
+import {
+  LineupMarkerContent,
+  compactLineupName,
+  compactPreferredPosition,
+  markerLabel,
+} from '@/components/lineup/marker-content';
 import { TEAM_COLOUR_STYLE } from '@/components/lineup/team-colours';
 import { useLineupDragGesture } from '@/components/lineup/use-lineup-drag-gesture';
 import { useThemePreference } from '@/providers/theme-preference-provider';
@@ -47,18 +50,6 @@ export function formationDensity(playerCount: number): FormationDensity {
   return 'standard';
 }
 
-export function compactLineupName(displayName: string): string {
-  const parts = displayName.trim().split(/\s+/).filter(Boolean);
-  if (parts.length < 2) return parts[0] ?? 'Player';
-  const first = parts[0] ?? 'Player';
-  const last = parts.at(-1);
-  return last ? `${first} ${last.slice(0, 1).toUpperCase()}.` : first;
-}
-
-export function compactPreferredPosition(position: Position | null): string {
-  return position?.toUpperCase() ?? 'NO PREF';
-}
-
 export function FormationPitch({
   players,
   viewerId,
@@ -67,6 +58,7 @@ export function FormationPitch({
   overlay,
   playerInteraction,
   teamColours = DEFAULT_TEAM_COLOURS,
+  angled = false,
 }: {
   players: MatchPlayer[];
   viewerId: string | null;
@@ -76,6 +68,11 @@ export function FormationPitch({
   overlay?: ReactNode;
   playerInteraction?: (player: MatchPlayer) => PlayerMarkerInteraction;
   teamColours?: TeamColours;
+  /**
+   * Draw one squad across the whole pitch, seen from behind the goal. A mode of this pitch
+   * rather than a second one — see `markerPosition`.
+   */
+  angled?: boolean;
 }) {
   const { mode } = useThemePreference();
   const assigned = players.filter(isAssigned);
@@ -85,41 +82,45 @@ export function FormationPitch({
   return (
     <View
       accessibilityLabel={editing ? `Manual lineup pitch with ${assigned.length} assigned players` : ready ? `Generated lineup with ${assigned.length} players` : 'Lineup not generated'}
-      style={[styles.pitch, !ready && !editing && styles.pitchPending]}>
+      style={[styles.pitch, angled && styles.pitchAngled, !ready && !editing && styles.pitchPending]}>
       {/*
-        **Real turf behind the markings — 2026-08-26.** The pitch was a flat `#174a2b` rectangle;
-        this is a photograph of mown grass at the same 68:105 proportions.
-
-        **Not softened in post.** An earlier pass blurred the texture to make it read as less
-        grassy; it read as a low-quality asset instead, because blur removes detail without
-        removing busyness. If the turf is still too busy the fix is a calmer source image, not a
-        filter over a detailed one.
-
-        **The lines stay vector on top, deliberately.** Marker positions are percentages that
-        assume a true top-down pitch, and `PitchMarkings` draws the boxes those percentages refer
-        to. Art carrying its own painted lines could never land on the same figures, so a player
-        would drift off the box they are supposed to be standing in. The image supplies grass and
-        nothing else.
+        **Angled: one stage, drawn from the markers' own projection — owner 2026-09-14.** The tilted
+        photograph disagreed with `angledPoint`, so the striker stood above the far goal line and a
+        band of empty green sat over the pitch. The drawn surface, the drop bands (`overlay`) and the
+        markers now share one inset stage, so all three read the same percentages.
       */}
-      <Image
-        source={(mode === 'dark' ? turfDark : turfLight) as never}
-        style={styles.turf}
-        contentFit="cover"
-        transition={0}
-      />
-      <PitchMarkings />
-      {overlay}
-      {(ready || editing) && assigned.map((player) => (
-        <PlayerMarker
-          key={player.id}
-          player={player}
-          peers={assigned}
-          density={density}
-          isViewer={player.userId !== null && player.userId === viewerId}
-          interaction={playerInteraction?.(player)}
-          teamColours={teamColours}
-        />
-      ))}
+      <View pointerEvents="box-none" style={angled ? styles.angledStage : StyleSheet.absoluteFill}>
+        {angled ? (
+          <AngledPitchSurface />
+        ) : (
+          /*
+            **Real turf behind the markings — 2026-08-26.** A photograph of mown grass at 68:105; the
+            lines stay vector on top because marker percentages assume a true top-down pitch.
+          */
+          <View style={styles.surface} pointerEvents="none">
+            <Image
+              source={(mode === 'dark' ? turfDark : turfLight) as never}
+              style={styles.turf}
+              contentFit="cover"
+              transition={0}
+            />
+            <PitchMarkings />
+          </View>
+        )}
+        {overlay}
+        {(ready || editing) && assigned.map((player) => (
+          <PlayerMarker
+            key={player.id}
+            player={player}
+            peers={assigned}
+            density={density}
+            isViewer={player.userId !== null && player.userId === viewerId}
+            interaction={playerInteraction?.(player)}
+            teamColours={teamColours}
+            angled={angled}
+          />
+        ))}
+      </View>
       {!ready && !editing && (
         <View style={styles.pendingCopy}>
           <ThemedText type="label" style={styles.pitchText}>Lineup not ready</ThemedText>
@@ -143,15 +144,31 @@ function isAssigned(player: MatchPlayer): player is AssignedPlayer {
  * cannot drift from this one. What stays here is the only part that is genuinely React Native:
  * turning percentages into `DimensionValue` strings.
  */
-function markerPosition(player: AssignedPlayer, peers: AssignedPlayer[]): { left: DimensionValue; top: DimensionValue } {
+/**
+ * **One pitch, drawn flat or angled — CV-185's editor half.**
+ *
+ * The angled view is a *mode of this component*, not a second pitch. A second one would have to
+ * grow its own markers, its own gestures and its own drop handling, and this file has already
+ * watched a jersey, a drop marker and a title rule each become two implementations that agreed
+ * until they didn't.
+ *
+ * Angled, the whole squad takes the pitch alone: `ownHalfAcrossPitch` opens its half across all of
+ * it and `angledPoint` projects, returning a scale so the far end draws smaller.
+ */
+function markerPosition(
+  player: AssignedPlayer,
+  peers: AssignedPlayer[],
+  angled: boolean,
+): { left: DimensionValue; top: DimensionValue; scale: number } {
   const toMarker = (candidate: AssignedPlayer): LineupMarker => ({
     id: candidate.id,
     team: candidate.team,
     position: candidate.lineupSlot.position,
     ordinal: candidate.lineupSlot.ordinal,
   });
-  const { xPercent, yPercent } = lineupMarkerCoordinates(toMarker(player), peers.map(toMarker));
-  return { left: `${xPercent}%`, top: `${yPercent}%` };
+  const flat = lineupMarkerCoordinates(toMarker(player), peers.map(toMarker));
+  const point = projectedMarkerPoint(flat, player.team, angled);
+  return { left: `${point.xPercent}%`, top: `${point.yPercent}%`, scale: point.scale };
 }
 
 function PlayerMarker({
@@ -161,6 +178,7 @@ function PlayerMarker({
   isViewer,
   interaction,
   teamColours,
+  angled,
 }: {
   player: AssignedPlayer;
   peers: AssignedPlayer[];
@@ -168,8 +186,9 @@ function PlayerMarker({
   isViewer: boolean;
   interaction?: PlayerMarkerInteraction;
   teamColours: TeamColours;
+  angled: boolean;
 }) {
-  const position = markerPosition(player, peers);
+  const { scale, ...position } = markerPosition(player, peers, angled);
   const preferredPosition = player.preferredPositions?.[0] ?? null;
   const preferredLabel = compactPreferredPosition(preferredPosition);
   const dragGesture = useLineupDragGesture({
@@ -183,7 +202,7 @@ function PlayerMarker({
     <GestureDetector gesture={dragGesture}>
       <Pressable
         accessibilityRole={interaction ? 'button' : undefined}
-        accessibilityLabel={`${compactLineupName(player.displayName)}, rating ${player.rating ?? START_RATING}, prefers ${preferredPosition ?? 'no position'}${isViewer ? ', you' : ''}`}
+        accessibilityLabel={markerLabel(player, isViewer)}
         accessibilityHint={interaction ? 'Press and hold, then drag left or right for precise placement; or tap and then tap a position to append.' : undefined}
         accessibilityState={interaction ? { selected: interaction.selected } : undefined}
         onPress={interaction?.onPress}
@@ -191,23 +210,18 @@ function PlayerMarker({
           styles.markerBox,
           markerBoxStyle[density],
           position,
+          // Upright on a receding surface: the turf tilts, the player does not.
+          scale !== 1 && { transform: [{ scale }] },
           interaction?.selected && styles.markerSelected,
           interaction?.dragging && styles.markerDragging,
           Platform.OS === 'web' && interaction && ({ touchAction: 'none' } as never),
         ]}>
-        <View style={[styles.markerContent, markerContentStyle[density]]}>
-          <View style={styles.jerseyWrap}>
-            <Jersey colour={teamColours[player.team]} number={player.jerseyNo} />
-            {isViewer && (
-              <View accessibilityLabel="You" style={styles.viewerMark}>
-                <ThemedText style={styles.viewerStar}>★</ThemedText>
-              </View>
-            )}
-          </View>
-          <ThemedText style={styles.positionLabel}>{preferredLabel}</ThemedText>
-          <ThemedText style={styles.ratingText}>{player.rating ?? START_RATING}</ThemedText>
-          <ThemedText numberOfLines={1} style={styles.playerName}>{compactLineupName(player.displayName)}</ThemedText>
-        </View>
+        <LineupMarkerContent
+          player={player}
+          colour={teamColours[player.team]}
+          isViewer={isViewer}
+          density={density}
+        />
       </Pressable>
     </GestureDetector>
   );
@@ -242,26 +256,8 @@ const markerContentStyle = StyleSheet.create({
  * The number stays live text on top: it is data, it changes per player, and vector type is what
  * keeps it legible at this size.
  */
-const JERSEY_ART: Record<TeamColours[Team], unknown> = {
-  green: jerseyGreen,
-  white: jerseyWhite,
-  blue: jerseyBlue,
-  red: jerseyRed,
-  yellow: jerseyYellow,
-  black: jerseyBlack,
-};
-
-function Jersey({ colour, number }: { colour: TeamColours[Team]; number?: number | null }) {
-  const colours = TEAM_COLOUR_STYLE[colour];
-  return (
-    <View aria-hidden style={styles.jersey}>
-      <Image source={JERSEY_ART[colour] as never} style={styles.jerseyArt} contentFit="contain" />
-      {number !== null && number !== undefined && (
-        <ThemedText style={[styles.jerseyNumber, { color: colours.number }]}>{number}</ThemedText>
-      )}
-    </View>
-  );
-}
+export { GhostJersey, PlayerJersey };
+export { compactLineupName, compactPreferredPosition };
 
 function PitchMarkings() {
   return (
@@ -292,6 +288,15 @@ const styles = StyleSheet.create({
   pitchPending: { aspectRatio: 1.25 },
   // Behind the markings and the markers, filling the pitch box exactly.
   turf: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
+  /*
+    The surface tilts and the players do not — markers are positioned by projection and drawn
+    upright, which is why the names stay readable instead of lying down with the grass.
+  */
+  surface: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
+  /* Near-square: the receding pitch is wider than it is deep on screen, so a 68:105 box left dead green above it. */
+  pitchAngled: { aspectRatio: 1.15, backgroundColor: 'transparent' },
+  /* Room above the far goal line for a striker's name and below the near one for the keeper's. */
+  angledStage: { position: 'absolute', top: '6%', bottom: '3%', left: '1%', right: '1%' },
   outerLine: { position: 'absolute', inset: 8, borderWidth: 1.5, borderColor: LINE },
   halfway: { position: 'absolute', left: 8, right: 8, top: '50%', borderTopWidth: 1.5, borderColor: LINE },
   centreCircle: {

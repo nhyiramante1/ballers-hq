@@ -1,11 +1,14 @@
 import type { SquadMember } from '@campus-ball/shared/contract';
+import type { TeamMode } from '@campus-ball/shared';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 
 import { AddPlayerControl } from '@/components/match/add-player-control';
+import { AngledFormationPitch } from '@/components/lineup/angled-formation-pitch';
 import { FormationPitch } from '@/components/lineup/formation-pitch';
 import { MatchLockProgress } from '@/components/match/match-lock-progress';
+import { MatchResultPanel } from '@/components/match/match-result-panel';
 import { AttendanceRow } from '@/components/match/attendance-row';
 import { RoleRow, roleClaimantAvatarUrl } from '@/components/match/role-row';
 import { RosterRow } from '@/components/match/roster-row';
@@ -18,6 +21,10 @@ import { Section } from '@/components/ui/section';
 import { Screen } from '@/components/ui/screen';
 import { StatusPill } from '@/components/ui/status-pill';
 import { Spacing } from '@/constants/theme';
+import { MatchupStrip } from '@/components/match/matchup-strip';
+import { acceptChoice, invitationBanner, invitationBannerApplies, invitationSide } from '@/view-models/invitation-banner';
+import { lineupView, lineupViewToggle, ownSidePlayers, viewedSquadId } from '@/view-models/lineup-view';
+import { matchTitle, venueNeedsSaying } from '@/view-models/match-title';
 import { useMatch } from '@/hooks/use-match';
 import { useBlockedIds } from '@/hooks/use-blocked-ids';
 import { useMatchApi } from '@/hooks/use-match-api';
@@ -26,8 +33,8 @@ import { canShareMatch } from '@/lib/share-match';
 import { loadFailureMessage } from '@/view-models/load-failure';
 import { starsAsTenScale } from '@/view-models/rating';
 import { raterCountCopy } from '@/view-models/received-rating';
-import { addPlayerAvailability, attendanceReview, canRemovePlayer } from '@campus-ball/shared/match-rules';
-import { acceptsActions, canApproveGuest, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, separateRoster, showsPreMatchSections, showsRejoinPrompt, playedOnLabel } from '@/view-models/match';
+import { addPlayerAvailability, attendanceReview, canRemovePlayer, countsAsConfirmed } from '@campus-ball/shared/match-rules';
+import { acceptsActions, canApproveGuest, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, rosterSections, separateRoster, showsPreMatchSections, showsRejoinPrompt, playedOnLabel } from '@/view-models/match';
 
 export default function MatchDetailScreen() {
   const params = useLocalSearchParams<{ id: string }>();
@@ -40,7 +47,7 @@ export default function MatchDetailScreen() {
    * from the match payload, so the two cannot disagree about who is blocked.
    */
   const blocked = useBlockedIds();
-  const { match, viewerId, loading, pending, error, refresh, setRsvp, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer } = useMatch(matchId);
+  const { match, viewerId, loading, pending, error, refresh, updateDetails, setRsvp, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer, acceptInvitation, declineInvitation, convertToInSquad, setLineupView, reportMatchResult, disputeMatchResult, withdrawMatchResultDispute } = useMatch(matchId);
   // Held here rather than in RsvpControl so that control stays a pure function of props —
   // the mobile test project has no renderer. Declared above the early returns; it is a hook.
   const [handingOff, setHandingOff] = useState(false);
@@ -53,6 +60,9 @@ export default function MatchDetailScreen() {
   // no renderer at all (CN-15) and props are the only thing a test can reason about.
   const [addingPlayer, setAddingPlayer] = useState(false);
   const [newPlayerName, setNewPlayerName] = useState('');
+  const [editingDetails, setEditingDetails] = useState(false);
+  const [draftTitle, setDraftTitle] = useState('');
+  const [draftNotes, setDraftNotes] = useState('');
   const [squadRoles, setSquadRoles] = useState<Map<string, SquadMember['role']>>(() => new Map());
 
   // Role marks are supplemental: a failed member-list read must never make the match itself
@@ -69,7 +79,7 @@ export default function MatchDetailScreen() {
     }).catch(() => {
       if (current) setSquadRoles(new Map());
     });
-    return () => { current = false; };
+  return () => { current = false; };
   }, [api, match?.squad.id]));
 
   /**
@@ -84,6 +94,13 @@ export default function MatchDetailScreen() {
    * Codex's, and a naive `refresh()` here would blank the screen every tick because it
    * sets `loading`. Raised rather than reached for.
    */
+  const [responding, setResponding] = useState(false);
+  /** The away squad's own lock number and sharing choice, asked before accepting (item 10). */
+  const [awayNumber, setAwayNumber] = useState<number | null>(null);
+  const [shareLineup, setShareLineup] = useState(true);
+  const [responseError, setResponseError] = useState<string | null>(null);
+  const [convertMode, setConvertMode] = useState<TeamMode>('none');
+
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 30_000);
@@ -148,9 +165,269 @@ export default function MatchDetailScreen() {
   // nobody, and telling them how to correct a mark they cannot touch is a dead instruction.
   const canCorrect = review?.rows.some((row) => row.canVouch) ?? false;
   const canEditLineup = match.viewer.canEditLineup ?? match.viewer.isHost;
+  const offAppOpponent = match.awaySquad == null && match.opponentName != null;
+  /**
+   * **Nothing to generate from — owner, 2026-09-15: "when I hit regenerate nothing happens".** After
+   * accepting a challenge nobody from the squad had said they were in, so generation produced an empty
+   * side and the button looked broken. A squad side with no confirmed players now says so instead.
+   */
+  const ownSideConfirmed = match.awaySquad
+    ? match.players.filter((player) => player.squadId === viewedSquadId(match, viewerId) &&
+      player.isVerified && player.rsvp === 'in').length
+    : offAppOpponent ? match.players.filter(countsAsConfirmed).length : null;
+  const nobodyToPlace = ownSideConfirmed === 0;
+  /**
+   * **CV-185. The way out of a declined challenge that keeps the match.**
+   *
+   * Converting restores the sides a squad match did not need — the two squads were the sides — so
+   * the team mode is chosen here rather than assumed. Cancelling stays where every other
+   * cancellation lives; this is the other half of what the banner promises.
+   */
+  async function convertDeclined() {
+    if (responding) return;
+    setResponding(true);
+    setResponseError(null);
+    try {
+      await convertToInSquad({ teamMode: convertMode });
+    } catch {
+      setResponseError('Could not convert this match. Try again.');
+    } finally {
+      setResponding(false);
+    }
+  }
+
+  async function answerInvitation(answer: 'accept' | 'decline') {
+    if (responding) return;
+    setResponding(true);
+    setResponseError(null);
+    try {
+      if (answer === 'accept') {
+        const choice = acceptChoice(match!);
+        await acceptInvitation(choice.kind === 'number'
+          ? { awayMinPlayers: awayNumber ?? choice.initial, shareLineupWithOpponent: shareLineup }
+          : undefined);
+      } else {
+        await declineInvitation();
+      }
+    } catch {
+      // `useMatch` already surfaces the server's reason through `error`; this only says the
+      // attempt ended, so the buttons come back.
+      setResponseError('Could not answer this invitation. Try again.');
+    } finally {
+      setResponding(false);
+    }
+  }
+
+  /**
+   * **CV-185. The invitation, said once and near the top.**
+   *
+   * A challenge has a state the rest of the screen cannot explain: the away squad has not answered
+   * yet, or said no. Everything below — the roster filling, the lock threshold — reads differently
+   * depending on which, so it is stated before any of it rather than inferred from a missing lock.
+   */
+  /** `awaySquad` is optional on the wire as well as nullable, so one narrowing serves both. */
+  const awaySquad = match.awaySquad ?? null;
+  const whenLabel = live ? countdownLabel(match.kickoffAt, now) : playedOnLabel(match.kickoffAt, match.squad.timezone);
+  const invitation = match.opponentResponse ?? null;
+  const banner = invitation === null || !invitationBannerApplies(match.status)
+    ? null
+    : invitationBanner(match, invitation.status, viewerId);
+  /** Which side the viewer is on, for the crest that carries the "you" mark. */
+  const viewerSide = invitationSide(match, viewerId);
+
   return (
     <Screen pinnedHeader={pinnedHeader}>
-      <View style={styles.heading}><ThemedText type="title">{match.venue.name}</ThemedText><ThemedText themeColor="textSecondary">{live ? countdownLabel(match.kickoffAt, now) : playedOnLabel(match.kickoffAt, match.squad.timezone)}</ThemedText></View>
+      {/*
+        **CV-185. A challenge is named by who is playing, not by where — the owner's note.**
+
+        For an in-squad match the venue is the only thing that distinguishes one Tuesday from
+        another, so it stays the title. For a squad match the opponent is the whole point, and the
+        venue drops to the line below with the time.
+      */}
+      <View style={styles.heading}>
+        {/*
+          **Owner review 3, replacing yesterday's caption rather than joining it.** A line of text
+          reading "You are Riverside FC" under a title naming both squads did not answer *"I still
+          can't tell what team I am on"* — it put the answer where the eye was not. The strip carries
+          crests and marks the viewer's own squad with the pitch's own star.
+
+          A squad match is titled by the strip, because the matchup *is* the title. A home-only
+          match keeps the venue as its title — the only thing telling one Tuesday from another —
+          and the strip above it adds the squad, which that screen never stated at all.
+        */}
+        {/*
+          **Its own card — the owner asked whether it needed one, and it does.** Sat bare above the
+          venue line it read as loose type rather than as the thing naming the match, and it is the
+          only block on this screen carrying identity rather than state.
+        */}
+        <View style={[styles.matchup, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
+          <MatchupStrip home={match.squad} away={awaySquad} opponentName={match.opponentName} viewerSide={viewerSide} />
+        </View>
+        {awaySquad === null && match.title != null && <ThemedText type="title">{match.title}</ThemedText>}
+        {match.opponentName != null && (
+          <ThemedText type="small" themeColor="textSecondary">
+            {`${match.opponentName} isn't on Calvin Ballers, so there's no invitation or away lineup, and this match won't count toward your squad's record.`}
+          </ThemedText>
+        )}
+        {venueNeedsSaying(match)
+          ? (
+            <ThemedText themeColor="textSecondary">{`${match.venue.name} · ${whenLabel}`}</ThemedText>
+          )
+          : (
+            <>
+              <ThemedText type="title">{match.venue.name}</ThemedText>
+              <ThemedText themeColor="textSecondary">{whenLabel}</ThemedText>
+            </>
+          )}
+      </View>
+
+      {match.viewer.canManageMatch === true && (
+        <Section title="Match details">
+          {editingDetails ? (
+            <>
+              {awaySquad === null && <TextInput accessibilityLabel="Match title" value={draftTitle} onChangeText={setDraftTitle} maxLength={60} placeholder="Optional match title" placeholderTextColor={theme.textSecondary} style={[styles.detailInput, { color: theme.text, borderColor: theme.border, backgroundColor: theme.backgroundElement }]} />}
+              <TextInput accessibilityLabel="Match notes" value={draftNotes} onChangeText={setDraftNotes} maxLength={500} multiline placeholder="Optional notes" placeholderTextColor={theme.textSecondary} style={[styles.detailInput, styles.detailNotes, { color: theme.text, borderColor: theme.border, backgroundColor: theme.backgroundElement }]} />
+              <ActionButton label={pending ? 'Saving…' : 'Save details'} disabled={pending} onPress={() => {
+                void updateDetails({
+                  title: awaySquad === null && draftTitle.trim() !== '' ? draftTitle.trim() : null,
+                  notes: draftNotes.trim() === '' ? null : draftNotes.trim(),
+                }).then((updated) => { if (updated) setEditingDetails(false); });
+              }} />
+              <ActionButton label="Cancel edit" tone="secondary" disabled={pending} onPress={() => setEditingDetails(false)} />
+            </>
+          ) : (
+            <>
+              {match.notes != null && <ThemedText themeColor="textSecondary">{match.notes}</ThemedText>}
+              <ActionButton label="Edit title and notes" tone="secondary" onPress={() => {
+                setDraftTitle(match.title ?? '');
+                setDraftNotes(match.notes ?? '');
+                setEditingDetails(true);
+              }} />
+            </>
+          )}
+        </Section>
+      )}
+
+      {awaySquad !== null && banner !== null && (
+        <View style={[styles.invitation, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
+          <ThemedText type="caption" themeColor={banner?.isWarning ? 'warning' : 'primary'}>
+            {banner?.heading}
+          </ThemedText>
+          <ThemedText themeColor="textSecondary">{banner?.body}</ThemedText>
+          {banner?.showsAnswer === true && (() => {
+            const choice = acceptChoice(match);
+            if (choice.kind === 'plain') return null;
+            if (choice.kind === 'full') {
+              return (
+                <ThemedText type="small" themeColor="warning">
+                  {`${choice.opponentName} has filled the match's capacity, so there is no room for your squad's number.`}
+                </ThemedText>
+              );
+            }
+            const value = awayNumber ?? choice.initial;
+            return (
+              <View style={styles.acceptChoices}>
+                <ThemedText type="smallBold">How many does your squad need to lock?</ThemedText>
+                <View style={styles.stepper}>
+                  <ActionButton label="−" tone="secondary" disabled={responding || value <= choice.min}
+                    onPress={() => setAwayNumber(Math.max(choice.min, value - 1))} />
+                  <ThemedText type="section" accessibilityLabel={`Your squad needs ${value}`}>{value}</ThemedText>
+                  <ActionButton label="+" tone="secondary" disabled={responding || value >= choice.max}
+                    onPress={() => setAwayNumber(Math.min(choice.max, value + 1))} />
+                </View>
+                <View style={styles.shareRow}>
+                  <ThemedText type="small" themeColor="textSecondary" style={styles.shareCopy}>
+                    {`Share our lineup with ${choice.opponentName}`}
+                  </ThemedText>
+                  <Switch
+                    accessibilityLabel={`Share our lineup with ${choice.opponentName}`}
+                    value={shareLineup}
+                    disabled={responding}
+                    onValueChange={setShareLineup}
+                    trackColor={{ false: theme.backgroundSelected, true: theme.primary }}
+                  />
+                </View>
+              </View>
+            );
+          })()}
+          {banner?.showsAnswer === true && (
+            <View style={styles.invitationActions}>
+              <ActionButton
+                label={responding ? 'Answering…' : 'Accept'}
+                disabled={responding}
+                onPress={() => { void answerInvitation('accept'); }}
+              />
+              <ActionButton
+                label="Decline"
+                tone="secondary"
+                disabled={responding}
+                onPress={() => { void answerInvitation('decline'); }}
+              />
+            </View>
+          )}
+          {invitation?.status === 'declined' && match.viewer.canConvertToInSquad === true && (
+            <View style={styles.convert}>
+              <ThemedText type="caption" themeColor="textSecondary">
+                Keep the match for your own squad — pick how sides are made.
+              </ThemedText>
+              <View style={styles.invitationActions}>
+                {(['none', 'draft', 'auto'] as TeamMode[]).map((mode) => (
+                  <Pressable
+                    key={mode}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: convertMode === mode }}
+                    onPress={() => setConvertMode(mode)}
+                    style={[styles.convertChoice, { borderColor: convertMode === mode ? theme.primary : theme.border }]}>
+                    <ThemedText type="caption" themeColor={convertMode === mode ? 'primary' : 'textSecondary'}>{mode}</ThemedText>
+                  </Pressable>
+                ))}
+              </View>
+              <ActionButton
+                label={responding ? 'Converting…' : 'Convert to an in-squad match'}
+                disabled={responding}
+                onPress={() => { void convertDeclined(); }}
+              />
+            </View>
+          )}
+          {responseError !== null && <ThemedText type="caption" themeColor="warning">{responseError}</ThemedText>}
+        </View>
+      )}
+      {/* Walk-through, 2026-09-15: "No result reported yet" showed on a match that had not kicked off. */}
+      {match.result != null && (match.result.status !== 'unreported' || !live) && (
+        <Section title="Match result">
+          <MatchResultPanel
+            match={match}
+            disabled={pending}
+            onReport={(input) => { void reportMatchResult(input); }}
+            onDispute={(input) => { void disputeMatchResult(input); }}
+            onWithdraw={(input) => { void withdrawMatchResultDispute(input); }}
+          />
+        </Section>
+      )}
+      {match.headToHead && (
+        <Section title="Head to head">
+          {/*
+            Owner walk-through, 2026-09-15: the section repeated its own title and read "0-0-0 · Wins ·
+            Draws · Losses" as one line. Three labelled figures, and a first meeting says so.
+          */}
+          <View style={styles.headToHead}>
+            <ThemedText type="small" themeColor="textSecondary">
+              {match.headToHead.wins + match.headToHead.draws + match.headToHead.losses === 0
+                ? `First meeting with ${match.headToHead.opponent.name}`
+                : `Your record against ${match.headToHead.opponent.name}`}
+            </ThemedText>
+            <View style={styles.headToHeadRow}>
+              {([['Wins', match.headToHead.wins], ['Draws', match.headToHead.draws], ['Losses', match.headToHead.losses]] as const)
+                .map(([label, value]) => (
+                  <View key={label} style={[styles.headToHeadStat, { borderColor: theme.border }]}>
+                    <ThemedText type="section">{value}</ThemedText>
+                    <ThemedText type="caption" themeColor="textSecondary">{label.toUpperCase()}</ThemedText>
+                  </View>
+                ))}
+            </View>
+          </View>
+        </Section>
+      )}
       {/*
         CV-101b. When you are out, the re-join lives above the fold too, not only in the RSVP
         control below the lineup — a full scroll away, where the owner read it as unavailable.
@@ -177,24 +454,115 @@ export default function MatchDetailScreen() {
           : match.lineup.generatedAt !== null && match.lineup.isStale
             ? <ThemedText type="small" themeColor="warning">Needs refreshing</ThemedText>
             : null}>
-        <FormationPitch
-          players={match.players}
-          viewerId={viewerId}
-          generated={match.lineup.generatedAt !== null}
-          editing={match.lockedAt === null}
-          teamColours={match.lineup.teamColours}
-        />
+        {/*
+          CV-185. Two teams on one pitch is the right drawing when both halves are ours to
+          arrange. In a squad match they are not: until the other squad has placed someone, half
+          the pitch is empty, and an empty half reads as a bug rather than as a wait. So that case
+          gets the whole pitch for one side, angled, and says who is missing underneath.
+        */}
+        {/*
+          **The view choice — the owner's last item from review 4.**
+
+          Offered only where a choice exists: the opposition must actually be visible to this
+          viewer. When the other squad keeps its lineup private the server redacts it, and a
+          "show both" control would promise a view the server will not serve.
+        */}
+        {lineupViewToggle(match).kind !== 'hidden' && (
+          <View style={styles.viewChoice}>
+            {/*
+              **The saved choice, not the drawing.** The label read what the pitch shows, and the
+              pitch also shows one side when the opponent shares but has placed nobody — so a home
+              reader on "both" saw "Show both squads", and pressing it re-saved the mode already
+              set. Found by driving the real screen, not by testing the predicate.
+            */}
+            {/*
+              **Both choices on screen, the active one in green — owner, 2026-09-15:** "whatever is being
+              applied should be in green so I know what I have mine set to". One button naming the other
+              mode never said which was current. Against a private opponent "Only ours" is what applies,
+              so it shows active and "Both squads" is disabled with the reason below.
+            */}
+            {(() => {
+              const toggle = lineupViewToggle(match);
+              const saved = (match.viewer.lineupView?.mode ?? 'both') as 'both' | 'ours';
+              const active = toggle.kind === 'unavailable' ? 'ours' : saved;
+              const choose = (mode: 'both' | 'ours') => {
+                if (mode === active || toggle.kind !== 'available') return;
+                void setLineupView({
+                  mode,
+                  sideSquadId: viewedSquadId(match, viewerId),
+                  expectedPreferenceRevision: match.viewer.lineupPreferenceRevision ?? 0,
+                });
+              };
+              return (
+                <View style={styles.viewChoiceRow}>
+                  {(['both', 'ours'] as const).map((mode) => (
+                    <View key={mode} style={styles.viewChoiceOption}>
+                      <ActionButton
+                        label={mode === 'both' ? 'Both squads' : 'Only ours'}
+                        accessibilityState={{ selected: mode === active }}
+                        tone={mode === active ? 'primary' : 'secondary'}
+                        disabled={pending || (toggle.kind === 'unavailable' && mode === 'both')}
+                        onPress={() => choose(mode)}
+                      />
+                    </View>
+                  ))}
+                </View>
+              );
+            })()}
+            {(() => {
+              const toggle = lineupViewToggle(match);
+              return toggle.kind === 'unavailable'
+                ? <ThemedText type="small" themeColor="textSecondary">{toggle.reason}</ThemedText>
+                : null;
+            })()}
+          </View>
+        )}
+        {lineupView(match, viewerId) === 'own-side-only' ? (
+          <AngledFormationPitch
+            players={ownSidePlayers(match, viewerId)}
+            opponentName={offAppOpponent ? match.opponentName : null}
+            squadName={viewedSquadId(match, viewerId) === match.squad.id
+              ? match.squad.name
+              : match.awaySquad?.name ?? match.squad.name}
+            /*
+              The viewed side's own shirt. This passed `a` unconditionally, so an away viewer saw
+              their own squad wearing the home colour — the same one-sided assumption that collapsed
+              the away geometry, in a second place.
+            */
+            colour={viewedSquadId(match, viewerId) === match.squad.id
+              ? match.lineup.teamColours.a
+              : match.lineup.teamColours.b}
+            viewerId={viewerId}
+          />
+        ) : (
+          <FormationPitch
+            players={match.players}
+            viewerId={viewerId}
+            generated={match.lineup.generatedAt !== null}
+            editing={match.lockedAt === null}
+            teamColours={match.lineup.teamColours}
+          />
+        )}
         {live && canEditLineup && match.lockedAt === null && match.lineup.generatedAt === null && (
           <View style={[styles.lineupChoice, { backgroundColor: theme.backgroundSelected, borderColor: theme.border }]}>
             <ThemedText type="label">Start a provisional lineup</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
-              Build with the confirmed players now. Automatic proposals update as confirmations change, then become final when the match locks.
+              {offAppOpponent
+                ? 'Place your confirmed squad on one side now. Automatic positions update as confirmations change, then become final when the match locks.'
+                : 'Build with the confirmed players now. Automatic proposals update as confirmations change, then become final when the match locks.'}
             </ThemedText>
-            <ActionButton
-              label={pending ? 'Balancing teams…' : 'Automatic · Balance teams'}
-              disabled={pending}
-              onPress={() => { void generateLineup({ expectedRevision: match.lineup.revision }); }}
-            />
+            {nobodyToPlace ? (
+              <ThemedText type="small" themeColor="warning">
+                Nobody from your squad is in yet. Automatic needs confirmed players — say you're in below first.
+              </ThemedText>
+            ) : (
+              <ActionButton
+                label={pending ? (offAppOpponent ? 'Placing our side…' : 'Balancing teams…')
+                  : (offAppOpponent ? 'Automatic · Place our side' : 'Automatic · Balance teams')}
+                disabled={pending}
+                onPress={() => { void generateLineup({ expectedRevision: match.lineup.revision }); }}
+              />
+            )}
             <ActionButton label="Manual · Build it myself" tone="secondary" onPress={() => router.push(`/lineup/${match.id}` as never)} />
           </View>
         )}
@@ -202,29 +570,44 @@ export default function MatchDetailScreen() {
           <View style={[styles.lineupChoice, { backgroundColor: theme.backgroundSelected, borderColor: theme.border }]}>
             <ThemedText type="label">Choose how to build the lineup</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
-              Automatic balances the confirmed players now. Manual opens the pitch editor so you stay in control.
+              {offAppOpponent
+                ? 'Automatic places your confirmed squad on one side now. Manual opens the pitch editor so you stay in control.'
+                : 'Automatic balances the confirmed players now. Manual opens the pitch editor so you stay in control.'}
             </ThemedText>
-            <ActionButton
-              label={pending ? 'Balancing teams…' : 'Automatic · Balance teams'}
-              disabled={pending}
-              onPress={() => { void generateLineup({ expectedRevision: match.lineup.revision }); }}
-            />
+            {nobodyToPlace ? (
+              <ThemedText type="small" themeColor="warning">
+                Nobody from your squad is in yet. Automatic needs confirmed players — say you're in below first.
+              </ThemedText>
+            ) : (
+              <ActionButton
+                label={pending ? (offAppOpponent ? 'Placing our side…' : 'Balancing teams…')
+                  : (offAppOpponent ? 'Automatic · Place our side' : 'Automatic · Balance teams')}
+                disabled={pending}
+                onPress={() => { void generateLineup({ expectedRevision: match.lineup.revision }); }}
+              />
+            )}
             <ActionButton label="Manual · Build it myself" tone="secondary" onPress={() => router.push(`/lineup/${match.id}` as never)} />
           </View>
         )}
         {live && canEditLineup && match.lineup.generatedAt !== null && (
           <View style={styles.lineupActions}>
             <ActionButton label="Edit lineup" tone="secondary" onPress={() => router.push(`/lineup/${match.id}` as never)} />
-            <ActionButton
-              label={pending ? 'Regenerating…' : 'Regenerate balanced lineup'}
-              disabled={pending}
-              onPress={() => { void generateLineup({ expectedRevision: match.lineup.revision }); }}
-            />
+            {nobodyToPlace ? (
+              <ThemedText type="small" themeColor="warning">
+                Nobody from your squad is in yet, so there is no lineup to balance.
+              </ThemedText>
+            ) : (
+              <ActionButton
+                label={pending ? 'Regenerating…' : offAppOpponent ? 'Regenerate our lineup' : 'Regenerate balanced lineup'}
+                disabled={pending}
+                onPress={() => { void generateLineup({ expectedRevision: match.lineup.revision }); }}
+              />
+            )}
           </View>
         )}
       </Section>
       {canShareMatch(match) && <ShareMatchButton match={match} />}
-      {match.notes && <ThemedText>{match.notes}</ThemedText>}
+      {match.viewer.canManageMatch !== true && match.notes && <ThemedText>{match.notes}</ThemedText>}
       {error !== null && <View style={styles.error}><ThemedText>{loadFailureMessage(error, 'Could not load this match.')}</ThemedText><ActionButton label="Reload" tone="secondary" onPress={refresh} /></View>}
       {/*
         CV-72, moved to the top of the screen — owner's call, 2026-08-19. It sat below Recap,
@@ -385,14 +768,14 @@ export default function MatchDetailScreen() {
         CV-84. **The same two people as Recap, tagged `IN`** — an RSVP state that stops
         meaning anything at kickoff. The record of who played is the one worth keeping.
       */}
-      {live && (
-        <Section title={`Verified squad · ${roster.verified.length}`}>
-          {roster.verified.map((player) => <RosterRow key={player.id} player={player} squadRole={player.userId ? squadRoles.get(player.userId) : undefined} blocked={player.userId ? blocked.ids.has(player.userId) : false} disabled={pending}
+      {live && rosterSections(match, roster.verified).map((section) => (
+        <Section key={section.key} title={section.title}>
+          {section.players.map((player) => <RosterRow key={player.id} player={player} squadRole={player.userId ? squadRoles.get(player.userId) : undefined} blocked={player.userId ? blocked.ids.has(player.userId) : false} disabled={pending}
             onRemove={canRemovePlayer({ status: match.status, isHost: match.viewer.isHost, source: player.source })
               ? () => { void removePlayer(player.id); }
               : undefined} />)}
         </Section>
-      )}
+      ))}
       {roster.pendingGuests.length > 0 && <Section title={`Pending guests · ${roster.pendingGuests.length}`}>{roster.pendingGuests.map((player) => <RosterRow key={player.id} player={player} blocked={player.userId ? blocked.ids.has(player.userId) : false} disabled={pending}
         onApprove={canApproveGuest(match.status, match.viewer.isHost, player, { maxPlayers: match.maxPlayers, confirmed: match.counts.confirmed }) ? () => { void approveGuest(player.id); } : undefined}
         onReject={canRejectGuest(match.status, match.viewer.isHost, player) ? () => { void rejectGuest(player.id); } : undefined} />)}</Section>}
@@ -470,18 +853,41 @@ export default function MatchDetailScreen() {
           )}
         </Section>
       )}
+      <Section title="Safety">
+        <ActionButton label="Report this match" tone="warning" onPress={() => router.push({
+          pathname: '/report',
+          params: { targetType: 'match', targetId: match.id, label: matchTitle(match) },
+        } as never)} />
+      </Section>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  headToHeadRow: { flexDirection: 'row', gap: Spacing.two },
+  headToHeadStat: { flex: 1, alignItems: 'center', borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.two },
+  viewChoiceRow: { flexDirection: 'row', gap: Spacing.two },
+  viewChoiceOption: { flex: 1 },
+  acceptChoices: { gap: Spacing.two },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  shareRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  shareCopy: { flex: 1 },
+  invitation: { gap: Spacing.one, borderWidth: 1, borderRadius: 12, padding: Spacing.compact },
+  invitationActions: { flexDirection: 'row', gap: Spacing.two },
+  convert: { gap: Spacing.one },
+  convertChoice: { minHeight: 36, justifyContent: 'center', borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.two },
   heading: { gap: Spacing.two },
+  matchup: { borderWidth: 1, borderRadius: 12, padding: Spacing.compact },
+  headToHead: { gap: Spacing.half, paddingTop: Spacing.two },
+  viewChoice: { alignItems: 'flex-start', paddingBottom: Spacing.one },
   rejoin: { gap: Spacing.one },
   lineupActions: { gap: Spacing.two },
   // Filled with `backgroundSelected` by its callers, not `backgroundElement`: this card sits
   // *inside* the Lineup panel, and a panel on a panel of the same fill has no edge to read.
   lineupChoice: { gap: Spacing.two, borderWidth: 1, borderRadius: 18, padding: Spacing.three },
   error: { gap: Spacing.two },
+  detailInput: { minHeight: 48, borderWidth: 1, borderRadius: 12, paddingHorizontal: Spacing.compact },
+  detailNotes: { minHeight: 96, paddingVertical: Spacing.compact, textAlignVertical: 'top' },
   // Only the extra breathing room above it; `Section` owns the gap and the padding now.
   cancelZone: { marginTop: Spacing.four },
   pinnedRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },

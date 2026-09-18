@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  assignLineupSide,
   balanceLineup,
   lineupMarkerCoordinates,
   lineupMarkerX,
@@ -13,6 +14,112 @@ import {
   type LineupCandidate,
   type LineupMarker,
 } from "./index";
+
+describe("assignLineupSide", () => {
+  it("assigns positions without changing the persisted squad team", () => {
+    const assignments = assignLineupSide([
+      player("keeper", 40, ["gk"]),
+      player("forward", 99, ["fwd"]),
+      player("defender", 80, ["def"]),
+    ], "b");
+
+    expect(assignments.every((row) => row.team === "b")).toBe(true);
+    expect(assignments.find((row) => row.playerId === "keeper")?.slot.position).toBe("gk");
+    expect(new Set(assignments.map((row) => `${row.slot.position}:${row.slot.ordinal}`)).size)
+      .toBe(assignments.length);
+  });
+
+  it("finds the owner-reported seven-a-side optimum instead of stranding Jonah up front", () => {
+    const assignments = assignLineupSide([
+      player("Danny", 80, ["fwd"]),
+      player("Theo", 80, ["mid", "fwd"]),
+      player("Marcus", 80, ["mid"]),
+      player("Jonah", 80, ["def", "mid"]),
+      player("Sam", 80, ["def"]),
+      player("Andre", 80, ["def"]),
+      player("Ellis", 80, ["gk"]),
+    ], "a");
+    const positions = Object.fromEntries(assignments.map((row) => [row.playerId, row.slot.position]));
+
+    expect(positions).toEqual({
+      Andre: "def",
+      Danny: "fwd",
+      Ellis: "gk",
+      Jonah: "mid",
+      Marcus: "mid",
+      Sam: "def",
+      Theo: "fwd",
+    });
+  });
+
+  it("places a small set of exact specialists at zero displacement", () => {
+    const assignments = assignLineupSide([
+      player("forward", 80, ["fwd"]),
+      player("keeper", 80, ["gk"]),
+      player("midfielder", 80, ["mid"]),
+      player("defender", 80, ["def"]),
+    ], "b");
+
+    expect(Object.fromEntries(assignments.map((row) => [row.playerId, row.slot.position]))).toEqual({
+      defender: "def",
+      forward: "fwd",
+      keeper: "gk",
+      midfielder: "mid",
+    });
+  });
+
+  it("breaks an all-neutral tie by player id and canonical slot order", () => {
+    const candidates = [player("charlie", 80), player("alpha", 80), player("bravo", 80)];
+    const forward = assignLineupSide(candidates, "a");
+    const reversed = assignLineupSide([...candidates].reverse(), "a");
+
+    expect(forward).toEqual(reversed);
+    expect(forward).toEqual([
+      { playerId: "alpha", team: "a", slot: { position: "gk", ordinal: 1 } },
+      { playerId: "bravo", team: "a", slot: { position: "def", ordinal: 1 } },
+      { playerId: "charlie", team: "a", slot: { position: "mid", ordinal: 1 } },
+    ]);
+  });
+});
+
+// Large rosters take about a second alone and several under full-suite load; they assert correctness, not speed.
+describe("ordinary match reachability at the existing create contract", { timeout: 30_000 }, () => {
+  it("can generate a 34-player ordinary lineup when maxPlayers permits 40", () => {
+    const roster = Array.from({ length: 34 }, (_, index) =>
+      player(`ordinary-${index.toString().padStart(2, "0")}`, 80, index % 4 === 0 ? ["gk"] : []));
+    const assignments = balanceLineup(roster);
+    expect(assignments).toHaveLength(roster.length);
+    expect(new Set(assignments.map(row => row.playerId)).size).toBe(roster.length);
+    expect(Math.abs(assignments.filter(row => row.team === "a").length -
+      assignments.filter(row => row.team === "b").length)).toBeLessThanOrEqual(1);
+  });
+
+  it("generates the contract's 40-player ordinary maximum without dropping a slot", () => {
+    const roster = Array.from({ length: 40 }, (_, index) =>
+      player(`maximum-${index.toString().padStart(2, "0")}`, 60 + index % 30,
+        index % 7 === 0 ? ["gk"] : index % 3 === 0 ? ["def", "mid"] : ["fwd"]));
+    const assignments = balanceLineup(roster);
+    expect(assignments).toHaveLength(40);
+    expect(new Set(assignments.map(row => row.playerId)).size).toBe(40);
+    expect(assignments.filter(row => row.team === "a")).toHaveLength(20);
+    expect(assignments.filter(row => row.team === "b")).toHaveLength(20);
+    for (const team of ["a", "b"] as const) {
+      const slots = assignments.filter(row => row.team === team).map(row =>
+        `${row.slot.position}:${row.slot.ordinal}`);
+      expect(new Set(slots).size).toBe(20);
+    }
+  });
+});
+
+describe("persisted squad side reachability", () => {
+  it.each(["a", "b"] as const)("can assign 17 confirmed players on the %s chair", team => {
+    const roster = Array.from({ length: 17 }, (_, index) =>
+      player(`${team}-member-${index.toString().padStart(2, "0")}`, 80, index === 0 ? ["gk"] : []));
+    const assignments = assignLineupSide(roster, team);
+    expect(assignments).toHaveLength(17);
+    expect(assignments.every(row => row.team === team)).toBe(true);
+  });
+});
 
 function player(playerId: string, rating: number, positions: LineupCandidate["positions"] = []): LineupCandidate {
   return { playerId, rating, positions };
@@ -455,5 +562,27 @@ describe("lineup marker geometry", () => {
     ];
     // Alone on b/mid despite two other markers present, so it takes the centre.
     expect(lineupMarkerCoordinates(marker("mine", "b", "mid", 1), peers).xPercent).toBe(50);
+  });
+});
+
+/** Owner, 2026-09-15: on the demo hero a def/mid player stood in attack while a mid/fwd player sat in midfield. */
+describe("unlisted positions lose to listed ones", () => {
+  /**
+   * Codex OG's P1: with names as ids, "jonah" sorted before "theo" and the tie-break alone produced the
+   * right answer, so the old cost passed too. Both id orders must give the same placement.
+   */
+  it.each([
+    { theo: "a-theo", jonah: "z-jonah" },
+    { theo: "z-theo", jonah: "a-jonah" },
+  ])("puts the def/mid player in midfield and the mid/fwd player up front ($theo, $jonah)", ({ theo, jonah }) => {
+    const candidate = (playerId: string, positions: ("gk" | "def" | "mid" | "fwd")[]) => ({ playerId, rating: 80, positions });
+    const slotted = assignLineupSide([
+      candidate("m-danny", ["fwd"]), candidate(theo, ["mid", "fwd"]), candidate("m-marcus", ["mid"]),
+      candidate(jonah, ["def", "mid"]), candidate("m-sam", ["def"]), candidate("m-andre", ["def"]), candidate("m-ellis", ["gk"]),
+    ], "a");
+    const at = (id: string) => slotted.find((row) => row.playerId === id)?.slot.position;
+    expect(at(jonah)).toBe("mid");
+    expect(at(theo)).toBe("fwd");
+    expect(at("m-ellis")).toBe("gk");
   });
 });

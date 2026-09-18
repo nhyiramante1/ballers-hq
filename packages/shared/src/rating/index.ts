@@ -21,7 +21,56 @@ export type MatchRatingAggregate = {
 export type RatingParticipant = {
   userId: string | null;
   checkedInAt: Date | string | null;
+  /** Persisted side on this match, not current squad membership. */
+  squadId?: string | null;
 };
+
+export type RatingMatchContext = {
+  windowOpen: boolean;
+  blocked: boolean;
+  /** Absent/null away means an ordinary match, where persisted sides do not gate rating. */
+  homeSquadId?: string | null;
+  awaySquadId?: string | null;
+  /** The receiving player's private preference; absence is the safe opted-out default. */
+  rateeAllowsCrossSquadRatings?: boolean;
+};
+
+type RatingSideRelationship = "ordinary" | "same" | "cross" | "invalid";
+
+function ratingSideRelationship(
+  rater: RatingParticipant,
+  ratee: RatingParticipant,
+  match: RatingMatchContext,
+): RatingSideRelationship {
+  const awaySquadId = match.awaySquadId ?? null;
+  if (awaySquadId === null) return "ordinary";
+  const homeSquadId = match.homeSquadId ?? null;
+  const raterSquadId = rater.squadId ?? null;
+  const rateeSquadId = ratee.squadId ?? null;
+  if (
+    homeSquadId === null ||
+    raterSquadId === null ||
+    rateeSquadId === null ||
+    ![homeSquadId, awaySquadId].includes(raterSquadId) ||
+    ![homeSquadId, awaySquadId].includes(rateeSquadId)
+  ) return "invalid";
+  return raterSquadId === rateeSquadId ? "same" : "cross";
+}
+
+function participantsMayRate(
+  rater: RatingParticipant | null | undefined,
+  ratee: RatingParticipant | null | undefined,
+  windowOpen: boolean,
+): rater is RatingParticipant {
+  return Boolean(
+    rater?.userId &&
+    ratee?.userId &&
+    windowOpen &&
+    rater.checkedInAt !== null &&
+    ratee.checkedInAt !== null &&
+    rater.userId !== ratee.userId,
+  );
+}
 
 /**
  * One rating eligibility boundary shared by the HTTP service and the in-memory review API.
@@ -33,14 +82,30 @@ export type RatingParticipant = {
 export function canRate(
   rater: RatingParticipant | null | undefined,
   ratee: RatingParticipant | null | undefined,
-  match: { windowOpen: boolean; blocked: boolean },
+  match: RatingMatchContext,
 ): boolean {
-  if (!rater?.userId || !ratee?.userId) return false;
-  return match.windowOpen &&
+  if (!participantsMayRate(rater, ratee, match.windowOpen) || !ratee || match.blocked) return false;
+  const relationship = ratingSideRelationship(rater, ratee, match);
+  return relationship === "ordinary" ||
+    relationship === "same" ||
+    (relationship === "cross" && match.rateeAllowsCrossSquadRatings === true);
+}
+
+/**
+ * Viewer-safe candidate projection. Same-side rows remain visible despite a block so an incoming
+ * block cannot be inferred; opponents require both opt-in and no block before they are offered.
+ */
+export function showAsRatingCandidateToViewer(
+  viewer: RatingParticipant | null | undefined,
+  candidate: RatingParticipant | null | undefined,
+  match: RatingMatchContext,
+): boolean {
+  if (!participantsMayRate(viewer, candidate, match.windowOpen) || !candidate) return false;
+  const relationship = ratingSideRelationship(viewer, candidate, match);
+  if (relationship === "ordinary" || relationship === "same") return true;
+  return relationship === "cross" &&
     !match.blocked &&
-    rater.checkedInAt !== null &&
-    ratee.checkedInAt !== null &&
-    rater.userId !== ratee.userId;
+    match.rateeAllowsCrossSquadRatings === true;
 }
 
 /** 20. The integer number of legal steps in one star, so rounding never multiplies 0.05 back. */

@@ -8,6 +8,8 @@ import { StatusPill } from '@/components/ui/status-pill';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { ratingMark } from '@/view-models/rating';
+import { SquadCrestMark } from '@/components/squad/squad-crest';
+import { matchTitle, venueNeedsSaying } from '@/view-models/match-title';
 
 /**
  * The demoted sibling of MatchCard for a dominant-hero home screen: one line of
@@ -25,7 +27,7 @@ export function MatchRowCompact({ match, onPress }: { match: MatchDetail; onPres
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Open ${match.squad.name} match at ${match.venue.name}${
+      accessibilityLabel={`Open ${matchTitle(match)} match at ${match.venue.name}${
         mark === 'rated' ? ', rated' : mark === 'unrated' ? ', not rated yet' : ''
       }`}
       onPress={onPress}
@@ -34,8 +36,31 @@ export function MatchRowCompact({ match, onPress }: { match: MatchDetail; onPres
         { backgroundColor: theme.backgroundElement, borderColor: theme.border },
         pressed && styles.pressed,
       ]}>
+      {/*
+        **Owner review 3: crests on the upcoming rows, squad-vs-squad and home-only alike.**
+
+        **The crest alone, with no name beside it.** The first pass reached for `SquadSide`, which
+        draws crest *and* name, so a squad match read "Riverside FC · Riverside FC vs Knollcrest
+        United" — the same label twice, in the one place on the screen with no width to spare. The
+        row's own title already names both squads; this only has to say *which badge*.
+      */}
+      {/*
+        **Both crests for a squad match — walk-through, 2026-09-15.** Only the home crest showed, so a
+        challenge looked like a home-only match with a long title. The away crest overlaps the home
+        one, and the title may take two lines: "Knollcrest United vs…" hid the opponent it names.
+      */}
+      {match.awaySquad ? (
+        <View style={styles.crests}>
+          <SquadCrestMark name={match.squad.name} crest={match.squad.crest} size={20} />
+          <View style={styles.awayCrest}>
+            <SquadCrestMark name={match.awaySquad.name} crest={match.awaySquad.crest} size={20} />
+          </View>
+        </View>
+      ) : (
+        <SquadCrestMark name={match.squad.name} crest={match.squad.crest} size={20} />
+      )}
       <View style={styles.copy}>
-        <ThemedText numberOfLines={1}>{match.venue.name}</ThemedText>
+        <ThemedText numberOfLines={match.awaySquad ? 2 : 1}>{matchTitle(match)}</ThemedText>
         {/*
           **The squad, which the contract has been carrying for this the whole time.**
           `squadRefSchema`'s own docblock states the requirement — *"every card identifies its
@@ -48,7 +73,7 @@ export function MatchRowCompact({ match, onPress }: { match: MatchDetail; onPres
           it separates the rows that the time alone does not.
         */}
         <ThemedText type="caption" themeColor="textSecondary" numberOfLines={1}>
-          {match.squad.name} · {kickoffLabel(match.kickoffAt, match.squad.timezone)} · {match.counts.confirmed} confirmed
+          {venueNeedsSaying(match) ? match.venue.name : match.squad.name} · {kickoffLabel(match.kickoffAt, match.squad.timezone)} · {match.counts.confirmed} confirmed
         </ThemedText>
       </View>
       <View style={styles.marks}>
@@ -92,6 +117,8 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.compact,
   },
   copy: { flex: 1, gap: 2 },
+  crests: { width: 30, height: 32 },
+  awayCrest: { position: 'absolute', left: 10, top: 12 },
   // Stacked rather than side by side: two pills in a row on a narrow phone push the
   // venue name into an ellipsis, and the name is what the reader scans for.
   marks: { alignItems: 'flex-end', gap: Spacing.half },

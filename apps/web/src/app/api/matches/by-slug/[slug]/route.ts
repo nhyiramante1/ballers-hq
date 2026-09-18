@@ -1,6 +1,6 @@
 import { getDb } from "@campus-ball/db";
 import { matchDetailSchema } from "@campus-ball/shared";
-import { apiResponse, requireUserId } from "@/server/http";
+import { apiResponse, parseId, requireUserId } from "@/server/http";
 import { createMatchService } from "@/server/match/service";
 
 /**
@@ -22,6 +22,8 @@ export async function GET(
     const userId = await requireUserId(request);
     const { slug } = await params;
     const db = getDb();
-    return matchDetailSchema.parse(await createMatchService(db).getBySlug(slug, userId));
+    const side = new URL(request.url).searchParams.get("sideSquadId");
+    const service = createMatchService(db);
+    return matchDetailSchema.parse(await (side === null ? service.getBySlug(slug, userId) : service.getBySlug(slug, userId, parseId(side))));
   });
 }

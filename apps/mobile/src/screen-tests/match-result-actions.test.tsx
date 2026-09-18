@@ -1,0 +1,170 @@
+/**
+ * The result actions are proved on the composed match screen for both chairs. The screen consumes
+ * server-stated capabilities; changing viewer identity alone must not invent an action.
+ */
+import type { MatchDetail, MatchResult } from '@campus-ball/shared';
+import { createMockApi, createReviewFixtureState, FIXTURE_ANCHOR } from '@campus-ball/shared/mock';
+import { describe, expect, it, vi } from 'vitest';
+
+const seams = vi.hoisted(() => ({
+  buttons: [] as Record<string, unknown>[],
+  match: null as unknown,
+  report: vi.fn(),
+  dispute: vi.fn(),
+  withdraw: vi.fn(),
+}));
+const { passThrough, nothing } = vi.hoisted(() => ({
+  passThrough: ({ children }: { children?: unknown }) => children ?? null,
+  nothing: () => null,
+}));
+
+vi.mock('expo-image', () => ({ Image: nothing }));
+vi.mock('expo-symbols', () => ({ SymbolView: nothing }));
+vi.mock('expo-router', () => ({
+  router: { push: vi.fn(), replace: vi.fn(), back: vi.fn() },
+  useLocalSearchParams: () => ({ id: 'match' }),
+  useFocusEffect: vi.fn(),
+}));
+vi.mock('@/components/ui/screen', () => ({ Screen: passThrough }));
+vi.mock('@/components/ui/section', () => ({ Section: passThrough }));
+vi.mock('@/components/themed-text', () => ({ ThemedText: passThrough }));
+vi.mock('@/components/ui/action-button', () => ({
+  ActionButton: (props: Record<string, unknown>) => { seams.buttons.push(props); return null; },
+}));
+vi.mock('@/components/match/add-player-control', () => ({ AddPlayerControl: nothing }));
+vi.mock('@/components/lineup/angled-formation-pitch', () => ({ AngledFormationPitch: nothing }));
+vi.mock('@/components/lineup/formation-pitch', () => ({ FormationPitch: nothing }));
+vi.mock('@/components/match/match-lock-progress', () => ({ MatchLockProgress: nothing }));
+vi.mock('@/components/match/attendance-row', () => ({ AttendanceRow: nothing }));
+vi.mock('@/components/match/roster-row', () => ({ RosterRow: nothing }));
+vi.mock('@/components/match/rsvp-control', () => ({ RsvpControl: nothing }));
+vi.mock('@/components/match/share-match-button', () => ({ ShareMatchButton: nothing }));
+vi.mock('@/components/ui/back-button', () => ({ BackButton: nothing }));
+vi.mock('@/components/ui/status-pill', () => ({ StatusPill: nothing }));
+vi.mock('@/components/match/matchup-strip', () => ({ MatchupStrip: nothing }));
+vi.mock('@/components/match/role-row', () => ({ RoleRow: nothing, roleClaimantAvatarUrl: () => null }));
+vi.mock('@/hooks/use-theme', async () => {
+  const { Colors } = await import('@/constants/theme');
+  return { useTheme: () => Colors.dark };
+});
+vi.mock('@/hooks/use-blocked-ids', () => ({ useBlockedIds: () => ({ state: 'known', ids: new Set() }) }));
+vi.mock('@/hooks/use-match-api', () => ({ useMatchApi: () => ({ listSquadMembers: vi.fn() }) }));
+vi.mock('@/hooks/use-match', () => ({
+  useMatch: () => new Proxy({
+    match: seams.match,
+    viewerId: null,
+    loading: false,
+    pending: false,
+    error: null,
+    reportMatchResult: seams.report,
+    disputeMatchResult: seams.dispute,
+    withdrawMatchResultDispute: seams.withdraw,
+  }, { get: (target, key) => (key in target ? target[key as keyof typeof target] : key === 'then' ? undefined : vi.fn()) }),
+}));
+
+import { renderStaticScreen } from '@/test-support/screen-render';
+const MatchScreen = (await import('@/app/match/[id]')).default;
+
+async function baseMatch(): Promise<MatchDetail> {
+  const state = createReviewFixtureState(FIXTURE_ANCHOR);
+  return createMockApi(state).getMatchBySlug('review-squad-upcoming');
+}
+
+function withResult(match: MatchDetail, result: MatchResult, capabilities: Partial<MatchDetail['viewer']>) {
+  return {
+    ...match,
+    status: 'completed',
+    result,
+    viewer: {
+      ...match.viewer,
+      canReportResult: false,
+      canCorrectResult: false,
+      canDisputeResult: false,
+      canWithdrawResultDispute: false,
+      ...capabilities,
+    },
+  } as MatchDetail;
+}
+
+function render(match: MatchDetail) {
+  seams.match = match;
+  seams.buttons.length = 0;
+  seams.report.mockClear();
+  seams.dispute.mockClear();
+  seams.withdraw.mockClear();
+  const markup = renderStaticScreen(MatchScreen, { api: createMockApi(), params: { id: match.id } });
+  const button = (label: string) => seams.buttons.find((candidate) => candidate.label === label);
+  return { markup, button };
+}
+
+const report = (status: MatchResult['status'], revision: number): MatchResult => ({
+  status,
+  reportClosesAt: '2026-09-17T11:30:00.000Z',
+  revision,
+  outcome: 'home_win',
+  homeScore: 2,
+  awayScore: 1,
+  reportedAt: '2026-09-14T12:00:00.000Z',
+  challengeClosesAt: '2026-09-17T12:00:00.000Z',
+});
+
+describe('CV-187 result actions on the real match screen', () => {
+  it('gives the home chair the first report and correction using the rendered revision', async () => {
+    const base = await baseMatch();
+    const unreported = { ...report('unreported', 0), outcome: null, homeScore: null, awayScore: null,
+      reportedAt: null, challengeClosesAt: null };
+    const first = render(withResult(base, unreported, { canReportResult: true }));
+    (first.button('Report result')?.onPress as () => void)();
+    // Owner, 2026-09-15: reporting starts from the scoreboard; outcome-only is the secondary path.
+    expect(seams.report).toHaveBeenCalledWith({ kind: 'score', expectedRevision: 0, homeScore: 0, awayScore: 0 });
+    expect(first.markup).toContain('Only know who won?');
+    expect(first.button('Dispute this result')).toBeUndefined();
+
+    const corrected = render(withResult(base, report('pending', 4), { canCorrectResult: true }));
+    (corrected.button('Save corrected result')?.onPress as () => void)();
+    expect(seams.report).toHaveBeenCalledWith({
+      kind: 'score', expectedRevision: 4, homeScore: 2, awayScore: 1,
+    });
+    expect(corrected.button('Dispute this result')).toBeUndefined();
+
+    const liveDispute = render(withResult(base, { ...report('disputed', 5), disputeWindowOpen: true },
+      { canCorrectResult: true }));
+    expect(liveDispute.markup).toContain(`${base.awaySquad?.name} disputed this result`);
+    expect(liveDispute.markup).toContain('will not count unless they withdraw by');
+    expect(liveDispute.button('Withdraw result dispute')).toBeUndefined();
+    const closedDispute = render(withResult(base, { ...report('disputed', 5), disputeWindowOpen: false }, {}));
+    expect(closedDispute.markup).toContain('does not count in either record');
+  });
+
+  it('gives the away chair dispute then withdrawal, and states pending/disputed/final outcomes', async () => {
+    const base = await baseMatch();
+    const pending = render(withResult(base, report('pending', 2), { canDisputeResult: true }));
+    expect(pending.markup).toContain(`${base.awaySquad?.name} can dispute until`);
+    expect(pending.markup).toContain('does not count yet');
+    (pending.button('Dispute this result')?.onPress as () => void)();
+    expect(seams.dispute).toHaveBeenCalledWith({ expectedRevision: 2 });
+    expect(pending.button('Save corrected result')).toBeUndefined();
+
+    const disputed = render(withResult(base, { ...report('disputed', 3), disputeWindowOpen: true },
+      { canWithdrawResultDispute: true }));
+    expect(disputed.markup).toContain(`${base.awaySquad?.name} disputed this result`);
+    expect(disputed.markup).toContain('will not count unless they withdraw by');
+    (disputed.button('Withdraw result dispute')?.onPress as () => void)();
+    expect(seams.withdraw).toHaveBeenCalledWith({ expectedRevision: 3 });
+
+    const final = render(withResult(base, report('final', 5), {}));
+    expect(final.markup).toContain('This result is final');
+    expect(final.button('Dispute this result')).toBeUndefined();
+    expect(final.button('Withdraw result dispute')).toBeUndefined();
+
+    const headToHead = render({ ...base, headToHead: {
+      opponent: base.squad, wins: 2, draws: 1, losses: 3,
+      disputesRaisedBySubject: 0, disputesRaisedByOpponent: 1,
+      unreportedBySubject: 0, unreportedByOpponent: 0,
+    } });
+    // Owner walk-through, 2026-09-15: labelled figures instead of "2-1-3 · Wins · Draws · Losses".
+    expect(headToHead.markup).toContain('Your record against');
+    expect(headToHead.markup).toContain('WINS');
+    expect(headToHead.markup).toContain('LOSSES');
+  });
+});

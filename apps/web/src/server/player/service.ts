@@ -183,6 +183,7 @@ type ProfilePatch = {
   positions?: Position[];
   jerseyNo?: number | null;
   matchNotificationsEnabled?: boolean;
+  allowCrossSquadRatings?: boolean;
   visibility?: ProfileVisibility;
   onboardingVersion?: UpdateProfileInput["onboardingVersion"];
 };
@@ -227,6 +228,9 @@ export function profilePatch(input: UpdateProfileInput): ProfilePatch {
   if (input.jerseyNo !== undefined) patch.jerseyNo = input.jerseyNo;
   if (input.matchNotificationsEnabled !== undefined) {
     patch.matchNotificationsEnabled = input.matchNotificationsEnabled;
+  }
+  if (input.allowCrossSquadRatings !== undefined) {
+    patch.allowCrossSquadRatings = input.allowCrossSquadRatings;
   }
   if (input.visibility !== undefined) patch.visibility = input.visibility;
   if (input.onboardingVersion !== undefined) {
@@ -274,8 +278,11 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
         service.get(playerId, playerId),
         db.select({
           notificationsEnabled: profiles.matchNotificationsEnabled,
+          allowCrossSquadRatings: profiles.allowCrossSquadRatings,
           onboardingVersion: profiles.onboardingVersion,
           visibility: profiles.visibility,
+          lineupViewMode: profiles.lineupViewMode,
+          lineupViewRevision: profiles.lineupViewRevision,
         })
           .from(profiles)
           .where(eq(profiles.userId, playerId)),
@@ -285,17 +292,21 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
       return {
         ...summary,
         matchNotificationsEnabled: row.notificationsEnabled,
+        lineupViewMode: row.lineupViewMode,
+        lineupViewRevision: row.lineupViewRevision,
+        supportsSquadMatchSettings: true,
+        allowCrossSquadRatings: row.allowCrossSquadRatings,
         onboardingVersion: row.onboardingVersion,
         visibility: row.visibility,
       };
     },
 
     /**
-     * **No transaction, deliberately.** This is one `UPDATE` against one row, which Postgres
-     * makes atomic on its own; wrapping it would be ceremony that reads as though something
-     * here needed isolation. The read that follows is a second statement and can in principle
-     * see a later write — which is correct rather than a race, because what a person wants
-     * back is the profile as it now stands, not the one their own write produced.
+     * Ordinary profile fields remain one atomic `UPDATE`. Consent changes instead lock the
+     * profile row in a transaction so a concurrent rating submission cannot observe a stale
+     * choice after it has acquired the same participant locks. The read that follows can in
+     * principle see a later write — which is correct, because the caller wants the profile as
+     * it now stands rather than a snapshot of only its own write.
      *
      * **A missing row is refused rather than inserted.** CB-9 made profile creation atomic
      * with user creation precisely so that a user without a profile cannot exist; upserting
@@ -323,6 +334,23 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
           .from(profiles)
           .where(eq(profiles.userId, playerId));
         if (!existing) throw new ApiError("not_found", "Player not found");
+      } else if (input.allowCrossSquadRatings !== undefined) {
+        const updatedCount = await db.transaction(async (tx) => {
+          // Rating submission locks this same profile row before its separate consent read. The
+          // conflicting row locks serialize consent withdrawal with both initial and corrected taps.
+          const [locked] = await tx.select({ userId: profiles.userId })
+            .from(profiles)
+            .where(eq(profiles.userId, playerId))
+            .for("update");
+          if (!locked) return 0;
+          const updated = await tx
+            .update(profiles)
+            .set({ ...patch, updatedAt: new Date() })
+            .where(eq(profiles.userId, playerId))
+            .returning({ userId: profiles.userId });
+          return updated.length;
+        });
+        if (updatedCount !== 1) throw new ApiError("not_found", "Player not found");
       } else {
         const updated = await db
           .update(profiles)

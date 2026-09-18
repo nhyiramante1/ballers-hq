@@ -42,11 +42,27 @@ describe('FormationPitch editing layers', () => {
       players: [], viewerId: null, generated: false, editing: true,
     }) as ReactElement<{ children: ReactElement[] }>;
 
-    // Turf + markings while editing; turf + markings + the "not ready" copy when pending. Both
-    // counts gained one on 2026-08-26 when the flat green rectangle became a grass image — the
-    // difference between them is what this asserts, and that is unchanged.
-    expect(Children.toArray(editing.props.children)).toHaveLength(2);
-    expect(Children.toArray(pending.props.children)).toHaveLength(3);
+    /*
+      **The difference is the assertion**, and it is stated as one rather than as two totals.
+      The totals have moved twice for reasons that had nothing to do with this rule — a flat green
+      rectangle became a grass image in 2026-08-26, and turf and markings became a single tilting
+      surface in 2026-09-14 — and each time a true statement failed. What is actually being claimed
+      is that a pending pitch carries exactly one extra layer, the "not ready" copy.
+    */
+    const editingLayers = Children.toArray(editing.props.children).length;
+    const pendingLayers = Children.toArray(pending.props.children).length;
+    expect(pendingLayers - editingLayers).toBe(1);
+    expect(editingLayers).toBeGreaterThan(0);
+
+    /*
+      **And the extra layer has to say something.** The relative assertion above survives replacing
+      the pending message with an empty `View` — Codex Third replayed exactly that and it passed
+      4/4. A layer count cannot tell a message from a blank box, so the words are asserted too.
+    */
+    const pendingText = JSON.stringify(pending, (key, value) => (key === '_owner' ? undefined : value));
+    const editingText = JSON.stringify(editing, (key, value) => (key === '_owner' ? undefined : value));
+    expect(pendingText).toContain('Lineup not ready');
+    expect(editingText).not.toContain('Lineup not ready');
   });
 
   it('keeps tactical-zone hit targets behind directly interactive player markers', () => {
@@ -78,7 +94,11 @@ describe('FormationPitch editing layers', () => {
       overlay,
       playerInteraction: () => interaction,
     }) as ReactElement<{ children: ReactElement[] }>;
-    const children = Children.toArray(output.props.children) as ReactElement<{
+    // Surface, overlay and markers share one stage so the angled pitch and its markers agree.
+    const stage = (Children.toArray(output.props.children) as ReactElement<{ children: ReactElement[] }>[])
+      .find((child) => Children.toArray(child.props.children).some((inner) =>
+        (inner as ReactElement<{ testID?: string }>).props?.testID === 'zone-overlay'));
+    const children = Children.toArray(stage?.props.children) as ReactElement<{
       testID?: string;
       player?: MatchPlayer;
       interaction?: PlayerMarkerInteraction;

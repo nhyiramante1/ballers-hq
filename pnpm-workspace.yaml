@@ -14,3 +14,6 @@ allowBuilds:
   unrs-resolver: true
   # Next's optional image-optimisation binary; we don't serve optimised images
   sharp: false
+  # The disposable concurrency lane needs the packaged PostgreSQL symlinks hydrated.
+  '@embedded-postgres/windows-x64': true
+  '@embedded-postgres/linux-x64': true

@@ -1,5 +1,5 @@
 import type { MatchDetail, MyProfile, PlayerSummary, UserBlock } from '@campus-ball/shared/contract';
-import { createMockApi } from '@campus-ball/shared/mock';
+import { createMockApi, createReviewFixtureState } from '@campus-ball/shared/mock';
 import { describe, expect, it, vi } from 'vitest';
 
 const checkInSeams = vi.hoisted(() => ({
@@ -16,7 +16,7 @@ const ratingSeams = vi.hoisted(() => ({
 }));
 
 const actionSeams = vi.hoisted(() => ({
-  buttons: [] as { label: string; onPress?: (event: unknown) => void }[],
+  buttons: [] as { label: string; checked?: boolean | 'mixed'; tone?: string; onPress?: (event: unknown) => void }[],
 }));
 
 type BlockedPlayersSectionProps = {
@@ -122,6 +122,8 @@ vi.mock('@/components/ui/action-button', async (importOriginal) => {
     ActionButton: (props: Parameters<typeof actual.ActionButton>[0]) => {
       actionSeams.buttons.push({
         label: props.label,
+        checked: props.accessibilityState?.checked,
+        tone: props.tone,
         onPress: props.onPress as ((event: unknown) => void) | undefined,
       });
       return actual.ActionButton(props);
@@ -170,7 +172,9 @@ import AccountScreen from '@/app/account';
 import CheckInScreen from '@/app/check-in/[id]';
 import MatchDetailScreen from '@/app/match/[id]';
 import PlayerProfileScreen from '@/app/player/[id]';
+import RateMatchScreen from '@/app/rate/[id]';
 import RatingsReceivedScreen from '@/app/ratings-received/[id]';
+import { MatchCard } from '@/components/ui/match-card';
 import { renderStaticScreen, staticRouter, USE_INITIAL_SCREEN_STATE } from '@/test-support/screen-render';
 
 const api = createMockApi();
@@ -191,6 +195,10 @@ const player = {
   positions: [],
   shirtNumber: null,
   matchNotificationsEnabled: true,
+  allowCrossSquadRatings: false,
+  supportsSquadMatchSettings: true,
+  lineupViewMode: 'both',
+  lineupViewRevision: 7,
   visibility: 'public',
 } as unknown as MyProfile & PlayerSummary;
 
@@ -218,8 +226,17 @@ describe('mobile screen composition', () => {
   it('passes loaded blocks and removes only the row whose working unblock action succeeds', async () => {
     blockedPlayerSeams.props = null;
     screenStateSeams.updates = [];
+    actionSeams.buttons = [];
     const unblockUser = vi.fn(async (_userId: string): Promise<void> => {});
-    const accountApi = Object.assign(Object.create(api) as typeof api, { unblockUser });
+    const updateAccountLineupView = vi.fn(async () => ({
+      ...player,
+      lineupViewMode: 'ours' as const,
+      lineupViewRevision: 8,
+    }));
+    const accountApi = Object.assign(Object.create(api) as typeof api, {
+      unblockUser,
+      updateAccountLineupView,
+    });
     const markup = renderStaticScreen(AccountScreen, {
       api: accountApi,
       pathname: '/account',
@@ -228,11 +245,13 @@ describe('mobile screen composition', () => {
         false,
         initial,
         initial,
-        null,
         initial,
-        initial,
-        initial,
-        initial,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
         [block],
         false,
         null,
@@ -241,6 +260,21 @@ describe('mobile screen composition', () => {
     });
 
     expect(markup).toContain('BLOCKED_PLAYERS_SECTION');
+    expect(markup).toContain('CROSS-SQUAD RATINGS');
+    expect(markup).toContain('Opponents&#x27; ratings count toward your player rating');
+    expect(markup).toContain('When both squads share lineups');
+    expect(actionSeams.buttons).toEqual(expect.arrayContaining([
+      // Owner, 2026-09-15: the selected default is the green box (primary), not a check mark.
+      expect.objectContaining({ label: 'Both squads', checked: true, tone: 'primary' }),
+      expect.objectContaining({ label: 'Only ours', checked: false, tone: 'secondary' }),
+    ]));
+    actionSeams.buttons.find((button) => button.label === 'Only ours')?.onPress?.(undefined);
+    await vi.waitFor(() => {
+      expect(updateAccountLineupView).toHaveBeenCalledWith({
+        mode: 'ours',
+        expectedPreferenceRevision: 7,
+      });
+    });
     const blockedPlayersProps = requireBlockedPlayerProps();
     expect(blockedPlayersProps.blocks).toEqual([block]);
 
@@ -336,6 +370,96 @@ describe('mobile screen composition', () => {
     expect(markup).toContain('Scores stay anonymous. This list does not show who gave which rating.');
     expect(ratingSeams.inputs).toHaveLength(1);
     expect(ratingSeams.inputs[0]).toBe(ratingReceived);
+  });
+
+  it('renders the seeded off-app opponent on both its demo card and match screen', async () => {
+    const state = createReviewFixtureState(new Date('2030-03-01T12:00:00.000Z'));
+    const reviewApi = createMockApi(state);
+    const seeded = state.matches.find((row) => row.slug === 'review-off-app-upcoming')!;
+    const match = await reviewApi.getMatch(seeded.id);
+    const MatchCardProbe = () => <MatchCard match={match} />;
+
+    const card = renderStaticScreen(MatchCardProbe, { api: reviewApi });
+    expect(card).toContain('Eastside Rovers');
+    expect(card).toContain('Not on the app');
+
+    const idle = () => {};
+    const matchHook = {
+      match,
+      viewerId: state.currentUserId,
+      loading: false,
+      pending: false,
+      error: null,
+      refresh: idle,
+      setRsvp: idle,
+      transferHost: idle,
+      generateLineup: idle,
+      claimRole: idle,
+      releaseRole: idle,
+      cancelMatch: idle,
+      approveGuest: idle,
+      rejectGuest: idle,
+      addPlayer: idle,
+      removePlayer: idle,
+      vouchForPlayer: idle,
+    };
+    const screen = renderStaticScreen(MatchDetailScreen, {
+      api: reviewApi,
+      params: { id: match.id },
+      pathname: `/match/${match.id}`,
+      values: { matchHook },
+    });
+    expect(screen).toContain('Eastside Rovers');
+    expect(screen).toContain('on Calvin Ballers, so there');
+    expect(screen).toContain('no Eastside Rovers lineup on the app');
+    expect(screen).toContain('Regenerate our lineup');
+    expect(screen).not.toContain('Regenerate balanced lineup');
+
+    const nobodyConfirmed = {
+      ...match,
+      players: match.players.map((row) => ({ ...row, rsvp: 'out' as const })),
+      lineup: { ...match.lineup, generatedAt: null, revision: 0 },
+    };
+    const waiting = renderStaticScreen(MatchDetailScreen, {
+      api: reviewApi,
+      params: { id: match.id },
+      pathname: `/match/${match.id}`,
+      values: { matchHook: { ...matchHook, match: nobodyConfirmed } },
+    });
+    expect(waiting).toContain('Nobody from your squad is in yet');
+    expect(waiting).not.toContain('Automatic · Place our side');
+  });
+
+  it('shows the demo opponent rating group and explains its absence without exposing an individual opt-out', async () => {
+    const state = createReviewFixtureState(new Date('2030-03-01T12:00:00.000Z'));
+    const reviewApi = createMockApi(state);
+    const match = state.matches.find((row) => row.slug === 'review-squad-completed')!;
+    const detail = await reviewApi.getMatch(match.id);
+    const opponent = detail.players.find((player) =>
+      player.squadId === detail.awaySquad?.id && player.showAsRatingCandidateToViewer === true)!;
+    const render = (loaded: MatchDetail) => renderStaticScreen(RateMatchScreen, {
+      api: reviewApi,
+      params: { id: loaded.id },
+      pathname: `/rate/${loaded.id}`,
+      state: [loaded, state.currentUserId, {}, null, {}, null, false],
+    });
+
+    const offered = render(detail);
+    expect(offered).toContain('Northgate Athletic');
+    expect(offered).toContain(opponent.displayName);
+    expect(offered).not.toContain('players appear here if they allow cross-squad ratings.');
+
+    const privateOpponent = {
+      ...detail,
+      players: detail.players.map((player) => player.squadId === detail.awaySquad?.id
+        ? { ...player, showAsRatingCandidateToViewer: false }
+        : player),
+    };
+    const withheld = render(privateOpponent);
+    expect(withheld).toContain(
+      'Northgate Athletic players appear here if they allow cross-squad ratings.',
+    );
+    expect(withheld).not.toContain(opponent.displayName);
   });
 
   it('calls the verification rule from the rendered check-in path', async () => {

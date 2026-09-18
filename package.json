@@ -11,6 +11,7 @@
     "test": "vitest run",
     "test:affected": "vitest run --changed",
     "test:collection": "node scripts/test-collection-parity.mjs",
+    "test:concurrency": "vitest run --project=concurrency",
     "test:db": "vitest run --project=database",
     "test:fast": "vitest run --project=packages-fast --project=mobile-fast --project=web-fast",
     "test:inventory": "node scripts/test-inventory.mjs",

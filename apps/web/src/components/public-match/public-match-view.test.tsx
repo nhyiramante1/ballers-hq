@@ -14,7 +14,7 @@ vi.mock("next/link", () => ({
     <a href={href} {...rest}>{children as never}</a>,
 }));
 
-import { PublicMatchView } from "./public-match-view";
+import { PublicMatchView, publicFinalResultCopy } from "./public-match-view";
 
 describe("PublicMatchView", () => {
   for (const slug of ["friday-fill", "match-on", "need-two"] as const) {
@@ -34,6 +34,27 @@ describe("PublicMatchView", () => {
     const html = renderToStaticMarkup(<PublicMatchView match={match} />);
 
     expect(html).toContain(`href="${publicMatchUrl(match.slug)}"`);
+  });
+
+  it("renders a final result fact and nothing when no public result exists", async () => {
+    const open = await createMockApi().getPublicMatch("match-on");
+    const match = {
+      ...open,
+      guestSquadChoices: [
+        { id: "home", name: "Calvin FC" },
+        { id: "away", name: "Riverside" },
+      ],
+      result: { status: "final" as const, outcome: "home_win" as const, homeScore: 3, awayScore: 2 },
+    };
+
+    expect(publicFinalResultCopy(match)).toBe("Calvin FC 3–2 Riverside");
+    const finalHtml = renderToStaticMarkup(<PublicMatchView match={match} />);
+    expect(finalHtml).toContain("Final result");
+    expect(finalHtml).toContain("Calvin FC 3–2 Riverside");
+
+    const hiddenHtml = renderToStaticMarkup(<PublicMatchView match={{ ...match, result: null }} />);
+    expect(hiddenHtml).not.toContain("Final result");
+    expect(hiddenHtml).not.toContain("Calvin FC 3–2 Riverside");
   });
 
   // CV-92. The custom scheme (`realballers://m/slug`) is what sandboxed in-app browsers

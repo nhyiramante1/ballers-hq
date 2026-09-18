@@ -2,8 +2,11 @@
  * Database schema.
  *
  * FROZEN FILE unless the owner explicitly authorizes a schema pass. Gate 2 moderation
- * tables and migration 0010 were authorized on 2026-08-22; unrelated schema work remains
- * frozen. A workaround here is how the schema quietly forks between two agents.
+ * tables and migration 0010 were authorized on 2026-08-22; the four additive squad-vs-squad
+ * columns were authorized for isolated feature work on 2026-09-11. Unrelated schema work
+ * remains frozen; item-10 settings/provenance/account columns are authorized on the
+ * feature line by the owner dispatch at origin/main 29828c7, disposable PGlite only.
+ * A workaround here is how the schema quietly forks between two agents.
  *
  * Conventions:
  * - All ids are UUIDs, including Better Auth's. Better Auth is configured with
@@ -32,6 +35,7 @@ import { sql } from "drizzle-orm";
 import type {
   Attendance,
   MatchStatus,
+  MatchResultOutcome,
   PlayerSource,
   Position,
   ProfileVisibility,
@@ -136,8 +140,13 @@ export const profiles = pgTable("profiles", {
   jerseyNo: integer("jersey_no"),
   /** One owner-facing switch for every match notification. New accounts opt in by default. */
   matchNotificationsEnabled: boolean("match_notifications_enabled").notNull().default(true),
+  /** Global, private opt-in before an opposing match side may submit a peer rating. */
+  allowCrossSquadRatings: boolean("allow_cross_squad_ratings").notNull().default(false),
   /** Zero until the account completes or deliberately skips the current setup flow. */
   onboardingVersion: integer("onboarding_version").notNull().default(0),
+  /** Private item-10 default; never add it to a public player projection. */
+  lineupViewMode: text("lineup_view_mode").$type<"both" | "ours">().notNull().default("both"),
+  lineupViewRevision: integer("lineup_view_revision").notNull().default(0),
 
   /**
    * Who may see this person beyond the squads they share — `VISIBILITY_BRIEF.md`, stage 2.
@@ -182,7 +191,10 @@ export const profiles = pgTable("profiles", {
   suspensionReason: text("suspension_reason"),
   createdAt,
   updatedAt,
-});
+}, (t) => [
+  check("profiles_lineup_view_mode_valid", sql`${t.lineupViewMode} in ('both', 'ours')`),
+  check("profiles_lineup_view_revision_valid", sql`${t.lineupViewRevision} >= 0`),
+]);
 
 /* ------------------------------------------------------------------ *
  * Venues and matches
@@ -371,6 +383,32 @@ export const matches = pgTable(
     squadId: uuid("squad_id")
       .notNull()
       .references(() => squads.id),
+    /** Invited opponent. Null preserves every ordinary, single-squad match. */
+    awaySquadId: uuid("away_squad_id").references(() => squads.id),
+    /** Off-app display label; nullable and never an away squad identity. */
+    opponentName: text("opponent_name"),
+    /** Optional public heading for an ordinary match; squad matchups keep structural names. */
+    title: text("title"),
+    /** Mutually exclusive invitation decisions; null/null is pending. */
+    awaySquadAcceptedAt: timestamp("away_squad_accepted_at", { withTimezone: true }),
+    awaySquadDeclinedAt: timestamp("away_squad_declined_at", { withTimezone: true }),
+    /** Null pairs preserve the existing combined-threshold/shared-lineup rule. */
+    homeMinPlayers: integer("home_min_players"),
+    awayMinPlayers: integer("away_min_players"),
+    homeSharesLineup: boolean("home_shares_lineup"),
+    awaySharesLineup: boolean("away_shares_lineup"),
+    squadSettingsRevision: integer("squad_settings_revision").notNull().default(0),
+    /** Manual ownership on one side must not freeze the other side's automatic proposal. */
+    homeLineupSource: text("home_lineup_source").$type<"generated" | "manual">(),
+    awayLineupSource: text("away_lineup_source").$type<"generated" | "manual">(),
+    /** CV-187: nullable, revisioned squad-match result; zero/null preserves every old row. */
+    resultOutcome: text("result_outcome").$type<MatchResultOutcome>(),
+    resultHomeScore: integer("result_home_score"),
+    resultAwayScore: integer("result_away_score"),
+    resultReportedAt: timestamp("result_reported_at", { withTimezone: true }),
+    resultChallengeClosesAt: timestamp("result_challenge_closes_at", { withTimezone: true }),
+    resultDisputedAt: timestamp("result_disputed_at", { withTimezone: true }),
+    resultRevision: integer("result_revision").notNull().default(0),
     hostId: uuid("host_id")
       .notNull()
       .references(() => users.id),
@@ -406,10 +444,52 @@ export const matches = pgTable(
   },
   (t) => [
     index("matches_kickoff_idx").on(t.kickoffAt),
+    check("matches_off_app_opponent", sql`${t.opponentName} is null or (${t.awaySquadId} is null and char_length(btrim(${t.opponentName})) between 2 and 60)`),
     index("matches_status_idx").on(t.status),
     // Every authenticated match read is scoped to a squad the viewer belongs to, so this is
     // the access path rather than a nice-to-have.
     index("matches_squad_idx").on(t.squadId),
+    index("matches_away_squad_idx").on(t.awaySquadId),
+    check(
+      "matches_away_squad_response_exclusive",
+      sql`${t.awaySquadAcceptedAt} is null or ${t.awaySquadDeclinedAt} is null`,
+    ),
+    check("matches_squad_settings_shape", sql`
+      (${t.homeMinPlayers} is null and ${t.awayMinPlayers} is null and
+       ${t.homeSharesLineup} is null and ${t.awaySharesLineup} is null and
+       ${t.homeLineupSource} is null and ${t.awayLineupSource} is null) or
+      (${t.awaySquadId} is not null and ${t.homeMinPlayers} is not null and
+       ${t.homeMinPlayers} between 2 and 30 and
+       ${t.homeSharesLineup} is not null and ${t.awaySharesLineup} is not null and
+       ((${t.awaySquadAcceptedAt} is null and ${t.awayMinPlayers} is null) or
+        (${t.awaySquadAcceptedAt} is not null and ${t.awayMinPlayers} is not null and
+         ${t.awayMinPlayers} between 2 and 30)))
+    `),
+    check("matches_squad_settings_revision_valid", sql`${t.squadSettingsRevision} >= 0`),
+    check("matches_home_lineup_source_valid", sql`${t.homeLineupSource} is null or ${t.homeLineupSource} in ('generated', 'manual')`),
+    check("matches_away_lineup_source_valid", sql`${t.awayLineupSource} is null or ${t.awayLineupSource} in ('generated', 'manual')`),
+    check("matches_result_revision_valid", sql`${t.resultRevision} >= 0`),
+    check("matches_result_outcome_valid", sql`${t.resultOutcome} is null or ${t.resultOutcome} in ('home_win', 'draw', 'away_win')`),
+    check("matches_result_core_complete", sql`
+      (${t.resultRevision} = 0 and ${t.resultOutcome} is null and ${t.resultReportedAt} is null and
+       ${t.resultChallengeClosesAt} is null and ${t.resultDisputedAt} is null and
+       ${t.resultHomeScore} is null and ${t.resultAwayScore} is null) or
+      (${t.resultRevision} > 0 and ${t.resultOutcome} is not null and ${t.resultReportedAt} is not null and
+       ${t.resultChallengeClosesAt} is not null)
+    `),
+    check("matches_result_score_complete", sql`
+      (${t.resultHomeScore} is null and ${t.resultAwayScore} is null) or
+      (${t.resultHomeScore} is not null and ${t.resultAwayScore} is not null and
+       ${t.resultHomeScore} between 0 and 99 and ${t.resultAwayScore} between 0 and 99 and
+       ((${t.resultHomeScore} > ${t.resultAwayScore} and ${t.resultOutcome} = 'home_win') or
+        (${t.resultHomeScore} = ${t.resultAwayScore} and ${t.resultOutcome} = 'draw') or
+        (${t.resultHomeScore} < ${t.resultAwayScore} and ${t.resultOutcome} = 'away_win')))
+    `),
+    check("matches_result_requires_accepted_squad_match", sql`
+      ${t.resultRevision} = 0 or
+      (${t.awaySquadId} is not null and ${t.awaySquadAcceptedAt} is not null and
+       ${t.awaySquadDeclinedAt} is null and ${t.cancelledAt} is null)
+    `),
   ],
 );
 
@@ -420,6 +500,8 @@ export const matchPlayers = pgTable(
     matchId: uuid("match_id")
       .notNull()
       .references(() => matches.id, { onDelete: "cascade" }),
+    /** Persisted home/away identity for squad matches; null for ordinary matches. */
+    squadId: uuid("squad_id").references(() => squads.id),
     /** Null for web guests and host-added players with no account. */
     userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
     guestName: text("guest_name"),
@@ -452,6 +534,7 @@ export const matchPlayers = pgTable(
     // Postgres treats NULLs as distinct in a unique index, which is what we want.
     uniqueIndex("match_players_match_user_idx").on(t.matchId, t.userId),
     index("match_players_match_idx").on(t.matchId),
+    index("match_players_match_squad_idx").on(t.matchId, t.squadId),
     index("match_players_user_idx").on(t.userId),
     uniqueIndex("match_players_lineup_slot_idx").on(
       t.matchId,
@@ -624,6 +707,7 @@ export const moderationReports = pgTable(
     // invalid zero-target row if an operator later performs a true purge.
     targetUserId: uuid("target_user_id"),
     targetSquadId: uuid("target_squad_id"),
+    targetMatchId: uuid("target_match_id"),
     // Evidence captured at submission time so a later rename cannot erase what was reported.
     targetLabel: text("target_label").notNull(),
     category: text("category").$type<ModerationReportCategory>().notNull(),
@@ -640,15 +724,19 @@ export const moderationReports = pgTable(
     index("moderation_reports_reporter_idx").on(t.reporterId),
     index("moderation_reports_target_user_idx").on(t.targetUserId),
     index("moderation_reports_target_squad_idx").on(t.targetSquadId),
+    index("moderation_reports_target_match_idx").on(t.targetMatchId),
     uniqueIndex("moderation_reports_open_user_idx")
       .on(t.reporterId, t.targetUserId, t.category)
       .where(sql`${t.targetUserId} is not null and ${t.status} in ('open', 'reviewing')`),
     uniqueIndex("moderation_reports_open_squad_idx")
       .on(t.reporterId, t.targetSquadId, t.category)
       .where(sql`${t.targetSquadId} is not null and ${t.status} in ('open', 'reviewing')`),
+    uniqueIndex("moderation_reports_open_match_idx")
+      .on(t.reporterId, t.targetMatchId, t.category)
+      .where(sql`${t.targetMatchId} is not null and ${t.status} in ('open', 'reviewing')`),
     check(
       "moderation_reports_one_target",
-      sql`((${t.targetUserId} is not null)::int + (${t.targetSquadId} is not null)::int) = 1`,
+      sql`((${t.targetUserId} is not null)::int + (${t.targetSquadId} is not null)::int + (${t.targetMatchId} is not null)::int) = 1`,
     ),
     check(
       "moderation_reports_not_self",
@@ -720,3 +808,17 @@ export const pushTokens = pgTable(
   },
   (t) => [index("push_tokens_user_idx").on(t.userId)],
 );
+
+/** Item-10 private explicit choices only. The account revision is the durable
+ * preference clock, so deleting/resetting an override cannot create an ABA hole. */
+export const lineupPreferences = pgTable("lineup_preferences", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  matchId: uuid("match_id").notNull().references(() => matches.id, { onDelete: "cascade" }),
+  squadId: uuid("squad_id").notNull().references(() => squads.id, { onDelete: "cascade" }),
+  mode: text("mode").$type<"both" | "ours">().notNull(),
+  updatedAt,
+}, t => [
+  uniqueIndex("lineup_preferences_user_match_side_idx").on(t.userId, t.matchId, t.squadId),
+  check("lineup_preferences_mode", sql`${t.mode} IN ('both', 'ours')`),
+]);

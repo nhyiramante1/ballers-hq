@@ -74,6 +74,8 @@ export default function AccountScreen() {
   const [form, setForm] = useState<ProfileForm | null>(null);
   const [saving, setSaving] = useState(false);
   const [notificationSaving, setNotificationSaving] = useState(false);
+  const [crossSquadRatingSaving, setCrossSquadRatingSaving] = useState(false);
+  const [lineupViewSaving, setLineupViewSaving] = useState(false);
   const [visibilitySaving, setVisibilitySaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [blocks, setBlocks] = useState<UserBlock[]>([]);
@@ -94,7 +96,7 @@ export default function AccountScreen() {
    */
   const controls = accountControls({
     signingOut: pending,
-    saving: saving || notificationSaving || visibilitySaving,
+    saving: saving || notificationSaving || crossSquadRatingSaving || lineupViewSaving || visibilitySaving,
     hasChanges: update !== null,
     errorCount: errors.length,
   });
@@ -109,7 +111,7 @@ export default function AccountScreen() {
   async function save() {
     // Guarded here as well as by `disabled`, because a disabled prop is a rendering
     // concern and this is the function that writes.
-    if (!update || saving || notificationSaving) return;
+    if (!update || saving || notificationSaving || crossSquadRatingSaving || lineupViewSaving || visibilitySaving) return;
     setSaving(true);
     setError(null);
     try {
@@ -173,7 +175,7 @@ export default function AccountScreen() {
   }
 
   async function setMatchNotifications(enabled: boolean) {
-    if (!player || notificationSaving || visibilitySaving || saving || player.matchNotificationsEnabled === enabled) return;
+    if (!player || notificationSaving || crossSquadRatingSaving || lineupViewSaving || visibilitySaving || saving || player.matchNotificationsEnabled === enabled) return;
     setNotificationSaving(true);
     setError(null);
     try {
@@ -189,9 +191,54 @@ export default function AccountScreen() {
     }
   }
 
+  async function setCrossSquadRatings(enabled: boolean) {
+    if (
+      !player || crossSquadRatingSaving || notificationSaving || lineupViewSaving || visibilitySaving || saving ||
+      player.allowCrossSquadRatings === enabled
+    ) return;
+    setCrossSquadRatingSaving(true);
+    setError(null);
+    try {
+      setPlayer(await api.updateProfile({ allowCrossSquadRatings: enabled }));
+    } catch (cause) {
+      if (isSignedOut(cause)) { leaveToChoices(); return; }
+      setError(cause instanceof ApiClientError
+        ? cause.message
+        : 'Could not update cross-squad rating consent.');
+    } finally {
+      setCrossSquadRatingSaving(false);
+    }
+  }
+
+  async function setDefaultLineupView(mode: 'both' | 'ours') {
+    if (
+      !player || !player.supportsSquadMatchSettings || lineupViewSaving ||
+      crossSquadRatingSaving || notificationSaving || visibilitySaving || saving ||
+      (player.lineupViewMode ?? 'both') === mode
+    ) return;
+    setLineupViewSaving(true);
+    setError(null);
+    try {
+      // The account and every per-match override share one optimistic clock. Use the revision
+      // returned in the reloaded profile so a stale Account screen cannot overwrite a newer match
+      // choice made on another device.
+      setPlayer(await api.updateAccountLineupView({
+        mode,
+        expectedPreferenceRevision: player.lineupViewRevision ?? 0,
+      }));
+    } catch (cause) {
+      if (isSignedOut(cause)) { leaveToChoices(); return; }
+      setError(cause instanceof ApiClientError
+        ? cause.message
+        : 'Could not update your lineup view default.');
+    } finally {
+      setLineupViewSaving(false);
+    }
+  }
+
   async function setProfileVisibility(isPublic: boolean) {
     const visibility = isPublic ? 'public' : 'private';
-    if (!player || visibilitySaving || notificationSaving || saving || player.visibility === visibility) return;
+    if (!player || visibilitySaving || notificationSaving || crossSquadRatingSaving || lineupViewSaving || saving || player.visibility === visibility) return;
     setVisibilitySaving(true);
     setError(null);
     try {
@@ -320,11 +367,66 @@ export default function AccountScreen() {
             accessibilityLabel="Match notifications"
             accessibilityHint="Receive important match updates and kickoff reminders"
             value={player.matchNotificationsEnabled}
-            disabled={notificationSaving || visibilitySaving || saving || pending}
+            disabled={notificationSaving || crossSquadRatingSaving || lineupViewSaving || visibilitySaving || saving || pending}
             onValueChange={(value) => void setMatchNotifications(value)}
             trackColor={{ false: theme.backgroundSelected, true: theme.primary }}
             thumbColor={player.matchNotificationsEnabled ? theme.onPrimary : theme.textSecondary}
           />
+        </View>
+      )}
+
+      {player && (
+        <View style={[styles.notificationCard, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+          <View style={styles.notificationCopy}>
+            <ThemedText type="caption" themeColor="primary">CROSS-SQUAD RATINGS</ThemedText>
+            <ThemedText type="section">Let opponents rate me</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              Opponents' ratings count toward your player rating. Their names are shown with the other raters after the rating window closes.
+            </ThemedText>
+          </View>
+          <Switch
+            accessibilityLabel="Cross-squad ratings"
+            accessibilityHint="Let opponents submit ratings that count toward your player rating"
+            value={player.allowCrossSquadRatings}
+            disabled={crossSquadRatingSaving || notificationSaving || lineupViewSaving || visibilitySaving || saving || pending}
+            onValueChange={(value) => void setCrossSquadRatings(value)}
+            trackColor={{ false: theme.backgroundSelected, true: theme.primary }}
+            thumbColor={player.allowCrossSquadRatings ? theme.onPrimary : theme.textSecondary}
+          />
+        </View>
+      )}
+
+      {player?.supportsSquadMatchSettings && (
+        <View style={[styles.notificationCard, styles.lineupViewCard, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+          <View style={styles.notificationCopy}>
+            <ThemedText type="caption" themeColor="primary">LINEUP VIEW</ThemedText>
+            <ThemedText type="section">When both squads share lineups</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              Show me both squads or only ours by default. You can still change one match at a time.
+            </ThemedText>
+          </View>
+          <View accessibilityRole="radiogroup" style={styles.lineupViewChoices}>
+            {([
+              ['both', 'Both squads'],
+              ['ours', 'Only ours'],
+            ] as const).map(([mode, label]) => {
+              const selected = (player.lineupViewMode ?? 'both') === mode;
+              return (
+                <ActionButton
+                  key={mode}
+                  // Owner, 2026-09-15: the selected choice is the green box, as on the match screen, not a check mark.
+                  label={label}
+                  tone={selected ? 'primary' : 'secondary'}
+                  accessibilityRole="radio"
+                  accessibilityLabel={`${label}${selected ? ', selected' : ''}`}
+                  accessibilityState={{ checked: selected }}
+                  style={styles.lineupViewChoice}
+                  disabled={lineupViewSaving || crossSquadRatingSaving || notificationSaving || visibilitySaving || saving || pending}
+                  onPress={() => { void setDefaultLineupView(mode); }}
+                />
+              );
+            })}
+          </View>
         </View>
       )}
 
@@ -341,7 +443,7 @@ export default function AccountScreen() {
             accessibilityLabel="Public profile"
             accessibilityHint="Let players outside your squads find and open your profile"
             value={player.visibility === 'public'}
-            disabled={visibilitySaving || notificationSaving || saving || pending}
+            disabled={visibilitySaving || notificationSaving || crossSquadRatingSaving || lineupViewSaving || saving || pending}
             onValueChange={(value) => void setProfileVisibility(value)}
             trackColor={{ false: theme.backgroundSelected, true: theme.primary }}
             thumbColor={player.visibility === 'public' ? theme.onPrimary : theme.textSecondary}
@@ -488,4 +590,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
   },
   notificationCopy: { flex: 1, gap: Spacing.one },
+  lineupViewCard: { flexDirection: 'column', alignItems: 'stretch' },
+  lineupViewChoices: { flexDirection: 'row', gap: Spacing.one },
+  lineupViewChoice: { flex: 1 },
 });

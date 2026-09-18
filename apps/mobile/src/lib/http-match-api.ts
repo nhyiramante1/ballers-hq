@@ -2,7 +2,7 @@ import {
   apiErrorSchema,
   matchDetailSchema,
   matchSummarySchema,
-  moderationReportSchema,
+  moderationReportV19Schema,
   myProfileSchema,
   playerSummarySchema,
   publicMatchSchema,
@@ -16,12 +16,15 @@ import {
   squadMemberSchema,
   squadPendingInvitationSchema,
   squadSearchResultSchema,
+  squadOpponentSuggestionSchema,
   userBlockSchema,
   venueSchema,
   type CheckInInput,
   type AddPlayerInput,
   type ClaimRoleInput,
   type CreateMatchInput,
+  type CreateSquadMatchInput,
+  type ConvertSquadMatchInput,
   type CreateModerationReportInput,
   type CreateSquadInput,
   type GuestTapInInput,
@@ -33,6 +36,7 @@ import {
   type SaveLineupInput,
   type TransferHostInput,
   type UpdateProfileInput,
+  type UpdateMatchDetailsInput,
   type UpdateSquadVisibilityInput,
 } from '@campus-ball/shared/contract';
 import { ApiClientError, type MatchApi } from '@campus-ball/shared/mock';
@@ -202,29 +206,64 @@ export function createHttpMatchApi({
     // `GET /api/venues` is not built yet, so this 404s in HTTP mode until Codex adds it;
     // the app runs in mock mode today, so nothing reaches it in the meantime.
     listVenues: () => request(routes.venues, venueSchema.array()),
-    getMatch: (matchId) => request(routes.match(encodeURIComponent(matchId)), matchDetailSchema),
+    getMatch: (matchId, sideSquadId) => request(routes.match(encodeURIComponent(matchId)) +
+      (sideSquadId === undefined ? '' : `?sideSquadId=${encodeURIComponent(sideSquadId)}`), matchDetailSchema),
     // CB-32. Cross-lane, declared: forced by the new `MatchApi` method.
-    getMatchBySlug: (slug) =>
-      request(routes.matchBySlug(encodeURIComponent(slug)), matchDetailSchema),
+    getMatchBySlug: (slug, sideSquadId) =>
+      request(routes.matchBySlug(encodeURIComponent(slug)) +
+        (sideSquadId === undefined ? '' : `?sideSquadId=${encodeURIComponent(sideSquadId)}`), matchDetailSchema),
     getPublicMatch: (slug) => request(routes.publicMatch(encodeURIComponent(slug)), publicMatchSchema),
-    createMatch: (input: CreateMatchInput) => post(routes.matches, input, matchDetailSchema),
+    createMatch: (input: CreateMatchInput) => post(input.opponentName == null ? routes.matches : routes.offAppMatches, input, matchDetailSchema),
+    updateMatchDetails: (matchId, input: UpdateMatchDetailsInput) =>
+      request(routes.match(encodeURIComponent(matchId)), matchDetailSchema, {
+        method: 'PATCH', body: JSON.stringify(input),
+      }),
+    createSquadMatch: (input: CreateSquadMatchInput) =>
+      post(routes.squadMatches, input, matchDetailSchema),
+    searchSquadOpponents: (homeSquadId, query) =>
+      request(
+        routes.squadOpponents(encodeURIComponent(homeSquadId), query),
+        squadSearchResultSchema.array(),
+      ),
+    suggestSquadOpponents: (homeSquadId) =>
+      request(
+        routes.squadOpponentSuggestions(encodeURIComponent(homeSquadId)),
+        squadOpponentSuggestionSchema.array(),
+      ),
+    acceptSquadMatch: (matchId, input = {}) =>
+      post(routes.acceptSquadMatch(encodeURIComponent(matchId)), input, matchDetailSchema),
+    declineSquadMatch: (matchId) =>
+      post(routes.declineSquadMatch(encodeURIComponent(matchId)), {}, matchDetailSchema),
+    convertSquadMatch: (matchId, input: ConvertSquadMatchInput) =>
+      post(routes.convertSquadMatch(encodeURIComponent(matchId)), input, matchDetailSchema),
+    reportMatchResult: (matchId, input) =>
+      post(routes.reportMatchResult(encodeURIComponent(matchId)), input, matchDetailSchema),
+    disputeMatchResult: (matchId, input) =>
+      post(routes.disputeMatchResult(encodeURIComponent(matchId)), input, matchDetailSchema),
+    withdrawMatchResultDispute: (matchId, input) =>
+      post(routes.withdrawMatchResultDispute(encodeURIComponent(matchId)), input, matchDetailSchema),
     setRsvp: (matchId, input: RsvpInput) =>
       post(routes.rsvp(encodeURIComponent(matchId)), input, matchDetailSchema),
     transferHost: (matchId, input: TransferHostInput) =>
       post(routes.transferHost(encodeURIComponent(matchId)), input, matchDetailSchema),
     generateLineup: (matchId, input: GenerateLineupInput) =>
       post(routes.generateLineup(encodeURIComponent(matchId)), input, matchDetailSchema),
+    generateSideLineup: (matchId, input) => post(routes.generateSideLineup(encodeURIComponent(matchId)), input, matchDetailSchema),
+    updateAccountLineupView: (input) => request(routes.accountLineupView, myProfileSchema,
+      { method: 'PUT', body: JSON.stringify(input) }),
+    updateMatchLineupView: (matchId, input) => request(routes.matchLineupView(encodeURIComponent(matchId)), matchDetailSchema,
+      { method: 'PUT', body: JSON.stringify(input) }),
+    saveSideLineup: (matchId, input) => request(routes.sideLineup(encodeURIComponent(matchId)), matchDetailSchema,
+      { method: 'PUT', body: JSON.stringify(input) }),
+    updateSideSharing: (matchId, input) => request(routes.sideSharing(encodeURIComponent(matchId)), matchDetailSchema,
+      { method: 'PUT', body: JSON.stringify(input) }),
     saveLineup: (matchId, input: SaveLineupInput) =>
       request(routes.lineup(encodeURIComponent(matchId)), matchDetailSchema, {
         method: 'PUT',
         body: JSON.stringify(input),
       }),
-    // Both routes take the host from the session and everything else from the path, so
-    // there is no body to send. `{}` rather than omitting it: the server ignores the body
-    // either way, and a POST with no content-type is the shape proxies are most willing to
-    // rewrite on us.
-    cancelMatch: (matchId) =>
-      post(routes.cancel(encodeURIComponent(matchId)), {}, matchDetailSchema),
+    cancelMatch: (matchId, input = {}) =>
+      post(routes.cancel(encodeURIComponent(matchId)), input, matchDetailSchema),
     approveGuest: (matchId, playerId) =>
       post(
         routes.approveGuest(encodeURIComponent(matchId), encodeURIComponent(playerId)),
@@ -287,7 +326,7 @@ export function createHttpMatchApi({
         body: JSON.stringify(input),
       }),
     createModerationReport: (input: CreateModerationReportInput) =>
-      post(routes.moderationReports, input, moderationReportSchema),
+      post(routes.moderationReports, input, moderationReportV19Schema),
     listUserBlocks: () => request(routes.userBlocks, userBlockSchema.array()),
     blockUser: (userId: string) =>
       request(routes.userBlock(encodeURIComponent(userId)), userBlockSchema, { method: 'PUT' }),

@@ -1,17 +1,27 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { isMissingFailure } from '@/view-models/load-failure';
+import { matchDetailSchema } from '@campus-ball/shared/contract';
 import { createFixtureState, createMockApi } from '@campus-ball/shared/mock';
 import { createHttpMatchApi } from './http-match-api';
 
 describe('createHttpMatchApi', () => {
+  it('uses the dedicated off-app path rather than silently stripping a label on older servers', async () => {
+    const match = createFixtureState().matches[0];
+    if (!match) throw new Error('Missing fixture');
+    const fetcher = vi.fn(async () => Response.json(match));
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+    const input = { venueId: match.venue.id, kickoffAt: match.kickoffAt, durationMin: 90, minPlayers: 4, maxPlayers: null, teamMode: 'none' as const, requiredRoles: [], notes: null, opponentName: 'Northside FC' };
+    await api.createMatch(input);
+    expect(fetcher).toHaveBeenCalledWith('https://ball.example/api/matches/off-app', expect.objectContaining({ method: 'POST', body: JSON.stringify(input) }));
+  });
   it('calls the contract route with credentials and validates the response', async () => {
     const match = createFixtureState().matches[0];
     if (!match) throw new Error('Missing match fixture');
     const fetcher = vi.fn(async () => Response.json(match));
     const api = createHttpMatchApi({ baseUrl: 'https://ball.example/', fetcher });
 
-    await expect(api.getMatch(match.id)).resolves.toEqual(match);
+    await expect(api.getMatch(match.id)).resolves.toEqual(matchDetailSchema.parse(match));
     expect(fetcher).toHaveBeenCalledWith(
       `https://ball.example/api/matches/${match.id}`,
       expect.objectContaining({ credentials: 'include' }),
@@ -81,6 +91,75 @@ describe('createHttpMatchApi', () => {
     );
   });
 
+  it('forwards explicit read context on ID and slug without changing context-free URLs', async () => {
+    const match = createFixtureState().matches[0]!;
+    const fetcher = vi.fn(async (_url: string) => Response.json(match));
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+    await api.getMatch(match.id, match.squad.id);
+    await api.getMatchBySlug(match.slug, match.squad.id);
+    await api.getMatchBySlug(match.slug);
+    expect(fetcher.mock.calls.map(call => call[0])).toEqual([
+      `https://ball.example/api/matches/${match.id}?sideSquadId=${match.squad.id}`,
+      `https://ball.example/api/matches/by-slug/${match.slug}?sideSquadId=${match.squad.id}`,
+      `https://ball.example/api/matches/by-slug/${match.slug}`,
+    ]);
+  });
+
+  it('keeps all item-10 writes side/revision explicit, and legacy acceptance body empty', async () => {
+    const match = createFixtureState().matches[0]!;
+    const profile = await createMockApi().me();
+    const fetcher = vi.fn(async (url: string) => Response.json(url.endsWith('/me/lineup-view') ? profile : match));
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+    const side = { sideSquadId: match.squad.id, expectedRevision: 4, expectedSettingsRevision: 3 };
+    const save = { ...side, assignments: [] };
+    const sharing = { sideSquadId: match.squad.id, expectedSettingsRevision: 3, shareLineupWithOpponent: false };
+    const view = { sideSquadId: match.squad.id, expectedPreferenceRevision: 2, mode: null };
+    const account = { expectedPreferenceRevision: 2, mode: 'ours' as const };
+    const acceptance = { awayMinPlayers: 5, shareLineupWithOpponent: false };
+    const result = { kind: 'score' as const, expectedRevision: 0, homeScore: 2, awayScore: 1 };
+    await api.generateSideLineup(match.id, side);
+    await api.saveSideLineup(match.id, save);
+    await api.updateSideSharing(match.id, sharing);
+    await api.updateMatchLineupView(match.id, view);
+    await api.updateAccountLineupView(account);
+    await api.acceptSquadMatch(match.id, acceptance);
+    await api.acceptSquadMatch(match.id);
+    await api.reportMatchResult(match.id, result);
+    await api.disputeMatchResult(match.id, { expectedRevision: 1 });
+    await api.withdrawMatchResultDispute(match.id, { expectedRevision: 2 });
+    const calls = [
+      [`/api/matches/${match.id}/lineup/side/generate`, 'POST', side],
+      [`/api/matches/${match.id}/lineup/side`, 'PUT', save],
+      [`/api/matches/${match.id}/lineup/sharing`, 'PUT', sharing],
+      [`/api/matches/${match.id}/lineup/view`, 'PUT', view],
+      ['/api/me/lineup-view', 'PUT', account],
+      [`/api/matches/${match.id}/opponent/accept`, 'POST', acceptance],
+      [`/api/matches/${match.id}/opponent/accept`, 'POST', {}],
+      [`/api/matches/${match.id}/result`, 'POST', result],
+      [`/api/matches/${match.id}/result/dispute`, 'POST', { expectedRevision: 1 }],
+      [`/api/matches/${match.id}/result/dispute/withdraw`, 'POST', { expectedRevision: 2 }],
+    ];
+    for (const [index, [path, method, body]] of calls.entries()) {
+      expect(fetcher).toHaveBeenNthCalledWith(index + 1, `https://ball.example${path}`,
+        expect.objectContaining({ method, body: JSON.stringify(body), credentials: 'include' }));
+    }
+  });
+
+  it('sends the represented squad when a dual controller cancels', async () => {
+    const match = createFixtureState().matches[0];
+    if (!match) throw new Error('Missing match fixture');
+    const input = { actingSquadId: match.squad.id };
+    const fetcher = vi.fn(async () => Response.json({ ...match, status: 'cancelled' }));
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+
+    await api.cancelMatch(match.id, input);
+
+    expect(fetcher).toHaveBeenCalledWith(
+      `https://ball.example/api/matches/${match.id}/cancel`,
+      expect.objectContaining({ method: 'POST', body: JSON.stringify(input) }),
+    );
+  });
+
   it('forwards the selected squad when calling ball', async () => {
     const match = createFixtureState().matches[0];
     if (!match) throw new Error('Missing match fixture');
@@ -103,6 +182,26 @@ describe('createHttpMatchApi', () => {
     expect(fetcher).toHaveBeenCalledWith(
       'https://ball.example/api/matches',
       expect.objectContaining({ method: 'POST', body: JSON.stringify(input) }),
+    );
+  });
+
+  it('loads the bounded suggestions resource before an opponent search', async () => {
+    const homeSquadId = crypto.randomUUID();
+    const suggestion = {
+      id: crypto.randomUUID(),
+      name: 'Eastside United',
+      handle: 'eastside-united',
+      crest: null,
+      memberCount: 8,
+      reason: 'recent' as const,
+    };
+    const fetcher = vi.fn(async () => Response.json([suggestion]));
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+
+    await expect(api.suggestSquadOpponents(homeSquadId)).resolves.toEqual([suggestion]);
+    expect(fetcher).toHaveBeenCalledWith(
+      `https://ball.example/api/squads/${homeSquadId}/opponents/suggestions`,
+      expect.objectContaining({ credentials: 'include' }),
     );
   });
 

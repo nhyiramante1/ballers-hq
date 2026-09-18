@@ -1,0 +1,157 @@
+/**
+ * **The view toggle must be reversible on the real screen — Codex New's P2.**
+ *
+ * The first toggle showed only while both squads were effectively visible. The server folds the
+ * reader's own preference into those flags, so choosing "only ours" hid the opponent's side even
+ * when they shared — and the control disappeared with it. A one-way switch.
+ *
+ * The predicate now reads the opponent's sharing permission. **This proves the screen consumes it**:
+ * it renders the match screen, presses the control, feeds the server's actual resolved projection
+ * back in, and presses again. Testing the predicate alone could not see the screen stop asking it.
+ *
+ * Lives outside `src/app/` because Expo Router bundles every file under it.
+ */
+import type { MatchDetail } from '@campus-ball/shared/contract';
+import { createMockApi, createReviewFixtureState, FIXTURE_ANCHOR } from '@campus-ball/shared/mock';
+import { resolveSquadLineupView } from '@campus-ball/shared/squad';
+import { describe, expect, it, vi } from 'vitest';
+
+const seams = vi.hoisted(() => ({
+  buttons: [] as Record<string, unknown>[],
+  match: null as unknown,
+  setLineupView: null as unknown as ReturnType<typeof import('vitest')['vi']['fn']>,
+}));
+
+const { passThrough, nothing } = vi.hoisted(() => ({
+  passThrough: ({ children }: { children?: unknown }) => children ?? null,
+  nothing: () => null,
+}));
+
+vi.mock('expo-image', () => ({ Image: () => null }));
+vi.mock('expo-symbols', () => ({ SymbolView: () => null }));
+vi.mock('expo-router', () => ({
+  router: { push: vi.fn(), replace: vi.fn(), back: vi.fn() },
+  useLocalSearchParams: () => ({ id: 'match' }),
+  useFocusEffect: vi.fn(),
+}));
+vi.mock('@/components/ui/screen', () => ({ Screen: passThrough }));
+vi.mock('@/components/ui/section', () => ({ Section: passThrough }));
+vi.mock('@/components/themed-text', () => ({ ThemedText: passThrough }));
+vi.mock('@/components/ui/action-button', () => ({
+  ActionButton: (props: Record<string, unknown>) => { seams.buttons.push(props); return null; },
+}));
+/*
+  Named explicitly rather than through a catch-all Proxy: a Proxy that answers every key also
+  answers `then`, which makes the module look like a promise and breaks module loading.
+*/
+vi.mock('@/components/match/add-player-control', () => ({ AddPlayerControl: nothing }));
+vi.mock('@/components/lineup/angled-formation-pitch', () => ({ AngledFormationPitch: nothing }));
+vi.mock('@/components/lineup/formation-pitch', () => ({ FormationPitch: nothing }));
+vi.mock('@/components/match/match-lock-progress', () => ({ MatchLockProgress: nothing }));
+vi.mock('@/components/match/attendance-row', () => ({ AttendanceRow: nothing }));
+vi.mock('@/components/match/roster-row', () => ({ RosterRow: nothing }));
+vi.mock('@/components/match/rsvp-control', () => ({ RsvpControl: nothing }));
+vi.mock('@/components/match/share-match-button', () => ({ ShareMatchButton: nothing }));
+vi.mock('@/components/ui/back-button', () => ({ BackButton: nothing }));
+vi.mock('@/components/ui/status-pill', () => ({ StatusPill: nothing }));
+vi.mock('@/components/match/matchup-strip', () => ({ MatchupStrip: nothing }));
+vi.mock('@/components/match/role-row', () => ({ RoleRow: nothing, roleClaimantAvatarUrl: () => null }));
+vi.mock('@/hooks/use-theme', async () => {
+  const { Colors } = await import('@/constants/theme');
+  return { useTheme: () => Colors.dark };
+});
+vi.mock('@/hooks/use-blocked-ids', () => ({ useBlockedIds: () => ({ state: 'known', ids: new Set() }) }));
+vi.mock('@/hooks/use-match-api', () => ({ useMatchApi: () => ({ listSquadMembers: vi.fn() }) }));
+vi.mock('@/hooks/use-match', () => ({
+  useMatch: () => new Proxy({
+    match: seams.match,
+    viewerId: null,
+    loading: false,
+    pending: false,
+    error: null,
+    setLineupView: (input: unknown) => { (seams.setLineupView as (i: unknown) => void)(input); },
+  }, { get: (target, key) => (key in target ? target[key as keyof typeof target] : key === 'then' ? undefined : vi.fn()) }),
+}));
+
+import { renderStaticScreen } from '@/test-support/screen-render';
+
+const MatchScreen = (await import('@/app/match/[id]')).default;
+
+async function squadMatch(): Promise<MatchDetail> {
+  const state = createReviewFixtureState(FIXTURE_ANCHOR);
+  const api = createMockApi(state);
+  return api.getMatchBySlug('review-squad-upcoming');
+}
+
+function withView(match: MatchDetail, viewerSquadId: string, awayShares: boolean, mode: 'both' | 'ours') {
+  const homeId = match.squad.id;
+  const awayId = match.awaySquad!.id;
+  const view = resolveSquadLineupView({
+    homeSquadId: homeId, awaySquadId: awayId, viewerSquadId,
+    homeShares: true, awayShares, overrideMode: mode,
+  });
+  return {
+    ...match,
+    squadMatchSettings: {
+      ...(match.squadMatchSettings ?? {
+        homeMinPlayers: 5, awayMinPlayers: 5, homeConfirmed: 4, awayConfirmed: 4, revision: 0,
+      }),
+      homeSharesLineup: true,
+      awaySharesLineup: awayShares,
+    },
+    viewer: { ...match.viewer, viewerSquadId, lineupView: view, lineupPreferenceRevision: 3 },
+  } as MatchDetail;
+}
+
+function render(match: MatchDetail) {
+  seams.match = match;
+  seams.buttons.length = 0;
+  seams.setLineupView = vi.fn();
+  renderStaticScreen(MatchScreen, { api: createMockApi(), params: { id: match.id } });
+  return {
+    both: seams.buttons.find((props) => props.label === 'Both squads'),
+    ours: seams.buttons.find((props) => props.label === 'Only ours'),
+  };
+}
+
+describe('the lineup view toggle on the real match screen', () => {
+  it.each(['home', 'away'] as const)('goes from both to ours and back again, as the %s reader', async (chair) => {
+    const base = await squadMatch();
+    const side = chair === 'home' ? base.squad.id : base.awaySquad!.id;
+
+    // Owner, 2026-09-15: the choice in force is green (primary); the other is outlined.
+    const onBoth = render(withView(base, side, true, 'both'));
+    expect(onBoth.both?.tone).toBe('primary');
+    expect(onBoth.ours?.tone).toBe('secondary');
+    (onBoth.ours?.onPress as () => void)();
+    expect(seams.setLineupView).toHaveBeenCalledWith({
+      mode: 'ours', sideSquadId: side, expectedPreferenceRevision: 3,
+    });
+
+    /**
+     * The step that failed: the server's own projection for "ours" narrows visibility, and the
+     * first predicate read visibility — so the control was gone here.
+     */
+    const onOurs = render(withView(base, side, true, 'ours'));
+    expect(onOurs.ours?.tone).toBe('primary');
+    expect(onOurs.both?.tone).toBe('secondary');
+    (onOurs.both?.onPress as () => void)();
+    expect(seams.setLineupView).toHaveBeenCalledWith({
+      mode: 'both', sideSquadId: side, expectedPreferenceRevision: 3,
+    });
+  });
+
+  /**
+   * **Shown, but disabled, against a private opponent — owner 2026-09-14.** A hidden control read as
+   * a missing feature; a disabled one still never offers the view the server will not serve.
+   */
+  it('never offers a private opponent view to the home reader, in either mode', async () => {
+    const base = await squadMatch();
+    for (const mode of ['both', 'ours'] as const) {
+      const rendered = render(withView(base, base.squad.id, false, mode));
+      expect(rendered.both?.disabled).toBe(true);
+      // "Only ours" is what applies against a private opponent, so it is the green one.
+      expect(rendered.ours?.tone).toBe('primary');
+    }
+  });
+});

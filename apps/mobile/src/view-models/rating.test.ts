@@ -1,24 +1,26 @@
-import { describe, expect, it } from 'vitest';
 import type { MatchDetail, MatchPlayer } from '@campus-ball/shared/contract';
+import { describe, expect, it } from 'vitest';
 
 import {
   canRateMatch,
   canStepStars,
   matchAwaitingRating,
+  opponentRatingConsentNotice,
   rateableTeammates,
+  ratingEmptyNotice,
   ratingMark,
   starRefusal,
   starsAsTenScale,
   starsLabel,
   stepStars,
-  tenScaleRefusal,
-} from './rating';
+  tenScaleRefusal, rateableSquadGroups } from './rating';
 
 const player = (overrides: Partial<MatchPlayer> & { id: string }): MatchPlayer =>
   ({
     userId: `user-${overrides.id}`,
     displayName: overrides.id,
     checkedInAt: '2026-08-16T19:00:00.000Z',
+    showAsRatingCandidateToViewer: true,
     ...overrides,
   } as unknown as MatchPlayer);
 
@@ -77,6 +79,15 @@ describe('rateableTeammates', () => {
     expect(list).toEqual([]);
   });
 
+  it('trusts the private server projection instead of offering an unavailable opponent', () => {
+    const list = rateableTeammates(detail([
+      player({ id: 'available' }),
+      player({ id: 'private', showAsRatingCandidateToViewer: false }),
+    ]), 'user-me');
+
+    expect(list.map((entry) => entry.id)).toEqual(['available']);
+  });
+
   /**
    * The case the screen has to have copy for: you checked in and nobody else did. Returning a
    * list rather than filtering inside the component is what makes this assertable at all.
@@ -88,6 +99,17 @@ describe('rateableTeammates', () => {
     );
 
     expect(list).toEqual([]);
+  });
+});
+
+describe('ratingEmptyNotice', () => {
+  it('distinguishes nobody checked in from a generic unavailable result without naming why', () => {
+    expect(ratingEmptyNotice(detail([player({ id: 'me' })]), 'user-me'))
+      .toBe('Nobody else checked in to this match.');
+    expect(ratingEmptyNotice(detail([
+      player({ id: 'me' }),
+      player({ id: 'opponent', showAsRatingCandidateToViewer: false }),
+    ]), 'user-me')).toBe('No players are available to rate.');
   });
 });
 
@@ -256,5 +278,141 @@ describe('ratingMark', () => {
   it('says nothing about a match this viewer was never able to rate', () => {
     expect(ratingMark({ canRate: false, hasRatedTeammates: false })).toBeNull();
     expect(ratingMark({ canRate: false })).toBeNull();
+  });
+});
+
+describe('rateableSquadGroups', () => {
+  const HOME = { id: 'home', name: 'Riverside FC', crest: null, timezone: 'UTC' };
+  const AWAY = { id: 'away', name: 'Knollcrest United', crest: null, timezone: 'UTC' };
+
+  /** `offered` is the server's projection for this viewer — the screen must not second-guess it. */
+  function player(id: string, squadId: string | null, offered = true): MatchPlayer {
+    return {
+      id,
+      squadId,
+      userId: id,
+      displayName: id,
+      avatarUrl: null,
+      rsvp: 'in',
+      rsvpAt: '2026-09-13T10:00:00.000Z',
+      source: 'app',
+      isVerified: true,
+      checkedInAt: '2026-09-13T10:00:00.000Z',
+      attendance: 'present',
+      team: null,
+      lineupSlot: null,
+      badge: 'new',
+      showAsRatingCandidateToViewer: offered,
+    };
+  }
+
+  const detail = (over: Partial<MatchDetail>) => ({
+    squad: HOME,
+    awaySquad: AWAY,
+    players: [
+      player('me', 'home', false),
+      player('mate', 'home'),
+      player('rival', 'away'),
+    ],
+    ...over,
+  } as MatchDetail);
+
+  /**
+   * Codex Third's P1, as it stands after consent: an opposition card is offered exactly when the
+   * server marked that opponent rateable for this viewer, and never otherwise.
+   */
+  it('offers an opponent only when the server marked them rateable', () => {
+    const consenting = rateableSquadGroups(detail({}), 'me').flatMap((group) => group.players);
+    expect(consenting.map((entry) => entry.id)).toEqual(['mate', 'rival']);
+
+    const privateOpponent = rateableSquadGroups(
+      detail({ players: [player('me', 'home', false), player('mate', 'home'), player('rival', 'away', false)] }),
+      'me',
+    ).flatMap((group) => group.players);
+    expect(privateOpponent.map((entry) => entry.id)).toEqual(['mate']);
+  });
+
+  it('puts the viewer own squad first and marks it', () => {
+    const groups = rateableSquadGroups(detail({}), 'me');
+    expect(groups.map((group) => group.squad?.name)).toEqual(['Riverside FC', 'Knollcrest United']);
+    expect(groups.map((group) => group.isViewers)).toEqual([true, false]);
+  });
+
+  it('reads the side from the viewer, not from whoever called the ball', () => {
+    const groups = rateableSquadGroups(
+      detail({ players: [player('me', 'home'), player('rival', 'away', false), player('rival2', 'away')] }),
+      'rival',
+    );
+    expect(groups.map((group) => group.squad?.name)).toEqual(['Knollcrest United', 'Riverside FC']);
+    expect(groups.map((group) => group.isViewers)).toEqual([true, false]);
+    expect(groups[0]?.players.map((entry) => entry.id)).toEqual(['rival2']);
+  });
+
+  it('never offers the viewer themselves, even if marked', () => {
+    const offered = rateableSquadGroups(
+      detail({ players: [player('me', 'home'), player('mate', 'home')] }),
+      'me',
+    ).flatMap((group) => group.players);
+    expect(offered.some((entry) => entry.id === 'me')).toBe(false);
+  });
+
+  it('offers nothing when the server marked nobody', () => {
+    expect(rateableSquadGroups(
+      detail({ players: [player('me', 'home', false), player('mate', 'home', false)] }),
+      'me',
+    )).toEqual([]);
+  });
+
+  /** Nothing changes for matches that were never two squads. */
+  it('keeps one unlabelled group for an ordinary match', () => {
+    const groups = rateableSquadGroups(detail({ awaySquad: null }), 'me');
+    expect(groups).toHaveLength(1);
+    expect(groups[0]?.squad).toBeNull();
+    expect(groups[0]?.players.map((entry) => entry.id)).toEqual(['mate', 'rival']);
+  });
+});
+
+describe('opponentRatingConsentNotice', () => {
+  const HOME = { id: 'home', name: 'Riverside FC', crest: null, timezone: 'UTC' };
+  const AWAY = { id: 'away', name: 'Northgate Athletic', crest: null, timezone: 'UTC' };
+  const candidate = (id: string, squadId: string, offered: boolean): MatchPlayer => ({
+    id,
+    userId: id,
+    squadId,
+    displayName: id,
+    checkedInAt: '2026-09-13T10:00:00.000Z',
+    showAsRatingCandidateToViewer: offered,
+  } as MatchPlayer);
+  const squadMatch = (players: MatchPlayer[]) => ({
+    squad: HOME,
+    awaySquad: AWAY,
+    players,
+  } as MatchDetail);
+
+  it('names the other squad when no opponent card is offered from either chair', () => {
+    expect(opponentRatingConsentNotice(squadMatch([
+      candidate('home-viewer', 'home', false),
+      candidate('home-peer', 'home', true),
+      candidate('away-private', 'away', false),
+    ]), 'home-viewer')).toBe(
+      'Northgate Athletic players appear here if they allow cross-squad ratings.',
+    );
+    expect(opponentRatingConsentNotice(squadMatch([
+      candidate('away-viewer', 'away', false),
+      candidate('away-peer', 'away', true),
+      candidate('home-private', 'home', false),
+    ]), 'away-viewer')).toBe(
+      'Riverside FC players appear here if they allow cross-squad ratings.',
+    );
+  });
+
+  it('stays quiet once an opponent is offered and for an ordinary match', () => {
+    const players = [
+      candidate('home-viewer', 'home', false),
+      candidate('away-consenting', 'away', true),
+    ];
+    expect(opponentRatingConsentNotice(squadMatch(players), 'home-viewer')).toBeNull();
+    expect(opponentRatingConsentNotice({ ...squadMatch(players), awaySquad: null }, 'home-viewer'))
+      .toBeNull();
   });
 });

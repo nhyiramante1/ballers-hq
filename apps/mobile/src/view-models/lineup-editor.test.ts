@@ -1,17 +1,22 @@
+import type { MatchPlayer } from '@campus-ball/shared/contract';
 import type { LineupAssignment } from '@campus-ball/shared/contract';
+import { lineupMarkerX, lineupMarkerY } from '@campus-ball/shared/lineup';
+import { projectedMarkerPoint } from './angled-pitch';
 import { describe, expect, it } from 'vitest';
 
 import {
   dragGhostPoint,
   lineupDropPlacement,
+  editorDropSlot,
+  lineupEditorState,
+  lineupDropSlot,
   lineupInsertionAnchorPlayerId,
   lineupInsertionMarkerX,
   lineupInsertionIndex,
   lineupTargetFromKey,
   lineupTargetKeyAt,
   normalizeLineupAssignments,
-  placeLineupPlayer,
-} from './lineup-editor';
+  placeLineupPlayer, initialAssignments } from './lineup-editor';
 
 describe('lineup drag geometry', () => {
   const rects = {
@@ -144,5 +149,331 @@ describe('lineup player movement', () => {
     expect(placeLineupPlayer(assignments, 'p4', { team: 'b', position: 'gk' }))
       .toContainEqual({ playerId: 'p4', team: 'b', slot: { position: 'gk', ordinal: 1 } });
     expect(normalizeLineupAssignments(assignments).find((item) => item.playerId === 'p2')?.slot.ordinal).toBe(2);
+  });
+});
+
+describe('lineupDropSlot', () => {
+  const roster = [
+    { playerId: 'p1', team: 'b', slot: { position: 'mid', ordinal: 1 } },
+    { playerId: 'p2', team: 'b', slot: { position: 'mid', ordinal: 2 } },
+    { playerId: 'p3', team: 'a', slot: { position: 'gk', ordinal: 1 } },
+  ] satisfies LineupAssignment[];
+  const midB = { team: 'b', position: 'mid' } as const;
+
+  it('draws nothing when no player is in hand', () => {
+    expect(lineupDropSlot(roster, null, { target: midB, insertionIndex: 0 })).toBeNull();
+  });
+
+  /**
+   * The owner's rejection of the first pass: picking a player up lit every band at once and each
+   * one advertised a default position nobody had chosen.
+   */
+  it('draws nothing until the finger is over a band', () => {
+    expect(lineupDropSlot(roster, 'p9', null)).toBeNull();
+  });
+
+  it('draws exactly the band under the finger', () => {
+    const slot = lineupDropSlot(roster, 'p9', { target: midB, insertionIndex: 1 });
+    expect(slot?.key).toBe('b:mid');
+  });
+
+  /**
+   * The shirt has to stand where the player will actually stand, or it is a decoration that lies.
+   */
+  it('puts the shirt where the drop would actually place the player', () => {
+    const slot = lineupDropSlot(roster, 'p9', { target: midB, insertionIndex: 1 });
+    expect(slot?.xPercent).toBe(lineupInsertionMarkerX(roster, 'p9', midB, 1));
+    expect(slot?.yPercent).toBe(lineupMarkerY('b', 'mid'));
+  });
+
+  /**
+   * The bands are hit areas and are taller than the row inside them; the band centre drew the
+   * shirt above the line it was promising.
+   */
+  it('stands the shirt on the marker line, not in the middle of the band', () => {
+    const gkA = { team: 'a', position: 'gk' } as const;
+    const slot = lineupDropSlot(roster, 'p9', { target: gkA, insertionIndex: 0 });
+    expect(slot?.yPercent).toBe(lineupMarkerY('a', 'gk'));
+  });
+
+  it('excludes the dragged player from the line they came from', () => {
+    const slot = lineupDropSlot(roster, 'p1', { target: midB, insertionIndex: 1 });
+    expect(slot?.xPercent).toBe(lineupInsertionMarkerX(roster, 'p1', midB, 1));
+  });
+
+  it('clamps an insertion index that ran past the end of the line', () => {
+    const slot = lineupDropSlot(roster, 'p9', { target: midB, insertionIndex: 99 });
+    expect(slot?.xPercent).toBe(lineupInsertionMarkerX(roster, 'p9', midB, 2));
+  });
+});
+
+describe('editorDropSlot — drag identity outranks a stale tap selection', () => {
+  const MID_B = { team: 'b', position: 'mid' } as const;
+
+  /**
+   * Codex Third's P1, reproduced. `beginDrag` sets the dragging id but does not clear an earlier
+   * tap selection, so the screen's old `selectedPlayerId ?? draggingPlayerId` drew the shirt for
+   * the tapped player while hover and the drop both used the dragged one.
+   *
+   * The two only disagree when the tapped player sits in the hovered row and the dragged one does
+   * not: excluding the wrong player changes the row's size, and the shirt moves.
+   */
+  const roster = [
+    { playerId: 'tapped', team: 'b', slot: { position: 'mid', ordinal: 1 } },
+    { playerId: 'bystander', team: 'b', slot: { position: 'mid', ordinal: 2 } },
+    { playerId: 'dragged', team: 'a', slot: { position: 'gk', ordinal: 1 } },
+  ] satisfies LineupAssignment[];
+
+  const hoveredPlacement = { surface: 'pitch', target: MID_B, insertionIndex: 1 } as const;
+
+  it('draws the shirt where the dragged player actually lands, not the tapped one', () => {
+    const slot = editorDropSlot({
+      assignments: roster,
+      draggingPlayerId: 'dragged',
+      selectedPlayerId: 'tapped',
+      hoveredPlacement,
+    });
+
+    // Where `placeLineupPlayer` really puts the dragged player, read back from the result.
+    const placed = placeLineupPlayer(roster, 'dragged', MID_B, 1);
+    const row = placed
+      .filter((entry) => entry.team === MID_B.team && entry.slot.position === MID_B.position)
+      .sort((left, right) => left.slot.ordinal - right.slot.ordinal);
+    const landedIndex = row.findIndex((entry) => entry.playerId === 'dragged');
+
+    expect(slot?.xPercent).toBe(lineupMarkerX(landedIndex, row.length, MID_B.position));
+  });
+
+  it('disagrees with the shirt the stale selection would have drawn', () => {
+    const correct = editorDropSlot({
+      assignments: roster,
+      draggingPlayerId: 'dragged',
+      selectedPlayerId: 'tapped',
+      hoveredPlacement,
+    });
+    const whatTheBugDrew = lineupDropSlot(roster, 'tapped', {
+      target: MID_B,
+      insertionIndex: 1,
+    });
+    expect(correct?.xPercent).not.toBe(whatTheBugDrew?.xPercent);
+  });
+
+  it('still uses the tap selection when nothing is being dragged', () => {
+    const slot = editorDropSlot({
+      assignments: roster,
+      draggingPlayerId: null,
+      selectedPlayerId: 'tapped',
+      hoveredPlacement,
+    });
+    expect(slot).not.toBeNull();
+  });
+
+  it('draws nothing while the finger is over a team section rather than the pitch', () => {
+    const slot = editorDropSlot({
+      assignments: roster,
+      draggingPlayerId: 'dragged',
+      selectedPlayerId: null,
+      hoveredPlacement: { surface: 'section', target: MID_B, insertionIndex: 1 },
+    });
+    expect(slot).toBeNull();
+  });
+
+  it('draws nothing with nobody in hand', () => {
+    expect(editorDropSlot({
+      assignments: roster,
+      draggingPlayerId: null,
+      selectedPlayerId: null,
+      hoveredPlacement,
+    })).toBeNull();
+  });
+});
+
+describe('one goalkeeper per team', () => {
+  const GK_A = { team: 'a', position: 'gk' } as const;
+
+  const roster = [
+    { playerId: 'keeper', team: 'a', slot: { position: 'gk', ordinal: 1 } },
+    { playerId: 'defender', team: 'a', slot: { position: 'def', ordinal: 1 } },
+    { playerId: 'their-keeper', team: 'b', slot: { position: 'gk', ordinal: 1 } },
+  ] satisfies LineupAssignment[];
+
+  /**
+   * The owner's standing bug: `lineupSlots` has always generated exactly one `gk` per team, so the
+   * balancer could not produce two — only a hand-placed drop could, because placement enforced no
+   * capacity at all.
+   */
+  it('never leaves two players in one goal', () => {
+    const placed = placeLineupPlayer(roster, 'defender', GK_A);
+    const keepers = placed.filter((entry) => entry.team === 'a' && entry.slot.position === 'gk');
+    expect(keepers).toHaveLength(1);
+    expect(keepers[0]?.playerId).toBe('defender');
+  });
+
+  it('returns the displaced keeper to the pool rather than refusing the drop', () => {
+    const placed = placeLineupPlayer(roster, 'defender', GK_A);
+    expect(placed.some((entry) => entry.playerId === 'keeper')).toBe(false);
+  });
+
+  it('leaves the other team’s keeper alone', () => {
+    const placed = placeLineupPlayer(roster, 'defender', GK_A);
+    expect(placed.filter((entry) => entry.team === 'b' && entry.slot.position === 'gk'))
+      .toHaveLength(1);
+  });
+
+  it('does not evict the keeper when they are re-placed into their own goal', () => {
+    const placed = placeLineupPlayer(roster, 'keeper', GK_A);
+    expect(placed.filter((entry) => entry.team === 'a' && entry.slot.position === 'gk'))
+      .toHaveLength(1);
+    expect(placed.some((entry) => entry.playerId === 'keeper')).toBe(true);
+  });
+
+  it('still lets outfield lines hold several players, which scale with the squad', () => {
+    const placed = placeLineupPlayer(roster, 'keeper', { team: 'a', position: 'def' });
+    expect(placed.filter((entry) => entry.team === 'a' && entry.slot.position === 'def'))
+      .toHaveLength(2);
+  });
+});
+
+describe('the drop marker and the goalkeeper rule cannot disagree', () => {
+  const GK_A = { team: 'a', position: 'gk' } as const;
+  const roster = [
+    { playerId: 'keeper', team: 'a', slot: { position: 'gk', ordinal: 1 } },
+    { playerId: 'defender', team: 'a', slot: { position: 'def', ordinal: 1 } },
+  ] satisfies LineupAssignment[];
+
+  /**
+   * Codex Third's P1, retained exactly: the preview drew a two-player goalkeeper row and promised
+   * **64%**, then the drop evicted the sitting keeper and stood the replacement alone at **50%**.
+   * The preview is now the placement, so the two cannot drift again.
+   */
+  it('previews the occupied goal at the point the drop actually lands on', () => {
+    const slot = lineupDropSlot(roster, 'defender', { target: GK_A, insertionIndex: 0 });
+
+    const placed = placeLineupPlayer(roster, 'defender', GK_A, 0);
+    const row = placed
+      .filter((entry) => entry.team === 'a' && entry.slot.position === 'gk')
+      .sort((left, right) => left.slot.ordinal - right.slot.ordinal);
+    expect(row.map((entry) => entry.playerId)).toEqual(['defender']);
+
+    expect(slot?.xPercent).toBe(lineupMarkerX(0, row.length, 'gk'));
+    expect(slot?.xPercent).toBe(50);
+  });
+
+  /**
+   * The general form of the same promise, so it holds for any capacity rule added later rather
+   * than only for goalkeepers.
+   */
+  it('always draws the shirt where the player ends up, across every line', () => {
+    const crowded = [
+      ...roster,
+      { playerId: 'mid1', team: 'a', slot: { position: 'mid', ordinal: 1 } },
+      { playerId: 'mid2', team: 'a', slot: { position: 'mid', ordinal: 2 } },
+    ] satisfies LineupAssignment[];
+
+    for (const position of ['gk', 'def', 'mid', 'fwd'] as const) {
+      for (const insertionIndex of [0, 1, 5]) {
+        const target = { team: 'a', position } as const;
+        const slot = lineupDropSlot(crowded, 'newcomer', { target, insertionIndex });
+        const placed = placeLineupPlayer(crowded, 'newcomer', target, insertionIndex);
+        const row = placed
+          .filter((entry) => entry.team === 'a' && entry.slot.position === position)
+          .sort((left, right) => left.slot.ordinal - right.slot.ordinal);
+        const landed = row.findIndex((entry) => entry.playerId === 'newcomer');
+        expect(slot?.xPercent).toBe(lineupMarkerX(landed, row.length, position));
+      }
+    }
+  });
+});
+
+describe('lineupEditorState — the three mutations that got through', () => {
+  const MID_A = { team: 'a', position: 'mid' } as const;
+
+  const bothSides = [
+    { playerId: 'h1', team: 'a', slot: { position: 'gk', ordinal: 1 } },
+    { playerId: 'h2', team: 'a', slot: { position: 'mid', ordinal: 1 } },
+    { playerId: 'h3', team: 'a', slot: { position: 'def', ordinal: 1 } },
+    { playerId: 'h4', team: 'a', slot: { position: 'fwd', ordinal: 1 } },
+    { playerId: 'h5', team: 'a', slot: { position: 'mid', ordinal: 2 } },
+    { playerId: 'a1', team: 'b', slot: { position: 'gk', ordinal: 1 } },
+    { playerId: 'a2', team: 'b', slot: { position: 'mid', ordinal: 1 } },
+    { playerId: 'a3', team: 'b', slot: { position: 'def', ordinal: 1 } },
+  ] satisfies LineupAssignment[];
+
+  const ask = (over: Partial<Parameters<typeof lineupEditorState>[0]> = {}) => lineupEditorState({
+    editable: ['a'],
+    assignments: bothSides,
+    complete: true,
+    balanced: false,
+    angled: true,
+    hovered: { target: MID_A, insertionIndex: 0, surface: 'pitch' },
+    playerInHand: 'h9',
+    project: projectedMarkerPoint,
+    ...over,
+  });
+
+  /**
+   * **Mutation 2, which passed 4 files / 57 tests.** Sending the full roster back to the pitch made
+   * placed opponent markers visible and interactive again on a pitch claiming one side.
+   */
+  it('draws only the editable side, and still submits the opponent', () => {
+    const state = ask();
+    expect(state.shownPlayers).toEqual(['h1', 'h2', 'h3', 'h4', 'h5']);
+    expect(state.submittedPlayers).toContain('a1');
+    expect(state.submittedPlayers).toHaveLength(8);
+  });
+
+  /**
+   * **Mutation 3, which passed 2 files / 46 tests.** `saveReady = complete && balanced` disables a
+   * valid uneven fixed-side lineup and tells a controller to rebalance teams they cannot move a
+   * player between. 5-v-3 here, deliberately unbalanced.
+   */
+  it('enables Save on an uneven fixed side, and still requires balance when both sides are owned', () => {
+    expect(ask().saveReady).toBe(true);
+    expect(ask({ editable: ['a', 'b'] }).saveReady).toBe(false);
+    expect(ask({ editable: ['a', 'b'], balanced: true }).saveReady).toBe(true);
+  });
+
+  /**
+   * **Mutation 1, which passed 4 files / 43 tests.** The hover shirt drawn from flat coordinates
+   * while bands and markers were projected stopped marking where the drop would land.
+   */
+  it('draws the hover shirt where the projection puts it, not where the flat rule does', () => {
+    const projected = ask().dropPoint;
+    const flat = ask({ angled: false }).dropPoint;
+    expect(projected).not.toBeNull();
+    expect(flat).not.toBeNull();
+    expect(projected!.yPercent).not.toBeCloseTo(flat!.yPercent, 1);
+    expect(projected).toEqual(
+      projectedMarkerPoint({ xPercent: flat!.xPercent, yPercent: flat!.yPercent }, 'a', true),
+    );
+  });
+
+  it('draws no shirt with nobody in hand', () => {
+    expect(ask({ playerInHand: null }).dropPoint).toBeNull();
+  });
+
+  it('draws no shirt while the finger is over a team section', () => {
+    expect(ask({ hovered: { target: MID_A, insertionIndex: 0, surface: 'section' } }).dropPoint)
+      .toBeNull();
+  });
+});
+
+/** Owner, 2026-09-15: after auto-balance in a squad match, Edit showed every player unassigned. */
+describe('initialAssignments', () => {
+  const row = (id: string, squadId: string, slot: { position: 'gk' | 'def' | 'mid' | 'fwd'; ordinal: number } | null, team: 'a' | 'b' | null = null) =>
+    ({ id, squadId, team, lineupSlot: slot, rsvp: 'in', isVerified: true, checkedInAt: null, source: 'app', userId: id }) as unknown as MatchPlayer;
+
+  it('keeps a complete side-owned lineup whose rows carry no team letter', () => {
+    const own = [row('h1', 'home', { position: 'gk', ordinal: 1 }), row('h2', 'home', { position: 'fwd', ordinal: 1 })];
+    expect(initialAssignments(own, ['a'], () => 'a').map((a) => [a.playerId, a.team])).toEqual([['h1', 'a'], ['h2', 'a']]);
+  });
+
+  it('from the away chair too', () => {
+    const own = [row('a1', 'away', { position: 'gk', ordinal: 1 }), row('a2', 'away', { position: 'def', ordinal: 1 })];
+    expect(initialAssignments(own, ['b'], () => 'b')).toHaveLength(2);
+  });
+
+  it('still starts empty when the lineup is incomplete', () => {
+    expect(initialAssignments([row('h1', 'home', { position: 'gk', ordinal: 1 }), row('h2', 'home', null)], ['a'], () => 'a')).toEqual([]);
   });
 });

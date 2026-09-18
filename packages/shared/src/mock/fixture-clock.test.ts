@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createFixtureState, createReviewFixtureState, FIXTURE_ANCHOR } from "./index";
+import { createFixtureState, createReviewFixtureState, createMockApi, FIXTURE_ANCHOR } from "./index";
 
 /**
  * CB-29. The demo world used to be five hardcoded instants, and on 2026-08-15 the first of
@@ -86,11 +86,13 @@ describe("fixture clock", () => {
     const fullest = locked.reduce((best, match) =>
       match.players.length > best.players.length ? match : best);
 
-    expect(state.squads).toHaveLength(2);
+    expect(state.squads).toHaveLength(5);
     // Every locked match has its teams picked — a locked match with no lineup is the empty-pitch
     // state, and the demo must not land on one.
     expect(locked.every((match) => match.lineup.generated)).toBe(true);
+    // The hero squad match: seven a side, both formations placed (owner, 2026-09-15: four a side was too few).
     expect(fullest.players).toHaveLength(14);
+    expect(fullest.awaySquad).not.toBeNull();
     expect(fullest.players.every((player) => player.team !== null && player.lineupSlot !== null)).toBe(true);
   });
 
@@ -133,11 +135,125 @@ describe("fixture clock", () => {
    */
   it("still demonstrates the build-a-lineup choice, one tap in", () => {
     const state = createReviewFixtureState(new Date("2028-01-09T06:00:00.000Z"));
-    const withoutLineup = state.matches.filter((match) => !match.lineup.generated);
+    const withoutLineup = state.matches.filter((match) => !match.awaySquad && !match.lineup.generated);
 
     expect(withoutLineup).toHaveLength(1);
     // Filling, not locked: opening it offers "Start a provisional lineup" with both routes.
     expect(withoutLineup[0]?.status).toBe("filling");
     expect(withoutLineup[0]?.lockedAt).toBeNull();
+  });
+});
+
+/**
+ * **Owner, 2026-09-15: four upcoming matches, each a different state, with a squad match as the hero;
+ * one completed squad match and one completed in-squad match under Recent.**
+ */
+describe("review demo world shape", () => {
+  it("has four distinct upcoming states and two recent matches", () => {
+    const anchor = new Date("2028-01-09T06:00:00.000Z");
+    const state = createReviewFixtureState(anchor);
+    const upcoming = state.matches.filter((match) => new Date(match.kickoffAt) > anchor);
+    const recent = state.matches.filter((match) => new Date(match.kickoffAt) <= anchor);
+    expect(upcoming).toHaveLength(4);
+    expect(recent).toHaveLength(2);
+    expect(upcoming.filter((match) => match.awaySquad && match.opponentResponse?.status === "accepted")).toHaveLength(1);
+    expect(upcoming.filter((match) => match.opponentResponse?.status === "pending")).toHaveLength(1);
+    expect(upcoming.filter((match) => match.opponentName)).toHaveLength(1);
+    expect(recent.filter((match) => match.awaySquad)).toHaveLength(1);
+  });
+
+  it("seats every placed keeper who prefers goal, and never an outfield-only player, on squad sides", () => {
+    const state = createReviewFixtureState(new Date("2028-01-09T06:00:00.000Z"));
+    for (const match of state.matches.filter((row) => row.awaySquad && row.lineup.generated)) {
+      for (const row of match.players.filter((player) => player.lineupSlot?.position === "gk")) {
+        const profile = state.players.find((player) => player.id === row.userId);
+        expect(profile?.positions).toContain("gk");
+      }
+    }
+  });
+});
+
+describe("review squad-match demo world", () => {
+  const anchor = new Date("2030-03-01T12:00:00.000Z");
+
+  it("offers multiple named public opponents made from existing demo people", async () => {
+    const state = createReviewFixtureState(anchor);
+    const api = createMockApi(state);
+    /**
+     * Each opponent has a distinct first word. The demo used to field "Riverside Rovers" against
+     * the viewer's own "Riverside FC", which the owner could not tell apart on the match screen.
+     */
+    for (const query of ["Knollcrest", "Northgate", "Lakeshore"]) {
+      const results = await api.searchSquadOpponents(state.squads[0]!.id, query);
+      expect(results).toHaveLength(1);
+      expect(results[0]!.crest).not.toBeNull();
+    }
+    expect(new Set(state.squads.map((squad) => squad.id)).size).toBe(state.squads.length);
+    for (const squad of state.squads) {
+      expect(squad.memberIds).toContain(squad.createdBy);
+      expect(squad.memberIds.every((id) => state.players.some((player) => player.id === id))).toBe(true);
+    }
+  });
+
+  it.each(["accept", "decline"] as const)("demo account can %s the incoming invitation", async (action) => {
+    const state = createReviewFixtureState(anchor);
+    const match = state.matches.find((row) => row.slug === "review-squad-incoming")!;
+    const away = state.squads.find((row) => row.id === match.awaySquad?.id)!;
+    expect(away.createdBy).toBe(state.currentUserId);
+    expect(away.memberIds).toContain(state.currentUserId);
+    expect(match.hostId).not.toBe(state.currentUserId);
+    expect(new Date(match.kickoffAt).getTime()).toBeGreaterThan(anchor.getTime());
+    const api = createMockApi(state);
+    expect((await api.getMatch(match.id)).viewer.canRespondForAwaySquad).toBe(true);
+    // The seeded invitation now carries item 10 settings, so accepting chooses the away number as it does for real.
+    const response = action === "accept"
+      ? await api.acceptSquadMatch(match.id, { awayMinPlayers: 5 })
+      : await api.declineSquadMatch(match.id);
+    expect(response.opponentResponse?.status).toBe(action === "accept" ? "accepted" : "declined");
+  });
+
+  it("exposes upcoming and completed accepted matches with valid persisted memberships", async () => {
+    const state = createReviewFixtureState(anchor);
+    const api = createMockApi(state);
+    for (const slug of ["review-squad-upcoming", "review-squad-completed"]) {
+      const match = state.matches.find((row) => row.slug === slug)!;
+      const detail = await api.getMatch(match.id);
+      expect(detail.opponentResponse?.status).toBe("accepted");
+      expect(detail.players.some((row) => row.squadId === detail.squad.id)).toBe(true);
+      expect(detail.players.some((row) => row.squadId === detail.awaySquad?.id)).toBe(true);
+      for (const row of detail.players) {
+        expect(state.squads.find((squad) => squad.id === row.squadId)?.memberIds).toContain(row.userId);
+      }
+      if (slug.endsWith("completed")) {
+        expect(detail.status).toBe("completed");
+        expect(new Date(detail.kickoffAt).getTime() + detail.durationMin * 60_000).toBeLessThan(anchor.getTime());
+      } else expect(new Date(detail.kickoffAt).getTime()).toBeGreaterThan(anchor.getTime());
+    }
+  });
+
+  it("shows exactly one opted-in opponent on the completed squad-match rating surface", async () => {
+    const state = createReviewFixtureState(anchor);
+    const match = state.matches.find((row) => row.slug === "review-squad-completed")!;
+    const detail = await createMockApi(state).getMatch(match.id);
+    const opponents = detail.players.filter((player) =>
+      player.squadId === detail.awaySquad?.id && player.showAsRatingCandidateToViewer === true);
+
+    expect(detail.viewer.canRate).toBe(true);
+    expect(opponents).toHaveLength(1);
+    expect(state.players.find((player) => player.id === opponents[0]?.userId)?.allowCrossSquadRatings)
+      .toBe(true);
+  });
+
+  it("includes an upcoming off-app opponent in demo list and detail data", async () => {
+    const state = createReviewFixtureState(anchor);
+    const api = createMockApi(state);
+    const seeded = state.matches.find((row) => row.slug === "review-off-app-upcoming")!;
+    const listed = (await api.listMatches()).find((row) => row.id === seeded.id);
+    const detail = await api.getMatch(seeded.id);
+
+    expect(new Date(seeded.kickoffAt).getTime()).toBeGreaterThan(anchor.getTime());
+    expect(listed?.opponentName).toBe("Eastside Rovers");
+    expect(detail).toMatchObject({ opponentName: "Eastside Rovers", awaySquad: null });
+    expect(detail.lineup.generated).toBe(true);
   });
 });

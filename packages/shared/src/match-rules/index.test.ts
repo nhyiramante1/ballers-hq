@@ -9,8 +9,40 @@ import {
   countsAsConfirmed,
   guestsPendingCount,
   isPendingGuest,
+  resolveSquadRosterSide,
   rsvpBadge,
   rsvpCountsAsConfirmed, matchRowBadge, canViewProfile } from "./index";
+
+describe("resolveSquadRosterSide", () => {
+  const accepted = {
+    homeSquadId: "home",
+    awaySquadId: "away",
+    opponentStatus: "accepted" as const,
+  };
+
+  it("infers the only eligible membership but refuses a dual-member omission", () => {
+    expect(resolveSquadRosterSide(accepted, undefined, ["away"]))
+      .toEqual({ ok: true, squadId: "away" });
+    expect(resolveSquadRosterSide(accepted, undefined, ["home", "away"]))
+      .toEqual({ ok: false, reason: "ambiguous" });
+  });
+
+  it("keeps pending ingress on home and closes declined ingress", () => {
+    expect(resolveSquadRosterSide({ ...accepted, opponentStatus: "pending" }, undefined, ["home"]))
+      .toEqual({ ok: true, squadId: "home" });
+    expect(resolveSquadRosterSide({ ...accepted, opponentStatus: "pending" }, "away", ["away"]))
+      .toEqual({ ok: false, reason: "invalid" });
+    expect(resolveSquadRosterSide({ ...accepted, opponentStatus: "declined" }, "home", ["home"]))
+      .toEqual({ ok: false, reason: "closed" });
+  });
+
+  it("preserves the ordinary-match null boundary", () => {
+    const ordinary = { homeSquadId: "home", awaySquadId: null, opponentStatus: null };
+    expect(resolveSquadRosterSide(ordinary, undefined, [])).toEqual({ ok: true, squadId: null });
+    expect(resolveSquadRosterSide(ordinary, "home", ["home"]))
+      .toEqual({ ok: false, reason: "invalid" });
+  });
+});
 
 describe("acceptsMatchActions", () => {
   /**

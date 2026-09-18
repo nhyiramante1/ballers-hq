@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { Spacing } from '@/constants/theme';
+import { matchTitle, venueNeedsSaying } from '@/view-models/match-title';
 
 /** One production action: measure the device and ask the server to verify the venue radius. */
 export function CheckInPanel({
@@ -25,7 +26,7 @@ export function CheckInPanel({
     <View style={styles.panel}>
       <View style={styles.heading}>
         <ThemedText type="caption" themeColor="primary">CHECK IN</ThemedText>
-        <ThemedText type="title">{match.venue.name}</ThemedText>
+        <ThemedText type="title">{matchTitle(match)}</ThemedText>
         <ThemedText themeColor="textSecondary">
           {match.venue.area} · within {match.venue.checkinRadiusM} m
         </ThemedText>

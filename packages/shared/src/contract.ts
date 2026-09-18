@@ -15,6 +15,7 @@ import { CURRENT_ONBOARDING_VERSION } from "./config";
 import {
   ATTENDANCE,
   CREST_COLOUR,
+  MATCH_RESULT_OUTCOME,
   MATCH_STATUS,
   MIN_RATERS_TO_APPLY,
   PLAYER_SOURCE,
@@ -103,7 +104,12 @@ export type PlayerSummary = z.infer<typeof playerSummarySchema>;
 
 /** Private account shape. Notification preferences never belong on another player's card. */
 export const myProfileSchema = playerSummarySchema.extend({
+  supportsSquadMatchSettings: z.preprocess(value => value === undefined ? false : value, z.boolean().optional()),
+  lineupViewMode: z.preprocess(value => value === undefined ? "both" : value, z.enum(["both", "ours"]).optional()),
+  lineupViewRevision: z.number().int().nonnegative().optional(),
   matchNotificationsEnabled: z.boolean(),
+  /** Private, global consent. Older servers are safely interpreted as opted out. */
+  allowCrossSquadRatings: z.boolean().default(false),
   /** Private account setting. Public player cards must not reveal it. */
   visibility: z.enum(PROFILE_VISIBILITY),
   /** Private first-run state. Never expose it on PlayerSummary or roster surfaces. */
@@ -130,6 +136,11 @@ export type TeamColours = z.infer<typeof teamColoursSchema>;
 
 export const matchPlayerSchema = z.object({
   id,
+  /** Persisted home/away identity for squad matches; null for legacy and ordinary matches. */
+  squadId: z.preprocess(
+    (value) => value === undefined ? null : value,
+    id.nullable().optional(),
+  ),
   /** Null for guests and host-added players who have no account yet. */
   userId: id.nullable(),
   displayName: z.string(),
@@ -150,6 +161,11 @@ export const matchPlayerSchema = z.object({
   jerseyNo: z.number().int().nullable().optional(),
   /** Ordered primary and secondary preferences; independent from the assigned lineup slot. */
   preferredPositions: z.array(z.enum(POSITION)).max(2).optional(),
+  /** Viewer-relative presentation capability; absence from an older payload means unavailable. */
+  showAsRatingCandidateToViewer: z.preprocess(
+    (value) => value === undefined ? false : value,
+    z.boolean().optional(),
+  ),
 }).refine((player) => (player.team === null) === (player.lineupSlot === null), {
   message: "Team and lineup slot must be assigned together",
 });
@@ -176,9 +192,75 @@ export const matchCountsSchema = z.object({
 });
 export type MatchCounts = z.infer<typeof matchCountsSchema>;
 
+export const squadLineupViewSchema = z.object({
+  mode: z.enum(["both", "ours"]), visibleHome: z.boolean(), visibleAway: z.boolean(),
+});
+
+export const matchResultSchema = z.object({
+  status: z.enum(["unreported", "pending", "disputed", "final", "closed_unreported"]),
+  reportClosesAt: isoDateTime,
+  revision: z.number().int().nonnegative(),
+  outcome: z.enum(MATCH_RESULT_OUTCOME).nullable(),
+  homeScore: z.number().int().min(0).max(99).nullable(),
+  awayScore: z.number().int().min(0).max(99).nullable(),
+  reportedAt: isoDateTime.nullable(),
+  challengeClosesAt: isoDateTime.nullable(),
+  /** Viewer-independent deadline fact for disputed copy; old servers default to closed. */
+  disputeWindowOpen: z.preprocess(value => value === undefined ? false : value, z.boolean().optional()),
+});
+export type MatchResult = z.infer<typeof matchResultSchema>;
+
+/** A settled fact safe for a public match page; contested state and audit timing stay private. */
+export const publicMatchResultSchema = z.object({
+  status: z.literal("final"),
+  outcome: z.enum(MATCH_RESULT_OUTCOME),
+  homeScore: z.number().int().min(0).max(99).nullable(),
+  awayScore: z.number().int().min(0).max(99).nullable(),
+}).refine(value => (value.homeScore === null) === (value.awayScore === null), {
+  message: "A public result carries both scores or neither",
+});
+export type PublicMatchResult = z.infer<typeof publicMatchResultSchema>;
+
 /** Viewer-relative state. Lets the UI render without re-deriving permissions. */
 export const matchViewerSchema = z.object({
+  /** Durable read context, not the expiring invitation-answer capability. */
+  viewerSquadId: z.preprocess(value => value === undefined ? null : value, id.nullable().optional()),
+  sideSelectionNeeded: z.boolean().optional(),
+  /** Feed/Home uses the same resolved choice as detail, without one preference request per card. */
+  lineupView: z.preprocess(value => value === undefined ? null : value, squadLineupViewSchema.nullable().optional()),
+  lineupPreferenceRevision: z.number().int().nonnegative().nullable().optional(),
   isHost: z.boolean(),
+  /** Additive squad-match capabilities. Older servers safely parse as false. */
+  canManageMatch: z.preprocess(
+    (value) => value === undefined ? false : value,
+    z.boolean().optional(),
+  ),
+  canRespondForAwaySquad: z.preprocess(
+    (value) => value === undefined ? false : value,
+    z.boolean().optional(),
+  ),
+  canConvertToInSquad: z.preprocess(
+    (value) => value === undefined ? false : value,
+    z.boolean().optional(),
+  ),
+  /** Slice 1: a current home controller may file the first result before its deadline. */
+  canReportResult: z.preprocess(
+    (value) => value === undefined ? false : value,
+    z.boolean().optional(),
+  ),
+  /** Slice 2: server-stated result transitions; clients do not recreate side or deadline rules. */
+  canCorrectResult: z.preprocess(
+    (value) => value === undefined ? false : value,
+    z.boolean().optional(),
+  ),
+  canDisputeResult: z.preprocess(
+    (value) => value === undefined ? false : value,
+    z.boolean().optional(),
+  ),
+  canWithdrawResultDispute: z.preprocess(
+    (value) => value === undefined ? false : value,
+    z.boolean().optional(),
+  ),
   /** Match hosts, squad owners, and squad managers may create or revise the lineup. */
   canEditLineup: z.boolean().optional(),
   rsvp: z.enum(RSVP).nullable(),
@@ -308,11 +390,74 @@ export const squadRefSchema = z.object({
 });
 export type SquadRef = z.infer<typeof squadRefSchema>;
 
+export const squadResultRecordSchema = z.object({
+  wins: z.number().int().nonnegative(),
+  draws: z.number().int().nonnegative(),
+  losses: z.number().int().nonnegative(),
+  disputesRaised: z.number().int().nonnegative(),
+  unreportedAsHome: z.number().int().nonnegative(),
+});
+export type SquadResultRecord = z.infer<typeof squadResultRecordSchema>;
+
+export const squadHeadToHeadSchema = z.object({
+  opponent: squadRefSchema,
+  wins: z.number().int().nonnegative(),
+  draws: z.number().int().nonnegative(),
+  losses: z.number().int().nonnegative(),
+  disputesRaisedBySubject: z.number().int().nonnegative(),
+  disputesRaisedByOpponent: z.number().int().nonnegative(),
+  unreportedBySubject: z.number().int().nonnegative(),
+  unreportedByOpponent: z.number().int().nonnegative(),
+});
+export type SquadHeadToHead = z.infer<typeof squadHeadToHeadSchema>;
+
+export const opponentResponseSchema = z.object({
+  status: z.enum(["pending", "accepted", "declined"]),
+  respondedAt: isoDateTime.nullable(),
+});
+export type OpponentResponse = z.infer<typeof opponentResponseSchema>;
+
+/** Public side choice: names a squad without exposing membership or controller state. */
+export const guestSquadChoiceSchema = z.object({ id, name: z.string() });
+export type GuestSquadChoice = z.infer<typeof guestSquadChoiceSchema>;
+
 export const matchSummarySchema = z.object({
+  /** Older servers omit this; squad match presentation deliberately ignores it. */
+  title: z.preprocess((value) => value === undefined ? null : value, z.string().nullable().optional()),
+  /** Display label only, never a squad identity or a records-eligible opponent. */
+  opponentName: z.string().nullable().optional(),
+  /** Absent on older servers and ordinary matches; accepted squad matches expose unreported state. */
+  result: z.preprocess(
+    (value) => value === undefined ? null : value,
+    matchResultSchema.nullable().optional(),
+  ),
+  squadMatchSettings: z.preprocess(value => value === undefined ? null : value, z.object({
+    homeMinPlayers: z.number().int().min(2).max(30),
+    awayMinPlayers: z.number().int().min(2).max(30).nullable(),
+    homeConfirmed: z.number().int().nonnegative(),
+    awayConfirmed: z.number().int().nonnegative(),
+    homeSharesLineup: z.boolean(),
+    awaySharesLineup: z.boolean(),
+    revision: z.number().int().nonnegative(),
+  }).nullable().optional()),
+  invitationState: z.preprocess(value => value === undefined ? null : value, z.object({
+    isOpen: z.boolean(),
+    closesAt: isoDateTime,
+    confirmation: z.enum(["pending", "accepted", "declined", "unconfirmed"]),
+  }).nullable().optional()),
   id,
   slug: z.string(),
   status: z.enum(MATCH_STATUS),
   squad: squadRefSchema,
+  /** Both default to null when an older server sends an ordinary-match payload. */
+  awaySquad: z.preprocess(
+    (value) => value === undefined ? null : value,
+    squadRefSchema.nullable().optional(),
+  ),
+  opponentResponse: z.preprocess(
+    (value) => value === undefined ? null : value,
+    opponentResponseSchema.nullable().optional(),
+  ),
   hostId: id,
   venue: venueSchema,
   kickoffAt: isoDateTime,
@@ -328,11 +473,22 @@ export const matchSummarySchema = z.object({
 export type MatchSummary = z.infer<typeof matchSummarySchema>;
 
 export const matchDetailSchema = matchSummarySchema.extend({
+  headToHead: squadHeadToHeadSchema.nullable().optional(),
   players: z.array(matchPlayerSchema),
   roles: z.array(matchRoleSchema),
   /** Null when this viewer did not check in and therefore could not receive a rating. */
   ratingReceived: receivedRatingResultSchema.nullable(),
   lineup: z.object({
+    preference: z.object({
+      accountMode: z.enum(["both", "ours"]),
+      overrideMode: z.enum(["both", "ours"]).nullable(),
+      revision: z.number().int().nonnegative(),
+    }).nullable().optional(),
+    sideSources: z.object({
+      home: z.enum(["generated", "manual"]).nullable(),
+      away: z.enum(["generated", "manual"]).nullable(),
+    }).nullable().optional(),
+    view: squadLineupViewSchema.nullable().optional(),
     revision: z.number().int().nonnegative(),
     generatedAt: isoDateTime.nullable(),
     updatedAt: isoDateTime.nullable(),
@@ -352,6 +508,11 @@ export type MatchDetail = z.infer<typeof matchDetailSchema>;
  * display names and badges only, no user ids, no viewer block.
  */
 export const publicMatchSchema = z.object({
+  /** Outsiders receive only an undisputed final result, never a pending or disputed claim. */
+  result: z.preprocess(
+    (value) => value === undefined ? null : value,
+    publicMatchResultSchema.nullable().optional(),
+  ),
   slug: z.string(),
   status: z.enum(MATCH_STATUS),
   venueName: z.string(),
@@ -368,6 +529,11 @@ export const publicMatchSchema = z.object({
   timezone: z.string(),
   minPlayers: z.number().int().positive(),
   counts: matchCountsSchema,
+  /** Empty for ordinary/legacy payloads; one pending side or two accepted sides. */
+  guestSquadChoices: z.preprocess(
+    (value) => value === undefined ? [] : value,
+    z.array(guestSquadChoiceSchema).optional(),
+  ),
   players: z.array(
     z.object({
       displayName: z.string(),
@@ -407,6 +573,7 @@ export type PublicMatch = z.infer<typeof publicMatchSchema>;
  * needs people. Whoever adds a roster here should have to decide to.
  */
 export const squadSchema = z.object({
+  resultRecord: squadResultRecordSchema.nullable().optional(),
   /**
    * **The bundled crest this squad chose, or `null` for its initials — 2026-08-26.**
    *
@@ -491,6 +658,12 @@ export const squadSearchResultSchema = z.object({
   memberCount: z.number().int().nonnegative(),
 });
 export type SquadSearchResult = z.infer<typeof squadSearchResultSchema>;
+
+/** Why this squad appears before the host types an opponent search. */
+export const squadOpponentSuggestionSchema = squadSearchResultSchema.extend({
+  reason: z.enum(["recent", "frequent", "discover"]),
+});
+export type SquadOpponentSuggestion = z.infer<typeof squadOpponentSuggestionSchema>;
 
 /**
  * An invitation waiting on an answer — CV-77.
@@ -581,7 +754,7 @@ export type UpdateSquadVisibilityInput = z.infer<typeof updateSquadVisibilityInp
  * Public-safety moderation
  * ------------------------------------------------------------------ */
 
-export const MODERATION_REPORT_TARGET = ["user", "squad"] as const;
+export const MODERATION_REPORT_TARGET = ["user", "squad", "match"] as const;
 export const MODERATION_REPORT_CATEGORY = [
   "abusive_content",
   "harassment",
@@ -602,7 +775,7 @@ export type CreateModerationReportInput = z.infer<typeof createModerationReportI
 export const moderationReportSchema = z.object({
   id,
   reporterId: id,
-  targetType: z.enum(MODERATION_REPORT_TARGET),
+  targetType: z.enum(["user", "squad"]),
   targetId: id,
   targetLabel: z.string().min(1).max(120),
   category: z.enum(MODERATION_REPORT_CATEGORY),
@@ -614,7 +787,11 @@ export const moderationReportSchema = z.object({
   createdAt: isoDateTime,
   updatedAt: isoDateTime,
 });
-export type ModerationReport = z.infer<typeof moderationReportSchema>;
+/** Build-19 additive response; the Build-18 schema above must keep its closed enum. */
+export const moderationReportV19Schema = moderationReportSchema.extend({
+  targetType: z.enum(MODERATION_REPORT_TARGET),
+});
+export type ModerationReport = z.infer<typeof moderationReportV19Schema>;
 
 export const updateModerationReportInput = z.object({
   status: z.enum(MODERATION_REPORT_STATUS),
@@ -686,6 +863,8 @@ export type DeleteAccountOutcome = z.infer<typeof deleteAccountOutcomeSchema>;
  * ------------------------------------------------------------------ */
 
 export const createMatchInput = z.object({
+  title: z.string().trim().min(1).max(60).regex(/^[^\p{Cc}\p{Cf}]+$/u, "Title cannot contain control characters").nullable().optional(),
+  opponentName: z.string().trim().min(2).max(60).regex(/^[^\p{Cc}\p{Cf}]+$/u, "Opponent name cannot contain control characters").nullable().optional(),
   /**
    * The squad this ball belongs to. A caller may omit it only while the viewer belongs to
    * exactly one active squad; the server refuses to guess once there is a real choice.
@@ -704,9 +883,44 @@ export const createMatchInput = z.object({
 });
 export type CreateMatchInput = z.infer<typeof createMatchInput>;
 
+export const updateMatchDetailsInput = z.object({
+  title: z.string().trim().min(1).max(60).regex(/^[^\p{Cc}\p{Cf}]+$/u, "Title cannot contain control characters").nullable(),
+  notes: z.string().max(500).nullable(),
+});
+export type UpdateMatchDetailsInput = z.infer<typeof updateMatchDetailsInput>;
+
+/** Dedicated route input: an older server rejects the route instead of stripping the opponent. */
+export const createSquadMatchInput = createMatchInput.omit({ squadId: true, minPlayers: true, opponentName: true }).extend({
+  homeMinPlayers: z.number().int().min(2).max(30),
+  shareLineupWithOpponent: z.boolean().optional(),
+  homeSquadId: id,
+  awaySquadId: id,
+  opponentName: z.never().optional(),
+});
+export type CreateSquadMatchInput = z.infer<typeof createSquadMatchInput>;
+/** Optional only for pending legacy rows; settings-mode service requires explicit away consent. */
+export const acceptSquadMatchInput = z.object({
+  awayMinPlayers: z.number().int().min(2).max(30).optional(),
+  shareLineupWithOpponent: z.boolean().optional(),
+});
+export type AcceptSquadMatchInput = z.infer<typeof acceptSquadMatchInput>;
+
+/** A declined or unanswered callout becomes an ordinary ball with an explicit team mode. */
+export const convertSquadMatchInput = z.object({
+  teamMode: z.enum(TEAM_MODE),
+});
+export type ConvertSquadMatchInput = z.infer<typeof convertSquadMatchInput>;
+
+/** Identifies which side withdrew when one person controls both squads. */
+export const cancelMatchInput = z.object({
+  actingSquadId: id.optional(),
+});
+export type CancelMatchInput = z.infer<typeof cancelMatchInput>;
+
 /** `waitlist` is server-assigned only — a client may not request it. */
 export const rsvpInput = z.object({
   rsvp: z.enum(["in", "conditional", "out"]),
+  squadId: id.optional(),
 });
 export type RsvpInput = z.infer<typeof rsvpInput>;
 
@@ -751,6 +965,56 @@ export const saveLineupInput = z.object({
 });
 export type SaveLineupInput = z.infer<typeof saveLineupInput>;
 
+export const sideLineupContextInput = z.object({
+  sideSquadId: id,
+  expectedRevision: z.number().int().nonnegative(),
+  expectedSettingsRevision: z.number().int().nonnegative(),
+});
+export const generateSideLineupInput = sideLineupContextInput;
+export type GenerateSideLineupInput = z.infer<typeof generateSideLineupInput>;
+export const saveSideLineupInput = sideLineupContextInput.extend({
+  assignments: z.array(lineupAssignmentSchema),
+});
+export type SaveSideLineupInput = z.infer<typeof saveSideLineupInput>;
+export const updateSideSharingInput = z.object({
+  sideSquadId: id,
+  expectedSettingsRevision: z.number().int().nonnegative(),
+  shareLineupWithOpponent: z.boolean(),
+});
+export type UpdateSideSharingInput = z.infer<typeof updateSideSharingInput>;
+export const updateAccountLineupViewInput = z.object({
+  mode: z.enum(["both", "ours"]),
+  expectedPreferenceRevision: z.number().int().nonnegative(),
+});
+export type UpdateAccountLineupViewInput = z.infer<typeof updateAccountLineupViewInput>;
+export const updateMatchLineupViewInput = z.object({
+  sideSquadId: id,
+  mode: z.enum(["both", "ours"]).nullable(),
+  expectedPreferenceRevision: z.number().int().nonnegative(),
+});
+export type UpdateMatchLineupViewInput = z.infer<typeof updateMatchLineupViewInput>;
+
+const resultReportCoreInput = z.object({
+  expectedRevision: z.number().int().nonnegative(),
+});
+export const reportMatchResultInput = z.discriminatedUnion("kind", [
+  resultReportCoreInput.extend({
+    kind: z.literal("outcome"),
+    outcome: z.enum(MATCH_RESULT_OUTCOME),
+  }),
+  resultReportCoreInput.extend({
+    kind: z.literal("score"),
+    homeScore: z.number().int().min(0).max(99),
+    awayScore: z.number().int().min(0).max(99),
+  }),
+]);
+export type ReportMatchResultInput = z.infer<typeof reportMatchResultInput>;
+
+export const reviseMatchResultInput = z.object({
+  expectedRevision: z.number().int().nonnegative(),
+});
+export type ReviseMatchResultInput = z.infer<typeof reviseMatchResultInput>;
+
 export const claimRoleInput = z.object({
   kind: z.enum(ROLE_KIND),
 });
@@ -769,11 +1033,13 @@ export const guestTapInInput = z.object({
   snapHandle: z.string().trim().min(2).max(40).optional(),
   jerseyNo: z.number().int().min(1).max(99).optional(),
   preferredPosition: z.enum(POSITION).optional(),
+  squadId: id.optional(),
 });
 export type GuestTapInInput = z.infer<typeof guestTapInInput>;
 
 export const addPlayerInput = z.object({
   name: z.string().min(2).max(40),
+  squadId: id.optional(),
 });
 export type AddPlayerInput = z.infer<typeof addPlayerInput>;
 
@@ -837,6 +1103,7 @@ export const updateProfileInput = z.object({
   ).optional(),
   jerseyNo: z.number().int().min(1).max(99).nullable().optional(),
   matchNotificationsEnabled: z.boolean().optional(),
+  allowCrossSquadRatings: z.boolean().optional(),
   visibility: z.enum(PROFILE_VISIBILITY).optional(),
   /** A client may complete only the setup flow version it actually understands. */
   onboardingVersion: z.literal(CURRENT_ONBOARDING_VERSION).optional(),
@@ -946,6 +1213,7 @@ export type ApiError = z.infer<typeof apiErrorSchema>;
  * ------------------------------------------------------------------ */
 
 export const routes = {
+  offAppMatches: "/api/matches/off-app",
   me: "/api/me",
   /**
    * Every registered profile, or one squad's members — CV-79.
@@ -962,13 +1230,26 @@ export const routes = {
   venues: "/api/venues",
 
   matches: "/api/matches",
+  /** Dedicated creation keeps an older server from silently stripping the opponent. */
+  squadMatches: "/api/matches/squad",
   match: (matchId: string) => `/api/matches/${matchId}`,
+  reportMatchResult: (matchId: string) => `/api/matches/${matchId}/result`,
+  disputeMatchResult: (matchId: string) => `/api/matches/${matchId}/result/dispute`,
+  withdrawMatchResultDispute: (matchId: string) => `/api/matches/${matchId}/result/dispute/withdraw`,
+  acceptSquadMatch: (matchId: string) => `/api/matches/${matchId}/opponent/accept`,
+  declineSquadMatch: (matchId: string) => `/api/matches/${matchId}/opponent/decline`,
+  convertSquadMatch: (matchId: string) => `/api/matches/${matchId}/opponent/convert`,
   publish: (matchId: string) => `/api/matches/${matchId}/publish`,
   cancel: (matchId: string) => `/api/matches/${matchId}/cancel`,
   rsvp: (matchId: string) => `/api/matches/${matchId}/rsvp`,
   transferHost: (matchId: string) => `/api/matches/${matchId}/host/transfer`,
   generateLineup: (matchId: string) => `/api/matches/${matchId}/lineup/generate`,
   lineup: (matchId: string) => `/api/matches/${matchId}/lineup`,
+  generateSideLineup: (matchId: string) => `/api/matches/${matchId}/lineup/side/generate`,
+  sideLineup: (matchId: string) => `/api/matches/${matchId}/lineup/side`,
+  sideSharing: (matchId: string) => `/api/matches/${matchId}/lineup/sharing`,
+  matchLineupView: (matchId: string) => `/api/matches/${matchId}/lineup/view`,
+  accountLineupView: "/api/me/lineup-view",
   claimRole: (matchId: string) => `/api/matches/${matchId}/roles/claim`,
   releaseRole: (matchId: string) => `/api/matches/${matchId}/roles/release`,
   checkIn: (matchId: string) => `/api/matches/${matchId}/checkin`,
@@ -1042,6 +1323,10 @@ export const routes = {
    * a name, a handle and a size, never a roster.
    */
   searchSquads: (query: string) => `/api/squads/search?q=${encodeURIComponent(query)}`,
+  squadOpponents: (homeSquadId: string, query: string) =>
+    `/api/squads/${homeSquadId}/opponents?q=${encodeURIComponent(query)}`,
+  squadOpponentSuggestions: (homeSquadId: string) =>
+    `/api/squads/${homeSquadId}/opponents/suggestions`,
   /**
    * CV-135, owner-authorized 2026-08-25. The `n` most popular public squads, so orientation
    * can offer them before someone creates a duplicate not knowing the real one exists. Same

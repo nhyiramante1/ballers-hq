@@ -20,6 +20,8 @@ import { computePlayerRating } from "@campus-ball/shared/rating";
 import { ApiError } from "../errors";
 import { createMatchService } from "../match/service";
 import { blockUser } from "../moderation/service";
+import * as ratingInteraction from "../moderation/service";
+import { createPlayerService } from "../player/service";
 import { scheduleRatingReveal } from "../qstash/service";
 import {
   revealRatings,
@@ -103,9 +105,56 @@ describe("rating write and reveal against a real database", () => {
     ]).returning();
     const raterPlayer = playerRows.find((row) => row.userId === rater.id);
     const secondPlayer = playerRows.find((row) => row.userId === secondRater.id);
+    const thirdPlayer = playerRows.find((row) => row.userId === thirdRater.id);
     const rateePlayer = playerRows.find((row) => row.userId === ratee.id);
-    if (!raterPlayer || !secondPlayer || !rateePlayer) throw new Error("Failed to seed roster");
-    return { match, rater, secondRater, thirdRater, ratee, raterPlayer, secondPlayer, rateePlayer };
+    if (!raterPlayer || !secondPlayer || !thirdPlayer || !rateePlayer) {
+      throw new Error("Failed to seed roster");
+    }
+    return {
+      match,
+      squad,
+      rater,
+      secondRater,
+      thirdRater,
+      ratee,
+      raterPlayer,
+      secondPlayer,
+      thirdPlayer,
+      rateePlayer,
+    };
+  }
+
+  async function configureSquadMatch(
+    world: Awaited<ReturnType<typeof seedWorld>>,
+    rateeAllowsCrossSquadRatings = false,
+  ) {
+    const away = inserted(await harness.db.insert(squads).values({
+      name: "Rating Visitors",
+      normalizedHandle: `rating-visitors-${crypto.randomUUID().slice(0, 8)}`,
+      createdBy: world.ratee.id,
+    }).returning(), "away squad");
+    await harness.db.update(matches).set({
+      awaySquadId: away.id,
+      awaySquadAcceptedAt: NOW,
+    }).where(eq(matches.id, world.match.id));
+    await harness.db.update(matchPlayers).set({ squadId: world.squad.id }).where(and(
+      eq(matchPlayers.matchId, world.match.id),
+      eq(matchPlayers.userId, world.rater.id),
+    ));
+    await harness.db.update(matchPlayers).set({ squadId: world.squad.id }).where(and(
+      eq(matchPlayers.matchId, world.match.id),
+      eq(matchPlayers.userId, world.secondRater.id),
+    ));
+    await harness.db.update(matchPlayers).set({ squadId: world.squad.id }).where(and(
+      eq(matchPlayers.matchId, world.match.id),
+      eq(matchPlayers.userId, world.thirdRater.id),
+    ));
+    await harness.db.update(matchPlayers).set({ squadId: away.id }).where(
+      eq(matchPlayers.id, world.rateePlayer.id),
+    );
+    await harness.db.update(profiles).set({ allowCrossSquadRatings: rateeAllowsCrossSquadRatings })
+      .where(eq(profiles.userId, world.ratee.id));
+    return away;
   }
 
   it("stores the reveal deadline when the match is created", async () => {
@@ -193,6 +242,250 @@ describe("rating write and reveal against a real database", () => {
       input: { stars: 4 },
       now: NOW,
     })).rejects.toMatchObject({ code: "rsvp_closed" } satisfies Partial<ApiError>);
+  });
+
+  it("uses persisted match side for squad ratings rather than current membership", async () => {
+    const world = await seedWorld();
+    await configureSquadMatch(world);
+
+    await expect(submitRating(harness.db, {
+      matchId: world.match.id,
+      playerId: world.rateePlayer.id,
+      raterId: world.rater.id,
+      input: { stars: 4 },
+      now: NOW,
+    })).rejects.toMatchObject({ code: "forbidden" } satisfies Partial<ApiError>);
+
+    // The rater's choice is irrelevant; only the receiving person's opt-in can open the edge.
+    await harness.db.update(profiles).set({ allowCrossSquadRatings: true })
+      .where(eq(profiles.userId, world.rater.id));
+    await expect(submitRating(harness.db, {
+      matchId: world.match.id,
+      playerId: world.rateePlayer.id,
+      raterId: world.rater.id,
+      input: { stars: 4 },
+      now: NOW,
+    })).rejects.toMatchObject({ code: "forbidden" } satisfies Partial<ApiError>);
+
+    await harness.db.update(profiles).set({ allowCrossSquadRatings: true })
+      .where(eq(profiles.userId, world.ratee.id));
+    await expect(submitRating(harness.db, {
+      matchId: world.match.id,
+      playerId: world.rateePlayer.id,
+      raterId: world.rater.id,
+      input: { stars: 4 },
+      now: NOW,
+    })).resolves.toMatchObject({ playerId: world.rateePlayer.id });
+
+    await harness.db.delete(squadMembers).where(and(
+      eq(squadMembers.squadId, world.squad.id),
+      eq(squadMembers.userId, world.secondRater.id),
+    ));
+    await expect(submitRating(harness.db, {
+      matchId: world.match.id,
+      playerId: world.secondPlayer.id,
+      raterId: world.rater.id,
+      input: { stars: 4 },
+      now: NOW,
+    })).resolves.toMatchObject({ playerId: world.secondPlayer.id });
+  });
+
+  it("keeps an accepted opponent rating after opt-out but refuses a correction", async () => {
+    const world = await seedWorld();
+    await configureSquadMatch(world, true);
+    await submitRating(harness.db, {
+      matchId: world.match.id,
+      playerId: world.rateePlayer.id,
+      raterId: world.rater.id,
+      input: { stars: 4 },
+      now: NOW,
+    });
+
+    await createPlayerService(harness.db).update(world.ratee.id, {
+      allowCrossSquadRatings: false,
+    });
+    await expect(submitRating(harness.db, {
+      matchId: world.match.id,
+      playerId: world.rateePlayer.id,
+      raterId: world.rater.id,
+      input: { stars: 5 },
+      now: NOW,
+    })).rejects.toMatchObject({ code: "forbidden" } satisfies Partial<ApiError>);
+
+    const stored = await harness.db.select().from(ratings);
+    expect(stored).toHaveLength(1);
+    expect(stored[0]?.overall).toBe(87);
+  });
+
+  it.each(["rater", "ratee"] as const)("review witness: database refuses a missing %s profile", async (participant) => {
+    const world = await seedWorld();
+    await configureSquadMatch(world, true);
+    const missingId = participant === "rater" ? world.rater.id : world.ratee.id;
+    await harness.db.delete(profiles).where(eq(profiles.userId, missingId));
+    await expect(submitRating(harness.db, {
+      matchId: world.match.id, playerId: world.rateePlayer.id,
+      raterId: world.rater.id, input: { stars: 4 }, now: NOW,
+    })).rejects.toMatchObject({ code: "forbidden" });
+    expect(await harness.db.select().from(ratings)).toEqual([]);
+  });
+
+  it.each([30_000, 60_000])("review witness: evaluates the post-lock clock at +%s ms", async (offset) => {
+    const deadline = new Date(NOW.getTime() + 60_000);
+    const world = await seedWorld(deadline);
+    await configureSquadMatch(world, true);
+    const realLock = ratingInteraction.lockRatingInteraction;
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    const lockProbe = vi.spyOn(ratingInteraction, "lockRatingInteraction")
+      .mockImplementation(async (...args) => {
+        const rows = await realLock(...args);
+        // A deterministic clock transition after the actual SQL lock, not a claim of a
+        // two-session PGlite race. All application reads/writes and migrations are real.
+        vi.setSystemTime(new Date(NOW.getTime() + offset));
+        return rows;
+      });
+    try {
+      const attempt = submitRating(harness.db, {
+        matchId: world.match.id,
+        playerId: world.rateePlayer.id,
+        raterId: world.rater.id,
+        input: { stars: 4 },
+      });
+      if (offset < 60_000) {
+        await expect(attempt).resolves.toMatchObject({ playerId: world.rateePlayer.id });
+        expect(await harness.db.select().from(ratings)).toHaveLength(1);
+      } else {
+        await expect.soft(attempt).rejects.toMatchObject({ code: "rsvp_closed" });
+        expect.soft(await harness.db.select().from(ratings)).toEqual([]);
+        expect.soft(await harness.db.select().from(events).where(and(
+          eq(events.matchId, world.match.id), eq(events.kind, "rating.submitted"),
+        ))).toEqual([]);
+      }
+    } finally {
+      lockProbe.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it("refuses a correction whose participant locks complete at the exact deadline", async () => {
+    const deadline = new Date(NOW.getTime() + 60_000);
+    const world = await seedWorld(deadline);
+    await configureSquadMatch(world, true);
+    await submitRating(harness.db, {
+      matchId: world.match.id,
+      playerId: world.rateePlayer.id,
+      raterId: world.rater.id,
+      input: { stars: 3 },
+      now: NOW,
+    });
+    const realLock = ratingInteraction.lockRatingInteraction;
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    const lockProbe = vi.spyOn(ratingInteraction, "lockRatingInteraction")
+      .mockImplementation(async (...args) => {
+        const rows = await realLock(...args);
+        vi.setSystemTime(deadline);
+        return rows;
+      });
+    try {
+      await expect(submitRating(harness.db, {
+        matchId: world.match.id,
+        playerId: world.rateePlayer.id,
+        raterId: world.rater.id,
+        input: { stars: 5 },
+      })).rejects.toMatchObject({ code: "rsvp_closed" });
+      expect(await harness.db.select().from(ratings)).toHaveLength(1);
+      expect(await harness.db.select().from(events).where(and(
+        eq(events.matchId, world.match.id),
+        eq(events.kind, "rating.submitted"),
+      ))).toHaveLength(1);
+    } finally {
+      lockProbe.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it("projects only currently reachable opponents without disclosing same-side blocks", async () => {
+    const world = await seedWorld(new Date(Date.now() + 60 * 60_000));
+    await configureSquadMatch(world);
+    const service = createMatchService(harness.db);
+
+    const optedOut = await service.get(world.match.id, world.rater.id);
+    expect(optedOut.players.find((player) => player.id === world.secondPlayer.id)
+      ?.showAsRatingCandidateToViewer).toBe(true);
+    expect(optedOut.players.find((player) => player.id === world.rateePlayer.id)
+      ?.showAsRatingCandidateToViewer).toBe(false);
+
+    await harness.db.update(profiles).set({ allowCrossSquadRatings: true })
+      .where(eq(profiles.userId, world.ratee.id));
+    const optedIn = await service.get(world.match.id, world.rater.id);
+    expect(optedIn.players.find((player) => player.id === world.rateePlayer.id)
+      ?.showAsRatingCandidateToViewer).toBe(true);
+
+    await blockUser(harness.db, { blockerId: world.rater.id, blockedUserId: world.ratee.id });
+    await blockUser(harness.db, { blockerId: world.rater.id, blockedUserId: world.secondRater.id });
+    const blocked = await service.get(world.match.id, world.rater.id);
+    expect(blocked.players.find((player) => player.id === world.rateePlayer.id)
+      ?.showAsRatingCandidateToViewer).toBe(false);
+    expect(blocked.players.find((player) => player.id === world.secondPlayer.id)
+      ?.showAsRatingCandidateToViewer).toBe(true);
+
+    await harness.db.delete(profiles).where(eq(profiles.userId, world.thirdRater.id));
+    const missingProfile = await service.get(world.match.id, world.rater.id);
+    expect(missingProfile.players.find((player) => player.id === world.thirdPlayer.id)
+      ?.showAsRatingCandidateToViewer).toBe(false);
+  });
+
+  it("Build 18's shipped rating filter still offers an opted-out opponent whom the server must refuse", async () => {
+    const world = await seedWorld(new Date(Date.now() + 60 * 60_000));
+    await configureSquadMatch(world, false);
+    const detail = await createMatchService(harness.db).get(world.match.id, world.rater.id);
+    expect(detail.viewer.canRate).toBe(true);
+    // df5bce1:apps/mobile/src/view-models/rating.ts filters only checked-in,
+    // account-backed players other than the viewer. The new optional consent
+    // capability is stripped by Build 18 and cannot alter this old predicate.
+    const build18Candidates = detail.players.filter(player => player.checkedInAt !== null &&
+      player.userId !== null && player.userId !== world.rater.id);
+    expect(build18Candidates.some(player => player.id === world.rateePlayer.id)).toBe(true);
+    expect(detail.players.find(player => player.id === world.rateePlayer.id)
+      ?.showAsRatingCandidateToViewer).toBe(false);
+    await expect(submitRating(harness.db, {
+      matchId: world.match.id, playerId: world.rateePlayer.id, raterId: world.rater.id,
+      input: { stars: 4 }, now: NOW,
+    })).rejects.toMatchObject({ code: "forbidden" });
+    expect(await harness.db.select().from(ratings)).toEqual([]);
+  });
+
+  it("includes same-side and opted-in opponent ratings in one reveal quorum", async () => {
+    const world = await seedWorld(new Date(NOW.getTime() + 60_000));
+    const away = await configureSquadMatch(world, true);
+    await harness.db.update(matchPlayers).set({ squadId: away.id })
+      .where(eq(matchPlayers.id, world.secondPlayer.id));
+
+    for (const [raterId, stars] of [
+      [world.rater.id, 5],
+      [world.secondRater.id, 4.3],
+      [world.thirdRater.id, 4],
+    ] as const) {
+      await submitRating(harness.db, {
+        matchId: world.match.id,
+        playerId: world.rateePlayer.id,
+        raterId,
+        input: { stars },
+        now: NOW,
+      });
+    }
+    await revealRatings(harness.db, {
+      matchId: world.match.id,
+      now: new Date(NOW.getTime() + 2 * 60_000),
+    });
+
+    expect((await createMatchService(harness.db).get(world.match.id, world.ratee.id)).ratingReceived)
+      .toEqual({
+        status: "revealed",
+        averageStars: 4.4,
+        raterNames: ["Rater", "Second", "Third"],
+      });
   });
 
   it.each(["rater_blocks_ratee", "ratee_blocks_rater"] as const)(

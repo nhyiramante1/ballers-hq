@@ -1,11 +1,13 @@
 import { and, asc, desc, eq, inArray, or } from "drizzle-orm";
 import {
   accounts,
+  matches,
   moderationReports,
   profiles,
   squads,
   userBlocks,
   users,
+  venues,
   type Db,
 } from "@campus-ball/db";
 import type {
@@ -15,13 +17,14 @@ import type {
   UpdateModerationReportInput,
   UserBlock,
 } from "@campus-ball/shared";
+import { matchTitle } from "@campus-ball/shared/match-title";
 
 import { ApiError } from "../errors";
 import type { DbLike } from "../match/repository";
 
 function reportView(row: typeof moderationReports.$inferSelect): ModerationReport {
-  const targetType = row.targetUserId ? "user" as const : "squad" as const;
-  const targetId = row.targetUserId ?? row.targetSquadId;
+  const targetType = row.targetUserId ? "user" as const : row.targetSquadId ? "squad" as const : "match" as const;
+  const targetId = row.targetUserId ?? row.targetSquadId ?? row.targetMatchId;
   if (!targetId) throw new Error("Moderation report has no target");
   return {
     id: row.id,
@@ -64,10 +67,28 @@ async function assertReportTargetExists(
     if (!target) throw new ApiError("not_found", "Player not found");
     return target.nickname?.trim() || target.name;
   }
-  const [target] = await db.select({ id: squads.id, name: squads.name }).from(squads)
-    .where(eq(squads.id, targetId));
-  if (!target) throw new ApiError("squad_not_found", "Squad not found");
-  return target.name;
+  if (targetType === "squad") {
+    const [target] = await db.select({ id: squads.id, name: squads.name }).from(squads)
+      .where(eq(squads.id, targetId));
+    if (!target) throw new ApiError("squad_not_found", "Squad not found");
+    return target.name;
+  }
+  const [target] = await db.select({
+    id: matches.id, title: matches.title, squadId: matches.squadId,
+    awaySquadId: matches.awaySquadId, opponentName: matches.opponentName, venueName: venues.name,
+  }).from(matches).innerJoin(venues, eq(venues.id, matches.venueId)).where(eq(matches.id, targetId));
+  if (!target) throw new ApiError("not_found", "Match not found");
+  const sideIds = [target.squadId, target.awaySquadId].filter((id): id is string => id !== null);
+  const sides = await db.select({ id: squads.id, name: squads.name }).from(squads).where(inArray(squads.id, sideIds));
+  const home = sides.find((squad) => squad.id === target.squadId);
+  if (!home) throw new ApiError("not_found", "Match not found");
+  return matchTitle({
+    title: target.title,
+    squad: home,
+    awaySquad: sides.find((squad) => squad.id === target.awaySquadId) ?? null,
+    opponentName: target.opponentName,
+    venue: { name: target.venueName },
+  });
 }
 
 /**
@@ -103,7 +124,9 @@ export async function createModerationReport(
   const targetLabel = await assertReportTargetExists(db, args.input.targetType, args.input.targetId);
   const targetPredicate = args.input.targetType === "user"
     ? eq(moderationReports.targetUserId, args.input.targetId)
-    : eq(moderationReports.targetSquadId, args.input.targetId);
+    : args.input.targetType === "squad"
+      ? eq(moderationReports.targetSquadId, args.input.targetId)
+      : eq(moderationReports.targetMatchId, args.input.targetId);
   const [existing] = await db.select().from(moderationReports).where(and(
     eq(moderationReports.reporterId, args.reporterId),
     targetPredicate,
@@ -117,6 +140,7 @@ export async function createModerationReport(
     reporterId: args.reporterId,
     targetUserId: args.input.targetType === "user" ? args.input.targetId : null,
     targetSquadId: args.input.targetType === "squad" ? args.input.targetId : null,
+    targetMatchId: args.input.targetType === "match" ? args.input.targetId : null,
     targetLabel,
     category: args.input.category,
     details: args.input.details?.trim() || null,

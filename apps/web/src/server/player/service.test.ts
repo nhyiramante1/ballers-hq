@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEMO_HOST_ID } from "../demo-match/config";
 import {
@@ -33,6 +34,20 @@ describe("profilePatch", () => {
     const patch = profilePatch({ positions });
     positions.push("fwd");
     expect(patch.positions).toEqual(["gk"]);
+  });
+
+  it("serializes a consent write on the same profile row that rating submission locks", () => {
+    const source = readFileSync(new URL("./service.ts", import.meta.url), "utf8");
+    const start = source.indexOf("else if (input.allowCrossSquadRatings !== undefined)");
+    const consentBranch = source.slice(start, source.indexOf("} else {", start));
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(consentBranch).toContain("db.transaction");
+    expect(consentBranch).toContain(".where(eq(profiles.userId, playerId))");
+    expect(consentBranch).toContain('.for("update")');
+    expect(consentBranch.indexOf(".where(eq(profiles.userId, playerId))"))
+      .toBeLessThan(consentBranch.indexOf('.for("update")'));
+    expect(consentBranch.indexOf('.for("update")'))
+      .toBeLessThan(consentBranch.indexOf(".update(profiles)"));
   });
 });
 
@@ -95,6 +110,9 @@ describe("player projection", () => {
       positions: ["mid" as const],
       jerseyNo: 8,
       matchNotificationsEnabled: true,
+      lineupViewMode: "both" as const,
+      lineupViewRevision: 0,
+      allowCrossSquadRatings: false,
       onboardingVersion: 0,
       // Migration 0012's column. `public` is the row default, so this fixture keeps
       // representing an ordinary existing account rather than opting into a new state.

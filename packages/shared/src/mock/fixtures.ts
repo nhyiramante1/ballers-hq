@@ -1,6 +1,6 @@
 import { PROVISIONAL_MATCHES, type Position, type SquadVisibility } from "../types";
 import type { SquadCrestChoice } from "../contract";
-import { balanceLineup } from "../lineup";
+import { assignLineupSide, balanceLineup } from "../lineup";
 import type {
   SquadInvitation,
   MatchDetail,
@@ -15,8 +15,12 @@ import { CURRENT_ONBOARDING_VERSION, TIMEZONE } from "../config";
 import { demoAvatarUrl, type DemoAvatar } from "../avatar";
 
 export type MockPlayerFixture = PlayerSummary & {
+  lineupViewMode?: "both" | "ours";
+  lineupViewRevision?: number;
   /** Private account preference; stripped from roster and player-card responses. */
   matchNotificationsEnabled: boolean;
+  /** Private global opponent-rating consent; absent legacy fixtures safely mean false. */
+  allowCrossSquadRatings?: boolean;
   /** Private account setting; stripped from roster and player-card responses. */
   visibility: "public" | "private";
   /** Private first-run state; fixtures model established accounts by default. */
@@ -83,9 +87,12 @@ export type MockSquad = {
   /** Roles are sparse for backwards-compatible fixtures: creator implies owner, others member. */
   memberRoles?: Record<string, "owner" | "manager" | "member">;
   archivedAt: string | null;
+  /** Optional for legacy fixtures; a non-null value mirrors server moderation suspension. */
+  suspendedAt?: string | null;
 };
 
 export type MockState = {
+  lineupPreferences?: Array<{ userId: string; matchId: string; squadId: string; mode: "both" | "ours" }>;
   currentUserId: string;
   players: MockPlayerFixture[];
   matches: MatchDetail[];
@@ -261,6 +268,12 @@ function fixtureId(group: number, item: number): string {
  */
 const DEMO_SQUAD_CREST = { id: "lion", primary: "crimson", secondary: "gold" } as const;
 const DEMO_SECOND_SQUAD_CREST = { id: "eagle", primary: "royal", secondary: "white" } as const;
+/** Knollcrest United, Northgate Athletic and Lakeshore FC — distinct from the two demo squads and each other. */
+const OPPONENT_CRESTS = [
+  { id: "wolf", primary: "navy", secondary: "sky" },
+  { id: "bull", primary: "forest", secondary: "gold" },
+  { id: "flame", primary: "teal", secondary: "orange" },
+] as const;
 
 const FIXTURE_SQUAD_REF = { id: fixtureId(6, 1), name: DEMO_SQUAD_NAME, timezone: TIMEZONE, crest: DEMO_SQUAD_CREST } as const;
 
@@ -335,6 +348,7 @@ function makePlayers(clock: FixtureClock): MockPlayerFixture[] {
     showRate: pattern.length === 0 ? null : badge === "flaky" ? 0.62 : badge === "usually" ? 0.78 : 0.94,
     punctualityMinutes: pattern.length === 0 ? null : index % 3 === 0 ? 9 : -4,
     matchNotificationsEnabled: true,
+    allowCrossSquadRatings: false,
     visibility: "public",
     onboardingVersion: CURRENT_ONBOARDING_VERSION,
     history: history(clock, [...pattern]),
@@ -405,6 +419,8 @@ function makeMatch(
      * — `formation-pitch` labels exactly this case "Provisional" and keeps the pitch editable.
      */
     provisionalLineup?: boolean;
+    /** A typed off-app opponent has no second roster, even in the seeded provisional sheet. */
+    oneSideLineup?: boolean;
     teamMode?: MatchDetail["teamMode"];
   } = {},
 ): MatchDetail {
@@ -433,14 +449,16 @@ function makeMatch(
   }
 
   if (options.generatedLineup || options.provisionalLineup) {
-    const assignments = balanceLineup(roster.filter((player) => player.isVerified).map((player) => {
+    const candidates = roster.filter((player) => player.isVerified).map((player) => {
       const profile = players.find((candidate) => candidate.id === player.userId);
       return {
         playerId: player.id,
         rating: profile?.rating ?? null,
         positions: profile?.positions ?? [],
       };
-    }));
+    });
+    const assignments = options.oneSideLineup ? assignLineupSide(candidates, "a")
+      : balanceLineup(candidates);
     const byPlayer = new Map(assignments.map((assignment) => [assignment.playerId, assignment]));
     for (const player of roster) {
       const assignment = byPlayer.get(player.id);
@@ -590,11 +608,50 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
     showRate: null,
     punctualityMinutes: null,
     matchNotificationsEnabled: true,
+    allowCrossSquadRatings: false,
     visibility: "public",
     onboardingVersion: CURRENT_ONBOARDING_VERSION,
     history: [],
   }));
   players.push(...discoveryPlayers);
+  /**
+   * **Owner, 2026-09-15: squad matches had four a side.** Six extra review-only players give every
+   * squad in a squad match six or seven people and its own keeper. Images are reused for now and
+   * replaced before release.
+   */
+  const extraPlayers: MockPlayerFixture[] = ([
+    ["Nate Okonkwo", "nateo", ["gk"], 13, "ellis-park"],
+    ["Luis Ortega", "luiso", ["def"], 15, "andre-boone"],
+    ["Kofi Asante", "kofia", ["mid"], 16, "owen-delgado"],
+    ["Ben Carter", "benc", ["gk"], 12, "isaac-lindqvist"],
+    ["Dev Patel", "devp", ["fwd"], 19, "riley-chen"],
+    ["Sean Murphy", "seanm", ["def"], 20, "tobias-meyer"],
+  ] as const).map(([displayName, snapHandle, positions, jerseyNo, avatar], index) => ({
+    ...discoveryPlayers[0]!,
+    id: fixtureId(8, index + 1),
+    displayName,
+    snapHandle,
+    positions: [...positions] as Position[],
+    jerseyNo,
+    avatarUrl: demoAvatarUrl(avatar as DemoAvatar),
+    rating: 78 + (index % 4) * 2,
+    isProvisional: false,
+    matchesPlayed: 6,
+    badge: "always" as const,
+  }));
+  players.push(...extraPlayers);
+  const byName = (name: string) => {
+    const index = players.findIndex((player) => player.displayName === name);
+    if (index < 0) throw new Error(`Missing demo player ${name}`);
+    return index;
+  };
+  /** Who plays for whom in the demo's squad matches: each side has a keeper and six or seven people. */
+  const SQUAD_SIDES: Record<string, readonly string[]> = {
+    home: ["Marcus Hale", "Danny Okafor", "Theo Brandt", "Sam Whitaker", "Ellis Park", "Jonah Reyes", "Andre Boone"],
+    "Knollcrest United": ["Caleb Nwosu", "Isaac Lindqvist", "Owen Delgado", "Tobias Meyer", "Nate Okonkwo", "Luis Ortega", "Gabe Vandermolen"],
+    "Northgate Athletic": ["Riley Chen", "Miles Ferreira", "Kofi Asante", "Ben Carter", "Dev Patel", "Sean Murphy"],
+    "Lakeshore FC": ["Miles Ferreira", "Gabe Vandermolen", "Dev Patel", "Sean Murphy", "Kofi Asante", "Ben Carter"],
+  };
   /**
    * **The demo opens on a pitch with players on it — owner's call 2026-08-26.**
    *
@@ -615,10 +672,10 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
    * the squad and labels itself "Provisional". That is a real product state, and it means the
    * upcoming list is not uniformly empty either.
    */
+  // 4. The in-squad ball still filling, with no lineup yet: where Automatic / Manual is demonstrated.
   const checkInMatch = makeMatch(clock, players, 0, "filling", 6, {
     unclaimedBall: true,
     guest: true,
-    provisionalLineup: true,
   });
   // Ten minutes ahead puts the running demo inside the real -30/+duration check-in window while
   // still showing an honest pre-kickoff state. The mock API continues to enforce that window.
@@ -663,14 +720,15 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
   })));
   state.ratingsRevealedAt[completedMatch.id] = new Date(completedKickoff.getTime() + 2 * HOUR).toISOString();
 
-  state.matches = [
-    checkInMatch,
-    // No lineup on purpose: this is where the automatic/manual choice is demonstrated.
-    makeMatch(clock, players, 1, "filling", 9),
-    makeMatch(clock, players, 2, "locked", 10, { generatedLineup: true }),
-    makeMatch(clock, players, 3, "locked", 14, { generatedLineup: true }),
-    completedMatch,
-  ];
+  /**
+   * **Owner, 2026-09-15: four upcoming matches (five at most), each showing a different state, and a
+   * squad match as the hero.** The review world had seven upcoming rows, three of them near-identical
+   * in-squad balls. It now carries: the squad match you are playing (hero, check-in open), a challenge
+   * waiting for your answer, a match against an off-app opponent, and one in-squad ball still filling -
+   * plus one completed squad match and one completed in-squad match under Recent.
+   */
+  checkInMatch.kickoffAt = new Date(anchor.getTime() + 3 * DAY).toISOString();
+  state.matches = [checkInMatch, completedMatch];
   // Mirrors the server's testing switch for the fictional review world only. Location is still
   // requested by the client and the response discloses that the radius was not verified.
   state.checkInGeofenceBypass = true;
@@ -692,6 +750,124 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
     visibilityChangedAt: null,
   });
   const primarySquad = state.squads[0];
+  // Review-only expansion: reuse existing accounts; the deterministic base stays unchanged.
+  const opponents = [
+    ["Knollcrest United", "knollcrest-united", byName("Caleb Nwosu")],
+    ["Northgate Athletic", "northgate-athletic", byName("Riley Chen")],
+    ["Lakeshore FC", "lakeshore-fc", byName("Miles Ferreira")],
+  ] as const;
+  for (const [index, [name, handle, ownerIndex]] of opponents.entries()) {
+    const owner = players[ownerIndex];
+    if (!owner) throw new Error("Demo opponent needs an existing owner");
+    state.squads.push({
+      id: fixtureId(6, index + 3), name, handle, timezone: TIMEZONE,
+      // Owner, 2026-09-15: three seeded squads shared one crest. Each opponent now has its own.
+      crest: OPPONENT_CRESTS[index] ?? DEMO_SECOND_SQUAD_CREST,
+      createdBy: owner.id,
+      memberIds: (SQUAD_SIDES[name] ?? []).map((person) => players[byName(person)]!.id),
+      memberRoles: { [owner.id]: "owner" },
+      archivedAt: null, visibility: "public",
+      visibilityChangedBy: null, visibilityChangedAt: null,
+    });
+  }
+  if (primarySquad) {
+    const riverside = state.squads[2]!;
+    const northgate = state.squads[3]!;
+    const ref = (squad: MockSquad) => ({
+      id: squad.id, name: squad.name, timezone: squad.timezone, crest: squad.crest,
+    });
+    const lakeshore = state.squads[4]!;
+    const home = SQUAD_SIDES.home!.map(byName);
+    const knollcrest = SQUAD_SIDES["Knollcrest United"]!.map(byName);
+    const northgateSide = SQUAD_SIDES["Northgate Athletic"]!.map(byName);
+    const lakeshoreSide = SQUAD_SIDES["Lakeshore FC"]!.map(byName);
+    const pick = (indices: readonly number[]) => indices.map((index) => players[index]!);
+    const settings = (homeMin: number, awayMin: number | null, homeSharesLineup: boolean, awaySharesLineup: boolean) => ({
+      homeMinPlayers: homeMin, awayMinPlayers: awayMin, homeConfirmed: 0, awayConfirmed: 0,
+      homeSharesLineup, awaySharesLineup, revision: 0,
+    });
+    /**
+     * **Each side's lineup from its players' own preferences**: the keeper in goal, defenders at the
+     * back. The old seed handed out gk/def/mid/fwd by row order, so an attacker stood in goal
+     * (owner, 2026-09-15), and the completed match gave everyone `mid`, drawing one straight line.
+     */
+    const placeSide = (match: MatchDetail, squadId: string, team: "a" | "b") => {
+      const rows = match.players.filter((row) => row.squadId === squadId && row.rsvp === "in");
+      const assignments = assignLineupSide(rows.map((row) => {
+        const profile = players.find((player) => player.id === row.userId);
+        return { playerId: row.id, rating: profile?.rating ?? null, positions: profile?.positions ?? [] };
+      }), team);
+      const byRow = new Map(assignments.map((assignment) => [assignment.playerId, assignment]));
+      match.players = match.players.map((row) => {
+        const assignment = byRow.get(row.id);
+        return assignment ? { ...row, team, lineupSlot: assignment.slot } : row;
+      });
+    };
+    /** Row ids unique per match, and each row's persisted side. */
+    const sided = (match: MatchDetail, homeSquadId: string, awaySquadId: string, homeCount: number) => {
+      match.players = match.players.map((row, index) => ({
+        ...row,
+        id: `40000000-0000-4000-8000-${String(index + 101).padStart(12, "0")}`,
+        squadId: index < homeCount ? homeSquadId : awaySquadId,
+      }));
+    };
+
+    // 1. HERO: the squad match you are playing. Locked (Home ranks locked first), check-in open.
+    const upcoming = makeMatch(clock, pick([...home, ...knollcrest]), 6, "locked", home.length + knollcrest.length);
+    upcoming.slug = "review-squad-upcoming";
+    upcoming.kickoffAt = new Date(anchor.getTime() + 10 * 60_000).toISOString();
+    upcoming.awaySquad = ref(riverside);
+    upcoming.opponentResponse = { status: "accepted", respondedAt: state.now.toISOString() };
+    sided(upcoming, primarySquad.id, riverside.id, home.length);
+    upcoming.lockedAt = clock.lockedAt;
+    upcoming.squadMatchSettings = settings(7, 7, true, false);
+    upcoming.lineup = { ...upcoming.lineup, revision: 1, generated: true, generatedAt: clock.lockedAt, updatedAt: clock.lockedAt };
+    placeSide(upcoming, primarySquad.id, "a");
+    placeSide(upcoming, riverside.id, "b");
+
+    // 2. A challenge waiting for your answer: Lakeshore FC has called you out.
+    const incoming = makeMatch(clock, pick(lakeshoreSide), 7, "filling", lakeshoreSide.length);
+    incoming.slug = "review-squad-incoming";
+    incoming.kickoffAt = new Date(anchor.getTime() + DAY).toISOString();
+    incoming.squad = ref(lakeshore);
+    incoming.hostId = lakeshore.createdBy;
+    incoming.awaySquad = ref(primarySquad);
+    incoming.opponentResponse = { status: "pending", respondedAt: null };
+    sided(incoming, lakeshore.id, primarySquad.id, lakeshoreSide.length);
+    // Not yet accepted: your squad chooses its own number when it answers.
+    incoming.squadMatchSettings = settings(6, null, true, true);
+
+    // 3. Against a squad that is not on the app: still filling, with a provisional lineup.
+    const offApp = makeMatch(clock, players, 5, "filling", 8,
+      { provisionalLineup: true, teamMode: "auto", oneSideLineup: true });
+    offApp.slug = "review-off-app-upcoming";
+    offApp.kickoffAt = new Date(anchor.getTime() + 2 * DAY).toISOString();
+    offApp.opponentName = "Eastside Rovers";
+
+    // Recent: a completed squad match with real formations on both sides.
+    const played = makeMatch(clock, pick([...home.slice(0, 6), ...northgateSide]), 8, "completed", 6 + northgateSide.length);
+    played.slug = "review-squad-completed";
+    played.kickoffAt = new Date(anchor.getTime() - 4 * HOUR).toISOString();
+    played.lockedAt = new Date(anchor.getTime() - 5 * HOUR).toISOString();
+    played.awaySquad = ref(northgate);
+    played.opponentResponse = { status: "accepted", respondedAt: played.lockedAt };
+    played.lineup = { ...played.lineup, revision: 1, generated: true,
+      generatedAt: played.lockedAt, updatedAt: played.lockedAt, isStale: false };
+    sided(played, primarySquad.id, northgate.id, 6);
+    played.players = played.players.map((row) => ({
+      ...row,
+      checkedInAt: new Date(anchor.getTime() - 4 * HOUR + 5 * 60_000).toISOString(),
+      attendance: "present" as const,
+    }));
+    placeSide(played, primarySquad.id, "a");
+    placeSide(played, northgate.id, "b");
+    // One opponent opts in, so the rating screen shows the opponent group and the privacy boundary.
+    const consentingOpponent = players[byName("Riley Chen")];
+    if (!consentingOpponent) throw new Error("Demo squad match needs an opponent rating candidate");
+    consentingOpponent.allowCrossSquadRatings = true;
+    state.matches.push(upcoming, incoming, offApp, played);
+
+  }
   const pendingPlayer = discoveryPlayers[0];
   if (primarySquad && pendingPlayer) {
     state.squadInvitations.push({

@@ -16,6 +16,21 @@ describe('mock moderation', () => {
     expect(first.reporterId).toBe(state.currentUserId);
   });
 
+  it('reports a match with a server-owned title snapshot', async () => {
+    const state = createFixtureState();
+    const target = state.matches[0]!;
+    target.title = 'Friday under the lights';
+    const api = createMockApi(state);
+
+    const report = await api.createModerationReport({
+      targetType: 'match', targetId: target.id, category: 'abusive_content',
+    });
+
+    expect(report).toMatchObject({
+      targetType: 'match', targetId: target.id, targetLabel: 'Friday under the lights',
+    });
+  });
+
   it('blocks idempotently and supports unblocking', async () => {
     const state = createFixtureState();
     const api = createMockApi(state);

@@ -1,4 +1,4 @@
-import type { AddPlayerInput, ClaimRoleInput, GenerateLineupInput, MatchDetail, RsvpInput, SaveLineupInput, TransferHostInput } from '@campus-ball/shared/contract';
+import type { AcceptSquadMatchInput, AddPlayerInput, ClaimRoleInput, GenerateLineupInput, MatchDetail, ReportMatchResultInput, ReviseMatchResultInput, RsvpInput, SaveLineupInput, TransferHostInput, ConvertSquadMatchInput, UpdateMatchDetailsInput, UpdateMatchLineupViewInput } from '@campus-ball/shared/contract';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
@@ -93,12 +93,31 @@ export function useMatch(matchId: string) {
     error,
     refresh,
     setRsvp: (input: RsvpInput) => mutate(() => api.setRsvp(matchId, input)),
+    updateDetails: (input: UpdateMatchDetailsInput) => mutate(() => api.updateMatchDetails(matchId, input)),
     transferHost: (input: TransferHostInput) => mutate(() => api.transferHost(matchId, input)),
     generateLineup: (input: GenerateLineupInput) => mutate(() => api.generateLineup(matchId, input)),
     saveLineup: (input: SaveLineupInput) => mutate(() => api.saveLineup(matchId, input)),
     claimRole: (input: ClaimRoleInput) => mutate(() => api.claimRole(matchId, input)),
     releaseRole: (input: ClaimRoleInput) => mutate(() => api.releaseRole(matchId, input)),
     cancelMatch: () => mutate(() => api.cancelMatch(matchId)),
+    /**
+     * CV-185. The away squad's answer, through `mutate` like every other write — so a refusal
+     * (the window closed, somebody else answered first, the squad was suspended) lands in `error`
+     * with the server's own reason rather than a message this screen invented.
+     */
+    acceptInvitation: (input?: AcceptSquadMatchInput) => mutate(() => api.acceptSquadMatch(matchId, input)),
+    declineInvitation: () => mutate(() => api.declineSquadMatch(matchId)),
+    /**
+     * CV-185. The home side's way out of a declined challenge, and the only one that keeps the
+     * match: converting restores the sides a squad match did not need, so the team mode has to be
+     * chosen rather than assumed.
+     */
+    convertToInSquad: (input: ConvertSquadMatchInput) => mutate(() => api.convertSquadMatch(matchId, input)),
+    setLineupView: (input: UpdateMatchLineupViewInput) => mutate(() => api.updateMatchLineupView(matchId, input)),
+    reportMatchResult: (input: ReportMatchResultInput) => mutate(() => api.reportMatchResult(matchId, input)),
+    disputeMatchResult: (input: ReviseMatchResultInput) => mutate(() => api.disputeMatchResult(matchId, input)),
+    withdrawMatchResultDispute: (input: ReviseMatchResultInput) =>
+      mutate(() => api.withdrawMatchResultDispute(matchId, input)),
     approveGuest: (playerId: string) => mutate(() => api.approveGuest(matchId, playerId)),
     rejectGuest: (playerId: string) => mutate(() => api.rejectGuest(matchId, playerId)),
     // CB-30. Same `mutate` wrapper as every other write, so a failure lands in `error`

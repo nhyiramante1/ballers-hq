@@ -52,10 +52,20 @@ describe("updateProfile", () => {
     expect((await client.me()).matchNotificationsEnabled).toBe(false);
   });
 
+  it("defaults cross-squad rating consent off and persists either explicit choice", async () => {
+    const client = api();
+    expect((await client.me()).allowCrossSquadRatings).toBe(false);
+    expect((await client.updateProfile({ allowCrossSquadRatings: true }))
+      .allowCrossSquadRatings).toBe(true);
+    expect((await client.updateProfile({ allowCrossSquadRatings: false }))
+      .allowCrossSquadRatings).toBe(false);
+  });
+
   it("keeps notification preference private from roster responses", async () => {
     const [player] = await api().listPlayers();
     expect(player).toBeDefined();
     expect(player).not.toHaveProperty("matchNotificationsEnabled");
+    expect(player).not.toHaveProperty("allowCrossSquadRatings");
     expect(player).not.toHaveProperty("onboardingVersion");
     expect(player).not.toHaveProperty("visibility");
   });
@@ -88,6 +98,7 @@ describe("updateProfile", () => {
    */
   it("leaves every field the caller did not send exactly as it was", async () => {
     const client = api();
+    await client.updateProfile({ allowCrossSquadRatings: true });
     const before = await client.me();
     const after = await client.updateProfile({ displayName: "Only This" });
     expect(after).toEqual({ ...before, displayName: "Only This" });

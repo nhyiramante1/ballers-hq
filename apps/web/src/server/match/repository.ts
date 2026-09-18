@@ -8,6 +8,8 @@ import type { MatchFacts, PlayerFacts, RoleFacts } from "./state";
 export type DbLike = Db | Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 export type LoadedMatch = {
+  /** Locked source row for write paths that own facts beyond the lifecycle projection. */
+  match?: typeof matches.$inferSelect;
   facts: MatchFacts;
   players: (PlayerFacts & { id: string; userId: string | null; rsvpAt: Date })[];
   roles: RoleFacts[];
@@ -34,14 +36,7 @@ export async function loadMatchForUpdate(
 
   if (!row) throw new ApiError("not_found", "Match not found");
 
-  const [activeSquad] = await tx
-    .select({ id: squads.id })
-    .from(squads)
-    .where(and(eq(squads.id, row.squadId), isNull(squads.suspendedAt)));
-
-  // Moderation removes a squad from every surface, including write paths addressed by a
-  // previously known match id. List filtering alone would leave RSVP and guest actions live.
-  if (!activeSquad) throw new ApiError("not_found", "Match not found");
+  await assertMatchSquadsAvailable(tx, row);
 
   const playerRows = await tx
     .select()
@@ -55,6 +50,7 @@ export async function loadMatchForUpdate(
     .where(eq(matchRoles.matchId, matchId));
 
   return {
+    match: row,
     facts: {
       // `status` on the row is a cached projection for querying; the authoritative
       // value is always derived. See state.ts.
@@ -66,12 +62,18 @@ export async function loadMatchForUpdate(
       minPlayers: row.minPlayers,
       maxPlayers: row.maxPlayers,
       ratingsRevealedAt: row.ratingsRevealedAt,
+      homeSquadId: row.squadId,
+      awaySquadId: row.awaySquadId,
+      awaySquadAcceptedAt: row.awaySquadAcceptedAt,
+      homeMinPlayers: row.homeMinPlayers,
+      awayMinPlayers: row.awayMinPlayers,
     },
     players: playerRows.map((p) => ({
       id: p.id,
       userId: p.userId,
       rsvp: p.rsvp,
       isVerified: p.isVerified,
+      squadId: p.squadId,
       rsvpAt: p.rsvpAt,
     })),
     roles: roleRows.map((r) => ({
@@ -80,6 +82,30 @@ export async function loadMatchForUpdate(
       claimedBy: r.claimedBy,
     })),
   };
+}
+
+/** Direct writes share this refusal; the list-only degraded projection does not call it. */
+export async function assertMatchSquadsAvailable(
+  tx: DbLike,
+  row: { squadId: string; awaySquadId: string | null; awaySquadAcceptedAt?: Date | null; kickoffAt?: Date },
+): Promise<void> {
+  const [activeSquad] = await tx
+    .select({ id: squads.id })
+    .from(squads)
+    .where(and(eq(squads.id, row.squadId), isNull(squads.suspendedAt)));
+
+  // Moderation removes a squad from every surface, including write paths addressed by a
+  // previously known match id. List filtering alone would leave RSVP and guest actions live.
+  if (!activeSquad) throw new ApiError("not_found", "Match not found");
+
+  const unconfirmedHomeGame = row.awaySquadAcceptedAt === null && row.kickoffAt !== undefined && row.kickoffAt <= new Date();
+  if (row.awaySquadId !== null && !unconfirmedHomeGame) {
+    const [activeAwaySquad] = await tx
+      .select({ id: squads.id })
+      .from(squads)
+      .where(and(eq(squads.id, row.awaySquadId), isNull(squads.suspendedAt)));
+    if (!activeAwaySquad) throw new ApiError("not_found", "Match not found");
+  }
 }
 
 export async function findPlayer(

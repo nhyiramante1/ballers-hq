@@ -36,6 +36,20 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   scheme: APP_SCHEME,
   owner: EXPO_OWNER,
   extra: { ...config.extra, eas: { projectId: EAS_PROJECT_ID } },
+  /**
+   * EAS Update compatibility is derived from the native project fingerprint. Unlike the
+   * appVersion policy, this changes when a native dependency or native configuration changes,
+   * even while TestFlight builds continue to share the same public 1.0.0 version.
+   */
+  runtimeVersion: { policy: "fingerprint" },
+  updates: {
+    ...config.updates,
+    url: `https://u.expo.dev/${EAS_PROJECT_ID}`,
+    // The React runtime checks after the first render, so an unreachable update service never
+    // delays startup. fallbackToCacheTimeout remains zero as a second launch-time safeguard.
+    checkAutomatically: "NEVER",
+    fallbackToCacheTimeout: 0,
+  },
   plugins: [
     ...(config.plugins ?? []),
     [

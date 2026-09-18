@@ -90,6 +90,46 @@ describe("lock conditions", () => {
     const squad = [...players(9), { rsvp: "in" as const, isVerified: false }];
     expect(meetsLockConditions(match(), squad, ballClaimed)).toBe(false);
   });
+
+  it("blocks a pending squad invitation even when the global threshold is met", () => {
+    const facts = match({
+      minPlayers: 2,
+      homeSquadId: "home",
+      awaySquadId: "away",
+      awaySquadAcceptedAt: null,
+    });
+    expect(meetsLockConditions(facts, [
+      ...players(1, { squadId: "home" }),
+      ...players(1, { squadId: "away" }),
+    ], ballClaimed)).toBe(false);
+  });
+
+  it("requires a confirmed player on each persisted side after acceptance", () => {
+    const facts = match({
+      minPlayers: 2,
+      homeSquadId: "home",
+      awaySquadId: "away",
+      awaySquadAcceptedAt: BEFORE,
+    });
+    expect(meetsLockConditions(facts, players(2, { squadId: "home" }), ballClaimed)).toBe(false);
+    expect(meetsLockConditions(facts, [
+      ...players(1, { squadId: "home" }),
+      ...players(1, { squadId: "away" }),
+    ], ballClaimed)).toBe(true);
+  });
+
+  it("does not let an unverified away guest satisfy the side floor", () => {
+    const facts = match({
+      minPlayers: 2,
+      homeSquadId: "home",
+      awaySquadId: "away",
+      awaySquadAcceptedAt: BEFORE,
+    });
+    expect(meetsLockConditions(facts, [
+      ...players(2, { squadId: "home" }),
+      { rsvp: "in", isVerified: false, squadId: "away" },
+    ], ballClaimed)).toBe(false);
+  });
 });
 
 describe("deriveStatus", () => {

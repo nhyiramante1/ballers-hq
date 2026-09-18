@@ -8,7 +8,7 @@ import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { DragPreviewLayer } from '@/components/lineup/drag-preview-layer';
-import { FormationPitch, compactLineupName } from '@/components/lineup/formation-pitch';
+import { FormationPitch, GhostJersey, compactLineupName } from '@/components/lineup/formation-pitch';
 import { TEAM_COLOUR_OPTIONS, TEAM_COLOUR_STYLE } from '@/components/lineup/team-colours';
 import { TeamSummaryHeading } from '@/components/lineup/team-summary-heading';
 import { useLineupDragGesture } from '@/components/lineup/use-lineup-drag-gesture';
@@ -18,6 +18,8 @@ import { BackButton } from '@/components/ui/back-button';
 import { Screen } from '@/components/ui/screen';
 import { Radius, Spacing } from '@/constants/theme';
 import { useMatch } from '@/hooks/use-match';
+import { angledBand, projectedMarkerPoint } from '@/view-models/angled-pitch';
+import { editablePlayers, editableTeams, viewedSquadId } from '@/view-models/lineup-view';
 import { lineupEditorLabel } from '@/lib/lineup-label';
 import { useTheme } from '@/hooks/use-theme';
 import { loadFailureMessage } from '@/view-models/load-failure';
@@ -25,7 +27,9 @@ import {
   dragGhostPoint,
   lineupDropPlacement,
   lineupInsertionAnchorPlayerId,
-  lineupInsertionMarkerX,
+  editorDropSlot,
+  initialAssignments,
+  lineupEditorState,
   lineupTargetKey,
   lineupTargetKeyAt,
   normalizeLineupAssignments,
@@ -47,14 +51,6 @@ type HoveredPlacement = {
   target: Target;
   insertionIndex: number;
 };
-
-function initialAssignments(players: MatchPlayer[]): LineupAssignment[] {
-  const eligible = players.filter(countsAsConfirmed);
-  const existing = eligible.flatMap((player) => player.team && player.lineupSlot
-    ? [{ playerId: player.id, team: player.team, slot: player.lineupSlot }]
-    : []);
-  return existing.length === eligible.length ? normalizeLineupAssignments(existing) : [];
-}
 
 function previewPlayers(players: MatchPlayer[], assignments: LineupAssignment[]): MatchPlayer[] {
   const byPlayer = new Map(assignments.map((assignment) => [assignment.playerId, assignment]));
@@ -109,6 +105,7 @@ function DraggablePlayerCard({
   dragging,
   colour,
   fullWidth = false,
+  slotPosition,
 }: {
   player: MatchPlayer;
   subtitle: string;
@@ -121,10 +118,54 @@ function DraggablePlayerCard({
   dragging: boolean;
   colour?: TeamColour;
   fullWidth?: boolean;
+  /** Set on a team-sheet row: the slot the player occupies, so an out-of-position player is flagged. */
+  slotPosition?: Position;
 }) {
   const theme = useTheme();
   const dragGesture = useLineupDragGesture({ onDrop, onDragStart, onDragMove, onDragEnd });
   const teamColors = teamCardColors(colour);
+  /**
+   * **A team-sheet row, not a slab — owner, 2026-09-15: "this part of the team management is not the
+   * best looking".** Every placed player was a full-width block in the team colour repeating the pitch
+   * above it, and "PREF · DEF" read the same whether the player was in position or not. A placed row is
+   * now a slim neutral line with the team colour as a thin edge; it only speaks up, in amber, when the
+   * player stands outside the positions they listed.
+   */
+  if (slotPosition !== undefined) {
+    const preferred = player.preferredPositions ?? [];
+    const outOfPosition = preferred.length > 0 && !preferred.includes(slotPosition);
+    return (
+      <GestureDetector gesture={dragGesture}>
+        <View style={[styles.sheetRowWrap, dragging && styles.dragSource, Platform.OS === 'web' && ({ touchAction: 'none' } as never)]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${compactLineupName(player.displayName)}, ${subtitle}${outOfPosition ? ', out of position' : ''}`}
+            accessibilityHint="Press and hold, then drag to move; or tap and then tap a section to append."
+            accessibilityState={{ selected }}
+            onPress={onPress}
+            style={({ pressed }) => [
+              styles.sheetRow,
+              {
+                borderColor: selected ? '#f7dd42' : theme.border,
+                backgroundColor: selected ? theme.backgroundSelected : theme.backgroundElement,
+                borderLeftColor: teamColors?.borderColor ?? theme.primary,
+              },
+              pressed && styles.pressed,
+            ]}>
+            <ThemedText type="caption" themeColor="textSecondary" style={styles.sheetNumber}>
+              {player.jerseyNo != null ? `#${player.jerseyNo}` : ''}
+            </ThemedText>
+            <ThemedText numberOfLines={1} style={[styles.playerName, styles.sheetName]}>{compactLineupName(player.displayName)}</ThemedText>
+            {outOfPosition && (
+              <ThemedText type="caption" themeColor="warning" numberOfLines={1}>
+                {`prefers ${preferred.map((position) => positionLabel[position]).join('/')}`}
+              </ThemedText>
+            )}
+          </Pressable>
+        </View>
+      </GestureDetector>
+    );
+  }
 
   return (
     <GestureDetector gesture={dragGesture}>
@@ -184,11 +225,37 @@ export default function LineupEditorScreen() {
   useEffect(() => () => webDragCleanup.current?.(), []);
 
   useEffect(() => {
-    if (match && assignments === null) setAssignments(initialAssignments(match.players));
+    if (match && assignments === null) {
+      const sides = editableTeams(match, viewerId);
+      const side = match.awaySquad || match.opponentName != null ? (sides[0] ?? 'a') : null;
+      setAssignments(initialAssignments(
+        side === null ? match.players : editablePlayers(match, viewerId),
+        sides,
+        (player) => side === null ? player.team : side,
+      ));
+    }
     if (match && teamColours === null) setTeamColours(match.lineup.teamColours);
   }, [assignments, match, teamColours]);
 
-  const eligible = useMemo(() => match?.players.filter(countsAsConfirmed) ?? [], [match]);
+  /**
+   * Owner review 4. In a squad match a player's side is fixed by their persisted squad, and the
+   * server refuses a cross-side move outright — so the editor offers one side's bands and one
+   * squad's players, rather than advertising a drop that can only fail.
+   */
+  const editable = useMemo(
+    () => (match ? editableTeams(match, viewerId) : ['a', 'b'] as ('a' | 'b')[]),
+    [match, viewerId],
+  );
+  const eligible = useMemo(
+    () => (match ? editablePlayers(match, viewerId).filter(countsAsConfirmed) : []),
+    [match, viewerId],
+  );
+  /**
+   * **One editable side means one pitch — owner review 4.** There is no opposing half to arrange,
+   * so the squad takes the whole pitch and it is seen from behind the goal, the same drawing the
+   * match screen gives a hidden opponent.
+   */
+  const angled = editable.length === 1;
   const assignedIds = useMemo(() => new Set(assignments?.map((assignment) => assignment.playerId) ?? []), [assignments]);
   const unassigned = eligible.filter((player) => !assignedIds.has(player.id));
   const complete = eligible.length > 0 && unassigned.length === 0;
@@ -196,8 +263,36 @@ export default function LineupEditorScreen() {
     () => match && assignments ? previewPlayers(match.players, assignments) : [],
     [assignments, match],
   );
+  /**
+   * **Codex Third's P1: the view-model was right and the screen did not consume it.**
+   *
+   * `editableTeams` already said which side this controller owns, but the pitch received every
+   * assigned player and offered an interaction for each — so once both squads had placements, the
+   * opponent's markers stayed visible and draggable on a pitch claiming to be one side's. Dropping
+   * one into the only mounted bands created exactly the cross-side assignment the server refuses.
+   *
+   * **Their assignments are not discarded** — `preview` still carries them into the save payload;
+   * they are simply not drawn on, or offered by, this pitch.
+   */
   const teamCounts = teams.map((team) => assignments?.filter((assignment) => assignment.team === team).length ?? 0);
   const balanced = Math.abs((teamCounts[0] ?? 0) - (teamCounts[1] ?? 0)) <= 1;
+
+  const editorState = lineupEditorState({
+    editable,
+    assignments,
+    complete,
+    balanced,
+    angled,
+    hovered: hoveredPlacement,
+    playerInHand: draggingPlayerId ?? selectedPlayerId,
+    project: projectedMarkerPoint,
+  });
+  const shownIds = new Set(editorState.shownPlayers);
+  const shownPlayers = useMemo(
+    () => preview.filter((player) => player.team === null || shownIds.has(player.id)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [preview, editorState.shownPlayers.join(',')],
+  );
   /**
    * **CV-168. The screen has to stop calling its least-bad attempt "balanced" without saying so.**
    *
@@ -232,7 +327,7 @@ export default function LineupEditorScreen() {
   const unevenNote = strength === null || teamColours === null
     ? null
     : unevenSidesNote(strength, (team) => TEAM_COLOUR_STYLE[teamColours[team]].label);
-  const saveReady = complete && balanced;
+  const saveReady = editorState.saveReady;
 
   function placePlayer(playerId: string, target: Target, insertionIndex?: number) {
     if (!assignments) return;
@@ -396,17 +491,11 @@ export default function LineupEditorScreen() {
   const placing = selectedPlayerId !== null || draggingPlayerId !== null;
   const selectedPlayer = eligible.find((player) => player.id === selectedPlayerId) ?? null;
   const hoveredTargetKey = hoveredPlacement ? lineupTargetKey(hoveredPlacement.target) : null;
-  const pitchIndicatorZone = hoveredPlacement?.surface === 'pitch'
-    ? pitchZoneLayout.find(({ target }) => lineupTargetKey(target) === hoveredTargetKey) ?? null
-    : null;
-  const pitchIndicatorX = assignments && draggingPlayerId && hoveredPlacement?.surface === 'pitch'
-    ? lineupInsertionMarkerX(
-      assignments,
-      draggingPlayerId,
-      hoveredPlacement.target,
-      hoveredPlacement.insertionIndex,
-    )
-    : null;
+  /**
+   * CV-184, second pass. One shirt, only where the finger is, and only while it is over the pitch.
+   * The owner rejected a shirt in every band: it advertised a default nobody had chosen.
+   */
+  const dropSlot = editorDropSlot({ assignments, draggingPlayerId, selectedPlayerId, hoveredPlacement });
 
   return (
     <GestureHandlerRootView style={styles.gestureRoot}>
@@ -417,28 +506,46 @@ export default function LineupEditorScreen() {
           {lineupEditorLabel(match.lineup)}
         </ThemedText>
       </View>
-      <ThemedText type="title">Build the teams</ThemedText>
+      <ThemedText type="title">{match.opponentName != null ? 'Build our lineup' : 'Build the teams'}</ThemedText>
       {match.lockedAt === null && (
         <ThemedText type="small" themeColor="warning">
           Provisional lineup · it can change as confirmations change before lock.
         </ThemedText>
       )}
       <ThemedText themeColor="textSecondary">
-        {complete
+        {eligible.length === 0
+          /*
+            **Nobody to place is a state, not a zero — owner, 2026-09-14.** "0 left" above an empty
+            player list read as a broken screen. Only confirmed players can be placed, so say that.
+          */
+          ? 'None of your players have confirmed yet. Players appear here to place once they are in.'
+          : complete
           ? 'Press and hold a player, then drag left or right within a pitch zone or team section to set their order. Tapping a section appends.'
-          : `Assign every player to Green or White and a pitch section. Press and hold a card to drag it. ${unassigned.length} left.`}
+          : angled
+            /*
+              One side means there is no team to choose — only where on the pitch each player
+              stands. Telling a squad to "assign every player to Green or White" when White is the
+              opposition is an instruction they cannot follow.
+            */
+            ? `Give every player a pitch section. Press and hold a card to drag it. ${unassigned.length} left.`
+            : `Assign every player to Green or White and a pitch section. Press and hold a card to drag it. ${unassigned.length} left.`}
       </ThemedText>
 
       <View style={[styles.colourEditor, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
         <ThemedText type="caption" themeColor="textSecondary">TEAM COLOURS</ThemedText>
-        {teams.map((team) => {
+        {teams.filter((team) => editable.includes(team)).map((team) => {
           const selected = teamColours[team];
           const other = teamColours[team === 'a' ? 'b' : 'a'];
           return (
             <View key={team} style={styles.colourRow}>
               <View style={styles.colourLabel}>
                 <View style={[styles.teamSwatch, { backgroundColor: TEAM_COLOUR_STYLE[selected].jersey, borderColor: TEAM_COLOUR_STYLE[selected].border }]} />
-                <ThemedText type="smallBold">Team {team === 'a' ? '1' : '2'} · {TEAM_COLOUR_STYLE[selected].label}</ThemedText>
+                {/* A squad match names the squad; "Team 2" meant nothing to the away side (owner, 2026-09-14). */}
+                <ThemedText type="smallBold">
+                  {angled && (match.awaySquad || match.opponentName != null)
+                    ? (viewedSquadId(match, viewerId) === match.squad.id ? match.squad.name : match.awaySquad?.name ?? match.squad.name)
+                    : `Team ${team === 'a' ? '1' : '2'}`} · {TEAM_COLOUR_STYLE[selected].label}
+                </ThemedText>
               </View>
               <View style={styles.colourOptions}>
                 {TEAM_COLOUR_OPTIONS.map((option) => {
@@ -483,7 +590,8 @@ export default function LineupEditorScreen() {
       )}
 
       <FormationPitch
-        players={preview}
+        angled={angled}
+        players={shownPlayers}
         viewerId={viewerId}
         generated={match.lineup.generatedAt !== null}
         editing
@@ -521,7 +629,19 @@ export default function LineupEditorScreen() {
                 style={StyleSheet.absoluteFill}
               />
             )}
-            {pitchZoneLayout.map(({ target, top, height }) => {
+            {pitchZoneLayout.filter(({ target }) => editable.includes(target.team)).map(({ target, top, height }) => {
+              /**
+               * Projected when the pitch is. The editor resolves a drop by measuring these very
+               * views, and takes the insertion point from the touch's proportion across the
+               * measured rect — so putting a band where the projection puts it leaves both the hit
+               * test and the insertion index working untouched.
+               */
+              const band = angled
+                ? angledBand({
+                  topPercent: Number.parseFloat(top),
+                  heightPercent: Number.parseFloat(height),
+                }, target.team)
+                : null;
               const key = lineupTargetKey(target);
               const active = draggingPlayerId !== null && hoveredTargetKey === key;
               return (
@@ -533,9 +653,14 @@ export default function LineupEditorScreen() {
                   onPress={() => pressTarget(target)}
                   style={({ pressed }) => [
                     styles.pitchZone,
+                    band !== null && {
+                      left: `${band.leftPercent}%`,
+                      right: undefined as never,
+                      width: `${band.widthPercent}%`,
+                    },
                     {
-                      top,
-                      height,
+                      top: band ? `${band.topPercent}%` : top,
+                      height: band ? `${band.heightPercent}%` : height,
                       borderColor: active ? '#f7dd42' : placing ? 'rgba(255,255,255,0.42)' : 'transparent',
                       backgroundColor: active ? 'rgba(247,221,66,0.13)' : 'transparent',
                     },
@@ -545,19 +670,26 @@ export default function LineupEditorScreen() {
                 </Pressable>
               );
             })}
-            {pitchIndicatorZone && pitchIndicatorX !== null && (
-              <View
-                pointerEvents="none"
-                style={[
-                  styles.pitchInsertionIndicator,
-                  {
-                    left: `${pitchIndicatorX}%`,
-                    top: pitchIndicatorZone.top,
-                    height: pitchIndicatorZone.height,
-                  },
-                ]}
-              />
-            )}
+            {dropSlot !== null && (() => {
+              /**
+               * **Through the same projection the marker uses.** The shirt was drawn from flat
+               * coordinates while bands and markers were projected, so it stopped marking where the
+               * drop would land — the exact drift CV-184's shared placement helper exists to
+               * prevent, reintroduced in a second dimension.
+               */
+              const shown = editorState.dropPoint ?? projectedMarkerPoint(dropSlot, dropSlot.target.team, angled);
+              return (
+                <View
+                  pointerEvents="none"
+                  style={[
+                    styles.dropSlot,
+                    { left: `${shown.xPercent}%`, top: `${shown.yPercent}%` },
+                    shown.scale !== 1 && { transform: [{ scale: shown.scale }] },
+                  ]}>
+                  <GhostJersey colour={teamColours[dropSlot.target.team]} />
+                </View>
+              );
+            })()}
           </View>
         )}
       />
@@ -608,7 +740,7 @@ export default function LineupEditorScreen() {
         </>
       ) : (
         <View style={styles.teams}>
-          {teams.map((team) => (
+          {teams.filter((team) => editable.includes(team)).map((team) => (
             <View
               key={team}
               style={[
@@ -621,7 +753,10 @@ export default function LineupEditorScreen() {
                 { borderColor: TEAM_COLOUR_STYLE[teamColours[team]].border },
               ]}>
               <TeamSummaryHeading
-                label={TEAM_COLOUR_STYLE[teamColours[team]].label}
+                label={angled && (match.awaySquad || match.opponentName != null)
+                  ? (viewedSquadId(match, viewerId) === match.squad.id ? match.squad.name : match.awaySquad?.name ?? match.squad.name)
+                  : TEAM_COLOUR_STYLE[teamColours[team]].label}
+                isSquadName={angled && (match.awaySquad != null || match.opponentName != null)}
                 playerCount={teamCounts[team === 'a' ? 0 : 1] ?? 0}
                 average={strength?.[team].average ?? null}
                 jerseyColour={TEAM_COLOUR_STYLE[teamColours[team]].jersey}
@@ -656,7 +791,11 @@ export default function LineupEditorScreen() {
                       accessibilityRole="button"
                       accessibilityLabel={`Move selected player to ${TEAM_COLOUR_STYLE[teamColours[team]].label} ${positionLabel[position]}`}
                       onPress={() => pressTarget(target)}>
-                      <ThemedText type="caption" themeColor="primary">{positionLabel[position]} · {rows.length}</ThemedText>
+                      <View style={styles.sheetHeading}>
+                        <ThemedText type="caption" themeColor="textSecondary">{positionLabel[position]}</ThemedText>
+                        <View style={[styles.sheetRule, { backgroundColor: theme.border }]} />
+                        <ThemedText type="caption" themeColor="textSecondary">{rows.length}</ThemedText>
+                      </View>
                     </Pressable>
                     {rows.map((assignment) => {
                       const player = eligible.find((candidate) => candidate.id === assignment.playerId);
@@ -668,6 +807,7 @@ export default function LineupEditorScreen() {
                           <DraggablePlayerCard
                             player={player}
                             subtitle={preferredPositionCopy(player)}
+                            slotPosition={position}
                             fullWidth
                             selected={selectedPlayerId === player.id}
                             dragging={draggingPlayerId === player.id}
@@ -698,7 +838,8 @@ export default function LineupEditorScreen() {
       )}
 
       {builderNotice && <ThemedText type="small" themeColor="warning">{builderNotice}</ThemedText>}
-      {complete && !balanced && <ThemedText type="small" themeColor="warning">Move players until the teams differ by no more than one.</ThemedText>}
+      {/* Balance is an ordinary-match rule; one squad's side has nothing to balance against (owner, 2026-09-15). */}
+      {complete && !balanced && !angled && <ThemedText type="small" themeColor="warning">Move players until the teams differ by no more than one.</ThemedText>}
       {/*
         **CV-173 moved this line up beside the averages; it is deliberately not duplicated here.**
 
@@ -756,8 +897,33 @@ const styles = StyleSheet.create({
   sectionDragCard: { width: '100%', flexGrow: 0, flexBasis: 'auto' },
   player: { minHeight: 52, justifyContent: 'center', gap: 2, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.two, paddingVertical: Spacing.one },
   playerName: { fontSize: 13, lineHeight: 16, fontWeight: '800' },
+  sheetRowWrap: { width: '100%' },
+  sheetRow: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderLeftWidth: 4, borderRadius: Radius.sm, paddingHorizontal: Spacing.two, paddingVertical: Spacing.one },
+  sheetNumber: { minWidth: 26 },
+  sheetName: { flex: 1 },
+  sheetHeading: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: 2 },
+  sheetRule: { flex: 1, height: 1 },
   pitchZone: { position: 'absolute', left: 10, right: 10, alignItems: 'flex-start', justifyContent: 'center', borderWidth: 1, borderRadius: Radius.sm, paddingLeft: Spacing.one },
-  pitchInsertionIndicator: { position: 'absolute', width: 4, marginLeft: -2, zIndex: 2, borderRadius: Radius.pill, backgroundColor: '#f7dd42', shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 4 },
+  /*
+    No box. The owner: "I don't want the black box around the shirt / only the shirt." The backing
+    existed because a faded shirt on turf takes the turf's colour; a shadow separates it from the
+    grass instead, and the shirt itself can stay near-opaque now that it only appears under the
+    finger rather than eight at a time.
+  */
+  dropSlot: {
+    position: 'absolute',
+    width: 34,
+    height: 30,
+    marginLeft: -17,
+    marginTop: -15,
+    zIndex: 2,
+    opacity: 0.9,
+    shadowColor: '#000',
+    shadowOpacity: 0.55,
+    shadowRadius: 5,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 5,
+  },
   zoneLabel: { color: 'rgba(255,255,255,0.76)', fontSize: 8, lineHeight: 10, fontWeight: '900' },
   zonePressed: { backgroundColor: 'rgba(247,221,66,0.24)' },
   teams: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },

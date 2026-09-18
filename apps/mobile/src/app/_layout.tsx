@@ -5,10 +5,12 @@ import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { PushRegistration } from '@/components/push-registration';
+import { NoNativeImageDrag } from '@/components/no-native-image-drag';
 import { NotificationRuntime } from '@/components/notification-runtime';
 import { ExperienceEntry } from '@/components/experience-entry';
 import { OnboardingRedirect } from '@/components/onboarding-redirect';
 import { TourRedirect } from '@/components/tour-redirect';
+import { UpdateRuntime } from '@/components/update-runtime';
 import { AuthSessionProvider } from '@/providers/auth-session-provider';
 import { ExperienceModeProvider, useExperienceMode } from '@/providers/experience-mode-provider';
 import { MatchApiProvider } from '@/providers/match-api-provider';
@@ -27,6 +29,7 @@ export default function RootLayout() {
     // chrome, while ThemePreferenceProvider owns the app's own Floodlit palette. The
     // navigator stays on DarkTheme until a toggle actually ships.
     <ThemePreferenceProvider>
+      <UpdateRuntime />
       <ThemeProvider value={DarkTheme}>
         <AuthSessionProvider>
           <ExperienceModeProvider>
@@ -59,6 +62,7 @@ function ExperienceRoot() {
      * gestures were not registered. A development build is the only thing that surfaces it.
      */
     <GestureHandlerRootView style={styles.root}>
+      <NoNativeImageDrag />
       <View style={styles.root}>
         <View
           style={styles.root}

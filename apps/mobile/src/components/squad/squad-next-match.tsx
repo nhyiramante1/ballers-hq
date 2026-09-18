@@ -1,7 +1,9 @@
 import type { MatchCounts, MatchDetail } from '@campus-ball/shared/contract';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { AngledFormationPitch } from '@/components/lineup/angled-formation-pitch';
 import { FormationPitch } from '@/components/lineup/formation-pitch';
+import { MatchupStrip } from '@/components/match/matchup-strip';
 import { ThemedText } from '@/components/themed-text';
 import { SquadCrestMark } from '@/components/squad/squad-crest';
 import { kickoffLabel } from '@/components/ui/match-card';
@@ -9,6 +11,9 @@ import { RsvpBadge } from '@/components/ui/rsvp-badge';
 import { StatusPill } from '@/components/ui/status-pill';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { invitationSide } from '@/view-models/invitation-banner';
+import { lineupView, ownSidePlayers, viewedSquadId } from '@/view-models/lineup-view';
+import { matchTitle } from '@/view-models/match-title';
 
 export function SquadNextMatch({
   match,
@@ -24,7 +29,7 @@ export function SquadNextMatch({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Open ${match.squad.name} match at ${match.venue.name}`}
+      accessibilityLabel={`Open ${matchTitle(match)} match at ${match.venue.name}`}
       onPress={onPress}
       style={({ pressed }) => [
         styles.card,
@@ -54,17 +59,49 @@ export function SquadNextMatch({
           Small and beside the label rather than above it, so a squad with no crest loses nothing —
           `SquadCrestMark` renders initials, and the row keeps its shape either way.
         */}
-        <View style={styles.squadLine}>
-          <SquadCrestMark name={match.squad.name} crest={match.squad.crest} size={22} />
-          <ThemedText type="caption" themeColor="primary" numberOfLines={1} style={styles.squadName}>
-            {match.squad.name.toUpperCase()}
-          </ThemedText>
-        </View>
-        <ThemedText type="section">{match.venue.name}</ThemedText>
-        <ThemedText themeColor="textSecondary">{kickoffLabel(match.kickoffAt, match.squad.timezone)}</ThemedText>
+        {/*
+          **A squad match is titled by who is playing — owner, 2026-09-13 and again 2026-09-15.** The
+          hero is the biggest card on the screen and it still read "Phi Chi Field" for Riverside FC vs
+          Knollcrest United. Squad matches and off-app opponents get the matchup strip, the venue drops
+          to the line below; an in-squad ball keeps the venue as its title.
+        */}
+        {match.awaySquad || match.opponentName ? (
+          <>
+            <MatchupStrip
+              home={match.squad}
+              away={match.awaySquad ?? null}
+              opponentName={match.opponentName}
+              viewerSide={match.awaySquad ? invitationSide(match, viewerId) : 'home'}
+            />
+            <ThemedText themeColor="textSecondary">
+              {`${match.venue.name} · ${kickoffLabel(match.kickoffAt, match.squad.timezone)}`}
+            </ThemedText>
+          </>
+        ) : (
+          <>
+            <View style={styles.squadLine}>
+              <SquadCrestMark name={match.squad.name} crest={match.squad.crest} size={22} />
+              <ThemedText type="caption" themeColor="primary" numberOfLines={1} style={styles.squadName}>
+                {match.squad.name.toUpperCase()}
+              </ThemedText>
+            </View>
+            <ThemedText type="section">{match.venue.name}</ThemedText>
+            <ThemedText themeColor="textSecondary">{kickoffLabel(match.kickoffAt, match.squad.timezone)}</ThemedText>
+          </>
+        )}
       </View>
       <FormationTurnout counts={match.counts} />
-      <FormationPitch players={match.players} viewerId={viewerId} generated={generated} teamColours={match.lineup.teamColours} />
+      {/* The same one-side drawing the match screen gives a squad match whose opponent is private. */}
+      {match.awaySquad && lineupView(match, viewerId) === 'own-side-only' ? (
+        <AngledFormationPitch
+          players={ownSidePlayers(match, viewerId)}
+          squadName={viewedSquadId(match, viewerId) === match.squad.id ? match.squad.name : match.awaySquad.name}
+          colour={viewedSquadId(match, viewerId) === match.squad.id ? match.lineup.teamColours.a : match.lineup.teamColours.b}
+          viewerId={viewerId}
+        />
+      ) : (
+        <FormationPitch players={match.players} viewerId={viewerId} generated={generated} teamColours={match.lineup.teamColours} />
+      )}
       {generated && match.lineup.isStale && (
         <ThemedText type="small" themeColor="warning">Lineup needs refreshing after a roster change.</ThemedText>
       )}

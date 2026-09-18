@@ -173,4 +173,111 @@ describe("RSVP squad authorization against a real database", () => {
     ));
     expect(row?.rsvp).toBe("out");
   });
+
+  it("infers an accepted away member's only side and persists it", async () => {
+    const { member, squad, match } = await seedMatch();
+    const [away] = await harness.db.insert(squads).values({
+      name: "Visitors",
+      normalizedHandle: `visitors-${crypto.randomUUID().slice(0, 8)}`,
+      createdBy: member.id,
+    }).returning();
+    if (!away) throw new Error("failed to seed away squad");
+    await harness.db.delete(squadMembers).where(and(
+      eq(squadMembers.squadId, squad.id), eq(squadMembers.userId, member.id),
+    ));
+    await harness.db.insert(squadMembers).values({ squadId: away.id, userId: member.id });
+    await harness.db.update(matches).set({
+      awaySquadId: away.id,
+      awaySquadAcceptedAt: new Date(),
+    }).where(eq(matches.id, match.id));
+
+    await setRsvp(harness.db, { matchId: match.id, userId: member.id, requested: "in" });
+
+    const [row] = await harness.db.select().from(matchPlayers).where(and(
+      eq(matchPlayers.matchId, match.id), eq(matchPlayers.userId, member.id),
+    ));
+    expect(row?.squadId).toBe(away.id);
+  });
+
+  it("requires an accepted dual member to choose a side", async () => {
+    const { member, match } = await seedMatch();
+    const [away] = await harness.db.insert(squads).values({
+      name: "Dual Visitors",
+      normalizedHandle: `dual-${crypto.randomUUID().slice(0, 8)}`,
+      createdBy: member.id,
+    }).returning();
+    if (!away) throw new Error("failed to seed away squad");
+    await harness.db.insert(squadMembers).values({ squadId: away.id, userId: member.id });
+    await harness.db.update(matches).set({
+      awaySquadId: away.id,
+      awaySquadAcceptedAt: new Date(),
+    }).where(eq(matches.id, match.id));
+
+    await expect(setRsvp(harness.db, {
+      matchId: match.id, userId: member.id, requested: "in",
+    })).rejects.toMatchObject({ code: "validation_failed" });
+    await expect(setRsvp(harness.db, {
+      matchId: match.id, userId: member.id, requested: "in", squadId: away.id,
+    })).resolves.toMatchObject({ rsvp: "in" });
+  });
+
+  it("does not let an away-only member join while the invitation is pending", async () => {
+    const { member, squad, match } = await seedMatch();
+    const [away] = await harness.db.insert(squads).values({
+      name: "Pending Visitors",
+      normalizedHandle: `pending-${crypto.randomUUID().slice(0, 8)}`,
+      createdBy: member.id,
+    }).returning();
+    if (!away) throw new Error("failed to seed away squad");
+    await harness.db.delete(squadMembers).where(and(
+      eq(squadMembers.squadId, squad.id), eq(squadMembers.userId, member.id),
+    ));
+    await harness.db.insert(squadMembers).values({ squadId: away.id, userId: member.id });
+    await harness.db.update(matches).set({ awaySquadId: away.id })
+      .where(eq(matches.id, match.id));
+
+    await expect(setRsvp(harness.db, {
+      matchId: match.id, userId: member.id, requested: "in", squadId: away.id,
+    })).rejects.toMatchObject({ code: "validation_failed" });
+  });
+
+  it("never transfers the home host record to an away-side player", async () => {
+    const { host, member, squad, match } = await seedMatch();
+    const [away] = await harness.db.insert(squads).values({
+      name: "Host Boundary Visitors",
+      normalizedHandle: `host-boundary-${crypto.randomUUID().slice(0, 8)}`,
+      createdBy: member.id,
+    }).returning();
+    if (!away) throw new Error("failed to seed away squad");
+    await harness.db.delete(squadMembers).where(and(
+      eq(squadMembers.squadId, squad.id), eq(squadMembers.userId, member.id),
+    ));
+    await harness.db.insert(squadMembers).values({ squadId: away.id, userId: member.id });
+    await harness.db.update(matches).set({
+      awaySquadId: away.id,
+      awaySquadAcceptedAt: new Date(),
+    }).where(eq(matches.id, match.id));
+    await harness.db.update(matchPlayers).set({ squadId: squad.id }).where(and(
+      eq(matchPlayers.matchId, match.id), eq(matchPlayers.userId, host.id),
+    ));
+    await harness.db.insert(matchPlayers).values({
+      matchId: match.id,
+      userId: member.id,
+      squadId: away.id,
+      rsvp: "in",
+      source: "app",
+      isVerified: true,
+    });
+
+    const outcome = await setRsvp(harness.db, {
+      matchId: match.id,
+      userId: host.id,
+      requested: "out",
+      transferNomineeId: member.id,
+    });
+    const [stored] = await harness.db.select().from(matches).where(eq(matches.id, match.id));
+
+    expect(outcome.hostTransferredTo).toBeNull();
+    expect(stored?.hostId).toBe(host.id);
+  });
 });
