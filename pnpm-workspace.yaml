@@ -17,3 +17,7 @@ allowBuilds:
   # The disposable concurrency lane needs the packaged PostgreSQL symlinks hydrated.
   '@embedded-postgres/windows-x64': true
   '@embedded-postgres/linux-x64': true
+  # EAS builds on macOS, where these arrive as optional platform packages. The app build never runs
+  # the Postgres lane, and an unlisted build script fails the install under pnpm 11.
+  '@embedded-postgres/darwin-arm64': false
+  '@embedded-postgres/darwin-x64': false
