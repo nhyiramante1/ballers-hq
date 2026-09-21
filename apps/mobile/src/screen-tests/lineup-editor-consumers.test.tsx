@@ -69,6 +69,7 @@ vi.mock('@/hooks/use-theme', async () => {
 });
 
 const saveLineup = vi.fn();
+const saveSideLineup = vi.fn();
 const matchState: { detail: MatchDetail | null; viewerId: string | null } = {
   detail: null,
   viewerId: null,
@@ -81,6 +82,7 @@ vi.mock('@/hooks/use-match', () => ({
     pending: false,
     error: null,
     saveLineup,
+    saveSideLineup,
   }),
 }));
 
@@ -147,6 +149,7 @@ function renderEditorWith(detail: MatchDetail, viewerId: string, seeded: LineupA
   matchState.detail = detail;
   matchState.viewerId = viewerId;
   saveLineup.mockReset();
+  saveSideLineup.mockReset();
   seams.pitch.length = 0;
   seams.buttons.length = 0;
   return renderStaticScreen(LineupScreen, {
@@ -165,6 +168,7 @@ function renderEditor(viewerId: string, detail: MatchDetail = squadMatch()) {
   matchState.detail = detail;
   matchState.viewerId = viewerId;
   saveLineup.mockReset();
+  saveSideLineup.mockReset();
   seams.pitch.length = 0;
   seams.buttons.length = 0;
   return renderStaticScreen(LineupScreen, {
@@ -258,6 +262,29 @@ describe('what the lineup editor hands its own controls', () => {
    * The opponent is hidden from the pitch, **not dropped from the lineup**. Their placements must
    * still reach the server or saving would silently wipe the other squad.
    */
+  /**
+   * Owner, 2026-09-21: moves in the demo's Riverside v Knollcrest editor "don't seem to save". A
+   * squad match with per-side settings saves the viewer's side through the side endpoint; the
+   * whole-match save demands the other squad's players, which a private opponent never sends.
+   */
+  it('saves only the viewer side through the side endpoint in a squad match with settings', () => {
+    renderEditor('h1', {
+      ...squadMatch(),
+      squadMatchSettings: {
+        homeMinPlayers: 5, awayMinPlayers: 3, homeConfirmed: 5, awayConfirmed: 3,
+        homeSharesLineup: true, awaySharesLineup: false, revision: 4,
+      },
+    } as MatchDetail);
+    saveControl().onPress?.();
+    expect(saveLineup).not.toHaveBeenCalled();
+    expect(saveSideLineup).toHaveBeenCalledTimes(1);
+    const payload = saveSideLineup.mock.calls[0]?.[0] as {
+      sideSquadId: string; expectedSettingsRevision: number; assignments: LineupAssignment[];
+    };
+    expect(payload).toMatchObject({ sideSquadId: 'home', expectedRevision: 1, expectedSettingsRevision: 4 });
+    expect(payload.assignments.map((entry) => entry.playerId).sort()).toEqual([...HOME_IDS].sort());
+  });
+
   it('still submits the opponent assignments it does not draw', () => {
     renderEditor('h1');
     saveControl().onPress?.();

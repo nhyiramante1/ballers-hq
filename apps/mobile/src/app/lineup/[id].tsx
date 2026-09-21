@@ -205,7 +205,7 @@ export default function LineupEditorScreen() {
   const params = useLocalSearchParams<{ id: string }>();
   const matchId = typeof params.id === 'string' ? params.id : '';
   const theme = useTheme();
-  const { match, viewerId, loading, pending, error, saveLineup } = useMatch(matchId);
+  const { match, viewerId, loading, pending, error, saveLineup, saveSideLineup } = useMatch(matchId);
   const [assignments, setAssignments] = useState<LineupAssignment[] | null>(null);
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const [draggingPlayerId, setDraggingPlayerId] = useState<string | null>(null);
@@ -451,7 +451,22 @@ export default function LineupEditorScreen() {
 
   async function save() {
     if (!match || !assignments || !teamColours || !saveReady) return;
-    const saved = await saveLineup({ expectedRevision: match.lineup.revision, assignments, teamColours });
+    /**
+     * **A squad match saves only the viewer's side — owner, 2026-09-21:** "it doesn't seem to save
+     * when I go back". The editor holds one squad's players, and the whole-match save demands every
+     * confirmed player on both sides, so against an opponent that keeps its lineup private it was
+     * refused as "the roster changed" and nothing moved. The side save is the endpoint built for it.
+     */
+    const sideSquadId = viewedSquadId(match, viewerId);
+    const saved = match.awaySquad && match.squadMatchSettings
+      ? await saveSideLineup({
+        sideSquadId,
+        expectedRevision: match.lineup.revision,
+        expectedSettingsRevision: match.squadMatchSettings.revision,
+        assignments: assignments.filter((assignment) =>
+          match.players.some((player) => player.id === assignment.playerId && player.squadId === sideSquadId)),
+      })
+      : await saveLineup({ expectedRevision: match.lineup.revision, assignments, teamColours });
     if (saved) router.back();
   }
 

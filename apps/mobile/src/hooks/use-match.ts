@@ -1,4 +1,4 @@
-import type { AcceptSquadMatchInput, AddPlayerInput, ClaimRoleInput, GenerateLineupInput, MatchDetail, ReportMatchResultInput, ReviseMatchResultInput, RsvpInput, SaveLineupInput, TransferHostInput, ConvertSquadMatchInput, UpdateMatchDetailsInput, UpdateMatchLineupViewInput } from '@campus-ball/shared/contract';
+import type { AcceptSquadMatchInput, AddPlayerInput, ClaimRoleInput, GenerateLineupInput, MatchDetail, ReportMatchResultInput, ReviseMatchResultInput, RsvpInput, SaveLineupInput, SaveSideLineupInput, TransferHostInput, ConvertSquadMatchInput, UpdateMatchDetailsInput, UpdateMatchLineupViewInput } from '@campus-ball/shared/contract';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
@@ -97,6 +97,8 @@ export function useMatch(matchId: string) {
     transferHost: (input: TransferHostInput) => mutate(() => api.transferHost(matchId, input)),
     generateLineup: (input: GenerateLineupInput) => mutate(() => api.generateLineup(matchId, input)),
     saveLineup: (input: SaveLineupInput) => mutate(() => api.saveLineup(matchId, input)),
+    /** A squad match saves one side: the other squad's lineup may be hidden from this editor. */
+    saveSideLineup: (input: SaveSideLineupInput) => mutate(() => api.saveSideLineup(matchId, input)),
     claimRole: (input: ClaimRoleInput) => mutate(() => api.claimRole(matchId, input)),
     releaseRole: (input: ClaimRoleInput) => mutate(() => api.releaseRole(matchId, input)),
     cancelMatch: () => mutate(() => api.cancelMatch(matchId)),
