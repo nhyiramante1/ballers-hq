@@ -64,7 +64,17 @@ import {
   updateMatchDetailsInput,
 } from "../contract";
 import { matchTitle } from "../match-title";
-import { containsObjectionableText } from "../moderation/text";
+import { containsObjectionableName, containsObjectionableText } from "../moderation/text";
+
+/**
+ * The server's `acceptableName`, for the demo. The demo is what App Review opens first, so a name
+ * the real app refuses must not be accepted here either (owner, 2026-09-21).
+ */
+function refuseObjectionableName(value: string | null | undefined, field: string): void {
+  if (value != null && containsObjectionableName(value.trim())) {
+    throw new ApiClientError("validation_failed", `${field} contains language that is not allowed`);
+  }
+}
 import { expectedTurnout, showRate } from "@campus-ball/shared/reliability";
 import {
   resolveSquadRosterSide,
@@ -1375,6 +1385,7 @@ export function createMockApi(
           (input.notes && containsObjectionableText(input.notes))) {
         throw new ApiClientError("validation_failed", "Match text contains language that is not allowed");
       }
+      refuseObjectionableName(input.opponentName, "Opponent name");
       const host = state.players.find((player) => player.id === state.currentUserId);
       // Resolved against the whole venue catalogue rather than `state.matches[0].venue`.
       // The seeded venues have different check-in radii (120/120/220), so accepting only
@@ -2299,6 +2310,7 @@ export function createMockApi(
       if (!acceptsMatchActions(match.status)) {
         throw new ApiClientError("rsvp_closed", "This match is no longer taking changes");
       }
+      refuseObjectionableName(input.name, "Guest name");
 
       /**
        * Counted from the roster, not from `match.counts`.
@@ -2538,6 +2550,8 @@ export function createMockApi(
         throw new ApiClientError("validation_failed", "Profile changes are invalid");
       }
       const update = parsed.data;
+      refuseObjectionableName(update.displayName, "Account name");
+      refuseObjectionableName(update.nickname, "Nickname");
       /**
        * `undefined` means leave it; `null` is a value and clears it. Guarding on
        * `!== undefined` treats an absent key and an explicitly-undefined one the same way,
@@ -2832,6 +2846,7 @@ export function createMockApi(
         throw new ApiClientError("validation_failed", "Squad name must be 2 to 40 characters");
       }
       const name = parsed.data.name;
+      refuseObjectionableName(name, "Squad name");
       const handle = normalizeSquadHandle(name);
       if (handle === "") {
         throw new ApiClientError("validation_failed", "That name has no letters or numbers in it");
@@ -2873,6 +2888,7 @@ export function createMockApi(
         throw new ApiClientError("validation_failed", "Squad name must be 2 to 40 characters");
       }
       const name = parsed.data.name;
+      refuseObjectionableName(name, "Squad name");
       if (normalizeSquadHandle(name) === "") {
         throw new ApiClientError("validation_failed", "That name has no letters or numbers in it");
       }
