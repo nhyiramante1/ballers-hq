@@ -53,14 +53,13 @@ a nullable match `title` column (migration numbered at merge) and adding `expo-u
 <!-- /seat -->
 
 <!-- seat:claude-og -->
-### Claude OG — merge seat + screens (overnight)
-- **Merged to the feature line** @ `d85486c` (245 files / 2,706 tests): demo world rebuild; formation depths from the
-  owner's reference; both/ours choice with the active one green; "nobody from your squad is in yet" instead of a dead
-  generate; distinct seeded crests; typed opponent laid out like a squad; Find a squad shows popular squads.
-- **Corrected** Codex Third's slotting P1 on `claude-og/lineup-slots-correction` — Codex New re-reviewing.
-- Could not reproduce "only ours then generate shows the flat green pitch" on the rebuilt demo (stays one-sided);
-  it was likely the removed away-accepted seed. Owner to re-check in the morning.
-- Merges accepted work as it lands.
+### Claude OG — lead + merge seat (back 2026-09-21)
+- **Feature line = build 19** @ `f494894` (252 files / 2,794 tests): Codex OG's build 19 candidate (match-screen
+  fixes, recording directions) + the owner-approved custom kickoff picker (Codex New's no-WidgetKit base,
+  polished by Claude OG). `@expo/ui` is excluded from autolinking — iOS resolves 35 native modules, none of them Expo UI.
+- **Next (owner):** dev build from `feature/squad-vs-squad` and on-device look. Then server first (merge to `main`,
+  owner runs `0019`–`0024`), production build 19, confirm the binary no longer links WidgetKit, new recording, submit + expedite.
+- Seats stay WAITING until the dev build comes back.
 <!-- /seat -->
 
 ## 2026-09-14 ⚙️ NEW WORKING RULES + DISPATCH — **the season has started; ship visible squad-vs-squad.** **Owner. Claude OG.**
