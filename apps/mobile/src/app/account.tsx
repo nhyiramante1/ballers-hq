@@ -96,7 +96,9 @@ export default function AccountScreen() {
    */
   const controls = accountControls({
     signingOut: pending,
-    saving: saving || notificationSaving || crossSquadRatingSaving || lineupViewSaving || visibilitySaving,
+    // Only the profile Save locks the fields. A settings toggle is its own write and used to dim
+    // the whole screen for its round trip — owner, 2026-09-21: "page kind of micro refreshes".
+    saving,
     hasChanges: update !== null,
     errorCount: errors.length,
   });
@@ -178,13 +180,15 @@ export default function AccountScreen() {
     if (!player || notificationSaving || crossSquadRatingSaving || lineupViewSaving || visibilitySaving || saving || player.matchNotificationsEnabled === enabled) return;
     setNotificationSaving(true);
     setError(null);
+    // Optimistic, and reverted with a message if the server refuses. The earlier version waited
+    // in the old state, which on a device reads as the switch flipping back and then forward.
+    const previous = player;
+    setPlayer({ ...player, matchNotificationsEnabled: enabled });
     try {
-      // Use the stored response rather than an optimistic flip. The toggle is the control for
-      // every match push in V1, so showing on when the server refused the write would be worse
-      // than a brief wait in the old state.
       setPlayer(await api.updateProfile({ matchNotificationsEnabled: enabled }));
     } catch (cause) {
       if (isSignedOut(cause)) { leaveToChoices(); return; }
+      setPlayer(previous);
       setError(cause instanceof ApiClientError ? cause.message : 'Could not update notifications.');
     } finally {
       setNotificationSaving(false);
@@ -198,10 +202,13 @@ export default function AccountScreen() {
     ) return;
     setCrossSquadRatingSaving(true);
     setError(null);
+    const previous = player;
+    setPlayer({ ...player, allowCrossSquadRatings: enabled });
     try {
       setPlayer(await api.updateProfile({ allowCrossSquadRatings: enabled }));
     } catch (cause) {
       if (isSignedOut(cause)) { leaveToChoices(); return; }
+      setPlayer(previous);
       setError(cause instanceof ApiClientError
         ? cause.message
         : 'Could not update cross-squad rating consent.');
@@ -218,6 +225,8 @@ export default function AccountScreen() {
     ) return;
     setLineupViewSaving(true);
     setError(null);
+    const previous = player;
+    setPlayer({ ...player, lineupViewMode: mode });
     try {
       // The account and every per-match override share one optimistic clock. Use the revision
       // returned in the reloaded profile so a stale Account screen cannot overwrite a newer match
@@ -228,6 +237,7 @@ export default function AccountScreen() {
       }));
     } catch (cause) {
       if (isSignedOut(cause)) { leaveToChoices(); return; }
+      setPlayer(previous);
       setError(cause instanceof ApiClientError
         ? cause.message
         : 'Could not update your lineup view default.');
@@ -241,10 +251,13 @@ export default function AccountScreen() {
     if (!player || visibilitySaving || notificationSaving || crossSquadRatingSaving || lineupViewSaving || saving || player.visibility === visibility) return;
     setVisibilitySaving(true);
     setError(null);
+    const previous = player;
+    setPlayer({ ...player, visibility });
     try {
       setPlayer(await api.updateProfile({ visibility }));
     } catch (cause) {
       if (isSignedOut(cause)) { leaveToChoices(); return; }
+      setPlayer(previous);
       setError(cause instanceof ApiClientError ? cause.message : 'Could not update profile visibility.');
     } finally {
       setVisibilitySaving(false);
@@ -367,7 +380,7 @@ export default function AccountScreen() {
             accessibilityLabel="Match notifications"
             accessibilityHint="Receive important match updates and kickoff reminders"
             value={player.matchNotificationsEnabled}
-            disabled={notificationSaving || crossSquadRatingSaving || lineupViewSaving || visibilitySaving || saving || pending}
+            disabled={saving || pending}
             onValueChange={(value) => void setMatchNotifications(value)}
             trackColor={{ false: theme.backgroundSelected, true: theme.primary }}
             thumbColor={player.matchNotificationsEnabled ? theme.onPrimary : theme.textSecondary}
@@ -388,7 +401,7 @@ export default function AccountScreen() {
             accessibilityLabel="Cross-squad ratings"
             accessibilityHint="Let opponents submit ratings that count toward your player rating"
             value={player.allowCrossSquadRatings}
-            disabled={crossSquadRatingSaving || notificationSaving || lineupViewSaving || visibilitySaving || saving || pending}
+            disabled={saving || pending}
             onValueChange={(value) => void setCrossSquadRatings(value)}
             trackColor={{ false: theme.backgroundSelected, true: theme.primary }}
             thumbColor={player.allowCrossSquadRatings ? theme.onPrimary : theme.textSecondary}
@@ -421,7 +434,7 @@ export default function AccountScreen() {
                   accessibilityLabel={`${label}${selected ? ', selected' : ''}`}
                   accessibilityState={{ checked: selected }}
                   style={styles.lineupViewChoice}
-                  disabled={lineupViewSaving || crossSquadRatingSaving || notificationSaving || visibilitySaving || saving || pending}
+                  disabled={saving || pending}
                   onPress={() => { void setDefaultLineupView(mode); }}
                 />
               );
@@ -443,7 +456,7 @@ export default function AccountScreen() {
             accessibilityLabel="Public profile"
             accessibilityHint="Let players outside your squads find and open your profile"
             value={player.visibility === 'public'}
-            disabled={visibilitySaving || notificationSaving || crossSquadRatingSaving || lineupViewSaving || saving || pending}
+            disabled={saving || pending}
             onValueChange={(value) => void setProfileVisibility(value)}
             trackColor={{ false: theme.backgroundSelected, true: theme.primary }}
             thumbColor={player.visibility === 'public' ? theme.onPrimary : theme.textSecondary}
