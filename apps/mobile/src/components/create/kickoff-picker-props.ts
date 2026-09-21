@@ -4,6 +4,6 @@ import type { KickoffParts } from '@/view-models/match';
 export type KickoffPickerProps = {
   value: KickoffParts;
   onChange: (next: KickoffParts) => void;
-  /** Used by the typed non-native fallback to reject wall times missing in the squad's zone. */
+  /** The squad's zone: "today" in the calendar is the pitch's today, not the phone's. */
   timeZone: string;
 };

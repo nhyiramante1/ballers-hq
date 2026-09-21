@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  addCalendarDays,
   calendarGrid,
+  compareCalendarDays,
   mergeCalendarDay,
+  minuteOptions,
   shiftCalendarMonth,
   twelveHourTime,
   twentyFourHourTime,
@@ -52,3 +55,27 @@ describe('time selection', () => {
   });
 });
 
+
+describe('calendar days', () => {
+  it('adds days across month and year ends', () => {
+    expect(addCalendarDays({ year: 2026, month: 12, day: 30 }, 3)).toEqual({ year: 2027, month: 1, day: 2 });
+    expect(addCalendarDays({ year: 2028, month: 2, day: 28 }, 1)).toEqual({ year: 2028, month: 2, day: 29 });
+  });
+
+  it('orders days', () => {
+    expect(compareCalendarDays({ year: 2026, month: 9, day: 21 }, { year: 2026, month: 9, day: 22 })).toBeLessThan(0);
+    expect(compareCalendarDays({ year: 2027, month: 1, day: 1 }, { year: 2026, month: 12, day: 31 })).toBeGreaterThan(0);
+    expect(compareCalendarDays(AFTERNOON, AFTERNOON)).toBe(0);
+  });
+});
+
+describe('minuteOptions', () => {
+  it('steps in fives', () => {
+    expect(minuteOptions(30)).toEqual([0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55]);
+  });
+
+  it('keeps an off-step value so opening the picker never moves the kickoff', () => {
+    expect(minuteOptions(32)).toContain(32);
+    expect(minuteOptions(32)).toHaveLength(13);
+  });
+});

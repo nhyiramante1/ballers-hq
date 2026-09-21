@@ -38,3 +38,27 @@ export function twentyFourHourTime(hour: number, period: Period): number {
   return (hour % 12) + (period === 'PM' ? 12 : 0);
 }
 
+
+export type CalendarDay = Pick<KickoffParts, 'year' | 'month' | 'day'>;
+
+/** Pure calendar arithmetic: `Date.UTC` rolls month and year, and no zone offset is applied. */
+export function addCalendarDays(from: CalendarDay, days: number): CalendarDay {
+  const next = new Date(Date.UTC(from.year, from.month - 1, from.day + days));
+  return { year: next.getUTCFullYear(), month: next.getUTCMonth() + 1, day: next.getUTCDate() };
+}
+
+/** Negative when `a` is the earlier day, zero on the same day. */
+export function compareCalendarDays(a: CalendarDay, b: CalendarDay): number {
+  return (a.year - b.year) || (a.month - b.month) || (a.day - b.day);
+}
+
+/**
+ * The minute wheel moves in fives — kickoffs are "7:30", not "7:32". A value already off the
+ * step (an edited match, a default someone changes later) keeps its own row, so opening the
+ * picker never quietly moves a kickoff.
+ */
+export function minuteOptions(current: number, step = 5): number[] {
+  const options = Array.from({ length: 60 / step }, (_, index) => index * step);
+  if (!options.includes(current)) options.push(current);
+  return options.sort((a, b) => a - b);
+}
