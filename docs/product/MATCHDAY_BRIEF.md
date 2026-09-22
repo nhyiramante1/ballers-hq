@@ -65,8 +65,7 @@ the manager moves people as the match goes.
 - **Both the server and the demo refuse an incomplete lineup.** `assertCompleteAssignments` requires
   every confirmed player to hold a slot, which is the rule that makes a bench impossible today.
 - **Nothing says how many play at once.** The product knows a minimum to lock and an optional
-  maximum; "seven-a-side" is not recorded anywhere as such. A bench needs a number to be a bench
-  rather than an accident.
+  maximum; "seven-a-side" is not recorded anywhere as such. Settled below: the formation says it.
 - **Automatic lineups place everyone.** With nine players and seven places, generation has to choose
   who starts — which is a product rule, not a detail.
 - **The editor has no bench area** and no way to swap two players in one action.
@@ -90,7 +89,8 @@ slots the formation already has; the first generation for a match with no format
 behaviour and places everybody.
 
 **Size:** medium. A contract and server rule change, generation rule, editor UI, and the match screen
-showing the bench. Whether it needs a migration depends on the on-pitch decision above.
+showing the bench. **No migration** — the formation carries the team, and an empty slot is already
+representable.
 
 ---
 
@@ -122,7 +122,7 @@ match screen, on either side, refreshes itself and says "updated just now". A pu
 a substitution is news to the people it can put on. The opposing squad and onlookers are not notified.
 This is narrower than today's lineup notification, which is the work in this piece.
 
-**Size:** small on the client, nothing on the server.
+**Size:** small on the client; one server change to narrow who a lineup change notifies.
 
 ---
 
