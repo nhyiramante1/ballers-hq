@@ -37,9 +37,10 @@ Extend the add input with an optional jersey number and preferred position, and 
 number**. Add "Add a matchday player" to the lineup editor. On the pitch, a card with no name shows
 the number; with both, the number and the short name, like every other card.
 
-**Open decision — countability.** A host-added player counts as confirmed immediately, so adding one
-can lock a match or change who is on the pitch at the minimum. That rule was inherited; on matchday
-it is usually right (they really are there), so the brief assumes it stays and flags it.
+**Decided 2026-09-22 — a matchday player counts, as host-added players do today.** Adding one can
+therefore lock a match that was one short, which is correct when the person is standing there. The
+risk the owner accepted knowingly is a placeholder added in advance locking a match early; if that
+ever bites, the answer is a rule about *when* an add is allowed, not about counting.
 
 **Size:** small. One contract change, one server path, two screens, no migration.
 
@@ -77,12 +78,16 @@ A bench is a confirmed player with no slot. The save rule changes from *everyone
 substitution is one move: the pair swap, in a single revision, so nobody ever sees an eleventh
 player for half a second.
 
-**Open decision — where the on-pitch number comes from.** Either an explicit "players on the pitch"
-per side, or reuse the per-squad minimum that squad matches already carry. The first is honest and
-costs a column; the second costs nothing and overloads a field that means something else.
+**Decided 2026-09-22 — the formation is the team; there is no separate number.** Whoever holds a slot
+is on the pitch and everybody else confirmed is on the bench. Nothing to configure, no column, and no
+second source of truth about squad size. The cost the owner accepted: nothing warns a manager who
+fields eight in a seven-a-side. The editor can show the count on the pitch, which is a label rather
+than a rule.
 
-**Open decision — who gets benched by the generator.** Lowest rating, last to confirm, or the
-manager always picks the starters and the generator only fills the shirts it is given.
+**Decided 2026-09-22 — the generator benches the latest to confirm.** The people who answered first
+get the shirts, which is explainable in a squad and rewards answering early. Generation fills the
+slots the formation already has; the first generation for a match with no formation yet keeps today's
+behaviour and places everybody.
 
 **Size:** medium. A contract and server rule change, generation rule, editor UI, and the match screen
 showing the bench. Whether it needs a migration depends on the on-pitch decision above.
@@ -111,9 +116,11 @@ While a match is between kickoff and its scheduled end, the match screen refresh
 new failure mode. The lineup already carries a revision, so a later pass can make the poll ask only
 "has it changed?" if traffic warrants it.
 
-**Open decision — pushing substitutions.** A push to everyone on both sides for each substitution is
-noisy; no push means the bench must have the app open. A middle path: no push, but the match screen
-shows "updated just now" when a change lands while you are watching.
+**Decided 2026-09-22 — refresh for everyone watching, push only to the side that changed.** Any open
+match screen, on either side, refreshes itself and says "updated just now". A push goes only to the
+**players in that match on the squad whose lineup changed** — on the pitch and on the bench — because
+a substitution is news to the people it can put on. The opposing squad and onlookers are not notified.
+This is narrower than today's lineup notification, which is the work in this piece.
 
 **Size:** small on the client, nothing on the server.
 
