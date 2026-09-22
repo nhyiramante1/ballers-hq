@@ -107,7 +107,7 @@ export default function MatchDetailScreen() {
     return () => clearInterval(timer);
   }, []);
 
-  if (loading) return <Screen><ThemedText>Loading match…</ThemedText></Screen>;
+  if (loading) return <Screen placeholder><ThemedText>Loading match…</ThemedText></Screen>;
   if (!match) return <Screen><ThemedText type="section">Match unavailable</ThemedText><ThemedText themeColor="textSecondary">{loadFailureMessage(error, 'This match could not be found.')}</ThemedText><ActionButton label="Back home" tone="secondary" onPress={() => router.replace('/')} /></Screen>;
 
   /**

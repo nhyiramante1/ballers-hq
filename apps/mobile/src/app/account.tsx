@@ -296,7 +296,7 @@ export default function AccountScreen() {
   // now the single boundary at which the settings surface appears.
   if (loading) {
     return (
-      <Screen>
+      <Screen placeholder>
         <View style={styles.pinnedRow}>
           <BackButton />
         </View>

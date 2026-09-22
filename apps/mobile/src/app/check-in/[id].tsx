@@ -120,7 +120,7 @@ export default function CheckInScreen() {
     }
   }
 
-  if (loading) return <Screen><ThemedText>Loading check-in…</ThemedText></Screen>;
+  if (loading) return <Screen placeholder><ThemedText>Loading check-in…</ThemedText></Screen>;
   if (!match) return <Screen><ThemedText type="section">Check-in unavailable</ThemedText><ThemedText themeColor="warning">{error}</ThemedText><BackButton /></Screen>;
   if (result) return (
     <Screen>

@@ -42,7 +42,7 @@ export default function RatingsReceivedScreen() {
   const names = revealedRaterNames(match?.ratingReceived ?? null);
 
   if (loading) {
-    return <Screen pinnedHeader={<BackButton />}><ThemedText themeColor="textSecondary">Loading…</ThemedText></Screen>;
+    return <Screen placeholder pinnedHeader={<BackButton />}><ThemedText themeColor="textSecondary">Loading…</ThemedText></Screen>;
   }
 
   if (!match || names === null) {

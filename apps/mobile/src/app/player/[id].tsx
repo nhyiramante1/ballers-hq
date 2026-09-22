@@ -89,7 +89,7 @@ export default function PlayerProfileScreen() {
   }, [api, id]);
 
   if (loading) {
-    return <Screen><ThemedText themeColor="textSecondary">Loading…</ThemedText></Screen>;
+    return <Screen placeholder><ThemedText themeColor="textSecondary">Loading…</ThemedText></Screen>;
   }
 
   if (!player) {

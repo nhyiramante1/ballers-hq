@@ -470,7 +470,7 @@ export default function LineupEditorScreen() {
     if (saved) router.back();
   }
 
-  if (loading) return <Screen><ThemedText>Loading lineup…</ThemedText></Screen>;
+  if (loading) return <Screen placeholder><ThemedText>Loading lineup…</ThemedText></Screen>;
   if (!match || !assignments || !teamColours) return <Screen><BackButton /><ThemedText type="section">Lineup unavailable</ThemedText></Screen>;
   if (!(match.viewer.canEditLineup ?? match.viewer.isHost)) return <Screen><BackButton /><ThemedText type="section">Only the match host, squad owner, or squad manager can edit this lineup.</ThemedText></Screen>;
 

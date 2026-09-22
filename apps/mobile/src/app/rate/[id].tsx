@@ -151,7 +151,7 @@ export default function RateMatchScreen() {
   }, [draft, submitTyped]);
 
   if (loading) {
-    return <Screen pinnedHeader={BACK}><ThemedText themeColor="textSecondary">Loading…</ThemedText></Screen>;
+    return <Screen placeholder pinnedHeader={BACK}><ThemedText themeColor="textSecondary">Loading…</ThemedText></Screen>;
   }
 
   if (!detail) {

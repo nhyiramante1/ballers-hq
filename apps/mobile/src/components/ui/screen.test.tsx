@@ -197,6 +197,16 @@ describe('CV-194 — the theme control starts the content flow', () => {
     expect(items[1]).toBe('body');
   });
 
+  it('keeps the control off a screen that is only waiting', () => {
+    // Owner, 2026-09-22: the toggle showed on the loading screen, before there was a page to
+    // theme, and then moved as the real content arrived.
+    themePreference.ready = true;
+    themePreference.persists = true;
+
+    expect(findByType(Screen({ children: 'loading…', placeholder: true }), ThemeToggle)).toBeNull();
+    expect(findByType(Screen({ children: 'loaded' }), ThemeToggle)).not.toBeNull();
+  });
+
   it('does not repeat the control inside a sheet', () => {
     // An iOS modal does not cover the screen, so the presenting screen's control stays visible
     // above it. Two toggles on one screen was the owner's screenshot.

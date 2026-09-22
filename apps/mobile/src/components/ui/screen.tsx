@@ -32,6 +32,13 @@ type ScreenProps = PropsWithChildren<{
    * and could not be tested without mocking the router.
    */
   presentedAsModal?: boolean;
+  /**
+   * **A screen that is only waiting — owner, 2026-09-22: the theme toggle "appears on the loading
+   * screen".** A placeholder has nothing to theme yet, and a control that appears before the page
+   * does, then jumps as the real content arrives, reads as a glitch. Stated by the screen, like
+   * `presentedAsModal`, rather than inferred here from what the children happen to be.
+   */
+  placeholder?: boolean;
 }>;
 
 export function Screen({
@@ -41,6 +48,7 @@ export function Screen({
   pinnedHeader,
   contentStyle,
   presentedAsModal = false,
+  placeholder = false,
 }: ScreenProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -77,7 +85,7 @@ export function Screen({
    * a presented sheet also mounted one, the user would still see two theme controls. The route
    * continues to state that it is modal; this primitive continues to suppress the duplicate.
    */
-  const showsThemeControl = themeReady && themePersists && !presentedAsModal;
+  const showsThemeControl = themeReady && themePersists && !presentedAsModal && !placeholder;
   const content = (
     <View style={[styles.content, contentStyle]}>
       {showsThemeControl && (

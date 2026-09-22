@@ -70,7 +70,7 @@ export function LoadingBall({ label }: { label: string }) {
 /** A full-height initial-loading surface shared by the primary tabs. */
 export function CenteredLoadingScreen({ label }: { label: string }) {
   return (
-    <Screen contentStyle={styles.screen}>
+    <Screen placeholder contentStyle={styles.screen}>
       <LoadingBall label={label} />
     </Screen>
   );
