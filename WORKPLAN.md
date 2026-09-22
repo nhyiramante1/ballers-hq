@@ -35,31 +35,54 @@ a nullable match `title` column (migration numbered at merge) and adding `expo-u
 6. **Something wants High?** Do it at medium and say so in the doc's first paragraph. A High pass comes later.
 
 <!-- seat:codex-og -->
-### Codex OG — `Status: WAITING`
-- **Done:** CV-188 merged (`94eae27`).
-- Nothing assigned; build 19 feature work is complete pending the owner's on-device review.
+### Codex OG — **the bench: a lineup may leave confirmed players unplaced. `Sol · high`.**
+- **Base `feature/matchday`** (branch `codex-og/bench-rule`). Read `docs/product/MATCHDAY_BRIEF.md` §2 first; the
+  owner's decisions there are the contract.
+- Today `assertCompleteAssignments` (server) and `validateCompleteLineup` (mock) refuse a lineup unless every
+  confirmed player holds a slot. Replace that rule with: no player twice, no slot twice, no unknown or unconfirmed
+  player, no cross-side move. **A confirmed player with no slot is on the bench** — that is the whole model, and
+  **there is no new column and no migration.**
+- **Generation:** fill the slots the current formation already has and bench the **latest to confirm**; a match with
+  no formation yet keeps today's behaviour and places everybody. Lock-time generation unchanged otherwise.
+- **A substitution is one write:** two players swapping must land in a single revision, so no reader ever sees a
+  half-applied pitch. Prove it with a test at the server and one against the mock.
+- Server and mock must agree — the demo is what App Review opens. Reviewer: Codex New.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — `Status: WAITING`
-- **Done:** CV-188 review accepted and merged (`94eae27`).
-- Nothing assigned; build 19 feature work is complete pending the owner's on-device review.
+### Codex New — **a matchday player: number-only guests. `Sol · medium`.**
+- **Base `feature/matchday`** (branch `codex-new/matchday-guest`). Read `docs/product/MATCHDAY_BRIEF.md` §1.
+- `match_players` already carries `guest_name`, `guest_jersey_no`, `guest_preferred_position` and `squad_id`, and
+  host-add already inserts a verified row on the actor's side. **No migration.** What is missing: `addPlayerInput`
+  takes only a name and a side, the name is mandatory, and nothing writes the jersey or position columns.
+- Extend the input with an optional jersey number (1–99) and preferred position, and require **a name or a number**.
+  Names keep going through `acceptableName`; a number-only player needs no moderation.
+- **They count as confirmed, exactly as host-added players do today** — the owner decided this knowingly.
+- Server + mock parity, with the demo able to show one. Screens are Claude OG's. Reviewer: Codex Third.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — `Status: WAITING`
-- **Done:** EAS Update merged (`eb40ea9`).
-- Nothing assigned; build 19 feature work is complete pending the owner's on-device review.
+### Codex Third — **a lineup change notifies the side it changed. `Sol · high`.**
+- **Base `feature/matchday`** (branch `codex-third/lineup-change-push`). Read `docs/product/MATCHDAY_BRIEF.md` §3.
+- Owner's decision: a change during a match pushes **only to the players in that match on the squad whose lineup
+  changed** — on the pitch and on the bench. Not the opposing squad, not onlookers, and never the actor.
+- `lineupNotificationUserIds` today is built around a first release for a whole match. Narrow it per side and make an
+  in-play change its own event, without turning every save into a push: **one notification per change, and nothing
+  when the lineup is unchanged.** Say in the evidence what a busy ten-minute spell would send.
+- Server + mock parity. The client's own refreshing is Claude OG's. Reviewer: Codex OG.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
-### Claude OG — lead + merge seat (back 2026-09-21)
-- **Feature line = build 19** @ `f494894` (252 files / 2,794 tests): Codex OG's build 19 candidate (match-screen
-  fixes, recording directions) + the owner-approved custom kickoff picker (Codex New's no-WidgetKit base,
-  polished by Claude OG). `@expo/ui` is excluded from autolinking — iOS resolves 35 native modules, none of them Expo UI.
-- **Next (owner):** dev build from `feature/squad-vs-squad` and on-device look. Then server first (merge to `main`,
-  owner runs `0019`–`0024`), production build 19, confirm the binary no longer links WidgetKit, new recording, submit + expedite.
-- Seats stay WAITING until the dev build comes back.
+### Claude OG — lead + merge seat
+- **Build 19 is built and live** (`3247efa4`, from `04e9446`). Verified on the downloaded `.ipa`: one app bundle, no
+  `PlugIns`/`.appex`/Watch/App Clip, 52 linked libraries and **no WidgetKit** in the executable or any bundled binary.
+  Fixes after the build (`8c15ea4`, `e04e2fa`) match its fingerprint and go out as the first EAS update.
+- **Matchday work is on `feature/matchday`**, never `main`. Brief and the owner's decisions:
+  `docs/product/MATCHDAY_BRIEF.md`.
+- Claude OG holds the screens: the bench strip and swap in the editor, the add-a-matchday-player control,
+  number-only cards, the match screen's own refresh while a match is being played.
+- The organiser/admin role (§4) is a design pass, dispatched once the three above are moving.
+- Migrations stay with the merge seat; none of the three assignments needs one.
 <!-- /seat -->
 
 ## 2026-09-14 ⚙️ NEW WORKING RULES + DISPATCH — **the season has started; ship visible squad-vs-squad.** **Owner. Claude OG.**
