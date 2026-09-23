@@ -630,6 +630,11 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
     ["Ben Carter", "benc", ["gk"], 12, "ben-carter"],
     ["Dev Patel", "devp", ["fwd"], 19, "dev-patel"],
     ["Sean Murphy", "seanm", ["def"], 20, "sean-murphy"],
+    // **Depth, 2026-09-22.** Knollcrest had exactly seven and the other two squads six, so a
+    // seven-a-side left them with nobody spare and an opponent could never be short.
+    ["Femi Adeyemi", "femia", ["mid"], 23, "femi-adeyemi"],
+    ["Hugo Marchetti", "hugom", ["fwd"], 24, "hugo-marchetti"],
+    ["Dominic Shaw", "domshaw", ["def"], 25, "dominic-shaw"],
   ] as const).map(([displayName, snapHandle, positions, jerseyNo, avatar], index) => ({
     ...discoveryPlayers[0]!,
     id: fixtureId(8, index + 1),
@@ -655,6 +660,15 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
     "Knollcrest United": ["Caleb Nwosu", "Isaac Lindqvist", "Owen Delgado", "Tobias Meyer", "Nate Okonkwo", "Luis Ortega", "Gabe Vandermolen"],
     "Northgate Athletic": ["Riley Chen", "Miles Ferreira", "Kofi Asante", "Ben Carter", "Dev Patel", "Sean Murphy"],
     "Lakeshore FC": ["Miles Ferreira", "Gabe Vandermolen", "Dev Patel", "Sean Murphy", "Kofi Asante", "Ben Carter"],
+  };
+  /**
+   * Squad members beyond the people the seeded matches field. A squad with exactly enough players
+   * for one team has no bench, which is the thing the matchday work is about.
+   */
+  const SQUAD_DEPTH: Record<string, readonly string[]> = {
+    "Knollcrest United": ["Femi Adeyemi"],
+    "Northgate Athletic": ["Hugo Marchetti"],
+    "Lakeshore FC": ["Dominic Shaw"],
   };
   /**
    * **The demo opens on a pitch with players on it — owner's call 2026-08-26.**
@@ -768,7 +782,8 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
       // Owner, 2026-09-15: three seeded squads shared one crest. Each opponent now has its own.
       crest: OPPONENT_CRESTS[index] ?? DEMO_SECOND_SQUAD_CREST,
       createdBy: owner.id,
-      memberIds: (SQUAD_SIDES[name] ?? []).map((person) => players[byName(person)]!.id),
+      memberIds: [...(SQUAD_SIDES[name] ?? []), ...(SQUAD_DEPTH[name] ?? [])]
+        .map((person) => players[byName(person)]!.id),
       memberRoles: { [owner.id]: "owner" },
       archivedAt: null, visibility: "public",
       visibilityChangedBy: null, visibilityChangedAt: null,

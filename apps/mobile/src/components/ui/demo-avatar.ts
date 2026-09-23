@@ -6,8 +6,11 @@ import benCarter from '@/assets/images/avatar/ben-carter.webp';
 import calebNwosu from '@/assets/images/avatar/caleb-nwosu.webp';
 import dannyOkafor from '@/assets/images/avatar/danny-okafor.webp';
 import devPatel from '@/assets/images/avatar/dev-patel.webp';
+import dominicShaw from '@/assets/images/avatar/dominic-shaw.webp';
 import ellisPark from '@/assets/images/avatar/ellis-park.webp';
+import femiAdeyemi from '@/assets/images/avatar/femi-adeyemi.webp';
 import gabeVandermolen from '@/assets/images/avatar/gabe-vandermolen.webp';
+import hugoMarchetti from '@/assets/images/avatar/hugo-marchetti.webp';
 import isaacLindqvist from '@/assets/images/avatar/isaac-lindqvist.webp';
 import jonahReyes from '@/assets/images/avatar/jonah-reyes.webp';
 import kofiAsante from '@/assets/images/avatar/kofi-asante.webp';
@@ -49,6 +52,9 @@ const DEMO_AVATAR_ART: Record<DemoAvatar, unknown> = {
   'akosua-mensah': akosuaMensah,
   'kwame-boateng': kwameBoateng,
   'maya-brooks': mayaBrooks,
+  'femi-adeyemi': femiAdeyemi,
+  'hugo-marchetti': hugoMarchetti,
+  'dominic-shaw': dominicShaw,
 };
 
 export function demoAvatarSource(avatarUrl: string | null): unknown | null {

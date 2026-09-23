@@ -363,6 +363,12 @@ function lineupEditorDropSlot(input: {
  * match this compared the *editable side's* placements against *both squads'* confirmed players, so a
  * complete generated lineup for Riverside (4 placed) never equalled 8 confirmed and was discarded.
  * It now reads only the side this editor owns, and a squad row without a team letter takes its side's.
+ *
+ * **It no longer throws the lineup away when somebody is unplaced — owner, 2026-09-22: "when I click
+ * edit it defaults to empty".** The old rule was *keep these placements only if every confirmed
+ * player has one*, which was safe when a partial lineup meant a half-finished job. A bench is a
+ * partial lineup on purpose, so nine confirmed with seven placed emptied the pitch and asked the
+ * manager to build it again. Placements are kept as they are; whoever has no slot is on the bench.
  */
 export function initialAssignments(
   players: MatchPlayer[],
@@ -376,6 +382,6 @@ export function initialAssignments(
       ? [{ playerId: player.id, team, slot: player.lineupSlot }]
       : [];
   });
-  return existing.length === eligible.length ? normalizeLineupAssignments(existing) : [];
+  return normalizeLineupAssignments(existing);
 }
 

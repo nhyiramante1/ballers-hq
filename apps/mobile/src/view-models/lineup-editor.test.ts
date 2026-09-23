@@ -484,7 +484,16 @@ describe('initialAssignments', () => {
     expect(initialAssignments(own, ['b'], () => 'b')).toHaveLength(2);
   });
 
-  it('still starts empty when the lineup is incomplete', () => {
-    expect(initialAssignments([row('h1', 'home', { position: 'gk', ordinal: 1 }), row('h2', 'home', null)], ['a'], () => 'a')).toEqual([]);
+  /**
+   * Owner, 2026-09-22: opening Edit on the demo's nine-a-side hero showed an empty pitch and nine
+   * players waiting. Keeping the seven who are placed is the whole point of a bench.
+   */
+  it('keeps the placed players and leaves the rest on the bench', () => {
+    const rows = [row('h1', 'home', { position: 'gk', ordinal: 1 }), row('h2', 'home', null)];
+    expect(initialAssignments(rows, ['a'], () => 'a')).toEqual([{ playerId: 'h1', team: 'a', slot: { position: 'gk', ordinal: 1 } }]);
+  });
+
+  it('starts empty only when nobody is placed at all', () => {
+    expect(initialAssignments([row('h1', 'home', null), row('h2', 'home', null)], ['a'], () => 'a')).toEqual([]);
   });
 });
