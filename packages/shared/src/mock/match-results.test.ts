@@ -26,6 +26,15 @@ function resultFixture(viewer: "home" | "away" = "home") {
 }
 
 describe("CV-187 mock result reporting", () => {
+  it("reports a double walkover with no winner and no score", async () => {
+    const f = resultFixture();
+    const reported = await createMockApi(f.state).reportMatchResult(f.match.id, {
+      kind: "forfeit", expectedRevision: 0, forfeitedSide: "both",
+    });
+    expect(reported.result).toMatchObject({ revision: 1, forfeitedSide: "both", outcome: null,
+      homeScore: null, awayScore: null });
+  });
+
   it("lets the non-player organiser report and correct while both squad chairs are refused", async () => {
     const f = resultFixture();
     const organiser = f.state.players.find(player =>

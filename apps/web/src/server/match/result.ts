@@ -80,6 +80,7 @@ function resultPayload(match: LockedMatch, revision: number, representedSide: "h
   return {
     revision,
     outcome: match.resultOutcome,
+    forfeitedSide: match.resultForfeitedSide,
     homeScore: match.resultHomeScore,
     awayScore: match.resultAwayScore,
     representedSide,
@@ -124,9 +125,16 @@ export async function reportMatchResult(db: Db, args: {
 
     const homeScore = args.input.kind === "score" ? args.input.homeScore : null;
     const awayScore = args.input.kind === "score" ? args.input.awayScore : null;
+    const forfeitedSide = args.input.kind === "forfeit" ? args.input.forfeitedSide : null;
     const outcome = args.input.kind === "score"
       ? outcomeFromScore(args.input.homeScore, args.input.awayScore)
-      : args.input.outcome;
+      : args.input.kind === "forfeit"
+        ? args.input.forfeitedSide === "home"
+          ? "away_win" as const
+          : args.input.forfeitedSide === "away"
+            ? "home_win" as const
+            : null
+        : args.input.outcome;
     const corrected = match.resultRevision > 0;
     const revision = match.resultRevision + 1;
     const challengeClosesAt = new Date(now.getTime() + RESULT_WINDOW_MS);
@@ -135,6 +143,7 @@ export async function reportMatchResult(db: Db, args: {
       resultOutcome: outcome,
       resultHomeScore: homeScore,
       resultAwayScore: awayScore,
+      resultForfeitedSide: forfeitedSide,
       resultReportedAt: now,
       resultReportedBy: args.actorId,
       resultChallengeClosesAt: challengeClosesAt,
@@ -151,6 +160,7 @@ export async function reportMatchResult(db: Db, args: {
         outcome,
         homeScore,
         awayScore,
+        forfeitedSide,
         representedSide: resultAuthority.organizerUserId === null ? "home" : "organizer",
       },
     });
@@ -160,7 +170,7 @@ export async function reportMatchResult(db: Db, args: {
     const recipientUserIds = [...new Set((await Promise.all(
       recipientSquadIds.map(squadId => controllerUserIds(tx, squadId)),
     )).flat())].filter(userId => userId !== args.actorId);
-    return { revision, outcome, homeScore, awayScore, corrected, recipientUserIds };
+    return { revision, outcome, homeScore, awayScore, forfeitedSide, corrected, recipientUserIds };
   });
   await notifyMatchResultReported(db, sender, args.matchId, decision, decision.recipientUserIds,
     decision.corrected);

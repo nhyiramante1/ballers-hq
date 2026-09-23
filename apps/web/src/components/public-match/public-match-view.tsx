@@ -23,6 +23,9 @@ export function publicFinalResultCopy(match: PublicMatch): string | null {
   if (!result) return null;
   const home = match.guestSquadChoices?.[0]?.name ?? "Home squad";
   const away = match.guestSquadChoices?.[1]?.name ?? "Away squad";
+  if (result.forfeitedSide === "both") return "Both squads forfeited";
+  if (result.forfeitedSide === "home") return `${away} won by walkover`;
+  if (result.forfeitedSide === "away") return `${home} won by walkover`;
   if (result.homeScore !== null && result.awayScore !== null) {
     return `${home} ${result.homeScore}–${result.awayScore} ${away}`;
   }

@@ -175,14 +175,22 @@ export async function notifyMatchResultReported(
   db: Db,
   sender: ApnsSender | null,
   matchId: string,
-  result: { outcome: "home_win" | "draw" | "away_win"; homeScore: number | null; awayScore: number | null },
+  result: {
+    outcome: "home_win" | "draw" | "away_win" | null;
+    forfeitedSide: "home" | "away" | "both" | null;
+    homeScore: number | null;
+    awayScore: number | null;
+  },
   recipientUserIds: readonly string[],
   corrected = false,
 ): Promise<PushDeliveryResult> {
   return bestEffort(async () => {
     const facts = await matchFacts(db, matchId);
     if (!facts?.awaySquadId) return nothing();
-    const report = result.homeScore !== null && result.awayScore !== null
+    const report = result.forfeitedSide === "both" ? "both squads forfeited"
+      : result.forfeitedSide === "home" ? "a home-squad forfeit"
+        : result.forfeitedSide === "away" ? "an away-squad forfeit"
+        : result.homeScore !== null && result.awayScore !== null
       ? `${result.homeScore}-${result.awayScore}`
       : result.outcome === "home_win" ? "a home win"
         : result.outcome === "away_win" ? "an away win" : "a draw";

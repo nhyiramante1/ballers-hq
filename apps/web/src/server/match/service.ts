@@ -91,6 +91,7 @@ type PlayerView = {
 export function projectMatchResult(
   match: typeof matches.$inferSelect,
   now: Date,
+  forfeitSuggestedFor: ("home" | "away")[] = [],
 ): MatchResult | null {
   if (match.awaySquadId === null || match.awaySquadAcceptedAt === null ||
       (match.organizerUserId !== null && match.homeSquadAcceptedAt === null) ||
@@ -109,12 +110,14 @@ export function projectMatchResult(
     reportClosesAt: reportClosesAt.toISOString(),
     revision: match.resultRevision,
     outcome: match.resultOutcome,
+    forfeitedSide: match.resultForfeitedSide,
     homeScore: match.resultHomeScore,
     awayScore: match.resultAwayScore,
     reportedAt: match.resultReportedAt?.toISOString() ?? null,
     challengeClosesAt: match.resultChallengeClosesAt?.toISOString() ?? null,
     disputeWindowOpen: status === "disputed" && match.resultChallengeClosesAt !== null &&
       now < match.resultChallengeClosesAt,
+    forfeitSuggestedFor,
   };
 }
 
@@ -661,7 +664,20 @@ async function loadDetail(
       eq(lineupPreferences.userId, userId), eq(lineupPreferences.matchId, matchId),
       eq(lineupPreferences.squadId, context.viewerSquadId),
     ));
-  const canonicalResult = projectMatchResult(base.match, now);
+  const forfeitSuggestedFor: ("home" | "away")[] = [];
+  if (now >= base.match.kickoffAt && base.match.resultRevision === 0) {
+    const homeCheckedIn = players.filter(player =>
+      player.squadId === base.match.squadId && player.checkedInAt !== null).length;
+    const awayCheckedIn = players.filter(player =>
+      player.squadId === base.match.awaySquadId && player.checkedInAt !== null).length;
+    if (base.match.homeMinPlayers !== null && homeCheckedIn < base.match.homeMinPlayers) {
+      forfeitSuggestedFor.push("home");
+    }
+    if (base.match.awayMinPlayers !== null && awayCheckedIn < base.match.awayMinPlayers) {
+      forfeitSuggestedFor.push("away");
+    }
+  }
+  const canonicalResult = projectMatchResult(base.match, now, forfeitSuggestedFor);
   const maySeeContestedResult = authority.isOrganizer || authority.controlsHome || authority.controlsAway ||
     participantSquadIds.includes(base.match.squadId) ||
     (base.match.awaySquadId !== null && participantSquadIds.includes(base.match.awaySquadId));

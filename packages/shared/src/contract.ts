@@ -201,23 +201,33 @@ export const matchResultSchema = z.object({
   reportClosesAt: isoDateTime,
   revision: z.number().int().nonnegative(),
   outcome: z.enum(MATCH_RESULT_OUTCOME).nullable(),
+  /** Which side failed to field a team; `both` deliberately carries no winner. */
+  forfeitedSide: z.preprocess(value => value === undefined ? null : value,
+    z.enum(["home", "away", "both"]).nullable().optional()),
   homeScore: z.number().int().min(0).max(99).nullable(),
   awayScore: z.number().int().min(0).max(99).nullable(),
   reportedAt: isoDateTime.nullable(),
   challengeClosesAt: isoDateTime.nullable(),
   /** Viewer-independent deadline fact for disputed copy; old servers default to closed. */
   disputeWindowOpen: z.preprocess(value => value === undefined ? false : value, z.boolean().optional()),
+  /** Server-stated kickoff fact used to lead with the walkover option. */
+  forfeitSuggestedFor: z.preprocess(value => value === undefined ? [] : value,
+    z.array(z.enum(["home", "away"])).optional()),
 });
 export type MatchResult = z.infer<typeof matchResultSchema>;
 
 /** A settled fact safe for a public match page; contested state and audit timing stay private. */
 export const publicMatchResultSchema = z.object({
   status: z.literal("final"),
-  outcome: z.enum(MATCH_RESULT_OUTCOME),
+  outcome: z.enum(MATCH_RESULT_OUTCOME).nullable(),
+  forfeitedSide: z.preprocess(value => value === undefined ? null : value,
+    z.enum(["home", "away", "both"]).nullable().optional()),
   homeScore: z.number().int().min(0).max(99).nullable(),
   awayScore: z.number().int().min(0).max(99).nullable(),
 }).refine(value => (value.homeScore === null) === (value.awayScore === null), {
   message: "A public result carries both scores or neither",
+}).refine(value => value.outcome !== null || value.forfeitedSide === "both", {
+  message: "A public result without a winner must be a double forfeit",
 });
 export type PublicMatchResult = z.infer<typeof publicMatchResultSchema>;
 
@@ -1040,6 +1050,10 @@ export const reportMatchResultInput = z.discriminatedUnion("kind", [
     kind: z.literal("score"),
     homeScore: z.number().int().min(0).max(99),
     awayScore: z.number().int().min(0).max(99),
+  }),
+  resultReportCoreInput.extend({
+    kind: z.literal("forfeit"),
+    forfeitedSide: z.enum(["home", "away", "both"]),
   }),
 ]);
 export type ReportMatchResultInput = z.infer<typeof reportMatchResultInput>;

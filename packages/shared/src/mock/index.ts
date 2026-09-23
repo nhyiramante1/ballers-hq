@@ -433,17 +433,29 @@ function mockResult(match: MatchDetail, now: Date): MatchResult | null {
     new Date(match.kickoffAt).getTime() + match.durationMin * 60_000 + RESULT_WINDOW_MS,
   );
   const stored = match.result ?? null;
+  const forfeitSuggestedFor: ("home" | "away")[] = [];
+  const settings = match.squadMatchSettings;
+  if (now >= new Date(match.kickoffAt) && settings?.awayMinPlayers != null) {
+    const homeCheckedIn = match.players.filter(player =>
+      player.squadId === match.squad.id && player.checkedInAt !== null).length;
+    const awayCheckedIn = match.players.filter(player =>
+      player.squadId === match.awaySquad?.id && player.checkedInAt !== null).length;
+    if (homeCheckedIn < settings.homeMinPlayers) forfeitSuggestedFor.push("home");
+    if (awayCheckedIn < settings.awayMinPlayers) forfeitSuggestedFor.push("away");
+  }
   if (!stored || stored.revision === 0) {
     return {
       status: now >= reportClosesAt ? "closed_unreported" : "unreported",
       reportClosesAt: reportClosesAt.toISOString(),
       revision: 0,
       outcome: null,
+      forfeitedSide: null,
       homeScore: null,
       awayScore: null,
       reportedAt: null,
       challengeClosesAt: null,
       disputeWindowOpen: false,
+      forfeitSuggestedFor,
     };
   }
   const status = stored.status === "disputed"
@@ -456,6 +468,7 @@ function mockResult(match: MatchDetail, now: Date): MatchResult | null {
     status,
     disputeWindowOpen: status === "disputed" && stored.challengeClosesAt !== null &&
       now < new Date(stored.challengeClosesAt),
+    forfeitSuggestedFor,
   };
 }
 
@@ -744,10 +757,12 @@ function mockMaySeeIdentity(
 }
 
 function publicMatch(match: MatchDetail, state: MockState, viewerId: string | null): PublicMatch {
-  const result = match.result?.status === "final" && match.result.outcome !== null
+  const result = match.result?.status === "final" &&
+      (match.result.outcome !== null || match.result.forfeitedSide === "both")
     ? {
         status: "final" as const,
         outcome: match.result.outcome,
+        forfeitedSide: match.result.forfeitedSide,
         homeScore: match.result.homeScore,
         awayScore: match.result.awayScore,
       }
@@ -855,6 +870,7 @@ export function createMockApi(
       cancelled: row.status === "cancelled",
       scheduledEnd: new Date(new Date(row.kickoffAt).getTime() + row.durationMin * 60_000),
       outcome: row.result?.outcome ?? null,
+      forfeitedSide: row.result?.forfeitedSide ?? null,
       challengeClosesAt: row.result?.challengeClosesAt ? new Date(row.result.challengeClosesAt) : null,
       disputedAt: row.result?.status === "disputed" ? new Date(row.result.reportedAt ?? row.kickoffAt) : null,
     }));
@@ -1931,18 +1947,25 @@ export function createMockApi(
       }
       const homeScore = resultInput.kind === "score" ? resultInput.homeScore : null;
       const awayScore = resultInput.kind === "score" ? resultInput.awayScore : null;
+      const forfeitedSide = resultInput.kind === "forfeit" ? resultInput.forfeitedSide : null;
       const outcome = resultInput.kind === "outcome" ? resultInput.outcome
-        : resultInput.homeScore > resultInput.awayScore ? "home_win"
-          : resultInput.homeScore < resultInput.awayScore ? "away_win" : "draw";
+        : resultInput.kind === "forfeit"
+          ? resultInput.forfeitedSide === "home" ? "away_win"
+            : resultInput.forfeitedSide === "away" ? "home_win" : null
+          : resultInput.homeScore > resultInput.awayScore ? "home_win"
+            : resultInput.homeScore < resultInput.awayScore ? "away_win" : "draw";
       match.result = {
         status: match.result?.status === "disputed" ? "disputed" : "pending",
         reportClosesAt: reportClosesAt.toISOString(),
         revision: revision + 1,
         outcome,
+        forfeitedSide,
         homeScore,
         awayScore,
         reportedAt: state.now.toISOString(),
         challengeClosesAt: new Date(state.now.getTime() + RESULT_WINDOW_MS).toISOString(),
+        disputeWindowOpen: false,
+        forfeitSuggestedFor: match.result?.forfeitSuggestedFor ?? [],
       };
       (state.resultReportedBy ??= {})[match.id] = state.currentUserId;
       return copy(updated(match));
