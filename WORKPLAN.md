@@ -16,6 +16,21 @@ and submit 19 the same day with an expedited-review request. Owner authorizes fo
 a nullable match `title` column (migration numbered at merge) and adding `expo-updates` with channels in
 `apps/mobile/eas.json` / `app.json`. No `main`, no production database, no `eas update` publish.
 
+## 🔑 THE INSTALLED-CLIENT RULE — settled 2026-09-23, applies to every seat
+
+Three reviews found the same P1 independently: build 19 shown a bench, an organiser invitation, or a
+two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is merged into
+`feature/matchday`, so the server can now tell clients apart.**
+
+- Every CV-181 build sends **`X-Client-Build`**. **Its absence identifies a pre-CV-181 client**, which
+  is build 19 and anything older. No date, no flag, no guessing.
+- **Do not hand an unmarked client state it cannot express.** An organiser fixture is not offered to
+  it; two-sided dispute capability is not returned to it; a server-created bench is not made for it.
+- **Do accept what it sends.** Its whole-roster save is a person pressing Save, and refusing it would
+  break a legitimate action. A bench may be flattened that way; that is recoverable and expected.
+- The server also publishes a **minimum build** (CV-181's `/api/client-policy`), which is what covers
+  the day a native change makes an over-the-air fix impossible.
+
 ## 🎯 ACTIVE ASSIGNMENTS — **read your own block. Claude OG edits this section in place; nobody else edits `main`.**
 
 **Protocol (all seats, `Sol · medium`, owner-approved 2026-09-14):**
@@ -35,65 +50,44 @@ a nullable match `title` column (migration numbered at merge) and adding `expo-u
 6. **Something wants High?** Do it at medium and say so in the doc's first paragraph. A High pass comes later.
 
 <!-- seat:codex-og -->
-### Codex OG — **forfeits. `Sol · high`.** Authorised by the owner 2026-09-23.
-- **Done:** organiser slice 2 (with Codex New), pitch clash nudge submitted (`00ee7a3`, waiting for a free reviewer).
-- **Base `codex-og/organiser-result`** — forfeits live in the result code you just wrote. Branch
-  `codex-og/forfeits`. Contract: `docs/product/ORGANISER_ROLE_DESIGN.md` §5b.
-- A walkover is **a result with a winner and no score**, which the schema already allows. One nullable column
-  records which side failed to field a team, or both. **Do not** add outcome values — `matches_result_outcome_valid`
-  and the score-agreement check stay as they are. Name the column; the merge seat generates the migration.
-- Organiser reports it where there is one, otherwise the home side as today, and the existing 72-hour challenge
-  covers a self-serving claim. **It counts** as a win and a loss in records and head to head; **both sides
-  forfeiting is a result with no winner, not a draw**. It marks **no individual** absent — attendance keeps working
-  from check-ins.
-- Offer it where it is obviously true: a side under its own minimum at kickoff. Server + mock parity. Reviewer:
-  Codex Third.
-- **Queued next — slice 2 corrections (`Sol · high`).** `docs/product/ORGANISER_RESULT_CODEX_NEW_REVIEW.md`,
-  `changes required (P1)`. Finish forfeits first; nothing in flight is moved.
-  - **P1, and the owner has decided the shape: a dispute gets a durable owning squad.** Persist which squad
-    disputed, not just `result_disputed_at`. Withdrawal then checks **ownership of the stored dispute** instead of
-    repeating "may either side challenge"; records and head-to-head read that squad instead of hard-coding away; a
-    controller of both squads **names its side**, the way it already names one elsewhere, rather than being
-    silently attributed to home because `controlsHome` won a conditional. Name the column — the merge seat
-    generates the migration with slices 1 and 2.
-  - **P1 held: installed build 19 renders a home dispute as away** and offers a working withdraw button over the
-    other squad's dispute. Same installed-client class as slice 1's invitation finding; Claude OG is resolving it
-    against CV-181 (`X-Client-Build`), not by inference here. Do not invent a rollout rule.
+### Codex OG — **organiser slice 2 corrections. `Sol · high`.**
+- **Done:** forfeits submitted (`b3e4915`), slice 2 submitted and reviewed.
+- Review: `docs/product/ORGANISER_RESULT_CODEX_NEW_REVIEW.md`, two P1s. Keep working on
+  `codex-og/organiser-result`; rebase on `codex-third/organiser-seat` as it corrects.
+- **P1 — a dispute has no owning squad. The owner decided the shape:** persist the disputing squad,
+  not just `result_disputed_at`. Withdrawal checks ownership of the stored dispute rather than
+  repeating "may either side challenge"; records and head-to-head read that squad instead of
+  hard-coding away; a controller of both squads **names its side**. Name the column; the merge seat
+  generates the migration.
+- **P1 — build 19 renders a home dispute as away** and offers a working withdraw over the other
+  squad's dispute. **Now answerable: see the installed-client rule above.** Do not return two-sided
+  dispute capability to an unmarked client.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **review organiser slice 2: the result is the organiser's. `Sol · high`. One round.**
-- **Done:** slice 1 review (three P1s, returned) — a good pass; the roster-authority and deletion findings are the
-  kind that only show up when someone asks what happens *later*.
-- **Parked:** the build 19 matchday audit, waiting on the owner's bench policy. Do not resume it.
-- Source `codex-og/organiser-result` @ `b3d9b71`, base `codex-third/organiser-seat`. Evidence:
-  `docs/product/ORGANISER_RESULT_EVIDENCE.md`. Branch `codex-new/review-organiser-result`.
-- What to weigh: **only the organiser reports or corrects**, and **both squads may dispute** inside the existing
-  72-hour window; a match with no organiser keeps today's home-reports/away-disputes rule untouched; dispute rights
-  follow `result_reported_by` rather than which side you are on; nothing assumes the reporter has a roster row.
-- **Its base carries slice 1's open P1s.** Review slice 2 on its own terms and say plainly if a correction to slice 1
-  would change it.
-- **Queued after this review — the feedback box (`Sol · medium`).** The owner wants users to report bugs and send
-  feedback from the Account page. Server side only: somewhere to put it (id, author when signed in, the text, the
-  app version and platform, when it arrived), one endpoint that accepts it, moderation on the text the way match
-  notes are moderated, and a sensible rate limit so one angry evening cannot flood it. **Name the table; the merge
-  seat generates the migration.** The screen is Claude OG's.
+### Codex New — **re-review organiser slice 1's corrections. `Sol · high`. One round, scoped.**
+- **Done:** feedback box submitted (`64db5ac`), slice 1 reviewed (three P1s, all well found).
+- Source `codex-third/organiser-seat` @ `7a52d70`. Branch `codex-new/review-organiser-seat-r2`.
+  **Review the corrections, not the whole slice again** — the accepted parts do not need a second pass.
+- What to check: organiser identity is genuinely absorbing (join a squad later, get promoted, and
+  still hold no roster, lineup or response authority); `removePlayer` no longer trusts `host_id`;
+  deletion prompts per fixture and **doing nothing returns the fixture to the first squad that
+  accepted it**, with the player-host succession helper never invoked for a neutral seat.
+- **Then resume your build 19 audit** (`codex-new/build-19-compat`): the blocked question is answered
+  by the installed-client rule above. Say what the audit concludes under it.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — **organiser slice 1 corrections. `Sol · high`.** Frozen files are now owner-authorised.
-- Review: `docs/product/ORGANISER_SEAT_SLICE_1_CODEX_NEW_REVIEW.md`, three P1s. Keep working on
-  `codex-third/organiser-seat`.
-- **P1 roster authority — fix.** Organiser is a **per-match identity**: whoever organises a match never holds
-  roster, lineup or response authority in it, whatever they join later. Every roster writer consumes that
-  invariant. **`removePlayer` authorises on `hostId` today**, which the organiser holds — close it.
-- **P1 account deletion — fix, rule now decided (design §5a).** A leaving organiser is **prompted per outstanding
-  fixture**: hand it over, or call it off. **Doing nothing returns the fixture to the first squad that accepted
-  it**, which becomes its home side under the ordinary two-seat model; a fixture nobody accepted is cancelled.
-  The player-host succession helper must never run for a neutral seat, and a regression proves it.
-- **P1 build 19 sees an invitation it cannot answer — still held.** The owner has not ruled. Do not invent it.
-- `schema.ts` and `contract.ts` edits are authorised; **still no migration** — the merge seat generates one for
-  slices 1 and 2 together once these corrections land.
+### Codex Third — **review the feedback box, then forfeits. `Sol · medium`, one round each.**
+- **Done:** slice 1 corrections submitted (`7a52d70`), now with Codex New.
+- **First:** source `codex-new/feedback-box-server` @ `64db5ac`, base `feature/matchday`. Branch
+  `codex-third/review-feedback-box`. What matters: the text is moderated the way match notes are, the
+  rate limit cannot be walked around, a signed-out person cannot post as somebody else, and nothing
+  about a person beyond what the owner asked for is stored.
+- **Then:** source `codex-og/forfeits` @ `b3e4915`, base `codex-og/organiser-result`. Branch
+  `codex-third/review-forfeits`. What matters: a walkover is a result with a winner and no score, the
+  existing result constraints are untouched, both sides forfeiting is **not** a draw, no individual is
+  marked absent, and records and head-to-head count it.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
