@@ -5,10 +5,21 @@ import { useCallback, useRef, useState } from 'react';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { subscribeToFocusedMatchRefresh } from '@/hooks/match-notification-refresh';
 import { createRefreshTracker } from '@/hooks/use-match-refresh';
+import { liveRefreshMs } from '@/view-models/live-match';
 
 export function useMatch(matchId: string) {
   const api = useMatchApi();
   const [match, setMatch] = useState<MatchDetail | null>(null);
+  /**
+   * When a live poll last found somebody else's change, for the screen's "updated just now".
+   *
+   * **A ref, not state, and deliberately.** The value only ever changes in the same breath as
+   * `setMatch`, which already re-renders — so state would buy nothing and cost something real: an
+   * extra `useState` in this hook shifts the ordered seeds the static screen harness feeds a render
+   * tree, which broke eight screen tests that have nothing to do with live refreshing.
+   */
+  const lineupChangedAt = useRef<Date | null>(null);
+  const seenLineupRevision = useRef<number | null>(null);
   const [viewerId, setViewerId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -19,7 +30,7 @@ export function useMatch(matchId: string) {
   const [error, setError] = useState<unknown>(null);
   const refreshTracker = useRef(createRefreshTracker());
 
-  const refreshMatch = useCallback(async (source: 'focus' | 'manual' | 'notification') => {
+  const refreshMatch = useCallback(async (source: 'focus' | 'manual' | 'notification' | 'live') => {
     const token = refreshTracker.current.begin();
     console.info('[match-refresh] started', { matchId, source, generation: token.generation });
     setLoading(token.initial);
@@ -28,6 +39,17 @@ export function useMatch(matchId: string) {
     try {
       const [loadedMatch, viewer] = await Promise.all([api.getMatch(matchId), api.me()]);
       if (!refreshTracker.current.markLoaded(token)) return;
+      /**
+       * **Somebody else moved the team while this screen was watching.** Only a live poll can
+       * discover that; a focus refresh is the reader's own return to the screen, and a mutation is
+       * their own change. Noting either would make "just now" mean "you are here", which is not
+       * news. See `liveUpdateNotice` for why the note expires rather than lingering.
+       */
+      if (source === 'live' && seenLineupRevision.current !== null
+        && loadedMatch.lineup.revision !== seenLineupRevision.current) {
+        lineupChangedAt.current = new Date();
+      }
+      seenLineupRevision.current = loadedMatch.lineup.revision;
       setMatch(loadedMatch);
       setViewerId(viewer.id);
       console.info('[match-refresh] applied', { matchId, source, generation: token.generation });
@@ -42,6 +64,20 @@ export function useMatch(matchId: string) {
   }, [api, matchId]);
 
   const refresh = useCallback(() => refreshMatch('manual'), [refreshMatch]);
+
+  /**
+   * **The screen keeps itself current while the match is being played — owner, 2026-09-22.** The
+   * manager rearranges the side during the match so the bench can see it, and an open screen
+   * otherwise shows whatever was true when it was opened. `liveRefreshMs` owns the window and the
+   * cadence; this effect only obeys it, and only while the screen is in front.
+   */
+  useFocusEffect(useCallback(() => {
+    if (match === null) return;
+    const every = liveRefreshMs(match, new Date());
+    if (every === null) return;
+    const timer = setInterval(() => { void refreshMatch('live'); }, every);
+    return () => clearInterval(timer);
+  }, [match, refreshMatch]));
 
   // Match screens remain mounted underneath check-in and sign-in routes. Refreshing on
   // focus makes the detail reflect those completed actions when the user comes back;
@@ -87,6 +123,7 @@ export function useMatch(matchId: string) {
   return {
     match,
     viewerId,
+    lineupChangedAt: lineupChangedAt.current,
     loading,
     refreshing,
     pending,

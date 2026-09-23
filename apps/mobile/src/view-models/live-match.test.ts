@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+
+import { LIVE_REFRESH_MS, liveRefreshMs, liveUpdateNotice } from './live-match';
+
+const KICKOFF = '2026-09-22T18:00:00.000Z';
+const match = (over: Partial<{ kickoffAt: string; durationMin: number; status: string }> = {}) => ({
+  kickoffAt: KICKOFF, durationMin: 90, status: 'locked', ...over,
+});
+
+describe('liveRefreshMs', () => {
+  it('sits still before kickoff', () => {
+    expect(liveRefreshMs(match(), new Date('2026-09-22T17:59:59.000Z'))).toBeNull();
+  });
+
+  it('refreshes from kickoff until the scheduled end', () => {
+    expect(liveRefreshMs(match(), new Date(KICKOFF))).toBe(LIVE_REFRESH_MS);
+    expect(liveRefreshMs(match(), new Date('2026-09-22T19:29:00.000Z'))).toBe(LIVE_REFRESH_MS);
+  });
+
+  it('stops at the scheduled end, where the lineup closes to writes', () => {
+    expect(liveRefreshMs(match(), new Date('2026-09-22T19:30:00.000Z'))).toBeNull();
+  });
+
+  it('never polls a cancelled match', () => {
+    expect(liveRefreshMs(match({ status: 'cancelled' }), new Date(KICKOFF))).toBeNull();
+  });
+
+  it('treats an unreadable kickoff as nothing to poll for', () => {
+    expect(liveRefreshMs(match({ kickoffAt: 'not a date' }), new Date(KICKOFF))).toBeNull();
+  });
+});
+
+describe('liveUpdateNotice', () => {
+  const now = new Date('2026-09-22T18:30:00.000Z');
+
+  it('says nothing when nothing has changed', () => {
+    expect(liveUpdateNotice(null, now)).toBeNull();
+  });
+
+  it('marks a change that just landed', () => {
+    expect(liveUpdateNotice(new Date('2026-09-22T18:29:30.000Z'), now)).toBe('Lineup updated just now');
+  });
+
+  it('expires rather than reassuring a reader about an old change', () => {
+    expect(liveUpdateNotice(new Date('2026-09-22T18:28:00.000Z'), now)).toBeNull();
+  });
+});
+
+describe('liveUpdateNotice across a mocked seam', () => {
+  it('says nothing when the hook did not supply a timestamp at all', () => {
+    expect(liveUpdateNotice(undefined, new Date())).toBeNull();
+    expect(liveUpdateNotice(new Date('nonsense'), new Date())).toBeNull();
+  });
+});
