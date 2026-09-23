@@ -76,13 +76,13 @@ async function resultOwnerRecipients(tx: DbLike, match: LockedMatch, actorId: st
   return homeResultRecipients(tx, match, actorId);
 }
 
-function resultPayload(match: LockedMatch, revision: number) {
+function resultPayload(match: LockedMatch, revision: number, representedSide: "home" | "away") {
   return {
     revision,
     outcome: match.resultOutcome,
     homeScore: match.resultHomeScore,
     awayScore: match.resultAwayScore,
-    representedSide: "away" as const,
+    representedSide,
   };
 }
 
@@ -146,7 +146,13 @@ export async function reportMatchResult(db: Db, args: {
       kind: corrected ? "match.result_corrected" : "match.result_reported",
       matchId: match.id,
       userId: args.actorId,
-      payload: { revision, outcome, homeScore, awayScore, representedSide: "home" },
+      payload: {
+        revision,
+        outcome,
+        homeScore,
+        awayScore,
+        representedSide: resultAuthority.organizerUserId === null ? "home" : "organizer",
+      },
     });
     const recipientSquadIds = resultAuthoritySubject(match).organizerUserId === null
       ? [match.awaySquadId]
@@ -188,7 +194,8 @@ export async function disputeMatchResult(db: Db, args: {
       throw new ApiError("validation_failed", "This result is already disputed");
     }
     const authority = await loadSquadMatchAuthority(tx, match, args.actorId, now);
-    if (!canChallengeMatchResult(resultAuthoritySubject(match), authority)) {
+    const resultAuthority = resultAuthoritySubject(match);
+    if (!canChallengeMatchResult(resultAuthority, authority)) {
       throw new ApiError("forbidden", "Only an eligible squad controller can dispute this result");
     }
 
@@ -202,7 +209,8 @@ export async function disputeMatchResult(db: Db, args: {
       kind: "match.result_disputed",
       matchId: match.id,
       userId: args.actorId,
-      payload: resultPayload(match, revision),
+      payload: resultPayload(match, revision,
+        resultAuthority.organizerUserId !== null && authority.controlsHome ? "home" : "away"),
     });
     return { revision, recipientUserIds: await resultOwnerRecipients(tx, match, args.actorId) };
   });
@@ -234,7 +242,8 @@ export async function withdrawMatchResultDispute(db: Db, args: {
       throw new ApiError("validation_failed", "The result challenge window has closed");
     }
     const authority = await loadSquadMatchAuthority(tx, match, args.actorId, now);
-    if (!canChallengeMatchResult(resultAuthoritySubject(match), authority)) {
+    const resultAuthority = resultAuthoritySubject(match);
+    if (!canChallengeMatchResult(resultAuthority, authority)) {
       throw new ApiError("forbidden", "Only an eligible squad controller can withdraw this dispute");
     }
 
@@ -248,7 +257,8 @@ export async function withdrawMatchResultDispute(db: Db, args: {
       kind: "match.result_dispute_withdrawn",
       matchId: match.id,
       userId: args.actorId,
-      payload: resultPayload(match, revision),
+      payload: resultPayload(match, revision,
+        resultAuthority.organizerUserId !== null && authority.controlsHome ? "home" : "away"),
     });
     return { revision, recipientUserIds: await resultOwnerRecipients(tx, match, args.actorId) };
   });
