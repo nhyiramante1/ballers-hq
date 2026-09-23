@@ -50,6 +50,12 @@ export type MockRating = {
   overall: number;
 };
 
+export type MockLineupNotification = {
+  matchId: string;
+  kind: "released" | "updated" | "changed_in_play";
+  userIds: string[];
+};
+
 /**
  * A squad and its membership, as the mock holds them.
  *
@@ -92,6 +98,8 @@ export type MockSquad = {
 };
 
 export type MockState = {
+  /** Mock-only push outbox used to prove recipient and no-op parity with the server. */
+  lineupNotifications?: MockLineupNotification[];
   lineupPreferences?: Array<{ userId: string; matchId: string; squadId: string; mode: "both" | "ours" }>;
   currentUserId: string;
   players: MockPlayerFixture[];

@@ -96,7 +96,7 @@ import { LEGACY_SQUAD_HANDLE, normalizeSquadHandle, resolveSquadLineupContext,
   projectSquadMatchDetail, mergeAutomaticSquadAssignments, squadThresholdsSatisfied,
   squadCreationFitsCapacity, squadAcceptanceFitsCapacity, rankSquadOpponentSuggestions, type SquadOpponentHistory } from "../squad";
 import { resolveSquadTimeZone } from "../time";
-import { fillLineupFormation, lineupRosterIsStale } from "../lineup";
+import { fillLineupFormation, lineupChangeNotificationUserIds, lineupRosterIsStale } from "../lineup";
 import { footballDisplayName } from "../player-name";
 import { squadHeadToHead, squadResultRecord, type SquadResultRow } from "../squad-results";
 import {
@@ -104,13 +104,14 @@ import {
   createReviewFixtureState,
   fixtureVenues,
   type MockPlayerFixture,
+  type MockLineupNotification,
   type MockPushToken,
   type MockRating,
   type MockSquad,
   type MockState,
 } from "./fixtures";
 
-export type { MockPushToken, MockRating, MockState } from "./fixtures";
+export type { MockLineupNotification, MockPushToken, MockRating, MockState } from "./fixtures";
 export { createFixtureState, createReviewFixtureState, FIXTURE_ANCHOR } from "./fixtures";
 
 /*
@@ -307,6 +308,8 @@ export interface MockMatchApi extends MatchApi {
   listPushTokens(): MockPushToken[];
   /** Mock-only observation seam for rating persistence and star-to-engine conversion. */
   listRatings(): MockRating[];
+  /** Mock-only observation seam for lineup push recipient and event parity. */
+  listLineupNotifications(): MockLineupNotification[];
 }
 
 export class ApiClientError extends Error {
@@ -365,6 +368,7 @@ function mockSquadMembers(state: MockState, squad: MockSquad): SquadMember[] {
 
 function cloneState(seed: MockState): MockState {
   return {
+    lineupNotifications: copy(seed.lineupNotifications ?? []),
     lineupPreferences: copy(seed.lineupPreferences ?? []),
     currentUserId: seed.currentUserId,
     now: new Date(seed.now),
@@ -1217,6 +1221,37 @@ export function createMockApi(
     }
   }
 
+  function sideFirstRelease(match: MatchDetail, sideSquadId?: string): boolean {
+    if (sideSquadId === undefined || !match.squadMatchSettings) return match.lineup.generatedAt === null;
+    return sideSquadId === match.squad.id
+      ? match.lineup.sideSources?.home == null
+      : match.lineup.sideSources?.away == null;
+  }
+
+  function recordLineupNotification(
+    match: MatchDetail,
+    assignments: SaveLineupInput["assignments"],
+    sideSquadId?: string,
+  ): void {
+    const firstRelease = sideFirstRelease(match, sideSquadId);
+    const inPlay = state.now >= new Date(match.kickoffAt);
+    const rows = eligibleLineupPlayers(match).filter((player) =>
+      sideSquadId === undefined || player.squadId === sideSquadId);
+    const userIds = lineupChangeNotificationUserIds(rows.map((player) => ({
+      playerId: player.id,
+      userId: player.userId,
+      team: player.team,
+      slot: player.lineupSlot,
+    })), assignments, state.currentUserId, firstRelease || inPlay);
+    if (userIds.length === 0) return;
+    const kind = inPlay
+      ? "changed_in_play" as const
+      : match.lockedAt !== null
+        ? firstRelease ? "released" as const : "updated" as const
+        : null;
+    if (kind !== null) (state.lineupNotifications ??= []).push({ matchId: match.id, kind, userIds });
+  }
+
   function storeLineup(
     match: MatchDetail,
     assignments: SaveLineupInput["assignments"],
@@ -1288,6 +1323,7 @@ export function createMockApi(
     const sideMatch = { ...match, players: match.players.filter(player => player.squadId === input.sideSquadId) };
     const assignments = "assignments" in input ? input.assignments : generatedLineup(sideMatch);
     validateCompleteLineup(sideMatch, { expectedRevision: input.expectedRevision, assignments });
+    recordLineupNotification(match, assignments, input.sideSquadId);
     storeLineup(match, assignments, generated, undefined, input.sideSquadId);
     return detailForCurrentViewer(state.matches.find(candidate => candidate.id === match.id) ?? match, input.sideSquadId);
   }
@@ -1974,6 +2010,7 @@ export function createMockApi(
         : { ...match, players: match.players.filter((player) => player.squadId === sideSquadId) };
       const assignments = generatedLineup(generationMatch);
       validateCompleteLineup(generationMatch, { expectedRevision: match.lineup.revision, assignments });
+      recordLineupNotification(match, assignments, sideSquadId);
       return storeLineup(match, assignments, true, undefined, sideSquadId);
     },
 
@@ -2010,6 +2047,7 @@ export function createMockApi(
           throw new ApiClientError("lineup_conflict", "The opposing team colour changed. Refresh before saving");
         }
       }
+      recordLineupNotification(match, assignments, sideSquadId);
       return storeLineup(match, assignments, false, input.teamColours, sideSquadId);
     },
 
@@ -3302,6 +3340,10 @@ export function createMockApi(
 
     listRatings() {
       return copy(state.ratings);
+    },
+
+    listLineupNotifications() {
+      return copy(state.lineupNotifications ?? []);
     },
   };
 }

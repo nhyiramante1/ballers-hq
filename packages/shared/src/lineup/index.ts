@@ -8,6 +8,41 @@ export type LineupCandidate = {
   positions: readonly Position[];
 };
 
+export type LineupNotificationRosterEntry = {
+  playerId: string;
+  userId: string | null;
+  team: Team | null;
+  slot: LineupSlot | null;
+};
+
+/**
+ * Resolve one lineup write to notification recipients from the pre-write roster snapshot.
+ *
+ * Returning an empty list for an unchanged assignment set is the important contract: callers
+ * may still accept an idempotent save, but it is not news. When `wholeSide` is true, one changed
+ * assignment notifies every registered player in the supplied side snapshot (including an
+ * unassigned bench player); otherwise only a player whose own slot changed is included.
+ */
+export function lineupChangeNotificationUserIds(
+  roster: readonly LineupNotificationRosterEntry[],
+  assignments: readonly LineupAssignment[],
+  actorId: string,
+  wholeSide: boolean,
+): string[] {
+  const next = new Map(assignments.map((assignment) => [assignment.playerId, assignment]));
+  const changed = roster.filter((player) => {
+    const assignment = next.get(player.playerId);
+    return player.team !== (assignment?.team ?? null) ||
+      player.slot?.position !== assignment?.slot.position ||
+      player.slot?.ordinal !== assignment?.slot.ordinal;
+  });
+  if (changed.length === 0) return [];
+
+  const recipients = wholeSide ? roster : changed;
+  return [...new Set(recipients.flatMap((player) =>
+    player.userId && player.userId !== actorId ? [player.userId] : []))];
+}
+
 type SlottedTeam = {
   assignments: LineupAssignment[];
   preferenceCost: number;
