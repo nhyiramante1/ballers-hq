@@ -1181,7 +1181,7 @@ describe("mock/server parity probe for historically divergent operations", () =>
     expect(JSON.stringify(state)).toBe(seedSnapshot);
   });
 
-  it("Slice 3: approving a guest refreshes an uneven provisional lineup within fixed sides", async () => {
+  it("Slice 3: approving a guest keeps the fixed-side provisional formation and benches the guest", async () => {
     const { state, match, home } = squadWorld();
     const guest = { ...first(match.players, "provisional guest template"),
       id: "90000000-0000-4000-8000-000000000032", userId: null,
@@ -1205,14 +1205,15 @@ describe("mock/server parity probe for historically divergent operations", () =>
     expect(assignment(actual)).toEqual(assignment(stored));
     for (const detail of [actual, stored]) {
       expect(detail.lockedAt).toBeNull();
-      expect(detail.lineup.revision).toBeGreaterThan(initial.lineup.revision);
+      expect(detail.lineup.revision).toBe(initial.lineup.revision);
       expect(detail.lineup.isStale).toBe(false);
       expect(detail.players.find((row) => row.id === guest.id)).toMatchObject({
-        squadId: home.id, isVerified: true, team: "a",
+        squadId: home.id, isVerified: true, team: null, lineupSlot: null,
       });
-      expect(detail.players.filter((row) => row.team === "a")).toHaveLength(4);
+      expect(detail.players.filter((row) => row.team === "a")).toHaveLength(3);
       expect(detail.players.filter((row) => row.team === "b")).toHaveLength(3);
-      expect(detail.players.every((row) => row.team === (row.squadId === home.id ? "a" : "b"))).toBe(true);
+      expect(detail.players.filter((row) => row.id !== guest.id)
+        .every((row) => row.team === (row.squadId === home.id ? "a" : "b"))).toBe(true);
     }
   });
 

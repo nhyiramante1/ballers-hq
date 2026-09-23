@@ -1084,7 +1084,7 @@ export function createMockApi(
     }
     const fixedTeams = match.awaySquad || match.opponentName != null
       ? new Map(eligible.map((player) => [player.id,
-          player.squadId === match.awaySquad?.id ? "b" as const : "a" as const]))
+          match.awaySquad && player.squadId === match.awaySquad.id ? "b" as const : "a" as const]))
       : null;
     const formation = match.lineup.generatedAt === null ? null : match.players.flatMap((player) =>
       player.team && player.lineupSlot ? [{ playerId: player.id, team: player.team, slot: player.lineupSlot }] : []);

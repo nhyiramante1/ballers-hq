@@ -76,7 +76,7 @@ describe("RSVP squad authorization against a real database", () => {
     expect(rows).toHaveLength(1);
   });
 
-  it("refreshes an already-started automatic proposal when an unlocked RSVP joins", async () => {
+  it("keeps an unlocked RSVP join on the bench of an already-started proposal", async () => {
     const { host, member, match } = await seedMatch();
     await generateLineup(harness.db, {
       matchId: match.id,
@@ -88,9 +88,12 @@ describe("RSVP squad authorization against a real database", () => {
 
     const [saved] = await harness.db.select().from(matches).where(eq(matches.id, match.id));
     const assigned = await harness.db.select().from(matchPlayers).where(eq(matchPlayers.matchId, match.id));
-    expect(saved).toMatchObject({ lockedAt: null, lineupRevision: 2 });
+    expect(saved).toMatchObject({ lockedAt: null, lineupRevision: 1 });
     expect(assigned.filter((player) => player.team !== null && player.lineupPosition !== null))
-      .toHaveLength(2);
+      .toHaveLength(1);
+    expect(assigned.find((player) => player.userId === member.id)).toMatchObject({
+      team: null, lineupPosition: null, lineupOrdinal: null,
+    });
   });
 
   it("does not overwrite a provisional lineup after the host edits it manually", async () => {
