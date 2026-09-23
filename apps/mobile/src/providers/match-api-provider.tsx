@@ -3,6 +3,7 @@ import { SITE_URL } from '@campus-ball/shared/config';
 import { createContext, type PropsWithChildren, useRef } from 'react';
 import { Platform } from 'react-native';
 
+import { clientBuildHeaders } from '@/lib/client-build';
 import { createHttpMatchApi } from '@/lib/http-match-api';
 import { getAuthCookie } from '@/providers/auth-session-provider';
 import { type ExperienceMode, useExperienceMode } from '@/providers/experience-mode-provider';
@@ -34,8 +35,13 @@ export function configuredApi(
   // copying a production value into local Expo configuration. Preview and local servers
   // can still override it explicitly.
   const baseUrl = process.env.EXPO_PUBLIC_API_URL ?? SITE_URL;
+  const buildHeaders = clientBuildHeaders();
   return createHttpMatchApi({
     baseUrl,
+    // CV-181. **Absent rather than empty where there is no binary to name** — same reasoning as
+    // `getCookie` above, where "the option is missing" is itself the signal and an empty stand-in
+    // would be indistinguishable from a real read that came back with nothing.
+    ...(Object.keys(buildHeaders).length > 0 ? { clientBuildHeaders: buildHeaders } : {}),
     // **Native only, and its absence is load-bearing.** `getAuthCookie` already returns null on
     // web, so passing it there was harmless but indistinguishable from a native read that failed
     // — and `http-match-api`'s 401 rule needs to tell those two apart to avoid signing somebody

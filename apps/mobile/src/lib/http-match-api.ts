@@ -50,6 +50,12 @@ export type HttpMatchApiOptions = {
   fetcher?: Fetcher;
   getCookie?: () => string | null | Promise<string | null>;
   onUnauthorized?: () => void;
+  /**
+   * CV-181. Sent on every request as `X-Client-Build` so the server can see which binary is
+   * talking to it. Passed in rather than read here so this module stays free of native imports
+   * and a test can state the build outright.
+   */
+  clientBuildHeaders?: Record<string, string>;
 };
 
 function endpoint(baseUrl: string, path: string): string {
@@ -64,6 +70,7 @@ export function createHttpMatchApi({
   fetcher = fetch,
   getCookie,
   onUnauthorized,
+  clientBuildHeaders = {},
 }: HttpMatchApiOptions): MatchApi {
   /**
    * What to throw when the server refuses without a parseable contract error — CV-46.
@@ -140,6 +147,9 @@ export function createHttpMatchApi({
         credentials: cookie ? 'omit' : 'include',
         headers: {
           ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+          // CV-181. Every request, authenticated or not — half the traffic identifying itself
+          // would leave the logs unable to answer "is anybody still on the old build?".
+          ...clientBuildHeaders,
           ...(cookie ? { Cookie: cookie } : {}),
           ...init?.headers,
         },
