@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { matchPlayers, matches, type Db } from "@campus-ball/db";
 import { acceptsMatchActions } from "@campus-ball/shared/match-rules";
-import type { MatchStatus } from "@campus-ball/shared";
+import type { AddPlayerInput, MatchStatus } from "@campus-ball/shared";
 import { ApiError } from "../errors";
 import { isLockEffect, notifyLineupFinalized, notifyMatchLocked } from "../push/match-events";
 import { bestEffortApnsSender } from "../push/runtime";
@@ -24,8 +24,8 @@ import { controlledRosterSquadIds, resolveRosterSideOrThrow } from "./squad-side
 
 export type AddPlayerDecision = { rsvp: "in" | "waitlist" };
 
-export function normalizeHostAddedName(value: string): string {
-  return acceptableName(value, "Guest name");
+export function normalizeHostAddedName(value: string | undefined): string | null {
+  return value === undefined ? null : acceptableName(value, "Guest name");
 }
 
 /**
@@ -81,7 +81,7 @@ export function decideAddPlayer(args: {
  */
 export async function addPlayer(
   db: Db,
-  args: { matchId: string; hostId: string; name: string; squadId?: string; now?: Date },
+  args: { matchId: string; hostId: string; now?: Date } & AddPlayerInput,
 ): Promise<void> {
   const now = args.now ?? new Date();
   const name = normalizeHostAddedName(args.name);
@@ -128,6 +128,8 @@ export async function addPlayer(
       // precisely why `adjudicateNoShows` must exclude this source rather than excluding
       // every row with no account.
       guestName: name,
+      guestJerseyNo: args.jerseyNo,
+      guestPreferredPosition: args.preferredPosition,
       rsvp: decision.rsvp,
       rsvpAt: now,
       source: "host_added",
@@ -138,7 +140,13 @@ export async function addPlayer(
       kind: "player.host_added",
       matchId: args.matchId,
       userId: args.hostId,
-      payload: { name, rsvp: decision.rsvp, squadId: rosterSquadId },
+      payload: {
+        name,
+        jerseyNo: args.jerseyNo ?? null,
+        preferredPosition: args.preferredPosition ?? null,
+        rsvp: decision.rsvp,
+        squadId: rosterSquadId,
+      },
     });
 
     const after = await loadMatchForUpdate(tx, args.matchId);

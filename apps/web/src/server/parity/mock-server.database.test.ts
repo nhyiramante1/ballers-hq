@@ -396,17 +396,18 @@ describe("mock/server parity probe for historically divergent operations", () =>
     serverDetail = await server.releaseRole(match.id, { kind: "ball" }, state.currentUserId);
     expect(mockDetail.roles).toEqual(serverDetail.roles);
 
-    mockDetail = await mock.addPlayer(match.id, { name: "Parity guest" });
-    await addPlayer(harness.db, { matchId: match.id, hostId: state.currentUserId, name: "Parity guest", now: NOW });
+    const guestInput = { jerseyNo: 27, preferredPosition: "fwd" as const };
+    mockDetail = await mock.addPlayer(match.id, guestInput);
+    await addPlayer(harness.db, { matchId: match.id, hostId: state.currentUserId, ...guestInput, now: NOW });
     serverDetail = await server.get(match.id, state.currentUserId);
-    const mockGuest = first(mockDetail.players.filter(player => player.displayName === "Parity guest"), "mock guest");
-    const serverGuest = first(serverDetail.players.filter(player => player.displayName === "Parity guest"), "server guest");
+    const mockGuest = first(mockDetail.players.filter(player => player.displayName === "#27"), "mock guest");
+    const serverGuest = first(serverDetail.players.filter(player => player.displayName === "#27"), "server guest");
     expect({ ...mockGuest, id: null, rsvpAt: null }).toEqual({ ...serverGuest, id: null, rsvpAt: null });
     mockDetail = await mock.removePlayer(match.id, mockGuest.id);
     await removePlayer(harness.db, { matchId: match.id, playerId: serverGuest.id, hostId: state.currentUserId, now: NOW });
     serverDetail = await server.get(match.id, state.currentUserId);
-    expect(mockDetail.players.some(player => player.displayName === "Parity guest")).toBe(false);
-    expect(serverDetail.players.some(player => player.displayName === "Parity guest")).toBe(false);
+    expect(mockDetail.players.some(player => player.displayName === "#27")).toBe(false);
+    expect(serverDetail.players.some(player => player.displayName === "#27")).toBe(false);
 
     mockDetail = await mock.cancelMatch(match.id);
     await cancelMatch(harness.db, null, { matchId: match.id, hostId: state.currentUserId, now: NOW });

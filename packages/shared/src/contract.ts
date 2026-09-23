@@ -1038,8 +1038,16 @@ export const guestTapInInput = z.object({
 export type GuestTapInInput = z.infer<typeof guestTapInInput>;
 
 export const addPlayerInput = z.object({
-  name: z.string().min(2).max(40),
+  name: z.preprocess(
+    (value) => typeof value === "string" && value.trim() === "" ? undefined : value,
+    z.string().trim().min(2).max(40).optional(),
+  ),
+  jerseyNo: z.number().int().min(1).max(99).optional(),
+  preferredPosition: z.enum(POSITION).optional(),
   squadId: id.optional(),
+}).refine((input) => input.name !== undefined || input.jerseyNo !== undefined, {
+  message: "Enter a name or jersey number",
+  path: ["name"],
 });
 export type AddPlayerInput = z.infer<typeof addPlayerInput>;
 

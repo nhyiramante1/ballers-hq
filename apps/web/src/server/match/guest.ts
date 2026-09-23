@@ -385,7 +385,8 @@ export async function getPublicMatch(
                 nickname: row.nickname,
               })
             : firstName(row.profileName ?? row.userName)
-          : row.player.guestName ?? "Guest",
+          : row.player.guestName ??
+            (row.player.guestJerseyNo === null ? "Guest" : `#${row.player.guestJerseyNo}`),
         // Comes from the joined `users` row, so it is null for a guest without a branch
         // saying so. See the note on `publicMatchSchema`.
         avatarUrl: row.suspendedAt ? null : row.userImage ?? null,

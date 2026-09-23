@@ -50,6 +50,7 @@ import type {
   Venue,
 } from "../contract";
 import {
+  addPlayerInput,
   createModerationReportInput,
   createMatchInput,
   createSquadInput,
@@ -2283,8 +2284,8 @@ export function createMockApi(
      * **`source: "host_added"` matters beyond bookkeeping.** `adjudicateNoShows` will exclude
      * this source specifically, because such a row has no `userId` and — unlike a
      * `web_guest`, which `claimShadowProfiles` can attach to an account via its snap handle —
-     * `addPlayerInput` carries only a name, so it has no key to ever be claimed by. Marking
-     * one a no-show writes to nobody, and there is no way to contest it. Scoping that
+     * `addPlayerInput` carries no account identity, so it has no key to ever be claimed by.
+     * Marking one a no-show writes to nobody, and there is no way to contest it. Scoping that
      * exclusion by "has no account" instead of by source would silently break the
      * guest-to-account bridge.
      *
@@ -2295,6 +2296,11 @@ export function createMockApi(
      * board: this is the one behaviour here the owner has not explicitly decided.
      */
     async addPlayer(matchId, input) {
+      const parsed = addPlayerInput.safeParse(input);
+      if (!parsed.success) {
+        throw new ApiClientError("validation_failed", "Enter a guest name or jersey number");
+      }
+      input = parsed.data;
       const match = findMatch(matchId);
       const rosterSquadId = resolveRosterSide(
         match,
@@ -2326,7 +2332,7 @@ export function createMockApi(
       match.players.push({
         id: createId(),
         userId: null,
-        displayName: input.name,
+        displayName: input.name ?? `#${input.jerseyNo}`,
         avatarUrl: null,
         rsvp: full ? "waitlist" : "in",
         rsvpAt: state.now.toISOString(),
@@ -2338,6 +2344,8 @@ export function createMockApi(
         team: null,
         lineupSlot: null,
         badge: "new",
+        jerseyNo: input.jerseyNo ?? null,
+        preferredPositions: input.preferredPosition ? [input.preferredPosition] : [],
       });
       return updated(match);
     },

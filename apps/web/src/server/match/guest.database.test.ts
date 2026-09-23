@@ -294,7 +294,7 @@ describe("guest request truthfulness against a real database", () => {
     expect(approved).toMatchObject({ isVerified: true, squadId: away.id });
   });
 
-  it("infers the only controlled side for a controller-added player", async () => {
+  it("lets the away controller add a confirmed number-only player on its inferred side", async () => {
     const { match } = await seedMatch();
     const awayOwner = await addMemberToMatch(match.id, "Away Add Controller", "public");
     const [away] = await harness.db.insert(squads).values({
@@ -311,16 +311,35 @@ describe("guest request truthfulness against a real database", () => {
       awaySquadAcceptedAt: new Date(),
     }).where(eq(matches.id, match.id));
 
+    const before = await createMatchService(harness.db).get(match.id, awayOwner.id);
     await addPlayer(harness.db, {
       matchId: match.id,
       hostId: awayOwner.id,
-      name: "Away Friend",
+      jerseyNo: 27,
+      preferredPosition: "fwd",
     });
 
     const [added] = await harness.db.select().from(matchPlayers).where(and(
       eq(matchPlayers.matchId, match.id), eq(matchPlayers.source, "host_added"),
+      eq(matchPlayers.guestJerseyNo, 27),
     ));
-    expect(added).toMatchObject({ guestName: "Away Friend", squadId: away.id, isVerified: true });
+    expect(added).toMatchObject({
+      guestName: null,
+      guestJerseyNo: 27,
+      guestPreferredPosition: "fwd",
+      squadId: away.id,
+      isVerified: true,
+      rsvp: "in",
+    });
+    const after = await createMatchService(harness.db).get(match.id, awayOwner.id);
+    expect(after.counts.confirmed).toBe(before.counts.confirmed + 1);
+    expect(after.players.find((player) => player.id === added?.id)).toMatchObject({
+      displayName: "#27",
+      jerseyNo: 27,
+      preferredPositions: ["fwd"],
+    });
+    expect((await getPublicMatch(harness.db, match.slug, awayOwner.id)).players)
+      .toContainEqual(expect.objectContaining({ displayName: "#27", jerseyNo: 27 }));
   });
 
   it("requires a dual controller to choose the add-player side", async () => {
