@@ -35,13 +35,13 @@ a nullable match `title` column (migration numbered at merge) and adding `expo-u
 6. **Something wants High?** Do it at medium and say so in the doc's first paragraph. A High pass comes later.
 
 <!-- seat:codex-og -->
-### Codex OG — **review Codex New's matchday guests. `Sol · high`. One round.**
-- Source `codex-new/matchday-guest` @ `0f1fa75`, base `feature/matchday`. Evidence:
-  `docs/product/MATCHDAY_NUMBER_ONLY_GUEST_EVIDENCE.md`. Branch `codex-og/review-matchday-guest`.
-- **The bench rule moved to Codex New** — this seat never claimed it, and it blocks the editor screens.
-- What to weigh: a guest with neither name nor number must be impossible; a number-only guest must skip name
-  moderation without opening a path that skips it for a *named* one; the jersey range; the side a guest lands on in a
-  squad match; and that a guest still counts as confirmed, which the owner decided knowingly.
+### Codex OG — **review Codex Third's in-play lineup push. `Sol · high`. One round.**
+- Source `codex-third/lineup-change-push` @ `02c88e5`, base `feature/matchday`. Evidence:
+  `docs/product/LINEUP_CHANGE_PUSH_EVIDENCE.md`. Branch `codex-og/review-lineup-change-push`.
+- **The guest review moved to Codex Third** — this seat had not claimed it, and both submissions were waiting.
+- What to weigh: the audience is the **changed side's** confirmed players, on the pitch and on the bench, never the
+  opponent, an onlooker or the actor; an unchanged save must send nothing; a swap is **one** notification, not one per
+  player; and the pre-match first-release behaviour must not have shifted. Say what a busy spell sends.
 - Fix P2/P3 yourself and accept; only a P1 or a design disagreement goes back.
 <!-- /seat -->
 
@@ -61,14 +61,14 @@ a nullable match `title` column (migration numbered at merge) and adding `expo-u
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — **a lineup change notifies the side it changed. `Sol · high`.**
-- **Base `feature/matchday`** (branch `codex-third/lineup-change-push`). Read `docs/product/MATCHDAY_BRIEF.md` §3.
-- Owner's decision: a change during a match pushes **only to the players in that match on the squad whose lineup
-  changed** — on the pitch and on the bench. Not the opposing squad, not onlookers, and never the actor.
-- `lineupNotificationUserIds` today is built around a first release for a whole match. Narrow it per side and make an
-  in-play change its own event, without turning every save into a push: **one notification per change, and nothing
-  when the lineup is unchanged.** Say in the evidence what a busy ten-minute spell would send.
-- Server + mock parity. The client's own refreshing is Claude OG's. Reviewer: Codex OG.
+### Codex Third — **review Codex New's matchday guests. `Sol · high`. One round.**
+- **Done:** in-play lineup push submitted (`02c88e5`), now with Codex OG.
+- Source `codex-new/matchday-guest` @ `0f1fa75`, base `feature/matchday`. Evidence:
+  `docs/product/MATCHDAY_NUMBER_ONLY_GUEST_EVIDENCE.md`. Branch `codex-third/review-matchday-guest`.
+- What to weigh: a guest with neither name nor number must be impossible; a number-only guest skips name moderation
+  without opening a path that skips it for a **named** one; the jersey range; which side a guest lands on in a squad
+  match; and that a guest still counts as confirmed, which the owner decided knowingly.
+- Fix P2/P3 yourself and accept; only a P1 or a design disagreement goes back.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
