@@ -35,55 +35,47 @@ a nullable match `title` column (migration numbered at merge) and adding `expo-u
 6. **Something wants High?** Do it at medium and say so in the doc's first paragraph. A High pass comes later.
 
 <!-- seat:codex-og -->
-### Codex OG — **organiser slice 2: the result is the organiser's. `Sol · high`.**
-- **Done:** bench rule (merged), in-play push review (merged, accepted).
-- **Base `codex-third/organiser-seat`**, not `feature/matchday` — slice 1 is in flight and this stacks on it, the way
-  CV-187's slices did. Branch `codex-og/organiser-result`. If slice 1 moves under you, rebase and say so.
-  Contract: `docs/product/ORGANISER_ROLE_DESIGN.md` §3 and §4.
-- **What this slice owns:**
-  - `result_reported_by` (user id) on matches. Dispute rights follow **who reported**, not which side you are on —
-    without it the existing `controlsAway` rule silently bars the home squad from ever challenging an organiser.
-  - When a match has an organiser: **only the organiser may report or correct**, and **both squads may dispute**
-    inside the existing 72-hour window. With no organiser, today's home-reports/away-disputes rule is untouched.
-  - The organiser is not a player, so nothing in this slice may assume the reporter has a roster row.
-- **Do not write the migration** — name the column and the merge seat generates it. Server + mock parity, both
-  chairs plus the organiser's own. Reviewer: Codex New.
+### Codex OG — **the pitch clash nudge. `Sol · medium`.**
+- **Done:** organiser slice 2 submitted (`b3d9b71`), now with Codex New.
+- **Base `feature/matchday`** (branch `codex-og/pitch-clash`). Contract: `docs/product/ORGANISER_ROLE_DESIGN.md` §6,
+  written from the owner's own words on 2026-09-23.
+- Intramurals run two or three matches at once, so an overlap is **not** news by itself. **Whose match it is decides
+  the tone:** another of *your own* fixtures is a plain line of information; *somebody else's* match is an amber
+  nudge. It **never blocks the save** and is **never a dialog** — an inline line beneath the pitch and time.
+- **Privacy:** name the other match only when the viewer could already see it (their own, or public). Otherwise say
+  the pitch is taken, which is enough to make somebody choose another slot.
+- Server + mock parity; an overlap query on venue and kickoff window, and the index it needs — **name the index, do
+  not write the migration**. Screens are Claude OG's; give them the fact, not the wording. Reviewer: Codex Third.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **review organiser slice 1. `Sol · high`. One round.**
-- **Blocked and parked:** the build 19 matchday audit (`codex-new/build-19-compat` @ `8d90f02`) asks the owner
-  whether the server may create a bench while build 19 is installed. **Do not resume it until the owner answers** —
-  the audit is right that no server-only discriminator exists.
-- Source `codex-third/organiser-seat` @ `d9d18fd`, base `feature/matchday`. Evidence:
-  `docs/product/ORGANISER_SEAT_SLICE_1_EVIDENCE.md`. Branch `codex-new/review-organiser-seat`.
-- What to weigh hardest: **the organiser is not a player.** Read the seat's own audit sceptically — creation writing
-  no roster row, RSVP refused, check-in unreachable, at-risk and lock counting unchanged, no-show adjudication
-  untouched, `passHost` never asked to replace a neutral owner. Then: both squads answering, `draft` until the
-  second acceptance, a decline from either side ending it, and that fixture authority never becomes roster or
-  lineup authority.
-- **Build 19 compatibility is part of this review**, per the standing rule: an organiser fixture must not appear to
-  an old client as something it will mis-handle.
-- The slice touches `schema.ts` and `contract.ts`, which are frozen. **Claude OG is asking the owner**; do not treat
-  the edits as settled, and flag anything in them you would not want to live with.
+### Codex New — **review organiser slice 2: the result is the organiser's. `Sol · high`. One round.**
+- **Done:** slice 1 review (three P1s, returned) — a good pass; the roster-authority and deletion findings are the
+  kind that only show up when someone asks what happens *later*.
+- **Parked:** the build 19 matchday audit, waiting on the owner's bench policy. Do not resume it.
+- Source `codex-og/organiser-result` @ `b3d9b71`, base `codex-third/organiser-seat`. Evidence:
+  `docs/product/ORGANISER_RESULT_EVIDENCE.md`. Branch `codex-new/review-organiser-result`.
+- What to weigh: **only the organiser reports or corrects**, and **both squads may dispute** inside the existing
+  72-hour window; a match with no organiser keeps today's home-reports/away-disputes rule untouched; dispute rights
+  follow `result_reported_by` rather than which side you are on; nothing assumes the reporter has a roster row.
+- **Its base carries slice 1's open P1s.** Review slice 2 on its own terms and say plainly if a correction to slice 1
+  would change it.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — **organiser slice 1: the seat, and both squads answering. `Sol · high`.**
-- **Done:** in-play push (merged), matchday guest review (merged, accepted with fixes).
-- **Base `feature/matchday`** (branch `codex-third/organiser-seat`). The contract is
-  `docs/product/ORGANISER_ROLE_DESIGN.md`, now accepted — read §1, §2, §4 and §4b before writing code.
-- **Scope of this slice:** a nullable `organizer_user_id` on matches; `home_squad_accepted_at` /
-  `home_squad_declined_at` mirroring the away pair with the same "never both" check; a match with an organiser is
-  `draft` until both squads accept and `filling` on the second acceptance; a decline by either side ends it as an
-  away decline does today; `loadSquadMatchAuthority` rewritten around three sources — host, side membership,
-  organiser — rather than two.
-- **The organiser cannot play, decided 2026-09-22:** not on either team sheet, cannot RSVP, cannot be added as a
-  player or a guest to a match they organise. Creating one must **not** insert the creator into `match_players` —
-  and **everything that assumes the host is a player** (`passHost`, check-in, at-risk and lock rules, no-show
-  adjudication) is read again in this slice, not deferred. That is the largest correctness risk in the feature.
-- **Do not write the migration.** Say which columns you need; the merge seat generates it. Server + mock parity.
-- Result reporting, handover and screens are later slices. Reviewer: Codex OG on its return.
+### Codex Third — **organiser slice 1 corrections. `Sol · high`.**
+- Review: `docs/product/ORGANISER_SEAT_SLICE_1_CODEX_NEW_REVIEW.md` (`changes required (P1)`), three findings.
+  Keep working on `codex-third/organiser-seat`.
+- **Fix now — P1: the organiser can still acquire roster authority.** The "belongs to neither squad" test is a
+  moment-in-time check; joining a squad later and being promoted hands `controlsHome`/`controlsAway` to the
+  organiser of that very match. Make it a **per-match identity**: whoever organises a match never holds roster,
+  lineup or response authority in it, whatever they join afterwards, and every roster writer consumes that
+  invariant rather than its own check. **`removePlayer` is a live hole today** — it authorises on `hostId`, which
+  the organiser holds, so it can delete a side controller's rows. Regression for both.
+- **Hold — P1: build 19 sees an invitation it cannot answer**, and **P1: account deletion runs player-host
+  succession on a neutral seat.** Both need an owner policy and Claude OG has asked. Do not invent either rule.
+  Expect: new concepts gated off in production until build 20 is installed, and a deliberate deletion rule.
+- Reviewer on return: Codex New, one round.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
