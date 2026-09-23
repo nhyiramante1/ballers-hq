@@ -3,6 +3,7 @@ import type {
   ApiErrorCode,
   CancelMatchInput,
   CreateSquadInput,
+  DeleteAccountInput,
   DeleteAccountOutcome,
   LeaveSquadOutcome,
   Squad,
@@ -292,7 +293,7 @@ export interface MatchApi {
    * shows it: a transfer or a cancellation caused by somebody's private decision must not be
    * silent for the people it lands on.
    */
-  deleteAccount(): Promise<DeleteAccountOutcome>;
+  deleteAccount(input?: DeleteAccountInput): Promise<DeleteAccountOutcome>;
 }
 
 export interface MockMatchApi extends MatchApi {
@@ -532,9 +533,11 @@ function recompute(
     ? mockSquadRole(currentAwaySquad, currentUserId)
     : undefined;
   const isOrganizer = match.organizerId === currentUserId;
-  const controlsHome = (match.organizerId == null && match.hostId === currentUserId) ||
-    homeRole === "owner" || homeRole === "manager";
-  const controlsAway = awayRole === "owner" || awayRole === "manager";
+  const controlsHome = !isOrganizer && (
+    (match.organizerId == null && match.hostId === currentUserId) ||
+    homeRole === "owner" || homeRole === "manager"
+  );
+  const controlsAway = !isOrganizer && (awayRole === "owner" || awayRole === "manager");
   const responseStatus = match.opponentResponse?.status ?? null;
   const homeResponseStatus = match.homeSquadResponse?.status ?? null;
   const bothAccepted = match.organizerId == null
@@ -952,6 +955,8 @@ export function createMockApi(
   }
 
   function controlledSideIds(match: MatchDetail): string[] {
+    // Per-match organiser identity never gains a side by joining or managing a squad later.
+    if (match.organizerId === state.currentUserId) return [];
     return state.squads.flatMap((squad) => {
       if (squad.id !== match.squad.id && squad.id !== match.awaySquad?.id) return [];
       const role = squad.archivedAt === null && squad.suspendedAt == null && squad.memberIds.includes(state.currentUserId)
@@ -1733,7 +1738,9 @@ export function createMockApi(
       const awayRole = away?.memberIds.includes(state.currentUserId)
         ? mockSquadRole(away, state.currentUserId)
         : undefined;
-      const eligibleSideIds = match.organizerId == null
+      const eligibleSideIds = match.organizerId === state.currentUserId
+        ? []
+        : match.organizerId == null
         ? (away && (awayRole === "owner" || awayRole === "manager") ? [away.id] : [])
         : [
             ...(home && (homeRole === "owner" || homeRole === "manager") ? [home.id] : []),
@@ -1815,7 +1822,9 @@ export function createMockApi(
       const awayRole = away?.memberIds.includes(state.currentUserId)
         ? mockSquadRole(away, state.currentUserId)
         : undefined;
-      const eligibleSideIds = match.organizerId == null
+      const eligibleSideIds = match.organizerId === state.currentUserId
+        ? []
+        : match.organizerId == null
         ? (away && (awayRole === "owner" || awayRole === "manager") ? [away.id] : [])
         : [
             ...(home && (homeRole === "owner" || homeRole === "manager") ? [home.id] : []),
@@ -2549,7 +2558,11 @@ export function createMockApi(
      */
     async removePlayer(matchId, playerId) {
       const match = findMatch(matchId);
-      if (match.hostId !== state.currentUserId) {
+      const target = match.players.find((player) => player.id === playerId);
+      const mayRemove = match.awaySquad == null
+        ? match.hostId === state.currentUserId
+        : controlsRoster(match) && controlledSideIds(match).includes(target?.squadId ?? "");
+      if (!mayRemove) {
         throw new ApiClientError("forbidden", "Only the host can remove a player");
       }
       if (match.status === "cancelled") {
@@ -2559,7 +2572,6 @@ export function createMockApi(
         throw new ApiClientError("rsvp_closed", "This match is no longer taking changes");
       }
 
-      const target = match.players.find((player) => player.id === playerId);
       if (!target) throw new ApiClientError("not_found", "Player not found");
       if (target.source !== "host_added") {
         throw new ApiClientError("forbidden", "Only a player the host added can be removed");
@@ -3415,14 +3427,98 @@ export function createMockApi(
      * Reliability is not modelled, as in `leaveSquad`: which eligible member inherits is not
      * something a screen asserts, only whether one did.
      */
-    async deleteAccount() {
+    async deleteAccount(input = { organizerFixtures: [] }) {
       const me = state.currentUserId;
       const transferred: DeleteAccountOutcome["transferred"] = [];
       const cancelled: DeleteAccountOutcome["cancelled"] = [];
+      const organizerResolutions = new Map(input.organizerFixtures.map((entry) => [entry.matchId, entry]));
 
       for (const match of state.matches) {
         if (match.hostId !== me) continue;
-        if (!acceptsMatchActions(match.status)) continue;
+        if (!acceptsMatchActions(match.status) && !(match.organizerId === me && match.status === "draft")) {
+          continue;
+        }
+
+        if (match.organizerId === me) {
+          const resolution = organizerResolutions.get(match.id);
+          const accepted = [
+            ...(match.homeSquadResponse?.status === "accepted" && match.homeSquadResponse.respondedAt
+              ? [{ squadId: match.squad.id, at: match.homeSquadResponse.respondedAt }]
+              : []),
+            ...(match.awaySquad && match.opponentResponse?.status === "accepted" && match.opponentResponse.respondedAt
+              ? [{ squadId: match.awaySquad.id, at: match.opponentResponse.respondedAt }]
+              : []),
+          ].sort((left, right) => left.at.localeCompare(right.at));
+          const targetSquadId = resolution?.action === "cancel"
+            ? null
+            : resolution?.action === "handover"
+              ? resolution.squadId
+              : accepted[0]?.squadId ?? null;
+          if (targetSquadId !== null && !accepted.some((entry) => entry.squadId === targetSquadId)) {
+            throw new ApiClientError("validation_failed", "A fixture can only be handed to a squad that accepted it");
+          }
+
+          const targetSquad = targetSquadId === null
+            ? undefined
+            : state.squads.find((squad) => squad.id === targetSquadId);
+          const controllerId = targetSquad?.memberIds.find((userId) => {
+            const role = mockSquadRole(targetSquad, userId);
+            return userId !== me && !state.deletedUserIds.includes(userId) &&
+              (role === "owner" || role === "manager");
+          });
+          if (targetSquadId !== null && !controllerId) {
+            throw new ApiClientError("validation_failed", "The accepting squad has nobody who can take the fixture");
+          }
+
+          if (targetSquad && controllerId) {
+            if (match.awaySquad?.id === targetSquad.id) {
+              const oldHome = match.squad;
+              const oldHomeResponse = match.homeSquadResponse;
+              match.squad = match.awaySquad;
+              match.awaySquad = oldHome;
+              match.homeSquadResponse = null;
+              match.opponentResponse = oldHomeResponse;
+              if (match.squadMatchSettings) {
+                const settings = match.squadMatchSettings;
+                match.squadMatchSettings = {
+                  ...settings,
+                  homeMinPlayers: settings.awayMinPlayers ?? settings.homeMinPlayers,
+                  awayMinPlayers: settings.homeMinPlayers,
+                  homeConfirmed: settings.awayConfirmed,
+                  awayConfirmed: settings.homeConfirmed,
+                  homeSharesLineup: settings.awaySharesLineup,
+                  awaySharesLineup: settings.homeSharesLineup,
+                };
+              }
+            } else {
+              match.homeSquadResponse = null;
+            }
+            match.organizerId = null;
+            match.hostId = controllerId;
+            if (match.status === "draft") match.status = "filling";
+            const controller = state.players.find((player) => player.id === controllerId);
+            transferred.push({
+              matchId: match.id,
+              slug: match.slug,
+              venueName: match.venue.name,
+              newHostName: controller?.displayName ?? "A squad manager",
+            });
+            organizerResolutions.delete(match.id);
+            updated(match);
+            continue;
+          }
+
+          match.status = "cancelled";
+          cancelled.push({
+            matchId: match.id,
+            slug: match.slug,
+            venueName: match.venue.name,
+            reason: "The organiser deleted their account and the fixture was called off.",
+          });
+          organizerResolutions.delete(match.id);
+          updated(match);
+          continue;
+        }
 
         const heir = match.players.find((player) =>
           player.userId !== null &&
@@ -3455,6 +3551,10 @@ export function createMockApi(
           reason: "The host deleted their account and nobody was eligible to take it on.",
         });
         updated(match);
+      }
+
+      if (organizerResolutions.size > 0) {
+        throw new ApiClientError("validation_failed", "An organiser-fixture choice named an unavailable fixture");
       }
 
       // Leaves every future roster; finished ones keep the row, which is the whole argument

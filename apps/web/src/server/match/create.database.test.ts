@@ -11,6 +11,7 @@ import { getPublicMatch } from "./guest";
 import { cancelMatch } from "../qstash/service";
 import { setRsvp } from "./rsvp";
 import { addPlayer } from "./add-player";
+import { removePlayer } from "./remove-player";
 
 const notificationSpies = vi.hoisted(() => ({ invited: vi.fn(), declined: vi.fn() }));
 vi.mock("../push/match-events", async (importOriginal) => {
@@ -674,6 +675,19 @@ describe("multi-squad match creation against a real database", () => {
       },
     });
     expect(opened.players).toEqual([]);
+    // The neutral seat is a per-match identity, not a snapshot of membership at creation.
+    // Joining home later as a manager must not recover response, roster, or lineup authority.
+    await harness.db.insert(squadMembers).values({
+      squadId: world.home.id,
+      userId: organiser.id,
+      role: "manager",
+    });
+    expect((await service.get(created.id, organiser.id)).viewer).toMatchObject({
+      isOrganizer: true,
+      canRespondForHomeSquad: false,
+      canRespondForAwaySquad: false,
+      canEditLineup: false,
+    });
     await expectCode(setRsvp(harness.db, {
       matchId: created.id,
       userId: organiser.id,
@@ -683,6 +697,19 @@ describe("multi-squad match creation against a real database", () => {
       matchId: created.id,
       hostId: organiser.id,
       name: "Organiser guest",
+    }), "forbidden");
+    await addPlayer(harness.db, {
+      matchId: created.id,
+      hostId: world.host.id,
+      squadId: world.home.id,
+      name: "Home guest",
+    });
+    const withGuest = await service.get(created.id, world.host.id);
+    const homeGuest = withGuest.players.find((player) => player.displayName === "Home guest")!;
+    await expectCode(removePlayer(harness.db, {
+      matchId: created.id,
+      playerId: homeGuest.id,
+      hostId: organiser.id,
     }), "forbidden");
     await expectCode(cancelMatch(harness.db, null, {
       matchId: created.id,

@@ -1,6 +1,11 @@
-import { deleteAccountOutcomeSchema, myProfileSchema, updateProfileInput } from "@campus-ball/shared";
+import {
+  deleteAccountInputSchema,
+  deleteAccountOutcomeSchema,
+  myProfileSchema,
+  updateProfileInput,
+} from "@campus-ball/shared";
 import { getDb } from "@campus-ball/db";
-import { apiResponse, parseJson, requireUserId } from "@/server/http";
+import { apiResponse, parseJson, parseOptionalJson, requireUserId } from "@/server/http";
 import { cancelledMatchIds, deleteAccount } from "@/server/account/delete";
 import { notifyAccountDeletion } from "@/server/account/notify";
 import { apnsSender } from "@/server/push/runtime";
@@ -40,7 +45,9 @@ export async function PATCH(request: Request) {
  *
  * **`DELETE` on the resource the session already identifies**, so — as with `PATCH` above —
  * nobody can delete anybody else's account through this route because the route cannot express
- * it. No body, no path parameter, nothing to disagree with the session.
+ * it. The optional body resolves only fixtures already owned by that session user; it never names
+ * the account being deleted. A bodyless Build 19 request remains valid and means "use the safe
+ * automatic fallback".
  *
  * **It returns what it did rather than an acknowledgement.** A deletion can transfer somebody
  * else's match or call one off, and the person who caused it is entitled to see which. That is
@@ -69,7 +76,12 @@ export async function DELETE(request: Request) {
     const sender = apnsSender();
     const qstash = qstashClientFromEnv();
     const db = getDb();
-    const outcome = await deleteAccount(db, { userId });
+    // Build 19 sends a bodyless DELETE. That remains the owner's explicit "do nothing"
+    // answer and follows the automatic first-accepting-squad fallback.
+    const input = await parseOptionalJson(request, deleteAccountInputSchema, {
+      organizerFixtures: [],
+    });
+    const outcome = await deleteAccount(db, { userId, organizerFixtures: input.organizerFixtures });
     await Promise.allSettled(
       cancelledMatchIds(outcome).map((matchId) =>
         cancelScheduledMatchReminders(db, qstash, matchId)),

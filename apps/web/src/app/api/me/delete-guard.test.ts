@@ -49,6 +49,14 @@ function request() {
   return new Request("https://ball.example/api/me", { method: "DELETE" });
 }
 
+function requestWith(body: unknown) {
+  return new Request("https://ball.example/api/me", {
+    method: "DELETE",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
 describe("the account deletion ordering guard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -65,7 +73,26 @@ describe("the account deletion ordering guard", () => {
 
     expect(response.status).toBe(200);
     expect(deleteAccount).toHaveBeenCalledTimes(1);
+    expect(deleteAccount).toHaveBeenCalledWith(expect.anything(), {
+      userId: "10000000-0000-4000-8000-000000000001",
+      organizerFixtures: [],
+    });
     expect(notifyAccountDeletion).toHaveBeenCalledTimes(1);
+  });
+
+  it("passes explicit organiser fixture choices to the deletion transaction", async () => {
+    const choice = {
+      matchId: "20000000-0000-4000-8000-000000000001",
+      action: "cancel",
+    };
+
+    const response = await DELETE(requestWith({ organizerFixtures: [choice] }));
+
+    expect(response.status).toBe(200);
+    expect(deleteAccount).toHaveBeenCalledWith(expect.anything(), {
+      userId: "10000000-0000-4000-8000-000000000001",
+      organizerFixtures: [choice],
+    });
   });
 
   /**
