@@ -444,6 +444,8 @@ export const matches = pgTable(
   },
   (t) => [
     index("matches_kickoff_idx").on(t.kickoffAt),
+    /** Pitch-clash lookup: equality on venue, then the proposed window's kickoff bound. */
+    index("matches_venue_kickoff_idx").on(t.venueId, t.kickoffAt),
     check("matches_off_app_opponent", sql`${t.opponentName} is null or (${t.awaySquadId} is null and char_length(btrim(${t.opponentName})) between 2 and 60)`),
     index("matches_status_idx").on(t.status),
     // Every authenticated match read is scoped to a squad the viewer belongs to, so this is

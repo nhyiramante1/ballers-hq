@@ -858,6 +858,23 @@ export const deleteAccountOutcomeSchema = z.object({
 });
 export type DeleteAccountOutcome = z.infer<typeof deleteAccountOutcomeSchema>;
 
+/** One overlapping booking, with only the identity the viewer may already know. */
+export const pitchClashSchema = z.object({
+  relation: z.enum(["own", "other"]),
+  /** Null means an otherwise private fixture; the overlap fact itself is still useful. */
+  title: z.string().min(1).nullable(),
+});
+export type PitchClash = z.infer<typeof pitchClashSchema>;
+
+export const pitchClashInput = z.object({
+  venueId: id,
+  kickoffAt: isoDateTime,
+  durationMin: z.number().int().positive(),
+  /** Editing a fixture must not report the fixture as its own clash. */
+  excludeMatchId: id.optional(),
+});
+export type PitchClashInput = z.infer<typeof pitchClashInput>;
+
 /* ------------------------------------------------------------------ *
  * Requests
  * ------------------------------------------------------------------ */
@@ -1238,6 +1255,7 @@ export const routes = {
   venues: "/api/venues",
 
   matches: "/api/matches",
+  pitchClashes: "/api/matches/pitch-clashes",
   /** Dedicated creation keeps an older server from silently stripping the opponent. */
   squadMatches: "/api/matches/squad",
   match: (matchId: string) => `/api/matches/${matchId}`,
