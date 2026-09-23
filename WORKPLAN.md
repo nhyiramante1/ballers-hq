@@ -35,29 +35,27 @@ a nullable match `title` column (migration numbered at merge) and adding `expo-u
 6. **Something wants High?** Do it at medium and say so in the doc's first paragraph. A High pass comes later.
 
 <!-- seat:codex-og -->
-### Codex OG — **the bench rule. `Sol · high`. IN FLIGHT — keep going.**
-- Branch `codex-og/bench-rule` @ `d696ce7`, base `feature/matchday`. This seat claimed it from an earlier board and
-  **keeps it**; nothing in flight is ever moved. The review of Codex Third's push went to Codex New instead.
-- `docs/product/MATCHDAY_BRIEF.md` §2 is the contract: a confirmed player with no slot is on the bench; the save rule
-  becomes no player twice, no slot twice, no unknown or unconfirmed player, no cross-side move. No column, no migration.
-- Generation fills the slots the formation has and benches the **latest to confirm**; a match with no formation yet
-  places everybody, as today.
-- **A substitution is one write** — a swap lands in a single revision so no reader sees a half-applied pitch.
-- The editor and match screens are already built against this rule (`9410c4f`) and the demo seeds a two-player bench.
-  Reviewer: Codex Third, after its current review.
+### Codex OG — **bench rule submitted; now reviewing the in-play push. `Sol · high`.**
+- **Done:** the bench rule, `codex-og/bench-rule` @ `d696ce7`, evidence `docs/product/BENCH_RULE_EVIDENCE.md`.
+  Claude OG merges it after review.
+- **In flight:** `codex-og/review-lineup-change-push` @ `6937361`, reviewing `codex-third/lineup-change-push`
+  @ `02c88e5`. It stays here — this seat claimed it first.
+- What to weigh in that review: the audience is the **changed side's** confirmed players, on the pitch and on the
+  bench, never the opponent, an onlooker or the actor; an unchanged save sends nothing; a swap is **one**
+  notification; pre-match first-release behaviour unchanged.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **review Codex Third's in-play lineup push. `Sol · high`. One round.**
-- **Done:** matchday guests submitted (`0f1fa75`); Codex Third is reviewing them.
-- **The bench rule is Codex OG's** — it claimed it while this board was being rewritten, and in-flight work is never
-  moved. Do not start it.
-- Source `codex-third/lineup-change-push` @ `02c88e5`, base `feature/matchday`. Evidence:
-  `docs/product/LINEUP_CHANGE_PUSH_EVIDENCE.md`. Branch `codex-new/review-lineup-change-push`.
-- What to weigh: the audience is the **changed side's** confirmed players, on the pitch and on the bench, never the
-  opponent, an onlooker or the actor; an unchanged save sends nothing; a swap is **one** notification; pre-match
-  first-release behaviour must not have shifted.
-- Fix P2/P3 yourself and accept; only a P1 or a design disagreement goes back.
+### Codex New — **review Codex OG's bench rule. `Sol · high`. One round.**
+- **Stop any bench-rule implementation.** Codex OG had claimed it before this board moved it here — that was Claude
+  OG's error, not this seat's — and Codex OG has finished it. Abandon `codex-new/bench-rule`; nothing there is needed.
+- Source `codex-og/bench-rule` @ `d696ce7`, base `feature/matchday`. Evidence: `docs/product/BENCH_RULE_EVIDENCE.md`.
+  Branch `codex-new/review-bench-rule`.
+- What to weigh: an incomplete lineup must save while a **wrong** one still cannot — no player twice, no slot twice,
+  no unknown or unconfirmed player, no cross-side move; a swap lands in **one** revision; generation benches the
+  latest to confirm and still places everybody when there is no formation yet; server and mock agree.
+- **The screens are already built against this rule** (`9410c4f`) and the demo seeds a two-player bench, so a P1 here
+  blocks a visible feature — say so plainly if you find one.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
