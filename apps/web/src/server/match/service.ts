@@ -93,6 +93,7 @@ export function projectMatchResult(
   now: Date,
 ): MatchResult | null {
   if (match.awaySquadId === null || match.awaySquadAcceptedAt === null ||
+      (match.organizerUserId !== null && match.homeSquadAcceptedAt === null) ||
       match.awaySquadDeclinedAt !== null || match.cancelledAt !== null) return null;
   const endsAt = new Date(match.kickoffAt.getTime() + match.durationMin * 60_000);
   const reportClosesAt = new Date(endsAt.getTime() + RESULT_WINDOW_MS);
@@ -438,6 +439,8 @@ async function loadDetail(
       : base.match.homeSquadDeclinedAt !== null
         ? "declined" as const
         : "pending" as const;
+  const resultSidesAccepted = base.match.awaySquadAcceptedAt !== null &&
+    (base.match.organizerUserId === null || base.match.homeSquadAcceptedAt !== null);
   const [awaySquad] = base.match.awaySquadId === null
     ? []
     : await db.select().from(squads).where(eq(squads.id, base.match.awaySquadId));
@@ -659,7 +662,7 @@ async function loadDetail(
       eq(lineupPreferences.squadId, context.viewerSquadId),
     ));
   const canonicalResult = projectMatchResult(base.match, now);
-  const maySeeContestedResult = authority.controlsHome || authority.controlsAway ||
+  const maySeeContestedResult = authority.isOrganizer || authority.controlsHome || authority.controlsAway ||
     participantSquadIds.includes(base.match.squadId) ||
     (base.match.awaySquadId !== null && participantSquadIds.includes(base.match.awaySquadId));
   const result = canonicalResult?.status === "final" || maySeeContestedResult ? canonicalResult : null;
@@ -768,35 +771,31 @@ async function loadDetail(
       canConvertToInSquad: authority.canConvertToInSquad,
       canReportResult:
         canReportMatchResult({
-          organizerUserId: (base.match as typeof base.match & { organizerUserId?: string | null })
-            .organizerUserId ?? null,
+          organizerUserId: base.match.organizerUserId,
         }, userId, authority) && base.match.resultRevision === 0 &&
-        base.match.awaySquadAcceptedAt !== null && base.match.cancelledAt === null &&
+        resultSidesAccepted && base.match.cancelledAt === null &&
         activeResultSides &&
         now >= new Date(base.match.kickoffAt.getTime() + base.match.durationMin * 60_000) &&
         now < new Date(base.match.kickoffAt.getTime() + base.match.durationMin * 60_000 + RESULT_WINDOW_MS),
       canCorrectResult:
         canReportMatchResult({
-          organizerUserId: (base.match as typeof base.match & { organizerUserId?: string | null })
-            .organizerUserId ?? null,
+          organizerUserId: base.match.organizerUserId,
         }, userId, authority) && base.match.resultRevision > 0 &&
-        base.match.awaySquadAcceptedAt !== null && base.match.cancelledAt === null &&
+        resultSidesAccepted && base.match.cancelledAt === null &&
         activeResultSides && reportWindowOpen,
       canDisputeResult:
         canChallengeMatchResult({
-          organizerUserId: (base.match as typeof base.match & { organizerUserId?: string | null })
-            .organizerUserId ?? null,
+          organizerUserId: base.match.organizerUserId,
           resultReportedBy: base.match.resultReportedBy,
         }, authority) && base.match.resultRevision > 0 &&
-        base.match.awaySquadAcceptedAt !== null && base.match.cancelledAt === null &&
+        resultSidesAccepted && base.match.cancelledAt === null &&
         activeResultSides && base.match.resultDisputedAt === null && challengeWindowOpen,
       canWithdrawResultDispute:
         canChallengeMatchResult({
-          organizerUserId: (base.match as typeof base.match & { organizerUserId?: string | null })
-            .organizerUserId ?? null,
+          organizerUserId: base.match.organizerUserId,
           resultReportedBy: base.match.resultReportedBy,
         }, authority) && base.match.resultRevision > 0 &&
-        base.match.awaySquadAcceptedAt !== null && base.match.cancelledAt === null &&
+        resultSidesAccepted && base.match.cancelledAt === null &&
         activeResultSides && base.match.resultDisputedAt !== null && challengeWindowOpen,
       canEditLineup: authority.canManageRoster,
       rsvp: viewerPlayer?.rsvp ?? null,

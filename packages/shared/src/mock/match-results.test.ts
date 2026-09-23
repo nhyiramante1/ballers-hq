@@ -33,6 +33,7 @@ describe("CV-187 mock result reporting", () => {
     if (!organiser) throw new Error("Missing neutral organiser fixture");
     Object.assign(f.match, { organizerId: organiser.id });
     f.match.hostId = organiser.id;
+    f.match.homeSquadResponse = { status: "accepted", respondedAt: "2026-09-13T12:00:00.000Z" };
     f.state.currentUserId = organiser.id;
     expect(f.match.players.some(player => player.userId === organiser.id)).toBe(false);
 
@@ -62,6 +63,7 @@ describe("CV-187 mock result reporting", () => {
       if (!organiser) throw new Error("Missing neutral organiser fixture");
       Object.assign(f.match, { organizerId: organiser.id });
       f.match.hostId = organiser.id;
+      f.match.homeSquadResponse = { status: "accepted", respondedAt: "2026-09-13T12:00:00.000Z" };
       f.state.resultReportedBy = { [f.match.id]: organiser.id };
       f.match.result = {
         status: "pending",

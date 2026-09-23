@@ -33,16 +33,16 @@ type LockedMatch = typeof matches.$inferSelect;
 
 function resultAuthoritySubject(match: LockedMatch): ResultAuthoritySubject {
   return {
-    // Slice 2 stacks on the organiser-seat branch. The optional shape keeps this
-    // commit independently typecheckable until that base commit is rebased in.
-    organizerUserId: (match as LockedMatch & { organizerUserId?: string | null }).organizerUserId ?? null,
+    organizerUserId: match.organizerUserId,
     resultReportedBy: match.resultReportedBy,
   };
 }
 
 function assertAcceptedSquadMatch(match: LockedMatch): asserts match is LockedMatch & { awaySquadId: string } {
   if (match.awaySquadId === null || match.awaySquadAcceptedAt === null ||
-      match.awaySquadDeclinedAt !== null || match.cancelledAt !== null) {
+      match.awaySquadDeclinedAt !== null || match.cancelledAt !== null ||
+      (match.organizerUserId !== null &&
+        (match.homeSquadAcceptedAt === null || match.homeSquadDeclinedAt !== null))) {
     throw new ApiError("validation_failed", "Only an accepted squad match can have a result");
   }
 }

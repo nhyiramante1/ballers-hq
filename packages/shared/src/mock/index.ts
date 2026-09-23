@@ -424,7 +424,9 @@ function settingsRatingWindowIsOpen(match: MatchDetail, now: Date,
 const RESULT_WINDOW_MS = 72 * 60 * 60 * 1_000;
 
 function mockResult(match: MatchDetail, now: Date): MatchResult | null {
-  if (!match.awaySquad || match.opponentResponse?.status !== "accepted" || match.status === "cancelled") {
+  if (!match.awaySquad || match.opponentResponse?.status !== "accepted" ||
+      (match.organizerId != null && match.homeSquadResponse?.status !== "accepted") ||
+      match.status === "cancelled") {
     return null;
   }
   const reportClosesAt = new Date(
@@ -539,7 +541,7 @@ function recompute(
   const controlsHome = (match.organizerId == null && match.hostId === currentUserId) ||
     homeRole === "owner" || homeRole === "manager";
   const controlsAway = awayRole === "owner" || awayRole === "manager";
-  const organizerUserId = (match as MatchDetail & { organizerId?: string | null }).organizerId ?? null;
+  const organizerUserId = match.organizerId ?? null;
   const resultAuthority = { organizerUserId, resultReportedBy: reportedBy[match.id] ?? null };
   const responseStatus = match.opponentResponse?.status ?? null;
   const homeResponseStatus = match.homeSquadResponse?.status ?? null;
@@ -649,21 +651,21 @@ function recompute(
         match.lockedAt === null && controlsHome,
       canReportResult:
         canReportMatchResult(resultAuthority, currentUserId, { controlsHome }) &&
-        responseStatus === "accepted" && match.status !== "cancelled" &&
+        bothAccepted && match.status !== "cancelled" &&
         activeResultSides && result?.revision === 0 &&
         now >= new Date(new Date(match.kickoffAt).getTime() + match.durationMin * 60_000) &&
         now < new Date(new Date(match.kickoffAt).getTime() + match.durationMin * 60_000 + RESULT_WINDOW_MS),
       canCorrectResult:
         canReportMatchResult(resultAuthority, currentUserId, { controlsHome }) &&
-        responseStatus === "accepted" && match.status !== "cancelled" &&
+        bothAccepted && match.status !== "cancelled" &&
         activeResultSides && (result?.revision ?? 0) > 0 && reportWindowOpen,
       canDisputeResult:
         canChallengeMatchResult(resultAuthority, { controlsHome, controlsAway }) &&
-        responseStatus === "accepted" && match.status !== "cancelled" &&
+        bothAccepted && match.status !== "cancelled" &&
         activeResultSides && (result?.revision ?? 0) > 0 && result?.status === "pending" && challengeWindowOpen,
       canWithdrawResultDispute:
         canChallengeMatchResult(resultAuthority, { controlsHome, controlsAway }) &&
-        responseStatus === "accepted" && match.status !== "cancelled" &&
+        bothAccepted && match.status !== "cancelled" &&
         activeResultSides && result?.status === "disputed" && challengeWindowOpen,
       canEditLineup: canManageRoster,
       isHost: match.hostId === currentUserId,
@@ -1894,7 +1896,9 @@ export function createMockApi(
       if (!parsed.success) throw new ApiClientError("validation_failed", "Choose an outcome or a valid 0-99 score");
       const resultInput = parsed.data;
       const match = findMatch(matchId);
-      if (!match.awaySquad || match.opponentResponse?.status !== "accepted" || match.status === "cancelled") {
+      if (!match.awaySquad || match.opponentResponse?.status !== "accepted" ||
+          (match.organizerId != null && match.homeSquadResponse?.status !== "accepted") ||
+          match.status === "cancelled") {
         throw new ApiClientError("validation_failed", "Only an accepted squad match can have a result");
       }
       const home = state.squads.find((squad) => squad.id === match.squad.id);
@@ -1911,7 +1915,7 @@ export function createMockApi(
         ? mockSquadRole(home, state.currentUserId)
         : undefined;
       const controlsHome = match.hostId === state.currentUserId || role === "owner" || role === "manager";
-      const organizerUserId = (match as MatchDetail & { organizerId?: string | null }).organizerId ?? null;
+      const organizerUserId = match.organizerId ?? null;
       if (!canReportMatchResult({ organizerUserId }, state.currentUserId, { controlsHome })) {
         throw new ApiClientError("forbidden", organizerUserId === null
           ? "Only a home squad controller can report this result"
@@ -1948,7 +1952,9 @@ export function createMockApi(
       const parsed = reviseMatchResultInput.safeParse(input);
       if (!parsed.success) throw new ApiClientError("validation_failed", "Refresh the result and try again");
       const match = findMatch(matchId);
-      if (!match.awaySquad || match.opponentResponse?.status !== "accepted" || match.status === "cancelled") {
+      if (!match.awaySquad || match.opponentResponse?.status !== "accepted" ||
+          (match.organizerId != null && match.homeSquadResponse?.status !== "accepted") ||
+          match.status === "cancelled") {
         throw new ApiClientError("validation_failed", "Only an accepted squad match can have a disputed result");
       }
       const home = state.squads.find((squad) => squad.id === match.squad.id);
@@ -1967,7 +1973,7 @@ export function createMockApi(
       const awayRole = away.memberIds.includes(state.currentUserId)
         ? mockSquadRole(away, state.currentUserId)
         : undefined;
-      const organizerUserId = (match as MatchDetail & { organizerId?: string | null }).organizerId ?? null;
+      const organizerUserId = match.organizerId ?? null;
       if (!canChallengeMatchResult({
         organizerUserId,
         resultReportedBy: state.resultReportedBy?.[match.id] ?? null,
@@ -1991,7 +1997,9 @@ export function createMockApi(
       const parsed = reviseMatchResultInput.safeParse(input);
       if (!parsed.success) throw new ApiClientError("validation_failed", "Refresh the result and try again");
       const match = findMatch(matchId);
-      if (!match.awaySquad || match.opponentResponse?.status !== "accepted" || match.status === "cancelled") {
+      if (!match.awaySquad || match.opponentResponse?.status !== "accepted" ||
+          (match.organizerId != null && match.homeSquadResponse?.status !== "accepted") ||
+          match.status === "cancelled") {
         throw new ApiClientError("validation_failed", "Only an accepted squad match can have a disputed result");
       }
       const home = state.squads.find((squad) => squad.id === match.squad.id);
@@ -2010,7 +2018,7 @@ export function createMockApi(
       const awayRole = away.memberIds.includes(state.currentUserId)
         ? mockSquadRole(away, state.currentUserId)
         : undefined;
-      const organizerUserId = (match as MatchDetail & { organizerId?: string | null }).organizerId ?? null;
+      const organizerUserId = match.organizerId ?? null;
       if (!canChallengeMatchResult({
         organizerUserId,
         resultReportedBy: state.resultReportedBy?.[match.id] ?? null,
