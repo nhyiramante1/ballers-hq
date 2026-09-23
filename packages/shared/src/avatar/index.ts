@@ -37,6 +37,18 @@ export const DEMO_AVATAR = [
   "andre-boone",
   "miles-ferreira",
   "gabe-vandermolen",
+  // 2026-09-22: the six extra players borrowed these faces from the base roster, so the demo
+  // showed one person twice on one pitch. They have their own now, as do the three discovery
+  // players a reviewer meets in search.
+  "nate-okonkwo",
+  "luis-ortega",
+  "kofi-asante",
+  "ben-carter",
+  "dev-patel",
+  "sean-murphy",
+  "akosua-mensah",
+  "kwame-boateng",
+  "maya-brooks",
 ] as const;
 
 export type DemoAvatar = (typeof DEMO_AVATAR)[number];

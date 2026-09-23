@@ -90,10 +90,19 @@ describe("fixture clock", () => {
     // Every locked match has its teams picked — a locked match with no lineup is the empty-pitch
     // state, and the demo must not land on one.
     expect(locked.every((match) => match.lineup.generated)).toBe(true);
-    // The hero squad match: seven a side, both formations placed (owner, 2026-09-15: four a side was too few).
-    expect(fullest.players).toHaveLength(14);
+    /**
+     * The hero squad match: seven a side, both formations placed (owner, 2026-09-15: four a side was
+     * too few) — and, since 2026-09-22, **two Riverside players on the bench**, because the owner
+     * asked to see nine confirmed in a seven-a-side. So every player has a side, and exactly the
+     * two benched ones have no slot.
+     */
+    expect(fullest.players).toHaveLength(16);
     expect(fullest.awaySquad).not.toBeNull();
-    expect(fullest.players.every((player) => player.team !== null && player.lineupSlot !== null)).toBe(true);
+    expect(fullest.players.every((player) => player.team !== null)).toBe(true);
+    const benched = fullest.players.filter((player) => player.lineupSlot === null);
+    expect(benched).toHaveLength(2);
+    expect(benched.every((player) => player.squadId === fullest.squad.id)).toBe(true);
+    expect(benched.every((player) => player.rsvp === "in")).toBe(true);
   });
 
   /**
@@ -125,7 +134,11 @@ describe("fixture clock", () => {
     expect(landing?.lineup.generated).toBe(true);
     const verified = landing?.players.filter((player) => player.isVerified) ?? [];
     expect(verified.length).toBeGreaterThan(0);
-    expect(verified.every((player) => player.team !== null && player.lineupSlot !== null)).toBe(true);
+    // Everyone has a side. **Not everyone has a slot**, since 2026-09-22: the hero seeds two
+    // Riverside players on the bench. What this assertion is really about is that the demo never
+    // opens on an empty pitch, so it counts the drawn players instead.
+    expect(verified.every((player) => player.team !== null)).toBe(true);
+    expect(verified.filter((player) => player.lineupSlot !== null).length).toBeGreaterThanOrEqual(14);
   });
 
   /**
