@@ -406,6 +406,8 @@ export const matches = pgTable(
     resultHomeScore: integer("result_home_score"),
     resultAwayScore: integer("result_away_score"),
     resultReportedAt: timestamp("result_reported_at", { withTimezone: true }),
+    /** Actor who filed the current result; nullable only for pre-column legacy reports. */
+    resultReportedBy: uuid("result_reported_by").references(() => users.id),
     resultChallengeClosesAt: timestamp("result_challenge_closes_at", { withTimezone: true }),
     resultDisputedAt: timestamp("result_disputed_at", { withTimezone: true }),
     resultRevision: integer("result_revision").notNull().default(0),
