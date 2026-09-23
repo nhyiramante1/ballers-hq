@@ -92,6 +92,19 @@ describe("squad-vs-squad additive contract", () => {
     }
   });
 
+  it("accepts a named or number-only host-added player and bounds jersey numbers", () => {
+    expect(addPlayerInput.parse({ name: "  Named guest  " })).toEqual({ name: "Named guest" });
+    expect(addPlayerInput.parse({ jerseyNo: 27, preferredPosition: "fwd" })).toEqual({
+      jerseyNo: 27,
+      preferredPosition: "fwd",
+    });
+    expect(addPlayerInput.parse({ name: "  ", jerseyNo: 8 })).toEqual({ jerseyNo: 8 });
+    expect(addPlayerInput.safeParse({}).success).toBe(false);
+    expect(addPlayerInput.safeParse({ preferredPosition: "mid" }).success).toBe(false);
+    expect(addPlayerInput.safeParse({ jerseyNo: 0 }).success).toBe(false);
+    expect(addPlayerInput.safeParse({ jerseyNo: 100 }).success).toBe(false);
+  });
+
   it("requires both sides on the dedicated create shape while leaving ordinary create separate", () => {
     const base = {
       venueId: "30000000-0000-4000-8000-000000000001",

@@ -25,7 +25,7 @@ export async function POST(
     const matchId = parseId(rawId);
     const input = await parseJson(request, addPlayerInput);
     const db = getDb();
-    await addPlayer(db, { matchId, hostId, name: input.name, squadId: input.squadId });
+    await addPlayer(db, { matchId, hostId, ...input });
     return matchDetailSchema.parse(await createMatchService(db).get(matchId, hostId));
   });
 }

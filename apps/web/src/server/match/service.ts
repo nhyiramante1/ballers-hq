@@ -282,7 +282,9 @@ function toMatchPlayer(
     userId: row.userId,
     displayName: summary
       ? footballDisplayName(summary)
-      : row.userId ? "Unavailable player" : row.guestName ?? "Guest",
+      : row.userId
+      ? "Unavailable player"
+      : row.guestName ?? (row.guestJerseyNo === null ? "Guest" : `#${row.guestJerseyNo}`),
     avatarUrl: summary?.avatarUrl ?? null,
     rsvp: row.rsvp,
     rsvpAt: row.rsvpAt.toISOString(),
