@@ -35,27 +35,35 @@ a nullable match `title` column (migration numbered at merge) and adding `expo-u
 6. **Something wants High?** Do it at medium and say so in the doc's first paragraph. A High pass comes later.
 
 <!-- seat:codex-og -->
-### Codex OG — **bench rule submitted; now reviewing the in-play push. `Sol · high`.**
-- **Done:** the bench rule, `codex-og/bench-rule` @ `d696ce7`, evidence `docs/product/BENCH_RULE_EVIDENCE.md`.
-  Claude OG merges it after review.
-- **In flight:** `codex-og/review-lineup-change-push` @ `6937361`, reviewing `codex-third/lineup-change-push`
-  @ `02c88e5`. It stays here — this seat claimed it first.
-- What to weigh in that review: the audience is the **changed side's** confirmed players, on the pitch and on the
-  bench, never the opponent, an onlooker or the actor; an unchanged save sends nothing; a swap is **one**
-  notification; pre-match first-release behaviour unchanged.
+### Codex OG — **organiser slice 2: the result is the organiser's. `Sol · high`.**
+- **Done:** bench rule (merged), in-play push review (merged, accepted).
+- **Base `codex-third/organiser-seat`**, not `feature/matchday` — slice 1 is in flight and this stacks on it, the way
+  CV-187's slices did. Branch `codex-og/organiser-result`. If slice 1 moves under you, rebase and say so.
+  Contract: `docs/product/ORGANISER_ROLE_DESIGN.md` §3 and §4.
+- **What this slice owns:**
+  - `result_reported_by` (user id) on matches. Dispute rights follow **who reported**, not which side you are on —
+    without it the existing `controlsAway` rule silently bars the home squad from ever challenging an organiser.
+  - When a match has an organiser: **only the organiser may report or correct**, and **both squads may dispute**
+    inside the existing 72-hour window. With no organiser, today's home-reports/away-disputes rule is untouched.
+  - The organiser is not a player, so nothing in this slice may assume the reporter has a roster row.
+- **Do not write the migration** — name the column and the merge seat generates it. Server + mock parity, both
+  chairs plus the organiser's own. Reviewer: Codex New.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **review Codex OG's bench rule. `Sol · high`. One round.**
-- **Stop any bench-rule implementation.** Codex OG had claimed it before this board moved it here — that was Claude
-  OG's error, not this seat's — and Codex OG has finished it. Abandon `codex-new/bench-rule`; nothing there is needed.
-- Source `codex-og/bench-rule` @ `d696ce7`, base `feature/matchday`. Evidence: `docs/product/BENCH_RULE_EVIDENCE.md`.
-  Branch `codex-new/review-bench-rule`.
-- What to weigh: an incomplete lineup must save while a **wrong** one still cannot — no player twice, no slot twice,
-  no unknown or unconfirmed player, no cross-side move; a swap lands in **one** revision; generation benches the
-  latest to confirm and still places everybody when there is no formation yet; server and mock agree.
-- **The screens are already built against this rule** (`9410c4f`) and the demo seeds a two-player bench, so a P1 here
-  blocks a visible feature — say so plainly if you find one.
+### Codex New — **build 19 compatibility audit of the whole matchday line. `Sol · high`.**
+- **Done:** matchday guests (merged), bench-rule review (finished by Claude OG when you ran out; your fix is in as
+  written — it was the right find).
+- **Base `feature/matchday`** @ `7d8aaea`. Branch `codex-new/build-19-compat`. Evidence doc required.
+- **Why now:** the owner releases build 19 as soon as Apple approves, so from that moment 19 is the installed app and
+  the server must keep working for it until people update. Your own finding — a whole-roster save refused once the
+  other side had anyone benched — is the first of this class, not the last.
+- **The audit:** enumerate what a build 19 client actually sends and expects (it has the side-owned lineup endpoints
+  and the current contract, but none of tonight's behaviour), then check each merged change against it: the bench
+  rule and its save validation, number-only guests in every projection 19 reads, the in-play push, staleness, and
+  generation. Where 19 would break or read something it cannot parse, **fix it and add the regression**; where it is
+  safe, say why in one line so the next person need not rediscover it.
+- Reviewer: Codex Third after slice 1.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
