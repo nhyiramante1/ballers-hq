@@ -9,6 +9,8 @@ import { createMatchService } from "./service";
 import { reportMatchResult } from "./result";
 import { getPublicMatch } from "./guest";
 import { cancelMatch } from "../qstash/service";
+import { setRsvp } from "./rsvp";
+import { addPlayer } from "./add-player";
 
 const notificationSpies = vi.hoisted(() => ({ invited: vi.fn(), declined: vi.fn() }));
 vi.mock("../push/match-events", async (importOriginal) => {
@@ -612,5 +614,100 @@ describe("multi-squad match creation against a real database", () => {
       { id: world.home.id, name: world.home.name },
       { id: world.away.id, name: world.away.name },
     ]);
+  });
+
+  it("keeps a neutral organiser off the roster and draft until both squads accept", async () => {
+    const world = await seedSquadMatchWorld();
+    const organiser = world.stranger;
+    const service = createMatchService(harness.db);
+    const { homeMinPlayers: _homeMinimum, ...baseInput } = squadInput(
+      world.venue.id,
+      world.home.id,
+      world.away.id,
+    );
+    const created = await service.createSquadMatch({ ...baseInput, asOrganizer: true }, organiser.id);
+
+    expect(created).toMatchObject({
+      status: "draft",
+      organizerId: organiser.id,
+      homeSquadResponse: { status: "pending", respondedAt: null },
+      opponentResponse: { status: "pending", respondedAt: null },
+      counts: { confirmed: 0 },
+      viewer: { isOrganizer: true, canManageMatch: true, canEditLineup: false, rsvp: null },
+    });
+    expect(created.players).toEqual([]);
+    expect(await harness.db.select().from(matchPlayers).where(eq(matchPlayers.matchId, created.id))).toEqual([]);
+
+    const homeView = await service.get(created.id, world.host.id);
+    const awayView = await service.get(created.id, world.awayOwner.id);
+    expect(homeView.viewer).toMatchObject({ canRespondForHomeSquad: true, canRespondForAwaySquad: false });
+    expect(awayView.viewer).toMatchObject({ canRespondForHomeSquad: false, canRespondForAwaySquad: true });
+    await expectCode(service.updateDetails(created.id, { title: "Side edit", notes: null }, world.host.id), "not_found");
+    expect((await service.updateDetails(created.id, {
+      title: "Organiser edit",
+      notes: "Neutral fixture",
+    }, organiser.id)).title).toBe("Organiser edit");
+
+    const awayAccepted = await service.acceptSquadMatch(created.id, world.awayOwner.id, {
+      actingSquadId: world.away.id,
+      minPlayers: 3,
+      shareLineupWithOpponent: false,
+    });
+    expect(awayAccepted.status).toBe("draft");
+    expect(awayAccepted.opponentResponse?.status).toBe("accepted");
+
+    const opened = await service.acceptSquadMatch(created.id, world.host.id, {
+      actingSquadId: world.home.id,
+      minPlayers: 4,
+      shareLineupWithOpponent: true,
+    });
+    expect(opened).toMatchObject({
+      status: "filling",
+      minPlayers: 7,
+      homeSquadResponse: { status: "accepted" },
+      opponentResponse: { status: "accepted" },
+      squadMatchSettings: {
+        homeMinPlayers: 4,
+        awayMinPlayers: 3,
+        homeSharesLineup: true,
+        awaySharesLineup: false,
+      },
+    });
+    expect(opened.players).toEqual([]);
+    await expectCode(setRsvp(harness.db, {
+      matchId: created.id,
+      userId: organiser.id,
+      requested: "in",
+    }), "forbidden");
+    await expectCode(addPlayer(harness.db, {
+      matchId: created.id,
+      hostId: organiser.id,
+      name: "Organiser guest",
+    }), "forbidden");
+    await expectCode(cancelMatch(harness.db, null, {
+      matchId: created.id,
+      hostId: world.host.id,
+      actingSquadId: world.home.id,
+    }), "forbidden");
+    await cancelMatch(harness.db, null, { matchId: created.id, hostId: organiser.id });
+    expect((await service.get(created.id, organiser.id)).status).toBe("cancelled");
+  });
+
+  it("ends an organiser fixture when either invited squad declines", async () => {
+    const world = await seedSquadMatchWorld();
+    const { homeMinPlayers: _homeMinimum, ...baseInput } = squadInput(
+      world.venue.id,
+      world.home.id,
+      world.away.id,
+    );
+    const service = createMatchService(harness.db);
+    const created = await service.createSquadMatch({ ...baseInput, asOrganizer: true }, world.stranger.id);
+    const declined = await service.declineSquadMatch(created.id, world.host.id, {
+      actingSquadId: world.home.id,
+    });
+
+    expect(declined.status).toBe("cancelled");
+    expect(declined.homeSquadResponse?.status).toBe("declined");
+    expect(declined.opponentResponse?.status).toBe("pending");
   });
 });

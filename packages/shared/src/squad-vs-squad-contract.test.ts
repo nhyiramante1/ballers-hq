@@ -189,6 +189,46 @@ describe("squad-vs-squad additive contract", () => {
     expect(created.players[0]?.squadId).toBe(home.id);
   });
 
+  it("creates a neutral organiser draft without turning the organiser into a player in the mock", async () => {
+    const state = createReviewFixtureState(new Date("2026-09-11T12:00:00.000Z"));
+    const home = state.squads[0];
+    const away = state.squads[1];
+    const template = state.matches[0];
+    const sourcePlayer = state.players[0];
+    if (!home || !away || !template || !sourcePlayer) throw new Error("Missing review fixture");
+    const organizer = {
+      ...sourcePlayer,
+      id: "70000000-0000-4000-8000-000000000099",
+      displayName: "Neutral Organizer",
+    };
+    state.players.push(organizer);
+    state.currentUserId = organizer.id;
+    const api = createMockApi(state);
+
+    const created = await api.createSquadMatch({
+      asOrganizer: true,
+      homeSquadId: home.id,
+      awaySquadId: away.id,
+      venueId: template.venue.id,
+      kickoffAt: template.kickoffAt,
+      durationMin: 90,
+      maxPlayers: 12,
+      teamMode: "auto",
+      requiredRoles: [],
+      notes: null,
+    });
+
+    expect(created).toMatchObject({
+      status: "draft",
+      organizerId: organizer.id,
+      homeSquadResponse: { status: "pending" },
+      opponentResponse: { status: "pending" },
+      viewer: { isOrganizer: true, canManageMatch: true, canEditLineup: false, rsvp: null },
+    });
+    expect(created.players).toEqual([]);
+    await expect(api.setRsvp(created.id, { rsvp: "in" })).rejects.toMatchObject({ code: "forbidden" });
+  });
+
   it("rejects unusable mock opponents without creating the wrong ordinary match", async () => {
     const state = createReviewFixtureState(new Date("2026-09-11T12:00:00.000Z"));
     const home = state.squads[0];

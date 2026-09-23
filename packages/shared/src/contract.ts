@@ -235,6 +235,14 @@ export const matchViewerSchema = z.object({
     (value) => value === undefined ? false : value,
     z.boolean().optional(),
   ),
+  isOrganizer: z.preprocess(
+    (value) => value === undefined ? false : value,
+    z.boolean().optional(),
+  ),
+  canRespondForHomeSquad: z.preprocess(
+    (value) => value === undefined ? false : value,
+    z.boolean().optional(),
+  ),
   canRespondForAwaySquad: z.preprocess(
     (value) => value === undefined ? false : value,
     z.boolean().optional(),
@@ -455,6 +463,15 @@ export const matchSummarySchema = z.object({
     squadRefSchema.nullable().optional(),
   ),
   opponentResponse: z.preprocess(
+    (value) => value === undefined ? null : value,
+    opponentResponseSchema.nullable().optional(),
+  ),
+  /** Additive organiser-seat state. Older servers and ordinary matches read as absent. */
+  organizerId: z.preprocess(
+    (value) => value === undefined ? null : value,
+    id.nullable().optional(),
+  ),
+  homeSquadResponse: z.preprocess(
     (value) => value === undefined ? null : value,
     opponentResponseSchema.nullable().optional(),
   ),
@@ -891,19 +908,36 @@ export type UpdateMatchDetailsInput = z.infer<typeof updateMatchDetailsInput>;
 
 /** Dedicated route input: an older server rejects the route instead of stripping the opponent. */
 export const createSquadMatchInput = createMatchInput.omit({ squadId: true, minPlayers: true, opponentName: true }).extend({
-  homeMinPlayers: z.number().int().min(2).max(30),
+  /** Omitted only for a neutral organiser; each squad supplies its threshold when accepting. */
+  homeMinPlayers: z.number().int().min(2).max(30).optional(),
   shareLineupWithOpponent: z.boolean().optional(),
   homeSquadId: id,
   awaySquadId: id,
+  asOrganizer: z.boolean().optional(),
   opponentName: z.never().optional(),
+}).superRefine((value, context) => {
+  if (value.asOrganizer !== true && value.homeMinPlayers === undefined) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["homeMinPlayers"],
+      message: "Choose how many the home squad needs",
+    });
+  }
 });
 export type CreateSquadMatchInput = z.infer<typeof createSquadMatchInput>;
 /** Optional only for pending legacy rows; settings-mode service requires explicit away consent. */
 export const acceptSquadMatchInput = z.object({
+  /** Required when one controller represents both sides of an organiser fixture. */
+  actingSquadId: id.optional(),
+  /** Organiser fixtures use the same side-neutral field for either squad. */
+  minPlayers: z.number().int().min(2).max(30).optional(),
   awayMinPlayers: z.number().int().min(2).max(30).optional(),
   shareLineupWithOpponent: z.boolean().optional(),
 });
 export type AcceptSquadMatchInput = z.infer<typeof acceptSquadMatchInput>;
+
+export const declineSquadMatchInput = z.object({ actingSquadId: id.optional() });
+export type DeclineSquadMatchInput = z.infer<typeof declineSquadMatchInput>;
 
 /** A declined or unanswered callout becomes an ordinary ball with an explicit team mode. */
 export const convertSquadMatchInput = z.object({

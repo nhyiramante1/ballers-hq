@@ -11,6 +11,7 @@ type MatchPushFacts = {
   opponentName: string | null;
   title: string;
   hostId: string;
+  organizerUserId: string | null;
   squadId: string;
   awaySquadId: string | null;
 };
@@ -21,6 +22,7 @@ async function matchFacts(db: Db, matchId: string): Promise<MatchPushFacts | nul
     venueName: venues.name,
     opponentName: matches.opponentName,
     hostId: matches.hostId,
+    organizerUserId: matches.organizerUserId,
     squadId: matches.squadId,
     awaySquadId: matches.awaySquadId,
   }).from(matches)
@@ -130,9 +132,13 @@ export async function notifySquadMatchInvited(
   return bestEffort(async () => {
     const facts = await matchFacts(db, matchId);
     if (!facts?.awaySquadId) return nothing();
-    const recipients = (await controllerUserIds(db, facts.awaySquadId))
+    const invitedSquadIds = facts.organizerUserId === null
+      ? [facts.awaySquadId]
+      : [facts.squadId, facts.awaySquadId];
+    const recipients = (await Promise.all(invitedSquadIds.map((squadId) => controllerUserIds(db, squadId))))
+      .flat()
       .filter((userId) => userId !== creatorId);
-    return sendMatchNotification(db, sender, recipients, {
+    return sendMatchNotification(db, sender, [...new Set(recipients)], {
       title: "Squad match invitation",
       body: `${facts.title} at ${facts.venueName}. Accept or decline the invitation.`,
       slug: facts.slug,
@@ -150,11 +156,16 @@ export async function notifySquadMatchDeclined(
     const facts = await matchFacts(db, matchId);
     if (!facts?.awaySquadId) return nothing();
     const homeControllers = await controllerUserIds(db, facts.squadId);
-    const recipients = [...new Set([facts.hostId, ...homeControllers])]
+    const awayControllers = facts.organizerUserId === null
+      ? []
+      : await controllerUserIds(db, facts.awaySquadId);
+    const recipients = [...new Set([facts.hostId, ...homeControllers, ...awayControllers])]
       .filter((userId) => userId !== actorId);
     return sendMatchNotification(db, sender, recipients, {
       title: "Squad match declined",
-      body: `${facts.title} was declined at ${facts.venueName}. Make it an in-squad ball or cancel it.`,
+      body: facts.organizerUserId === null
+        ? `${facts.title} was declined at ${facts.venueName}. Make it an in-squad ball or cancel it.`
+        : `${facts.title} at ${facts.venueName} was declined.`,
       slug: facts.slug,
     });
   });

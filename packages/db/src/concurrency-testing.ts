@@ -10,6 +10,7 @@ import postgres from "postgres";
 
 import * as schema from "./schema";
 import type { Db } from "./index";
+import { ORGANIZER_TEST_SCHEMA_SQL } from "./testing-schema-compat";
 
 export type ConcurrentTestClient = {
   db: Db;
@@ -67,6 +68,7 @@ const DEFAULT_DEPENDENCIES: ConcurrentTestDependencies = {
   connect: (connectionString) => postgres(connectionString, { max: 1, prepare: false }),
   applyMigrations: async (client) => {
     await migrate(drizzle(client, { schema }), { migrationsFolder: MIGRATIONS_FOLDER });
+    await client.unsafe(ORGANIZER_TEST_SCHEMA_SQL);
   },
   removeTempDirectory: (databaseDir) => rm(databaseDir, { recursive: true, force: true }),
 };

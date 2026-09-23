@@ -16,6 +16,7 @@ import type {
   CreateMatchInput,
   CreateSquadMatchInput,
   AcceptSquadMatchInput,
+  DeclineSquadMatchInput,
   CreateModerationReportInput,
   ConvertSquadMatchInput,
   GuestTapInInput,
@@ -147,7 +148,7 @@ export interface MatchApi {
   /** Bounded, deduplicated choices shown before an opponent search begins. */
   suggestSquadOpponents(homeSquadId: string): Promise<SquadOpponentSuggestion[]>;
   acceptSquadMatch(matchId: string, input?: AcceptSquadMatchInput): Promise<MatchDetail>;
-  declineSquadMatch(matchId: string): Promise<MatchDetail>;
+  declineSquadMatch(matchId: string, input?: DeclineSquadMatchInput): Promise<MatchDetail>;
   convertSquadMatch(matchId: string, input: ConvertSquadMatchInput): Promise<MatchDetail>;
   setRsvp(matchId: string, input: RsvpInput): Promise<MatchDetail>;
   transferHost(matchId: string, input: TransferHostInput): Promise<MatchDetail>;
@@ -534,11 +535,20 @@ function recompute(
   const awayRole = currentAwaySquad?.memberIds.includes(currentUserId)
     ? mockSquadRole(currentAwaySquad, currentUserId)
     : undefined;
-  const controlsHome = match.hostId === currentUserId || homeRole === "owner" || homeRole === "manager";
+  const isOrganizer = match.organizerId === currentUserId;
+  const controlsHome = (match.organizerId == null && match.hostId === currentUserId) ||
+    homeRole === "owner" || homeRole === "manager";
   const controlsAway = awayRole === "owner" || awayRole === "manager";
   const organizerUserId = (match as MatchDetail & { organizerId?: string | null }).organizerId ?? null;
   const resultAuthority = { organizerUserId, resultReportedBy: reportedBy[match.id] ?? null };
   const responseStatus = match.opponentResponse?.status ?? null;
+  const homeResponseStatus = match.homeSquadResponse?.status ?? null;
+  const bothAccepted = match.organizerId == null
+    ? responseStatus === "accepted"
+    : responseStatus === "accepted" && homeResponseStatus === "accepted";
+  const canManageRoster = match.organizerId == null
+    ? controlsHome || (responseStatus === "accepted" && controlsAway)
+    : bothAccepted && (controlsHome || controlsAway);
   const result = mockResult(match, now);
   const maySeeContestedResult = match.hostId === currentUserId ||
     Boolean(homeSquad?.archivedAt === null && homeSquad.suspendedAt == null &&
@@ -573,6 +583,8 @@ function recompute(
       }
       : null,
     opponentResponse: match.opponentResponse ?? null,
+    organizerId: match.organizerId ?? null,
+    homeSquadResponse: match.homeSquadResponse ?? null,
     players: match.players.map((player) => {
       const profile = players.find((candidate) => candidate.id === player.userId);
       /**
@@ -622,10 +634,16 @@ function recompute(
     },
     viewer: {
       ...match.viewer,
-      canManageMatch: controlsHome || (responseStatus === "accepted" && controlsAway),
+      canManageMatch: isOrganizer || (match.organizerId == null &&
+        (controlsHome || (responseStatus === "accepted" && controlsAway))),
+      isOrganizer,
+      canRespondForHomeSquad:
+        match.organizerId != null && homeResponseStatus === "pending" &&
+        match.status !== "cancelled" && kickoff > now && controlsHome,
       canRespondForAwaySquad:
         responseStatus === "pending" && match.status !== "cancelled" && kickoff > now && controlsAway,
       canConvertToInSquad:
+        match.organizerId == null &&
         (responseStatus === "pending" || responseStatus === "declined") &&
         match.status !== "cancelled" && kickoff > now &&
         match.lockedAt === null && controlsHome,
@@ -647,7 +665,7 @@ function recompute(
         canChallengeMatchResult(resultAuthority, { controlsHome, controlsAway }) &&
         responseStatus === "accepted" && match.status !== "cancelled" &&
         activeResultSides && result?.status === "disputed" && challengeWindowOpen,
-      canEditLineup: controlsHome || (responseStatus === "accepted" && controlsAway),
+      canEditLineup: canManageRoster,
       isHost: match.hostId === currentUserId,
       rsvp: currentPlayer?.rsvp ?? null,
       canCheckIn:
@@ -817,6 +835,10 @@ export function createMockApi(
   }));
   const blockedByUsers = new Set(options.blockedByUserIds ?? []);
   const state = cloneState(seed);
+  const organizerSettings = new Map<string, {
+    home?: { minPlayers: number; sharesLineup: boolean };
+    away?: { minPlayers: number; sharesLineup: boolean };
+  }>();
   let idCounter = 0;
 
   function createId(): string {
@@ -870,7 +892,16 @@ export function createMockApi(
   }
 
   function visibleToCurrentUser(match: MatchDetail): boolean {
-    if (match.status === "draft") return match.hostId === state.currentUserId;
+    if (match.status === "draft") {
+      if (match.hostId === state.currentUserId) return true;
+      if (match.organizerId == null) return false;
+      return state.squads.some((squad) => {
+        if (squad.id !== match.squad.id && squad.id !== match.awaySquad?.id) return false;
+        if (!squad.memberIds.includes(state.currentUserId)) return false;
+        const role = mockSquadRole(squad, state.currentUserId);
+        return role === "owner" || role === "manager";
+      });
+    }
     if (match.hostId === state.currentUserId) return true;
     if (match.players.some((player) => player.userId === state.currentUserId)) return true;
     const homeVisible = state.squads.some((squad) =>
@@ -884,12 +915,13 @@ export function createMockApi(
   }
 
   function controlsMatch(match: MatchDetail): boolean {
-    if (match.hostId === state.currentUserId) return true;
+    if (match.organizerId === state.currentUserId) return true;
+    if (match.organizerId == null && match.hostId === state.currentUserId) return true;
     const home = state.squads.find((squad) => squad.id === match.squad.id);
     const homeRole = home?.memberIds.includes(state.currentUserId)
       ? mockSquadRole(home, state.currentUserId)
       : undefined;
-    if (homeRole === "owner" || homeRole === "manager") return true;
+    if (match.organizerId == null && (homeRole === "owner" || homeRole === "manager")) return true;
     if (match.opponentResponse?.status !== "accepted" || !match.awaySquad) return false;
     const away = state.squads.find((squad) => squad.id === match.awaySquad?.id);
     const awayRole = away?.memberIds.includes(state.currentUserId)
@@ -898,7 +930,20 @@ export function createMockApi(
     return awayRole === "owner" || awayRole === "manager";
   }
 
+  function controlsRoster(match: MatchDetail): boolean {
+    if (match.organizerId === state.currentUserId) return false;
+    if (match.organizerId == null) {
+      const controlsHome = controlledSideIds(match).includes(match.squad.id);
+      const controlsAway = match.awaySquad != null &&
+        controlledSideIds(match).includes(match.awaySquad.id);
+      return controlsHome || (match.opponentResponse?.status === "accepted" && controlsAway);
+    }
+    return match.homeSquadResponse?.status === "accepted" &&
+      match.opponentResponse?.status === "accepted" && controlledSideIds(match).length > 0;
+  }
+
   function canInitiateHostTransfer(match: MatchDetail): boolean {
+    if (match.organizerId != null) return false;
     if (match.hostId === state.currentUserId) return true;
     if (!match.awaySquad) return false; // Ordinary matches retain current-host-only transfer.
     const home = state.squads.find((squad) => squad.id === match.squad.id);
@@ -922,7 +967,8 @@ export function createMockApi(
       const role = squad.archivedAt === null && squad.suspendedAt == null && squad.memberIds.includes(state.currentUserId)
         ? mockSquadRole(squad, state.currentUserId)
         : undefined;
-      const controls = (squad.id === match.squad.id && match.hostId === state.currentUserId) ||
+      const controls = (match.organizerId == null && squad.id === match.squad.id &&
+        match.hostId === state.currentUserId) ||
         role === "owner" || role === "manager";
       return controls ? [squad.id] : [];
     });
@@ -1163,7 +1209,7 @@ export function createMockApi(
     } else if (sideSquadId !== undefined) {
       throw new ApiClientError("forbidden", "This match uses the legacy lineup editor");
     }
-    if (!controlsMatch(match)) {
+    if (!controlsRoster(match)) {
       throw new ApiClientError("forbidden", "Only a match controller can change the lineup");
     }
     if (match.status === "cancelled") {
@@ -1522,7 +1568,9 @@ export function createMockApi(
           (input.notes && containsObjectionableText(input.notes))) {
         throw new ApiClientError("validation_failed", "Match text contains language that is not allowed");
       }
-      if (!squadCreationFitsCapacity(input.homeMinPlayers, input.maxPlayers)) {
+      const asOrganizer = input.asOrganizer === true;
+      if (!asOrganizer && (input.homeMinPlayers === undefined ||
+          !squadCreationFitsCapacity(input.homeMinPlayers, input.maxPlayers))) {
         throw new ApiClientError("validation_failed", "Choose a home threshold that leaves capacity for the opponent");
       }
       const host = state.players.find((player) => player.id === state.currentUserId);
@@ -1530,10 +1578,14 @@ export function createMockApi(
       const home = state.squads.find((squad) => squad.id === input.homeSquadId);
       const away = state.squads.find((squad) => squad.id === input.awaySquadId);
       if (!host || !selectedVenue) throw new ApiClientError("validation_failed", "Unknown venue");
-      if (!home || home.archivedAt !== null || home.suspendedAt != null) {
+      if (!home || home.archivedAt !== null || home.suspendedAt != null ||
+          (asOrganizer && home.visibility !== "public")) {
         throw new ApiClientError("squad_not_found", "Home squad not found");
       }
-      if (!home.memberIds.includes(host.id)) {
+      if (asOrganizer && (home.memberIds.includes(host.id) || away?.memberIds.includes(host.id))) {
+        throw new ApiClientError("validation_failed", "An organiser cannot belong to either squad in this match");
+      }
+      if (!asOrganizer && !home.memberIds.includes(host.id)) {
         throw new ApiClientError("not_a_squad_member", "Join the home squad before calling this match");
       }
       if (
@@ -1547,28 +1599,30 @@ export function createMockApi(
       const match: MatchDetail = {
         id,
         slug: id.slice(0, 8),
-        status: "filling",
+        status: asOrganizer ? "draft" : "filling",
         squad: { id: home.id, name: home.name, timezone: home.timezone, crest: home.crest ?? null },
         awaySquad: { id: away.id, name: away.name, timezone: away.timezone, crest: away.crest ?? null },
-        squadMatchSettings: {
-          homeMinPlayers: input.homeMinPlayers, awayMinPlayers: null, homeConfirmed: 1, awayConfirmed: 0,
+        squadMatchSettings: asOrganizer ? null : {
+          homeMinPlayers: input.homeMinPlayers!, awayMinPlayers: null, homeConfirmed: 1, awayConfirmed: 0,
           homeSharesLineup: input.shareLineupWithOpponent ?? true, awaySharesLineup: true, revision: 0,
         },
+        organizerId: asOrganizer ? host.id : null,
+        homeSquadResponse: asOrganizer ? { status: "pending", respondedAt: null } : null,
         opponentResponse: { status: "pending", respondedAt: null },
         hostId: host.id,
         venue: selectedVenue,
         kickoffAt: input.kickoffAt,
         durationMin: input.durationMin,
-        minPlayers: input.homeMinPlayers,
+        minPlayers: input.homeMinPlayers ?? 2,
         maxPlayers: input.maxPlayers,
         lockedAt: null,
         teamMode: "none",
         title: input.title,
         notes: input.notes,
-        counts: { confirmed: 1, guestsPending: 0, expectedTurnout: null, checkedIn: 0 },
+        counts: { confirmed: asOrganizer ? 0 : 1, guestsPending: 0, expectedTurnout: null, checkedIn: 0 },
         ratingReceived: null,
         lineup: { revision: 0, generatedAt: null, updatedAt: null, generated: false, isStale: false, teamColours: { a: "green", b: "white" } },
-        players: [{
+        players: asOrganizer ? [] : [{
           id: createId(),
           squadId: home.id,
           userId: host.id,
@@ -1585,8 +1639,11 @@ export function createMockApi(
           badge: host.badge,
         }],
         roles: input.requiredRoles.map((kind) => ({ kind, isRequired: true, claimedBy: null })),
-        viewer: { isHost: true, rsvp: "in", canCheckIn: false, hasCheckedIn: false, canRate: false, hasRatedTeammates: false, attendance: "unknown", ratingsGiven: [] },
+        viewer: { isHost: true, isOrganizer: asOrganizer, canManageMatch: true,
+          rsvp: asOrganizer ? null : "in", canCheckIn: false, hasCheckedIn: false,
+          canRate: false, hasRatedTeammates: false, attendance: "unknown", ratingsGiven: [] },
       };
+      if (asOrganizer) organizerSettings.set(id, {});
       state.matches.push(match);
       return copy(updated(match));
     },
@@ -1678,59 +1735,133 @@ export function createMockApi(
     async acceptSquadMatch(matchId, input = {}) {
       const match = findMatch(matchId);
       assertMatchSquadsAvailable(match);
+      const home = state.squads.find((squad) => squad.id === match.squad.id);
       const away = match.awaySquad
         ? state.squads.find((squad) => squad.id === match.awaySquad?.id)
+        : undefined;
+      const homeRole = home?.memberIds.includes(state.currentUserId)
+        ? mockSquadRole(home, state.currentUserId)
         : undefined;
       const awayRole = away?.memberIds.includes(state.currentUserId)
         ? mockSquadRole(away, state.currentUserId)
         : undefined;
-      if (!away || (awayRole !== "owner" && awayRole !== "manager")) {
+      const eligibleSideIds = match.organizerId == null
+        ? (away && (awayRole === "owner" || awayRole === "manager") ? [away.id] : [])
+        : [
+            ...(home && (homeRole === "owner" || homeRole === "manager") ? [home.id] : []),
+            ...(away && (awayRole === "owner" || awayRole === "manager") ? [away.id] : []),
+          ];
+      if (input.actingSquadId !== undefined && !eligibleSideIds.includes(input.actingSquadId)) {
+        throw new ApiClientError("forbidden", "You cannot answer for that squad");
+      }
+      if (input.actingSquadId === undefined && eligibleSideIds.length > 1) {
+        throw new ApiClientError("validation_failed", "Choose which squad is answering");
+      }
+      const respondingSquadId = input.actingSquadId ?? eligibleSideIds[0];
+      if (!away || !respondingSquadId) {
         throw new ApiClientError("forbidden", "A squad owner or manager must do that");
       }
-      if (match.opponentResponse?.status !== "pending") {
+      const isHome = respondingSquadId === home?.id;
+      const response = isHome ? match.homeSquadResponse : match.opponentResponse;
+      if (response?.status !== "pending") {
         throw new ApiClientError("validation_failed", "This invitation already has a response");
       }
       if (match.status === "cancelled" || new Date(match.kickoffAt) <= state.now) {
         throw new ApiClientError("rsvp_closed", "This invitation is closed");
       }
-      if (match.squadMatchSettings) {
-        const home = match.squadMatchSettings.homeMinPlayers;
-        if (!squadAcceptanceFitsCapacity(home, input.awayMinPlayers ?? NaN, match.maxPlayers)) {
+      if (match.organizerId != null) {
+        const settings = organizerSettings.get(match.id) ?? {};
+        const minPlayers = input.minPlayers;
+        const other = isHome ? settings.away : settings.home;
+        if (minPlayers === undefined || (other && !squadAcceptanceFitsCapacity(
+          isHome ? minPlayers : other.minPlayers,
+          isHome ? other.minPlayers : minPlayers,
+          match.maxPlayers,
+        ))) {
+          throw new ApiClientError("validation_failed", "Choose how many your squad needs before accepting, within the total capacity");
+        }
+        settings[isHome ? "home" : "away"] = {
+          minPlayers,
+          sharesLineup: input.shareLineupWithOpponent ?? true,
+        };
+        organizerSettings.set(match.id, settings);
+        if (isHome) match.homeSquadResponse = { status: "accepted", respondedAt: state.now.toISOString() };
+        else match.opponentResponse = { status: "accepted", respondedAt: state.now.toISOString() };
+        if (settings.home && settings.away) {
+          match.squadMatchSettings = {
+            homeMinPlayers: settings.home.minPlayers,
+            awayMinPlayers: settings.away.minPlayers,
+            homeConfirmed: 0, awayConfirmed: 0,
+            homeSharesLineup: settings.home.sharesLineup,
+            awaySharesLineup: settings.away.sharesLineup,
+            revision: 0,
+          };
+          match.minPlayers = settings.home.minPlayers + settings.away.minPlayers;
+          match.status = "filling";
+        }
+      } else if (match.squadMatchSettings) {
+        const homeMinimum = match.squadMatchSettings.homeMinPlayers;
+        if (!squadAcceptanceFitsCapacity(homeMinimum, input.awayMinPlayers ?? NaN, match.maxPlayers)) {
           throw new ApiClientError("validation_failed", "Choose how many your squad needs before accepting, within the total capacity");
         }
         match.squadMatchSettings.awayMinPlayers = input.awayMinPlayers ?? null;
         match.squadMatchSettings.awaySharesLineup = input.shareLineupWithOpponent ?? true;
-        match.minPlayers = home + (input.awayMinPlayers ?? 0);
+        match.minPlayers = homeMinimum + (input.awayMinPlayers ?? 0);
+        match.opponentResponse = { status: "accepted", respondedAt: state.now.toISOString() };
+      } else {
+        match.opponentResponse = { status: "accepted", respondedAt: state.now.toISOString() };
       }
-      match.opponentResponse = { status: "accepted", respondedAt: state.now.toISOString() };
       return copy(updated(match));
     },
 
-    async declineSquadMatch(matchId) {
+    async declineSquadMatch(matchId, input = {}) {
       const match = findMatch(matchId);
       assertMatchSquadsAvailable(match);
+      const home = state.squads.find((squad) => squad.id === match.squad.id);
       const away = match.awaySquad
         ? state.squads.find((squad) => squad.id === match.awaySquad?.id)
+        : undefined;
+      const homeRole = home?.memberIds.includes(state.currentUserId)
+        ? mockSquadRole(home, state.currentUserId)
         : undefined;
       const awayRole = away?.memberIds.includes(state.currentUserId)
         ? mockSquadRole(away, state.currentUserId)
         : undefined;
-      if (!away || (awayRole !== "owner" && awayRole !== "manager")) {
+      const eligibleSideIds = match.organizerId == null
+        ? (away && (awayRole === "owner" || awayRole === "manager") ? [away.id] : [])
+        : [
+            ...(home && (homeRole === "owner" || homeRole === "manager") ? [home.id] : []),
+            ...(away && (awayRole === "owner" || awayRole === "manager") ? [away.id] : []),
+          ];
+      if (input.actingSquadId !== undefined && !eligibleSideIds.includes(input.actingSquadId)) {
+        throw new ApiClientError("forbidden", "You cannot answer for that squad");
+      }
+      if (input.actingSquadId === undefined && eligibleSideIds.length > 1) {
+        throw new ApiClientError("validation_failed", "Choose which squad is answering");
+      }
+      const respondingSquadId = input.actingSquadId ?? eligibleSideIds[0];
+      if (!away || !respondingSquadId) {
         throw new ApiClientError("forbidden", "A squad owner or manager must do that");
       }
-      if (match.opponentResponse?.status !== "pending") {
+      const isHome = respondingSquadId === home?.id;
+      if ((isHome ? match.homeSquadResponse : match.opponentResponse)?.status !== "pending") {
         throw new ApiClientError("validation_failed", "This invitation already has a response");
       }
       if (match.status === "cancelled" || new Date(match.kickoffAt) <= state.now) {
         throw new ApiClientError("rsvp_closed", "This invitation is closed");
       }
-      match.opponentResponse = { status: "declined", respondedAt: state.now.toISOString() };
+      if (isHome) match.homeSquadResponse = { status: "declined", respondedAt: state.now.toISOString() };
+      else match.opponentResponse = { status: "declined", respondedAt: state.now.toISOString() };
+      if (match.organizerId != null) match.status = "cancelled";
       return copy(updated(match));
     },
 
     async convertSquadMatch(matchId, input) {
       const match = findMatch(matchId);
       assertMatchSquadsAvailable(match);
+      if (match.organizerId != null) {
+        throw new ApiClientError("forbidden", "An organiser fixture cannot become an in-squad ball");
+      }
       const home = state.squads.find((squad) => squad.id === match.squad.id);
       const role = home?.memberIds.includes(state.currentUserId)
         ? mockSquadRole(home, state.currentUserId)
@@ -1923,6 +2054,9 @@ export function createMockApi(
      */
     async setRsvp(matchId, input) {
       const match = findMatch(matchId);
+      if (match.organizerId === state.currentUserId) {
+        throw new ApiClientError("forbidden", "The organiser cannot join the match roster");
+      }
       if (match.status === "cancelled") {
         throw new ApiClientError("match_cancelled", "This match was cancelled");
       }
@@ -2174,7 +2308,8 @@ export function createMockApi(
       const awayRole = away?.memberIds.includes(state.currentUserId)
         ? mockSquadRole(away, state.currentUserId)
         : undefined;
-      const controlsHome = match.hostId === state.currentUserId ||
+      const isOrganizer = match.organizerId === state.currentUserId;
+      const controlsHome = match.organizerId == null && match.hostId === state.currentUserId ||
         homeRole === "owner" || homeRole === "manager";
       const controlsAway = match.opponentResponse?.status === "accepted" &&
         (awayRole === "owner" || awayRole === "manager");
@@ -2182,7 +2317,8 @@ export function createMockApi(
         ...(controlsHome ? [match.squad.id] : []),
         ...(controlsAway && match.awaySquad ? [match.awaySquad.id] : []),
       ];
-      if (input.actingSquadId !== undefined && !controlledSideIds.includes(input.actingSquadId)) {
+      if (input.actingSquadId !== undefined &&
+          (isOrganizer || !controlledSideIds.includes(input.actingSquadId))) {
         throw new ApiClientError("forbidden", "You cannot cancel for that squad");
       }
       if (input.actingSquadId === undefined && controlledSideIds.length > 1) {
@@ -2200,7 +2336,7 @@ export function createMockApi(
        * catalogued instance is `decideRsvp` allowing an RSVP while `live` where the mock
        * refused it, the same disagreement pointing the other way.
        */
-      if (match.status === "draft") {
+      if (match.status === "draft" && !isOrganizer) {
         throw new ApiClientError("rsvp_closed", "Discard unpublished drafts instead of cancelling them");
       }
       if (match.status === "live" || match.status === "completed" || match.status === "settled") {
@@ -2383,7 +2519,7 @@ export function createMockApi(
         input.squadId,
         match.awaySquad ? controlledSideIds(match) : [],
       );
-      if (match.awaySquad ? !controlsMatch(match) : match.hostId !== state.currentUserId) {
+      if (match.awaySquad ? !controlsRoster(match) : match.hostId !== state.currentUserId) {
         throw new ApiClientError("forbidden", "Only a match controller can add a player");
       }
       if (match.status === "cancelled") {
