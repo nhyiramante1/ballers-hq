@@ -263,6 +263,20 @@ describe('what the lineup editor hands its own controls', () => {
    * still reach the server or saving would silently wipe the other squad.
    */
   /**
+   * **The bench — owner, 2026-09-22.** Nine confirmed players in a seven-a-side. The editor used to
+   * hide the team sheets until every one of them held a slot and disabled Save until then, so the
+   * arrangement the manager actually wanted could not be filed.
+   */
+  it('keeps Save available with players left on the bench, and names the bench', () => {
+    const markup = renderEditorWith(squadMatch(), 'h1', assignments.filter((row) => row.playerId !== 'h5'));
+
+    expect(saveControl().disabled).toBe(false);
+    expect(markup).toContain('Bench');
+    // The bench is named even when nobody is on it, so a manager can find it mid-match.
+    expect(renderEditorWith(squadMatch(), 'h1', assignments)).toContain('Everyone confirmed is on the pitch');
+  });
+
+  /**
    * Owner, 2026-09-21: moves in the demo's Riverside v Knollcrest editor "don't seem to save". A
    * squad match with per-side settings saves the viewer's side through the side endpoint; the
    * whole-match save demands the other squad's players, which a private opponent never sends.

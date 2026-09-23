@@ -313,6 +313,7 @@ export type LineupEditorState = {
 export function lineupEditorState(input: {
   editable: readonly ('a' | 'b')[];
   assignments: LineupAssignment[] | null;
+  /** Whether every confirmed player holds a slot. A bench means this may be false and still save. */
   complete: boolean;
   balanced: boolean;
   angled: boolean;
@@ -328,8 +329,16 @@ export function lineupEditorState(input: {
     editable: input.editable,
     shownPlayers: shown.map((assignment) => assignment.playerId),
     submittedPlayers: assignments.map((assignment) => assignment.playerId),
-    /** Balance is an ordinary-match rule; a squad brings who it brings. */
-    saveReady: input.complete && (input.editable.length > 1 ? input.balanced : true),
+    /**
+     * **A lineup may leave players on the bench — owner, 2026-09-22.** Save used to require every
+     * confirmed player to hold a slot, which is exactly the rule that made nine players in a
+     * seven-a-side unsaveable. What Save still requires is a team: at least one player placed on
+     * the editable side, because an empty pitch is not a lineup anybody meant to file.
+     *
+     * Balance remains an ordinary-match rule — a squad brings who it brings — and it compares the
+     * players who are *on*, not the bench.
+     */
+    saveReady: shown.length > 0 && (input.editable.length > 1 ? input.balanced : true),
     dropPoint: slot === null
       ? null
       : input.project(slot, slot.target.team, input.angled),
