@@ -232,8 +232,8 @@ export function createHttpMatchApi({
       ),
     acceptSquadMatch: (matchId, input = {}) =>
       post(routes.acceptSquadMatch(encodeURIComponent(matchId)), input, matchDetailSchema),
-    declineSquadMatch: (matchId) =>
-      post(routes.declineSquadMatch(encodeURIComponent(matchId)), {}, matchDetailSchema),
+    declineSquadMatch: (matchId, input = {}) =>
+      post(routes.declineSquadMatch(encodeURIComponent(matchId)), input, matchDetailSchema),
     convertSquadMatch: (matchId, input: ConvertSquadMatchInput) =>
       post(routes.convertSquadMatch(encodeURIComponent(matchId)), input, matchDetailSchema),
     reportMatchResult: (matchId, input) =>

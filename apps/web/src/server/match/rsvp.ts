@@ -74,7 +74,10 @@ export async function setRsvp(
     const now = args.transferCurrentHost ? args.now ?? new Date() : requestedAt;
     const [match] = await tx.select({
       hostId: matches.hostId,
+      organizerUserId: matches.organizerUserId,
       squadId: matches.squadId,
+      homeSquadAcceptedAt: matches.homeSquadAcceptedAt,
+      homeSquadDeclinedAt: matches.homeSquadDeclinedAt,
       awaySquadId: matches.awaySquadId,
       awaySquadAcceptedAt: matches.awaySquadAcceptedAt,
       awaySquadDeclinedAt: matches.awaySquadDeclinedAt,
@@ -84,6 +87,9 @@ export async function setRsvp(
     }).from(matches)
       .where(eq(matches.id, args.matchId));
     if (!match) throw new ApiError("not_found", "Match not found");
+    if (match.organizerUserId === args.userId || match.organizerUserId === match.hostId && args.transferCurrentHost) {
+      throw new ApiError("forbidden", "The organiser cannot join the match roster");
+    }
     if (args.transferCurrentHost) {
       if (args.requested !== "out") {
         throw new ApiError("validation_failed", "Host transfer requires withdrawing the current host");
@@ -107,7 +113,7 @@ export async function setRsvp(
         (countsAsConfirmed(existing) || !rsvpCountsAsConfirmed(args.requested))
         ? [existing.squadId]
         : await activeMembershipSquadIds(tx, subjectUserId, match);
-      if (match.hostId === subjectUserId && !membershipSquadIds.includes(match.squadId)) {
+      if (match.organizerUserId === null && match.hostId === subjectUserId && !membershipSquadIds.includes(match.squadId)) {
         membershipSquadIds.push(match.squadId);
       }
       rosterSquadId = resolveRosterSideOrThrow({

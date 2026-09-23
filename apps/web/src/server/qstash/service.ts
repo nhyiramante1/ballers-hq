@@ -282,40 +282,41 @@ export async function cancelMatch(db: Db, client: QStashClient | null, args: {
     if (!authority.canManageMatch) {
       throw new ApiError("forbidden", "Only a match controller can cancel this match");
     }
-    if (match.cancelledAt) return null;
+    if (match.cancelledAt) return undefined;
     const controlledSideIds = [
       ...(authority.controlsHome ? [match.squadId] : []),
       ...(authority.controlsAway && match.awaySquadAcceptedAt !== null && match.awaySquadId
         ? [match.awaySquadId]
         : []),
     ];
-    if (args.actingSquadId !== undefined && !controlledSideIds.includes(args.actingSquadId)) {
+    if (args.actingSquadId !== undefined &&
+      (!controlledSideIds.includes(args.actingSquadId) || authority.isOrganizer)) {
       throw new ApiError("forbidden", "You cannot cancel for that squad");
     }
     if (args.actingSquadId === undefined && controlledSideIds.length > 1) {
       throw new ApiError("validation_failed", "Choose which squad is withdrawing");
     }
     const representedSquadId = args.actingSquadId ?? controlledSideIds[0];
-    if (!representedSquadId) {
+    if (!representedSquadId && !authority.isOrganizer) {
       throw new ApiError("forbidden", "Only a match controller can cancel this match");
     }
     const status = deriveStatus(loaded.facts, loaded.players, loaded.roles, now);
-    assertCancellationAllowed(status);
+    if (!(authority.isOrganizer && status === "draft")) assertCancellationAllowed(status);
     await tx.update(matches).set({ status: "cancelled", cancelledAt: now, updatedAt: now })
       .where(eq(matches.id, args.matchId));
     await recordEvent(tx, {
       kind: "match.cancelled",
       matchId: args.matchId,
       userId: args.hostId,
-      payload: { actingSquadId: representedSquadId },
+      payload: { actingSquadId: representedSquadId ?? null },
     });
     return representedSquadId;
   });
   // The cancellation is committed. Cleanup is best effort from this point: reporting a 500
   // would invite the host to retry a match that is already off.
   await cancelScheduledMatchReminders(db, client, args.matchId).catch(() => undefined);
-  if (actingSquadId) {
-    await notifyMatchCancelled(db, bestEffortApnsSender(), args.matchId, actingSquadId);
+  if (actingSquadId !== undefined) {
+    await notifyMatchCancelled(db, bestEffortApnsSender(), args.matchId, actingSquadId ?? undefined);
   }
 }
 

@@ -1,0 +1,83 @@
+Status: submitted
+
+# Organiser slice 1 — seat and dual-squad acceptance
+
+The board labels this slice `Sol · high`, but the active-assignment protocol requires every seat to
+work at Sol medium and explicitly forbids raising reasoning. This implementation and evidence were
+therefore completed at medium; the independent reviewer supplies the later High pass.
+
+## Delivered
+
+- Added the neutral fixture seat to the source schema as nullable `matches.organizer_user_id`.
+- Added `matches.home_squad_accepted_at` and `matches.home_squad_declined_at`, including the same
+  mutual-exclusion check as the away response and a home-side settings/acceptance twin.
+- Kept existing squad matches backward compatible: no organiser still means the creator/home side
+  is implicitly accepted, the away side alone answers, and current Build 19 request bodies remain
+  valid.
+- Added organiser creation through the additive `asOrganizer` contract flag. The caller must belong
+  to neither squad, both squads must be public and active, creation writes no `match_players` row,
+  and both squads' controllers receive the invitation.
+- Generalised acceptance and decline around the responding squad. An organiser fixture remains
+  `draft` after its first acceptance, becomes `filling` and records publication on the second, and
+  is cancelled when either side declines. A controller of both squads must name `actingSquadId`.
+- Reworked `loadSquadMatchAuthority` around the organiser, home membership and away membership.
+  Fixture authority and roster authority are separate: the organiser may edit details or cancel,
+  but never inherits a side, roster or lineup capability.
+- Kept server and mock behaviour aligned, including draft visibility for both invited controllers,
+  side-neutral responses, organiser cancellation, and the legacy path.
+
+## Host-is-not-a-player audit
+
+- Creation: no organiser RSVP row or `rsvp.in` event.
+- RSVP and host transfer: organiser RSVP is explicitly refused; organiser fixtures cannot use the
+  player-host transfer path, so `passHost` is never asked to replace a neutral fixture owner.
+- Check-in: it still requires a confirmed roster row, which an organiser does not have.
+- At-risk and lock: both continue to count only confirmed `match_players`; the organiser contributes
+  zero and the match cannot leave `draft` until both squads accept.
+- No-show adjudication: it evaluates roster rows only, so the organiser is neither adjudicated nor
+  counted.
+- Player/guest management: organiser fixture authority is not roster authority; add-player, guest
+  approval/rejection and lineup writes remain side-owned. An identityless public guest cannot be
+  correlated to an account, but the organiser account itself has no path onto the roster.
+
+## Migration handoff
+
+No migration or snapshot was written, as assigned. The merge seat must generate one additive
+migration containing:
+
+- `organizer_user_id uuid references users(id)`
+- `home_squad_accepted_at timestamptz`
+- `home_squad_declined_at timestamptz`
+- the home accept/decline exclusivity check
+- the organiser-aware per-side settings-shape constraint represented in `packages/db/src/schema.ts`
+
+Until that generated migration lands, `packages/db/src/testing.ts` has a clearly marked test-only
+bootstrap for these three columns and constraints so this branch can run database evidence. The
+merge seat should remove that bootstrap in the same commit that adds the generated migration.
+
+## Evidence
+
+- Focused shared/mock contract: 2 files, 52 tests passed.
+- Focused organiser creation/authority database suite: 1 file, 33 tests passed.
+- Wider roster, RSVP, guest, check-in, lineup and mock/server parity sweep: 7 files, 194 passed; the
+  sole first-run failure was the new organiser add-player assertion exposing two reduced match
+  selects that omitted `organizer_user_id`. Both selects were corrected and the focused regression
+  now passes.
+- Home chair: can view and answer only the home invitation, cannot edit fixture details or cancel
+  for an organiser, and gains only home-side roster/lineup authority after both accept.
+- Away chair: can view and answer only the away invitation and gains only away-side roster/lineup
+  authority after both accept.
+- Organiser chair: can view/edit/cancel the fixture, cannot answer for either squad, RSVP, add a
+  player, edit a lineup, or enter the host-transfer path.
+
+## Final gate
+
+- `pnpm typecheck`: passed all four workspace projects.
+- `pnpm test:release`: exact collection parity at 256 files; 256/256 files and 2,838/2,838 tests
+  passed in 245.39 seconds.
+
+The first release attempt proved that the dedicated real-Postgres concurrency harness did not use
+the PGlite harness's branch-only schema compatibility: 255 files passed and the five cases in that
+one file failed before their assertions on missing `organizer_user_id`. The compatibility SQL was
+centralized for both disposable harnesses, that file passed 8/8 alone, and the final complete gate
+above passed. No product assertion failed in either run.
