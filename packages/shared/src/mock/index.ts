@@ -95,7 +95,7 @@ import { LEGACY_SQUAD_HANDLE, normalizeSquadHandle, resolveSquadLineupContext,
   projectSquadMatchDetail, mergeAutomaticSquadAssignments, squadThresholdsSatisfied,
   squadCreationFitsCapacity, squadAcceptanceFitsCapacity, rankSquadOpponentSuggestions, type SquadOpponentHistory } from "../squad";
 import { resolveSquadTimeZone } from "../time";
-import { assignLineupSide, balanceLineup, lineupRosterIsStale } from "../lineup";
+import { fillLineupFormation, lineupRosterIsStale } from "../lineup";
 import { footballDisplayName } from "../player-name";
 import { squadHeadToHead, squadResultRecord, type SquadResultRow } from "../squad-results";
 import {
@@ -1075,21 +1075,20 @@ export function createMockApi(
         playerId: row.id,
         rating: profile?.rating ?? null,
         positions: profile?.positions ?? [],
+        confirmedAt: row.rsvpAt,
       };
     });
-    if (!match.awaySquad) return match.opponentName == null
-      ? balanceLineup(candidates)
-      : assignLineupSide(candidates, "a");
     if (eligible.some((player) =>
-      player.squadId !== match.squad.id && player.squadId !== match.awaySquad?.id)) {
+      match.awaySquad && player.squadId !== match.squad.id && player.squadId !== match.awaySquad.id)) {
       throw new ApiClientError("lineup_conflict", "A squad roster player has no valid persisted side");
     }
-    return [
-      ...assignLineupSide(candidates.filter((row) =>
-        eligible.find((player) => player.id === row.playerId)?.squadId === match.squad.id), "a"),
-      ...assignLineupSide(candidates.filter((row) =>
-        eligible.find((player) => player.id === row.playerId)?.squadId === match.awaySquad?.id), "b"),
-    ].sort((left, right) => left.playerId.localeCompare(right.playerId));
+    const fixedTeams = match.awaySquad || match.opponentName != null
+      ? new Map(eligible.map((player) => [player.id,
+          player.squadId === match.awaySquad?.id ? "b" as const : "a" as const]))
+      : null;
+    const formation = match.lineup.generatedAt === null ? null : match.players.flatMap((player) =>
+      player.team && player.lineupSlot ? [{ playerId: player.id, team: player.team, slot: player.lineupSlot }] : []);
+    return fillLineupFormation(candidates, formation, fixedTeams);
   }
 
   function findVisibleMatch(matchId: string): MatchDetail {
@@ -1168,14 +1167,13 @@ export function createMockApi(
 
   function validateCompleteLineup(match: MatchDetail, input: SaveLineupInput): void {
     const eligible = eligibleLineupPlayers(match);
-    const eligibleIds = [...eligible].map((player) => player.id).sort();
-    const assignedIds = input.assignments.map((assignment) => assignment.playerId).sort();
-    if (eligibleIds.length !== assignedIds.length || eligibleIds.some((id, index) => id !== assignedIds[index])) {
-      throw new ApiClientError("lineup_conflict", "The roster changed. Refresh before saving the lineup");
-    }
+    const eligibleIds = new Set(eligible.map((player) => player.id));
     const playerIds = new Set<string>();
     const slotIds = new Set<string>();
     for (const assignment of input.assignments) {
+      if (!eligibleIds.has(assignment.playerId)) {
+        throw new ApiClientError("lineup_conflict", "Only confirmed roster players may hold a lineup slot");
+      }
       if (playerIds.has(assignment.playerId)) {
         throw new ApiClientError("validation_failed", "A player may appear only once");
       }

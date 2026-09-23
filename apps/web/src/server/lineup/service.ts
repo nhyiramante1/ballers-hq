@@ -3,7 +3,7 @@ import { events, matchPlayers, matches, profiles, type Db } from "@campus-ball/d
 import type { GenerateLineupInput, LineupAssignment, SaveLineupInput, GenerateSideLineupInput, SaveSideLineupInput, UpdateSideSharingInput } from "@campus-ball/shared";
 import { mergeAutomaticSquadAssignments } from "@campus-ball/shared/squad";
 import { lineupContext } from "./context";
-import { assignLineupSide, balanceLineup, lineupRosterIsStale } from "@campus-ball/shared/lineup";
+import { fillLineupFormation, lineupRosterIsStale } from "@campus-ball/shared/lineup";
 import { countsAsConfirmed, isPastScheduledEnd } from "@campus-ball/shared/match-rules";
 
 import { ApiError } from "../errors";
@@ -51,15 +51,13 @@ function assertCompleteAssignments(
   assignments: readonly LineupAssignment[],
   fixedTeams: ReadonlyMap<string, "a" | "b"> | null = null,
 ): void {
-  const expected = [...eligiblePlayerIds].sort();
-  const received = assignments.map((assignment) => assignment.playerId).sort();
-  if (expected.length !== received.length || expected.some((id, index) => id !== received[index])) {
-    throw new ApiError("lineup_conflict", "The roster changed. Refresh before saving the lineup");
-  }
-
+  const eligible = new Set(eligiblePlayerIds);
   const players = new Set<string>();
   const slots = new Set<string>();
   for (const assignment of assignments) {
+    if (!eligible.has(assignment.playerId)) {
+      throw new ApiError("lineup_conflict", "Only confirmed roster players may hold a lineup slot");
+    }
     if (players.has(assignment.playerId)) {
       throw new ApiError("validation_failed", "A player may appear only once");
     }
@@ -126,7 +124,7 @@ function fixedSquadTeams(
   return teams;
 }
 
-function generatedAssignments(match: MatchRow, eligible: RosterRows): {
+function generatedAssignments(match: MatchRow, eligible: RosterRows, formationRows: RosterRows): {
   assignments: LineupAssignment[];
   fixedTeams: Map<string, "a" | "b"> | null;
 } {
@@ -134,13 +132,16 @@ function generatedAssignments(match: MatchRow, eligible: RosterRows): {
     playerId: row.player.id,
     rating: row.profile?.rating ?? null,
     positions: row.profile?.positions ?? [],
+    confirmedAt: row.player.rsvpAt.toISOString(),
   }));
   const fixedTeams = fixedSquadTeams(match, eligible);
-  if (fixedTeams === null) return { assignments: balanceLineup(candidates), fixedTeams };
-  const assignments = [
-    ...assignLineupSide(candidates.filter((row) => fixedTeams.get(row.playerId) === "a"), "a"),
-    ...assignLineupSide(candidates.filter((row) => fixedTeams.get(row.playerId) === "b"), "b"),
-  ].sort((left, right) => left.playerId.localeCompare(right.playerId));
+  const formation = match.lineupGeneratedAt === null ? null : formationRows.flatMap(({ player }) =>
+    player.team && player.lineupPosition && player.lineupOrdinal !== null ? [{
+      playerId: player.id,
+      team: player.team,
+      slot: { position: player.lineupPosition, ordinal: player.lineupOrdinal },
+    }] : []);
+  const assignments = fillLineupFormation(candidates, formation, fixedTeams);
   return { assignments, fixedTeams };
 }
 
@@ -244,7 +245,7 @@ export async function generateAutomaticLineupOnLock(
 
   const rows = await roster(tx, match.id);
   const eligible = rows.filter((row) => countsAsConfirmed(row.player));
-  const { assignments, fixedTeams } = generatedAssignments(match, eligible);
+  const { assignments, fixedTeams } = generatedAssignments(match, eligible, rows);
   assertCompleteAssignments(eligible.map((row) => row.player.id), assignments, fixedTeams);
   return storeAssignments(tx, match, automaticAssignments(match, eligible, assignments, fixedTeams, true), now, true);
 }
@@ -304,7 +305,7 @@ export async function refreshProvisionalAutomaticLineup(
       : []);
   if (!lineupRosterIsStale(eligible.filter(automaticallyOwned).map((row) => row.player.id), assignedIds)) return null;
 
-  const { assignments, fixedTeams } = generatedAssignments(match, eligible);
+  const { assignments, fixedTeams } = generatedAssignments(match, eligible, rows);
   assertCompleteAssignments(eligible.map((row) => row.player.id), assignments, fixedTeams);
   return storeAssignments(tx, match, automaticAssignments(match, eligible, assignments, fixedTeams), now, true,
     undefined, undefined, true);
@@ -339,7 +340,7 @@ export async function generateLineup(
       ? allRows
       : allRows.filter((row) => row.player.squadId === sideSquadId);
     const eligible = rows.filter((row) => countsAsConfirmed(row.player));
-    const { assignments, fixedTeams } = generatedAssignments(match, eligible);
+    const { assignments, fixedTeams } = generatedAssignments(match, eligible, rows);
     assertCompleteAssignments(eligible.map((row) => row.player.id), assignments, fixedTeams);
     const firstRelease = match.lineupGeneratedAt === null;
     const userIds = lineupNotificationUserIds(rows, assignments, args.hostId, firstRelease);
@@ -429,7 +430,7 @@ async function writeSideLineup(db: Db, args: {
     }
     const rows = (await roster(tx, match.id)).filter(row => row.player.squadId === side);
     const eligible = rows.filter(row => countsAsConfirmed(row.player));
-    const calculated = generatedAssignments(match, eligible);
+    const calculated = generatedAssignments(match, eligible, rows);
     const assignments = "assignments" in args.input ? args.input.assignments : calculated.assignments;
     assertCompleteAssignments(eligible.map(row => row.player.id), assignments, calculated.fixedTeams);
     const revision = await storeAssignments(tx, match, assignments, now, generated, undefined, side);
