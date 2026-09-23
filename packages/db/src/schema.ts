@@ -745,6 +745,29 @@ export const moderationReports = pgTable(
   ],
 );
 
+/** Product feedback and bug reports. The opaque key exists only to enforce submission pacing. */
+export const feedbackSubmissions = pgTable(
+  "feedback_submissions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    authorId: uuid("author_id").references(() => users.id, { onDelete: "set null" }),
+    text: text("text").notNull(),
+    appVersion: text("app_version").notNull(),
+    platform: text("platform").$type<"ios" | "android" | "web">().notNull(),
+    /** HMAC of the account id or proxy-provided client IP; never the raw address. */
+    rateLimitKey: text("rate_limit_key").notNull(),
+    /** Twenty-minute UTC bucket. The unique index makes concurrent pacing atomic. */
+    rateLimitBucket: timestamp("rate_limit_bucket", { withTimezone: true }).notNull(),
+    createdAt,
+  },
+  (t) => [
+    index("feedback_submissions_created_idx").on(t.createdAt),
+    index("feedback_submissions_author_idx").on(t.authorId, t.createdAt),
+    uniqueIndex("feedback_submissions_rate_bucket_idx").on(t.rateLimitKey, t.rateLimitBucket),
+    check("feedback_submissions_platform_valid", sql`${t.platform} in ('ios', 'android', 'web')`),
+  ],
+);
+
 /** Directional user blocks. Reads treat either direction as closed for direct interaction. */
 export const userBlocks = pgTable(
   "user_blocks",

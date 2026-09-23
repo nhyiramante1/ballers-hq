@@ -21,6 +21,7 @@ export default function PrivacyPage() {
           <li><strong>Squads and matches:</strong> squad membership and invitations; match venue, time, notes and team settings; RSVPs, lineups, roles, check-ins, attendance, ratings, and vouches.</li>
           <li><strong>Guest information:</strong> a guest name and, when supplied, Snapchat handle, shirt number, and preferred position. A host must approve a public guest before they count as confirmed.</li>
           <li><strong>Safety information:</strong> reports, their category and details, a snapshot of the reported name, blocks, review status, and moderation actions.</li>
+          <li><strong>Feedback:</strong> feedback or bug-report text, app version, platform, submission time, and your account when you are signed in.</li>
         </ul>
       </PolicySection>
 
@@ -40,7 +41,8 @@ export default function PrivacyPage() {
           and standard hosting logs may record request time, route, device/browser information,
           errors, and network address. If you enable notifications, the service stores the native
           device push token, platform, and last-seen time. The app does not include advertising or
-          behavioral analytics SDKs.
+          behavioral analytics SDKs. Feedback pacing stores a keyed one-way token derived from your
+          account or request address; the feedback record does not retain the raw address.
         </p>
       </PolicySection>
 
@@ -67,6 +69,7 @@ export default function PrivacyPage() {
           <li>Show truthful turnout and reliability information to the people organising a match.</li>
           <li>Send match notifications when enabled.</li>
           <li>Prevent abuse, investigate reports, enforce blocks, and suspend harmful accounts or squads.</li>
+          <li>Review feedback, reproduce reported bugs, and improve the product.</li>
           <li>Diagnose failures, protect the service, and meet legal obligations.</li>
         </ul>
         <p>Calvin Ballers does not sell personal information.</p>
@@ -90,7 +93,8 @@ export default function PrivacyPage() {
         <p>
           Active account and match information is kept while the account and service operate.
           There is not currently a fixed automatic deletion schedule for match, safety, or audit
-          records. Moderation reports may be retained to document abuse and enforcement.
+          records. Moderation reports may be retained to document abuse and enforcement. Product
+          feedback may be retained while it remains useful for support and product history.
         </p>
         <p>
           You can delete your account inside <strong>Profile → Account → Delete account</strong>.
