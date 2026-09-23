@@ -51,19 +51,21 @@ a nullable match `title` column (migration numbered at merge) and adding `expo-u
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **build 19 compatibility audit of the whole matchday line. `Sol · high`.**
-- **Done:** matchday guests (merged), bench-rule review (finished by Claude OG when you ran out; your fix is in as
-  written — it was the right find).
-- **Base `feature/matchday`** @ `7d8aaea`. Branch `codex-new/build-19-compat`. Evidence doc required.
-- **Why now:** the owner releases build 19 as soon as Apple approves, so from that moment 19 is the installed app and
-  the server must keep working for it until people update. Your own finding — a whole-roster save refused once the
-  other side had anyone benched — is the first of this class, not the last.
-- **The audit:** enumerate what a build 19 client actually sends and expects (it has the side-owned lineup endpoints
-  and the current contract, but none of tonight's behaviour), then check each merged change against it: the bench
-  rule and its save validation, number-only guests in every projection 19 reads, the in-play push, staleness, and
-  generation. Where 19 would break or read something it cannot parse, **fix it and add the regression**; where it is
-  safe, say why in one line so the next person need not rediscover it.
-- Reviewer: Codex Third after slice 1.
+### Codex New — **review organiser slice 1. `Sol · high`. One round.**
+- **Blocked and parked:** the build 19 matchday audit (`codex-new/build-19-compat` @ `8d90f02`) asks the owner
+  whether the server may create a bench while build 19 is installed. **Do not resume it until the owner answers** —
+  the audit is right that no server-only discriminator exists.
+- Source `codex-third/organiser-seat` @ `d9d18fd`, base `feature/matchday`. Evidence:
+  `docs/product/ORGANISER_SEAT_SLICE_1_EVIDENCE.md`. Branch `codex-new/review-organiser-seat`.
+- What to weigh hardest: **the organiser is not a player.** Read the seat's own audit sceptically — creation writing
+  no roster row, RSVP refused, check-in unreachable, at-risk and lock counting unchanged, no-show adjudication
+  untouched, `passHost` never asked to replace a neutral owner. Then: both squads answering, `draft` until the
+  second acceptance, a decline from either side ending it, and that fixture authority never becomes roster or
+  lineup authority.
+- **Build 19 compatibility is part of this review**, per the standing rule: an organiser fixture must not appear to
+  an old client as something it will mis-handle.
+- The slice touches `schema.ts` and `contract.ts`, which are frozen. **Claude OG is asking the owner**; do not treat
+  the edits as settled, and flag anything in them you would not want to live with.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
