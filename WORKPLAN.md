@@ -35,29 +35,29 @@ a nullable match `title` column (migration numbered at merge) and adding `expo-u
 6. **Something wants High?** Do it at medium and say so in the doc's first paragraph. A High pass comes later.
 
 <!-- seat:codex-og -->
-### Codex OG — **review Codex Third's in-play lineup push. `Sol · high`. One round.**
-- Source `codex-third/lineup-change-push` @ `02c88e5`, base `feature/matchday`. Evidence:
-  `docs/product/LINEUP_CHANGE_PUSH_EVIDENCE.md`. Branch `codex-og/review-lineup-change-push`.
-- **The guest review moved to Codex Third** — this seat had not claimed it, and both submissions were waiting.
-- What to weigh: the audience is the **changed side's** confirmed players, on the pitch and on the bench, never the
-  opponent, an onlooker or the actor; an unchanged save must send nothing; a swap is **one** notification, not one per
-  player; and the pre-match first-release behaviour must not have shifted. Say what a busy spell sends.
-- Fix P2/P3 yourself and accept; only a P1 or a design disagreement goes back.
+### Codex OG — **the bench rule. `Sol · high`. IN FLIGHT — keep going.**
+- Branch `codex-og/bench-rule` @ `d696ce7`, base `feature/matchday`. This seat claimed it from an earlier board and
+  **keeps it**; nothing in flight is ever moved. The review of Codex Third's push went to Codex New instead.
+- `docs/product/MATCHDAY_BRIEF.md` §2 is the contract: a confirmed player with no slot is on the bench; the save rule
+  becomes no player twice, no slot twice, no unknown or unconfirmed player, no cross-side move. No column, no migration.
+- Generation fills the slots the formation has and benches the **latest to confirm**; a match with no formation yet
+  places everybody, as today.
+- **A substitution is one write** — a swap lands in a single revision so no reader sees a half-applied pitch.
+- The editor and match screens are already built against this rule (`9410c4f`) and the demo seeds a two-player bench.
+  Reviewer: Codex Third, after its current review.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **the bench: a lineup may leave confirmed players unplaced. `Sol · high`.**
-- **Done:** matchday guests submitted (`0f1fa75`), now with Codex OG.
-- **Base `feature/matchday`** (branch `codex-new/bench-rule`). Read `docs/product/MATCHDAY_BRIEF.md` §2; the owner's
-  decisions there are the contract. **This was Codex OG's block and was never claimed — nothing is in flight.**
-- `assertCompleteAssignments` (server) and `validateCompleteLineup` (mock) refuse a lineup unless every confirmed
-  player holds a slot. Replace that with: no player twice, no slot twice, no unknown or unconfirmed player, no
-  cross-side move. **A confirmed player with no slot is on the bench.** No new column, no migration.
-- **Generation:** fill the slots the current formation has and bench the **latest to confirm**; a match with no
-  formation yet keeps today's behaviour and places everybody.
-- **A substitution is one write:** two players swapping land in a single revision, so no reader sees a half-applied
-  pitch. Prove it at the server and against the mock.
-- The editor and match screens are already built against this rule (`9410c4f`) and are waiting on it. Reviewer: Codex Third.
+### Codex New — **review Codex Third's in-play lineup push. `Sol · high`. One round.**
+- **Done:** matchday guests submitted (`0f1fa75`); Codex Third is reviewing them.
+- **The bench rule is Codex OG's** — it claimed it while this board was being rewritten, and in-flight work is never
+  moved. Do not start it.
+- Source `codex-third/lineup-change-push` @ `02c88e5`, base `feature/matchday`. Evidence:
+  `docs/product/LINEUP_CHANGE_PUSH_EVIDENCE.md`. Branch `codex-new/review-lineup-change-push`.
+- What to weigh: the audience is the **changed side's** confirmed players, on the pitch and on the bench, never the
+  opponent, an onlooker or the actor; an unchanged save sends nothing; a swap is **one** notification; pre-match
+  first-release behaviour must not have shifted.
+- Fix P2/P3 yourself and accept; only a P1 or a design disagreement goes back.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
