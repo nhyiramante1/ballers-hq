@@ -339,11 +339,11 @@ export function fillLineupFormation(
   }
 
   const positions = ["gk", "def", "mid", "fwd"] as const;
-  const slots = (team: Team) => formation
-    .filter((assignment) => assignment.team === team)
-    .map((assignment) => assignment.slot)
-    .sort((left, right) => positions.indexOf(left.position) - positions.indexOf(right.position) ||
-      left.ordinal - right.ordinal);
+  const slots = (team: Team) => positions.flatMap((position) => {
+    const count = formation.filter((assignment) =>
+      assignment.team === team && assignment.slot.position === position).length;
+    return Array.from({ length: count }, (_, index) => ({ position, ordinal: index + 1 }));
+  });
 
   if (fixedTeams !== null) {
     return (["a", "b"] as const).flatMap((team) => {

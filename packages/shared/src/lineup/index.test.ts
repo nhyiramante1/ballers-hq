@@ -192,6 +192,17 @@ describe("fillLineupFormation", () => {
       { playerId: "remaining", team: "a", slot: { position: "gk", ordinal: 1 } },
     ]);
   });
+
+  it("closes an ordinal gap when a former slot occupant is no longer on the roster", () => {
+    const formation = [
+      { playerId: "departed", team: "a" as const, slot: { position: "def" as const, ordinal: 2 } },
+    ];
+    const candidates = [candidate("remaining", "2026-09-22T12:01:00.000Z", ["def"])];
+
+    expect(fillLineupFormation(candidates, formation, new Map([["remaining", "a" as const]]))).toEqual([
+      { playerId: "remaining", team: "a", slot: { position: "def", ordinal: 1 } },
+    ]);
+  });
 });
 
 describe("balanceLineup", () => {

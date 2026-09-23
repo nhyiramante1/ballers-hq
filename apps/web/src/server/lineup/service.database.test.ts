@@ -380,6 +380,36 @@ describe("saved lineups against a real database", () => {
     expect(saved.some((row) => row.playerId === starter.playerId)).toBe(false);
   });
 
+  it.each(["unconfirmed", "unknown"] as const)("rejects an %s player without writing", async kind => {
+    const fixture = await seed();
+    await generateLineup(harness.db, {
+      matchId: fixture.match.id,
+      hostId: fixture.host.id,
+      input: { expectedRevision: 0 },
+      now: fixture.now,
+    });
+    const before = await assignments(fixture.match.id);
+    const starter = before[0];
+    const pending = fixture.roster[6];
+    if (!starter || !pending) throw new Error("Missing lineup validation fixture");
+    const invalidPlayerId = kind === "unconfirmed" ? pending.id : crypto.randomUUID();
+    const proposed = before.filter((row) => row.playerId !== starter.playerId).concat({
+      playerId: invalidPlayerId,
+      team: starter.team,
+      slot: starter.slot,
+    });
+
+    await expectCode(saveLineup(harness.db, {
+      matchId: fixture.match.id,
+      hostId: fixture.host.id,
+      input: { expectedRevision: 1, assignments: proposed },
+      now: new Date(fixture.now.getTime() + 1_000),
+    }), "lineup_conflict");
+    expect(await assignments(fixture.match.id)).toEqual(before);
+    const [stored] = await harness.db.select().from(matches).where(eq(matches.id, fixture.match.id));
+    expect(stored?.lineupRevision).toBe(1);
+  });
+
   it("keeps a bench addition current but marks an ineligible starter stale", async () => {
     const fixture = await seed();
     await generateLineup(harness.db, {
