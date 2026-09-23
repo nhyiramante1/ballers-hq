@@ -1,4 +1,4 @@
-Status: blocked — implementation is checkpointed, but final database evidence waits on the in-flight organiser-seat base and the merge seat's generated migration.
+Status: ready for review — organiser-only reporting and both-squad challenges pass the complete author gate.
 
 # Organiser-owned result evidence
 
@@ -18,24 +18,32 @@ Status: blocked — implementation is checkpointed, but final database evidence 
 - Result audit events identify `organizer` as the reporting seat and preserve which squad side
   raised or withdrew an organiser-result dispute.
 
-## Evidence so far
+## Evidence
 
 - `packages/shared/src/match-result-authority/index.test.ts`: 5 tests passed.
 - `packages/shared/src/mock/match-results.test.ts`: 14 tests passed, including a non-player organiser
   reporting/correcting and both home and away chairs disputing.
-- Shared package typecheck: passed.
-- Web package typecheck: passed.
+- `apps/web/src/server/match/result.database.test.ts`: 40 tests passed. The new cases prove the
+  organiser has no `match_players` row, both chairs are refused reporting, the organiser reports and
+  corrects, `result_reported_by` persists, and each chair independently reaches and writes a dispute.
+- Existing ordinary home-report/away-dispute cases pass unchanged in that same database suite.
+- `pnpm typecheck`: passed across shared, database, web and mobile.
+- `pnpm test:release`: collection parity passed at 257 files; 257 files / 2,849 tests passed.
 
-The existing result database suite currently reaches the expected schema boundary: PGlite rejects
-`result_reported_by` because this author is forbidden to create the migration. The in-flight slice 1
-branch carries its temporary test-harness bootstrap for its own new columns. After that branch lands
-under this one, this evidence will add the result column to the same temporary bootstrap, exercise
-the organiser and both chairs through the real service, then run the complete author gate.
+The published result branch was already in use when slice 1 advanced to `d9d18fd`. Because
+force-pushes are prohibited, that base was incorporated with merge commit `762301e` rather than by
+rewriting the branch. The final diff still stacks only the result slice on the organiser-seat base.
 
-## Required final evidence
+## Mutation replay
 
-- Rebase onto the accepted `codex-third/organiser-seat` tip.
-- Add server database cases for organiser-only report/correction, both-chair dispute/withdraw,
-  reporter persistence, recipients, and a reporter with no `match_players` row.
-- Replay ordinary home/away authority tests unchanged.
-- Run `pnpm typecheck`, `pnpm test:release`, and explicit home-chair, away-chair, and organiser checks.
+Each material mutation was applied and tested separately, then reverted:
+
+- Replacing organiser-aware reporting with `controlsHome` made the organiser-only authority test fail.
+- Replacing reporter-aware challenges with `controlsAway` made the home-chair challenge test fail.
+- Omitting the `resultReportedBy` write made the database persistence test fail with a null reporter.
+
+## Integration note
+
+This branch adds `result_reported_by` to the temporary branch-only PGlite schema compatibility SQL.
+It does not add a production migration. The merge seat must include that column in the generated
+organiser migration and remove the temporary compatibility bootstrap when the migration lands.
