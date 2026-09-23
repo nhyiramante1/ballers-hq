@@ -6,12 +6,15 @@ import { countsAsConfirmed } from "../match-rules";
 import { createFixtureState } from "./fixtures";
 import { ApiClientError, createMockApi } from "./index";
 
-function lockedAutoApi() {
+function lockedAutoApi(currentRsvp?: "out") {
   const state = createFixtureState();
   const match = state.matches.find((candidate) => candidate.status === "locked");
   if (!match) throw new Error("Missing locked fixture");
   match.teamMode = "auto";
-  return { api: createMockApi(state), matchId: match.id };
+  const current = match.players.find((player) => player.userId === state.currentUserId);
+  if (!current) throw new Error("Missing current roster player");
+  if (currentRsvp) current.rsvp = currentRsvp;
+  return { api: createMockApi(state), currentPlayerId: current.id, matchId: match.id };
 }
 
 async function expectCode(promise: Promise<unknown>, code: string) {
@@ -50,6 +53,38 @@ describe("mock lineup seam", () => {
       expectedRevision: generated.lineup.revision,
       assignments,
     }), "lineup_conflict");
+  });
+
+  it("benches the latest confirmation and substitutes them in with one revision", async () => {
+    const { api, currentPlayerId, matchId } = lockedAutoApi("out");
+    const first = await api.generateLineup(matchId, { expectedRevision: 0 });
+
+    await api.setRsvp(matchId, { rsvp: "in" });
+    const regenerated = await api.generateLineup(matchId, { expectedRevision: first.lineup.revision });
+    const benched = regenerated.players.find((player) => player.id === currentPlayerId);
+    expect(regenerated.players.filter((player) => player.team !== null)).toHaveLength(
+      first.players.filter((player) => player.team !== null).length,
+    );
+    expect(benched).toMatchObject({ team: null, lineupSlot: null });
+
+    const starter = regenerated.players.find((player) => player.team !== null && player.lineupSlot !== null);
+    if (!starter?.team || !starter.lineupSlot) throw new Error("Missing starter");
+    const assignments = regenerated.players.flatMap((player) =>
+      player.team && player.lineupSlot && player.id !== starter.id
+        ? [{ playerId: player.id, team: player.team, slot: player.lineupSlot }]
+        : []);
+    assignments.push({ playerId: currentPlayerId, team: starter.team, slot: starter.lineupSlot });
+    const saved = await api.saveLineup(matchId, {
+      expectedRevision: regenerated.lineup.revision,
+      assignments,
+    });
+
+    expect(saved.lineup.revision).toBe(regenerated.lineup.revision + 1);
+    expect(saved.players.find((player) => player.id === currentPlayerId)?.lineupSlot).toEqual(starter.lineupSlot);
+    expect(saved.players.find((player) => player.id === starter.id)).toMatchObject({
+      team: null,
+      lineupSlot: null,
+    });
   });
 
   it("allows a provisional lineup before lock without rewriting a locked match's standing intent", async () => {
@@ -92,6 +127,23 @@ describe("mock lineup seam", () => {
     };
     expect(saveLineupInput.safeParse({ expectedRevision: 0, assignments: [assignment, assignment] }).success)
       .toBe(false);
+  });
+
+  it("rejects an unconfirmed player in an otherwise valid slot", async () => {
+    const { api, currentPlayerId, matchId } = lockedAutoApi("out");
+    const generated = await api.generateLineup(matchId, { expectedRevision: 0 });
+    const starter = generated.players.find((player) => player.team !== null && player.lineupSlot !== null);
+    if (!starter?.team || !starter.lineupSlot) throw new Error("Missing starter");
+    const assignments = generated.players.flatMap((player) =>
+      player.team && player.lineupSlot && player.id !== starter.id
+        ? [{ playerId: player.id, team: player.team, slot: player.lineupSlot }]
+        : []);
+    assignments.push({ playerId: currentPlayerId, team: starter.team, slot: starter.lineupSlot });
+
+    await expectCode(api.saveLineup(matchId, {
+      expectedRevision: generated.lineup.revision,
+      assignments,
+    }), "lineup_conflict");
   });
 
   it("uses a stable domain error object", async () => {

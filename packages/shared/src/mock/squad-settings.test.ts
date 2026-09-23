@@ -84,7 +84,7 @@ describe("item 10 mock runtime parity", () => {
       expectedRevision: 1, expectedSettingsRevision: 0 })).rejects.toMatchObject({ code: "forbidden" });
   });
 
-  it.each(["home", "away"])("preserves manual %s while the other side automatically refreshes", async side => {
+  it.each(["home", "away"])("preserves manual %s while a new player joins the other side's bench", async side => {
     const f = fixture("dual");
     const own = side === "home" ? f.home : f.away;
     const other = side === "home" ? f.away : f.home;
@@ -98,11 +98,13 @@ describe("item 10 mock runtime parity", () => {
     const after = await f.api.getMatch(f.match.id, own.id);
     expect(after.players.filter(player => player.squadId === own.id).map(player => [player.id, player.team, player.lineupSlot])).toEqual(before);
     const generated = await f.api.getMatch(f.match.id, other.id);
-    expect(generated.players.find(player => player.displayName === "New confirmation")?.team).toBe(side === "home" ? "b" : "a");
+    expect(generated.players.find(player => player.displayName === "New confirmation")).toMatchObject({
+      team: null, lineupSlot: null,
+    });
     await expect(f.api.saveSideLineup(f.match.id, { sideSquadId: own.id, expectedRevision: 1, expectedSettingsRevision: 0, assignments })).rejects.toMatchObject({ code: "lineup_conflict" });
   });
 
-  it.each(["home", "away"] as const)("refreshes the generated %s side without starting the untouched opponent", async side => {
+  it.each(["home", "away"] as const)("benches a new confirmation on the generated %s side without starting the opponent", async side => {
     const f = fixture(side);
     const generatedSquad = side === "home" ? f.home : f.away;
     const untouchedSquad = side === "home" ? f.away : f.home;
@@ -119,7 +121,7 @@ describe("item 10 mock runtime parity", () => {
 
     const refreshed = await api.addPlayer(f.match.id, { name: "New confirmation", squadId: generatedSquad.id });
     expect(refreshed.players.find(player => player.displayName === "New confirmation")).toMatchObject({
-      team: side === "home" ? "a" : "b", lineupSlot: expect.any(Object),
+      team: null, lineupSlot: null,
     });
     expect(refreshed.players.filter(player => player.squadId === untouchedSquad.id)
       .every(player => player.team === null && player.lineupSlot === null)).toBe(true);
@@ -127,7 +129,7 @@ describe("item 10 mock runtime parity", () => {
       ? { home: "generated", away: null } : { home: null, away: "generated" });
 
     const unchanged = await api.addPlayer(f.match.id, { name: "Unstarted confirmation", squadId: untouchedSquad.id });
-    expect(unchanged.lineup.revision).toBe(2);
+    expect(unchanged.lineup.revision).toBe(1);
     expect(unchanged.players.find(player => player.displayName === "Unstarted confirmation"))
       .toMatchObject({ team: null, lineupSlot: null });
     expect(unchanged.lineup.sideSources).toEqual(side === "home"
@@ -171,23 +173,36 @@ describe("item 10 mock runtime parity", () => {
     const f = fixture(side);
     f.match.squadMatchSettings!.homeSharesLineup = true;
     f.match.squadMatchSettings!.awaySharesLineup = true;
-    const api = createMockApi(f.state);
     const ownId = side === "home" ? f.home.id : f.away.id;
     const otherId = side === "home" ? f.away.id : f.home.id;
+    const opposingBench = f.match.players.filter(player => player.squadId === otherId).at(-1);
+    if (!opposingBench) throw new Error("Missing opposing bench candidate");
+    opposingBench.team = null;
+    opposingBench.lineupSlot = null;
+    const api = createMockApi(f.state);
     const before = await api.getMatch(f.match.id);
-    const assignments = before.players.map(player => ({ playerId: player.id, team: player.team!, slot:
-      player.squadId === ownId ? { position: "fwd" as const, ordinal: player.lineupSlot!.ordinal }
-        : player.lineupSlot! }));
+    const assignments = before.players.flatMap(player => player.team && player.lineupSlot ? [{
+      playerId: player.id, team: player.team, slot:
+        player.squadId === ownId ? { position: "fwd" as const, ordinal: player.lineupSlot.ordinal }
+          : player.lineupSlot,
+    }] : []);
     const input = { expectedRevision: 1, assignments, teamColours: before.lineup.teamColours };
     const saved = await api.saveLineup(f.match.id, input);
     expect(saved.lineup.revision).toBe(2);
     expect(saved.lineup.sideSources).toEqual(side === "home"
       ? { home: "manual", away: "generated" } : { home: "generated", away: "manual" });
     expect(saved.players.filter(player => player.squadId === otherId)).toEqual(before.players.filter(player => player.squadId === otherId));
-    let opponentIndex = 0;
+    expect(saved.players.find(player => player.id === opposingBench.id)).toMatchObject({
+      team: null, lineupSlot: null,
+    });
     await expect(api.saveLineup(f.match.id, { ...input, expectedRevision: 2,
-      assignments: assignments.map(row => before.players.some(player => player.id === row.playerId && player.squadId === otherId)
-        ? { ...row, slot: { position: opponentIndex++ === 0 ? "gk" as const : "fwd" as const, ordinal: 1 } } : row) }))
+      assignments: assignments.map(row => {
+        const opponent = before.players.find(player => player.id === row.playerId && player.squadId === otherId);
+        return opponent ? { ...row, slot: {
+          position: opponent.lineupSlot?.position === "gk" ? "fwd" as const : "gk" as const,
+          ordinal: 1,
+        } } : row;
+      }) }))
       .rejects.toMatchObject({ code: "lineup_conflict" });
     expect((await api.getMatch(f.match.id)).lineup.revision).toBe(2);
   });
