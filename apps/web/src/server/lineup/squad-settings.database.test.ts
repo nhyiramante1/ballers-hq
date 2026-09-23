@@ -212,13 +212,18 @@ describe("item 10 canonical database composition", () => {
     const actor = side === "home" ? f.host : f.awayOwner;
     const ownSquad = side === "home" ? f.home : f.away;
     const otherSquad = side === "home" ? f.away : f.home;
+    const opposingBench = f.roster.filter(player => player.squadId === otherSquad.id).at(-1);
+    if (!opposingBench) throw new Error("Missing opposing bench candidate");
+    await harness.db.update(matchPlayers).set({ team: null, lineupPosition: null, lineupOrdinal: null })
+      .where(eq(matchPlayers.id, opposingBench.id));
     const before = await canonical(f.match.id);
     let ownIndex = 0;
-    const assignments: LineupAssignment[] = before.map((player) => ({
-      playerId: player.id, team: player.team!, slot: player.squadId === ownSquad.id
+    const assignments: LineupAssignment[] = before.flatMap((player) =>
+      player.team && player.lineupPosition && player.lineupOrdinal !== null ? [{
+      playerId: player.id, team: player.team, slot: player.squadId === ownSquad.id
         ? { position: ownIndex++ === 0 ? "gk" : "fwd", ordinal: 1 }
-        : { position: player.lineupPosition!, ordinal: player.lineupOrdinal! },
-    }));
+        : { position: player.lineupPosition, ordinal: player.lineupOrdinal },
+    }] : []);
     const ownAssignments = assignments.filter(row => before.some(player => player.id === row.playerId && player.squadId === ownSquad.id));
     // The old editor sends neither a side nor a settings revision, but does
     // submit both teams and their colours in one payload.
@@ -226,6 +231,9 @@ describe("item 10 canonical database composition", () => {
     await expect(saveLineup(harness.db, { matchId: f.match.id, hostId: actor.id, input, now }, null)).resolves.toBe(2);
     const after = await canonical(f.match.id);
     expect(after.filter(player => player.squadId === otherSquad.id)).toEqual(before.filter(player => player.squadId === otherSquad.id));
+    expect(after.find(player => player.id === opposingBench.id)).toMatchObject({
+      team: null, lineupPosition: null, lineupOrdinal: null,
+    });
     expect(after.filter(player => player.squadId === ownSquad.id).map(player => ({
       playerId: player.id, team: player.team, slot: { position: player.lineupPosition, ordinal: player.lineupOrdinal },
     }))).toEqual(ownAssignments);
@@ -237,9 +245,13 @@ describe("item 10 canonical database composition", () => {
 
     // Same revision, new request: cross-side movement and silent changes to
     // the opposing positions/colour must fail before any row is touched.
-    let opponentIndex = 0;
-    const opponentChanged = assignments.map(row => before.some(player => player.id === row.playerId && player.squadId === otherSquad.id)
-      ? { ...row, slot: { position: opponentIndex++ === 0 ? "gk" as const : "fwd" as const, ordinal: 1 } } : row);
+    const opponentChanged = assignments.map(row => {
+      const opponent = before.find(player => player.id === row.playerId && player.squadId === otherSquad.id);
+      return opponent ? { ...row, slot: {
+        position: opponent.lineupPosition === "gk" ? "fwd" as const : "gk" as const,
+        ordinal: 1,
+      } } : row;
+    });
     await expect(saveLineup(harness.db, { matchId: f.match.id, hostId: actor.id,
       input: { ...input, expectedRevision: 2, assignments: opponentChanged }, now }, null)).rejects.toMatchObject(conflict);
     const colourChanged = side === "home" ? { a: "green" as const, b: "blue" as const }

@@ -384,8 +384,12 @@ export async function saveLineup(
     if (sideSquadId !== undefined) {
       for (const row of eligible.filter((entry) => entry.player.squadId !== sideSquadId)) {
         const proposed = args.input.assignments.find((assignment) => assignment.playerId === row.player.id);
-        if (proposed?.team !== row.player.team || proposed.slot.position !== row.player.lineupPosition ||
-          proposed.slot.ordinal !== row.player.lineupOrdinal) {
+        const assigned = row.player.team !== null && row.player.lineupPosition !== null &&
+          row.player.lineupOrdinal !== null;
+        if ((!assigned && proposed !== undefined) || (assigned && (
+          proposed?.team !== row.player.team || proposed.slot.position !== row.player.lineupPosition ||
+          proposed.slot.ordinal !== row.player.lineupOrdinal
+        ))) {
           throw new ApiError("lineup_conflict", "The opposing lineup changed. Refresh before saving");
         }
       }

@@ -1995,8 +1995,11 @@ export function createMockApi(
       if (sideSquadId !== undefined) {
         for (const player of eligibleLineupPlayers(match).filter((row) => row.squadId !== sideSquadId)) {
           const proposed = input.assignments.find((assignment) => assignment.playerId === player.id);
-          if (proposed?.team !== player.team || proposed.slot.position !== player.lineupSlot?.position ||
-            proposed.slot.ordinal !== player.lineupSlot.ordinal) {
+          const assigned = player.team !== null && player.lineupSlot !== null;
+          if ((!assigned && proposed !== undefined) || (assigned && (
+            proposed?.team !== player.team || proposed.slot.position !== player.lineupSlot?.position ||
+            proposed.slot.ordinal !== player.lineupSlot.ordinal
+          ))) {
             throw new ApiClientError("lineup_conflict", "The opposing lineup changed. Refresh before saving");
           }
         }
