@@ -342,6 +342,23 @@ describe("guest request truthfulness against a real database", () => {
       .toContainEqual(expect.objectContaining({ displayName: "#27", jerseyNo: 27 }));
   });
 
+  it("enforces identity, jersey bounds, and named moderation at the service boundary", async () => {
+    const { host, match } = await seedMatch();
+    const base = { matchId: match.id, hostId: host.id };
+
+    await expect(addPlayer(harness.db, base as never)).rejects.toMatchObject({ code: "validation_failed" });
+    await expect(addPlayer(harness.db, { ...base, jerseyNo: 0 } as never))
+      .rejects.toMatchObject({ code: "validation_failed" });
+    await expect(addPlayer(harness.db, { ...base, jerseyNo: 100 } as never))
+      .rejects.toMatchObject({ code: "validation_failed" });
+    await expect(addPlayer(harness.db, { ...base, name: "sh1t club", jerseyNo: 27 }))
+      .rejects.toMatchObject({ code: "validation_failed" });
+
+    expect(await harness.db.select().from(matchPlayers).where(and(
+      eq(matchPlayers.matchId, match.id), eq(matchPlayers.source, "host_added"),
+    ))).toHaveLength(0);
+  });
+
   it("requires a dual controller to choose the add-player side", async () => {
     const { host, match } = await seedMatch();
     const [away] = await harness.db.insert(squads).values({
