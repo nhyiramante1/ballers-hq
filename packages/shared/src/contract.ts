@@ -849,6 +849,27 @@ export const leaveSquadOutcomeSchema = z.object({
 export type LeaveSquadOutcome = z.infer<typeof leaveSquadOutcomeSchema>;
 
 /**
+ * Per-fixture instruction supplied while deleting an organiser account.
+ *
+ * Omission is deliberate: it means "do nothing", so the server returns the fixture to the
+ * first squad that accepted it (or cancels it when neither did). A handover names a squad,
+ * not an arbitrary user; the server selects an account-backed owner/manager and keeps the
+ * ordinary two-seat authority model intact.
+ */
+export const organizerFixtureDeletionResolutionSchema = z.discriminatedUnion("action", [
+  z.object({ matchId: id, action: z.literal("handover"), squadId: id }),
+  z.object({ matchId: id, action: z.literal("cancel") }),
+]);
+export type OrganizerFixtureDeletionResolution = z.infer<
+  typeof organizerFixtureDeletionResolutionSchema
+>;
+
+export const deleteAccountInputSchema = z.object({
+  organizerFixtures: z.array(organizerFixtureDeletionResolutionSchema).max(100).default([]),
+});
+export type DeleteAccountInput = z.infer<typeof deleteAccountInputSchema>;
+
+/**
  * What deleting your account did to other people's matches — CV-57.
  *
  * **The same argument as `leaveSquadOutcomeSchema` above**: a deletion can transfer somebody

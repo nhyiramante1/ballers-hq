@@ -1,4 +1,4 @@
-import { asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import {
   accounts,
   events,
@@ -13,6 +13,7 @@ import {
   type Db,
 } from "@campus-ball/db";
 import { acceptsMatchActions, countsAsConfirmed } from "@campus-ball/shared/match-rules";
+import type { OrganizerFixtureDeletionResolution } from "@campus-ball/shared";
 import { ApiError } from "../errors";
 import { loadMatchForUpdate, recordEvent } from "../match/repository";
 import { deriveStatus } from "../match/state";
@@ -113,6 +114,44 @@ export type DeleteAccountEffects = {
  */
 export function accountDeletionCancellationReason(): string {
   return "The host deleted their account and nobody was eligible to take it on.";
+}
+
+export function organizerDeletionCancellationReason(): string {
+  return "The organiser deleted their account and the fixture was called off.";
+}
+
+type OrganizerDeletionMatch = {
+  id: string;
+  squadId: string;
+  awaySquadId: string | null;
+  homeSquadAcceptedAt: Date | null;
+  awaySquadAcceptedAt: Date | null;
+};
+
+/** Resolve an explicit choice, or the owner's first-accepting-squad fallback. */
+export function organizerDeletionHandoverSquad(
+  match: OrganizerDeletionMatch,
+  resolution?: OrganizerFixtureDeletionResolution,
+): string | null {
+  if (resolution?.matchId !== undefined && resolution.matchId !== match.id) {
+    throw new ApiError("validation_failed", "That organiser-fixture choice does not match the fixture");
+  }
+  if (resolution?.action === "cancel") return null;
+
+  const accepted = [
+    ...(match.homeSquadAcceptedAt ? [{ squadId: match.squadId, at: match.homeSquadAcceptedAt }] : []),
+    ...(match.awaySquadId && match.awaySquadAcceptedAt
+      ? [{ squadId: match.awaySquadId, at: match.awaySquadAcceptedAt }]
+      : []),
+  ].sort((left, right) => left.at.getTime() - right.at.getTime());
+
+  if (resolution?.action === "handover") {
+    if (!accepted.some((entry) => entry.squadId === resolution.squadId)) {
+      throw new ApiError("validation_failed", "A fixture can only be handed to a squad that accepted it");
+    }
+    return resolution.squadId;
+  }
+  return accepted[0]?.squadId ?? null;
 }
 
 /**
@@ -271,7 +310,11 @@ export function isSkippableMatchLoadFailure(error: unknown): boolean {
 
 export async function deleteAccount(
   db: Db,
-  args: { userId: string; now?: Date },
+  args: {
+    userId: string;
+    now?: Date;
+    organizerFixtures?: readonly OrganizerFixtureDeletionResolution[];
+  },
 ): Promise<DeleteAccountEffects> {
   const now = args.now ?? new Date();
   return retryPostgresDeadlock(() => deleteAccountOnce(db, { ...args, now }));
@@ -279,7 +322,11 @@ export async function deleteAccount(
 
 async function deleteAccountOnce(
   db: Db,
-  args: { userId: string; now: Date },
+  args: {
+    userId: string;
+    now: Date;
+    organizerFixtures?: readonly OrganizerFixtureDeletionResolution[];
+  },
 ): Promise<DeleteAccountEffects> {
   const { now } = args;
   return db.transaction(async (tx) => {
@@ -352,6 +399,18 @@ async function deleteAccountOnce(
         id: matches.id,
         slug: matches.slug,
         squadId: matches.squadId,
+        awaySquadId: matches.awaySquadId,
+        organizerUserId: matches.organizerUserId,
+        homeSquadAcceptedAt: matches.homeSquadAcceptedAt,
+        homeSquadDeclinedAt: matches.homeSquadDeclinedAt,
+        awaySquadAcceptedAt: matches.awaySquadAcceptedAt,
+        awaySquadDeclinedAt: matches.awaySquadDeclinedAt,
+        homeMinPlayers: matches.homeMinPlayers,
+        awayMinPlayers: matches.awayMinPlayers,
+        homeSharesLineup: matches.homeSharesLineup,
+        awaySharesLineup: matches.awaySharesLineup,
+        homeLineupSource: matches.homeLineupSource,
+        awayLineupSource: matches.awayLineupSource,
         venueName: venues.name,
       })
       .from(matches)
@@ -360,6 +419,13 @@ async function deleteAccountOnce(
 
     const transferred: DeleteAccountEffects["transferred"] = [];
     const cancelled: DeleteAccountEffects["cancelled"] = [];
+    const organizerResolutions = new Map<string, OrganizerFixtureDeletionResolution>();
+    for (const resolution of args.organizerFixtures ?? []) {
+      if (organizerResolutions.has(resolution.matchId)) {
+        throw new ApiError("validation_failed", "Choose one action per organiser fixture");
+      }
+      organizerResolutions.set(resolution.matchId, resolution);
+    }
 
     for (const match of hosted) {
       /**
@@ -395,7 +461,12 @@ async function deleteAccountOnce(
        * to its host — there is nobody to disappoint and nothing to announce. A draft stays with
        * the anonymised row, invisible, exactly as it was.
        */
-      if (!acceptsMatchActions(status)) continue;
+      // An unpublished ordinary draft has nobody to disappoint and remains tombstoned.
+      // A neutral draft is different: it is an outstanding invitation owned solely by the
+      // organiser, and the owner's deletion rule explicitly cancels it when nobody accepted.
+      if (!acceptsMatchActions(status) && !(match.organizerUserId === args.userId && status === "draft")) {
+        continue;
+      }
 
       const rows = await tx
         .select({
@@ -407,6 +478,100 @@ async function deleteAccountOnce(
         })
         .from(matchPlayers)
         .where(eq(matchPlayers.matchId, match.id));
+
+      if (match.organizerUserId === args.userId) {
+        const targetSquadId = organizerDeletionHandoverSquad(
+          match,
+          organizerResolutions.get(match.id),
+        );
+
+        if (targetSquadId !== null) {
+          const controllers = await tx
+            .select({
+              userId: squadMembers.userId,
+              role: squadMembers.role,
+              joinedAt: squadMembers.joinedAt,
+            })
+            .from(squadMembers)
+            .innerJoin(accounts, eq(accounts.userId, squadMembers.userId))
+            .where(and(
+              eq(squadMembers.squadId, targetSquadId),
+              inArray(squadMembers.role, ["owner", "manager"]),
+            ))
+            .orderBy(asc(squadMembers.joinedAt), asc(squadMembers.userId));
+          const controller = controllers.find((entry) => entry.role === "owner") ?? controllers[0];
+          if (!controller) {
+            throw new ApiError("validation_failed", "The accepting squad has nobody who can take the fixture");
+          }
+
+          const awayBecomesHome = targetSquadId === match.awaySquadId;
+          await tx.update(matches).set({
+            organizerUserId: null,
+            hostId: controller.userId,
+            ...(awayBecomesHome ? {
+              squadId: match.awaySquadId!,
+              awaySquadId: match.squadId,
+              homeSquadAcceptedAt: null,
+              homeSquadDeclinedAt: null,
+              awaySquadAcceptedAt: match.homeSquadAcceptedAt,
+              awaySquadDeclinedAt: match.homeSquadDeclinedAt,
+              homeMinPlayers: match.awayMinPlayers,
+              awayMinPlayers: match.homeMinPlayers,
+              homeSharesLineup: match.awaySharesLineup,
+              awaySharesLineup: match.homeSharesLineup,
+              homeLineupSource: match.awayLineupSource,
+              awayLineupSource: match.homeLineupSource,
+            } : {
+              homeSquadAcceptedAt: null,
+              homeSquadDeclinedAt: null,
+            }),
+            ...(status === "draft" ? { status: "filling" as const } : {}),
+            updatedAt: now,
+          }).where(eq(matches.id, match.id));
+          await recordEvent(tx, {
+            kind: "organizer.account_deleted_handover",
+            matchId: match.id,
+            userId: args.userId,
+            payload: { squadId: targetSquadId, newHostId: controller.userId },
+          });
+          const [named] = await tx
+            .select({ displayName: profiles.displayName, userName: users.name })
+            .from(users)
+            .leftJoin(profiles, eq(profiles.userId, users.id))
+            .where(eq(users.id, controller.userId));
+          transferred.push({
+            matchId: match.id,
+            slug: match.slug,
+            venueName: match.venueName,
+            newHostId: controller.userId,
+            newHostName: named?.displayName ?? named?.userName ?? "A squad manager",
+          });
+          organizerResolutions.delete(match.id);
+          continue;
+        }
+
+        if (status === "draft" || canCancel(status)) {
+          await tx.update(matches)
+            .set({ status: "cancelled", cancelledAt: now, updatedAt: now })
+            .where(eq(matches.id, match.id));
+          await recordEvent(tx, {
+            kind: "match.cancelled",
+            matchId: match.id,
+            userId: args.userId,
+            payload: { reason: "organizer_account_deleted" },
+          });
+          cancelled.push({
+            matchId: match.id,
+            slug: match.slug,
+            venueName: match.venueName,
+            reason: organizerDeletionCancellationReason(),
+            notifyUserIds: rows.filter(countsAsConfirmed)
+              .flatMap((row) => (row.userId && row.userId !== args.userId ? [row.userId] : [])),
+          });
+        }
+        organizerResolutions.delete(match.id);
+        continue;
+      }
 
       /**
        * **The squad filter is kept even though this is not a squad leave.** The match stays in
@@ -480,6 +645,10 @@ async function deleteAccountOnce(
         notifyUserIds: rows.filter(countsAsConfirmed)
           .flatMap((row) => (row.userId && row.userId !== args.userId ? [row.userId] : [])),
       });
+    }
+
+    if (organizerResolutions.size > 0) {
+      throw new ApiError("validation_failed", "An organiser-fixture choice named an unavailable fixture");
     }
 
     /**

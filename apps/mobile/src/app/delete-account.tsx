@@ -1,7 +1,12 @@
-import type { DeleteAccountOutcome } from '@campus-ball/shared/contract';
+import type {
+  DeleteAccountOutcome,
+  MatchSummary,
+  OrganizerFixtureDeletionResolution,
+} from '@campus-ball/shared/contract';
+import { acceptsMatchActions } from '@campus-ball/shared/match-rules';
 import { ApiClientError } from '@campus-ball/shared/mock';
 import { router } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -49,18 +54,49 @@ export default function DeleteAccountScreen() {
   const [pending, setPending] = useState(false);
   const [outcome, setOutcome] = useState<DeleteAccountOutcome | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [organizerFixtures, setOrganizerFixtures] = useState<MatchSummary[] | null>(null);
+  const [fixtureChoices, setFixtureChoices] = useState<Record<string, string>>({});
+
+  const loadOrganizerFixtures = useCallback(async () => {
+    setError(null);
+    setOrganizerFixtures(null);
+    try {
+      const summaries = await api.listMatches();
+      setOrganizerFixtures(summaries.filter(
+        (match) => match.viewer.isOrganizer &&
+          (match.status === 'draft' || acceptsMatchActions(match.status)),
+      ));
+    } catch (caught) {
+      setError(caught instanceof ApiClientError
+        ? caught.message
+        : 'Could not check the fixtures you organise.');
+    }
+  }, [api]);
+
+  useEffect(() => {
+    void loadOrganizerFixtures();
+  }, [loadOrganizerFixtures]);
 
   const remove = useCallback(async () => {
     setPending(true);
     setError(null);
     try {
-      setOutcome(await api.deleteAccount());
+      const organizerFixtureChoices = Object.entries(fixtureChoices).reduce<
+        OrganizerFixtureDeletionResolution[]
+      >((choices, [matchId, choice]) => {
+        if (choice === 'automatic') return choices;
+        choices.push(choice === 'cancel'
+          ? { matchId, action: 'cancel' }
+          : { matchId, action: 'handover', squadId: choice });
+        return choices;
+      }, []);
+      setOutcome(await api.deleteAccount({ organizerFixtures: organizerFixtureChoices }));
     } catch (caught) {
       setError(caught instanceof ApiClientError ? caught.message : 'Could not delete your account.');
     } finally {
       setPending(false);
     }
-  }, [api]);
+  }, [api, fixtureChoices]);
 
   /**
    * Sign-out is a local formality here, not the thing that ends the session — the server already
@@ -148,6 +184,71 @@ export default function DeleteAccountScreen() {
         ))}
       </View>
 
+      {organizerFixtures === null ? (
+        <ThemedText themeColor="textSecondary">Checking fixtures you organise…</ThemedText>
+      ) : organizerFixtures.length > 0 ? (
+        <View style={styles.section}>
+          <ThemedText type="subtitle">Before you go</ThemedText>
+          <ThemedText themeColor="textSecondary">
+            Choose what happens to each fixture you organise. Leaving it automatic hands it to
+            the first squad that accepted, or calls it off if nobody accepted.
+          </ThemedText>
+          {organizerFixtures.map((match) => {
+            const choice = fixtureChoices[match.id] ?? 'automatic';
+            const acceptedSquads = [
+              ...(match.homeSquadResponse?.status === 'accepted' ? [match.squad] : []),
+              ...(match.awaySquad && match.opponentResponse?.status === 'accepted'
+                ? [match.awaySquad]
+                : []),
+            ];
+            return (
+              <View key={match.id} style={[styles.fixture, { borderColor: theme.border }]}>
+                <ThemedText>
+                  {match.squad.name}{match.awaySquad ? ` vs ${match.awaySquad.name}` : ''}
+                </ThemedText>
+                <ThemedText type="caption" themeColor="textSecondary">{match.venue.name}</ThemedText>
+                <Pressable
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: choice === 'automatic' }}
+                  onPress={() => setFixtureChoices((current) => ({
+                    ...current, [match.id]: 'automatic',
+                  }))}
+                >
+                  <ThemedText themeColor={choice === 'automatic' ? 'primary' : 'textSecondary'}>
+                    {choice === 'automatic' ? '●' : '○'} Decide automatically
+                  </ThemedText>
+                </Pressable>
+                {acceptedSquads.map((squad) => (
+                  <Pressable
+                    key={squad.id}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: choice === squad.id }}
+                    onPress={() => setFixtureChoices((current) => ({
+                      ...current, [match.id]: squad.id,
+                    }))}
+                  >
+                    <ThemedText themeColor={choice === squad.id ? 'primary' : 'textSecondary'}>
+                      {choice === squad.id ? '●' : '○'} Hand to {squad.name}
+                    </ThemedText>
+                  </Pressable>
+                ))}
+                <Pressable
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: choice === 'cancel' }}
+                  onPress={() => setFixtureChoices((current) => ({
+                    ...current, [match.id]: 'cancel',
+                  }))}
+                >
+                  <ThemedText themeColor={choice === 'cancel' ? 'warning' : 'textSecondary'}>
+                    {choice === 'cancel' ? '●' : '○'} Call it off
+                  </ThemedText>
+                </Pressable>
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
+
       {/*
         The acknowledgement is the gate, and it is not a spelling test. §5b decided the
         confirmation screen names the consequences; requiring somebody to type DELETE would add
@@ -168,7 +269,7 @@ export default function DeleteAccountScreen() {
       <ActionButton
         label={pending ? 'Deleting…' : 'Delete my account'}
         tone="danger"
-        disabled={!canDelete(acknowledged, pending)}
+        disabled={!canDelete(acknowledged, pending) || organizerFixtures === null || error !== null}
         onPress={() => { void remove(); }}
       />
       <ActionButton label="Keep my account" tone="secondary" onPress={() => router.back()} />
@@ -180,4 +281,5 @@ const styles = StyleSheet.create({
   section: { gap: Spacing.two },
   consequence: { gap: Spacing.half },
   acknowledge: { borderWidth: 1, borderRadius: Radius.md, padding: Spacing.two },
+  fixture: { borderWidth: 1, borderRadius: Radius.md, padding: Spacing.two, gap: Spacing.one },
 });

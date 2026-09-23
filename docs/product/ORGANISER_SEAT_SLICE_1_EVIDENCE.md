@@ -81,3 +81,44 @@ the PGlite harness's branch-only schema compatibility: 255 files passed and the 
 one file failed before their assertions on missing `organizer_user_id`. The compatibility SQL was
 centralized for both disposable harnesses, that file passed 8/8 alone, and the final complete gate
 above passed. No product assertion failed in either run.
+
+## Correction pass after independent review
+
+Codex New returned three P1s. Two are corrected here; the third remains explicitly held by the
+board pending the owner's installed-Build-19 rollout decision.
+
+- **Per-match organiser identity is now absorbing.** `loadSquadMatchAuthority` and the mock both
+  exclude the organiser before considering later owner/manager membership. Response, roster,
+  guest and lineup writers therefore consume one invariant instead of relying on the creation-time
+  membership check. A database regression joins the organiser to home as a manager after both
+  invitations are accepted and proves they still cannot RSVP, add/remove a player, answer for a
+  side or edit a lineup.
+- **`removePlayer` no longer trusts `host_id`.** On dual-squad fixtures it loads shared authority
+  and verifies the target row belongs to the actor's controlled side. The organiser remains the
+  stored host for fixture authority but cannot remove either squad's host-added player.
+- **Account deletion has a neutral-seat path.** The delete screen lists every outstanding fixture
+  the account organises and offers an explicit accepted-squad handover or cancellation. Omitting a
+  choice is the owner's deliberate "do nothing" answer: the first squad that accepted becomes
+  home under the ordinary two-seat model; if neither accepted, the fixture is cancelled. The
+  server selects an account-backed owner/manager and never calls player-host succession.
+- **Installed-client compatibility is preserved.** Bodyless `DELETE /api/me` remains valid for
+  Build 19 and uses the same automatic fallback. The new request body is additive. The unrelated
+  Build 19 invitation-rendering P1 is not changed here.
+- **No migration was written.** The authorised contract addition carries only deletion choices;
+  the merge seat still owns the single organiser migration for slices 1 and 2.
+
+### Correction evidence
+
+- Focused fast set: 4 files / 28 tests passed (authority mock, remove-player mock, deletion route,
+  and deletion view-model).
+- Focused database set: 3 files / 58 tests passed (organiser creation/authority, remove-player,
+  and account deletion).
+- Home and away chair behavior remains covered in the organiser creation database suite; the new
+  later-membership regression adds the neutral organiser as a third chair after acceptance.
+
+### Correction final gate
+
+- `pnpm typecheck`: passed all four workspace projects.
+- `pnpm test:release`: exact collection parity at 257 files; 257/257 files and 2,844/2,844
+  tests passed in 273.48 seconds.
+- `git diff --check`: clean.

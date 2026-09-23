@@ -66,8 +66,13 @@ export async function loadSquadMatchAuthority(
   const isOrganizer = match.organizerUserId === userId;
   // A legacy host still controls home. Once an organiser holds the fixture, host identity
   // is fixture authority only and never grants a side.
-  const controlsHome = (match.organizerUserId == null && match.hostId === userId) || controls(match.squadId);
-  const controlsAway = controls(match.awaySquadId);
+  // Organiser identity is an absorbing exclusion for side authority. Joining either squad
+  // later (and even becoming its manager) must not turn the neutral fixture officer into a
+  // roster or response controller on the match they organise.
+  const controlsHome = !isOrganizer && (
+    (match.organizerUserId == null && match.hostId === userId) || controls(match.squadId)
+  );
+  const controlsAway = !isOrganizer && controls(match.awaySquadId);
   const homeAccepted = match.organizerUserId == null || match.homeSquadAcceptedAt != null;
   const awayAccepted = match.awaySquadAcceptedAt !== null;
   const homePending = match.organizerUserId != null &&

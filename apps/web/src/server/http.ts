@@ -46,6 +46,34 @@ export async function parseJson<T>(request: Request, schema: ZodType<T>): Promis
   return parsed.data;
 }
 
+/** Parse an optional JSON body while preserving bodyless compatibility for older clients. */
+export async function parseOptionalJson<T>(
+  request: Request,
+  schema: ZodType<T>,
+  empty: T,
+): Promise<T> {
+  let text: string;
+  try {
+    text = await request.text();
+  } catch {
+    throw new ApiError("validation_failed", "Request body must be valid JSON");
+  }
+  if (text.trim() === "") return empty;
+
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    throw new ApiError("validation_failed", "Request body must be valid JSON");
+  }
+  const parsed = schema.safeParse(body);
+  if (!parsed.success) {
+    console.error("[api] request body failed contract validation", parsed.error.issues);
+    throw new ApiError("validation_failed", "Request body is invalid");
+  }
+  return parsed.data;
+}
+
 export function parseId(value: string): string {
   const parsed = idSchema.safeParse(value);
   if (!parsed.success) throw new ApiError("validation_failed", "Invalid resource id");

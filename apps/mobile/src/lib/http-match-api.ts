@@ -9,6 +9,7 @@ import {
   pushTokenRegistrationSchema,
   ratingSubmissionSchema,
   deleteAccountOutcomeSchema,
+  deleteAccountInputSchema,
   leaveSquadOutcomeSchema,
   routes,
   squadSchema,
@@ -27,6 +28,7 @@ import {
   type ConvertSquadMatchInput,
   type CreateModerationReportInput,
   type CreateSquadInput,
+  type DeleteAccountInput,
   type GuestTapInInput,
   type GenerateLineupInput,
   type RegisterPushTokenInput,
@@ -351,7 +353,13 @@ export function createHttpMatchApi({
      * CV-57. `DELETE` on the resource the session already identifies, so there is no id to
      * pass and no way to address anybody else's account.
      */
-    deleteAccount: () => del(routes.me, deleteAccountOutcomeSchema),
+    deleteAccount: (input?: DeleteAccountInput) => request(routes.me, deleteAccountOutcomeSchema, {
+      method: 'DELETE',
+      ...(input === undefined ? {} : {
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(deleteAccountInputSchema.parse(input)),
+      }),
+    }),
     listMySquads: () => request(routes.squads, squadSchema.array()),
     searchSquads: (query: string) =>
       request(routes.searchSquads(query), squadSearchResultSchema.array()),

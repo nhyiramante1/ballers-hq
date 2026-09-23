@@ -123,6 +123,113 @@ describe("account deletion against a real database", () => {
     return { squad, match };
   }
 
+  async function seedOrganizerFixture(args: {
+    homeAcceptedAt: Date | null;
+    awayAcceptedAt: Date | null;
+  }) {
+    const organizer = await seedUser("Organizer");
+    const homeController = await seedUser("HomeController");
+    const awayController = await seedUser("AwayController");
+    const home = inserted(await harness.db.insert(squads).values({
+      name: "Home FC",
+      normalizedHandle: `home-${crypto.randomUUID().slice(0, 8)}`,
+      createdBy: homeController.id,
+    }).returning(), "home squad");
+    const away = inserted(await harness.db.insert(squads).values({
+      name: "Away FC",
+      normalizedHandle: `away-${crypto.randomUUID().slice(0, 8)}`,
+      createdBy: awayController.id,
+    }).returning(), "away squad");
+    await harness.db.insert(squadMembers).values([
+      { squadId: home.id, userId: homeController.id, role: "owner" },
+      { squadId: away.id, userId: awayController.id, role: "owner" },
+    ]);
+    const venue = inserted(await harness.db.insert(venues).values({
+      name: "Neutral Field", area: "Campus", lat: 42.93, lng: -85.58,
+    }).returning(), "venue");
+    const bothAccepted = args.homeAcceptedAt !== null && args.awayAcceptedAt !== null;
+    const match = inserted(await harness.db.insert(matches).values({
+      slug: crypto.randomUUID().slice(0, 12),
+      squadId: home.id,
+      awaySquadId: away.id,
+      organizerUserId: organizer.id,
+      hostId: organizer.id,
+      venueId: venue.id,
+      kickoffAt: KICKOFF,
+      durationMin: 90,
+      minPlayers: bothAccepted ? 8 : 10,
+      status: bothAccepted ? "filling" : "draft",
+      homeSquadAcceptedAt: args.homeAcceptedAt,
+      awaySquadAcceptedAt: args.awayAcceptedAt,
+      homeMinPlayers: args.homeAcceptedAt ? 4 : null,
+      awayMinPlayers: args.awayAcceptedAt ? 4 : null,
+      homeSharesLineup: args.homeAcceptedAt ? true : null,
+      awaySharesLineup: args.awayAcceptedAt ? false : null,
+    }).returning(), "organizer fixture");
+    return { organizer, homeController, awayController, home, away, match };
+  }
+
+  describe("organiser fixture succession", () => {
+    it("returns the fixture to the first accepting squad without player-host succession", async () => {
+      const awayAcceptedAt = new Date("2026-08-16T10:00:00.000Z");
+      const homeAcceptedAt = new Date("2026-08-16T11:00:00.000Z");
+      const world = await seedOrganizerFixture({ homeAcceptedAt, awayAcceptedAt });
+
+      const outcome = await deleteAccount(harness.db, { userId: world.organizer.id, now: NOW });
+
+      expect(outcome.transferred).toMatchObject([{ newHostId: world.awayController.id }]);
+      const [stored] = await harness.db.select().from(matches).where(eq(matches.id, world.match.id));
+      expect(stored).toMatchObject({
+        organizerUserId: null,
+        hostId: world.awayController.id,
+        squadId: world.away.id,
+        awaySquadId: world.home.id,
+        homeSquadAcceptedAt: null,
+        awaySquadAcceptedAt: homeAcceptedAt,
+        homeMinPlayers: 4,
+        awayMinPlayers: 4,
+        homeSharesLineup: false,
+        awaySharesLineup: true,
+      });
+    });
+
+    it("honours an explicit accepted-squad handover instead of the automatic first", async () => {
+      const world = await seedOrganizerFixture({
+        homeAcceptedAt: new Date("2026-08-16T11:00:00.000Z"),
+        awayAcceptedAt: new Date("2026-08-16T10:00:00.000Z"),
+      });
+
+      await deleteAccount(harness.db, {
+        userId: world.organizer.id,
+        now: NOW,
+        organizerFixtures: [{ matchId: world.match.id, action: "handover", squadId: world.home.id }],
+      });
+
+      const [stored] = await harness.db.select().from(matches).where(eq(matches.id, world.match.id));
+      expect(stored).toMatchObject({
+        organizerUserId: null,
+        hostId: world.homeController.id,
+        squadId: world.home.id,
+        awaySquadId: world.away.id,
+      });
+    });
+
+    it("cancels when nobody accepted, and never invents a player host", async () => {
+      const world = await seedOrganizerFixture({ homeAcceptedAt: null, awayAcceptedAt: null });
+
+      const outcome = await deleteAccount(harness.db, { userId: world.organizer.id, now: NOW });
+
+      expect(outcome.transferred).toEqual([]);
+      expect(outcome.cancelled).toHaveLength(1);
+      const [stored] = await harness.db.select().from(matches).where(eq(matches.id, world.match.id));
+      expect(stored).toMatchObject({
+        organizerUserId: world.organizer.id,
+        hostId: world.organizer.id,
+        status: "cancelled",
+      });
+    });
+  });
+
   describe("the identity", () => {
     it("replaces the name a roster actually renders, not only the account name", async () => {
       const user = await seedUser("Ada", "ada_snap");
