@@ -170,7 +170,14 @@ export function Screen({
         <ScrollView
           scrollEnabled={scrollEnabled}
           showsVerticalScrollIndicator={Platform.OS !== 'web'}
-          contentContainerStyle={styles.scrollContent}>{content}</ScrollView>
+          /**
+           * **The bar floats above the home indicator, so its clearance is both — owner, 2026-09-23:**
+           * on build 19 the Account button "briefly appears above the bar" while dragging "but it
+           * still goes back to being partly behind it when you let go". The reserved range was the
+           * bar's own height and nothing for the inset it sits on, leaving the last control roughly
+           * a home indicator short; the bounce revealed it and the spring took it away again.
+           */
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: BottomTabInset + insets.bottom }]}>{content}</ScrollView>
       ) : (
         /*
           **The one path that pays its own safe-area inset — CV-140.**
@@ -224,7 +231,8 @@ const styles = StyleSheet.create({
   // Native-tabs' automatic inset lets the viewport extend behind the translucent bar, but the
   // owner verified on both phone and iPad that it did not leave enough trailing range to reveal
   // the final control. Keep the frame edge-to-edge and reserve the bar inside scrollable content.
-  scrollContent: { flexGrow: 1, alignItems: 'center', paddingBottom: BottomTabInset },
+  // `paddingBottom` is applied at the call site, which is the only place that knows the inset.
+  scrollContent: { flexGrow: 1, alignItems: 'center' },
   fixedContent: { flex: 1, alignItems: 'center' },
   content: {
     width: '100%',
