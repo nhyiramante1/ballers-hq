@@ -434,6 +434,17 @@ describe('lineupEditorState — the three mutations that got through', () => {
   });
 
   /**
+   * **The bench — owner, 2026-09-22.** Nine confirmed players in a seven-a-side used to be
+   * unsaveable, because Save demanded a slot for every one of them. What it demands now is that
+   * somebody is on the pitch.
+   */
+  it('saves a side with players left on the bench, and refuses an empty pitch', () => {
+    expect(ask({ complete: false }).saveReady).toBe(true);
+    expect(ask({ assignments: [] }).saveReady).toBe(false);
+    expect(ask({ assignments: bothSides.filter((entry) => entry.team === 'b') }).saveReady).toBe(false);
+  });
+
+  /**
    * **Mutation 1, which passed 4 files / 43 tests.** The hover shirt drawn from flat coordinates
    * while bands and markers were projected stopped marking where the drop would land.
    */

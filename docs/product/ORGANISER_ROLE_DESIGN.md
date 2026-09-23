@@ -1,4 +1,4 @@
-Status: draft — owner decisions needed before any code
+Status: draft — two decisions taken 2026-09-22; questions 1 and 4 still open
 
 # The organiser role — design
 
@@ -91,6 +91,39 @@ and the reason the design says it out loud rather than leaving it to implementat
 `organizer_user_id`, so existing host paths keep a subject, and treat "host who is not on the roster"
 as the new case to be tested — rather than making `host_id` nullable, which would touch far more.
 
+### 4a · What the organiser sees — **decided 2026-09-22: the fixture officer's view**
+
+Enough to run a fixture, nothing that reopens the privacy the squad-vs-squad work settled:
+
+- **Readiness per side:** whether each squad has accepted, and its confirmed count against **its own**
+  minimum. Numbers, not names — this is the question an organiser actually asks all week.
+- **One contact per squad:** the owner or manager's display name, so there is somebody to chase. Not
+  the roster, not contact details.
+- **Check-in counts on the day**, per side. A team arriving with four players is a forfeit
+  conversation, and a count is enough to have it.
+- **Team sheets only where a squad shares them.** The organiser inherits each side's own sharing
+  choice rather than overriding it. A competition that needs both sheets unconditionally is a later
+  decision, and it should be an opt-in a squad makes when accepting — not a power the seat carries.
+- **The result panel**, exclusively, and whether either squad has disputed.
+- **The trail:** acceptances, the report, and changes. The match already records these events; the
+  organiser is the one person with a reason to read them.
+
+Explicitly not: individual RSVPs on a squad that has not shared, ratings, contact details, and any
+lineup a squad kept private.
+
+### 4b · Handing over an existing match — **decided 2026-09-22: allowed, and kept plain**
+
+The owner: the flexibility is worth having, but the process must not become a thing to learn.
+
+**One action, one acceptance, one way back.** A home owner or manager names a person as organiser;
+that person accepts; from then on the organiser holds the fixture and the two squads hold their own
+sides. The organiser may step down, which returns the match to the two-seat model it came from. No
+transfer between organisers, no history of seats, no partial powers.
+
+**What the handover does not change:** which squad is home, either side's roster, either lineup, or
+anything already reported. If a result has been filed, the match is past the point where handing it
+over means anything, so the action is offered only before the result exists.
+
 ### 5 · Abuse
 
 Anyone could name two squads they have nothing to do with. The invitation is the defence: a match
@@ -131,11 +164,8 @@ The host-is-not-a-player risk is exercised in slice 1, not deferred to slice 3.
 
 1. **May the organiser also play?** The clean rule is no — they adjudicate. Allowing both means the
    result reporter is also on the pitch, which is the thing the role exists to avoid.
-2. **Can a squad hand its own match to an organiser**, or is an organiser-arranged match always
-   created by the organiser? The second is simpler; the first is what a league secretary would want.
-3. **What does the organiser see of each squad?** Proposal: exactly what an onlooker sees — each
-   squad's lineup only if that squad shares it — plus the result controls. Anything more re-opens the
-   privacy question the squad-vs-squad work settled.
+2. ~~Can a squad hand its own match to an organiser?~~ **Decided: yes — see §4b.**
+3. ~~What does the organiser see of each squad?~~ **Decided: the fixture officer's view — see §4a.**
 4. **Does this need to be in v1**, or does it follow the release? It is the only one of the four
    matchday items that needs a migration on production, and production migrations are the owner's to
    run.

@@ -24,6 +24,7 @@ import { Spacing } from '@/constants/theme';
 import { MatchupStrip } from '@/components/match/matchup-strip';
 import { acceptChoice, invitationBanner, invitationBannerApplies, invitationSide } from '@/view-models/invitation-banner';
 import { lineupView, lineupViewToggle, ownSidePlayers, viewedSquadId } from '@/view-models/lineup-view';
+import { benchPlayers } from '@/view-models/bench';
 import { liveUpdateNotice } from '@/view-models/live-match';
 import { matchTitle, venueNeedsSaying } from '@/view-models/match-title';
 import { useMatch } from '@/hooks/use-match';
@@ -527,6 +528,23 @@ export default function MatchDetailScreen() {
             teamColours={match.lineup.teamColours}
           />
         )}
+        {/*
+          **The bench, for the people on it — owner, 2026-09-22.** A substitute wants one fact from
+          this screen: does the manager have me down as available. It sits under the pitch because
+          that is the drawing it belongs to, and it says nothing at all until somebody has been
+          placed — before that, nobody is benched.
+        */}
+        {(() => {
+          const bench = benchPlayers(ownSidePlayers(match, viewerId));
+          return bench.length === 0 ? null : (
+            <View style={styles.bench}>
+              <ThemedText type="caption" themeColor="textSecondary">{`BENCH · ${bench.length}`}</ThemedText>
+              <ThemedText type="small">
+                {bench.map((player) => player.displayName).join(' · ')}
+              </ThemedText>
+            </View>
+          );
+        })()}
         {live && canEditLineup && match.lockedAt === null && match.lineup.generatedAt === null && (
           <View style={[styles.lineupChoice, { backgroundColor: theme.backgroundSelected, borderColor: theme.border }]}>
             <ThemedText type="label">Start a provisional lineup</ThemedText>
@@ -870,6 +888,7 @@ export default function MatchDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  bench: { gap: Spacing.one },
   viewChoiceRow: { flexDirection: 'row', gap: Spacing.two },
   viewChoiceOption: { flex: 1 },
   acceptChoices: { gap: Spacing.two },

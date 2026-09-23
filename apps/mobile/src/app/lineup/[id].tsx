@@ -329,6 +329,31 @@ export default function LineupEditorScreen() {
     : unevenSidesNote(strength, (team) => TEAM_COLOUR_STYLE[teamColours[team]].label);
   const saveReady = editorState.saveReady;
 
+  /**
+   * **The bench — owner, 2026-09-22.** Nine players and a seven-a-side means two of them start off.
+   * A benched player keeps their place in the squad and loses only their slot, which is exactly what
+   * an empty `slot` means everywhere else in the product.
+   */
+  function benchPlayer(playerId: string) {
+    if (!assignments) return;
+    setAssignments(assignments.filter((assignment) => assignment.playerId !== playerId));
+    setSelectedPlayerId(null);
+  }
+
+  /**
+   * **A substitution is one move, not two.** Taking one player off and putting another on as
+   * separate edits would leave a side a player short in between — and, once this screen is used
+   * during a match, would publish that gap to everyone watching. The pair exchange in a single
+   * state change, so the lineup goes from eleven to eleven.
+   */
+  function swapWithBenched(benchedPlayerId: string, placedPlayerId: string) {
+    if (!assignments) return;
+    setAssignments(assignments.map((assignment) => assignment.playerId === placedPlayerId
+      ? { ...assignment, playerId: benchedPlayerId }
+      : assignment));
+    setSelectedPlayerId(null);
+  }
+
   function placePlayer(playerId: string, target: Target, insertionIndex?: number) {
     if (!assignments) return;
     setAssignments(placeLineupPlayer(assignments, playerId, target, insertionIndex));
@@ -730,31 +755,7 @@ export default function LineupEditorScreen() {
         <ThemedText type="small" themeColor="textSecondary">{unevenNote}</ThemedText>
       )}
 
-      {!complete ? (
-        <>
-          <View style={styles.sectionHeading}>
-            <ThemedText type="section">Unassigned players</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">Drag onto the pitch</ThemedText>
-          </View>
-          <View style={styles.playerPool}>
-            {unassigned.map((player) => (
-              <DraggablePlayerCard
-                key={player.id}
-                player={player}
-                subtitle={`${player.jerseyNo == null ? '' : `#${player.jerseyNo} · `}${preferredPositionCopy(player)}`}
-                selected={selectedPlayerId === player.id}
-                dragging={draggingPlayerId === player.id}
-                onPress={() => setSelectedPlayerId((selected) => selected === player.id ? null : player.id)}
-                onDrop={(x, y) => dropPlayer(player.id, x, y)}
-                onDragStart={(x, y) => { void beginDrag(player, `${player.jerseyNo == null ? '' : `#${player.jerseyNo} · `}${preferredPositionCopy(player)}`, x, y); }}
-                onDragMove={moveDrag}
-                onDragEnd={endDrag}
-              />
-            ))}
-          </View>
-        </>
-      ) : (
-        <View style={styles.teams}>
+      <View style={styles.teams}>
           {teams.filter((team) => editable.includes(team)).map((team) => (
             <View
               key={team}
@@ -827,7 +828,13 @@ export default function LineupEditorScreen() {
                             selected={selectedPlayerId === player.id}
                             dragging={draggingPlayerId === player.id}
                             colour={teamColours[team]}
-                            onPress={() => setSelectedPlayerId((selected) => selected === player.id ? null : player.id)}
+                            onPress={() => {
+                              if (selectedPlayerId !== null && !assignedIds.has(selectedPlayerId)) {
+                                swapWithBenched(selectedPlayerId, player.id);
+                                return;
+                              }
+                              setSelectedPlayerId((selected) => selected === player.id ? null : player.id);
+                            }}
                             onDrop={(x, y) => dropPlayer(player.id, x, y)}
                             onDragStart={(x, y) => { void beginDrag(player, preferredPositionCopy(player), x, y, teamColours[team]); }}
                             onDragMove={moveDrag}
@@ -849,8 +856,63 @@ export default function LineupEditorScreen() {
               })}
             </View>
           ))}
-        </View>
-      )}
+      </View>
+
+      {/*
+        **The bench — owner, 2026-09-22: "say the match needs 7 a side and one team has 9".**
+
+        Everybody confirmed and not on the pitch is here, which is the same thing an empty slot has
+        always meant; the section only gives it a name and somewhere to stand. It shows even when
+        it is empty, because a manager arriving to make a substitution should not have to discover
+        that the place they are looking for appears only once somebody is in it.
+
+        **Two ways on, both one tap.** Tap a benched player and then a pitch zone or a section to
+        place them; or tap a benched player and then someone already on, which **swaps** the pair in
+        a single change — see `swapWithBenched` for why a substitution must not be two edits.
+      */}
+      <View style={styles.sectionHeading}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Move the selected player to the bench"
+          accessibilityHint="Select a player who is on the pitch, then press this to bench them."
+          onPress={() => {
+            if (selectedPlayerId === null) {
+              setBuilderNotice('Select a player on the pitch first, then press Bench.');
+              return;
+            }
+            if (!assignedIds.has(selectedPlayerId)) {
+              setBuilderNotice('That player is already on the bench.');
+              return;
+            }
+            benchPlayer(selectedPlayerId);
+          }}
+          style={styles.benchHeadingPress}>
+          <ThemedText type="section">Bench</ThemedText>
+        </Pressable>
+        <ThemedText type="small" themeColor="textSecondary">
+          {unassigned.length === 0
+            ? 'Everyone confirmed is on the pitch'
+            : selectedPlayerId !== null && !assignedIds.has(selectedPlayerId)
+              ? 'Tap a player on the pitch to swap them on'
+              : `${unassigned.length} waiting · tap one, then a pitch zone`}
+        </ThemedText>
+      </View>
+      <View style={styles.playerPool}>
+        {unassigned.map((player) => (
+          <DraggablePlayerCard
+            key={player.id}
+            player={player}
+            subtitle={`${player.jerseyNo == null ? '' : `#${player.jerseyNo} · `}${preferredPositionCopy(player)}`}
+            selected={selectedPlayerId === player.id}
+            dragging={draggingPlayerId === player.id}
+            onPress={() => setSelectedPlayerId((selected) => selected === player.id ? null : player.id)}
+            onDrop={(x, y) => dropPlayer(player.id, x, y)}
+            onDragStart={(x, y) => { void beginDrag(player, `${player.jerseyNo == null ? '' : `#${player.jerseyNo} · `}${preferredPositionCopy(player)}`, x, y); }}
+            onDragMove={moveDrag}
+            onDragEnd={endDrag}
+          />
+        ))}
+      </View>
 
       {builderNotice && <ThemedText type="small" themeColor="warning">{builderNotice}</ThemedText>}
       {/* Balance is an ordinary-match rule; one squad's side has nothing to balance against (owner, 2026-09-15). */}
@@ -918,6 +980,7 @@ const styles = StyleSheet.create({
   sheetName: { flex: 1 },
   sheetHeading: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: 2 },
   sheetRule: { flex: 1, height: 1 },
+  benchHeadingPress: { paddingVertical: Spacing.one, paddingRight: Spacing.two },
   pitchZone: { position: 'absolute', left: 10, right: 10, alignItems: 'flex-start', justifyContent: 'center', borderWidth: 1, borderRadius: Radius.sm, paddingLeft: Spacing.one },
   /*
     No box. The owner: "I don't want the black box around the shirt / only the shirt." The backing
