@@ -133,6 +133,49 @@ individuals; a squad that never accepts is never bothered again.
 
 ---
 
+## 5a · When an organiser deletes their account (owner, 2026-09-23)
+
+Account deletion already asks nothing and decides everything: hosted matches are transferred or
+cancelled, and the "That is done" screen lists what happened. A neutral fixture cannot go through
+that path — the ordinary player-host succession hands `host_id` to some confirmed home player while
+`organizer_user_id` still points at the deleted account, splitting fixture authority from the person
+who is supposed to report the result.
+
+**The owner's rule:** *"they should be prompted to handle matches outstanding … if they decide to do
+nothing then it goes back to the first squad to accept."*
+
+So deletion gains a step, and only for someone who organises something:
+
+- **They are shown their outstanding fixtures** before the account goes, and choose per fixture:
+  hand it to somebody, or call it off. This is the one place the product asks a leaving user to
+  decide rather than deciding for them, because two other squads' evening depends on it.
+- **Doing nothing is a real answer, and it is safe:** each fixture returns to **the first squad that
+  accepted it**, which becomes its home side under the ordinary two-seat model. That squad chose to
+  be in this match and has a manager who can run it; the other squad keeps the fixture it accepted.
+- **A fixture nobody has accepted is simply cancelled** — there is nobody to give it to.
+- The ordinary player-host succession is never invoked for a neutral seat. A regression proves it.
+
+This is the same shape as the handover in §4b: one action, one acceptance, and a way back to the
+two-seat model the match came from.
+
+## 5b · Forfeits — authorised 2026-09-23
+
+A walkover is a result with a winner and no score, which the schema already allows: the outcome
+column is the source of truth and scores are optional (the "Only know who won?" path). One nullable
+column records **why** — which side failed to field a team, or both.
+
+- **Who declares it.** The organiser where there is one; otherwise the home side reports as today,
+  and the existing 72-hour challenge covers a self-serving claim. No second adjudication path.
+- **It counts.** A win and a loss in records and head-to-head — a table that ignores walkovers
+  rewards not turning up. **Both sides forfeiting** is a result with no winner, not a draw; a draw
+  says a game happened.
+- **It says nothing about individuals.** Attendance and no-show adjudication keep working from
+  check-ins. Marking eleven people absent because their squad forfeited is an inference the app
+  cannot support.
+- **It is offered where it is obviously true.** Check-in counts per side already exist, so when a
+  side is under its own minimum at kickoff the result screen leads with "X did not field a team"
+  rather than making somebody invent 3–0.
+
 ## 6 · Pitch clashes — a nudge, not a gate (owner, 2026-09-23)
 
 **The owner:** intramurals often run two or three matches at once, so a warning on every overlap
