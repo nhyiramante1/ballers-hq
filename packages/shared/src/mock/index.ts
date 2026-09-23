@@ -30,6 +30,8 @@ import type {
   MatchResult,
   MatchPlayer,
   MatchSummary,
+  PitchClash,
+  PitchClashInput,
   ModerationReport,
   MyProfile,
   SaveLineupInput,
@@ -63,6 +65,7 @@ import {
   updateAccountLineupViewInput,
   updateMatchLineupViewInput,
   updateMatchDetailsInput,
+  pitchClashInput,
 } from "../contract";
 import { matchTitle } from "../match-title";
 import { containsObjectionableName, containsObjectionableText } from "../moderation/text";
@@ -130,6 +133,7 @@ export { createFixtureState, createReviewFixtureState, FIXTURE_ANCHOR } from "./
 export interface MatchApi {
   listMatches(): Promise<MatchSummary[]>;
   listVenues(): Promise<Venue[]>;
+  checkPitchClashes(input: PitchClashInput): Promise<PitchClash[]>;
   getMatch(matchId: string, sideSquadId?: string): Promise<MatchDetail>;
   /**
    * CB-32. The authenticated match by the slug a shared link carries, rather than by an id
@@ -1410,6 +1414,26 @@ export function createMockApi(
 
     async listVenues() {
       return copy<Venue[]>([...fixtureVenues]);
+    },
+
+    async checkPitchClashes(input) {
+      const parsed = pitchClashInput.safeParse(input);
+      if (!parsed.success) throw new ApiClientError("validation_failed", "Choose a valid pitch and time");
+      const proposedStart = new Date(parsed.data.kickoffAt).getTime();
+      const proposedEnd = proposedStart + parsed.data.durationMin * 60_000;
+      const clashes = state.matches.flatMap((match): PitchClash[] => {
+        if (match.id === parsed.data.excludeMatchId || match.status === "cancelled" ||
+            match.venue.id !== parsed.data.venueId) return [];
+        const existingStart = new Date(match.kickoffAt).getTime();
+        const existingEnd = existingStart + match.durationMin * 60_000;
+        if (existingStart >= proposedEnd || existingEnd <= proposedStart) return [];
+        const own = visibleToCurrentUser(match);
+        return [{
+          relation: own ? "own" : "other",
+          title: own || match.status !== "draft" ? matchTitle(match) : null,
+        }];
+      });
+      return copy(clashes);
     },
 
     async createMatch(input) {

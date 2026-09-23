@@ -5,6 +5,7 @@ import {
   moderationReportV19Schema,
   myProfileSchema,
   playerSummarySchema,
+  pitchClashSchema,
   publicMatchSchema,
   pushTokenRegistrationSchema,
   ratingSubmissionSchema,
@@ -23,6 +24,7 @@ import {
   type AddPlayerInput,
   type ClaimRoleInput,
   type CreateMatchInput,
+  type PitchClashInput,
   type CreateSquadMatchInput,
   type ConvertSquadMatchInput,
   type CreateModerationReportInput,
@@ -206,6 +208,8 @@ export function createHttpMatchApi({
     // `GET /api/venues` is not built yet, so this 404s in HTTP mode until Codex adds it;
     // the app runs in mock mode today, so nothing reaches it in the meantime.
     listVenues: () => request(routes.venues, venueSchema.array()),
+    checkPitchClashes: (input: PitchClashInput) =>
+      post(routes.pitchClashes, input, pitchClashSchema.array()),
     getMatch: (matchId, sideSquadId) => request(routes.match(encodeURIComponent(matchId)) +
       (sideSquadId === undefined ? '' : `?sideSquadId=${encodeURIComponent(sideSquadId)}`), matchDetailSchema),
     // CB-32. Cross-lane, declared: forced by the new `MatchApi` method.
