@@ -85,9 +85,13 @@ a nullable match `title` column (migration numbered at merge) and adding `expo-u
 - **Build 19 is in review and untouched by any of this** — nothing matchday is on `main`, and no EAS update has been
   published since the two fixes.
 - **Next:** generate the organiser migration when Codex Third names its columns; the organiser screens after slice 1.
-- **Release plan, owner 2026-09-22:** the organiser role is built while 19 is in review and ships as **build 20**,
-  the first public release. Apple's approval does not transfer between builds, so 20 needs its own review; an
-  approved 19 waits on *Manually release this version* as the fallback.
+- **Release plan, owner 2026-09-22:** **release 19 the moment it is approved** — the season is running and being
+  live beats being complete. The organiser role follows as **build 20**, an ordinary update, reviewed while 19 is
+  already in people's hands.
+- **From 19's release, every seat carries one new rule: the server must keep working for people still on 19.**
+  That is the build-18 compatibility discipline again, with real users behind it — and Codex New's bench finding
+  (a whole-roster save refused once the other side had anybody benched) is exactly the class of bug it catches.
+  Server first stays the order: migrate, deploy, then ship the binary that uses it.
 <!-- /seat -->
 
 ## 2026-09-14 ⚙️ NEW WORKING RULES + DISPATCH — **the season has started; ship visible squad-vs-squad.** **Owner. Claude OG.**
