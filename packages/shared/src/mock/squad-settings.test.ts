@@ -84,6 +84,60 @@ describe("item 10 mock runtime parity", () => {
       expectedRevision: 1, expectedSettingsRevision: 0 })).rejects.toMatchObject({ code: "forbidden" });
   });
 
+  it("records one in-play notification for only the changed side and none for an unchanged save", async () => {
+    const f = fixture("home");
+    f.match.kickoffAt = new Date(f.state.now.getTime() - 10 * 60_000).toISOString();
+    const api = createMockApi(f.state);
+    const own = f.match.players.filter(player => player.squadId === f.home.id);
+    const [first, second] = own;
+    if (!first?.lineupSlot || !second?.lineupSlot) throw new Error("Missing home lineup");
+    const assignments = [
+      { playerId: first.id, team: "a" as const,
+        slot: { position: first.lineupSlot.position, ordinal: second.lineupSlot.ordinal } },
+      { playerId: second.id, team: "a" as const,
+        slot: { position: second.lineupSlot.position, ordinal: first.lineupSlot.ordinal } },
+    ];
+
+    await api.saveSideLineup(f.match.id, { sideSquadId: f.home.id, expectedRevision: 1,
+      expectedSettingsRevision: 0, assignments });
+    expect(api.listLineupNotifications()).toEqual([{
+      matchId: f.match.id,
+      kind: "changed_in_play",
+      userIds: [f.homeMember.id],
+    }]);
+
+    await api.saveSideLineup(f.match.id, { sideSquadId: f.home.id, expectedRevision: 2,
+      expectedSettingsRevision: 0, assignments });
+    expect(api.listLineupNotifications()).toHaveLength(1);
+  });
+
+  it("records the away side's first release independently from the home side", async () => {
+    const f = fixture("away");
+    f.match.lockedAt = f.state.now.toISOString();
+    f.match.status = "locked";
+    f.match.lineup.sideSources = { home: "generated", away: null };
+    const away = f.match.players.filter(player => player.squadId === f.away.id);
+    for (const player of away) {
+      player.team = null;
+      player.lineupSlot = null;
+    }
+    const api = createMockApi(f.state);
+    const assignments = away.map((player, index) => ({
+      playerId: player.id,
+      team: "b" as const,
+      slot: { position: index === 0 ? "gk" as const : "fwd" as const, ordinal: 1 },
+    }));
+
+    await api.saveSideLineup(f.match.id, { sideSquadId: f.away.id, expectedRevision: 1,
+      expectedSettingsRevision: 0, assignments });
+
+    expect(api.listLineupNotifications()).toEqual([{
+      matchId: f.match.id,
+      kind: "released",
+      userIds: [f.awayMember.id],
+    }]);
+  });
+
   it.each(["home", "away"])("preserves manual %s while the other side automatically refreshes", async side => {
     const f = fixture("dual");
     const own = side === "home" ? f.home : f.away;

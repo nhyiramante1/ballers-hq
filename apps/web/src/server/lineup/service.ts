@@ -3,13 +3,13 @@ import { events, matchPlayers, matches, profiles, type Db } from "@campus-ball/d
 import type { GenerateLineupInput, LineupAssignment, SaveLineupInput, GenerateSideLineupInput, SaveSideLineupInput, UpdateSideSharingInput } from "@campus-ball/shared";
 import { mergeAutomaticSquadAssignments } from "@campus-ball/shared/squad";
 import { lineupContext } from "./context";
-import { assignLineupSide, balanceLineup, lineupRosterIsStale } from "@campus-ball/shared/lineup";
+import { assignLineupSide, balanceLineup, lineupChangeNotificationUserIds, lineupRosterIsStale } from "@campus-ball/shared/lineup";
 import { countsAsConfirmed, isPastScheduledEnd } from "@campus-ball/shared/match-rules";
 
 import { ApiError } from "../errors";
 import { assertMatchSquadsAvailable, recordEvent, type DbLike } from "../match/repository";
 import type { ApnsSender } from "../push/apns";
-import { notifyLineupReleased } from "../push/match-events";
+import { notifyLineupChangedInPlay, notifyLineupReleased } from "../push/match-events";
 import { bestEffortApnsSender } from "../push/runtime";
 import { loadSquadMatchAuthority } from "../match/authority";
 
@@ -148,20 +148,51 @@ function lineupNotificationUserIds(
   rows: Awaited<ReturnType<typeof roster>>,
   assignments: readonly LineupAssignment[],
   actorId: string,
-  firstRelease: boolean,
+  wholeSide: boolean,
 ): string[] {
-  const next = new Map(assignments.map((assignment) => [assignment.playerId, assignment]));
-  return rows.flatMap((row) => {
-    const userId = row.player.userId;
-    if (!userId || userId === actorId || !countsAsConfirmed(row.player)) return [];
-    if (firstRelease) return [userId];
-    const assignment = next.get(row.player.id);
-    if (!assignment) return [];
-    const changed = row.player.team !== assignment.team ||
-      row.player.lineupPosition !== assignment.slot.position ||
-      row.player.lineupOrdinal !== assignment.slot.ordinal;
-    return changed ? [userId] : [];
-  });
+  return lineupChangeNotificationUserIds(rows.filter((row) => countsAsConfirmed(row.player)).map((row) => ({
+    playerId: row.player.id,
+    userId: row.player.userId,
+    team: row.player.team,
+    slot: row.player.lineupPosition && row.player.lineupOrdinal !== null
+      ? { position: row.player.lineupPosition, ordinal: row.player.lineupOrdinal }
+      : null,
+  })), assignments, actorId, wholeSide);
+}
+
+type LineupNotificationKind = "released" | "updated" | "changed_in_play" | null;
+
+function sideFirstRelease(match: MatchRow, sideSquadId?: string): boolean {
+  if (sideSquadId === undefined || match.homeMinPlayers === null) return match.lineupGeneratedAt === null;
+  return sideSquadId === match.squadId
+    ? match.homeLineupSource === null
+    : match.awayLineupSource === null;
+}
+
+function lineupNotificationKind(
+  match: MatchRow,
+  now: Date,
+  firstRelease: boolean,
+  userIds: readonly string[],
+): LineupNotificationKind {
+  if (userIds.length === 0) return null;
+  if (now >= match.kickoffAt) return "changed_in_play";
+  if (match.lockedAt === null) return null;
+  return firstRelease ? "released" : "updated";
+}
+
+async function sendLineupNotification(
+  db: Db,
+  sender: ApnsSender | null,
+  matchId: string,
+  kind: LineupNotificationKind,
+  userIds: readonly string[],
+): Promise<void> {
+  if (kind === "changed_in_play") {
+    await notifyLineupChangedInPlay(db, sender, matchId, userIds);
+  } else if (kind !== null) {
+    await notifyLineupReleased(db, sender, matchId, userIds, kind === "updated");
+  }
 }
 
 async function storeAssignments(
@@ -341,14 +372,13 @@ export async function generateLineup(
     const eligible = rows.filter((row) => countsAsConfirmed(row.player));
     const { assignments, fixedTeams } = generatedAssignments(match, eligible);
     assertCompleteAssignments(eligible.map((row) => row.player.id), assignments, fixedTeams);
-    const firstRelease = match.lineupGeneratedAt === null;
-    const userIds = lineupNotificationUserIds(rows, assignments, args.hostId, firstRelease);
+    const firstRelease = sideFirstRelease(match, sideSquadId);
+    const inPlay = now >= match.kickoffAt;
+    const userIds = lineupNotificationUserIds(rows, assignments, args.hostId, firstRelease || inPlay);
     const revision = await storeAssignments(tx, match, assignments, now, true, undefined, sideSquadId);
-    return { revision, firstRelease, userIds, isFinal: match.lockedAt !== null };
+    return { revision, userIds, notification: lineupNotificationKind(match, now, firstRelease, userIds) };
   });
-  if (outcome.isFinal) {
-    await notifyLineupReleased(db, sender, args.matchId, outcome.userIds, !outcome.firstRelease);
-  }
+  await sendLineupNotification(db, sender, args.matchId, outcome.notification, outcome.userIds);
   return outcome.revision;
 }
 
@@ -394,8 +424,9 @@ export async function saveLineup(
         throw new ApiError("lineup_conflict", "The opposing team colour changed. Refresh before saving");
       }
     }
-    const firstRelease = match.lineupGeneratedAt === null;
-    const userIds = lineupNotificationUserIds(ownedRows, assignments, args.hostId, firstRelease);
+    const firstRelease = sideFirstRelease(match, sideSquadId);
+    const inPlay = now >= match.kickoffAt;
+    const userIds = lineupNotificationUserIds(ownedRows, assignments, args.hostId, firstRelease || inPlay);
     const revision = await storeAssignments(
       tx,
       match,
@@ -405,11 +436,9 @@ export async function saveLineup(
       args.input.teamColours,
       sideSquadId,
     );
-    return { revision, firstRelease, userIds, isFinal: match.lockedAt !== null };
+    return { revision, userIds, notification: lineupNotificationKind(match, now, firstRelease, userIds) };
   });
-  if (outcome.isFinal) {
-    await notifyLineupReleased(db, sender, args.matchId, outcome.userIds, !outcome.firstRelease);
-  }
+  await sendLineupNotification(db, sender, args.matchId, outcome.notification, outcome.userIds);
   return outcome.revision;
 }
 
@@ -432,12 +461,13 @@ async function writeSideLineup(db: Db, args: {
     const calculated = generatedAssignments(match, eligible);
     const assignments = "assignments" in args.input ? args.input.assignments : calculated.assignments;
     assertCompleteAssignments(eligible.map(row => row.player.id), assignments, calculated.fixedTeams);
+    const firstRelease = sideFirstRelease(match, side);
+    const inPlay = now >= match.kickoffAt;
+    const userIds = lineupNotificationUserIds(rows, assignments, args.actorId, firstRelease || inPlay);
     const revision = await storeAssignments(tx, match, assignments, now, generated, undefined, side);
-    return { revision, isFinal: match.lockedAt !== null,
-      userIds: lineupNotificationUserIds(rows, assignments, args.actorId, match.lineupGeneratedAt === null),
-      firstRelease: match.lineupGeneratedAt === null };
+    return { revision, userIds, notification: lineupNotificationKind(match, now, firstRelease, userIds) };
   });
-  if (outcome.isFinal) await notifyLineupReleased(db, sender, args.matchId, outcome.userIds, !outcome.firstRelease);
+  await sendLineupNotification(db, sender, args.matchId, outcome.notification, outcome.userIds);
   return outcome.revision;
 }
 

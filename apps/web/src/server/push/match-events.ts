@@ -232,6 +232,24 @@ export async function notifyLineupReleased(
   });
 }
 
+/** A formation edit after kickoff is news to the changed squad, not a second final release. */
+export async function notifyLineupChangedInPlay(
+  db: Db,
+  sender: ApnsSender | null,
+  matchId: string,
+  userIds: readonly string[],
+): Promise<PushDeliveryResult> {
+  return bestEffort(async () => {
+    const facts = await matchFacts(db, matchId);
+    if (!facts) return nothing();
+    return sendMatchNotification(db, sender, userIds, {
+      title: "Your side's lineup changed",
+      body: `${facts.title} has an updated formation during the match. Tap to see it.`,
+      slug: facts.slug,
+    });
+  });
+}
+
 /**
  * CV-137. `generateAutomaticLineupOnLock` (`lineup/service.ts`) produces the final lineup for
  * every `auto`-mode match the moment it locks and never told anyone — not before CV-136, not

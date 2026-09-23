@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
-import { accounts, events, lineupPreferences, matchPlayers, matchRoles, matches, profiles, ratings, squadMembers, squads, users, venues } from "@campus-ball/db";
+import { accounts, events, lineupPreferences, matchPlayers, matchRoles, matches, profiles, pushTokens, ratings, squadMembers, squads, users, venues } from "@campus-ball/db";
 import { matchDetailSchema, type LineupAssignment } from "@campus-ball/shared";
 import { build18MatchDetailSchema, build18MatchSummarySchema, build18PublicMatchSchema } from "../../../../../packages/shared/src/build-18-runtime-schema";
 import { createMatchService } from "../match/service";
@@ -15,6 +15,7 @@ import { submitRating, scheduledRatingRevealAt, revealRatings } from "../rating/
 import { generateAutomaticLineupOnLock, generateLineup, generateSideLineup, refreshProvisionalAutomaticLineup,
   saveLineup, saveSideLineup, updateSideSharing } from "./service";
 import { updateAccountLineupView, updateMatchLineupView } from "./preferences";
+import type { ApnsSender, PushNotification } from "../push/apns";
 
 vi.mock("../push/runtime", () => ({ bestEffortApnsSender: () => null }));
 vi.mock("../qstash/client", () => ({ qstashClientFromEnv: () => null }));
@@ -65,6 +66,14 @@ describe("item 10 canonical database composition", () => {
     return harness.db.select().from(matchPlayers).where(eq(matchPlayers.matchId, id)).orderBy(matchPlayers.id);
   }
   async function eventCount(id: string) { return (await harness.db.select().from(events).where(eq(events.matchId, id))).length; }
+  function pushSender() {
+    const calls: Array<{ tokens: readonly string[]; notification: PushNotification }> = [];
+    const send: ApnsSender = async (tokens, notification) => {
+      calls.push({ tokens, notification });
+      return tokens.map(token => ({ token, status: 200, outcome: "delivered" as const }));
+    };
+    return { send, calls };
+  }
   const conflict = { code: "lineup_conflict" };
 
   it.each([[true, true], [true, false], [false, true], [false, false]])("redacts ID/slug and public positions for shares %s/%s", async (homeShares, awayShares) => {
@@ -303,6 +312,74 @@ describe("item 10 canonical database composition", () => {
       { team: side === "home" ? "a" : "b", lineupPosition: expect.any(String) },
     ]);
     expect((await f.service.get(f.match.id, actor.id)).viewer.viewerSquadId).toBe(ownSquadId);
+  });
+
+  it.each(["home", "away"] as const)("notifies only the changed %s side once during play", async side => {
+    const f = await seed();
+    const actor = side === "home" ? f.host : f.awayOwner;
+    const teammate = side === "home" ? f.homeMember : f.awayMember;
+    const ownSquad = side === "home" ? f.home : f.away;
+    const [unchanged] = await harness.db.insert(matchPlayers).values({
+      matchId: f.match.id, userId: f.neutral.id, squadId: ownSquad.id, rsvp: "in", isVerified: true,
+      team: side === "home" ? "a" : "b", lineupPosition: "fwd", lineupOrdinal: 1,
+    }).returning();
+    if (!unchanged) throw new Error("Missing unchanged side player");
+    const own = [...f.roster.filter(player => player.squadId === ownSquad.id), unchanged];
+    const [first, second] = own;
+    if (!first || !second) throw new Error("Missing side roster");
+    await harness.db.insert(pushTokens).values([f.host, f.homeMember, f.awayOwner, f.awayMember, f.neutral, f.dual]
+      .map(person => ({ userId: person.id, token: `live-${person.id}`, platform: "ios" as const })));
+    const fake = pushSender();
+    const changed: LineupAssignment[] = [
+      { playerId: first.id, team: side === "home" ? "a" : "b",
+        slot: { position: first.lineupPosition!, ordinal: second.lineupOrdinal! } },
+      { playerId: second.id, team: side === "home" ? "a" : "b",
+        slot: { position: second.lineupPosition!, ordinal: first.lineupOrdinal! } },
+      { playerId: unchanged.id, team: side === "home" ? "a" : "b",
+        slot: { position: "fwd", ordinal: 1 } },
+    ];
+    const liveNow = new Date(f.match.kickoffAt.getTime() + 10 * 60_000);
+
+    await expect(saveSideLineup(harness.db, { matchId: f.match.id, actorId: actor.id, input: {
+      sideSquadId: ownSquad.id, expectedRevision: 1, expectedSettingsRevision: 0, assignments: changed,
+    }, now: liveNow }, fake.send)).resolves.toBe(2);
+
+    expect(fake.calls).toHaveLength(1);
+    expect(fake.calls[0]?.notification.title).toBe("Your side's lineup changed");
+    expect([...(fake.calls[0]?.tokens ?? [])].sort()).toEqual([
+      `live-${teammate.id}`,
+      `live-${f.neutral.id}`,
+    ].sort());
+
+    await expect(saveSideLineup(harness.db, { matchId: f.match.id, actorId: actor.id, input: {
+      sideSquadId: ownSquad.id, expectedRevision: 2, expectedSettingsRevision: 0, assignments: changed,
+    }, now: new Date(liveNow.getTime() + 5 * 60_000) }, fake.send)).resolves.toBe(3);
+    expect(fake.calls).toHaveLength(1);
+  });
+
+  it("releases the away lineup independently after the home side already started", async () => {
+    const f = await seed();
+    await harness.db.update(matches).set({ lockedAt: now, status: "locked", awayLineupSource: null })
+      .where(eq(matches.id, f.match.id));
+    await harness.db.update(matchPlayers).set({ team: null, lineupPosition: null, lineupOrdinal: null })
+      .where(eq(matchPlayers.squadId, f.away.id));
+    await harness.db.insert(pushTokens).values([f.host, f.homeMember, f.awayOwner, f.awayMember]
+      .map(person => ({ userId: person.id, token: `release-${person.id}`, platform: "ios" as const })));
+    const away = f.roster.filter(player => player.squadId === f.away.id);
+    const assignments: LineupAssignment[] = away.map((player, index) => ({
+      playerId: player.id,
+      team: "b",
+      slot: { position: index === 0 ? "gk" : "fwd", ordinal: 1 },
+    }));
+    const fake = pushSender();
+
+    await saveSideLineup(harness.db, { matchId: f.match.id, actorId: f.awayOwner.id, input: {
+      sideSquadId: f.away.id, expectedRevision: 1, expectedSettingsRevision: 0, assignments,
+    }, now }, fake.send);
+
+    expect(fake.calls).toHaveLength(1);
+    expect(fake.calls[0]?.notification.title).toBe("Your lineup is final");
+    expect(fake.calls[0]?.tokens).toEqual([`release-${f.awayMember.id}`]);
   });
 
   it("does not generate for a dual controller until a side is selected", async () => {
