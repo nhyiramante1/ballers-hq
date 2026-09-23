@@ -35,30 +35,29 @@ a nullable match `title` column (migration numbered at merge) and adding `expo-u
 6. **Something wants High?** Do it at medium and say so in the doc's first paragraph. A High pass comes later.
 
 <!-- seat:codex-og -->
-### Codex OG — **the bench: a lineup may leave confirmed players unplaced. `Sol · high`.**
-- **Base `feature/matchday`** (branch `codex-og/bench-rule`). Read `docs/product/MATCHDAY_BRIEF.md` §2 first; the
-  owner's decisions there are the contract.
-- Today `assertCompleteAssignments` (server) and `validateCompleteLineup` (mock) refuse a lineup unless every
-  confirmed player holds a slot. Replace that rule with: no player twice, no slot twice, no unknown or unconfirmed
-  player, no cross-side move. **A confirmed player with no slot is on the bench** — that is the whole model, and
-  **there is no new column and no migration.**
-- **Generation:** fill the slots the current formation already has and bench the **latest to confirm**; a match with
-  no formation yet keeps today's behaviour and places everybody. Lock-time generation unchanged otherwise.
-- **A substitution is one write:** two players swapping must land in a single revision, so no reader ever sees a
-  half-applied pitch. Prove it with a test at the server and one against the mock.
-- Server and mock must agree — the demo is what App Review opens. Reviewer: Codex New.
+### Codex OG — **review Codex New's matchday guests. `Sol · high`. One round.**
+- Source `codex-new/matchday-guest` @ `0f1fa75`, base `feature/matchday`. Evidence:
+  `docs/product/MATCHDAY_NUMBER_ONLY_GUEST_EVIDENCE.md`. Branch `codex-og/review-matchday-guest`.
+- **The bench rule moved to Codex New** — this seat never claimed it, and it blocks the editor screens.
+- What to weigh: a guest with neither name nor number must be impossible; a number-only guest must skip name
+  moderation without opening a path that skips it for a *named* one; the jersey range; the side a guest lands on in a
+  squad match; and that a guest still counts as confirmed, which the owner decided knowingly.
+- Fix P2/P3 yourself and accept; only a P1 or a design disagreement goes back.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **a matchday player: number-only guests. `Sol · medium`.**
-- **Base `feature/matchday`** (branch `codex-new/matchday-guest`). Read `docs/product/MATCHDAY_BRIEF.md` §1.
-- `match_players` already carries `guest_name`, `guest_jersey_no`, `guest_preferred_position` and `squad_id`, and
-  host-add already inserts a verified row on the actor's side. **No migration.** What is missing: `addPlayerInput`
-  takes only a name and a side, the name is mandatory, and nothing writes the jersey or position columns.
-- Extend the input with an optional jersey number (1–99) and preferred position, and require **a name or a number**.
-  Names keep going through `acceptableName`; a number-only player needs no moderation.
-- **They count as confirmed, exactly as host-added players do today** — the owner decided this knowingly.
-- Server + mock parity, with the demo able to show one. Screens are Claude OG's. Reviewer: Codex Third.
+### Codex New — **the bench: a lineup may leave confirmed players unplaced. `Sol · high`.**
+- **Done:** matchday guests submitted (`0f1fa75`), now with Codex OG.
+- **Base `feature/matchday`** (branch `codex-new/bench-rule`). Read `docs/product/MATCHDAY_BRIEF.md` §2; the owner's
+  decisions there are the contract. **This was Codex OG's block and was never claimed — nothing is in flight.**
+- `assertCompleteAssignments` (server) and `validateCompleteLineup` (mock) refuse a lineup unless every confirmed
+  player holds a slot. Replace that with: no player twice, no slot twice, no unknown or unconfirmed player, no
+  cross-side move. **A confirmed player with no slot is on the bench.** No new column, no migration.
+- **Generation:** fill the slots the current formation has and bench the **latest to confirm**; a match with no
+  formation yet keeps today's behaviour and places everybody.
+- **A substitution is one write:** two players swapping land in a single revision, so no reader sees a half-applied
+  pitch. Prove it at the server and against the mock.
+- The editor and match screens are already built against this rule (`9410c4f`) and are waiting on it. Reviewer: Codex Third.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
@@ -74,15 +73,16 @@ a nullable match `title` column (migration numbered at merge) and adding `expo-u
 
 <!-- seat:claude-og -->
 ### Claude OG — lead + merge seat
-- **Build 19 is built and live** (`3247efa4`, from `04e9446`). Verified on the downloaded `.ipa`: one app bundle, no
-  `PlugIns`/`.appex`/Watch/App Clip, 52 linked libraries and **no WidgetKit** in the executable or any bundled binary.
-  Fixes after the build (`8c15ea4`, `e04e2fa`) match its fingerprint and go out as the first EAS update.
-- **Matchday work is on `feature/matchday`**, never `main`. Brief and the owner's decisions:
-  `docs/product/MATCHDAY_BRIEF.md`.
-- Claude OG holds the screens: the bench strip and swap in the editor, the add-a-matchday-player control,
-  number-only cards, the match screen's own refresh while a match is being played.
-- The organiser/admin role (§4) is a design pass, dispatched once the three above are moving.
-- Migrations stay with the merge seat; none of the three assignments needs one.
+- **Build 19 is built and live** and verified on the downloaded `.ipa`: one app bundle, no `PlugIns`/`.appex`/Watch/App
+  Clip, 52 linked libraries, **no WidgetKit** in the executable or any bundled binary. The two fixes after the build
+  (`8c15ea4`, `e04e2fa`) match its fingerprint and go out as the first EAS update.
+- **On `feature/matchday`:** the match screen refreshes itself while a match is played (`16fe9bb`); the editor bench,
+  the one-write substitution and the match-screen bench list (`9410c4f`). Both gated green.
+- **Organiser role:** design at `docs/product/ORGANISER_ROLE_DESIGN.md`; owner decided the fixture-officer view and
+  handover. Screens drawn for owner review. **Two new findings from the coordinator persona:** a pitch-clash warning
+  when arranging, and **forfeits** — the result model knows only scores, so a no-show has to be invented as a
+  scoreline today.
+- Merges accepted work; migrations stay with this seat. None of the three matchday assignments needs one.
 <!-- /seat -->
 
 ## 2026-09-14 ⚙️ NEW WORKING RULES + DISPATCH — **the season has started; ship visible squad-vs-squad.** **Owner. Claude OG.**
