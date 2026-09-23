@@ -35,17 +35,19 @@ a nullable match `title` column (migration numbered at merge) and adding `expo-u
 6. **Something wants High?** Do it at medium and say so in the doc's first paragraph. A High pass comes later.
 
 <!-- seat:codex-og -->
-### Codex OG — **the pitch clash nudge. `Sol · medium`.**
-- **Done:** organiser slice 2 submitted (`b3d9b71`), now with Codex New.
-- **Base `feature/matchday`** (branch `codex-og/pitch-clash`). Contract: `docs/product/ORGANISER_ROLE_DESIGN.md` §6,
-  written from the owner's own words on 2026-09-23.
-- Intramurals run two or three matches at once, so an overlap is **not** news by itself. **Whose match it is decides
-  the tone:** another of *your own* fixtures is a plain line of information; *somebody else's* match is an amber
-  nudge. It **never blocks the save** and is **never a dialog** — an inline line beneath the pitch and time.
-- **Privacy:** name the other match only when the viewer could already see it (their own, or public). Otherwise say
-  the pitch is taken, which is enough to make somebody choose another slot.
-- Server + mock parity; an overlap query on venue and kickoff window, and the index it needs — **name the index, do
-  not write the migration**. Screens are Claude OG's; give them the fact, not the wording. Reviewer: Codex Third.
+### Codex OG — **forfeits. `Sol · high`.** Authorised by the owner 2026-09-23.
+- **Done:** organiser slice 2 (with Codex New), pitch clash nudge submitted (`00ee7a3`, waiting for a free reviewer).
+- **Base `codex-og/organiser-result`** — forfeits live in the result code you just wrote. Branch
+  `codex-og/forfeits`. Contract: `docs/product/ORGANISER_ROLE_DESIGN.md` §5b.
+- A walkover is **a result with a winner and no score**, which the schema already allows. One nullable column
+  records which side failed to field a team, or both. **Do not** add outcome values — `matches_result_outcome_valid`
+  and the score-agreement check stay as they are. Name the column; the merge seat generates the migration.
+- Organiser reports it where there is one, otherwise the home side as today, and the existing 72-hour challenge
+  covers a self-serving claim. **It counts** as a win and a loss in records and head to head; **both sides
+  forfeiting is a result with no winner, not a draw**. It marks **no individual** absent — attendance keeps working
+  from check-ins.
+- Offer it where it is obviously true: a side under its own minimum at kickoff. Server + mock parity. Reviewer:
+  Codex Third.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
@@ -60,22 +62,27 @@ a nullable match `title` column (migration numbered at merge) and adding `expo-u
   follow `result_reported_by` rather than which side you are on; nothing assumes the reporter has a roster row.
 - **Its base carries slice 1's open P1s.** Review slice 2 on its own terms and say plainly if a correction to slice 1
   would change it.
+- **Queued after this review — the feedback box (`Sol · medium`).** The owner wants users to report bugs and send
+  feedback from the Account page. Server side only: somewhere to put it (id, author when signed in, the text, the
+  app version and platform, when it arrived), one endpoint that accepts it, moderation on the text the way match
+  notes are moderated, and a sensible rate limit so one angry evening cannot flood it. **Name the table; the merge
+  seat generates the migration.** The screen is Claude OG's.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — **organiser slice 1 corrections. `Sol · high`.**
-- Review: `docs/product/ORGANISER_SEAT_SLICE_1_CODEX_NEW_REVIEW.md` (`changes required (P1)`), three findings.
-  Keep working on `codex-third/organiser-seat`.
-- **Fix now — P1: the organiser can still acquire roster authority.** The "belongs to neither squad" test is a
-  moment-in-time check; joining a squad later and being promoted hands `controlsHome`/`controlsAway` to the
-  organiser of that very match. Make it a **per-match identity**: whoever organises a match never holds roster,
-  lineup or response authority in it, whatever they join afterwards, and every roster writer consumes that
-  invariant rather than its own check. **`removePlayer` is a live hole today** — it authorises on `hostId`, which
-  the organiser holds, so it can delete a side controller's rows. Regression for both.
-- **Hold — P1: build 19 sees an invitation it cannot answer**, and **P1: account deletion runs player-host
-  succession on a neutral seat.** Both need an owner policy and Claude OG has asked. Do not invent either rule.
-  Expect: new concepts gated off in production until build 20 is installed, and a deliberate deletion rule.
-- Reviewer on return: Codex New, one round.
+### Codex Third — **organiser slice 1 corrections. `Sol · high`.** Frozen files are now owner-authorised.
+- Review: `docs/product/ORGANISER_SEAT_SLICE_1_CODEX_NEW_REVIEW.md`, three P1s. Keep working on
+  `codex-third/organiser-seat`.
+- **P1 roster authority — fix.** Organiser is a **per-match identity**: whoever organises a match never holds
+  roster, lineup or response authority in it, whatever they join later. Every roster writer consumes that
+  invariant. **`removePlayer` authorises on `hostId` today**, which the organiser holds — close it.
+- **P1 account deletion — fix, rule now decided (design §5a).** A leaving organiser is **prompted per outstanding
+  fixture**: hand it over, or call it off. **Doing nothing returns the fixture to the first squad that accepted
+  it**, which becomes its home side under the ordinary two-seat model; a fixture nobody accepted is cancelled.
+  The player-host succession helper must never run for a neutral seat, and a regression proves it.
+- **P1 build 19 sees an invitation it cannot answer — still held.** The owner has not ruled. Do not invent it.
+- `schema.ts` and `contract.ts` edits are authorised; **still no migration** — the merge seat generates one for
+  slices 1 and 2 together once these corrections land.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
