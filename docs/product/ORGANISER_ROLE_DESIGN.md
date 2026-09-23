@@ -169,15 +169,19 @@ The host-is-not-a-player risk is exercised in slice 1, not deferred to slice 3.
    exactly as before. It is the match that excludes them, not the app.
 2. ~~Can a squad hand its own match to an organiser?~~ **Decided: yes — see §4b.**
 3. ~~What does the organiser see of each squad?~~ **Decided: the fixture officer's view — see §4a.**
-4. ~~Does this need to be in v1?~~ **Decided: it is built now, while build 19 is in review, and if it
-   is built and tested well enough it becomes build 20 — the first release to the public.**
+4. ~~Does this need to be in v1?~~ **Decided: build 19 ships as soon as it is approved; the organiser
+   role follows as build 20, an ordinary update.** Owner, 2026-09-22: *"I can always release 19 and
+   then the app is out there in usage, then 20 can be in review in the meantime and be released as
+   an update whenever ready."* The season is running now, so being live beats being complete.
 
-   Two consequences the release plan has to carry:
+   What this changes about how we work:
 
-   - **Apple's approval does not transfer between builds.** If 19 is approved, 20 still needs its own
-     review before it can be released. The version stays on *Manually release this version*, so an
-     approved 19 sits waiting rather than going public on its own — and if 20 is not ready or not
-     approved in time, releasing 19 is still there as the fallback.
-   - **The migration is additive and runs before either build ships.** A production database carrying
-     the organiser columns is harmless to build 19, which never reads them. The merge seat generates
-     the migration; running it on production stays the owner's.
+   - **Build 19 stops being a candidate and becomes the installed app.** From its release, every
+     server change must keep working for people still on 19 until they update — the same discipline
+     the build-18 compatibility work established, now with real users behind it. Codex New's bench
+     finding is exactly this class of bug, and it will not be the last.
+   - **The organiser migration is additive and harmless to 19**, which never reads those columns.
+     Server first stays the order: migrate, deploy, then ship the binary that uses it.
+   - **20 needs its own review**, but nothing waits on it. If it slips, the live app is unaffected.
+   - **EAS Update is now a real tool**, since 19 carries it: a JavaScript-only fix reaches live users
+     without a review. It is for fixes, not for shipping the matchday features around review.
