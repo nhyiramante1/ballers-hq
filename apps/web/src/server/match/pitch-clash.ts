@@ -60,9 +60,10 @@ export async function findPitchClashes(
   const rosterMatchIds = new Set(rosterRows.map(row => row.matchId));
   const squadIds = [...new Set(rows.flatMap(row =>
     row.awaySquadId === null ? [row.squadId] : [row.squadId, row.awaySquadId]))];
-  const squadRows = await db.select({ id: squads.id, name: squads.name })
+  const squadRows = await db.select({ id: squads.id, name: squads.name, visibility: squads.visibility })
     .from(squads).where(inArray(squads.id, squadIds));
   const squadNames = new Map(squadRows.map(row => [row.id, row.name]));
+  const publicSquadIds = new Set(squadRows.filter(row => row.visibility === "public").map(row => row.id));
 
   return rows.map(row => {
     const own = row.hostId === userId || rosterMatchIds.has(row.id) ||
@@ -73,7 +74,18 @@ export async function findPitchClashes(
       ));
     const homeName = squadNames.get(row.squadId);
     const awayName = row.awaySquadId === null ? null : squadNames.get(row.awaySquadId);
-    const mayName = own || row.status !== "draft";
+    /**
+     * **Named only when the asker could already see it — reviewer, 2026-09-23.**
+     *
+     * This read `own || status !== "draft"`, which is a different claim: a match is reachable by
+     * its slug once it leaves draft, but that takes a link somebody chose to share. This endpoint
+     * volunteers the answer to anybody who proposes a time, so the same rule would let a stranger
+     * walk a venue and a week and read off every squad's fixtures, private squads included.
+     *
+     * A public squad's fixture is already discoverable, so naming it costs nothing. Everything else
+     * says only that the pitch is taken, which is all the nudge needs to do its job.
+     */
+    const mayName = own || (row.status !== "draft" && publicSquadIds.has(row.squadId));
     return {
       relation: own ? "own" : "other",
       title: mayName && homeName && (row.awaySquadId === null || awayName)

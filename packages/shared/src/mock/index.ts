@@ -1428,9 +1428,14 @@ export function createMockApi(
         const existingEnd = existingStart + match.durationMin * 60_000;
         if (existingStart >= proposedEnd || existingEnd <= proposedStart) return [];
         const own = visibleToCurrentUser(match);
+        // Same rule as the server: a public squad's fixture may be named, anything else says only
+        // that the pitch is taken. Leaving draft is not the same as being public — see
+        // `pitch-clash.ts` for the walk-the-venue leak that distinction prevents.
+        const homeSquad = state.squads.find((squad) => squad.id === match.squad.id);
+        const mayName = own || (match.status !== "draft" && homeSquad?.visibility === "public");
         return [{
           relation: own ? "own" : "other",
-          title: own || match.status !== "draft" ? matchTitle(match) : null,
+          title: mayName ? matchTitle(match) : null,
         }];
       });
       return copy(clashes);
