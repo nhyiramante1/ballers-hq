@@ -1,4 +1,4 @@
-Status: draft — two decisions taken 2026-09-22; questions 1 and 4 still open
+Status: accepted — all four decisions taken 2026-09-22. Built while build 19 is in review; it ships as build 20.
 
 # The organiser role — design
 
@@ -162,10 +162,22 @@ The host-is-not-a-player risk is exercised in slice 1, not deferred to slice 3.
 
 ## Questions for the owner
 
-1. **May the organiser also play?** The clean rule is no — they adjudicate. Allowing both means the
-   result reporter is also on the pitch, which is the thing the role exists to avoid.
+1. ~~May the organiser also play?~~ **Decided: no.** The organiser is not on either team sheet of a
+   match they organise, cannot RSVP to it and cannot be added to it as a player or a guest. The
+   person filing the result is never on the pitch — which is the whole reason the seat exists.
+   *The account is not barred from football:* the same person plays in matches they do not organise,
+   exactly as before. It is the match that excludes them, not the app.
 2. ~~Can a squad hand its own match to an organiser?~~ **Decided: yes — see §4b.**
 3. ~~What does the organiser see of each squad?~~ **Decided: the fixture officer's view — see §4a.**
-4. **Does this need to be in v1**, or does it follow the release? It is the only one of the four
-   matchday items that needs a migration on production, and production migrations are the owner's to
-   run.
+4. ~~Does this need to be in v1?~~ **Decided: it is built now, while build 19 is in review, and if it
+   is built and tested well enough it becomes build 20 — the first release to the public.**
+
+   Two consequences the release plan has to carry:
+
+   - **Apple's approval does not transfer between builds.** If 19 is approved, 20 still needs its own
+     review before it can be released. The version stays on *Manually release this version*, so an
+     approved 19 sits waiting rather than going public on its own — and if 20 is not ready or not
+     approved in time, releasing 19 is still there as the fallback.
+   - **The migration is additive and runs before either build ships.** A production database carrying
+     the organiser columns is harmless to build 19, which never reads them. The merge seat generates
+     the migration; running it on production stays the owner's.
