@@ -48,6 +48,17 @@ a nullable match `title` column (migration numbered at merge) and adding `expo-u
   from check-ins.
 - Offer it where it is obviously true: a side under its own minimum at kickoff. Server + mock parity. Reviewer:
   Codex Third.
+- **Queued next — slice 2 corrections (`Sol · high`).** `docs/product/ORGANISER_RESULT_CODEX_NEW_REVIEW.md`,
+  `changes required (P1)`. Finish forfeits first; nothing in flight is moved.
+  - **P1, and the owner has decided the shape: a dispute gets a durable owning squad.** Persist which squad
+    disputed, not just `result_disputed_at`. Withdrawal then checks **ownership of the stored dispute** instead of
+    repeating "may either side challenge"; records and head-to-head read that squad instead of hard-coding away; a
+    controller of both squads **names its side**, the way it already names one elsewhere, rather than being
+    silently attributed to home because `controlsHome` won a conditional. Name the column — the merge seat
+    generates the migration with slices 1 and 2.
+  - **P1 held: installed build 19 renders a home dispute as away** and offers a working withdraw button over the
+    other squad's dispute. Same installed-client class as slice 1's invitation finding; Claude OG is resolving it
+    against CV-181 (`X-Client-Build`), not by inference here. Do not invent a rollout rule.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
