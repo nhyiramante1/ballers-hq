@@ -98,6 +98,8 @@ export type MockSquad = {
 };
 
 export type MockState = {
+  /** Mock-only storage mirror of matches.result_reported_by, keyed by match id. */
+  resultReportedBy?: Record<string, string>;
   /** Mock-only push outbox used to prove recipient and no-op parity with the server. */
   lineupNotifications?: MockLineupNotification[];
   lineupPreferences?: Array<{ userId: string; matchId: string; squadId: string; mode: "both" | "ours" }>;

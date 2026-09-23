@@ -15,6 +15,11 @@ import {
 } from "../push/match-events";
 import { bestEffortApnsSender } from "../push/runtime";
 import type { ApnsSender } from "../push/apns";
+import {
+  canChallengeMatchResult,
+  canReportMatchResult,
+  type ResultAuthoritySubject,
+} from "@campus-ball/shared/match-result-authority";
 
 export const RESULT_WINDOW_MS = 72 * 60 * 60 * 1_000;
 
@@ -25,6 +30,15 @@ export function outcomeFromScore(homeScore: number, awayScore: number): MatchRes
 }
 
 type LockedMatch = typeof matches.$inferSelect;
+
+function resultAuthoritySubject(match: LockedMatch): ResultAuthoritySubject {
+  return {
+    // Slice 2 stacks on the organiser-seat branch. The optional shape keeps this
+    // commit independently typecheckable until that base commit is rebased in.
+    organizerUserId: (match as LockedMatch & { organizerUserId?: string | null }).organizerUserId ?? null,
+    resultReportedBy: match.resultReportedBy,
+  };
+}
 
 function assertAcceptedSquadMatch(match: LockedMatch): asserts match is LockedMatch & { awaySquadId: string } {
   if (match.awaySquadId === null || match.awaySquadAcceptedAt === null ||
@@ -52,6 +66,14 @@ async function controllerUserIds(tx: DbLike, squadId: string): Promise<string[]>
 async function homeResultRecipients(tx: DbLike, match: LockedMatch, actorId: string): Promise<string[]> {
   return [...new Set([match.hostId, ...await controllerUserIds(tx, match.squadId)])]
     .filter(userId => userId !== actorId);
+}
+
+async function resultOwnerRecipients(tx: DbLike, match: LockedMatch, actorId: string): Promise<string[]> {
+  const subject = resultAuthoritySubject(match);
+  if (subject.organizerUserId !== null && subject.resultReportedBy === subject.organizerUserId) {
+    return subject.organizerUserId === actorId ? [] : [subject.organizerUserId];
+  }
+  return homeResultRecipients(tx, match, actorId);
 }
 
 function resultPayload(match: LockedMatch, revision: number) {
@@ -93,8 +115,11 @@ export async function reportMatchResult(db: Db, args: {
     }
 
     const authority = await loadSquadMatchAuthority(tx, match, args.actorId, now);
-    if (!authority.controlsHome) {
-      throw new ApiError("forbidden", "Only a home squad controller can report this result");
+    const resultAuthority = resultAuthoritySubject(match);
+    if (!canReportMatchResult(resultAuthority, args.actorId, authority)) {
+      throw new ApiError("forbidden", resultAuthority.organizerUserId === null
+        ? "Only a home squad controller can report this result"
+        : "Only the match organiser can report this result");
     }
 
     const homeScore = args.input.kind === "score" ? args.input.homeScore : null;
@@ -111,6 +136,7 @@ export async function reportMatchResult(db: Db, args: {
       resultHomeScore: homeScore,
       resultAwayScore: awayScore,
       resultReportedAt: now,
+      resultReportedBy: args.actorId,
       resultChallengeClosesAt: challengeClosesAt,
       // Deliberately preserve resultDisputedAt: correcting cannot erase the away side's challenge.
       resultRevision: revision,
@@ -122,8 +148,12 @@ export async function reportMatchResult(db: Db, args: {
       userId: args.actorId,
       payload: { revision, outcome, homeScore, awayScore, representedSide: "home" },
     });
-    const recipientUserIds = (await controllerUserIds(tx, match.awaySquadId))
-      .filter(userId => userId !== args.actorId);
+    const recipientSquadIds = resultAuthoritySubject(match).organizerUserId === null
+      ? [match.awaySquadId]
+      : [match.squadId, match.awaySquadId];
+    const recipientUserIds = [...new Set((await Promise.all(
+      recipientSquadIds.map(squadId => controllerUserIds(tx, squadId)),
+    )).flat())].filter(userId => userId !== args.actorId);
     return { revision, outcome, homeScore, awayScore, corrected, recipientUserIds };
   });
   await notifyMatchResultReported(db, sender, args.matchId, decision, decision.recipientUserIds,
@@ -158,8 +188,8 @@ export async function disputeMatchResult(db: Db, args: {
       throw new ApiError("validation_failed", "This result is already disputed");
     }
     const authority = await loadSquadMatchAuthority(tx, match, args.actorId, now);
-    if (!authority.controlsAway) {
-      throw new ApiError("forbidden", "Only an away squad controller can dispute this result");
+    if (!canChallengeMatchResult(resultAuthoritySubject(match), authority)) {
+      throw new ApiError("forbidden", "Only an eligible squad controller can dispute this result");
     }
 
     const revision = match.resultRevision + 1;
@@ -174,7 +204,7 @@ export async function disputeMatchResult(db: Db, args: {
       userId: args.actorId,
       payload: resultPayload(match, revision),
     });
-    return { revision, recipientUserIds: await homeResultRecipients(tx, match, args.actorId) };
+    return { revision, recipientUserIds: await resultOwnerRecipients(tx, match, args.actorId) };
   });
   await notifyMatchResultDisputeChanged(db, sender, args.matchId, true, decision.recipientUserIds);
   return { revision: decision.revision };
@@ -204,8 +234,8 @@ export async function withdrawMatchResultDispute(db: Db, args: {
       throw new ApiError("validation_failed", "The result challenge window has closed");
     }
     const authority = await loadSquadMatchAuthority(tx, match, args.actorId, now);
-    if (!authority.controlsAway) {
-      throw new ApiError("forbidden", "Only an away squad controller can withdraw this dispute");
+    if (!canChallengeMatchResult(resultAuthoritySubject(match), authority)) {
+      throw new ApiError("forbidden", "Only an eligible squad controller can withdraw this dispute");
     }
 
     const revision = match.resultRevision + 1;
@@ -220,7 +250,7 @@ export async function withdrawMatchResultDispute(db: Db, args: {
       userId: args.actorId,
       payload: resultPayload(match, revision),
     });
-    return { revision, recipientUserIds: await homeResultRecipients(tx, match, args.actorId) };
+    return { revision, recipientUserIds: await resultOwnerRecipients(tx, match, args.actorId) };
   });
   await notifyMatchResultDisputeChanged(db, sender, args.matchId, false, decision.recipientUserIds);
   return { revision: decision.revision };

@@ -67,6 +67,7 @@ import {
 import { bestEffortApnsSender } from "../push/runtime";
 import { loadMatchForUpdate, recordEvent, type DbLike } from "./repository";
 import { RESULT_WINDOW_MS } from "./result";
+import { canChallengeMatchResult, canReportMatchResult } from "@campus-ball/shared/match-result-authority";
 import { loadSquadMatchAuthority } from "./authority";
 import { activeMembershipSquadIds, controlsRosterSide } from "./squad-side";
 import { applyStatusTransition } from "./transition";
@@ -748,21 +749,35 @@ async function loadDetail(
       canRespondForAwaySquad: authority.canRespondForAwaySquad,
       canConvertToInSquad: authority.canConvertToInSquad,
       canReportResult:
-        authority.controlsHome && base.match.resultRevision === 0 &&
+        canReportMatchResult({
+          organizerUserId: (base.match as typeof base.match & { organizerUserId?: string | null })
+            .organizerUserId ?? null,
+        }, userId, authority) && base.match.resultRevision === 0 &&
         base.match.awaySquadAcceptedAt !== null && base.match.cancelledAt === null &&
         activeResultSides &&
         now >= new Date(base.match.kickoffAt.getTime() + base.match.durationMin * 60_000) &&
         now < new Date(base.match.kickoffAt.getTime() + base.match.durationMin * 60_000 + RESULT_WINDOW_MS),
       canCorrectResult:
-        authority.controlsHome && base.match.resultRevision > 0 &&
+        canReportMatchResult({
+          organizerUserId: (base.match as typeof base.match & { organizerUserId?: string | null })
+            .organizerUserId ?? null,
+        }, userId, authority) && base.match.resultRevision > 0 &&
         base.match.awaySquadAcceptedAt !== null && base.match.cancelledAt === null &&
         activeResultSides && reportWindowOpen,
       canDisputeResult:
-        authority.controlsAway && base.match.resultRevision > 0 &&
+        canChallengeMatchResult({
+          organizerUserId: (base.match as typeof base.match & { organizerUserId?: string | null })
+            .organizerUserId ?? null,
+          resultReportedBy: base.match.resultReportedBy,
+        }, authority) && base.match.resultRevision > 0 &&
         base.match.awaySquadAcceptedAt !== null && base.match.cancelledAt === null &&
         activeResultSides && base.match.resultDisputedAt === null && challengeWindowOpen,
       canWithdrawResultDispute:
-        authority.controlsAway && base.match.resultRevision > 0 &&
+        canChallengeMatchResult({
+          organizerUserId: (base.match as typeof base.match & { organizerUserId?: string | null })
+            .organizerUserId ?? null,
+          resultReportedBy: base.match.resultReportedBy,
+        }, authority) && base.match.resultRevision > 0 &&
         base.match.awaySquadAcceptedAt !== null && base.match.cancelledAt === null &&
         activeResultSides && base.match.resultDisputedAt !== null && challengeWindowOpen,
       canEditLineup: authority.canManageMatch,
