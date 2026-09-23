@@ -59,28 +59,35 @@ a nullable match `title` column (migration numbered at merge) and adding `expo-u
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — **review Codex New's matchday guests. `Sol · high`. One round.**
-- **Done:** in-play lineup push submitted (`02c88e5`), now with Codex OG.
-- Source `codex-new/matchday-guest` @ `0f1fa75`, base `feature/matchday`. Evidence:
-  `docs/product/MATCHDAY_NUMBER_ONLY_GUEST_EVIDENCE.md`. Branch `codex-third/review-matchday-guest`.
-- What to weigh: a guest with neither name nor number must be impossible; a number-only guest skips name moderation
-  without opening a path that skips it for a **named** one; the jersey range; which side a guest lands on in a squad
-  match; and that a guest still counts as confirmed, which the owner decided knowingly.
-- Fix P2/P3 yourself and accept; only a P1 or a design disagreement goes back.
+### Codex Third — **organiser slice 1: the seat, and both squads answering. `Sol · high`.**
+- **Done:** in-play push (merged), matchday guest review (merged, accepted with fixes).
+- **Base `feature/matchday`** (branch `codex-third/organiser-seat`). The contract is
+  `docs/product/ORGANISER_ROLE_DESIGN.md`, now accepted — read §1, §2, §4 and §4b before writing code.
+- **Scope of this slice:** a nullable `organizer_user_id` on matches; `home_squad_accepted_at` /
+  `home_squad_declined_at` mirroring the away pair with the same "never both" check; a match with an organiser is
+  `draft` until both squads accept and `filling` on the second acceptance; a decline by either side ends it as an
+  away decline does today; `loadSquadMatchAuthority` rewritten around three sources — host, side membership,
+  organiser — rather than two.
+- **The organiser cannot play, decided 2026-09-22:** not on either team sheet, cannot RSVP, cannot be added as a
+  player or a guest to a match they organise. Creating one must **not** insert the creator into `match_players` —
+  and **everything that assumes the host is a player** (`passHost`, check-in, at-risk and lock rules, no-show
+  adjudication) is read again in this slice, not deferred. That is the largest correctness risk in the feature.
+- **Do not write the migration.** Say which columns you need; the merge seat generates it. Server + mock parity.
+- Result reporting, handover and screens are later slices. Reviewer: Codex OG on its return.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
 ### Claude OG — lead + merge seat
-- **Build 19 is built and live** and verified on the downloaded `.ipa`: one app bundle, no `PlugIns`/`.appex`/Watch/App
-  Clip, 52 linked libraries, **no WidgetKit** in the executable or any bundled binary. The two fixes after the build
-  (`8c15ea4`, `e04e2fa`) match its fingerprint and go out as the first EAS update.
-- **On `feature/matchday`:** the match screen refreshes itself while a match is played (`16fe9bb`); the editor bench,
-  the one-write substitution and the match-screen bench list (`9410c4f`). Both gated green.
-- **Organiser role:** design at `docs/product/ORGANISER_ROLE_DESIGN.md`; owner decided the fixture-officer view and
-  handover. Screens drawn for owner review. **Two new findings from the coordinator persona:** a pitch-clash warning
-  when arranging, and **forfeits** — the result model knows only scores, so a no-show has to be invented as a
-  scoreline today.
-- Merges accepted work; migrations stay with this seat. None of the three matchday assignments needs one.
+- **Merged to `feature/matchday`** @ `cc04f07` (256 files / 2,835 tests): the bench rule with Codex New's build-18
+  compatibility fix, matchday guests with Codex Third's service-boundary fix, the in-play lineup push, the bench
+  screens, the match screen's own refresh during play, nine new demo faces and three squads given depth.
+- **Finished Codex New's bench-rule review** when that seat ran out mid-flight; the merge seat is not the author.
+- **Build 19 is in review and untouched by any of this** — nothing matchday is on `main`, and no EAS update has been
+  published since the two fixes.
+- **Next:** generate the organiser migration when Codex Third names its columns; the organiser screens after slice 1.
+- **Release plan, owner 2026-09-22:** the organiser role is built while 19 is in review and ships as **build 20**,
+  the first public release. Apple's approval does not transfer between builds, so 20 needs its own review; an
+  approved 19 waits on *Manually release this version* as the fallback.
 <!-- /seat -->
 
 ## 2026-09-14 ⚙️ NEW WORKING RULES + DISPATCH — **the season has started; ship visible squad-vs-squad.** **Owner. Claude OG.**
