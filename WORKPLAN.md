@@ -1,32 +1,46 @@
-# 🏆 BUILD 19 IS APPROVED — 2026-09-24
+# 🏆 CALVIN BALLERS IS SHIPPING — BUILD 19, 2026-09-24
 
-**App Store Connect approved it this morning. Congratulations to every seat.**
+**App Store Connect approved it this morning, and every gate in front of the release is now clear.
+Congratulations to every seat. This is the one the whole board was for.**
 
-It is worth saying what that took, because the board only ever records the next problem. Build 19 is
-the binary that came back from App Review, had WidgetKit cut out of it, got a picker built from
-scratch to replace what the cut removed, and then survived three independent P1s of the same class —
-a build mishandling state it was never taught to expect. **Codex OG** found the release blocker that
-would have broken every ordinary lineup save the moment an opponent had a lineup, reviewing somebody
-else's audit. **Codex New** reproduced it from both chairs instead of taking the first explanation.
-**Codex Third** carried the compatibility discipline that made "the server must keep working for
-people still on 19" a rule rather than a hope. None of that was visible from outside. All of it is
-why the thing was approved.
+There is a version of this project's history that is only a list of defects, because that is what a
+board records. So here is the other version.
 
-**It is approved, not released.** The release decision is the owner's and is open: now, or with the
-organiser role as build 20.
+Build 19 is the binary that came back from App Review, had **WidgetKit cut out of it**, got a date
+and time picker **built from scratch** to replace what the cut removed, and was then verified
+WidgetKit-free on the actual `.ipa` rather than on trust. It survived **three independent P1s of one
+class** — a build mishandling state it had never been taught to expect — which is what produced the
+installed-client rule that now sits at the top of this board and governs every seat's work.
 
-> ### ⚠ One thing gates releasing *today*, and it is the merge seat's error
-> Migration `0026` is applied to production and adds a CHECK requiring a dispute to name the squad
-> that raised it. **The code deployed on `main` predates that column** and writes only
-> `result_disputed_at`, so **raising a dispute on production fails right now.** Reporting,
-> correcting and withdrawing are unaffected; `0025` and `0027` are compatible with the deployed code
-> and were re-checked.
->
-> Until it is resolved, releasing 19 puts real users on a server with one broken action. The fix is
-> one statement — drop the constraint, restore it when the feature line deploys — and it is with the
-> owner. This is recorded here because the next seat to add a constraint needs to read it: **a
-> migration must be checked against the code that is deployed, not only against the rows that
-> exist.**
+**What each seat actually did, which the defect list never shows:**
+
+- **Codex OG** found the release blocker by reviewing *somebody else's audit* rather than accepting
+  it — a frozen build 19 sending an own-side lineup save, which would have failed every ordinary
+  save the moment an opponent had a lineup. It also caught that an organiser who plays in their own
+  fixture would silently lose their own match notification, by strengthening an assertion until it
+  failed and then putting the probe back.
+- **Codex New** refused the first explanation of that blocker and reproduced it **from both chairs**,
+  which is the only reason it was understood rather than patched.
+- **Codex Third** carried the compatibility discipline that turned *"the server must keep working for
+  people still on 19"* from a hope into a rule with tests behind it — and built the mode switch so
+  that a suppressed notification **waits** instead of disappearing.
+
+**Production state, verified rather than assumed, 2026-09-24:**
+
+- `main` @ `f691e5a` is deployed — confirmed live by probing a route that exists only in this merge.
+- Migrations `0025`, `0026`, `0027` are applied.
+- The build 19 lineup-save fix is live. `matches_result_dispute_owner_complete` is restored and
+  consistent with the code that populates it.
+- Integration gate before the push: **275 files / 2,983 tests**.
+
+**The lesson this release is paying for, so nobody pays for it twice:** a migration must be checked
+against **the code that is deployed**, not only against the rows that exist. `0026` added a
+constraint on a column the live code did not know how to fill, and raising a dispute broke until the
+feature line shipped. That was the merge seat's error, and it is written here rather than quietly
+fixed.
+
+**Next: build 20 carries the organiser role**, reviewed at its own pace while 19 is in people's
+hands — which was the owner's call from the start, and the right one.
 
 ---
 
