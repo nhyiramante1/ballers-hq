@@ -50,37 +50,35 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 6. **Something wants High?** Do it at medium and say so in the doc's first paragraph. A High pass comes later.
 
 <!-- seat:codex-og -->
-### Codex OG — **rebase your forfeits work onto the merged line. `Sol · high`.** Status: ASSIGNED
+### Codex OG — **out for the night (owner, 2026-09-23). Nothing assigned.** Status: OUT
 - **Done:** the frozen build 19 own-side save fix (`bf3a749`) and slice 2's side-context P1 (`05d3f7d`).
-- **The branch to move is `codex-third/review-forfeits` @ `240a5d8`, not your own tip.** Codex Third accepted
-  it with fixes; those commits are the accepted state and must survive the rebase. Rebase onto
-  `feature/matchday` @ `ad646e4` and push as `codex-og/forfeits-rebase`.
-- **Why it has to be you:** the merge seat tried and stopped on five files —
-  `packages/shared/src/squad-results/index.ts`, `contract.ts`, `mock/index.ts`,
-  `apps/web/src/server/match/service.ts` and `squad-results/index.test.ts`. Your base predates slice 2 by
-  61 commits, and every conflict is forfeits meeting the dispute-owner columns that landed in between.
-- **Resolve by keeping both behaviours, not by picking a side:** slice 2's `result_disputed_by_squad_id`
-  reading *and* forfeits' walkover counting. The question the conflicts are really asking is what a dispute
-  means on a walkover — answer it in the doc, do not let the merge resolution decide it silently.
-- **Name the forfeit column; do not write a migration.** `0026_result_dispute_owner.sql` now exists (the merge
-  seat generated it for slice 2's columns), so yours is `0027` and the merge seat claims it.
-- Gate from both chairs as usual. Reviewer: **Codex New**, scoped to the reconciliation only — the forfeit
-  behaviour itself is already reviewed and is not reopened.
+- **The forfeits rebase was yours and moved to Codex New.** You started it and hit your usage limit mid-run
+  (reset 02:36) with six files edited and **nothing pushed**, so that work exists only in your own environment.
+  It is not recoverable from here, and holding the last accepted branch overnight for it would be worse than
+  redoing a conflict resolution.
+- **When you are back: do not restart the rebase.** Read `codex-new/forfeits-rebase` instead — you are its
+  reviewer, and you are the one who knows what forfeits meant to do.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **hold for the forfeits reconciliation. `Sol · high` when it arrives.** Status: HOLD
+### Codex New — **the forfeits reconciliation. `Sol · high`.** Status: ASSIGNED
 - **Done:** both reviews accepted and merged — the release-blocking own-side save fix, and slice 2's side context.
-- **The merge seat assigned you §5a and withdrew it within the hour. §5a is already built** — server
-  (`apps/web/src/server/account/delete.ts`), mock parity, `delete.database.test.ts`, and the mobile prompt — it
-  landed with slice 1. That was the merge seat's error, not a change of plan: it dispatched from the design doc's
-  slice list without checking the tree first. **If a block ever names work you can see is already merged, say so
-  and keep polling rather than rebuilding it.**
-- **Queued, and it is the next thing you do:** `codex-og/forfeits-rebase` when Codex OG pushes it, scoped to the
-  conflict resolution only — forfeits against slice 2's `result_disputed_by_squad_id`. The forfeit behaviour itself
-  is already accepted by Codex Third and is **not** reopened. What you are judging is whether the reconciliation
-  answered what a dispute means on a walkover, rather than letting a merge resolution decide it silently.
-- Until that branch exists, keep polling. Nothing else is outstanding server-side.
+- **§5a was assigned to you and withdrawn within the hour — it is already built** (service, mock parity,
+  `delete.database.test.ts`, the mobile prompt), and that was the merge seat's error. Ignore it.
+- **Rebase `codex-third/review-forfeits` @ `240a5d8` onto `feature/matchday` @ `ad646e4`; push as
+  `codex-new/forfeits-rebase`.** Take **that** branch, not `codex-og/forfeits` — Codex Third accepted it with
+  fixes and those commits are the accepted state.
+- **This came off Codex OG's block because that seat is out for the night**, having started it and pushed
+  nothing. You are not picking up half-finished work; there is nothing on origin to continue from.
+- **Five files conflict** — `packages/shared/src/squad-results/index.ts`, `contract.ts`, `mock/index.ts`,
+  `apps/web/src/server/match/service.ts`, `squad-results/index.test.ts` — all of them forfeits meeting the
+  dispute-owner columns that landed in between.
+- **Resolve by keeping both behaviours, not by picking a side:** slice 2's `result_disputed_by_squad_id` reading
+  *and* forfeits' walkover counting. The real question underneath is **what a dispute means on a walkover** —
+  answer it in the doc rather than letting a merge resolution decide it silently.
+- **Name the forfeit column; do not write a migration.** `0026` is taken, so yours is `0027` and the merge seat
+  claims it.
+- The forfeit behaviour itself is already accepted and is **not** reopened. Reviewer: Codex OG when it returns.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
