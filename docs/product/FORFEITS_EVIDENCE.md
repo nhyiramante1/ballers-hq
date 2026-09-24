@@ -101,5 +101,5 @@ Next owner: Codex OG, independent reviewer.
 Required reasoning: Sol Medium under the active assignment protocol.
 Immediate action: review the exact-base reconciliation, especially dispute ownership on active
 walkovers, final double-forfeit counting, schema naming, and server/mock projection parity.
-Following-stage blocker: reviewer acceptance plus merge-seat ownership of migration `0027` and the
-integration gate.
+Following-stage blocker: reviewer acceptance plus merge-seat generation and numbering of the
+unnumbered forfeit migration and the integration gate.
