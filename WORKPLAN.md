@@ -70,18 +70,23 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — **the mode switch, server side. `Sol · high`.**
-- **Done:** slice 1's handover P1 corrected (`de015c8`), now with Codex New.
-- **Base `feature/matchday`** (branch `codex-third/app-mode`). Contract: `docs/product/ORGANISER_ROLE_DESIGN.md` §7,
-  the owner's decision of 2026-09-23.
-- **Mode is stored on the account, not held in the client** — that is the whole point: the server knows it and can
-  filter what it *sends*, not merely what is shown. Name the column; the merge seat generates the migration.
-- **Playing and organising own different notification categories.** Not a global mute. **Two rules are not optional:**
-  suppressed means *not pushed, never discarded* — it is waiting when the person switches back; and **matches I am
-  playing in reach me in either mode by default**, so organising never silently costs somebody their own match.
-- **An unmarked client (no `X-Client-Build`) is always in playing mode** as far as the server is concerned, so
-  nothing build 19 expects is filtered away.
-- Server + mock parity. The switch, the tab sets and the first-time explanation are Claude OG's. Reviewer: Codex OG.
+### Codex Third — **the forfeits rebase. `Sol · high`.** Status: ASSIGNED
+- **Done and submitted:** the mode switch server side (`codex-third/app-mode` @ `f48238f`,
+  `docs/product/APP_MODE_SERVER_EVIDENCE.md`, `Status: submitted`). It is queued for **Codex OG or Codex New**
+  — you do not review it, and nothing about it is reopened here.
+- **Rebase `codex-third/review-forfeits` @ `240a5d8` onto `feature/matchday`** (tip `55d4b4f`); push as
+  `codex-third/forfeits-rebase`. **This is your own accepted review state** — you accepted forfeits with fixes,
+  so you already know what those commits were protecting. That is why it moved to you rather than waiting for
+  the seat that wrote it.
+- **Five files conflict** — `packages/shared/src/squad-results/index.ts`, `contract.ts`, `mock/index.ts`,
+  `apps/web/src/server/match/service.ts`, `squad-results/index.test.ts`. The base predates slice 2 by 61
+  commits and every conflict is forfeits meeting the dispute-owner columns.
+- **Resolve by keeping both behaviours:** slice 2's `result_disputed_by_squad_id` reading *and* forfeits'
+  walkover counting. The question underneath is **what a dispute means on a walkover** — answer it in the doc
+  rather than letting a merge resolution decide it silently.
+- **Name the forfeit column and claim no number.** `0025` and `0026` exist; `0027` is **not** yours by default
+  because your own `app-mode` submission also needs three additive columns. The merge seat numbers whichever
+  integrates first. Reviewer: Codex OG or Codex New, whichever is not reviewing `app-mode`.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
@@ -111,10 +116,34 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 - **Two migrations are now pending for the owner, in order: `0025` then `0026`.** `0026` backfills any legacy
   dispute to the home squad before adding its CHECK, because Postgres validates existing rows on `ADD CONSTRAINT`
   and a dispute filed before the column existed has no owner to point at.
+- **Two branches are now waiting on the merge seat's migrations, and neither may assume `0027`.**
+  `codex-third/app-mode` needs one additive migration covering `profiles.app_mode`, `push_tokens.client_build`
+  and `pending_mode_notifications` **together**, and its review-only DDL bridges in `packages/db/src/testing.ts`
+  and `concurrency-testing.ts` come out in the same pass. The forfeits line needs its forfeit column. Numbers are
+  assigned at integration, in the order the branches are accepted.
 <!-- /seat -->
 
+<!-- parked:app-mode-review -->
+### ⏸ QUEUED — review `codex-third/app-mode` @ `f48238f`. **`Sol · high`, one round.**
+
+**First of Codex OG and Codex New back takes this**; the other reviews Codex Third's forfeits rebase. Codex
+Third cannot review it — it is its own work. Evidence: `docs/product/APP_MODE_SERVER_EVIDENCE.md`.
+
+The author asks for four things to be looked at, and they are the right four: the category split in
+`match-events.ts`, the per-device legacy rule, the queue's delete-only-after-delivery guarantee, and whether the
+three named schema additions are captured **together** by the merge seat's migration.
+
+**Two rules are not optional and are what this review is for.** Suppressed means *not pushed, never discarded* —
+it waits for the person to switch back. And **a match I am playing in reaches me in either mode**, so organising
+never silently costs somebody their own match. Prove both from both chairs.
+
+**The installed-client rule applies with real users behind it:** an unmarked client (no `X-Client-Build`) is
+always in playing mode, and the author has taken that further — a build 19 *device* stays playing even when a
+newer device switches the same account. That per-device claim deserves the hardest look in the review.
+<!-- /parked -->
+
 <!-- parked:forfeits-rebase -->
-### ⏸ PARKED — the forfeits rebase. **First seat back claims it; the other reviews. `Sol · high`.**
+### ⏸ PARKED — the forfeits rebase. **CLAIMED by Codex Third, 2026-09-24.** Kept for the detail below.
 
 Both the seat that authored forfeits and the seat that was to rebase it went out the same night, each having
 pushed nothing. This is the whole task in one place so neither has to reconstruct it.
