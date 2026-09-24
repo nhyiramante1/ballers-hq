@@ -229,8 +229,11 @@ describe("item 10 mock runtime parity", () => {
     f.match.squadMatchSettings!.awaySharesLineup = true;
     const ownId = side === "home" ? f.home.id : f.away.id;
     const otherId = side === "home" ? f.away.id : f.home.id;
+    const ownBench = f.match.players.filter(player => player.squadId === ownId).at(-1);
     const opposingBench = f.match.players.filter(player => player.squadId === otherId).at(-1);
-    if (!opposingBench) throw new Error("Missing opposing bench candidate");
+    if (!ownBench || !opposingBench) throw new Error("Missing bench candidate");
+    ownBench.team = null;
+    ownBench.lineupSlot = null;
     opposingBench.team = null;
     opposingBench.lineupSlot = null;
     const api = createMockApi(f.state);
@@ -251,6 +254,9 @@ describe("item 10 mock runtime parity", () => {
     expect(saved.players.filter(player => player.squadId === otherId))
       .toEqual(before.players.filter(player => player.squadId === otherId));
     expect(saved.players.find(player => player.id === opposingBench.id)).toMatchObject({
+      team: null, lineupSlot: null,
+    });
+    expect(saved.players.find(player => player.id === ownBench.id)).toMatchObject({
       team: null, lineupSlot: null,
     });
   });

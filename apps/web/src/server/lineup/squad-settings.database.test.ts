@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
 import { accounts, events, lineupPreferences, matchPlayers, matchRoles, matches, profiles, pushTokens, ratings, squadMembers, squads, users, venues } from "@campus-ball/db";
 import { matchDetailSchema, type LineupAssignment } from "@campus-ball/shared";
@@ -225,10 +225,11 @@ describe("item 10 canonical database composition", () => {
     const actor = side === "home" ? f.host : f.awayOwner;
     const ownSquad = side === "home" ? f.home : f.away;
     const otherSquad = side === "home" ? f.away : f.home;
+    const ownBench = f.roster.filter(player => player.squadId === ownSquad.id).at(-1);
     const opposingBench = f.roster.filter(player => player.squadId === otherSquad.id).at(-1);
-    if (!opposingBench) throw new Error("Missing opposing bench candidate");
+    if (!ownBench || !opposingBench) throw new Error("Missing bench candidate");
     await harness.db.update(matchPlayers).set({ team: null, lineupPosition: null, lineupOrdinal: null })
-      .where(eq(matchPlayers.id, opposingBench.id));
+      .where(inArray(matchPlayers.id, [ownBench.id, opposingBench.id]));
     const before = await canonical(f.match.id);
     let ownIndex = 0;
     const ownAssignments: LineupAssignment[] = before.flatMap((player) =>
@@ -247,7 +248,11 @@ describe("item 10 canonical database composition", () => {
     expect(after.find(player => player.id === opposingBench.id)).toMatchObject({
       team: null, lineupPosition: null, lineupOrdinal: null,
     });
-    expect(after.filter(player => player.squadId === ownSquad.id).map(player => ({
+    expect(after.find(player => player.id === ownBench.id)).toMatchObject({
+      team: null, lineupPosition: null, lineupOrdinal: null,
+    });
+    expect(after.filter(player => player.squadId === ownSquad.id && player.team &&
+      player.lineupPosition && player.lineupOrdinal !== null).map(player => ({
       playerId: player.id, team: player.team,
       slot: { position: player.lineupPosition, ordinal: player.lineupOrdinal },
     }))).toEqual(ownAssignments);
