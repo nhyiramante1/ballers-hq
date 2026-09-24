@@ -8,8 +8,10 @@ export type SquadResultRow = {
   cancelled: boolean;
   scheduledEnd: Date;
   outcome: 'home_win' | 'draw' | 'away_win' | null;
+  forfeitedSide: 'home' | 'away' | 'both' | null;
   challengeClosesAt: Date | null;
   disputedAt: Date | null;
+  disputedBySquadId: string | null;
 };
 
 const empty = (): SquadResultRecord => ({ wins: 0, draws: 0, losses: 0, disputesRaised: 0, unreportedAsHome: 0 });
@@ -21,7 +23,13 @@ export function squadResultRecord(rows: readonly SquadResultRow[], subjectId: st
     const home = row.homeSquadId === subjectId;
     const away = row.awaySquadId === subjectId;
     if (!home && !away) continue;
-    if (row.disputedAt !== null) record.disputesRaised += away ? 1 : 0;
+    if (row.disputedAt !== null && row.disputedBySquadId === subjectId) record.disputesRaised += 1;
+    if (row.forfeitedSide === 'both') {
+      if (row.disputedAt === null && row.challengeClosesAt !== null && now >= row.challengeClosesAt) {
+        record.losses += 1;
+      }
+      continue;
+    }
     if (row.outcome === null) {
       if (home && now >= new Date(row.scheduledEnd.getTime() + 72 * 60 * 60_000)) record.unreportedAsHome += 1;
       continue;

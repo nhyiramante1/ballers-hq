@@ -51,6 +51,10 @@ vi.mock('react', async (importOriginal) => {
 
 vi.mock('expo-image', () => ({ Image: 'img' }));
 vi.mock('expo-symbols', () => ({ SymbolView: () => null }));
+// The Account screen previews CV-181's update dialogs for the demo, and `AlertDialog` draws on
+// `expo-blur`, whose module graph reaches `expo-modules-core` and its `__DEV__` logger setup. Same
+// class of hazard `native-build-version` is split for: a native import taking down collection.
+vi.mock('expo-blur', () => ({ BlurView: 'blur-view' }));
 vi.mock('expo-location', () => ({
   Accuracy: { High: 4 },
   PermissionStatus: { GRANTED: 'granted' },

@@ -41,12 +41,13 @@ describe("CV-187 match-result persistence", () => {
       outcome: matches.resultOutcome,
       homeScore: matches.resultHomeScore,
       awayScore: matches.resultAwayScore,
+      forfeitedSide: matches.resultForfeitedSide,
       reportedAt: matches.resultReportedAt,
       challengeClosesAt: matches.resultChallengeClosesAt,
       disputedAt: matches.resultDisputedAt,
       revision: matches.resultRevision,
     }).from(matches).where(eq(matches.id, match.id));
-    expect(row).toEqual({ outcome: null, homeScore: null, awayScore: null, reportedAt: null,
+    expect(row).toEqual({ outcome: null, homeScore: null, awayScore: null, forfeitedSide: null, reportedAt: null,
       challengeClosesAt: null, disputedAt: null, revision: 0 });
   });
 
@@ -117,6 +118,23 @@ describe("CV-187 match-result persistence", () => {
         resultAwayScore: awayScore, resultReportedAt: new Date(), resultChallengeClosesAt: new Date(),
         resultRevision: 1 }).where(eq(matches.id, seeded.match.id))).resolves.toBeDefined();
     }
+  });
+
+  it.each([
+    ['home', 'away_win'], ['away', 'home_win'], ['both', null],
+  ] as const)('accepts a %s-side forfeit only with its canonical outcome', async (forfeitedSide, outcome) => {
+    const { match } = await seedMatch();
+    await expect(harness.db.update(matches).set({ resultForfeitedSide: forfeitedSide,
+      resultOutcome: outcome, resultReportedAt: new Date(), resultChallengeClosesAt: new Date(),
+      resultRevision: 1 }).where(eq(matches.id, match.id))).resolves.toBeDefined();
+  });
+
+  it('rejects a forfeit whose side and winner contradict each other', async () => {
+    const { match } = await seedMatch();
+    await expect(harness.db.update(matches).set({ resultForfeitedSide: 'home',
+      resultOutcome: 'home_win', resultReportedAt: new Date(), resultChallengeClosesAt: new Date(),
+      resultRevision: 1 }).where(eq(matches.id, match.id)))
+      .rejects.toMatchObject({ cause: { code: '23514' } });
   });
 
   it.each([

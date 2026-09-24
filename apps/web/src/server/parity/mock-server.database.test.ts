@@ -396,17 +396,18 @@ describe("mock/server parity probe for historically divergent operations", () =>
     serverDetail = await server.releaseRole(match.id, { kind: "ball" }, state.currentUserId);
     expect(mockDetail.roles).toEqual(serverDetail.roles);
 
-    mockDetail = await mock.addPlayer(match.id, { name: "Parity guest" });
-    await addPlayer(harness.db, { matchId: match.id, hostId: state.currentUserId, name: "Parity guest", now: NOW });
+    const guestInput = { jerseyNo: 27, preferredPosition: "fwd" as const };
+    mockDetail = await mock.addPlayer(match.id, guestInput);
+    await addPlayer(harness.db, { matchId: match.id, hostId: state.currentUserId, ...guestInput, now: NOW });
     serverDetail = await server.get(match.id, state.currentUserId);
-    const mockGuest = first(mockDetail.players.filter(player => player.displayName === "Parity guest"), "mock guest");
-    const serverGuest = first(serverDetail.players.filter(player => player.displayName === "Parity guest"), "server guest");
+    const mockGuest = first(mockDetail.players.filter(player => player.displayName === "#27"), "mock guest");
+    const serverGuest = first(serverDetail.players.filter(player => player.displayName === "#27"), "server guest");
     expect({ ...mockGuest, id: null, rsvpAt: null }).toEqual({ ...serverGuest, id: null, rsvpAt: null });
     mockDetail = await mock.removePlayer(match.id, mockGuest.id);
     await removePlayer(harness.db, { matchId: match.id, playerId: serverGuest.id, hostId: state.currentUserId, now: NOW });
     serverDetail = await server.get(match.id, state.currentUserId);
-    expect(mockDetail.players.some(player => player.displayName === "Parity guest")).toBe(false);
-    expect(serverDetail.players.some(player => player.displayName === "Parity guest")).toBe(false);
+    expect(mockDetail.players.some(player => player.displayName === "#27")).toBe(false);
+    expect(serverDetail.players.some(player => player.displayName === "#27")).toBe(false);
 
     mockDetail = await mock.cancelMatch(match.id);
     await cancelMatch(harness.db, null, { matchId: match.id, hostId: state.currentUserId, now: NOW });
@@ -1181,7 +1182,7 @@ describe("mock/server parity probe for historically divergent operations", () =>
     expect(JSON.stringify(state)).toBe(seedSnapshot);
   });
 
-  it("Slice 3: approving a guest refreshes an uneven provisional lineup within fixed sides", async () => {
+  it("Slice 3: approving a guest keeps the fixed-side provisional formation and benches the guest", async () => {
     const { state, match, home } = squadWorld();
     const guest = { ...first(match.players, "provisional guest template"),
       id: "90000000-0000-4000-8000-000000000032", userId: null,
@@ -1205,14 +1206,15 @@ describe("mock/server parity probe for historically divergent operations", () =>
     expect(assignment(actual)).toEqual(assignment(stored));
     for (const detail of [actual, stored]) {
       expect(detail.lockedAt).toBeNull();
-      expect(detail.lineup.revision).toBeGreaterThan(initial.lineup.revision);
+      expect(detail.lineup.revision).toBe(initial.lineup.revision);
       expect(detail.lineup.isStale).toBe(false);
       expect(detail.players.find((row) => row.id === guest.id)).toMatchObject({
-        squadId: home.id, isVerified: true, team: "a",
+        squadId: home.id, isVerified: true, team: null, lineupSlot: null,
       });
-      expect(detail.players.filter((row) => row.team === "a")).toHaveLength(4);
+      expect(detail.players.filter((row) => row.team === "a")).toHaveLength(3);
       expect(detail.players.filter((row) => row.team === "b")).toHaveLength(3);
-      expect(detail.players.every((row) => row.team === (row.squadId === home.id ? "a" : "b"))).toBe(true);
+      expect(detail.players.filter((row) => row.id !== guest.id)
+        .every((row) => row.team === (row.squadId === home.id ? "a" : "b"))).toBe(true);
     }
   });
 

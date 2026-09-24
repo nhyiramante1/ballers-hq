@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   assignLineupSide,
   balanceLineup,
+  fillLineupFormation,
   lineupMarkerCoordinates,
   lineupMarkerX,
   lineupMarkerY,
@@ -140,10 +141,67 @@ describe("lineupSlots", () => {
 });
 
 describe("lineupRosterIsStale", () => {
-  it("compares the roster as a set rather than depending on order", () => {
+  it("allows eligible bench players but rejects an ineligible player on the pitch", () => {
     expect(lineupRosterIsStale(["one", "two"], ["two", "one"])).toBe(false);
     expect(lineupRosterIsStale(["one", "two"], ["one", "three"])).toBe(true);
-    expect(lineupRosterIsStale(["one", "two"], ["one"])).toBe(true);
+    expect(lineupRosterIsStale(["one", "two"], ["one"])).toBe(false);
+  });
+});
+
+describe("fillLineupFormation", () => {
+  const candidate = (playerId: string, confirmedAt: string, positions: LineupCandidate["positions"] = []) => ({
+    playerId, confirmedAt, rating: 80, positions,
+  });
+
+  it("fills the existing slots with the earliest confirmations and benches the latest", () => {
+    const formation = [
+      { playerId: "old-one", team: "a" as const, slot: { position: "gk" as const, ordinal: 1 } },
+      { playerId: "old-two", team: "a" as const, slot: { position: "def" as const, ordinal: 1 } },
+    ];
+    const candidates = [
+      candidate("latest", "2026-09-22T12:03:00.000Z", ["fwd"]),
+      candidate("first", "2026-09-22T12:01:00.000Z", ["gk"]),
+      candidate("second", "2026-09-22T12:02:00.000Z", ["def"]),
+    ];
+    const fixed = new Map(candidates.map((row) => [row.playerId, "a" as const]));
+
+    const generated = fillLineupFormation(candidates, formation, fixed);
+
+    expect(generated.map((row) => row.playerId).sort()).toEqual(["first", "second"]);
+    expect(generated.find((row) => row.playerId === "first")?.slot.position).toBe("gk");
+    expect(generated.find((row) => row.playerId === "second")?.slot.position).toBe("def");
+  });
+
+  it("keeps first-generation behaviour and places everybody", () => {
+    const candidates = [
+      candidate("one", "2026-09-22T12:01:00.000Z"),
+      candidate("two", "2026-09-22T12:02:00.000Z"),
+      candidate("three", "2026-09-22T12:03:00.000Z"),
+    ];
+    expect(fillLineupFormation(candidates, null, null)).toHaveLength(3);
+  });
+
+  it("leaves formation slots empty when fewer players remain confirmed", () => {
+    const formation = [
+      { playerId: "old-one", team: "a" as const, slot: { position: "gk" as const, ordinal: 1 } },
+      { playerId: "old-two", team: "a" as const, slot: { position: "def" as const, ordinal: 1 } },
+    ];
+    const candidates = [candidate("remaining", "2026-09-22T12:01:00.000Z", ["gk"])];
+
+    expect(fillLineupFormation(candidates, formation, new Map([["remaining", "a" as const]]))).toEqual([
+      { playerId: "remaining", team: "a", slot: { position: "gk", ordinal: 1 } },
+    ]);
+  });
+
+  it("closes an ordinal gap when a former slot occupant is no longer on the roster", () => {
+    const formation = [
+      { playerId: "departed", team: "a" as const, slot: { position: "def" as const, ordinal: 2 } },
+    ];
+    const candidates = [candidate("remaining", "2026-09-22T12:01:00.000Z", ["def"])];
+
+    expect(fillLineupFormation(candidates, formation, new Map([["remaining", "a" as const]]))).toEqual([
+      { playerId: "remaining", team: "a", slot: { position: "def", ordinal: 1 } },
+    ]);
   });
 });
 

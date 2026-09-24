@@ -16,8 +16,10 @@ async function rowsFor(db: DbLike, squadIds: readonly string[]): Promise<SquadRe
     kickoffAt: matches.kickoffAt,
     durationMin: matches.durationMin,
     outcome: matches.resultOutcome,
+    forfeitedSide: matches.resultForfeitedSide,
     challengeClosesAt: matches.resultChallengeClosesAt,
     disputedAt: matches.resultDisputedAt,
+    disputedBySquadId: matches.resultDisputedBySquadId,
   }).from(matches).where(or(inArray(matches.squadId, [...squadIds]), inArray(matches.awaySquadId, [...squadIds])));
   return rows.map(row => ({
     homeSquadId: row.homeSquadId,
@@ -27,8 +29,10 @@ async function rowsFor(db: DbLike, squadIds: readonly string[]): Promise<SquadRe
     cancelled: row.cancelledAt !== null,
     scheduledEnd: new Date(row.kickoffAt.getTime() + row.durationMin * 60_000),
     outcome: row.outcome,
+    forfeitedSide: row.forfeitedSide,
     challengeClosesAt: row.challengeClosesAt,
     disputedAt: row.disputedAt,
+    disputedBySquadId: row.disputedBySquadId,
   }));
 }
 

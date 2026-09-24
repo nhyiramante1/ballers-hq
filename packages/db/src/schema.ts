@@ -389,6 +389,11 @@ export const matches = pgTable(
     opponentName: text("opponent_name"),
     /** Optional public heading for an ordinary match; squad matchups keep structural names. */
     title: text("title"),
+    /** Neutral fixture owner. When set, the host is not inferred to control either squad. */
+    organizerUserId: uuid("organizer_user_id").references(() => users.id),
+    /** Organiser fixtures require an explicit answer from both squads. */
+    homeSquadAcceptedAt: timestamp("home_squad_accepted_at", { withTimezone: true }),
+    homeSquadDeclinedAt: timestamp("home_squad_declined_at", { withTimezone: true }),
     /** Mutually exclusive invitation decisions; null/null is pending. */
     awaySquadAcceptedAt: timestamp("away_squad_accepted_at", { withTimezone: true }),
     awaySquadDeclinedAt: timestamp("away_squad_declined_at", { withTimezone: true }),
@@ -405,9 +410,15 @@ export const matches = pgTable(
     resultOutcome: text("result_outcome").$type<MatchResultOutcome>(),
     resultHomeScore: integer("result_home_score"),
     resultAwayScore: integer("result_away_score"),
+    /** A walkover reason; `both` has no winner and is not a draw. */
+    resultForfeitedSide: text("result_forfeited_side").$type<"home" | "away" | "both">(),
     resultReportedAt: timestamp("result_reported_at", { withTimezone: true }),
+    /** Actor who filed the current result; nullable only for pre-column legacy reports. */
+    resultReportedBy: uuid("result_reported_by").references(() => users.id),
     resultChallengeClosesAt: timestamp("result_challenge_closes_at", { withTimezone: true }),
     resultDisputedAt: timestamp("result_disputed_at", { withTimezone: true }),
+    /** The squad that owns the active dispute; a timestamp alone cannot authorize withdrawal. */
+    resultDisputedBySquadId: uuid("result_disputed_by_squad_id").references(() => squads.id),
     resultRevision: integer("result_revision").notNull().default(0),
     hostId: uuid("host_id")
       .notNull()
@@ -444,12 +455,18 @@ export const matches = pgTable(
   },
   (t) => [
     index("matches_kickoff_idx").on(t.kickoffAt),
+    /** Pitch-clash lookup: equality on venue, then the proposed window's kickoff bound. */
+    index("matches_venue_kickoff_idx").on(t.venueId, t.kickoffAt),
     check("matches_off_app_opponent", sql`${t.opponentName} is null or (${t.awaySquadId} is null and char_length(btrim(${t.opponentName})) between 2 and 60)`),
     index("matches_status_idx").on(t.status),
     // Every authenticated match read is scoped to a squad the viewer belongs to, so this is
     // the access path rather than a nice-to-have.
     index("matches_squad_idx").on(t.squadId),
     index("matches_away_squad_idx").on(t.awaySquadId),
+    check(
+      "matches_home_squad_response_exclusive",
+      sql`${t.homeSquadAcceptedAt} is null or ${t.homeSquadDeclinedAt} is null`,
+    ),
     check(
       "matches_away_squad_response_exclusive",
       sql`${t.awaySquadAcceptedAt} is null or ${t.awaySquadDeclinedAt} is null`,
@@ -458,23 +475,39 @@ export const matches = pgTable(
       (${t.homeMinPlayers} is null and ${t.awayMinPlayers} is null and
        ${t.homeSharesLineup} is null and ${t.awaySharesLineup} is null and
        ${t.homeLineupSource} is null and ${t.awayLineupSource} is null) or
-      (${t.awaySquadId} is not null and ${t.homeMinPlayers} is not null and
-       ${t.homeMinPlayers} between 2 and 30 and
+      (${t.awaySquadId} is not null and ${t.organizerUserId} is null and
+       ${t.homeMinPlayers} is not null and ${t.homeMinPlayers} between 2 and 30 and
        ${t.homeSharesLineup} is not null and ${t.awaySharesLineup} is not null and
        ((${t.awaySquadAcceptedAt} is null and ${t.awayMinPlayers} is null) or
         (${t.awaySquadAcceptedAt} is not null and ${t.awayMinPlayers} is not null and
-         ${t.awayMinPlayers} between 2 and 30)))
+         ${t.awayMinPlayers} between 2 and 30))) or
+      (${t.awaySquadId} is not null and ${t.organizerUserId} is not null and
+       ((${t.homeSquadAcceptedAt} is null and ${t.homeMinPlayers} is null and ${t.homeSharesLineup} is null) or
+        (${t.homeSquadAcceptedAt} is not null and ${t.homeMinPlayers} between 2 and 30 and ${t.homeSharesLineup} is not null)) and
+       ((${t.awaySquadAcceptedAt} is null and ${t.awayMinPlayers} is null and ${t.awaySharesLineup} is null) or
+        (${t.awaySquadAcceptedAt} is not null and ${t.awayMinPlayers} between 2 and 30 and ${t.awaySharesLineup} is not null)))
     `),
     check("matches_squad_settings_revision_valid", sql`${t.squadSettingsRevision} >= 0`),
     check("matches_home_lineup_source_valid", sql`${t.homeLineupSource} is null or ${t.homeLineupSource} in ('generated', 'manual')`),
     check("matches_away_lineup_source_valid", sql`${t.awayLineupSource} is null or ${t.awayLineupSource} in ('generated', 'manual')`),
     check("matches_result_revision_valid", sql`${t.resultRevision} >= 0`),
+    check("matches_result_dispute_owner_complete", sql`
+      (${t.resultDisputedAt} is null and ${t.resultDisputedBySquadId} is null) or
+      (${t.resultDisputedAt} is not null and ${t.resultDisputedBySquadId} is not null and
+       (${t.resultDisputedBySquadId} = ${t.squadId} or ${t.resultDisputedBySquadId} = ${t.awaySquadId}))
+    `),
     check("matches_result_outcome_valid", sql`${t.resultOutcome} is null or ${t.resultOutcome} in ('home_win', 'draw', 'away_win')`),
+    check("matches_result_forfeit_valid", sql`coalesce((
+      (${t.resultForfeitedSide} is null and (${t.resultRevision} = 0 or ${t.resultOutcome} is not null)) or
+      (${t.resultForfeitedSide} = 'home' and ${t.resultOutcome} = 'away_win' and ${t.resultHomeScore} is null and ${t.resultAwayScore} is null) or
+      (${t.resultForfeitedSide} = 'away' and ${t.resultOutcome} = 'home_win' and ${t.resultHomeScore} is null and ${t.resultAwayScore} is null) or
+      (${t.resultForfeitedSide} = 'both' and ${t.resultOutcome} is null and ${t.resultHomeScore} is null and ${t.resultAwayScore} is null)
+    ), false)`),
     check("matches_result_core_complete", sql`
       (${t.resultRevision} = 0 and ${t.resultOutcome} is null and ${t.resultReportedAt} is null and
        ${t.resultChallengeClosesAt} is null and ${t.resultDisputedAt} is null and
-       ${t.resultHomeScore} is null and ${t.resultAwayScore} is null) or
-      (${t.resultRevision} > 0 and ${t.resultOutcome} is not null and ${t.resultReportedAt} is not null and
+       ${t.resultHomeScore} is null and ${t.resultAwayScore} is null and ${t.resultForfeitedSide} is null) or
+      (${t.resultRevision} > 0 and (${t.resultOutcome} is not null or ${t.resultForfeitedSide} = 'both') and ${t.resultReportedAt} is not null and
        ${t.resultChallengeClosesAt} is not null)
     `),
     check("matches_result_score_complete", sql`
@@ -742,6 +775,29 @@ export const moderationReports = pgTable(
       "moderation_reports_not_self",
       sql`${t.targetUserId} is null or ${t.targetUserId} <> ${t.reporterId}`,
     ),
+  ],
+);
+
+/** Product feedback and bug reports. The opaque key exists only to enforce submission pacing. */
+export const feedbackSubmissions = pgTable(
+  "feedback_submissions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    authorId: uuid("author_id").references(() => users.id, { onDelete: "set null" }),
+    text: text("text").notNull(),
+    appVersion: text("app_version").notNull(),
+    platform: text("platform").$type<"ios" | "android" | "web">().notNull(),
+    /** HMAC of the account id or proxy-provided client IP; never the raw address. */
+    rateLimitKey: text("rate_limit_key").notNull(),
+    /** Twenty-minute UTC bucket. The unique index makes concurrent pacing atomic. */
+    rateLimitBucket: timestamp("rate_limit_bucket", { withTimezone: true }).notNull(),
+    createdAt,
+  },
+  (t) => [
+    index("feedback_submissions_created_idx").on(t.createdAt),
+    index("feedback_submissions_author_idx").on(t.authorId, t.createdAt),
+    uniqueIndex("feedback_submissions_rate_bucket_idx").on(t.rateLimitKey, t.rateLimitBucket),
+    check("feedback_submissions_platform_valid", sql`${t.platform} in ('ios', 'android', 'web')`),
   ],
 );
 

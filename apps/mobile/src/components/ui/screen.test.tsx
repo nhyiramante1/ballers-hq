@@ -157,7 +157,10 @@ describe('CV-140 — the screen gives back the band at each end', () => {
     const scrollView = findByType(Screen({ children: 'any screen' }), ScrollView);
     const container = StyleSheet.flatten(scrollView?.props.contentContainerStyle) as StyleEntry;
 
-    expect(container?.paddingBottom).toBe(BottomTabInset);
+    // The floating bar sits above the home indicator, so clearing it takes both. A flat
+    // `BottomTabInset` left the last control a home indicator short of reachable — the owner saw it
+    // on build 19, where dragging revealed the Account button and letting go hid it again.
+    expect(container?.paddingBottom).toBe(BottomTabInset + 34);
   });
 
   it('pays the bottom inset itself when there is no scroll view to adjust', () => {

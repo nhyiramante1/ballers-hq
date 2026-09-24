@@ -50,6 +50,12 @@ export type MockRating = {
   overall: number;
 };
 
+export type MockLineupNotification = {
+  matchId: string;
+  kind: "released" | "updated" | "changed_in_play";
+  userIds: string[];
+};
+
 /**
  * A squad and its membership, as the mock holds them.
  *
@@ -92,6 +98,10 @@ export type MockSquad = {
 };
 
 export type MockState = {
+  /** Mock-only storage mirror of matches.result_reported_by, keyed by match id. */
+  resultReportedBy?: Record<string, string>;
+  /** Mock-only push outbox used to prove recipient and no-op parity with the server. */
+  lineupNotifications?: MockLineupNotification[];
   lineupPreferences?: Array<{ userId: string; matchId: string; squadId: string; mode: "both" | "ours" }>;
   currentUserId: string;
   players: MockPlayerFixture[];
@@ -586,6 +596,7 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
   const state = createFixtureState(anchor);
   const clock = fixtureClock(anchor);
   const players = state.players;
+  const DISCOVERY_AVATARS = ["akosua-mensah", "kwame-boateng", "maya-brooks"] as const;
   const discoveryPlayers: MockPlayerFixture[] = [
     ["Akosua Mensah", "akosuam", ["mid", "fwd"] as Position[], 17],
     ["Kwame Boateng", "kwameb", ["def"] as Position[], 22],
@@ -597,7 +608,8 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
     ogBadgeRevealedAt: null,
     displayName: displayName as string,
     nickname: null,
-    avatarUrl: null,
+    // A reviewer meets these three in search; a row of blank circles reads as missing data.
+    avatarUrl: demoAvatarUrl(DISCOVERY_AVATARS[index] ?? "akosua-mensah"),
     snapHandle: snapHandle as string,
     positions: positions as Position[],
     jerseyNo: jerseyNo as number,
@@ -620,12 +632,19 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
    * replaced before release.
    */
   const extraPlayers: MockPlayerFixture[] = ([
-    ["Nate Okonkwo", "nateo", ["gk"], 13, "ellis-park"],
-    ["Luis Ortega", "luiso", ["def"], 15, "andre-boone"],
-    ["Kofi Asante", "kofia", ["mid"], 16, "owen-delgado"],
-    ["Ben Carter", "benc", ["gk"], 12, "isaac-lindqvist"],
-    ["Dev Patel", "devp", ["fwd"], 19, "riley-chen"],
-    ["Sean Murphy", "seanm", ["def"], 20, "tobias-meyer"],
+    // **Their own faces since 2026-09-22.** Each of these six used to borrow a base player's
+    // photograph, so a squad match could show the same person on both sides of the pitch.
+    ["Nate Okonkwo", "nateo", ["gk"], 13, "nate-okonkwo"],
+    ["Luis Ortega", "luiso", ["def"], 15, "luis-ortega"],
+    ["Kofi Asante", "kofia", ["mid"], 16, "kofi-asante"],
+    ["Ben Carter", "benc", ["gk"], 12, "ben-carter"],
+    ["Dev Patel", "devp", ["fwd"], 19, "dev-patel"],
+    ["Sean Murphy", "seanm", ["def"], 20, "sean-murphy"],
+    // **Depth, 2026-09-22.** Knollcrest had exactly seven and the other two squads six, so a
+    // seven-a-side left them with nobody spare and an opponent could never be short.
+    ["Femi Adeyemi", "femia", ["mid"], 23, "femi-adeyemi"],
+    ["Hugo Marchetti", "hugom", ["fwd"], 24, "hugo-marchetti"],
+    ["Dominic Shaw", "domshaw", ["def"], 25, "dominic-shaw"],
   ] as const).map(([displayName, snapHandle, positions, jerseyNo, avatar], index) => ({
     ...discoveryPlayers[0]!,
     id: fixtureId(8, index + 1),
@@ -651,6 +670,15 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
     "Knollcrest United": ["Caleb Nwosu", "Isaac Lindqvist", "Owen Delgado", "Tobias Meyer", "Nate Okonkwo", "Luis Ortega", "Gabe Vandermolen"],
     "Northgate Athletic": ["Riley Chen", "Miles Ferreira", "Kofi Asante", "Ben Carter", "Dev Patel", "Sean Murphy"],
     "Lakeshore FC": ["Miles Ferreira", "Gabe Vandermolen", "Dev Patel", "Sean Murphy", "Kofi Asante", "Ben Carter"],
+  };
+  /**
+   * Squad members beyond the people the seeded matches field. A squad with exactly enough players
+   * for one team has no bench, which is the thing the matchday work is about.
+   */
+  const SQUAD_DEPTH: Record<string, readonly string[]> = {
+    "Knollcrest United": ["Femi Adeyemi"],
+    "Northgate Athletic": ["Hugo Marchetti"],
+    "Lakeshore FC": ["Dominic Shaw"],
   };
   /**
    * **The demo opens on a pitch with players on it — owner's call 2026-08-26.**
@@ -764,7 +792,8 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
       // Owner, 2026-09-15: three seeded squads shared one crest. Each opponent now has its own.
       crest: OPPONENT_CRESTS[index] ?? DEMO_SECOND_SQUAD_CREST,
       createdBy: owner.id,
-      memberIds: (SQUAD_SIDES[name] ?? []).map((person) => players[byName(person)]!.id),
+      memberIds: [...(SQUAD_SIDES[name] ?? []), ...(SQUAD_DEPTH[name] ?? [])]
+        .map((person) => players[byName(person)]!.id),
       memberRoles: { [owner.id]: "owner" },
       archivedAt: null, visibility: "public",
       visibilityChangedBy: null, visibilityChangedAt: null,
@@ -812,18 +841,42 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
       }));
     };
 
+    /**
+     * **Nine confirmed, seven on the pitch — owner, 2026-09-22: "the match needs 7 a side and one
+     * team has 9".** The hero carries two Riverside players beyond its seven places so the bench is
+     * something you can see rather than a section with nothing in it. They are confirmed, exactly
+     * like everybody else; the only thing they lack is a slot, which is all a bench has ever been.
+     */
+    // Both are base accounts, so they really are Riverside members — the fixture's own membership
+    // check refused two players borrowed from other squads, which was right of it.
+    const homeBench = ["Riley Chen", "Miles Ferreira"].map(byName);
+
     // 1. HERO: the squad match you are playing. Locked (Home ranks locked first), check-in open.
-    const upcoming = makeMatch(clock, pick([...home, ...knollcrest]), 6, "locked", home.length + knollcrest.length);
+    const upcoming = makeMatch(clock, pick([...home, ...homeBench, ...knollcrest]), 6, "locked",
+      home.length + homeBench.length + knollcrest.length);
     upcoming.slug = "review-squad-upcoming";
     upcoming.kickoffAt = new Date(anchor.getTime() + 10 * 60_000).toISOString();
     upcoming.awaySquad = ref(riverside);
     upcoming.opponentResponse = { status: "accepted", respondedAt: state.now.toISOString() };
-    sided(upcoming, primarySquad.id, riverside.id, home.length);
+    sided(upcoming, primarySquad.id, riverside.id, home.length + homeBench.length);
     upcoming.lockedAt = clock.lockedAt;
     upcoming.squadMatchSettings = settings(7, 7, true, false);
     upcoming.lineup = { ...upcoming.lineup, revision: 1, generated: true, generatedAt: clock.lockedAt, updatedAt: clock.lockedAt };
     placeSide(upcoming, primarySquad.id, "a");
     placeSide(upcoming, riverside.id, "b");
+    /**
+     * `placeSide` gives every confirmed player a slot, which is what the seed wanted before there
+     * was a bench. Take the last two Riverside places back: the squad still has nine people in,
+     * and the seven who start are the ones the generator would keep.
+     */
+    {
+      const benched = new Set(upcoming.players
+        .filter((row) => row.squadId === primarySquad.id)
+        .slice(-homeBench.length)
+        .map((row) => row.id));
+      upcoming.players = upcoming.players.map((row) =>
+        benched.has(row.id) ? { ...row, lineupSlot: null } : row);
+    }
 
     // 2. A challenge waiting for your answer: Lakeshore FC has called you out.
     const incoming = makeMatch(clock, pick(lakeshoreSide), 7, "filling", lakeshoreSide.length);

@@ -92,6 +92,19 @@ describe("squad-vs-squad additive contract", () => {
     }
   });
 
+  it("accepts a named or number-only host-added player and bounds jersey numbers", () => {
+    expect(addPlayerInput.parse({ name: "  Named guest  " })).toEqual({ name: "Named guest" });
+    expect(addPlayerInput.parse({ jerseyNo: 27, preferredPosition: "fwd" })).toEqual({
+      jerseyNo: 27,
+      preferredPosition: "fwd",
+    });
+    expect(addPlayerInput.parse({ name: "  ", jerseyNo: 8 })).toEqual({ jerseyNo: 8 });
+    expect(addPlayerInput.safeParse({}).success).toBe(false);
+    expect(addPlayerInput.safeParse({ preferredPosition: "mid" }).success).toBe(false);
+    expect(addPlayerInput.safeParse({ jerseyNo: 0 }).success).toBe(false);
+    expect(addPlayerInput.safeParse({ jerseyNo: 100 }).success).toBe(false);
+  });
+
   it("requires both sides on the dedicated create shape while leaving ordinary create separate", () => {
     const base = {
       venueId: "30000000-0000-4000-8000-000000000001",
@@ -138,6 +151,8 @@ describe("squad-vs-squad additive contract", () => {
       .toEqual({ kind: "outcome", expectedRevision: 0, outcome: "draw" });
     expect(reportMatchResultInput.parse({ kind: "score", expectedRevision: 0, homeScore: 0, awayScore: 99 }))
       .toEqual({ kind: "score", expectedRevision: 0, homeScore: 0, awayScore: 99 });
+    expect(reportMatchResultInput.parse({ kind: "forfeit", expectedRevision: 0, forfeitedSide: "both" }))
+      .toEqual({ kind: "forfeit", expectedRevision: 0, forfeitedSide: "both" });
     expect(reportMatchResultInput.safeParse({ kind: "score", expectedRevision: 0, homeScore: 2 }).success).toBe(false);
     expect(reportMatchResultInput.safeParse({ kind: "outcome", expectedRevision: 0, outcome: "win" }).success).toBe(false);
     expect(reviseMatchResultInput.parse({ expectedRevision: 2 })).toEqual({ expectedRevision: 2 });
@@ -174,6 +189,46 @@ describe("squad-vs-squad additive contract", () => {
       viewer: { canManageMatch: true, canConvertToInSquad: true },
     });
     expect(created.players[0]?.squadId).toBe(home.id);
+  });
+
+  it("creates a neutral organiser draft without turning the organiser into a player in the mock", async () => {
+    const state = createReviewFixtureState(new Date("2026-09-11T12:00:00.000Z"));
+    const home = state.squads[0];
+    const away = state.squads[1];
+    const template = state.matches[0];
+    const sourcePlayer = state.players[0];
+    if (!home || !away || !template || !sourcePlayer) throw new Error("Missing review fixture");
+    const organizer = {
+      ...sourcePlayer,
+      id: "70000000-0000-4000-8000-000000000099",
+      displayName: "Neutral Organizer",
+    };
+    state.players.push(organizer);
+    state.currentUserId = organizer.id;
+    const api = createMockApi(state);
+
+    const created = await api.createSquadMatch({
+      asOrganizer: true,
+      homeSquadId: home.id,
+      awaySquadId: away.id,
+      venueId: template.venue.id,
+      kickoffAt: template.kickoffAt,
+      durationMin: 90,
+      maxPlayers: 12,
+      teamMode: "auto",
+      requiredRoles: [],
+      notes: null,
+    });
+
+    expect(created).toMatchObject({
+      status: "draft",
+      organizerId: organizer.id,
+      homeSquadResponse: { status: "pending" },
+      opponentResponse: { status: "pending" },
+      viewer: { isOrganizer: true, canManageMatch: true, canEditLineup: false, rsvp: null },
+    });
+    expect(created.players).toEqual([]);
+    await expect(api.setRsvp(created.id, { rsvp: "in" })).rejects.toMatchObject({ code: "forbidden" });
   });
 
   it("rejects unusable mock opponents without creating the wrong ordinary match", async () => {

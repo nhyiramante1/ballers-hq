@@ -335,10 +335,12 @@ export async function getPublicMatch(
     return history.length === 0 ? 0.8 : showRate(history);
   }) : [];
   const canonicalResult = projectMatchResult(base.match, now);
-  const publicResult = canonicalResult?.status === "final" && canonicalResult.outcome !== null
+  const publicResult = canonicalResult?.status === "final" &&
+      (canonicalResult.outcome !== null || canonicalResult.forfeitedSide === "both")
     ? {
         status: "final" as const,
         outcome: canonicalResult.outcome,
+        forfeitedSide: canonicalResult.forfeitedSide,
         homeScore: canonicalResult.homeScore,
         awayScore: canonicalResult.awayScore,
       }
@@ -385,7 +387,8 @@ export async function getPublicMatch(
                 nickname: row.nickname,
               })
             : firstName(row.profileName ?? row.userName)
-          : row.player.guestName ?? "Guest",
+          : row.player.guestName ??
+            (row.player.guestJerseyNo === null ? "Guest" : `#${row.player.guestJerseyNo}`),
         // Comes from the joined `users` row, so it is null for a guest without a branch
         // saying so. See the note on `publicMatchSchema`.
         avatarUrl: row.suspendedAt ? null : row.userImage ?? null,
@@ -508,8 +511,11 @@ export async function approveGuest(
     const [match] = await tx
       .select({
         hostId: matches.hostId,
+        organizerUserId: matches.organizerUserId,
         squadId: matches.squadId,
         awaySquadId: matches.awaySquadId,
+        homeSquadAcceptedAt: matches.homeSquadAcceptedAt,
+        homeSquadDeclinedAt: matches.homeSquadDeclinedAt,
         awaySquadAcceptedAt: matches.awaySquadAcceptedAt,
         awaySquadDeclinedAt: matches.awaySquadDeclinedAt,
         lockedAt: matches.lockedAt,
@@ -596,8 +602,11 @@ export async function rejectGuest(
     const [match] = await tx
       .select({
         hostId: matches.hostId,
+        organizerUserId: matches.organizerUserId,
         squadId: matches.squadId,
         awaySquadId: matches.awaySquadId,
+        homeSquadAcceptedAt: matches.homeSquadAcceptedAt,
+        homeSquadDeclinedAt: matches.homeSquadDeclinedAt,
         awaySquadAcceptedAt: matches.awaySquadAcceptedAt,
         awaySquadDeclinedAt: matches.awaySquadDeclinedAt,
         lockedAt: matches.lockedAt,

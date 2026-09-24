@@ -1,6 +1,4 @@
 import { createMockApi } from '@campus-ball/shared/mock';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { StyleSheet, View } from 'react-native';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('react-native', async (importOriginal) => {
@@ -40,18 +38,24 @@ function BottomControlProbe() {
 }
 
 describe('CV-193 — shared tab-bar clearance', () => {
-  it('renders an iOS tab-height after the final screen child', () => {
+  /**
+   * **The clearance is the bar plus the inset it floats above — owner, 2026-09-23.** On build 19 the
+   * Account button appeared while dragging and hid again when released: the reserved range was the
+   * bar's own height alone, leaving the last control a home indicator short of reachable.
+   *
+   * **This assertion changed shape with the fix, and that is the point.** The padding now depends on
+   * a runtime inset, so it is written at the call site, and React Native Web emits it as an inline
+   * style rather than the atomic class this suite used to match. Reading the number keeps the test
+   * about the reserved distance rather than about how the renderer spells it.
+   */
+  it('reserves the tab bar and the inset beneath it after the final screen child', () => {
     const markup = renderStaticScreen(BottomControlProbe, { api: createMockApi() });
-    const expectedStyle = StyleSheet.create({ clearance: { paddingBottom: BottomTabInset } });
-    const expectedMarkup = renderToStaticMarkup(
-      <View style={expectedStyle.clearance}><ThemedText>EXPECTED CLEARANCE</ThemedText></View>,
-    );
-    const expectedPaddingClass = expectedMarkup.match(/\br-paddingBottom-[^ "<]+/)?.[0];
 
     expect(markup).toContain('LAST CONTROL');
-    expect(expectedPaddingClass).toBeDefined();
-    // React Native Web emits numeric layout as an atomic class. Comparing the real Screen to a
-    // probe rendered with the token rejects both missing padding and a smaller arbitrary value.
-    expect(markup).toContain(expectedPaddingClass);
+    const reserved = [...markup.matchAll(/padding-bottom:(\d+)px/g)].map((match) => Number(match[1]));
+    expect(reserved.length).toBeGreaterThan(0);
+    // This harness renders with no safe-area inset, so the bar's own height is the whole clearance
+    // here. `screen.test.tsx` covers the arithmetic with a device-shaped inset.
+    expect(reserved).toContain(BottomTabInset);
   });
 });

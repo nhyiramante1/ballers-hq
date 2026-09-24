@@ -84,6 +84,7 @@ describe("saved lineups against a real database", () => {
       matchId: match.id,
       userId: user.id,
       rsvp: index === 7 ? "out" as const : "in" as const,
+      rsvpAt: new Date(now.getTime() + index * 1_000),
       isVerified: index !== 6,
     }))).returning();
     return { host, squadOwner, squadManager, match, roster, now };
@@ -168,7 +169,7 @@ describe("saved lineups against a real database", () => {
     expect(stored?.lineupRevision).toBe(manualRevision);
   });
 
-  it("keeps automatic lock generation and provisional refresh on one off-app side", async () => {
+  it("keeps an added confirmation on the bench of an existing provisional off-app side", async () => {
     const fixture = await seed({ opponentName: "Eastside Rovers", locked: false, teamMode: "auto" });
     await harness.db.transaction((tx) => generateAutomaticLineupOnLock(tx, fixture.match.id, fixture.now));
     expect((await assignments(fixture.match.id)).every((row) => row.team === "a")).toBe(true);
@@ -178,8 +179,9 @@ describe("saved lineups against a real database", () => {
     const revision = await harness.db.transaction((tx) =>
       refreshProvisionalAutomaticLineup(tx, fixture.match.id, fixture.now));
     const refreshed = await assignments(fixture.match.id);
-    expect(revision).toBe(2);
-    expect(refreshed).toHaveLength(7);
+    expect(revision).toBeNull();
+    expect(refreshed).toHaveLength(6);
+    expect(refreshed.some((row) => row.playerId === fixture.roster[6]!.id)).toBe(false);
     expect(refreshed.every((row) => row.team === "a")).toBe(true);
   });
 
@@ -336,7 +338,7 @@ describe("saved lineups against a real database", () => {
     }), "lineup_conflict");
   });
 
-  it("refuses to overwrite when the eligible roster changed", async () => {
+  it("keeps a newly confirmed player on the bench and substitutes them in with one revision", async () => {
     const fixture = await seed();
     await generateLineup(harness.db, {
       matchId: fixture.match.id,
@@ -349,15 +351,66 @@ describe("saved lineups against a real database", () => {
     if (!pending) throw new Error("Missing pending player");
     await harness.db.update(matchPlayers).set({ isVerified: true }).where(eq(matchPlayers.id, pending.id));
 
+    await expect(generateLineup(harness.db, {
+      matchId: fixture.match.id,
+      hostId: fixture.host.id,
+      input: { expectedRevision: 1 },
+      now: new Date(fixture.now.getTime() + 1_000),
+    })).resolves.toBe(2);
+    const regenerated = await assignments(fixture.match.id);
+    expect(regenerated).toHaveLength(oldAssignments.length);
+    expect(regenerated.some((row) => row.playerId === pending.id)).toBe(false);
+
+    const starter = regenerated[0];
+    if (!starter) throw new Error("Missing starter");
+    const substitution = regenerated.filter((row) => row.playerId !== starter.playerId).concat({
+      playerId: pending.id,
+      team: starter.team,
+      slot: starter.slot,
+    });
+    await expect(saveLineup(harness.db, {
+      matchId: fixture.match.id,
+      hostId: fixture.host.id,
+      input: { expectedRevision: 2, assignments: substitution },
+      now: new Date(fixture.now.getTime() + 2_000),
+    })).resolves.toBe(3);
+    const saved = await assignments(fixture.match.id);
+    expect(saved).toHaveLength(regenerated.length);
+    expect(saved).toContainEqual(substitution.at(-1));
+    expect(saved.some((row) => row.playerId === starter.playerId)).toBe(false);
+  });
+
+  it.each(["unconfirmed", "unknown"] as const)("rejects an %s player without writing", async kind => {
+    const fixture = await seed();
+    await generateLineup(harness.db, {
+      matchId: fixture.match.id,
+      hostId: fixture.host.id,
+      input: { expectedRevision: 0 },
+      now: fixture.now,
+    });
+    const before = await assignments(fixture.match.id);
+    const starter = before[0];
+    const pending = fixture.roster[6];
+    if (!starter || !pending) throw new Error("Missing lineup validation fixture");
+    const invalidPlayerId = kind === "unconfirmed" ? pending.id : crypto.randomUUID();
+    const proposed = before.filter((row) => row.playerId !== starter.playerId).concat({
+      playerId: invalidPlayerId,
+      team: starter.team,
+      slot: starter.slot,
+    });
+
     await expectCode(saveLineup(harness.db, {
       matchId: fixture.match.id,
       hostId: fixture.host.id,
-      input: { expectedRevision: 1, assignments: oldAssignments },
+      input: { expectedRevision: 1, assignments: proposed },
       now: new Date(fixture.now.getTime() + 1_000),
     }), "lineup_conflict");
+    expect(await assignments(fixture.match.id)).toEqual(before);
+    const [stored] = await harness.db.select().from(matches).where(eq(matches.id, fixture.match.id));
+    expect(stored?.lineupRevision).toBe(1);
   });
 
-  it("marks the read model stale when the eligible roster no longer matches saved assignments", async () => {
+  it("keeps a bench addition current but marks an ineligible starter stale", async () => {
     const fixture = await seed();
     await generateLineup(harness.db, {
       matchId: fixture.match.id,
@@ -372,6 +425,12 @@ describe("saved lineups against a real database", () => {
     const pending = fixture.roster[6];
     if (!pending) throw new Error("Missing pending player");
     await harness.db.update(matchPlayers).set({ isVerified: true }).where(eq(matchPlayers.id, pending.id));
+    const withBench = await createMatchService(harness.db).get(fixture.match.id, fixture.host.id);
+    expect(withBench.lineup.isStale).toBe(false);
+
+    const starter = (await assignments(fixture.match.id))[0];
+    if (!starter) throw new Error("Missing starter");
+    await harness.db.update(matchPlayers).set({ rsvp: "out" }).where(eq(matchPlayers.id, starter.playerId));
     const stale = await createMatchService(harness.db).get(fixture.match.id, fixture.host.id);
     expect(stale.lineup.isStale).toBe(true);
   });

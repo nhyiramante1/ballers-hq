@@ -30,7 +30,7 @@ describe("result report route", () => {
     }), { params: Promise.resolve({ id: matchId }) });
     expect(response.status).toBe(200);
     expect(mocks.report).toHaveBeenCalledWith({ kind: "db" }, { matchId, actorId, input });
-    expect(mocks.get).toHaveBeenCalledWith(matchId, actorId);
+    expect(mocks.get).toHaveBeenCalledWith(matchId, actorId, undefined, false);
     expect(mocks.sequence).toEqual(["write", "read"]);
     expect(await response.json()).toEqual(matchDetailSchema.parse(detail));
   });

@@ -56,8 +56,8 @@ export function selectNoShowCandidates(
        * **Excluded by `source`, deliberately not by "has no account".** CB-30's third piece,
        * and the owner's decision on 2026-08-16.
        *
-       * A `host_added` row has no `userId` and no `guestSnap`, because `addPlayerInput`
-       * carries only a name. `claimShadowProfiles` attaches a guest to a real account by
+       * A `host_added` row has no `userId` and no `guestSnap`; `addPlayerInput` carries no
+       * account identity. `claimShadowProfiles` attaches a guest to a real account by
        * matching `source = 'web_guest'` **and** `guestSnap`, so a host-added row has no key
        * to ever be claimed by and can never become a person. Marking it a no-show therefore
        * writes to nobody: reliability is keyed on `userId`, so the mark feeds nothing, and

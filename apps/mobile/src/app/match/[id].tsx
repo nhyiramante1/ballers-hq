@@ -24,6 +24,8 @@ import { Spacing } from '@/constants/theme';
 import { MatchupStrip } from '@/components/match/matchup-strip';
 import { acceptChoice, invitationBanner, invitationBannerApplies, invitationSide } from '@/view-models/invitation-banner';
 import { lineupView, lineupViewToggle, ownSidePlayers, viewedSquadId } from '@/view-models/lineup-view';
+import { benchPlayers } from '@/view-models/bench';
+import { liveUpdateNotice } from '@/view-models/live-match';
 import { matchTitle, venueNeedsSaying } from '@/view-models/match-title';
 import { useMatch } from '@/hooks/use-match';
 import { useBlockedIds } from '@/hooks/use-blocked-ids';
@@ -47,7 +49,7 @@ export default function MatchDetailScreen() {
    * from the match payload, so the two cannot disagree about who is blocked.
    */
   const blocked = useBlockedIds();
-  const { match, viewerId, loading, pending, error, refresh, updateDetails, setRsvp, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer, acceptInvitation, declineInvitation, convertToInSquad, setLineupView, reportMatchResult, disputeMatchResult, withdrawMatchResultDispute } = useMatch(matchId);
+  const { match, viewerId, lineupChangedAt, loading, pending, error, refresh, updateDetails, setRsvp, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer, acceptInvitation, declineInvitation, convertToInSquad, setLineupView, reportMatchResult, disputeMatchResult, withdrawMatchResultDispute } = useMatch(matchId);
   // Held here rather than in RsvpControl so that control stays a pure function of props —
   // the mobile test project has no renderer. Declared above the early returns; it is a hook.
   const [handingOff, setHandingOff] = useState(false);
@@ -488,6 +490,18 @@ export default function MatchDetailScreen() {
             })()}
           </View>
         )}
+        {/*
+          **"Updated just now" — owner, 2026-09-22.** While a match is being played the screen
+          reloads itself, so a substitute watching from the touchline can see the change land. The
+          note says which of the two it was: the picture moved, rather than the reader arriving. It
+          expires on its own; a permanent "updated" would make the next change invisible.
+        */}
+        {(() => {
+          const notice = liveUpdateNotice(lineupChangedAt, new Date());
+          return notice === null ? null : (
+            <ThemedText type="caption" themeColor="primary" accessibilityRole="alert">{notice}</ThemedText>
+          );
+        })()}
         {lineupView(match, viewerId) === 'own-side-only' ? (
           <AngledFormationPitch
             players={ownSidePlayers(match, viewerId)}
@@ -514,6 +528,23 @@ export default function MatchDetailScreen() {
             teamColours={match.lineup.teamColours}
           />
         )}
+        {/*
+          **The bench, for the people on it — owner, 2026-09-22.** A substitute wants one fact from
+          this screen: does the manager have me down as available. It sits under the pitch because
+          that is the drawing it belongs to, and it says nothing at all until somebody has been
+          placed — before that, nobody is benched.
+        */}
+        {(() => {
+          const bench = benchPlayers(ownSidePlayers(match, viewerId));
+          return bench.length === 0 ? null : (
+            <View style={styles.bench}>
+              <ThemedText type="caption" themeColor="textSecondary">{`BENCH · ${bench.length}`}</ThemedText>
+              <ThemedText type="small">
+                {bench.map((player) => player.displayName).join(' · ')}
+              </ThemedText>
+            </View>
+          );
+        })()}
         {live && canEditLineup && match.lockedAt === null && match.lineup.generatedAt === null && (
           <View style={[styles.lineupChoice, { backgroundColor: theme.backgroundSelected, borderColor: theme.border }]}>
             <ThemedText type="label">Start a provisional lineup</ThemedText>
@@ -857,6 +888,7 @@ export default function MatchDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  bench: { gap: Spacing.one },
   viewChoiceRow: { flexDirection: 'row', gap: Spacing.two },
   viewChoiceOption: { flex: 1 },
   acceptChoices: { gap: Spacing.two },

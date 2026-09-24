@@ -35,6 +35,7 @@ import { useAuthClient } from '@/providers/auth-session-provider';
 import { useThemePreference } from '@/providers/theme-preference-provider';
 import { isSignedOut } from '@/view-models/sign-in';
 import { postSessionNavigation } from '@/view-models/experience-entry';
+import { ClientUpdateGateScreen } from '@/components/client-update-gate';
 import { useExperienceMode } from '@/providers/experience-mode-provider';
 
 /**
@@ -58,7 +59,7 @@ import { useExperienceMode } from '@/providers/experience-mode-provider';
 export default function AccountScreen() {
   const api = useMatchApi();
   const authClient = useAuthClient();
-  const { returnToChoices } = useExperienceMode();
+  const { mode, returnToChoices } = useExperienceMode();
   const theme = useTheme();
   // Read, not owned. §11's theme seam: this screen consumes the mechanism and must not
   // edit it. `persists` is the same question `ThemeToggle` asks itself — see the section
@@ -82,6 +83,10 @@ export default function AccountScreen() {
   const [blocksLoading, setBlocksLoading] = useState(true);
   const [unblockingUserId, setUnblockingUserId] = useState<string | null>(null);
   const [blocksError, setBlocksError] = useState<string | null>(null);
+  /** Demo-only preview of CV-181's update dialogs; see the section that sets it. */
+  const [updatePreview, setUpdatePreview] = useState<
+    { gate: 'blocked' | 'nudge'; updateUrl: string | null; updateError?: string } | null
+  >(null);
 
   const errors = form ? profileFormErrors(form) : [];
   const update = player && form ? profileUpdateFrom(player, form) : null;
@@ -503,6 +508,78 @@ export default function AccountScreen() {
           onUnblock={(block) => { void unblock(block); }}
         />
       )}
+
+      {/*
+        **The update dialogs, on a screen that can never show them for real — owner, 2026-09-23:**
+        "I would love to observe those screens functionality once merged somehow". CV-181's gate only
+        fires on a native launch against a server policy, so neither the browser demo nor an
+        up-to-date phone will ever draw it. This previews the real component with made-up props.
+
+        **Demo only.** `mode === 'guest'` is the same gate the fictional-data chip uses, so it cannot
+        appear on anybody's real account.
+      */}
+      {mode === 'guest' && (
+        <View style={styles.help}>
+          <ThemedText type="caption" themeColor="primary">UPDATE DIALOGS · DEMO</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            What an out-of-date app sees. The blocked one cannot be dismissed — not by the backdrop, not by the back button.
+          </ThemedText>
+          {([
+            ['Blocked', { gate: 'blocked' as const, updateUrl: 'https://apps.apple.com/app/id0000000000' }],
+            ['Blocked · no store link', { gate: 'blocked' as const, updateUrl: null }],
+            ['Nudge', { gate: 'nudge' as const, updateUrl: 'https://apps.apple.com/app/id0000000000' }],
+            ['Nudge · the store refused', { gate: 'nudge' as const, updateUrl: 'https://apps.apple.com/app/id0000000000', updateError: 'Could not open the App Store. Search for Calvin Ballers instead.' }],
+          ] as const).map(([label, props]) => (
+            <ActionButton
+              key={label}
+              label={label}
+              tone="secondary"
+              onPress={() => setUpdatePreview(props)}
+            />
+          ))}
+        </View>
+      )}
+      {updatePreview !== null && (
+        <ClientUpdateGateScreen
+          {...updatePreview}
+          onUpdate={() => setUpdatePreview(null)}
+          onDismiss={() => setUpdatePreview(null)}
+        />
+      )}
+
+      {/*
+        **The organiser screens, before the seat has a way in — owner, 2026-09-23:** *"how do I see
+        screens you built"*. Arranging a fixture lives in organising mode, and the mode switch is
+        still being built, so until it lands `/arrange` has no entry point on any tab and a typed
+        URL cannot reach it either: experience mode is held in memory, so a reload returns to the
+        entry screen.
+
+        **Demo only**, the same `mode === 'guest'` gate as the dialogs above, and it goes when the
+        mode switch gives these screens their real home.
+      */}
+      {mode === 'guest' && (
+        <View style={styles.help}>
+          <ThemedText type="caption" themeColor="primary">ORGANISER SCREENS · DEMO</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            Being built now. A neutral organiser arranges a fixture between two squads and does not play in it.
+          </ThemedText>
+          <ActionButton label="Arrange a fixture" tone="secondary" onPress={() => router.push('/arrange')} />
+        </View>
+      )}
+
+      {/*
+        **Owner, 2026-09-23: somewhere to say what is wrong.** *"the app is fresh and there may just
+        be things I don't notice in testing."* Above Help and policies deliberately: those are pages
+        to read, this is the one control on the screen that answers back.
+      */}
+      <View style={styles.help}>
+        <ThemedText type="caption" themeColor="primary">SOMETHING WRONG?</ThemedText>
+        <ActionButton
+          label="Report a bug or ask for something"
+          tone="secondary"
+          onPress={() => router.push('/feedback')}
+        />
+      </View>
 
       <View style={styles.help}>
         <ThemedText type="caption" themeColor="primary">HELP &amp; POLICIES</ThemedText>

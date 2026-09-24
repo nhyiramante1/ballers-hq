@@ -434,6 +434,17 @@ describe('lineupEditorState — the three mutations that got through', () => {
   });
 
   /**
+   * **The bench — owner, 2026-09-22.** Nine confirmed players in a seven-a-side used to be
+   * unsaveable, because Save demanded a slot for every one of them. What it demands now is that
+   * somebody is on the pitch.
+   */
+  it('saves a side with players left on the bench, and refuses an empty pitch', () => {
+    expect(ask({ complete: false }).saveReady).toBe(true);
+    expect(ask({ assignments: [] }).saveReady).toBe(false);
+    expect(ask({ assignments: bothSides.filter((entry) => entry.team === 'b') }).saveReady).toBe(false);
+  });
+
+  /**
    * **Mutation 1, which passed 4 files / 43 tests.** The hover shirt drawn from flat coordinates
    * while bands and markers were projected stopped marking where the drop would land.
    */
@@ -473,7 +484,16 @@ describe('initialAssignments', () => {
     expect(initialAssignments(own, ['b'], () => 'b')).toHaveLength(2);
   });
 
-  it('still starts empty when the lineup is incomplete', () => {
-    expect(initialAssignments([row('h1', 'home', { position: 'gk', ordinal: 1 }), row('h2', 'home', null)], ['a'], () => 'a')).toEqual([]);
+  /**
+   * Owner, 2026-09-22: opening Edit on the demo's nine-a-side hero showed an empty pitch and nine
+   * players waiting. Keeping the seven who are placed is the whole point of a bench.
+   */
+  it('keeps the placed players and leaves the rest on the bench', () => {
+    const rows = [row('h1', 'home', { position: 'gk', ordinal: 1 }), row('h2', 'home', null)];
+    expect(initialAssignments(rows, ['a'], () => 'a')).toEqual([{ playerId: 'h1', team: 'a', slot: { position: 'gk', ordinal: 1 } }]);
+  });
+
+  it('starts empty only when nobody is placed at all', () => {
+    expect(initialAssignments([row('h1', 'home', null), row('h2', 'home', null)], ['a'], () => 'a')).toEqual([]);
   });
 });

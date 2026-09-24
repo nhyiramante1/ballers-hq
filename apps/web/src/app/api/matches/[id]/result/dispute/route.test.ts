@@ -12,6 +12,10 @@ import { POST } from "./route";
 
 const actorId = "10000000-0000-4000-8000-000000000001";
 const matchId = "20000000-0000-4000-8000-000000000001";
+const actingSquadIds = [
+  "30000000-0000-4000-8000-000000000001",
+  "30000000-0000-4000-8000-000000000002",
+] as const;
 const detail = createFixtureState().matches[0];
 if (!detail) throw new Error("Missing match fixture");
 
@@ -24,13 +28,14 @@ describe("result dispute route", () => {
     mocks.get.mockImplementation(async () => { mocks.sequence.push("read"); return detail; });
   });
 
-  it("validates and awaits the dispute before reloading the viewer projection", async () => {
-    const input = { expectedRevision: 2 };
+  it.each(actingSquadIds)("preserves selected side %s through the dispute response", async actingSquadId => {
+    const input = { expectedRevision: 2, actingSquadId };
     const response = await POST(new Request("https://local.test/api/result/dispute", {
-      method: "POST", body: JSON.stringify(input),
+      method: "POST", body: JSON.stringify(input), headers: { "X-Client-Build": "19" },
     }), { params: Promise.resolve({ id: matchId }) });
     expect(response.status).toBe(200);
     expect(mocks.dispute).toHaveBeenCalledWith({ kind: "db" }, { matchId, actorId, input });
+    expect(mocks.get).toHaveBeenCalledWith(matchId, actorId, actingSquadId, true);
     expect(mocks.sequence).toEqual(["write", "read"]);
     expect(await response.json()).toEqual(matchDetailSchema.parse(detail));
   });

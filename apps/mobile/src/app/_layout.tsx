@@ -8,6 +8,7 @@ import { PushRegistration } from '@/components/push-registration';
 import { NoNativeImageDrag } from '@/components/no-native-image-drag';
 import { NotificationRuntime } from '@/components/notification-runtime';
 import { ExperienceEntry } from '@/components/experience-entry';
+import { ClientUpdateGate } from '@/components/client-update-gate';
 import { OnboardingRedirect } from '@/components/onboarding-redirect';
 import { TourRedirect } from '@/components/tour-redirect';
 import { UpdateRuntime } from '@/components/update-runtime';
@@ -101,6 +102,7 @@ function ExperienceRoot() {
             <ExperienceEntry />
           </View>
         )}
+        <ClientUpdateGate />
       </View>
     </GestureHandlerRootView>
   );

@@ -26,6 +26,77 @@ function resultFixture(viewer: "home" | "away" = "home") {
 }
 
 describe("CV-187 mock result reporting", () => {
+  it("reports a double walkover with no winner and no score", async () => {
+    const f = resultFixture();
+    const reported = await createMockApi(f.state).reportMatchResult(f.match.id, {
+      kind: "forfeit", expectedRevision: 0, forfeitedSide: "both",
+    });
+    expect(reported.result).toMatchObject({ revision: 1, forfeitedSide: "both", outcome: null,
+      homeScore: null, awayScore: null });
+  });
+
+  it("lets the non-player organiser report and correct while both squad chairs are refused", async () => {
+    const f = resultFixture();
+    const organiser = f.state.players.find(player =>
+      !f.home.memberIds.includes(player.id) && !f.away.memberIds.includes(player.id));
+    if (!organiser) throw new Error("Missing neutral organiser fixture");
+    Object.assign(f.match, { organizerId: organiser.id });
+    f.match.hostId = organiser.id;
+    f.match.homeSquadResponse = { status: "accepted", respondedAt: "2026-09-13T12:00:00.000Z" };
+    f.state.currentUserId = organiser.id;
+    expect(f.match.players.some(player => player.userId === organiser.id)).toBe(false);
+
+    const organiserApi = createMockApi(f.state);
+    const reported = await organiserApi.reportMatchResult(f.match.id, {
+      kind: "outcome", expectedRevision: 0, outcome: "draw",
+    });
+    expect(reported.viewer.canCorrectResult).toBe(true);
+    await expect(organiserApi.reportMatchResult(f.match.id, {
+      kind: "score", expectedRevision: 1, homeScore: 2, awayScore: 1,
+    })).resolves.toMatchObject({ result: { revision: 2, outcome: "home_win" } });
+
+    for (const chairId of [f.home.createdBy, f.away.createdBy]) {
+      f.state.currentUserId = chairId;
+      await expect(createMockApi(f.state).reportMatchResult(f.match.id, {
+        kind: "outcome", expectedRevision: 0, outcome: "draw",
+      })).rejects.toMatchObject({ code: "forbidden" });
+    }
+  });
+
+  it.each(["home", "away"] as const)(
+    "lets the %s chair dispute an organiser-filed result",
+    async side => {
+      const f = resultFixture(side);
+      const organiser = f.state.players.find(player =>
+        !f.home.memberIds.includes(player.id) && !f.away.memberIds.includes(player.id));
+      if (!organiser) throw new Error("Missing neutral organiser fixture");
+      Object.assign(f.match, { organizerId: organiser.id });
+      f.match.hostId = organiser.id;
+      f.match.homeSquadResponse = { status: "accepted", respondedAt: "2026-09-13T12:00:00.000Z" };
+      f.state.resultReportedBy = { [f.match.id]: organiser.id };
+      f.match.result = {
+        status: "pending",
+        reportClosesAt: new Date(f.state.now.getTime() + 72 * 60 * 60_000).toISOString(),
+        revision: 1,
+        outcome: "draw",
+        homeScore: null,
+        awayScore: null,
+        reportedAt: f.state.now.toISOString(),
+        challengeClosesAt: new Date(f.state.now.getTime() + 72 * 60 * 60_000).toISOString(),
+        disputeWindowOpen: false,
+      };
+
+      const api = createMockApi(f.state);
+      expect((await api.getMatch(f.match.id)).viewer.canDisputeResult).toBe(true);
+      await expect(api.disputeMatchResult(f.match.id, { expectedRevision: 1 }))
+        .resolves.toMatchObject({ result: { status: "disputed", revision: 2,
+          disputedBySide: side } });
+      await expect(api.withdrawMatchResultDispute(f.match.id, { expectedRevision: 2 }))
+        .resolves.toMatchObject({ result: { status: "pending", revision: 3,
+          disputedBySide: null } });
+    },
+  );
+
   it("withholds contested results from outsiders and publishes final facts only", async () => {
     const f = resultFixture();
     const outsider = f.state.players.find((player) =>

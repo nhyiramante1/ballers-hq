@@ -20,6 +20,7 @@ function codeOf(run: () => unknown): string {
 describe("decideAddPlayer", () => {
   it("moderates and trims the host-entered guest identity before any write", () => {
     expect(normalizeHostAddedName("  Alex  ")).toBe("Alex");
+    expect(normalizeHostAddedName(undefined)).toBeNull();
     expect(() => normalizeHostAddedName("sh1t club")).toThrowError(
       expect.objectContaining({ code: "validation_failed" }),
     );

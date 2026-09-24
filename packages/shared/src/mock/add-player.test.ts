@@ -47,6 +47,29 @@ describe("addPlayer", () => {
     });
   });
 
+  it("adds a number-only player without moderation and preserves football details", async () => {
+    const { api, matchId } = await hostedMatch();
+    const before = (await api.getMatch(matchId)).counts.confirmed;
+
+    const match = await api.addPlayer(matchId, { jerseyNo: 27, preferredPosition: "fwd" });
+
+    expect(match.counts.confirmed).toBe(before + 1);
+    expect(match.players.find((player) => player.displayName === "#27")).toMatchObject({
+      source: "host_added",
+      isVerified: true,
+      rsvp: "in",
+      userId: null,
+      jerseyNo: 27,
+      preferredPositions: ["fwd"],
+    });
+  });
+
+  it("rejects an add with neither a name nor a jersey number", async () => {
+    const { api, matchId } = await hostedMatch();
+
+    await expectCode(api.addPlayer(matchId, {} as never), "validation_failed");
+  });
+
   /**
    * `isVerified: true` is sub-decision 1 and the difference from a `web_guest`. Pinned
    * separately from the count so that if somebody later inserts these unverified "to be

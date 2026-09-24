@@ -1,14 +1,17 @@
 import {
+  feedbackReceiptSchema,
   apiErrorSchema,
   matchDetailSchema,
   matchSummarySchema,
   moderationReportV19Schema,
   myProfileSchema,
   playerSummarySchema,
+  pitchClashSchema,
   publicMatchSchema,
   pushTokenRegistrationSchema,
   ratingSubmissionSchema,
   deleteAccountOutcomeSchema,
+  deleteAccountInputSchema,
   leaveSquadOutcomeSchema,
   routes,
   squadSchema,
@@ -23,10 +26,12 @@ import {
   type AddPlayerInput,
   type ClaimRoleInput,
   type CreateMatchInput,
+  type PitchClashInput,
   type CreateSquadMatchInput,
   type ConvertSquadMatchInput,
   type CreateModerationReportInput,
   type CreateSquadInput,
+  type DeleteAccountInput,
   type GuestTapInInput,
   type GenerateLineupInput,
   type RegisterPushTokenInput,
@@ -38,6 +43,7 @@ import {
   type UpdateProfileInput,
   type UpdateMatchDetailsInput,
   type UpdateSquadVisibilityInput,
+  type SubmitFeedbackInput,
 } from '@campus-ball/shared/contract';
 import { ApiClientError, type MatchApi } from '@campus-ball/shared/mock';
 import type { ZodType } from 'zod';
@@ -50,6 +56,12 @@ export type HttpMatchApiOptions = {
   fetcher?: Fetcher;
   getCookie?: () => string | null | Promise<string | null>;
   onUnauthorized?: () => void;
+  /**
+   * CV-181. Sent on every request as `X-Client-Build` so the server can see which binary is
+   * talking to it. Passed in rather than read here so this module stays free of native imports
+   * and a test can state the build outright.
+   */
+  clientBuildHeaders?: Record<string, string>;
 };
 
 function endpoint(baseUrl: string, path: string): string {
@@ -64,6 +76,7 @@ export function createHttpMatchApi({
   fetcher = fetch,
   getCookie,
   onUnauthorized,
+  clientBuildHeaders = {},
 }: HttpMatchApiOptions): MatchApi {
   /**
    * What to throw when the server refuses without a parseable contract error — CV-46.
@@ -140,6 +153,9 @@ export function createHttpMatchApi({
         credentials: cookie ? 'omit' : 'include',
         headers: {
           ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+          // CV-181. Every request, authenticated or not — half the traffic identifying itself
+          // would leave the logs unable to answer "is anybody still on the old build?".
+          ...clientBuildHeaders,
           ...(cookie ? { Cookie: cookie } : {}),
           ...init?.headers,
         },
@@ -206,6 +222,8 @@ export function createHttpMatchApi({
     // `GET /api/venues` is not built yet, so this 404s in HTTP mode until Codex adds it;
     // the app runs in mock mode today, so nothing reaches it in the meantime.
     listVenues: () => request(routes.venues, venueSchema.array()),
+    checkPitchClashes: (input: PitchClashInput) =>
+      post(routes.pitchClashes, input, pitchClashSchema.array()),
     getMatch: (matchId, sideSquadId) => request(routes.match(encodeURIComponent(matchId)) +
       (sideSquadId === undefined ? '' : `?sideSquadId=${encodeURIComponent(sideSquadId)}`), matchDetailSchema),
     // CB-32. Cross-lane, declared: forced by the new `MatchApi` method.
@@ -232,8 +250,8 @@ export function createHttpMatchApi({
       ),
     acceptSquadMatch: (matchId, input = {}) =>
       post(routes.acceptSquadMatch(encodeURIComponent(matchId)), input, matchDetailSchema),
-    declineSquadMatch: (matchId) =>
-      post(routes.declineSquadMatch(encodeURIComponent(matchId)), {}, matchDetailSchema),
+    declineSquadMatch: (matchId, input = {}) =>
+      post(routes.declineSquadMatch(encodeURIComponent(matchId)), input, matchDetailSchema),
     convertSquadMatch: (matchId, input: ConvertSquadMatchInput) =>
       post(routes.convertSquadMatch(encodeURIComponent(matchId)), input, matchDetailSchema),
     reportMatchResult: (matchId, input) =>
@@ -327,6 +345,8 @@ export function createHttpMatchApi({
       }),
     createModerationReport: (input: CreateModerationReportInput) =>
       post(routes.moderationReports, input, moderationReportV19Schema),
+    submitFeedback: (input: SubmitFeedbackInput) =>
+      post(routes.feedback, input, feedbackReceiptSchema),
     listUserBlocks: () => request(routes.userBlocks, userBlockSchema.array()),
     blockUser: (userId: string) =>
       request(routes.userBlock(encodeURIComponent(userId)), userBlockSchema, { method: 'PUT' }),
@@ -351,7 +371,13 @@ export function createHttpMatchApi({
      * CV-57. `DELETE` on the resource the session already identifies, so there is no id to
      * pass and no way to address anybody else's account.
      */
-    deleteAccount: () => del(routes.me, deleteAccountOutcomeSchema),
+    deleteAccount: (input?: DeleteAccountInput) => request(routes.me, deleteAccountOutcomeSchema, {
+      method: 'DELETE',
+      ...(input === undefined ? {} : {
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(deleteAccountInputSchema.parse(input)),
+      }),
+    }),
     listMySquads: () => request(routes.squads, squadSchema.array()),
     searchSquads: (query: string) =>
       request(routes.searchSquads(query), squadSearchResultSchema.array()),

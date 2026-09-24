@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { matchPlayers, matches, type Db } from "@campus-ball/db";
 import { acceptsMatchActions } from "@campus-ball/shared/match-rules";
-import type { MatchStatus } from "@campus-ball/shared";
+import { addPlayerInput, type AddPlayerInput, type MatchStatus } from "@campus-ball/shared";
 import { ApiError } from "../errors";
 import { isLockEffect, notifyLineupFinalized, notifyMatchLocked } from "../push/match-events";
 import { bestEffortApnsSender } from "../push/runtime";
@@ -24,8 +24,8 @@ import { controlledRosterSquadIds, resolveRosterSideOrThrow } from "./squad-side
 
 export type AddPlayerDecision = { rsvp: "in" | "waitlist" };
 
-export function normalizeHostAddedName(value: string): string {
-  return acceptableName(value, "Guest name");
+export function normalizeHostAddedName(value: string | undefined): string | null {
+  return value === undefined ? null : acceptableName(value, "Guest name");
 }
 
 /**
@@ -81,17 +81,25 @@ export function decideAddPlayer(args: {
  */
 export async function addPlayer(
   db: Db,
-  args: { matchId: string; hostId: string; name: string; squadId?: string; now?: Date },
+  args: { matchId: string; hostId: string; now?: Date } & AddPlayerInput,
 ): Promise<void> {
   const now = args.now ?? new Date();
-  const name = normalizeHostAddedName(args.name);
+  const parsed = addPlayerInput.safeParse(args);
+  if (!parsed.success) {
+    throw new ApiError("validation_failed", "Enter a guest name or jersey number from 1 to 99");
+  }
+  const input = parsed.data;
+  const name = normalizeHostAddedName(input.name);
   const effects = await db.transaction(async (tx) => {
     const loaded = await loadMatchForUpdate(tx, args.matchId);
     const [match] = await tx
       .select({
         hostId: matches.hostId,
+        organizerUserId: matches.organizerUserId,
         squadId: matches.squadId,
         awaySquadId: matches.awaySquadId,
+        homeSquadAcceptedAt: matches.homeSquadAcceptedAt,
+        homeSquadDeclinedAt: matches.homeSquadDeclinedAt,
         awaySquadAcceptedAt: matches.awaySquadAcceptedAt,
         awaySquadDeclinedAt: matches.awaySquadDeclinedAt,
         lockedAt: matches.lockedAt,
@@ -106,7 +114,7 @@ export async function addPlayer(
     const authority = await loadSquadMatchAuthority(tx, match, args.hostId);
     const rosterSquadId = resolveRosterSideOrThrow({
       match,
-      requestedSquadId: args.squadId,
+      requestedSquadId: input.squadId,
       availableSquadIds: match.awaySquadId === null
         ? []
         : controlledRosterSquadIds(match, authority),
@@ -114,7 +122,7 @@ export async function addPlayer(
     const isFull = loaded.facts.maxPlayers !== null &&
       loaded.players.filter(countsAsConfirmed).length >= loaded.facts.maxPlayers;
     const decision = decideAddPlayer({
-      isHost: match.awaySquadId === null ? match.hostId === args.hostId : authority.canManageMatch,
+      isHost: match.awaySquadId === null ? match.hostId === args.hostId : authority.canManageRoster,
       status: statusBefore,
       isFull,
     });
@@ -128,6 +136,8 @@ export async function addPlayer(
       // precisely why `adjudicateNoShows` must exclude this source rather than excluding
       // every row with no account.
       guestName: name,
+      guestJerseyNo: input.jerseyNo,
+      guestPreferredPosition: input.preferredPosition,
       rsvp: decision.rsvp,
       rsvpAt: now,
       source: "host_added",
@@ -138,7 +148,13 @@ export async function addPlayer(
       kind: "player.host_added",
       matchId: args.matchId,
       userId: args.hostId,
-      payload: { name, rsvp: decision.rsvp, squadId: rosterSquadId },
+      payload: {
+        name,
+        jerseyNo: input.jerseyNo ?? null,
+        preferredPosition: input.preferredPosition ?? null,
+        rsvp: decision.rsvp,
+        squadId: rosterSquadId,
+      },
     });
 
     const after = await loadMatchForUpdate(tx, args.matchId);

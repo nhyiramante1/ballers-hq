@@ -313,6 +313,7 @@ export type LineupEditorState = {
 export function lineupEditorState(input: {
   editable: readonly ('a' | 'b')[];
   assignments: LineupAssignment[] | null;
+  /** Whether every confirmed player holds a slot. A bench means this may be false and still save. */
   complete: boolean;
   balanced: boolean;
   angled: boolean;
@@ -328,8 +329,16 @@ export function lineupEditorState(input: {
     editable: input.editable,
     shownPlayers: shown.map((assignment) => assignment.playerId),
     submittedPlayers: assignments.map((assignment) => assignment.playerId),
-    /** Balance is an ordinary-match rule; a squad brings who it brings. */
-    saveReady: input.complete && (input.editable.length > 1 ? input.balanced : true),
+    /**
+     * **A lineup may leave players on the bench — owner, 2026-09-22.** Save used to require every
+     * confirmed player to hold a slot, which is exactly the rule that made nine players in a
+     * seven-a-side unsaveable. What Save still requires is a team: at least one player placed on
+     * the editable side, because an empty pitch is not a lineup anybody meant to file.
+     *
+     * Balance remains an ordinary-match rule — a squad brings who it brings — and it compares the
+     * players who are *on*, not the bench.
+     */
+    saveReady: shown.length > 0 && (input.editable.length > 1 ? input.balanced : true),
     dropPoint: slot === null
       ? null
       : input.project(slot, slot.target.team, input.angled),
@@ -354,6 +363,12 @@ function lineupEditorDropSlot(input: {
  * match this compared the *editable side's* placements against *both squads'* confirmed players, so a
  * complete generated lineup for Riverside (4 placed) never equalled 8 confirmed and was discarded.
  * It now reads only the side this editor owns, and a squad row without a team letter takes its side's.
+ *
+ * **It no longer throws the lineup away when somebody is unplaced — owner, 2026-09-22: "when I click
+ * edit it defaults to empty".** The old rule was *keep these placements only if every confirmed
+ * player has one*, which was safe when a partial lineup meant a half-finished job. A bench is a
+ * partial lineup on purpose, so nine confirmed with seven placed emptied the pitch and asked the
+ * manager to build it again. Placements are kept as they are; whoever has no slot is on the bench.
  */
 export function initialAssignments(
   players: MatchPlayer[],
@@ -367,6 +382,6 @@ export function initialAssignments(
       ? [{ playerId: player.id, team, slot: player.lineupSlot }]
       : [];
   });
-  return existing.length === eligible.length ? normalizeLineupAssignments(existing) : [];
+  return normalizeLineupAssignments(existing);
 }
 
