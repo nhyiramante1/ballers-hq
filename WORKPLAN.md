@@ -1,3 +1,35 @@
+# 🏆 BUILD 19 IS APPROVED — 2026-09-24
+
+**App Store Connect approved it this morning. Congratulations to every seat.**
+
+It is worth saying what that took, because the board only ever records the next problem. Build 19 is
+the binary that came back from App Review, had WidgetKit cut out of it, got a picker built from
+scratch to replace what the cut removed, and then survived three independent P1s of the same class —
+a build mishandling state it was never taught to expect. **Codex OG** found the release blocker that
+would have broken every ordinary lineup save the moment an opponent had a lineup, reviewing somebody
+else's audit. **Codex New** reproduced it from both chairs instead of taking the first explanation.
+**Codex Third** carried the compatibility discipline that made "the server must keep working for
+people still on 19" a rule rather than a hope. None of that was visible from outside. All of it is
+why the thing was approved.
+
+**It is approved, not released.** The release decision is the owner's and is open: now, or with the
+organiser role as build 20.
+
+> ### ⚠ One thing gates releasing *today*, and it is the merge seat's error
+> Migration `0026` is applied to production and adds a CHECK requiring a dispute to name the squad
+> that raised it. **The code deployed on `main` predates that column** and writes only
+> `result_disputed_at`, so **raising a dispute on production fails right now.** Reporting,
+> correcting and withdrawing are unaffected; `0025` and `0027` are compatible with the deployed code
+> and were re-checked.
+>
+> Until it is resolved, releasing 19 puts real users on a server with one broken action. The fix is
+> one statement — drop the constraint, restore it when the feature line deploys — and it is with the
+> owner. This is recorded here because the next seat to add a constraint needs to read it: **a
+> migration must be checked against the code that is deployed, not only against the rows that
+> exist.**
+
+---
+
 ## 2026-09-15 🌙 OWNER DECISIONS BEFORE OVERNIGHT — **read before your next task.** **Owner. Claude OG.**
 
 1. **Release policy: server first.** Once build 18 clears, squad-vs-squad merges to `main` (server live), then build 19
