@@ -1,6 +1,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
+import { FORFEITS_TEST_SCHEMA_SQL } from "./testing-schema-compat";
 import * as schema from "./schema";
 import type { Db } from "./index";
 
@@ -47,11 +48,9 @@ export async function createTestDatabase(): Promise<TestDatabase> {
   const client = new PGlite();
   const db = drizzle(client, { schema, casing: "snake_case" });
   await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
-  /**
-   * Organiser slice 1 deliberately does not own a migration. The merge seat generates the
-   * additive production migration after review; keep this temporary test bootstrap beside the
-   * harness (not in migrations) so the branch can still run database evidence against its schema.
-   */
+  // The accepted forfeits slice deliberately leaves its migration to the merge seat. Keep the
+  // temporary compatibility SQL outside migrations so database evidence can exercise the schema.
+  await client.exec(FORFEITS_TEST_SCHEMA_SQL);
 
   return {
     db: db as unknown as Db,

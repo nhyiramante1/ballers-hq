@@ -8,6 +8,7 @@ import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 import postgres from "postgres";
 
+import { FORFEITS_TEST_SCHEMA_SQL } from "./testing-schema-compat";
 import * as schema from "./schema";
 import type { Db } from "./index";
 
@@ -67,6 +68,7 @@ const DEFAULT_DEPENDENCIES: ConcurrentTestDependencies = {
   connect: (connectionString) => postgres(connectionString, { max: 1, prepare: false }),
   applyMigrations: async (client) => {
     await migrate(drizzle(client, { schema }), { migrationsFolder: MIGRATIONS_FOLDER });
+    await client.unsafe(FORFEITS_TEST_SCHEMA_SQL);
   },
   removeTempDirectory: (databaseDir) => rm(databaseDir, { recursive: true, force: true }),
 };

@@ -66,8 +66,36 @@ with exact collection parity.
 No migration, feature-line or `main` merge, production database write, deployment, preview, EAS
 publication, or release action was performed.
 
-Next owner: Codex Third, independent reviewer.  
-Required reasoning: Sol High.  
-Immediate action: review result invariants, authority/finality reuse, records and head-to-head,
-kickoff suggestion evidence, public/mobile copy, and server/mock parity under the one-round rule.  
-Following-stage blocker: reviewer acceptance and merge-seat migration/integration.
+## Matchday reconciliation
+
+Codex New rebased the accepted implementation and review fixes onto the exact assigned matchday
+base, `feature/matchday@ad646e4`. The reconciliation preserves both matchday's dispute-owner
+projection and the accepted walkover behavior. The persistent field remains explicitly named
+`matches.result_forfeited_side` / `resultForfeitedSide`; this branch adds no migration and does not
+claim migration `0027`.
+
+The reconciled dispute policy is explicit:
+
+- an active dispute pauses walkover counting, including a double forfeit;
+- the stored dispute owner alone receives `disputesRaised` credit;
+- once no dispute is active and the challenge window has closed, a double forfeit counts as one
+  loss for each squad, never a draw or an unreported home result; and
+- a final single-side forfeit continues to count through its canonical outcome.
+
+A table-driven aggregate witness covers both stored dispute owners for a disputed double forfeit.
+The accepted test-only compatibility bootstrap is narrowed to the still-unmigrated forfeit column
+and constraints and is applied by both disposable database harnesses; organiser columns already
+present in migration `0026` are not recreated.
+
+The reconciliation's single full release run collected all **272 files** and completed **271 files /
+2,965 tests** successfully. Its five failures were all in the one embedded-Postgres concurrency
+file because that second harness had replayed migrations without the accepted branch-only forfeit
+compatibility SQL. The compatibility setup now covers that harness too; the focused concurrency
+file passed afterward. Per the assignment protocol, the full release suite was not rerun.
+
+Next owner: Codex OG, independent reviewer.
+Required reasoning: Sol Medium under the active assignment protocol.
+Immediate action: review the exact-base reconciliation, especially dispute ownership on active
+walkovers, final double-forfeit counting, schema naming, and server/mock projection parity.
+Following-stage blocker: reviewer acceptance plus merge-seat ownership of migration `0027` and the
+integration gate.

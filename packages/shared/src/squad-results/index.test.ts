@@ -5,7 +5,6 @@ const now = new Date('2026-09-15T00:00:00Z');
 const row = (patch: Partial<SquadResultRow> = {}): SquadResultRow => ({
   homeSquadId: 'home', awaySquadId: 'away', accepted: true, cancelled: false,
   scheduledEnd: new Date('2026-09-10T00:00:00Z'), outcome: 'home_win',
-  challengeClosesAt: new Date('2026-09-14T00:00:00Z'), disputedAt: null,
   forfeitedSide: null,
   challengeClosesAt: new Date('2026-09-14T00:00:00Z'), disputedAt: null,
   disputedBySquadId: null, ...patch,
@@ -49,4 +48,21 @@ describe('squad result aggregates', () => {
       wins: 0, draws: 0, losses: 1,
     });
   });
+
+  it.each(['home', 'away'] as const)(
+    'pauses a disputed double forfeit and attributes the dispute to %s',
+    (disputedBySquadId) => {
+      const disputed = row({
+        outcome: null, forfeitedSide: 'both', disputedAt: now, disputedBySquadId,
+      });
+      expect(squadResultRecord([disputed], disputedBySquadId, now)).toEqual({
+        wins: 0, draws: 0, losses: 0, disputesRaised: 1, unreportedAsHome: 0,
+      });
+      expect(squadResultRecord(
+        [disputed], disputedBySquadId === 'home' ? 'away' : 'home', now,
+      )).toEqual({
+        wins: 0, draws: 0, losses: 0, disputesRaised: 0, unreportedAsHome: 0,
+      });
+    },
+  );
 });
