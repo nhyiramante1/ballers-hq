@@ -1,6 +1,6 @@
 import { feedbackSubmissions, type Db } from "@campus-ball/db";
 import type { FeedbackReceipt, SubmitFeedbackInput } from "@campus-ball/shared";
-import { and, eq, gte } from "drizzle-orm";
+import { and, eq, gte, sql } from "drizzle-orm";
 
 import { ApiError } from "../errors";
 import { acceptableText } from "../moderation/name-filter";
@@ -28,31 +28,37 @@ export async function submitFeedback(db: Db, args: {
 }): Promise<FeedbackReceipt> {
   const now = args.now ?? new Date();
   const recentSince = new Date(now.getTime() - FEEDBACK_RATE_LIMIT_MS);
-  const [recent] = await db.select({ id: feedbackSubmissions.id })
-    .from(feedbackSubmissions)
-    .where(and(
-      eq(feedbackSubmissions.rateLimitKey, args.rateLimitKey),
-      gte(feedbackSubmissions.createdAt, recentSince),
-    ))
-    .limit(1);
-  if (recent) {
-    throw new ApiError("rate_limited", "Wait a little before sending more feedback");
-  }
-
   try {
-    const [created] = await db.insert(feedbackSubmissions).values({
-      authorId: args.authorId,
-      text: acceptableText(args.input.text, "Feedback"),
-      appVersion: args.input.appVersion,
-      platform: args.input.platform,
-      rateLimitKey: args.rateLimitKey,
-      rateLimitBucket: bucketStart(now),
-      createdAt: now,
-    }).returning({ id: feedbackSubmissions.id, createdAt: feedbackSubmissions.createdAt });
-    if (!created) throw new Error("Feedback insert returned no row");
-    return { id: created.id, createdAt: created.createdAt.toISOString() };
+    return await db.transaction(async (tx) => {
+      // Feedback is deliberately low-volume. Serialising this table makes the rolling-window
+      // read and write atomic even when concurrent requests straddle fixed bucket boundaries;
+      // the unique bucket index remains a second line of defence for same-bucket races.
+      await tx.execute(sql`lock table ${feedbackSubmissions} in share row exclusive mode`);
+      const [recent] = await tx.select({ id: feedbackSubmissions.id })
+        .from(feedbackSubmissions)
+        .where(and(
+          eq(feedbackSubmissions.rateLimitKey, args.rateLimitKey),
+          gte(feedbackSubmissions.createdAt, recentSince),
+        ))
+        .limit(1);
+      if (recent) {
+        throw new ApiError("rate_limited", "Wait a little before sending more feedback");
+      }
+
+      const [created] = await tx.insert(feedbackSubmissions).values({
+        authorId: args.authorId,
+        text: acceptableText(args.input.text, "Feedback"),
+        appVersion: args.input.appVersion,
+        platform: args.input.platform,
+        rateLimitKey: args.rateLimitKey,
+        rateLimitBucket: bucketStart(now),
+        createdAt: now,
+      }).returning({ id: feedbackSubmissions.id, createdAt: feedbackSubmissions.createdAt });
+      if (!created) throw new Error("Feedback insert returned no row");
+      return { id: created.id, createdAt: created.createdAt.toISOString() };
+    });
   } catch (error) {
-    // The unique bucket closes the race between the read above and concurrent inserts.
+    // Keep the named unique bucket as defence in depth and preserve the public pacing response.
     if (isUniqueViolation(error)) {
       throw new ApiError("rate_limited", "Wait a little before sending more feedback");
     }

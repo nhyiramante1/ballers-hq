@@ -106,4 +106,27 @@ describe("feedback storage and pacing", () => {
     expect(await harness.db.select().from(feedbackSubmissions)
       .where(eq(feedbackSubmissions.rateLimitKey, "race-key"))).toHaveLength(1);
   });
+
+  it("paces concurrent submissions that straddle a rate-bucket boundary", async () => {
+    const outcomes = await Promise.allSettled([
+      submitFeedback(harness.db, {
+        authorId: null,
+        input,
+        rateLimitKey: "boundary-race-key",
+        now: new Date("2026-09-23T12:19:59.999Z"),
+      }),
+      submitFeedback(harness.db, {
+        authorId: null,
+        input,
+        rateLimitKey: "boundary-race-key",
+        now: new Date("2026-09-23T12:20:00.000Z"),
+      }),
+    ]);
+    expect(outcomes.filter(result => result.status === "fulfilled")).toHaveLength(1);
+    expect(outcomes.filter(result => result.status === "rejected")).toEqual([
+      expect.objectContaining({ reason: expect.objectContaining({ code: "rate_limited" }) }),
+    ]);
+    expect(await harness.db.select().from(feedbackSubmissions)
+      .where(eq(feedbackSubmissions.rateLimitKey, "boundary-race-key"))).toHaveLength(1);
+  });
 });
