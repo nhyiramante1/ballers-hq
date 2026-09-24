@@ -813,6 +813,25 @@ export const moderationEnforcementInput = z.object({
 });
 export type ModerationEnforcementInput = z.infer<typeof moderationEnforcementInput>;
 
+/* ------------------------------------------------------------------ *
+ * Product feedback
+ * ------------------------------------------------------------------ */
+
+export const FEEDBACK_PLATFORM = ["ios", "android", "web"] as const;
+
+export const submitFeedbackInput = z.object({
+  text: z.string().trim().min(1).max(2_000),
+  appVersion: z.string().trim().min(1).max(64),
+  platform: z.enum(FEEDBACK_PLATFORM),
+});
+export type SubmitFeedbackInput = z.infer<typeof submitFeedbackInput>;
+
+export const feedbackReceiptSchema = z.object({
+  id,
+  createdAt: isoDateTime,
+});
+export type FeedbackReceipt = z.infer<typeof feedbackReceiptSchema>;
+
 /**
  * What happened to the leaver's hosted matches, returned so the client can say so
  * immediately.
@@ -1338,6 +1357,8 @@ export const routes = {
   userBlock: (userId: string) => `/api/blocks/${userId}`,
   moderateUser: (userId: string) => `/api/moderation/users/${userId}`,
   moderateSquad: (squadId: string) => `/api/moderation/squads/${squadId}`,
+
+  feedback: "/api/feedback",
 
   /* ---- Squads (CB-28) ---- */
 

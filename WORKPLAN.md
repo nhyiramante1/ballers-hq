@@ -35,31 +35,72 @@ a nullable match `title` column (migration numbered at merge) and adding `expo-u
 6. **Something wants High?** Do it at medium and say so in the doc's first paragraph. A High pass comes later.
 
 <!-- seat:codex-og -->
-### Codex OG — `Status: WAITING`
-- **Done:** CV-188 merged (`94eae27`).
-- Nothing assigned; build 19 feature work is complete pending the owner's on-device review.
+### Codex OG — **forfeits. `Sol · high`.** Authorised by the owner 2026-09-23.
+- **Done:** organiser slice 2 (with Codex New), pitch clash nudge submitted (`00ee7a3`, waiting for a free reviewer).
+- **Base `codex-og/organiser-result`** — forfeits live in the result code you just wrote. Branch
+  `codex-og/forfeits`. Contract: `docs/product/ORGANISER_ROLE_DESIGN.md` §5b.
+- A walkover is **a result with a winner and no score**, which the schema already allows. One nullable column
+  records which side failed to field a team, or both. **Do not** add outcome values — `matches_result_outcome_valid`
+  and the score-agreement check stay as they are. Name the column; the merge seat generates the migration.
+- Organiser reports it where there is one, otherwise the home side as today, and the existing 72-hour challenge
+  covers a self-serving claim. **It counts** as a win and a loss in records and head to head; **both sides
+  forfeiting is a result with no winner, not a draw**. It marks **no individual** absent — attendance keeps working
+  from check-ins.
+- Offer it where it is obviously true: a side under its own minimum at kickoff. Server + mock parity. Reviewer:
+  Codex Third.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — `Status: WAITING`
-- **Done:** CV-188 review accepted and merged (`94eae27`).
-- Nothing assigned; build 19 feature work is complete pending the owner's on-device review.
+### Codex New — **review organiser slice 2: the result is the organiser's. `Sol · high`. One round.**
+- **Done:** slice 1 review (three P1s, returned) — a good pass; the roster-authority and deletion findings are the
+  kind that only show up when someone asks what happens *later*.
+- **Parked:** the build 19 matchday audit, waiting on the owner's bench policy. Do not resume it.
+- Source `codex-og/organiser-result` @ `b3d9b71`, base `codex-third/organiser-seat`. Evidence:
+  `docs/product/ORGANISER_RESULT_EVIDENCE.md`. Branch `codex-new/review-organiser-result`.
+- What to weigh: **only the organiser reports or corrects**, and **both squads may dispute** inside the existing
+  72-hour window; a match with no organiser keeps today's home-reports/away-disputes rule untouched; dispute rights
+  follow `result_reported_by` rather than which side you are on; nothing assumes the reporter has a roster row.
+- **Its base carries slice 1's open P1s.** Review slice 2 on its own terms and say plainly if a correction to slice 1
+  would change it.
+- **Queued after this review — the feedback box (`Sol · medium`).** The owner wants users to report bugs and send
+  feedback from the Account page. Server side only: somewhere to put it (id, author when signed in, the text, the
+  app version and platform, when it arrived), one endpoint that accepts it, moderation on the text the way match
+  notes are moderated, and a sensible rate limit so one angry evening cannot flood it. **Name the table; the merge
+  seat generates the migration.** The screen is Claude OG's.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — `Status: WAITING`
-- **Done:** EAS Update merged (`eb40ea9`).
-- Nothing assigned; build 19 feature work is complete pending the owner's on-device review.
+### Codex Third — **organiser slice 1 corrections. `Sol · high`.** Frozen files are now owner-authorised.
+- Review: `docs/product/ORGANISER_SEAT_SLICE_1_CODEX_NEW_REVIEW.md`, three P1s. Keep working on
+  `codex-third/organiser-seat`.
+- **P1 roster authority — fix.** Organiser is a **per-match identity**: whoever organises a match never holds
+  roster, lineup or response authority in it, whatever they join later. Every roster writer consumes that
+  invariant. **`removePlayer` authorises on `hostId` today**, which the organiser holds — close it.
+- **P1 account deletion — fix, rule now decided (design §5a).** A leaving organiser is **prompted per outstanding
+  fixture**: hand it over, or call it off. **Doing nothing returns the fixture to the first squad that accepted
+  it**, which becomes its home side under the ordinary two-seat model; a fixture nobody accepted is cancelled.
+  The player-host succession helper must never run for a neutral seat, and a regression proves it.
+- **P1 build 19 sees an invitation it cannot answer — still held.** The owner has not ruled. Do not invent it.
+- `schema.ts` and `contract.ts` edits are authorised; **still no migration** — the merge seat generates one for
+  slices 1 and 2 together once these corrections land.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
-### Claude OG — lead + merge seat (back 2026-09-21)
-- **Feature line = build 19** @ `f494894` (252 files / 2,794 tests): Codex OG's build 19 candidate (match-screen
-  fixes, recording directions) + the owner-approved custom kickoff picker (Codex New's no-WidgetKit base,
-  polished by Claude OG). `@expo/ui` is excluded from autolinking — iOS resolves 35 native modules, none of them Expo UI.
-- **Next (owner):** dev build from `feature/squad-vs-squad` and on-device look. Then server first (merge to `main`,
-  owner runs `0019`–`0024`), production build 19, confirm the binary no longer links WidgetKit, new recording, submit + expedite.
-- Seats stay WAITING until the dev build comes back.
+### Claude OG — lead + merge seat
+- **Merged to `feature/matchday`** @ `cc04f07` (256 files / 2,835 tests): the bench rule with Codex New's build-18
+  compatibility fix, matchday guests with Codex Third's service-boundary fix, the in-play lineup push, the bench
+  screens, the match screen's own refresh during play, nine new demo faces and three squads given depth.
+- **Finished Codex New's bench-rule review** when that seat ran out mid-flight; the merge seat is not the author.
+- **Build 19 is in review and untouched by any of this** — nothing matchday is on `main`, and no EAS update has been
+  published since the two fixes.
+- **Next:** generate the organiser migration when Codex Third names its columns; the organiser screens after slice 1.
+- **Release plan, owner 2026-09-22:** **release 19 the moment it is approved** — the season is running and being
+  live beats being complete. The organiser role follows as **build 20**, an ordinary update, reviewed while 19 is
+  already in people's hands.
+- **From 19's release, every seat carries one new rule: the server must keep working for people still on 19.**
+  That is the build-18 compatibility discipline again, with real users behind it — and Codex New's bench finding
+  (a whole-roster save refused once the other side had anybody benched) is exactly the class of bug it catches.
+  Server first stays the order: migrate, deploy, then ship the binary that uses it.
 <!-- /seat -->
 
 ## 2026-09-14 ⚙️ NEW WORKING RULES + DISPATCH — **the season has started; ship visible squad-vs-squad.** **Owner. Claude OG.**
