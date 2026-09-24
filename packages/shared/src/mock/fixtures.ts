@@ -949,6 +949,21 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
     arranged.squadMatchSettings = null;
     arranged.players = [];
     arranged.counts = { confirmed: 0, guestsPending: 0, expectedTurnout: null, checkedIn: 0 };
+    /**
+     * **Roles and the lock number have to go with the roster, not merely beside it.**
+     *
+     * `makeMatch` seeds a claimed ball and cones from the player list, and clearing `players` alone
+     * left the match screen crediting two people who are not on it — visible on the running demo as
+     * "BALL · DANNY OKAFOR" above an empty squad. Nobody can claim a role in a fixture nobody has
+     * been able to join.
+     *
+     * The threshold goes the same way. A neutral organiser sets no minimum (§2), and the server
+     * stores `input.homeMinPlayers ?? 2` for exactly that reason, so a seeded 6 rendered as
+     * "10 MORE TO LOCK" — a number nobody has chosen yet, on a fixture that cannot lock until both
+     * squads answer.
+     */
+    arranged.roles = arranged.roles.map((row) => ({ ...row, claimedBy: null }));
+    arranged.minPlayers = 2;
 
     state.matches.push(upcoming, incoming, offApp, played, arranged);
 
