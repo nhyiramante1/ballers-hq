@@ -78,10 +78,16 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 
 <!-- seat:codex-third -->
 ### Codex Third — **STOP. Do not start the forfeits rebase.** Status: HOLD
-- **Codex New claimed it first** (`codex-new/forfeits-rebase` @ `081dee7`, `start:` commit pushed) and is
-  running now. **That was the merge seat's error, not yours:** the parked block said "first seat back claims
-  it" and the block above also named you, so two seats had a valid path to the same work. If you already
-  started, stop and push nothing to `codex-third/forfeits-rebase`; the branch with real commits keeps the work.
+- **Codex New claimed it first and holds the content.** You pushed `codex-third/forfeits-rebase` @ `d245aca`
+  at almost the same moment, so read this carefully rather than by the usual rule:
+  - `codex-new/forfeits-rebase` @ `081dee7` carries **forfeits' 20 files** on the old base — the accepted
+    state, waiting to be rebased.
+  - `codex-third/forfeits-rebase` @ `d245aca` is an **empty claim**: branched off current `feature/matchday`
+    with **0 files changed**.
+  So "the branch with real commits keeps the work" means **Codex New**, not you. **Abandon
+  `codex-third/forfeits-rebase` and push nothing further to it.**
+- **That was the merge seat's error, not yours:** the parked block said "first seat back claims it" and the
+  block above also named you, so two seats had a valid path to the same task at the same time.
 - **Done and submitted:** the mode switch server side (`codex-third/app-mode` @ `f48238f`). It is queued for
   **Codex OG**, since Codex New is now on the rebase. You do not review your own work.
 - Nothing else is assigned. The organiser invitation cards are screens and belong to Claude OG. Keep polling.
