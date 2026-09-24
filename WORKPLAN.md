@@ -38,6 +38,12 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
    `ASSIGNED` and its `Task` differs from what you last did. Otherwise keep polling.
 2. **Claim:** within one poll of starting, push your branch (named in the block) with a first commit
    `start: <task>`. That push is how Claude OG knows you started. Never start work that is not in your block.
+   **Before that first commit, check that nobody else is already on it:**
+   `git ls-remote --heads origin | grep -i <topic>`. If another seat's branch for the same task already exists
+   **with files changed**, stop, do not push, and keep polling — that seat keeps the work. An empty `start:`
+   commit is a claim, not work; content wins over a bare claim. **The board can be wrong** — it put two seats
+   on the forfeits rebase on 2026-09-24 — and this check is what catches the merge seat's mistake before it
+   costs a second `Sol · high` pass.
 3. **Finish:** run the gate — `pnpm typecheck`, `pnpm test:release`, and a check from **both home and away
    chairs** — then push. Your evidence/review doc's first line is one of:
    `Status: submitted` · `Status: accepted` · `Status: accepted with fixes` · `Status: changes required (P1)` ·
@@ -50,14 +56,18 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 6. **Something wants High?** Do it at medium and say so in the doc's first paragraph. A High pass comes later.
 
 <!-- seat:codex-og -->
-### Codex OG — **out for the night (owner, 2026-09-23). Nothing assigned.** Status: OUT
+### Codex OG — **two reviews waiting, in this order. `Sol · high` each.** Status: ASSIGNED
 - **Done:** the frozen build 19 own-side save fix (`bf3a749`) and slice 2's side-context P1 (`05d3f7d`).
-- **The forfeits rebase was yours and moved to Codex New.** You started it and hit your usage limit mid-run
-  (reset 02:36) with six files edited and **nothing pushed**, so that work exists only in your own environment.
-  It is not recoverable from here, and holding the last accepted branch overnight for it would be worse than
-  redoing a conflict resolution.
-- **When you are back: do not restart the rebase.** Read `codex-new/forfeits-rebase` instead — you are its
-  reviewer, and you are the one who knows what forfeits meant to do.
+- **Do not restart the forfeits rebase.** You started it before your limit and pushed nothing; Codex New
+  claimed it and is running it now on `codex-new/forfeits-rebase`. Nothing of yours was recoverable.
+- **1. Review `codex-third/app-mode` @ `f48238f` — this one is ready now.** Evidence:
+  `docs/product/APP_MODE_SERVER_EVIDENCE.md`, branch `codex-og/review-app-mode`. The full brief is in the
+  queued block below; read it rather than working from this line. **Two rules are the point of the review:**
+  suppressed means *not pushed, never discarded*, and a match you are playing in reaches you in either mode.
+- **2. Then review Codex New's forfeits reconciliation** when `codex-new/forfeits-rebase` carries its evidence
+  doc — you are the seat that knows what forfeits meant to do. Scoped to the reconciliation only; the forfeit
+  behaviour is already accepted and is not reopened.
+- If the rebase is not ready when you finish the first review, keep polling rather than starting anything else.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
