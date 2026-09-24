@@ -80,7 +80,11 @@ describe("CV-187 mock result reporting", () => {
       const api = createMockApi(f.state);
       expect((await api.getMatch(f.match.id)).viewer.canDisputeResult).toBe(true);
       await expect(api.disputeMatchResult(f.match.id, { expectedRevision: 1 }))
-        .resolves.toMatchObject({ result: { status: "disputed", revision: 2 } });
+        .resolves.toMatchObject({ result: { status: "disputed", revision: 2,
+          disputedBySide: side } });
+      await expect(api.withdrawMatchResultDispute(f.match.id, { expectedRevision: 2 }))
+        .resolves.toMatchObject({ result: { status: "pending", revision: 3,
+          disputedBySide: null } });
     },
   );
 

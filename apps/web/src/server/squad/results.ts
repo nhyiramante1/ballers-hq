@@ -18,6 +18,7 @@ async function rowsFor(db: DbLike, squadIds: readonly string[]): Promise<SquadRe
     outcome: matches.resultOutcome,
     challengeClosesAt: matches.resultChallengeClosesAt,
     disputedAt: matches.resultDisputedAt,
+    disputedBySquadId: matches.resultDisputedBySquadId,
   }).from(matches).where(or(inArray(matches.squadId, [...squadIds]), inArray(matches.awaySquadId, [...squadIds])));
   return rows.map(row => ({
     homeSquadId: row.homeSquadId,
@@ -29,6 +30,7 @@ async function rowsFor(db: DbLike, squadIds: readonly string[]): Promise<SquadRe
     outcome: row.outcome,
     challengeClosesAt: row.challengeClosesAt,
     disputedAt: row.disputedAt,
+    disputedBySquadId: row.disputedBySquadId,
   }));
 }
 

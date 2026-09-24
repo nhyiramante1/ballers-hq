@@ -13,7 +13,7 @@ export function SquadRecordCard({ record }: { record: SquadResultRecord }) {
       <ThemedText type="small" themeColor="textSecondary">Wins · Draws · Losses</ThemedText>
       {(record.disputesRaised > 0 || record.unreportedAsHome > 0) && (
         <ThemedText type="caption" themeColor="textSecondary">
-          {record.disputesRaised} disputed as away · {record.unreportedAsHome} unreported as home
+          {record.disputesRaised} disputes raised · {record.unreportedAsHome} unreported as home
         </ThemedText>
       )}
     </View>

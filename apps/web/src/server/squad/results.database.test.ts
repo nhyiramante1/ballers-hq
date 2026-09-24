@@ -42,17 +42,21 @@ describe('squad result projections against a real database', () => {
   it('derives final, disputed and unreported attribution without counting off-app matches', async () => {
     await add({});
     await add({ resultOutcome: 'draw' });
-    await add({ resultDisputedAt: new Date('2026-09-11T00:00:00Z') });
+    await add({ resultDisputedAt: new Date('2026-09-11T00:00:00Z'),
+      resultDisputedBySquadId: awayId });
+    await add({ resultOutcome: 'draw', resultDisputedAt: new Date('2026-09-11T01:00:00Z'),
+      resultDisputedBySquadId: homeId });
     await add({ resultOutcome: null, resultReportedAt: null, resultChallengeClosesAt: null, resultRevision: 0 });
     await add({ awaySquadId: null, opponentName: 'Off App FC', awaySquadAcceptedAt: null,
       resultOutcome: null, resultReportedAt: null, resultChallengeClosesAt: null, resultRevision: 0 });
 
     const records = await loadSquadResultRecords(harness.db, [homeId, awayId], NOW);
-    expect(records.get(homeId)).toEqual({ wins: 1, draws: 1, losses: 0, disputesRaised: 0, unreportedAsHome: 1 });
+    expect(records.get(homeId)).toEqual({ wins: 1, draws: 1, losses: 0, disputesRaised: 1, unreportedAsHome: 1 });
     expect(records.get(awayId)).toEqual({ wins: 0, draws: 1, losses: 1, disputesRaised: 1, unreportedAsHome: 0 });
     await expect(loadSquadHeadToHead(harness.db, awayId, {
       id: homeId, name: 'Home', timezone: 'America/Detroit', crest: null,
-    }, NOW)).resolves.toMatchObject({ wins: 0, draws: 1, losses: 1, disputesRaisedBySubject: 1 });
+    }, NOW)).resolves.toMatchObject({ wins: 0, draws: 1, losses: 1,
+      disputesRaisedBySubject: 1, disputesRaisedByOpponent: 1 });
   });
 
   it('composes inverse head-to-head for both chairs and none for an ambiguous dual member', async () => {

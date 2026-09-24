@@ -24,6 +24,6 @@ describe("result dispute withdrawal route", () => {
     }), { params: Promise.resolve({ id: matchId }) });
     expect(response.status).toBe(200);
     expect(mocks.withdraw).toHaveBeenCalledWith({ kind: "db" }, { matchId, actorId, input });
-    expect(mocks.get).toHaveBeenCalledWith(matchId, actorId);
+    expect(mocks.get).toHaveBeenCalledWith(matchId, actorId, undefined, false);
   });
 });

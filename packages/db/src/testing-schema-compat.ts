@@ -7,6 +7,13 @@ export const ORGANIZER_TEST_SCHEMA_SQL = `
   alter table matches add column if not exists home_squad_accepted_at timestamptz;
   alter table matches add column if not exists home_squad_declined_at timestamptz;
   alter table matches add column if not exists result_reported_by uuid references users(id);
+  alter table matches add column if not exists result_disputed_by_squad_id uuid references squads(id);
+  alter table matches drop constraint if exists matches_result_dispute_owner_complete;
+  alter table matches add constraint matches_result_dispute_owner_complete check (
+    (result_disputed_at is null and result_disputed_by_squad_id is null) or
+    (result_disputed_at is not null and result_disputed_by_squad_id is not null and
+     (result_disputed_by_squad_id = squad_id or result_disputed_by_squad_id = away_squad_id))
+  );
   alter table matches drop constraint if exists matches_home_squad_response_exclusive;
   alter table matches add constraint matches_home_squad_response_exclusive
     check (home_squad_accepted_at is null or home_squad_declined_at is null);

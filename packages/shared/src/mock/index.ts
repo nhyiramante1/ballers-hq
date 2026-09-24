@@ -555,6 +555,11 @@ function recompute(
     ? controlsHome || (responseStatus === "accepted" && controlsAway)
     : bothAccepted && (controlsHome || controlsAway);
   const result = mockResult(match, now);
+  const controlsDisputeOwner = result?.disputedBySide === "home"
+    ? controlsHome
+    : result?.disputedBySide === "away"
+      ? controlsAway
+      : false;
   const maySeeContestedResult = match.hostId === currentUserId ||
     Boolean(homeSquad?.archivedAt === null && homeSquad.suspendedAt == null &&
       homeSquad.memberIds.includes(currentUserId)) ||
@@ -667,7 +672,7 @@ function recompute(
         bothAccepted && match.status !== "cancelled" &&
         activeResultSides && (result?.revision ?? 0) > 0 && result?.status === "pending" && challengeWindowOpen,
       canWithdrawResultDispute:
-        canChallengeMatchResult(resultAuthority, { controlsHome, controlsAway }) &&
+        controlsDisputeOwner &&
         bothAccepted && match.status !== "cancelled" &&
         activeResultSides && result?.status === "disputed" && challengeWindowOpen,
       canEditLineup: canManageRoster,
@@ -860,6 +865,8 @@ export function createMockApi(
       outcome: row.result?.outcome ?? null,
       challengeClosesAt: row.result?.challengeClosesAt ? new Date(row.result.challengeClosesAt) : null,
       disputedAt: row.result?.status === "disputed" ? new Date(row.result.reportedAt ?? row.kickoffAt) : null,
+      disputedBySquadId: row.result?.disputedBySide === "home" ? row.squad.id
+        : row.result?.disputedBySide === "away" ? row.awaySquad?.id ?? null : null,
     }));
   }
 
@@ -1952,6 +1959,7 @@ export function createMockApi(
         awayScore,
         reportedAt: state.now.toISOString(),
         challengeClosesAt: new Date(state.now.getTime() + RESULT_WINDOW_MS).toISOString(),
+        disputedBySide: match.result?.status === "disputed" ? match.result.disputedBySide : null,
       };
       (state.resultReportedBy ??= {})[match.id] = state.currentUserId;
       return copy(updated(match));
@@ -1983,12 +1991,14 @@ export function createMockApi(
         ? mockSquadRole(away, state.currentUserId)
         : undefined;
       const organizerUserId = match.organizerId ?? null;
+      const controlsHome = homeRole === "owner" || homeRole === "manager";
+      const controlsAway = awayRole === "owner" || awayRole === "manager";
       if (!canChallengeMatchResult({
         organizerUserId,
         resultReportedBy: state.resultReportedBy?.[match.id] ?? null,
       }, {
-        controlsHome: homeRole === "owner" || homeRole === "manager",
-        controlsAway: awayRole === "owner" || awayRole === "manager",
+        controlsHome,
+        controlsAway,
       })) {
         throw new ApiClientError("forbidden", "Only an eligible squad controller can dispute this result");
       }
@@ -1998,7 +2008,21 @@ export function createMockApi(
       if (result.status === "disputed") {
         throw new ApiClientError("validation_failed", "This result is already disputed");
       }
-      match.result = { ...result, status: "disputed", revision: result.revision + 1 };
+      const eligible = [
+        ...(controlsHome ? [{ id: home.id, side: "home" as const }] : []),
+        ...(controlsAway ? [{ id: away.id, side: "away" as const }] : []),
+      ].filter(candidate => organizerUserId !== null || candidate.side === "away");
+      const represented = parsed.data.actingSquadId === undefined
+        ? eligible.length === 1 ? eligible[0] : undefined
+        : eligible.find(candidate => candidate.id === parsed.data.actingSquadId);
+      if (!represented) {
+        if (parsed.data.actingSquadId === undefined && eligible.length > 1) {
+          throw new ApiClientError("validation_failed", "Choose which squad is raising this dispute");
+        }
+        throw new ApiClientError("forbidden", "You do not control the selected squad");
+      }
+      match.result = { ...result, status: "disputed", revision: result.revision + 1,
+        disputedBySide: represented.side };
       return copy(updated(match));
     },
 
@@ -2028,12 +2052,14 @@ export function createMockApi(
         ? mockSquadRole(away, state.currentUserId)
         : undefined;
       const organizerUserId = match.organizerId ?? null;
+      const controlsHome = homeRole === "owner" || homeRole === "manager";
+      const controlsAway = awayRole === "owner" || awayRole === "manager";
       if (!canChallengeMatchResult({
         organizerUserId,
         resultReportedBy: state.resultReportedBy?.[match.id] ?? null,
       }, {
-        controlsHome: homeRole === "owner" || homeRole === "manager",
-        controlsAway: awayRole === "owner" || awayRole === "manager",
+        controlsHome,
+        controlsAway,
       })) {
         throw new ApiClientError("forbidden", "Only an eligible squad controller can withdraw this dispute");
       }
@@ -2043,7 +2069,24 @@ export function createMockApi(
       if (result.challengeClosesAt === null || state.now >= new Date(result.challengeClosesAt)) {
         throw new ApiClientError("validation_failed", "The result challenge window has closed");
       }
-      match.result = { ...result, status: "pending", revision: result.revision + 1 };
+      const eligible = [
+        ...(controlsHome ? [{ id: home.id, side: "home" as const }] : []),
+        ...(controlsAway ? [{ id: away.id, side: "away" as const }] : []),
+      ].filter(candidate => organizerUserId !== null || candidate.side === "away");
+      const represented = parsed.data.actingSquadId === undefined
+        ? eligible.length === 1 ? eligible[0] : undefined
+        : eligible.find(candidate => candidate.id === parsed.data.actingSquadId);
+      if (!represented) {
+        if (parsed.data.actingSquadId === undefined && eligible.length > 1) {
+          throw new ApiClientError("validation_failed", "Choose which squad is withdrawing this dispute");
+        }
+        throw new ApiClientError("forbidden", "You do not control the selected squad");
+      }
+      if (represented.side !== result.disputedBySide) {
+        throw new ApiClientError("forbidden", "Only the squad that raised this dispute can withdraw it");
+      }
+      match.result = { ...result, status: "pending", revision: result.revision + 1,
+        disputedBySide: null };
       return copy(updated(match));
     },
 

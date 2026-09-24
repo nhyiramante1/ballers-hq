@@ -86,6 +86,38 @@ function resultPayload(match: LockedMatch, revision: number, representedSide: "h
   };
 }
 
+function representedSquadId(
+  match: LockedMatch & { awaySquadId: string },
+  authority: { controlsHome: boolean; controlsAway: boolean },
+  requestedSquadId?: string,
+): string {
+  const eligible = [
+    ...(authority.controlsHome ? [match.squadId] : []),
+    ...(authority.controlsAway ? [match.awaySquadId] : []),
+  ];
+  if (match.organizerUserId === null) {
+    const awayOnly = eligible.filter(id => id === match.awaySquadId);
+    if (awayOnly.length === 0) throw new ApiError("forbidden", "Only an eligible squad controller can dispute this result");
+    if (requestedSquadId !== undefined && requestedSquadId !== match.awaySquadId) {
+      throw new ApiError("forbidden", "Only the away squad can dispute this result");
+    }
+    return match.awaySquadId;
+  }
+  if (requestedSquadId !== undefined) {
+    if (!eligible.includes(requestedSquadId)) {
+      throw new ApiError("forbidden", "You do not control the selected squad");
+    }
+    return requestedSquadId;
+  }
+  if (eligible.length === 0) throw new ApiError("forbidden", "Only an eligible squad controller can dispute this result");
+  if (eligible.length > 1) throw new ApiError("validation_failed", "Choose which squad is raising this dispute");
+  return eligible[0]!;
+}
+
+function representedSide(match: LockedMatch, squadId: string): "home" | "away" {
+  return squadId === match.squadId ? "home" : "away";
+}
+
 export async function reportMatchResult(db: Db, args: {
   matchId: string;
   actorId: string;
@@ -138,7 +170,7 @@ export async function reportMatchResult(db: Db, args: {
       resultReportedAt: now,
       resultReportedBy: args.actorId,
       resultChallengeClosesAt: challengeClosesAt,
-      // Deliberately preserve resultDisputedAt: correcting cannot erase the away side's challenge.
+      // Correcting cannot erase either the challenge or the squad that owns it.
       resultRevision: revision,
       updatedAt: now,
     }).where(eq(matches.id, match.id));
@@ -198,10 +230,12 @@ export async function disputeMatchResult(db: Db, args: {
     if (!canChallengeMatchResult(resultAuthority, authority)) {
       throw new ApiError("forbidden", "Only an eligible squad controller can dispute this result");
     }
+    const disputeSquadId = representedSquadId(match, authority, args.input.actingSquadId);
 
     const revision = match.resultRevision + 1;
     await tx.update(matches).set({
       resultDisputedAt: now,
+      resultDisputedBySquadId: disputeSquadId,
       resultRevision: revision,
       updatedAt: now,
     }).where(eq(matches.id, match.id));
@@ -209,12 +243,13 @@ export async function disputeMatchResult(db: Db, args: {
       kind: "match.result_disputed",
       matchId: match.id,
       userId: args.actorId,
-      payload: resultPayload(match, revision,
-        resultAuthority.organizerUserId !== null && authority.controlsHome ? "home" : "away"),
+      payload: resultPayload(match, revision, representedSide(match, disputeSquadId)),
     });
-    return { revision, recipientUserIds: await resultOwnerRecipients(tx, match, args.actorId) };
+    return { revision, representedSide: representedSide(match, disputeSquadId),
+      recipientUserIds: await resultOwnerRecipients(tx, match, args.actorId) };
   });
-  await notifyMatchResultDisputeChanged(db, sender, args.matchId, true, decision.recipientUserIds);
+  await notifyMatchResultDisputeChanged(db, sender, args.matchId, true,
+    decision.representedSide, decision.recipientUserIds);
   return { revision: decision.revision };
 }
 
@@ -246,10 +281,19 @@ export async function withdrawMatchResultDispute(db: Db, args: {
     if (!canChallengeMatchResult(resultAuthority, authority)) {
       throw new ApiError("forbidden", "Only an eligible squad controller can withdraw this dispute");
     }
+    const disputeSquadId = match.resultDisputedBySquadId;
+    if (disputeSquadId === null) {
+      throw new ApiError("validation_failed", "This dispute has no owning squad");
+    }
+    const withdrawingSquadId = representedSquadId(match, authority, args.input.actingSquadId);
+    if (withdrawingSquadId !== disputeSquadId) {
+      throw new ApiError("forbidden", "Only the squad that raised this dispute can withdraw it");
+    }
 
     const revision = match.resultRevision + 1;
     await tx.update(matches).set({
       resultDisputedAt: null,
+      resultDisputedBySquadId: null,
       resultRevision: revision,
       updatedAt: now,
     }).where(eq(matches.id, match.id));
@@ -257,11 +301,12 @@ export async function withdrawMatchResultDispute(db: Db, args: {
       kind: "match.result_dispute_withdrawn",
       matchId: match.id,
       userId: args.actorId,
-      payload: resultPayload(match, revision,
-        resultAuthority.organizerUserId !== null && authority.controlsHome ? "home" : "away"),
+      payload: resultPayload(match, revision, representedSide(match, disputeSquadId)),
     });
-    return { revision, recipientUserIds: await resultOwnerRecipients(tx, match, args.actorId) };
+    return { revision, representedSide: representedSide(match, disputeSquadId),
+      recipientUserIds: await resultOwnerRecipients(tx, match, args.actorId) };
   });
-  await notifyMatchResultDisputeChanged(db, sender, args.matchId, false, decision.recipientUserIds);
+  await notifyMatchResultDisputeChanged(db, sender, args.matchId, false,
+    decision.representedSide, decision.recipientUserIds);
   return { revision: decision.revision };
 }

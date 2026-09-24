@@ -1,4 +1,4 @@
-Status: ready for review — organiser-only reporting and both-squad challenges pass the complete author gate.
+Status: ready for review — both P1 corrections pass mutation replay and the complete author gate.
 
 # Organiser-owned result evidence
 
@@ -6,6 +6,9 @@ Status: ready for review — organiser-only reporting and both-squad challenges 
 
 - The required additive column is named `matches.result_reported_by` (`uuid`, referencing `users.id`).
   This slice deliberately contains no migration; the merge seat owns generation.
+- Active disputes now also store `matches.result_disputed_by_squad_id` (`uuid`, referencing
+  `squads.id`). The schema requires the timestamp and owning squad together and restricts the owner
+  to one of the fixture's two squads.
 - An organiser fixture gives reporting and correction exclusively to `organizer_user_id`.
 - A result filed by that organiser may be disputed (and a dispute withdrawn) by an owner or manager
   of either squad during the existing 72-hour challenge window.
@@ -17,22 +20,36 @@ Status: ready for review — organiser-only reporting and both-squad challenges 
   private `resultReportedBy` map so the database-only field does not leak into the wire contract.
 - Result audit events identify `organizer` as the reporting seat and preserve which squad side
   raised or withdrew an organiser-result dispute.
+- Withdrawal is owned: only the stored disputing squad may withdraw. A controller of both squads
+  must send `actingSquadId`; the server never guesses home.
+- Records, head-to-head, notifications, the wire result and the Build 20 panel all consume the
+  stored side. Home disputes are no longer attributed or rendered as away disputes.
+- Every CV-181+ client marks requests with `X-Client-Build`. An unmarked installed Build 19 client
+  receives only the legacy-safe away-side dispute/withdraw projection for organiser fixtures;
+  marked clients receive the two-sided contract. Both match-detail entry routes apply this rule.
 
 ## Evidence
 
 - `packages/shared/src/match-result-authority/index.test.ts`: 5 tests passed.
-- `packages/shared/src/mock/match-results.test.ts`: 14 tests passed, including a non-player organiser
-  reporting/correcting and both home and away chairs disputing.
-- `apps/web/src/server/match/result.database.test.ts`: 40 tests passed. The new cases prove the
+- `packages/shared/src/mock/match-results.test.ts`: includes a non-player organiser
+  reporting/correcting, both chairs persisting their side, and side-owned withdrawal.
+- `apps/web/src/server/match/result.database.test.ts`: 41 tests passed. The cases prove the
   organiser has no `match_players` row, both chairs are refused reporting, the organiser reports and
-  corrects, `result_reported_by` persists, and each chair independently reaches and writes a dispute.
+  corrects, `result_reported_by` persists, each chair independently reaches and owns a dispute,
+  an opposite-side withdrawal is refused, and a dual controller must explicitly select a side.
+- The installed-client route test proves header absence passes the legacy-safe capability mode and
+  header presence passes the modern two-sided mode. Mobile tests prove home-side disputed copy and
+  carry `viewerSquadId` into dispute and withdrawal commands.
+- Focused final gate: 10 files / 111 tests passed.
 - Existing ordinary home-report/away-dispute cases pass unchanged in that same database suite.
 - `pnpm typecheck`: passed across shared, database, web and mobile.
-- `pnpm test:release`: collection parity passed at 257 files; 257 files / 2,849 tests passed.
+- `pnpm test:release`: collection parity passed at 259 files; 259 files / 2,858 tests passed in
+  289.58 seconds.
+- A post-gate conservative-default hardening made non-result response routes legacy-safe too;
+  the full workspace typecheck and the affected route/database set (5 files / 48 tests) passed.
 
-The published result branch was already in use when slice 1 advanced to `d9d18fd`. Because
-force-pushes are prohibited, that base was incorporated with merge commit `762301e` rather than by
-rewriting the branch. The final diff still stacks only the result slice on the organiser-seat base.
+The correction incorporates the reviewed organiser-seat base through merge commit `1ff8bda` rather
+than rewriting the published branch. The final diff remains scoped to organiser result authority.
 
 ## Mutation replay
 
@@ -41,9 +58,17 @@ Each material mutation was applied and tested separately, then reverted:
 - Replacing organiser-aware reporting with `controlsHome` made the organiser-only authority test fail.
 - Replacing reporter-aware challenges with `controlsAway` made the home-chair challenge test fail.
 - Omitting the `resultReportedBy` write made the database persistence test fail with a null reporter.
+- Omitting `resultDisputedBySquadId` made 10 database cases fail at the schema invariant.
+- Removing the stored-owner withdrawal comparison made the dual-controller ownership case accept
+  the wrong squad's withdrawal.
+- Restoring hard-coded-away record attribution made both the shared aggregate and database
+  composition tests fail for a home-owned dispute.
+- Treating an unmarked request as modern made the installed-client route test fail.
 
 ## Integration note
 
-This branch adds `result_reported_by` to the temporary branch-only PGlite schema compatibility SQL.
-It does not add a production migration. The merge seat must include that column in the generated
-organiser migration and remove the temporary compatibility bootstrap when the migration lands.
+This branch adds `result_reported_by` and `result_disputed_by_squad_id`, plus the dispute-owner
+constraint, to the temporary branch-only PGlite schema compatibility SQL. It does not add a
+production migration. The merge seat must include both columns and the constraint in the generated
+organiser migration, backfill any existing timestamp-only dispute to its legacy away squad before
+adding the constraint, and remove the temporary compatibility bootstrap when the migration lands.

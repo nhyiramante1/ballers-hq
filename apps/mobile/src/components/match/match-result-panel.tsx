@@ -40,11 +40,13 @@ export function matchResultCopy(match: MatchDetail): string {
     ? new Date(result.challengeClosesAt).toLocaleString()
     : '';
   if (result.status === 'disputed') {
+    const disputingSquad = result.disputedBySide === 'home' ? match.squad.name : awaySquad;
     return result.disputeWindowOpen === true
-      ? `${awaySquad} disputed this result. It will not count unless they withdraw by ${challenge}.`
-      : `${awaySquad} disputed this result. This match does not count in either record.`;
+      ? `${disputingSquad} disputed this result. It will not count unless they withdraw by ${challenge}.`
+      : `${disputingSquad} disputed this result. This match does not count in either record.`;
   }
-  return `${resultValue(match)}. ${awaySquad} can dispute until ${challenge}. This does not count yet.`;
+  const challengers = match.organizerId !== null ? 'Either squad' : awaySquad;
+  return `${resultValue(match)}. ${challengers} can dispute until ${challenge}. This does not count yet.`;
 }
 
 /**
@@ -182,11 +184,13 @@ export function MatchResultPanel({ match, disabled, onReport, onDispute, onWithd
       )}
       {match.viewer.canDisputeResult === true && (
         <ActionButton label="Dispute this result" tone="warning" disabled={disabled}
-          onPress={() => onDispute({ expectedRevision: result.revision })} />
+          onPress={() => onDispute({ expectedRevision: result.revision,
+            ...(match.viewer.viewerSquadId ? { actingSquadId: match.viewer.viewerSquadId } : {}) })} />
       )}
       {match.viewer.canWithdrawResultDispute === true && (
         <ActionButton label="Withdraw result dispute" tone="secondary" disabled={disabled}
-          onPress={() => onWithdraw({ expectedRevision: result.revision })} />
+          onPress={() => onWithdraw({ expectedRevision: result.revision,
+            ...(match.viewer.viewerSquadId ? { actingSquadId: match.viewer.viewerSquadId } : {}) })} />
       )}
     </View>
   );

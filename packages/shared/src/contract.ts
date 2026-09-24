@@ -207,6 +207,11 @@ export const matchResultSchema = z.object({
   challengeClosesAt: isoDateTime.nullable(),
   /** Viewer-independent deadline fact for disputed copy; old servers default to closed. */
   disputeWindowOpen: z.preprocess(value => value === undefined ? false : value, z.boolean().optional()),
+  /** Server-stated because a client cannot infer which side a dual-squad controller represented. */
+  disputedBySide: z.preprocess(
+    value => value === undefined ? null : value,
+    z.enum(["home", "away"]).nullable().optional(),
+  ),
 });
 export type MatchResult = z.infer<typeof matchResultSchema>;
 
@@ -1067,6 +1072,8 @@ export type ReportMatchResultInput = z.infer<typeof reportMatchResultInput>;
 
 export const reviseMatchResultInput = z.object({
   expectedRevision: z.number().int().nonnegative(),
+  /** Required only when one controller can represent both squads. */
+  actingSquadId: id.optional(),
 });
 export type ReviseMatchResultInput = z.infer<typeof reviseMatchResultInput>;
 

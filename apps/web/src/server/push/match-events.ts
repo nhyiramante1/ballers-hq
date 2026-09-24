@@ -199,6 +199,7 @@ export async function notifyMatchResultDisputeChanged(
   sender: ApnsSender | null,
   matchId: string,
   disputed: boolean,
+  representedSide: "home" | "away",
   recipientUserIds: readonly string[],
 ): Promise<PushDeliveryResult> {
   return bestEffort(async () => {
@@ -207,8 +208,8 @@ export async function notifyMatchResultDisputeChanged(
     return sendMatchNotification(db, sender, recipientUserIds, {
       title: disputed ? "Match result disputed" : "Result dispute withdrawn",
       body: disputed
-        ? `${facts.title}: the away squad disputed the result.`
-        : `${facts.title}: the away squad withdrew its result dispute.`,
+        ? `${facts.title}: the ${representedSide} squad disputed the result.`
+        : `${facts.title}: the ${representedSide} squad withdrew its result dispute.`,
       slug: facts.slug,
     });
   });

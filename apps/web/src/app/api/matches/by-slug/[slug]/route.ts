@@ -23,7 +23,10 @@ export async function GET(
     const { slug } = await params;
     const db = getDb();
     const side = new URL(request.url).searchParams.get("sideSquadId");
+    const supportsTwoSidedResultDisputes = request.headers.has("X-Client-Build");
     const service = createMatchService(db);
-    return matchDetailSchema.parse(await (side === null ? service.getBySlug(slug, userId) : service.getBySlug(slug, userId, parseId(side))));
+    return matchDetailSchema.parse(await service.getBySlug(
+      slug, userId, side === null ? undefined : parseId(side), supportsTwoSidedResultDisputes,
+    ));
   });
 }

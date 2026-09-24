@@ -142,7 +142,8 @@ describe('CV-187 result actions on the real match screen', () => {
     expect(pending.markup).toContain(`${base.awaySquad?.name} can dispute until`);
     expect(pending.markup).toContain('does not count yet');
     (pending.button('Dispute this result')?.onPress as () => void)();
-    expect(seams.dispute).toHaveBeenCalledWith({ expectedRevision: 2 });
+    expect(seams.dispute).toHaveBeenCalledWith({ expectedRevision: 2,
+      actingSquadId: base.viewer.viewerSquadId });
     expect(pending.button('Save corrected result')).toBeUndefined();
 
     const disputed = render(withResult(base, { ...report('disputed', 3), disputeWindowOpen: true },
@@ -150,7 +151,13 @@ describe('CV-187 result actions on the real match screen', () => {
     expect(disputed.markup).toContain(`${base.awaySquad?.name} disputed this result`);
     expect(disputed.markup).toContain('will not count unless they withdraw by');
     (disputed.button('Withdraw result dispute')?.onPress as () => void)();
-    expect(seams.withdraw).toHaveBeenCalledWith({ expectedRevision: 3 });
+    expect(seams.withdraw).toHaveBeenCalledWith({ expectedRevision: 3,
+      actingSquadId: base.viewer.viewerSquadId });
+
+    const homeDispute = render(withResult(base, {
+      ...report('disputed', 4), disputeWindowOpen: true, disputedBySide: 'home',
+    }, {}));
+    expect(homeDispute.markup).toContain(`${base.squad.name} disputed this result`);
 
     const final = render(withResult(base, report('final', 5), {}));
     expect(final.markup).toContain('This result is final');

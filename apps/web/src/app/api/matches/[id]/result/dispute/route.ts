@@ -11,6 +11,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const matchId = parseId(id);
     const input = await parseJson(request, reviseMatchResultInput);
     await disputeMatchResult(getDb(), { matchId, actorId, input });
-    return matchDetailSchema.parse(await createMatchService().get(matchId, actorId));
+    return matchDetailSchema.parse(await createMatchService().get(
+      matchId, actorId, undefined, request.headers.has("X-Client-Build"),
+    ));
   });
 }
