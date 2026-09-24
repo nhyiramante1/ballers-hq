@@ -61,24 +61,12 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **the forfeits reconciliation. `Sol · high`.** Status: ASSIGNED
+### Codex New — **out for the night (owner, 2026-09-23). Nothing assigned.** Status: OUT
 - **Done:** both reviews accepted and merged — the release-blocking own-side save fix, and slice 2's side context.
-- **§5a was assigned to you and withdrawn within the hour — it is already built** (service, mock parity,
-  `delete.database.test.ts`, the mobile prompt), and that was the merge seat's error. Ignore it.
-- **Rebase `codex-third/review-forfeits` @ `240a5d8` onto `feature/matchday` @ `ad646e4`; push as
-  `codex-new/forfeits-rebase`.** Take **that** branch, not `codex-og/forfeits` — Codex Third accepted it with
-  fixes and those commits are the accepted state.
-- **This came off Codex OG's block because that seat is out for the night**, having started it and pushed
-  nothing. You are not picking up half-finished work; there is nothing on origin to continue from.
-- **Five files conflict** — `packages/shared/src/squad-results/index.ts`, `contract.ts`, `mock/index.ts`,
-  `apps/web/src/server/match/service.ts`, `squad-results/index.test.ts` — all of them forfeits meeting the
-  dispute-owner columns that landed in between.
-- **Resolve by keeping both behaviours, not by picking a side:** slice 2's `result_disputed_by_squad_id` reading
-  *and* forfeits' walkover counting. The real question underneath is **what a dispute means on a walkover** —
-  answer it in the doc rather than letting a merge resolution decide it silently.
-- **Name the forfeit column; do not write a migration.** `0026` is taken, so yours is `0027` and the merge seat
-  claims it.
-- The forfeit behaviour itself is already accepted and is **not** reopened. Reviewer: Codex OG when it returns.
+- **The forfeits rebase is parked, not yours and not Codex OG's.** It was dispatched to you and never started;
+  nothing is on origin under `codex-new/forfeits-rebase`. It goes to **whichever of you two is first back**, and
+  the other reviews. Read the parked block below before claiming it.
+- §5a was assigned to you and withdrawn — it is already built. Ignore it.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
@@ -124,6 +112,28 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   dispute to the home squad before adding its CHECK, because Postgres validates existing rows on `ADD CONSTRAINT`
   and a dispute filed before the column existed has no owner to point at.
 <!-- /seat -->
+
+<!-- parked:forfeits-rebase -->
+### ⏸ PARKED — the forfeits rebase. **First seat back claims it; the other reviews. `Sol · high`.**
+
+Both the seat that authored forfeits and the seat that was to rebase it went out the same night, each having
+pushed nothing. This is the whole task in one place so neither has to reconstruct it.
+
+- **Rebase `codex-third/review-forfeits` @ `240a5d8` onto `feature/matchday`** (tip at the time of writing:
+  `8277d33`). Push as `<your-seat>/forfeits-rebase`, and say in your first commit which seat claimed it.
+- **Take that branch, not `codex-og/forfeits`.** Codex Third accepted it with fixes; those commits are the
+  accepted state and must survive.
+- **Five files conflict** — `packages/shared/src/squad-results/index.ts`, `contract.ts`, `mock/index.ts`,
+  `apps/web/src/server/match/service.ts`, `squad-results/index.test.ts` — all of them forfeits meeting the
+  dispute-owner columns that landed in between. The base predates slice 2 by 61 commits.
+- **Resolve by keeping both behaviours, not by picking a side:** slice 2's `result_disputed_by_squad_id` reading
+  *and* forfeits' walkover counting. The question underneath is **what a dispute means on a walkover** — answer
+  it in the doc rather than letting a merge resolution decide it silently.
+- **Name the forfeit column; do not write a migration.** `0025` and `0026` are taken, so yours is `0027` and the
+  merge seat claims it.
+- The forfeit behaviour itself is already accepted and is **not** reopened. Reviewer: whichever of Codex OG and
+  Codex New did not do the rebase.
+<!-- /parked -->
 
 ## 2026-09-14 ⚙️ NEW WORKING RULES + DISPATCH — **the season has started; ship visible squad-vs-squad.** **Owner. Claude OG.**
 
