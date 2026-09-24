@@ -19,6 +19,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
 import { defaultKickoffParts, kickoffIsoFromParts } from '@/view-models/match';
+import { offerableSquads } from '@/view-models/arrange-sides';
 import { pitchClashNotice } from '@/view-models/pitch-clash-notice';
 import { isSignedOut } from '@/view-models/sign-in';
 
@@ -60,6 +61,11 @@ export default function ArrangeFixtureScreen() {
   const [pending, setPending] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [signedOut, setSignedOut] = useState(false);
+  /**
+   * Declared last on purpose: the static screen harness seeds `useState` by declaration order, so a
+   * new field appended here cannot shift what the existing suite seeds.
+   */
+  const [ownSquadIds, setOwnSquadIds] = useState<string[]>([]);
   const venueRequestGeneration = useRef(0);
   const firstSearchGeneration = useRef(0);
   const secondSearchGeneration = useRef(0);
@@ -100,6 +106,16 @@ export default function ArrangeFixtureScreen() {
 
   useEffect(() => {
     loadVenues();
+    /**
+     * **Not for a shortcut — for a refusal the server would otherwise deliver at Send.** The
+     * organiser seat is neutral, so the server rejects `asOrganizer` when the creator belongs to
+     * either side. Failing to load this is not fatal: the search simply offers everything and the
+     * server still refuses, which is where we started.
+     */
+    api.listMySquads().then(
+      (mine) => setOwnSquadIds(mine.map((squad) => squad.id)),
+      () => setOwnSquadIds([]),
+    );
     return () => {
       venueRequestGeneration.current += 1;
       firstSearchGeneration.current += 1;
@@ -208,6 +224,7 @@ export default function ArrangeFixtureScreen() {
         query={firstQuery}
         results={firstResults}
         excludeId={second?.id ?? null}
+        ownSquadIds={ownSquadIds}
         onSearch={(text) => { void searchSide('first', text); }}
         onChoose={(squad) => { setFirst(squad); setFirstResults([]); setFirstQuery(''); }}
         onClear={() => setFirst(null)}
@@ -219,6 +236,7 @@ export default function ArrangeFixtureScreen() {
         query={secondQuery}
         results={secondResults}
         excludeId={first?.id ?? null}
+        ownSquadIds={ownSquadIds}
         onSearch={(text) => { void searchSide('second', text); }}
         onChoose={(squad) => { setSecond(squad); setSecondResults([]); setSecondQuery(''); }}
         onClear={() => setSecond(null)}
@@ -310,6 +328,7 @@ function SquadField({
   query,
   results,
   excludeId,
+  ownSquadIds,
   onSearch,
   onChoose,
   onClear,
@@ -320,12 +339,13 @@ function SquadField({
   query: string;
   results: readonly SquadSearchResult[];
   excludeId: string | null;
+  ownSquadIds: readonly string[];
   onSearch: (query: string) => void;
   onChoose: (squad: SquadSearchResult) => void;
   onClear: () => void;
 }) {
   const theme = useTheme();
-  const offered = results.filter((squad) => squad.id !== excludeId);
+  const { rows: offered, withheldOwn } = offerableSquads(results, { excludeId, ownSquadIds });
   return (
     <Field label={label} error={error}>
       {chosen === null ? (
@@ -339,11 +359,20 @@ function SquadField({
             value={query}
             onChangeText={onSearch}
           />
-          {query.trim().length >= 2 && offered.length === 0 && (
-            <ThemedText type="caption" themeColor="textSecondary">
+          {/*
+            **Never both.** "No public squad by that name" is false when the squad exists and was
+            withheld, and showing the two together tells somebody their search failed *and* that it
+            found their own squad. The withholding is the more specific answer, so it wins.
+          */}
+          {withheldOwn ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              Your own squads are not listed. An organiser cannot arrange a fixture for a squad they belong to.
+            </ThemedText>
+          ) : query.trim().length >= 2 && offered.length === 0 ? (
+            <ThemedText type="small" themeColor="textSecondary">
               No public squad by that name. Private squads do not appear here.
             </ThemedText>
-          )}
+          ) : null}
           <OpponentRows rows={offered} onSelect={onChoose} />
         </>
       ) : (
