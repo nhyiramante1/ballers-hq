@@ -410,6 +410,8 @@ export const matches = pgTable(
     resultOutcome: text("result_outcome").$type<MatchResultOutcome>(),
     resultHomeScore: integer("result_home_score"),
     resultAwayScore: integer("result_away_score"),
+    /** A walkover reason; `both` has no winner and is not a draw. */
+    resultForfeitedSide: text("result_forfeited_side").$type<"home" | "away" | "both">(),
     resultReportedAt: timestamp("result_reported_at", { withTimezone: true }),
     /** Actor who filed the current result; nullable only for pre-column legacy reports. */
     resultReportedBy: uuid("result_reported_by").references(() => users.id),
@@ -495,11 +497,17 @@ export const matches = pgTable(
        (${t.resultDisputedBySquadId} = ${t.squadId} or ${t.resultDisputedBySquadId} = ${t.awaySquadId}))
     `),
     check("matches_result_outcome_valid", sql`${t.resultOutcome} is null or ${t.resultOutcome} in ('home_win', 'draw', 'away_win')`),
+    check("matches_result_forfeit_valid", sql`coalesce((
+      (${t.resultForfeitedSide} is null and (${t.resultRevision} = 0 or ${t.resultOutcome} is not null)) or
+      (${t.resultForfeitedSide} = 'home' and ${t.resultOutcome} = 'away_win' and ${t.resultHomeScore} is null and ${t.resultAwayScore} is null) or
+      (${t.resultForfeitedSide} = 'away' and ${t.resultOutcome} = 'home_win' and ${t.resultHomeScore} is null and ${t.resultAwayScore} is null) or
+      (${t.resultForfeitedSide} = 'both' and ${t.resultOutcome} is null and ${t.resultHomeScore} is null and ${t.resultAwayScore} is null)
+    ), false)`),
     check("matches_result_core_complete", sql`
       (${t.resultRevision} = 0 and ${t.resultOutcome} is null and ${t.resultReportedAt} is null and
        ${t.resultChallengeClosesAt} is null and ${t.resultDisputedAt} is null and
-       ${t.resultHomeScore} is null and ${t.resultAwayScore} is null) or
-      (${t.resultRevision} > 0 and ${t.resultOutcome} is not null and ${t.resultReportedAt} is not null and
+       ${t.resultHomeScore} is null and ${t.resultAwayScore} is null and ${t.resultForfeitedSide} is null) or
+      (${t.resultRevision} > 0 and (${t.resultOutcome} is not null or ${t.resultForfeitedSide} = 'both') and ${t.resultReportedAt} is not null and
        ${t.resultChallengeClosesAt} is not null)
     `),
     check("matches_result_score_complete", sql`

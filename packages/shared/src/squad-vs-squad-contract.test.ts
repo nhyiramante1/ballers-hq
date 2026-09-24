@@ -151,6 +151,8 @@ describe("squad-vs-squad additive contract", () => {
       .toEqual({ kind: "outcome", expectedRevision: 0, outcome: "draw" });
     expect(reportMatchResultInput.parse({ kind: "score", expectedRevision: 0, homeScore: 0, awayScore: 99 }))
       .toEqual({ kind: "score", expectedRevision: 0, homeScore: 0, awayScore: 99 });
+    expect(reportMatchResultInput.parse({ kind: "forfeit", expectedRevision: 0, forfeitedSide: "both" }))
+      .toEqual({ kind: "forfeit", expectedRevision: 0, forfeitedSide: "both" });
     expect(reportMatchResultInput.safeParse({ kind: "score", expectedRevision: 0, homeScore: 2 }).success).toBe(false);
     expect(reportMatchResultInput.safeParse({ kind: "outcome", expectedRevision: 0, outcome: "win" }).success).toBe(false);
     expect(reviseMatchResultInput.parse({ expectedRevision: 2 })).toEqual({ expectedRevision: 2 });
