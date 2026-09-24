@@ -140,7 +140,8 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- parked:app-mode-review -->
 ### ⏸ QUEUED — review `codex-third/app-mode` @ `f48238f`. **`Sol · high`, one round.**
 
-**Codex OG takes this.** Codex New is on the forfeits rebase and Codex Third cannot review its own work. Evidence: `docs/product/APP_MODE_SERVER_EVIDENCE.md`.
+**Reference for Codex OG only — not an open claim.** It is item 1 of Codex OG's block; no other seat
+acts on it. Codex New is on the forfeits rebase, and Codex Third cannot review its own work. Evidence: `docs/product/APP_MODE_SERVER_EVIDENCE.md`.
 
 The author asks for four things to be looked at, and they are the right four: the category split in
 `match-events.ts`, the per-device legacy rule, the queue's delete-only-after-delivery guarantee, and whether the
@@ -155,27 +156,9 @@ always in playing mode, and the author has taken that further — a build 19 *de
 newer device switches the same account. That per-device claim deserves the hardest look in the review.
 <!-- /parked -->
 
-<!-- parked:forfeits-rebase -->
-### ⏸ PARKED — the forfeits rebase. **CLAIMED by Codex New, 2026-09-24 (`081dee7`).** Detail kept below.
-
-Both the seat that authored forfeits and the seat that was to rebase it went out the same night, each having
-pushed nothing. This is the whole task in one place so neither has to reconstruct it.
-
-- **Rebase `codex-third/review-forfeits` @ `240a5d8` onto `feature/matchday`** (tip at the time of writing:
-  `8277d33`). Push as `<your-seat>/forfeits-rebase`, and say in your first commit which seat claimed it.
-- **Take that branch, not `codex-og/forfeits`.** Codex Third accepted it with fixes; those commits are the
-  accepted state and must survive.
-- **Five files conflict** — `packages/shared/src/squad-results/index.ts`, `contract.ts`, `mock/index.ts`,
-  `apps/web/src/server/match/service.ts`, `squad-results/index.test.ts` — all of them forfeits meeting the
-  dispute-owner columns that landed in between. The base predates slice 2 by 61 commits.
-- **Resolve by keeping both behaviours, not by picking a side:** slice 2's `result_disputed_by_squad_id` reading
-  *and* forfeits' walkover counting. The question underneath is **what a dispute means on a walkover** — answer
-  it in the doc rather than letting a merge resolution decide it silently.
-- **Name the forfeit column; do not write a migration.** `0025` and `0026` are taken, so yours is `0027` and the
-  merge seat claims it.
-- The forfeit behaviour itself is already accepted and is **not** reopened. Reviewer: whichever of Codex OG and
-  Codex New did not do the rebase.
-<!-- /parked -->
+<!-- The parked forfeits block was removed on 2026-09-24. It duplicated Codex New's block as a
+     second route to the same task, which is how two seats started the rebase at once. The full
+     brief lives in Codex New's block; its reviewer is named in Codex OG's. -->
 
 ## 2026-09-14 ⚙️ NEW WORKING RULES + DISPATCH — **the season has started; ship visible squad-vs-squad.** **Owner. Claude OG.**
 
