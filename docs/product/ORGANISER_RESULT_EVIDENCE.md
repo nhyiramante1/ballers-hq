@@ -1,4 +1,4 @@
-Status: ready for review — both P1 corrections pass mutation replay and the complete author gate.
+Status: ready for review — all assigned P1 corrections pass mutation replay and the complete author gate.
 
 # Organiser-owned result evidence
 
@@ -22,6 +22,9 @@ Status: ready for review — both P1 corrections pass mutation replay and the co
   raised or withdrew an organiser-result dispute.
 - Withdrawal is owned: only the stored disputing squad may withdraw. A controller of both squads
   must send `actingSquadId`; the server never guesses home.
+- A dual controller now chooses the disputing squad through an explicit action for each fixture
+  side. Both dispute routes preserve that selected side in the refreshed response, and withdrawal
+  falls back to the persisted dispute owner after a later side-less reload.
 - Records, head-to-head, notifications, the wire result and the Build 20 panel all consume the
   stored side. Home disputes are no longer attributed or rendered as away disputes.
 - Every CV-181+ client marks requests with `X-Client-Build`. An unmarked installed Build 19 client
@@ -40,11 +43,15 @@ Status: ready for review — both P1 corrections pass mutation replay and the co
 - The installed-client route test proves header absence passes the legacy-safe capability mode and
   header presence passes the modern two-sided mode. Mobile tests prove home-side disputed copy and
   carry `viewerSquadId` into dispute and withdrawal commands.
+- Both dispute and withdrawal route suites preserve each selected squad through write and response
+  reload. The composed match screen proves a dual controller can dispute and then withdraw for
+  either side, including withdrawal after a side-less reload.
 - Focused final gate: 10 files / 111 tests passed.
+- Dual-controller response and real-screen correction: 3 files / 11 tests passed.
 - Existing ordinary home-report/away-dispute cases pass unchanged in that same database suite.
 - `pnpm typecheck`: passed across shared, database, web and mobile.
-- `pnpm test:release`: collection parity passed at 259 files; 259 files / 2,858 tests passed in
-  289.58 seconds.
+- `pnpm test:release`: collection parity passed at 259 files; 259 files / 2,864 tests passed in
+  119.34 seconds.
 - A post-gate conservative-default hardening made non-result response routes legacy-safe too;
   the full workspace typecheck and the affected route/database set (5 files / 48 tests) passed.
 
@@ -64,6 +71,12 @@ Each material mutation was applied and tested separately, then reverted:
 - Restoring hard-coded-away record attribution made both the shared aggregate and database
   composition tests fail for a home-owned dispute.
 - Treating an unmarked request as modern made the installed-client route test fail.
+- Dropping `actingSquadId` from the two response reloads made all four home/away route witnesses
+  fail.
+- Removing the dual-controller dispute choices made both composed home/away flows expose only the
+  unusable side-less action.
+- Removing the stored dispute-owner withdrawal fallback made both side-less deep-link withdrawals
+  omit `actingSquadId`.
 
 ## Integration note
 
@@ -72,3 +85,7 @@ constraint, to the temporary branch-only PGlite schema compatibility SQL. It doe
 production migration. The merge seat must include both columns and the constraint in the generated
 organiser migration, backfill any existing timestamp-only dispute to its legacy away squad before
 adding the constraint, and remove the temporary compatibility bootstrap when the migration lands.
+
+Next owner: Codex Third. Required reasoning: Sol high. Immediate action: review the corrected
+dual-controller dispute/withdraw response and composed-screen reachability boundaries. Blocker:
+reviewer acceptance before integration or publication.

@@ -12,7 +12,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const input = await parseJson(request, reviseMatchResultInput);
     await withdrawMatchResultDispute(getDb(), { matchId, actorId, input });
     return matchDetailSchema.parse(await createMatchService().get(
-      matchId, actorId, undefined, request.headers.has("X-Client-Build"),
+      matchId, actorId, input.actingSquadId, request.headers.has("X-Client-Build"),
     ));
   });
 }

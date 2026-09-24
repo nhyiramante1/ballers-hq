@@ -174,4 +174,33 @@ describe('CV-187 result actions on the real match screen', () => {
     expect(headToHead.markup).toContain('2 W  ·  1 D  ·  3 L');
     expect(headToHead.markup).not.toContain('Your record against');
   });
+
+  it.each(['home', 'away'] as const)('lets a dual controller dispute and withdraw for the %s squad', async side => {
+    const base = await baseMatch();
+    const squad = side === 'home' ? base.squad : base.awaySquad!;
+    const pending = render(withResult(base, report('pending', 6), {
+      canDisputeResult: true, viewerSquadId: null, sideSelectionNeeded: true,
+    }));
+
+    expect(pending.button('Dispute this result')).toBeUndefined();
+    (pending.button(`Dispute for ${squad.name}`)?.onPress as () => void)();
+    expect(seams.dispute).toHaveBeenCalledWith({ expectedRevision: 6, actingSquadId: squad.id });
+
+    const disputed = render(withResult(base, {
+      ...report('disputed', 7), disputeWindowOpen: true, disputedBySide: side,
+    }, { canWithdrawResultDispute: true, viewerSquadId: squad.id, sideSelectionNeeded: false }));
+    (disputed.button('Withdraw result dispute')?.onPress as () => void)();
+    expect(seams.withdraw).toHaveBeenCalledWith({ expectedRevision: 7, actingSquadId: squad.id });
+  });
+
+  it.each(['home', 'away'] as const)('keeps a side-less %s dispute withdrawal reachable from stored ownership', async side => {
+    const base = await baseMatch();
+    const squad = side === 'home' ? base.squad : base.awaySquad!;
+    const disputed = render(withResult(base, {
+      ...report('disputed', 8), disputeWindowOpen: true, disputedBySide: side,
+    }, { canWithdrawResultDispute: true, viewerSquadId: null, sideSelectionNeeded: true }));
+
+    (disputed.button('Withdraw result dispute')?.onPress as () => void)();
+    expect(seams.withdraw).toHaveBeenCalledWith({ expectedRevision: 8, actingSquadId: squad.id });
+  });
 });
