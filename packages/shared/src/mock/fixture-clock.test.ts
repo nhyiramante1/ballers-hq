@@ -162,17 +162,43 @@ describe("fixture clock", () => {
  * one completed squad match and one completed in-squad match under Recent.**
  */
 describe("review demo world shape", () => {
-  it("has four distinct upcoming states and two recent matches", () => {
+  it("has five distinct upcoming states and two recent matches", () => {
     const anchor = new Date("2028-01-09T06:00:00.000Z");
     const state = createReviewFixtureState(anchor);
     const upcoming = state.matches.filter((match) => new Date(match.kickoffAt) > anchor);
     const recent = state.matches.filter((match) => new Date(match.kickoffAt) <= anchor);
-    expect(upcoming).toHaveLength(4);
+    /**
+     * **Five, which is the ceiling the owner set, not a drift back toward seven.** The fifth is the
+     * organiser fixture, and it earns the row on the owner's own terms — *each showing a different
+     * state* — because it is the only one where the viewer's squad is **asked** by a neutral rather
+     * than asking. Nothing else in the world reaches the organiser invitation card.
+     */
+    expect(upcoming).toHaveLength(5);
     expect(recent).toHaveLength(2);
     expect(upcoming.filter((match) => match.awaySquad && match.opponentResponse?.status === "accepted")).toHaveLength(1);
-    expect(upcoming.filter((match) => match.opponentResponse?.status === "pending")).toHaveLength(1);
+    // A challenge, which an organiser fixture is not: both have a pending opponent, and only the
+    // challenge has somebody on the other side who did the challenging.
+    expect(upcoming.filter((match) =>
+      match.opponentResponse?.status === "pending" && !match.organizerId)).toHaveLength(1);
     expect(upcoming.filter((match) => match.opponentName)).toHaveLength(1);
     expect(recent.filter((match) => match.awaySquad)).toHaveLength(1);
+  });
+
+  /**
+   * The organiser fixture's shape is the point of it, so it is asserted rather than assumed: no
+   * roster (draft refuses check-in), no settings (a neutral sets no minimum for anybody), and a
+   * host who plays for neither side.
+   */
+  it("carries one organiser fixture that nobody has answered", () => {
+    const state = createReviewFixtureState(new Date("2028-01-09T06:00:00.000Z"));
+    const organised = state.matches.filter((match) => match.organizerId);
+    expect(organised).toHaveLength(1);
+    const [fixture] = organised;
+    expect(fixture?.homeSquadResponse?.status).toBe("pending");
+    expect(fixture?.opponentResponse?.status).toBe("pending");
+    expect(fixture?.squadMatchSettings).toBeNull();
+    expect(fixture?.players).toHaveLength(0);
+    expect(fixture?.players.some((row) => row.userId === fixture?.hostId)).toBe(false);
   });
 
   it("seats every placed keeper who prefers goal, and never an outfield-only player, on squad sides", () => {

@@ -918,7 +918,39 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
     const consentingOpponent = players[byName("Riley Chen")];
     if (!consentingOpponent) throw new Error("Demo squad match needs an opponent rating candidate");
     consentingOpponent.allowCrossSquadRatings = true;
-    state.matches.push(upcoming, incoming, offApp, played);
+
+    /**
+     * 4. **A neutral organiser's fixture, which nobody has answered yet.**
+     *
+     * The only demo state where the viewer's own squad is *asked* rather than asking, and the only
+     * one that reaches the organiser invitation card at all. It is deliberately the hardest shape:
+     *
+     * - **`squadMatchSettings` is null.** A neutral sets no minimum for anybody (§2), so there is no
+     *   number to mirror — the state in which a one-tap accept used to be offered and then refused
+     *   by the server.
+     * - **No player rows.** An organiser fixture is `draft` until both squads accept and `draft`
+     *   refuses check-in, so nobody can be confirmed yet. A seeded roster here would show a state
+     *   the product forbids.
+     * - **The organiser is `hostId` and is on neither squad** — §4's "host who is not on the
+     *   roster", which is the largest correctness risk in the feature and therefore the one the
+     *   demo should carry rather than avoid.
+     */
+    const organiser = discoveryPlayers[0];
+    if (!organiser) throw new Error("Demo organiser fixture needs a non-member to arrange it");
+    const arranged = makeMatch(clock, players, 9, "draft", 6);
+    arranged.slug = "review-organiser-fixture";
+    arranged.kickoffAt = new Date(anchor.getTime() + 3 * DAY).toISOString();
+    arranged.squad = ref(primarySquad);
+    arranged.awaySquad = ref(lakeshore);
+    arranged.organizerId = organiser.id;
+    arranged.hostId = organiser.id;
+    arranged.homeSquadResponse = { status: "pending", respondedAt: null };
+    arranged.opponentResponse = { status: "pending", respondedAt: null };
+    arranged.squadMatchSettings = null;
+    arranged.players = [];
+    arranged.counts = { confirmed: 0, guestsPending: 0, expectedTurnout: null, checkedIn: 0 };
+
+    state.matches.push(upcoming, incoming, offApp, played, arranged);
 
   }
   const pendingPlayer = discoveryPlayers[0];
