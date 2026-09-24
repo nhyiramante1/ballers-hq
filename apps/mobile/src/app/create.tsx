@@ -19,6 +19,8 @@ import { readSelectedSquad, writeSelectedSquad } from '@/lib/selected-squad-stor
 import { useTheme } from '@/hooks/use-theme';
 import { defaultKickoffParts, kickoffIsoFromParts, type KickoffParts } from '@/view-models/match';
 import { KickoffPicker } from '@/components/create/kickoff-picker';
+import { Field } from '@/components/create/form-field';
+import { VenueChoice } from '@/components/create/venue-choice';
 import { ResourceRetry } from '@/components/create/resource-retry';
 import { OpponentRows } from '@/components/create/opponent-rows';
 import { resolveCreateSquad } from '@/view-models/selected-squad';
@@ -550,50 +552,6 @@ export default function CreateMatchScreen() {
 }
 
 /**
- * `side` is for a field sharing a row with another one.
- *
- * `flex: 1` was previously unconditional, which made it do two different jobs depending
- * on the parent's direction. Inside `twoColumns` it correctly splits the width; on a
- * stacked field it made the field share the *column's height*, so the venue list — the
- * only field taller than one line — squeezed the kickoff inputs beneath it.
- *
- * The fix is to separate the two uses rather than cap the venue list's height. A fixed
- * height would break again the first time a fourth venue is added, which is precisely
- * the failure mode that produced this bug.
- */
-function Field({ label, error, side = false, children }: { label: string; error?: string; side?: boolean; children: React.ReactNode }) {
-  return <View style={[styles.field, side && styles.fieldSide]}><ThemedText type="label">{label}</ThemedText>{children}{error && <ThemedText type="caption" themeColor="warning">{error}</ThemedText>}</View>;
-}
-
-/**
- * Venues get full-width rows rather than the pill treatment the other options use.
- *
- * A venue is not the same class of choice as "draft teams" or "bring bibs" — it is the
- * one field that sends people to a physical place, and picking the wrong one sends the
- * squad to the wrong side of Grand Rapids. So it gets the area line beneath the name,
- * and the name is set at body size rather than in `caption`, which uppercases: a pitch
- * has a proper name and `PHI CHI FIELD` shouts it.
- */
-function VenueChoice({ venue, selected, onPress }: { venue: Venue; selected: boolean; onPress: () => void }) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="radio"
-      // Both spellings on purpose. Native reads `accessibilityState.checked`; on web,
-      // react-native-web did not emit an aria attribute from it, which left the radios
-      // with no announced selection at all — the one thing a radio has to convey.
-      accessibilityState={{ checked: selected }}
-      aria-checked={selected}
-      accessibilityLabel={`${venue.name}, ${venue.area}`}
-      onPress={onPress}
-      style={[styles.venue, { borderColor: selected ? theme.primary : theme.border, backgroundColor: theme.backgroundElement }]}>
-      <ThemedText themeColor={selected ? 'primary' : 'text'}>{venue.name}</ThemedText>
-      <ThemedText type="small" themeColor="textSecondary">{venue.area}</ThemedText>
-    </Pressable>
-  );
-}
-
-/**
  * **A choice with room to say what it means.** `Choice` is a pill, which is right for "draft teams"
  * and wrong here: this one decides what kind of match is being called, so it gets a line of
  * explanation and a target you cannot miss.
@@ -617,7 +575,7 @@ function Choice({ label, selected, onPress }: { label: string; selected: boolean
   return <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={[styles.choice, { borderColor: selected ? theme.primary : theme.border, backgroundColor: theme.backgroundElement }]}><ThemedText type="caption" themeColor={selected ? 'primary' : 'textSecondary'}>{label}</ThemedText></Pressable>;
 }
 
-const styles = StyleSheet.create({ field: { gap: Spacing.one }, fieldSide: { flex: 1, justifyContent: 'flex-end' }, input: { minHeight: 48, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.compact, fontSize: 16 }, notes: { minHeight: 96, paddingVertical: Spacing.compact, textAlignVertical: 'top' }, twoColumns: { flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-end' }, options: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two }, venues: { gap: Spacing.one }, venue: { gap: 2, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.compact, paddingVertical: Spacing.two }, // minHeight rather than padding so the chip stays legal when its label is short.
+const styles = StyleSheet.create({ input: { minHeight: 48, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.compact, fontSize: 16 }, notes: { minHeight: 96, paddingVertical: Spacing.compact, textAlignVertical: 'top' }, twoColumns: { flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-end' }, options: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two }, venues: { gap: Spacing.one }, venue: { gap: 2, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.compact, paddingVertical: Spacing.two }, // minHeight rather than padding so the chip stays legal when its label is short.
   matchup: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   matchupSide: { flex: 1, alignItems: 'center', gap: Spacing.one },
   opponentChoices: { gap: Spacing.one },
