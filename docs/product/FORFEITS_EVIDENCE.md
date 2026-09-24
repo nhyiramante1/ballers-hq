@@ -68,8 +68,10 @@ publication, or release action was performed.
 
 ## Matchday reconciliation
 
-Codex New rebased the accepted implementation and review fixes onto the exact assigned matchday
-base, `feature/matchday@ad646e4`. The reconciliation preserves both matchday's dispute-owner
+Codex New rebased the accepted implementation and review fixes onto the originally assigned
+matchday base, `feature/matchday@ad646e4`, then settled it on the board's advanced tip
+`feature/matchday@55d4b4f`. That late delta was confined to organiser mobile screens and merged
+without conflict after the branch's published checkpoint, preserving both matchday's dispute-owner
 projection and the accepted walkover behavior. The persistent field remains explicitly named
 `matches.result_forfeited_side` / `resultForfeitedSide`; this branch adds no migration and does not
 claim migration `0027`.
@@ -91,7 +93,9 @@ The reconciliation's single full release run collected all **272 files** and com
 2,965 tests** successfully. Its five failures were all in the one embedded-Postgres concurrency
 file because that second harness had replayed migrations without the accepted branch-only forfeit
 compatibility SQL. The compatibility setup now covers that harness too; the focused concurrency
-file passed afterward. Per the assignment protocol, the full release suite was not rerun.
+file passed afterward. Per the assignment protocol, the full release suite was not rerun. The
+late mobile-only base advance received scoped mobile tests, typecheck, and collection-parity checks;
+the independent reviewer owns the settled tree's release gate.
 
 Next owner: Codex OG, independent reviewer.
 Required reasoning: Sol Medium under the active assignment protocol.
