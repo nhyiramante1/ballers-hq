@@ -509,8 +509,11 @@ export async function approveGuest(
     const [match] = await tx
       .select({
         hostId: matches.hostId,
+        organizerUserId: matches.organizerUserId,
         squadId: matches.squadId,
         awaySquadId: matches.awaySquadId,
+        homeSquadAcceptedAt: matches.homeSquadAcceptedAt,
+        homeSquadDeclinedAt: matches.homeSquadDeclinedAt,
         awaySquadAcceptedAt: matches.awaySquadAcceptedAt,
         awaySquadDeclinedAt: matches.awaySquadDeclinedAt,
         lockedAt: matches.lockedAt,
@@ -597,8 +600,11 @@ export async function rejectGuest(
     const [match] = await tx
       .select({
         hostId: matches.hostId,
+        organizerUserId: matches.organizerUserId,
         squadId: matches.squadId,
         awaySquadId: matches.awaySquadId,
+        homeSquadAcceptedAt: matches.homeSquadAcceptedAt,
+        homeSquadDeclinedAt: matches.homeSquadDeclinedAt,
         awaySquadAcceptedAt: matches.awaySquadAcceptedAt,
         awaySquadDeclinedAt: matches.awaySquadDeclinedAt,
         lockedAt: matches.lockedAt,

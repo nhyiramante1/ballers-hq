@@ -24,7 +24,7 @@ async function assertWriteAllowed(tx: DbLike, match: MatchRow, actorId: string, 
   } else if (sideSquadId !== undefined) {
     throw new ApiError("forbidden", "This match uses the legacy lineup editor");
   }
-  if (!authority.canManageMatch) {
+  if (!authority.canManageRoster) {
     throw new ApiError("forbidden", "Only a match controller can change the lineup");
   }
   if (match.cancelledAt !== null) {

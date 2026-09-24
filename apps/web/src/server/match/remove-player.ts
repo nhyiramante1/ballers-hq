@@ -7,6 +7,8 @@ import { loadMatchForUpdate, recordEvent } from "./repository";
 import { promoteFromWaitlist } from "./rsvp";
 import { deriveStatus } from "./state";
 import { applyStatusTransition } from "./transition";
+import { loadSquadMatchAuthority } from "./authority";
+import { controlsRosterSide } from "./squad-side";
 
 /**
  * Removing a player the host added — CB-33, and the exit `addPlayer` shipped without.
@@ -79,19 +81,39 @@ export async function removePlayer(
   await db.transaction(async (tx) => {
     const loaded = await loadMatchForUpdate(tx, args.matchId);
     const [match] = await tx
-      .select({ hostId: matches.hostId })
+      .select({
+        hostId: matches.hostId,
+        organizerUserId: matches.organizerUserId,
+        squadId: matches.squadId,
+        awaySquadId: matches.awaySquadId,
+        homeSquadAcceptedAt: matches.homeSquadAcceptedAt,
+        homeSquadDeclinedAt: matches.homeSquadDeclinedAt,
+        awaySquadAcceptedAt: matches.awaySquadAcceptedAt,
+        awaySquadDeclinedAt: matches.awaySquadDeclinedAt,
+        cancelledAt: matches.cancelledAt,
+        kickoffAt: matches.kickoffAt,
+        lockedAt: matches.lockedAt,
+      })
       .from(matches)
       .where(eq(matches.id, args.matchId));
     if (!match) throw new ApiError("not_found", "Match not found");
 
     const [target] = await tx
-      .select({ id: matchPlayers.id, source: matchPlayers.source, guestName: matchPlayers.guestName })
+      .select({
+        id: matchPlayers.id,
+        source: matchPlayers.source,
+        guestName: matchPlayers.guestName,
+        squadId: matchPlayers.squadId,
+      })
       .from(matchPlayers)
       .where(and(eq(matchPlayers.id, args.playerId), eq(matchPlayers.matchId, args.matchId)));
 
     const statusBefore = deriveStatus(loaded.facts, loaded.players, loaded.roles, now);
+    const authority = await loadSquadMatchAuthority(tx, match, args.hostId, now);
     decideRemovePlayer({
-      isHost: match.hostId === args.hostId,
+      isHost: match.awaySquadId === null
+        ? match.hostId === args.hostId
+        : authority.canManageRoster && controlsRosterSide(match, authority, target?.squadId ?? null),
       status: statusBefore,
       source: target?.source ?? null,
     });

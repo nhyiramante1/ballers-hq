@@ -389,6 +389,11 @@ export const matches = pgTable(
     opponentName: text("opponent_name"),
     /** Optional public heading for an ordinary match; squad matchups keep structural names. */
     title: text("title"),
+    /** Neutral fixture owner. When set, the host is not inferred to control either squad. */
+    organizerUserId: uuid("organizer_user_id").references(() => users.id),
+    /** Organiser fixtures require an explicit answer from both squads. */
+    homeSquadAcceptedAt: timestamp("home_squad_accepted_at", { withTimezone: true }),
+    homeSquadDeclinedAt: timestamp("home_squad_declined_at", { withTimezone: true }),
     /** Mutually exclusive invitation decisions; null/null is pending. */
     awaySquadAcceptedAt: timestamp("away_squad_accepted_at", { withTimezone: true }),
     awaySquadDeclinedAt: timestamp("away_squad_declined_at", { withTimezone: true }),
@@ -453,6 +458,10 @@ export const matches = pgTable(
     index("matches_squad_idx").on(t.squadId),
     index("matches_away_squad_idx").on(t.awaySquadId),
     check(
+      "matches_home_squad_response_exclusive",
+      sql`${t.homeSquadAcceptedAt} is null or ${t.homeSquadDeclinedAt} is null`,
+    ),
+    check(
       "matches_away_squad_response_exclusive",
       sql`${t.awaySquadAcceptedAt} is null or ${t.awaySquadDeclinedAt} is null`,
     ),
@@ -460,12 +469,17 @@ export const matches = pgTable(
       (${t.homeMinPlayers} is null and ${t.awayMinPlayers} is null and
        ${t.homeSharesLineup} is null and ${t.awaySharesLineup} is null and
        ${t.homeLineupSource} is null and ${t.awayLineupSource} is null) or
-      (${t.awaySquadId} is not null and ${t.homeMinPlayers} is not null and
-       ${t.homeMinPlayers} between 2 and 30 and
+      (${t.awaySquadId} is not null and ${t.organizerUserId} is null and
+       ${t.homeMinPlayers} is not null and ${t.homeMinPlayers} between 2 and 30 and
        ${t.homeSharesLineup} is not null and ${t.awaySharesLineup} is not null and
        ((${t.awaySquadAcceptedAt} is null and ${t.awayMinPlayers} is null) or
         (${t.awaySquadAcceptedAt} is not null and ${t.awayMinPlayers} is not null and
-         ${t.awayMinPlayers} between 2 and 30)))
+         ${t.awayMinPlayers} between 2 and 30))) or
+      (${t.awaySquadId} is not null and ${t.organizerUserId} is not null and
+       ((${t.homeSquadAcceptedAt} is null and ${t.homeMinPlayers} is null and ${t.homeSharesLineup} is null) or
+        (${t.homeSquadAcceptedAt} is not null and ${t.homeMinPlayers} between 2 and 30 and ${t.homeSharesLineup} is not null)) and
+       ((${t.awaySquadAcceptedAt} is null and ${t.awayMinPlayers} is null and ${t.awaySharesLineup} is null) or
+        (${t.awaySquadAcceptedAt} is not null and ${t.awayMinPlayers} between 2 and 30 and ${t.awaySharesLineup} is not null)))
     `),
     check("matches_squad_settings_revision_valid", sql`${t.squadSettingsRevision} >= 0`),
     check("matches_home_lineup_source_valid", sql`${t.homeLineupSource} is null or ${t.homeLineupSource} in ('generated', 'manual')`),

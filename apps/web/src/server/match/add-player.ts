@@ -95,8 +95,11 @@ export async function addPlayer(
     const [match] = await tx
       .select({
         hostId: matches.hostId,
+        organizerUserId: matches.organizerUserId,
         squadId: matches.squadId,
         awaySquadId: matches.awaySquadId,
+        homeSquadAcceptedAt: matches.homeSquadAcceptedAt,
+        homeSquadDeclinedAt: matches.homeSquadDeclinedAt,
         awaySquadAcceptedAt: matches.awaySquadAcceptedAt,
         awaySquadDeclinedAt: matches.awaySquadDeclinedAt,
         lockedAt: matches.lockedAt,
@@ -119,7 +122,7 @@ export async function addPlayer(
     const isFull = loaded.facts.maxPlayers !== null &&
       loaded.players.filter(countsAsConfirmed).length >= loaded.facts.maxPlayers;
     const decision = decideAddPlayer({
-      isHost: match.awaySquadId === null ? match.hostId === args.hostId : authority.canManageMatch,
+      isHost: match.awaySquadId === null ? match.hostId === args.hostId : authority.canManageRoster,
       status: statusBefore,
       isFull,
     });

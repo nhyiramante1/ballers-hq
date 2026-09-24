@@ -29,7 +29,7 @@ export const DELETION_CONSEQUENCES: readonly DeletionConsequence[] = [
   },
   {
     heading: 'Matches you are hosting are handed over or called off',
-    detail: 'A ball you are hosting goes to the most reliable player who is in. If there is nobody, it is cancelled. Either way the people affected are told.',
+    detail: 'A ball you are playing in goes to the most reliable eligible player. For neutral fixtures you organise, you choose below; doing nothing returns one to the first squad that accepted, or it is cancelled. Either way the people affected are told.',
   },
   {
     heading: 'This is immediate, and signing up again starts from zero',
