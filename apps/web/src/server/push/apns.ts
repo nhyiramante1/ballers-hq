@@ -47,6 +47,8 @@ export function apnsHost(environment: ApnsEnvironment): string {
 type PushNotificationCopy = {
   title: string;
   body: string;
+  /** Lets a newer client enter the notification's owning mode before opening its route. */
+  mode?: "playing" | "organizing";
 };
 
 export type PushNotification = PushNotificationCopy & (
@@ -79,6 +81,7 @@ export function notificationBody(notification: PushNotification): string {
     // Expo Router reads this when a notification is tapped. Keep `slug` beside it so an
     // older installed build can still understand notifications created during the rollout.
     url,
+    ...(notification.mode === undefined ? {} : { mode: notification.mode }),
     ...(notification.slug ? { slug: notification.slug } : {}),
   });
 }

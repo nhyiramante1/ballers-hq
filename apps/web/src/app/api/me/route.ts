@@ -8,7 +8,8 @@ import { getDb } from "@campus-ball/db";
 import { apiResponse, parseJson, parseOptionalJson, requireUserId } from "@/server/http";
 import { cancelledMatchIds, deleteAccount } from "@/server/account/delete";
 import { notifyAccountDeletion } from "@/server/account/notify";
-import { apnsSender } from "@/server/push/runtime";
+import { apnsSender, bestEffortApnsSender } from "@/server/push/runtime";
+import { flushPendingModeNotifications } from "@/server/push/transactional";
 import { qstashClientFromEnv } from "@/server/qstash/client";
 import { cancelScheduledMatchReminders } from "@/server/qstash/service";
 import { createPlayerService } from "@/server/player/service";
@@ -16,7 +17,9 @@ import { createPlayerService } from "@/server/player/service";
 export async function GET(request: Request) {
   return apiResponse(async () => {
     const userId = await requireUserId(request);
-    return myProfileSchema.parse(await createPlayerService().getMine(userId));
+    return myProfileSchema.parse(await createPlayerService().getMine(
+      userId, request.headers.has("X-Client-Build"),
+    ));
   });
 }
 
@@ -36,7 +39,14 @@ export async function PATCH(request: Request) {
   return apiResponse(async () => {
     const userId = await requireUserId(request);
     const input = await parseJson(request, updateProfileInput);
-    return myProfileSchema.parse(await createPlayerService().update(userId, input));
+    const db = getDb();
+    const profile = await createPlayerService(db).update(
+      userId, input, request.headers.has("X-Client-Build"),
+    );
+    if (input.appMode !== undefined) {
+      await flushPendingModeNotifications(db, bestEffortApnsSender(), userId, input.appMode);
+    }
+    return myProfileSchema.parse(profile);
   });
 }
 

@@ -67,6 +67,12 @@ const DEFAULT_DEPENDENCIES: ConcurrentTestDependencies = {
   connect: (connectionString) => postgres(connectionString, { max: 1, prepare: false }),
   applyMigrations: async (client) => {
     await migrate(drizzle(client, { schema }), { migrationsFolder: MIGRATIONS_FOLDER });
+    // Review-only bridge: the merge seat replaces this with the generated app-mode
+    // migration before integration. The concurrent harness does not use `testing.ts`.
+    await client.unsafe(`
+      alter table "profiles"
+        add column if not exists "app_mode" text not null default 'playing'
+    `);
   },
   removeTempDirectory: (databaseDir) => rm(databaseDir, { recursive: true, force: true }),
 };

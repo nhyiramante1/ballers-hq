@@ -21,11 +21,13 @@ export function pushTokenRow(args: {
   userId: string;
   input: RegisterPushTokenInput;
   now: Date;
-}): { userId: string; token: string; platform: "ios" | "android"; lastSeenAt: Date } {
+  clientBuild?: string | null;
+}): { userId: string; token: string; platform: "ios" | "android"; clientBuild: string | null; lastSeenAt: Date } {
   return {
     userId: args.userId,
     token: args.input.token,
     platform: args.input.platform,
+    clientBuild: args.clientBuild ?? null,
     lastSeenAt: args.now,
   };
 }
@@ -47,15 +49,21 @@ export function pushTokenRow(args: {
  */
 export async function registerPushToken(
   db: Db = getDb(),
-  args: { userId: string; input: RegisterPushTokenInput; now?: Date },
+  args: { userId: string; input: RegisterPushTokenInput; now?: Date; clientBuild?: string | null },
 ): Promise<PushTokenRegistration> {
-  const row = pushTokenRow({ userId: args.userId, input: args.input, now: args.now ?? new Date() });
+  const row = pushTokenRow({
+    userId: args.userId, input: args.input, now: args.now ?? new Date(),
+    clientBuild: args.clientBuild,
+  });
   await db
     .insert(pushTokens)
     .values(row)
     .onConflictDoUpdate({
       target: pushTokens.token,
-      set: { userId: row.userId, platform: row.platform, lastSeenAt: row.lastSeenAt },
+      set: {
+        userId: row.userId, platform: row.platform, clientBuild: row.clientBuild,
+        lastSeenAt: row.lastSeenAt,
+      },
     });
   return {
     token: row.token,

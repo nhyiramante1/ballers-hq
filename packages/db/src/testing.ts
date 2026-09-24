@@ -43,6 +43,31 @@ const MIGRATIONS_FOLDER = new URL("../migrations", import.meta.url).pathname.rep
   "$1",
 );
 
+/**
+ * Review-only bridge for the columns this seat is authorised to name but not migrate.
+ * The merge seat replaces this with one generated additive migration before integration.
+ */
+const APP_MODE_TEST_SCHEMA_SQL = `
+  alter table "profiles"
+    add column if not exists "app_mode" text not null default 'playing';
+  alter table "push_tokens"
+    add column if not exists "client_build" text;
+  create table if not exists "pending_mode_notifications" (
+    "id" uuid primary key default gen_random_uuid(),
+    "user_id" uuid not null references "users"("id") on delete cascade,
+    "mode" text not null,
+    "match_id" uuid references "matches"("id") on delete set null,
+    "title" text not null,
+    "body" text not null,
+    "slug" text not null,
+    "created_at" timestamptz not null default now(),
+    constraint "pending_mode_notifications_mode"
+      check ("mode" in ('playing', 'organizing'))
+  );
+  create index if not exists "pending_mode_notifications_user_mode_idx"
+    on "pending_mode_notifications" ("user_id", "mode", "created_at");
+`;
+
 export async function createTestDatabase(): Promise<TestDatabase> {
   const client = new PGlite();
   const db = drizzle(client, { schema, casing: "snake_case" });
@@ -52,6 +77,7 @@ export async function createTestDatabase(): Promise<TestDatabase> {
    * additive production migration after review; keep this temporary test bootstrap beside the
    * harness (not in migrations) so the branch can still run database evidence against its schema.
    */
+  await client.exec(APP_MODE_TEST_SCHEMA_SQL);
 
   return {
     db: db as unknown as Db,

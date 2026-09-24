@@ -102,6 +102,11 @@ export const playerSummarySchema = z.object({
 });
 export type PlayerSummary = z.infer<typeof playerSummarySchema>;
 
+/** The two mutually exclusive product surfaces backed by one signed-in account. */
+export const APP_MODE = ["playing", "organizing"] as const;
+export const appModeSchema = z.enum(APP_MODE);
+export type AppMode = z.infer<typeof appModeSchema>;
+
 /** Private account shape. Notification preferences never belong on another player's card. */
 export const myProfileSchema = playerSummarySchema.extend({
   supportsSquadMatchSettings: z.preprocess(value => value === undefined ? false : value, z.boolean().optional()),
@@ -114,6 +119,10 @@ export const myProfileSchema = playerSummarySchema.extend({
   visibility: z.enum(PROFILE_VISIBILITY),
   /** Private first-run state. Never expose it on PlayerSummary or roster surfaces. */
   onboardingVersion: z.number().int().nonnegative(),
+  /** Stored by the server; an older response safely means the existing playing experience. */
+  appMode: z.preprocess(value => value === undefined ? "playing" : value, appModeSchema.optional()),
+  /** The switch is noise until this account has actually organised a fixture. */
+  canOrganize: z.preprocess(value => value === undefined ? false : value, z.boolean().optional()),
 });
 export type MyProfile = z.infer<typeof myProfileSchema>;
 
@@ -1213,6 +1222,8 @@ export const updateProfileInput = z.object({
   visibility: z.enum(PROFILE_VISIBILITY).optional(),
   /** A client may complete only the setup flow version it actually understands. */
   onboardingVersion: z.literal(CURRENT_ONBOARDING_VERSION).optional(),
+  /** New clients may switch the server-owned product mode; legacy requests cannot. */
+  appMode: appModeSchema.optional(),
 });
 export type UpdateProfileInput = z.infer<typeof updateProfileInput>;
 

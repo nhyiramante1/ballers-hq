@@ -11,6 +11,7 @@ import {
   type Db,
 } from "@campus-ball/db";
 import type {
+  AppMode,
   MyProfile,
   PlayerSummary,
   Position,
@@ -177,6 +178,7 @@ export async function loadHistories(
  * boundary and not a convention.
  */
 type ProfilePatch = {
+  appMode?: AppMode;
   displayName?: string;
   nickname?: string | null;
   snapHandle?: string | null;
@@ -236,17 +238,18 @@ export function profilePatch(input: UpdateProfileInput): ProfilePatch {
   if (input.onboardingVersion !== undefined) {
     patch.onboardingVersion = input.onboardingVersion;
   }
+  if (input.appMode !== undefined) patch.appMode = input.appMode;
   return patch;
 }
 
 export type PlayerService = {
   get(playerId: string, viewerId: string): Promise<PlayerSummary>;
   /** Private account view; the preference is intentionally absent from public player cards. */
-  getMine(playerId: string): Promise<MyProfile>;
+  getMine(playerId: string, supportsAppMode?: boolean): Promise<MyProfile>;
   /** Absent lists profiles visible to the viewer; a `squadId` lists that viewer's squad. */
   list(squadId?: string, viewerId?: string, query?: string): Promise<PlayerSummary[]>;
   /** CB-31. Editing your own profile; the caller is the session user, never a path parameter. */
-  update(playerId: string, input: UpdateProfileInput): Promise<MyProfile>;
+  update(playerId: string, input: UpdateProfileInput, supportsAppMode?: boolean): Promise<MyProfile>;
 };
 
 export function createPlayerService(db: Db = getDb()): PlayerService {
@@ -273,7 +276,7 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
       return summary;
     },
 
-    async getMine(playerId) {
+    async getMine(playerId, supportsAppMode = true) {
       const [summary, preference] = await Promise.all([
         service.get(playerId, playerId),
         db.select({
@@ -283,6 +286,7 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
           visibility: profiles.visibility,
           lineupViewMode: profiles.lineupViewMode,
           lineupViewRevision: profiles.lineupViewRevision,
+          appMode: profiles.appMode,
         })
           .from(profiles)
           .where(eq(profiles.userId, playerId)),
@@ -298,6 +302,12 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
         allowCrossSquadRatings: row.allowCrossSquadRatings,
         onboardingVersion: row.onboardingVersion,
         visibility: row.visibility,
+        // A pre-CV-181 client is always served the playing world, even if another device
+        // has switched this account. That is the installed-client compatibility contract.
+        appMode: supportsAppMode ? row.appMode : "playing",
+        canOrganize: supportsAppMode && (row.appMode === "organizing" ||
+          (await db.select({ id: matches.id }).from(matches)
+            .where(eq(matches.organizerUserId, playerId)).limit(1)).length > 0),
       };
     },
 
@@ -313,8 +323,18 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
      * here would paper over that invariant breaking and leave the failure to be discovered
      * somewhere with less context.
      */
-    async update(playerId, input) {
+    async update(playerId, input, supportsAppMode = true) {
       assertVisiblePlayerId(playerId);
+      if (input.appMode !== undefined && !supportsAppMode) {
+        throw new ApiError("forbidden", "This app version cannot change account mode");
+      }
+      if (input.appMode === "organizing") {
+        const [fixture] = await db.select({ id: matches.id }).from(matches)
+          .where(eq(matches.organizerUserId, playerId)).limit(1);
+        if (!fixture) {
+          throw new ApiError("forbidden", "Organising mode is available after you organise a fixture");
+        }
+      }
       const patch = profilePatch(input);
 
       /**
@@ -360,7 +380,7 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
         if (updated.length !== 1) throw new ApiError("not_found", "Player not found");
       }
 
-      return service.getMine(playerId);
+      return service.getMine(playerId, supportsAppMode);
     },
 
     async list(squadId?: string, viewerId?: string, query?: string) {
