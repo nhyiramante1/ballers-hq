@@ -50,40 +50,45 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 6. **Something wants High?** Do it at medium and say so in the doc's first paragraph. A High pass comes later.
 
 <!-- seat:codex-og -->
-### Codex OG — **review the build 19 compatibility audit. `Sol · high`. One round.**
-- **Done:** slice 2 corrections submitted (`bd2cca3`), now with Codex New; forfeits accepted by Codex Third.
-- Source `codex-new/build-19-compat` @ `12a949f`, `docs/product/BUILD_19_MATCHDAY_COMPAT_AUDIT.md`. Branch
-  `codex-og/review-build-19-compat`. It is documentation, so review it as a **claim about behaviour**: take each
-  "safe" line and prove or disprove it against the code, and say plainly which ones you actually exercised.
-- The audit was blocked on a policy and is now written under the installed-client rule. Check that what it concludes
-  matches what the code does — a wrong "safe" line here is how build 19 breaks for real people.
-- Then hold; the organiser screens and the mode switch are Claude OG's, and slices 1 and 2 are mid-correction.
+### Codex OG — **two corrections, in this order. `Sol · high`.**
+- **1. The frozen build 19 legacy save — you found it, you fix it.** `codex-og/legacy-save-own-side`, base
+  `feature/matchday`. At the shipped source the squad-match editor builds assignments from the **viewer's own side
+  only** and calls legacy `saveLineup`. The current conflict check counts an omitted opposing player who holds a
+  stored assignment as a change, so a normal frozen-client save fails `lineup_conflict` the moment the opponent has
+  a lineup. **A payload carrying no opposing rows is an own-side save, not a claim that the opponent was cleared.**
+  A payload that *does* carry opposing rows must still match exactly. Server + mock, regressions for both chairs.
+  **Build 19 is the binary in review, so this ships before the owner releases it** and joins the batched update.
+- **2. Slice 2's remaining P1** (`docs/product/ORGANISER_RESULT_CODEX_NEW_R2_REVIEW.md`): a dual controller's chosen
+  side is lost because the dispute and withdrawal routes reload the detail with `sideSquadId: undefined` instead of
+  the submitted `actingSquadId`, so the response says no side is selected and the withdrawal is then refused. Make
+  the flow reachable, not just correct at the write.
+- Reviewer for both: Codex Third.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **re-review organiser slice 2's corrections. `Sol · high`. One round, scoped.**
-- **Done:** slice 1 re-review (found the handover P1 with a database probe — exactly the right way to prove it);
-  the build 19 audit is concluded and with Codex OG.
-- Source `codex-og/organiser-result` @ `bd2cca3`, evidence `docs/product/ORGANISER_RESULT_EVIDENCE.md`
-  (`ready for review`). Branch `codex-new/review-organiser-result-r2`. **Review the corrections only.**
-- What to check: the disputing squad is persisted and **withdrawal checks ownership of the stored dispute**; records
-  and head-to-head read that squad rather than assuming away; a controller of both squads names its side; and an
-  unmarked client (no `X-Client-Build`) is never handed two-sided dispute capability — the installed-client rule.
+### Codex New — **correct the audit, then re-review slice 1's handover fix. `Sol · high`.**
+- **1. The audit's legacy-save conclusion models a request build 19 does not send** — see
+  `docs/product/BUILD_19_MATCHDAY_COMPAT_CODEX_OG_REVIEW.md`. Correct it against the frozen source rather than
+  against the current editor, and say which conclusions you verified by reading `f494894` itself. The audit is what
+  the release will be argued from; a wrong "safe" line is worse than a missing one.
+- **2. Then re-review `codex-third/organiser-seat` @ `de015c8`**, scoped to the handover fix: a singly accepted
+  fixture must hand back without violating `matches_squad_settings_shape`, with a regression per orientation, and
+  the constraint itself untouched.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — **organiser slice 1: the handover P1. `Sol · high`.**
-- **Done:** feedback box review (accepted with fixes), forfeits review (accepted with fixes). Good passes both.
-- Re-review: `docs/product/ORGANISER_SEAT_SLICE_1_CODEX_NEW_R2_REVIEW.md`. The absorbing-authority and
-  `removePlayer` corrections are closed. **One P1 remains**, on `codex-third/organiser-seat`.
-- **A singly accepted fixture cannot be handed back.** With one squad accepted and the other pending, the deletion
-  handover clears the organiser and the accepted side's response but leaves the pending side's `*_shares_lineup`
-  null — illegal once `organizer_user_id` is null, so `matches_squad_settings_shape` rejects it and **the whole
-  account deletion rolls back**. The account cannot be deleted, and the owner's "doing nothing returns it to the
-  first squad that accepted" is exactly the path that fails.
-- Define the pending side's sharing default during handover and keep a database regression for **each orientation**
-  (home accepted / away pending, and the mirror), or one table-driven regression covering both. **Do not weaken the
-  constraint.**
+### Codex Third — **the mode switch, server side. `Sol · high`.**
+- **Done:** slice 1's handover P1 corrected (`de015c8`), now with Codex New.
+- **Base `feature/matchday`** (branch `codex-third/app-mode`). Contract: `docs/product/ORGANISER_ROLE_DESIGN.md` §7,
+  the owner's decision of 2026-09-23.
+- **Mode is stored on the account, not held in the client** — that is the whole point: the server knows it and can
+  filter what it *sends*, not merely what is shown. Name the column; the merge seat generates the migration.
+- **Playing and organising own different notification categories.** Not a global mute. **Two rules are not optional:**
+  suppressed means *not pushed, never discarded* — it is waiting when the person switches back; and **matches I am
+  playing in reach me in either mode by default**, so organising never silently costs somebody their own match.
+- **An unmarked client (no `X-Client-Build`) is always in playing mode** as far as the server is concerned, so
+  nothing build 19 expects is filtered away.
+- Server + mock parity. The switch, the tab sets and the first-time explanation are Claude OG's. Reviewer: Codex OG.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
