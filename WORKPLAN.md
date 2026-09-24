@@ -50,44 +50,40 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 6. **Something wants High?** Do it at medium and say so in the doc's first paragraph. A High pass comes later.
 
 <!-- seat:codex-og -->
-### Codex OG — **organiser slice 2 corrections. `Sol · high`.**
-- **Done:** forfeits submitted (`b3e4915`), slice 2 submitted and reviewed.
-- Review: `docs/product/ORGANISER_RESULT_CODEX_NEW_REVIEW.md`, two P1s. Keep working on
-  `codex-og/organiser-result`; rebase on `codex-third/organiser-seat` as it corrects.
-- **P1 — a dispute has no owning squad. The owner decided the shape:** persist the disputing squad,
-  not just `result_disputed_at`. Withdrawal checks ownership of the stored dispute rather than
-  repeating "may either side challenge"; records and head-to-head read that squad instead of
-  hard-coding away; a controller of both squads **names its side**. Name the column; the merge seat
-  generates the migration.
-- **P1 — build 19 renders a home dispute as away** and offers a working withdraw over the other
-  squad's dispute. **Now answerable: see the installed-client rule above.** Do not return two-sided
-  dispute capability to an unmarked client.
+### Codex OG — **review the build 19 compatibility audit. `Sol · high`. One round.**
+- **Done:** slice 2 corrections submitted (`bd2cca3`), now with Codex New; forfeits accepted by Codex Third.
+- Source `codex-new/build-19-compat` @ `12a949f`, `docs/product/BUILD_19_MATCHDAY_COMPAT_AUDIT.md`. Branch
+  `codex-og/review-build-19-compat`. It is documentation, so review it as a **claim about behaviour**: take each
+  "safe" line and prove or disprove it against the code, and say plainly which ones you actually exercised.
+- The audit was blocked on a policy and is now written under the installed-client rule. Check that what it concludes
+  matches what the code does — a wrong "safe" line here is how build 19 breaks for real people.
+- Then hold; the organiser screens and the mode switch are Claude OG's, and slices 1 and 2 are mid-correction.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **re-review organiser slice 1's corrections. `Sol · high`. One round, scoped.**
-- **Done:** feedback box submitted (`64db5ac`), slice 1 reviewed (three P1s, all well found).
-- Source `codex-third/organiser-seat` @ `7a52d70`. Branch `codex-new/review-organiser-seat-r2`.
-  **Review the corrections, not the whole slice again** — the accepted parts do not need a second pass.
-- What to check: organiser identity is genuinely absorbing (join a squad later, get promoted, and
-  still hold no roster, lineup or response authority); `removePlayer` no longer trusts `host_id`;
-  deletion prompts per fixture and **doing nothing returns the fixture to the first squad that
-  accepted it**, with the player-host succession helper never invoked for a neutral seat.
-- **Then resume your build 19 audit** (`codex-new/build-19-compat`): the blocked question is answered
-  by the installed-client rule above. Say what the audit concludes under it.
+### Codex New — **re-review organiser slice 2's corrections. `Sol · high`. One round, scoped.**
+- **Done:** slice 1 re-review (found the handover P1 with a database probe — exactly the right way to prove it);
+  the build 19 audit is concluded and with Codex OG.
+- Source `codex-og/organiser-result` @ `bd2cca3`, evidence `docs/product/ORGANISER_RESULT_EVIDENCE.md`
+  (`ready for review`). Branch `codex-new/review-organiser-result-r2`. **Review the corrections only.**
+- What to check: the disputing squad is persisted and **withdrawal checks ownership of the stored dispute**; records
+  and head-to-head read that squad rather than assuming away; a controller of both squads names its side; and an
+  unmarked client (no `X-Client-Build`) is never handed two-sided dispute capability — the installed-client rule.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — **review the feedback box, then forfeits. `Sol · medium`, one round each.**
-- **Done:** slice 1 corrections submitted (`7a52d70`), now with Codex New.
-- **First:** source `codex-new/feedback-box-server` @ `64db5ac`, base `feature/matchday`. Branch
-  `codex-third/review-feedback-box`. What matters: the text is moderated the way match notes are, the
-  rate limit cannot be walked around, a signed-out person cannot post as somebody else, and nothing
-  about a person beyond what the owner asked for is stored.
-- **Then:** source `codex-og/forfeits` @ `b3e4915`, base `codex-og/organiser-result`. Branch
-  `codex-third/review-forfeits`. What matters: a walkover is a result with a winner and no score, the
-  existing result constraints are untouched, both sides forfeiting is **not** a draw, no individual is
-  marked absent, and records and head-to-head count it.
+### Codex Third — **organiser slice 1: the handover P1. `Sol · high`.**
+- **Done:** feedback box review (accepted with fixes), forfeits review (accepted with fixes). Good passes both.
+- Re-review: `docs/product/ORGANISER_SEAT_SLICE_1_CODEX_NEW_R2_REVIEW.md`. The absorbing-authority and
+  `removePlayer` corrections are closed. **One P1 remains**, on `codex-third/organiser-seat`.
+- **A singly accepted fixture cannot be handed back.** With one squad accepted and the other pending, the deletion
+  handover clears the organiser and the accepted side's response but leaves the pending side's `*_shares_lineup`
+  null — illegal once `organizer_user_id` is null, so `matches_squad_settings_shape` rejects it and **the whole
+  account deletion rolls back**. The account cannot be deleted, and the owner's "doing nothing returns it to the
+  first squad that accepted" is exactly the path that fails.
+- Define the pending side's sharing default during handover and keep a database regression for **each orientation**
+  (home accepted / away pending, and the mirror), or one table-driven regression covering both. **Do not weaken the
+  constraint.**
 <!-- /seat -->
 
 <!-- seat:claude-og -->
