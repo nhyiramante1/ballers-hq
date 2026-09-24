@@ -42,5 +42,8 @@ describe('squad result aggregates', () => {
     expect(squadResultRecord([doubleForfeit], 'away', now)).toEqual({
       wins: 0, draws: 0, losses: 1, disputesRaised: 0, unreportedAsHome: 0,
     });
+    expect(squadHeadToHead([doubleForfeit], 'home', opponent, now)).toMatchObject({
+      wins: 0, draws: 0, losses: 1,
+    });
   });
 });

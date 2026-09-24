@@ -59,6 +59,12 @@ describe("PublicMatchView", () => {
     expect(publicFinalResultCopy({ ...match, result: {
       status: "final", outcome: null, forfeitedSide: "both", homeScore: null, awayScore: null,
     } })).toBe("Both squads forfeited");
+    expect(publicFinalResultCopy({ ...match, result: {
+      status: "final", outcome: "away_win", forfeitedSide: "home", homeScore: null, awayScore: null,
+    } })).toBe("Riverside won by walkover");
+    expect(publicFinalResultCopy({ ...match, result: {
+      status: "final", outcome: "home_win", forfeitedSide: "away", homeScore: null, awayScore: null,
+    } })).toBe("Calvin FC won by walkover");
   });
 
   // CV-92. The custom scheme (`realballers://m/slug`) is what sandboxed in-app browsers
