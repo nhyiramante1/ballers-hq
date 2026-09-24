@@ -128,6 +128,9 @@ type OrganizerDeletionMatch = {
   awaySquadAcceptedAt: Date | null;
 };
 
+/** Ordinary squad invitations expose lineups by default until the pending side chooses otherwise. */
+const ORGANIZER_HANDOVER_PENDING_SHARES_LINEUP = true;
+
 /** Resolve an explicit choice, or the owner's first-accepting-squad fallback. */
 export function organizerDeletionHandoverSquad(
   match: OrganizerDeletionMatch,
@@ -518,12 +521,13 @@ async function deleteAccountOnce(
               homeMinPlayers: match.awayMinPlayers,
               awayMinPlayers: match.homeMinPlayers,
               homeSharesLineup: match.awaySharesLineup,
-              awaySharesLineup: match.homeSharesLineup,
+              awaySharesLineup: match.homeSharesLineup ?? ORGANIZER_HANDOVER_PENDING_SHARES_LINEUP,
               homeLineupSource: match.awayLineupSource,
               awayLineupSource: match.homeLineupSource,
             } : {
               homeSquadAcceptedAt: null,
               homeSquadDeclinedAt: null,
+              awaySharesLineup: match.awaySharesLineup ?? ORGANIZER_HANDOVER_PENDING_SHARES_LINEUP,
             }),
             ...(status === "draft" ? { status: "filling" as const } : {}),
             updatedAt: now,

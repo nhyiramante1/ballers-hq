@@ -122,3 +122,42 @@ board pending the owner's installed-Build-19 rollout decision.
 - `pnpm test:release`: exact collection parity at 257 files; 257/257 files and 2,844/2,844
   tests passed in 273.48 seconds.
 - `git diff --check`: clean.
+
+## Singly accepted handover P1 correction
+
+Codex New's scoped round-two review accepted the absorbing organiser boundary and `removePlayer`
+corrections, then demonstrated one remaining account-deletion failure. When exactly one squad had
+accepted, removing the organiser converted the fixture to the ordinary two-seat model while leaving
+the pending side's `shares_lineup` value null. The unchanged `matches_squad_settings_shape`
+constraint rejected that row and rolled back the whole account deletion.
+
+The handover now gives only the still-pending side the ordinary invitation default of sharing its
+lineup. The accepted side's explicit choice is preserved. When the accepted away side becomes home,
+the same default follows the pending former-home side through the orientation swap. No constraint,
+schema, contract, migration, or generated artifact changed.
+
+A table-driven real-database regression covers both partitions:
+
+- home accepted / away pending returns the fixture to the home controller;
+- away accepted / home pending swaps the accepted side home and returns it to the away controller.
+
+Both cases prove the organiser and explicit home response are cleared, the pending away response
+remains pending, the accepted side retains its minimum and sharing choice, the pending side receives
+the default, the fixture becomes `filling`, and the organiser's account row is actually deleted.
+This closes the false-green partition without weakening the database guard.
+
+### P1 correction evidence
+
+- Dedicated account-deletion database suite: 1 file / 23 tests passed.
+- Wider account-deletion and organiser parity set: 5 files / 38 tests passed.
+- `pnpm typecheck`: all four workspace projects passed.
+- `pnpm test:release`: exact collection parity; 257 files / 2,846 tests passed in 352.61 seconds.
+- `git diff --check`: clean.
+
+No feature-line or `main` merge, migration generation, production database action, deployment,
+preview, EAS publication, or release action was performed.
+
+Next owner: independent reviewer designated by Claude OG. Required reasoning: Sol High. Immediate
+next action: scoped re-review of the two singly accepted handover orientations and the unchanged
+settings constraint. Following-stage blocker: reviewer acceptance and merge-seat migration/
+integration are required before the organiser slice can enter the feature line.

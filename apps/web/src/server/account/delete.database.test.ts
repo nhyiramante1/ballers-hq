@@ -214,6 +214,51 @@ describe("account deletion against a real database", () => {
       });
     });
 
+    it.each([
+      {
+        label: "home accepted and away pending",
+        homeAcceptedAt: new Date("2026-08-16T10:00:00.000Z"),
+        awayAcceptedAt: null,
+        expectedSide: "home" as const,
+      },
+      {
+        label: "away accepted and home pending",
+        homeAcceptedAt: null,
+        awayAcceptedAt: new Date("2026-08-16T10:00:00.000Z"),
+        expectedSide: "away" as const,
+      },
+    ])("hands back a singly accepted fixture when $label", async ({
+      homeAcceptedAt,
+      awayAcceptedAt,
+      expectedSide,
+    }) => {
+      const world = await seedOrganizerFixture({ homeAcceptedAt, awayAcceptedAt });
+
+      const outcome = await deleteAccount(harness.db, { userId: world.organizer.id, now: NOW });
+
+      const acceptedHome = expectedSide === "home";
+      expect(outcome.transferred).toMatchObject([{
+        matchId: world.match.id,
+        newHostId: acceptedHome ? world.homeController.id : world.awayController.id,
+      }]);
+      const [stored] = await harness.db.select().from(matches).where(eq(matches.id, world.match.id));
+      expect(stored).toMatchObject({
+        organizerUserId: null,
+        hostId: acceptedHome ? world.homeController.id : world.awayController.id,
+        squadId: acceptedHome ? world.home.id : world.away.id,
+        awaySquadId: acceptedHome ? world.away.id : world.home.id,
+        status: "filling",
+        homeSquadAcceptedAt: null,
+        awaySquadAcceptedAt: null,
+        homeMinPlayers: 4,
+        awayMinPlayers: null,
+        homeSharesLineup: acceptedHome ? true : false,
+        awaySharesLineup: true,
+      });
+      expect(await harness.db.select().from(accounts)
+        .where(eq(accounts.userId, world.organizer.id))).toHaveLength(0);
+    });
+
     it("cancels when nobody accepted, and never invents a player host", async () => {
       const world = await seedOrganizerFixture({ homeAcceptedAt: null, awayAcceptedAt: null });
 
