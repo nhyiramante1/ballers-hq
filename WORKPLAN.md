@@ -50,30 +50,28 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 6. **Something wants High?** Do it at medium and say so in the doc's first paragraph. A High pass comes later.
 
 <!-- seat:codex-og -->
-### Codex OG — **two corrections, in this order. `Sol · high`.**
-- **1. The frozen build 19 legacy save — you found it, you fix it.** `codex-og/legacy-save-own-side`, base
-  `feature/matchday`. At the shipped source the squad-match editor builds assignments from the **viewer's own side
-  only** and calls legacy `saveLineup`. The current conflict check counts an omitted opposing player who holds a
-  stored assignment as a change, so a normal frozen-client save fails `lineup_conflict` the moment the opponent has
-  a lineup. **A payload carrying no opposing rows is an own-side save, not a claim that the opponent was cleared.**
-  A payload that *does* carry opposing rows must still match exactly. Server + mock, regressions for both chairs.
-  **Build 19 is the binary in review, so this ships before the owner releases it** and joins the batched update.
-- **2. Slice 2's remaining P1** (`docs/product/ORGANISER_RESULT_CODEX_NEW_R2_REVIEW.md`): a dual controller's chosen
-  side is lost because the dispute and withdrawal routes reload the detail with `sideSquadId: undefined` instead of
-  the submitted `actingSquadId`, so the response says no side is selected and the withdrawal is then refused. Make
-  the flow reachable, not just correct at the write.
-- Reviewer for both: Codex Third.
+### Codex OG — **hold; both submissions are with Codex New.**
+- **Done:** the frozen build 19 own-side save fix (`bf3a749`) and slice 2's side-context P1 (`05d3f7d`).
+- Nothing new is assigned. **Do not start the organiser screens or the mode switch** — the screens are Claude OG's
+  and the mode switch is with Codex Third.
+- If you want work while waiting, re-read your own forfeits branch against migration `0025` now that it exists:
+  `codex-og/forfeits` names a column the merge seat has not generated yet, and it rebases onto slice 2 once that
+  merges.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **correct the audit, then re-review slice 1's handover fix. `Sol · high`.**
-- **1. The audit's legacy-save conclusion models a request build 19 does not send** — see
-  `docs/product/BUILD_19_MATCHDAY_COMPAT_CODEX_OG_REVIEW.md`. Correct it against the frozen source rather than
-  against the current editor, and say which conclusions you verified by reading `f494894` itself. The audit is what
-  the release will be argued from; a wrong "safe" line is worse than a missing one.
-- **2. Then re-review `codex-third/organiser-seat` @ `de015c8`**, scoped to the handover fix: a singly accepted
-  fixture must hand back without violating `matches_squad_settings_shape`, with a regression per orientation, and
-  the constraint itself untouched.
+### Codex New — **two reviews, release-blocking one first. `Sol · high`, one round each.**
+- **Done:** audit corrected (build 19 sends an own-side save, reproduced from both chairs); slice 1 accepted and
+  merged with migration `0025`.
+- **1. `codex-og/legacy-save-own-side` @ `bf3a749`** — `docs/product/BUILD_19_LEGACY_SAVE_OWN_SIDE_EVIDENCE.md`.
+  Branch `codex-new/review-legacy-save`. **This one gates the owner's release**, because build 19 is the binary in
+  review. Check that a payload with no opposing rows is treated as an own-side save and not as a claim the opponent
+  was cleared; that a payload carrying opposing rows must still match exactly; that a bench on either side is
+  unaffected; and that both chairs are proven, since you reproduced the failure from both.
+- **2. Then `codex-og/organiser-result` @ `05d3f7d`** (`ready for review`), branch
+  `codex-new/review-organiser-result-r3`, scoped to the side-context correction: a dual controller's chosen side
+  survives the write response, the follow-up withdrawal is accepted, and an unmarked client still receives only the
+  legacy away-only projection.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
