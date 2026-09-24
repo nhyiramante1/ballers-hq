@@ -11,8 +11,11 @@ export async function GET(
     const { id: rawId } = await params;
     const id = parseId(rawId);
     const side = new URL(request.url).searchParams.get("sideSquadId");
+    const supportsTwoSidedResultDisputes = request.headers.has("X-Client-Build");
     const service = createMatchService();
-    return matchDetailSchema.parse(await (side === null ? service.get(id, userId) : service.get(id, userId, parseId(side))));
+    return matchDetailSchema.parse(await service.get(
+      id, userId, side === null ? undefined : parseId(side), supportsTwoSidedResultDisputes,
+    ));
   });
 }
 

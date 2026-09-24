@@ -73,6 +73,7 @@ import {
   pitchClashInput,
 } from "../contract";
 import { matchTitle } from "../match-title";
+import { canChallengeMatchResult, canReportMatchResult } from "../match-result-authority";
 import { containsObjectionableName, containsObjectionableText } from "../moderation/text";
 
 /**
@@ -379,6 +380,7 @@ function mockSquadMembers(state: MockState, squad: MockSquad): SquadMember[] {
 
 function cloneState(seed: MockState): MockState {
   return {
+    resultReportedBy: { ...(seed.resultReportedBy ?? {}) },
     lineupNotifications: copy(seed.lineupNotifications ?? []),
     lineupPreferences: copy(seed.lineupPreferences ?? []),
     currentUserId: seed.currentUserId,
@@ -432,7 +434,9 @@ function settingsRatingWindowIsOpen(match: MatchDetail, now: Date,
 const RESULT_WINDOW_MS = 72 * 60 * 60 * 1_000;
 
 function mockResult(match: MatchDetail, now: Date): MatchResult | null {
-  if (!match.awaySquad || match.opponentResponse?.status !== "accepted" || match.status === "cancelled") {
+  if (!match.awaySquad || match.opponentResponse?.status !== "accepted" ||
+      (match.organizerId != null && match.homeSquadResponse?.status !== "accepted") ||
+      match.status === "cancelled") {
     return null;
   }
   const reportClosesAt = new Date(
@@ -489,6 +493,8 @@ function recompute(
   ratings: readonly MockRating[] = [],
   /** Mirrors `matches.ratingsRevealedAt`, keyed by match id — see the reveal note below. */
   revealedAt: Readonly<Record<string, string>> = {},
+  /** Mirrors `matches.resultReportedBy`, keyed by match id. */
+  reportedBy: Readonly<Record<string, string>> = {},
 ): MatchDetail {
   if (match.awaySquad && match.status !== "cancelled" && match.status !== "draft") {
     const end = new Date(match.kickoffAt).getTime() + match.durationMin * 60_000;
@@ -547,6 +553,8 @@ function recompute(
     homeRole === "owner" || homeRole === "manager"
   );
   const controlsAway = !isOrganizer && (awayRole === "owner" || awayRole === "manager");
+  const organizerUserId = match.organizerId ?? null;
+  const resultAuthority = { organizerUserId, resultReportedBy: reportedBy[match.id] ?? null };
   const responseStatus = match.opponentResponse?.status ?? null;
   const homeResponseStatus = match.homeSquadResponse?.status ?? null;
   const bothAccepted = match.organizerId == null
@@ -556,6 +564,11 @@ function recompute(
     ? controlsHome || (responseStatus === "accepted" && controlsAway)
     : bothAccepted && (controlsHome || controlsAway);
   const result = mockResult(match, now);
+  const controlsDisputeOwner = result?.disputedBySide === "home"
+    ? controlsHome
+    : result?.disputedBySide === "away"
+      ? controlsAway
+      : false;
   const maySeeContestedResult = match.hostId === currentUserId ||
     Boolean(homeSquad?.archivedAt === null && homeSquad.suspendedAt == null &&
       homeSquad.memberIds.includes(currentUserId)) ||
@@ -654,18 +667,22 @@ function recompute(
         match.status !== "cancelled" && kickoff > now &&
         match.lockedAt === null && controlsHome,
       canReportResult:
-        controlsHome && responseStatus === "accepted" && match.status !== "cancelled" &&
+        canReportMatchResult(resultAuthority, currentUserId, { controlsHome }) &&
+        bothAccepted && match.status !== "cancelled" &&
         activeResultSides && result?.revision === 0 &&
         now >= new Date(new Date(match.kickoffAt).getTime() + match.durationMin * 60_000) &&
         now < new Date(new Date(match.kickoffAt).getTime() + match.durationMin * 60_000 + RESULT_WINDOW_MS),
       canCorrectResult:
-        controlsHome && responseStatus === "accepted" && match.status !== "cancelled" &&
+        canReportMatchResult(resultAuthority, currentUserId, { controlsHome }) &&
+        bothAccepted && match.status !== "cancelled" &&
         activeResultSides && (result?.revision ?? 0) > 0 && reportWindowOpen,
       canDisputeResult:
-        controlsAway && responseStatus === "accepted" && match.status !== "cancelled" &&
+        canChallengeMatchResult(resultAuthority, { controlsHome, controlsAway }) &&
+        bothAccepted && match.status !== "cancelled" &&
         activeResultSides && (result?.revision ?? 0) > 0 && result?.status === "pending" && challengeWindowOpen,
       canWithdrawResultDispute:
-        controlsAway && responseStatus === "accepted" && match.status !== "cancelled" &&
+        controlsDisputeOwner &&
+        bothAccepted && match.status !== "cancelled" &&
         activeResultSides && result?.status === "disputed" && challengeWindowOpen,
       canEditLineup: canManageRoster,
       isHost: match.hostId === currentUserId,
@@ -857,6 +874,8 @@ export function createMockApi(
       outcome: row.result?.outcome ?? null,
       challengeClosesAt: row.result?.challengeClosesAt ? new Date(row.result.challengeClosesAt) : null,
       disputedAt: row.result?.status === "disputed" ? new Date(row.result.reportedAt ?? row.kickoffAt) : null,
+      disputedBySquadId: row.result?.disputedBySide === "home" ? row.squad.id
+        : row.result?.disputedBySide === "away" ? row.awaySquad?.id ?? null : null,
     }));
   }
 
@@ -1185,7 +1204,8 @@ export function createMockApi(
           player.rsvp === "conditional" ? { ...player, rsvp: "in" as const } : player);
       }
     }
-    const result = recompute(match, state.players, state.squads, state.currentUserId, state.now, state.ratings, state.ratingsRevealedAt);
+    const result = recompute(match, state.players, state.squads, state.currentUserId, state.now,
+      state.ratings, state.ratingsRevealedAt, state.resultReportedBy);
     if (generateOnLock) return storeLineup(result, automaticLineup(result, true), true);
     if (
       result.lockedAt === null &&
@@ -1426,7 +1446,7 @@ export function createMockApi(
         }).map((match) =>
           summary(detailForCurrentViewer(recompute(
             match, state.players, state.squads, state.currentUserId, state.now, state.ratings,
-            state.ratingsRevealedAt,
+            state.ratingsRevealedAt, state.resultReportedBy,
           ))),
         ),
       );
@@ -1435,7 +1455,7 @@ export function createMockApi(
     async getMatch(matchId, sideSquadId) {
       return detailForCurrentViewer(recompute(
         findVisibleMatch(matchId), state.players, state.squads, state.currentUserId, state.now, state.ratings,
-        state.ratingsRevealedAt,
+        state.ratingsRevealedAt, state.resultReportedBy,
       ), sideSquadId);
     },
 
@@ -1455,13 +1475,14 @@ export function createMockApi(
       assertMatchSquadsAvailable(match);
       if (!visibleToCurrentUser(match)) throw new ApiClientError("not_found", "Match not found");
       return detailForCurrentViewer(recompute(match, state.players, state.squads, state.currentUserId,
-        state.now, state.ratings, state.ratingsRevealedAt), sideSquadId);
+        state.now, state.ratings, state.ratingsRevealedAt, state.resultReportedBy), sideSquadId);
     },
 
     async getPublicMatch(slug) {
       return copy(
         publicMatch(
-          recompute(findBySlug(slug), state.players, state.squads, state.currentUserId, state.now, state.ratings, state.ratingsRevealedAt),
+          recompute(findBySlug(slug), state.players, state.squads, state.currentUserId, state.now,
+            state.ratings, state.ratingsRevealedAt, state.resultReportedBy),
           state,
           state.currentUserId,
         ),
@@ -1925,7 +1946,9 @@ export function createMockApi(
       if (!parsed.success) throw new ApiClientError("validation_failed", "Choose an outcome or a valid 0-99 score");
       const resultInput = parsed.data;
       const match = findMatch(matchId);
-      if (!match.awaySquad || match.opponentResponse?.status !== "accepted" || match.status === "cancelled") {
+      if (!match.awaySquad || match.opponentResponse?.status !== "accepted" ||
+          (match.organizerId != null && match.homeSquadResponse?.status !== "accepted") ||
+          match.status === "cancelled") {
         throw new ApiClientError("validation_failed", "Only an accepted squad match can have a result");
       }
       const home = state.squads.find((squad) => squad.id === match.squad.id);
@@ -1941,8 +1964,12 @@ export function createMockApi(
       const role = home?.memberIds.includes(state.currentUserId)
         ? mockSquadRole(home, state.currentUserId)
         : undefined;
-      if (match.hostId !== state.currentUserId && role !== "owner" && role !== "manager") {
-        throw new ApiClientError("forbidden", "Only a home squad controller can report this result");
+      const controlsHome = match.hostId === state.currentUserId || role === "owner" || role === "manager";
+      const organizerUserId = match.organizerId ?? null;
+      if (!canReportMatchResult({ organizerUserId }, state.currentUserId, { controlsHome })) {
+        throw new ApiClientError("forbidden", organizerUserId === null
+          ? "Only a home squad controller can report this result"
+          : "Only the match organiser can report this result");
       }
       const endsAt = new Date(new Date(match.kickoffAt).getTime() + match.durationMin * 60_000);
       const reportClosesAt = new Date(endsAt.getTime() + RESULT_WINDOW_MS);
@@ -1966,7 +1993,9 @@ export function createMockApi(
         awayScore,
         reportedAt: state.now.toISOString(),
         challengeClosesAt: new Date(state.now.getTime() + RESULT_WINDOW_MS).toISOString(),
+        disputedBySide: match.result?.status === "disputed" ? match.result.disputedBySide : null,
       };
+      (state.resultReportedBy ??= {})[match.id] = state.currentUserId;
       return copy(updated(match));
     },
 
@@ -1974,7 +2003,9 @@ export function createMockApi(
       const parsed = reviseMatchResultInput.safeParse(input);
       if (!parsed.success) throw new ApiClientError("validation_failed", "Refresh the result and try again");
       const match = findMatch(matchId);
-      if (!match.awaySquad || match.opponentResponse?.status !== "accepted" || match.status === "cancelled") {
+      if (!match.awaySquad || match.opponentResponse?.status !== "accepted" ||
+          (match.organizerId != null && match.homeSquadResponse?.status !== "accepted") ||
+          match.status === "cancelled") {
         throw new ApiClientError("validation_failed", "Only an accepted squad match can have a disputed result");
       }
       const home = state.squads.find((squad) => squad.id === match.squad.id);
@@ -1987,11 +2018,23 @@ export function createMockApi(
       if (!result || result.revision !== parsed.data.expectedRevision) {
         throw new ApiClientError("lineup_conflict", "The match result changed. Refresh before disputing it.");
       }
-      const role = away.memberIds.includes(state.currentUserId)
+      const homeRole = home.memberIds.includes(state.currentUserId)
+        ? mockSquadRole(home, state.currentUserId)
+        : undefined;
+      const awayRole = away.memberIds.includes(state.currentUserId)
         ? mockSquadRole(away, state.currentUserId)
         : undefined;
-      if (role !== "owner" && role !== "manager") {
-        throw new ApiClientError("forbidden", "Only an away squad controller can dispute this result");
+      const organizerUserId = match.organizerId ?? null;
+      const controlsHome = homeRole === "owner" || homeRole === "manager";
+      const controlsAway = awayRole === "owner" || awayRole === "manager";
+      if (!canChallengeMatchResult({
+        organizerUserId,
+        resultReportedBy: state.resultReportedBy?.[match.id] ?? null,
+      }, {
+        controlsHome,
+        controlsAway,
+      })) {
+        throw new ApiClientError("forbidden", "Only an eligible squad controller can dispute this result");
       }
       if (result.revision === 0 || result.challengeClosesAt === null || state.now >= new Date(result.challengeClosesAt)) {
         throw new ApiClientError("validation_failed", "The result challenge window has closed");
@@ -1999,7 +2042,21 @@ export function createMockApi(
       if (result.status === "disputed") {
         throw new ApiClientError("validation_failed", "This result is already disputed");
       }
-      match.result = { ...result, status: "disputed", revision: result.revision + 1 };
+      const eligible = [
+        ...(controlsHome ? [{ id: home.id, side: "home" as const }] : []),
+        ...(controlsAway ? [{ id: away.id, side: "away" as const }] : []),
+      ].filter(candidate => organizerUserId !== null || candidate.side === "away");
+      const represented = parsed.data.actingSquadId === undefined
+        ? eligible.length === 1 ? eligible[0] : undefined
+        : eligible.find(candidate => candidate.id === parsed.data.actingSquadId);
+      if (!represented) {
+        if (parsed.data.actingSquadId === undefined && eligible.length > 1) {
+          throw new ApiClientError("validation_failed", "Choose which squad is raising this dispute");
+        }
+        throw new ApiClientError("forbidden", "You do not control the selected squad");
+      }
+      match.result = { ...result, status: "disputed", revision: result.revision + 1,
+        disputedBySide: represented.side };
       return copy(updated(match));
     },
 
@@ -2007,7 +2064,9 @@ export function createMockApi(
       const parsed = reviseMatchResultInput.safeParse(input);
       if (!parsed.success) throw new ApiClientError("validation_failed", "Refresh the result and try again");
       const match = findMatch(matchId);
-      if (!match.awaySquad || match.opponentResponse?.status !== "accepted" || match.status === "cancelled") {
+      if (!match.awaySquad || match.opponentResponse?.status !== "accepted" ||
+          (match.organizerId != null && match.homeSquadResponse?.status !== "accepted") ||
+          match.status === "cancelled") {
         throw new ApiClientError("validation_failed", "Only an accepted squad match can have a disputed result");
       }
       const home = state.squads.find((squad) => squad.id === match.squad.id);
@@ -2020,11 +2079,23 @@ export function createMockApi(
       if (!result || result.revision !== parsed.data.expectedRevision) {
         throw new ApiClientError("lineup_conflict", "The match result changed. Refresh before withdrawing the dispute.");
       }
-      const role = away.memberIds.includes(state.currentUserId)
+      const homeRole = home.memberIds.includes(state.currentUserId)
+        ? mockSquadRole(home, state.currentUserId)
+        : undefined;
+      const awayRole = away.memberIds.includes(state.currentUserId)
         ? mockSquadRole(away, state.currentUserId)
         : undefined;
-      if (role !== "owner" && role !== "manager") {
-        throw new ApiClientError("forbidden", "Only an away squad controller can withdraw this dispute");
+      const organizerUserId = match.organizerId ?? null;
+      const controlsHome = homeRole === "owner" || homeRole === "manager";
+      const controlsAway = awayRole === "owner" || awayRole === "manager";
+      if (!canChallengeMatchResult({
+        organizerUserId,
+        resultReportedBy: state.resultReportedBy?.[match.id] ?? null,
+      }, {
+        controlsHome,
+        controlsAway,
+      })) {
+        throw new ApiClientError("forbidden", "Only an eligible squad controller can withdraw this dispute");
       }
       if (result.status !== "disputed") {
         throw new ApiClientError("validation_failed", "This result is not disputed");
@@ -2032,7 +2103,24 @@ export function createMockApi(
       if (result.challengeClosesAt === null || state.now >= new Date(result.challengeClosesAt)) {
         throw new ApiClientError("validation_failed", "The result challenge window has closed");
       }
-      match.result = { ...result, status: "pending", revision: result.revision + 1 };
+      const eligible = [
+        ...(controlsHome ? [{ id: home.id, side: "home" as const }] : []),
+        ...(controlsAway ? [{ id: away.id, side: "away" as const }] : []),
+      ].filter(candidate => organizerUserId !== null || candidate.side === "away");
+      const represented = parsed.data.actingSquadId === undefined
+        ? eligible.length === 1 ? eligible[0] : undefined
+        : eligible.find(candidate => candidate.id === parsed.data.actingSquadId);
+      if (!represented) {
+        if (parsed.data.actingSquadId === undefined && eligible.length > 1) {
+          throw new ApiClientError("validation_failed", "Choose which squad is withdrawing this dispute");
+        }
+        throw new ApiClientError("forbidden", "You do not control the selected squad");
+      }
+      if (represented.side !== result.disputedBySide) {
+        throw new ApiClientError("forbidden", "Only the squad that raised this dispute can withdraw it");
+      }
+      match.result = { ...result, status: "pending", revision: result.revision + 1,
+        disputedBySide: null };
       return copy(updated(match));
     },
 
@@ -2265,7 +2353,7 @@ export function createMockApi(
         account.lineupViewRevision = (account.lineupViewRevision ?? 0) + 1;
       }
       return detailForCurrentViewer(recompute(match, state.players, state.squads, state.currentUserId,
-        state.now, state.ratings, state.ratingsRevealedAt), input.sideSquadId);
+        state.now, state.ratings, state.ratingsRevealedAt, state.resultReportedBy), input.sideSquadId);
     },
     async saveSideLineup(matchId, input) {
       return writeSideLineup(matchId, input, false);
@@ -2288,7 +2376,7 @@ export function createMockApi(
         match.squadMatchSettings.revision++;
       }
       return detailForCurrentViewer(recompute(match, state.players, state.squads, state.currentUserId,
-        state.now, state.ratings, state.ratingsRevealedAt), input.sideSquadId);
+        state.now, state.ratings, state.ratingsRevealedAt, state.resultReportedBy), input.sideSquadId);
     },
 
     async cancelMatch(matchId, input = {}) {

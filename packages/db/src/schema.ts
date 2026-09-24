@@ -411,8 +411,12 @@ export const matches = pgTable(
     resultHomeScore: integer("result_home_score"),
     resultAwayScore: integer("result_away_score"),
     resultReportedAt: timestamp("result_reported_at", { withTimezone: true }),
+    /** Actor who filed the current result; nullable only for pre-column legacy reports. */
+    resultReportedBy: uuid("result_reported_by").references(() => users.id),
     resultChallengeClosesAt: timestamp("result_challenge_closes_at", { withTimezone: true }),
     resultDisputedAt: timestamp("result_disputed_at", { withTimezone: true }),
+    /** The squad that owns the active dispute; a timestamp alone cannot authorize withdrawal. */
+    resultDisputedBySquadId: uuid("result_disputed_by_squad_id").references(() => squads.id),
     resultRevision: integer("result_revision").notNull().default(0),
     hostId: uuid("host_id")
       .notNull()
@@ -485,6 +489,11 @@ export const matches = pgTable(
     check("matches_home_lineup_source_valid", sql`${t.homeLineupSource} is null or ${t.homeLineupSource} in ('generated', 'manual')`),
     check("matches_away_lineup_source_valid", sql`${t.awayLineupSource} is null or ${t.awayLineupSource} in ('generated', 'manual')`),
     check("matches_result_revision_valid", sql`${t.resultRevision} >= 0`),
+    check("matches_result_dispute_owner_complete", sql`
+      (${t.resultDisputedAt} is null and ${t.resultDisputedBySquadId} is null) or
+      (${t.resultDisputedAt} is not null and ${t.resultDisputedBySquadId} is not null and
+       (${t.resultDisputedBySquadId} = ${t.squadId} or ${t.resultDisputedBySquadId} = ${t.awaySquadId}))
+    `),
     check("matches_result_outcome_valid", sql`${t.resultOutcome} is null or ${t.resultOutcome} in ('home_win', 'draw', 'away_win')`),
     check("matches_result_core_complete", sql`
       (${t.resultRevision} = 0 and ${t.resultOutcome} is null and ${t.resultReportedAt} is null and

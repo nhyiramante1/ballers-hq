@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createFixtureState } from "@campus-ball/shared/mock";
 
 const mocks = vi.hoisted(() => ({ auth: vi.fn(), withdraw: vi.fn(), get: vi.fn() }));
@@ -11,19 +11,27 @@ import { POST } from "./route";
 
 const actorId = "10000000-0000-4000-8000-000000000001";
 const matchId = "20000000-0000-4000-8000-000000000001";
+const actingSquadIds = [
+  "30000000-0000-4000-8000-000000000001",
+  "30000000-0000-4000-8000-000000000002",
+] as const;
 const detail = createFixtureState().matches[0];
 if (!detail) throw new Error("Missing match fixture");
 
 describe("result dispute withdrawal route", () => {
-  it("authenticates, validates, writes, and returns the refreshed projection", async () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
     mocks.auth.mockResolvedValue(actorId);
     mocks.get.mockResolvedValue(detail);
-    const input = { expectedRevision: 3 };
+  });
+
+  it.each(actingSquadIds)("preserves selected side %s through the withdrawal response", async actingSquadId => {
+    const input = { expectedRevision: 3, actingSquadId };
     const response = await POST(new Request("https://local.test/api/result/dispute/withdraw", {
-      method: "POST", body: JSON.stringify(input),
+      method: "POST", body: JSON.stringify(input), headers: { "X-Client-Build": "19" },
     }), { params: Promise.resolve({ id: matchId }) });
     expect(response.status).toBe(200);
     expect(mocks.withdraw).toHaveBeenCalledWith({ kind: "db" }, { matchId, actorId, input });
-    expect(mocks.get).toHaveBeenCalledWith(matchId, actorId);
+    expect(mocks.get).toHaveBeenCalledWith(matchId, actorId, actingSquadId, true);
   });
 });

@@ -68,6 +68,7 @@ import {
 import { bestEffortApnsSender } from "../push/runtime";
 import { loadMatchForUpdate, recordEvent, type DbLike } from "./repository";
 import { RESULT_WINDOW_MS } from "./result";
+import { canChallengeMatchResult, canReportMatchResult } from "@campus-ball/shared/match-result-authority";
 import { loadSquadMatchAuthority } from "./authority";
 import { activeMembershipSquadIds, controlsRosterSide } from "./squad-side";
 import { applyStatusTransition } from "./transition";
@@ -92,6 +93,7 @@ export function projectMatchResult(
   now: Date,
 ): MatchResult | null {
   if (match.awaySquadId === null || match.awaySquadAcceptedAt === null ||
+      (match.organizerUserId !== null && match.homeSquadAcceptedAt === null) ||
       match.awaySquadDeclinedAt !== null || match.cancelledAt !== null) return null;
   const endsAt = new Date(match.kickoffAt.getTime() + match.durationMin * 60_000);
   const reportClosesAt = new Date(endsAt.getTime() + RESULT_WINDOW_MS);
@@ -113,14 +115,18 @@ export function projectMatchResult(
     challengeClosesAt: match.resultChallengeClosesAt?.toISOString() ?? null,
     disputeWindowOpen: status === "disputed" && match.resultChallengeClosesAt !== null &&
       now < match.resultChallengeClosesAt,
+    disputedBySide: match.resultDisputedBySquadId === null ? null
+      : match.resultDisputedBySquadId === match.squadId ? "home" : "away",
   };
 }
 
 export type MatchService = {
-  list(userId: string): Promise<MatchSummary[]>;
-  get(matchId: string, userId: string, sideSquadId?: string): Promise<MatchDetail>;
+  list(userId: string, supportsTwoSidedResultDisputes?: boolean): Promise<MatchSummary[]>;
+  get(matchId: string, userId: string, sideSquadId?: string,
+    supportsTwoSidedResultDisputes?: boolean): Promise<MatchDetail>;
   /** CB-32: the same match, addressed by the slug a shared link carries. */
-  getBySlug(slug: string, userId: string, sideSquadId?: string): Promise<MatchDetail>;
+  getBySlug(slug: string, userId: string, sideSquadId?: string,
+    supportsTwoSidedResultDisputes?: boolean): Promise<MatchDetail>;
   create(input: CreateMatchInput, userId: string): Promise<MatchDetail>;
   updateDetails(matchId: string, input: UpdateMatchDetailsInput, userId: string): Promise<MatchDetail>;
   createSquadMatch(input: CreateSquadMatchInput, userId: string): Promise<MatchDetail>;
@@ -393,7 +399,8 @@ async function loadDetail(
   db: Db,
   matchId: string,
   userId: string,
-  options: { now?: Date; allowUnavailableAwaySquad?: boolean; sideSquadId?: string } = {},
+  options: { now?: Date; allowUnavailableAwaySquad?: boolean; sideSquadId?: string;
+    supportsTwoSidedResultDisputes?: boolean } = {},
 ): Promise<MatchDetail> {
   const now = options.now ?? new Date();
   const [base] = await db
@@ -437,9 +444,20 @@ async function loadDetail(
       : base.match.homeSquadDeclinedAt !== null
         ? "declined" as const
         : "pending" as const;
+  const resultSidesAccepted = base.match.awaySquadAcceptedAt !== null &&
+    (base.match.organizerUserId === null || base.match.homeSquadAcceptedAt !== null);
   const [awaySquad] = base.match.awaySquadId === null
     ? []
     : await db.select().from(squads).where(eq(squads.id, base.match.awaySquadId));
+  const challengeAuthority = base.match.organizerUserId !== null &&
+      options.supportsTwoSidedResultDisputes === false
+    ? { controlsHome: false, controlsAway: authority.controlsAway }
+    : authority;
+  const controlsDisputeOwner = base.match.resultDisputedBySquadId === base.match.squadId
+    ? challengeAuthority.controlsHome
+    : base.match.resultDisputedBySquadId === base.match.awaySquadId
+      ? challengeAuthority.controlsAway
+      : false;
   const awaySquadUnavailable = base.match.awaySquadId !== null &&
     (!awaySquad || awaySquad.suspendedAt !== null);
   const unconfirmedHomeGame = base.match.awaySquadAcceptedAt === null && now >= base.match.kickoffAt;
@@ -658,7 +676,7 @@ async function loadDetail(
       eq(lineupPreferences.squadId, context.viewerSquadId),
     ));
   const canonicalResult = projectMatchResult(base.match, now);
-  const maySeeContestedResult = authority.controlsHome || authority.controlsAway ||
+  const maySeeContestedResult = authority.isOrganizer || authority.controlsHome || authority.controlsAway ||
     participantSquadIds.includes(base.match.squadId) ||
     (base.match.awaySquadId !== null && participantSquadIds.includes(base.match.awaySquadId));
   const result = canonicalResult?.status === "final" || maySeeContestedResult ? canonicalResult : null;
@@ -766,22 +784,29 @@ async function loadDetail(
       canRespondForAwaySquad: authority.canRespondForAwaySquad,
       canConvertToInSquad: authority.canConvertToInSquad,
       canReportResult:
-        authority.controlsHome && base.match.resultRevision === 0 &&
-        base.match.awaySquadAcceptedAt !== null && base.match.cancelledAt === null &&
+        canReportMatchResult({
+          organizerUserId: base.match.organizerUserId,
+        }, userId, authority) && base.match.resultRevision === 0 &&
+        resultSidesAccepted && base.match.cancelledAt === null &&
         activeResultSides &&
         now >= new Date(base.match.kickoffAt.getTime() + base.match.durationMin * 60_000) &&
         now < new Date(base.match.kickoffAt.getTime() + base.match.durationMin * 60_000 + RESULT_WINDOW_MS),
       canCorrectResult:
-        authority.controlsHome && base.match.resultRevision > 0 &&
-        base.match.awaySquadAcceptedAt !== null && base.match.cancelledAt === null &&
+        canReportMatchResult({
+          organizerUserId: base.match.organizerUserId,
+        }, userId, authority) && base.match.resultRevision > 0 &&
+        resultSidesAccepted && base.match.cancelledAt === null &&
         activeResultSides && reportWindowOpen,
       canDisputeResult:
-        authority.controlsAway && base.match.resultRevision > 0 &&
-        base.match.awaySquadAcceptedAt !== null && base.match.cancelledAt === null &&
+        canChallengeMatchResult({
+          organizerUserId: base.match.organizerUserId,
+          resultReportedBy: base.match.resultReportedBy,
+        }, challengeAuthority) && base.match.resultRevision > 0 &&
+        resultSidesAccepted && base.match.cancelledAt === null &&
         activeResultSides && base.match.resultDisputedAt === null && challengeWindowOpen,
       canWithdrawResultDispute:
-        authority.controlsAway && base.match.resultRevision > 0 &&
-        base.match.awaySquadAcceptedAt !== null && base.match.cancelledAt === null &&
+        controlsDisputeOwner && base.match.resultRevision > 0 &&
+        resultSidesAccepted && base.match.cancelledAt === null &&
         activeResultSides && base.match.resultDisputedAt !== null && challengeWindowOpen,
       canEditLineup: authority.canManageRoster,
       rsvp: viewerPlayer?.rsvp ?? null,
@@ -1114,7 +1139,7 @@ async function convertSquadMatchToOrdinary(
 
 export function createMatchService(db: Db = getDb()): MatchService {
   return {
-    async list(userId) {
+    async list(userId, supportsTwoSidedResultDisputes = false) {
       const rows = await db
         .select({ id: matches.id, hostId: matches.hostId })
         .from(matches)
@@ -1147,11 +1172,12 @@ export function createMatchService(db: Db = getDb()): MatchService {
       return Promise.all([...hostedDrafts, ...visibleRows]
         .map(async (row) => summary(await loadDetail(db, row.id, userId, {
           allowUnavailableAwaySquad: true,
+          supportsTwoSidedResultDisputes,
         }))));
     },
 
-    get(matchId, userId, sideSquadId) {
-      return loadDetail(db, matchId, userId, { sideSquadId });
+    get(matchId, userId, sideSquadId, supportsTwoSidedResultDisputes = false) {
+      return loadDetail(db, matchId, userId, { sideSquadId, supportsTwoSidedResultDisputes });
     },
 
     /**
@@ -1165,13 +1191,13 @@ export function createMatchService(db: Db = getDb()): MatchService {
      * somebody a match exists but is not theirs to see is information the public poster is
      * built to withhold.
      */
-    async getBySlug(slug, userId, sideSquadId) {
+    async getBySlug(slug, userId, sideSquadId, supportsTwoSidedResultDisputes = false) {
       const [match] = await db
         .select({ id: matches.id })
         .from(matches)
         .where(eq(matches.slug, slug));
       if (!match) throw new ApiError("not_found", "Match not found");
-      return loadDetail(db, match.id, userId, { sideSquadId });
+      return loadDetail(db, match.id, userId, { sideSquadId, supportsTwoSidedResultDisputes });
     },
 
     async create(input, userId) {

@@ -33,8 +33,9 @@ describe("CV-187 first result report", () => {
       { id: crypto.randomUUID(), name: "Home owner", email: `${crypto.randomUUID()}@example.com` },
       { id: crypto.randomUUID(), name: "Away owner", email: `${crypto.randomUUID()}@example.com` },
       { id: crypto.randomUUID(), name: "Member", email: `${crypto.randomUUID()}@example.com` },
+      { id: crypto.randomUUID(), name: "Organiser", email: `${crypto.randomUUID()}@example.com` },
     ]).returning();
-    const [host, homeOwner, awayOwner, member] = people;
+    const [host, homeOwner, awayOwner, member, organizer] = people;
     const [venue] = await harness.db.insert(venues).values({ name: "Result pitch", area: "Test", lat: 1, lng: 1 }).returning();
     const [home, away] = await harness.db.insert(squads).values([
       { name: "Home", normalizedHandle: `home-${crypto.randomUUID()}`, createdBy: host!.id },
@@ -50,8 +51,111 @@ describe("CV-187 first result report", () => {
       awaySquadAcceptedAt: new Date("2026-09-09T10:00:00Z"), hostId: host!.id, venueId: venue!.id,
       kickoffAt: kickoff, durationMin: 90, minPlayers: 4, status: "locked",
     }).returning();
-    return { match: match!, host: host!, homeOwner: homeOwner!, awayOwner: awayOwner!, member: member! };
+    return { match: match!, host: host!, homeOwner: homeOwner!, awayOwner: awayOwner!,
+      member: member!, organizer: organizer! };
   }
+
+  async function makeOrganizerMatch(f: Awaited<ReturnType<typeof seed>>) {
+    await harness.db.update(matches).set({
+      organizerUserId: f.organizer.id,
+      hostId: f.organizer.id,
+      homeSquadAcceptedAt: new Date("2026-09-09T09:00:00Z"),
+    }).where(eq(matches.id, f.match.id));
+  }
+
+  it("gives report and correction exclusively to the non-player organiser and stores the reporter", async () => {
+    const f = await seed();
+    await makeOrganizerMatch(f);
+    const now = new Date(end.getTime() + 1_000);
+
+    expect(await harness.db.select().from(matchPlayers).where(and(
+      eq(matchPlayers.matchId, f.match.id), eq(matchPlayers.userId, f.organizer.id),
+    ))).toHaveLength(0);
+    for (const actorId of [f.homeOwner.id, f.awayOwner.id]) {
+      await expect(reportMatchResult(harness.db, { matchId: f.match.id, actorId, now,
+        input: { kind: "outcome", expectedRevision: 0, outcome: "draw" } }, null))
+        .rejects.toMatchObject({ code: "forbidden" });
+    }
+
+    await expect(reportMatchResult(harness.db, { matchId: f.match.id, actorId: f.organizer.id, now,
+      input: { kind: "outcome", expectedRevision: 0, outcome: "draw" } }, null))
+      .resolves.toEqual({ revision: 1 });
+    await expect(reportMatchResult(harness.db, { matchId: f.match.id, actorId: f.organizer.id,
+      now: new Date(now.getTime() + 1_000),
+      input: { kind: "score", expectedRevision: 1, homeScore: 2, awayScore: 1 } }, null))
+      .resolves.toEqual({ revision: 2 });
+
+    const [row] = await harness.db.select().from(matches).where(eq(matches.id, f.match.id));
+    expect(row).toMatchObject({ resultReportedBy: f.organizer.id, resultRevision: 2,
+      resultOutcome: "home_win" });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(now.getTime() + 1_000);
+    const detail = await createMatchService(harness.db).get(f.match.id, f.organizer.id);
+    expect(detail.viewer).toMatchObject({ isOrganizer: true, canCorrectResult: true,
+      canDisputeResult: false });
+  });
+
+  it.each(["homeOwner", "awayOwner"] as const)(
+    "lets the %s challenge an organiser-filed result",
+    async chair => {
+      const f = await seed();
+      await makeOrganizerMatch(f);
+      const now = new Date(end.getTime() + 1_000);
+      await reportMatchResult(harness.db, { matchId: f.match.id, actorId: f.organizer.id, now,
+        input: { kind: "outcome", expectedRevision: 0, outcome: "draw" } }, null);
+
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(now.getTime() + 1_000);
+      const detail = await createMatchService(harness.db).get(f.match.id, f[chair].id, undefined, true);
+      expect(detail.viewer.canDisputeResult).toBe(true);
+      const legacyDetail = await createMatchService(harness.db).get(
+        f.match.id, f[chair].id, undefined, false,
+      );
+      expect(legacyDetail.viewer.canDisputeResult).toBe(chair === "awayOwner");
+      await expect(disputeMatchResult(harness.db, { matchId: f.match.id, actorId: f[chair].id,
+        now: new Date(now.getTime() + 1_000), input: { expectedRevision: 1 } }, null))
+        .resolves.toEqual({ revision: 2 });
+      const [stored] = await harness.db.select().from(matches).where(eq(matches.id, f.match.id));
+      expect(stored?.resultDisputedBySquadId).toBe(
+        chair === "homeOwner" ? f.match.squadId : f.match.awaySquadId,
+      );
+      expect((await createMatchService(harness.db).get(f.match.id, f[chair].id, undefined, true)).result)
+        .toMatchObject({ disputedBySide: chair === "homeOwner" ? "home" : "away" });
+      const [audit] = await harness.db.select().from(events).where(and(
+        eq(events.matchId, f.match.id), eq(events.kind, "match.result_disputed"),
+      ));
+      expect(audit).toMatchObject({ userId: f[chair].id,
+        payload: { representedSide: chair === "homeOwner" ? "home" : "away" } });
+    },
+  );
+
+  it("requires a dual-squad controller to name the side and only lets that side withdraw", async () => {
+    const f = await seed();
+    await makeOrganizerMatch(f);
+    if (!f.match.awaySquadId) throw new Error("Missing away squad");
+    await harness.db.insert(squadMembers).values({
+      squadId: f.match.awaySquadId, userId: f.homeOwner.id, role: "manager",
+    });
+    const now = new Date(end.getTime() + 1_000);
+    await reportMatchResult(harness.db, { matchId: f.match.id, actorId: f.organizer.id, now,
+      input: { kind: "outcome", expectedRevision: 0, outcome: "draw" } }, null);
+
+    await expect(disputeMatchResult(harness.db, { matchId: f.match.id, actorId: f.homeOwner.id,
+      now: new Date(now.getTime() + 1), input: { expectedRevision: 1 } }, null))
+      .rejects.toMatchObject({ code: "validation_failed" });
+    await disputeMatchResult(harness.db, { matchId: f.match.id, actorId: f.homeOwner.id,
+      now: new Date(now.getTime() + 2),
+      input: { expectedRevision: 1, actingSquadId: f.match.squadId } }, null);
+
+    await expect(withdrawMatchResultDispute(harness.db, {
+      matchId: f.match.id, actorId: f.homeOwner.id, now: new Date(now.getTime() + 3),
+      input: { expectedRevision: 2, actingSquadId: f.match.awaySquadId },
+    }, null)).rejects.toMatchObject({ code: "forbidden" });
+    await expect(withdrawMatchResultDispute(harness.db, {
+      matchId: f.match.id, actorId: f.homeOwner.id, now: new Date(now.getTime() + 4),
+      input: { expectedRevision: 2, actingSquadId: f.match.squadId },
+    }, null)).resolves.toEqual({ revision: 3 });
+  });
 
   it.each([[3, 2, "home_win"], [2, 2, "draw"], [1, 2, "away_win"]] as const)(
     "derives %s-%s as %s and commits one revision plus one audit event",

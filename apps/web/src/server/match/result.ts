@@ -15,6 +15,11 @@ import {
 } from "../push/match-events";
 import { bestEffortApnsSender } from "../push/runtime";
 import type { ApnsSender } from "../push/apns";
+import {
+  canChallengeMatchResult,
+  canReportMatchResult,
+  type ResultAuthoritySubject,
+} from "@campus-ball/shared/match-result-authority";
 
 export const RESULT_WINDOW_MS = 72 * 60 * 60 * 1_000;
 
@@ -26,9 +31,18 @@ export function outcomeFromScore(homeScore: number, awayScore: number): MatchRes
 
 type LockedMatch = typeof matches.$inferSelect;
 
+function resultAuthoritySubject(match: LockedMatch): ResultAuthoritySubject {
+  return {
+    organizerUserId: match.organizerUserId,
+    resultReportedBy: match.resultReportedBy,
+  };
+}
+
 function assertAcceptedSquadMatch(match: LockedMatch): asserts match is LockedMatch & { awaySquadId: string } {
   if (match.awaySquadId === null || match.awaySquadAcceptedAt === null ||
-      match.awaySquadDeclinedAt !== null || match.cancelledAt !== null) {
+      match.awaySquadDeclinedAt !== null || match.cancelledAt !== null ||
+      (match.organizerUserId !== null &&
+        (match.homeSquadAcceptedAt === null || match.homeSquadDeclinedAt !== null))) {
     throw new ApiError("validation_failed", "Only an accepted squad match can have a result");
   }
 }
@@ -54,14 +68,54 @@ async function homeResultRecipients(tx: DbLike, match: LockedMatch, actorId: str
     .filter(userId => userId !== actorId);
 }
 
-function resultPayload(match: LockedMatch, revision: number) {
+async function resultOwnerRecipients(tx: DbLike, match: LockedMatch, actorId: string): Promise<string[]> {
+  const subject = resultAuthoritySubject(match);
+  if (subject.organizerUserId !== null && subject.resultReportedBy === subject.organizerUserId) {
+    return subject.organizerUserId === actorId ? [] : [subject.organizerUserId];
+  }
+  return homeResultRecipients(tx, match, actorId);
+}
+
+function resultPayload(match: LockedMatch, revision: number, representedSide: "home" | "away") {
   return {
     revision,
     outcome: match.resultOutcome,
     homeScore: match.resultHomeScore,
     awayScore: match.resultAwayScore,
-    representedSide: "away" as const,
+    representedSide,
   };
+}
+
+function representedSquadId(
+  match: LockedMatch & { awaySquadId: string },
+  authority: { controlsHome: boolean; controlsAway: boolean },
+  requestedSquadId?: string,
+): string {
+  const eligible = [
+    ...(authority.controlsHome ? [match.squadId] : []),
+    ...(authority.controlsAway ? [match.awaySquadId] : []),
+  ];
+  if (match.organizerUserId === null) {
+    const awayOnly = eligible.filter(id => id === match.awaySquadId);
+    if (awayOnly.length === 0) throw new ApiError("forbidden", "Only an eligible squad controller can dispute this result");
+    if (requestedSquadId !== undefined && requestedSquadId !== match.awaySquadId) {
+      throw new ApiError("forbidden", "Only the away squad can dispute this result");
+    }
+    return match.awaySquadId;
+  }
+  if (requestedSquadId !== undefined) {
+    if (!eligible.includes(requestedSquadId)) {
+      throw new ApiError("forbidden", "You do not control the selected squad");
+    }
+    return requestedSquadId;
+  }
+  if (eligible.length === 0) throw new ApiError("forbidden", "Only an eligible squad controller can dispute this result");
+  if (eligible.length > 1) throw new ApiError("validation_failed", "Choose which squad is raising this dispute");
+  return eligible[0]!;
+}
+
+function representedSide(match: LockedMatch, squadId: string): "home" | "away" {
+  return squadId === match.squadId ? "home" : "away";
 }
 
 export async function reportMatchResult(db: Db, args: {
@@ -93,8 +147,11 @@ export async function reportMatchResult(db: Db, args: {
     }
 
     const authority = await loadSquadMatchAuthority(tx, match, args.actorId, now);
-    if (!authority.controlsHome) {
-      throw new ApiError("forbidden", "Only a home squad controller can report this result");
+    const resultAuthority = resultAuthoritySubject(match);
+    if (!canReportMatchResult(resultAuthority, args.actorId, authority)) {
+      throw new ApiError("forbidden", resultAuthority.organizerUserId === null
+        ? "Only a home squad controller can report this result"
+        : "Only the match organiser can report this result");
     }
 
     const homeScore = args.input.kind === "score" ? args.input.homeScore : null;
@@ -111,8 +168,9 @@ export async function reportMatchResult(db: Db, args: {
       resultHomeScore: homeScore,
       resultAwayScore: awayScore,
       resultReportedAt: now,
+      resultReportedBy: args.actorId,
       resultChallengeClosesAt: challengeClosesAt,
-      // Deliberately preserve resultDisputedAt: correcting cannot erase the away side's challenge.
+      // Correcting cannot erase either the challenge or the squad that owns it.
       resultRevision: revision,
       updatedAt: now,
     }).where(eq(matches.id, match.id));
@@ -120,10 +178,20 @@ export async function reportMatchResult(db: Db, args: {
       kind: corrected ? "match.result_corrected" : "match.result_reported",
       matchId: match.id,
       userId: args.actorId,
-      payload: { revision, outcome, homeScore, awayScore, representedSide: "home" },
+      payload: {
+        revision,
+        outcome,
+        homeScore,
+        awayScore,
+        representedSide: resultAuthority.organizerUserId === null ? "home" : "organizer",
+      },
     });
-    const recipientUserIds = (await controllerUserIds(tx, match.awaySquadId))
-      .filter(userId => userId !== args.actorId);
+    const recipientSquadIds = resultAuthoritySubject(match).organizerUserId === null
+      ? [match.awaySquadId]
+      : [match.squadId, match.awaySquadId];
+    const recipientUserIds = [...new Set((await Promise.all(
+      recipientSquadIds.map(squadId => controllerUserIds(tx, squadId)),
+    )).flat())].filter(userId => userId !== args.actorId);
     return { revision, outcome, homeScore, awayScore, corrected, recipientUserIds };
   });
   await notifyMatchResultReported(db, sender, args.matchId, decision, decision.recipientUserIds,
@@ -158,13 +226,16 @@ export async function disputeMatchResult(db: Db, args: {
       throw new ApiError("validation_failed", "This result is already disputed");
     }
     const authority = await loadSquadMatchAuthority(tx, match, args.actorId, now);
-    if (!authority.controlsAway) {
-      throw new ApiError("forbidden", "Only an away squad controller can dispute this result");
+    const resultAuthority = resultAuthoritySubject(match);
+    if (!canChallengeMatchResult(resultAuthority, authority)) {
+      throw new ApiError("forbidden", "Only an eligible squad controller can dispute this result");
     }
+    const disputeSquadId = representedSquadId(match, authority, args.input.actingSquadId);
 
     const revision = match.resultRevision + 1;
     await tx.update(matches).set({
       resultDisputedAt: now,
+      resultDisputedBySquadId: disputeSquadId,
       resultRevision: revision,
       updatedAt: now,
     }).where(eq(matches.id, match.id));
@@ -172,11 +243,13 @@ export async function disputeMatchResult(db: Db, args: {
       kind: "match.result_disputed",
       matchId: match.id,
       userId: args.actorId,
-      payload: resultPayload(match, revision),
+      payload: resultPayload(match, revision, representedSide(match, disputeSquadId)),
     });
-    return { revision, recipientUserIds: await homeResultRecipients(tx, match, args.actorId) };
+    return { revision, representedSide: representedSide(match, disputeSquadId),
+      recipientUserIds: await resultOwnerRecipients(tx, match, args.actorId) };
   });
-  await notifyMatchResultDisputeChanged(db, sender, args.matchId, true, decision.recipientUserIds);
+  await notifyMatchResultDisputeChanged(db, sender, args.matchId, true,
+    decision.representedSide, decision.recipientUserIds);
   return { revision: decision.revision };
 }
 
@@ -204,13 +277,23 @@ export async function withdrawMatchResultDispute(db: Db, args: {
       throw new ApiError("validation_failed", "The result challenge window has closed");
     }
     const authority = await loadSquadMatchAuthority(tx, match, args.actorId, now);
-    if (!authority.controlsAway) {
-      throw new ApiError("forbidden", "Only an away squad controller can withdraw this dispute");
+    const resultAuthority = resultAuthoritySubject(match);
+    if (!canChallengeMatchResult(resultAuthority, authority)) {
+      throw new ApiError("forbidden", "Only an eligible squad controller can withdraw this dispute");
+    }
+    const disputeSquadId = match.resultDisputedBySquadId;
+    if (disputeSquadId === null) {
+      throw new ApiError("validation_failed", "This dispute has no owning squad");
+    }
+    const withdrawingSquadId = representedSquadId(match, authority, args.input.actingSquadId);
+    if (withdrawingSquadId !== disputeSquadId) {
+      throw new ApiError("forbidden", "Only the squad that raised this dispute can withdraw it");
     }
 
     const revision = match.resultRevision + 1;
     await tx.update(matches).set({
       resultDisputedAt: null,
+      resultDisputedBySquadId: null,
       resultRevision: revision,
       updatedAt: now,
     }).where(eq(matches.id, match.id));
@@ -218,10 +301,12 @@ export async function withdrawMatchResultDispute(db: Db, args: {
       kind: "match.result_dispute_withdrawn",
       matchId: match.id,
       userId: args.actorId,
-      payload: resultPayload(match, revision),
+      payload: resultPayload(match, revision, representedSide(match, disputeSquadId)),
     });
-    return { revision, recipientUserIds: await homeResultRecipients(tx, match, args.actorId) };
+    return { revision, representedSide: representedSide(match, disputeSquadId),
+      recipientUserIds: await resultOwnerRecipients(tx, match, args.actorId) };
   });
-  await notifyMatchResultDisputeChanged(db, sender, args.matchId, false, decision.recipientUserIds);
+  await notifyMatchResultDisputeChanged(db, sender, args.matchId, false,
+    decision.representedSide, decision.recipientUserIds);
   return { revision: decision.revision };
 }

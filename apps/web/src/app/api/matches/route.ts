@@ -9,7 +9,9 @@ import { createMatchService } from "@/server/match/service";
 export async function GET(request: Request) {
   return apiResponse(async () => {
     const userId = await requireUserId(request);
-    return matchSummarySchema.array().parse(await createMatchService().list(userId));
+    return matchSummarySchema.array().parse(await createMatchService().list(
+      userId, request.headers.has("X-Client-Build"),
+    ));
   });
 }
 

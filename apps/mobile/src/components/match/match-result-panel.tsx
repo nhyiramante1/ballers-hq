@@ -40,11 +40,13 @@ export function matchResultCopy(match: MatchDetail): string {
     ? new Date(result.challengeClosesAt).toLocaleString()
     : '';
   if (result.status === 'disputed') {
+    const disputingSquad = result.disputedBySide === 'home' ? match.squad.name : awaySquad;
     return result.disputeWindowOpen === true
-      ? `${awaySquad} disputed this result. It will not count unless they withdraw by ${challenge}.`
-      : `${awaySquad} disputed this result. This match does not count in either record.`;
+      ? `${disputingSquad} disputed this result. It will not count unless they withdraw by ${challenge}.`
+      : `${disputingSquad} disputed this result. This match does not count in either record.`;
   }
-  return `${resultValue(match)}. ${awaySquad} can dispute until ${challenge}. This does not count yet.`;
+  const challengers = match.organizerId !== null ? 'Either squad' : awaySquad;
+  return `${resultValue(match)}. ${challengers} can dispute until ${challenge}. This does not count yet.`;
 }
 
 /**
@@ -88,6 +90,11 @@ export function MatchResultPanel({ match, disabled, onReport, onDispute, onWithd
   const scoreReading = homeScore === awayScore
     ? `Draw, ${homeScore}–${awayScore}`
     : `${homeScore > awayScore ? homeName : awayName} win ${Math.max(homeScore, awayScore)}–${Math.min(homeScore, awayScore)}`;
+  const sideChoiceNeeded = match.viewer.sideSelectionNeeded === true &&
+    match.viewer.viewerSquadId == null && match.awaySquad != null;
+  const withdrawalSquadId = match.viewer.viewerSquadId ??
+    (result.disputedBySide === 'home' ? match.squad.id
+      : result.disputedBySide === 'away' ? match.awaySquad?.id ?? null : null);
 
   const row = (name: string, score: number | null, setScore?: (value: number) => void) => (
     <View style={styles.row}>
@@ -180,13 +187,26 @@ export function MatchResultPanel({ match, disabled, onReport, onDispute, onWithd
           </Pressable>
         </View>
       )}
-      {match.viewer.canDisputeResult === true && (
+      {match.viewer.canDisputeResult === true && sideChoiceNeeded && match.awaySquad && (
+        <View style={styles.footer}>
+          <ThemedText type="small" themeColor="textSecondary">Which squad are you disputing for?</ThemedText>
+          <View style={styles.actions}>
+            <ActionButton label={`Dispute for ${homeName}`} tone="warning" disabled={disabled}
+              onPress={() => onDispute({ expectedRevision: result.revision, actingSquadId: match.squad.id })} />
+            <ActionButton label={`Dispute for ${awayName}`} tone="warning" disabled={disabled}
+              onPress={() => onDispute({ expectedRevision: result.revision, actingSquadId: match.awaySquad!.id })} />
+          </View>
+        </View>
+      )}
+      {match.viewer.canDisputeResult === true && !sideChoiceNeeded && (
         <ActionButton label="Dispute this result" tone="warning" disabled={disabled}
-          onPress={() => onDispute({ expectedRevision: result.revision })} />
+          onPress={() => onDispute({ expectedRevision: result.revision,
+            ...(match.viewer.viewerSquadId ? { actingSquadId: match.viewer.viewerSquadId } : {}) })} />
       )}
       {match.viewer.canWithdrawResultDispute === true && (
         <ActionButton label="Withdraw result dispute" tone="secondary" disabled={disabled}
-          onPress={() => onWithdraw({ expectedRevision: result.revision })} />
+          onPress={() => onWithdraw({ expectedRevision: result.revision,
+            ...(withdrawalSquadId ? { actingSquadId: withdrawalSquadId } : {}) })} />
       )}
     </View>
   );
