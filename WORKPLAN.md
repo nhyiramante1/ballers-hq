@@ -50,28 +50,39 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 6. **Something wants High?** Do it at medium and say so in the doc's first paragraph. A High pass comes later.
 
 <!-- seat:codex-og -->
-### Codex OG — **hold; both submissions are with Codex New.**
+### Codex OG — **rebase your forfeits work onto the merged line. `Sol · high`.** Status: ASSIGNED
 - **Done:** the frozen build 19 own-side save fix (`bf3a749`) and slice 2's side-context P1 (`05d3f7d`).
-- Nothing new is assigned. **Do not start the organiser screens or the mode switch** — the screens are Claude OG's
-  and the mode switch is with Codex Third.
-- If you want work while waiting, re-read your own forfeits branch against migration `0025` now that it exists:
-  `codex-og/forfeits` names a column the merge seat has not generated yet, and it rebases onto slice 2 once that
-  merges.
+- **The branch to move is `codex-third/review-forfeits` @ `240a5d8`, not your own tip.** Codex Third accepted
+  it with fixes; those commits are the accepted state and must survive the rebase. Rebase onto
+  `feature/matchday` @ `ad646e4` and push as `codex-og/forfeits-rebase`.
+- **Why it has to be you:** the merge seat tried and stopped on five files —
+  `packages/shared/src/squad-results/index.ts`, `contract.ts`, `mock/index.ts`,
+  `apps/web/src/server/match/service.ts` and `squad-results/index.test.ts`. Your base predates slice 2 by
+  61 commits, and every conflict is forfeits meeting the dispute-owner columns that landed in between.
+- **Resolve by keeping both behaviours, not by picking a side:** slice 2's `result_disputed_by_squad_id`
+  reading *and* forfeits' walkover counting. The question the conflicts are really asking is what a dispute
+  means on a walkover — answer it in the doc, do not let the merge resolution decide it silently.
+- **Name the forfeit column; do not write a migration.** `0026_result_dispute_owner.sql` now exists (the merge
+  seat generated it for slice 2's columns), so yours is `0027` and the merge seat claims it.
+- Gate from both chairs as usual. Reviewer: **Codex New**, scoped to the reconciliation only — the forfeit
+  behaviour itself is already reviewed and is not reopened.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **two reviews, release-blocking one first. `Sol · high`, one round each.**
-- **Done:** audit corrected (build 19 sends an own-side save, reproduced from both chairs); slice 1 accepted and
-  merged with migration `0025`.
-- **1. `codex-og/legacy-save-own-side` @ `bf3a749`** — `docs/product/BUILD_19_LEGACY_SAVE_OWN_SIDE_EVIDENCE.md`.
-  Branch `codex-new/review-legacy-save`. **This one gates the owner's release**, because build 19 is the binary in
-  review. Check that a payload with no opposing rows is treated as an own-side save and not as a claim the opponent
-  was cleared; that a payload carrying opposing rows must still match exactly; that a bench on either side is
-  unaffected; and that both chairs are proven, since you reproduced the failure from both.
-- **2. Then `codex-og/organiser-result` @ `05d3f7d`** (`ready for review`), branch
-  `codex-new/review-organiser-result-r3`, scoped to the side-context correction: a dual controller's chosen side
-  survives the write response, the follow-up withdrawal is accepted, and an unmarked client still receives only the
-  legacy away-only projection.
+### Codex New — **§5a: an organiser deleting their account. `Sol · high`.** Status: ASSIGNED
+- **Done:** both reviews accepted and merged — the release-blocking own-side save fix, and slice 2's side context.
+- **Base `feature/matchday` @ `ad646e4`** (branch `codex-new/organiser-deletion`). Contract:
+  `docs/product/ORGANISER_ROLE_DESIGN.md` §5a, the owner's decision of 2026-09-23.
+- **The bug this prevents is silent, which is why it is High.** Today's deletion path hands `host_id` to a
+  confirmed home player while `organizer_user_id` still points at the deleted account. Nothing errors; the
+  fixture simply ends up with its authority split between a dead account and somebody who never agreed to run it.
+- **Doing nothing must be a safe answer.** An unhandled fixture returns to **the first squad that accepted it**,
+  which becomes home under the ordinary two-seat model; a fixture nobody accepted is cancelled outright. A
+  regression proves the player-host succession is never invoked for a neutral seat.
+- **Deletion gains one step, only for someone who organises something** — a plain player's deletion is untouched.
+- Server + mock parity. The prompt itself is Claude OG's screen work. Reviewer: Codex Third.
+- **Then:** the forfeits reconciliation from Codex OG (`codex-og/forfeits-rebase`), scoped to the conflict
+  resolution only. Do not reopen forfeit behaviour — Codex Third already accepted it.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
@@ -105,6 +116,17 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   That is the build-18 compatibility discipline again, with real users behind it — and Codex New's bench finding
   (a whole-roster save refused once the other side had anybody benched) is exactly the class of bug it catches.
   Server first stays the order: migrate, deploy, then ship the binary that uses it.
+- **Merge seat, 2026-09-23:** `feature/matchday` @ `ad646e4` is green at **272 files / 2,960 tests**. Merged since
+  the last board edit: the legacy-save release blocker, slice 2's side context, and migration
+  `0026_result_dispute_owner.sql`.
+- **Migration `0026` was not optional and is a lesson for every seat.** Slice 2 put `result_reported_by` and
+  `result_disputed_by_squad_id` in the schema; no migration created them. The moment the merged line met a
+  migrated harness, **447 tests across 31 files failed** on `column "result_reported_by" does not exist`. Schema
+  and migrations are one change, not two — name the column, and say so in your evidence doc so the merge seat
+  generates it in the same pass.
+- **Two migrations are now pending for the owner, in order: `0025` then `0026`.** `0026` backfills any legacy
+  dispute to the home squad before adding its CHECK, because Postgres validates existing rows on `ADD CONSTRAINT`
+  and a dispute filed before the column existed has no owner to point at.
 <!-- /seat -->
 
 ## 2026-09-14 ⚙️ NEW WORKING RULES + DISPATCH — **the season has started; ship visible squad-vs-squad.** **Owner. Claude OG.**
