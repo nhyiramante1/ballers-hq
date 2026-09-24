@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
 import { accounts, events, lineupPreferences, matchPlayers, matchRoles, matches, profiles, pushTokens, ratings, squadMembers, squads, users, venues } from "@campus-ball/db";
 import { matchDetailSchema, type LineupAssignment } from "@campus-ball/shared";
@@ -213,7 +213,53 @@ describe("item 10 canonical database composition", () => {
     await generateSideLineup(harness.db, { matchId: f.match.id, actorId: f.awayOwner.id, input: {
       sideSquadId: f.away.id, expectedRevision: 2, expectedSettingsRevision: 0 }, now }, null);
     expect((await canonical(f.match.id)).filter(player => player.squadId === f.home.id)).toEqual(manual);
-    await expect(saveLineup(harness.db, { matchId: f.match.id, hostId: f.awayOwner.id, input: { expectedRevision: 3, assignments: [] }, now }, null)).rejects.toMatchObject(conflict);
+    await expect(saveLineup(harness.db, { matchId: f.match.id, hostId: f.awayOwner.id,
+      input: { expectedRevision: 3, assignments: [] }, now }, null)).resolves.toBe(4);
+    expect((await canonical(f.match.id)).filter(player => player.squadId === f.home.id)).toEqual(manual);
+    expect((await canonical(f.match.id)).filter(player => player.squadId === f.away.id)
+      .every(player => player.team === null && player.lineupPosition === null && player.lineupOrdinal === null)).toBe(true);
+  });
+
+  it.each(["home", "away"] as const)("accepts a frozen Build 19 own-side save from the %s chair without changing the other side", async side => {
+    const f = await seed();
+    const actor = side === "home" ? f.host : f.awayOwner;
+    const ownSquad = side === "home" ? f.home : f.away;
+    const otherSquad = side === "home" ? f.away : f.home;
+    const ownBench = f.roster.filter(player => player.squadId === ownSquad.id).at(-1);
+    const opposingBench = f.roster.filter(player => player.squadId === otherSquad.id).at(-1);
+    if (!ownBench || !opposingBench) throw new Error("Missing bench candidate");
+    await harness.db.update(matchPlayers).set({ team: null, lineupPosition: null, lineupOrdinal: null })
+      .where(inArray(matchPlayers.id, [ownBench.id, opposingBench.id]));
+    const before = await canonical(f.match.id);
+    let ownIndex = 0;
+    const ownAssignments: LineupAssignment[] = before.flatMap((player) =>
+      player.squadId === ownSquad.id && player.team && player.lineupPosition && player.lineupOrdinal !== null ? [{
+      playerId: player.id, team: player.team,
+      slot: { position: ownIndex++ === 0 ? "gk" : "fwd", ordinal: 1 },
+    }] : []);
+
+    await expect(saveLineup(harness.db, { matchId: f.match.id, hostId: actor.id, input: {
+      expectedRevision: 1, assignments: ownAssignments, teamColours: { a: "green", b: "white" },
+    }, now }, null)).resolves.toBe(2);
+
+    const after = await canonical(f.match.id);
+    expect(after.filter(player => player.squadId === otherSquad.id))
+      .toEqual(before.filter(player => player.squadId === otherSquad.id));
+    expect(after.find(player => player.id === opposingBench.id)).toMatchObject({
+      team: null, lineupPosition: null, lineupOrdinal: null,
+    });
+    expect(after.find(player => player.id === ownBench.id)).toMatchObject({
+      team: null, lineupPosition: null, lineupOrdinal: null,
+    });
+    expect(after.filter(player => player.squadId === ownSquad.id && player.team &&
+      player.lineupPosition && player.lineupOrdinal !== null).map(player => ({
+      playerId: player.id, team: player.team,
+      slot: { position: player.lineupPosition, ordinal: player.lineupOrdinal },
+    }))).toEqual(ownAssignments);
+    const [stored] = await harness.db.select().from(matches).where(eq(matches.id, f.match.id));
+    expect(stored).toMatchObject(side === "home"
+      ? { homeLineupSource: "manual", awayLineupSource: "generated" }
+      : { homeLineupSource: "generated", awayLineupSource: "manual" });
   });
 
   it.each(["home", "away"] as const)("accepts a Build 18 whole-roster save from the %s chair without changing the other side", async side => {

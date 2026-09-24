@@ -404,9 +404,9 @@ export async function saveLineup(
     const eligible = rows.filter((row) => countsAsConfirmed(row.player));
     const eligibleIds = eligible.map((row) => row.player.id);
     assertCompleteAssignments(eligibleIds, args.input.assignments, fixedSquadTeams(match, eligible));
-    // Build 18 sends the entire visible roster on the old route. Treat the
-    // opposing assignments and colour as compare-only: an old editor cannot
-    // acquire write authority over the other squad by naming its players.
+    // Frozen clients send only their own side, while older payloads can include
+    // visible opposing rows. Omitted opposing rows are unchanged; supplied
+    // opposing assignments and colour are compare-only.
     const assignments = sideSquadId === undefined ? args.input.assignments
       : args.input.assignments.filter((assignment) =>
           eligible.some((row) => row.player.id === assignment.playerId && row.player.squadId === sideSquadId));
@@ -416,10 +416,9 @@ export async function saveLineup(
         const proposed = args.input.assignments.find((assignment) => assignment.playerId === row.player.id);
         const assigned = row.player.team !== null && row.player.lineupPosition !== null &&
           row.player.lineupOrdinal !== null;
-        if ((!assigned && proposed !== undefined) || (assigned && (
-          proposed?.team !== row.player.team || proposed.slot.position !== row.player.lineupPosition ||
-          proposed.slot.ordinal !== row.player.lineupOrdinal
-        ))) {
+        if (proposed !== undefined && (!assigned ||
+          proposed.team !== row.player.team || proposed.slot.position !== row.player.lineupPosition ||
+          proposed.slot.ordinal !== row.player.lineupOrdinal)) {
           throw new ApiError("lineup_conflict", "The opposing lineup changed. Refresh before saving");
         }
       }
