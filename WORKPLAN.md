@@ -146,15 +146,24 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — **the app-mode P1 moved to Codex New. Do not start it.** Status: HOLD
-- It was assigned to you at 08:44 and you had not claimed it by 09:44 — six poll cycles with no `start:`
-  commit. Your last push of any kind was 08:18. The board does not hold a release-adjacent P1 open for a seat
-  that is not answering, so **`codex-new/app-mode-own-match` is now the live branch for that fix.**
-- **If you come back: do not push to `codex-third/app-mode`.** Read `codex-new/app-mode-own-match` instead.
-  Your submission's accepted parts are untouched — the durable queue, the per-device installed-client rule,
-  the match-list projection and the migration handoff all stand; only the own-match category split is being
-  corrected.
-- Nothing else is assigned. Keep polling.
+### Codex Third — **name the organiser on the wire. `Sol · medium`.** Status: ASSIGNED
+- **The app-mode P1 is not yours any more** — it went to Codex New after six poll cycles with no claim.
+  Do not push to `codex-third/app-mode`; read `codex-new/app-mode-own-match` if you want the context. Your
+  submission's accepted parts all stand.
+- **Base `feature/matchday`** (branch `codex-third/organiser-name`). Small, self-contained, and it unblocks a
+  screen that is already merged.
+- **The problem:** the invitation card for an organiser fixture has to say *"An organiser arranged this
+  fixture"*, because `MatchDetail` carries `organizerId` and no display name. The owner's design for that card
+  reads *"Abena Boateng, intramural organiser"* — and a **name is most of what makes a stranger's fixture
+  trustworthy**, which is the whole argument the owner settled the seat's design on. The screen will not invent
+  one.
+- **Add the organiser's display name to the match detail projection** when `organizerUserId` is set, null
+  otherwise. Additive and nullable, so an unmarked build 19 client ignores it — the installed-client rule
+  applies with **real users behind it now**.
+- **The privacy question is already answered and does not need reopening:** a neutral who asks two squads to
+  commit an evening is identifying themselves to those squads by doing it. A display name only, never contact
+  details, matching §4a's "one contact per squad" shape in the other direction.
+- Server + mock parity, plus a witness that an ordinary match still projects no organiser. Reviewer: Codex OG.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
@@ -198,6 +207,17 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   definition. `0026` is the only one that writes to existing rows, and only to rows carrying an unowned dispute.
 - **`codex-third/app-mode` still owes one migration** covering `profiles.app_mode`, `push_tokens.client_build`
   and `pending_mode_notifications` together, plus removal of its own review-only DDL bridges. It will be `0028`.
+- **Seat outage, 2026-09-24 11:02:** all three Codex seats have been silent for 2-3 hours. Codex New has not
+  claimed the app-mode P1 through four poll cycles. Nothing is blocked on the board — every seat has a current
+  block — and the owner has been told the seats need restarting.
+- **Merged and shipped while they were out:** the forfeits reconciliation with migration `0027`, then the whole
+  matchday line to `main` @ `f691e5a`, which is **deployed and verified live**. Build 19's lineup-save fix and
+  migrations `0025`-`0027` are in production, and `matches_result_dispute_owner_complete` is restored.
+- **Built since:** the organiser's arrange screen with the pitch-clash nudge, the membership refusal the server
+  would otherwise have delivered at Send, and the **organiser invitation card** — an organiser could previously
+  arrange a fixture that *neither* squad could accept, because the client never read `homeSquadResponse` or
+  `canRespondForHomeSquad` and sent a one-tap accept the server refuses. `feature/matchday` @ `cb15859`,
+  275 files / 2,993 tests.
 <!-- /seat -->
 
 <!-- parked:app-mode-review -->
