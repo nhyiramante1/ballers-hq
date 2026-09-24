@@ -223,6 +223,38 @@ describe("item 10 mock runtime parity", () => {
       : { home: "manual", away: "generated" });
   });
 
+  it.each(["home", "away"] as const)("keeps the opposing %s lineup intact on a frozen Build 19 own-side save", async side => {
+    const f = fixture(side);
+    f.match.squadMatchSettings!.homeSharesLineup = true;
+    f.match.squadMatchSettings!.awaySharesLineup = true;
+    const ownId = side === "home" ? f.home.id : f.away.id;
+    const otherId = side === "home" ? f.away.id : f.home.id;
+    const opposingBench = f.match.players.filter(player => player.squadId === otherId).at(-1);
+    if (!opposingBench) throw new Error("Missing opposing bench candidate");
+    opposingBench.team = null;
+    opposingBench.lineupSlot = null;
+    const api = createMockApi(f.state);
+    const before = await api.getMatch(f.match.id);
+    const assignments = before.players.flatMap(player =>
+      player.squadId === ownId && player.team && player.lineupSlot ? [{
+        playerId: player.id, team: player.team,
+        slot: { position: "fwd" as const, ordinal: player.lineupSlot.ordinal },
+      }] : []);
+
+    const saved = await api.saveLineup(f.match.id, {
+      expectedRevision: 1, assignments, teamColours: before.lineup.teamColours,
+    });
+
+    expect(saved.lineup.revision).toBe(2);
+    expect(saved.lineup.sideSources).toEqual(side === "home"
+      ? { home: "manual", away: "generated" } : { home: "generated", away: "manual" });
+    expect(saved.players.filter(player => player.squadId === otherId))
+      .toEqual(before.players.filter(player => player.squadId === otherId));
+    expect(saved.players.find(player => player.id === opposingBench.id)).toMatchObject({
+      team: null, lineupSlot: null,
+    });
+  });
+
   it.each(["home", "away"] as const)("keeps the opposing %s lineup intact on a Build 18 save", async side => {
     const f = fixture(side);
     f.match.squadMatchSettings!.homeSharesLineup = true;

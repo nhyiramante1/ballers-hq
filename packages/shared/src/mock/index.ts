@@ -2068,10 +2068,9 @@ export function createMockApi(
         for (const player of eligibleLineupPlayers(match).filter((row) => row.squadId !== sideSquadId)) {
           const proposed = input.assignments.find((assignment) => assignment.playerId === player.id);
           const assigned = player.team !== null && player.lineupSlot !== null;
-          if ((!assigned && proposed !== undefined) || (assigned && (
-            proposed?.team !== player.team || proposed.slot.position !== player.lineupSlot?.position ||
-            proposed.slot.ordinal !== player.lineupSlot.ordinal
-          ))) {
+          if (proposed !== undefined && (!assigned ||
+            proposed.team !== player.team || proposed.slot.position !== player.lineupSlot?.position ||
+            proposed.slot.ordinal !== player.lineupSlot?.ordinal)) {
             throw new ApiClientError("lineup_conflict", "The opposing lineup changed. Refresh before saving");
           }
         }
