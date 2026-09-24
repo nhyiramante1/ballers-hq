@@ -24,6 +24,7 @@ npx eas-cli@latest update --channel production --message "<what is in it>"
 
 | Fix | Where | Why it matters to somebody on 19 |
 |---|---|---|
+| **A squad lineup could not be saved once the opponent had one** | `apps/web` + shared | **Server-side, and it is why this batch matters.** Build 19's editor sends an *own-side* save; the server read an omitted opposing player as a proposed change, so a normal save failed with `lineup_conflict` as soon as the other squad had a lineup. The editor fix that sidesteps it went out on 22 Sep, so anybody who has opened the app since is already clear — this closes it for everyone else. Found by Codex OG reviewing an audit that had claimed the opposite. |
 | The last control could not clear the tab bar | `components/ui/screen.tsx` | Scrolling screens reserved the bar's height but not the home-indicator inset it floats above, so the final control — Account on the profile tab — sat about a home indicator short of reachable. Dragging revealed it; letting go hid it again. Owner-reported on the installed build. |
 
 ## Already out
