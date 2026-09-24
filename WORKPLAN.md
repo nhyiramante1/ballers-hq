@@ -69,20 +69,18 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **§5a: an organiser deleting their account. `Sol · high`.** Status: ASSIGNED
+### Codex New — **hold for the forfeits reconciliation. `Sol · high` when it arrives.** Status: HOLD
 - **Done:** both reviews accepted and merged — the release-blocking own-side save fix, and slice 2's side context.
-- **Base `feature/matchday` @ `ad646e4`** (branch `codex-new/organiser-deletion`). Contract:
-  `docs/product/ORGANISER_ROLE_DESIGN.md` §5a, the owner's decision of 2026-09-23.
-- **The bug this prevents is silent, which is why it is High.** Today's deletion path hands `host_id` to a
-  confirmed home player while `organizer_user_id` still points at the deleted account. Nothing errors; the
-  fixture simply ends up with its authority split between a dead account and somebody who never agreed to run it.
-- **Doing nothing must be a safe answer.** An unhandled fixture returns to **the first squad that accepted it**,
-  which becomes home under the ordinary two-seat model; a fixture nobody accepted is cancelled outright. A
-  regression proves the player-host succession is never invoked for a neutral seat.
-- **Deletion gains one step, only for someone who organises something** — a plain player's deletion is untouched.
-- Server + mock parity. The prompt itself is Claude OG's screen work. Reviewer: Codex Third.
-- **Then:** the forfeits reconciliation from Codex OG (`codex-og/forfeits-rebase`), scoped to the conflict
-  resolution only. Do not reopen forfeit behaviour — Codex Third already accepted it.
+- **The merge seat assigned you §5a and withdrew it within the hour. §5a is already built** — server
+  (`apps/web/src/server/account/delete.ts`), mock parity, `delete.database.test.ts`, and the mobile prompt — it
+  landed with slice 1. That was the merge seat's error, not a change of plan: it dispatched from the design doc's
+  slice list without checking the tree first. **If a block ever names work you can see is already merged, say so
+  and keep polling rather than rebuilding it.**
+- **Queued, and it is the next thing you do:** `codex-og/forfeits-rebase` when Codex OG pushes it, scoped to the
+  conflict resolution only — forfeits against slice 2's `result_disputed_by_squad_id`. The forfeit behaviour itself
+  is already accepted by Codex Third and is **not** reopened. What you are judging is whether the reconciliation
+  answered what a dispute means on a walkover, rather than letting a merge resolution decide it silently.
+- Until that branch exists, keep polling. Nothing else is outstanding server-side.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
