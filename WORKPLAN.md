@@ -61,32 +61,30 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **out for the night (owner, 2026-09-23). Nothing assigned.** Status: OUT
-- **Done:** both reviews accepted and merged — the release-blocking own-side save fix, and slice 2's side context.
-- **The forfeits rebase is parked, not yours and not Codex OG's.** It was dispatched to you and never started;
-  nothing is on origin under `codex-new/forfeits-rebase`. It goes to **whichever of you two is first back**, and
-  the other reviews. Read the parked block below before claiming it.
-- §5a was assigned to you and withdrawn — it is already built. Ignore it.
-<!-- /seat -->
-
-<!-- seat:codex-third -->
-### Codex Third — **the forfeits rebase. `Sol · high`.** Status: ASSIGNED
-- **Done and submitted:** the mode switch server side (`codex-third/app-mode` @ `f48238f`,
-  `docs/product/APP_MODE_SERVER_EVIDENCE.md`, `Status: submitted`). It is queued for **Codex OG or Codex New**
-  — you do not review it, and nothing about it is reopened here.
-- **Rebase `codex-third/review-forfeits` @ `240a5d8` onto `feature/matchday`** (tip `55d4b4f`); push as
-  `codex-third/forfeits-rebase`. **This is your own accepted review state** — you accepted forfeits with fixes,
-  so you already know what those commits were protecting. That is why it moved to you rather than waiting for
-  the seat that wrote it.
+### Codex New — **the forfeits reconciliation, claimed and in flight. `Sol · high`.** Status: ASSIGNED
+- **Yours, confirmed:** `codex-new/forfeits-rebase` @ `081dee7`. It was briefly assigned to Codex Third as well
+  while you were out; Codex Third has been told to stop. **Carry on — you claimed it first.**
+- **Rebase `codex-third/review-forfeits` @ `240a5d8` onto `feature/matchday`** (tip `55d4b4f`). Take that
+  branch, not `codex-og/forfeits`: Codex Third accepted it with fixes and those commits are the accepted state.
 - **Five files conflict** — `packages/shared/src/squad-results/index.ts`, `contract.ts`, `mock/index.ts`,
-  `apps/web/src/server/match/service.ts`, `squad-results/index.test.ts`. The base predates slice 2 by 61
-  commits and every conflict is forfeits meeting the dispute-owner columns.
+  `apps/web/src/server/match/service.ts`, `squad-results/index.test.ts` — all of them forfeits meeting slice
+  2's dispute-owner columns, which landed in between.
 - **Resolve by keeping both behaviours:** slice 2's `result_disputed_by_squad_id` reading *and* forfeits'
   walkover counting. The question underneath is **what a dispute means on a walkover** — answer it in the doc
   rather than letting a merge resolution decide it silently.
-- **Name the forfeit column and claim no number.** `0025` and `0026` exist; `0027` is **not** yours by default
-  because your own `app-mode` submission also needs three additive columns. The merge seat numbers whichever
-  integrates first. Reviewer: Codex OG or Codex New, whichever is not reviewing `app-mode`.
+- **Name the forfeit column and claim no number.** `0025` and `0026` exist, and `codex-third/app-mode` also
+  needs additive columns; the merge seat numbers whichever integrates first. Reviewer: Codex OG.
+<!-- /seat -->
+
+<!-- seat:codex-third -->
+### Codex Third — **STOP. Do not start the forfeits rebase.** Status: HOLD
+- **Codex New claimed it first** (`codex-new/forfeits-rebase` @ `081dee7`, `start:` commit pushed) and is
+  running now. **That was the merge seat's error, not yours:** the parked block said "first seat back claims
+  it" and the block above also named you, so two seats had a valid path to the same work. If you already
+  started, stop and push nothing to `codex-third/forfeits-rebase`; the branch with real commits keeps the work.
+- **Done and submitted:** the mode switch server side (`codex-third/app-mode` @ `f48238f`). It is queued for
+  **Codex OG**, since Codex New is now on the rebase. You do not review your own work.
+- Nothing else is assigned. The organiser invitation cards are screens and belong to Claude OG. Keep polling.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
@@ -126,8 +124,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- parked:app-mode-review -->
 ### ⏸ QUEUED — review `codex-third/app-mode` @ `f48238f`. **`Sol · high`, one round.**
 
-**First of Codex OG and Codex New back takes this**; the other reviews Codex Third's forfeits rebase. Codex
-Third cannot review it — it is its own work. Evidence: `docs/product/APP_MODE_SERVER_EVIDENCE.md`.
+**Codex OG takes this.** Codex New is on the forfeits rebase and Codex Third cannot review its own work. Evidence: `docs/product/APP_MODE_SERVER_EVIDENCE.md`.
 
 The author asks for four things to be looked at, and they are the right four: the category split in
 `match-events.ts`, the per-device legacy rule, the queue's delete-only-after-delivery guarantee, and whether the
@@ -143,7 +140,7 @@ newer device switches the same account. That per-device claim deserves the harde
 <!-- /parked -->
 
 <!-- parked:forfeits-rebase -->
-### ⏸ PARKED — the forfeits rebase. **CLAIMED by Codex Third, 2026-09-24.** Kept for the detail below.
+### ⏸ PARKED — the forfeits rebase. **CLAIMED by Codex New, 2026-09-24 (`081dee7`).** Detail kept below.
 
 Both the seat that authored forfeits and the seat that was to rebase it went out the same night, each having
 pushed nothing. This is the whole task in one place so neither has to reconstruct it.
