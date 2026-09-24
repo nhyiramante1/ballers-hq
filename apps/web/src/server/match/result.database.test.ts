@@ -369,7 +369,7 @@ describe("CV-187 first result report", () => {
     vi.setSystemTime(challengeClosesAt);
     expect((await service.get(f.match.id, outsider!.id)).result).toMatchObject({ status: "final", homeScore: 3, awayScore: 2 });
     expect((await getPublicMatch(harness.db, f.match.slug)).result).toEqual({
-      status: "final", outcome: "home_win", homeScore: 3, awayScore: 2,
+      status: "final", outcome: "home_win", forfeitedSide: null, homeScore: 3, awayScore: 2,
     });
   });
 
@@ -630,5 +630,45 @@ describe("CV-187 first result report", () => {
     expect(outcomeFromScore(2, 1)).toBe("home_win");
     expect(outcomeFromScore(1, 1)).toBe("draw");
     expect(outcomeFromScore(1, 2)).toBe("away_win");
+  });
+
+  it("stores each walkover shape without inventing scores or changing attendance", async () => {
+    const f = await seed();
+    const now = new Date(end.getTime() + 1_000);
+    const beforePlayers = await harness.db.select().from(matchPlayers).where(eq(matchPlayers.matchId, f.match.id));
+
+    for (const [index, [forfeitedSide, outcome]] of
+      ([['home', 'away_win'], ['away', 'home_win'], ['both', null]] as const).entries()) {
+      await reportMatchResult(harness.db, { matchId: f.match.id, actorId: f.host.id,
+        now: new Date(now.getTime() + index),
+        input: { kind: 'forfeit', expectedRevision: index, forfeitedSide } }, null);
+      const [row] = await harness.db.select().from(matches).where(eq(matches.id, f.match.id));
+      expect(row).toMatchObject({ resultRevision: index + 1, resultForfeitedSide: forfeitedSide,
+        resultOutcome: outcome, resultHomeScore: null, resultAwayScore: null });
+      expect(projectMatchResult(row!, now)).toMatchObject({ forfeitedSide, outcome });
+    }
+    expect(await harness.db.select().from(matchPlayers).where(eq(matchPlayers.matchId, f.match.id)))
+      .toEqual(beforePlayers);
+  });
+
+  it("suggests only the side below its own checked-in minimum after kickoff", async () => {
+    const f = await seed();
+    await harness.db.update(matches).set({
+      homeMinPlayers: 2, awayMinPlayers: 2, homeSharesLineup: true, awaySharesLineup: true,
+    }).where(eq(matches.id, f.match.id));
+    await harness.db.insert(matchPlayers).values([
+      { matchId: f.match.id, squadId: f.match.squadId, userId: f.homeOwner.id,
+        rsvp: 'in', checkedInAt: kickoff },
+      { matchId: f.match.id, squadId: f.match.squadId, userId: f.member.id, rsvp: 'in' },
+      { matchId: f.match.id, squadId: f.match.awaySquadId, userId: f.awayOwner.id,
+        rsvp: 'in', checkedInAt: kickoff },
+      { matchId: f.match.id, squadId: f.match.awaySquadId, guestName: 'Away guest',
+        source: 'host_added', rsvp: 'in', checkedInAt: kickoff },
+    ]);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(end.getTime() + 1);
+
+    const detail = await createMatchService(harness.db).get(f.match.id, f.host.id);
+    expect(detail.result?.forfeitSuggestedFor).toEqual(['home']);
   });
 });

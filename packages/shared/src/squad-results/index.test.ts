@@ -6,6 +6,8 @@ const row = (patch: Partial<SquadResultRow> = {}): SquadResultRow => ({
   homeSquadId: 'home', awaySquadId: 'away', accepted: true, cancelled: false,
   scheduledEnd: new Date('2026-09-10T00:00:00Z'), outcome: 'home_win',
   challengeClosesAt: new Date('2026-09-14T00:00:00Z'), disputedAt: null,
+  forfeitedSide: null,
+  challengeClosesAt: new Date('2026-09-14T00:00:00Z'), disputedAt: null,
   disputedBySquadId: null, ...patch,
 });
 const opponent = { id: 'away', name: 'Away', timezone: 'America/Detroit', crest: null };
@@ -32,6 +34,16 @@ describe('squad result aggregates', () => {
   it('projects head-to-head from the subject perspective', () => {
     expect(squadHeadToHead([row(), row({ disputedAt: now, disputedBySquadId: 'away' })], 'home', opponent, now)).toMatchObject({
       wins: 1, losses: 0, disputesRaisedBySubject: 0, disputesRaisedByOpponent: 1,
+    });
+  });
+
+  it('counts a double forfeit as a loss for both squads, never a draw or unreported result', () => {
+    const doubleForfeit = row({ outcome: null, forfeitedSide: 'both' });
+    expect(squadResultRecord([doubleForfeit], 'home', now)).toEqual({
+      wins: 0, draws: 0, losses: 1, disputesRaised: 0, unreportedAsHome: 0,
+    });
+    expect(squadResultRecord([doubleForfeit], 'away', now)).toEqual({
+      wins: 0, draws: 0, losses: 1, disputesRaised: 0, unreportedAsHome: 0,
     });
   });
 });

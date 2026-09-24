@@ -55,6 +55,10 @@ describe("PublicMatchView", () => {
     const hiddenHtml = renderToStaticMarkup(<PublicMatchView match={{ ...match, result: null }} />);
     expect(hiddenHtml).not.toContain("Final result");
     expect(hiddenHtml).not.toContain("Calvin FC 3–2 Riverside");
+
+    expect(publicFinalResultCopy({ ...match, result: {
+      status: "final", outcome: null, forfeitedSide: "both", homeScore: null, awayScore: null,
+    } })).toBe("Both squads forfeited");
   });
 
   // CV-92. The custom scheme (`realballers://m/slug`) is what sandboxed in-app browsers

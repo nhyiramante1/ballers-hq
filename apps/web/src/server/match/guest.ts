@@ -335,10 +335,12 @@ export async function getPublicMatch(
     return history.length === 0 ? 0.8 : showRate(history);
   }) : [];
   const canonicalResult = projectMatchResult(base.match, now);
-  const publicResult = canonicalResult?.status === "final" && canonicalResult.outcome !== null
+  const publicResult = canonicalResult?.status === "final" &&
+      (canonicalResult.outcome !== null || canonicalResult.forfeitedSide === "both")
     ? {
         status: "final" as const,
         outcome: canonicalResult.outcome,
+        forfeitedSide: canonicalResult.forfeitedSide,
         homeScore: canonicalResult.homeScore,
         awayScore: canonicalResult.awayScore,
       }
