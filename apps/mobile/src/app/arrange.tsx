@@ -260,7 +260,8 @@ export default function ArrangeFixtureScreen() {
             )}
           </View>
         ) : (
-          <ThemedText type="caption" themeColor="textSecondary">{clashNotice.headline}</ThemedText>
+          /* `small`, not `caption`: caption uppercases, and a shouted sentence is not "a plain line". */
+          <ThemedText type="small" themeColor="textSecondary">{clashNotice.headline}</ThemedText>
         )
       )}
 
@@ -282,7 +283,7 @@ export default function ArrangeFixtureScreen() {
         Said once, at the point of sending, because it is the thing that most surprises somebody
         arranging their first fixture: nothing happens until both squads answer (§2).
       */}
-      <ThemedText type="caption" themeColor="textSecondary">
+      <ThemedText type="small" themeColor="textSecondary">
         Both squads have to accept before anyone can say they are in.
       </ThemedText>
       <ActionButton

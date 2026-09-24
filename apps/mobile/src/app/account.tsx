@@ -548,6 +548,26 @@ export default function AccountScreen() {
       )}
 
       {/*
+        **The organiser screens, before the seat has a way in — owner, 2026-09-23:** *"how do I see
+        screens you built"*. Arranging a fixture lives in organising mode, and the mode switch is
+        still being built, so until it lands `/arrange` has no entry point on any tab and a typed
+        URL cannot reach it either: experience mode is held in memory, so a reload returns to the
+        entry screen.
+
+        **Demo only**, the same `mode === 'guest'` gate as the dialogs above, and it goes when the
+        mode switch gives these screens their real home.
+      */}
+      {mode === 'guest' && (
+        <View style={styles.help}>
+          <ThemedText type="caption" themeColor="primary">ORGANISER SCREENS · DEMO</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            Being built now. A neutral organiser arranges a fixture between two squads and does not play in it.
+          </ThemedText>
+          <ActionButton label="Arrange a fixture" tone="secondary" onPress={() => router.push('/arrange')} />
+        </View>
+      )}
+
+      {/*
         **Owner, 2026-09-23: somewhere to say what is wrong.** *"the app is fresh and there may just
         be things I don't notice in testing."* Above Help and policies deliberately: those are pages
         to read, this is the one control on the screen that answers back.
