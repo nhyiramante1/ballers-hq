@@ -1,5 +1,7 @@
 import type {
   AddPlayerInput,
+  FeedbackReceipt,
+  SubmitFeedbackInput,
   ApiErrorCode,
   CancelMatchInput,
   CreateSquadInput,
@@ -52,6 +54,7 @@ import type {
   Venue,
 } from "../contract";
 import {
+  submitFeedbackInput,
   addPlayerInput,
   createModerationReportInput,
   createMatchInput,
@@ -230,6 +233,8 @@ export interface MatchApi {
   updateProfile(input: UpdateProfileInput): Promise<MyProfile>;
   /** Gate 2: reporter identity is always the current session, never part of the input. */
   createModerationReport(input: CreateModerationReportInput): Promise<ModerationReport>;
+  /** Product feedback from the Account screen. The demo keeps it in memory and never sends it. */
+  submitFeedback(input: SubmitFeedbackInput): Promise<FeedbackReceipt>;
   listUserBlocks(): Promise<UserBlock[]>;
   blockUser(userId: string): Promise<UserBlock>;
   unblockUser(userId: string): Promise<void>;
@@ -2692,6 +2697,17 @@ export function createMockApi(
       };
       moderationReports.push(report);
       return copy(report);
+    },
+
+    async submitFeedback(input) {
+      const parsed = submitFeedbackInput.safeParse(input);
+      if (!parsed.success) throw new ApiClientError("validation_failed", "Say what happened first");
+      // The demo answers like the server and keeps nothing anybody could read back: fictional data
+      // is the whole point, and a demo that collected real complaints would be a surprise.
+      if (containsObjectionableText(parsed.data.text)) {
+        throw new ApiClientError("validation_failed", "Feedback contains language that is not allowed");
+      }
+      return { id: createId(), createdAt: state.now.toISOString() };
     },
 
     async listUserBlocks() {

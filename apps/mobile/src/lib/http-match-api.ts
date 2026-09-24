@@ -1,4 +1,5 @@
 import {
+  feedbackReceiptSchema,
   apiErrorSchema,
   matchDetailSchema,
   matchSummarySchema,
@@ -40,6 +41,7 @@ import {
   type UpdateProfileInput,
   type UpdateMatchDetailsInput,
   type UpdateSquadVisibilityInput,
+  type SubmitFeedbackInput,
 } from '@campus-ball/shared/contract';
 import { ApiClientError, type MatchApi } from '@campus-ball/shared/mock';
 import type { ZodType } from 'zod';
@@ -341,6 +343,8 @@ export function createHttpMatchApi({
       }),
     createModerationReport: (input: CreateModerationReportInput) =>
       post(routes.moderationReports, input, moderationReportV19Schema),
+    submitFeedback: (input: SubmitFeedbackInput) =>
+      post(routes.feedback, input, feedbackReceiptSchema),
     listUserBlocks: () => request(routes.userBlocks, userBlockSchema.array()),
     blockUser: (userId: string) =>
       request(routes.userBlock(encodeURIComponent(userId)), userBlockSchema, { method: 'PUT' }),

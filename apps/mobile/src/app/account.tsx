@@ -547,6 +547,20 @@ export default function AccountScreen() {
         />
       )}
 
+      {/*
+        **Owner, 2026-09-23: somewhere to say what is wrong.** *"the app is fresh and there may just
+        be things I don't notice in testing."* Above Help and policies deliberately: those are pages
+        to read, this is the one control on the screen that answers back.
+      */}
+      <View style={styles.help}>
+        <ThemedText type="caption" themeColor="primary">SOMETHING WRONG?</ThemedText>
+        <ActionButton
+          label="Report a bug or ask for something"
+          tone="secondary"
+          onPress={() => router.push('/feedback')}
+        />
+      </View>
+
       <View style={styles.help}>
         <ThemedText type="caption" themeColor="primary">HELP &amp; POLICIES</ThemedText>
         {/*
