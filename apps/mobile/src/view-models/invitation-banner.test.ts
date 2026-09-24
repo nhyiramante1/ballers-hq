@@ -1,7 +1,7 @@
 import type { MatchPlayer } from '@campus-ball/shared/contract';
 import { describe, expect, it } from 'vitest';
 
-import { invitationBanner, invitationSide, viewerSquadName, acceptChoice } from './invitation-banner';
+import { invitationBanner, invitationSide, viewerSquadName, acceptChoice, organiserInvitationBanner, organiserAcceptChoice } from './invitation-banner';
 
 const HOME = { id: 'squad-home', name: 'Riverside FC' };
 const AWAY = { id: 'squad-away', name: 'Knollcrest United' };
@@ -172,5 +172,115 @@ describe('acceptChoice', () => {
 
   it('keeps one-tap accept for a challenge without settings', () => {
     expect(acceptChoice({ squad, maxPlayers: 10, squadMatchSettings: null })).toEqual({ kind: 'plain' });
+  });
+});
+
+describe('an organiser fixture, which both squads answer', () => {
+  const organised = (over: Record<string, unknown> = {}) => ({
+    squad: { id: 'home', name: 'Riverside FC' },
+    awaySquad: { id: 'away', name: 'Knollcrest United' },
+    players: [],
+    organizerId: 'organiser-1',
+    viewer: { viewerSquadId: 'home', canRespondForHomeSquad: true },
+    homeSquadResponse: { status: 'pending' as const },
+    opponentResponse: { status: 'pending' as const },
+    ...over,
+  });
+
+  it('invites the home squad too, which a challenge never does', () => {
+    expect(organiserInvitationBanner(organised(), null)).toEqual({
+      heading: 'YOU HAVE BEEN INVITED',
+      body: 'An organiser arranged this fixture against Knollcrest United. Knollcrest United have not answered yet either.',
+      showsAnswer: true,
+      isWarning: false,
+    });
+  });
+
+  it('offers no answer to a side that cannot respond for its squad', () => {
+    const banner = organiserInvitationBanner(
+      organised({ viewer: { viewerSquadId: 'home', canRespondForHomeSquad: false } }),
+      null,
+    );
+    expect(banner.showsAnswer).toBe(false);
+  });
+
+  /**
+   * The fact worth saying: an organiser fixture stays `draft` until both accept, and draft refuses
+   * check-in. The challenge banner's "keep filling meanwhile" would be exactly wrong here.
+   */
+  it('says nobody can say they are in while one side has not answered', () => {
+    const banner = organiserInvitationBanner(
+      organised({ homeSquadResponse: { status: 'accepted' } }),
+      null,
+    );
+    expect(banner.heading).toBe('WAITING ON THEM');
+    expect(banner.body).toContain('nobody can say they are in until both squads accept');
+    expect(banner.showsAnswer).toBe(false);
+  });
+
+  it('reports both squads to an onlooker, which is the organiser\'s own view', () => {
+    expect(organiserInvitationBanner(organised({
+      viewer: {},
+      homeSquadResponse: { status: 'accepted' },
+      opponentResponse: { status: 'pending' },
+    }), null)).toEqual({
+      heading: 'BOTH SQUADS MUST ACCEPT',
+      body: 'Riverside FC: accepted. Knollcrest United: not answered.',
+      showsAnswer: false,
+      isWarning: false,
+    });
+  });
+
+  it('closes the fixture when the other side says no, and stops offering an answer', () => {
+    const banner = organiserInvitationBanner(
+      organised({ opponentResponse: { status: 'declined' } }),
+      null,
+    );
+    expect(banner).toEqual({
+      heading: 'FIXTURE OFF',
+      body: 'Knollcrest United said no, so this fixture will not happen.',
+      showsAnswer: false,
+      isWarning: true,
+    });
+  });
+
+  it('confirms the fixture once both have accepted', () => {
+    expect(organiserInvitationBanner(organised({
+      homeSquadResponse: { status: 'accepted' },
+      opponentResponse: { status: 'accepted' },
+    }), null).heading).toBe('FIXTURE ON');
+  });
+});
+
+describe('organiserAcceptChoice', () => {
+  const base = { squad: { name: 'Riverside FC' }, awaySquad: { name: 'Knollcrest United' } };
+
+  /**
+   * The bug this exists for: a fresh organiser fixture carries no settings, `acceptChoice` would
+   * call that a one-tap accept, and the server refuses it for want of a number.
+   */
+  it('still asks for a number when no side has accepted and there are no settings', () => {
+    expect(acceptChoice({ ...base, maxPlayers: 14, squadMatchSettings: null }))
+      .toEqual({ kind: 'plain' });
+    expect(organiserAcceptChoice({ ...base, maxPlayers: 14, squadMatchSettings: null }, 'home'))
+      .toEqual({ kind: 'number', min: 2, max: 12, initial: 7, opponentName: 'Knollcrest United' });
+  });
+
+  it('mirrors the other squad once it has chosen its own number', () => {
+    expect(organiserAcceptChoice({
+      ...base, maxPlayers: 16, squadMatchSettings: { homeMinPlayers: null, awayMinPlayers: 6 },
+    }, 'home')).toEqual({ kind: 'number', min: 2, max: 10, initial: 6, opponentName: 'Knollcrest United' });
+  });
+
+  it('names the home squad when the away side is the one answering', () => {
+    expect(organiserAcceptChoice({
+      ...base, maxPlayers: null, squadMatchSettings: { homeMinPlayers: 8, awayMinPlayers: null },
+    }, 'away')).toEqual({ kind: 'number', min: 2, max: 30, initial: 8, opponentName: 'Riverside FC' });
+  });
+
+  it('reports a full fixture rather than offering an impossible number', () => {
+    expect(organiserAcceptChoice({
+      ...base, maxPlayers: 6, squadMatchSettings: { homeMinPlayers: null, awayMinPlayers: 5 },
+    }, 'home')).toEqual({ kind: 'full', opponentName: 'Knollcrest United' });
   });
 });

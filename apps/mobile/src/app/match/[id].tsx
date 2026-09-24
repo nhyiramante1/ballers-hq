@@ -22,7 +22,7 @@ import { Screen } from '@/components/ui/screen';
 import { StatusPill } from '@/components/ui/status-pill';
 import { Spacing } from '@/constants/theme';
 import { MatchupStrip } from '@/components/match/matchup-strip';
-import { acceptChoice, invitationBanner, invitationBannerApplies, invitationSide } from '@/view-models/invitation-banner';
+import { acceptChoice, invitationBanner, invitationBannerApplies, invitationSide, organiserAcceptChoice, organiserInvitationBanner } from '@/view-models/invitation-banner';
 import { lineupView, lineupViewToggle, ownSidePlayers, viewedSquadId } from '@/view-models/lineup-view';
 import { benchPlayers } from '@/view-models/bench';
 import { liveUpdateNotice } from '@/view-models/live-match';
@@ -204,10 +204,29 @@ export default function MatchDetailScreen() {
     setResponseError(null);
     try {
       if (answer === 'accept') {
-        const choice = acceptChoice(match!);
-        await acceptInvitation(choice.kind === 'number'
-          ? { awayMinPlayers: awayNumber ?? choice.initial, shareLineupWithOpponent: shareLineup }
-          : undefined);
+        /**
+         * **An organiser fixture is accepted through the side-neutral field**, and names the side.
+         * `writeOpponentResponse` reads `minPlayers` rather than `awayMinPlayers` once
+         * `organizerUserId` is set, requires settings for every organiser fixture, and refuses
+         * without `actingSquadId` when one person controls both squads.
+         */
+        const organisedSide = organised && (viewerSide === 'home' || viewerSide === 'away')
+          ? viewerSide
+          : null;
+        if (organisedSide !== null) {
+          const choice = organiserAcceptChoice(match!, organisedSide);
+          const actingSquadId = organisedSide === 'home' ? match!.squad.id : match!.awaySquad?.id;
+          await acceptInvitation({
+            ...(choice.kind === 'number' ? { minPlayers: awayNumber ?? choice.initial } : {}),
+            shareLineupWithOpponent: shareLineup,
+            ...(actingSquadId === undefined ? {} : { actingSquadId }),
+          });
+        } else {
+          const choice = acceptChoice(match!);
+          await acceptInvitation(choice.kind === 'number'
+            ? { awayMinPlayers: awayNumber ?? choice.initial, shareLineupWithOpponent: shareLineup }
+            : undefined);
+        }
       } else {
         await declineInvitation();
       }
@@ -231,11 +250,28 @@ export default function MatchDetailScreen() {
   const awaySquad = match.awaySquad ?? null;
   const whenLabel = live ? countdownLabel(match.kickoffAt, now) : playedOnLabel(match.kickoffAt, match.squad.timezone);
   const invitation = match.opponentResponse ?? null;
-  const banner = invitation === null || !invitationBannerApplies(match.status)
-    ? null
-    : invitationBanner(match, invitation.status, viewerId);
   /** Which side the viewer is on, for the crest that carries the "you" mark. */
   const viewerSide = invitationSide(match, viewerId);
+  /**
+   * **A neutral organiser's fixture is answered by both squads**, so the away response alone
+   * cannot drive this block: on an ordinary challenge the home squad is the one asking, and here
+   * it is one of the two being asked. `organiserInvitationBanner` carries that difference.
+   */
+  const organised = (match.organizerId ?? null) !== null;
+  const ownResponse = !organised
+    ? invitation
+    : viewerSide === 'home'
+      ? match.homeSquadResponse ?? null
+      : viewerSide === 'away'
+        ? invitation
+        : null;
+  const banner = !invitationBannerApplies(match.status)
+    ? null
+    : organised
+      ? organiserInvitationBanner(match, viewerId)
+      : invitation === null
+        ? null
+        : invitationBanner(match, invitation.status, viewerId);
 
   return (
     <Screen pinnedHeader={pinnedHeader}>
@@ -295,10 +331,10 @@ export default function MatchDetailScreen() {
       </View>
 
       {awaySquad !== null && banner !== null && (
-        <View style={invitation?.status === 'accepted'
+        <View style={ownResponse?.status === 'accepted'
           ? [styles.acceptedInvitation, { borderColor: theme.primary, backgroundColor: theme.backgroundSelected }]
           : [styles.invitation, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
-          {invitation?.status === 'accepted' ? (
+          {ownResponse?.status === 'accepted' ? (
             <>
               <ThemedText type="smallBold" style={{ color: theme.primary }}>✓</ThemedText>
               <ThemedText type="smallBold" style={{ color: theme.primary }}>{banner.body}</ThemedText>
@@ -312,7 +348,9 @@ export default function MatchDetailScreen() {
             </>
           )}
           {banner?.showsAnswer === true && (() => {
-            const choice = acceptChoice(match);
+            const choice = organised && (viewerSide === 'home' || viewerSide === 'away')
+              ? organiserAcceptChoice(match, viewerSide)
+              : acceptChoice(match);
             if (choice.kind === 'plain') return null;
             if (choice.kind === 'full') {
               return (

@@ -26,7 +26,15 @@ export type BanneredMatch = {
   squad: { id: string; name: string };
   awaySquad?: { id: string; name: string } | null;
   players: MatchPlayer[];
-  viewer: { canRespondForAwaySquad?: boolean; viewerSquadId?: string | null };
+  viewer: {
+    canRespondForAwaySquad?: boolean;
+    canRespondForHomeSquad?: boolean;
+    viewerSquadId?: string | null;
+  };
+  /** Additive organiser-seat state; absent on ordinary matches and older servers. */
+  organizerId?: string | null;
+  homeSquadResponse?: { status: InvitationStatus } | null;
+  opponentResponse?: { status: InvitationStatus } | null;
 };
 
 /**
@@ -171,4 +179,124 @@ export function acceptChoice(match: {
   if (max < MIN_SIDE) return { kind: 'full', opponentName: match.squad.name };
   const initial = Math.min(Math.max(settings.homeMinPlayers, MIN_SIDE), max);
   return { kind: 'number', min: MIN_SIDE, max, initial, opponentName: match.squad.name };
+}
+
+/**
+ * **An organiser fixture is answered by both squads, so the banner cannot speak from one chair.**
+ *
+ * `invitationBanner` above was written for a challenge, where one squad invites and the other
+ * answers: every sentence has a sender and a recipient. A neutral organiser arranges a fixture
+ * *between* two squads, so there is no "they challenged you" — both sides are recipients, and §2 of
+ * the organiser design keeps the match in `draft` until both have accepted.
+ *
+ * **Nobody can RSVP in the meantime**, which is the fact most worth saying: `draft` refuses
+ * check-in, so a squad that has accepted and is waiting on the other cannot start filling. The
+ * challenge banner's *"your squad can keep filling meanwhile"* is exactly wrong here.
+ *
+ * **It says "an organiser" rather than naming them.** The wire carries `organizerId` and no display
+ * name, so naming one would mean inventing it. Worth adding server-side — the owner's invitation
+ * card design reads *"Abena Boateng, intramural organiser"*, and a name is most of what makes a
+ * stranger's fixture trustworthy — but the screen will not guess it.
+ */
+export function organiserInvitationBanner(
+  match: BanneredMatch,
+  viewerId: string | null,
+): InvitationBanner {
+  const side = invitationSide(match, viewerId);
+  const home = match.squad.name;
+  const away = match.awaySquad?.name ?? 'The other squad';
+  const homeStatus = match.homeSquadResponse?.status ?? 'pending';
+  const awayStatus = match.opponentResponse?.status ?? 'pending';
+
+  if (side === 'onlooker') {
+    return {
+      heading: 'BOTH SQUADS MUST ACCEPT',
+      body: `${home}: ${sideWord(homeStatus)}. ${away}: ${sideWord(awayStatus)}.`,
+      showsAnswer: false,
+      isWarning: homeStatus === 'declined' || awayStatus === 'declined',
+    };
+  }
+
+  const own = side === 'home' ? homeStatus : awayStatus;
+  const other = side === 'home' ? awayStatus : homeStatus;
+  const otherName = side === 'home' ? away : home;
+  const mayAnswer = side === 'home'
+    ? match.viewer.canRespondForHomeSquad === true
+    : match.viewer.canRespondForAwaySquad === true;
+
+  if (other === 'declined') {
+    return {
+      heading: 'FIXTURE OFF',
+      body: `${otherName} said no, so this fixture will not happen.`,
+      showsAnswer: false,
+      isWarning: true,
+    };
+  }
+  if (own === 'declined') {
+    return {
+      heading: 'YOU SAID NO',
+      body: 'You turned this fixture down.',
+      showsAnswer: false,
+      isWarning: true,
+    };
+  }
+  if (own === 'pending') {
+    return {
+      heading: 'YOU HAVE BEEN INVITED',
+      body: `An organiser arranged this fixture against ${otherName}. ${other === 'accepted'
+        ? `${otherName} have accepted.`
+        : `${otherName} have not answered yet either.`}`,
+      showsAnswer: mayAnswer,
+      isWarning: false,
+    };
+  }
+  return other === 'accepted'
+    ? { heading: 'FIXTURE ON', body: `Both squads accepted. ${home} v ${away}.`, showsAnswer: false, isWarning: false }
+    : {
+      heading: 'WAITING ON THEM',
+      body: `You're in. ${otherName} have not answered yet — nobody can say they are in until both squads accept.`,
+      showsAnswer: false,
+      isWarning: false,
+    };
+}
+
+function sideWord(status: InvitationStatus): string {
+  return status === 'accepted' ? 'accepted' : status === 'declined' ? 'said no' : 'not answered';
+}
+
+/**
+ * **Accepting an organiser fixture always asks for a number, and that is the server's rule, not a
+ * preference.** `writeOpponentResponse` treats settings as required whenever `organizerUserId` is
+ * set, and reads the side-neutral `minPlayers` rather than `awayMinPlayers`, because either squad
+ * may be the one answering.
+ *
+ * **`acceptChoice` above would return `plain` here and the accept would fail.** A fresh organiser
+ * fixture has no `squadMatchSettings` at all — the neutral seat sets no minimum for anybody (§2), so
+ * `homeMinPlayers` is null until the first squad accepts. That is precisely the *"I can't choose
+ * accept"* failure documented above, reached by a different road: a one-tap Accept, refused by the
+ * server with "Choose how many your squad needs" on a screen offering no way to choose.
+ *
+ * **Where the suggested number comes from.** If the other squad has already accepted, mirror its
+ * number — that is what an opponent has asked for, and matching it is the common case. If nobody has
+ * answered yet there is no anchor at all, so it offers **half the match's capacity**, which is the
+ * only number on the fixture with any claim to being a side.
+ */
+export function organiserAcceptChoice(
+  match: {
+    squad: { name: string };
+    awaySquad?: { name: string } | null;
+    maxPlayers?: number | null;
+    squadMatchSettings?: { homeMinPlayers: number | null; awayMinPlayers?: number | null } | null;
+  },
+  side: 'home' | 'away',
+): AcceptChoice {
+  const settings = match.squadMatchSettings ?? null;
+  const otherMin = (side === 'home' ? settings?.awayMinPlayers : settings?.homeMinPlayers) ?? null;
+  const otherName = (side === 'home' ? match.awaySquad?.name : match.squad.name) ?? 'The other squad';
+  const cap = match.maxPlayers ?? null;
+  const max = Math.min(MAX_SIDE, cap === null ? MAX_SIDE : cap - (otherMin ?? MIN_SIDE));
+  if (max < MIN_SIDE) return { kind: 'full', opponentName: otherName };
+  const suggested = otherMin ?? Math.floor((cap ?? 14) / 2);
+  const initial = Math.min(Math.max(suggested, MIN_SIDE), max);
+  return { kind: 'number', min: MIN_SIDE, max, initial, opponentName: otherName };
 }
