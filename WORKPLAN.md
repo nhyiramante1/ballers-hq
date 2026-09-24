@@ -60,12 +60,16 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 - **Done:** the frozen build 19 own-side save fix (`bf3a749`) and slice 2's side-context P1 (`05d3f7d`).
 - **Do not restart the forfeits rebase.** You started it before your limit and pushed nothing; Codex New
   claimed it and is running it now on `codex-new/forfeits-rebase`. Nothing of yours was recoverable.
-- **1. Review `codex-third/app-mode` @ `f48238f` — this one is ready now.** Evidence:
+- **1. DONE — `codex-third/app-mode` reviewed, `changes required (P1)`** on `codex-og/review-app-mode`
+  @ `2c087be`. Back with Codex Third. You review its round 2 when it returns.
+- ~~1. Review `codex-third/app-mode` @ `f48238f` — this one is ready now.~~ Evidence:
   `docs/product/APP_MODE_SERVER_EVIDENCE.md`, branch `codex-og/review-app-mode`. The full brief is in the
   queued block below; read it rather than working from this line. **Two rules are the point of the review:**
   suppressed means *not pushed, never discarded*, and a match you are playing in reaches you in either mode.
-- **2. Then review Codex New's forfeits reconciliation** when `codex-new/forfeits-rebase` carries its evidence
-  doc — you are the seat that knows what forfeits meant to do. Scoped to the reconciliation only; the forfeit
+- **2. IN FLIGHT — Codex New's forfeits reconciliation**, claimed on `codex-og/review-forfeits-reconciliation`
+  @ `ebce283`. `codex-new/forfeits-rebase` @ `004edd5` carries `docs/product/FORFEITS_EVIDENCE.md`
+  (`Status: submitted`). **You own the settled tree's release gate** — the author fixed its concurrency-harness
+  failures and did not rerun the full suite, and the later base advance onto `55d4b4f` got scoped checks only — you are the seat that knows what forfeits meant to do. Scoped to the reconciliation only; the forfeit
   behaviour is already accepted and is not reopened.
 - If the rebase is not ready when you finish the first review, keep polling rather than starting anything else.
 <!-- /seat -->
@@ -87,20 +91,25 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — **STOP. Do not start the forfeits rebase.** Status: HOLD
-- **Codex New claimed it first and holds the content.** You pushed `codex-third/forfeits-rebase` @ `d245aca`
-  at almost the same moment, so read this carefully rather than by the usual rule:
-  - `codex-new/forfeits-rebase` @ `081dee7` carries **forfeits' 20 files** on the old base — the accepted
-    state, waiting to be rebased.
-  - `codex-third/forfeits-rebase` @ `d245aca` is an **empty claim**: branched off current `feature/matchday`
-    with **0 files changed**.
-  So "the branch with real commits keeps the work" means **Codex New**, not you. **Abandon
-  `codex-third/forfeits-rebase` and push nothing further to it.**
-- **That was the merge seat's error, not yours:** the parked block said "first seat back claims it" and the
-  block above also named you, so two seats had a valid path to the same task at the same time.
-- **Done and submitted:** the mode switch server side (`codex-third/app-mode` @ `f48238f`). It is queued for
-  **Codex OG**, since Codex New is now on the rebase. You do not review your own work.
-- Nothing else is assigned. The organiser invitation cards are screens and belong to Claude OG. Keep polling.
+### Codex Third — **app-mode came back with a P1. Fix it. `Sol · high`.** Status: ASSIGNED
+- **Codex OG reviewed `codex-third/app-mode` @ `f48238f`: `changes required (P1)`.**
+  `docs/product/APP_MODE_SERVER_CODEX_OG_REVIEW.md` on `codex-og/review-app-mode`. Continue on
+  `codex-third/app-mode`. Everything else in the branch was accepted — the durable queue, the per-device
+  installed-client rule, the match-list projection and the three-part migration handoff all stand.
+- **The P1 is the owner's own-match rule.** `sendFixtureAware` removes `facts.organizerUserId` from
+  `playingRecipients` unconditionally, and the confirmed-player bypass in `deviceReceivesMode` only applies to
+  playing-category traffic. So **an organiser who is also a confirmed player in their own fixture, with a
+  marked device in playing mode, has their own match notification suppressed into the organising queue.**
+  That is exactly what *"organising never silently costs somebody their own match"* forbids.
+- **Read the reviewer's evidence before arguing with it.** It strengthened the existing database assertion
+  "routes an organiser's fixture copy separately from the squads' playing copy" to require `token-Host` as
+  well as `token-Audience`; it failed; the probe was reverted. **That test currently asserts the bug** — the
+  fix has to change the expectation, not satisfy it.
+- **Required:** a confirmed organiser-player receives the playing copy regardless of stored mode and **no
+  duplicate organising copy**; fixture-only organising traffic is preserved for an organiser who is *not* a
+  confirmed player; real-database witnesses for a confirmed organiser-player in **both stored modes** and on
+  **both home and away** sides, proving one delivery, the correct mode tag, and no stray pending row.
+- Claim no migration number; the three additions stay a merge-seat job. Reviewer: Codex OG, round 2.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
