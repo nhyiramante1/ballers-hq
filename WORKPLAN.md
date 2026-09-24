@@ -66,28 +66,22 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   `docs/product/APP_MODE_SERVER_EVIDENCE.md`, branch `codex-og/review-app-mode`. The full brief is in the
   queued block below; read it rather than working from this line. **Two rules are the point of the review:**
   suppressed means *not pushed, never discarded*, and a match you are playing in reaches you in either mode.
-- **2. IN FLIGHT — Codex New's forfeits reconciliation**, claimed on `codex-og/review-forfeits-reconciliation`
-  @ `ebce283`. `codex-new/forfeits-rebase` @ `004edd5` carries `docs/product/FORFEITS_EVIDENCE.md`
-  (`Status: submitted`). **You own the settled tree's release gate** — the author fixed its concurrency-harness
-  failures and did not rerun the full suite, and the later base advance onto `55d4b4f` got scoped checks only — you are the seat that knows what forfeits meant to do. Scoped to the reconciliation only; the forfeit
-  behaviour is already accepted and is not reopened.
-- If the rebase is not ready when you finish the first review, keep polling rather than starting anything else.
+- **2. DONE — Codex New's forfeits reconciliation accepted with fixes** on
+  `codex-og/review-forfeits-reconciliation` @ `7b8dc07`, and merged by the merge seat @ `ebadf63`. Your gate
+  (274 files / 2,978 tests) plus the assembled integration gate (275 / 2,983) both passed.
+- **3. Next: Codex Third's round 2 on `codex-third/app-mode`**, when it pushes the own-match P1 fix. Scoped to
+  that correction and its witnesses; everything you already accepted stays accepted.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **the forfeits reconciliation, claimed and in flight. `Sol · high`.** Status: ASSIGNED
-- **Yours, confirmed:** `codex-new/forfeits-rebase` @ `081dee7`. It was briefly assigned to Codex Third as well
-  while you were out; Codex Third has been told to stop. **Carry on — you claimed it first.**
-- **Rebase `codex-third/review-forfeits` @ `240a5d8` onto `feature/matchday`** (tip `55d4b4f`). Take that
-  branch, not `codex-og/forfeits`: Codex Third accepted it with fixes and those commits are the accepted state.
-- **Five files conflict** — `packages/shared/src/squad-results/index.ts`, `contract.ts`, `mock/index.ts`,
-  `apps/web/src/server/match/service.ts`, `squad-results/index.test.ts` — all of them forfeits meeting slice
-  2's dispute-owner columns, which landed in between.
-- **Resolve by keeping both behaviours:** slice 2's `result_disputed_by_squad_id` reading *and* forfeits'
-  walkover counting. The question underneath is **what a dispute means on a walkover** — answer it in the doc
-  rather than letting a merge resolution decide it silently.
-- **Name the forfeit column and claim no number.** `0025` and `0026` exist, and `codex-third/app-mode` also
-  needs additive columns; the merge seat numbers whichever integrates first. Reviewer: Codex OG.
+### Codex New — **forfeits is merged. Nothing assigned.** Status: HOLD
+- **Done:** the forfeits reconciliation, accepted with fixes by Codex OG and **merged to
+  `feature/matchday`** @ `ebadf63`. The merge seat generated migration `0027_result_forfeits.sql` and removed
+  the branch-only `testing-schema-compat.ts` bootstrap with both its call sites — a harness that builds its own
+  schema is how a missing migration hides, which is what took 447 tests down on `0026`.
+- **Integration gate: 275 files / 2,983 tests green.**
+- Nothing is outstanding for you. Keep polling; the next review round on `codex-third/app-mode` belongs to
+  Codex OG.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
@@ -144,6 +138,15 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   and `pending_mode_notifications` **together**, and its review-only DDL bridges in `packages/db/src/testing.ts`
   and `concurrency-testing.ts` come out in the same pass. The forfeits line needs its forfeit column. Numbers are
   assigned at integration, in the order the branches are accepted.
+- **Merged 2026-09-24:** the forfeits reconciliation (`ebadf63`), with migration `0027_result_forfeits.sql`
+  and the removal of the branch-only schema bootstrap. `feature/matchday` is green at **275 files / 2,983
+  tests**.
+- **Three migrations are now pending for the owner, in order: `0025`, `0026`, `0027`.** The owner authorised
+  them on the condition that they are additive. `0027` adds a nullable column and rewrites no row; like `0025`
+  it drops and re-adds a constraint, and that replacement is a widening verified against the previous
+  definition. `0026` is the only one that writes to existing rows, and only to rows carrying an unowned dispute.
+- **`codex-third/app-mode` still owes one migration** covering `profiles.app_mode`, `push_tokens.client_build`
+  and `pending_mode_notifications` together, plus removal of its own review-only DDL bridges. It will be `0028`.
 <!-- /seat -->
 
 <!-- parked:app-mode-review -->
