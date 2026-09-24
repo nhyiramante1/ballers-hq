@@ -10,30 +10,6 @@ describe("feedback storage and pacing", () => {
 
   beforeAll(async () => {
     harness = await createTestDatabase();
-    // The merge seat owns migration generation. This branch-only table gives the authored schema
-    // a disposable PGlite witness without hand-writing a production migration.
-    await harness.db.execute(sql`
-      create table feedback_submissions (
-        id uuid primary key default gen_random_uuid(),
-        author_id uuid references users(id) on delete set null,
-        text text not null,
-        app_version text not null,
-        platform text not null check (platform in ('ios', 'android', 'web')),
-        rate_limit_key text not null,
-        rate_limit_bucket timestamptz not null,
-        created_at timestamptz not null default now()
-      )
-    `);
-    await harness.db.execute(sql`
-      create index feedback_submissions_created_idx on feedback_submissions(created_at)
-    `);
-    await harness.db.execute(sql`
-      create index feedback_submissions_author_idx on feedback_submissions(author_id, created_at)
-    `);
-    await harness.db.execute(sql`
-      create unique index feedback_submissions_rate_bucket_idx
-        on feedback_submissions(rate_limit_key, rate_limit_bucket)
-    `);
   });
 
   beforeEach(async () => harness.reset());
