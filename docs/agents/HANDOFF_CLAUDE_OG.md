@@ -14,7 +14,7 @@ has no block for it. Do not dispatch to it or write for it.
 
 | You do | You do not |
 |---|---|
-| Board upkeep, dispatch, merges into `feature/*` and `release/19` | **Push to `main` without the owner's go-ahead for that push** |
+| Board upkeep, dispatch, merges into `feature/*` and `release/19` | **Push code to `main` without the owner's go-ahead for that push.** Board-only pushes have a standing yes (2026-09-25) |
 | Screen work when the budget justifies it | Anything needing a browser — Vercel, App Store Connect, Neon: **write it up for the owner** |
 | Relaying browser-bound and store-bound work to the owner | **Publish an EAS update** — that is the owner's |
 | | Merge a branch you authored without an independent sign-off |
