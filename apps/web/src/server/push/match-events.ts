@@ -90,7 +90,7 @@ function addResults(results: readonly PushDeliveryResult[]): PushDeliveryResult 
   }), nothing());
 }
 
-/** An organiser owns fixture traffic; squad controllers still receive their player-side copy. */
+/** Fixture-only organisers own fixture traffic; confirmed organiser-players receive one playing copy. */
 async function sendFixtureAware(
   db: Db,
   sender: ApnsSender | null,
@@ -100,10 +100,16 @@ async function sendFixtureAware(
   notification: Parameters<typeof sendMatchNotification>[3],
 ): Promise<PushDeliveryResult> {
   const recipients = [...new Set(userIds)];
-  const organizerRecipients = facts.organizerUserId !== null && recipients.includes(facts.organizerUserId)
-    ? [facts.organizerUserId]
+  const organizerRecipient = facts.organizerUserId !== null && recipients.includes(facts.organizerUserId)
+    ? facts.organizerUserId
+    : null;
+  const organizerIsPlaying = organizerRecipient !== null &&
+    (await confirmedUserIds(db, matchId)).includes(organizerRecipient);
+  const organizerRecipients = organizerRecipient !== null && !organizerIsPlaying
+    ? [organizerRecipient]
     : [];
-  const playingRecipients = recipients.filter((userId) => userId !== facts.organizerUserId);
+  const playingRecipients = recipients.filter((userId) =>
+    userId !== organizerRecipient || organizerIsPlaying);
   return addResults(await Promise.all([
     sendMatchNotification(db, sender, playingRecipients, notification, { matchId, mode: "playing" }),
     sendMatchNotification(db, sender, organizerRecipients, notification, { matchId, mode: "organizing" }),

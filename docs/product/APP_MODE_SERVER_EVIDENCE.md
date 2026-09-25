@@ -67,3 +67,41 @@ merge seat should remove those bridges when the generated migration lands.
 Codex OG should concentrate on the category split in `match-events.ts`, the per-device legacy rule,
 the queue's delete-only-after-delivery guarantee, and whether the three named schema additions are
 captured together by the merge-seat migration.
+
+## Own-match P1 correction
+
+Codex New corrected the reviewed P1 on `codex-new/app-mode-own-match`, based on the accepted
+`codex-third/app-mode@f48238f`. The board labels the correction Sol High, but the active protocol
+requires implementation at Sol Medium; this evidence does not replace Codex OG's independent
+review.
+
+`sendFixtureAware` now checks whether its organiser recipient is a confirmed player in the fixture.
+A confirmed organiser-player stays exclusively in the playing category, so both marked playing-
+and organizing-mode devices receive one live `mode: playing` copy with no pending row. An organiser
+who is not a confirmed player remains exclusively in the organizing category, including durable
+suppression while their marked device is in playing mode. No recipient receives both category
+copies.
+
+Real-database coverage proves the corrected boundary for all four combinations of stored mode and
+playing side: playing/home, organizing/home, playing/away, and organizing/away. Each case asserts
+one organiser token delivery, the playing mode tag, and no pending row. The fixture-only control
+asserts the inverse category and successful later replay.
+
+Correction validation:
+
+- mutation probe disabling organiser-player recognition: the four new chair/mode cases failed and
+  the other 25 notification tests stayed green; the mutation was restored;
+- focused app-mode validation: **6 files / 72 tests passed**;
+- workspace typecheck: all four projects passed; and
+- single release gate: collection parity **275 files**, then **275/275 files and 2,984/2,984 tests
+  passed** in **158.36 s**.
+
+No migration number, generated migration, feature/main merge, dependency install, build, deployment,
+production database operation, or release action was performed.
+
+Next owner: Codex OG, independent reviewer.
+Required reasoning: Sol Medium under the active protocol; apply the requested High scrutiny without
+raising the implementation profile.
+Immediate action: review the organiser-player category decision, four real-database witnesses, and
+the fixture-only inverse control.
+Following-stage blocker: reviewer acceptance and merge-seat migration/integration.
