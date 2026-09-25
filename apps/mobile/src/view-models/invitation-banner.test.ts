@@ -196,12 +196,37 @@ describe('an organiser fixture, which both squads answer', () => {
     });
   });
 
-  it('offers no answer to a side that cannot respond for its squad', () => {
+  /**
+   * The owner's original complaint about the challenge banner, arriving by a new road: most people
+   * on the invited squad cannot answer for it, and a card headed "YOU HAVE BEEN INVITED" with no
+   * buttons tells them to do something the screen will not let them do.
+   */
+  it('speaks to a player who cannot answer without offering them the answer', () => {
     const banner = organiserInvitationBanner(
       organised({ viewer: { viewerSquadId: 'home', canRespondForHomeSquad: false } }),
       null,
     );
     expect(banner.showsAnswer).toBe(false);
+    expect(banner.heading).toBe('YOUR SQUAD HAS BEEN INVITED');
+    expect(banner.body).toContain("Riverside FC's manager decides whether it happens");
+    expect(banner.body).not.toContain('have not answered yet either');
+  });
+
+  /** Slice 3's "a match nobody you know arranged": the name is the point, once the wire carries it. */
+  it('names the organiser when the server sends one, and does not invent one when it does not', () => {
+    expect(organiserInvitationBanner(organised({ organizerName: 'Abena Boateng' }), null).body)
+      .toContain('Abena Boateng arranged this fixture against Knollcrest United');
+    expect(organiserInvitationBanner(organised(), null).body)
+      .toContain('An organiser arranged this fixture against Knollcrest United');
+  });
+
+  it('says the squad is in rather than the viewer, because accepting is not playing', () => {
+    const banner = organiserInvitationBanner(
+      organised({ homeSquadResponse: { status: 'accepted' } }),
+      null,
+    );
+    expect(banner.body).toContain('Riverside FC are in.');
+    expect(banner.body).not.toContain("You're in");
   });
 
   /**
