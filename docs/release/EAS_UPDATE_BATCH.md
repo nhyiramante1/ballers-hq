@@ -4,11 +4,26 @@ Owner, 2026-09-23: *"lets hold on to that eas update so if there is anything els
 eas update."* Each publish is a reload for everybody who has the app open, and a separate thing to
 watch afterwards, so fixes accumulate here and go out together.
 
-**Publishing is the owner's.** From `apps/mobile`:
+**Publishing is the owner's, and only from `release/19`.** From `apps/mobile` on a checkout of
+that branch:
 
 ```
 npx eas-cli@latest update --channel production --message "<what is in it>"
 ```
+
+**Before confirming, check the runtime version it prints is `ab3869727b5e605fa7593423f79b20e88b486b4b`**
+— build 19's. Any other value reaches no installed phone.
+
+### Why `release/19` and not `main` — measured 2026-09-25
+
+The runtime version is the native fingerprint (`runtimeVersion: { policy: "fingerprint" }`). When the
+matchday line merged to `main` at `f691e5a` it brought CV-181's native modules (`expo-blur`,
+`expo-application`), so `main` now fingerprints to `175416a0…` and `feature/matchday` the same. **An
+update published from either reaches nobody on build 19.** `release/19` starts at `e04e2fa` — the last
+`main` commit with build 19's native configuration and the exact JavaScript the 22 Sep update put on
+phones — and fingerprints to `ab386972…`, build 19's own value. Computed with `@expo/fingerprint`
+from the repository root, the way EAS does; `diffFingerprints` against `main` names only `expo-blur`'s
+native directory and the autolinking config.
 
 ## What must be true of anything on this list
 
@@ -18,13 +33,21 @@ npx eas-cli@latest update --channel production --message "<what is in it>"
 - **A fix, not a feature.** Repairing behaviour that already shipped is what over-the-air updates are
   for. New capability — the organiser role above all — goes through review as build 20.
 - **Safe for a client that has not updated**, because that is exactly who receives it.
-- **Merged and gated on `feature/matchday` first.** Nothing is published from a branch.
+- **Nothing native, and nothing that imports a module build 19 lacks** (`expo-blur`,
+  `expo-application`). The fingerprint check above catches the first; only review catches the second,
+  and on a phone it is a crash, not an error.
+- **Works against the production server as deployed**, which is `main`. No new route or field.
+- **Merged and gated on `release/19` first, then merged forward** into `feature/matchday` so build 20
+  carries it too.
 
 ## Waiting
 
 | Fix | Where | Why it matters to somebody on 19 |
 |---|---|---|
 | The last control could not clear the tab bar | `components/ui/screen.tsx` | Scrolling screens reserved the bar's height but not the home-indicator inset it floats above, so the final control — Account on the profile tab — sat about a home indicator short of reachable. Dragging revealed it; letting go hid it again. Owner-reported on the installed build. |
+| The squad header said 9 members and the list said 8 players · 0 always show | `(tabs)/squad.tsx`, `view-models/player.ts` | Every total now comes from the membership count; the "always show" clause only appears when somebody has earned it. Owner-reported 2026-09-25. |
+| A squadmate's shirt said "Set a number to show it here"; the signature floated mid-shirt without a number | `components/player/jersey-card.tsx`, `view-models/jersey.ts` | Prompts only on your own shirt; the number's slot is kept so the signature always sits at the bottom. Owner-reported 2026-09-25. |
+| The keyboard covered the field being typed in | `components/ui/screen.tsx` | `automaticallyAdjustKeyboardInsets` on the shared ScrollView — React Native's own native code, present in build 19. Owner-reported on "Start a squad", 2026-09-25. |
 
 ## Already out
 
