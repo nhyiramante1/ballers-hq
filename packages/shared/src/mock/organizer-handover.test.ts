@@ -52,6 +52,28 @@ describe("organiser handover mock parity", () => {
     });
   });
 
+  it("clears an offer to a deleted account without changing the fixture", async () => {
+    const f = fixture();
+    f.state.currentUserId = f.candidate.id;
+    f.state.organizerOffers = { [f.match.id]: f.candidate.id };
+    const api = createMockApi(f.state);
+    await expect(api.getMatch(f.match.id)).resolves.toMatchObject({
+      hostId: f.owner.id,
+      viewer: { canAcceptOrganizerOffer: true },
+    });
+
+    await api.deleteAccount();
+
+    // The offered neutral person had no other visibility. Losing access proves the private
+    // offer was removed by deletion; the existing home-chair witness above proves that the
+    // same no-offer state exposes canOfferOrganizer again.
+    await expect(api.getMatch(f.match.id)).rejects.toMatchObject({ code: "not_found" });
+    await expect(api.getPublicMatch(f.match.slug)).resolves.toMatchObject({
+      slug: f.match.slug,
+      status: f.match.status,
+    });
+  });
+
   it("steps down to the original two-seat match and refuses after a result", async () => {
     const f = fixture();
     f.state.currentUserId = f.candidate.id;
@@ -65,6 +87,32 @@ describe("organiser handover mock parity", () => {
       reportedAt: f.state.now.toISOString(), challengeClosesAt: "2026-09-27T12:00:00Z",
       disputeWindowOpen: false, disputedBySide: null, forfeitSuggestedFor: [] };
     await expect(createMockApi(f.state).stepDownOrganizer(f.match.id))
+      .rejects.toMatchObject({ code: "validation_failed" });
+  });
+
+  it("closes handover when a side is unavailable, the match is cancelled, or neutrality changes", async () => {
+    const unavailable = fixture();
+    unavailable.state.currentUserId = unavailable.owner.id;
+    unavailable.away.archivedAt = unavailable.state.now.toISOString();
+    await expect(createMockApi(unavailable.state).offerOrganizer(
+      unavailable.match.id, { organizerId: unavailable.candidate.id },
+    )).rejects.toMatchObject({ code: "not_found" });
+
+    const joined = fixture();
+    joined.state.currentUserId = joined.candidate.id;
+    joined.state.organizerOffers = { [joined.match.id]: joined.candidate.id };
+    joined.away.memberIds.push(joined.candidate.id);
+    await expect(createMockApi(joined.state).acceptOrganizerOffer(joined.match.id))
+      .rejects.toMatchObject({ code: "validation_failed" });
+
+    const cancelled = fixture();
+    cancelled.state.currentUserId = cancelled.candidate.id;
+    cancelled.state.organizerOffers = { [cancelled.match.id]: cancelled.candidate.id };
+    cancelled.match.status = "cancelled";
+    await expect(createMockApi(cancelled.state).acceptOrganizerOffer(cancelled.match.id))
+      .rejects.toMatchObject({ code: "forbidden" });
+    cancelled.match.organizerId = cancelled.candidate.id;
+    await expect(createMockApi(cancelled.state).stepDownOrganizer(cancelled.match.id))
       .rejects.toMatchObject({ code: "validation_failed" });
   });
 });

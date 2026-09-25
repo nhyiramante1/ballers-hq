@@ -705,9 +705,11 @@ function recompute(
         (controlsHome || (responseStatus === "accepted" && controlsAway))),
       isOrganizer,
       canOfferOrganizer: match.organizerId == null && match.awaySquad != null &&
+        match.status !== "cancelled" && activeResultSides &&
         (match.result?.revision ?? 0) === 0 && (homeRole === "owner" || homeRole === "manager"),
       canAcceptOrganizerOffer: false,
-      canStepDownOrganizer: isOrganizer && (match.result?.revision ?? 0) === 0,
+      canStepDownOrganizer: isOrganizer && match.status !== "cancelled" &&
+        activeResultSides && (match.result?.revision ?? 0) === 0,
       canRespondForHomeSquad:
         match.organizerId != null && homeResponseStatus === "pending" &&
         match.status !== "cancelled" && kickoff > now && controlsHome,
@@ -968,6 +970,21 @@ export function createMockApi(
     }
   }
 
+  function organizerHandoverSquadsAvailable(match: MatchDetail): boolean {
+    const home = state.squads.find((squad) => squad.id === match.squad.id);
+    const away = match.awaySquad
+      ? state.squads.find((squad) => squad.id === match.awaySquad?.id)
+      : undefined;
+    return Boolean(home && away && home.archivedAt === null && home.suspendedAt == null &&
+      away.archivedAt === null && away.suspendedAt == null);
+  }
+
+  function assertOrganizerHandoverSquadsAvailable(match: MatchDetail): void {
+    if (!organizerHandoverSquadsAvailable(match)) {
+      throw new ApiClientError("not_found", "Match not found");
+    }
+  }
+
   function visibleToCurrentUser(match: MatchDetail): boolean {
     if (organizerOffers[match.id] === state.currentUserId) return true;
     if (match.status === "draft") {
@@ -1169,7 +1186,9 @@ export function createMockApi(
       viewer: { ...match.viewer,
         canOfferOrganizer: match.viewer.canOfferOrganizer === true && organizerOffers[match.id] == null,
         canAcceptOrganizerOffer: organizerOffers[match.id] === state.currentUserId &&
-          canonical.organizerId == null && (canonical.result?.revision ?? 0) === 0,
+          canonical.organizerId == null && canonical.status !== "cancelled" &&
+          organizerHandoverSquadsAvailable(canonical) &&
+          (canonical.result?.revision ?? 0) === 0,
         viewerSquadId: context.viewerSquadId,
         sideSelectionNeeded: context.selectionNeeded, lineupView: null, lineupPreferenceRevision: null },
       lineup: { ...match.lineup, preference: match.squadMatchSettings ? {
@@ -2015,13 +2034,15 @@ export function createMockApi(
       if (!parsed.success) throw new ApiClientError("validation_failed", "Choose a valid organiser");
       input = parsed.data;
       const match = findMatch(matchId);
+      assertOrganizerHandoverSquadsAvailable(match);
       const home = state.squads.find((squad) => squad.id === match.squad.id);
       const role = home?.memberIds.includes(state.currentUserId)
         ? mockSquadRole(home, state.currentUserId) : undefined;
       if (!match.awaySquad || (role !== "owner" && role !== "manager")) {
         throw new ApiClientError("forbidden", "A home owner or manager must offer the organiser role");
       }
-      if (match.organizerId != null || organizerOffers[match.id] || (match.result?.revision ?? 0) > 0) {
+      if (match.status === "cancelled" || match.organizerId != null || organizerOffers[match.id] ||
+          (match.result?.revision ?? 0) > 0) {
         throw new ApiClientError("validation_failed", "This match cannot receive an organiser offer");
       }
       const candidate = state.players.find((player) => player.id === input.organizerId);
@@ -2039,8 +2060,9 @@ export function createMockApi(
 
     async acceptOrganizerOffer(matchId) {
       const match = findMatch(matchId);
+      assertOrganizerHandoverSquadsAvailable(match);
       if (organizerOffers[match.id] !== state.currentUserId || match.organizerId != null ||
-          (match.result?.revision ?? 0) > 0 || !match.awaySquad) {
+          match.status === "cancelled" || (match.result?.revision ?? 0) > 0 || !match.awaySquad) {
         throw new ApiClientError("forbidden", "This organiser offer is not available");
       }
       if (state.squads.some((squad) =>
@@ -2055,11 +2077,12 @@ export function createMockApi(
 
     async stepDownOrganizer(matchId) {
       const match = findMatch(matchId);
+      assertOrganizerHandoverSquadsAvailable(match);
       if (match.organizerId !== state.currentUserId) {
         throw new ApiClientError("forbidden", "Only the organiser can step down");
       }
-      if ((match.result?.revision ?? 0) > 0) {
-        throw new ApiClientError("validation_failed", "An organiser cannot step down after a result exists");
+      if (match.status === "cancelled" || (match.result?.revision ?? 0) > 0) {
+        throw new ApiClientError("validation_failed", "An organiser cannot step down after cancellation or a result");
       }
       match.organizerId = null;
       match.homeSquadResponse = null;
@@ -3708,6 +3731,13 @@ export function createMockApi(
       const transferred: DeleteAccountOutcome["transferred"] = [];
       const cancelled: DeleteAccountOutcome["cancelled"] = [];
       const organizerResolutions = new Map(input.organizerFixtures.map((entry) => [entry.matchId, entry]));
+
+      // Mirrors the server transaction: an offer to an identity that is being tombstoned no
+      // longer occupies the fixture's single handover slot. Accepted organiser seats are a
+      // separate lifecycle and are intentionally untouched here.
+      for (const [matchId, offeredUserId] of Object.entries(organizerOffers)) {
+        if (offeredUserId === me) delete organizerOffers[matchId];
+      }
 
       for (const match of state.matches) {
         if (match.hostId !== me) continue;

@@ -1,50 +1,81 @@
 Status: submitted
 
-# Organiser handover implementation evidence
+# Organiser handover P1 correction evidence
 
 Implementation branch: `codex-new/organiser-handover`
-Base: `origin/feature/matchday` at `8244dcc`
-Dispatch: `origin/main` at `b4a6b0b`
+Assembled base: `origin/feature/matchday@0554ee0` (merged at `fad1374`)
+Dispatch: `origin/main@069ae27`
 
-This assignment was implemented at the active protocol's required Sol medium level even though the
-dispatch heading requested High. It requires an independent OG review before integration.
+This correction was completed at Sol High because it crosses account deletion, persistent
+authority, squad availability, and privacy projection boundaries. It requires a fresh independent
+Codex OG review before integration.
 
-## Delivered boundary
+## Corrected boundary
 
-- A current home-squad owner or manager may name one neutral, active account as the pending
-  organiser. The server rejects either squad's members and a block in either direction before it
-  writes the offer.
-- Only the named person can see and accept the pending offer. Acceptance preserves the original
-  host, both squads, roster rows, thresholds, lineup state, consent and any reported data.
-- The accepted organiser receives the existing organiser authority and may step down while no
-  result exists. Stepping down clears organiser-only home acceptance and returns authority to the
-  original two-seat model without creating an organiser history or transfer path.
-- A result, current organiser, or existing offer closes the relevant transition. There is no
-  organiser-to-organiser transfer, partial delegation, decline action or post-result handover.
-- Server routes, shared contract, mobile HTTP adapter and in-memory mock implement the same three
-  actions and viewer-relative capabilities. The offered user is visible only through the normal
-  authenticated match response; bystanders cannot discover the match or pending identity.
-- `matches.organizer_offer_user_id` is nullable. No migration number was chosen and no numbered
-  migration or snapshot was edited. The merge seat must generate the migration and remove the
-  explicit PGlite/embedded-Postgres compatibility statements when it assembles the feature.
+- Account deletion now clears every pending organiser offer addressed to the deleted identity in
+  the same database transaction that removes its account, session, and push-token rows. A forced
+  later validation failure proves the offer cleanup rolls back with the rest of deletion.
+- The mock performs the same offer cleanup before its existing deletion lifecycles. The offered
+  neutral person loses the offer-only route to the fixture; the established home-chair witness
+  proves the resulting no-offer state can offer again.
+- Offer, acceptance, and step-down now require two active, non-archived participant squads. A
+  failed response load can no longer conceal a committed offer against a suspended side.
+- Cancellation (including decline, which cancels an organiser fixture) closes offer acceptance and
+  step-down. Viewer capabilities use the same cancellation and side-availability boundaries.
+- Acceptance rechecks neutrality, so a candidate who joins either squad after being offered the
+  role cannot accept it.
+- Step-down explicitly removes `organizerName`, squad contacts, readiness counts, shared team
+  sheets, the home response, and organiser capabilities from its returned payload. It no longer
+  returns the pre-mutation fixture-officer projection.
+- Acceptance preserves complete roster rows and concrete persisted lineup assignments, not merely
+  their row count. The witness seeds home `a/def/1` and away `b/mid/1` assignments and compares the
+  full rows and the assignment tuple before and after.
 
-## Witnesses
+## Rule-7 lifecycle check
 
-- Database witnesses: home owner, home manager, away owner, offered neutral person and unrelated
-  bystander; member and blocked-candidate refusal; acceptance state preservation; step-down and
-  post-result refusal.
-- Mock witnesses: home-chair offer, away-chair refusal, offered-person visibility/acceptance,
-  original-host preservation, step-down and post-result refusal.
-- Focused checkpoint: 2 files, 8 tests passed.
-- Scoped typecheck: all four workspace projects passed.
+| Existing lifecycle | Handover result checked here |
+|---|---|
+| Account deletion | Pending offers clear atomically; rollback restores the offer; accepted organiser deletion remains the separate established organiser-deletion lifecycle. |
+| Cancellation | Offer acceptance and voluntary step-down refuse a cancelled fixture; capabilities are false. |
+| Squad decline | The existing decline transition cancels an organiser fixture, so it reaches the same closed cancellation boundary rather than a second rule. |
+| Suspension / archival | Both sides must remain active for offer, acceptance, or step-down; server and mock cover unavailable-side refusal. |
+| Voluntary step-down | Refused after cancellation or a result; successful response removes every organiser-only §4a projection. |
+| Leaving or joining a squad | Side authority is recomputed from current owner/manager membership; candidate neutrality is rechecked at acceptance after an intervening join. |
 
-## Full gate
+No migration number was chosen. The task branch retains the reviewed nullable
+`organizer_offer_user_id` schema change and test-harness bridge; numbered migration generation
+remains merge-seat work.
 
-- `pnpm --config.verify-deps-before-run=false typecheck`: passed across shared, database, web and
-  mobile.
-- `pnpm --config.verify-deps-before-run=false test:release`: passed on its only run; collection
-  parity found 277 files and Vitest passed 277 files / 3,002 tests in 140.35 seconds.
-- Both-chair check: the database witness proves home owner and home manager success and away owner
-  refusal; the mock witness independently proves the home/away distinction.
+## Mutation evidence
 
-No production database, deployment, build, feature branch or `main` write occurred.
+Each probe was applied alone, observed red, and restored before the clean checks:
+
+| Mutated rule | Observed failure |
+|---|---|
+| Remove database offer cleanup during deletion | The deletion witness retained `organizer_offer_user_id` (1 expected failure). |
+| Remove mock offer cleanup | The deleted offered person still loaded the private fixture with `canAcceptOrganizerOffer: true` (1 expected failure). |
+| Keep the pre-step-down organiser projection | Name, contacts, counts, and shared sheet remained in the response (1 expected failure). |
+| Clear saved lineup assignments during acceptance | Both home-owner and home-manager preservation partitions failed on full roster/assignment equality (2 expected failures). |
+| Allow an unavailable database side | The offer committed despite the suspended-side response failing (1 expected failure). |
+| Allow an archived mock side | The home chair successfully offered into an archived participant fixture (1 expected failure). |
+| Allow acceptance after cancellation | The cancelled fixture acquired an organiser (1 expected failure). |
+| Allow step-down after cancellation | The cancelled fixture lost its historical organiser seat (1 expected failure). |
+
+## Validation
+
+- Focused restored checkpoint: 2 files / 13 tests passed.
+- Required workspace typecheck: shared, database, web, and mobile all passed.
+- Single full release gate: exact collection parity at 281 files; 281 files / 3,044 tests passed
+  in 151.54 seconds.
+- Both-chair evidence: the database suite proves home owner and home manager success, away-chair
+  refusal, and a restored home-chair offer after candidate deletion; the mock independently covers
+  home/away authority and private offered-person visibility.
+- `git diff --check`: passed.
+
+No feature/main merge, generated migration edit, dependency install, build, preview, deployment,
+production database action, EAS publication, or release action occurred.
+
+Next owner: Codex OG. Required reasoning: Sol High. Immediate next action: independently review the
+P1 correction, rule-7 lifecycle closures, mutation matrix, and server/mock parity. Following-stage
+blocker: independent acceptance is required before merge-seat integration; migration generation
+remains merge-seat work.
