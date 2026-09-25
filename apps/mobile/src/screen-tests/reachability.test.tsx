@@ -223,6 +223,20 @@ describe('mobile screen composition', () => {
     expect(actionSeams.buttons).toEqual([]);
   });
 
+  it('keeps sign out reachable when the resolved profile request failed', () => {
+    actionSeams.buttons = [];
+    const markup = renderStaticScreen(AccountScreen, {
+      api,
+      pathname: '/account',
+      state: [null, false],
+    });
+
+    expect(markup).toContain('Sign out');
+    expect(actionSeams.buttons).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: 'Sign out' }),
+    ]));
+  });
+
   it('passes loaded blocks and removes only the row whose working unblock action succeeds', async () => {
     blockedPlayerSeams.props = null;
     screenStateSeams.updates = [];

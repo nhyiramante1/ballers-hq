@@ -328,23 +328,28 @@ export default function AccountScreen() {
 
       <View style={styles.heading}>
         <ThemedText type="caption" themeColor="primary">ACCOUNT</ThemedText>
-        {player && (
-          <View style={styles.identity}>
+        <View style={styles.identity}>
+          {player ? (
+            <>
             <Avatar displayName={player.displayName} avatarUrl={player.avatarUrl} size="md" />
             {/* Named, because "sign out" without saying out of what is a question the screen
                 should not make anyone answer from memory — and more so once a person can be
                 in more than one squad. Beside the name for the same reason. */}
             <ThemedText type="section" style={styles.identityName} numberOfLines={1}>{player.displayName}</ThemedText>
-            {/* No confirmation, on the owner's instruction: signing out is reversible. Kept well
-                away from Delete account, which is at the other end of the page (CV-57). */}
-            <AccountActionButton
-              action="signOut"
-              label={pending ? 'Signing out…' : 'Sign out'}
-              disabled={controls.signOutDisabled}
-              onPress={signOut}
-            />
-          </View>
-        )}
+            </>
+          ) : (
+            // A failed profile read must not trap the session: the old page always kept Sign out.
+            <ThemedText type="section" style={styles.identityName}>Account</ThemedText>
+          )}
+          {/* No confirmation, on the owner's instruction: signing out is reversible. Kept well
+              away from Delete account, which is at the other end of the page (CV-57). */}
+          <AccountActionButton
+            action="signOut"
+            label={pending ? 'Signing out…' : 'Sign out'}
+            disabled={controls.signOutDisabled}
+            onPress={signOut}
+          />
+        </View>
       </View>
 
       {error && (
