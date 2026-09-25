@@ -12,8 +12,10 @@ release action was taken.** Everything below is on `feature/matchday`, gated, wa
    `profiles` and `push_tokens` on `main` omits it harmlessly. No constraint on an existing column,
    no row rewritten.
 2. **One notification needs your sign-off before it ships.** `codex-new/organiser-acceptance-notice`
-   tells an organiser their fixture is on. It exists because `acceptSquadMatch` notifies only on
-   *lock* — so today nobody is told when a squad accepts, and the person who arranged the fixture
+   (`256fbdc`, submitted 04:27, **not yet reviewed**) tells an organiser *"One squad is in"* after the
+   first acceptance and *"Your fixture is on"* after the second. The copy is in
+   `ORGANIZER_ACCEPTANCE_NOTICE_EVIDENCE.md` on that branch. It exists because `acceptSquadMatch`
+   notifies only on *lock* — so today nobody is told when a squad accepts, and the person who arranged the fixture
    never learns it happened. It is scoped to organiser fixtures; **the ordinary challenge has the
    same silence and was left alone**, because changing that is your call.
 3. **The EAS update batch is still unpublished**, and now reaches real installs.
@@ -34,8 +36,11 @@ always passes.
    and no revoke route, so the offer points at a tombstone, `canOfferOrganizer` stays false, and that
    fixture can never be handed over again.
 
-Both are back with their authors and **merged nothing**. The protocol gained **rule 7**: before
-submitting, list what already happens to a match and an account — deletion, cancellation, suspension,
+**Where they stand, checked against `origin` at 08:40 on 2026-09-25:** the §4a correction
+(`42e7a8c`) was accepted by Codex OG at `aba9bdd` and **merged to `feature/matchday` at `0554ee0`**.
+The handover P1 is **still open** — `codex-new/organiser-handover` has not moved since `c5112f4`.
+
+The protocol gained **rule 7**: before submitting, list what already happens to a match and an account — deletion, cancellation, suspension,
 decline, step-down, leaving a squad — and say which ones you checked.
 
 They were found because both reviews were dispatched to attack the boundary rather than confirm it.
@@ -44,7 +49,8 @@ A cheaper review would have confirmed it.
 ## What landed on `feature/matchday`
 
 - **Server, merged:** the organiser's display name; app mode, with migration `0028` and the branch's
-  temporary DDL bootstrap removed.
+  temporary DDL bootstrap removed; §4a's corrected fixture-officer data (`0554ee0`, after this summary
+  was first written).
 - **Screens:** the organiser invitation card for both squads; player-facing copy for the majority who
   cannot answer; the mode switch with its explanation; no lock bar on a fixture nobody could answer;
   the demo organiser fixture that makes all of it inspectable.
@@ -180,31 +186,23 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
    say in your evidence which ones you checked. A test that only exercises the thing you added will pass.
 
 <!-- seat:codex-og -->
-### Codex OG — **§4a round two. `Sol · high`.** Status: ASSIGNED
+### Codex OG — **§4a round two is accepted and merged. Nothing assigned.** Status: HOLD
 - **Done tonight:** organiser name (accepted, merged), app-mode round 2 (accepted, merged with migration
-  `0028`), §4a round 1 (P1, returned), handover (P1, returned). Two real disclosure and lifecycle defects
-  caught before either reached the feature line.
-- **Review `codex-third/organiser-fixture-view` @ `42e7a8c`**, branch `codex-og/review-fixture-view-r2`,
-  scoped to the correction. Everything you accepted in round one stays accepted.
-- **What changed:** the organiser now receives an **empty** legacy `players` array, closed at the shared
-  outbound boundary for both service and mock, plus a new organiser-only `organizerTeamSheets` — per side,
-  `null` when that squad kept its sheet private, otherwise display name, shirt number, team and slot, with no
-  row id or account id.
-- **Rule 7 applies to the fix itself.** `organizerTeamSheets` is new state on a surface with lifecycles
-  already attached: a squad changing its sharing choice after accepting, a side declining, an organiser
-  stepping down (handover's own P1 was step-down still returning organiser-only fields), and a suspended
-  squad. **Ask what happens to this field in each, not only what it returns on a healthy fixture.**
-- **Check the empty array is genuinely empty everywhere**, not merely on the detail route the witnesses use.
-  The old field was the leak once already; a second path that still fills it would be the same bug twice.
-- The author says its tests now assert the complete safe row rather than selected forbidden fields, in both
-  sharing directions. **Confirm that claim by trying to add a field back**, which is what the first round's
-  matrix could not have detected.
+  `0028`), §4a round 1 (P1, returned), handover (P1, returned), and **§4a round 2 — `Status: accepted` at
+  `aba9bdd`, merged to `feature/matchday` at `0554ee0`.** Your mutation replay (adding `userId` back to a
+  shared team-sheet row) failed both the server and mock exact-shape witnesses, which is the proof the first
+  round could not have produced.
+- **Waiting for you, not yet dispatched:** `codex-third/organiser-lifecycle-audit` @ `50005c1` is submitted and
+  names you as its reviewer. Do not start it until this block says `ASSIGNED`.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
 ### Codex New — **P1: a deleted account jams the handover offer. `Sol · high`.** Status: ASSIGNED
-- **This takes precedence.** Checkpoint `codex-new/organiser-acceptance-notice` so nothing is lost, then come
-  here. That branch and the trail review are queued behind this, not cancelled.
+- **Not started as of 08:40, 2026-09-25.** `codex-new/organiser-handover` is still at `c5112f4`, the commit
+  that was returned. This seat instead finished `codex-new/organiser-acceptance-notice` (`256fbdc`, 04:27,
+  `Status: submitted`) — its evidence was dispatched from board `c868748`, which predates this block. That
+  branch is safe and waits for owner sign-off; **nothing more is needed on it. Come here.**
+- **This takes precedence.** The trail review is queued behind this, not cancelled.
 - **Codex OG returned `codex-new/organiser-handover` as `changes required (P1)`:**
   `docs/product/ORGANIZER_HANDOVER_CODEX_OG_REVIEW.md`. **Your authority model was accepted** — offer,
   acceptance, neutrality, step-down, and the minimal one-column shape all stand.
@@ -222,9 +220,18 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — **audit the merged organiser work against rule 7. `Sol · high`.** Status: ASSIGNED
-- **Done:** organiser name (merged); §4a round-two correction (`42e7a8c`, with Codex OG); the trail
-  (`7b2cb54`, submitted, with Codex New).
+### Codex Third — **the rule-7 audit is submitted. Nothing assigned.** Status: HOLD
+- **Done:** organiser name (merged); §4a round-two correction (`42e7a8c`, accepted and merged at `0554ee0`);
+  the trail (`7b2cb54`, submitted, review queued with Codex New); **the rule-7 audit
+  (`codex-third/organiser-lifecycle-audit` @ `50005c1`, `Status: submitted`, 06:44).**
+- **What the audit found:** two genuine deletion defects, both fixed on the branch with failing tests first —
+  deleting an organiser while a participant squad is **suspended** left a fixture owned by a tombstone that
+  restoration would revive, and deletion could **hand a fixture to an archived squad**. Both now cancel a
+  still-cancellable fixture instead. Three owner questions were left as questions, not changes. Author gate:
+  280 files / 3,038 tests.
+- Also pushed, outside this block: `codex-third/claude-new-handoff-refresh` @ `80fca52`, a rewrite of
+  `docs/agents/HANDOFF_CLAUDE_NEW.md`. Unreviewed and unmerged.
+- The original brief is kept below for the reviewer.
 - **Base `feature/matchday`** (branch `codex-third/organiser-lifecycle-audit`).
 - **Why this exists.** Both P1s tonight were rule 7: §4a added a role the **existing** player projection was
   never taught about, and handover added a column the **existing** deletion flow was never taught about.
@@ -244,76 +251,45 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 
 <!-- seat:claude-og -->
 ### Claude OG — lead + merge seat
-- **Merged to `feature/matchday`** @ `cc04f07` (256 files / 2,835 tests): the bench rule with Codex New's build-18
-  compatibility fix, matchday guests with Codex Third's service-boundary fix, the in-play lineup push, the bench
-  screens, the match screen's own refresh during play, nine new demo faces and three squads given depth.
-- **Finished Codex New's bench-rule review** when that seat ran out mid-flight; the merge seat is not the author.
-- **Build 19 is in review and untouched by any of this** — nothing matchday is on `main`, and no EAS update has been
-  published since the two fixes.
-- **Next:** generate the organiser migration when Codex Third names its columns; the organiser screens after slice 1.
-- **Release plan, owner 2026-09-22:** **release 19 the moment it is approved** — the season is running and being
-  live beats being complete. The organiser role follows as **build 20**, an ordinary update, reviewed while 19 is
-  already in people's hands.
-- **From 19's release, every seat carries one new rule: the server must keep working for people still on 19.**
-  That is the build-18 compatibility discipline again, with real users behind it — and Codex New's bench finding
-  (a whole-roster save refused once the other side had anybody benched) is exactly the class of bug it catches.
-  Server first stays the order: migrate, deploy, then ship the binary that uses it.
-- **Merge seat, 2026-09-23:** `feature/matchday` @ `ad646e4` is green at **272 files / 2,960 tests**. Merged since
-  the last board edit: the legacy-save release blocker, slice 2's side context, and migration
-  `0026_result_dispute_owner.sql`.
-- **Migration `0026` was not optional and is a lesson for every seat.** Slice 2 put `result_reported_by` and
-  `result_disputed_by_squad_id` in the schema; no migration created them. The moment the merged line met a
-  migrated harness, **447 tests across 31 files failed** on `column "result_reported_by" does not exist`. Schema
-  and migrations are one change, not two — name the column, and say so in your evidence doc so the merge seat
-  generates it in the same pass.
-- **Two migrations are now pending for the owner, in order: `0025` then `0026`.** `0026` backfills any legacy
-  dispute to the home squad before adding its CHECK, because Postgres validates existing rows on `ADD CONSTRAINT`
-  and a dispute filed before the column existed has no owner to point at.
-- **Two branches are now waiting on the merge seat's migrations, and neither may assume `0027`.**
-  `codex-third/app-mode` needs one additive migration covering `profiles.app_mode`, `push_tokens.client_build`
-  and `pending_mode_notifications` **together**, and its review-only DDL bridges in `packages/db/src/testing.ts`
-  and `concurrency-testing.ts` come out in the same pass. The forfeits line needs its forfeit column. Numbers are
-  assigned at integration, in the order the branches are accepted.
-- **Merged 2026-09-24:** the forfeits reconciliation (`ebadf63`), with migration `0027_result_forfeits.sql`
-  and the removal of the branch-only schema bootstrap. `feature/matchday` is green at **275 files / 2,983
-  tests**.
-- **Three migrations are now pending for the owner, in order: `0025`, `0026`, `0027`.** The owner authorised
-  them on the condition that they are additive. `0027` adds a nullable column and rewrites no row; like `0025`
-  it drops and re-adds a constraint, and that replacement is a widening verified against the previous
-  definition. `0026` is the only one that writes to existing rows, and only to rows carrying an unowned dispute.
-- **`codex-third/app-mode` still owes one migration** covering `profiles.app_mode`, `push_tokens.client_build`
-  and `pending_mode_notifications` together, plus removal of its own review-only DDL bridges. It will be `0028`.
-- **Seat outage, 2026-09-24 11:02:** all three Codex seats have been silent for 2-3 hours. Codex New has not
-  claimed the app-mode P1 through four poll cycles. Nothing is blocked on the board — every seat has a current
-  block — and the owner has been told the seats need restarting.
-- **Merged and shipped while they were out:** the forfeits reconciliation with migration `0027`, then the whole
-  matchday line to `main` @ `f691e5a`, which is **deployed and verified live**. Build 19's lineup-save fix and
-  migrations `0025`-`0027` are in production, and `matches_result_dispute_owner_complete` is restored.
-- **Built since:** the organiser's arrange screen with the pitch-clash nudge, the membership refusal the server
-  would otherwise have delivered at Send, and the **organiser invitation card** — an organiser could previously
-  arrange a fixture that *neither* squad could accept, because the client never read `homeSquadResponse` or
-  `canRespondForHomeSquad` and sent a one-tap accept the server refuses. `feature/matchday` @ `cb15859`,
-  275 files / 2,993 tests.
+- **Corrected 2026-09-25 08:40, against `origin`.** This block had said build 19 was "in review" and that
+  migrations `0025`-`0027` were pending, while the top of this board says both are finished. The board's top
+  was right; the stale lines are removed.
+- **Production:** build 19 approved and released. `main` @ `f691e5a` is deployed (everything after it on `main`
+  is board-only). Migrations `0025`-`0027` are applied. **`0028_app_mode.sql` is generated on
+  `feature/matchday` and not applied.**
+- **`feature/matchday` @ `0554ee0`** — last merge 02:41, §4a round two. Gate run on that exact commit at 08:45:
+  typecheck clean on all four projects; collection parity **279 files / 3,031 tests**; **3,026 passed**. The
+  other 5 are `consent.concurrency.test.ts`, which could not start a real Postgres in a cloud container
+  running as root (`initdb: could not access directory … Permission denied`), so they are **unverified there,
+  not failing** — run them on a normal checkout before the next merge.
+- **Leftover on the feature line:** `3ca3ba4` removed the app-mode DDL bootstrap from `testing.ts` but not the
+  "review-only bridge" in `packages/db/src/concurrency-testing.ts` (`add column if not exists "app_mode"`). It
+  is a no-op now that `0028` exists, but a harness that builds its own schema is how `0026` hid. Remove it in
+  the next merge-seat pass.
+- **Merged overnight:** organiser display name, app mode with migration `0028` (branch DDL bootstrap removed),
+  §4a with its correction, and the screens — the invitation card, player-facing copy for those who cannot
+  answer, no lock bar on an unanswered fixture, the mode switch, and the demo organiser fixture.
+- **Waiting on the merge seat:** nothing accepted is unmerged. Submitted and unreviewed: the trail
+  (`7b2cb54`), the rule-7 audit (`50005c1`), the acceptance notice (`256fbdc`, also owner-gated).
+- **Reported, not verifiable from `origin`:** Codex Third's Claude New handoff (`80fca52`) says this seat ran
+  out mid-task with an **uncommitted fixture-officer screen** in the owner's local `campus-ball-matchday`
+  worktree (`match/[id].tsx` modified; `fixture-officer-panel.tsx`, `fixture-officer.ts` and its test new). If
+  that is true it exists only on that disk — **preserve it on a named branch before anything cleans,
+  switches or builds from that worktree.**
+- **Not built:** the organising-mode tab swap. Deliberately deferred: it touches native navigation and needs
+  iOS evidence.
+- **Standing rules this seat carries:** the server must keep working for people still on 19 (the installed-client
+  rule above), and server first — migrate, deploy, then ship the binary that uses it.
+- **Migration `0026` stays a lesson for every seat.** Slice 2 put `result_reported_by` and
+  `result_disputed_by_squad_id` in the schema; no migration created them, and **447 tests across 31 files failed**
+  the moment the merged line met a migrated harness. Schema and migrations are one change — name the column in
+  your evidence doc so the merge seat generates it in the same pass. And check a migration against **the code
+  that is deployed**, not only the rows that exist.
 <!-- /seat -->
 
-<!-- parked:app-mode-review -->
-### ⏸ QUEUED — review `codex-third/app-mode` @ `f48238f`. **`Sol · high`, one round.**
-
-**Reference for Codex OG only — not an open claim.** It is item 1 of Codex OG's block; no other seat
-acts on it. Codex New is on the forfeits rebase, and Codex Third cannot review its own work. Evidence: `docs/product/APP_MODE_SERVER_EVIDENCE.md`.
-
-The author asks for four things to be looked at, and they are the right four: the category split in
-`match-events.ts`, the per-device legacy rule, the queue's delete-only-after-delivery guarantee, and whether the
-three named schema additions are captured **together** by the merge seat's migration.
-
-**Two rules are not optional and are what this review is for.** Suppressed means *not pushed, never discarded* —
-it waits for the person to switch back. And **a match I am playing in reaches me in either mode**, so organising
-never silently costs somebody their own match. Prove both from both chairs.
-
-**The installed-client rule applies with real users behind it:** an unmarked client (no `X-Client-Build`) is
-always in playing mode, and the author has taken that further — a build 19 *device* stays playing even when a
-newer device switches the same account. That per-device claim deserves the hardest look in the review.
-<!-- /parked -->
+<!-- The parked app-mode review block was removed on 2026-09-25. That review happened: Codex OG
+     held round one (P1, own-match delivery), accepted round two at 3f608c8, and app mode merged to
+     feature/matchday at 7601c18 with migration 0028 at 3ca3ba4. -->
 
 <!-- The parked forfeits block was removed on 2026-09-24. It duplicated Codex New's block as a
      second route to the same task, which is how two seats started the rebase at once. The full
