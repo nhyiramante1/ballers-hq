@@ -29,6 +29,9 @@ describe("squad-vs-squad additive contract", () => {
     const parsedDetail = matchDetailSchema.parse(legacyDetail);
     expect(parsedDetail).toMatchObject({
       organizerName: null,
+      organizerSquadContacts: null,
+      organizerCheckInCounts: null,
+      organizerTeamSheets: null,
       awaySquad: null,
       opponentResponse: null,
       viewer: {
@@ -185,6 +188,8 @@ describe("squad-vs-squad additive contract", () => {
     expect(created).toMatchObject({
       squad: { id: home.id },
       organizerName: null,
+      organizerSquadContacts: null,
+      organizerCheckInCounts: null,
       awaySquad: { id: away.id },
       opponentResponse: { status: "pending", respondedAt: null },
       teamMode: "none",
@@ -227,12 +232,94 @@ describe("squad-vs-squad additive contract", () => {
       status: "draft",
       organizerId: organizer.id,
       organizerName: "Whistle",
+      organizerSquadContacts: {
+        home: { displayName: expect.any(String) },
+        away: { displayName: expect.any(String) },
+      },
+      organizerCheckInCounts: { home: 0, away: 0 },
       homeSquadResponse: { status: "pending" },
       opponentResponse: { status: "pending" },
       viewer: { isOrganizer: true, canManageMatch: true, canEditLineup: false, rsvp: null },
     });
     expect(created.players).toEqual([]);
     await expect(api.setRsvp(created.id, { rsvp: "in" })).rejects.toMatchObject({ code: "forbidden" });
+  });
+
+  it("keeps mock fixture-officer contacts and side counts exclusive to the organiser", async () => {
+    const state = createReviewFixtureState(new Date("2028-01-09T06:00:00.000Z"));
+    const arranged = state.matches.find((match) => match.organizerId != null);
+    const template = state.matches.find((match) => match.players.length >= 3);
+    const home = arranged && state.squads.find((squad) => squad.id === arranged.squad.id);
+    const away = arranged?.awaySquad && state.squads.find((squad) => squad.id === arranged.awaySquad?.id);
+    const players = template?.players.slice(0, 3);
+    if (!arranged?.organizerId || !home || !away || !players || players.length < 3) {
+      throw new Error("Missing organiser fixture evidence");
+    }
+    arranged.status = "filling";
+    arranged.homeSquadResponse = { status: "accepted", respondedAt: arranged.kickoffAt };
+    arranged.opponentResponse = { status: "accepted", respondedAt: arranged.kickoffAt };
+    arranged.squadMatchSettings = {
+      homeMinPlayers: 2,
+      awayMinPlayers: 2,
+      homeConfirmed: 2,
+      awayConfirmed: 1,
+      homeSharesLineup: true,
+      awaySharesLineup: false,
+      revision: 1,
+    };
+    arranged.players = [
+      { ...players[0]!, id: "70000000-0000-4000-8000-000000000101", userId: home.memberIds[0]!, squadId: home.id,
+        checkedInAt: arranged.kickoffAt, team: "a", lineupSlot: { position: "def", ordinal: 1 } },
+      { ...players[1]!, id: "70000000-0000-4000-8000-000000000102", userId: home.memberIds[1]!, squadId: home.id,
+        checkedInAt: arranged.kickoffAt, team: "a", lineupSlot: { position: "fwd", ordinal: 1 } },
+      { ...players[2]!, id: "70000000-0000-4000-8000-000000000103", userId: away.memberIds[0]!, squadId: away.id,
+        checkedInAt: arranged.kickoffAt, team: "b", lineupSlot: { position: "gk", ordinal: 1 } },
+    ];
+
+    state.currentUserId = arranged.organizerId;
+    const organizerView = await createMockApi(state).getMatch(arranged.id);
+    expect(organizerView).toMatchObject({
+      organizerSquadContacts: {
+        home: { displayName: expect.any(String) },
+        away: { displayName: expect.any(String) },
+      },
+      organizerCheckInCounts: { home: 2, away: 1 },
+    });
+    expect(organizerView.players).toEqual([]);
+    expect(organizerView.organizerTeamSheets).toEqual({
+      home: arranged.players.slice(0, 2).map((player) => ({
+        displayName: state.players.find((profile) => profile.id === player.userId)?.displayName ?? player.displayName,
+        jerseyNo: state.players.find((profile) => profile.id === player.userId)?.jerseyNo ?? null,
+        team: player.team,
+        lineupSlot: player.lineupSlot,
+      })).sort((left, right) => left.displayName.localeCompare(right.displayName)),
+      away: null,
+    });
+
+    arranged.squadMatchSettings.homeSharesLineup = false;
+    arranged.squadMatchSettings.awaySharesLineup = true;
+    const mirroredOrganizerView = await createMockApi(state).getMatch(arranged.id);
+    expect(mirroredOrganizerView.players).toEqual([]);
+    expect(mirroredOrganizerView.organizerTeamSheets).toEqual({
+      home: null,
+      away: arranged.players.slice(2).map((player) => ({
+        displayName: state.players.find((profile) => profile.id === player.userId)?.displayName ?? player.displayName,
+        jerseyNo: state.players.find((profile) => profile.id === player.userId)?.jerseyNo ?? null,
+        team: player.team,
+        lineupSlot: player.lineupSlot,
+      })).sort((left, right) => left.displayName.localeCompare(right.displayName)),
+    });
+
+    const ordinaryMember = home.memberIds.find((id) => id !== home.createdBy);
+    if (!ordinaryMember) throw new Error("Missing ordinary home member");
+    for (const viewerId of [home.createdBy, away.createdBy, ordinaryMember]) {
+      state.currentUserId = viewerId;
+      expect(await createMockApi(state).getMatch(arranged.id)).toMatchObject({
+        organizerSquadContacts: null,
+        organizerCheckInCounts: null,
+        organizerTeamSheets: null,
+      });
+    }
   });
 
   it("rejects unusable mock opponents without creating the wrong ordinary match", async () => {
