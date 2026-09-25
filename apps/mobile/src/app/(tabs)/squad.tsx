@@ -120,6 +120,9 @@ export default function SquadScreen() {
   const roster = sortPlayers(players);
   const memberPreview = roster.slice(0, 5);
   const reliableCount = players.filter((player) => player.badge === 'always').length;
+  // The squad's size, from the membership query — the roster above is privacy-filtered, so its
+  // length is who you can see, not how many are in the squad. See `squadSummary`.
+  const memberCount = selected?.memberCount ?? players.length;
   const state = tabScreenState({ loading, signedOut, hasError: error !== null });
 
   if (state === 'loading') {
@@ -263,7 +266,7 @@ export default function SquadScreen() {
             <ThemedText type="small" themeColor="textSecondary">Nothing else scheduled.</ThemedText>
           )}
 
-          <SectionHeading title="Squad members" action={`View all ${players.length}`} onAction={() => setView('members')} />
+          <SectionHeading title="Squad members" action={`View all ${memberCount}`} onAction={() => setView('members')} />
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="View squad members"
@@ -283,18 +286,20 @@ export default function SquadScreen() {
                   nameIsVisible={false}
                 />
               ))}
-              {players.length > memberPreview.length && (
+              {memberCount > memberPreview.length && (
                 <View style={[styles.remainingMembers, { borderColor: theme.border, backgroundColor: theme.backgroundSelected }]}>
-                  <ThemedText type="smallBold" themeColor="textSecondary">+{players.length - memberPreview.length}</ThemedText>
+                  <ThemedText type="smallBold" themeColor="textSecondary">+{memberCount - memberPreview.length}</ThemedText>
                 </View>
               )}
             </View>
             <View style={styles.memberCopy}>
-              <ThemedText>{players.length} {players.length === 1 ? 'player' : 'players'} in this squad</ThemedText>
+              <ThemedText>{memberCount} {memberCount === 1 ? 'member' : 'members'} in this squad</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
-                {players.length === 0
+                {memberCount === 0
                   ? 'Nobody has joined yet.'
-                  : `${reliableCount} ${reliableCount === 1 ? 'player always shows' : 'players always show'}. Open the roster for positions and ratings.`}
+                  : reliableCount > 0
+                    ? `${reliableCount} ${reliableCount === 1 ? 'player always shows' : 'players always show'}. Open the roster for positions and ratings.`
+                    : 'Open the roster for positions and ratings.'}
               </ThemedText>
             </View>
           </Pressable>
@@ -323,7 +328,7 @@ export default function SquadScreen() {
           <View style={styles.memberHeading}>
             <View style={styles.memberCopy}>
               <ThemedText type="section">Squad members</ThemedText>
-              <ThemedText themeColor="textSecondary">{squadSummary(players)}</ThemedText>
+              <ThemedText themeColor="textSecondary">{squadSummary(players, memberCount)}</ThemedText>
             </View>
           </View>
           {roster.length === 0 ? (
