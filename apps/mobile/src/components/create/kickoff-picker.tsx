@@ -251,7 +251,7 @@ function DatePane({ value, timeZone, onPick }: { value: KickoffParts; timeZone: 
 
   return (
     <View style={styles.pane}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.strip}>
         {quickDays.map((day, index) => {
           const selected = compareCalendarDays(day, value) === 0;
           const top = index === 0 ? 'Today' : index === 1 ? 'Tmrw' : dayFormat(day, { weekday: 'short' });

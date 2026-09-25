@@ -93,6 +93,15 @@ describe('Screen scroll ownership', () => {
     expect(findByType(output, ScrollView)?.props.scrollEnabled).toBe(true);
   });
 
+  it('lets a button take the first tap while the keyboard is up', () => {
+    // Owner, 2026-09-25: the default spent the first tap closing the keyboard, so every form button
+    // needed two. `handled` gives the tap to a control that wants it.
+    const scrollView = findByType(Screen({ children: 'a form' }), ScrollView) as ReactElement<{
+      keyboardShouldPersistTaps?: string;
+    }> | null;
+    expect(scrollView?.props.keyboardShouldPersistTaps).toBe('handled');
+  });
+
   it('keeps the field being typed in above the keyboard', () => {
     // Owner, 2026-09-25: "Start a squad" sat behind the keyboard on build 19. Every input in the
     // app renders inside this ScrollView, so this one prop is what moves them clear of it on iOS.
