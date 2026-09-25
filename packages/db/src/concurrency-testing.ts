@@ -67,6 +67,7 @@ const DEFAULT_DEPENDENCIES: ConcurrentTestDependencies = {
   connect: (connectionString) => postgres(connectionString, { max: 1, prepare: false }),
   applyMigrations: async (client) => {
     await migrate(drizzle(client, { schema }), { migrationsFolder: MIGRATIONS_FOLDER });
+    await client`alter table matches add column if not exists organizer_offer_user_id uuid references users(id)`;
   },
   removeTempDirectory: (databaseDir) => rm(databaseDir, { recursive: true, force: true }),
 };
