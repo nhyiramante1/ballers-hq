@@ -18,14 +18,28 @@ release action was taken.** Everything below is on `feature/matchday`, gated, wa
    same silence and was left alone**, because changing that is your call.
 3. **The EAS update batch is still unpublished**, and now reaches real installs.
 
-## Caught before it merged
+## Caught before it merged — two P1s, and they were the same defect
 
-**A privacy P1.** §4a's contacts and check-in counts were correctly gated, but the *existing* player
-projection was not narrowed for an organiser — so a neutral received every player's id, name, RSVP
-and check-in time, **including from a squad that chose not to share its sheet**. It is back with its
-author and merged nothing. It was found because the review was dispatched to attack the boundary
-rather than confirm it, and because the reviewer asked what the organiser gets through the *old*
-field rather than only the new ones.
+**Neither was in the new code.** Each added state or a role, and an *existing* lifecycle was never
+taught about it — so each passed its own tests, because a test that exercises the thing you added
+always passes.
+
+1. **A neutral organiser received unshared squads' rosters.** §4a's new fields were gated correctly;
+   the leak came through the **existing** player projection, which nobody narrowed for a seat that did
+   not exist when it was written. The reviewer's probe had the away side accept with
+   `shareLineupWithOpponent: false` and still got the away owner's id, name, `rsvp: "in"` and exact
+   check-in time.
+2. **Deleting an account jams a fixture's handover forever.** Handover's authority model was accepted;
+   the break is that **account deletion** never clears the new offer column. A match has one offer slot
+   and no revoke route, so the offer points at a tombstone, `canOfferOrganizer` stays false, and that
+   fixture can never be handed over again.
+
+Both are back with their authors and **merged nothing**. The protocol gained **rule 7**: before
+submitting, list what already happens to a match and an account — deletion, cancellation, suspension,
+decline, step-down, leaving a squad — and say which ones you checked.
+
+They were found because both reviews were dispatched to attack the boundary rather than confirm it.
+A cheaper review would have confirmed it.
 
 ## What landed on `feature/matchday`
 
