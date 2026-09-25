@@ -484,6 +484,56 @@ async function loadDetail(
     .leftJoin(profiles, eq(profiles.userId, matchPlayers.userId))
     .where(eq(matchPlayers.matchId, matchId))
     .orderBy(asc(matchPlayers.rsvpAt));
+  const organizerControllerRows = authority.isOrganizer && base.match.awaySquadId !== null
+    ? await db.select({
+        squadId: squadMembers.squadId,
+        userId: squadMembers.userId,
+        role: squadMembers.role,
+        joinedAt: squadMembers.joinedAt,
+        userName: users.name,
+        profileName: profiles.displayName,
+        nickname: profiles.nickname,
+        profileSuspendedAt: profiles.suspendedAt,
+      })
+        .from(squadMembers)
+        .innerJoin(users, eq(users.id, squadMembers.userId))
+        .leftJoin(profiles, eq(profiles.userId, squadMembers.userId))
+        .where(and(
+          inArray(squadMembers.squadId, [base.match.squadId, base.match.awaySquadId]),
+          inArray(squadMembers.role, ["owner", "manager"]),
+        ))
+        .orderBy(asc(squadMembers.joinedAt), asc(squadMembers.userId))
+    : [];
+  const organizerContactFor = (squadId: string) => {
+    const eligible = organizerControllerRows.filter((row) =>
+      row.squadId === squadId && row.profileSuspendedAt === null);
+    const contact = eligible.find((row) => row.role === "owner")
+      ?? eligible.find((row) => row.role === "manager");
+    return contact
+      ? {
+          displayName: footballDisplayName({
+            displayName: contact.profileName ?? contact.userName,
+            nickname: contact.nickname,
+          }),
+        }
+      : null;
+  };
+  const organizerSquadContacts = authority.isOrganizer && base.match.awaySquadId !== null
+    ? {
+        home: organizerContactFor(base.match.squadId),
+        away: organizerContactFor(base.match.awaySquadId),
+      }
+    : null;
+  const organizerCheckInCounts = authority.isOrganizer && base.match.awaySquadId !== null
+    ? {
+        home: rawPlayerRows.filter((row) =>
+          (row.matchPlayer.squadId ?? base.match.squadId) === base.match.squadId &&
+          row.matchPlayer.checkedInAt !== null).length,
+        away: rawPlayerRows.filter((row) =>
+          row.matchPlayer.squadId === base.match.awaySquadId &&
+          row.matchPlayer.checkedInAt !== null).length,
+      }
+    : null;
   const playerRows = rawPlayerRows.filter((row) => {
     if (row.matchPlayer.source !== "web_guest" || row.matchPlayer.isVerified) return true;
     const rosterSquadId = base.match.awaySquadId === null
@@ -719,6 +769,8 @@ async function loadDetail(
       )
     : null;
   const detail: MatchDetail = {
+    organizerSquadContacts,
+    organizerCheckInCounts,
     headToHead,
     opponentName: base.match.opponentName,
     title: base.match.title,

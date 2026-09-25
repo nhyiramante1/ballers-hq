@@ -505,6 +505,22 @@ export const matchSummarySchema = z.object({
 export type MatchSummary = z.infer<typeof matchSummarySchema>;
 
 export const matchDetailSchema = matchSummarySchema.extend({
+  /** Fixture-officer contacts; never projected to either squad or an ordinary viewer. */
+  organizerSquadContacts: z.preprocess(
+    (value) => value === undefined ? null : value,
+    z.object({
+      home: z.object({ displayName: z.string().min(1) }).nullable(),
+      away: z.object({ displayName: z.string().min(1) }).nullable(),
+    }).nullable().optional(),
+  ),
+  /** Fixture-officer readiness counts; individual check-ins remain private. */
+  organizerCheckInCounts: z.preprocess(
+    (value) => value === undefined ? null : value,
+    z.object({
+      home: z.number().int().nonnegative(),
+      away: z.number().int().nonnegative(),
+    }).nullable().optional(),
+  ),
   headToHead: squadHeadToHeadSchema.nullable().optional(),
   players: z.array(matchPlayerSchema),
   roles: z.array(matchRoleSchema),

@@ -561,6 +561,29 @@ function recompute(
     ? mockSquadRole(currentAwaySquad, currentUserId)
     : undefined;
   const isOrganizer = match.organizerId === currentUserId;
+  const organizerContactFor = (squad: MockSquad | undefined) => {
+    if (!squad) return null;
+    const ownerId = squad.memberIds.find((candidateId) =>
+      mockSquadRole(squad, candidateId) === "owner");
+    const managerId = squad.memberIds.find((candidateId) =>
+      mockSquadRole(squad, candidateId) === "manager");
+    const contact = players.find((player) => player.id === (ownerId ?? managerId));
+    return contact ? { displayName: footballDisplayName(contact) } : null;
+  };
+  const organizerSquadContacts = isOrganizer && currentAwaySquad
+    ? {
+        home: organizerContactFor(homeSquad),
+        away: organizerContactFor(currentAwaySquad),
+      }
+    : null;
+  const organizerCheckInCounts = isOrganizer && currentAwaySquad
+    ? {
+        home: match.players.filter((player) =>
+          (player.squadId ?? match.squad.id) === match.squad.id && player.checkedInAt !== null).length,
+        away: match.players.filter((player) =>
+          player.squadId === currentAwaySquad.id && player.checkedInAt !== null).length,
+      }
+    : null;
   const controlsHome = !isOrganizer && (
     (match.organizerId == null && match.hostId === currentUserId) ||
     homeRole === "owner" || homeRole === "manager"
@@ -597,6 +620,8 @@ function recompute(
 
   return {
     ...match,
+    organizerSquadContacts,
+    organizerCheckInCounts,
     result: visibleResult,
     squad: currentSquad
       ? {

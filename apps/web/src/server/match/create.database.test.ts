@@ -631,6 +631,11 @@ describe("multi-squad match creation against a real database", () => {
     expect(created).toMatchObject({
       status: "draft",
       organizerId: organiser.id,
+      organizerSquadContacts: {
+        home: { displayName: world.host.name },
+        away: { displayName: world.awayOwner.name },
+      },
+      organizerCheckInCounts: { home: 0, away: 0 },
       homeSquadResponse: { status: "pending", respondedAt: null },
       opponentResponse: { status: "pending", respondedAt: null },
       counts: { confirmed: 0 },
@@ -641,6 +646,8 @@ describe("multi-squad match creation against a real database", () => {
 
     const homeView = await service.get(created.id, world.host.id);
     const awayView = await service.get(created.id, world.awayOwner.id);
+    expect(homeView).toMatchObject({ organizerSquadContacts: null, organizerCheckInCounts: null });
+    expect(awayView).toMatchObject({ organizerSquadContacts: null, organizerCheckInCounts: null });
     expect(homeView.viewer).toMatchObject({ canRespondForHomeSquad: true, canRespondForAwaySquad: false });
     expect(awayView.viewer).toMatchObject({ canRespondForHomeSquad: false, canRespondForAwaySquad: true });
     await expectCode(service.updateDetails(created.id, { title: "Side edit", notes: null }, world.host.id), "not_found");
@@ -675,6 +682,29 @@ describe("multi-squad match creation against a real database", () => {
       },
     });
     expect(opened.players).toEqual([]);
+    await harness.db.insert(matchPlayers).values([
+      { matchId: created.id, squadId: world.home.id, userId: world.host.id,
+        rsvp: "in", checkedInAt: new Date() },
+      { matchId: created.id, squadId: world.home.id, userId: world.homeMember.id,
+        rsvp: "in", checkedInAt: new Date() },
+      { matchId: created.id, squadId: world.away.id, userId: world.awayOwner.id,
+        rsvp: "in", checkedInAt: new Date() },
+      { matchId: created.id, squadId: world.away.id, userId: world.awayMember.id,
+        rsvp: "in" },
+    ]);
+    expect(await service.get(created.id, organiser.id)).toMatchObject({
+      organizerSquadContacts: {
+        home: { displayName: world.host.name },
+        away: { displayName: world.awayOwner.name },
+      },
+      organizerCheckInCounts: { home: 2, away: 1 },
+    });
+    for (const viewerId of [world.host.id, world.awayOwner.id, world.homeMember.id]) {
+      expect(await service.get(created.id, viewerId)).toMatchObject({
+        organizerSquadContacts: null,
+        organizerCheckInCounts: null,
+      });
+    }
     // The neutral seat is a per-match identity, not a snapshot of membership at creation.
     // Joining home later as a manager must not recover response, roster, or lineup authority.
     await harness.db.insert(squadMembers).values({
