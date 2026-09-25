@@ -180,22 +180,25 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
    say in your evidence which ones you checked. A test that only exercises the thing you added will pass.
 
 <!-- seat:codex-og -->
-### Codex OG — **§4a's disclosure review. `Sol · high`.** Status: ASSIGNED
-- **Done tonight:** organiser name (accepted with fixes) and app-mode round 2 (accepted). Both are **merged**;
-  the merge seat generated `0028_app_mode.sql` and removed the branch's DDL bootstrap. `feature/matchday` is
-  green at **278 files / 3,024 tests**.
-- **Review `codex-third/organiser-fixture-view` @ `0aeb546`.** Evidence:
-  `docs/product/ORGANISER_FIXTURE_VIEW_EVIDENCE.md`. Branch `codex-og/review-organiser-fixture-view`.
-- **`Sol · high` because this one discloses.** It adds `organizerSquadContacts` and
-  `organizerCheckInCounts`, and the whole question is whether they reach anybody but the organiser. The author
-  claims all three refusals — home chair, away chair, ordinary member — and proved them with two disclosure
-  mutations. **Try to break that gate rather than confirm it.**
-- **§4a's "explicitly not" list is the specification**, so check the projection against it directly:
-  individual RSVPs on a squad that has not shared, ratings, contact details, and any lineup a squad kept
-  private. A contact is a **display name**; a user id is a contact detail by another name.
-- **Then `codex-new/organiser-handover` @ `c5112f4`** (§4b, submitted) once §4a is done.
-- **The counts are the forfeit conversation's evidence**, so they must come from real check-ins rather than
-  RSVPs — an RSVP is a promise and a check-in is a fact, and §5b's walkover offer is built on the difference.
+### Codex OG — **§4a round two. `Sol · high`.** Status: ASSIGNED
+- **Done tonight:** organiser name (accepted, merged), app-mode round 2 (accepted, merged with migration
+  `0028`), §4a round 1 (P1, returned), handover (P1, returned). Two real disclosure and lifecycle defects
+  caught before either reached the feature line.
+- **Review `codex-third/organiser-fixture-view` @ `42e7a8c`**, branch `codex-og/review-fixture-view-r2`,
+  scoped to the correction. Everything you accepted in round one stays accepted.
+- **What changed:** the organiser now receives an **empty** legacy `players` array, closed at the shared
+  outbound boundary for both service and mock, plus a new organiser-only `organizerTeamSheets` — per side,
+  `null` when that squad kept its sheet private, otherwise display name, shirt number, team and slot, with no
+  row id or account id.
+- **Rule 7 applies to the fix itself.** `organizerTeamSheets` is new state on a surface with lifecycles
+  already attached: a squad changing its sharing choice after accepting, a side declining, an organiser
+  stepping down (handover's own P1 was step-down still returning organiser-only fields), and a suspended
+  squad. **Ask what happens to this field in each, not only what it returns on a healthy fixture.**
+- **Check the empty array is genuinely empty everywhere**, not merely on the detail route the witnesses use.
+  The old field was the leak once already; a second path that still fills it would be the same bug twice.
+- The author says its tests now assert the complete safe row rather than selected forbidden fields, in both
+  sharing directions. **Confirm that claim by trying to add a field back**, which is what the first round's
+  matrix could not have detected.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
