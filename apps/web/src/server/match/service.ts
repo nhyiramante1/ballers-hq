@@ -426,6 +426,22 @@ async function loadDetail(
     .from(matches)
     .where(and(eq(matches.id, matchId), visibleToViewer(db, userId)));
   if (!visible) throw new ApiError("not_found", "Match not found");
+  const [organizer] = base.match.organizerUserId === null
+    ? []
+    : await db.select({
+        userName: users.name,
+        profileName: profiles.displayName,
+        nickname: profiles.nickname,
+      })
+        .from(users)
+        .leftJoin(profiles, eq(profiles.userId, users.id))
+        .where(eq(users.id, base.match.organizerUserId));
+  const organizerName = organizer
+    ? footballDisplayName({
+        displayName: organizer.profileName ?? organizer.userName,
+        nickname: organizer.nickname,
+      })
+    : null;
   const authority = await loadSquadMatchAuthority(db, base.match, userId, now);
   if (base.match.status === "draft" &&
     !(base.match.organizerUserId !== null &&
@@ -719,6 +735,7 @@ async function loadDetail(
       )
     : null;
   const detail: MatchDetail = {
+    organizerName,
     headToHead,
     opponentName: base.match.opponentName,
     title: base.match.title,

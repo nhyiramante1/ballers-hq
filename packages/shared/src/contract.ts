@@ -505,6 +505,11 @@ export const matchSummarySchema = z.object({
 export type MatchSummary = z.infer<typeof matchSummarySchema>;
 
 export const matchDetailSchema = matchSummarySchema.extend({
+  /** Display-only identity for a neutral organiser; absent on older servers and ordinary matches. */
+  organizerName: z.preprocess(
+    (value) => value === undefined ? null : value,
+    z.string().min(1).nullable().optional(),
+  ),
   headToHead: squadHeadToHeadSchema.nullable().optional(),
   players: z.array(matchPlayerSchema),
   roles: z.array(matchRoleSchema),

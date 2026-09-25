@@ -1,5 +1,5 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
-import { events, matchPlayers, matches, squadMembers, squads, users, venues } from "@campus-ball/db";
+import { events, matchPlayers, matches, profiles, squadMembers, squads, users, venues } from "@campus-ball/db";
 import type { CreateMatchInput, CreateSquadMatchInput } from "@campus-ball/shared";
 import { and, eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -139,6 +139,7 @@ describe("multi-squad match creation against a real database", () => {
     }, host.id);
     expect(created).toMatchObject({
       title: "Class is out at six", notes: "Pass the bibs to Sam and bring cones.",
+      organizerName: null,
     });
 
     const edited = await service.updateDetails(created.id, {
@@ -620,6 +621,11 @@ describe("multi-squad match creation against a real database", () => {
   it("keeps a neutral organiser off the roster and draft until both squads accept", async () => {
     const world = await seedSquadMatchWorld();
     const organiser = world.stranger;
+    await harness.db.insert(profiles).values({
+      userId: organiser.id,
+      displayName: "Neutral Organiser",
+      nickname: "Whistle",
+    });
     const service = createMatchService(harness.db);
     const { homeMinPlayers: _homeMinimum, ...baseInput } = squadInput(
       world.venue.id,
@@ -631,6 +637,7 @@ describe("multi-squad match creation against a real database", () => {
     expect(created).toMatchObject({
       status: "draft",
       organizerId: organiser.id,
+      organizerName: "Whistle",
       homeSquadResponse: { status: "pending", respondedAt: null },
       opponentResponse: { status: "pending", respondedAt: null },
       counts: { confirmed: 0 },
@@ -641,6 +648,8 @@ describe("multi-squad match creation against a real database", () => {
 
     const homeView = await service.get(created.id, world.host.id);
     const awayView = await service.get(created.id, world.awayOwner.id);
+    expect(homeView.organizerName).toBe("Whistle");
+    expect(awayView.organizerName).toBe("Whistle");
     expect(homeView.viewer).toMatchObject({ canRespondForHomeSquad: true, canRespondForAwaySquad: false });
     expect(awayView.viewer).toMatchObject({ canRespondForHomeSquad: false, canRespondForAwaySquad: true });
     await expectCode(service.updateDetails(created.id, { title: "Side edit", notes: null }, world.host.id), "not_found");
