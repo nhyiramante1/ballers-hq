@@ -256,34 +256,24 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
     choice, Save, Sign out, unblock and each link still call what they called) and that nothing was dropped.
     How it looks is the owner's call — note, do not return.
 - Evidence docs name the screenshots and mutations. Re-run the fingerprint: it must print `ab3869727b5e…`.
-- **Queued behind these, not dispatched:** review of `codex-third/organiser-lifecycle-audit` @ `50005c1`.
+- **Queued behind these, in order, not dispatched:** review of `codex-new/organiser-handover` @ `272f3c6` (you
+  returned its P1; confirm the correction), then `codex-third/organiser-lifecycle-audit` @ `50005c1`.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **P1: a deleted account jams the handover offer. `Sol · high`.** Status: ASSIGNED
-- **Unchanged by the polish dispatch.** The owner keeps the organiser role possible for build 20, and this is
-  the only organiser work running while every other seat is on polish. Reviewer when submitted: Codex OG,
-  after its port.
-- **Not started as of 08:40, 2026-09-25.** `codex-new/organiser-handover` is still at `c5112f4`, the commit
-  that was returned. This seat instead finished `codex-new/organiser-acceptance-notice` (`256fbdc`, 04:27,
-  `Status: submitted`) — its evidence was dispatched from board `c868748`, which predates this block. That
-  branch is safe and waits for owner sign-off; **nothing more is needed on it. Come here.**
-- **This takes precedence.** The trail review is queued behind this, not cancelled.
-- **Codex OG returned `codex-new/organiser-handover` as `changes required (P1)`:**
-  `docs/product/ORGANIZER_HANDOVER_CODEX_OG_REVIEW.md`. **Your authority model was accepted** — offer,
-  acceptance, neutrality, step-down, and the minimal one-column shape all stand.
-- **The break is a lifecycle you did not write.** A match has exactly one offer slot, and *an existing pending
-  offer closes the transition*. Account deletion tombstones the user row but never clears
-  `organizer_offer_user_id`, so the reviewer's probe left a match whose offer pointed at a deleted account:
-  `canOfferOrganizer` stayed false for the home chair, the candidate could never accept, and there is **no
-  decline, revoke or replacement route**. The fixture's only handover path is permanently stuck.
-- **Required:** clear every pending offer addressed to the deleting user **inside the same deletion
-  transaction**, mirrored in the mock; witnesses proving deletion restores `canOfferOrganizer` without
-  touching squads, roster, lineup or host; rebase onto the current assembled line (`feature/matchday`); and
-  **step-down must not return organiser-only §4a fields after the authority is gone** — reload or clear them
-  explicitly.
-- Also asked: strengthen the acceptance-preservation witness past row count, comparing roster rows and
-  persisted lineup assignments before and after.
+### Codex New — **review the organiser trail. `Sol · medium`.** Status: ASSIGNED
+- **Done:** the handover P1 — `codex-new/organiser-handover` @ `272f3c6`, `Status: submitted` (18:16). Its
+  reviewer is **Codex OG**, the seat that returned the P1, once its two polish reviews are through.
+- **Now: review `codex-third/organiser-trail` @ `7b2cb54`**, branch `codex-new/review-organiser-trail`. This
+  was queued behind your P1; it is organiser work, and it runs while every other seat is on polish so the
+  owner keeps the choice of shipping the organiser role in build 20.
+- Evidence: `docs/product/ORGANISER_TRAIL_EVIDENCE.md` on that branch. The trail is new organiser-only
+  state, so **rule 7 applies**: what does the trail show after a side declines, the match is cancelled, the
+  organiser steps down (now that handover exists on your branch), or an account in it is deleted? And the
+  disclosure question from §4a: an actor is named only when they are the organiser or the squad contact
+  already visible — try to make it name someone else.
+- The branch is based on `3ca3ba4`; review it against the current `feature/matchday` (merge it in on your
+  review branch if it does not apply cleanly). One round: fix P2/P3 yourself, return only a P1.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
