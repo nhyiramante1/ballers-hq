@@ -147,6 +147,8 @@ export const profiles = pgTable("profiles", {
   /** Private item-10 default; never add it to a public player projection. */
   lineupViewMode: text("lineup_view_mode").$type<"both" | "ours">().notNull().default("both"),
   lineupViewRevision: integer("lineup_view_revision").notNull().default(0),
+  /** Server-owned product mode. The merge seat generates the additive migration. */
+  appMode: text("app_mode").$type<"playing" | "organizing">().notNull().default("playing"),
 
   /**
    * Who may see this person beyond the squads they share — `VISIBILITY_BRIEF.md`, stage 2.
@@ -858,12 +860,36 @@ export const pushTokens = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     token: text("token").notNull().unique(),
     platform: text("platform").$type<"ios" | "android">().notNull(),
+    /** Null means a pre-CV-181 installation and therefore an always-playing client. */
+    clientBuild: text("client_build"),
     createdAt,
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
   (t) => [index("push_tokens_user_idx").on(t.userId)],
+);
+
+/**
+ * Notifications withheld only because the account is in its other product mode.
+ * Rows leave this queue only after APNs accepts a delivery in that mode.
+ */
+export const pendingModeNotifications = pgTable(
+  "pending_mode_notifications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    mode: text("mode").$type<"playing" | "organizing">().notNull(),
+    matchId: uuid("match_id").references(() => matches.id, { onDelete: "set null" }),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    slug: text("slug").notNull(),
+    createdAt,
+  },
+  (t) => [
+    index("pending_mode_notifications_user_mode_idx").on(t.userId, t.mode, t.createdAt),
+    check("pending_mode_notifications_mode", sql`${t.mode} in ('playing', 'organizing')`),
+  ],
 );
 
 /** Item-10 private explicit choices only. The account revision is the durable

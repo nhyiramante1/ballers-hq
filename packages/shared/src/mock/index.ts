@@ -567,6 +567,32 @@ function recompute(
     ? mockSquadRole(currentAwaySquad, currentUserId)
     : undefined;
   const isOrganizer = match.organizerId === currentUserId;
+  const organizer = match.organizerId === null || match.organizerId === undefined
+    ? undefined
+    : players.find((player) => player.id === match.organizerId);
+  const organizerContactFor = (squad: MockSquad | undefined) => {
+    if (!squad) return null;
+    const ownerId = squad.memberIds.find((candidateId) =>
+      mockSquadRole(squad, candidateId) === "owner");
+    const managerId = squad.memberIds.find((candidateId) =>
+      mockSquadRole(squad, candidateId) === "manager");
+    const contact = players.find((player) => player.id === (ownerId ?? managerId));
+    return contact ? { displayName: footballDisplayName(contact) } : null;
+  };
+  const organizerSquadContacts = isOrganizer && currentAwaySquad
+    ? {
+        home: organizerContactFor(homeSquad),
+        away: organizerContactFor(currentAwaySquad),
+      }
+    : null;
+  const organizerCheckInCounts = isOrganizer && currentAwaySquad
+    ? {
+        home: match.players.filter((player) =>
+          (player.squadId ?? match.squad.id) === match.squad.id && player.checkedInAt !== null).length,
+        away: match.players.filter((player) =>
+          player.squadId === currentAwaySquad.id && player.checkedInAt !== null).length,
+      }
+    : null;
   const controlsHome = !isOrganizer && (
     (match.organizerId == null && match.hostId === currentUserId) ||
     homeRole === "owner" || homeRole === "manager"
@@ -603,6 +629,9 @@ function recompute(
 
   return {
     ...match,
+    organizerName: organizer ? footballDisplayName(organizer) : null,
+    organizerSquadContacts,
+    organizerCheckInCounts,
     result: visibleResult,
     squad: currentSquad
       ? {
@@ -1178,9 +1207,12 @@ export function createMockApi(
     const player = state.players.find(candidate => candidate.id === state.currentUserId);
     if (!player) throw new ApiClientError("unauthorized", "No signed-in player");
     const { history: _history, ...summaryPlayer } = player;
+    const canOrganize = player.appMode === "organizing" ||
+      state.matches.some(match => match.organizerId === state.currentUserId);
     return copy({ ...summaryPlayer, supportsSquadMatchSettings: true,
       lineupViewMode: player.lineupViewMode ?? "both", lineupViewRevision: player.lineupViewRevision ?? 0,
-      allowCrossSquadRatings: player.allowCrossSquadRatings ?? false });
+      allowCrossSquadRatings: player.allowCrossSquadRatings ?? false,
+      appMode: player.appMode ?? "playing", canOrganize });
   }
 
   function generatedLineup(match: MatchDetail): SaveLineupInput["assignments"] {
@@ -1474,7 +1506,12 @@ export function createMockApi(
       return copy(
         state.matches.filter((match) => {
           const home = state.squads.find((squad) => squad.id === match.squad.id);
-          return Boolean(home && home.suspendedAt == null && visibleToCurrentUser(match));
+          const player = state.players.find(candidate => candidate.id === state.currentUserId);
+          const modeVisible = player?.appMode === "organizing"
+            ? match.organizerId === state.currentUserId
+            : match.organizerId == null || match.organizerId !== state.currentUserId || match.players.some(candidate =>
+                candidate.userId === state.currentUserId && countsAsConfirmed(candidate));
+          return Boolean(home && home.suspendedAt == null && visibleToCurrentUser(match) && modeVisible);
         }).map((match) =>
           summary(detailForCurrentViewer(recompute(
             match, state.players, state.squads, state.currentUserId, state.now, state.ratings,
@@ -2986,6 +3023,13 @@ export function createMockApi(
       if (update.onboardingVersion !== undefined) {
         player.onboardingVersion = update.onboardingVersion;
       }
+      if (update.appMode !== undefined) {
+        if (update.appMode === "organizing" &&
+            !state.matches.some(match => match.organizerId === state.currentUserId)) {
+          throw new ApiClientError("forbidden", "Organising mode is available after you organise a fixture");
+        }
+        player.appMode = update.appMode;
+      }
       return privateProfileForCurrentViewer();
     },
 
@@ -3092,6 +3136,7 @@ export function createMockApi(
         onboardingVersion: _onboardingVersion,
         lineupViewMode: _lineupViewMode,
         lineupViewRevision: _lineupViewRevision,
+        appMode: _appMode,
         ...summary
       } = player;
       return copy(summary);
@@ -3124,6 +3169,7 @@ export function createMockApi(
             onboardingVersion: _onboardingVersion,
             lineupViewMode: _lineupViewMode,
             lineupViewRevision: _lineupViewRevision,
+            appMode: _appMode,
             ...player
           }) => player));
       }
@@ -3139,6 +3185,7 @@ export function createMockApi(
           onboardingVersion: _onboardingVersion,
           lineupViewMode: _lineupViewMode,
           lineupViewRevision: _lineupViewRevision,
+          appMode: _appMode,
           ...player
         }) => player),
       );

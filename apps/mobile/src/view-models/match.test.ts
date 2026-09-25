@@ -7,7 +7,9 @@ import { TIMEZONE } from '@campus-ball/shared/config';
 import { acceptsMatchActions } from '@campus-ball/shared/match-rules';
 
 import type { MatchPlayer } from '@campus-ball/shared/contract';
-import { showsPreMatchSections, showsRejoinPrompt, playedOnLabel, kickoffIsoFromParts, kickoffPartsFromText, defaultKickoffParts, DEFAULT_KICKOFF_HOUR, DEFAULT_KICKOFF_MINUTE, acceptsActions, canApproveGuest, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, orderMatches, requiredRoleBlocker, roleCopy, separateRoster, statusLabel, viewerOwnsRole, recentMatches, rosterSections } from './match';
+import { showsPreMatchSections, showsRejoinPrompt, playedOnLabel, kickoffIsoFromParts, kickoffPartsFromText, defaultKickoffParts, DEFAULT_KICKOFF_HOUR, DEFAULT_KICKOFF_MINUTE, acceptsActions, canApproveGuest, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, orderMatches, requiredRoleBlocker, roleCopy, separateRoster, statusLabel, viewerOwnsRole, recentMatches, rosterSections,
+  showsLockProgress,
+} from './match';
 
 /** Kickoff 4:30 PM EDT, so the T-2h drop-out cutoff falls at 2:30 PM local / 18:30Z. */
 const KICKOFF = '2026-08-22T20:30:00.000Z';
@@ -733,5 +735,30 @@ describe('rosterSections', () => {
 
   it('keeps one list for an ordinary match', () => {
     expect(rosterSections({ ...match, awaySquad: null, viewer: {} }, players).map((s) => s.title)).toEqual(['Verified squad · 3']);
+  });
+});
+
+describe('showsLockProgress', () => {
+  /**
+   * The state the demo exposed: an organiser fixture in draft rendered "2 MORE TO LOCK" against a
+   * threshold no squad had chosen, on a match where nobody can answer yet.
+   */
+  it('hides the lock bar on an organiser fixture nobody has accepted', () => {
+    expect(showsLockProgress({ status: 'draft', organizerId: 'organiser-1' })).toBe(false);
+  });
+
+  it('keeps it once both squads have accepted and the fixture is filling', () => {
+    expect(showsLockProgress({ status: 'filling', organizerId: 'organiser-1' })).toBe(true);
+  });
+
+  /** An ordinary draft is untouched: its host chose that number and is setting the match up. */
+  it('leaves an ordinary draft alone', () => {
+    expect(showsLockProgress({ status: 'draft' })).toBe(true);
+    expect(showsLockProgress({ status: 'draft', organizerId: null })).toBe(true);
+  });
+
+  it('still hides it on a finished match, organiser or not', () => {
+    expect(showsLockProgress({ status: 'completed', organizerId: 'organiser-1' })).toBe(false);
+    expect(showsLockProgress({ status: 'completed' })).toBe(false);
   });
 });

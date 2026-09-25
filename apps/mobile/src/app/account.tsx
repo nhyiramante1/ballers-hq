@@ -33,7 +33,9 @@ import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuthClient } from '@/providers/auth-session-provider';
 import { useThemePreference } from '@/providers/theme-preference-provider';
+import type { AppMode } from '@campus-ball/shared/contract';
 import { isSignedOut } from '@/view-models/sign-in';
+import { modeName, modeSwitchCopy, modeSwitchRefusal, showsModeSwitch } from '@/view-models/app-mode-switch';
 import { postSessionNavigation } from '@/view-models/experience-entry';
 import { ClientUpdateGateScreen } from '@/components/client-update-gate';
 import { useExperienceMode } from '@/providers/experience-mode-provider';
@@ -87,6 +89,13 @@ export default function AccountScreen() {
   const [updatePreview, setUpdatePreview] = useState<
     { gate: 'blocked' | 'nudge'; updateUrl: string | null; updateError?: string } | null
   >(null);
+  /**
+   * **Declared last, and that is not cosmetic.** The static screen harness seeds `useState` by
+   * declaration order, so a field inserted among the existing ones silently shifts every seeded
+   * value after it — which is exactly what adding this in the middle did to the blocked-players
+   * suite.
+   */
+  const [modeSaving, setModeSaving] = useState(false);
 
   const errors = form ? profileFormErrors(form) : [];
   const update = player && form ? profileUpdateFrom(player, form) : null;
@@ -197,6 +206,34 @@ export default function AccountScreen() {
       setError(cause instanceof ApiClientError ? cause.message : 'Could not update notifications.');
     } finally {
       setNotificationSaving(false);
+    }
+  }
+
+  /**
+   * **Switching costs the person something, so it is not optimistic.**
+   *
+   * Every other control here flips first and reverts on refusal, because the worst case is a switch
+   * that bounces. This one changes which notifications reach a phone; showing it as done and then
+   * undoing it would be a lie about something the person is relying on. It waits for the server,
+   * which is the only thing that actually knows the mode.
+   */
+  async function switchMode(target: AppMode) {
+    if (!player || modeSaving || saving || pending) return;
+    setModeSaving(true);
+    setError(null);
+    try {
+      setPlayer(await api.updateProfile({ appMode: target }));
+    } catch (cause) {
+      if (isSignedOut(cause)) { leaveToChoices(); return; }
+      /**
+       * `forbidden` here is not "you may not" — it is the last fixture ending between the profile
+       * load and the tap. The server's own words would read as a permission refusal.
+       */
+      setError(cause instanceof ApiClientError && cause.code === 'forbidden'
+        ? modeSwitchRefusal()
+        : 'Could not switch mode.');
+    } finally {
+      setModeSaving(false);
     }
   }
 
@@ -371,6 +408,39 @@ export default function AccountScreen() {
           {error}
         </ThemedText>
       )}
+
+      {/*
+        **The mode switch, above the notification controls because it governs them — owner, §7.**
+
+        *"I think mode switch is what I want"*, and the decision it settles is that one account holds
+        both roles rather than splitting into two logins. So it sits with identity, not in a menu.
+
+        **It is absent for almost everybody.** `canOrganize` is the server's answer, and §7 is
+        explicit that everybody else's app stays exactly what it is today — which is what stops this
+        becoming noise for the players who will never organise anything.
+
+        **Switching states what goes quiet and what does not, together.** A missed at-risk match is
+        invisible until somebody's evening collapses; that is the one failure this feature could cause
+        and never be blamed for, so the promise is on screen at the moment of choosing.
+      */}
+      {player && showsModeSwitch(player) && (() => {
+        const mode = player.appMode ?? 'playing';
+        const copy = modeSwitchCopy(mode);
+        return (
+          <View style={styles.help}>
+            <ThemedText type="caption" themeColor="primary">MODE</ThemedText>
+            <ThemedText type="section">{`${modeName(mode)} mode`}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">{copy.goesQuiet}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">{copy.keeps}</ThemedText>
+            <ActionButton
+              label={modeSaving ? 'Switching…' : copy.label}
+              tone="secondary"
+              disabled={modeSaving || saving || pending}
+              onPress={() => { void switchMode(copy.target); }}
+            />
+          </View>
+        );
+      })()}
 
       {player && (
         <View style={[styles.notificationCard, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>

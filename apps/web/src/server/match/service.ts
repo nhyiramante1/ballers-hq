@@ -125,7 +125,8 @@ export function projectMatchResult(
 }
 
 export type MatchService = {
-  list(userId: string, supportsTwoSidedResultDisputes?: boolean): Promise<MatchSummary[]>;
+  list(userId: string, supportsTwoSidedResultDisputes?: boolean,
+    supportsAppMode?: boolean): Promise<MatchSummary[]>;
   get(matchId: string, userId: string, sideSquadId?: string,
     supportsTwoSidedResultDisputes?: boolean): Promise<MatchDetail>;
   /** CB-32: the same match, addressed by the slug a shared link carries. */
@@ -432,6 +433,22 @@ async function loadDetail(
     .from(matches)
     .where(and(eq(matches.id, matchId), visibleToViewer(db, userId)));
   if (!visible) throw new ApiError("not_found", "Match not found");
+  const [organizer] = base.match.organizerUserId === null
+    ? []
+    : await db.select({
+        userName: users.name,
+        profileName: profiles.displayName,
+        nickname: profiles.nickname,
+      })
+        .from(users)
+        .leftJoin(profiles, eq(profiles.userId, users.id))
+        .where(eq(users.id, base.match.organizerUserId));
+  const organizerName = organizer
+    ? footballDisplayName({
+        displayName: organizer.profileName ?? organizer.userName,
+        nickname: organizer.nickname,
+      })
+    : null;
   const authority = await loadSquadMatchAuthority(db, base.match, userId, now);
   if (base.match.status === "draft" &&
     !(base.match.organizerUserId !== null &&
@@ -490,6 +507,56 @@ async function loadDetail(
     .leftJoin(profiles, eq(profiles.userId, matchPlayers.userId))
     .where(eq(matchPlayers.matchId, matchId))
     .orderBy(asc(matchPlayers.rsvpAt));
+  const organizerControllerRows = authority.isOrganizer && base.match.awaySquadId !== null
+    ? await db.select({
+        squadId: squadMembers.squadId,
+        userId: squadMembers.userId,
+        role: squadMembers.role,
+        joinedAt: squadMembers.joinedAt,
+        userName: users.name,
+        profileName: profiles.displayName,
+        nickname: profiles.nickname,
+        profileSuspendedAt: profiles.suspendedAt,
+      })
+        .from(squadMembers)
+        .innerJoin(users, eq(users.id, squadMembers.userId))
+        .leftJoin(profiles, eq(profiles.userId, squadMembers.userId))
+        .where(and(
+          inArray(squadMembers.squadId, [base.match.squadId, base.match.awaySquadId]),
+          inArray(squadMembers.role, ["owner", "manager"]),
+        ))
+        .orderBy(asc(squadMembers.joinedAt), asc(squadMembers.userId))
+    : [];
+  const organizerContactFor = (squadId: string) => {
+    const eligible = organizerControllerRows.filter((row) =>
+      row.squadId === squadId && row.profileSuspendedAt === null);
+    const contact = eligible.find((row) => row.role === "owner")
+      ?? eligible.find((row) => row.role === "manager");
+    return contact
+      ? {
+          displayName: footballDisplayName({
+            displayName: contact.profileName ?? contact.userName,
+            nickname: contact.nickname,
+          }),
+        }
+      : null;
+  };
+  const organizerSquadContacts = authority.isOrganizer && base.match.awaySquadId !== null
+    ? {
+        home: organizerContactFor(base.match.squadId),
+        away: organizerContactFor(base.match.awaySquadId),
+      }
+    : null;
+  const organizerCheckInCounts = authority.isOrganizer && base.match.awaySquadId !== null
+    ? {
+        home: rawPlayerRows.filter((row) =>
+          (row.matchPlayer.squadId ?? base.match.squadId) === base.match.squadId &&
+          row.matchPlayer.checkedInAt !== null).length,
+        away: rawPlayerRows.filter((row) =>
+          row.matchPlayer.squadId === base.match.awaySquadId &&
+          row.matchPlayer.checkedInAt !== null).length,
+      }
+    : null;
   const playerRows = rawPlayerRows.filter((row) => {
     if (row.matchPlayer.source !== "web_guest" || row.matchPlayer.isVerified) return true;
     const rosterSquadId = base.match.awaySquadId === null
@@ -728,6 +795,9 @@ async function loadDetail(
       )
     : null;
   const detail: MatchDetail = {
+    organizerName,
+    organizerSquadContacts,
+    organizerCheckInCounts,
     headToHead,
     opponentName: base.match.opponentName,
     title: base.match.title,
@@ -1169,7 +1239,22 @@ async function convertSquadMatchToOrdinary(
 
 export function createMatchService(db: Db = getDb()): MatchService {
   return {
-    async list(userId, supportsTwoSidedResultDisputes = false) {
+    async list(userId, supportsTwoSidedResultDisputes = false, supportsAppMode = false) {
+      const [account] = supportsAppMode
+        ? await db.select({ appMode: profiles.appMode }).from(profiles)
+            .where(eq(profiles.userId, userId)).limit(1)
+        : [{ appMode: "playing" as const }];
+      const modeFilter = !supportsAppMode
+        ? undefined
+        : account?.appMode === "organizing"
+          ? eq(matches.organizerUserId, userId)
+          : or(
+              isNull(matches.organizerUserId),
+              ne(matches.organizerUserId, userId),
+              inArray(matches.id, db.select({ matchId: matchPlayers.matchId })
+                .from(matchPlayers)
+                .where(eq(matchPlayers.userId, userId))),
+            );
       const rows = await db
         .select({ id: matches.id, hostId: matches.hostId })
         .from(matches)
@@ -1178,6 +1263,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
           ne(matches.status, "draft"),
           isNull(squads.suspendedAt),
           visibleToViewer(db, userId),
+          modeFilter,
         ))
         .orderBy(asc(matches.kickoffAt));
       const hostedDrafts = await db
@@ -1187,6 +1273,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
         .where(and(
           eq(matches.status, "draft"),
           isNull(squads.suspendedAt),
+          modeFilter,
           or(
             eq(matches.hostId, userId),
             eq(matches.organizerOfferUserId, userId),

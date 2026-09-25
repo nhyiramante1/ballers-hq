@@ -102,6 +102,11 @@ export const playerSummarySchema = z.object({
 });
 export type PlayerSummary = z.infer<typeof playerSummarySchema>;
 
+/** The two mutually exclusive product surfaces backed by one signed-in account. */
+export const APP_MODE = ["playing", "organizing"] as const;
+export const appModeSchema = z.enum(APP_MODE);
+export type AppMode = z.infer<typeof appModeSchema>;
+
 /** Private account shape. Notification preferences never belong on another player's card. */
 export const myProfileSchema = playerSummarySchema.extend({
   supportsSquadMatchSettings: z.preprocess(value => value === undefined ? false : value, z.boolean().optional()),
@@ -114,6 +119,10 @@ export const myProfileSchema = playerSummarySchema.extend({
   visibility: z.enum(PROFILE_VISIBILITY),
   /** Private first-run state. Never expose it on PlayerSummary or roster surfaces. */
   onboardingVersion: z.number().int().nonnegative(),
+  /** Stored by the server; an older response safely means the existing playing experience. */
+  appMode: z.preprocess(value => value === undefined ? "playing" : value, appModeSchema.optional()),
+  /** The switch is noise until this account has actually organised a fixture. */
+  canOrganize: z.preprocess(value => value === undefined ? false : value, z.boolean().optional()),
 });
 export type MyProfile = z.infer<typeof myProfileSchema>;
 
@@ -170,6 +179,15 @@ export const matchPlayerSchema = z.object({
   message: "Team and lineup slot must be assigned together",
 });
 export type MatchPlayer = z.infer<typeof matchPlayerSchema>;
+
+/** Privacy-minimal row from a squad sheet that its controllers chose to share with an organiser. */
+export const organizerTeamSheetPlayerSchema = z.object({
+  displayName: z.string(),
+  jerseyNo: z.number().int().nullable(),
+  team: z.enum(TEAM).nullable(),
+  lineupSlot: lineupSlotSchema.nullable(),
+});
+export type OrganizerTeamSheetPlayer = z.infer<typeof organizerTeamSheetPlayerSchema>;
 
 export const matchRoleSchema = z.object({
   kind: z.enum(ROLE_KIND),
@@ -517,6 +535,35 @@ export const matchSummarySchema = z.object({
 export type MatchSummary = z.infer<typeof matchSummarySchema>;
 
 export const matchDetailSchema = matchSummarySchema.extend({
+  /** Display-only identity for a neutral organiser; absent on older servers and ordinary matches. */
+  organizerName: z.preprocess(
+    (value) => value === undefined ? null : value,
+    z.string().min(1).nullable().optional(),
+  ),
+  /** Fixture-officer contacts; never projected to either squad or an ordinary viewer. */
+  organizerSquadContacts: z.preprocess(
+    (value) => value === undefined ? null : value,
+    z.object({
+      home: z.object({ displayName: z.string().min(1) }).nullable(),
+      away: z.object({ displayName: z.string().min(1) }).nullable(),
+    }).nullable().optional(),
+  ),
+  /** Fixture-officer readiness counts; individual check-ins remain private. */
+  organizerCheckInCounts: z.preprocess(
+    (value) => value === undefined ? null : value,
+    z.object({
+      home: z.number().int().nonnegative(),
+      away: z.number().int().nonnegative(),
+    }).nullable().optional(),
+  ),
+  /** Shared sheets for the neutral organiser; null per side means that squad kept its sheet private. */
+  organizerTeamSheets: z.preprocess(
+    (value) => value === undefined ? null : value,
+    z.object({
+      home: z.array(organizerTeamSheetPlayerSchema).nullable(),
+      away: z.array(organizerTeamSheetPlayerSchema).nullable(),
+    }).nullable().optional(),
+  ),
   headToHead: squadHeadToHeadSchema.nullable().optional(),
   players: z.array(matchPlayerSchema),
   roles: z.array(matchRoleSchema),
@@ -1242,6 +1289,8 @@ export const updateProfileInput = z.object({
   visibility: z.enum(PROFILE_VISIBILITY).optional(),
   /** A client may complete only the setup flow version it actually understands. */
   onboardingVersion: z.literal(CURRENT_ONBOARDING_VERSION).optional(),
+  /** New clients may switch the server-owned product mode; legacy requests cannot. */
+  appMode: appModeSchema.optional(),
 });
 export type UpdateProfileInput = z.infer<typeof updateProfileInput>;
 

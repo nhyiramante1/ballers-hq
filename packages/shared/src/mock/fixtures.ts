@@ -15,6 +15,7 @@ import { CURRENT_ONBOARDING_VERSION, TIMEZONE } from "../config";
 import { demoAvatarUrl, type DemoAvatar } from "../avatar";
 
 export type MockPlayerFixture = PlayerSummary & {
+  appMode?: "playing" | "organizing";
   lineupViewMode?: "both" | "ours";
   lineupViewRevision?: number;
   /** Private account preference; stripped from roster and player-card responses. */
@@ -360,6 +361,7 @@ function makePlayers(clock: FixtureClock): MockPlayerFixture[] {
     showRate: pattern.length === 0 ? null : badge === "flaky" ? 0.62 : badge === "usually" ? 0.78 : 0.94,
     punctualityMinutes: pattern.length === 0 ? null : index % 3 === 0 ? 9 : -4,
     matchNotificationsEnabled: true,
+    appMode: "playing",
     allowCrossSquadRatings: false,
     visibility: "public",
     onboardingVersion: CURRENT_ONBOARDING_VERSION,
@@ -622,6 +624,7 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
     showRate: null,
     punctualityMinutes: null,
     matchNotificationsEnabled: true,
+    appMode: "playing",
     allowCrossSquadRatings: false,
     visibility: "public",
     onboardingVersion: CURRENT_ONBOARDING_VERSION,

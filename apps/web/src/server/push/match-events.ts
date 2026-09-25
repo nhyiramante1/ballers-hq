@@ -82,6 +82,40 @@ async function bestEffort(
   }
 }
 
+function addResults(results: readonly PushDeliveryResult[]): PushDeliveryResult {
+  return results.reduce((total, result) => ({
+    sent: total.sent + result.sent,
+    failed: total.failed + result.failed,
+    retired: total.retired + result.retired,
+  }), nothing());
+}
+
+/** Fixture-only organisers own fixture traffic; confirmed organiser-players receive one playing copy. */
+async function sendFixtureAware(
+  db: Db,
+  sender: ApnsSender | null,
+  facts: MatchPushFacts,
+  matchId: string,
+  userIds: readonly string[],
+  notification: Parameters<typeof sendMatchNotification>[3],
+): Promise<PushDeliveryResult> {
+  const recipients = [...new Set(userIds)];
+  const organizerRecipient = facts.organizerUserId !== null && recipients.includes(facts.organizerUserId)
+    ? facts.organizerUserId
+    : null;
+  const organizerIsPlaying = organizerRecipient !== null &&
+    (await confirmedUserIds(db, matchId)).includes(organizerRecipient);
+  const organizerRecipients = organizerRecipient !== null && !organizerIsPlaying
+    ? [organizerRecipient]
+    : [];
+  const playingRecipients = recipients.filter((userId) =>
+    userId !== organizerRecipient || organizerIsPlaying);
+  return addResults(await Promise.all([
+    sendMatchNotification(db, sender, playingRecipients, notification, { matchId, mode: "playing" }),
+    sendMatchNotification(db, sender, organizerRecipients, notification, { matchId, mode: "organizing" }),
+  ]));
+}
+
 export async function notifyMatchLocked(
   db: Db,
   sender: ApnsSender | null,
@@ -94,7 +128,7 @@ export async function notifyMatchLocked(
       title: "Match is on",
       body: `${facts.title} has enough players. Your place is confirmed.`,
       slug: facts.slug,
-    });
+    }, { matchId });
   });
 }
 
@@ -119,6 +153,7 @@ export async function notifyMatchCreated(
         body: `${facts.title} needs players. Tap to RSVP.`,
         slug: facts.slug,
       },
+      { matchId },
     );
   });
 }
@@ -142,7 +177,7 @@ export async function notifySquadMatchInvited(
       title: "Squad match invitation",
       body: `${facts.title} at ${facts.venueName}. Accept or decline the invitation.`,
       slug: facts.slug,
-    });
+    }, { matchId });
   });
 }
 
@@ -161,7 +196,7 @@ export async function notifySquadMatchDeclined(
       : await controllerUserIds(db, facts.awaySquadId);
     const recipients = [...new Set([facts.hostId, ...homeControllers, ...awayControllers])]
       .filter((userId) => userId !== actorId);
-    return sendMatchNotification(db, sender, recipients, {
+    return sendFixtureAware(db, sender, facts, matchId, recipients, {
       title: "Squad match declined",
       body: facts.organizerUserId === null
         ? `${facts.title} was declined at ${facts.venueName}. Make it an in-squad ball or cancel it.`
@@ -194,7 +229,7 @@ export async function notifyMatchResultReported(
       ? `${result.homeScore}-${result.awayScore}`
       : result.outcome === "home_win" ? "a home win"
         : result.outcome === "away_win" ? "an away win" : "a draw";
-    return sendMatchNotification(db, sender, recipientUserIds, {
+    return sendFixtureAware(db, sender, facts, matchId, recipientUserIds, {
       title: corrected ? "Match result corrected" : "Match result reported",
       body: `${facts.title}: ${report}. Review ${corrected ? "the correction" : "it"} within 72 hours.`,
       slug: facts.slug,
@@ -213,7 +248,7 @@ export async function notifyMatchResultDisputeChanged(
   return bestEffort(async () => {
     const facts = await matchFacts(db, matchId);
     if (!facts?.awaySquadId) return nothing();
-    return sendMatchNotification(db, sender, recipientUserIds, {
+    return sendFixtureAware(db, sender, facts, matchId, recipientUserIds, {
       title: disputed ? "Match result disputed" : "Result dispute withdrawn",
       body: disputed
         ? `${facts.title}: the ${representedSide} squad disputed the result.`
@@ -248,7 +283,7 @@ export async function notifyLineupReleased(
         ? `${facts.title} has an updated formation. Tap to see your place.`
         : `${facts.title} has your final teams and formation. Tap to see your place.`,
       slug: facts.slug,
-    });
+    }, { matchId });
   });
 }
 
@@ -266,7 +301,7 @@ export async function notifyLineupChangedInPlay(
       title: "Your side's lineup changed",
       body: `${facts.title} has an updated formation during the match. Tap to see it.`,
       slug: facts.slug,
-    });
+    }, { matchId });
   });
 }
 
@@ -313,12 +348,13 @@ export async function notifyMatchCancelled(
     const actingSquadName = actingSquadId ? await squadName(db, actingSquadId) : null;
     const recipients = facts.awaySquadId
       ? [...new Set([
+        ...(facts.organizerUserId ? [facts.organizerUserId] : []),
         ...await confirmedUserIds(db, matchId),
         ...await controllerUserIds(db, facts.squadId),
         ...await controllerUserIds(db, facts.awaySquadId),
       ])]
       : await confirmedUserIds(db, matchId);
-    return sendMatchNotification(db, sender, recipients, {
+    return sendFixtureAware(db, sender, facts, matchId, recipients, {
       title: "Ball called off",
       body: actingSquadName
         ? `${actingSquadName} withdrew from ${facts.title}.`
@@ -342,7 +378,7 @@ export async function notifyHostTransferred(
       title: "You're hosting this ball",
       body: `${facts.title} is yours now — ${reason}.`,
       slug: facts.slug,
-    });
+    }, { matchId });
   });
 }
 
@@ -380,7 +416,7 @@ export async function notifyGuestRequest(
             ? [membership.userId]
             : []);
     if (squadId === facts.squadId) controllers.push(facts.hostId);
-    return sendMatchNotification(db, sender, [...new Set(controllers)], {
+    return sendFixtureAware(db, sender, facts, matchId, [...new Set(controllers)], {
       title: "Guest waiting for approval",
       body: `${guestName} tapped in for ${facts.title}.`,
       slug: facts.slug,

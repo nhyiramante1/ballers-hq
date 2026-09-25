@@ -51,10 +51,11 @@ const summary = {
   onboardingVersion: 0,
 };
 
-function patch(body: unknown) {
+function patch(body: unknown, marked = false) {
   return new Request("https://ball.example/api/me", {
     method: "PATCH",
     body: JSON.stringify(body),
+    ...(marked ? { headers: { "X-Client-Build": "20" } } : {}),
   });
 }
 
@@ -87,6 +88,17 @@ describe("PATCH /api/me", () => {
     await PATCH(patch({ jerseyNo: 7 }));
 
     expect(update.mock.calls[0]?.[1]).toMatchObject({ jerseyNo: 7 });
+  });
+
+  it("lets only a marked client ask the service to change account mode", async () => {
+    await PATCH(patch({ appMode: "organizing" }, true));
+    expect(update.mock.calls[0]?.[2]).toBe(true);
+
+    vi.clearAllMocks();
+    requireUserId.mockResolvedValue(SESSION_USER);
+    update.mockResolvedValue(summary);
+    await PATCH(patch({ appMode: "playing" }));
+    expect(update.mock.calls[0]?.[2]).toBe(false);
   });
 
   it("accepts only the account-setup version this client contract understands", async () => {
@@ -137,6 +149,14 @@ describe("PATCH /api/me", () => {
     await GET(new Request("https://ball.example/api/me"));
 
     expect(getMine).toHaveBeenCalledTimes(1);
+    expect(getMine.mock.calls[0]?.[1]).toBe(false);
     expect(update).not.toHaveBeenCalled();
+  });
+
+  it("exposes stored mode state only to a marked client", async () => {
+    await GET(new Request("https://ball.example/api/me", {
+      headers: { "X-Client-Build": "20" },
+    }));
+    expect(getMine.mock.calls[0]?.[1]).toBe(true);
   });
 });

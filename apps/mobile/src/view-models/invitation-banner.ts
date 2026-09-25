@@ -33,6 +33,8 @@ export type BanneredMatch = {
   };
   /** Additive organiser-seat state; absent on ordinary matches and older servers. */
   organizerId?: string | null;
+  /** The organiser's display name. Null until the projection that carries it is deployed. */
+  organizerName?: string | null;
   homeSquadResponse?: { status: InvitationStatus } | null;
   opponentResponse?: { status: InvitationStatus } | null;
 };
@@ -240,21 +242,45 @@ export function organiserInvitationBanner(
       isWarning: true,
     };
   }
+  const arranger = match.organizerName ?? null;
+  const ownName = side === 'home' ? home : away;
+
   if (own === 'pending') {
+    /**
+     * **A player who cannot answer must not be addressed as though they can.**
+     *
+     * This is the owner's original complaint about the challenge banner — *"why do I have accept or
+     * decline"* — arriving by a new road. Side and authority are different questions: most people on
+     * the home squad are on the invited side and cannot answer for it, so "YOU HAVE BEEN INVITED"
+     * over a card with no buttons tells them to do something the screen will not let them do.
+     *
+     * It is also **the slice-3 screen for "a match nobody you know arranged"**: in the ordinary app a
+     * match exists because somebody in your squad called it, and the one thing a player needs here is
+     * that a neutral did, and that their own manager still decides.
+     */
+    if (!mayAnswer) {
+      return {
+        heading: 'YOUR SQUAD HAS BEEN INVITED',
+        body: `${arranger === null ? 'An organiser' : arranger} arranged this fixture against ${otherName}. ${ownName}'s manager decides whether it happens — nobody can say they are in until both squads accept.`,
+        showsAnswer: false,
+        isWarning: false,
+      };
+    }
     return {
       heading: 'YOU HAVE BEEN INVITED',
-      body: `An organiser arranged this fixture against ${otherName}. ${other === 'accepted'
+      body: `${arranger === null ? 'An organiser' : arranger} arranged this fixture against ${otherName}. ${other === 'accepted'
         ? `${otherName} have accepted.`
         : `${otherName} have not answered yet either.`}`,
-      showsAnswer: mayAnswer,
+      showsAnswer: true,
       isWarning: false,
     };
   }
   return other === 'accepted'
     ? { heading: 'FIXTURE ON', body: `Both squads accepted. ${home} v ${away}.`, showsAnswer: false, isWarning: false }
     : {
+      /** "Your squad is in", never "You're in": accepting for a squad is not playing in the match. */
       heading: 'WAITING ON THEM',
-      body: `You're in. ${otherName} have not answered yet — nobody can say they are in until both squads accept.`,
+      body: `${ownName} are in. ${otherName} have not answered yet — nobody can say they are in until both squads accept.`,
       showsAnswer: false,
       isWarning: false,
     };
