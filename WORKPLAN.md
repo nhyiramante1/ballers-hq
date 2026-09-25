@@ -115,33 +115,33 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 - **§4a's "explicitly not" list is the specification**, so check the projection against it directly:
   individual RSVPs on a squad that has not shared, ratings, contact details, and any lineup a squad kept
   private. A contact is a **display name**; a user id is a contact detail by another name.
+- **Then `codex-new/organiser-handover` @ `c5112f4`** (§4b, submitted) once §4a is done.
 - **The counts are the forfeit conversation's evidence**, so they must come from real check-ins rather than
   RSVPs — an RSVP is a promise and a check-in is a fact, and §5b's walkover offer is built on the difference.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **§4b: handing a match to an organiser. `Sol · high`.** Status: ASSIGNED
-- **Done:** the app-mode own-match P1 (`c00378c`, submitted, with Codex OG). All four combinations of stored
-  mode and playing side are covered, with a mutation probe and a fixture-only inverse control.
-- **Base `feature/matchday`** (branch `codex-new/organiser-handover`). Contract:
-  `ORGANISER_ROLE_DESIGN.md` §4b, the owner's decision of 2026-09-22. **Nothing of it exists yet** — there is
-  no endpoint, no state, no offer.
-- **One action, one acceptance, one way back**, and the owner's constraint is that it *"must not become a
-  thing to learn"*:
-  1. A home **owner or manager** names a person as organiser. That is an offer, not a transfer.
-  2. That person **accepts**. Only then does the seat exist and the match become an organiser fixture.
-  3. The organiser may **step down**, returning the match to the two-seat model it came from.
-- **What it must refuse, and each refusal is in the design rather than invented here:** no transfer between
-  organisers; no partial powers; no history of seats; and **nothing once a result exists** — by then the match
-  is past the point where handing it over means anything.
-- **What it must not change:** which squad is home, either roster, either lineup, or anything already
-  reported. A regression should prove that, not a comment.
-- **The person being offered the seat cannot be on either squad** — the same neutrality the create path
-  enforces with *"An organiser cannot belong to either squad in this match"*. An offer to a member of either
-  side is refused at offer time, not at acceptance.
-- **Name the columns the offer needs and claim no migration number.** A pending offer has to survive until it
-  is answered, and `0028` is already spoken for by app-mode. The merge seat generates it.
-- Server + mock parity, witnesses from the home chair, the offered person, and a bystander. Reviewer: Codex OG.
+### Codex New — **tell the organiser their fixture is on. `Sol · medium`.** Status: ASSIGNED
+- **Done:** §4b handover (`c5112f4`, submitted, queued for Codex OG behind §4a). One column,
+  `organizer_offer_user_id`, which is the right minimal shape for "no history of seats".
+- **⚠ OWNER SIGN-OFF REQUIRED BEFORE THIS SHIPS. Say so in your evidence doc's first paragraph.** This adds a
+  notification the owner has not seen copy for. It is safe to build tonight because nothing merges to `main`
+  while they are asleep, but it must not reach a person's phone until they have read the wording.
+- **Base `feature/matchday`** (branch `codex-new/organiser-acceptance-notice`).
+- **The gap:** `acceptSquadMatch` notifies only on *lock*. There is no acceptance notification at all, so on
+  an organiser fixture **the organiser never learns their fixture is on** — and §2 makes the second acceptance
+  the moment it stops being a draft and becomes real. They arranged it; they are the one person with nothing
+  else to tell them.
+- **Scope it to organiser fixtures only.** An ordinary challenge has the same silence, but that is a product
+  decision the owner has not made, and tonight is not the time to make it for them. Leave the challenge path
+  exactly as it is and say in the doc that you found it.
+- **Two acceptances, two different facts:** the first tells the organiser one squad is in and the fixture is
+  still draft; the second tells them it is on. Do not send the same sentence twice.
+- **It rides the mode boundary that just merged:** an organiser who is not a confirmed player is organising-
+  category traffic and is suppressed-then-replayed if their device is in playing mode. An organiser who is
+  also a confirmed player gets it live, per the P1 you fixed.
+- Server + mock parity; witnesses for first and second acceptance, and for the ordinary challenge path
+  staying silent. Reviewer: Codex OG.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
