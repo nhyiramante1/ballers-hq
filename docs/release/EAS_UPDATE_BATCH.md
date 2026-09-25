@@ -55,6 +55,7 @@ native directory and the autolinking config.
 | The keyboard covered the field being typed in | `components/ui/screen.tsx` | `automaticallyAdjustKeyboardInsets` on the shared ScrollView — React Native's own native code, present in build 19. Owner-reported on "Start a squad", 2026-09-25. |
 | Squad screens simplified: Invite and a gear; Manage as settings; join or start on the squad card; Start a squad above Find | `(tabs)/squad.tsx`, `squad/invite.tsx`, `squad/manage.tsx`, `squads.tsx`, `squad-selector.tsx` | Owner-requested 2026-09-25: Invite and Manage opened one screen, and nothing said you could start a squad. Accepted by Codex Third. |
 | An open match stayed stale while live lineup changes landed | `app/match/[id].tsx`, `hooks/use-match.ts`, `view-models/live-match.ts` | During a match, the existing screen now polls the existing match read every 20 seconds and marks a newly observed lineup revision; JavaScript-only and compatible with the deployed server. Ported by Codex OG; Codex Third fixed a false "Lineup updated" after your own save. |
+| A button's first tap only closed the keyboard | `components/ui/screen.tsx` and every nested scroll view inside a form | `keyboardShouldPersistTaps="handled"`, owner-approved 2026-09-25; Codex OG added the kickoff time wheel and the squad-selector sheet the author missed. |
 
 ## Already out
 
