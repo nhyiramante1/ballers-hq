@@ -57,6 +57,15 @@ export type MockLineupNotification = {
   userIds: string[];
 };
 
+/** Private mock equivalent of the server's append-only `events` rows used by the organiser trail. */
+export type MockOrganizerTrailEvent = {
+  matchId: string;
+  kind: string;
+  userId: string | null;
+  payload: Record<string, unknown> | null;
+  createdAt: string;
+};
+
 /**
  * A squad and its membership, as the mock holds them.
  *
@@ -106,6 +115,7 @@ export type MockState = {
   /** Mock-only push outbox used to prove recipient and no-op parity with the server. */
   lineupNotifications?: MockLineupNotification[];
   lineupPreferences?: Array<{ userId: string; matchId: string; squadId: string; mode: "both" | "ours" }>;
+  organizerTrailEvents?: MockOrganizerTrailEvent[];
   currentUserId: string;
   players: MockPlayerFixture[];
   matches: MatchDetail[];

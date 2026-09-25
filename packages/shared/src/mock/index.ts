@@ -116,13 +116,14 @@ import {
   fixtureVenues,
   type MockPlayerFixture,
   type MockLineupNotification,
+  type MockOrganizerTrailEvent,
   type MockPushToken,
   type MockRating,
   type MockSquad,
   type MockState,
 } from "./fixtures";
 
-export type { MockLineupNotification, MockPushToken, MockRating, MockState } from "./fixtures";
+export type { MockLineupNotification, MockOrganizerTrailEvent, MockPushToken, MockRating, MockState } from "./fixtures";
 export { createFixtureState, createReviewFixtureState, FIXTURE_ANCHOR } from "./fixtures";
 
 /*
@@ -389,6 +390,7 @@ function cloneState(seed: MockState): MockState {
     resultReportedBy: { ...(seed.resultReportedBy ?? {}) },
     lineupNotifications: copy(seed.lineupNotifications ?? []),
     lineupPreferences: copy(seed.lineupPreferences ?? []),
+    organizerTrailEvents: copy(seed.organizerTrailEvents ?? []),
     currentUserId: seed.currentUserId,
     now: new Date(seed.now),
     checkInGeofenceBypass: seed.checkInGeofenceBypass,
@@ -917,6 +919,59 @@ export function createMockApi(
   }>();
   let idCounter = 0;
 
+  const trailKind = (kind: string): NonNullable<MatchDetail["organizerTrail"]>[number]["kind"] | null => ({
+    "match.opponent_accepted": "squad_accepted",
+    "match.opponent_declined": "squad_declined",
+    "match.result_reported": "result_reported",
+    "match.result_corrected": "result_corrected",
+    "match.result_disputed": "result_disputed",
+    "match.kickoff_changed": "kickoff_changed",
+    "match.venue_changed": "venue_changed",
+  } as Record<string, NonNullable<MatchDetail["organizerTrail"]>[number]["kind"]>)[kind] ?? null;
+
+  function recordOrganizerTrailEvent(event: Omit<MockOrganizerTrailEvent, "createdAt">): void {
+    (state.organizerTrailEvents ??= []).push({ ...event, createdAt: state.now.toISOString() });
+  }
+
+  function organizerTrail(match: MatchDetail): MatchDetail["organizerTrail"] {
+    if (match.organizerId !== state.currentUserId || !match.awaySquad) return null;
+    const home = state.squads.find((squad) => squad.id === match.squad.id);
+    const away = state.squads.find((squad) => squad.id === match.awaySquad?.id);
+    const contactFor = (squad: MockSquad | undefined) => {
+      if (!squad) return null;
+      const ownerId = squad.memberIds.find((id) => mockSquadRole(squad, id) === "owner");
+      const managerId = squad.memberIds.find((id) => mockSquadRole(squad, id) === "manager");
+      const profile = state.players.find((player) => player.id === (ownerId ?? managerId));
+      return profile ? { userId: profile.id, displayName: footballDisplayName(profile) } : null;
+    };
+    const homeContact = contactFor(home);
+    const awayContact = contactFor(away);
+    const organizer = state.players.find((player) => player.id === match.organizerId);
+    return (state.organizerTrailEvents ?? []).filter((event) => event.matchId === match.id)
+      .flatMap((event): NonNullable<MatchDetail["organizerTrail"]> => {
+        const kind = trailKind(event.kind);
+        if (kind === null) return [];
+        const payloadSquadId = typeof event.payload?.squadId === "string" ? event.payload.squadId : null;
+        const representedSide = event.payload?.representedSide === "home" || event.payload?.representedSide === "away"
+          ? event.payload.representedSide
+          : null;
+        const squadId = payloadSquadId ?? (representedSide === "home"
+          ? match.squad.id
+          : representedSide === "away" ? match.awaySquad!.id : null);
+        const contact = squadId === match.squad.id ? homeContact
+          : squadId === match.awaySquad!.id ? awayContact : null;
+        return [{
+          kind,
+          occurredAt: event.createdAt,
+          actorName: event.userId === match.organizerId
+            ? organizer ? footballDisplayName(organizer) : null
+            : contact?.userId === event.userId ? contact.displayName : null,
+          squadName: squadId === match.squad.id ? match.squad.name
+            : squadId === match.awaySquad!.id ? match.awaySquad!.name : null,
+        }];
+      });
+  }
+
   function createId(): string {
     idCounter += 1;
     return `90000000-0000-4000-8000-${String(idCounter).padStart(12, "0")}`;
@@ -1180,6 +1235,7 @@ export function createMockApi(
     });
     const detail = copy({
       ...match,
+      organizerTrail: organizerTrail(canonical),
       headToHead: context.viewerSquadId && opponent
         ? squadHeadToHead(aggregateRows(), context.viewerSquadId, opponent, state.now)
         : null,
@@ -1949,6 +2005,12 @@ export function createMockApi(
       } else {
         match.opponentResponse = { status: "accepted", respondedAt: state.now.toISOString() };
       }
+      recordOrganizerTrailEvent({
+        kind: "match.opponent_accepted",
+        matchId: match.id,
+        userId: state.currentUserId,
+        payload: { squadId: respondingSquadId },
+      });
       return copy(updated(match));
     },
 
@@ -1993,6 +2055,12 @@ export function createMockApi(
       if (isHome) match.homeSquadResponse = { status: "declined", respondedAt: state.now.toISOString() };
       else match.opponentResponse = { status: "declined", respondedAt: state.now.toISOString() };
       if (match.organizerId != null) match.status = "cancelled";
+      recordOrganizerTrailEvent({
+        kind: "match.opponent_declined",
+        matchId: match.id,
+        userId: state.currentUserId,
+        payload: { squadId: respondingSquadId },
+      });
       return copy(updated(match));
     },
 
@@ -2153,6 +2221,12 @@ export function createMockApi(
         forfeitSuggestedFor: match.result?.forfeitSuggestedFor ?? [],
       };
       (state.resultReportedBy ??= {})[match.id] = state.currentUserId;
+      recordOrganizerTrailEvent({
+        kind: revision === 0 ? "match.result_reported" : "match.result_corrected",
+        matchId: match.id,
+        userId: state.currentUserId,
+        payload: { representedSide: organizerUserId === null ? "home" : "organizer" },
+      });
       return copy(updated(match));
     },
 
@@ -2214,6 +2288,12 @@ export function createMockApi(
       }
       match.result = { ...result, status: "disputed", revision: result.revision + 1,
         disputedBySide: represented.side };
+      recordOrganizerTrailEvent({
+        kind: "match.result_disputed",
+        matchId: match.id,
+        userId: state.currentUserId,
+        payload: { representedSide: represented.side },
+      });
       return copy(updated(match));
     },
 

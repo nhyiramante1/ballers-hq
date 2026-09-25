@@ -651,8 +651,50 @@ describe("multi-squad match creation against a real database", () => {
     expect(created.players).toEqual([]);
     expect(await harness.db.select().from(matchPlayers).where(eq(matchPlayers.matchId, created.id))).toEqual([]);
 
+    const trailStart = new Date("2026-09-25T01:00:00.000Z");
+    await harness.db.insert(events).values([
+      { matchId: created.id, kind: "match.opponent_accepted", userId: world.homeMember.id,
+        payload: { squadId: world.home.id }, createdAt: trailStart },
+      { matchId: created.id, kind: "match.opponent_declined", userId: world.awayOwner.id,
+        payload: { squadId: world.away.id }, createdAt: new Date(trailStart.getTime() + 1_000) },
+      { matchId: created.id, kind: "match.result_reported", userId: organiser.id,
+        payload: { representedSide: "organizer" }, createdAt: new Date(trailStart.getTime() + 2_000) },
+      { matchId: created.id, kind: "match.result_corrected", userId: organiser.id,
+        payload: { representedSide: "organizer" }, createdAt: new Date(trailStart.getTime() + 3_000) },
+      { matchId: created.id, kind: "match.result_disputed", userId: world.host.id,
+        payload: { representedSide: "home" }, createdAt: new Date(trailStart.getTime() + 4_000) },
+      { matchId: created.id, kind: "match.kickoff_changed", userId: organiser.id,
+        createdAt: new Date(trailStart.getTime() + 5_000) },
+      { matchId: created.id, kind: "match.venue_changed", userId: organiser.id,
+        createdAt: new Date(trailStart.getTime() + 6_000) },
+      { matchId: created.id, kind: "rsvp.in", userId: world.homeMember.id,
+        payload: { displayName: "Must not leak" }, createdAt: new Date(trailStart.getTime() + 7_000) },
+      { matchId: created.id, kind: "lineup.updated", userId: world.host.id,
+        createdAt: new Date(trailStart.getTime() + 8_000) },
+      { matchId: created.id, kind: "role.claimed", userId: world.awayMember.id,
+        createdAt: new Date(trailStart.getTime() + 9_000) },
+    ]);
+    expect((await service.get(created.id, organiser.id)).organizerTrail).toEqual([
+      { kind: "squad_accepted", occurredAt: trailStart.toISOString(), actorName: null,
+        squadName: world.home.name },
+      { kind: "squad_declined", occurredAt: new Date(trailStart.getTime() + 1_000).toISOString(),
+        actorName: world.awayOwner.name, squadName: world.away.name },
+      { kind: "result_reported", occurredAt: new Date(trailStart.getTime() + 2_000).toISOString(),
+        actorName: "Whistle", squadName: null },
+      { kind: "result_corrected", occurredAt: new Date(trailStart.getTime() + 3_000).toISOString(),
+        actorName: "Whistle", squadName: null },
+      { kind: "result_disputed", occurredAt: new Date(trailStart.getTime() + 4_000).toISOString(),
+        actorName: world.host.name, squadName: world.home.name },
+      { kind: "kickoff_changed", occurredAt: new Date(trailStart.getTime() + 5_000).toISOString(),
+        actorName: "Whistle", squadName: null },
+      { kind: "venue_changed", occurredAt: new Date(trailStart.getTime() + 6_000).toISOString(),
+        actorName: "Whistle", squadName: null },
+    ]);
+
     const homeView = await service.get(created.id, world.host.id);
     const awayView = await service.get(created.id, world.awayOwner.id);
+    expect(homeView.organizerTrail).toBeNull();
+    expect(awayView.organizerTrail).toBeNull();
     expect(homeView.organizerName).toBe("Whistle");
     expect(awayView.organizerName).toBe("Whistle");
     expect(homeView).toMatchObject({ organizerSquadContacts: null, organizerCheckInCounts: null });
@@ -738,6 +780,7 @@ describe("multi-squad match creation against a real database", () => {
         organizerTeamSheets: null,
       });
     }
+    expect((await service.get(created.id, world.homeMember.id)).organizerTrail).toBeNull();
     // The neutral seat is a per-match identity, not a snapshot of membership at creation.
     // Joining home later as a manager must not recover response, roster, or lineup authority.
     await harness.db.insert(squadMembers).values({
