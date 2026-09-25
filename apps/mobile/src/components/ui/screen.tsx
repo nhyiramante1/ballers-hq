@@ -171,6 +171,16 @@ export function Screen({
           scrollEnabled={scrollEnabled}
           showsVerticalScrollIndicator={Platform.OS !== 'web'}
           /**
+           * **The keyboard covered the field being typed in — owner, 2026-09-25, "Start a squad"
+           * on build 19.** Nothing in the app accounted for the keyboard, so any input in the lower
+           * half of a page sat behind it. On iOS this prop adds the keyboard's height to the bottom
+           * inset and scrolls the focused field above it (`RCTScrollViewComponentView`
+           * `_keyboardWillChangeFrame:`); without it that handler returns immediately. Here rather
+           * than per screen because every screen with an input renders through this ScrollView.
+           * The native side is in React Native itself, so build 19 already has it.
+           */
+          automaticallyAdjustKeyboardInsets
+          /**
            * **The bar floats above the home indicator, so its clearance is both — owner, 2026-09-23:**
            * on build 19 the Account button "briefly appears above the bar" while dragging "but it
            * still goes back to being partly behind it when you let go". The reserved range was the
