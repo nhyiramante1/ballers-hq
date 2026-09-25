@@ -102,18 +102,21 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 6. **Something wants High?** Do it at medium and say so in the doc's first paragraph. A High pass comes later.
 
 <!-- seat:codex-og -->
-### Codex OG — **review the organiser name now; app-mode round 2 when it lands. `Sol · medium`, then `high`.** Status: ASSIGNED
-- **1. `codex-third/organiser-name` @ `8685eaa` is submitted and waiting.** Evidence:
-  `docs/product/ORGANISER_NAME_EVIDENCE.md`. Branch `codex-og/review-organiser-name`. `Sol · medium` — it is
-  78 additive lines with no persistence change.
-  - **What to check:** the field is nullable and additive, so an **unmarked build 19 client is unaffected** —
-    that rule now has real users behind it. Server and mock agree on the display-name rule (nickname first,
-    then account name). An ordinary match projects `null`. Both chairs see the same name.
-  - **The privacy boundary is the point, not the plumbing:** a *display name only*. If the branch exposes a
-    handle, an email, or anything a squad could use to contact the organiser outside the app, that is a P1.
-- **2. Then `codex-new/app-mode-own-match`** when Codex New submits its own-match P1 fix, at `Sol · high`,
-  scoped to that correction and its witnesses. Everything you accepted in `f48238f` stays accepted.
-- Both merge into `feature/matchday` only; the merge seat handles integration and the migration.
+### Codex OG — **§4a's disclosure review. `Sol · high`.** Status: ASSIGNED
+- **Done tonight:** organiser name (accepted with fixes) and app-mode round 2 (accepted). Both are **merged**;
+  the merge seat generated `0028_app_mode.sql` and removed the branch's DDL bootstrap. `feature/matchday` is
+  green at **278 files / 3,024 tests**.
+- **Review `codex-third/organiser-fixture-view` @ `0aeb546`.** Evidence:
+  `docs/product/ORGANISER_FIXTURE_VIEW_EVIDENCE.md`. Branch `codex-og/review-organiser-fixture-view`.
+- **`Sol · high` because this one discloses.** It adds `organizerSquadContacts` and
+  `organizerCheckInCounts`, and the whole question is whether they reach anybody but the organiser. The author
+  claims all three refusals — home chair, away chair, ordinary member — and proved them with two disclosure
+  mutations. **Try to break that gate rather than confirm it.**
+- **§4a's "explicitly not" list is the specification**, so check the projection against it directly:
+  individual RSVPs on a squad that has not shared, ratings, contact details, and any lineup a squad kept
+  private. A contact is a **display name**; a user id is a contact detail by another name.
+- **The counts are the forfeit conversation's evidence**, so they must come from real check-ins rather than
+  RSVPs — an RSVP is a promise and a check-in is a fact, and §5b's walkover offer is built on the difference.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
@@ -142,22 +145,21 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — **§4a: what an organiser needs to run the day. `Sol · high`.** Status: ASSIGNED
-- **Done:** the organiser display name (`8685eaa`, submitted, with Codex OG).
-- **Base `feature/matchday`** (branch `codex-third/organiser-fixture-view`). Contract:
-  `ORGANISER_ROLE_DESIGN.md` §4a, the owner's decision of 2026-09-22.
-- **Two facts are missing from the wire and the fixture-officer view cannot be built without them:**
-  1. **One contact per squad** — the owner or manager's **display name**, so there is somebody to chase.
-  2. **Check-in counts per side on the day.** `squadMatchSettings` carries *confirmed* per side and `counts`
-     carries a whole-match `checkedIn`; neither answers *"has one of these squads actually turned up"*, which
-     is the question a forfeit conversation starts from.
-- **`Sol · high` because the risk here is disclosure, not difficulty.** §4a is explicit about what the seat
-  does **not** get: individual RSVPs on a squad that has not shared, ratings, contact details, and any lineup
-  a squad kept private. **Numbers, not names, for readiness — one name per squad, and only for the organiser.**
-  Gate both additions on the organiser, not on "anyone who can see the match": a squad must not learn the
-  other side's check-in count through this.
-- Additive and nullable, so an unmarked build 19 client is unaffected. Server + mock parity, witnesses from
-  both chairs **and** from a non-organiser viewer proving they receive neither field. Reviewer: Codex OG.
+### Codex Third — **§4a's trail: what happened to this fixture. `Sol · medium`.** Status: ASSIGNED
+- **Done:** the organiser display name (merged) and the fixture-officer contacts and check-in counts
+  (`0aeb546`, submitted, with Codex OG).
+- **Base `feature/matchday`** (branch `codex-third/organiser-trail`). Contract: `ORGANISER_ROLE_DESIGN.md`
+  §4a's last bullet — *"The trail: acceptances, the report, and changes. The match already records these
+  events; the organiser is the one person with a reason to read them."*
+- **The events already exist**; `recordEvent` has been writing them all along. This is a **read**, gated the
+  same way your contacts and counts are: the organiser only, null for everybody else.
+- **Which events, and no more:** the two acceptances or declines, the result being reported, corrected or
+  disputed, and changes to time or pitch. **Not** RSVPs, not lineup edits, not role claims — a trail that
+  lists who said they were coming is a roster by another name, and §4a refuses that.
+- Each entry needs what happened and when. **A name only where the person is already visible to the
+  organiser** — a squad's contact, or the organiser themselves. Otherwise say the squad, not the member.
+- Additive and nullable; an unmarked build 19 client is unaffected. Server + mock parity, and a witness that a
+  non-organiser receives `null`. Reviewer: Codex OG.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
