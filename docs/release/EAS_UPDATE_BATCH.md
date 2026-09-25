@@ -14,6 +14,11 @@ npx eas-cli@latest update --channel production --message "<what is in it>"
 **Before confirming, check the runtime version it prints is `ab3869727b5e605fa7593423f79b20e88b486b4b`**
 — build 19's. Any other value reaches no installed phone.
 
+**Run `pnpm install` in the `release/19` checkout first**, and keep that checkout separate from `main`'s.
+The fingerprint reads the installed packages: a `node_modules` left over from `main` still holds
+`expo-application` and `expo-blur`, and a `release/19` source tree on top of it prints the wrong runtime
+version (Codex Third measured this in its review, 2026-09-25).
+
 ### Why `release/19` and not `main` — measured 2026-09-25
 
 The runtime version is the native fingerprint (`runtimeVersion: { policy: "fingerprint" }`). When the
@@ -48,6 +53,7 @@ native directory and the autolinking config.
 | The squad header said 9 members and the list said 8 players · 0 always show | `(tabs)/squad.tsx`, `view-models/player.ts` | Every total now comes from the membership count; the "always show" clause only appears when somebody has earned it. Owner-reported 2026-09-25. |
 | A squadmate's shirt said "Set a number to show it here"; the signature floated mid-shirt without a number | `components/player/jersey-card.tsx`, `view-models/jersey.ts` | Prompts only on your own shirt; the number's slot is kept so the signature always sits at the bottom. Owner-reported 2026-09-25. |
 | The keyboard covered the field being typed in | `components/ui/screen.tsx` | `automaticallyAdjustKeyboardInsets` on the shared ScrollView — React Native's own native code, present in build 19. Owner-reported on "Start a squad", 2026-09-25. |
+| Squad screens simplified: Invite and a gear; Manage as settings; join or start on the squad card; Start a squad above Find | `(tabs)/squad.tsx`, `squad/invite.tsx`, `squad/manage.tsx`, `squads.tsx`, `squad-selector.tsx` | Owner-requested 2026-09-25: Invite and Manage opened one screen, and nothing said you could start a squad. Accepted by Codex Third. |
 
 ## Already out
 
