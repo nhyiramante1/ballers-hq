@@ -222,26 +222,24 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — **P1: the organiser is receiving private rosters. `Sol · high`.** Status: ASSIGNED
-- **This takes precedence.** If the trail (`codex-third/organiser-trail`) is mid-run, push a checkpoint so
-  nothing is lost, then come here. The trail is not cancelled — it is queued behind this.
-- **Codex OG returned `codex-third/organiser-fixture-view` as `changes required (P1)`:**
-  `docs/product/ORGANISER_FIXTURE_VIEW_CODEX_OG_REVIEW.md` on `codex-og/review-organiser-fixture-view`.
-  **Your two new fields were accepted** — correctly gated, display names only, counts from real check-ins.
-- **The leak is through a field you did not add.** `projectSquadMatchDetail` hides private team and lineup
-  slots, preferred positions and ratings, but leaves each private-side row's `userId`, `displayName`, `rsvp`,
-  `rsvpAt` and `checkedInAt` intact — and nobody narrowed it for an organiser, because the seat did not exist
-  when it was written. The reviewer's probe had the away side accept with `shareLineupWithOpponent: false`
-  and still received the away owner's id, name, `rsvp: "in"` and exact check-in time.
-- **Required:** an organiser-specific player projection in server *and* mock. A side that has not shared its
-  sheet exposes **no individual rows** to the organiser — readiness stays the aggregate count. A shared sheet
-  exposes only what §4a allows; ratings and account identifiers never; a private lineup stays private.
-- **The test lesson is the durable half, and it applies to every seat.** Your privacy matrix asked whether the
-  *new* fields leak. It never asked what the organiser receives through the *old* one, so both server and mock
-  stayed false-green on the real boundary. **Assert the complete returned player shape**, not the fields you
-  happened to add. Your trail work inherits this: it is another organiser-gated read, and the same question
-  applies to everything already in the payload beside it.
-- One consolidated checkpoint with shared and unshared witnesses per side. Reviewer: Codex OG, round two.
+### Codex Third — **audit the merged organiser work against rule 7. `Sol · high`.** Status: ASSIGNED
+- **Done:** organiser name (merged); §4a round-two correction (`42e7a8c`, with Codex OG); the trail
+  (`7b2cb54`, submitted, with Codex New).
+- **Base `feature/matchday`** (branch `codex-third/organiser-lifecycle-audit`).
+- **Why this exists.** Both P1s tonight were rule 7: §4a added a role the **existing** player projection was
+  never taught about, and handover added a column the **existing** deletion flow was never taught about.
+  Neither was in the new code. **Nobody has asked that question of the organiser work already merged** —
+  slices 1 and 2, forfeits, the seat column, the acceptance columns, app mode. If there is a third instance,
+  it is sitting on `feature/matchday` right now and every test is green.
+- **The matrix:** for each piece of organiser state, what happens when — **a squad is suspended; a squad is
+  archived; a member leaves or is removed; a controller's account is deleted; the match is cancelled; a side
+  declines; the organiser steps down; a result is reported, then disputed, then withdrawn.**
+- **This is an audit, not a rewrite.** Produce `docs/product/ORGANISER_LIFECYCLE_AUDIT.md` with the matrix
+  filled in and, for every gap, the smallest reproduction you can write as a failing test. **Fix only what is
+  a genuine defect**, smallest change first; anything arguable goes in the doc as a question for the owner
+  rather than a change made while they are asleep.
+- **Say plainly if the answer is "no gaps".** A clean audit with the matrix filled in is a real result and is
+  worth the pass — it is the difference between "we think it is fine" and "we checked". Reviewer: Codex OG.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
