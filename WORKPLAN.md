@@ -37,7 +37,7 @@ value**. Detail and the owner's publish check: `docs/release/EAS_UPDATE_BATCH.md
 | # | Polish | Seat | State |
 |---|---|---|---|
 | 1 | Squad count, "0 always show", shirt prompts and signature, keyboard covering inputs, tab-bar clearance | Claude OG | **On `release/19`**, gated: 219 files / 2,262 fast tests, four typechecks |
-| 2 | **Squad screens simplified** (spec below) | Claude OG | **Submitted** `claude-og/polish-squad-screens` @ `cddc58d` → Codex Third reviewing |
+| 2 | **Squad screens simplified** (spec below) | Claude OG | **Accepted** by Codex Third (`29eb99f`, no defects) · **merged to `release/19` @ `8a9279b`** |
 | 3 | **Port build-19 fixes from `main`** — audit the **24** mobile commits since `e04e2fa` | Codex OG | **Submitted** `codex-og/r19-port` @ `be9f721` → Codex Third |
 | 4 | **Account page redesign** (a proposal — no brief beyond the request) | Claude OG | **Submitted** `claude-og/polish-account` @ `b44ba14` → Codex OG |
 | 5 | First tap on a button while the keyboard is up only closes the keyboard | Claude OG | **Owner: yes.** Submitted `claude-og/polish-first-tap` @ `86db473` → Codex OG |
@@ -316,7 +316,9 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 - **Branch monitor** running from the cloud seat (poll `ls-remote` every 60 s, diffed by ref name,
   self-tested). Seats claimed at 17:52–17:54: `codex-og/r19-port`, `codex-third/review-polish-squad-screens`,
   `codex-new/organiser-handover` (`start:` commit).
-- **`release/19`** @ `e83ae4f`: `e04e2fa` + the squad count and shirt fixes (`ef72eba`), tab-bar clearance
+- **`release/19`** @ `60ecd4a` since the squad screens merged (gate 220 files / 2,266 tests, fingerprint
+  `ab386972…`). Forward merge into `feature/matchday` is batched until the port, first tap and account
+  page land, so it is resolved once. Originally @ `e83ae4f`: `e04e2fa` + the squad count and shirt fixes (`ef72eba`), tab-bar clearance
   (`a421f35`, from `2e4b09a`), the keyboard fix (`2d8b842`), and the batch doc's publish rules (`e83ae4f`).
   Four typechecks clean, 219 files / 2,262 fast tests, fingerprint `ab386972…` = build 19.
 - **Corrected 2026-09-25 08:40, against `origin`.** This block had said build 19 was "in review" and that
