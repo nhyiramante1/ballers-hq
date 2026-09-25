@@ -157,6 +157,13 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
    migrations or snapshots; run `drizzle-kit migrate` against any real database; open Vercel previews; bare
    `git stash`; edit frozen files beyond what your block authorizes; review your own work.
 6. **Something wants High?** Do it at medium and say so in the doc's first paragraph. A High pass comes later.
+7. **New state and new roles must be taught to the lifecycles that already exist.** Both P1s on the night of
+   2026-09-24 were this, and neither was in the new code: §4a added an organiser, and the **existing** player
+   projection did not know to narrow for one, so a neutral received unshared squads' rosters. Handover added
+   an offer column, and the **existing** account-deletion flow did not know to clear it, so deleting the
+   offered account jammed the match's only offer slot forever. Before submitting, list what already happens to
+   a match and an account — **deletion, cancellation, suspension, decline, step-down, leaving a squad** — and
+   say in your evidence which ones you checked. A test that only exercises the thing you added will pass.
 
 <!-- seat:codex-og -->
 ### Codex OG — **§4a's disclosure review. `Sol · high`.** Status: ASSIGNED
@@ -178,36 +185,23 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **tell the organiser their fixture is on. `Sol · medium`.** Status: ASSIGNED
-- **Done:** §4b handover (`c5112f4`, submitted, queued for Codex OG behind §4a). One column,
-  `organizer_offer_user_id`, which is the right minimal shape for "no history of seats".
-- **⚠ OWNER SIGN-OFF REQUIRED BEFORE THIS SHIPS. Say so in your evidence doc's first paragraph.** This adds a
-  notification the owner has not seen copy for. It is safe to build tonight because nothing merges to `main`
-  while they are asleep, but it must not reach a person's phone until they have read the wording.
-- **Base `feature/matchday`** (branch `codex-new/organiser-acceptance-notice`).
-- **The gap:** `acceptSquadMatch` notifies only on *lock*. There is no acceptance notification at all, so on
-  an organiser fixture **the organiser never learns their fixture is on** — and §2 makes the second acceptance
-  the moment it stops being a draft and becomes real. They arranged it; they are the one person with nothing
-  else to tell them.
-- **Scope it to organiser fixtures only.** An ordinary challenge has the same silence, but that is a product
-  decision the owner has not made, and tonight is not the time to make it for them. Leave the challenge path
-  exactly as it is and say in the doc that you found it.
-- **Two acceptances, two different facts:** the first tells the organiser one squad is in and the fixture is
-  still draft; the second tells them it is on. Do not send the same sentence twice.
-- **It rides the mode boundary that just merged:** an organiser who is not a confirmed player is organising-
-  category traffic and is suppressed-then-replayed if their device is in playing mode. An organiser who is
-  also a confirmed player gets it live, per the P1 you fixed.
-- Server + mock parity; witnesses for first and second acceptance, and for the ordinary challenge path
-  staying silent. Reviewer: Codex OG.
-- **Then review `codex-third/organiser-trail` @ `7b2cb54`** (`Sol · medium`, branch
-  `codex-new/review-organiser-trail`). It comes to you rather than Codex OG because that seat already holds
-  your handover and Codex Third's §4a round two, and one reviewer is not a queue.
-- **Ask the question that found the §4a P1**, because it is the same shape of surface: not only "does the new
-  `organizerTrail` field leak", but **what does the organiser receive in the rest of the payload beside it**.
-  A matrix that checks only the field that was added stays green while the boundary is open.
-- The author already refuses to name a squad controller who is not the organiser or that squad's visible
-  contact, *"even when the stored event has a user id"*. Check that holds for every one of the seven
-  allowlisted kinds, not just acceptance.
+### Codex New — **P1: a deleted account jams the handover offer. `Sol · high`.** Status: ASSIGNED
+- **This takes precedence.** Checkpoint `codex-new/organiser-acceptance-notice` so nothing is lost, then come
+  here. That branch and the trail review are queued behind this, not cancelled.
+- **Codex OG returned `codex-new/organiser-handover` as `changes required (P1)`:**
+  `docs/product/ORGANIZER_HANDOVER_CODEX_OG_REVIEW.md`. **Your authority model was accepted** — offer,
+  acceptance, neutrality, step-down, and the minimal one-column shape all stand.
+- **The break is a lifecycle you did not write.** A match has exactly one offer slot, and *an existing pending
+  offer closes the transition*. Account deletion tombstones the user row but never clears
+  `organizer_offer_user_id`, so the reviewer's probe left a match whose offer pointed at a deleted account:
+  `canOfferOrganizer` stayed false for the home chair, the candidate could never accept, and there is **no
+  decline, revoke or replacement route**. The fixture's only handover path is permanently stuck.
+- **Required:** clear every pending offer addressed to the deleting user **inside the same deletion
+  transaction**, mirrored in the mock; witnesses proving deletion restores `canOfferOrganizer` without
+  touching squads, roster, lineup or host; rebase onto the current assembled line; and **step-down must not
+  return organiser-only §4a fields after the authority is gone** — reload or clear them explicitly.
+- Also asked: strengthen the acceptance-preservation witness past row count, comparing roster rows and
+  persisted lineup assignments before and after.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
