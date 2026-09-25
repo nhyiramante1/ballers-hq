@@ -260,7 +260,9 @@ describe('mobile screen composition', () => {
     });
 
     expect(markup).toContain('BLOCKED_PLAYERS_SECTION');
-    expect(markup).toContain('CROSS-SQUAD RATINGS');
+    // Account redesign, owner 2026-09-25: the setting is a row titled for what it does, in PRIVACY.
+    expect(markup).toContain('PRIVACY');
+    expect(markup).toContain('Let opponents rate me');
     expect(markup).toContain('Opponents&#x27; ratings count toward your player rating');
     expect(markup).toContain('When both squads share lineups');
     expect(actionSeams.buttons).toEqual(expect.arrayContaining([
@@ -289,6 +291,33 @@ describe('mobile screen composition', () => {
     if (!removeBlock) throw new Error('Successful unblock did not update the loaded block rows');
     const otherBlock = { blockedUserId: 'user-lin', displayName: 'Lin Midfielder' } as UserBlock;
     expect(removeBlock([block, otherBlock])).toEqual([otherBlock]);
+  });
+
+  /**
+   * **The account page's grouping — owner 2026-09-25.** Three things the redesign states, each of
+   * which a well-meant later edit could undo: Sign out sits by your name, not mid-page; the help and
+   * policy links are rows, not five full-width buttons; Delete account is last, far from Sign out.
+   */
+  it('groups the account page: sign out by your name, help as rows, delete last', () => {
+    actionSeams.buttons = [];
+    const markup = renderStaticScreen(AccountScreen, {
+      api,
+      pathname: '/account',
+      state: [player, false, initial, initial, initial, false, false, false, false, false, false, [], false, null, null],
+    });
+    const at = (text: string) => markup.indexOf(text);
+
+    expect(at('Sign out')).toBeGreaterThan(-1);
+    expect(at('Sign out')).toBeLessThan(at('NOTIFICATIONS'));
+    for (const group of ['NOTIFICATIONS', 'PRIVACY', 'MATCHES', 'HELP &amp; POLICIES']) {
+      expect(markup).toContain(group);
+    }
+    expect(at('Copyright')).toBeGreaterThan(at('HELP &amp; POLICIES'));
+    expect(at('Delete account')).toBeGreaterThan(at('Copyright'));
+    const buttonLabels = actionSeams.buttons.map((button) => button.label);
+    for (const link of ['Show me around', 'Support', 'Privacy policy', 'Community standards', 'Copyright']) {
+      expect(buttonLabels).not.toContain(link);
+    }
   });
 
   it('renders the ratings-screen entry for a revealed match result', async () => {
