@@ -41,11 +41,37 @@ value**. Detail and the owner's publish check: `docs/release/EAS_UPDATE_BATCH.md
 | 3 | **Port build-19 fixes from `main`** — audit the **24** mobile commits since `e04e2fa` | Codex OG | **Accepted with fixes** by Codex Third (`6ccc762`) · **merged to `release/19` @ `c6ed46a`**. One port: the in-play match refresh (`16fe9bb`), plus the reviewer's fix for a false "Lineup updated" after your own save — **that bug is also on `main`/`feature/matchday` and reaches them by the forward merge** |
 | 4 | **Account page redesign** (a proposal — no brief beyond the request) | Claude OG | Accepted by Codex OG with a P2 fix (`c1ba5ca`: Sign out stays reachable when the profile fails to load) · **merged to `release/19` @ `b2d2ad5`** · **the look awaits the owner** |
 | 5 | First tap on a button while the keyboard is up only closes the keyboard | Claude OG | **Owner: yes.** Accepted by Codex OG with a P2 fix (`e35b2ad`: the kickoff time wheel and squad-selector sheet were missed) · **merged to `release/19` @ `a6f5a4b`** |
+| 6 | **Squad invite links — public squads** (owner, 2026-09-25, spec below) | web: Codex OG · app: Claude OG | **Assigned.** Web ships with a `main` deploy (owner go-ahead); the app half by live update, **after** the web is live |
 
 **Correction, 2026-09-25 — the board said 29 commits; Codex OG's audit counted 24, and 24 is right.**
 The merge seat counted in a shallow cloud clone, where three commits at the clone's cut-off looked like
 they were outside build 19's history. Unshallowed, `git log --no-merges e04e2fa..069ae27 -- apps/mobile`
 is 24. The author's number was the correct one; the reviewer should not look for five missing rows.
+
+**#6, squad invite links — owner 2026-09-25: *"dispatch for public squads"*.** Today nobody can be sent a
+link to join a squad; you can only invite someone who already has an account and can be found by name.
+
+- **The link:** `https://ball.nhyiramante.com/s/{handle}` — the squad's `normalized_handle`, which never changes.
+- **Public, active squads only.** A private, archived, suspended or unknown handle gets **one identical "this
+  link isn't open" result** — the page must never let a stranger learn that a private squad exists
+  (`searchSquads` withholds exactly this). Private-squad links need an invite code and a migration: build 20.
+- **Web half — Codex OG**, base **`main`**, branch `codex-og/squad-link-web`:
+  1. `apps/web/src/app/s/[handle]/page.tsx`, public: crest, name, member count; **Open in the app** →
+     `realballers://s/{handle}` (the scheme is in build 19's binary, so it works before iOS re-reads the link
+     file); **Get the app** → `process.env.APP_STORE_URL`, the value `client-policy` already reads, hidden if unset.
+  2. Open Graph tags so the link previews in Messages and WhatsApp ("Join {name} on Calvin Ballers").
+  3. `/.well-known/apple-app-site-association`: add `/s/*` beside `/m/*`. Which paths open the app is set here,
+     not in the binary, so build 19 honours it once iOS refreshes.
+  4. One lookup, `findPublicSquadByHandle`, with `searchSquads`' filters (public, not archived, not suspended),
+     built field by field — no internal crest columns.
+  5. Tests: the four closed cases return byte-identical output; the open case's exact shape; the AASA paths.
+     **No migration, no `contract.ts` change.** Reviewer: **Claude OG**.
+- **App half — Claude OG**, base **`release/19`**, branch `claude-og/squad-link-app`: a `/s/[handle]` screen that
+  resolves the handle through the existing `searchSquads` (exact handle match) and offers Join — or "You're in"
+  — or the closed message with "Join or start a squad"; and **Share invite link** on the Invite screen for a
+  public, active squad, with a pointer to Manage → visibility for a private one. No new server route, so it is
+  live-update safe. Reviewer: **Codex OG**, after its web half.
+- **Order: web first.** The share button goes out only after `main` serves `/s/…`, or shared links 404.
 
 **#2, the squad screens (owner-approved 2026-09-25).** Header: **Invite** plus a **gear** for Manage;
 **Find** leaves the header. Invite gets its own screen (the invite panel lifted out of Manage). Manage
@@ -244,24 +270,21 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
    say in your evidence which ones you checked. A test that only exercises the thing you added will pass.
 
 <!-- seat:codex-og -->
-### Codex OG — **polish reviewer: #5 first tap, then #4 account page. `Sol · medium`.** Status: ASSIGNED
-- **Done:** polish #3, the build-19 port audit — `codex-og/r19-port` @ `be9f721`, submitted to Codex Third.
-  Your count of **24** commits was right; the board's 29 came from the merge seat's shallow clone.
-- **Two reviews, one round each, in this order** (both on `release/19`, both Claude OG's):
-  - **`claude-og/polish-first-tap`** @ `86db473` → branch `codex-og/review-polish-first-tap`.
-    `keyboardShouldPersistTaps="handled"` on `Screen` and the three horizontal strips inside forms. Check no
-    *other* nested scroll view inside a form was missed.
-  - **`claude-og/polish-account`** @ `b44ba14` → branch `codex-og/review-polish-account`. A layout proposal
-    the owner will judge in the demo: review that **behaviour did not change** (every switch, the lineup
-    choice, Save, Sign out, unblock and each link still call what they called) and that nothing was dropped.
-    How it looks is the owner's call — note, do not return.
-- Evidence docs name the screenshots and mutations. Re-run the fingerprint: it must print `ab3869727b5e…`.
-- **Queued behind these, in order, not dispatched:** review of `codex-new/organiser-handover` @ `272f3c6` (you
-  returned its P1; confirm the correction), then `codex-third/organiser-lifecycle-audit` @ `50005c1`.
+### Codex OG — **#6 squad invite links, the web half. `Sol · medium`.** Status: ASSIGNED
+- **Read #6 under the polish backlog at the top of this board — it is the brief.** Base **`main`** (this is server
+  code that ships with a production deploy), branch **`codex-og/squad-link-web`**. Reviewer: Claude OG.
+- **The rule that matters most:** a private, archived, suspended or unknown handle gets the *same* response,
+  byte for byte. Prove it by test, and try to break it — a status code, a title, a timing path, anything that
+  tells a stranger a private squad exists.
+- **Done today:** the build-19 port audit (24 commits — your count was right), the first-tap review (two missed
+  nested scroll views found and fixed), the account-page review (Sign out kept reachable). All merged.
+- **Then, in order:** review Claude OG's `claude-og/squad-link-app`; review `codex-new/organiser-handover` @
+  `272f3c6` (you returned its P1); review `codex-third/organiser-lifecycle-audit` @ `50005c1`.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
 ### Codex New — **review the organiser trail. `Sol · medium`.** Status: ASSIGNED
+- **Not claimed as of 19:20** — no `codex-new/review-organiser-trail` branch an hour after dispatch. Raised with the owner.
 - **Done:** the handover P1 — `codex-new/organiser-handover` @ `272f3c6`, `Status: submitted` (18:16). Its
   reviewer is **Codex OG**, the seat that returned the P1, once its two polish reviews are through.
 - **Now: review `codex-third/organiser-trail` @ `7b2cb54`**, branch `codex-new/review-organiser-trail`. This
@@ -278,6 +301,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 
 <!-- seat:codex-third -->
 ### Codex Third — **review the organiser acceptance notice. `Sol · medium`.** Status: ASSIGNED
+- **Out until 22:00 on 2026-09-25 (owner).** The review was claimed at 18:34 and resumes when you are back.
 - **Done today:** polish #2 squad screens (`29eb99f`, accepted, merged); polish #3 port (`6ccc762`, accepted with
   your own-save fix, merged). Your fingerprint note is now in `EAS_UPDATE_BATCH.md`'s publish steps.
 - **Now: review `codex-new/organiser-acceptance-notice` @ `256fbdc`**, branch
@@ -294,7 +318,9 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 
 <!-- seat:claude-og -->
 ### Claude OG — lead + merge seat
-- **Now (cloud seat, 2026-09-25):** merge seat for polish; building **#2 squad screens** on
+- **Now (19:20):** #6 squad invite links, the app half (`claude-og/squad-link-app`, base `release/19`), and the
+  review of Codex OG's web half.
+- **Earlier (cloud seat, 2026-09-25):** merge seat for polish; building **#2 squad screens** on
   `claude-og/polish-squad-screens` (base `release/19`, reviewer Codex Third), then **#4 the account page**.
   Merges accepted polish into `release/19` and forward into `feature/matchday`. **Board-only pushes to
   `main` have the owner's standing yes (2026-09-25); anything else on `main` needs a go-ahead for that
