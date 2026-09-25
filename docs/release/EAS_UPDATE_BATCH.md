@@ -4,20 +4,27 @@ Owner, 2026-09-23: *"lets hold on to that eas update so if there is anything els
 eas update."* Each publish is a reload for everybody who has the app open, and a separate thing to
 watch afterwards, so fixes accumulate here and go out together.
 
-**Publishing is the owner's, and only from `release/19`.** From `apps/mobile` on a checkout of
-that branch:
+**Publishing is the owner's, and only from `release/19`**, in its own folder with its own install,
+**from `apps\mobile`** — from the repository root EAS finds no project and offers to create a new one
+(answer **no**; that is what happened on 2026-09-25). In PowerShell:
 
 ```
-npx eas-cli@latest update --channel production --message "<what is in it>"
+cd <your release/19 folder>
+git fetch origin
+git checkout --detach origin/release/19
+pnpm install
+cd apps\mobile
+(npx expo-updates runtimeversion:resolve --platform ios | ConvertFrom-Json).runtimeVersion
 ```
 
-**Before confirming, check the runtime version it prints is `ab3869727b5e605fa7593423f79b20e88b486b4b`**
-— build 19's. Any other value reaches no installed phone.
+**That must print `ab3869727b5e605fa7593423f79b20e88b486b4b`** — build 19's. Check it *before*
+publishing: `eas update` does not stop to ask, and any other value reaches no installed phone. The usual
+cause of a wrong value is a `node_modules` left over from `main`, which still holds `expo-application`
+and `expo-blur` (Codex Third measured this in review). Then:
 
-**Run `pnpm install` in the `release/19` checkout first**, and keep that checkout separate from `main`'s.
-The fingerprint reads the installed packages: a `node_modules` left over from `main` still holds
-`expo-application` and `expo-blur`, and a `release/19` source tree on top of it prints the wrong runtime
-version (Codex Third measured this in its review, 2026-09-25).
+```
+npx eas-cli@latest update --channel production --platform ios --message "<what is in it>"
+```
 
 ### Why `release/19` and not `main` — measured 2026-09-25
 
