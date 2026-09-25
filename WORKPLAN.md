@@ -277,14 +277,19 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — **both polish reviews done. Nothing assigned.** Status: HOLD
-- **Done today:** polish #2 squad screens (`29eb99f`, accepted, no defects, merged); polish #3 port
-  (`6ccc762`, accepted with your own-save fix, merged). Your fingerprint note — a `node_modules` from `main`
-  prints the wrong runtime version — is now in `EAS_UPDATE_BATCH.md`'s publish steps.
-- Earlier: organiser name, §4a correction, the trail (`7b2cb54`, now under Codex New's review), the rule-7
-  audit (`50005c1`, queued for Codex OG). `codex-third/claude-new-handoff-refresh` will not merge; its content
-  is in `HANDOFF_CLAUDE_OG.md`.
-- Next polish arrives as the owner reviews the demo.
+### Codex Third — **review the organiser acceptance notice. `Sol · medium`.** Status: ASSIGNED
+- **Done today:** polish #2 squad screens (`29eb99f`, accepted, merged); polish #3 port (`6ccc762`, accepted with
+  your own-save fix, merged). Your fingerprint note is now in `EAS_UPDATE_BATCH.md`'s publish steps.
+- **Now: review `codex-new/organiser-acceptance-notice` @ `256fbdc`**, branch
+  `codex-third/review-organiser-acceptance-notice`. No polish is waiting; this keeps the owner's organiser option
+  open. **A polish submission, if one arrives, takes precedence over this.**
+- Evidence: `docs/product/ORGANIZER_ACCEPTANCE_NOTICE_EVIDENCE.md`. The organiser hears *"One squad is in"* after
+  the first acceptance and *"Your fixture is on"* after the second; ordinary challenges stay silent. Check the
+  mode routing (a fixture-only organiser in playing mode gets it queued, not lost; an organiser who also plays
+  gets one live copy, not two), and rule 7: what happens to a queued notice when the fixture is cancelled or the
+  organiser deletes their account before switching back.
+- **The copy is the owner's to approve** and they have not. A wording you would change is a note, not a P1.
+- Base `3ca3ba4`; review against the current `feature/matchday`. One round.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
