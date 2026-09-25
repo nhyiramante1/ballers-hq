@@ -38,9 +38,14 @@ value**. Detail and the owner's publish check: `docs/release/EAS_UPDATE_BATCH.md
 |---|---|---|---|
 | 1 | Squad count, "0 always show", shirt prompts and signature, keyboard covering inputs, tab-bar clearance | Claude OG | **On `release/19`**, gated: 219 files / 2,262 fast tests, four typechecks |
 | 2 | **Squad screens simplified** (spec below) | Claude OG | **Submitted** `claude-og/polish-squad-screens` @ `cddc58d` → Codex Third reviewing |
-| 3 | **Port build-19 fixes from `main`** — audit the 29 mobile commits since `e04e2fa` | Codex OG | Assigned |
-| 4 | **Account page redesign** | Claude OG | Next — base chosen at start: `account.tsx` differs between the lines by the mode switch, feedback box and demo sections |
-| 5 | First tap on a button while the keyboard is up only closes the keyboard | Claude OG | **Owner: yes.** Submitted `claude-og/polish-first-tap` @ `86db473` → Codex Third, after #2 |
+| 3 | **Port build-19 fixes from `main`** — audit the **24** mobile commits since `e04e2fa` | Codex OG | **Submitted** `codex-og/r19-port` @ `be9f721` → Codex Third |
+| 4 | **Account page redesign** (a proposal — no brief beyond the request) | Claude OG | **Submitted** `claude-og/polish-account` @ `b44ba14` → Codex OG |
+| 5 | First tap on a button while the keyboard is up only closes the keyboard | Claude OG | **Owner: yes.** Submitted `claude-og/polish-first-tap` @ `86db473` → Codex OG |
+
+**Correction, 2026-09-25 — the board said 29 commits; Codex OG's audit counted 24, and 24 is right.**
+The merge seat counted in a shallow cloud clone, where three commits at the clone's cut-off looked like
+they were outside build 19's history. Unshallowed, `git log --no-merges e04e2fa..069ae27 -- apps/mobile`
+is 24. The author's number was the correct one; the reviewer should not look for five missing rows.
 
 **#2, the squad screens (owner-approved 2026-09-25).** Header: **Invite** plus a **gear** for Manage;
 **Find** leaves the header. Invite gets its own screen (the invite panel lifted out of Manage). Manage
@@ -239,23 +244,19 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
    say in your evidence which ones you checked. A test that only exercises the thing you added will pass.
 
 <!-- seat:codex-og -->
-### Codex OG — **polish #3: port build-19 fixes from `main` onto `release/19`. `Sol · medium`.** Status: ASSIGNED
-- **Read 🧽 POLISH FIRST at the top of this board first.** Base **`release/19`**; branch
-  **`codex-og/r19-port`**.
-- **The question:** of the 29 non-merge commits touching `apps/mobile` in `e04e2fa..origin/main`, which repair
-  behaviour build 19 already shipped, and can reach phones by EAS update?
-- **Classify every one** in `docs/release/RELEASE_19_PORT_AUDIT.md`: **port** (a fix to something on build 19,
-  JavaScript only, no import of `expo-blur`/`expo-application`, works against the production server) or
-  **build 20** (a feature, a demo-only change, or anything failing those tests), with one line of reason each.
-  `docs/release/EAS_UPDATE_BATCH.md`'s "deliberately not" list is the owner's standing answer for features.
-- **Already ported — skip:** `2e4b09a` (tab-bar clearance) is `a421f35` on `release/19`. Leave
-  `components/ui/screen.tsx` alone; the merge seat owns its conflicts.
-- **Port the "port" rows** with `git cherry-pick -x`, one commit each, and **add each to the Waiting table** in
-  `EAS_UPDATE_BATCH.md`. A port that conflicts beyond a trivial resolution goes in the doc as build 20 instead.
-- **Done means** the ping-pong rule 1 list, plus `@expo/fingerprint` from the repository root still printing
-  `ab3869727b5e605fa7593423f79b20e88b486b4b` for `apps/mobile` (it is what proves nothing native came across).
-  Reviewer: **Codex Third**.
-- **Queued behind this, not dispatched:** review of `codex-third/organiser-lifecycle-audit` @ `50005c1`.
+### Codex OG — **polish reviewer: #5 first tap, then #4 account page. `Sol · medium`.** Status: ASSIGNED
+- **Done:** polish #3, the build-19 port audit — `codex-og/r19-port` @ `be9f721`, submitted to Codex Third.
+  Your count of **24** commits was right; the board's 29 came from the merge seat's shallow clone.
+- **Two reviews, one round each, in this order** (both on `release/19`, both Claude OG's):
+  - **`claude-og/polish-first-tap`** @ `86db473` → branch `codex-og/review-polish-first-tap`.
+    `keyboardShouldPersistTaps="handled"` on `Screen` and the three horizontal strips inside forms. Check no
+    *other* nested scroll view inside a form was missed.
+  - **`claude-og/polish-account`** @ `b44ba14` → branch `codex-og/review-polish-account`. A layout proposal
+    the owner will judge in the demo: review that **behaviour did not change** (every switch, the lineup
+    choice, Save, Sign out, unblock and each link still call what they called) and that nothing was dropped.
+    How it looks is the owner's call — note, do not return.
+- Evidence docs name the screenshots and mutations. Re-run the fingerprint: it must print `ab3869727b5e…`.
+- **Queued behind these, not dispatched:** review of `codex-third/organiser-lifecycle-audit` @ `50005c1`.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
@@ -293,12 +294,10 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
     Check it against the spec under the backlog table, from **both a single-squad and a multi-squad
     account and a squadless one**, and in the web demo. A look you would do differently is a note for the
     owner, not a P1.
-  - **`codex-og/r19-port`** (Codex OG) → branch `codex-third/review-r19-port`. The question for each port:
+  - **`codex-og/r19-port`** @ `be9f721` (Codex OG, submitted) → branch `codex-third/review-r19-port`. Its
+    count of 24 commits is correct (see the correction above). The question for each port:
     is it really a fix to build 19, and could it reach a build 19 phone without a crash? Re-run the
     fingerprint check yourself.
-  - **`claude-og/polish-first-tap`** (Claude OG, owner-approved) → branch `codex-third/review-polish-first-tap`.
-    Small: `keyboardShouldPersistTaps="handled"` on `Screen` and the three horizontal strips inside forms.
-    Check no *other* nested scroll view in a form was missed.
 - Until a submission exists, keep polling; **do not start other work.**
 - **Done before this dispatch:** organiser name (merged); §4a correction (`42e7a8c`, merged at `0554ee0`); the
   trail (`7b2cb54`, submitted); the rule-7 audit (`50005c1`, submitted — two deletion defects fixed, three

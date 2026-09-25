@@ -79,6 +79,9 @@ opens; shared team sheets, or **TEAM SHEET KEPT PRIVATE**; the existing result p
   workspace packages.
 - **Fingerprint from the repository root:** `createFingerprintAsync('<repo>/apps/mobile', { platforms:
   ['ios'] })`. Run from inside `apps/mobile` with `'.'` it produces a different hash.
+- **The cloud clone starts shallow.** Run `git fetch --unshallow origin` before counting or comparing
+  history — at the cut-off, commits look like they add the whole app and fall outside ranges they are
+  inside. On 2026-09-25 that put "29 commits" on the board where the truth was 24.
 - **Never run the suite in the same tool call as a git operation.** Database tests must be named
   `*.database.test.ts`.
 - **Verify against the tree, never from memory; say what you did not check; run the mutation before
