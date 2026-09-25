@@ -3972,7 +3972,15 @@ export function createMockApi(
               ? [{ squadId: match.awaySquad.id, at: match.opponentResponse.respondedAt }]
               : []),
           ].sort((left, right) => left.at.localeCompare(right.at));
-          const targetSquadId = resolution?.action === "cancel"
+          const homeSquad = state.squads.find((squad) => squad.id === match.squad.id);
+          const awaySquad = match.awaySquad
+            ? state.squads.find((squad) => squad.id === match.awaySquad?.id)
+            : undefined;
+          const participantsAvailable = Boolean(
+            homeSquad && homeSquad.archivedAt === null && homeSquad.suspendedAt == null &&
+            awaySquad && awaySquad.archivedAt === null && awaySquad.suspendedAt == null,
+          );
+          const targetSquadId = !participantsAvailable || resolution?.action === "cancel"
             ? null
             : resolution?.action === "handover"
               ? resolution.squadId

@@ -170,6 +170,43 @@ describe("account deletion against a real database", () => {
   }
 
   describe("organiser fixture succession", () => {
+    it("does not orphan an organiser fixture hidden by a reversible squad suspension", async () => {
+      const world = await seedOrganizerFixture({
+        homeAcceptedAt: new Date("2026-08-16T10:00:00.000Z"),
+        awayAcceptedAt: new Date("2026-08-16T11:00:00.000Z"),
+      });
+      await harness.db.update(squads).set({ suspendedAt: NOW }).where(eq(squads.id, world.home.id));
+
+      const outcome = await deleteAccount(harness.db, { userId: world.organizer.id, now: NOW });
+
+      expect(outcome.cancelled).toMatchObject([{ matchId: world.match.id }]);
+      const [stored] = await harness.db.select().from(matches).where(eq(matches.id, world.match.id));
+      expect(stored).toMatchObject({ status: "cancelled", cancelledAt: NOW });
+      expect(await harness.db.select().from(accounts)
+        .where(eq(accounts.userId, world.organizer.id))).toHaveLength(0);
+    });
+
+    it.each(["home", "away"] as const)(
+      "cancels instead of handing an organiser fixture to an archived %s side",
+      async (side) => {
+        const world = await seedOrganizerFixture({
+          homeAcceptedAt: new Date("2026-08-16T11:00:00.000Z"),
+          awayAcceptedAt: new Date("2026-08-16T10:00:00.000Z"),
+        });
+        await harness.db.update(squads).set({ archivedAt: NOW }).where(eq(
+          squads.id,
+          side === "home" ? world.home.id : world.away.id,
+        ));
+
+        const outcome = await deleteAccount(harness.db, { userId: world.organizer.id, now: NOW });
+
+        expect(outcome.cancelled).toMatchObject([{ matchId: world.match.id }]);
+        expect(outcome.transferred).toEqual([]);
+        const [stored] = await harness.db.select().from(matches).where(eq(matches.id, world.match.id));
+        expect(stored).toMatchObject({ status: "cancelled", cancelledAt: NOW });
+      },
+    );
+
     it("returns the fixture to the first accepting squad without player-host succession", async () => {
       const awayAcceptedAt = new Date("2026-08-16T10:00:00.000Z");
       const homeAcceptedAt = new Date("2026-08-16T11:00:00.000Z");
