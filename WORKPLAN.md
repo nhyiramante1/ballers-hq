@@ -1,3 +1,56 @@
+# 🧽 POLISH FIRST — owner, 2026-09-25. **Every seat reads this before its block.**
+
+**The owner's order:** polish first, shipped to build 19 by EAS update wherever it can be; what cannot
+goes into build 20. When polish is done the owner chooses build 20's shape — **polish (possibly with a
+rebrand)** or **polish plus the organiser role**. The organiser work continues only where it costs
+polish nothing, so that choice stays open.
+
+## The live-update line is `release/19`, not `main` — measured, not assumed
+
+The runtime version is the native fingerprint. The matchday merge (`f691e5a`) brought CV-181's
+`expo-blur` and `expo-application` to `main`, which now fingerprints to `175416a0…`. **An update from
+`main` or `feature/matchday` reaches no build 19 phone.** `release/19` starts at `e04e2fa` — the exact
+JavaScript the 22 Sep update put on phones — and fingerprints to **`ab3869727b5e…`, build 19's own
+value**. Detail and the owner's publish check: `docs/release/EAS_UPDATE_BATCH.md` on that branch.
+
+- **Polish branches base on `release/19`.** The merge seat integrates accepted work there and merges it
+  forward into `feature/matchday`, so build 20 carries it whichever shape it takes.
+- **A live-update change must be:** JavaScript only; free of anything build 19 lacks (`expo-blur`,
+  `expo-application` — on a phone that is a crash); working against the production server as deployed,
+  with no new route or field. **Fails any of these → it goes on the build 20 list, not into `release/19`.**
+- **The owner reviews in the demo from a separate `release/19` worktree** — its dependencies differ
+  from `main`'s, so switching branches in one checkout means reinstalling each time.
+
+## No ping-pong — the 2026-09-12 rules, restated because the owner asked
+
+1. **Authors find their own defects.** Before `Status: submitted`: typecheck, `test:release`, a mutation
+   of every rule the change states, and **web-demo screenshots for every screen touched**, named in the
+   evidence doc. A reviewer who finds something the author could have found is the waste.
+2. **One review round.** The reviewer fixes P2/P3 on its review branch and accepts. **Only a P1 goes
+   back.** A disagreement about how a screen should *look* goes to the owner, not back to the author.
+3. **The merge seat merges on acceptance.** No re-review of a reviewer's own small fixes.
+4. **Assignments do not move mid-flight.** A stalled seat is raised with the owner, not silently
+   reassigned — that is how two seats started the same rebase on 2026-09-24.
+
+## Polish backlog — the owner adds to it from the demo
+
+| # | Polish | Seat | State |
+|---|---|---|---|
+| 1 | Squad count, "0 always show", shirt prompts and signature, keyboard covering inputs, tab-bar clearance | Claude OG | **On `release/19`**, gated: 219 files / 2,262 fast tests, four typechecks |
+| 2 | **Squad screens simplified** (spec below) | Claude OG | Building |
+| 3 | **Port build-19 fixes from `main`** — audit the 29 mobile commits since `e04e2fa` | Codex OG | Assigned |
+| 4 | **Account page redesign** | Claude OG | Next — base chosen at start: `account.tsx` differs between the lines by the mode switch, feedback box and demo sections |
+| 5 | First tap on a button while the keyboard is up only closes the keyboard | — | **Owner decision** |
+
+**#2, the squad screens (owner-approved 2026-09-25).** Header: **Invite** plus a **gear** for Manage;
+**Find** leaves the header. Invite gets its own screen (the invite panel lifted out of Manage). Manage
+is settings only — members and roles, visibility, archive, leave — with a link to Invite. The squad
+card is always shown; its dropdown always ends in **"Join or start a squad"**. The Squads screen puts
+Start a squad near the top. With no squad the header actions go and one "Join or start a squad" action
+replaces them.
+
+---
+
 # ☀ GOOD MORNING — the night of 2026-09-24/25
 
 **Nothing was merged to `main`, nothing was deployed, no production database was touched, and no
@@ -186,18 +239,30 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
    say in your evidence which ones you checked. A test that only exercises the thing you added will pass.
 
 <!-- seat:codex-og -->
-### Codex OG — **§4a round two is accepted and merged. Nothing assigned.** Status: HOLD
-- **Done tonight:** organiser name (accepted, merged), app-mode round 2 (accepted, merged with migration
-  `0028`), §4a round 1 (P1, returned), handover (P1, returned), and **§4a round 2 — `Status: accepted` at
-  `aba9bdd`, merged to `feature/matchday` at `0554ee0`.** Your mutation replay (adding `userId` back to a
-  shared team-sheet row) failed both the server and mock exact-shape witnesses, which is the proof the first
-  round could not have produced.
-- **Waiting for you, not yet dispatched:** `codex-third/organiser-lifecycle-audit` @ `50005c1` is submitted and
-  names you as its reviewer. Do not start it until this block says `ASSIGNED`.
+### Codex OG — **polish #3: port build-19 fixes from `main` onto `release/19`. `Sol · medium`.** Status: ASSIGNED
+- **Read 🧽 POLISH FIRST at the top of this board first.** Base **`release/19`**; branch
+  **`codex-og/r19-port`**.
+- **The question:** of the 29 non-merge commits touching `apps/mobile` in `e04e2fa..origin/main`, which repair
+  behaviour build 19 already shipped, and can reach phones by EAS update?
+- **Classify every one** in `docs/release/RELEASE_19_PORT_AUDIT.md`: **port** (a fix to something on build 19,
+  JavaScript only, no import of `expo-blur`/`expo-application`, works against the production server) or
+  **build 20** (a feature, a demo-only change, or anything failing those tests), with one line of reason each.
+  `docs/release/EAS_UPDATE_BATCH.md`'s "deliberately not" list is the owner's standing answer for features.
+- **Already ported — skip:** `2e4b09a` (tab-bar clearance) is `a421f35` on `release/19`. Leave
+  `components/ui/screen.tsx` alone; the merge seat owns its conflicts.
+- **Port the "port" rows** with `git cherry-pick -x`, one commit each, and **add each to the Waiting table** in
+  `EAS_UPDATE_BATCH.md`. A port that conflicts beyond a trivial resolution goes in the doc as build 20 instead.
+- **Done means** the ping-pong rule 1 list, plus `@expo/fingerprint` from the repository root still printing
+  `ab3869727b5e605fa7593423f79b20e88b486b4b` for `apps/mobile` (it is what proves nothing native came across).
+  Reviewer: **Codex Third**.
+- **Queued behind this, not dispatched:** review of `codex-third/organiser-lifecycle-audit` @ `50005c1`.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
 ### Codex New — **P1: a deleted account jams the handover offer. `Sol · high`.** Status: ASSIGNED
+- **Unchanged by the polish dispatch.** The owner keeps the organiser role possible for build 20, and this is
+  the only organiser work running while every other seat is on polish. Reviewer when submitted: Codex OG,
+  after its port.
 - **Not started as of 08:40, 2026-09-25.** `codex-new/organiser-handover` is still at `c5112f4`, the commit
   that was returned. This seat instead finished `codex-new/organiser-acceptance-notice` (`256fbdc`, 04:27,
   `Status: submitted`) — its evidence was dispatched from board `c868748`, which predates this block. That
@@ -213,44 +278,41 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   decline, revoke or replacement route**. The fixture's only handover path is permanently stuck.
 - **Required:** clear every pending offer addressed to the deleting user **inside the same deletion
   transaction**, mirrored in the mock; witnesses proving deletion restores `canOfferOrganizer` without
-  touching squads, roster, lineup or host; rebase onto the current assembled line; and **step-down must not
-  return organiser-only §4a fields after the authority is gone** — reload or clear them explicitly.
+  touching squads, roster, lineup or host; rebase onto the current assembled line (`feature/matchday`); and
+  **step-down must not return organiser-only §4a fields after the authority is gone** — reload or clear them
+  explicitly.
 - Also asked: strengthen the acceptance-preservation witness past row count, comparing roster rows and
   persisted lineup assignments before and after.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — **the rule-7 audit is submitted. Nothing assigned.** Status: HOLD
-- **Done:** organiser name (merged); §4a round-two correction (`42e7a8c`, accepted and merged at `0554ee0`);
-  the trail (`7b2cb54`, submitted, review queued with Codex New); **the rule-7 audit
-  (`codex-third/organiser-lifecycle-audit` @ `50005c1`, `Status: submitted`, 06:44).**
-- **What the audit found:** two genuine deletion defects, both fixed on the branch with failing tests first —
-  deleting an organiser while a participant squad is **suspended** left a fixture owned by a tombstone that
-  restoration would revive, and deletion could **hand a fixture to an archived squad**. Both now cancel a
-  still-cancellable fixture instead. Three owner questions were left as questions, not changes. Author gate:
-  280 files / 3,038 tests.
-- Also pushed, outside this block: `codex-third/claude-new-handoff-refresh` @ `80fca52`, a rewrite of
-  `docs/agents/HANDOFF_CLAUDE_NEW.md`. Unreviewed and unmerged.
-- The original brief is kept below for the reviewer.
-- **Base `feature/matchday`** (branch `codex-third/organiser-lifecycle-audit`).
-- **Why this exists.** Both P1s tonight were rule 7: §4a added a role the **existing** player projection was
-  never taught about, and handover added a column the **existing** deletion flow was never taught about.
-  Neither was in the new code. **Nobody has asked that question of the organiser work already merged** —
-  slices 1 and 2, forfeits, the seat column, the acceptance columns, app mode. If there is a third instance,
-  it is sitting on `feature/matchday` right now and every test is green.
-- **The matrix:** for each piece of organiser state, what happens when — **a squad is suspended; a squad is
-  archived; a member leaves or is removed; a controller's account is deleted; the match is cancelled; a side
-  declines; the organiser steps down; a result is reported, then disputed, then withdrawn.**
-- **This is an audit, not a rewrite.** Produce `docs/product/ORGANISER_LIFECYCLE_AUDIT.md` with the matrix
-  filled in and, for every gap, the smallest reproduction you can write as a failing test. **Fix only what is
-  a genuine defect**, smallest change first; anything arguable goes in the doc as a question for the owner
-  rather than a change made while they are asleep.
-- **Say plainly if the answer is "no gaps".** A clean audit with the matrix filled in is a real result and is
-  worth the pass — it is the difference between "we think it is fine" and "we checked". Reviewer: Codex OG.
+### Codex Third — **polish reviewer: #2 squad screens and #3 the port. `Sol · medium`.** Status: ASSIGNED
+- **Read 🧽 POLISH FIRST at the top of this board first.** Two reviews, **one round each**, in the order they
+  are submitted:
+  - **`claude-og/polish-squad-screens`** (Claude OG) → branch `codex-third/review-polish-squad-screens`.
+    Check it against the spec under the backlog table, from **both a single-squad and a multi-squad
+    account and a squadless one**, and in the web demo. A look you would do differently is a note for the
+    owner, not a P1.
+  - **`codex-og/r19-port`** (Codex OG) → branch `codex-third/review-r19-port`. The question for each port:
+    is it really a fix to build 19, and could it reach a build 19 phone without a crash? Re-run the
+    fingerprint check yourself.
+- Until a submission exists, keep polling; **do not start other work.**
+- **Done before this dispatch:** organiser name (merged); §4a correction (`42e7a8c`, merged at `0554ee0`); the
+  trail (`7b2cb54`, submitted); the rule-7 audit (`50005c1`, submitted — two deletion defects fixed, three
+  owner questions left as questions). `codex-third/claude-new-handoff-refresh` (`80fca52`) was meant for Claude
+  OG's handoff and went into Claude New's; **the merge seat moves its content into `HANDOFF_CLAUDE_OG.md`, and
+  that branch will not merge.**
 <!-- /seat -->
 
 <!-- seat:claude-og -->
 ### Claude OG — lead + merge seat
+- **Now (cloud seat, 2026-09-25):** merge seat for polish; building **#2 squad screens** on
+  `claude-og/polish-squad-screens` (base `release/19`, reviewer Codex Third), then **#4 the account page**.
+  Merges accepted polish into `release/19` and forward into `feature/matchday`. **Never pushes to `main`
+  without the owner's go-ahead for that push** — `main` auto-deploys production.
+- **`release/19`** @ `e83ae4f`: `e04e2fa` + the squad count and shirt fixes (`ef72eba`), tab-bar clearance
+  (`a421f35`, from `2e4b09a`), the keyboard fix (`2d8b842`), and the batch doc's publish rules (`e83ae4f`).
+  Four typechecks clean, 219 files / 2,262 fast tests, fingerprint `ab386972…` = build 19.
 - **Corrected 2026-09-25 08:40, against `origin`.** This block had said build 19 was "in review" and that
   migrations `0025`-`0027` were pending, while the top of this board says both are finished. The board's top
   was right; the stale lines are removed.
