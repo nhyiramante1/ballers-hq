@@ -39,7 +39,7 @@ value**. Detail and the owner's publish check: `docs/release/EAS_UPDATE_BATCH.md
 | 1 | Squad count, "0 always show", shirt prompts and signature, keyboard covering inputs, tab-bar clearance | Claude OG | **On `release/19`**, gated: 219 files / 2,262 fast tests, four typechecks |
 | 2 | **Squad screens simplified** (spec below) | Claude OG | **Accepted** by Codex Third (`29eb99f`, no defects) · **merged to `release/19` @ `8a9279b`** |
 | 3 | **Port build-19 fixes from `main`** — audit the **24** mobile commits since `e04e2fa` | Codex OG | **Accepted with fixes** by Codex Third (`6ccc762`) · **merged to `release/19` @ `c6ed46a`**. One port: the in-play match refresh (`16fe9bb`), plus the reviewer's fix for a false "Lineup updated" after your own save — **that bug is also on `main`/`feature/matchday` and reaches them by the forward merge** |
-| 4 | **Account page redesign** (a proposal — no brief beyond the request) | Claude OG | **Submitted** `claude-og/polish-account` @ `b44ba14` → Codex OG |
+| 4 | **Account page redesign** (a proposal — no brief beyond the request) | Claude OG | Accepted by Codex OG with a P2 fix (`c1ba5ca`: Sign out stays reachable when the profile fails to load) · **merged to `release/19` @ `b2d2ad5`** · **the look awaits the owner** |
 | 5 | First tap on a button while the keyboard is up only closes the keyboard | Claude OG | **Owner: yes.** Accepted by Codex OG with a P2 fix (`e35b2ad`: the kickoff time wheel and squad-selector sheet were missed) · **merged to `release/19` @ `a6f5a4b`** |
 
 **Correction, 2026-09-25 — the board said 29 commits; Codex OG's audit counted 24, and 24 is right.**
@@ -302,9 +302,11 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 - **Branch monitor** running from the cloud seat (poll `ls-remote` every 60 s, diffed by ref name,
   self-tested). Seats claimed at 17:52–17:54: `codex-og/r19-port`, `codex-third/review-polish-squad-screens`,
   `codex-new/organiser-handover` (`start:` commit).
-- **`release/19`** @ `78ae217` since first tap merged (gate 222 files / 2,281 tests, fingerprint
-  `ab386972…`). Forward merge into `feature/matchday` is batched until the port, first tap and account
-  page land, so it is resolved once. Originally @ `e83ae4f`: `e04e2fa` + the squad count and shirt fixes (`ef72eba`), tab-bar clearance
+- **`release/19`** @ `9470960` — all four polish items merged (gate 222 files / 2,283 tests, fingerprint
+  `ab386972…`). **Forward-merged into `feature/matchday` @ `b082d40`**: the in-play refresh takes Codex Third's
+  own-save fix; `account.tsx` is the redesign with MODE, SOMETHING WRONG? and the two demo sections as groups.
+  Gate there: four typechecks, parity 282 files, fast 244 files / 2,460 tests, database 37 files / 585 tests;
+  the one concurrency file cannot run in this container. Originally @ `e83ae4f`: `e04e2fa` + the squad count and shirt fixes (`ef72eba`), tab-bar clearance
   (`a421f35`, from `2e4b09a`), the keyboard fix (`2d8b842`), and the batch doc's publish rules (`e83ae4f`).
   Four typechecks clean, 219 files / 2,262 fast tests, fingerprint `ab386972…` = build 19.
 - **Corrected 2026-09-25 08:40, against `origin`.** This block had said build 19 was "in review" and that
