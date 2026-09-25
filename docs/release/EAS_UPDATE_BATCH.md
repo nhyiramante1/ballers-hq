@@ -48,6 +48,7 @@ native directory and the autolinking config.
 | The squad header said 9 members and the list said 8 players · 0 always show | `(tabs)/squad.tsx`, `view-models/player.ts` | Every total now comes from the membership count; the "always show" clause only appears when somebody has earned it. Owner-reported 2026-09-25. |
 | A squadmate's shirt said "Set a number to show it here"; the signature floated mid-shirt without a number | `components/player/jersey-card.tsx`, `view-models/jersey.ts` | Prompts only on your own shirt; the number's slot is kept so the signature always sits at the bottom. Owner-reported 2026-09-25. |
 | The keyboard covered the field being typed in | `components/ui/screen.tsx` | `automaticallyAdjustKeyboardInsets` on the shared ScrollView — React Native's own native code, present in build 19. Owner-reported on "Start a squad", 2026-09-25. |
+| An open match stayed stale while live lineup changes landed | `app/match/[id].tsx`, `hooks/use-match.ts`, `view-models/live-match.ts` | During a match, the existing screen now polls the existing match read every 20 seconds and marks a newly observed lineup revision; JavaScript-only and compatible with the deployed server. |
 
 ## Already out
 
