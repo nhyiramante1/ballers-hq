@@ -139,6 +139,7 @@ describe("multi-squad match creation against a real database", () => {
     }, host.id);
     expect(created).toMatchObject({
       title: "Class is out at six", notes: "Pass the bibs to Sam and bring cones.",
+      organizerName: null,
     });
 
     const edited = await service.updateDetails(created.id, {
@@ -631,6 +632,7 @@ describe("multi-squad match creation against a real database", () => {
     expect(created).toMatchObject({
       status: "draft",
       organizerId: organiser.id,
+      organizerName: organiser.name,
       homeSquadResponse: { status: "pending", respondedAt: null },
       opponentResponse: { status: "pending", respondedAt: null },
       counts: { confirmed: 0 },
@@ -641,6 +643,8 @@ describe("multi-squad match creation against a real database", () => {
 
     const homeView = await service.get(created.id, world.host.id);
     const awayView = await service.get(created.id, world.awayOwner.id);
+    expect(homeView.organizerName).toBe(organiser.name);
+    expect(awayView.organizerName).toBe(organiser.name);
     expect(homeView.viewer).toMatchObject({ canRespondForHomeSquad: true, canRespondForAwaySquad: false });
     expect(awayView.viewer).toMatchObject({ canRespondForHomeSquad: false, canRespondForAwaySquad: true });
     await expectCode(service.updateDetails(created.id, { title: "Side edit", notes: null }, world.host.id), "not_found");

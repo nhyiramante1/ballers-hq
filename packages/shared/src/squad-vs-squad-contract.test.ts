@@ -28,6 +28,7 @@ describe("squad-vs-squad additive contract", () => {
 
     const parsedDetail = matchDetailSchema.parse(legacyDetail);
     expect(parsedDetail).toMatchObject({
+      organizerName: null,
       awaySquad: null,
       opponentResponse: null,
       viewer: {
@@ -183,6 +184,7 @@ describe("squad-vs-squad additive contract", () => {
     });
     expect(created).toMatchObject({
       squad: { id: home.id },
+      organizerName: null,
       awaySquad: { id: away.id },
       opponentResponse: { status: "pending", respondedAt: null },
       teamMode: "none",
@@ -202,6 +204,7 @@ describe("squad-vs-squad additive contract", () => {
       ...sourcePlayer,
       id: "70000000-0000-4000-8000-000000000099",
       displayName: "Neutral Organizer",
+      nickname: null,
     };
     state.players.push(organizer);
     state.currentUserId = organizer.id;
@@ -223,6 +226,7 @@ describe("squad-vs-squad additive contract", () => {
     expect(created).toMatchObject({
       status: "draft",
       organizerId: organizer.id,
+      organizerName: "Neutral Organizer",
       homeSquadResponse: { status: "pending" },
       opponentResponse: { status: "pending" },
       viewer: { isOrganizer: true, canManageMatch: true, canEditLineup: false, rsvp: null },

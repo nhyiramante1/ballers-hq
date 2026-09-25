@@ -561,6 +561,9 @@ function recompute(
     ? mockSquadRole(currentAwaySquad, currentUserId)
     : undefined;
   const isOrganizer = match.organizerId === currentUserId;
+  const organizer = match.organizerId === null || match.organizerId === undefined
+    ? undefined
+    : players.find((player) => player.id === match.organizerId);
   const controlsHome = !isOrganizer && (
     (match.organizerId == null && match.hostId === currentUserId) ||
     homeRole === "owner" || homeRole === "manager"
@@ -597,6 +600,7 @@ function recompute(
 
   return {
     ...match,
+    organizerName: organizer ? footballDisplayName(organizer) : null,
     result: visibleResult,
     squad: currentSquad
       ? {
