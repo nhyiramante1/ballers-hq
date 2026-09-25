@@ -38,7 +38,7 @@ value**. Detail and the owner's publish check: `docs/release/EAS_UPDATE_BATCH.md
 |---|---|---|---|
 | 1 | Squad count, "0 always show", shirt prompts and signature, keyboard covering inputs, tab-bar clearance | Claude OG | **On `release/19`**, gated: 219 files / 2,262 fast tests, four typechecks |
 | 2 | **Squad screens simplified** (spec below) | Claude OG | **Accepted** by Codex Third (`29eb99f`, no defects) · **merged to `release/19` @ `8a9279b`** |
-| 3 | **Port build-19 fixes from `main`** — audit the **24** mobile commits since `e04e2fa` | Codex OG | **Submitted** `codex-og/r19-port` @ `be9f721` → Codex Third |
+| 3 | **Port build-19 fixes from `main`** — audit the **24** mobile commits since `e04e2fa` | Codex OG | **Accepted with fixes** by Codex Third (`6ccc762`) · **merged to `release/19` @ `c6ed46a`**. One port: the in-play match refresh (`16fe9bb`), plus the reviewer's fix for a false "Lineup updated" after your own save — **that bug is also on `main`/`feature/matchday` and reaches them by the forward merge** |
 | 4 | **Account page redesign** (a proposal — no brief beyond the request) | Claude OG | **Submitted** `claude-og/polish-account` @ `b44ba14` → Codex OG |
 | 5 | First tap on a button while the keyboard is up only closes the keyboard | Claude OG | **Owner: yes.** Submitted `claude-og/polish-first-tap` @ `86db473` → Codex OG |
 
@@ -277,23 +277,14 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — **polish reviewer: #2 squad screens and #3 the port. `Sol · medium`.** Status: ASSIGNED
-- **Read 🧽 POLISH FIRST at the top of this board first.** Two reviews, **one round each**, in the order they
-  are submitted:
-  - **`claude-og/polish-squad-screens`** (Claude OG) → branch `codex-third/review-polish-squad-screens`.
-    Check it against the spec under the backlog table, from **both a single-squad and a multi-squad
-    account and a squadless one**, and in the web demo. A look you would do differently is a note for the
-    owner, not a P1.
-  - **`codex-og/r19-port`** @ `be9f721` (Codex OG, submitted) → branch `codex-third/review-r19-port`. Its
-    count of 24 commits is correct (see the correction above). The question for each port:
-    is it really a fix to build 19, and could it reach a build 19 phone without a crash? Re-run the
-    fingerprint check yourself.
-- Until a submission exists, keep polling; **do not start other work.**
-- **Done before this dispatch:** organiser name (merged); §4a correction (`42e7a8c`, merged at `0554ee0`); the
-  trail (`7b2cb54`, submitted); the rule-7 audit (`50005c1`, submitted — two deletion defects fixed, three
-  owner questions left as questions). `codex-third/claude-new-handoff-refresh` (`80fca52`) was meant for Claude
-  OG's handoff and went into Claude New's; **the merge seat moves its content into `HANDOFF_CLAUDE_OG.md`, and
-  that branch will not merge.**
+### Codex Third — **both polish reviews done. Nothing assigned.** Status: HOLD
+- **Done today:** polish #2 squad screens (`29eb99f`, accepted, no defects, merged); polish #3 port
+  (`6ccc762`, accepted with your own-save fix, merged). Your fingerprint note — a `node_modules` from `main`
+  prints the wrong runtime version — is now in `EAS_UPDATE_BATCH.md`'s publish steps.
+- Earlier: organiser name, §4a correction, the trail (`7b2cb54`, now under Codex New's review), the rule-7
+  audit (`50005c1`, queued for Codex OG). `codex-third/claude-new-handoff-refresh` will not merge; its content
+  is in `HANDOFF_CLAUDE_OG.md`.
+- Next polish arrives as the owner reviews the demo.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
@@ -306,7 +297,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 - **Branch monitor** running from the cloud seat (poll `ls-remote` every 60 s, diffed by ref name,
   self-tested). Seats claimed at 17:52–17:54: `codex-og/r19-port`, `codex-third/review-polish-squad-screens`,
   `codex-new/organiser-handover` (`start:` commit).
-- **`release/19`** @ `60ecd4a` since the squad screens merged (gate 220 files / 2,266 tests, fingerprint
+- **`release/19`** @ `c6ed46a` since the port merged (gate 221 files / 2,277 tests, fingerprint
   `ab386972…`). Forward merge into `feature/matchday` is batched until the port, first tap and account
   page land, so it is resolved once. Originally @ `e83ae4f`: `e04e2fa` + the squad count and shirt fixes (`ef72eba`), tab-bar clearance
   (`a421f35`, from `2e4b09a`), the keyboard fix (`2d8b842`), and the batch doc's publish rules (`e83ae4f`).
