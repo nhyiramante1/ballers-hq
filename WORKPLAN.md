@@ -1,3 +1,51 @@
+# ☀ GOOD MORNING — the night of 2026-09-24/25
+
+**Nothing was merged to `main`, nothing was deployed, no production database was touched, and no
+release action was taken.** Everything below is on `feature/matchday`, gated, waiting for you.
+
+## What needs you
+
+1. **Migration `0028_app_mode.sql` is generated and unapplied.** Unlike `0026`, it is safe to apply
+   *before* the code deploys, and this was checked against the code on `main` rather than only
+   against existing rows: one new table `main` never touches, one nullable column, and
+   `profiles.app_mode` is `NOT NULL DEFAULT 'playing'`, which Postgres backfills while every write to
+   `profiles` and `push_tokens` on `main` omits it harmlessly. No constraint on an existing column,
+   no row rewritten.
+2. **One notification needs your sign-off before it ships.** `codex-new/organiser-acceptance-notice`
+   tells an organiser their fixture is on. It exists because `acceptSquadMatch` notifies only on
+   *lock* — so today nobody is told when a squad accepts, and the person who arranged the fixture
+   never learns it happened. It is scoped to organiser fixtures; **the ordinary challenge has the
+   same silence and was left alone**, because changing that is your call.
+3. **The EAS update batch is still unpublished**, and now reaches real installs.
+
+## What landed on `feature/matchday`
+
+- **Server, merged:** the organiser's display name; app mode, with migration `0028` and the branch's
+  temporary DDL bootstrap removed.
+- **Screens:** the organiser invitation card for both squads; player-facing copy for the majority who
+  cannot answer; the mode switch with its explanation; no lock bar on a fixture nobody could answer;
+  the demo organiser fixture that makes all of it inspectable.
+- Gate at the time of writing: **279 files / 3,030 tests**.
+
+## See it yourself, no setup
+
+`pnpm --filter "@campus-ball/mobile" exec expo start --web --port 8092` → **Browse the demo app**.
+
+- **The invitation card:** the "Riverside FC vs Lakeshore FC" fixture in the list.
+- **The mode switch:** Profile → Account → **Arrange a fixture** → send it → back to Account. The
+  MODE section is absent before and present after, which is §7 working rather than a demo trick.
+
+## What I did not do, and why
+
+**The tab set swap** (§7: *"Playing: Home, Squad, Profile. Organising: Fixtures, later Seasons, and
+Profile"*) is **not built**. It turns out to be cheap — the server already filters the match list by
+mode, so organising mode's Fixtures tab is the existing Home screen relabelled with Squad hidden,
+not a new screen. But it is the one change tonight that touches native navigation, where web and iOS
+differ and I can only verify web. A missing tab swap is a smaller problem to wake up to than a
+broken tab bar.
+
+---
+
 # 🏆 CALVIN BALLERS IS SHIPPING — BUILD 19, 2026-09-24
 
 **App Store Connect approved it this morning, and every gate in front of the release is now clear.
