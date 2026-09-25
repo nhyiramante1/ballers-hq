@@ -107,7 +107,7 @@ export default function PlayerProfileScreen() {
 
       {/* The jersey owns the player's name and number. Repeating either in a page heading or
           the crest below makes the card read as though two profile designs were stacked. */}
-      <JerseyCard player={player} />
+      <JerseyCard player={player} isOwn={false} />
       <RatingCrest player={player} nameShown={false} />
       <ThemedText themeColor="textSecondary">{badgeLabel(player.badge)}</ThemedText>
 

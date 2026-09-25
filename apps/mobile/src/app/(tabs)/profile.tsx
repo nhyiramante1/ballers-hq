@@ -138,7 +138,7 @@ export default function ProfileScreen() {
 
       {player && (
         <>
-          <JerseyCard player={player} />
+          <JerseyCard player={player} isOwn />
 
           <RatingCrest player={player} nameShown={false} />
 

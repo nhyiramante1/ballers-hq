@@ -26,11 +26,14 @@ import { jerseyFace } from '@/view-models/jersey';
  * **Everything the shirt shows, the crest below must stop showing.** `RatingCrest` used to head
  * the screen with the name and the `#9` fragment; both move here, so the crest keeps only what a
  * shirt cannot say — the avatar, positions, matches, handle and the rating itself.
+ *
+ * **`isOwn` is required, not defaulted.** It decides whether the shirt may nudge its owner to
+ * finish it, and a default would let a new call site show a squadmate "your shirt" prompts again.
  */
-export function JerseyCard({ player }: { player: PlayerSummary }) {
+export function JerseyCard({ player, isOwn }: { player: PlayerSummary; isOwn: boolean }) {
   const theme = useTheme();
   const { mode } = useThemePreference();
-  const face = jerseyFace(player);
+  const face = jerseyFace(player, { isOwn });
   const floating = mode === 'dark';
 
   // The overlay text needs pixel sizes, and the two treatments render the image at different
@@ -155,9 +158,20 @@ export function JerseyCard({ player }: { player: PlayerSummary }) {
                   {face.number}
                 </ThemedText>
               ) : (
-                <ThemedText style={[styles.hintBig, { fontSize: 3.4 * u, marginTop: 6.8 * u }]}>
-                  {face.prompt}
-                </ThemedText>
+                /**
+                 * **The number's slot stays, empty or not — owner 2026-09-25: the signature should
+                 * always be at the bottom.** Collapsing it lifted the signature to mid-shirt on
+                 * every player without a number. This box matches the number's `marginTop` and
+                 * `lineHeight` exactly, so the signature lands in the same place either way; your
+                 * own prompt sits where the number will go.
+                 */
+                <View style={[styles.numberSlot, { height: 41 * u, marginTop: 1.5 * u }]}>
+                  {face.prompt !== null && (
+                    <ThemedText style={[styles.hintBig, { fontSize: 3.4 * u }]}>
+                      {face.prompt}
+                    </ThemedText>
+                  )}
+                </View>
               )}
 
               {face.signature && (
@@ -253,6 +267,7 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 3,
   },
+  numberSlot: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   number: {
     fontWeight: '900',
     color: INK,
